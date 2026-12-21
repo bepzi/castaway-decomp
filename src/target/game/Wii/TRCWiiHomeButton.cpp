@@ -364,7 +364,7 @@ void TRCHomeButton::UpdateControllersKPAD()
             }
             case 0:
                 m_ConData.wiiCon[i].kpad = &m_Kpads[i][0];
-                if (m_Kpads[i][0].trig == 0x200)
+                if (m_Kpads[i][0].trig == KPAD_BUTTON_1)
                 {
                     VISetBlack(FALSE);
                     VIFlush();

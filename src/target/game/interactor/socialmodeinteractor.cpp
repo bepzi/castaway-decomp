@@ -29,7 +29,7 @@ void InteractorModule::SocialModeInteractor::OnStart(const InteractorModule::Int
     m_externalFilterId =
         pCtrl->AddFilter(~(E_BTN_L | E_BTN_R | E_BTN_DPAD_RIGHT | E_BTN_DPAD_LEFT | E_BTN_RSTICK_MASK),
                          "Social Mode: external ctrl filter EXCLUDING right analog stick and DPAD left,right", 100);
-    pCtrl->RemoveBtnFromFilter(m_externalFilterId, E_BTN_UNKNOWN11);
+    pCtrl->RemoveBtnFromFilter(m_externalFilterId, E_BTN_START);
     pCtrl->RemoveCmdFromFilter(m_externalFilterId, ECTRL_CMD_OPEN_XAM_BASE);
     m_internalFilterId = pCtrl->AddFilter(0, "Social Mode: internal ctrl filter", 100);
     ResetInputState();

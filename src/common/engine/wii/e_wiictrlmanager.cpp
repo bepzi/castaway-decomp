@@ -201,9 +201,9 @@ float EWiiController::GetStick(const KPADStatus& status, int stick, int axis)
 unsigned int EWiiController::GetButtons(const KPADStatus& status)
 {
     unsigned int buttons = 0;
-    m_bIsButtonCHold = (status.hold >> 14) & 1;
-    m_bIsButtonZHold = (status.hold >> 13) & 1;
-    m_bIsButtonBHold = (status.hold >> 10) & 1;
+    m_bIsButtonCHold = (status.hold & KPAD_BUTTON_C) != 0;
+    m_bIsButtonZHold = (status.hold & KPAD_BUTTON_Z) != 0;
+    m_bIsButtonBHold = (status.hold & KPAD_BUTTON_B) != 0;
     if (m_bIsButtonCHold)
     {
         buttons |= E_BTN_NUNCHUK_C;
@@ -216,39 +216,39 @@ unsigned int EWiiController::GetButtons(const KPADStatus& status)
     {
         buttons |= E_BTN_NUNCHUK_Z;
     }
-    if (status.trig & 0x1000)
+    if (status.trig & KPAD_BUTTON_MINUS)
     {
         buttons |= E_BTN_B;
     }
-    if (status.trig & 0x10)
+    if (status.trig & KPAD_BUTTON_PLUS)
     {
-        buttons |= E_BTN_UNKNOWN11;
+        buttons |= E_BTN_START;
     }
-    if (status.trig & 0x200)
+    if (status.trig & KPAD_BUTTON_1)
     {
         buttons |= E_BTN_Z;
     }
-    if (status.trig & 0x800)
+    if (status.trig & KPAD_BUTTON_A)
     {
         buttons |= E_BTN_X;
     }
-    if (status.trig & 0x100)
+    if (status.trig & KPAD_BUTTON_2)
     {
-        buttons |= E_BTN_UNKNOWN8;
+        buttons |= E_BTN_SELECT;
     }
-    if (status.hold & 1)
+    if (status.hold & KPAD_BUTTON_LEFT)
     {
         buttons |= E_BTN_DPAD_LEFT;
     }
-    if (status.hold & 2)
+    if (status.hold & KPAD_BUTTON_RIGHT)
     {
         buttons |= E_BTN_DPAD_RIGHT;
     }
-    if (status.hold & 4)
+    if (status.hold & KPAD_BUTTON_DOWN)
     {
         buttons |= E_BTN_DPAD_DOWN;
     }
-    if (status.hold & 8)
+    if (status.hold & KPAD_BUTTON_UP)
     {
         buttons |= E_BTN_DPAD_UP;
     }

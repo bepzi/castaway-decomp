@@ -4,6 +4,8 @@
 #include "common/engine/ngc/e_ngcclock.h"
 #include "common/base/ngc/dvd_fileinfo.h"
 
+static const int kTriggerThreshold = 10;
+
 class ENgcController : public EController
 {
 public:
@@ -143,10 +145,10 @@ unsigned int ENgcController::GetButtons(const PADStatus& s)
     if (s.button & PAD_BUTTON_X)
         buttons |= E_BTN_A;
     if (s.button & PAD_BUTTON_START)
-        buttons |= E_BTN_UNKNOWN11;
-    if ((s.button & PAD_TRIGGER_L) || s.triggerLeft > 10)
+        buttons |= E_BTN_START;
+    if ((s.button & PAD_TRIGGER_L) || s.triggerLeft > kTriggerThreshold)
         buttons |= E_BTN_L;
-    if ((s.button & PAD_TRIGGER_R) || s.triggerRight > 10)
+    if ((s.button & PAD_TRIGGER_R) || s.triggerRight > kTriggerThreshold)
         buttons |= E_BTN_R;
     if (s.button & PAD_TRIGGER_Z)
         buttons |= E_BTN_Z;
