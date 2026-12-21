@@ -63,6 +63,21 @@ class SimModelTSC6;
 class cXObject;
 class cXPerson;
 
+enum HeadMarkerState
+{
+    kHeadMarkerPlumbBob = 0,
+    kHeadMarkerSkill,
+    kHeadMarkerRepair,
+    kHeadMarkerPlumbBobOutToSkill,
+    kHeadMarkerPlumbBobOutToRepair,
+    kHeadMarkerSkillOut,
+    kHeadMarkerRepairOut,
+    kHeadMarkerPlumbBobIn,
+    kHeadMarkerSkillIn,
+    kHeadMarkerRepairIn,
+    kHeadMarkerIcon
+};
+
 class ESimShadow : public EIStaticModel
 {
 public:

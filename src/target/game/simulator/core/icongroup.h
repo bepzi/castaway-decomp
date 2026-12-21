@@ -51,7 +51,9 @@ public:
         kConversationMoneyLost = 71
     };
 
-    static const int kNumProgressBarIcons = 20;
+    // The progress icons are the skill meter's steps followed by the repair meter's.
+    static const int kNumProgressBarSteps = 10;
+    static const int kNumProgressBarIcons = 2 * kNumProgressBarSteps;
 
 public:
     IconGroup(int group);

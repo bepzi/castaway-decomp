@@ -128,7 +128,7 @@ ESim::ESim(cXPerson* person)
     m_ring_S0 = 0;
     m_ring_S1 = 1;
     m_skillmeterValue = 0.0f;
-    m_plumbBobState = 0;
+    m_plumbBobState = kHeadMarkerPlumbBob;
     m_shouldFrontPlaneFade = 0;
     m_shouldInterestFade = 0;
     m_iQueueCount = 0;
@@ -459,18 +459,18 @@ void ESim::DrawPlumbBob(ERC*)
     float scaleFactor;
     switch (m_plumbBobState)
     {
-        case 3:
+        case kHeadMarkerPlumbBobOutToSkill:
             if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME)
             {
                 scaleFactor = m_plumbBobTransitionTime / PLUMBOB_TRANSITION_TIME;
             }
             else
             {
-                m_plumbBobState = 8;
+                m_plumbBobState = kHeadMarkerSkillIn;
                 m_plumbBobTransitionTime = 0.0f;
             }
             break;
-        case 7:
+        case kHeadMarkerPlumbBobIn:
             if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * 0.7f)
             {
                 scaleFactor = m_plumbBobTransitionTime / (PLUMBOB_TRANSITION_TIME * 0.7f);
@@ -481,7 +481,7 @@ void ESim::DrawPlumbBob(ERC*)
             }
             else
             {
-                m_plumbBobState = 0;
+                m_plumbBobState = kHeadMarkerPlumbBob;
             }
             break;
     }
@@ -496,7 +496,7 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
     float scaleFactor = 1.0f;
     switch (m_plumbBobState)
     {
-        case 5:
+        case kHeadMarkerSkillOut:
             if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME)
             {
                 scaleFactor -= m_plumbBobTransitionTime / PLUMBOB_TRANSITION_TIME;
@@ -504,11 +504,11 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
             else
             {
                 scaleFactor = 0.0f;
-                m_plumbBobState = 7;
+                m_plumbBobState = kHeadMarkerPlumbBobIn;
                 m_plumbBobTransitionTime = scaleFactor;
             }
             break;
-        case 8:
+        case kHeadMarkerSkillIn:
             if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * 0.7f)
             {
                 scaleFactor = (PLUMBOB_POP_MAXSIZE * m_plumbBobTransitionTime) / (PLUMBOB_TRANSITION_TIME * 0.7f);
@@ -521,11 +521,12 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             else
             {
-                m_plumbBobState = 1;
+                m_plumbBobState = kHeadMarkerSkill;
             }
             break;
     }
-    if (m_plumbBobState == 1 || m_plumbBobState == 5 || m_plumbBobState == 8)
+    if (m_plumbBobState == kHeadMarkerSkill || m_plumbBobState == kHeadMarkerSkillOut ||
+        m_plumbBobState == kHeadMarkerSkillIn)
     {
         vInnerColor = SkillMeterParams::vSkillMeterColor;
     }
@@ -553,31 +554,33 @@ void ESim::SetPlumbBobState(unsigned int plumbBobState)
     GetPlumbBob();
     switch (plumbBobState)
     {
-        case 0:
-            if (m_plumbBobState == 1)
+        case kHeadMarkerPlumbBob:
+            if (m_plumbBobState == kHeadMarkerSkill)
             {
-                m_plumbBobState = 5;
+                m_plumbBobState = kHeadMarkerSkillOut;
                 m_plumbBobTransitionTime = 0.0f;
             }
-            else if (m_plumbBobState != 0 && m_plumbBobState != 5 && m_plumbBobState != 7)
+            else if (m_plumbBobState != kHeadMarkerPlumbBob && m_plumbBobState != kHeadMarkerSkillOut &&
+                     m_plumbBobState != kHeadMarkerPlumbBobIn)
             {
-                m_plumbBobState = 7;
-                m_plumbBobTransitionTime = 0.0f;
-            }
-            break;
-        case 1:
-            if (m_plumbBobState == 0)
-            {
-                m_plumbBobState = 3;
-                m_plumbBobTransitionTime = 0.0f;
-            }
-            else if (m_plumbBobState != 1 && m_plumbBobState != 3 && m_plumbBobState != 8)
-            {
-                m_plumbBobState = 8;
+                m_plumbBobState = kHeadMarkerPlumbBobIn;
                 m_plumbBobTransitionTime = 0.0f;
             }
             break;
-        case 10:
+        case kHeadMarkerSkill:
+            if (m_plumbBobState == kHeadMarkerPlumbBob)
+            {
+                m_plumbBobState = kHeadMarkerPlumbBobOutToSkill;
+                m_plumbBobTransitionTime = 0.0f;
+            }
+            else if (m_plumbBobState != kHeadMarkerSkill && m_plumbBobState != kHeadMarkerPlumbBobOutToSkill &&
+                     m_plumbBobState != kHeadMarkerSkillIn)
+            {
+                m_plumbBobState = kHeadMarkerSkillIn;
+                m_plumbBobTransitionTime = 0.0f;
+            }
+            break;
+        case kHeadMarkerIcon:
             m_plumbBobState = plumbBobState;
             break;
     }
@@ -720,14 +723,14 @@ void ESim::SkillMeterOrderTableCallback(ELevelDrawData& renderParam, EOrderTable
     ESim* pThis = (ESim*)pData->pInstance;
     switch (pThis->m_plumbBobState)
     {
-        case 0:
-        case 3:
-        case 7:
+        case kHeadMarkerPlumbBob:
+        case kHeadMarkerPlumbBobOutToSkill:
+        case kHeadMarkerPlumbBobIn:
             pThis->DrawPlumbBob(renderParam.prc);
             break;
-        case 1:
-        case 5:
-        case 8:
+        case kHeadMarkerSkill:
+        case kHeadMarkerSkillOut:
+        case kHeadMarkerSkillIn:
             pThis->DrawSkillMeter(renderParam.prc);
             break;
     }
@@ -1178,7 +1181,8 @@ int ESim::GetPlayerIndex()
 
 void ESim::UpdatePlumbBob()
 {
-    if (m_plumbBobState == 3 || m_plumbBobState == 5 || m_plumbBobState - 7 <= 1)
+    if (m_plumbBobState == kHeadMarkerPlumbBobOutToSkill || m_plumbBobState == kHeadMarkerSkillOut ||
+        m_plumbBobState == kHeadMarkerPlumbBobIn || m_plumbBobState == kHeadMarkerSkillIn)
     {
         m_plumbBobTransitionTime += _dt;
     }

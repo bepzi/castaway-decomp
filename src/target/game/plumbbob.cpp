@@ -281,9 +281,9 @@ void PlumbBob::Draw(ERC* prc)
             unsigned int plumbbobState = sim->GetPlumbBobState();
             switch (plumbbobState)
             {
-                case 1:
-                case 5:
-                case 8:
+                case kHeadMarkerSkill:
+                case kHeadMarkerSkillOut:
+                case kHeadMarkerSkillIn:
                     return;
                 default:
                     switch (plumbbobPerson->GetSimType())

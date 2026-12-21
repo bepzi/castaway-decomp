@@ -167,7 +167,7 @@ protected:
     int m_status;
     int m_filterStackTop;
     EButtonFilter m_filterStack[kMaxFilters];
-    unsigned char m_bAxesSwapped[2];
+    bool m_bAxesSwapped[2];
     int m_axisDirection[2][2];
     EBtnToCmdAssoc* m_pButtonToCommand;
     int m_numCommands;
