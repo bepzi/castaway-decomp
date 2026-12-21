@@ -523,6 +523,19 @@ struct Find5WorstMotivesParam
     unsigned short typeOfSearch;
 };
 
+enum FindGoodLocationCondition
+{
+    kFindGoodLocationNormal = 0,           // nearest free spot, in the start room first
+    kFindGoodLocationOutOfWorld = 1,       // pick it up out of the lot
+    kFindGoodLocationSmokeCloud = 2,       // on the relative object's tile
+    kFindGoodLocationRelObjFacing = 3,     // search along the way the relative object faces
+    kFindGoodLocationRelObjSideways = 4,   // search 90 degrees from that
+    kFindGoodLocationOverlapRelObj = 5,    // match the relative object's footprint
+    kFindGoodLocationRandomTile = 6,       // up to 10 random tiles
+    kFindGoodLocationDirectionInTemp1 = 7, // search along the direction in temp 1
+    kFindGoodLocationBestRotation = 8      // multi-tile: try all 4 rotations, keep the nearest
+};
+
 class FindGoodLocationParam
 {
 public:

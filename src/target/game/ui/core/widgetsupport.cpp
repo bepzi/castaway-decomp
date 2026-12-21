@@ -10298,10 +10298,12 @@ void WidgetScreenFormat::LaunchWidgetScreenLayout(const char** ppLayout)
         MainHeap()->Free(m_pOutputBlock);
         m_pOutputBlock = NULL;
     }
+
     IterateScreenLayout(ppLayout, IterationType_Size);
     m_pOutputBlock = (char*)MainHeap()->MallocWrapper(m_sizeAccumulator + 1, 0);
     m_pOutput = m_pOutputBlock;
     IterateScreenLayout(ppLayout, IterationType_Output);
+
     _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 3, "LoadWidget", m_pOutputBlock, "0");
     MainHeap()->Free(m_pOutputBlock);
     m_pOutputBlock = NULL;
@@ -10313,12 +10315,14 @@ bool WidgetScreenFormat::IterateScreenLayout(const char** ppLayout, WidgetScreen
     {
         return false;
     }
+
     m_ppTags = ppLayout;
     m_validationReturn = ValidationReturnType_None;
     if (iterationType == IterationType_Size)
     {
         m_sizeAccumulator = 0;
     }
+
     IterateTags(iterationType);
     if (m_validationReturn != ValidationReturnType_Success)
     {
@@ -10337,6 +10341,7 @@ void WidgetScreenFormat::IterateTags(WidgetScreenFormat::IterationType iteration
         m_validationReturn = ValidationReturnType_Failure;
         return;
     }
+
     if (iterationType == IterationType_Size)
     {
         m_sizeAccumulator += strlen(pTag);
@@ -10346,20 +10351,24 @@ void WidgetScreenFormat::IterateTags(WidgetScreenFormat::IterationType iteration
         strcpy(m_pOutput, pTag);
         m_pOutput += strlen(pTag);
     }
+
     m_ppTags++;
     if (strncmp(*m_ppTags, "</", 2) == 0)
     {
         m_validationReturn = ValidationReturnType_Failure;
         return;
     }
+
     strcpy(endTag, "</");
     strcat(endTag, pTag + 1);
+
     for (;;)
     {
         if (m_validationReturn == ValidationReturnType_Failure)
         {
             return;
         }
+
         m_lastStartTag = pTag;
         pTag = GetNextTag(iterationType);
         if (strcmp(endTag, pTag) == 0)
@@ -10377,11 +10386,13 @@ void WidgetScreenFormat::IterateTags(WidgetScreenFormat::IterationType iteration
             {
                 IsDataValid(pStartTag);
             }
+
             if (strcmp(endTag, "</scr>") == 0)
             {
                 m_validationReturn = ValidationReturnType_Success;
                 return;
             }
+
             m_ppTags++;
             if (strncmp(*m_ppTags, "<", 1) != 0)
             {
@@ -10389,6 +10400,7 @@ void WidgetScreenFormat::IterateTags(WidgetScreenFormat::IterationType iteration
             }
             return;
         }
+
         IterateTags(iterationType);
     }
 }
@@ -10408,9 +10420,11 @@ const char* WidgetScreenFormat::GetNextTag(WidgetScreenFormat::IterationType ite
             strcpy(m_pOutput, m_data);
             m_pOutput += strlen(m_data);
         }
+
         m_ppTags++;
         skipCount++;
     }
+
     if (skipCount > 1)
     {
         m_validationReturn = ValidationReturnType_Failure;
@@ -10423,6 +10437,7 @@ bool WidgetScreenFormat::IsValidTag(const char* tag) const
     bool rc = false;
     bool done = false;
     int i = 0;
+
     do
     {
         if (strcmp(ValidTagsAndTests[i].tagString, "endmarker") == 0)
@@ -10443,6 +10458,7 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
     bool rc = false;
     bool done = false;
     int i = -1;
+
     do
     {
         i++;
@@ -10455,6 +10471,7 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             rc = true;
         }
     } while (!rc && !done);
+
     WidgetLayoutValidationType test = ValidTagsAndTests[i].testType;
     rc = true;
     switch (test)
@@ -10465,7 +10482,9 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < -1000 && iValue > 1000)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_Z:
@@ -10473,7 +10492,9 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < 0.0f && iValue > 100000.0f)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_H:
@@ -10481,7 +10502,9 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < 4 && iValue > SCREEN_HEIGHT)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_W:
@@ -10489,21 +10512,27 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < 4 && iValue > SCREEN_WIDTH)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_Bool:
         {
             int iValue = AtoI(m_data);
             if (iValue != 0 && iValue != 1)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_StringVar:
         {
             if (strncmp(m_data, "uidb:", 5) != 0 && strncmp(m_data, "qd:", 3) != 0 &&
                 strncmp(m_data, "getloc:", 7) != 0)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_ButtonName:
@@ -10515,7 +10544,9 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
                 strcmp(m_data, "PAGE_RIGHT") != 0 && strcmp(m_data, "DPAD_UP") != 0 &&
                 strcmp(m_data, "DPAD_DOWN") != 0 && strcmp(m_data, "DPAD_LEFT") != 0 &&
                 strcmp(m_data, "DPAD_RIGHT") != 0)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_ShaderType:
@@ -10529,13 +10560,17 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
         case WidgetLayoutValidationType_Color:
         {
             if (strncmp(m_data, "0x", 2) != 0 || strlen(m_data) != 10)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_Alpha:
         {
             if (strncmp(m_data, "0x", 2) != 0 || strlen(m_data) != 4)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_Font:
@@ -10543,7 +10578,9 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < 6 && iValue > 30)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_Trans:
@@ -10551,20 +10588,26 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             int iValue = AtoI(m_data);
             // RETAIL BUG: && where || was meant, so no value is out of range; the result is not read
             if (iValue < 0 && iValue > 10)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_TextAlign:
         {
             if (strcmp(m_data, "left") != 0 && strcmp(m_data, "center") != 0 && strcmp(m_data, "right") != 0)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_TextStyle:
         {
             if (strcmp(m_data, "title") != 0 && strcmp(m_data, "normal") != 0 && strcmp(m_data, "highlight") != 0 &&
                 strcmp(m_data, "custom") != 0)
+            {
                 rc = false;
+            }
             break;
         }
         case WidgetLayoutValidationType_None:
@@ -10580,5 +10623,6 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             rc = false;
             break;
     }
+
     return rc;
 }
