@@ -1,0 +1,50 @@
+#include "target/game/timer.h"
+#include "common/engine/utility/e_clock.h"
+
+static float fFrameTime;
+static float fCurrentTime;
+static float fPrevTime;
+static unsigned int uFrameTime;
+static unsigned int uCurrentTime;
+static unsigned int uPrevTime;
+static float fDelta;
+static EClock* gpClock;
+
+int Timer_Init(EClock* pClock)
+{
+    gpClock = pClock;
+    _pClockMan->Start(pClock);
+    fCurrentTime = _pClockMan->GetSec(gpClock);
+    uCurrentTime = (int)(1000.0f * fCurrentTime);
+    return 1;
+}
+
+void Timer_StartFrame()
+{
+    if (fDelta == 0.0f)
+    {
+        fPrevTime = fCurrentTime;
+        uPrevTime = uCurrentTime;
+        fCurrentTime = _pClockMan->GetSec(gpClock);
+        uCurrentTime = (int)(1000.0f * fCurrentTime);
+        fFrameTime = fCurrentTime - fPrevTime;
+        uFrameTime = uCurrentTime - uPrevTime;
+        if (fFrameTime > 0.5f || fFrameTime < 0.0f)
+        {
+            fPrevTime = fCurrentTime = _pClockMan->GetSec(gpClock);
+            uPrevTime = uCurrentTime = 1000.0f * fCurrentTime;
+            fFrameTime = fCurrentTime - fPrevTime;
+            uFrameTime = uCurrentTime - uPrevTime;
+        }
+    }
+    else
+    {
+        uPrevTime = uCurrentTime;
+        fFrameTime = fDelta;
+        fCurrentTime += fDelta;
+        uCurrentTime = (int)(60.0f * fCurrentTime);
+        uFrameTime = uCurrentTime - uPrevTime;
+    }
+}
+
+unsigned int Timer_GetTicks() { return uFrameTime; }

@@ -1,0 +1,6 @@
+#include "target/game/simulator/objectdata/behaviorconstants.cpp"
+#include "target/game/simulator/objectdata/behaviortree.cpp"
+#include "target/game/simulator/objectdata/objectdataid.cpp"
+#include "target/game/simulator/objectdata/objectdataobjdefinition.cpp"
+#include "target/game/simulator/objectdata/smartdatafactory.cpp"
+#include "target/game/simulator/objectdata/treetablequickdata.cpp"

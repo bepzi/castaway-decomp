@@ -1,0 +1,27 @@
+#include "common/base/core/e_thread.h"
+#include "common/base/core/e_vec3.h"
+#include "common/base/core/e_globalmanager.h"
+#include "common/engine/core/e_app.h"
+#include "common/engine/ngc/e_ngcengine.h"
+
+EThread _idleThread;
+static void (*_pExitFunc)();
+
+extern "C" int main(int argc, char** argv)
+{
+    ENgcEngine::InitMemoryManager();
+    ENgcEngine::InitConsole();
+    EGlobalManager::Startup();
+    _pApp->SetArgs(argc, argv);
+    _idleThread.AttachToCallingThread();
+    _idleThread.SetName("Idle");
+    StartApplicationThread(_pApp);
+    _idleThread.SetPriority(30);
+    _pEngine->Idle();
+    EGlobalManager::Shutdown();
+    if (_pExitFunc)
+    {
+        _pExitFunc();
+    }
+    return 0;
+}

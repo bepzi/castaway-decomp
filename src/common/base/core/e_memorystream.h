@@ -1,0 +1,71 @@
+#ifndef COMMON_BASE_CORE_E_MEMORYSTREAM_H
+#define COMMON_BASE_CORE_E_MEMORYSTREAM_H
+
+#include "common/base/core/e_storage.h"
+#include "common/base/core/e_array.h"
+
+class TArrayDefaultAllocator;
+
+class EMemoryReadStream : public EStream
+{
+public:
+    EMemoryReadStream(unsigned char* pData) : m_pData(pData), m_pos(0) {}
+    virtual int GetPos() const { return m_pos; }
+    virtual int Read(void* pDest, int size);
+    virtual int Write(const void*, int) { return 0; }
+
+protected:
+    unsigned char* m_pData;
+    unsigned int m_pos;
+};
+
+class EMemoryBufferWriteStream : public EStream
+{
+public:
+    virtual int GetPos() const { return m_pos; }
+    virtual int Read(void*, int) { return 0; }
+    virtual int Write(const void* pSrc, int size);
+
+protected:
+    unsigned char* m_pData;
+    unsigned int m_pos;
+};
+
+class EMemoryWriteStream : public EStream
+{
+public:
+    EMemoryWriteStream() { m_pos = 0; }
+    unsigned char& operator[](unsigned int i)
+    {
+        unsigned char* p = m_blocks[(int)i / 0x1000];
+        return p[i & 0xFFF];
+    }
+    void WriteRange(EStream& s, int offset, int size) const
+    {
+        while (size)
+        {
+            const unsigned char* p = m_blocks[offset / 0x1000] + (offset & 0xFFF);
+            int chunk = 0x1000 - (offset & 0xFFF);
+            if (size < chunk)
+            {
+                chunk = size;
+            }
+            s.Write(p, chunk);
+            offset += chunk;
+            size -= chunk;
+        }
+    }
+    virtual ~EMemoryWriteStream();
+    virtual int GetPos() const { return m_pos; }
+    virtual int Read(void*, int) { return 0; }
+    virtual int Write(const void* pSrc, int size);
+
+protected:
+    unsigned int m_pos;
+    TArray<unsigned char*, TArrayDefaultAllocator> m_blocks;
+
+private:
+    friend class EStream;
+};
+
+#endif

@@ -1,0 +1,5 @@
+#include "common/engine/core/background.cpp"
+#include "common/engine/core/e_app.cpp"
+#include "common/engine/core/e_engine.cpp"
+#include "common/engine/core/e_main.cpp"
+#include "common/engine/core/e_scene.cpp"

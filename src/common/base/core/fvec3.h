@@ -1,0 +1,4 @@
+#ifndef COMMON_BASE_CORE_FVEC3_H
+#define COMMON_BASE_CORE_FVEC3_H
+
+#endif

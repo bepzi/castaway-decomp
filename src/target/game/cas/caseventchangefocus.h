@@ -1,0 +1,141 @@
+#ifndef TARGET_GAME_CAS_CASEVENTCHANGEFOCUS_H
+#define TARGET_GAME_CAS_CASEVENTCHANGEFOCUS_H
+
+#include "target/game/cas/casevent.h"
+
+enum eCASUIFocus
+{
+    CAS_UI_FOCUS_NONE = 0,
+    CAS_UI_FOCUS_MAIN_BODY = 2,
+    CAS_UI_FOCUS_MAIN_FASHION = 3,
+    CAS_UI_FOCUS_MAIN_ASPIRATION = 4,
+    CAS_UI_FOCUS_MAIN_PERSONALITY = 5,
+    CAS_UI_FOCUS_MAIN_NAME = 6,
+    CAS_UI_FOCUS_MAIN_DONE = 7,
+    CAS_UI_FOCUS_BODY_SKINTONE = 8,
+    CAS_UI_FOCUS_BODY_BODYTYPE = 9,
+    CAS_UI_FOCUS_BODY_MORPHBODY = 10,
+    CAS_UI_FOCUS_BODY_MORPHHEAD = 11,
+    CAS_UI_FOCUS_BODY_HAIR = 12,
+    CAS_UI_FOCUS_BODY_DONE = 13,
+    CAS_UI_FOCUS_MORPHBODY_TORSO = 14,
+    CAS_UI_FOCUS_MORPHBODY_ARMS = 15,
+    CAS_UI_FOCUS_MORPHBODY_LEGS = 16,
+    CAS_UI_FOCUS_MORPHBODY_DONE = 17,
+    CAS_UI_FOCUS_MORPHHEAD_HEAD = 18,
+    CAS_UI_FOCUS_MORPHHEAD_EYES = 19,
+    CAS_UI_FOCUS_MORPHHEAD_MOUTH = 20,
+    CAS_UI_FOCUS_MORPHHEAD_NOSE = 21,
+    CAS_UI_FOCUS_MORPHHEAD_JAW = 22,
+    CAS_UI_FOCUS_MORPHHEAD_DONE = 23,
+    CAS_UI_FOCUS_FASHION_HEAD = 24,
+    CAS_UI_FOCUS_FASHION_TOPS = 25,
+    CAS_UI_FOCUS_FASHION_BOTTOMS_SHOES = 26,
+    CAS_UI_FOCUS_FASHION_ACCESSORIES = 27,
+    CAS_UI_FOCUS_FASHION_DONE = 28,
+    CAS_UI_FOCUS_FASHION_HEAD_HAIR = 29,
+    CAS_UI_FOCUS_FASHION_HEAD_HATS = 30,
+    CAS_UI_FOCUS_FASHION_HEAD_GLASSES = 31,
+    CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE = 32,
+    CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO = 33,
+    CAS_UI_FOCUS_FASHION_HEAD_DONE = 34,
+    CAS_UI_FOCUS_FASHION_TOP_UNDERSHIRTS = 35,
+    CAS_UI_FOCUS_FASHION_TOP_DONE = 36,
+    CAS_UI_FOCUS_FASHION_BOTTOM_PANTS_SKIRTS = 37,
+    CAS_UI_FOCUS_FASHION_BOTTOM_SHOES = 38,
+    CAS_UI_FOCUS_FASHION_BOTTOM_DONE = 39,
+    CAS_UI_FOCUS_FASHION_ACCESSORIES_ARM = 40,
+    CAS_UI_FOCUS_FASHION_ACCESSORIES_WAIST = 41,
+    CAS_UI_FOCUS_FASHION_ACCESSORIES_JEWELRY = 42,
+    CAS_UI_FOCUS_FASHION_ACCESSORIES_DONE = 43,
+    CAS_UI_FOCUS_CFC_TORSO = 44,
+    CAS_UI_FOCUS_CFC_SLEEVES = 45,
+    CAS_UI_FOCUS_UNKNOWN51 = 51
+};
+
+class CasEventChangeFocus : public CasEvent
+{
+public:
+    enum FocusArea
+    {
+        SIM_UPPERBODY = 0,
+        SIM_UPPERBODY_DECAL = 1,
+        SIM_LOWERBODY = 2,
+        SIM_SHOES = 3,
+        SIM_BRACELET = 4,
+        SIM_RING = 5,
+        SIM_BODYRING = 6,
+        SIM_BELT = 7,
+        SIM_HAIR = 8,
+        SIM_FACE = 9,
+        SIM_EYES = 10,
+        SIM_EARS = 11,
+        SIM_NOSE = 12,
+        SIM_MOUTH = 13,
+        SIM_FACIAL_HAIR = 14,
+        SIM_HAT = 15,
+        SIM_GLASSES = 16,
+        SIM_EARRINGS = 17,
+        SIM_LIPRING = 18,
+        SIM_TATTOO = 19,
+        SIM_GENDER = 20,
+        SIM_BODYTYPE = 21,
+        SIM_SKINCOLOR = 22,
+        SIM_TATTOO_LEFT_THIGH = 23,
+        SIM_TATTOO_RIGHT_THIGH = 24,
+        SIM_TATTOO_LEFT_CALF = 25,
+        SIM_TATTOO_RIGHT_CALF = 26,
+        SIM_TATTOO_LEFT_UPPER_ARM = 27,
+        SIM_TATTOO_RIGHT_UPPER_ARM = 28,
+        SIM_TATTOO_LEFT_LOWER_ARM = 29,
+        SIM_TATTOO_RIGHT_LOWER_ARM = 30,
+        SIM_TATTOO_CHEST_UPPER = 31,
+        SIM_TATTOO_CHEST_LOWER = 32,
+        SIM_TATTOO_BACK_UPPER = 33,
+        SIM_TATTOO_BACK_LOWER = 34,
+        SIM_HEADMORPH_FRONT = 35,
+        SIM_HEADMORPH_SIDE = 36,
+        SIM_EARRING_LEFT = 37,
+        SIM_EARRING_RIGHT = 38,
+        SIM_EYEBROWRING_LEFT = 39,
+        SIM_EYEBROWRING_RIGHT = 40,
+        SIM_NOSERING = 41,
+        SIM_NIPPLERING_LEFT = 42,
+        SIM_NIPPLERING_RIGHT = 43,
+        SIM_NAVELRING = 44,
+        SIM_NECKLACE = 45,
+        SIM_WRIST_LEFT = 46,
+        SIM_WRIST_RIGHT = 47,
+        CGE_GENERAL = 48,
+        CAR_ADDSIM = 49,
+        CAR_EDITSIM = 50,
+        CAR_DELETESIM = 51,
+        CAR_DONE = 52,
+        PET_BODY = 53,
+        PET_HEAD = 54
+    };
+
+public:
+    virtual ~CasEventChangeFocus() {}
+    virtual void Log() const {}
+    CasEventChangeFocus(CasEventChangeFocus::FocusArea newFocus, int curUIFocus, int prevUIFocus, int curPartUIFocus)
+    {
+        SetCategory(CATEGORY_CHANGE_FOCUS);
+        m_newFocus = newFocus;
+        m_curUIFocus = curUIFocus;
+        m_prevUIFocus = prevUIFocus;
+        m_curPartUIFocus = curPartUIFocus;
+    }
+
+    CasEventChangeFocus::FocusArea GetNewFocus() const { return m_newFocus; }
+
+    int GetCurUIFocus() const { return m_curUIFocus; }
+
+private:
+    CasEventChangeFocus::FocusArea m_newFocus;
+    int m_curUIFocus;
+    int m_prevUIFocus;
+    int m_curPartUIFocus;
+};
+
+#endif

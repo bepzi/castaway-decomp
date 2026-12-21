@@ -1,0 +1,211 @@
+#include "common/base/core/e_dataheader.h"
+#include "common/base/core/e_debug.h"
+#include "common/base/core/e_endian.h"
+#include "common/engine/graphics/e_texturedef.h"
+#include "common/base/core/e_file.h"
+#include "common/engine/resource/e_rflash.h"
+#include <string.h>
+#include "common/engine/manager/e_flashman.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "common/engine/manager/e_textureman.h"
+#include "target/game/aptauxgeoinfo.h"
+#include "common/engine/utility/locatbig.h"
+
+class FlashTexture
+{
+public:
+    FlashTexture()
+    {
+        m_texture = NULL;
+        m_width = 0;
+        m_height = 0;
+    }
+    ~FlashTexture()
+    {
+        if (m_texture)
+        {
+            m_texture->DelRef();
+        }
+        m_width = 0;
+        m_height = 0;
+    }
+
+    ERTexture* m_texture;
+    int m_width;
+    int m_height;
+};
+
+#include "common/base/core/e_typeinfo.h"
+#include "common/base/stdio/ea_printf.h"
+#include "common/base/e_standard_macros.h"
+
+E_IMPLEMENT_TYPE(ERFlash, 0);
+
+ERFlash::ERFlash() { m_bigFileData = NULL; }
+
+inline void ERFlash::operator delete(void* p) { _flashman.Free(p); }
+ERFlash::~ERFlash() { Deallocate(); }
+
+void ERFlash::Deallocate()
+{
+    if (m_bigFileData)
+    {
+        SAFE_DELETE(m_bigFileData);
+    }
+}
+
+void ERFlash::Load(EFile* pFile, unsigned int)
+{
+    if (m_bigFileData)
+    {
+        SAFE_DELETE(m_bigFileData);
+    }
+    EDataHeader resourceHeader;
+    if (!resourceHeader.Read(*pFile, 'FLSH', 3, 3))
+    {
+        return;
+    }
+    E_ASSERT(resourceHeader.GetName());
+    SetResSize(resourceHeader.m_nSize);
+    m_bigFileData = new FlashBigFile;
+    m_bigFileData->LoadFiles(pFile);
+}
+
+FlashBigFile* ERFlash::GetFlashBigData()
+{
+    m_pManager->Detach(this);
+    FlashBigFile* temp = m_bigFileData;
+    m_bigFileData = NULL;
+    return temp;
+}
+
+FlashBigFile::FlashBigFile()
+{
+    m_header = NULL;
+    m_files = NULL;
+}
+
+FlashBigFile::~FlashBigFile()
+{
+    int numFiles = BIG_count(m_header);
+    for (int curFile = 0; curFile < numFiles; curFile++)
+    {
+        if (IsTexture(curFile))
+        {
+            FlashTexture* tex = (FlashTexture*)m_files[curFile];
+            delete tex;
+        }
+        else
+        {
+            _flashman.Free(m_files[curFile]);
+        }
+        m_files[curFile] = NULL;
+    }
+    _flashman.Free(m_files);
+    m_files = NULL;
+    _flashman.Free(m_header);
+    m_header = NULL;
+}
+
+bool FlashBigFile::IsTexture(int index)
+{
+    const char* name = BIG_locateentry(m_header, NULL, &index, NULL, NULL);
+    int len = strlen(name);
+    if (len < 4)
+    {
+        return false;
+    }
+    return stricmp(&name[len - 4], ".tgq") == 0;
+}
+
+void FlashBigFile::LoadFiles(EFile* file)
+{
+    char header[24];
+    int fileoffset = file->Tell();
+    file->Read(header, sizeof(header));
+    int headersize = BIG_sizeofheader(header);
+    m_header = (unsigned char*)_flashman.Alloc(headersize, 8);
+    memcpy(m_header, header, sizeof(header));
+    file->Read(m_header + sizeof(header), headersize - sizeof(header));
+    int offset;
+    int size;
+    int numFiles = BIG_count(m_header);
+    m_files = (unsigned char**)_flashman.Alloc(numFiles * sizeof(*m_files), 8);
+    for (int curFile = 0; curFile < numFiles; curFile++)
+    {
+        if (BIG_locateentry(m_header, NULL, &curFile, &offset, &size) && size != -1)
+        {
+            m_files[curFile] = (unsigned char*)_flashman.Alloc(size, 8);
+            file->Seek(fileoffset + offset, EFile::ST_SET);
+            file->Read(m_files[curFile], size);
+            if (IsTexture(curFile))
+            {
+                m_files[curFile] = (unsigned char*)CreateTexture(curFile);
+            }
+        }
+        else
+        {
+            m_files[curFile] = NULL;
+        }
+    }
+}
+
+void* FlashBigFile::GetDataSection(const char* name)
+{
+    int offset;
+    int size;
+    int index;
+    BIG_locateentry(m_header, name, &index, &offset, &size);
+    return m_files[index];
+}
+
+AptAuxGeoInfo* FlashBigFile::GetGeometry(const char* name)
+{
+    AptAuxGeoInfo* pInfo = (AptAuxGeoInfo*)GetDataSection(name);
+    if (strcmp(pInfo->szMagic, "Apt PCGL geometry file\x1a") == 0)
+    {
+        return pInfo;
+    }
+    return NULL;
+}
+
+ERTexture* FlashBigFile::GetTexture(const char* name, int& width, int& height)
+{
+    FlashTexture* flashTex = (FlashTexture*)GetDataSection(name);
+    flashTex->m_texture->AddRef();
+    width = flashTex->m_width;
+    height = flashTex->m_height;
+    return flashTex->m_texture;
+}
+
+FlashTexture* FlashBigFile::CreateTexture(int index)
+{
+    unsigned char* texData = m_files[index];
+    unsigned char* pData = texData + sizeof(unsigned int) + sizeof(ETextureDef);
+    unsigned int* signature = (unsigned int*)texData;
+    *signature = EA_FROM_LE32(*signature);
+    ETextureDef* td = (ETextureDef*)(texData + 4);
+    td->paletteSize = EA_FROM_LE16(td->paletteSize);
+    td->xsize = EA_FROM_LE16(td->xsize);
+    td->ysize = EA_FROM_LE16(td->ysize);
+    td->mipMapLevels = EA_FROM_LE16(td->mipMapLevels);
+    pData += td->xsize * td->ysize;
+    td->flags = EA_FROM_LE32(td->flags);
+    int width = 0;
+    int height = 0;
+    memcpy(&width, pData + 0x400, sizeof(width));
+    memcpy(&height, pData + 0x404, sizeof(height));
+    width = EA_FROM_LE32(width);
+    height = EA_FROM_LE32(height);
+    ERTexture* pTex = ::new (_textureman.Alloc(sizeof(ERTexture), 8)) ERTexture;
+    char texNameBuf2[64];
+    unsigned char* header = m_header;
+    Sprintf(texNameBuf2, "%.32s%.16s", header + 0x18, BIG_locateentry(header, NULL, &index, NULL, NULL));
+    pTex->Load(texData);
+    FlashTexture* pFlashTex = new FlashTexture;
+    pFlashTex->m_texture = pTex;
+    pFlashTex->m_width = width;
+    pFlashTex->m_height = height;
+    _flashman.Free(texData);
+    return pFlashTex;
+}

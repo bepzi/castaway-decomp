@@ -1,0 +1,22 @@
+#ifndef MSL_CPP_CSTRING_H
+#define MSL_CPP_CSTRING_H
+#include <string.h>
+#ifdef __cplusplus
+
+namespace std {
+using ::strcat;
+using ::strchr;
+using ::strcmp;
+using ::strcpy;
+using ::stricmp;
+using ::strlen;
+using ::strncat;
+using ::strncmp;
+using ::strncpy;
+using ::strstr;
+inline char* strchr(char* s, int c) { return ::strchr(s, c); }
+inline char* strstr(char* s1, const char* s2) { return ::strstr(s1, s2); }
+} // namespace std
+
+#endif
+#endif

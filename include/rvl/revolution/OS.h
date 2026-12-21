@@ -1,0 +1,31 @@
+#ifndef RVL_SDK_PUBLIC_OS_H
+#define RVL_SDK_PUBLIC_OS_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <revolution/OS/OS.h>
+#include <revolution/OS/OSAddress.h>
+#include <revolution/OS/OSAlarm.h>
+#include <revolution/OS/OSArena.h>
+#include <revolution/OS/OSCache.h>
+#include <revolution/OS/OSContext.h>
+#include <revolution/OS/OSError.h>
+#include <revolution/OS/OSFastCast.h>
+#include <revolution/GX/GXTypes.h>
+#include <revolution/OS/OSFont.h>
+#include <revolution/OS/OSHardware.h>
+#include <revolution/OS/OSInterrupt.h>
+#include <revolution/OS/OSMessage.h>
+#include <revolution/OS/OSMutex.h>
+#include <revolution/types.h>
+#include <revolution/OS/OSReset.h>
+#include <revolution/OS/OSStateTM.h>
+#include <revolution/OS/OSThread.h>
+#include <revolution/OS/OSTime.h>
+#include <revolution/OS/__ppc_eabi_init.h>
+
+#ifdef __cplusplus
+}
+#endif
+#endif

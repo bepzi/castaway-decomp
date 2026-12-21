@@ -1,0 +1,140 @@
+#ifndef COMMON_ENGINE_EFFECTS_FASTPARTICLEEMITTER_H
+#define COMMON_ENGINE_EFFECTS_FASTPARTICLEEMITTER_H
+
+#include "common/engine/effects/effect.h"
+#include "common/base/core/allocpoolmanager.h"
+#include "common/base/e_standard_heap.h"
+
+class EMat4;
+class ERC;
+class ERTexture;
+class EShader;
+class EVec2;
+class EVec3;
+class EVec4;
+namespace Effects
+{
+    class EffectsVisitor;
+}
+namespace Effects
+{
+    struct FastParticleEmitterInitData;
+}
+
+namespace Effects
+{
+    struct FastParticleParticleInitData;
+}
+namespace Effects
+{
+    struct FastParticleQuad;
+}
+
+struct FastParticleBirthDataNgc;
+class REffectsEmitter;
+
+namespace Effects
+{
+    enum RuntimeFlag
+    {
+        kRuntimeFlagOneShot = 1 << 2,
+        kRuntimeFlagEmitted = 1 << 4,
+        kRuntimeFlagUnknown5 = 1 << 5,
+        kRuntimeFlagEmissionStopped = 1 << 11,
+        kRuntimeFlagEmpty = 1 << 15,
+        kRuntimeFlagTerrainColorValid = 1 << 16
+    };
+
+    struct FastParticleState
+    {
+        EVec3 Pos0;
+        float Angle0;
+        EVec3 Velocity0;
+        float AngleDelta;
+    };
+    struct FastParticlePacket
+    {
+        static const int kNumParticles = 16;
+
+        float timeAlive[kNumParticles];
+        float size0[kNumParticles];
+        float alphaDelta[kNumParticles];
+        FastParticleState state[kNumParticles];
+        unsigned short ABGR1555[kNumParticles];
+    };
+    class FastParticleEmitter : public Effects::Effect
+    {
+    public:
+        static const int s_renderBufferSize = 256;
+
+    public:
+        virtual ~FastParticleEmitter();
+        virtual void Update(float currentDT, EVec3& ambientColor);
+        virtual void Render(ERC* prc);
+        virtual void Stop();
+        virtual bool Accept(Effects::EffectsVisitor& v);
+        void SetAlphaScale(float alphaScale) { m_alphaScale = alphaScale; }
+        static void InitModule();
+        static void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+        static void operator delete(void* p) { MainHeap()->Free(p); }
+        FastParticleEmitter();
+        FastParticleEmitter(const Effects::Effect::ClientParams& params);
+        void FreeParticlePackets();
+        bool SharedInitPart2();
+        bool PreRollParticles();
+        bool AllocateParticlePackets(int n);
+        bool Init(REffectsEmitter& resourceData);
+        float UpdateBurst(int currentCount, float T, int* nbAddedParticles, EVec3& ambientColor);
+        int AddBurst(int nbParticles, float T0, EVec3& ambientColor);
+        void RotateEmitter(float dt);
+        static void InitParticlePool();
+        void ComputeCombinedMatrix();
+        void ComputeDispersionPositionAndVelocity(Effects::FastParticleState* pState, float P, float dP, float);
+        float DieOnLastFrame_Lifetime(Effects::FastParticlePacket* pPacket, unsigned int i);
+        void DoSimulationAndRender(ERC* pRC);
+        void RenderQuad(ERC* pRC,
+                        Effects::FastParticleQuad& quad,
+                        float rotation,
+                        EVec4& rgba,
+                        float size,
+                        EVec4& worldPos,
+                        const Effects::FastParticleParticleInitData& init,
+                        const EMat4& mat);
+
+        int m_runtimeFlags;
+        float m_alphaScale;
+        float m_lastDt;
+        float m_timeToNextBurst;
+        float m_systemLifetimeTimer;
+        int m_particlesCreated;
+        int m_particlesKilled;
+        signed short m_nbPackets;
+        signed short m_maxParticles;
+        float m_emitterScale;
+        float m_emitterScaleSpeed;
+        float m_yaw;
+        float m_pitch;
+        float m_burstPeriod;
+        float m_burstParticleCountScale;
+        float m_currRadius;
+        float m_currRadiusSpeed;
+        Effects::FastParticleEmitterInitData* m_pEmitterInitData;
+        FastParticleBirthDataNgc* m_pParticleBirthData;
+
+        static int s_renderBufferIndex;
+        static EVec4 s_vertArray[s_renderBufferSize];
+        static EVec2 s_texCoordArray[s_renderBufferSize];
+        static unsigned int s_colorArray[s_renderBufferSize];
+
+    private:
+        ERTexture* m_pTexture;
+        unsigned short m_particlesUsedInPackets;
+        unsigned short m_firstUsedParticleInPackets;
+        Effects::FastParticlePacket** m_arrayOfPackets;
+        REffectsEmitter* m_pBinaryResource;
+        float m_nudgeTowardsCamera;
+        EShader* m_pEmitterShader;
+    } __attribute__((aligned(8)));
+} // namespace Effects
+
+#endif

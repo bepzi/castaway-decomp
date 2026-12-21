@@ -1,0 +1,1640 @@
+#include "target/game/simulator/utility/memfile.h"
+
+#include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/utility/memfile.h"
+#include "target/game/simulator/core/resfile.h"
+#include <common/Eastl/1.03.00/include/EASTL/vector.h>
+#include "recon.h"
+#include "reconvector.h"
+#include <string.h>
+#include "common/base/core/allocpoolmanager.h"
+#include "common/base/e_standard_heap.h"
+#include "target/game/simulator/utility/fileutils.h"
+
+
+#include "target/game/simulator/core/iffresfile2.h"
+#include "common/base/e_standard_macros.h"
+
+struct IFFHeader
+{
+    void SetName(const StackString<64>& name);
+    void Swizzle();
+
+    int fType;
+    int fSize;
+    signed short fID;
+    signed short fFlags;
+    char fName[64];
+};
+
+class IFFResNode
+{
+public:
+    void DoStream(ReconBuffer* r, int version);
+    IFFResNode();
+
+    int fFileoffset;
+    int fID;
+    signed short fFlags;
+    signed short fSavedFlags;
+    Memory::HandleNode* fHandle;
+    StackString<64> fName;
+};
+
+class IFFResList : public eastl::vector<IFFResNode, eastl::allocator>
+{
+public:
+    IFFResList(unsigned int type);
+    IFFResList();
+    void DoStream(ReconBuffer* r, int version);
+
+    unsigned int fType;
+    void (*fLastSwizUsed)(void*, int);
+};
+
+class IFFResMap : private eastl::vector<IFFResList, eastl::allocator>
+{
+public:
+    IFFResMap();
+    unsigned char UpdateOffset(int offsetMoving, int delta);
+    IFFResList* GetResList(unsigned int type, bool makeNew);
+    IFFResNode* MakeNewNode(unsigned int type);
+    IFFResNode* GetNode(unsigned int type, int id, void (*swiz)(void*, int));
+    IFFResNode* GetNodeWithLanguage(unsigned int type, int id, char lang, void (*swiz)(void*, int));
+    IFFResNode* GetNode(unsigned int type, const StackString<64>& name, void (*swiz)(void*, int));
+    IFFResNode* GetNode(Memory::HandleNode* h, unsigned int* type, void (*swiz)(void*, int));
+    IFFResNode* GetIndNode(unsigned int type, int index, void (*swiz)(void*, int));
+    int GetFragSize();
+    void RemoveNode(IFFResNode* n);
+    int CountTypes();
+    unsigned int GetIndexedType(int index);
+    int CountNodes(unsigned int type);
+    void FreeAllHandles();
+    void RemoveAllNodes();
+    void RemoveAllNodesOfType(unsigned int type);
+    signed short GetHighestID(unsigned int type, short lowest);
+    void DoStream(ReconBuffer* r, int version);
+    void AddToFragSize(int delta);
+    void SetFragSize(int size);
+
+private:
+    int fFragSize;
+};
+
+static const int kUniqueHeaderSize = 64;
+static const int kIFFHeaderSize = sizeof(IFFHeader);
+static unsigned char sUniqueHeader[kUniqueHeaderSize] = { 73, 70, 70, 32, 70, 73, 76, 69, 32, 42, 46, 42, 58,
+                                                          84, 89, 80, 69, 32, 70, 79, 76, 76, 79, 87, 69, 68,
+                                                          32, 66, 89, 32, 83, 73, 90, 69, 0,  32, 74, 65, 77,
+                                                          73, 69, 32, 68, 79, 79, 82, 78, 66, 79, 83, 32, 38,
+                                                          32, 77, 65, 88, 73, 83, 32, 49, 42, 42, 42, 42 };
+
+enum IFFBlockFlag
+{
+    kIFFFlagFreeBlock = 1 << 2,
+    kIFFFlagLittleEndian = 1 << 4,
+};
+
+static char GetLanguage(short flags) { return (flags & 0xff00) >> 8; }
+
+static void SetLanguage(short* flags, char lang) { *flags = (short)(*flags & ~0xff00) | (lang << 8); }
+
+void IFFResNode::DoStream(ReconBuffer* r, int version)
+{
+    r->Recon32(&fFileoffset, 1);
+    short id = fID;
+    r->Recon16(&id, 1);
+    fID = id;
+    r->Recon16(&fSavedFlags, 1);
+    if (r->IsReading())
+        fFlags = fSavedFlags;
+    r->ReconString(fName);
+}
+
+void IFFResList::DoStream(ReconBuffer* r, int version)
+{
+    int type = fType;
+    r->Recon32(&type, 1);
+    fType = type;
+    DoContainerStream(static_cast<eastl::vector<IFFResNode, eastl::allocator>&>(*this), begin(), r, version);
+}
+
+IFFResNode::IFFResNode() : fFileoffset(-1), fID(-1), fFlags(-1), fSavedFlags(-1), fHandle(NULL) {}
+
+unsigned char IFFResMap::UpdateOffset(int offsetMoving, int delta)
+{
+    if (delta < 0)
+        return false;
+    for (IFFResList* i = begin(); i != end(); i++)
+    {
+        for (IFFResNode* n = i->begin(); n != i->end(); n++)
+        {
+            if (n->fFileoffset == offsetMoving)
+            {
+                n->fFileoffset -= delta;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+IFFResList* IFFResMap::GetResList(unsigned int type, bool makeNew)
+{
+    IFFResList* i;
+    for (i = begin(); i != end(); i++)
+    {
+        if (i->fType == type)
+            break;
+    }
+    if (makeNew && i == end())
+    {
+        push_back(IFFResList(type));
+        i = begin() + size() - 1;
+    }
+    return i;
+}
+IFFResList::IFFResList(unsigned int type)
+    : eastl::vector<IFFResNode, eastl::allocator>(eastl::allocator("EASTL vector")), fType(type), fLastSwizUsed(NULL)
+{
+}
+IFFResNode* IFFResMap::MakeNewNode(unsigned int type)
+{
+    IFFResList* i = GetResList(type, true);
+    i->push_back(IFFResNode());
+    return i->begin() + i->size() - 1;
+}
+IFFResNode* IFFResMap::GetNode(unsigned int type, int id, void (*swiz)(void*, int))
+{
+    IFFResList* i = GetResList(type, false);
+    if (i == end())
+        return NULL;
+    if (swiz)
+        i->fLastSwizUsed = swiz;
+    for (IFFResNode* j = i->begin(); j != i->end(); j++)
+    {
+        if (j->fID == id && GetLanguage(j->fFlags) == 0)
+            return j;
+    }
+    return NULL;
+}
+IFFResNode* IFFResMap::GetNodeWithLanguage(unsigned int type, int id, char lang, void (*swiz)(void*, int))
+{
+    IFFResList* i = GetResList(type, false);
+    IFFResNode* j;
+    if (i == end())
+        return NULL;
+    if (swiz)
+        i->fLastSwizUsed = swiz;
+    if (lang != 0)
+    {
+        for (j = i->begin(); j != i->end(); j++)
+        {
+            if (j->fID == id && GetLanguage(j->fFlags) == lang)
+                return j;
+        }
+    }
+    for (j = i->begin(); j != i->end(); j++)
+    {
+        if (j->fID == id && GetLanguage(j->fFlags) == 0)
+            return j;
+    }
+    return NULL;
+}
+IFFResNode* IFFResMap::GetNode(unsigned int type, const StackString<64>& name, void (*swiz)(void*, int))
+{
+    IFFResList* i = GetResList(type, false);
+    if (i == end())
+        return NULL;
+    if (swiz)
+        i->fLastSwizUsed = swiz;
+    for (IFFResNode* j = i->begin(); j != i->end(); j++)
+    {
+        if (j->fName.compareNoCase(name) == 0 && GetLanguage(j->fFlags) == 0)
+            return j;
+    }
+    return NULL;
+}
+IFFResNode* IFFResMap::GetNode(Memory::HandleNode* h, unsigned int* type, void (*swiz)(void*, int))
+{
+    for (IFFResList* i = begin(); i != end(); i++)
+    {
+        for (IFFResNode* j = i->begin(); j != i->end(); j++)
+        {
+            if (j->fHandle == h)
+            {
+                if (swiz)
+                    i->fLastSwizUsed = swiz;
+                *type = i->fType;
+                return j;
+            }
+        }
+    }
+    *type = 0;
+    return NULL;
+}
+IFFResNode* IFFResMap::GetIndNode(unsigned int type, int index, void (*swiz)(void*, int))
+{
+    IFFResList* i = GetResList(type, false);
+    if (i == end())
+        return NULL;
+    if (swiz)
+        i->fLastSwizUsed = swiz;
+    if (index >= 1 && index <= (int)i->size())
+        return i->begin() + index - 1;
+    return NULL;
+}
+void IFFResMap::RemoveNode(IFFResNode* n)
+{
+    for (IFFResList* i = begin(); i != end(); ++i)
+    {
+        for (IFFResNode* j = i->begin(); j != i->end(); ++j)
+        {
+            if (j == n)
+            {
+                i->erase(j);
+                if (i->size() == 0)
+                    erase(i);
+                return;
+            }
+        }
+    }
+}
+int IFFResMap::CountTypes() { return size(); }
+unsigned int IFFResMap::GetIndexedType(int index)
+{
+    if (index >= 1 && index <= (int)size())
+    {
+        IFFResList* i = begin() + index;
+        return (i - 1)->fType;
+    }
+    return 0;
+}
+int IFFResMap::CountNodes(unsigned int type)
+{
+    IFFResList* i = GetResList(type, false);
+    if (i == end())
+        return 0;
+    return i->size();
+}
+void IFFResMap::FreeAllHandles()
+{
+    for (IFFResList* i = begin(); i != end(); ++i)
+    {
+        for (IFFResNode* j = i->begin(); j != i->end(); ++j)
+        {
+            if (j->fHandle)
+                Memory::HFree(j->fHandle);
+        }
+    }
+}
+void IFFResMap::RemoveAllNodes() { clear(); }
+void IFFResMap::RemoveAllNodesOfType(unsigned int type)
+{
+    IFFResList* i = GetResList(type, false);
+    if (i != end())
+        erase(i);
+}
+signed short IFFResMap::GetHighestID(unsigned int type, short lowest)
+{
+    short highest = lowest;
+    IFFResList* i = GetResList(type, false);
+    if (i != end())
+    {
+        for (IFFResNode* j = i->begin(); j != i->end(); ++j)
+        {
+            if (j->fID > highest)
+                highest = j->fID;
+        }
+    }
+    return highest;
+}
+void IFFResMap::DoStream(ReconBuffer* r, int version)
+{
+    r->Recon32(&fFragSize, 1);
+    DoContainerStream(static_cast<eastl::vector<IFFResList, eastl::allocator>&>(*this), begin(), r, version);
+}
+IFFResList::IFFResList()
+{
+    fType = 0;
+    fLastSwizUsed = NULL;
+}
+
+IFFResFile2::IFFResFile2()
+{
+    fResMap = NULL;
+    fLastNewBlockOffset = -1;
+    fMapOffset = 0;
+    fChanged = false;
+    fOptimizeTarget = false;
+    fSuspendedName = NULL;
+}
+
+IFFResFile2::~IFFResFile2()
+{
+    if (IFFResFile2::ValidFile())
+        IFFResFile2::Close();
+}
+
+int IFFResFile2::Open(const StringBuffer& path)
+{
+    IFFHeader temheader;
+    IFFResNode* newspot;
+    int theoffset;
+    int err;
+    unsigned char header[kUniqueHeaderSize];
+    if (ValidFile())
+        return -0x2f;
+    int mapOffset = 0;
+    err = MemFile::Open(path);
+    if (err == 0)
+    {
+        int size = kUniqueHeaderSize;
+        err = MemFile::SetPos(0);
+        if (err == 0)
+            err = MemFile::ReadBlock(header, &size);
+        if (err == 0)
+        {
+            for (int i = 0; i < kUniqueHeaderSize; i++)
+            {
+                if (sUniqueHeader[i] != '*' && sUniqueHeader[i] != header[i])
+                {
+                    err = -0x5d;
+                    break;
+                }
+            }
+            if (err == 0)
+            {
+                signed short version = ((header[9] - '0') << 8) | (header[11] - '0');
+                if (version != 0x200)
+                {
+                    if (version == 0x205)
+                    {
+                        mapOffset = (header[0x3c] << 24) | (header[0x3d] << 16);
+                        mapOffset |= header[0x3e] << 8;
+                        mapOffset |= header[0x3f];
+                        fMapOffset = mapOffset;
+                    }
+                    else
+                    {
+                        err = -0x5d;
+                    }
+                }
+            }
+        }
+        if (err != 0)
+            MemFile::Close();
+    }
+    if (err != 0)
+        return err;
+    fResMap = new IFFResMap;
+    if (mapOffset != 0)
+    {
+        if (GetBlockHeader(&temheader, mapOffset) == 0 && !(temheader.fFlags & kIFFFlagFreeBlock) &&
+            temheader.fType == 'rsmp')
+        {
+            newspot = fResMap->MakeNewNode(temheader.fType);
+            newspot->fID = temheader.fID;
+            newspot->fFlags = temheader.fFlags;
+            newspot->fFileoffset = mapOffset;
+            newspot->fName = StackString<64>(temheader.fName);
+            newspot->fHandle = NULL;
+            int err = LoadNode(newspot, NULL, temheader.fType);
+            Memory::HandleNode* h = newspot->fHandle;
+            if (err == 0 && h != NULL)
+            {
+                newspot->fHandle = NULL;
+                ReconLoadObject(fResMap, h, 'rsmp', NULL);
+                Memory::HFree(h);
+                if (fResMap->GetNode('rsmp', 0, NULL) != NULL)
+                {
+                    fResMap->RemoveAllNodes();
+                    mapOffset = 0;
+                }
+            }
+            else
+            {
+                mapOffset = 0;
+            }
+        }
+        else
+        {
+            mapOffset = 0;
+            err = -0x2f;
+        }
+    }
+    if (err != 0)
+        return err;
+    if (mapOffset == 0)
+    {
+        theoffset = kUniqueHeaderSize;
+        while (GetBlockHeader(&temheader, theoffset) == 0)
+        {
+            if (temheader.fSize < kIFFHeaderSize || temheader.fSize > 0x40000000)
+                break;
+            if (temheader.fFlags & kIFFFlagFreeBlock)
+            {
+                fResMap->AddToFragSize(temheader.fSize);
+            }
+            else
+            {
+                newspot = fResMap->MakeNewNode(temheader.fType);
+                if (newspot)
+                {
+                    newspot->fID = temheader.fID;
+                    newspot->fFlags = temheader.fFlags;
+                    newspot->fSavedFlags = temheader.fFlags;
+                    newspot->fFileoffset = theoffset;
+                    newspot->fName = StackString<64>(temheader.fName);
+                    newspot->fHandle = NULL;
+                }
+            }
+            theoffset += temheader.fSize;
+        }
+    }
+    fResMap->RemoveAllNodesOfType('BHAV');
+    fResMap->RemoveAllNodesOfType('TREE');
+    fResMap->RemoveAllNodesOfType('POSI');
+    fResMap->RemoveAllNodesOfType('TPRP');
+    fResMap->RemoveAllNodesOfType('rsmp');
+    fChanged = false;
+    return 0;
+}
+
+void IFFResMap::AddToFragSize(int delta) { fFragSize += delta; }
+IFFResMap::IFFResMap() : eastl::vector<IFFResList, eastl::allocator>(eastl::allocator("EASTL vector"))
+{ fFragSize = 0; }
+
+int IFFResFile2::Create(const StringBuffer& name)
+{
+    if (ValidFile())
+        return -0x2f;
+    int err = MemFile::Create(name);
+    if (err != 0)
+        return err;
+    MemFile temp;
+    temp.Open(name);
+    err = WriteHeader(&temp, 0);
+    temp.Close();
+    return err;
+}
+
+int IFFResFile2::WriteHeader(MemFile* file, int mapOffset)
+{
+    int err;
+    unsigned char header[kUniqueHeaderSize];
+    if (fMapOffset != 0)
+    {
+        int old = fMapOffset;
+        fMapOffset = 0;
+        err = InvalBlockHeader(old);
+        fMapOffset = old;
+        if (err != 0)
+            return err;
+    }
+    for (int i = 0; i < kUniqueHeaderSize; i++)
+    {
+        header[i] = sUniqueHeader[i];
+    }
+    header[9] = 0x32;
+    header[11] = 0x35;
+    header[0x3c] = mapOffset >> 24;
+    header[0x3d] = mapOffset >> 16;
+    header[0x3e] = mapOffset >> 8;
+    header[0x3f] = mapOffset;
+    int size = kUniqueHeaderSize;
+    err = file->SetPos(0);
+    if (err != 0)
+        return err;
+    err = file->WriteBlock(header, &size);
+    if (err != 0)
+        return err;
+    MemFile::Flush();
+    fMapOffset = mapOffset;
+    if (file == static_cast<MemFile*>(this))
+        fChanged = true;
+    return 0;
+}
+
+int IFFResFile2::Delete(const StringBuffer& name)
+{
+    if (ValidFile())
+        return -0x2f;
+    return MemFile::Delete(name);
+}
+
+int IFFResFile2::Close()
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return GetError();
+    int err = 0;
+    if (Writable() && fChanged)
+    {
+        Update();
+        err = fLastError;
+    }
+    if (err == 0 && Writable() && fMapOffset == 0 && fChanged && !fOptimizeTarget && fResMap->GetFragSize() >= 0x2800)
+    {
+        err = Defrag();
+    }
+    if (Writable() && err == 0 && fChanged)
+    {
+        fResMap->RemoveAllNodesOfType('rsmp');
+        if (fResMap->GetNode('rsmp', 0, NULL) == NULL)
+        {
+            Memory::HandleNode* h = ReconSaveObject(fResMap, 'rsmp', 0);
+            if (h != NULL)
+            {
+                StackString<64> n("");
+                Add(h, 'rsmp', 0, n, true);
+                if (fLastError == 0)
+                {
+                    Write(h);
+                    if (fLastError == 0)
+                    {
+                        IFFResNode* node = fResMap->GetNode('rsmp', 0, NULL);
+                        if (node != NULL)
+                        {
+                            if (node->fFileoffset != -1)
+                            {
+                                WriteHeader(this, node->fFileoffset);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fResMap->FreeAllHandles();
+    fResMap->RemoveAllNodes();
+    SAFE_DELETE(fResMap);
+    err = MemFile::Close();
+    SetError(err);
+    return err;
+}
+
+int IFFResMap::GetFragSize() { return fFragSize; }
+
+int IFFResFile2::CloseForReopen()
+{
+    fSuspendedName = new StackString<kMaxPathLength>;
+    MemFile::GetFileName(*fSuspendedName);
+    int err = Close();
+    return err;
+}
+
+int IFFResFile2::Reopen()
+{
+    StackString<kMaxPathLength> name(*fSuspendedName);
+    delete fSuspendedName;
+    int err = 0;
+    fSuspendedName = NULL;
+    if (name.length() == 0)
+        return -0x32;
+    err = Open(name);
+    fLastNewBlockOffset = 0;
+    return err;
+}
+
+void IFFResFile2::Update()
+{
+    int err;
+    IFFResMap* c;
+    int numtypes;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        c = fResMap;
+        err = 0;
+        numtypes = c->CountTypes();
+        for (; numtypes >= 1; numtypes--)
+        {
+            unsigned int type = c->GetIndexedType(numtypes);
+            int numres = c->CountNodes(type);
+            for (; numres >= 1; numres--)
+            {
+                IFFResNode* res = c->GetIndNode(type, numres, NULL);
+                if (res->fFileoffset == -1)
+                {
+                    Write(res->fHandle);
+                    if (err == 0)
+                        err = GetError();
+                }
+            }
+        }
+        if (err == 0)
+            err = MemFile::Flush();
+        SetError(err);
+    }
+}
+
+bool IFFResFile2::Writable() { return MemFile::Writable(); }
+
+void IFFResFile2::GetFileName(StringBuffer& name) { MemFile::GetFileName(name); }
+
+bool IFFResFile2::ValidFile() { return MemFile::ValidFile(); }
+
+signed short IFFResFile2::CountTypes()
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return 0;
+    return fResMap->CountTypes();
+}
+
+int IFFResFile2::GetIndType(short index)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return 0;
+    int type = fResMap->GetIndexedType(index);
+    if (type == 0)
+        SetError(-100);
+    return type;
+}
+
+signed short IFFResFile2::Count(int type)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return 0;
+    return fResMap->CountNodes(type);
+}
+
+Memory::HandleNode* IFFResFile2::GetByIDAndLanguage(int type, short id, char langCode, void (*Swizzler)(void*, int))
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return NULL;
+    IFFResNode* rc = fResMap->GetNodeWithLanguage(type, id, langCode, Swizzler);
+    if (rc == NULL)
+    {
+        if (!ValidFile())
+            SetError(-0x31);
+        else
+            SetError(-0x62);
+        return NULL;
+    }
+    SetError(LoadNode(rc, Swizzler, type));
+    return rc->fHandle;
+}
+
+Memory::HandleNode* IFFResFile2::GetByID(int type, short id, void (*Swizzler)(void*, int))
+{ return GetByIDAndLanguage(type, id, 0, Swizzler); }
+
+Memory::HandleNode* IFFResFile2::GetByName(int type, const StringBuffer& name, void (*Swizzler)(void*, int))
+{
+    IFFResNode* spot;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return NULL;
+    if (name.length() == 0)
+    {
+        SetError(-0x63);
+        return NULL;
+    }
+    spot = fResMap->GetNode(type, StackString<64>(name), Swizzler);
+    if (spot)
+    {
+        SetError(LoadNode(spot, Swizzler, type));
+        return spot->fHandle;
+    }
+    SetError(-0x63);
+    return NULL;
+}
+
+Memory::HandleNode* IFFResFile2::GetByIndex(int type, short index, void (*Swizzler)(void*, int))
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return NULL;
+    IFFResNode* rc = fResMap->GetIndNode(type, index, Swizzler);
+    if (rc == NULL)
+    {
+        if (!ValidFile())
+            SetError(-0x31);
+        else
+            SetError(-0x62);
+        return NULL;
+    }
+    SetError(LoadNode(rc, Swizzler, type));
+    return rc->fHandle;
+}
+
+void IFFResFile2::GetName(Memory::HandleNode* res, StringBuffer& name)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+        if (rc)
+        {
+            name.copy(rc->fName);
+        }
+        else
+        {
+            name.erase();
+            SetError(-0x62);
+        }
+    }
+}
+
+char IFFResFile2::GetLanguage(Memory::HandleNode* res)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return 0;
+    IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+    if (rc)
+        return ::GetLanguage(rc->fFlags);
+    SetError(-0x62);
+    return 0;
+}
+
+int IFFResFile2::GetResType(Memory::HandleNode* res)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() != 0)
+        return 0;
+    IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+    if (rc)
+        return type;
+    SetError(-0x62);
+    return 0;
+}
+
+void IFFResFile2::GetID(Memory::HandleNode* res, short* id)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+        if (rc)
+            *id = rc->fID;
+        else
+            SetError(-0x62);
+    }
+}
+
+void IFFResFile2::GetIndex(Memory::HandleNode*, short* index)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        SetError(-0x5f);
+        *index = 0;
+    }
+}
+
+void IFFResFile2::FindUniqueName(int resType, StringBuffer& name)
+{
+    IFFResNode* spot;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        StackString<64> startname;
+        startname.copy(name);
+        int modifier = 0;
+        bool unique = false;
+        while (!unique)
+        {
+            unique = true;
+            spot = fResMap->GetNode(resType, StackString<64>(name), NULL);
+            if (spot)
+            {
+                unique = false;
+                name.copy(startname);
+                name.appendNum(modifier);
+                modifier++;
+            }
+        }
+    }
+}
+
+signed short IFFResFile2::FindUniqueID(int rType)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError())
+        return 0;
+    signed short highestid = fResMap->GetHighestID(rType, 0x80);
+    return highestid + 1;
+}
+
+void IFFResFile2::Detach(Memory::HandleNode* res)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+        if (rc)
+        {
+            if (rc->fFileoffset == -1)
+                Write(res);
+            rc->fHandle = NULL;
+            rc->fFlags = rc->fSavedFlags;
+            SetError(0);
+        }
+        else
+        {
+            SetError(-0x63);
+        }
+    }
+}
+
+void IFFResFile2::Load(Memory::HandleNode*)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+        SetError(-0x5f);
+}
+
+bool IFFResFile2::IsLittleEndian(Memory::HandleNode* res)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError())
+        return true;
+    IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+    if (rc)
+    {
+        SetError(0);
+        return (rc->fFlags & kIFFFlagLittleEndian) != 0;
+    }
+    SetError(-0x63);
+    return true;
+}
+
+void IFFResFile2::SetID(Memory::HandleNode* res, short id)
+{
+    StackString<64> oldName;
+    GetName(res, oldName);
+    char lang = GetLanguage(res);
+    if (fLastError == 0)
+        SetInfo(res, id, oldName, lang);
+}
+
+void IFFResFile2::AddWithLanguage(Memory::HandleNode* theHandle,
+                                  int rType,
+                                  short rID,
+                                  const StringBuffer& rName,
+                                  char langCode,
+                                  bool littleEndian)
+{
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        if (!ValidFile())
+        {
+            SetError(-0x31);
+        }
+        else if (!Writable())
+        {
+            SetError(-0x2d);
+        }
+        else
+        {
+            IFFResNode* spot = fResMap->GetNodeWithLanguage(rType, rID, langCode, NULL);
+            if (spot)
+            {
+                if (spot->fHandle == theHandle)
+                    spot->fHandle = NULL;
+                int err = LowLevelRemove(spot);
+                if (err)
+                {
+                    SetError(err);
+                    return;
+                }
+                MemFile::Flush();
+            }
+            else
+            {
+                spot = fResMap->MakeNewNode(rType);
+            }
+            spot->fID = rID;
+            if (littleEndian)
+                spot->fFlags = kIFFFlagLittleEndian;
+            else
+                spot->fFlags = 0;
+            SetLanguage(&spot->fFlags, langCode);
+            spot->fSavedFlags = 0;
+            spot->fHandle = theHandle;
+            spot->fName.copy(rName);
+            spot->fFileoffset = -1;
+        }
+    }
+}
+
+void IFFResFile2::Add(Memory::HandleNode* h, int type, short id, const StringBuffer& name, bool littleEndian)
+{ AddWithLanguage(h, type, id, name, 0, littleEndian); }
+
+void IFFResFile2::Write(Memory::HandleNode* res)
+{
+    int size;
+    unsigned int type;
+    IFFHeader newheader;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        if (!ValidFile())
+        {
+            SetError(-0x31);
+        }
+        else if (!Writable())
+        {
+            SetError(-0x2d);
+        }
+        else
+        {
+            IFFResNode* rc = fResMap->GetNode(res, &type, NULL);
+            if (!rc)
+            {
+                SetError(-0x63);
+            }
+            else
+            {
+                SetError(0);
+                size = Memory::HGetSize(res);
+                if (rc->fFileoffset != -1)
+                {
+                    GetBlockHeader(&newheader, rc->fFileoffset);
+                    if (newheader.fSize != size + kIFFHeaderSize)
+                    {
+                        InvalBlockHeader(rc->fFileoffset);
+                        NewBlockHeader(&newheader, size, &rc->fFileoffset);
+                    }
+                }
+                else
+                {
+                    NewBlockHeader(&newheader, size, &rc->fFileoffset);
+                }
+                newheader.fType = type;
+                newheader.fID = rc->fID;
+                newheader.fFlags = rc->fFlags;
+                newheader.SetName(rc->fName);
+                int err = SetBlockHeader(&newheader, rc->fFileoffset);
+                if (err)
+                {
+                    SetError(err);
+                    return;
+                }
+                err = MemFile::SetPos(rc->fFileoffset + kIFFHeaderSize);
+                if (err)
+                {
+                    SetError(err);
+                    return;
+                }
+                unsigned char* data = Memory::HLock(res);
+                err = MemFile::WriteBlock(data, &size);
+                Memory::HUnlock(res);
+                if (err)
+                {
+                    SetError(err);
+                }
+                else
+                {
+                    if (err == 0)
+                        rc->fSavedFlags = rc->fFlags;
+                    MemFile::Flush();
+                }
+            }
+        }
+    }
+}
+
+void IFFHeader::SetName(const StackString<64>& name)
+{
+    name.length();
+    strncpy(fName, name.c_str(), 63);
+    fName[63] = 0;
+}
+
+void IFFResFile2::Remove(Memory::HandleNode* res)
+{
+    unsigned int type;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        if (!Writable())
+        {
+            SetError(-0x2d);
+        }
+        else
+        {
+            IFFResNode* spot = fResMap->GetNode(res, &type, NULL);
+            if (spot)
+            {
+                int err = LowLevelRemove(spot);
+                if (err)
+                    SetError(err);
+                else
+                    fResMap->RemoveNode(spot);
+            }
+            else
+            {
+                SetError(-0x63);
+            }
+            MemFile::Flush();
+        }
+    }
+}
+
+void IFFResFile2::SetInfo(Memory::HandleNode* res, short id, const StringBuffer& name, char)
+{
+    unsigned int type;
+    IFFHeader header;
+    if (!ValidFile())
+        SetError(-0x31);
+    else
+        SetError(0);
+    if (GetError() == 0)
+    {
+        IFFResNode* spot = fResMap->GetNode(res, &type, NULL);
+        if (spot)
+        {
+            unsigned char changed = 0;
+            if (spot->fID != id)
+            {
+                changed = 1;
+                spot->fID = id;
+            }
+            if (name.compare(spot->fName))
+            {
+                spot->fName.copy(name);
+                changed = 1;
+            }
+            if (changed && spot->fFileoffset != -1)
+            {
+                int err = GetBlockHeader(&header, spot->fFileoffset);
+                if (err == 0)
+                {
+                    header.fID = spot->fID;
+                    header.SetName(spot->fName);
+                    SetBlockHeader(&header, spot->fFileoffset);
+                }
+                SetError(err);
+            }
+        }
+        else
+        {
+            SetError(-0x63);
+        }
+        MemFile::Flush();
+    }
+}
+
+int IFFResFile2::LoadNode(IFFResNode* rc, void (*Swizzle)(void*, int), int type)
+{
+    IFFHeader header;
+    if (rc->fHandle == NULL)
+    {
+        int err = GetBlockHeader(&header, rc->fFileoffset);
+        if (err)
+            return err;
+        int size = header.fSize - kIFFHeaderSize;
+        if (size < 0 || size > 0x40000000)
+            return -1;
+        if (header.fType != type)
+            return -1;
+        rc->fHandle = Memory::HAlloc_nodbg(size);
+        if (!rc->fHandle)
+            return Memory::Error();
+        err = MemFile::SetPos(rc->fFileoffset + kIFFHeaderSize);
+        if (err)
+            return err;
+        unsigned char* data = Memory::HLock(rc->fHandle);
+        if (!data)
+            return Memory::Error();
+        err = MemFile::ReadBlock(data, &size);
+        if (err)
+        {
+            Memory::HFree(rc->fHandle);
+            rc->fHandle = NULL;
+            return err;
+        }
+        if ((rc->fSavedFlags & kIFFFlagLittleEndian) && Swizzle)
+        {
+            Swizzle(data, size);
+            rc->fFlags &= ~kIFFFlagLittleEndian;
+        }
+        Memory::HUnlock(rc->fHandle);
+    }
+    return 0;
+}
+
+int IFFResFile2::LowLevelRemove(IFFResNode* spot)
+{
+    if (spot->fFileoffset != -1)
+    {
+        int err = InvalBlockHeader(spot->fFileoffset);
+        if (err)
+            return err;
+    }
+    if (spot->fHandle)
+        Memory::HFree(spot->fHandle);
+    spot->fHandle = NULL;
+    return 0;
+}
+
+int IFFResFile2::InvalBlockHeader(int fileoffset)
+{
+    IFFHeader header;
+    int err = GetBlockHeader(&header, fileoffset);
+    if (err)
+        return err;
+    header.fFlags |= kIFFFlagFreeBlock;
+    header.fType = 'XXXX';
+    fResMap->AddToFragSize(header.fSize);
+    return SetBlockHeader(&header, fileoffset);
+}
+
+int IFFResFile2::NewBlockHeader(IFFHeader* header, unsigned int datasize, int* fileoffset)
+{
+    int err;
+    IFFHeader nextheader;
+    int filesize;
+    fChanged = true;
+    if (fMapOffset != 0)
+    {
+        err = WriteHeader(this, 0);
+        if (err)
+            return err;
+    }
+    int newsize = datasize + kIFFHeaderSize;
+    if (fLastNewBlockOffset > 0)
+    {
+        *fileoffset = fLastNewBlockOffset;
+    }
+    else
+    {
+        *fileoffset = kUniqueHeaderSize;
+    }
+    while (GetBlockHeader(header, *fileoffset) == 0)
+    {
+        fLastNewBlockOffset = *fileoffset;
+        if (header->fFlags & kIFFFlagFreeBlock)
+        {
+            bool diff = false;
+            while (GetBlockHeader(&nextheader, *fileoffset + header->fSize) == 0 &&
+                   (nextheader.fFlags & kIFFFlagFreeBlock))
+            {
+                diff = true;
+                header->fSize += nextheader.fSize;
+            }
+            if (diff)
+            {
+                err = SetBlockHeader(header, *fileoffset);
+                if (err)
+                    return err;
+            }
+            if (header->fSize == newsize)
+            {
+                fResMap->AddToFragSize(-newsize);
+                return 0;
+            }
+            if (header->fSize >= newsize + kIFFHeaderSize)
+            {
+                nextheader.fType = 'XXXX';
+                nextheader.fSize = header->fSize - newsize;
+                nextheader.fFlags = kIFFFlagFreeBlock;
+                err = SetBlockHeader(&nextheader, *fileoffset + newsize);
+                if (err)
+                    return err;
+                header->fSize = newsize;
+                err = SetBlockHeader(header, *fileoffset);
+                if (err)
+                    return err;
+                fResMap->AddToFragSize(-newsize);
+                return 0;
+            }
+        }
+        *fileoffset += header->fSize;
+    }
+    err = MemFile::GetFileSize(&filesize);
+    if (err)
+        return err;
+    fLastNewBlockOffset = *fileoffset;
+    header->fType = 'XXXX';
+    header->fSize = newsize;
+    header->fFlags = kIFFFlagFreeBlock;
+    header->SetName(StackString<64>(NULL));
+    return SetBlockHeader(header, *fileoffset);
+}
+
+int IFFResFile2::GetBlockHeader(IFFHeader* header, int fileoffset)
+{
+    int size = kIFFHeaderSize;
+    int err = MemFile::SetPos(fileoffset);
+    if (err)
+        return err;
+    err = MemFile::ReadBlock(header, &size);
+    if (err)
+        return err;
+    header->Swizzle();
+    return 0;
+}
+
+void IFFHeader::Swizzle() {}
+
+int IFFResFile2::SetBlockHeader(IFFHeader* header, int fileoffset)
+{
+    int err;
+    fChanged = true;
+    if (fMapOffset != 0)
+    {
+        err = WriteHeader(this, 0);
+        if (err)
+            return err;
+    }
+    err = MemFile::SetPos(fileoffset);
+    if (err)
+        return err;
+    int size = kIFFHeaderSize;
+    header->Swizzle();
+    err = MemFile::WriteBlock(header, &size);
+    header->Swizzle();
+    return err;
+}
+
+int IFFResFile2::MoveBlock(unsigned int theoffset,
+                           unsigned int vacSize,
+                           unsigned int blockSize,
+                           unsigned char* temBuffer)
+{
+    int src;
+    if (vacSize == 0)
+        return 0;
+    src = theoffset;
+    int dest = theoffset - vacSize;
+    int remainingSize = blockSize;
+    while (remainingSize > 0)
+    {
+        int currentSize = 0xc800;
+        if (remainingSize < currentSize)
+            currentSize = remainingSize;
+        int err = MemFile::SetPos(src);
+        if (err)
+            return err;
+        err = MemFile::ReadBlock(temBuffer, &currentSize);
+        if (err)
+            return err;
+        err = MemFile::SetPos(dest);
+        if (err)
+            return err;
+        err = MemFile::WriteBlock(temBuffer, &currentSize);
+        if (err)
+            return err;
+        src += currentSize;
+        dest += currentSize;
+        remainingSize -= currentSize;
+    }
+    return 0;
+}
+
+int IFFResFile2::Defrag()
+{
+    IFFHeader header;
+    unsigned int theoffset;
+    unsigned int vacSize;
+    unsigned char* temBuffer = new unsigned char[0xc800];
+    if (temBuffer == NULL)
+        return -200;
+    theoffset = kUniqueHeaderSize;
+    vacSize = 0;
+    while (GetBlockHeader(&header, theoffset) == 0)
+    {
+        if (header.fFlags & kIFFFlagFreeBlock)
+        {
+            vacSize += header.fSize;
+        }
+        else if (header.fType == 'rsmp')
+        {
+            vacSize += header.fSize;
+        }
+        else
+        {
+            int err = MoveBlock(theoffset, vacSize, header.fSize, temBuffer);
+            if (err)
+                return err;
+            fResMap->UpdateOffset(theoffset, vacSize);
+        }
+        theoffset += header.fSize;
+    }
+    delete[] temBuffer;
+    MemFile::SetFileSize(theoffset - vacSize);
+    fLastNewBlockOffset = -1;
+    fResMap->SetFragSize(0);
+    return 0;
+}
+
+void IFFResMap::SetFragSize(int size) { fFragSize = size; }
+
+int IFFBehResFile::Open(const StringBuffer& path)
+{
+    int openErr;
+    bool isBehaviorFilePresent;
+    IFFHeader temheader;
+    IFFResNode* newspot;
+    int theoffset;
+    int err;
+    unsigned char header[kUniqueHeaderSize];
+    if (ValidFile())
+        return -0x2f;
+    isBehaviorFilePresent = false;
+    int mapOffset = 0;
+    StackString<260> nameOnly;
+    StackString<12> ext;
+    ExtractExtension(path, nameOnly, ext);
+    nameOnly.append(".xml", -1);
+    err = MemFile::Open(path);
+    openErr = err;
+    if (err != 0)
+        err = MemFile::Open(nameOnly);
+    if (openErr == 0)
+        isBehaviorFilePresent = true;
+    if (err == 0)
+    {
+        int size = kUniqueHeaderSize;
+        err = MemFile::SetPos(0);
+        if (err == 0)
+            err = MemFile::ReadBlock(header, &size);
+        if (err == 0)
+        {
+            for (int i = 0; i < kUniqueHeaderSize; i++)
+            {
+                if (sUniqueHeader[i] != '*' && sUniqueHeader[i] != header[i])
+                {
+                    err = -0x5d;
+                    break;
+                }
+            }
+            if (err == 0)
+            {
+                signed short version = ((header[9] - '0') << 8) | (header[11] - '0');
+                if (version != 0x200)
+                {
+                    if (version == 0x205)
+                    {
+                        mapOffset = (header[0x3c] << 24) | (header[0x3d] << 16);
+                        mapOffset |= header[0x3e] << 8;
+                        mapOffset |= header[0x3f];
+                        fMapOffset = mapOffset;
+                    }
+                    else
+                    {
+                        err = -0x5d;
+                    }
+                }
+            }
+        }
+        if (err != 0)
+            MemFile::Close();
+    }
+    if (err != 0)
+        return err;
+    fResMap = new IFFResMap;
+    if (mapOffset != 0)
+    {
+        if (GetBlockHeader(&temheader, mapOffset) == 0 && !(temheader.fFlags & kIFFFlagFreeBlock) &&
+            temheader.fType == 'rsmp')
+        {
+            newspot = fResMap->MakeNewNode(temheader.fType);
+            newspot->fID = temheader.fID;
+            newspot->fFlags = temheader.fFlags;
+            newspot->fFileoffset = mapOffset;
+            newspot->fName = StackString<64>(temheader.fName);
+            newspot->fHandle = NULL;
+            int err = LoadNode(newspot, NULL, temheader.fType);
+            Memory::HandleNode* h = newspot->fHandle;
+            if (err == 0 && h != NULL)
+            {
+                newspot->fHandle = NULL;
+                ReconLoadObject(fResMap, h, 'rsmp', NULL);
+                Memory::HFree(h);
+                if (fResMap->GetNode('rsmp', 0, NULL) != NULL)
+                {
+                    fResMap->RemoveAllNodes();
+                    mapOffset = 0;
+                }
+            }
+            else
+            {
+                mapOffset = 0;
+            }
+        }
+        else
+        {
+            mapOffset = 0;
+            err = -0x2f;
+        }
+    }
+    if (err != 0)
+        return err;
+    if (mapOffset == 0)
+    {
+        theoffset = kUniqueHeaderSize;
+        while (GetBlockHeader(&temheader, theoffset) == 0)
+        {
+            if (temheader.fSize < kIFFHeaderSize || temheader.fSize > 0x40000000)
+                break;
+            if (temheader.fFlags & kIFFFlagFreeBlock)
+            {
+                fResMap->AddToFragSize(temheader.fSize);
+            }
+            else
+            {
+                newspot = fResMap->MakeNewNode(temheader.fType);
+                if (newspot)
+                {
+                    newspot->fID = temheader.fID;
+                    newspot->fFlags = temheader.fFlags;
+                    newspot->fSavedFlags = temheader.fFlags;
+                    newspot->fFileoffset = theoffset;
+                    newspot->fName = StackString<64>(temheader.fName);
+                    newspot->fHandle = NULL;
+                }
+            }
+            theoffset += temheader.fSize;
+        }
+    }
+    if (Writable() && !isBehaviorFilePresent)
+        RefreshBufferWithBehavior();
+    fResMap->RemoveAllNodesOfType('rsmp');
+    fChanged = false;
+    return 0;
+}
+
+unsigned int IFFBehResFile::IFFNodeSize(unsigned short nodes, unsigned int resType)
+{
+    unsigned int treeSize = 0;
+    IFFHeader header;
+    for (unsigned short i = 1; i <= nodes; i++)
+    {
+        IFFResNode* rc = fResMap->GetIndNode(resType, i, NULL);
+        if (rc)
+        {
+            if (GetBlockHeader(&header, rc->fFileoffset) == 0)
+                treeSize += header.fSize;
+        }
+    }
+    return treeSize;
+}
+
+void IFFBehResFile::RefreshBufferWithBehavior()
+{
+    static const int kNumResTypes = 4;
+    unsigned int resTypeArray[kNumResTypes] = { 'BHAV', 'TREE', 'POSI', 'TPRP' };
+    int resTypeCount = fResMap->CountTypes();
+    eastl::vector<unsigned int, eastl::allocator> removeResTypes;
+    for (int i = 1; i <= resTypeCount; i++)
+    {
+        unsigned int resType = fResMap->GetIndexedType(i);
+        bool matchType = false;
+        for (int j = 0; j < kNumResTypes; j++)
+        {
+            if (resType == resTypeArray[j])
+            {
+                matchType = true;
+                break;
+            }
+        }
+        if (!matchType)
+            removeResTypes.push_back(resType);
+    }
+    for (unsigned int* removeIter = removeResTypes.begin(); removeIter != removeResTypes.end(); removeIter++)
+    {
+        fResMap->RemoveAllNodesOfType(*removeIter);
+    }
+    removeResTypes.clear();
+    unsigned int behBuffSize = 0;
+    for (int i = 0; i < kNumResTypes; i++)
+    {
+        unsigned int res = resTypeArray[i];
+        unsigned short nodeCount = fResMap->CountNodes(res);
+        behBuffSize += IFFNodeSize(nodeCount, res);
+    }
+    MemFile::SetPos(kUniqueHeaderSize);
+    unsigned char* buff = (unsigned char*)MainHeap()->MallocAlignedWrapper(behBuffSize + kUniqueHeaderSize, 0x40, 0, 0);
+    unsigned char fileheader[kUniqueHeaderSize];
+    for (int i = 0; i < kUniqueHeaderSize; i++)
+    {
+        fileheader[i] = sUniqueHeader[i];
+    }
+    fileheader[9] = '2';
+    fileheader[11] = '5';
+    fileheader[0x3c] = 0;
+    fileheader[0x3d] = 0;
+    fileheader[0x3e] = 0;
+    fileheader[0x3f] = 0;
+    memcpy(buff, fileheader, sizeof(fileheader));
+    int offset = kUniqueHeaderSize;
+    IFFHeader header;
+    for (int i = 0; i < kNumResTypes; i++)
+    {
+        unsigned int res = resTypeArray[i];
+        int nodeCount = fResMap->CountNodes(res);
+        for (unsigned short j = 1; j <= nodeCount; j++)
+        {
+            IFFResNode* rc = fResMap->GetIndNode(res, j, NULL);
+            if (rc)
+            {
+                if (LoadNode(rc, NULL, res) == 0)
+                {
+                    if (rc->fHandle)
+                    {
+                        if (GetBlockHeader(&header, rc->fFileoffset) == 0)
+                        {
+                            header.Swizzle();
+                            memcpy(buff + offset, &header, kIFFHeaderSize);
+                            rc->fFileoffset = offset;
+                            offset += kIFFHeaderSize;
+                            memcpy(buff + offset, rc->fHandle->ptr, rc->fHandle->allocSize);
+                            offset += rc->fHandle->allocSize;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    MemFile::SetFileSize(0);
+    MemFile::WriteBlock(buff, &offset);
+    MainHeap()->Free(buff);
+    StackString<260> name;
+    StackString<260> nameOnly;
+    StackString<12> ext;
+    GetFileName(name);
+    ExtractExtension(name, nameOnly, ext);
+    nameOnly.append(".xml", -1);
+    MemFile::SetFileName(nameOnly);
+    MemFile::Flush();
+    fResMap->RemoveAllNodes();
+    MemFile::Close();
+    Open(nameOnly);
+}

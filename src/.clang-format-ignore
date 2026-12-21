@@ -1,0 +1,4 @@
+# Files in src/ that clang-format leaves alone
+#
+# The vendored EASTL/EABase 1.03.00 snapshot: allocator.h pins line 209
+common/Eastl/**

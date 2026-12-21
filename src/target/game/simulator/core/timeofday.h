@@ -1,0 +1,99 @@
+#ifndef TARGET_GAME_SIMULATOR_CORE_TIMEOFDAY_H
+#define TARGET_GAME_SIMULATOR_CORE_TIMEOFDAY_H
+
+#include "target/game/simulator/core/simulator_enums.h"
+
+class GameTime
+{
+public:
+    static const short DaysInAMonth;
+    static const short MonthsInAYear;
+    static const signed short DaysInAYear = 336;
+    static const short HoursInADay;
+    static const short MinutesInAnHour;
+    static const short SecondsInAMinute;
+    static const int SecondsInAnHour;
+    static const int SecondsInADay;
+    static const int SecondsInAMonth = 2419200;
+    static const int SecondsInAYear = 29030400;
+    static const signed short EpochYear = 2000;
+    static const short EpochMonth;
+    static const short EpochDay;
+    static const short EpochHour;
+    static const short EpochMinute;
+    static const short EpochSecond;
+    static const short GameStartYear;
+    static const short GameStartMonth;
+    static const short GameStartDay;
+    static const short GameStartHour;
+    static const short GameStartMinute;
+    static const short GameStartSecond;
+
+public:
+    ~GameTime() {}
+
+
+    GameTime();
+    GameTime(const GameTime& other);
+    GameTime(const int& secs);
+    void SetTime(short year, short month, short day, short hour, short minute, short second);
+    void AddTime(short year, short month, short day, short hour, short minute, short second);
+    void GetTimeParts(short& year, short& month, short& day, short& hour, short& minute, short& second);
+    void SetToCurrentTime();
+    int GetDeltaSeconds(GameTime other);
+    static GameTime Now();
+    static GameTime GetGameStartTime();
+    float GetTimeInHours();
+    int GetSecondsSinceEpoch() { return m_nSecondsSinceEpoch; }
+    GameTime& operator=(const GameTime& other)
+    {
+        m_nSecondsSinceEpoch = other.m_nSecondsSinceEpoch;
+        return *this;
+    }
+    GameTime& operator=(const int& seconds)
+    {
+        m_nSecondsSinceEpoch = seconds;
+        return *this;
+    }
+    GameTime operator+(const int& rhs) const
+    {
+        GameTime result(*this);
+        result.m_nSecondsSinceEpoch += rhs;
+        return result;
+    }
+    GameTime& operator+=(const int& seconds)
+    {
+        m_nSecondsSinceEpoch += seconds;
+        return *this;
+    }
+    bool operator<(const GameTime& other) { return m_nSecondsSinceEpoch < other.m_nSecondsSinceEpoch; }
+
+    bool operator>=(const GameTime& other) { return m_nSecondsSinceEpoch >= other.m_nSecondsSinceEpoch; }
+
+    operator int() const { return m_nSecondsSinceEpoch; }
+    static TimeOfDay ComputeTimeOfDay(int hour)
+    {
+        if (hour < 6)
+        {
+            return kNight;
+        }
+        if (hour < 7)
+        {
+            return kDawn;
+        }
+        if (hour < 18)
+        {
+            return kDay;
+        }
+        if (hour < 19)
+        {
+            return kDusk;
+        }
+        return kNight;
+    }
+
+private:
+    int m_nSecondsSinceEpoch;
+};
+
+#endif

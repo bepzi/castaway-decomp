@@ -1,0 +1,775 @@
+#include "target/game/simulator/core/objselector.h"
+#include "common/base/core/e_debug.h"
+#include "common/base/core/e_string.h"
+#include "common/base/core/wcharutil.h"
+#include "common/base/core/iconsoleunknown.h"
+#include "target/game/simulator/objectdata/objectdataobjdefinition.h"
+#include "target/game/simulator/utility/bstring2.h"
+#include "common/engine/graphics/e_texture.h"
+#include "common/base/core/e_array.h"
+#include "common/engine/graphics/e_shader.h"
+#include "target/game/simulator/core/treetab.h"
+#include "target/game/simulator/core/recon.h"
+#include "common/engine/resource/e_resource.h"
+#include "target/game/simulator/core/treesim.h"
+#include "target/game/simulator/qdata/objdefinition.h"
+#include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/core/objecttypeattributes.h"
+#include "common/base/core/bitflags.h"
+#include "target/game/simulator/core/globs.h"
+#include "target/game/simulator/core/objectfolder.h"
+#include "target/game/simulator/core/behavior.h"
+#include "target/game/simulator/core/catalogresource.h"
+#include "target/game/simulator/core/objfntable.h"
+#include "target/game/simulator/core/animtable.h"
+#include "target/game/simulator/core/nghresfile.h"
+#include "target/game/simulator/core/person.h"
+#include "target/game/simulator/core/quickresfile.h"
+#include "target/game/esim.h"
+#include "target/game/global.h"
+#include "target/game/relationshiptable.h"
+#include "target/game/cas/cassimdescription.h"
+#include "common/engine/resource/e_rshader.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "common/engine/graphics/e_texturedef.h"
+#include "common/engine/graphics/e_graphics.h"
+#include "common/engine/utility/textureutils.h"
+#include <string.h>
+#include "common/engine/resource/e_rsoundevent.h"
+#include "target/game/simulator/core/sndevthitpatch.h"
+#include "target/game/simulator/objectdata/resourceids.h"
+#include "common/base/e_standard_macros.h"
+#include "target/game/simulator/utility/fileutils.h"
+
+
+ObjSelector::ObjSelector()
+    : fFile(NULL)
+    , fNamespaceID(-1)
+    , fSemiNamespaceID(-1)
+    , fBehavior(NULL)
+    , fLang(NULL)
+    , fTreeTable(NULL)
+    , fFolder(NULL)
+    , mpResFileData(NULL)
+    , fMaster(NULL)
+    , mpFnTable(NULL)
+    , fInstanceCount(0)
+    , f_SaveType(0)
+    , fIndex(-1)
+    , fInitTreeVersion(-1)
+    , fMainTreeVersion(-1)
+    , fFlags(0)
+    , fCatalogResource(NULL)
+    , fUserName(NULL)
+    , fUserLastName(NULL)
+    , fCharacterDescription(NULL)
+    , fNPCharacter(NULL)
+    , fThumbnailShader(NULL)
+    , fSimulatorPerson(NULL)
+    , fDesiredPreloadState(kNotLoaded)
+    , fActualPreloadState(kNotLoaded)
+    , pNextHash(NULL)
+{
+    SetDefID(-1);
+    for (int i = 0; i < kNumAnimationTables; i++)
+    {
+        fAnimTables[i] = NULL;
+        fSemiAnimTables[i] = NULL;
+    }
+}
+
+ObjSelector::~ObjSelector() { mpFnTable = NULL; }
+
+bool ObjSelector::IsPreloaded() const
+{
+    bool result = false;
+    if (fActualPreloadState == kDataLoaded || GetDefinition()->pResData == NULL)
+    {
+        result = true;
+    }
+    if (GetDefinition()->pResData == NULL)
+    {
+        ObjectFolder* const pFolder = GetObjectFolder();
+        signed short masterID = GetDefinition()->masterID;
+        for (ObjSelector* pSel = pFolder->GetNextSelector(NULL); pSel && result; pSel = pFolder->GetNextSelector(pSel))
+        {
+            if (masterID == pSel->GetDefinition()->masterID && pSel->GetDefinition()->pResData != NULL &&
+                pSel->TestFromSameFile(this) && pSel->fActualPreloadState != kDataLoaded)
+            {
+                result = false;
+            }
+        }
+    }
+    return result;
+}
+
+iResFile* ObjSelector::loadFile()
+{
+    fFolder->OpenResFile(this);
+    return fFile;
+}
+
+signed short ObjSelector::GetEffectiveTreeTableID()
+{
+    const ObjDefinition* def = GetDefinition();
+    if (def->treeTableID >= 0)
+    {
+        return def->treeTableID;
+    }
+    if (def->treeTableID == -1)
+    {
+        ObjSelector* master = GetMasterSelector();
+        return master->GetDefinition()->treeTableID;
+    }
+    return 0;
+}
+
+bool ObjSelector::TestFromSameFile(const ObjSelector* other) const
+{ return GetNamespaceID() == other->GetNamespaceID(); }
+
+ObjSelector* ObjSelector::GetMasterSelector()
+{
+    if (!fMaster)
+    {
+        fMaster = fFolder->GetMasterSelector(this);
+    }
+    return fMaster;
+}
+
+int ObjSelector::GetGUID() const
+{
+    int guid = GetDefinition()->guid;
+    return guid;
+}
+
+ELocString ObjSelector::GetSelectorCatalogName()
+{
+    ObjSelector* master = GetMasterSelector();
+    CatalogResource* cr = master->GetSelectorCatalogResource();
+    return cr->GetName();
+}
+
+ELocString ObjSelector::GetSelectorCatalogDescription()
+{
+    ObjSelector* master = GetMasterSelector();
+    CatalogResource* cr = master->GetSelectorCatalogResource();
+    return cr->GetDescription();
+}
+
+ELocString ObjSelector::GetSelectorCatalogShortName()
+{
+    ObjSelector* master = GetMasterSelector();
+    CatalogResource* cr = master->GetSelectorCatalogResource();
+    return cr->GetShortName();
+}
+
+const BString2& ObjSelector::GetUserName() const
+{
+    if (fUserName)
+        return *fUserName;
+    static BString2 empty;
+    return empty;
+}
+
+void ObjSelector::SetUserName(const BString2& newName)
+{
+    if (!fUserName)
+    {
+        fUserName = new BString2;
+    }
+    *fUserName = newName;
+}
+
+const BString2& ObjSelector::GetUserLastName() const
+{
+    if (fUserLastName)
+        return *fUserLastName;
+    static BString2 empty;
+    return empty;
+}
+
+void ObjSelector::SetUserLastName(const BString2& newLastName)
+{
+    if (!fUserLastName)
+    {
+        fUserLastName = new BString2;
+    }
+    *fUserLastName = newLastName;
+}
+
+void ObjSelector::GetUserFullName(BString2& outString)
+{
+    outString = GetUserName();
+    if (fUserLastName)
+    {
+        outString.append((const unsigned short*)L" ");
+        outString.append(fUserLastName->c_str());
+    }
+}
+
+int ObjSelector::GetNpcShaderId(int guid, CasSimDescription* pDesc, bool preferLarge)
+{
+    if (!preferLarge)
+    {
+        if (pDesc && pDesc->m_nThumbnailIndex != CasSimDescription::kINVALID_THUMBNAIL_INDEX)
+        {
+            return 0;
+        }
+    }
+    const RelationshipTable* relTableRow = _globals.GetRelationshipTableRow(guid);
+    if (!relTableRow)
+    {
+        return 0;
+    }
+    if (preferLarge && relTableRow->largeHead)
+    {
+        return relTableRow->largeHead;
+    }
+    return relTableRow->smallHead;
+}
+
+void ResetResources(EShader* pShader,
+                    TArray<TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>, TArrayERSoundEventAllocator>& hitlists,
+                    ETexture* pTexture)
+{
+    E_ASSERT(pShader->GetName());
+    int numLists = hitlists.GetSize();
+    for (int i = 0; i < numLists; i++)
+    {
+        TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>& list = hitlists[i];
+        int numPatches = list.GetSize();
+        for (int j = 0; j < numPatches; j++)
+        {
+            list[j].m_musicID = 0;
+        }
+    }
+    if (pTexture->GetPaletteSize())
+    {
+        pTexture->ClearTileFlags();
+    }
+}
+
+unsigned char ObjSelector::GetThumbnail(ERShader** ppShader)
+{
+    int npcShaderId;
+    if (!fThumbnailShader && fNPCharacter)
+    {
+        npcShaderId = fNPCharacter->thumbnail;
+        if (npcShaderId)
+        {
+            fThumbnailShader = _shaderman.AddRef(npcShaderId, NULL, 0);
+        }
+    }
+    else if (!fThumbnailShader && fCharacterDescription)
+    {
+        npcShaderId = GetNpcShaderId(GetGUID(), fCharacterDescription, false);
+        if (npcShaderId)
+        {
+            fThumbnailShader = _shaderman.AddRef(npcShaderId, NULL, 0);
+            if (!fThumbnailShader || !fThumbnailShader->GetShader() || !fThumbnailShader->GetShader()->GetTexture(0))
+            {
+                GetName();
+            }
+            else
+            {
+                ETexture* texture = fThumbnailShader->GetShader()->GetTexture(0);
+                E_ASSERT(fThumbnailShader->GetShader()->GetName());
+                if (texture->GetPaletteSize() == 256)
+                {
+                    if (texture->GetXSize() == 32)
+                    {
+                        E_ASSERT(texture->GetYSize());
+                    }
+                }
+            }
+        }
+        else
+        {
+            unsigned short resID = GetNghResFile()->GetResIDFromThumbGUID(GetGUID());
+            Memory::HandleNode* handle = NULL;
+            if (resID)
+            {
+                handle = GetNghResFile()->GetByID('thmb', resID, NULL);
+            }
+            if (handle)
+            {
+                ThumbnailLoader thumb(this);
+                ReconLoadObject(&thumb, handle, 'thmb', NULL);
+            }
+            else
+            {
+                bool bCreateBlankTexture = true;
+                cXPerson* pPerson = GetSimulatorPerson();
+                if (pPerson)
+                {
+                    ESim* pSim = pPerson->GetESimPerson();
+                    if (pSim && pSim->GetIsModelLoaded())
+                    {
+                        pSim->CreateThumbnail();
+                        bCreateBlankTexture = false;
+                    }
+                }
+                if (bCreateBlankTexture)
+                {
+                    SetThumbnail(ThumbnailLoader::CreateEmptyThumbnail());
+                }
+                fThumbnailShader->SetResId(GetGUID());
+            }
+        }
+    }
+    if ((*ppShader = fThumbnailShader) != NULL)
+    {
+        fThumbnailShader->AddRef();
+        return 1;
+    }
+    return 0;
+}
+
+void ObjSelector::SetThumbnail(ETexture* pTexture)
+{
+    if (fThumbnailShader && fThumbnailShader->GetShader() && fThumbnailShader->GetShader()->GetTexture(0) == pTexture)
+    {
+        return;
+    }
+    if (!fThumbnailShader)
+    {
+        fThumbnailShader = new ERShader;
+    }
+    fThumbnailShader->CreateEShaderForTexture(pTexture);
+    fThumbnailShader->SetResSize(sizeof(ERShader));
+    fThumbnailShader->SetResId(GetGUID());
+    fThumbnailShader->GetRTextureForRenderPass(0)->SetResId(GetGUID());
+    fThumbnailShader->GetRTextureForRenderPass(0)->SetResSize(GetGUID());
+    _shaderman.AddResource(fThumbnailShader, GetGUID());
+}
+
+void ObjSelector::SetThumbnail(ERShader* pShader)
+{
+    if (!pShader)
+    {
+        return;
+    }
+    ERTexture* pSrc = pShader->GetRTextureForRenderPass(0);
+    if (!pSrc || !pSrc->m_pTexture)
+    {
+        return;
+    }
+    ETextureDef td;
+    memcpy(&td, &pSrc->m_pTexture->m_textureDef, sizeof(td));
+    td.name = "CopiedThumbnail";
+    if (td.xsize == 32 && td.ysize == 32 && td.bitsPerImagePixel == 8 && td.bitsPerPaletteEntry == 32)
+    {
+        ETexture* pDest = _pGfx->CreateTexture(td);
+        if (pDest)
+        {
+            if (TextureUtils::CopyTexture8To8(pSrc->m_pTexture, pDest))
+            {
+                SetThumbnail(pDest);
+            }
+            else
+            {
+                _pGfx->Destroy(pDest);
+            }
+        }
+    }
+}
+
+void ObjSelector::DestroyThumbnail()
+{
+    if (fThumbnailShader)
+    {
+        E_ASSERT(fThumbnailShader->GetNumRefs());
+    }
+    if (fThumbnailShader && fThumbnailShader->GetNumRefs())
+    {
+        _shaderman.DelRef(fThumbnailShader, EResourceManager::DISABLE_CACHING);
+        fThumbnailShader = NULL;
+    }
+}
+
+bool ObjSelector::GetIsMultiTileSubObject()
+{ return !GetDefinition()->IsSingleTile() && !GetDefinition()->IsMasterObject(); }
+
+bool ObjSelector::GetIsPerson() { return GetDefinition()->type == kObjTypePerson; }
+
+int ObjSelector::GetInitTreeVersion()
+{
+    if (fInitTreeVersion == -1)
+    {
+        ObjFnTable* fnTab = GetFnTable();
+        signed short initTreeID = fnTab->GetTreeID(kOEP_init);
+        fInitTreeVersion = GetBehavior()->GetCumulativeTreeVersion(initTreeID);
+    }
+    return fInitTreeVersion;
+}
+
+int ObjSelector::GetMainTreeVersion()
+{
+    if (fMainTreeVersion == -1)
+    {
+        ObjFnTable* fnTab = GetFnTable();
+        signed short mainTreeID = fnTab->GetTreeID(kOEP_main);
+        fMainTreeVersion = GetBehavior()->GetCumulativeTreeVersion(mainTreeID);
+    }
+    return fMainTreeVersion;
+}
+
+int ObjSelector::GetCatalogRating(int which)
+{
+    switch (which)
+    {
+        case kCatalogRatingHunger:
+            return GetDefinition()->ratingHunger;
+        case kCatalogRatingComfort:
+            return GetDefinition()->ratingComfort;
+        case kCatalogRatingHygiene:
+            return GetDefinition()->ratingHygiene;
+        case kCatalogRatingBladder:
+            return GetDefinition()->ratingBladder;
+        case kCatalogRatingEnergy:
+            return GetDefinition()->ratingEnergy;
+        case kCatalogRatingFun:
+            return GetDefinition()->ratingFun;
+        case kCatalogRatingRoom:
+            return GetDefinition()->ratingRoom;
+        case kCatalogRatingEnvironment:
+            return GetDefinition()->ratingRoom;
+        case kCatalogRatingScratch:
+            return GetDefinition()->scratchMotive;
+        case kCatalogRatingSocial:
+            return GetDefinition()->scratchMotive;
+        case kCatalogRatingChew:
+            return GetDefinition()->chewMotive;
+        case kCatalogRatingSkillCooking:
+            return GetDefinition()->ratingSkillFlags & 1;
+        case kCatalogRatingSkillMechanical:
+            return (GetDefinition()->ratingSkillFlags >> 1) & 1;
+        case kCatalogRatingSkillLogic:
+            return (GetDefinition()->ratingSkillFlags >> 2) & 1;
+        case kCatalogRatingSkillBody:
+            return (GetDefinition()->ratingSkillFlags >> 3) & 1;
+        case kCatalogRatingSkillCreativity:
+            return (GetDefinition()->ratingSkillFlags >> 4) & 1;
+        case kCatalogRatingSkillCharisma:
+            return (GetDefinition()->ratingSkillFlags >> 5) & 1;
+        case kCatalogRatingSkillCleaning:
+            return (GetDefinition()->ratingSkillFlags >> 6) & 1;
+    }
+    return 0;
+}
+
+ObjFnTable* ObjSelector::GetFnTable()
+{
+    if (!(ObjFnTable*)mpFnTable)
+    {
+        mpFnTable = ObjFnTable::CreateInstance();
+        int err = mpFnTable->Load(GetNamespaceID(), GetDefID());
+        if (err == -98)
+        {
+            mpFnTable->BuildFromOldEntries(GetDefinition());
+        }
+    }
+    return mpFnTable;
+}
+
+CatalogResource* ObjSelector::GetSelectorCatalogResource()
+{
+    if (!fCatalogResource)
+    {
+        signed short catalogID = 0;
+        if (GetDefinition()->type == kObjTypeFood && CountTypeAttributes())
+        {
+            if (GetTypeAttributes()[0] >= 2000 && GetTypeAttributes()[0] <= 2063)
+            {
+                catalogID = GetTypeAttributes()[0];
+            }
+        }
+        if (catalogID == 0)
+        {
+            catalogID = GetDefinition()->catalogID;
+        }
+        CatalogResource* cr = CatalogResource::CreateInstance();
+        cr->Load(this, catalogID, GetIsPerson());
+        fCatalogResource = cr;
+    }
+    return fCatalogResource;
+}
+
+void ObjSelector::GetShortFilename(StringBuffer* outName)
+{
+    StackString<kMaxPathLength> fileName(fModuleName);
+    StackString<kMaxPathLength> shortName;
+    ExtractFileName(fileName, shortName);
+    outName->copy(shortName);
+}
+
+int ObjSelector::CountTypeAttributes()
+{
+    int guid = GetDefinition()->typeAttrGUID;
+    if (!guid)
+    {
+        guid = GetDefinition()->guid;
+    }
+    ObjectTypeAttrBlock* block = fFolder->GetTypeAttrBlock(guid);
+    if (!block)
+    {
+        return 0;
+    }
+    return block->GetNumAttr();
+}
+
+signed short* ObjSelector::GetTypeAttributes()
+{
+    int guid = GetDefinition()->typeAttrGUID;
+    if (!guid)
+    {
+        guid = GetDefinition()->guid;
+    }
+    ObjectTypeAttrBlock* block = fFolder->GetTypeAttrBlock(guid);
+    if (!block)
+    {
+        return NULL;
+    }
+    return block->GetAttr();
+}
+
+ITreeTable* ObjSelector::GetTreeTable()
+{
+    if (!(ITreeTable*)fTreeTable)
+    {
+        fFolder->GetTreeTable(this);
+    }
+    return fTreeTable;
+}
+
+void ObjSelector::SetSimDescription(CasSimDescription* pSimDescription)
+{
+    if (fCharacterDescription)
+    {
+        SAFE_DELETE(fCharacterDescription);
+    }
+    fCharacterDescription = pSimDescription;
+}
+
+CasSimDescription* ObjSelector::GetNonCostumedSimDescription() const
+{
+    if (fSimulatorPerson)
+    {
+        return fSimulatorPerson->GetNonCostumedSimDescription();
+    }
+    return fCharacterDescription;
+}
+
+void ObjSelector::GetSkinName(EString& strFullName, bool bNpc) const
+{
+    char firstName[32];
+    char lastName[32];
+    if (bNpc)
+    {
+        strFullName.Format("%08x_npc", GetGUID());
+    }
+    else
+    {
+        CopyWStringToCharStr(GetUserName().c_str(), firstName, 32);
+        CopyWStringToCharStr(GetUserLastName().c_str(), lastName, 32);
+        strFullName.Format("%s_%s", firstName, lastName);
+    }
+    strFullName.MakeLegalSymbolName();
+}
+
+void ObjSelector::ResetAnimTables()
+{
+    for (int i = 0; i < kNumAnimationTables; i++)
+    {
+        if (fAnimTables[i])
+        {
+            AnimTable::DestroyInstance(fAnimTables[i]);
+            fAnimTables[i] = NULL;
+        }
+        if (fSemiAnimTables[i])
+        {
+            AnimTable::DestroyInstance(fSemiAnimTables[i]);
+            fSemiAnimTables[i] = NULL;
+        }
+    }
+}
+
+AnimTable* ObjSelector::GetAnimTable(tNewAnimTableIndex index)
+{
+    if (!fAnimTables[index])
+    {
+        fAnimTables[index] = AnimTable::CreateInstance();
+        if (fAnimTables[index]->Load(GetNamespaceID(), index + kAnimTableBaseID))
+        {
+            AnimTable::DestroyInstance(fAnimTables[index]);
+            fAnimTables[index] = NULL;
+        }
+    }
+    return fAnimTables[index];
+}
+
+AnimTable* ObjSelector::GetSemiAnimTable(tNewAnimTableIndex index)
+{
+    if (!fSemiAnimTables[index] && GetSemiNamespaceID() != 0xFFFFFFFF)
+    {
+        fSemiAnimTables[index] = AnimTable::CreateInstance();
+        if (fSemiAnimTables[index]->Load(GetSemiNamespaceID(), index + kAnimTableBaseID))
+        {
+            AnimTable::DestroyInstance(fSemiAnimTables[index]);
+            fSemiAnimTables[index] = NULL;
+        }
+    }
+    return fSemiAnimTables[index];
+}
+
+tNewAnimTableIndex ObjSelector::GetNewAnimTableIndex(PersistentData::tSimType simType)
+{
+    switch (simType)
+    {
+        case PersistentData::kAdult:
+        case PersistentData::kChimp:
+        case PersistentData::kCat:
+        case PersistentData::kLargeDog:
+        case PersistentData::kSmallDog:
+            return (tNewAnimTableIndex)simType;
+        case PersistentData::kBoar:
+            return kBoarAnimTableID;
+    }
+    return kAdultAnimTableID;
+}
+
+AnimTable* ObjSelector::GetAnimTableForSimType(PersistentData::tSimType simType)
+{
+    tNewAnimTableIndex index = GetNewAnimTableIndex(simType);
+    return GetAnimTable(index);
+}
+
+AnimTable* ObjSelector::GetSemiAnimTableForSimType(PersistentData::tSimType simType)
+{
+    tNewAnimTableIndex index = GetNewAnimTableIndex(simType);
+    return GetSemiAnimTable(index);
+}
+
+void ThumbnailLoader::DoStream(ReconBuffer* r, int)
+{
+    ETexture* pTexture = NULL;
+    if (r->IsReading())
+    {
+        pTexture = TextureUtils::CreateTexture8("*thumbnail1*", 32, 32, NULL);
+    }
+    else
+    {
+        ERShader* pShader = NULL;
+        m_pSelector->GetThumbnail(&pShader);
+        if (pShader)
+        {
+            pTexture = pShader->GetShader()->GetTexture(0);
+            pShader->DelRef();
+        }
+    }
+    if (pTexture)
+    {
+        bool bTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(pTexture);
+        if (r->IsReading())
+        {
+            pTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
+        }
+        else
+        {
+            pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
+        }
+        int pitchX;
+        int pitchY;
+        signed char* pData = (signed char*)pTexture->UpdateMipLevel(0, pitchX, pitchY);
+        r->Recon8(pData, 32 * 32);
+        if (pTexture->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
+        {
+            pData = (signed char*)pTexture->UpdatePaletteDeswizzled();
+        }
+        else
+        {
+            pData = (signed char*)pTexture->UpdatePalette();
+        }
+        r->Recon8(pData, 256 * 4);
+        if (r->IsReading())
+        {
+            bool bSourceWasPs2 = true;
+            unsigned char* pix = (unsigned char*)pData;
+            for (int i = 0; i < 256; i++)
+            {
+                if (pix[3] > 0x80)
+                {
+                    bSourceWasPs2 = false;
+                    break;
+                }
+                pix += 4;
+            }
+            if (bSourceWasPs2)
+            {
+                for (int i = 0; i < 256; i++)
+                {
+                    int alpha = ((unsigned char*)pData)[3] * 2 - 1;
+                    pData[3] = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
+                    pData += 4;
+                }
+            }
+        }
+        pTexture->UpdateEnd();
+        TextureUtils::PostUpdateEnd(pTexture, bTextureSwizzled);
+        if (r->IsReading())
+        {
+            m_pSelector->SetThumbnail(pTexture);
+        }
+    }
+}
+
+ETexture* ThumbnailLoader::CreateEmptyThumbnail()
+{
+    ETextureDef td;
+    td.ysize = 32;
+    td.xsize = 32;
+    td.bitsPerImagePixel = 8;
+    td.bitsPerPaletteEntry = 32;
+    td.paletteSize = 256;
+    td.flags |= E_TEXDEF_KEEP_COPY;
+    td.imageFormat = E_TEX_NGC_C8_32;
+    td.paletteFormat = 2;
+    td.name = "*thumbnail2*";
+    ETexture* pTexture = _pGfx->CreateTexture(td);
+    pTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
+    int pitchX;
+    int pitchY;
+    signed char* pData = (signed char*)pTexture->UpdateMipLevel(0, pitchX, pitchY);
+    for (int i = 0; i < 16; i++)
+    {
+        for (int j = 0; j < 4; j++)
+        {
+            ((int*)pData)[j] = 0;
+        }
+        for (int j = 4; j < 8; j++)
+        {
+            ((int*)pData)[j] = -1;
+        }
+        pData += pitchX;
+    }
+    for (int i = 0; i < 16; i++)
+    {
+        for (int j = 0; j < 4; j++)
+        {
+            ((int*)pData)[j] = -1;
+        }
+        for (int j = 4; j < 8; j++)
+        {
+            ((int*)pData)[j] = 0;
+        }
+        pData += pitchX;
+    }
+    pData = (signed char*)pTexture->UpdatePaletteDeswizzled();
+    memset(pData, 0x55, 256 * 4);
+    ((int*)pData)[0] = 0xFF;
+    ((int*)pData)[255] = 0xFF0000;
+    pTexture->UpdateEnd();
+    return pTexture;
+}
+
+const char* ThumbnailLoader::GetThumbnail3Name() { return "*thumbnail3*"; }

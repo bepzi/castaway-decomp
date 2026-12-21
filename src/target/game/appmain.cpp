@@ -1,0 +1,910 @@
+#include "target/game/panelstateman.h"
+#include "common/base/core/e_debug.h"
+#include "common/base/core/e_version.h"
+#include "target/game/pictureinpicture.h"
+#include "target/game/eroom.h"
+#include "target/game/appmain.h"
+#include "target/game/e_simsdataman.h"
+#include "target/game/simcache.h"
+#include "target/game/statemachine/statemachine.h"
+#include "target/game/memorymeterwin.h"
+#include "target/game/camera.h"
+#include "target/game/ibasesiminstance.h"
+#include "target/game/isiminstance.h"
+#include "target/game/esim.h"
+#include "target/game/unlockdisplay.h"
+#include "target/game/scrollingtextbox.h"
+#include "target/game/aptstring.h"
+#include "target/game/loadingscreen.h"
+#include "target/game/AptXmlInterfaces.h"
+#include "target/game/cheats.h"
+#include "target/game/plumbbob.h"
+#include "target/game/simhead.h"
+#include "target/game/iobject.h"
+#include <cstring>
+#include <extras.h>
+#include "common/engine/manager/e_quickdataman.h"
+#include "common/engine/utility/qtimer.h"
+#include "common/base/core/e_rect.h"
+#include "common/engine/graphics/e_window.h"
+#include "target/game/statemachine/gamestate.h"
+#include "target/game/ui/targets/tsupport.h"
+#include "common/engine/manager/e_resourceman.h"
+#include "common/engine/manager/e_modelman.h"
+#include "common/engine/manager/e_shaderman.h"
+#include "common/engine/manager/e_textureman.h"
+#include "common/base/core/e_file.h"
+#include "common/engine/graphics/e_renderer.h"
+#include "common/base/core/e_vec4.h"
+#include "common/engine/graphics/e_shader.h"
+#include "common/engine/graphics/e_graphics.h"
+#include "common/engine/wii/e_wiictrlmanager.h"
+#include "target/game/statemachine/trcstate.h"
+#include <EASTL/vector.h>
+#include "target/game/statemachine/mustates.h"
+#include "common/base/e_standard_heap.h"
+#include "target/game/statemachine/thesims.h"
+#include "common/engine/core/e_app.h"
+#include "target/game/global.h"
+#include "target/game/weather/weather_manager.h"
+#include "target/game/ui/core/uiambient.h"
+#include "target/game/ui/core/uiaudio.h"
+#include "target/game/camera.h"
+#include "common/engine/core/e_engine.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "target/game/aptviewer.h"
+#include "target/game/simulator/core/gamesound.h"
+#include "target/game/gamedata.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/ngc/e_ngcrenderer.h"
+#include "target/game/Wii/homebuttonmenu.h"
+#include "target/game/level/e_rlevel.h"
+#include "common/engine/resource/e_rmodel.h"
+#include "common/engine/manager/e_socialanimationsetman.h"
+#include "common/engine/manager/e_soundtrackdataman.h"
+#include "target/game/statemachine/livemode.h"
+#include "target/game/animation/adult_sim_animator.h"
+#include "target/game/animation/chimp_animator.h"
+#include "target/game/animation/boar_animator.h"
+#include "target/game/simulator/utility/bstring2.h"
+#include "target/game/simulator/core/nghresfile.h"
+#include <revolution/SC/scapi.h>
+#include "common/engine/graphics/e_rc.h"
+#include "common/engine/manager/effects_emitterman.h"
+#include "common/engine/manager/e_ambientscoreman.h"
+#include "common/engine/manager/e_datasetman.h"
+#include "common/engine/manager/e_edithtreesetman.h"
+#include "common/engine/manager/e_binaryman.h"
+#include "common/engine/manager/e_flashman.h"
+#include "common/engine/manager/effects_sequencerman.h"
+#include "common/engine/manager/effects_attachmentman.h"
+#include "common/engine/manager/e_characterman.h"
+#include "common/engine/manager/e_animman.h"
+#include "common/engine/manager/e_soundeventman.h"
+#include "common/engine/manager/e_audiosampleman.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/wii/e_wiimemorycard.h"
+#include "target/game/statemachine/loadingscreenstate.h"
+#include "target/game/simulator/core/simulator.h"
+#include "target/game/simulator/core/timeofday.h"
+#include "target/game/ui/targets/caftarget.h"
+#include "target/game/ui/targets/castarget_tsc6.h"
+#include "target/game/ui/targets/trctarget.h"
+#include "common/engine/resource/e_rshader.h"
+#include "target/game/level/e_levelman.h"
+#include "target/game/simulator/core/commander.h"
+#include "target/game/simulator/core/globs.h"
+#include "common/engine/utility/e_ctrl.h"
+#include "common/base/stdio/ea_printf.h"
+#include "target/game/assets/models.h"
+#include "target/game/assets/shaders.h"
+#include "common/base/e_standard_macros.h"
+#include "target/game/simulator/utility/ctgmicrotimer.h"
+
+char ESimsApp::m_nameOfNgh[16];
+PlayerCheats g_playerCheats;
+char rebootName[256];
+ESimsApp _app;
+int ESimsApp::s_startLot = 1;
+float gRebootTimer;
+int aProfile;
+
+void ESimsApp::SetStartLot(int lot) const
+{
+    if (lot >= 1)
+    {
+        E_ASSERT(NghResFile::GetNumHouses());
+    }
+    s_startLot = lot;
+}
+
+void ESimsApp::SetNghName(const char* name) const
+{
+    if ((strstr(name, ".ngh") || strstr(name, ".NGH")) && strlen(name) > 4)
+    {
+        strncpy(m_nameOfNgh, name, sizeof(m_nameOfNgh));
+        m_nameOfNgh[15] = 0;
+        _globals.ngh_offset = 0;
+        if (stricmp("Island02.ngh", m_nameOfNgh) == 0)
+        {
+            _globals.ngh_offset = 10;
+        }
+        else if (stricmp("Island03.ngh", m_nameOfNgh) == 0)
+        {
+            _globals.ngh_offset = 20;
+        }
+    }
+}
+
+void ESimsApp::parseCommandLine()
+{
+    int argc;
+    const char** argv;
+    int i;
+    char* nextSpace;
+    char* nextNextSpace;
+    int eatArgCnt;
+
+    argv = m_ppszArgv;
+    argc = m_nArgc;
+    rebootName[0] = 0;
+    if (argv && argc > 0 && argv[0])
+    {
+        strcpy(rebootName, argv[0]);
+        if (argc > 1)
+        {
+            for (i = 0; i < argc;)
+            {
+                const char* pArg = *argv++;
+                i++;
+                for (;;)
+                {
+                    nextSpace = std::strchr((char*)pArg, ' ');
+                    nextNextSpace = NULL;
+                    if (nextSpace)
+                    {
+                        *nextSpace = 0;
+                        nextNextSpace = std::strchr(nextSpace + 1, ' ');
+                        if (nextNextSpace)
+                        {
+                            *nextNextSpace = 0;
+                        }
+                    }
+                    eatArgCnt = 0;
+                    if (*pArg == '-')
+                    {
+                        const char* pSwitch = pArg + 1;
+                        const char* pSwitchArg = i < argc ? *argv : NULL;
+                        if (nextSpace)
+                        {
+                            pSwitchArg = nextSpace + 1;
+                        }
+                        if (pSwitchArg && *pSwitchArg == 0)
+                        {
+                            pSwitchArg = NULL;
+                        }
+                        switch (*pSwitch)
+                        {
+                            case 'L':
+                            case 'l':
+                                if (strnicmp(pSwitch, "lot", 3) == 0)
+                                {
+                                    int lot = AtoI(pSwitchArg);
+                                    if (lot > 0 && lot <= (int)NghResFile::GetNumHouses())
+                                    {
+                                        s_startLot = lot;
+                                    }
+                                    eatArgCnt = 1;
+                                }
+                                break;
+                            case 'N':
+                            case 'n':
+                                if (strnicmp(pSwitch, "ngh", 3) == 0)
+                                {
+                                    eatArgCnt = 1;
+                                    SetNghName(pSwitchArg);
+                                }
+                                break;
+                            case 'M':
+                            case 'm':
+                            case 'T':
+                            case 't':
+                                break;
+                        }
+                    }
+                    if (eatArgCnt)
+                    {
+                        if (nextSpace)
+                        {
+                            nextSpace = nextNextSpace;
+                            eatArgCnt = 0;
+                        }
+                    }
+                    if (!nextSpace)
+                    {
+                        break;
+                    }
+                    pArg = nextSpace;
+                }
+                if (eatArgCnt)
+                {
+                    i += eatArgCnt;
+                    argv += eatArgCnt;
+                }
+            }
+        }
+    }
+}
+
+ESimsApp::ESimsApp() : m_pGameStateMan(NULL), m_pFullWindow(NULL), m_bOkayToMapController1(false) {}
+
+ESimsApp::~ESimsApp() {}
+
+void ESimsApp::Shutdown()
+{
+    _globals.BeginSaveGame();
+    globs->Shutdown();
+    if (_quickdataman.GetCurrentLanguage() && _localizationShaders)
+    {
+        _shaderman.Free(_localizationShaders);
+        _localizationShaders = NULL;
+        _localizationShadersCount = 0;
+    }
+    StateMachineManager::Shutdown();
+    m_pGameStateMan->DeleteAllStates();
+    SAFE_DELETE(m_pGameStateMan);
+    _globals.Reset();
+    if (m_pFullWindow)
+    {
+        delete m_pFullWindow;
+    }
+    _levelman.Shutdown();
+}
+
+struct LocalizationShaders
+{ unsigned int shader; };
+
+const char* ESimsApp::GetBuildVersion() { return "Wii The Sims 2 Console Build B.08.09.0"; }
+
+int ESimsApp::GetDefaultLanguage() const
+{
+#ifdef E_LOCALIZATION
+    int language = NGCGetLanguage();
+    return language;
+#else
+    return 0;
+#endif
+}
+
+void ESimsApp::Init()
+{
+    _wiiHomeButton.Init();
+    _wiiHomeButton.Disable(0, 0);
+    ERModel::InitializeWhatShouldBeMetaData();
+    InitManagerArcOffsets1();
+    _quickdataman.SetCurrentLanguage(GetDefaultLanguage());
+    ShowInitialDisplay();
+    _shaderman.AddRef(kShader_s2c_bg_gradient, NULL, 0);
+    _shaderman.AddRef(kShader_feetportal1_wii, NULL, 0);
+    _levelman.Init("levels");
+    InitManagerArcOffsets2();
+    _datasetman.AddRef("introload", NULL, 0);
+    _modelman.AddRef(kModel_diamond, NULL, 0);
+    _shaderman.AddRef(kShader_ls_footprint_left, NULL, 0);
+    _shaderman.AddRef(kShader_ls_footprint_right, NULL, 0);
+    QTimer timer;
+    int nAddRefIndex = 0;
+    float fResManAddRefTimes[4];
+    timer.SetLastTime();
+    g_effectsAttachmentMan.AddRefAll();
+    fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
+    timer.SetLastTime();
+    g_socialanimationsetman.AddRefAll();
+    fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
+    timer.SetLastTime();
+    g_soundtrackdataman.AddRefAll();
+    fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
+    timer.SetLastTime();
+    g_soundeventman.AddRefAll();
+    fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
+    timer.SetLastTime();
+    SetNghName("DEFAULT.NGH");
+    g_playerCheats.StartClock();
+    if (!_globals.m_pWhiteShader)
+    {
+        _globals.m_pWhiteShader = _shaderman.AddRef(kShader_whiteline, NULL, 0);
+    }
+    parseCommandLine();
+    BString2::s_empty = (const unsigned short*)L"";
+    _datasetman.AddRef(_globals.GetGameFontID(), NULL, 0);
+    _globals.LoadIntroRequirements();
+    _pCtrlMan->MapControllerCommands(g_simsCtrlCommands, g_simsCtrlNumCommands);
+    if (!Globs::pNghResFile)
+    {
+        if ((Globs::pNghResFile = new NghResFile))
+        {
+            if (!SerializeUIGameData::m_bInitialized)
+            {
+                SerializeUIGameData::m_bInitialized =
+                    GetNghResFile()->RegisterSection(NghResFile::UIxxRegistryID, SerializeUIGameData::Save,
+                                                     SerializeUIGameData::Load, SerializeUIGameData::SaveComplete);
+            }
+            SerializeUIGameData::AllocateLoadBuffers();
+        }
+    }
+    m_pGameStateMan = new EGameStateMan;
+    m_pGameStateMan->AddState(new DummyMode);
+    m_pGameStateMan->AddState(new ELiveMode);
+    _gd.SetBlackGraphicsBackgroundColor();
+    if ((m_pFullWindow = new EWindow))
+    {
+        m_pFullWindow->SetClip(TRect<float>(0.0f, 0.0f, 1.0f, 1.0f));
+    }
+    initContinue();
+#ifdef E_LOCALIZATION
+    const ERQTable<LocalizationShaders>* pLocalizationShaderTable;
+    _globals.m_pUrbzUiData->GetTable("LocalizationShaders", &pLocalizationShaderTable);
+    if (pLocalizationShaderTable)
+    {
+        _localizationShadersCount = pLocalizationShaderTable->uNumRows;
+        _localizationShaders = (unsigned int*)_shaderman.Alloc(_localizationShadersCount * sizeof(unsigned int), 8);
+        for (unsigned int i = 0; i < _localizationShadersCount; i++)
+        {
+            _localizationShaders[i] = pLocalizationShaderTable->pData[i].shader;
+        }
+    }
+#endif
+    _datasetman.DelRef("introload", EResourceManager::ENABLE_CACHING);
+    AdultSimAnimator::InitStaticAnimationElements();
+    ChimpAnimator::InitStaticAnimationElements();
+    BoarAnimator::InitStaticAnimationElements();
+}
+
+inline void PlayerCheats::StartClock() { _pClockMan->Start(&m_cheatClock); }
+
+void ESimsApp::InitManagerArcOffsets1()
+{
+    EFile* pFile = _modelman.GetArchiveFile();
+    if (pFile)
+    {
+        _modelman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _shaderman.GetArchiveFile();
+    if (pFile)
+    {
+        _shaderman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _textureman.GetArchiveFile();
+    if (pFile)
+    {
+        _textureman.SetDiscOffset(pFile->GetLSN());
+    }
+}
+
+void ESimsApp::InitManagerArcOffsets2()
+{
+    EFile* pFile = _levelman.GetArchiveFile();
+    if (pFile)
+    {
+        _levelman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = g_ambientscoreman.GetArchiveFile();
+    if (pFile)
+    {
+        g_ambientscoreman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _quickdataman.GetArchiveFile();
+    if (pFile)
+    {
+        _quickdataman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _datasetman.GetArchiveFile();
+    if (pFile)
+    {
+        _datasetman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _animman.GetArchiveFile();
+    if (pFile)
+    {
+        _animman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = g_soundeventman.GetArchiveFile();
+    if (pFile)
+    {
+        g_soundeventman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _pAudiosampleman->GetArchiveFile();
+    if (pFile)
+    {
+        _pAudiosampleman->SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _characterman.GetArchiveFile();
+    if (pFile)
+    {
+        _characterman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _binaryman.GetArchiveFile();
+    if (pFile)
+    {
+        _binaryman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _edithtreesetman.GetArchiveFile();
+    if (pFile)
+    {
+        _edithtreesetman.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = g_effectsAttachmentMan.GetArchiveFile();
+    if (pFile)
+    {
+        g_effectsAttachmentMan.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = g_effectsEmitterMan.GetArchiveFile();
+    if (pFile)
+    {
+        g_effectsEmitterMan.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = g_effectsSequencerMan.GetArchiveFile();
+    if (pFile)
+    {
+        g_effectsSequencerMan.SetDiscOffset(pFile->GetLSN());
+    }
+    pFile = _flashman.GetArchiveFile();
+    if (pFile)
+    {
+        _flashman.SetDiscOffset(pFile->GetLSN());
+    }
+}
+
+void ESimsApp::ShowInitialDisplay()
+{
+    unsigned int shaderIdScreenA;
+    int osLanguage = SCGetLanguage();
+    switch (osLanguage)
+    {
+        default:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_english : kShader_strapa_608x456_english;
+            break;
+        case SC_LANG_FR:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_french : kShader_strapa_608x456_french;
+            break;
+        case SC_LANG_DE:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_german : kShader_strapa_608x456_german;
+            break;
+        case SC_LANG_IT:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_italian : kShader_strapa_608x456_italian;
+            break;
+        case SC_LANG_SP:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_spanish_eu : kShader_strapa_608x456_spanish_eu;
+            break;
+        case SC_LANG_NL:
+            shaderIdScreenA =
+                _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_dutch : kShader_strapa_608x456_dutch;
+            break;
+    }
+    ERShader* pBg = _shaderman.AddRef(shaderIdScreenA, NULL, 0);
+    EWindow win;
+    _pEngine->PreFrameUpdate();
+    _pEngine->PostFrameUpdate();
+    _pEngine->PreFrameUpdate();
+    ERC* prc = _pGfx->Open(RC_IMMEDIATE);
+    win.Select(prc);
+    int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
+    for (int i = 0; i < numOfFullScenePasses; i++)
+    {
+        GetCurrentRenderer()->BeginFullScenePass(i);
+        if (pBg)
+        {
+            pBg->Select(prc, 0);
+            prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                      EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+        }
+        GetCurrentRenderer()->EndFullScenePass(i);
+    }
+    _pGfx->Close(prc);
+    _pEngine->PostFrameUpdate();
+    if (pBg)
+    {
+        pBg->DelRef();
+    }
+}
+
+void ESimsApp::initContinue()
+{
+    LoadSimulatorGlobs();
+    StateMachineManager::Startup();
+    StateMachineManager* pManager = StateMachineManager::GetManager();
+    StateMachine* pMachine = pManager->AddMachine(new TheSimsStateMachine(0, 'SIMS'));
+    if (0)
+    {
+        AptHeap()->MallocWrapper(0, 0);
+    }
+    pMachine->EnableValidateHeapCheck(true);
+    pMachine->EnableAutoTestLog(true);
+    pManager->AddMachine(new MUStateMachine(0, 'MUST'));
+    pManager->AddMachine(new LoadingScreenStateMachine(0, 'LdSc'));
+    StateMachine* pTRCStateMachine = pManager->AddMachine(new TRCStateMachine(7, 'TRCS'));
+    if (pTRCStateMachine)
+    {
+        pTRCStateMachine->Disable();
+    }
+    const unsigned short* pLine1 = _globals.GetNewUIString("ngc_ipl_banner_1", NULL);
+    const unsigned short* pLine2 = _globals.GetNewUIString("ngc_ipl_banner_2", NULL);
+    EWiiMemoryCard::SetComments(pLine1, pLine2);
+    _wiiMemCard.SetLanguage(NGCGetLanguage());
+}
+
+void ESimsApp::SetGameState(OVERALL_GAME_STATE state) { EApp::SetGameState(state); }
+
+void ESimsApp::LoadSimulatorGlobs() { InitPerformanceCounter(); }
+
+void ProfileHook() { aProfile++; }
+
+void ESimsApp::UpdateCheats() const
+{
+    if (_pCtrlMan)
+    {
+        EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+        if (pCtrl)
+        {
+            if (pCtrl->GetBtnPressedMask(-1))
+            {
+                g_playerCheats.Capture(pCtrl);
+            }
+        }
+    }
+}
+
+void ESimsApp::UpdateApt() const
+{
+    if (_globals.IsUIUpdateEnabled())
+    {
+        _globals._pAptViewer->NewReadController(0, false, 0, true);
+        _globals._pAptViewer->UpdateAll();
+    }
+}
+
+void ESimsApp::UpdateGame() const
+{
+    if (!g_backgroundSaveInProgress)
+    {
+        StateMachineManager::UpdateMachines(_dt);
+    }
+    _gd.CopyrightUpdate(_dt);
+}
+
+void ESimsApp::UpdateShaders(float dt) const
+{
+    float animDt = dt != 0.0f ? dt : _dt;
+    float xsfDt = dt != 0.0f ? dt : _dt;
+    int hour = 0;
+    int minute = 0;
+    int weather = 0;
+    cSimulator* pSimulator = GetSimulator();
+    if (pSimulator && pSimulator->GetMode() == cSimulator::kSimMode)
+    {
+        if (!pSimulator->IsPausedAtAll() && !pSimulator->IsStopped())
+        {
+            animDt *= pSimulator->GetSpeedMultiplier();
+        }
+        else
+        {
+            animDt = 0.0f;
+        }
+        xsfDt = animDt;
+    }
+    WeatherManager* pWeatherManager = GetWeatherManager();
+    if (pSimulator && _globals._pCurHouse)
+    {
+        hour = pSimulator->GetGlobal(cSimulator::kSimGlobalHour);
+        minute = pSimulator->GetGlobal(cSimulator::kSimGlobalMinute);
+        weather = pWeatherManager->GetWeather();
+    }
+    else if (pWeatherManager && !pWeatherManager->IsSuspended() && pWeatherManager->IsForceRain())
+    {
+        hour = pWeatherManager->GetCurrentHour() + GameTime::EpochHour;
+        minute = pWeatherManager->GetCurrentMinute() + GameTime::EpochMinute;
+        weather = pWeatherManager->GetWeather();
+        animDt = pWeatherManager->GetShaderDT();
+        xsfDt = pWeatherManager->GetShaderDT();
+    }
+    EShader::UpdateAll(animDt);
+    ERShader::UpdateAll(xsfDt, hour, minute, weather);
+}
+
+void ESimsApp::UpdateAudio() const
+{
+    if (m_appState == E_APPSTATE_NORMAL && GetSoundPlayer())
+    {
+        GetSoundPlayer()->Update();
+    }
+    UIAUDIO::Instance()->Update();
+    UIAMBIENT::Instance()->Update();
+}
+
+static void DrawGame(ERC* prc)
+{
+    if (_pGfx->FrameBufferClearFlag())
+    {
+        StateMachineManager::DrawMachines(prc);
+    }
+    if (_gd.m_bPreDrawStatus && _gd.m_pCAFTarget)
+    {
+        _gd.m_pCAFTarget->Draw(prc);
+    }
+    else if (_gd.m_bPreDrawStatus && _gd.m_pCharacterTarget)
+    {
+        _gd.m_pCharacterTarget->Draw(prc);
+    }
+    if (_gd.m_bPreDrawStatus && _globals.IsUIDrawEnabled())
+    {
+        if (!_globals.m_pCameraDirector || !_globals.m_pCameraDirector->IsInControl() ||
+            !_globals.m_pCameraDirector->GetLetterBox() || !_globals.m_pTRCTarget || _globals.m_pTRCTarget->IsShowing())
+        {
+            _globals._pAptViewer->Draw(prc);
+        }
+    }
+}
+
+void ESimsApp::UpdateDraw()
+{
+    static bool bEnabledHBM;
+    static float hbmTime;
+    ERC* prc = m_prc = _pGfx->Open(RC_IMMEDIATE);
+    ERLevel* pLevel = _pEngine->GetCurrentLevel();
+    if (pLevel)
+    {
+        bool prevVal = _ngcRenderer.ForceDisableFullSceneAA(true);
+        pLevel->DrawToShadowMap(prc);
+        _ngcRenderer.ForceDisableFullSceneAA(prevVal);
+    }
+    int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
+    for (int i = 0; i < numOfFullScenePasses; i++)
+    {
+        GetCurrentRenderer()->BeginFullScenePass(i);
+        DrawGame(prc);
+        StateMachineManager::DrawTopmostMachines(prc);
+        _gd.CopyrightDraw(prc);
+        if (!bEnabledHBM)
+        {
+            hbmTime += _dt;
+            if (hbmTime > 2.4f)
+            {
+                _wiiHomeButton.Enable();
+                bEnabledHBM = true;
+            }
+        }
+        if (bEnabledHBM)
+        {
+            _wiiHomeButton.UpdateDraw(((EWiiControllerManager*)_pCtrlMan)->WasHomeButtonPressed(true, 4));
+        }
+        GetCurrentRenderer()->EndFullScenePass(i);
+    }
+    _pGfx->Close(prc);
+    m_prc = NULL;
+    if (m_takeBigScreenshot)
+    {
+        _pGfx->EndFrame();
+        for (int y = m_screenShotTilesY - 1; y >= 0; y--)
+        {
+            for (int x = 0; x < m_screenShotTilesX; x++)
+            {
+                EWindow::ScaleForScreenshot(true, m_screenShotTilesX, m_screenShotTilesY, x, y);
+                _pGfx->BeginFrame();
+                ERC* prc = m_prc = _pGfx->Open(RC_IMMEDIATE);
+                EWindow win;
+                win.Select(prc);
+                DrawGame(prc);
+                _pGfx->Close(prc);
+                _pGfx->EndFrame();
+                char fn[256];
+                Sprintf(fn, "screenshot-x%dy%d.raw", x + 1, y + 1);
+                _pGfx->GetScreenShot(fn);
+            }
+        }
+        EWindow::ScaleForScreenshot(true, 1, 1, 0, 0);
+        _pGfx->BeginFrame();
+        ERC* prc = m_prc = _pGfx->Open(RC_IMMEDIATE);
+        EWindow win;
+        win.Select(prc);
+        StateMachineManager::DrawMachines(prc);
+        _pGfx->Close(prc);
+        EWindow::ScaleForScreenshot(false, 1, 1, 0, 0);
+        m_takeBigScreenshot = false;
+    }
+}
+
+void ESimsApp::UpdateReset() const
+{
+    if (_pCtrlMan)
+    {
+        if (_pCtrlMan->GetCmdDownAllCtrl(ECTRL_CMD_REBOOT_GAME, NULL, 0))
+        {
+            gRebootTimer += _dt;
+            if (gRebootTimer > 3.0f)
+            {
+                _pEngine->ShutdownThreads(false);
+                _pEngine->Reboot();
+            }
+        }
+        else
+        {
+            gRebootTimer = 0.0f;
+        }
+    }
+}
+
+void ESimsApp::Update()
+{
+    if (m_bOkayToMapController1 && !_pCtrlMan->GetPlayerMapped())
+    {
+        if (_globals.TryAutoMapPlayer() != -1)
+        {
+            _globals._pAptViewer->SetUnmappedControllerRead(-1);
+        }
+    }
+    ProfileHook();
+    UpdateCheats();
+    UpdateApt();
+    UpdateGame();
+    UpdateAudio();
+    UpdateShaders(0.0f);
+    UpdateDraw();
+    UpdateReset();
+}
+
+void ESimsApp::PostFrameUpdate()
+{
+    bool wasHomeButtonPressed = ((EWiiControllerManager*)_pCtrlMan)->WasHomeButtonPressed(true, 4);
+    if (wasHomeButtonPressed)
+    {
+        _ngcRenderer.ForceDisableFullSceneAA(true);
+        bool bPrev = _ngcRenderer.EnablePrevFrameCopy(true);
+        _pGfx->BeginFrame();
+        UpdateDraw();
+        _pGfx->EndFrame();
+        _ngcRenderer.EnablePrevFrameCopy(bPrev);
+        _ngcRenderer.ForceDisableFullSceneAA(false);
+    }
+    _wiiHomeButton.PostFrameUpdate(wasHomeButtonPressed);
+}
+
+void ESimsApp::SetupForMovie() {}
+
+void ESimsApp::CleanupAfterMovie() {}
+
+EAHeap* ESimsApp::GetMovieHeap() { return ResourceHeap(); }
+
+bool PlayerCheats::Capture(EController* pCtrl)
+{
+    bool bCheatFound = false;
+    unsigned short uNewBtn = pCtrl->GetBtnPressedMask(-1);
+    if (!IsSingleButton(uNewBtn) || !(uNewBtn & _globals.GetAllPlayerCheatsMask()))
+    {
+        m_bPurgeButtons = true;
+        return false;
+    }
+    float fCurrentMS = 1000.0f * _pClockMan->GetSec(&m_cheatClock);
+    unsigned char bTooMuchTimeSinceLastButton = fCurrentMS >= 1000.0f + m_fCurrentMS;
+    m_fCurrentMS = fCurrentMS;
+    if (bTooMuchTimeSinceLastButton)
+    {
+        m_bPurgeButtons = true;
+    }
+    if (m_bPurgeButtons)
+    {
+        PurgeBtnMemory();
+    }
+    m_btnMemory[m_currentBtnIndex].btn = uNewBtn;
+    unsigned short btnMask = CreateBtnMask();
+    for (int iPlayerCheat = 0; iPlayerCheat < EGlobal::kNumCheats; iPlayerCheat++)
+    {
+        if ((btnMask & _globals.GetPlayerCheatsMask(iPlayerCheat)) == _globals.GetPlayerCheatsMask(iPlayerCheat))
+        {
+            int memStart = m_currentBtnIndex;
+            while (m_currentBtnIndex != GetNextIndex(memStart))
+            {
+                if (m_btnMemory[memStart].btn && _globals.GetPlayerCheatsSequence(iPlayerCheat, 0))
+                {
+                    bool bSuccess = false;
+                    int numCheatBtn = 0;
+                    int memCur = memStart;
+                    while (true)
+                    {
+                        if (!_globals.GetPlayerCheatsSequence(iPlayerCheat, numCheatBtn) ||
+                            numCheatBtn == EGlobal::kCheatLength)
+                        {
+                            bSuccess = true;
+                            break;
+                        }
+                        if (m_btnMemory[memCur].btn != _globals.GetPlayerCheatsSequence(iPlayerCheat, numCheatBtn))
+                        {
+                            break;
+                        }
+                        GetNextIndex(memCur);
+                        if (++numCheatBtn > EGlobal::kCheatLength)
+                        {
+                            break;
+                        }
+                    }
+                    if (bSuccess)
+                    {
+                        bCheatFound = true;
+                        _globals.TogglePlayerCheat(iPlayerCheat);
+                    }
+                }
+            }
+        }
+    }
+    if (bCheatFound)
+    {
+        PurgeBtnMemory();
+        return true;
+    }
+    GetNextIndex(m_currentBtnIndex);
+    return false;
+}
+
+int PlayerCheats::GetNextIndex(int& index) const
+{
+    if (++index >= kNumButtons)
+    {
+        index = 0;
+    }
+    return index;
+}
+
+bool PlayerCheats::IsSingleButton(unsigned short mask) const
+{
+    bool bOneBitSet = false;
+    for (int power = 0; power < 16; power++)
+    {
+        if (mask & (1 << power))
+        {
+            if (!bOneBitSet)
+            {
+                bOneBitSet = true;
+            }
+            else
+            {
+                return false;
+            }
+        }
+    }
+    return bOneBitSet;
+}
+
+void PlayerCheats::PurgeBtnMemory()
+{
+    m_bPurgeButtons = false;
+    m_currentBtnIndex = 0;
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        m_btnMemory[i].btn = 0;
+    }
+}
+
+unsigned short PlayerCheats::CreateBtnMask() const
+{
+    unsigned short mask = 0;
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        mask |= m_btnMemory[i].btn;
+    }
+    return mask;
+}
+
+inline PlayerCheats::~PlayerCheats() {}
+
+inline PlayerCheats::PlayerCheats() : m_currentBtnIndex(0), m_bPurgeButtons(false)
+{
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        m_btnMemory[i].btn = 0;
+    }
+}

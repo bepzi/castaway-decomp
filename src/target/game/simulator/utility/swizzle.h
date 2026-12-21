@@ -1,0 +1,6 @@
+#ifndef TARGET_GAME_SIMULATOR_UTILITY_SWIZZLE_H
+#define TARGET_GAME_SIMULATOR_UTILITY_SWIZZLE_H
+
+void Swizzle4(void* val);
+
+#endif

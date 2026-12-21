@@ -1,0 +1,7 @@
+#include "common/base/ngc/cwdemangle.cpp"
+#include "common/base/wii/e_wiicorderfile.cpp"
+#include "common/base/ngc/e_ngcfile.cpp"
+#include "common/base/ngc/e_ngcfilesystem.cpp"
+#include "common/base/ngc/e_ngcsemaphore.cpp"
+#include "common/base/ngc/e_ngcsleep.cpp"
+#include "common/base/ngc/e_ngcthread.cpp"

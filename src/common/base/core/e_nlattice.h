@@ -1,0 +1,33 @@
+#ifndef COMMON_BASE_CORE_E_NLATTICE_H
+#define COMMON_BASE_CORE_E_NLATTICE_H
+
+#include "common/base/core/e_array.h"
+#include "common/base/core/e_vec3.h"
+
+class EStream;
+class EVec3;
+class TArrayDefaultAllocator;
+
+struct ENLatticePoints
+{ TArray<EVec3, TArrayDefaultAllocator> m_controlPoints; };
+
+class ENLattice
+{
+public:
+    virtual ~ENLattice();
+    virtual void Read(EStream& s);
+    virtual void Write(EStream& s);
+    void ProcessControlPoints();
+    EVec3 GetProcessPoint(int i, int x, int y, int z);
+
+    char m_szName[128];
+    int m_nID;
+    int m_nNumXControlPoints;
+    int m_nNumYControlPoints;
+    int m_nNumZControlPoints;
+    int m_nKeys;
+    TArray<ENLatticePoints, TArrayDefaultAllocator> m_controlPointsArray;
+    TArray<ENLatticePoints, TArrayDefaultAllocator> m_processControlPointsArray;
+};
+
+#endif

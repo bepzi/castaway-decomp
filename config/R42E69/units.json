@@ -1,0 +1,3867 @@
+[
+ {
+  "path": "target/game/simulator/core/syncaudio.cpp",
+  "elf_name": "syncaudio.cpp",
+  "lib": "game",
+  "code_size": 5152,
+  "members": []
+ },
+ {
+  "path": "target/game/simulator/core/bomb.cpp",
+  "elf_name": "bomb.cpp",
+  "lib": "game",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "target/game/simulator/objectdata/objectdatafactory.cpp",
+  "elf_name": "objectdatafactory.cpp",
+  "lib": "game",
+  "code_size": 124,
+  "members": []
+ },
+ {
+  "path": "target/game/animation/game_animation_unity.cpp",
+  "elf_name": "game_animation_unity.cpp",
+  "lib": "game",
+  "code_size": 136972,
+  "members": [
+   "target/game/animation/sanimator2.cpp",
+   "target/game/animation/adult_female_sim_animator.cpp",
+   "target/game/animation/adult_male_sim_animator.cpp",
+   "target/game/animation/adult_sim_animator.cpp",
+   "target/game/animation/animatorfactory.cpp",
+   "target/game/animation/autorun_tweak_tool.cpp",
+   "target/game/animation/awarenessmanager.cpp",
+   "target/game/animation/awareness_tweak_tool.cpp",
+   "target/game/animation/blending_tweak_tool.cpp",
+   "target/game/animation/directcontrol_tweak_tool.cpp",
+   "target/game/animation/misc_tweak_tool.cpp",
+   "target/game/animation/chimp_animator.cpp",
+   "target/game/animation/smooth_route_interpolator.cpp",
+   "target/game/animation/smooth_route_tester.cpp",
+   "target/game/animation/particleobject.cpp",
+   "target/game/animation/boar_animator.cpp",
+   "target/game/animation/simulation/angular_spring.cpp",
+   "target/game/animation/simulation/linear_spring2d.cpp",
+   "target/game/animation/simulation/tree_branch_manager.cpp",
+   "target/game/animation/simulation/tree_manager.cpp",
+   "target/game/animation/ik/ik_data.cpp",
+   "target/game/animation/ik/ik_data_boar.cpp",
+   "target/game/animation/ik/ik_data_chimp.cpp"
+  ]
+ },
+ {
+  "path": "target/game/cas/game_cas_unity.cpp",
+  "elf_name": "game_cas_unity.cpp",
+  "lib": "game",
+  "code_size": 149880,
+  "members": [
+   "target/game/cas/casevent.cpp",
+   "target/game/cas/caslistener.cpp",
+   "target/game/cas/casmediator.cpp",
+   "target/game/cas/casnpceditor.cpp",
+   "target/game/cas/casscene.cpp",
+   "target/game/cas/casutils.cpp",
+   "target/game/cas/cassimdescription.cpp",
+   "target/game/cas/cassimrenderer.cpp",
+   "target/game/cas/cassimstate.cpp",
+   "target/game/cas/caseventchangecharacter.cpp",
+   "target/game/cas/castweaktool.cpp",
+   "target/game/cas/ezodiac.cpp",
+   "target/game/cas/simmodel.cpp",
+   "target/game/cas/morphutilities.cpp",
+   "target/game/cas/simimagemaker.cpp",
+   "target/game/cas/skincompositor.cpp",
+   "target/game/cas/simbodypart.cpp",
+   "target/game/cas/simmodelpart.cpp",
+   "target/game/cas/simtexturepart.cpp",
+   "target/game/cas/scenes/casscenedefault.cpp",
+   "target/game/cas/scenes/cassceneingame.cpp"
+  ]
+ },
+ {
+  "path": "target/game/interactor/game_interactor_unity.cpp",
+  "elf_name": "game_interactor_unity.cpp",
+  "lib": "game",
+  "code_size": 214668,
+  "members": [
+   "target/game/interactor/directinteractor.cpp",
+   "target/game/interactor/floorpainter.cpp",
+   "target/game/interactor/interactor.cpp",
+   "target/game/interactor/interactorinputmanager.cpp",
+   "target/game/interactor/interactormanager.cpp",
+   "target/game/interactor/interactorresourceset.cpp",
+   "target/game/interactor/interactorutils.cpp",
+   "target/game/interactor/interactorvisualizer.cpp",
+   "target/game/interactor/objectmanipulator.cpp",
+   "target/game/interactor/hutplacemanipulator.cpp",
+   "target/game/interactor/rayinteractor.cpp",
+   "target/game/interactor/raypicker.cpp",
+   "target/game/interactor/siminteractor.cpp",
+   "target/game/interactor/socialmodeinteractor.cpp",
+   "target/game/interactor/wallmanipulator.cpp",
+   "target/game/interactor/wallpainter.cpp",
+   "target/game/interactor/blueprintmode.cpp",
+   "target/game/interactor/blueprintgrid.cpp",
+   "target/game/interactor/raymanipulator.cpp"
+  ]
+ },
+ {
+  "path": "target/game/level/game_level_unity.cpp",
+  "elf_name": "game_level_unity.cpp",
+  "lib": "game",
+  "code_size": 102732,
+  "members": [
+   "target/game/level/branch_instance.cpp",
+   "target/game/level/e_iamblight.cpp",
+   "target/game/level/e_idirlight.cpp",
+   "target/game/level/e_igameinstance.cpp",
+   "target/game/level/e_ilight.cpp",
+   "target/game/level/e_instance.cpp",
+   "target/game/level/e_ipointamblight.cpp",
+   "target/game/level/e_ipointlight.cpp",
+   "target/game/level/e_iportalpointlight.cpp",
+   "target/game/level/e_ispotlight.cpp",
+   "target/game/level/e_istaticmodel.cpp",
+   "target/game/level/e_istaticsubmodel.cpp",
+   "target/game/level/e_levelman.cpp",
+   "target/game/level/e_lightgrid.cpp",
+   "target/game/level/e_midlotinstance.cpp",
+   "target/game/level/e_rlevel.cpp",
+   "target/game/level/e_rleveltuning.cpp",
+   "target/game/level/emitter.cpp",
+   "target/game/level/midlotinstance_factory.cpp",
+   "target/game/level/tree_instance.cpp",
+   "target/game/level/e_bitarray2d.cpp",
+   "target/game/level/wallpost.cpp",
+   "target/game/sequencemgr.cpp"
+  ]
+ },
+ {
+  "path": "target/game/game_misc_unity.cpp",
+  "elf_name": "game_misc_unity.cpp",
+  "lib": "game",
+  "code_size": 22104,
+  "members": [
+   "target/game/wrapper/textblock.cpp",
+   "target/game/wrapper/wrapper.cpp",
+   "target/external/aptxmlimpl/source/AptXmlImpl/dirtyxml.cpp",
+   "target/external/aptxmlimpl/source/AptXmlImpl/xmlparse.cpp",
+   "target/game/ngc/ctgfile_ngc.cpp",
+   "target/game/ngc/ctgmicrotimer_ngc.cpp"
+  ]
+ },
+ {
+  "path": "target/game/simulator/core/game_simulator_core2_unity.cpp",
+  "elf_name": "game_simulator_core2_unity.cpp",
+  "lib": "game",
+  "code_size": 318756,
+  "members": [
+   "target/game/simulator/core/objecttypeattributes.cpp",
+   "target/game/simulator/core/objfntable.cpp",
+   "target/game/simulator/core/objresfile.cpp",
+   "target/game/simulator/core/objselector.cpp",
+   "target/game/simulator/core/objtestsim.cpp",
+   "target/game/simulator/core/passiveinfluencemap.cpp",
+   "target/game/simulator/core/patch.cpp",
+   "target/game/simulator/core/person.cpp",
+   "target/game/simulator/core/piecewise.cpp",
+   "target/game/simulator/core/planmanager.cpp",
+   "target/game/simulator/core/playerfamilyimpl.cpp",
+   "target/game/simulator/core/portal.cpp",
+   "target/game/simulator/core/proptable.cpp",
+   "target/game/simulator/core/quickresfile.cpp",
+   "target/game/simulator/core/recon.cpp",
+   "target/game/simulator/core/relmatrix.cpp",
+   "target/game/simulator/core/resfile.cpp",
+   "target/game/simulator/core/rooms.cpp",
+   "target/game/simulator/core/routing.cpp",
+   "target/game/simulator/core/seqresfile.cpp",
+   "target/game/simulator/core/simmemory.cpp",
+   "target/game/simulator/core/simulator.cpp",
+   "target/game/simulator/core/skilllookup.cpp",
+   "target/game/simulator/core/slots.cpp",
+   "target/game/simulator/core/soundinfo.cpp",
+   "target/game/simulator/core/stdresfile.cpp",
+   "target/game/simulator/core/stubobject.cpp",
+   "target/game/simulator/core/tilewalls.cpp",
+   "target/game/simulator/core/timeofday.cpp",
+   "target/game/simulator/core/treesim.cpp",
+   "target/game/simulator/core/treetab.cpp",
+   "target/game/simulator/core/walls.cpp",
+   "target/game/simulator/core/world.cpp",
+   "target/game/simulator/core/xlingo.cpp",
+   "target/game/simulator/core/xrouting.cpp"
+  ]
+ },
+ {
+  "path": "target/game/simulator/core/game_simulator_core_unity.cpp",
+  "elf_name": "game_simulator_core_unity.cpp",
+  "lib": "game",
+  "code_size": 453344,
+  "members": [
+   "target/game/simulator/core/ambientscoreplayer.cpp",
+   "target/game/simulator/core/ambientsoundplayer.cpp",
+   "target/game/simulator/core/animtable.cpp",
+   "target/game/simulator/core/audioinfo.cpp",
+   "target/game/simulator/core/behavior.cpp",
+   "target/game/simulator/core/boxx.cpp",
+   "target/game/simulator/core/buckets.cpp",
+   "target/game/simulator/core/catalogresource.cpp",
+   "target/game/simulator/core/chainresfile.cpp",
+   "target/game/simulator/core/commander.cpp",
+   "target/game/simulator/core/ctilept.cpp",
+   "target/game/simulator/core/edithdialogprim.cpp",
+   "target/game/simulator/core/family.cpp",
+   "target/game/simulator/core/floatconstants.cpp",
+   "target/game/simulator/core/gamesound.cpp",
+   "target/game/simulator/core/globs.cpp",
+   "target/game/simulator/core/goalunlock.cpp",
+   "target/game/simulator/core/goalbooks.cpp",
+   "target/game/simulator/core/gzsndsys.cpp",
+   "target/game/simulator/core/house.cpp",
+   "target/game/simulator/core/icongroup.cpp",
+   "target/game/simulator/core/iffresfile2.cpp",
+   "target/game/simulator/core/interaction.cpp",
+   "target/game/simulator/core/inventory.cpp",
+   "target/game/simulator/core/clothingitem.cpp",
+   "target/game/simulator/core/tokenitem.cpp",
+   "target/game/simulator/core/objectitem.cpp",
+   "target/game/simulator/core/inventory_tokens.cpp",
+   "target/game/simulator/core/ingredientmanager.cpp",
+   "target/game/simulator/core/lothelper.cpp",
+   "target/game/simulator/core/lotmanager.cpp",
+   "target/game/simulator/core/lottolottransition.cpp",
+   "target/game/simulator/core/motive.cpp",
+   "target/game/simulator/core/motivecurve.cpp",
+   "target/game/simulator/core/motiveeffects.cpp",
+   "target/game/simulator/core/mtobject.cpp",
+   "target/game/simulator/core/namespaceselector.cpp",
+   "target/game/simulator/core/neighbor.cpp",
+   "target/game/simulator/core/neighborhood.cpp",
+   "target/game/simulator/core/newarray2d.cpp",
+   "target/game/simulator/core/memorycardcache.cpp",
+   "target/game/simulator/core/nghresfile.cpp",
+   "target/game/simulator/core/objdefinition.cpp",
+   "target/game/simulator/core/object.cpp",
+   "target/game/simulator/core/objecterr.cpp",
+   "target/game/simulator/core/objectfolder.cpp",
+   "target/game/simulator/core/objectiterator.cpp",
+   "target/game/simulator/core/objectmodule.cpp",
+   "target/game/simulator/core/objectplacement.cpp",
+   "target/game/simulator/core/objectsim.cpp"
+  ]
+ },
+ {
+  "path": "target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp",
+  "elf_name": "game_simulator_objectdata_unity.cpp",
+  "lib": "game",
+  "code_size": 27776,
+  "members": [
+   "target/game/simulator/objectdata/behaviorconstants.cpp",
+   "target/game/simulator/objectdata/behaviortree.cpp",
+   "target/game/simulator/objectdata/objectdataid.cpp",
+   "target/game/simulator/objectdata/objectdataobjdefinition.cpp",
+   "target/game/simulator/objectdata/smartdatafactory.cpp",
+   "target/game/simulator/objectdata/treetablequickdata.cpp"
+  ]
+ },
+ {
+  "path": "target/game/simulator/utility/game_simulator_utility_unity.cpp",
+  "elf_name": "game_simulator_utility_unity.cpp",
+  "lib": "game",
+  "code_size": 24624,
+  "members": [
+   "target/game/simulator/utility/bstring.cpp",
+   "target/game/simulator/utility/bstring2.cpp",
+   "target/game/simulator/utility/coordconversions.cpp",
+   "target/game/simulator/utility/filelist.cpp",
+   "target/game/simulator/utility/fileutils.cpp",
+   "target/game/simulator/utility/irect.cpp",
+   "target/game/simulator/utility/memfile.cpp",
+   "target/game/simulator/utility/srand.cpp",
+   "target/game/simulator/utility/stringbuffer.cpp",
+   "target/game/simulator/utility/stringbuffer2.cpp",
+   "target/game/simulator/utility/strset.cpp",
+   "target/game/simulator/utility/swizzle.cpp"
+  ]
+ },
+ {
+  "path": "target/game/statemachine/game_statemachine_unity.cpp",
+  "elf_name": "game_statemachine_unity.cpp",
+  "lib": "game",
+  "code_size": 69860,
+  "members": [
+   "target/game/statemachine/statemachine.cpp",
+   "target/game/statemachine/basestates.cpp",
+   "target/game/statemachine/gamestate.cpp",
+   "target/game/statemachine/inlevel.cpp",
+   "target/game/statemachine/livemode.cpp",
+   "target/game/statemachine/loadingscreenstate.cpp",
+   "target/game/statemachine/mustates.cpp",
+   "target/game/statemachine/pregamestate.cpp",
+   "target/game/statemachine/startscreen.cpp",
+   "target/game/statemachine/statemachineflow.cpp",
+   "target/game/statemachine/thesims.cpp",
+   "target/game/statemachine/urbzmode.cpp",
+   "target/game/statemachine/trcstate.cpp"
+  ]
+ },
+ {
+  "path": "target/game/ui/core/game_ui_core_unity.cpp",
+  "elf_name": "game_ui_core_unity.cpp",
+  "lib": "game",
+  "code_size": 51932,
+  "members": [
+   "target/game/ui/core/uibase.cpp",
+   "target/game/ui/core/helpdialog.cpp",
+   "target/game/ui/core/ui2d.cpp",
+   "target/game/ui/core/ui3d.cpp",
+   "target/game/ui/core/uiambient.cpp",
+   "target/game/ui/core/uiaudio.cpp",
+   "target/game/ui/core/uicore.cpp",
+   "target/game/ui/core/uidb.cpp",
+   "target/game/ui/core/uidraw.cpp",
+   "target/game/ui/core/uiqd.cpp",
+   "target/game/ui/core/uireflow.cpp",
+   "target/game/ui/core/uirouter.cpp",
+   "target/game/ui/core/uiscreenmanager.cpp",
+   "target/game/ui/core/uisupport.cpp",
+   "target/game/ui/core/uiupdate.cpp",
+   "target/game/ui/core/uiuserdrawcb.cpp",
+   "target/game/ui/core/widgetsupport.cpp"
+  ]
+ },
+ {
+  "path": "target/game/ui/targets/game_ui_targets_cas_unity.cpp",
+  "elf_name": "game_ui_targets_cas_unity.cpp",
+  "lib": "game",
+  "code_size": 75384,
+  "members": [
+   "target/game/ui/targets/caftarget.cpp",
+   "target/game/ui/targets/castarget_tsc6.cpp",
+   "target/game/ui/targets/cas_personal_target.cpp",
+   "target/game/ui/targets/cas_grid_target.cpp",
+   "target/game/ui/targets/cas_archetype_target.cpp"
+  ]
+ },
+ {
+  "path": "target/game/ui/targets/game_ui_targets_s2c_unity.cpp",
+  "elf_name": "game_ui_targets_s2c_unity.cpp",
+  "lib": "game",
+  "code_size": 160628,
+  "members": [
+   "target/game/ui/targets/acttarget.cpp",
+   "target/game/ui/targets/bbhtarget.cpp",
+   "target/game/ui/targets/crdtarget.cpp",
+   "target/game/ui/targets/csptarget.cpp",
+   "target/game/ui/targets/fcmtarget.cpp",
+   "target/game/ui/targets/g2dtarget.cpp",
+   "target/game/ui/targets/h2dtarget.cpp",
+   "target/game/ui/targets/ingtarget.cpp",
+   "target/game/ui/targets/itbtarget.cpp",
+   "target/game/ui/targets/k2ytarget.cpp",
+   "target/game/ui/targets/m2mtarget.cpp",
+   "target/game/ui/targets/mditarget.cpp",
+   "target/game/ui/targets/mottarget.cpp",
+   "target/game/ui/targets/o2ttarget.cpp",
+   "target/game/ui/targets/pcttarget.cpp",
+   "target/game/ui/targets/prgtarget.cpp",
+   "target/game/ui/targets/r2ltarget.cpp",
+   "target/game/ui/targets/rmdtarget.cpp"
+  ]
+ },
+ {
+  "path": "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp",
+  "elf_name": "game_ui_targets_tsc5_unity.cpp",
+  "lib": "game",
+  "code_size": 145808,
+  "members": [
+   "target/game/ui/targets/actionmenu.cpp",
+   "target/game/ui/targets/houseselectmap.cpp",
+   "target/game/ui/targets/hudtarget.cpp",
+   "target/game/ui/targets/loadgametarget.cpp",
+   "target/game/ui/targets/mm5target.cpp",
+   "target/game/ui/targets/msotarget.cpp",
+   "target/game/ui/targets/msstarget.cpp",
+   "target/game/ui/targets/nv5target.cpp",
+   "target/game/ui/targets/pertarget.cpp",
+   "target/game/ui/targets/ppctarget.cpp",
+   "target/game/ui/targets/knltarget.cpp",
+   "target/game/ui/targets/pz2target.cpp",
+   "target/game/ui/targets/rsptarget.cpp",
+   "target/game/ui/targets/savegametarget.cpp",
+   "target/game/ui/targets/swstarget.cpp",
+   "target/game/ui/targets/svqtarget.cpp",
+   "target/game/ui/targets/tsupport.cpp",
+   "target/game/ui/targets/uisimulatorsupport.cpp",
+   "target/game/ui/targets/ealtarget.cpp",
+   "target/game/ui/targets/kpktarget.cpp",
+   "target/game/ui/targets/kbxtarget.cpp"
+  ]
+ },
+ {
+  "path": "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp",
+  "elf_name": "game_ui_targets_tsc6_unity.cpp",
+  "lib": "game",
+  "code_size": 67732,
+  "members": [
+   "target/game/ui/targets/clptarget.cpp",
+   "target/game/ui/targets/coltarget.cpp",
+   "target/game/ui/targets/goltarget.cpp",
+   "target/game/ui/targets/hutio.cpp",
+   "target/game/ui/targets/kfttarget.cpp",
+   "target/game/ui/targets/lsmtarget.cpp",
+   "target/game/ui/targets/modtarget.cpp",
+   "target/game/ui/targets/plntarget.cpp",
+   "target/game/ui/targets/tirtarget.cpp",
+   "target/game/ui/targets/mmstarget.cpp",
+   "target/game/ui/targets/celtarget.cpp",
+   "target/game/ui/targets/endgamecreditsmanager.cpp",
+   "target/game/ui/targets/trctarget.cpp"
+  ]
+ },
+ {
+  "path": "target/game/game_unity.cpp",
+  "elf_name": "game_unity.cpp",
+  "lib": "game",
+  "code_size": 325192,
+  "members": [
+   "target/game/animeventhandlersupport.cpp",
+   "target/game/appmain.cpp",
+   "target/game/aptauxpceorgl.cpp",
+   "target/game/aptstring.cpp",
+   "target/game/aptviewer.cpp",
+   "target/game/bg.cpp",
+   "target/game/boneparticle.cpp",
+   "target/game/camera.cpp",
+   "target/game/cameramanager.cpp",
+   "target/game/cheats.cpp",
+   "target/game/collisionmap.cpp",
+   "target/game/e_simsdataman.cpp",
+   "target/game/eorhouse.cpp",
+   "target/game/eroom.cpp",
+   "target/game/esim.cpp",
+   "target/game/espriterender.cpp",
+   "target/game/espriterenderman.cpp",
+   "target/game/ewallutil.cpp",
+   "target/game/flashpimenu.cpp",
+   "target/game/gamedata.cpp",
+   "target/game/gameeffectsmanager.cpp",
+   "target/game/global.cpp",
+   "target/game/hoodmanager.cpp",
+   "target/game/houserecon.cpp",
+   "target/game/ifloor.cpp",
+   "target/game/influencemap.cpp",
+   "target/game/intersection.cpp",
+   "target/game/iobject.cpp",
+   "target/game/iobjectman.cpp",
+   "target/game/iobjtileboundrect.cpp",
+   "target/game/isiminstance.cpp",
+   "target/game/loadingscreen.cpp",
+   "target/game/memorymeterwin.cpp",
+   "target/game/optionsrecon.cpp",
+   "target/game/physics.cpp",
+   "target/game/pictureinpicture.cpp",
+   "target/game/player.cpp",
+   "target/game/plumbbob.cpp",
+   "target/game/plumbbobmodel.cpp",
+   "target/game/plumbbobowner.cpp",
+   "target/game/scrollingtextbox.cpp",
+   "target/game/simhead.cpp",
+   "target/game/simrenderer.cpp",
+   "target/game/simsmemcardwrap.cpp",
+   "target/game/timer.cpp",
+   "target/game/unlockdisplay.cpp",
+   "target/game/unlockdisplayobject.cpp",
+   "target/game/unlockdisplayobjectsim.cpp",
+   "target/game/wstringutil.cpp",
+   "target/game/camera_tweak_tool.cpp",
+   "target/game/simcache.cpp",
+   "target/game/simcacherenderer.cpp",
+   "target/game/simcacherendermgr.cpp"
+  ]
+ },
+ {
+  "path": "target/game/Wii/game_wii_unity.cpp",
+  "elf_name": "game_wii_unity.cpp",
+  "lib": "game",
+  "code_size": 7548,
+  "members": [
+   "target/game/Wii/HomeButtonMenu.cpp",
+   "target/game/Wii/TRCWiiHomeButton.cpp"
+  ]
+ },
+ {
+  "path": "target/game/weather/weather_unity.cpp",
+  "elf_name": "weather_unity.cpp",
+  "lib": "game",
+  "code_size": 22396,
+  "members": [
+   "target/game/weather/rain_effect.cpp",
+   "target/game/weather/weather_manager.cpp"
+  ]
+ },
+ {
+  "path": "common/base/core/base_core_engine_dependencies_unity.cpp",
+  "elf_name": "base_core_engine_dependencies_unity.cpp",
+  "lib": "base",
+  "code_size": 60392,
+  "members": [
+   "common/base/core/e_allocgroup.cpp",
+   "common/base/core/e_rtquantize.cpp",
+   "common/base/core/e_rtquantize4d.cpp",
+   "common/base/core/e_standard_heap.cpp"
+  ]
+ },
+ {
+  "path": "common/base/core/base_core_unity.cpp",
+  "elf_name": "base_core_unity.cpp",
+  "lib": "base",
+  "code_size": 118676,
+  "members": [
+   "common/base/ppmalloc/eageneralallocator.cpp",
+   "common/base/core/e_bitarray.cpp",
+   "common/base/core/e_bound3.cpp",
+   "common/base/core/e_boundsphere.cpp",
+   "common/base/core/e_boundtreenode.cpp",
+   "common/base/core/e_checksum.cpp",
+   "common/base/core/e_dataheader.cpp",
+   "common/base/core/e_file.cpp",
+   "common/base/core/e_filestream.cpp",
+   "common/base/core/e_filesystem.cpp",
+   "common/base/core/e_fixedstring.cpp",
+   "common/base/core/e_floattree.cpp",
+   "common/base/core/e_globalmanager.cpp",
+   "common/base/core/e_growpool.cpp",
+   "common/base/core/e_hashtable.cpp",
+   "common/base/core/e_mat4.cpp",
+   "common/base/core/e_math.cpp",
+   "common/base/core/e_memorystream.cpp",
+   "common/base/core/e_msgqueue.cpp",
+   "common/base/core/e_mutex.cpp",
+   "common/base/core/e_ncamera.cpp",
+   "common/base/core/e_ndummy.cpp",
+   "common/base/core/e_nlattice.cpp",
+   "common/base/core/e_nodelist.cpp",
+   "common/base/core/e_quat.cpp",
+   "common/base/core/e_redblacktree.cpp",
+   "common/base/core/e_rotdecomp.cpp",
+   "common/base/core/e_rotdecomp1dof.cpp",
+   "common/base/core/e_storable.cpp",
+   "common/base/core/e_storage.cpp",
+   "common/base/core/e_string.cpp",
+   "common/base/core/e_string2.cpp",
+   "common/base/core/e_syncobject.cpp",
+   "common/base/core/e_thread.cpp",
+   "common/base/core/e_typeinfo.cpp",
+   "common/base/core/e_vec3.cpp",
+   "common/base/core/e_vec3decomp.cpp",
+   "common/base/core/e_vec4.cpp",
+   "common/base/core/e_visinfodecomp.cpp",
+   "common/base/core/fastallocpool.cpp",
+   "common/base/core/lightinfo.cpp",
+   "common/base/core/mdfdata.cpp",
+   "common/base/core/scalardecomp.cpp",
+   "common/base/core/wcharutil.cpp",
+   "common/base/stdio/ea_printf.cpp",
+   "common/base/e_standard_trace.cpp"
+  ]
+ },
+ {
+  "path": "common/base/ngc/base_ngc_unity.cpp",
+  "elf_name": "base_ngc_unity.cpp",
+  "lib": "base",
+  "code_size": 6396,
+  "members": [
+   "common/base/ngc/cwdemangle.cpp",
+   "common/base/wii/e_wiicorderfile.cpp",
+   "common/base/ngc/e_ngcfile.cpp",
+   "common/base/ngc/e_ngcfilesystem.cpp",
+   "common/base/ngc/e_ngcsemaphore.cpp",
+   "common/base/ngc/e_ngcsleep.cpp",
+   "common/base/ngc/e_ngcthread.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/utility/e_cheatmenu.cpp",
+  "elf_name": "e_cheatmenu.cpp",
+  "lib": "engine",
+  "code_size": 276,
+  "members": []
+ },
+ {
+  "path": "common/engine/core/engine_core_unity.cpp",
+  "elf_name": "engine_core_unity.cpp",
+  "lib": "engine",
+  "code_size": 9212,
+  "members": [
+   "common/engine/core/background.cpp",
+   "common/engine/core/e_app.cpp",
+   "common/engine/core/e_engine.cpp",
+   "common/engine/core/e_main.cpp",
+   "common/engine/core/e_scene.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/effects/engine_effects2_unity.cpp",
+  "elf_name": "engine_effects2_unity.cpp",
+  "lib": "engine",
+  "code_size": 16728,
+  "members": [
+   "common/engine/effects/effectsinterface.cpp",
+   "common/engine/effects/effectsmanager.cpp",
+   "common/engine/effects/fastparticleemitter.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/effects/engine_effects_unity.cpp",
+  "elf_name": "engine_effects_unity.cpp",
+  "lib": "engine",
+  "code_size": 7992,
+  "members": [
+   "common/engine/effects/effect.cpp",
+   "common/engine/effects/effectsfunctions.cpp",
+   "common/engine/effects/effectsmath.cpp",
+   "common/engine/effects/frameeffects.cpp",
+   "common/engine/effects/frameeffectsmanager.cpp",
+   "common/engine/effects/ngc/frameeffectsngc.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/graphics/engine_graphics_unity.cpp",
+  "elf_name": "engine_graphics_unity.cpp",
+  "lib": "engine",
+  "code_size": 145864,
+  "members": [
+   "common/engine/graphics/e_3dwindow.cpp",
+   "common/engine/graphics/e_animcontroller.cpp",
+   "common/engine/graphics/e_cullplane.cpp",
+   "common/engine/graphics/e_debugprim.cpp",
+   "common/engine/graphics/e_dl.cpp",
+   "common/engine/graphics/e_fontdata.cpp",
+   "common/engine/graphics/e_graphics.cpp",
+   "common/engine/graphics/e_mirrorportal.cpp",
+   "common/engine/graphics/e_movie.cpp",
+   "common/engine/graphics/e_rc.cpp",
+   "common/engine/graphics/e_renderer.cpp",
+   "common/engine/graphics/e_rendersurface.cpp",
+   "common/engine/graphics/e_shader.cpp",
+   "common/engine/graphics/e_submodel.cpp",
+   "common/engine/graphics/e_submodelshader.cpp",
+   "common/engine/graphics/e_texture.cpp",
+   "common/engine/graphics/e_window.cpp",
+   "common/engine/graphics/ll.cpp",
+   "common/engine/graphics/psystem.cpp",
+   "common/engine/graphics/e_quadtree.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/manager/engine_manager_unity.cpp",
+  "elf_name": "engine_manager_unity.cpp",
+  "lib": "engine",
+  "code_size": 31368,
+  "members": [
+   "common/engine/manager/effects_attachmentman.cpp",
+   "common/engine/manager/effects_emitterman.cpp",
+   "common/engine/manager/effects_sequencerman.cpp",
+   "common/engine/manager/e_ambientscoreman.cpp",
+   "common/engine/manager/e_animman.cpp",
+   "common/engine/manager/e_audiosampleman.cpp",
+   "common/engine/manager/e_audiostreamman.cpp",
+   "common/engine/manager/e_binaryman.cpp",
+   "common/engine/manager/e_characterman.cpp",
+   "common/engine/manager/e_ctrlmanager.cpp",
+   "common/engine/manager/e_datasetman.cpp",
+   "common/engine/manager/e_edithtreesetman.cpp",
+   "common/engine/manager/e_flashman.cpp",
+   "common/engine/manager/e_fontman.cpp",
+   "common/engine/manager/e_modelman.cpp",
+   "common/engine/manager/e_movieman.cpp",
+   "common/engine/manager/e_quickdataman.cpp",
+   "common/engine/manager/e_resourceman.cpp",
+   "common/engine/manager/e_scratchbuffman.cpp",
+   "common/engine/manager/e_shaderman.cpp",
+   "common/engine/manager/e_socialanimationsetman.cpp",
+   "common/engine/manager/e_soundeventman.cpp",
+   "common/engine/manager/e_soundtrackdataman.cpp",
+   "common/engine/manager/e_textureman.cpp",
+   "common/engine/manager/freeresourcemanager.cpp",
+   "common/engine/manager/particleman.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/ngc/engine_ngc_unity.cpp",
+  "elf_name": "engine_ngc_unity.cpp",
+  "lib": "engine",
+  "code_size": 145132,
+  "members": [
+   "common/engine/wii/e_wiictrlmanager.cpp",
+   "common/engine/wii/e_wiimemorycard.cpp",
+   "common/engine/ngc/e_ngcaudio.cpp",
+   "common/engine/ngc/e_ngcaudiosampleman.cpp",
+   "common/engine/ngc/e_ngcclock.cpp",
+   "common/engine/ngc/e_ngcctrlmanager.cpp",
+   "common/engine/ngc/e_ngcengine.cpp",
+   "common/engine/ngc/e_ngcgraphics.cpp",
+   "common/engine/ngc/e_ngcmovie.cpp",
+   "common/engine/ngc/e_ngcpadclampcircle.cpp",
+   "common/engine/ngc/e_ngcraudiosample.cpp",
+   "common/engine/ngc/e_ngcrc.cpp",
+   "common/engine/ngc/e_ngcrenderer.cpp",
+   "common/engine/ngc/e_ngcrendereraaimpl.cpp",
+   "common/engine/ngc/e_ngcrenderertevimpl.cpp",
+   "common/engine/ngc/e_ngcrendererfogimpl.cpp",
+   "common/engine/ngc/e_ngcrenderstatecache.cpp",
+   "common/engine/ngc/e_ngcrenderer_unused.cpp",
+   "common/engine/ngc/e_ngcrendersurface.cpp",
+   "common/engine/ngc/e_ngcsamplestream.cpp",
+   "common/engine/ngc/e_ngcscheduler.cpp",
+   "common/engine/ngc/e_ngcshader.cpp",
+   "common/engine/ngc/e_ngcstream.cpp",
+   "common/engine/ngc/e_ngctexture.cpp",
+   "common/engine/ngc/e_ngctexturebase.cpp",
+   "common/engine/ngc/e_ngctexturec4.cpp",
+   "common/engine/ngc/e_ngctexturec4_32.cpp",
+   "common/engine/ngc/e_ngctexturec8.cpp",
+   "common/engine/ngc/e_ngctexturec8_32.cpp",
+   "common/engine/ngc/e_ngctexturecmpr.cpp",
+   "common/engine/ngc/e_ngctexturergb5a3.cpp",
+   "common/engine/ngc/e_ngctexturergba8.cpp",
+   "common/engine/ngc/e_ngctextureutil.cpp",
+   "common/engine/ngc/xfont.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/resource/engine_resource_unity.cpp",
+  "elf_name": "engine_resource_unity.cpp",
+  "lib": "engine",
+  "code_size": 127772,
+  "members": [
+   "common/engine/resource/bsplinevolume.cpp",
+   "common/engine/resource/e_rambientscore.cpp",
+   "common/engine/resource/e_ranim.cpp",
+   "common/engine/resource/e_rbinary.cpp",
+   "common/engine/resource/e_rcharacter.cpp",
+   "common/engine/resource/e_rdataset.cpp",
+   "common/engine/resource/e_redithtreeset.cpp",
+   "common/engine/resource/e_resloader.cpp",
+   "common/engine/resource/e_resource.cpp",
+   "common/engine/resource/e_resprefetch.cpp",
+   "common/engine/resource/e_resprefetchfile.cpp",
+   "common/engine/resource/e_rflash.cpp",
+   "common/engine/resource/e_rfont.cpp",
+   "common/engine/resource/e_rmodel.cpp",
+   "common/engine/resource/e_rmovie.cpp",
+   "common/engine/resource/e_rquickdata.cpp",
+   "common/engine/resource/e_rshader.cpp",
+   "common/engine/resource/e_rsocialanimationset.cpp",
+   "common/engine/resource/e_rsoundevent.cpp",
+   "common/engine/resource/e_rsoundtrackdata.cpp",
+   "common/engine/resource/e_rtexture.cpp",
+   "common/engine/resource/hddthread.cpp",
+   "common/engine/resource/reffects_attachment.cpp",
+   "common/engine/resource/reffects_emitter.cpp",
+   "common/engine/resource/reffects_sequencer.cpp",
+   "common/engine/resource/rparticle.cpp"
+  ]
+ },
+ {
+  "path": "common/engine/utility/engine_utility_unity.cpp",
+  "elf_name": "engine_utility_unity.cpp",
+  "lib": "engine",
+  "code_size": 43472,
+  "members": [
+   "common/engine/utility/configreader.cpp",
+   "common/engine/utility/e_controllerdata.cpp",
+   "common/engine/utility/e_ctrl.cpp",
+   "common/engine/utility/e_debugmenu.cpp",
+   "common/engine/utility/e_debugprint.cpp",
+   "common/engine/utility/e_frag.cpp",
+   "common/engine/utility/e_keyboard.cpp",
+   "common/engine/utility/e_misc.cpp",
+   "common/engine/utility/e_mouse.cpp",
+   "common/engine/utility/e_vibrate.cpp",
+   "common/engine/utility/interestfade.cpp",
+   "common/engine/utility/locatbig.cpp",
+   "common/engine/utility/lzsscompressor.cpp",
+   "common/engine/utility/quad.cpp",
+   "common/engine/utility/textureutils.cpp",
+   "common/engine/utility/tgawiter.cpp"
+  ]
+ },
+ {
+  "path": "common/Eastl/1.03.00/source/fixed_pool.cpp",
+  "elf_name": "fixed_pool.cpp",
+  "lib": "eastl",
+  "code_size": 104,
+  "members": []
+ },
+ {
+  "path": "common/Eastl/1.03.00/source/hashtable.cpp",
+  "elf_name": "hashtable.cpp",
+  "lib": "eastl",
+  "code_size": 612,
+  "members": []
+ },
+ {
+  "path": "common/Eastl/1.03.00/source/red_black_tree.cpp",
+  "elf_name": "red_black_tree.cpp",
+  "lib": "eastl",
+  "code_size": 2292,
+  "members": []
+ },
+ {
+  "path": "common/Eastl/1.03.00/source/string.cpp",
+  "elf_name": "string.cpp",
+  "lib": "eastl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/Apt.cpp",
+  "elf_name": "Apt.cpp",
+  "lib": "apt",
+  "code_size": 14380,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptActionInterpreter.cpp",
+  "elf_name": "AptActionInterpreter.cpp",
+  "lib": "apt",
+  "code_size": 52880,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptAnimation.cpp",
+  "elf_name": "AptAnimation.cpp",
+  "lib": "apt",
+  "code_size": 12444,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptArray.cpp",
+  "elf_name": "AptArray.cpp",
+  "lib": "apt",
+  "code_size": 7720,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptCharacter.cpp",
+  "elf_name": "AptCharacter.cpp",
+  "lib": "apt",
+  "code_size": 21656,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptCharacterInstButton.cpp",
+  "elf_name": "AptCharacterInstButton.cpp",
+  "lib": "apt",
+  "code_size": 136,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptCIH.cpp",
+  "elf_name": "AptCIH.cpp",
+  "lib": "apt",
+  "code_size": 11648,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptDate.cpp",
+  "elf_name": "AptDate.cpp",
+  "lib": "apt",
+  "code_size": 13132,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptDisplayList.cpp",
+  "elf_name": "AptDisplayList.cpp",
+  "lib": "apt",
+  "code_size": 11316,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptGC.cpp",
+  "elf_name": "AptGC.cpp",
+  "lib": "apt",
+  "code_size": 796,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptInput.cpp",
+  "elf_name": "AptInput.cpp",
+  "lib": "apt",
+  "code_size": 5036,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptLoad.cpp",
+  "elf_name": "AptLoad.cpp",
+  "lib": "apt",
+  "code_size": 11052,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptMath.cpp",
+  "elf_name": "AptMath.cpp",
+  "lib": "apt",
+  "code_size": 400,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptMiscObjects.cpp",
+  "elf_name": "AptMiscObjects.cpp",
+  "lib": "apt",
+  "code_size": 13120,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptMovie.cpp",
+  "elf_name": "AptMovie.cpp",
+  "lib": "apt",
+  "code_size": 2876,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptNativeHash.cpp",
+  "elf_name": "AptNativeHash.cpp",
+  "lib": "apt",
+  "code_size": 4376,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptRand.cpp",
+  "elf_name": "AptRand.cpp",
+  "lib": "apt",
+  "code_size": 556,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptRenderingContext.cpp",
+  "elf_name": "AptRenderingContext.cpp",
+  "lib": "apt",
+  "code_size": 1232,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptSound.cpp",
+  "elf_name": "AptSound.cpp",
+  "lib": "apt",
+  "code_size": 1604,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptSpriteMembers.cpp",
+  "elf_name": "AptSpriteMembers.cpp",
+  "lib": "apt",
+  "code_size": 320,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptStageMembers.cpp",
+  "elf_name": "AptStageMembers.cpp",
+  "lib": "apt",
+  "code_size": 344,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptString.cpp",
+  "elf_name": "AptString.cpp",
+  "lib": "apt",
+  "code_size": 6220,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptTextFormat.cpp",
+  "elf_name": "AptTextFormat.cpp",
+  "lib": "apt",
+  "code_size": 2060,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValue.cpp",
+  "elf_name": "AptValue.cpp",
+  "lib": "apt",
+  "code_size": 11428,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValueFactory.cpp",
+  "elf_name": "AptValueFactory.cpp",
+  "lib": "apt",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValueGCAllocator.cpp",
+  "elf_name": "AptValueGCAllocator.cpp",
+  "lib": "apt",
+  "code_size": 984,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptXmlMembers.cpp",
+  "elf_name": "AptXmlMembers.cpp",
+  "lib": "apt",
+  "code_size": 292,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/DogmaAllocator.cpp",
+  "elf_name": "DogmaAllocator.cpp",
+  "lib": "apt",
+  "code_size": 1544,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.cpp",
+  "elf_name": "AptGlobalExtensionObject.cpp",
+  "lib": "apt",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp",
+  "elf_name": "AptGlobalObject.cpp",
+  "lib": "apt",
+  "code_size": 308,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptObject.cpp",
+  "elf_name": "AptObject.cpp",
+  "lib": "apt",
+  "code_size": 1144,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptScriptColour.cpp",
+  "elf_name": "AptScriptColour.cpp",
+  "lib": "apt",
+  "code_size": 3128,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptScriptFunction.cpp",
+  "elf_name": "AptScriptFunction.cpp",
+  "lib": "apt",
+  "code_size": 4032,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptXml.cpp",
+  "elf_name": "AptXml.cpp",
+  "lib": "apt",
+  "code_size": 2244,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptXmlAttributes.cpp",
+  "elf_name": "AptXmlAttributes.cpp",
+  "lib": "apt",
+  "code_size": 428,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptObject/AptXmlNode.cpp",
+  "elf_name": "AptXmlNode.cpp",
+  "lib": "apt",
+  "code_size": 3308,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValue/AptBoolean.cpp",
+  "elf_name": "AptBoolean.cpp",
+  "lib": "apt",
+  "code_size": 248,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValue/AptFloat.cpp",
+  "elf_name": "AptFloat.cpp",
+  "lib": "apt",
+  "code_size": 248,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValue/AptInteger.cpp",
+  "elf_name": "AptInteger.cpp",
+  "lib": "apt",
+  "code_size": 248,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/AptValue/AptValueVector.cpp",
+  "elf_name": "AptValueVector.cpp",
+  "lib": "apt",
+  "code_size": 344,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/string/EAString.cpp",
+  "elf_name": "EAString.cpp",
+  "lib": "apt",
+  "code_size": 6240,
+  "members": []
+ },
+ {
+  "path": "target/external/apt/source/Apt/string/StringPool.cpp",
+  "elf_name": "StringPool.cpp",
+  "lib": "apt",
+  "code_size": 7728,
+  "members": []
+ },
+ {
+  "path": "revolution/AI/ai.c",
+  "elf_name": "ai.c",
+  "lib": "rvl",
+  "code_size": 1384,
+  "members": []
+ },
+ {
+  "path": "revolution/ARC/arc.c",
+  "elf_name": "arc.c",
+  "lib": "rvl",
+  "code_size": 1292,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AX.c",
+  "elf_name": "AX.c",
+  "lib": "rvl",
+  "code_size": 164,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXAlloc.c",
+  "elf_name": "AXAlloc.c",
+  "lib": "rvl",
+  "code_size": 1384,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXAux.c",
+  "elf_name": "AXAux.c",
+  "lib": "rvl",
+  "code_size": 2092,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXCL.c",
+  "elf_name": "AXCL.c",
+  "lib": "rvl",
+  "code_size": 2672,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXOut.c",
+  "elf_name": "AXOut.c",
+  "lib": "rvl",
+  "code_size": 2124,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXSPB.c",
+  "elf_name": "AXSPB.c",
+  "lib": "rvl",
+  "code_size": 1060,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXVPB.c",
+  "elf_name": "AXVPB.c",
+  "lib": "rvl",
+  "code_size": 5680,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXProf.c",
+  "elf_name": "AXProf.c",
+  "lib": "rvl",
+  "code_size": 64,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/AXComp.c",
+  "elf_name": "AXComp.c",
+  "lib": "rvl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/AX/DSPCode.c",
+  "elf_name": "DSPCode.c",
+  "lib": "rvl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/AXFX/AXFXReverbHi.c",
+  "elf_name": "AXFXReverbHi.c",
+  "lib": "rvl",
+  "code_size": 140,
+  "members": []
+ },
+ {
+  "path": "revolution/AXFX/AXFXReverbHiExp.c",
+  "elf_name": "AXFXReverbHiExp.c",
+  "lib": "rvl",
+  "code_size": 3544,
+  "members": []
+ },
+ {
+  "path": "revolution/AXFX/AXFXHooks.c",
+  "elf_name": "AXFXHooks.c",
+  "lib": "rvl",
+  "code_size": 56,
+  "members": []
+ },
+ {
+  "path": "revolution/BASE/PPCArch.c",
+  "elf_name": "PPCArch.c",
+  "lib": "rvl",
+  "code_size": 356,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gki_buffer.c",
+  "elf_name": "gki_buffer.c",
+  "lib": "bte",
+  "code_size": 5188,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gki_time.c",
+  "elf_name": "gki_time.c",
+  "lib": "bte",
+  "code_size": 1368,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gki_ppc.c",
+  "elf_name": "gki_ppc.c",
+  "lib": "bte",
+  "code_size": 656,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hcisu_h2.c",
+  "elf_name": "hcisu_h2.c",
+  "lib": "bte",
+  "code_size": 1692,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/uusb_ppc.c",
+  "elf_name": "uusb_ppc.c",
+  "lib": "bte",
+  "code_size": 5340,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_dm_cfg.c",
+  "elf_name": "bta_dm_cfg.c",
+  "lib": "bte",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_hh_cfg.c",
+  "elf_name": "bta_hh_cfg.c",
+  "lib": "bte",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_sys_cfg.c",
+  "elf_name": "bta_sys_cfg.c",
+  "lib": "bte",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bte_hcisu.c",
+  "elf_name": "bte_hcisu.c",
+  "lib": "bte",
+  "code_size": 184,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bte_init.c",
+  "elf_name": "bte_init.c",
+  "lib": "bte",
+  "code_size": 44,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bte_logmsg.c",
+  "elf_name": "bte_logmsg.c",
+  "lib": "bte",
+  "code_size": 356,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bte_main.c",
+  "elf_name": "bte_main.c",
+  "lib": "bte",
+  "code_size": 344,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btu_task1.c",
+  "elf_name": "btu_task1.c",
+  "lib": "bte",
+  "code_size": 1104,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bd.c",
+  "elf_name": "bd.c",
+  "lib": "bte",
+  "code_size": 212,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_sys_conn.c",
+  "elf_name": "bta_sys_conn.c",
+  "lib": "bte",
+  "code_size": 596,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_sys_main.c",
+  "elf_name": "bta_sys_main.c",
+  "lib": "bte",
+  "code_size": 580,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/ptim.c",
+  "elf_name": "ptim.c",
+  "lib": "bte",
+  "code_size": 480,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/utl.c",
+  "elf_name": "utl.c",
+  "lib": "bte",
+  "code_size": 68,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_dm_act.c",
+  "elf_name": "bta_dm_act.c",
+  "lib": "bte",
+  "code_size": 9020,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_dm_api.c",
+  "elf_name": "bta_dm_api.c",
+  "lib": "bte",
+  "code_size": 1132,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_dm_main.c",
+  "elf_name": "bta_dm_main.c",
+  "lib": "bte",
+  "code_size": 352,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_dm_pm.c",
+  "elf_name": "bta_dm_pm.c",
+  "lib": "bte",
+  "code_size": 2588,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_hh_act.c",
+  "elf_name": "bta_hh_act.c",
+  "lib": "bte",
+  "code_size": 5960,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_hh_api.c",
+  "elf_name": "bta_hh_api.c",
+  "lib": "bte",
+  "code_size": 976,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_hh_main.c",
+  "elf_name": "bta_hh_main.c",
+  "lib": "bte",
+  "code_size": 1364,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/bta_hh_utils.c",
+  "elf_name": "bta_hh_utils.c",
+  "lib": "bte",
+  "code_size": 940,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_acl.c",
+  "elf_name": "btm_acl.c",
+  "lib": "bte",
+  "code_size": 7492,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_dev.c",
+  "elf_name": "btm_dev.c",
+  "lib": "bte",
+  "code_size": 1740,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_devctl.c",
+  "elf_name": "btm_devctl.c",
+  "lib": "bte",
+  "code_size": 6536,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_discovery.c",
+  "elf_name": "btm_discovery.c",
+  "lib": "bte",
+  "code_size": 308,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_inq.c",
+  "elf_name": "btm_inq.c",
+  "lib": "bte",
+  "code_size": 6808,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_main.c",
+  "elf_name": "btm_main.c",
+  "lib": "bte",
+  "code_size": 92,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_pm.c",
+  "elf_name": "btm_pm.c",
+  "lib": "bte",
+  "code_size": 3220,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_sco.c",
+  "elf_name": "btm_sco.c",
+  "lib": "bte",
+  "code_size": 3640,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btm_sec.c",
+  "elf_name": "btm_sec.c",
+  "lib": "bte",
+  "code_size": 12228,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btu_hcif.c",
+  "elf_name": "btu_hcif.c",
+  "lib": "bte",
+  "code_size": 4700,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/btu_init.c",
+  "elf_name": "btu_init.c",
+  "lib": "bte",
+  "code_size": 120,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/wbt_ext.c",
+  "elf_name": "wbt_ext.c",
+  "lib": "bte",
+  "code_size": 224,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gap_api.c",
+  "elf_name": "gap_api.c",
+  "lib": "bte",
+  "code_size": 96,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gap_conn.c",
+  "elf_name": "gap_conn.c",
+  "lib": "bte",
+  "code_size": 2876,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/gap_utils.c",
+  "elf_name": "gap_utils.c",
+  "lib": "bte",
+  "code_size": 1564,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hcicmds.c",
+  "elf_name": "hcicmds.c",
+  "lib": "bte",
+  "code_size": 10012,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidd_api.c",
+  "elf_name": "hidd_api.c",
+  "lib": "bte",
+  "code_size": 104,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidd_conn.c",
+  "elf_name": "hidd_conn.c",
+  "lib": "bte",
+  "code_size": 192,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidd_mgmt.c",
+  "elf_name": "hidd_mgmt.c",
+  "lib": "bte",
+  "code_size": 200,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidd_pm.c",
+  "elf_name": "hidd_pm.c",
+  "lib": "bte",
+  "code_size": 892,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidh_api.c",
+  "elf_name": "hidh_api.c",
+  "lib": "bte",
+  "code_size": 3456,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/hidh_conn.c",
+  "elf_name": "hidh_conn.c",
+  "lib": "bte",
+  "code_size": 8256,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/l2c_api.c",
+  "elf_name": "l2c_api.c",
+  "lib": "bte",
+  "code_size": 3020,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/l2c_csm.c",
+  "elf_name": "l2c_csm.c",
+  "lib": "bte",
+  "code_size": 5340,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/l2c_link.c",
+  "elf_name": "l2c_link.c",
+  "lib": "bte",
+  "code_size": 4492,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/l2c_main.c",
+  "elf_name": "l2c_main.c",
+  "lib": "bte",
+  "code_size": 4144,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/l2c_utils.c",
+  "elf_name": "l2c_utils.c",
+  "lib": "bte",
+  "code_size": 7876,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/port_api.c",
+  "elf_name": "port_api.c",
+  "lib": "bte",
+  "code_size": 80,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/port_rfc.c",
+  "elf_name": "port_rfc.c",
+  "lib": "bte",
+  "code_size": 5116,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/port_utils.c",
+  "elf_name": "port_utils.c",
+  "lib": "bte",
+  "code_size": 1496,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_l2cap_if.c",
+  "elf_name": "rfc_l2cap_if.c",
+  "lib": "bte",
+  "code_size": 2356,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_mx_fsm.c",
+  "elf_name": "rfc_mx_fsm.c",
+  "lib": "bte",
+  "code_size": 3140,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_port_fsm.c",
+  "elf_name": "rfc_port_fsm.c",
+  "lib": "bte",
+  "code_size": 4512,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_port_if.c",
+  "elf_name": "rfc_port_if.c",
+  "lib": "bte",
+  "code_size": 1324,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_ts_frames.c",
+  "elf_name": "rfc_ts_frames.c",
+  "lib": "bte",
+  "code_size": 5704,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/rfc_utils.c",
+  "elf_name": "rfc_utils.c",
+  "lib": "bte",
+  "code_size": 2016,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_api.c",
+  "elf_name": "sdp_api.c",
+  "lib": "bte",
+  "code_size": 3688,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_db.c",
+  "elf_name": "sdp_db.c",
+  "lib": "bte",
+  "code_size": 3276,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_discovery.c",
+  "elf_name": "sdp_discovery.c",
+  "lib": "bte",
+  "code_size": 4728,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_main.c",
+  "elf_name": "sdp_main.c",
+  "lib": "bte",
+  "code_size": 2924,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_server.c",
+  "elf_name": "sdp_server.c",
+  "lib": "bte",
+  "code_size": 3344,
+  "members": []
+ },
+ {
+  "path": "revolution/BTE/sdp_utils.c",
+  "elf_name": "sdp_utils.c",
+  "lib": "bte",
+  "code_size": 4160,
+  "members": []
+ },
+ {
+  "path": "revolution/DB/db.c",
+  "elf_name": "db.c",
+  "lib": "rvl",
+  "code_size": 232,
+  "members": []
+ },
+ {
+  "path": "revolution/DSP/dsp.c",
+  "elf_name": "dsp.c",
+  "lib": "rvl",
+  "code_size": 636,
+  "members": []
+ },
+ {
+  "path": "revolution/DSP/dsp_debug.c",
+  "elf_name": "dsp_debug.c",
+  "lib": "rvl",
+  "code_size": 80,
+  "members": []
+ },
+ {
+  "path": "revolution/DSP/dsp_task.c",
+  "elf_name": "dsp_task.c",
+  "lib": "rvl",
+  "code_size": 2196,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvdfs.c",
+  "elf_name": "dvdfs.c",
+  "lib": "rvl",
+  "code_size": 2632,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvd.c",
+  "elf_name": "dvd.c",
+  "lib": "rvl",
+  "code_size": 17640,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvdqueue.c",
+  "elf_name": "dvdqueue.c",
+  "lib": "rvl",
+  "code_size": 600,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvderror.c",
+  "elf_name": "dvderror.c",
+  "lib": "rvl",
+  "code_size": 776,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvdidutils.c",
+  "elf_name": "dvdidutils.c",
+  "lib": "rvl",
+  "code_size": 240,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvdfatal.c",
+  "elf_name": "dvdFatal.c",
+  "lib": "rvl",
+  "code_size": 316,
+  "members": []
+ },
+ {
+  "path": "revolution/DVD/dvd_broadway.c",
+  "elf_name": "dvd_broadway.c",
+  "lib": "rvl",
+  "code_size": 6636,
+  "members": []
+ },
+ {
+  "path": "revolution/EUART/euart.c",
+  "elf_name": "euart.c",
+  "lib": "rvl",
+  "code_size": 880,
+  "members": []
+ },
+ {
+  "path": "revolution/EXI/EXIBios.c",
+  "elf_name": "EXIBios.c",
+  "lib": "rvl",
+  "code_size": 6292,
+  "members": []
+ },
+ {
+  "path": "revolution/EXI/EXIUart.c",
+  "elf_name": "EXIUart.c",
+  "lib": "rvl",
+  "code_size": 820,
+  "members": []
+ },
+ {
+  "path": "revolution/EXI/EXICommon.c",
+  "elf_name": "EXICommon.c",
+  "lib": "rvl",
+  "code_size": 396,
+  "members": []
+ },
+ {
+  "path": "revolution/FS/fs.c",
+  "elf_name": "fs.c",
+  "lib": "rvl",
+  "code_size": 4888,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXInit.c",
+  "elf_name": "GXInit.c",
+  "lib": "rvl",
+  "code_size": 4552,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXFifo.c",
+  "elf_name": "GXFifo.c",
+  "lib": "rvl",
+  "code_size": 3168,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXAttr.c",
+  "elf_name": "GXAttr.c",
+  "lib": "rvl",
+  "code_size": 4644,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXMisc.c",
+  "elf_name": "GXMisc.c",
+  "lib": "rvl",
+  "code_size": 2096,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXGeometry.c",
+  "elf_name": "GXGeometry.c",
+  "lib": "rvl",
+  "code_size": 1436,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXFrameBuf.c",
+  "elf_name": "GXFrameBuf.c",
+  "lib": "rvl",
+  "code_size": 2936,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXLight.c",
+  "elf_name": "GXLight.c",
+  "lib": "rvl",
+  "code_size": 1388,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXTexture.c",
+  "elf_name": "GXTexture.c",
+  "lib": "rvl",
+  "code_size": 3776,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXBump.c",
+  "elf_name": "GXBump.c",
+  "lib": "rvl",
+  "code_size": 1100,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXTev.c",
+  "elf_name": "GXTev.c",
+  "lib": "rvl",
+  "code_size": 1664,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXPixel.c",
+  "elf_name": "GXPixel.c",
+  "lib": "rvl",
+  "code_size": 1540,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXDisplayList.c",
+  "elf_name": "GXDisplayList.c",
+  "lib": "rvl",
+  "code_size": 116,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXTransform.c",
+  "elf_name": "GXTransform.c",
+  "lib": "rvl",
+  "code_size": 1264,
+  "members": []
+ },
+ {
+  "path": "revolution/GX/GXPerf.c",
+  "elf_name": "GXPerf.c",
+  "lib": "rvl",
+  "code_size": 2108,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMAnmController.cpp",
+  "elf_name": "HBMAnmController.cpp",
+  "lib": "hbm",
+  "code_size": 1188,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMBase.cpp",
+  "elf_name": "HBMBase.cpp",
+  "lib": "hbm",
+  "code_size": 28316,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMController.cpp",
+  "elf_name": "HBMController.cpp",
+  "lib": "hbm",
+  "code_size": 3200,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMFrameController.cpp",
+  "elf_name": "HBMFrameController.cpp",
+  "lib": "hbm",
+  "code_size": 440,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMGUIManager.cpp",
+  "elf_name": "HBMGUIManager.cpp",
+  "lib": "hbm",
+  "code_size": 5756,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/HBMRemoteSpk.cpp",
+  "elf_name": "HBMRemoteSpk.cpp",
+  "lib": "hbm",
+  "code_size": 2276,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/db/db_assert.cpp",
+  "elf_name": "db_assert.cpp",
+  "lib": "hbm",
+  "code_size": 1768,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/db/db_console.cpp",
+  "elf_name": "db_console.cpp",
+  "lib": "hbm",
+  "code_size": 2364,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/db/db_DbgPrintBase.cpp",
+  "elf_name": "db_DbgPrintBase.cpp",
+  "lib": "hbm",
+  "code_size": 188,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/db/db_directPrint.cpp",
+  "elf_name": "db_directPrint.cpp",
+  "lib": "hbm",
+  "code_size": 3256,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/db/db_mapFile.cpp",
+  "elf_name": "db_mapFile.cpp",
+  "lib": "hbm",
+  "code_size": 2244,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_animation.cpp",
+  "elf_name": "lyt_animation.cpp",
+  "lib": "hbm",
+  "code_size": 6316,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_arcResourceAccessor.cpp",
+  "elf_name": "lyt_arcResourceAccessor.cpp",
+  "lib": "hbm",
+  "code_size": 2880,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_bounding.cpp",
+  "elf_name": "lyt_bounding.cpp",
+  "lib": "hbm",
+  "code_size": 468,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_common.cpp",
+  "elf_name": "lyt_common.cpp",
+  "lib": "hbm",
+  "code_size": 3116,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_drawInfo.cpp",
+  "elf_name": "lyt_drawInfo.cpp",
+  "lib": "hbm",
+  "code_size": 236,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_group.cpp",
+  "elf_name": "lyt_group.cpp",
+  "lib": "hbm",
+  "code_size": 2708,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_layout.cpp",
+  "elf_name": "lyt_layout.cpp",
+  "lib": "hbm",
+  "code_size": 4904,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_material.cpp",
+  "elf_name": "lyt_material.cpp",
+  "lib": "hbm",
+  "code_size": 17856,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_pane.cpp",
+  "elf_name": "lyt_pane.cpp",
+  "lib": "hbm",
+  "code_size": 6348,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_picture.cpp",
+  "elf_name": "lyt_picture.cpp",
+  "lib": "hbm",
+  "code_size": 2116,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_resourceAccessor.cpp",
+  "elf_name": "lyt_resourceAccessor.cpp",
+  "lib": "hbm",
+  "code_size": 88,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_textBox.cpp",
+  "elf_name": "lyt_textBox.cpp",
+  "lib": "hbm",
+  "code_size": 12400,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/lyt/lyt_window.cpp",
+  "elf_name": "lyt_window.cpp",
+  "lib": "hbm",
+  "code_size": 8812,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/math/math_arithmetic.cpp",
+  "elf_name": "math_arithmetic.cpp",
+  "lib": "hbm",
+  "code_size": 224,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/math/math_equation.cpp",
+  "elf_name": "math_equation.cpp",
+  "lib": "hbm",
+  "code_size": 8,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/math/math_triangular.cpp",
+  "elf_name": "math_triangular.cpp",
+  "lib": "hbm",
+  "code_size": 776,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_AnimSound.cpp",
+  "elf_name": "snd_AnimSound.cpp",
+  "lib": "hbm",
+  "code_size": 124,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_AxManager.cpp",
+  "elf_name": "snd_AxManager.cpp",
+  "lib": "hbm",
+  "code_size": 8152,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_AxVoice.cpp",
+  "elf_name": "snd_AxVoice.cpp",
+  "lib": "hbm",
+  "code_size": 14532,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_Bank.cpp",
+  "elf_name": "snd_Bank.cpp",
+  "lib": "hbm",
+  "code_size": 660,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_BankFile.cpp",
+  "elf_name": "snd_BankFile.cpp",
+  "lib": "hbm",
+  "code_size": 2032,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_BasicSound.cpp",
+  "elf_name": "snd_BasicSound.cpp",
+  "lib": "hbm",
+  "code_size": 4304,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_Channel.cpp",
+  "elf_name": "snd_Channel.cpp",
+  "lib": "hbm",
+  "code_size": 5808,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_DisposeCallbackManager.cpp",
+  "elf_name": "snd_DisposeCallbackManager.cpp",
+  "lib": "hbm",
+  "code_size": 1844,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_DvdSoundArchive.cpp",
+  "elf_name": "snd_DvdSoundArchive.cpp",
+  "lib": "hbm",
+  "code_size": 2804,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_EnvGenerator.cpp",
+  "elf_name": "snd_EnvGenerator.cpp",
+  "lib": "hbm",
+  "code_size": 1460,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_ExternalHeap.cpp",
+  "elf_name": "snd_ExternalHeap.cpp",
+  "lib": "hbm",
+  "code_size": 64,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_ExternalSoundPlayer.cpp",
+  "elf_name": "snd_ExternalSoundPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 1268,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_FrameHeap.cpp",
+  "elf_name": "snd_FrameHeap.cpp",
+  "lib": "hbm",
+  "code_size": 3508,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_InstancePool.cpp",
+  "elf_name": "snd_InstancePool.cpp",
+  "lib": "hbm",
+  "code_size": 612,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_Lfo.cpp",
+  "elf_name": "snd_Lfo.cpp",
+  "lib": "hbm",
+  "code_size": 644,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MemorySoundArchive.cpp",
+  "elf_name": "snd_MemorySoundArchive.cpp",
+  "lib": "hbm",
+  "code_size": 276,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MidiSeqPlayer.cpp",
+  "elf_name": "snd_MidiSeqPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 164,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MidiSeqTrack.cpp",
+  "elf_name": "snd_MidiSeqTrack.cpp",
+  "lib": "hbm",
+  "code_size": 196,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MidiSeqTrackAllocator.cpp",
+  "elf_name": "snd_MidiSeqTrackAllocator.cpp",
+  "lib": "hbm",
+  "code_size": 84,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MmlParser.cpp",
+  "elf_name": "snd_MmlParser.cpp",
+  "lib": "hbm",
+  "code_size": 4588,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MmlSeqTrack.cpp",
+  "elf_name": "snd_MmlSeqTrack.cpp",
+  "lib": "hbm",
+  "code_size": 192,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_MmlSeqTrackAllocator.cpp",
+  "elf_name": "snd_MmlSeqTrackAllocator.cpp",
+  "lib": "hbm",
+  "code_size": 496,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_PlayerHeap.cpp",
+  "elf_name": "snd_PlayerHeap.cpp",
+  "lib": "hbm",
+  "code_size": 136,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_RemoteSpeaker.cpp",
+  "elf_name": "snd_RemoteSpeaker.cpp",
+  "lib": "hbm",
+  "code_size": 1384,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_RemoteSpeakerManager.cpp",
+  "elf_name": "snd_RemoteSpeakerManager.cpp",
+  "lib": "hbm",
+  "code_size": 632,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SeqFile.cpp",
+  "elf_name": "snd_SeqFile.cpp",
+  "lib": "hbm",
+  "code_size": 552,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SeqPlayer.cpp",
+  "elf_name": "snd_SeqPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 6588,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SeqSound.cpp",
+  "elf_name": "snd_SeqSound.cpp",
+  "lib": "hbm",
+  "code_size": 2464,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SeqSoundHandle.cpp",
+  "elf_name": "snd_SeqSoundHandle.cpp",
+  "lib": "hbm",
+  "code_size": 116,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SeqTrack.cpp",
+  "elf_name": "snd_SeqTrack.cpp",
+  "lib": "hbm",
+  "code_size": 7212,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_Sound3DActor.cpp",
+  "elf_name": "snd_Sound3DActor.cpp",
+  "lib": "hbm",
+  "code_size": 80,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundArchive.cpp",
+  "elf_name": "snd_SoundArchive.cpp",
+  "lib": "hbm",
+  "code_size": 1444,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundArchiveFile.cpp",
+  "elf_name": "snd_SoundArchiveFile.cpp",
+  "lib": "hbm",
+  "code_size": 5904,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundArchiveLoader.cpp",
+  "elf_name": "snd_SoundArchiveLoader.cpp",
+  "lib": "hbm",
+  "code_size": 2596,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundArchivePlayer.cpp",
+  "elf_name": "snd_SoundArchivePlayer.cpp",
+  "lib": "hbm",
+  "code_size": 18012,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundHandle.cpp",
+  "elf_name": "snd_SoundHandle.cpp",
+  "lib": "hbm",
+  "code_size": 244,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundHeap.cpp",
+  "elf_name": "snd_SoundHeap.cpp",
+  "lib": "hbm",
+  "code_size": 520,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundPlayer.cpp",
+  "elf_name": "snd_SoundPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 8424,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundStartable.cpp",
+  "elf_name": "snd_SoundStartable.cpp",
+  "lib": "hbm",
+  "code_size": 160,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundSystem.cpp",
+  "elf_name": "snd_SoundSystem.cpp",
+  "lib": "hbm",
+  "code_size": 332,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_SoundThread.cpp",
+  "elf_name": "snd_SoundThread.cpp",
+  "lib": "hbm",
+  "code_size": 1932,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_StrmChannel.cpp",
+  "elf_name": "snd_StrmChannel.cpp",
+  "lib": "hbm",
+  "code_size": 728,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_StrmFile.cpp",
+  "elf_name": "snd_StrmFile.cpp",
+  "lib": "hbm",
+  "code_size": 1772,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_StrmPlayer.cpp",
+  "elf_name": "snd_StrmPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 10844,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_StrmSound.cpp",
+  "elf_name": "snd_StrmSound.cpp",
+  "lib": "hbm",
+  "code_size": 956,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_StrmSoundHandle.cpp",
+  "elf_name": "snd_StrmSoundHandle.cpp",
+  "lib": "hbm",
+  "code_size": 116,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_TaskManager.cpp",
+  "elf_name": "snd_TaskManager.cpp",
+  "lib": "hbm",
+  "code_size": 2836,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_TaskThread.cpp",
+  "elf_name": "snd_TaskThread.cpp",
+  "lib": "hbm",
+  "code_size": 412,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_Util.cpp",
+  "elf_name": "snd_Util.cpp",
+  "lib": "hbm",
+  "code_size": 976,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WaveFile.cpp",
+  "elf_name": "snd_WaveFile.cpp",
+  "lib": "hbm",
+  "code_size": 436,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WavePlayer.cpp",
+  "elf_name": "snd_WavePlayer.cpp",
+  "lib": "hbm",
+  "code_size": 4960,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WaveSound.cpp",
+  "elf_name": "snd_WaveSound.cpp",
+  "lib": "hbm",
+  "code_size": 1216,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WaveSoundHandle.cpp",
+  "elf_name": "snd_WaveSoundHandle.cpp",
+  "lib": "hbm",
+  "code_size": 116,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WsdFile.cpp",
+  "elf_name": "snd_WsdFile.cpp",
+  "lib": "hbm",
+  "code_size": 1624,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WsdPlayer.cpp",
+  "elf_name": "snd_WsdPlayer.cpp",
+  "lib": "hbm",
+  "code_size": 5200,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/snd/snd_WsdTrack.cpp",
+  "elf_name": "snd_WsdTrack.cpp",
+  "lib": "hbm",
+  "code_size": 3036,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_ArchiveFont.cpp",
+  "elf_name": "ut_ArchiveFont.cpp",
+  "lib": "hbm",
+  "code_size": 28,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_binaryFileFormat.cpp",
+  "elf_name": "ut_binaryFileFormat.cpp",
+  "lib": "hbm",
+  "code_size": 840,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_CharStrmReader.cpp",
+  "elf_name": "ut_CharStrmReader.cpp",
+  "lib": "hbm",
+  "code_size": 2660,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_CharWriter.cpp",
+  "elf_name": "ut_CharWriter.cpp",
+  "lib": "hbm",
+  "code_size": 15012,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_DvdFileStream.cpp",
+  "elf_name": "ut_DvdFileStream.cpp",
+  "lib": "hbm",
+  "code_size": 3236,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_DvdLockedFileStream.cpp",
+  "elf_name": "ut_DvdLockedFileStream.cpp",
+  "lib": "hbm",
+  "code_size": 552,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_FileStream.cpp",
+  "elf_name": "ut_FileStream.cpp",
+  "lib": "hbm",
+  "code_size": 552,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_Font.cpp",
+  "elf_name": "ut_Font.cpp",
+  "lib": "hbm",
+  "code_size": 452,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_IOStream.cpp",
+  "elf_name": "ut_IOStream.cpp",
+  "lib": "hbm",
+  "code_size": 572,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_LinkList.cpp",
+  "elf_name": "ut_LinkList.cpp",
+  "lib": "hbm",
+  "code_size": 1032,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_list.cpp",
+  "elf_name": "ut_list.cpp",
+  "lib": "hbm",
+  "code_size": 984,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_ResFont.cpp",
+  "elf_name": "ut_ResFont.cpp",
+  "lib": "hbm",
+  "code_size": 4252,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_ResFontBase.cpp",
+  "elf_name": "ut_ResFontBase.cpp",
+  "lib": "hbm",
+  "code_size": 12800,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_TagProcessorBase.cpp",
+  "elf_name": "ut_TagProcessorBase.cpp",
+  "lib": "hbm",
+  "code_size": 4408,
+  "members": []
+ },
+ {
+  "path": "homebuttonLib/nw4hbm/ut/ut_TextWriterBase.cpp",
+  "elf_name": "ut_TextWriterBase.cpp",
+  "lib": "hbm",
+  "code_size": 21924,
+  "members": []
+ },
+ {
+  "path": "revolution/IPC/ipcMain.c",
+  "elf_name": "ipcMain.c",
+  "lib": "rvl",
+  "code_size": 132,
+  "members": []
+ },
+ {
+  "path": "revolution/IPC/ipcclt.c",
+  "elf_name": "ipcclt.c",
+  "lib": "rvl",
+  "code_size": 5888,
+  "members": []
+ },
+ {
+  "path": "revolution/IPC/memory.c",
+  "elf_name": "memory.c",
+  "lib": "rvl",
+  "code_size": 1316,
+  "members": []
+ },
+ {
+  "path": "revolution/IPC/ipcProfile.c",
+  "elf_name": "ipcProfile.c",
+  "lib": "rvl",
+  "code_size": 452,
+  "members": []
+ },
+ {
+  "path": "revolution/KPAD/KPAD.c",
+  "elf_name": "KPAD.c",
+  "lib": "rvl",
+  "code_size": 11964,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_heapCommon.c",
+  "elf_name": "mem_heapCommon.c",
+  "lib": "rvl",
+  "code_size": 1132,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_expHeap.c",
+  "elf_name": "mem_expHeap.c",
+  "lib": "rvl",
+  "code_size": 1900,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_frameHeap.c",
+  "elf_name": "mem_frameHeap.c",
+  "lib": "rvl",
+  "code_size": 748,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_unitHeap.c",
+  "elf_name": "mem_unitHeap.c",
+  "lib": "rvl",
+  "code_size": 728,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_allocator.c",
+  "elf_name": "mem_allocator.c",
+  "lib": "rvl",
+  "code_size": 132,
+  "members": []
+ },
+ {
+  "path": "revolution/MEM/mem_list.c",
+  "elf_name": "mem_list.c",
+  "lib": "rvl",
+  "code_size": 276,
+  "members": []
+ },
+ {
+  "path": "revolution/MIX/mix.c",
+  "elf_name": "mix.c",
+  "lib": "rvl",
+  "code_size": 12408,
+  "members": []
+ },
+ {
+  "path": "revolution/MIX/remote.c",
+  "elf_name": "remote.c",
+  "lib": "rvl",
+  "code_size": 1172,
+  "members": []
+ },
+ {
+  "path": "revolution/MTX/mtx.c",
+  "elf_name": "mtx.c",
+  "lib": "rvl",
+  "code_size": 1296,
+  "members": []
+ },
+ {
+  "path": "revolution/MTX/mtxvec.c",
+  "elf_name": "mtxvec.c",
+  "lib": "rvl",
+  "code_size": 168,
+  "members": []
+ },
+ {
+  "path": "revolution/MTX/mtx44.c",
+  "elf_name": "mtx44.c",
+  "lib": "rvl",
+  "code_size": 412,
+  "members": []
+ },
+ {
+  "path": "revolution/MTX/vec.c",
+  "elf_name": "vec.c",
+  "lib": "rvl",
+  "code_size": 292,
+  "members": []
+ },
+ {
+  "path": "revolution/NAND/nand.c",
+  "elf_name": "nand.c",
+  "lib": "rvl",
+  "code_size": 2916,
+  "members": []
+ },
+ {
+  "path": "revolution/NAND/NANDOpenClose.c",
+  "elf_name": "NANDOpenClose.c",
+  "lib": "rvl",
+  "code_size": 1252,
+  "members": []
+ },
+ {
+  "path": "revolution/NAND/NANDCore.c",
+  "elf_name": "NANDCore.c",
+  "lib": "rvl",
+  "code_size": 4072,
+  "members": []
+ },
+ {
+  "path": "revolution/NAND/NANDCheck.c",
+  "elf_name": "NANDCheck.c",
+  "lib": "rvl",
+  "code_size": 452,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OS.c",
+  "elf_name": "OS.c",
+  "lib": "rvl",
+  "code_size": 4916,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSAlarm.c",
+  "elf_name": "OSAlarm.c",
+  "lib": "rvl",
+  "code_size": 2020,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSAlloc.c",
+  "elf_name": "OSAlloc.c",
+  "lib": "rvl",
+  "code_size": 540,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSArena.c",
+  "elf_name": "OSArena.c",
+  "lib": "rvl",
+  "code_size": 148,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSAudioSystem.c",
+  "elf_name": "OSAudioSystem.c",
+  "lib": "rvl",
+  "code_size": 1204,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSCache.c",
+  "elf_name": "OSCache.c",
+  "lib": "rvl",
+  "code_size": 1536,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSContext.c",
+  "elf_name": "OSContext.c",
+  "lib": "rvl",
+  "code_size": 2184,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSError.c",
+  "elf_name": "OSError.c",
+  "lib": "rvl",
+  "code_size": 1844,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSExec.c",
+  "elf_name": "OSExec.c",
+  "lib": "rvl",
+  "code_size": 4912,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSFatal.c",
+  "elf_name": "OSFatal.c",
+  "lib": "rvl",
+  "code_size": 3108,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSFont.c",
+  "elf_name": "OSFont.c",
+  "lib": "rvl",
+  "code_size": 3356,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSInterrupt.c",
+  "elf_name": "OSInterrupt.c",
+  "lib": "rvl",
+  "code_size": 1924,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSLink.c",
+  "elf_name": "OSLink.c",
+  "lib": "rvl",
+  "code_size": 24,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSMessage.c",
+  "elf_name": "OSMessage.c",
+  "lib": "rvl",
+  "code_size": 516,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSMemory.c",
+  "elf_name": "OSMemory.c",
+  "lib": "rvl",
+  "code_size": 2068,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSMutex.c",
+  "elf_name": "OSMutex.c",
+  "lib": "rvl",
+  "code_size": 584,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSReboot.c",
+  "elf_name": "OSReboot.c",
+  "lib": "rvl",
+  "code_size": 116,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSReset.c",
+  "elf_name": "OSReset.c",
+  "lib": "rvl",
+  "code_size": 1700,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSRtc.c",
+  "elf_name": "OSRtc.c",
+  "lib": "rvl",
+  "code_size": 2700,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSSemaphore.c",
+  "elf_name": "OSSemaphore.c",
+  "lib": "rvl",
+  "code_size": 376,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSSync.c",
+  "elf_name": "OSSync.c",
+  "lib": "rvl",
+  "code_size": 128,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSThread.c",
+  "elf_name": "OSThread.c",
+  "lib": "rvl",
+  "code_size": 5156,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSTime.c",
+  "elf_name": "OSTime.c",
+  "lib": "rvl",
+  "code_size": 1044,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSUtf.c",
+  "elf_name": "OSUtf.c",
+  "lib": "rvl",
+  "code_size": 568,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSIpc.c",
+  "elf_name": "OSIpc.c",
+  "lib": "rvl",
+  "code_size": 40,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSStateTM.c",
+  "elf_name": "OSStateTM.c",
+  "lib": "rvl",
+  "code_size": 1616,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/__start.c",
+  "elf_name": "__start.c",
+  "lib": "rvl",
+  "code_size": 736,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSPlayRecord.c",
+  "elf_name": "OSPlayRecord.c",
+  "lib": "rvl",
+  "code_size": 1784,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSStateFlags.c",
+  "elf_name": "OSStateFlags.c",
+  "lib": "rvl",
+  "code_size": 524,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSNet.c",
+  "elf_name": "OSNet.c",
+  "lib": "rvl",
+  "code_size": 1428,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/OSNandbootInfo.c",
+  "elf_name": "OSNandbootInfo.c",
+  "lib": "rvl",
+  "code_size": 752,
+  "members": []
+ },
+ {
+  "path": "revolution/OS/__ppc_eabi_init.cpp",
+  "elf_name": "__ppc_eabi_init.cpp",
+  "lib": "rvl",
+  "code_size": 268,
+  "members": []
+ },
+ {
+  "path": "revolution/PAD/Pad.c",
+  "elf_name": "Pad.c",
+  "lib": "rvl",
+  "code_size": 6296,
+  "members": []
+ },
+ {
+  "path": "revolution/SC/scsystem.c",
+  "elf_name": "scsystem.c",
+  "lib": "rvl",
+  "code_size": 6500,
+  "members": []
+ },
+ {
+  "path": "revolution/SC/scapi.c",
+  "elf_name": "scapi.c",
+  "lib": "rvl",
+  "code_size": 964,
+  "members": []
+ },
+ {
+  "path": "revolution/SC/scapi_prdinfo.c",
+  "elf_name": "scapi_prdinfo.c",
+  "lib": "rvl",
+  "code_size": 496,
+  "members": []
+ },
+ {
+  "path": "revolution/SI/SIBios.c",
+  "elf_name": "SIBios.c",
+  "lib": "rvl",
+  "code_size": 5504,
+  "members": []
+ },
+ {
+  "path": "revolution/SI/SISamplingRate.c",
+  "elf_name": "SISamplingRate.c",
+  "lib": "rvl",
+  "code_size": 224,
+  "members": []
+ },
+ {
+  "path": "revolution/TPL/TPL.c",
+  "elf_name": "TPL.c",
+  "lib": "rvl",
+  "code_size": 532,
+  "members": []
+ },
+ {
+  "path": "revolution/USB/usb.c",
+  "elf_name": "usb.c",
+  "lib": "rvl",
+  "code_size": 4256,
+  "members": []
+ },
+ {
+  "path": "revolution/VI/vi.c",
+  "elf_name": "vi.c",
+  "lib": "rvl",
+  "code_size": 10648,
+  "members": []
+ },
+ {
+  "path": "revolution/VI/i2c.c",
+  "elf_name": "i2c.c",
+  "lib": "rvl",
+  "code_size": 2588,
+  "members": []
+ },
+ {
+  "path": "revolution/VI/vi3in1.c",
+  "elf_name": "vi3in1.c",
+  "lib": "rvl",
+  "code_size": 5796,
+  "members": []
+ },
+ {
+  "path": "revolution/WENC/wenc.c",
+  "elf_name": "wenc.c",
+  "lib": "rvl",
+  "code_size": 728,
+  "members": []
+ },
+ {
+  "path": "revolution/WPAD/WPAD.c",
+  "elf_name": "WPAD.c",
+  "lib": "rvl",
+  "code_size": 30120,
+  "members": []
+ },
+ {
+  "path": "revolution/WPAD/WPADHIDParser.c",
+  "elf_name": "WPADHIDParser.c",
+  "lib": "rvl",
+  "code_size": 19124,
+  "members": []
+ },
+ {
+  "path": "revolution/WPAD/WPADEncrypt.c",
+  "elf_name": "WPADEncrypt.c",
+  "lib": "rvl",
+  "code_size": 4264,
+  "members": []
+ },
+ {
+  "path": "revolution/WPAD/WPADMem.c",
+  "elf_name": "WPADMem.c",
+  "lib": "rvl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "revolution/WPAD/debug_msg.c",
+  "elf_name": "debug_msg.c",
+  "lib": "rvl",
+  "code_size": 80,
+  "members": []
+ },
+ {
+  "path": "revolution/WUD/WUD.c",
+  "elf_name": "WUD.c",
+  "lib": "rvl",
+  "code_size": 17264,
+  "members": []
+ },
+ {
+  "path": "revolution/WUD/WUDHidHost.c",
+  "elf_name": "WUDHidHost.c",
+  "lib": "rvl",
+  "code_size": 1356,
+  "members": []
+ },
+ {
+  "path": "revolution/WUD/debug_msg.c",
+  "elf_name": "debug_msg.c_1",
+  "lib": "rvl",
+  "code_size": 80,
+  "members": []
+ },
+ {
+  "path": "revolution/NdevExi2AD/DebuggerDriver.c",
+  "elf_name": "DebuggerDriver.c",
+  "lib": "rvl",
+  "code_size": 820,
+  "members": []
+ },
+ {
+  "path": "revolution/NdevExi2AD/exi2.c",
+  "elf_name": "exi2.c",
+  "lib": "rvl",
+  "code_size": 1932,
+  "members": []
+ },
+ {
+  "path": "MSL_C/float.cpp",
+  "elf_name": "float.cpp",
+  "lib": "msl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "MSL_C/ansi_files.c",
+  "elf_name": "ansi_files.c",
+  "lib": "msl",
+  "code_size": 272,
+  "members": []
+ },
+ {
+  "path": "MSL_C/ansi_fp.c",
+  "elf_name": "ansi_fp.c",
+  "lib": "msl",
+  "code_size": 6512,
+  "members": []
+ },
+ {
+  "path": "MSL_C/arith.c",
+  "elf_name": "arith.c",
+  "lib": "msl",
+  "code_size": 16,
+  "members": []
+ },
+ {
+  "path": "MSL_C/bsearch.c",
+  "elf_name": "bsearch.c",
+  "lib": "msl",
+  "code_size": 240,
+  "members": []
+ },
+ {
+  "path": "MSL_C/buffer_io.c",
+  "elf_name": "buffer_io.c",
+  "lib": "msl",
+  "code_size": 224,
+  "members": []
+ },
+ {
+  "path": "MSL_C/ctype.c",
+  "elf_name": "ctype.c",
+  "lib": "msl",
+  "code_size": 256,
+  "members": []
+ },
+ {
+  "path": "MSL_C/direct_io.c",
+  "elf_name": "direct_io.c",
+  "lib": "msl",
+  "code_size": 776,
+  "members": []
+ },
+ {
+  "path": "MSL_C/errno.c",
+  "elf_name": "errno.c",
+  "lib": "msl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "MSL_C/file_io.c",
+  "elf_name": "file_io.c",
+  "lib": "msl",
+  "code_size": 688,
+  "members": []
+ },
+ {
+  "path": "MSL_C/FILE_POS.c",
+  "elf_name": "FILE_POS.C",
+  "lib": "msl",
+  "code_size": 624,
+  "members": []
+ },
+ {
+  "path": "MSL_C/locale.c",
+  "elf_name": "locale.c",
+  "lib": "msl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "MSL_C/mbstring.c",
+  "elf_name": "mbstring.c",
+  "lib": "msl",
+  "code_size": 288,
+  "members": []
+ },
+ {
+  "path": "MSL_C/mem.c",
+  "elf_name": "mem.c",
+  "lib": "msl",
+  "code_size": 368,
+  "members": []
+ },
+ {
+  "path": "MSL_C/mem_funcs.c",
+  "elf_name": "mem_funcs.c",
+  "lib": "msl",
+  "code_size": 720,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math_api.c",
+  "elf_name": "math_api.c",
+  "lib": "msl",
+  "code_size": 152,
+  "members": []
+ },
+ {
+  "path": "MSL_C/misc_io.c",
+  "elf_name": "misc_io.c",
+  "lib": "msl",
+  "code_size": 16,
+  "members": []
+ },
+ {
+  "path": "MSL_C/printf.c",
+  "elf_name": "printf.c",
+  "lib": "msl",
+  "code_size": 9356,
+  "members": []
+ },
+ {
+  "path": "MSL_C/qsort.c",
+  "elf_name": "qsort.c",
+  "lib": "msl",
+  "code_size": 368,
+  "members": []
+ },
+ {
+  "path": "MSL_C/rand.c",
+  "elf_name": "rand.c",
+  "lib": "msl",
+  "code_size": 40,
+  "members": []
+ },
+ {
+  "path": "MSL_C/scanf.c",
+  "elf_name": "scanf.c",
+  "lib": "msl",
+  "code_size": 144,
+  "members": []
+ },
+ {
+  "path": "MSL_C/string.c",
+  "elf_name": "string.c",
+  "lib": "msl",
+  "code_size": 956,
+  "members": []
+ },
+ {
+  "path": "MSL_C/strtold.c",
+  "elf_name": "strtold.c",
+  "lib": "msl",
+  "code_size": 5416,
+  "members": []
+ },
+ {
+  "path": "MSL_C/strtoul.c",
+  "elf_name": "strtoul.c",
+  "lib": "msl",
+  "code_size": 1672,
+  "members": []
+ },
+ {
+  "path": "MSL_C/wctype.c",
+  "elf_name": "wctype.c",
+  "lib": "msl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "MSL_C/wstring.c",
+  "elf_name": "wstring.c",
+  "lib": "msl",
+  "code_size": 28,
+  "members": []
+ },
+ {
+  "path": "MSL_C/wchar_io.c",
+  "elf_name": "wchar_io.c",
+  "lib": "msl",
+  "code_size": 132,
+  "members": []
+ },
+ {
+  "path": "MSL_C/uart_console_io_gcn.c",
+  "elf_name": "uart_console_io_gcn.c",
+  "lib": "msl",
+  "code_size": 216,
+  "members": []
+ },
+ {
+  "path": "MSL_C/abort_exit_ppc_eabi.c",
+  "elf_name": "abort_exit_ppc_eabi.c",
+  "lib": "msl",
+  "code_size": 0,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math_sun.c",
+  "elf_name": "math_sun.c",
+  "lib": "msl",
+  "code_size": 64,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math_double.c",
+  "elf_name": "math_double.c",
+  "lib": "msl",
+  "code_size": 120,
+  "members": []
+ },
+ {
+  "path": "MSL_C/extras.c",
+  "elf_name": "extras.c",
+  "lib": "msl",
+  "code_size": 428,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_acos.c",
+  "elf_name": "e_acos.c",
+  "lib": "msl",
+  "code_size": 708,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_asin.c",
+  "elf_name": "e_asin.c",
+  "lib": "msl",
+  "code_size": 664,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_atan2.c",
+  "elf_name": "e_atan2.c",
+  "lib": "msl",
+  "code_size": 624,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_exp.c",
+  "elf_name": "e_exp.c",
+  "lib": "msl",
+  "code_size": 564,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_fmod.c",
+  "elf_name": "e_fmod.c",
+  "lib": "msl",
+  "code_size": 816,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_log.c",
+  "elf_name": "e_log.c",
+  "lib": "msl",
+  "code_size": 692,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_log10.c",
+  "elf_name": "e_log10.c",
+  "lib": "msl",
+  "code_size": 276,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_pow.c",
+  "elf_name": "e_pow.c",
+  "lib": "msl",
+  "code_size": 2120,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_rem_pio2.c",
+  "elf_name": "e_rem_pio2.c",
+  "lib": "msl",
+  "code_size": 920,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/k_cos.c",
+  "elf_name": "k_cos.c",
+  "lib": "msl",
+  "code_size": 272,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/k_rem_pio2.c",
+  "elf_name": "k_rem_pio2.c",
+  "lib": "msl",
+  "code_size": 5900,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/k_sin.c",
+  "elf_name": "k_sin.c",
+  "lib": "msl",
+  "code_size": 192,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/k_tan.c",
+  "elf_name": "k_tan.c",
+  "lib": "msl",
+  "code_size": 600,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_atan.c",
+  "elf_name": "s_atan.c",
+  "lib": "msl",
+  "code_size": 576,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_ceil.c",
+  "elf_name": "s_ceil.c",
+  "lib": "msl",
+  "code_size": 320,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_copysign.c",
+  "elf_name": "s_copysign.c",
+  "lib": "msl",
+  "code_size": 44,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_cos.c",
+  "elf_name": "s_cos.c",
+  "lib": "msl",
+  "code_size": 212,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_floor.c",
+  "elf_name": "s_floor.c",
+  "lib": "msl",
+  "code_size": 324,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_frexp.c",
+  "elf_name": "s_frexp.c",
+  "lib": "msl",
+  "code_size": 136,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_ldexp.c",
+  "elf_name": "s_ldexp.c",
+  "lib": "msl",
+  "code_size": 364,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_modf.c",
+  "elf_name": "s_modf.c",
+  "lib": "msl",
+  "code_size": 252,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_sin.c",
+  "elf_name": "s_sin.c",
+  "lib": "msl",
+  "code_size": 216,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/s_tan.c",
+  "elf_name": "s_tan.c",
+  "lib": "msl",
+  "code_size": 120,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_acos.c",
+  "elf_name": "w_acos.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_asin.c",
+  "elf_name": "w_asin.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_atan2.c",
+  "elf_name": "w_atan2.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_exp.c",
+  "elf_name": "w_exp.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_fmod.c",
+  "elf_name": "w_fmod.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_log.c",
+  "elf_name": "w_log.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_log10.c",
+  "elf_name": "w_log10.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_pow.c",
+  "elf_name": "w_pow.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/e_sqrt.c",
+  "elf_name": "e_sqrt.c",
+  "lib": "msl",
+  "code_size": 584,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/math_ppc.c",
+  "elf_name": "math_ppc.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "MSL_C/math/w_sqrt.c",
+  "elf_name": "w_sqrt.c",
+  "lib": "msl",
+  "code_size": 4,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/__mem.c",
+  "elf_name": "__mem.c",
+  "lib": "runtime",
+  "code_size": 336,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/__va_arg.c",
+  "elf_name": "__va_arg.c",
+  "lib": "runtime",
+  "code_size": 200,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/global_destructor_chain.c",
+  "elf_name": "global_destructor_chain.c",
+  "lib": "runtime",
+  "code_size": 96,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/NMWException.cp",
+  "elf_name": "NMWException.cp",
+  "lib": "runtime",
+  "code_size": 1132,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/ptmf.c",
+  "elf_name": "ptmf.c",
+  "lib": "runtime",
+  "code_size": 100,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/runtime.c",
+  "elf_name": "runtime.c",
+  "lib": "runtime",
+  "code_size": 1884,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/__init_cpp_exceptions.cpp",
+  "elf_name": "__init_cpp_exceptions.cpp",
+  "lib": "runtime",
+  "code_size": 112,
+  "members": []
+ },
+ {
+  "path": "Runtime.PPCEABI.H/Gecko_ExceptionPPC.cp",
+  "elf_name": "Gecko_ExceptionPPC.cp",
+  "lib": "runtime",
+  "code_size": 100,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/mainloop.c",
+  "elf_name": "mainloop.c",
+  "lib": "trk",
+  "code_size": 248,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/nubevent.c",
+  "elf_name": "nubevent.c",
+  "lib": "trk",
+  "code_size": 552,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/nubinit.c",
+  "elf_name": "nubinit.c",
+  "lib": "trk",
+  "code_size": 388,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/msg.c",
+  "elf_name": "msg.c",
+  "lib": "trk",
+  "code_size": 44,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/msgbuf.c",
+  "elf_name": "msgbuf.c",
+  "lib": "trk",
+  "code_size": 2108,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/serpoll.c",
+  "elf_name": "serpoll.c",
+  "lib": "trk",
+  "code_size": 428,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/usr_put.c",
+  "elf_name": "usr_put.c",
+  "lib": "trk",
+  "code_size": 140,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/dispatch.c",
+  "elf_name": "dispatch.c",
+  "lib": "trk",
+  "code_size": 328,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/msghndlr.c",
+  "elf_name": "msghndlr.c",
+  "lib": "trk",
+  "code_size": 4316,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/support.c",
+  "elf_name": "support.c",
+  "lib": "trk",
+  "code_size": 1716,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/mutex_TRK.c",
+  "elf_name": "mutex_TRK.c",
+  "lib": "trk",
+  "code_size": 24,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/notify.c",
+  "elf_name": "notify.c",
+  "lib": "trk",
+  "code_size": 152,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/flush_cache.c",
+  "elf_name": "flush_cache.c",
+  "lib": "trk",
+  "code_size": 56,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/mem_TRK.c",
+  "elf_name": "mem_TRK.c",
+  "lib": "trk",
+  "code_size": 268,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/string_TRK.c",
+  "elf_name": "string_TRK.c",
+  "lib": "trk",
+  "code_size": 28,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/__exception.s",
+  "elf_name": "__exception.s",
+  "lib": "trk",
+  "code_size": 7988,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/targimpl.c",
+  "elf_name": "targimpl.c",
+  "lib": "trk",
+  "code_size": 6680,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/targsupp.s",
+  "elf_name": "targsupp.s",
+  "lib": "trk",
+  "code_size": 32,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/mpc_7xx_603e.c",
+  "elf_name": "mpc_7xx_603e.c",
+  "lib": "trk",
+  "code_size": 880,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/mslsupp.c",
+  "elf_name": "mslsupp.c",
+  "lib": "trk",
+  "code_size": 376,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/dolphin_trk.c",
+  "elf_name": "dolphin_trk.c",
+  "lib": "trk",
+  "code_size": 840,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/main_TRK.c",
+  "elf_name": "main_TRK.c",
+  "lib": "trk",
+  "code_size": 68,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/dolphin_trk_glue.c",
+  "elf_name": "dolphin_trk_glue.c",
+  "lib": "trk",
+  "code_size": 1216,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/targcont.c",
+  "elf_name": "targcont.c",
+  "lib": "trk",
+  "code_size": 52,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/target_options.c",
+  "elf_name": "target_options.c",
+  "lib": "trk",
+  "code_size": 28,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/UDP_Stubs.c",
+  "elf_name": "UDP_Stubs.c",
+  "lib": "trk",
+  "code_size": 72,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/main.c",
+  "elf_name": "main.c",
+  "lib": "trk",
+  "code_size": 704,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/CircleBuffer.c",
+  "elf_name": "CircleBuffer.c",
+  "lib": "trk",
+  "code_size": 616,
+  "members": []
+ },
+ {
+  "path": "MetroTRK/MWCriticalSection_gc.cpp",
+  "elf_name": "MWCriticalSection_gc.cpp",
+  "lib": "trk",
+  "code_size": 88,
+  "members": []
+ },
+ {
+  "path": "revolution/GD/GDBase.c",
+  "elf_name": "GDBase.c",
+  "lib": "rvl",
+  "code_size": 344,
+  "members": []
+ },
+ {
+  "path": "revolution/THP/THPDec.c",
+  "elf_name": "THPDec.c",
+  "lib": "rvl",
+  "code_size": 13264,
+  "members": []
+ },
+ {
+  "path": "revolution/THP/THPAudio.c",
+  "elf_name": "THPAudio.c",
+  "lib": "rvl",
+  "code_size": 1172,
+  "members": []
+ }
+]

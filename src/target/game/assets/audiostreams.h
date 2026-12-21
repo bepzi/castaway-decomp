@@ -1,0 +1,52 @@
+#ifndef TARGET_GAME_ASSETS_AUDIOSTREAMS_H
+#define TARGET_GAME_ASSETS_AUDIOSTREAMS_H
+
+enum AudioStreamID
+{
+    kAudioStream_music_24_bbcas1 = 0xD07E49D9,
+    kAudioStream_music_24_bbcas2 = 0x49771863,
+    kAudioStream_music_24_bbcas3 = 0x3E7028F5,
+    kAudioStream_music_48_title_track = 0x25964A49,
+    kAudioStream_music_load_initial_loop = 0xE8A5E658,
+    kAudioStream_music_load_lottrans_loop1 = 0xD5669561,
+    kAudioStream_music_load_lottrans_loop2 = 0x4C6FC4DB,
+    kAudioStream_music_menu_bb_loop1 = 0x3FC47884,
+    kAudioStream_music_menu_bb_loop2 = 0xA6CD293E,
+    kAudioStream_music_menu_bb_loop3 = 0xD1CA19A8,
+    kAudioStream_music_menu_bb_loop4 = 0x4FAE8C0B,
+    kAudioStream_music_menu_caf_loop1 = 0xABFA1205,
+    kAudioStream_music_menu_caf_loop2 = 0x32F343BF,
+    kAudioStream_music_menu_caf_loop3 = 0x45F47329,
+    kAudioStream_music_menu_caf_loop4 = 0xDB90E68A,
+    kAudioStream_music_menu_theme_loop = 0x2D2BCFBB,
+    kAudioStream_music_shopping1 = 0x1936D351,
+    kAudioStream_music_shopping3 = 0xF738B27D,
+    kAudioStream_music_stereo_bigband01 = 0x99C78715,
+    kAudioStream_music_stereo_bigband02 = 0x00CED6AF,
+    kAudioStream_music_stereo_bigband03 = 0x77C9E639,
+    kAudioStream_music_stereo_bigband04 = 0xE9AD739A,
+    kAudioStream_music_stereo_pop01 = 0x4EAD2F85,
+    kAudioStream_music_stereo_pop02 = 0xD7A47E3F,
+    kAudioStream_music_stereo_pop03 = 0xA0A34EA9,
+    kAudioStream_music_stereo_pop04 = 0x3EC7DB0A,
+    kAudioStream_music_stereo_pop05 = 0x49C0EB9C,
+    kAudioStream_music_stereo_reggae01 = 0x824668BE,
+    kAudioStream_music_stereo_reggae02 = 0x1B4F3904,
+    kAudioStream_music_stereo_reggae03 = 0x6C480992,
+    kAudioStream_music_stereo_reggae04 = 0xF22C9C31,
+    kAudioStream_music_stereo_reggae05 = 0x852BACA7,
+    kAudioStream_music_stereo_reggae06 = 0x1C22FD1D,
+    kAudioStream_music_stereo_surf01 = 0x51EA2592,
+    kAudioStream_music_stereo_surf02 = 0xC8E37428,
+    kAudioStream_music_stereo_surf03 = 0xBFE444BE,
+    kAudioStream_music_stereo_surf04 = 0x2180D11D,
+    kAudioStream_music_stereo_surf05 = 0x5687E18B,
+    kAudioStream_music_stereo_world01 = 0xEED0E3BD,
+    kAudioStream_music_stereo_world02 = 0x77D9B207,
+    kAudioStream_music_stereo_world03 = 0x00DE8291,
+    kAudioStream_music_stereo_world04 = 0x9EBA1732,
+    kAudioStream_music_stereo_world05 = 0xE9BD27A4,
+    kAudioStream_music_stereo_world06 = 0x70B4761E
+};
+
+#endif

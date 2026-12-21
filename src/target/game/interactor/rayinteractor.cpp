@@ -1,0 +1,1048 @@
+#include "target/game/interactor/rayinteractor.h"
+#include "common/base/core/e_debug.h"
+#include "target/game/interactor/raypicker.h"
+#include "target/game/ui/core/uisupport.h"
+#include "common/base/core/e_array.h"
+#include "target/game/esim.h"
+#include "common/base/core/e_vec3.h"
+#include "target/game/gamedata.h"
+#include "target/game/global.h"
+#include "target/game/camera.h"
+#include "target/game/cameramanager.h"
+#include "target/game/simulator/core/simulator.h"
+#include "target/game/simulator/core/interaction.h"
+#include "target/game/eorhouse.h"
+#include <float.h>
+#include "target/game/assets/samples.h"
+
+EVec3 InteractorModule::RayInteractor::s_invalidPos(-1000.0f);
+float InteractorModule::RayInteractor::m_CameraSpeedScaleFactor = 2.0f;
+float InteractorModule::RayInteractor::m_ScreenWidth = SCREEN_WIDTH;
+float InteractorModule::RayInteractor::m_ScreenHeight = SCREEN_HEIGHT;
+float InteractorModule::RayInteractor::m_sCameraPanningSpeed = 1.0e+01f;
+float InteractorModule::RayInteractor::m_LotScaleFactor = 0.1f;
+float InteractorModule::RayInteractor::m_sMinimumCameraTurnRadius = 6.0f;
+InteractorModule::RayInteractor* InteractorModule::RayInteractor::m_SingletonRayInteractor;
+
+InteractorModule::RayInteractor::RayInteractor()
+    : m_time(0.0f)
+    , m_timeToSnap(0.0f)
+    , m_bSetupCutToSimWasRequested(false)
+    , m_bRequestedImmediateCutTo(false)
+    , m_savePlumbBobShadowId(-1)
+    , m_pPlumbBob(NULL)
+    , m_LastSelectedRayIntersectPos(EVec3(0.0f, 0.0f, -1.0f))
+    , m_bSquareKeyPressed(false)
+    , m_bResetArrow(false)
+    , m_bObjectHighlighted(false)
+    , m_RayHitObjectList(eastl::allocator("EASTL vector"))
+    , m_FinalObjectsHitByRay(eastl::allocator("EASTL vector"))
+    , m_NearestWall(NULL)
+    , m_vNearestWalls(eastl::allocator("EASTL vector"))
+    , m_RayDirectionLast(0.0f)
+    , m_simSwitcherMode(false)
+    , m_simSwitcherCountDown(0)
+    , m_CursorTracker(-50, 660, -35, 468)
+    , m_CursorPoint(0.0f, 0.0f)
+    , m_CameraDelta(0.0f, 0.0f)
+{
+    m_SingletonRayInteractor = this;
+    m_interestFade = PyramidFade::kInterestFade_NonInteractableObjects;
+    ResetCursor();
+    m_RayPicker.SetMultisamplingOn(true);
+}
+
+InteractorModule::RayInteractor::~RayInteractor()
+{
+    if (m_simSwitcherMode && _gd.m_pH2DTarget)
+    {
+        _gd.m_pH2DTarget->DeactivateSimSwitcher();
+    }
+    m_SingletonRayInteractor = NULL;
+}
+
+void InteractorModule::RayInteractor::OnCreate()
+{ InteractorManager::GetSingleton()->GetVisualizer()->CreateResources(*this); }
+
+void InteractorModule::RayInteractor::OnDestroy()
+{ InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
+
+void InteractorModule::RayInteractor::OnStart(const InteractorModule::Interactor::InteractorParams*)
+{
+    InteractorInputManager::ButtonSemantic butSems[6] = {
+        { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
+        { ECTRL_CMD_OPEN_XAM_BASE, InteractorInputManager::EICMD_ACCEPT_3 },
+        { ECTRL_CMD_CHANGE_CONTROL_MODE, InteractorInputManager::EICMD_CHANGE_CONTROL_MODE },
+        { ECTRL_CMD_SWITCH_SIM_LEFT, InteractorInputManager::EICMD_SWITCH_SIM_PREV },
+        { ECTRL_CMD_CONTROLLER_CURSOR_X, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X },
+        { ECTRL_CMD_CONTROLLER_CURSOR_Y, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y }
+    };
+    InteractorInputManager::StickSemantic stickSems[4] = { { 0, 0, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
+                                                           { 0, 1, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
+                                                           { 1, 0, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
+                                                           { 1, 1, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y } };
+    m_playerId = 0;
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, 6, butSems, 4, stickSems, "RayInteractor", 100);
+    m_bCameraSetup = false;
+    SetupCamera();
+    m_pos = s_invalidPos;
+    ResetInputState();
+    m_pPlumbBob = PlumbBob::GetPlumbob();
+    m_pCamera = NULL;
+    m_lastRumbleWell = EVec3(0.0f);
+    m_bSetupCutToSimWasRequested = false;
+    m_bPlumbBobReturnHasStarted = false;
+    m_bPlumbBobParticlesInitialized = false;
+    m_state = FOLLOWING_SIM;
+    m_time = 0.0f;
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "RayInteractor::OnStart");
+    SetBaseCursorStateAndHighlight(CURTarget::kCursorState_Arrow, false);
+    m_SingletonRayInteractor = this;
+    m_NearestWall = NULL;
+    m_bObjectHighlighted = false;
+    m_bResetArrow = false;
+    m_bSquareKeyPressed = false;
+    ResetCursor();
+    if (_gd.m_pH2DTarget)
+    {
+        _gd.m_pH2DTarget->TryCreateTutorialDialog(UISimulatorSupport::TutorialGUIManager::kTutorial_ClassicControl,
+                                                  "intro_classic_control_title", "intro_classic_control", true, true,
+                                                  NULL);
+    }
+}
+
+void InteractorModule::RayInteractor::OnStop()
+{
+    _globals._playerInteractorType[m_playerId] = 1;
+    InteractorManager::GetInputManager()->CloseSession(m_playerId);
+    m_pPlumbBob = PlumbBob::GetPlumbob();
+    if (m_pPlumbBob)
+    {
+        m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
+    }
+    m_LastSelectedRayIntersectPos.z = -1.0f;
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "RayInteractor::OnStop");
+    m_SingletonRayInteractor = NULL;
+    m_RayHitObjectList.clear();
+    m_FinalObjectsHitByRay.clear();
+    m_vNearestWalls.clear();
+    m_NearestWall = NULL;
+    m_bObjectHighlighted = false;
+}
+
+void InteractorModule::RayInteractor::ParseControls()
+{
+    m_bStickCentered[1] = false;
+    m_bStickCentered[0] = false;
+    if (fabsf(m_StickInputValueRead[0].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[0].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    {
+        m_bStickCentered[0] = true;
+    }
+    if (fabsf(m_StickInputValueRead[1].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[1].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    {
+        m_bStickCentered[1] = true;
+    }
+    if (!m_bStickCentered[0])
+    {
+        m_bSetupCutToSimWasRequested = false;
+    }
+}
+
+void InteractorModule::RayInteractor::Update(float delta)
+{
+    DirectInteractor* dc_interactor =
+        (DirectInteractor*)InteractorManager::GetSingleton()->GetPlayerInteractor(0, DIRECT_INTERACTOR);
+    if (dc_interactor)
+    {
+        return;
+    }
+    if (m_bResetArrow)
+    {
+        ResetCursor();
+    }
+    if (!m_bCameraSetup)
+    {
+        SetupCamera();
+    }
+    CastRay();
+    CalculateCameraRotationPoint();
+    Interactor::Update(delta);
+    ParseControls();
+    if (m_simSwitcherMode)
+    {
+        m_bSquareKeyPressed = false;
+    }
+    if (IsSimulatorPaused())
+    {
+        m_bSquareKeyPressed = false;
+    }
+    bool menuUp = _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu;
+    if (menuUp)
+    {
+        E_ASSERT(_gd.m_pH2DTarget->m_pActionMenu->IsMenuAvailable());
+    }
+    if (_gd.m_pH2DTarget)
+    {
+        E_ASSERT(_gd.m_pH2DTarget->GetPauseMenuActive());
+    }
+    if (!BlockInteractorUpdate() && !m_simSwitcherMode)
+    {
+        m_CursorTracker.Update(m_StickInputValueRead[0], m_CursorPoint, m_CameraDelta, m_bSquareKeyPressed,
+                               m_ControllerCursorPosition);
+        if (m_bSquareKeyPressed)
+        {
+            CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Panning);
+        }
+        else
+        {
+            CURTarget::Instance()->SetCursorState(m_BaseCursorState);
+        }
+    }
+    else
+    {
+        m_CameraDelta.x = 0.0f;
+        m_CameraDelta.y = 0.0f;
+    }
+    UpdateCameraPosition();
+    UpdateInteractorOnFloorPosition();
+    if (m_time < 1000.0f)
+    {
+        m_time += _dt;
+    }
+    EVec3 selectedSimPos;
+    if (m_simSwitcherMode && _gd.m_pH2DTarget)
+    {
+        cXPerson* pNewPlayer = _gd.m_pH2DTarget->GetSimSwitcherPlayer();
+        if (pNewPlayer && pNewPlayer != _globals._pSelectedSim)
+        {
+            _globals.SetSelectedPerson(pNewPlayer);
+            if (_globals._pSelectedSim)
+            {
+                const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
+                EVec3 newInteractorPos;
+                newInteractorPos.x = simPos.y.whole / 16.0f;
+                newInteractorPos.y = simPos.x.whole / 16.0f;
+                newInteractorPos.z = 0.0f;
+                MoveToNewSim(newInteractorPos);
+            }
+        }
+        if (m_simSwitcherMode)
+        {
+            bool forceReleaseSimSwitcher = false;
+            if (!_globals._pSelectedSim || _gd.m_SimSwitcherLockout)
+            {
+                forceReleaseSimSwitcher = true;
+            }
+            else if (m_simSwitcherCountDown > 0)
+            {
+                m_simSwitcherCountDown--;
+                if (m_simSwitcherCountDown == 0)
+                {
+                    forceReleaseSimSwitcher = true;
+                }
+            }
+            if (forceReleaseSimSwitcher)
+            {
+                m_simSwitcherCountDown = 0;
+                m_simSwitcherMode = false;
+                _gd.m_pH2DTarget->DeactivateSimSwitcher();
+            }
+        }
+    }
+    const cXPerson* pPerson = _globals._pSelectedSim;
+    if (pPerson)
+    {
+        GetPersonPosition(&selectedSimPos, pPerson, false, true);
+        FTilePt simTile(selectedSimPos.y, selectedSimPos.x);
+        simTile.CenterOnTile();
+        if (!m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0)))
+        {
+            if (m_pPlumbBob)
+            {
+                m_bPlumbBobParticlesInitialized = true;
+                if (m_pos == s_invalidPos)
+                {
+                    m_pos = selectedSimPos;
+                    m_pos.z = 0.0f;
+                }
+            }
+        }
+        if (m_pos == s_invalidPos)
+        {
+            m_pos.y = 1.0f;
+            m_pos.x = 1.0f;
+            m_pos.z = 0.0f;
+        }
+        if (m_pPlumbBob)
+        {
+            m_pPlumbBob->ClearFrameUpdateCount();
+        }
+        if (m_pCamera && !IsCameraDirectorInControl())
+        {
+            if (m_bSnapTo)
+            {
+                m_bSnapTo = false;
+                m_pos = m_snapPos;
+            }
+            else
+            {
+                switch (m_state)
+                {
+                    case FOLLOWING_SIM:
+                        m_state = FREE_MOVE;
+                        break;
+                    case FREE_MOVE:
+                    {
+                        EVec2 vecToSimPos2D(selectedSimPos.x, selectedSimPos.y);
+                        EVec2 curPos2D(m_pos.x, m_pos.y);
+                        vecToSimPos2D -= curPos2D;
+                        m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
+                        m_pPlumbBob->SetTargetPos(&selectedSimPos);
+                        if (m_bAction && _gd.m_pH2DTarget && _gd.m_pH2DTarget->IsActionMenuFlashReady())
+                        {
+                            m_state = WAITING_FOR_MENU;
+                            ExecuteActionMenu();
+                            m_bAction = false;
+                        }
+                        break;
+                    }
+                    case WAITING_FOR_MENU:
+                        if (!m_bStickCentered[0])
+                        {
+                            m_state = FREE_MOVE;
+                        }
+                        break;
+                }
+            }
+            if (m_bSetupCutToSimWasRequested)
+            {
+                m_timeToSnap = 0.0f;
+                MoveToNewSim(selectedSimPos);
+            }
+        }
+        if (IsCameraDirectorInControl())
+        {
+            if (m_pPlumbBob)
+            {
+                ReturnPlumbobToSim(m_pPlumbBob, selectedSimPos);
+            }
+        }
+        if (m_pPlumbBob)
+        {
+            m_pPlumbBob->Update(m_playerId);
+            m_pPlumbBob->GetExtents(m_extents);
+            E_ASSERT(m_pPlumbBob->GetParticleVisibility());
+            IsSimulatorPaused();
+        }
+    }
+}
+
+void InteractorModule::RayInteractor::GetInteractorInfo(InteractorModule::InteractorInfo& info)
+{
+    if (m_pos.x < 0.0f || m_pos.y < 0.0f)
+    {
+        return;
+    }
+    info.m_floorPos.x = m_pos.x;
+    info.m_floorPos.y = m_pos.y;
+    info.m_extents = m_extents;
+}
+
+void InteractorModule::RayInteractor::PreDraw(InteractorModule::InteractorVisualizer& v) { v.PreDraw(*this); }
+
+void InteractorModule::RayInteractor::Draw(InteractorModule::InteractorVisualizer& v) { v.Draw(*this); }
+
+bool InteractorModule::RayInteractor::CurrentHitPointisValid() const
+{
+    if (!CURTarget::Instance()->GetCursorHighlight() &&
+        CURTarget::Instance()->GetCursorState() == CURTarget::kCursorState_Arrow)
+    {
+        return false;
+    }
+    return m_RayIntersectPos.z >= 0.0f;
+}
+
+void InteractorModule::RayInteractor::OnCommandRepeated(InteractorModule::InteractorInputManager::InteractorCommand cmd,
+                                                        float)
+{
+    if (m_simSwitcherMode && cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE)
+    {
+        return;
+    }
+    cXPerson* player = _globals._pSelectedSim;
+    if (player && player->IsInSocialMode() && !player->IsPet())
+    {
+        if (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
+            cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT ||
+            cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+        {
+            return;
+        }
+    }
+    if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+    {
+        if (m_simSwitcherCountDown < 10)
+        {
+            m_simSwitcherCountDown = 10;
+            bool doSwitch = true;
+            CameraDirector* camDir = _globals.m_pCameraDirector;
+            if (camDir && camDir->IsInControl())
+            {
+                if (camDir->CanCancel())
+                {
+                    camDir->ReleaseCurrentCamera();
+                }
+                else
+                {
+                    doSwitch = false;
+                }
+            }
+            if (doSwitch && !m_simSwitcherMode && _globals._pSelectedSim && !_gd.m_SimSwitcherLockout &&
+                _gd.m_pH2DTarget)
+            {
+                m_simSwitcherMode = true;
+                _gd.m_pH2DTarget->ActivateSimSwitcher();
+            }
+        }
+    }
+}
+
+void InteractorModule::RayInteractor::OnCommandPressed(InteractorModule::InteractorInputManager::InteractorCommand cmd,
+                                                       float)
+{
+    if (m_simSwitcherMode && cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE)
+    {
+        return;
+    }
+    cXPerson* player = _globals._pSelectedSim;
+    if (!player)
+    {
+        return;
+    }
+    if (player->IsInSocialMode())
+    {
+        if (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
+            cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT ||
+            cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+        {
+            return;
+        }
+    }
+    if (cmd == InteractorInputManager::EICMD_ACCEPT_1 &&
+        (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
+    {
+        if (CurrentHitPointisValid() || m_bObjectHighlighted == true)
+        {
+            m_bAction = true;
+        }
+    }
+    else if (cmd == InteractorInputManager::EICMD_ACCEPT_2)
+    {
+        m_bSetupCutToSimWasRequested = true;
+    }
+    else if (cmd == InteractorInputManager::EICMD_ACCEPT_3)
+    {
+        m_bSquareKeyPressed = true;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE)
+    {
+        if (!_gd.m_pPAZTarget)
+        {
+            Interactor::InteractorParams params;
+            if (_globals.Cheats.m_enableAllInteractors)
+            {
+                params.type = SIM_INTERACTOR;
+            }
+            else
+            {
+                params.type = DIRECT_INTERACTOR;
+            }
+            params.iPlayerID = m_playerId;
+            params.fnNotificationCallBack = NULL;
+            params.uiCallbackUserData = 0;
+            InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
+            if (_gd.m_pHUDTarget)
+            {
+                _gd.m_pHUDTarget->CloseMenu(false);
+            }
+            if (!_globals.Cheats.m_enableAllInteractors && player)
+            {
+                if (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets)
+                {
+                    if (player->IsSleeping())
+                    {
+                        player->CancelAllButLastActions();
+                    }
+                    else
+                    {
+                        player->CancelAllActions();
+                    }
+                }
+            }
+        }
+    }
+    else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+    {
+        bool doSwitch = true;
+        CameraDirector* camDir = _globals.m_pCameraDirector;
+        if (camDir && camDir->IsInControl())
+        {
+            if (camDir->CanCancel())
+            {
+                camDir->ReleaseCurrentCamera();
+            }
+            else
+            {
+                doSwitch = false;
+            }
+        }
+        if (doSwitch && _gd.m_pH2DTarget && !_gd.m_SimSwitcherLockout && !m_simSwitcherMode)
+        {
+            m_bSetupCutToSimWasRequested = true;
+            m_simSwitcherMode = true;
+            m_simSwitcherCountDown = 30;
+            _gd.m_pH2DTarget->ActivateSimSwitcher();
+        }
+    }
+    else if (cmd == InteractorInputManager::EICMD_CANCEL)
+    {
+        if (!UISimulatorSupport::SelectedSimIsPet() || _globals.Cheats.m_enablePlayerSelectablePets)
+        {
+            player->CancelLastAction();
+        }
+    }
+}
+
+void InteractorModule::RayInteractor::OnCommandReleased(InteractorModule::InteractorInputManager::InteractorCommand cmd)
+{
+    if (cmd == InteractorInputManager::EICMD_ACCEPT_1)
+    {
+        m_bAction = false;
+        if (m_state == WAITING_FOR_MENU)
+        {
+            m_state = FREE_MOVE;
+        }
+        ResetSnapTimer();
+    }
+    else if (cmd == InteractorInputManager::EICMD_ACCEPT_2) {}
+    else if (cmd == InteractorInputManager::EICMD_ACCEPT_3)
+    {
+        m_bSquareKeyPressed = false;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
+    {
+        m_StickInputValueRead[0].x = 0.0f;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
+    {
+        m_StickInputValueRead[0].y = 0.0f;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
+    {
+        m_StickInputValueRead[1].x = 0.0f;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
+    {
+        m_StickInputValueRead[1].y = 0.0f;
+    }
+    else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+    {
+        if (m_simSwitcherMode && _gd.m_pH2DTarget)
+        {
+            m_simSwitcherMode = false;
+            m_simSwitcherCountDown = 0;
+            _gd.m_pH2DTarget->DeactivateSimSwitcher();
+        }
+    }
+}
+
+void InteractorModule::RayInteractor::OnCommandUpdate(InteractorModule::InteractorInputManager::InteractorCommand cmd,
+                                                      float value)
+{
+    if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
+    {
+        m_StickInputValueRead[0].x = value;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
+    {
+        m_StickInputValueRead[0].y = value;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
+    {
+        m_StickInputValueRead[1].x = value;
+    }
+    else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
+    {
+        m_StickInputValueRead[1].y = value;
+    }
+    else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
+    {
+        m_ControllerCursorPosition.x = value;
+    }
+    else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y)
+    {
+        m_ControllerCursorPosition.y = value;
+    }
+}
+
+void InteractorModule::RayInteractor::ResetInputState()
+{
+    Interactor::ResetInputState();
+    m_bAction = false;
+    m_bSetupCutToSimWasRequested = false;
+    m_CursorTracker.Reset();
+}
+
+void InteractorModule::RayInteractor::ResetCursor()
+{
+    float half = 0.5f;
+    m_CursorTracker.SetCursor(m_ScreenWidth * half, m_ScreenHeight * half);
+    m_bResetArrow = false;
+    m_CursorTracker.Reset();
+}
+
+void InteractorModule::RayInteractor::ResetSnapTimer()
+{
+    m_timeToSnap = ESimsCam::s_newControlParms.m_timeToSnapBack;
+    m_bPlumbBobReturnHasStarted = false;
+}
+
+float InteractorModule::RayInteractor::GetSelectionRadius()
+{
+    float radius = Interactor::GetSelectionRadius();
+    if (m_state == FOLLOWING_SIM)
+    {
+        radius = 0.0f;
+    }
+    return radius;
+}
+
+void InteractorModule::RayInteractor::ExecuteActionMenu()
+{
+    if (!_gd.m_pHUDTarget || !_gd.m_pHUDTarget->IsMenuAvailable())
+    {
+        UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+        m_bAction = false;
+        return;
+    }
+    TNodeList<ISimInstance*> objList(true);
+    _globals._pCurHouse->m_pObjectMan->GetObjectsWithCursorHighlight(kCursFlagHighlightPlayer1, objList);
+    if (!objList.IsEmpty())
+    {
+        if (_globals._pSelectedSim)
+        {
+            ObjectSlot* os = _globals._pSelectedSim->GetObjectSlot(0);
+            if (os && os->GetObjectID() != 0)
+            {
+                cXObject* pObj = GetObjectModule()->GetObjectFromID(os->GetObjectID());
+                ISimInstance* handSimInstance = pObj->GetISimInstance();
+                NLIteratorPtrType* nli = objList.Head();
+                while (nli)
+                {
+                    if (objList.GetData(nli) == handSimInstance)
+                    {
+                        objList.Remove(nli);
+                        ISimInstance* pIobject = pObj->GetISimInstance();
+                        objList.AddHead(pIobject);
+                        break;
+                    }
+                    nli = ENodeList::Next(nli);
+                }
+            }
+        }
+    }
+    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+    if (pPiMenu && pPiMenu->CreateObjectMenuFromObjList(objList))
+    {
+        UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+    }
+    ResetInputState();
+}
+
+void InteractorModule::RayInteractor::ReturnPlumbobToSim(PlumbBob*, EVec3&) { m_state = FOLLOWING_SIM; }
+
+bool InteractorModule::RayInteractor::IsSimulatorPaused() { return GetSimulator()->GetSpeedMultiplier() == 0.0f; }
+
+void InteractorModule::RayInteractor::UpdateObjectHighlights(EIObjectMan* objMan)
+{ RaySceneObjectsIntersectTest(objMan); }
+
+void InteractorModule::RayInteractor::SetupCamera()
+{
+    ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
+    if (pCam)
+    {
+        m_bCameraSetup = true;
+        pCam->SetMode(ESimsCam::CAM_MODE_RAY_INTERACTOR);
+    }
+}
+
+bool InteractorModule::RayInteractor::ChooseAction(Interaction* pAction)
+{
+    if (!pAction || !pAction->GetPerson())
+    {
+        return false;
+    }
+    return pAction->GetPerson()->AddAction(pAction);
+}
+
+void InteractorModule::RayInteractor::CastRay()
+{
+    EVec2 current_screen_pos(m_CursorPoint.x / m_ScreenWidth, m_CursorPoint.y / m_ScreenHeight);
+    EVec3 ray_dir;
+    _globals.TransformToWorld(current_screen_pos, ray_dir);
+    m_RayDirectionLast = ray_dir;
+    E3DWindow* win = _globals.GetWin();
+    if (win)
+    {
+        EVec3 cam_pos(win->m_lookPos);
+        EVec3 hit_pos;
+        float tBest = 1000.0f;
+        float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
+        float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
+        EBound3 worldBB;
+        worldBB.vMin = EVec3(0.0f, 0.0f, 0.0f);
+        worldBB.vMax = EVec3(xSize, ySize, xSize);
+        RayPicker::IntersectRayAABB(cam_pos, ray_dir, worldBB, tBest, hit_pos);
+        if (hit_pos.z > 2.0f)
+        {
+            m_bCursorPointsToGround = false;
+        }
+        else
+        {
+            m_bCursorPointsToGround = true;
+        }
+        hit_pos.z = 0.05f;
+        m_RayIntersectPos = hit_pos;
+    }
+}
+
+bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* objMan)
+{
+    static int frame_number;
+    frame_number = (frame_number + 1) % 5;
+    if (frame_number != 0)
+    {
+        return false;
+    }
+    if (UISimulatorSupport::SelectedSimIsPet())
+    {
+        SetBaseCursorStateAndHighlight(CURTarget::kCursorState_Disabled, false);
+        return false;
+    }
+    EVec2 current_screen_pos(m_CursorPoint.x / m_ScreenWidth, m_CursorPoint.y / m_ScreenHeight);
+    EVec3 ray_dir;
+    CURTarget::CursorState cursorState = (CURTarget::CursorState)(m_bCursorPointsToGround != 0);
+    bool cursorHighlight = false;
+    _globals.TransformToWorld(current_screen_pos, ray_dir);
+    E3DWindow* win = _globals.GetWin();
+    if (!win)
+    {
+        return false;
+    }
+    ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+    if (!pCamera)
+    {
+        return false;
+    }
+    m_RayHitObjectList.clear();
+    m_FinalObjectsHitByRay.clear();
+    m_vNearestWalls.clear();
+    m_NearestWall = NULL;
+    EVec3 cam_pos(win->m_lookPos);
+    TNodeList<ISimInstance*> allObjects(true);
+    objMan->GetObjects(allObjects);
+    float nearest_distance = FLT_MAX;
+    EBound3 mBound;
+    for (NLIteratorPtrType* i = allObjects.Head(); i; i = ENodeList::Next(i))
+    {
+        ISimInstance* instance = TNodeList<ISimInstance*>::GetData(i);
+        if (_globals._pSelectedSim && instance == _globals._pSelectedSim->GetISimInstance() &&
+            _globals._pSelectedSim->GetMotive(kMotiveSleepState) >= 0.0f)
+        {
+            if (m_playerId == 0)
+            {
+                instance->SetHighlight(kCursFlagHighlightPlayer1, false);
+            }
+            else
+            {
+                instance->SetHighlight(kCursFlagHighlightPlayer2, false);
+            }
+            continue;
+        }
+        if (instance->GetXOb()->IsPerson())
+        {
+            ESim* sim = (ESim*)instance;
+            bool model_loaded = sim->GetIsModelLoaded();
+            bool is_changing = sim->GetIsChangingOutfit();
+            if (!model_loaded || is_changing)
+            {
+                continue;
+            }
+            EVec3 sim_pos;
+            EMat4 TempMat;
+            int node_count = instance->GetAnimController()->GetNodeCount();
+            if (node_count > 3)
+            {
+                instance->GetAnimController()->CalcNodeOrient(3, TempMat);
+                sim_pos = TempMat[3];
+            }
+            else
+            {
+                instance->GetPos(sim_pos);
+            }
+            EVec3 min_corner(sim_pos.x - 0.5f, sim_pos.y - 0.5f, sim_pos.z - 0.5f);
+            EVec3 max_corner(0.5f + sim_pos.x, 0.5f + sim_pos.y, 0.5f + sim_pos.z);
+            mBound.vMin = min_corner;
+            mBound.vMax = max_corner;
+        }
+        else
+        {
+            mBound = instance->GetBounds();
+        }
+        EBoundSphere sphere;
+        mBound.CalcBoundSphere(sphere);
+        if (sphere.radius < 1.0f)
+        {
+            sphere.radius = 1.0f;
+        }
+        else
+        {
+            sphere.radius += 0.2f * sphere.radius;
+        }
+        mBound.Compute(sphere);
+        float hit_dist = FLT_MAX;
+        EVec3 hit_pos;
+        bool obj_hit = RayPicker::IntersectRayAABB(cam_pos, ray_dir, mBound, hit_dist, hit_pos);
+        instance->SetHighlight(kCursFlagHighlightPlayer1, false);
+        float near_plane = m_pCamera->GetNearPlane();
+        float alpha = 1.0f;
+        if (obj_hit)
+        {
+            alpha = instance->GetInstAlpha();
+        }
+        if (obj_hit && hit_dist != 0.0f && !instance->IsHidden() && hit_dist > near_plane && alpha > 0.5f)
+        {
+            bool addToCollisionView = false;
+            if (instance->GetBounds().vMax.z < g_pyramidFade.GetExcludeFromFadeHeight())
+            {
+                addToCollisionView = true;
+            }
+            cXObject* testOb = instance->GetXOb();
+            if (testOb && testOb->HasZeroExtent())
+            {
+                addToCollisionView = false;
+            }
+            if (instance->HasInteractions() == true)
+            {
+                addToCollisionView = true;
+            }
+            if (addToCollisionView)
+            {
+                m_RayHitObjectList.push_back(instance);
+            }
+        }
+        if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && !instance->IsHidden() &&
+            hit_dist > near_plane && alpha > 0.5f)
+        {
+            nearest_distance = hit_dist;
+        }
+    }
+    float dist = -1.0f;
+    EInstance* nearest_wall = m_RayPicker.FindClosestArchitectureHit(pCamera, (int)m_CursorPoint.x,
+                                                                     (int)m_CursorPoint.y, dist, m_vNearestWalls, true);
+    m_NearestWall = (EIWallPart*)nearest_wall;
+    bool rayPickerHitWall = false;
+    bool rayPickerHitFloor = false;
+    m_RayPicker.CreateImageMultiSampled(m_RayHitObjectList, (int)m_CursorPoint.x, (int)m_CursorPoint.y, m_vNearestWalls,
+                                        m_FinalObjectsHitByRay, rayPickerHitFloor, rayPickerHitWall);
+    if (cursorState == CURTarget::kCursorState_Feet && !rayPickerHitFloor)
+    {
+        cursorState = CURTarget::kCursorState_Arrow;
+    }
+    m_bObjectHighlighted = false;
+    if (m_FinalObjectsHitByRay.empty())
+    {
+        if (m_bObjectHighlighted == true)
+        {
+            m_bObjectHighlighted = false;
+        }
+        SetBaseCursorStateAndHighlight(cursorState, false);
+        if (cursorState == CURTarget::kCursorState_Arrow && _globals._pSelectedSim)
+        {
+            ISimInstance* selInst = _globals._pSelectedSim->GetISimInstance();
+            if (m_playerId == 0)
+            {
+                selInst->SetHighlight(kCursFlagHighlightPlayer1, true);
+            }
+            else
+            {
+                selInst->SetHighlight(kCursFlagHighlightPlayer2, true);
+            }
+            m_bObjectHighlighted = true;
+        }
+        return false;
+    }
+    int ind;
+    bool one_obj_has_interactions = false;
+    ISimInstance* instance;
+    bool max_speed_set = false;
+    cXObject* pSelectedObject = NULL;
+    if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
+    {
+        pSelectedObject = _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject();
+    }
+    if (pSelectedObject)
+    {
+        ISimInstance* pSelectedInstance = pSelectedObject->GetISimInstance();
+        if (pSelectedInstance)
+        {
+            pSelectedInstance->SetHighlight(kCursFlagHighlightPlayer1, true);
+        }
+    }
+    else
+    {
+        for (ind = 0; ind < (int)m_FinalObjectsHitByRay.size(); ind++)
+        {
+            instance = m_FinalObjectsHitByRay[ind];
+            if (instance && instance->HasInteractions())
+            {
+                if (!one_obj_has_interactions)
+                {
+                    one_obj_has_interactions = true;
+                    cursorState = CURTarget::kCursorState_Arrow;
+                    m_bObjectHighlighted = true;
+                    cursorHighlight = true;
+                }
+                if (m_playerId == 0)
+                {
+                    instance->SetHighlight(kCursFlagHighlightPlayer1, true);
+                }
+                else
+                {
+                    instance->SetHighlight(kCursFlagHighlightPlayer2, true);
+                }
+            }
+            else
+            {
+                if (!one_obj_has_interactions && !max_speed_set)
+                {
+                    max_speed_set = true;
+                }
+                m_bObjectHighlighted = false;
+            }
+        }
+    }
+    SetBaseCursorStateAndHighlight(cursorState, cursorHighlight);
+    return true;
+}
+
+void InteractorModule::RayInteractor::UpdateCameraPosition()
+{
+    float f_delta_y;
+    E3DWindow* win = _globals.GetWin();
+    if (win)
+    {
+        ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+        if (pCamera)
+        {
+            float cam_acc = m_sCameraPanningSpeed * _dt;
+            float f_delta_x = m_CameraDelta.x * cam_acc;
+            f_delta_y = -(m_CameraDelta.y * cam_acc);
+            EMat4 cam_matrix(win->m_mLookAtPos);
+            EVec3 camera_x_axis;
+            EVec3 camera_z_axis;
+            camera_x_axis = cam_matrix[0];
+            camera_z_axis = cam_matrix[2];
+            float scale_factor = GetCameraSpeedScaledByZoom();
+            EVec3 delta_x_axis;
+            delta_x_axis = camera_x_axis * (scale_factor * f_delta_x);
+            delta_x_axis.z = 0.0f;
+            EVec3 delta_z_axis;
+            delta_z_axis = camera_z_axis * (scale_factor * f_delta_y);
+            delta_z_axis.z = 0.0f;
+            EVec3 final_offset = delta_x_axis + delta_z_axis;
+            EVec3 camera_target_look_at(m_pCamera->GetTarget());
+            camera_target_look_at += final_offset;
+            ClampPosToLot(camera_target_look_at, NULL);
+            if (m_bStickCentered[0] != true || m_bStickCentered[1])
+            {
+                pCamera->SetTarget(camera_target_look_at);
+            }
+        }
+    }
+}
+
+bool InteractorModule::RayInteractor::UpdateInteractorOnFloorPosition()
+{
+    m_pos = m_RayIntersectPos;
+    m_pos.z = 0.0f;
+    return true;
+}
+
+void InteractorModule::RayInteractor::MoveToNewSim(const EVec3& new_sim_pos)
+{
+    ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+    if (pCamera)
+    {
+        EVec3 final_pos(new_sim_pos);
+        ClampPosToLot(final_pos, NULL);
+        pCamera->SetTarget(final_pos);
+        m_bResetArrow = true;
+    }
+}
+
+float InteractorModule::RayInteractor::GetCameraSpeedScaledByZoom()
+{
+    ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+    float cam_zoom_ratio = pCamera->GetCurZoomRatio();
+    cam_zoom_ratio += 1.0f;
+    float scale_factor = (m_CameraSpeedScaleFactor / 2.0f) * cam_zoom_ratio;
+    return scale_factor;
+}
+
+EVec3 InteractorModule::RayInteractor::GetPositionAlongCamZ(float dist)
+{
+    E3DWindow* win = _globals.GetWin();
+    if (!win)
+    {
+        return EVec3(0.0f, 0.0f, 0.0f);
+    }
+    EVec3 cam_pos(win->m_lookPos);
+    EMat4 cam_matrix(win->m_mLookAtPos);
+    EVec3 camera_z_axis;
+    camera_z_axis = cam_matrix[2];
+    camera_z_axis = -camera_z_axis;
+    camera_z_axis.z = 0.0f;
+    EVec3 pos(cam_pos);
+    pos += camera_z_axis * dist;
+    pos.z = 0.0f;
+    return pos;
+}
+
+void InteractorModule::RayInteractor::CalculateCameraRotationPoint()
+{
+    ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+    if (pCamera)
+    {
+        float cam_zoom_ratio = pCamera->GetCurZoomRatio();
+        cam_zoom_ratio += 1.0f;
+        float distance_in_front_of_cam = 2.0f * ((1.0f / cam_zoom_ratio) * m_sMinimumCameraTurnRadius);
+        m_CameraRotationPoint = GetPositionAlongCamZ(distance_in_front_of_cam);
+        ClampPosToLot(m_CameraRotationPoint, NULL);
+    }
+}
+
+void InteractorModule::RayInteractor::ClampPosToLot(EVec3& posToUpdate, float* scale_lot_down)
+{
+    float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
+    float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
+    float scale = scale_lot_down ? *scale_lot_down : m_LotScaleFactor;
+    float x_max = xSize - scale * xSize;
+    float x_min = 1.0f + scale * xSize;
+    float y_max = ySize - scale * ySize;
+    float y_min = 1.0f + scale * ySize;
+    posToUpdate[0] = (posToUpdate[0] < x_min) ? x_min : ((posToUpdate[0] > x_max) ? x_max : posToUpdate[0]);
+    posToUpdate[1] = (posToUpdate[1] < y_min) ? y_min : ((posToUpdate[1] > y_max) ? y_max : posToUpdate[1]);
+}

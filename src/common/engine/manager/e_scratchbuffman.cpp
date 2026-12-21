@@ -1,0 +1,48 @@
+#include "common/engine/manager/e_scratchbuffman.h"
+#include "common/engine/core/e_app.h"
+#include "common/base/e_standard_heap.h"
+
+EScratchBuffMan _scratchBuffMan;
+
+EScratchBuffMan::~EScratchBuffMan()
+{
+    MainHeap()->Free(m_pBuffer);
+    m_pBuffer = NULL;
+}
+
+void EScratchBuffMan::Init()
+{
+    if (!m_pBuffer)
+    {
+        m_buffSize = _pApp->GetScratchBuffSize();
+        if (m_buffSize)
+        {
+            m_pBuffer = MainHeap()->MallocAlignedWrapper(m_buffSize, 16, 0, 0);
+        }
+    }
+}
+
+void EScratchBuffMan::TryAcquireBuffer(EScratchBuffUser* pUser, const char* pfile, int line)
+{
+    if (pUser == m_pCurrentOwner)
+    {
+        pUser->AcquireBuffer(m_pBuffer, 0);
+    }
+    if (m_pCurrentOwner)
+    {
+        pUser->AcquireBuffer(NULL, 2);
+    }
+    m_pCurrentOwner = pUser;
+    m_pFile = pfile;
+    m_line = line;
+    pUser->AcquireBuffer(m_pBuffer, 1);
+}
+
+bool EScratchBuffMan::ReleaseBuffer(EScratchBuffUser* pUser)
+{
+    m_pCurrentOwner->ReleasedBuffer(pUser);
+    m_pCurrentOwner = NULL;
+    m_pFile = NULL;
+    m_line = 0;
+    return true;
+}

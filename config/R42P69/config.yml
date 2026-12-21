@@ -1,0 +1,17 @@
+object_base: orig/R42P69
+object: sys/main.dol
+name: sys/main
+hash: 11e139f12c86f46ea1563e059a0c3c67bfa29d90
+symbols: config/R42P69/symbols.txt
+splits: config/R42P69/splits.txt
+mw_comment_version: 14
+# Every symbol comes from the shipped ELF's symbol table, so stop dtk from
+# inventing fn_/lbl_ symbols or re-deriving function boundaries.
+symbols_known: true
+# The same false pointers as config/R42E69/config.yml, at this version's addresses.
+block_relocations:
+# kUseEmitterPosForAlphaSort and the next bool constant (0x80, 0x40) plus padding.
+- source: .sdata2:0x805DF198
+# GameData::GetLocalizedSims2Logo returns the resource ID 0x804D9B43 with lis/addi.
+- source: .text:0x802298E4
+- source: .text:0x802298E8

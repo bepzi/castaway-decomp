@@ -1,0 +1,5 @@
+#include "target/game/ui/targets/caftarget.cpp"
+#include "target/game/ui/targets/castarget_tsc6.cpp"
+#include "target/game/ui/targets/cas_personal_target.cpp"
+#include "target/game/ui/targets/cas_grid_target.cpp"
+#include "target/game/ui/targets/cas_archetype_target.cpp"

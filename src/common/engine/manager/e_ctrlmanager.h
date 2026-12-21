@@ -1,0 +1,68 @@
+#ifndef COMMON_ENGINE_MANAGER_E_CTRLMANAGER_H
+#define COMMON_ENGINE_MANAGER_E_CTRLMANAGER_H
+
+struct EBtnToCmdAssoc;
+#include "common/engine/utility/e_ctrl.h"
+#include "common/engine/utility/qtimer.h"
+class EController;
+class EDatasetManager;
+class EEdithTreeSetMan;
+
+struct _E_CtrlToPlayerAssoc
+{ unsigned int controllerIndex; };
+
+class EControllerManager
+{
+public:
+    static const int kMaxControllers = 4;
+
+public:
+    virtual ~EControllerManager() {}
+    virtual void Update();
+    virtual bool Init();
+    virtual void Shutdown();
+    virtual void ToggleDPD(bool) {}
+    virtual bool IsDPDEnabled() { return false; }
+    virtual void Flush();
+    int GetControllerCount() { return 4; }
+    bool GetCmdDownAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnDownMask, &EController::GetBtnDownMask, false,
+                                   pCtrlIdOut, filterId);
+    }
+    bool GetCmdPressedAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnPressedMask, &EController::GetBtnDownMask, false,
+                                   pCtrlIdOut, filterId);
+    }
+    bool GetCmdPressedExclAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnPressedMask, &EController::GetBtnDownMask, true,
+                                   pCtrlIdOut, filterId);
+    }
+    EControllerManager();
+    void MapPlayerToController(unsigned int);
+    void SwapPlayerControls(unsigned int, unsigned int);
+    void UnmapPlayer();
+    bool GetPlayerMapped();
+    EController* GetController(unsigned int index);
+    int GetPlayerControllerIndex();
+    EController* GetPlayerController();
+    int FindActiveController();
+    bool GetCmdResultAllCtrl(unsigned int nCommandId,
+                             unsigned int (EController::*getmask1)(unsigned int),
+                             unsigned int (EController::*getmask2)(unsigned int),
+                             bool excl,
+                             unsigned int* pCtrlIdOut,
+                             unsigned int filterId);
+    void MapControllerCommands(EBtnToCmdAssoc* pMap, int numCommands);
+
+    static EController* _ctrlPads[kMaxControllers];
+    static QTimer _ctrlLastActivetime[kMaxControllers];
+
+protected:
+    _E_CtrlToPlayerAssoc m_controllerToPlayer;
+    bool m_bPlayerMapped;
+};
+
+#endif

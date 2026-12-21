@@ -1,0 +1,137 @@
+#ifndef COMMON_ENGINE_RESOURCE_E_RMODEL_H
+#define COMMON_ENGINE_RESOURCE_E_RMODEL_H
+
+#include "common/base/core/e_array.h"
+#include "common/engine/manager/tarraymodelallocator.h"
+#include "common/base/core/e_nlattice.h"
+#include "common/base/core/e_ndummy.h"
+#include "common/base/core/e_ncamera.h"
+#include "common/engine/graphics/e_submodel.h"
+#include "common/base/core/lightinfo.h"
+#include "common/engine/resource/bsplinevolume.h"
+#include <new>
+#include "common/base/core/e_typeinfo.h"
+
+#include "common/base/core/e_bound3.h"
+#include "common/base/core/e_boundsphere.h"
+#include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_modelman.h"
+#include "common/base/core/e_vec3.h"
+#include "common/base/core/mdfdata.h"
+
+struct EACNodeState;
+struct EAttachmentVert;
+class EBound3;
+class EBoundSphere;
+class EFile;
+class EMat4;
+class ENDummy;
+class ERC;
+class ETypeInfo;
+class EVec2;
+
+class ERModel : public EResource
+{
+public:
+    void* operator new(size_t size) { return _modelman.Alloc(size, 8); }
+    void operator delete(void* p);
+    E_DECLARE_RESOURCE_TYPE(ERModel, EResource);
+    virtual ~ERModel();
+    virtual void Refresh(EFile* pFile);
+    virtual void DelRefSubResources();
+    virtual void AddRefSubResources();
+    virtual bool TryIncrementSubResources();
+    void CalcOrientedBoundBox(const EMat4& mOrient, EBound3& boxOut) { boxOut.Compute(m_boundBox, mOrient); }
+    ENDummy* GetDummy(int i) { return &m_dummies[i]; }
+    bool IsHierarchical() { return m_mdfData.hierarchical; }
+    bool IsWeldable() { return m_mdfData.weldable; }
+    bool AreMatsInDLs() { return m_matsInDLs; }
+    bool DontFrontPlaneFade() { return m_mdfData.dontFrontPlaneFade; }
+    bool DontInterestFade() { return m_mdfData.dontInterestFade; }
+    bool DontCull() { return m_mdfData.dontCull; }
+    bool IsIntVerts() { return m_mdfData.intVerts; }
+    void SetMorphDirtyFlag(bool dirty) { m_morphDirty = dirty; }
+    static void InitializeWhatShouldBeMetaData();
+    ERModel();
+    void LoadFromFile(EFile* s);
+    void LoadModel(EFile* s);
+    void FinishLoad(char flags);
+    int GetShaderCount();
+    EMat4* GetScaleMatrix();
+    void DeallocateScaleMatrix();
+    void CalcOrientedBoundSphere(const EMat4& mOrient, EBoundSphere& sphereOut);
+    void DrawGeometry(ERC* prc);
+    void DrawAsShadow(ERC* prc);
+    void Draw(ERC* prc);
+    void DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates, int nNodes);
+    void WeldSharedVerts(ERModel* pOther, float weldDistance);
+    void RebuildAfterWelding();
+    void AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions);
+    bool RegisterCurrentBrowseMorphTarget(ERModel* pMorphTarget, int currentBrowseMorphTargetIndex);
+    ERModel* RegisterCurrentBrowseMorphTarget(unsigned int morphTargetId, int currentBrowseMorphTargetIndex);
+    void UnregisterAllMorphTargets();
+    void UnregisterCurrentBrowseMorphTargets();
+    void UnregisterCurrentBrowseMorphTarget(int currentBrowseMorphTargetIndex);
+    void UnregisterCurrentBrowseMorphTarget(ERModel* pMorphTarget);
+    void CopyWeightsFromUserSelectedToCurrentBrowse(int morphRegionIndex);
+    void UnregisterUserSelectedMorphTargetInRegion(int morphRegionIndex);
+    void UnregisterUserSelectedMorphTarget(int userSelectedMorphTargetIndex);
+    void PromoteCurrentBrowseMorphTarget(int morphRegionIndex);
+    bool SetCurrentBrowseMorphTargetWeight(int currentBrowseMorphTargetIndex, float weight, float scale);
+    void ClearCurrentBrowseMorphTargetWeights();
+    void ResetStripsMorph();
+    bool ApplyMorphTargetsToStripsMorph();
+    void ApplyLatticesToStripsMorph();
+    void BuildDisplayListStripsMorph();
+    void CleanMorphTargets(bool bNoReset);
+    void FreeAllMorphTargetAndLatticeResource(bool bNoReset);
+    void SetLatticeWeight(int latticeIndex, int keyIndex, float weight);
+    int GetNumLatticeKeyframes(int latticeIndex);
+    int GetNumLattices();
+    void CreateLatticeParameterVerts();
+    void FreeLatticeResource();
+    bool HasModifiableColor();
+    void TransformModelUV(const EVec2& scale,
+                          const EVec2& translate,
+                          unsigned int altShaderID,
+                          const EVec2& altScale,
+                          const EVec2& altTranslate,
+                          bool bTranslateFirstUV);
+
+    MdfData m_mdfData;
+    TArray<ESubModel, TArrayERModelAllocator> m_subModels;
+    EBoundSphere m_boundSphere;
+    EBound3 m_boundBox;
+    EBound3 m_localBoundBox;
+    float m_scaler;
+    bool m_matsInDLs;
+    TArray<SimsLightInfo, TArrayERModelAllocator> m_lightInfos;
+    ERModel** m_currentBrowseMorphTargetArray;
+    float* m_currentBrowseMorphTargetWeightArray;
+    unsigned char m_currentBrowseMorphTargetArraySize;
+    ERModel** m_userSelectedMorphTargetArray;
+    float* m_userSelectedMorphTargetWeightArray;
+    unsigned char m_userSelectedMorphTargetArraySize;
+    bool m_hasAlphaShaders;
+    TArray<BSplineVolume, TArrayERModelAllocator> m_latticeList;
+    TArray<ENLattice, TArrayERModelAllocator> m_lattices;
+    TArray<ENDummy, TArrayERModelAllocator> m_dummies;
+    TArray<ENCamera, TArrayERModelAllocator> m_cameras;
+    unsigned char m_attachColor;
+    signed char m_attachID;
+    int m_numAttachVerts;
+    EAttachmentVert* m_attachmentVerts;
+    int m_numLightPos;
+    EVec3 m_lightPosition[4];
+
+protected:
+    EMat4* m_pmScale;
+    unsigned char m_flags;
+    bool m_modelUVTransformed;
+    bool m_morphDirty;
+
+public:
+    bool m_shouldFullyAnimate;
+};
+
+#endif

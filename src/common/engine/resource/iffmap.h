@@ -1,0 +1,11 @@
+#ifndef COMMON_ENGINE_RESOURCE_IFFMAP_H
+#define COMMON_ENGINE_RESOURCE_IFFMAP_H
+
+struct IffMap
+{
+    int id;
+    char* name;
+    void* data;
+};
+
+#endif

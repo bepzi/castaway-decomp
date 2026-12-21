@@ -1,0 +1,6 @@
+#include "target/game/wrapper/textblock.cpp"
+#include "target/game/wrapper/wrapper.cpp"
+#include "target/external/aptxmlimpl/source/AptXmlImpl/dirtyxml.cpp"
+#include "target/external/aptxmlimpl/source/AptXmlImpl/xmlparse.cpp"
+#include "target/game/ngc/ctgfile_ngc.cpp"
+#include "target/game/ngc/ctgmicrotimer_ngc.cpp"

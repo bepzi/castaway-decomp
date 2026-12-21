@@ -1,0 +1,57 @@
+#ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTVALUE_APTVALUE_ENUMS_H
+#define TARGET_EXTERNAL_APT_SOURCE_APT_APTVALUE_APTVALUE_ENUMS_H
+
+enum AptVirtualFunctionTable_Indices
+{
+    AptVFT_xxx = 0,
+    AptVFT_StringValue = 1,
+    AptVFT_Property = 2,
+    AptVFT_None = 3,
+    AptVFT_Register = 4,
+    AptVFT_Boolean = 5,
+    AptVFT_Float = 6,
+    AptVFT_Integer = 7,
+    AptVFT_Lookup = 8,
+    AptVFT_NativeFunction = 9,
+    AptVFT_UNUSED = 10,
+    AptVFT_Extern = 11,
+    AptVFT_CharacterShapeInst = 12,
+    AptVFT_CharacterSpriteInst = 13,
+    AptVFT_CharacterButtonInst = 14,
+    AptVFT_CharacterTextInst = 15,
+    AptVFT_CharacterStaticTextInst = 16,
+    AptVFT_CharacterMorphInst = 17,
+    AptVFT_CharacterAnimationInst = 18,
+    AptVFT_CharacterLevelInst = 19,
+    AptVFT_FrameStack = 20,
+    AptVFT_Sound = 21,
+    AptVFT_Array = 22,
+    AptVFT_Math = 23,
+    AptVFT_Key = 24,
+    AptVFT_Global = 25,
+    AptVFT_ScriptColour = 26,
+    AptVFT_Object = 27,
+    AptVFT_Prototype = 28,
+    AptVFT_Date = 29,
+    AptVFT_MovieClip = 30,
+    AptVFT_Mouse = 31,
+    AptVFT_XmlNode = 32,
+    AptVFT_Xml = 33,
+    AptVFT_XmlAttributes = 34,
+    AptVFT_LoadVars = 35,
+    AptVFT_TextFormat = 36,
+    AptVFT_Extension = 37,
+    AptVFT_GlobalExtension = 38,
+    AptVFT_Stage = 39,
+    AptVFT_RESERVED = 40,
+    AptVFT_Error = 41,
+    AptVFT_StringObject = 42,
+    AptVFT_ScriptFunction1 = 43,
+    AptVFT_ScriptFunction2 = 44,
+    AptVFT_ScriptFunctionByteCodeBlock = 45,
+    AptVFT_DisplayListHead = 46,
+
+    AptVFT_NumVFTs
+};
+
+#endif

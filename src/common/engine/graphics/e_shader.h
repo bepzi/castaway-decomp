@@ -1,0 +1,74 @@
+#ifndef COMMON_ENGINE_GRAPHICS_E_SHADER_H
+#define COMMON_ENGINE_GRAPHICS_E_SHADER_H
+
+#include "common/engine/graphics/e_shaderdef.h"
+#include "common/base/core/e_linkedlist.h"
+#include "common/engine/manager/e_shaderman.h"
+
+class DepthFade;
+struct EMaterial;
+class EMutex;
+class ERC;
+struct EShaderDef;
+struct EShaderUpdate;
+class ETexture;
+
+class EGraphics;
+class EShader
+{
+public:
+    virtual ~EShader();
+    void operator delete(void* p) { _shaderman.Free(p); }
+    virtual void Select(ERC*, unsigned int) {}
+    virtual void SelectForShadowMask(ERC* prc);
+    virtual bool Create(EShaderDef& sd);
+    virtual void SetSurfaceProperty(unsigned int flags) { m_sd.shaderFlags |= flags; }
+    virtual void SetSortOffset(short p0) { m_sd.sortOffset = p0; }
+    virtual void ClearSurfaceProperty(unsigned int flags) { m_sd.shaderFlags &= ~flags; }
+    virtual void SetTexture(ETexture* pTexture, int pass) { m_sd.rp[pass].pTexture = pTexture; }
+    virtual void SetMultiTexture(ETexture* pTexture, int index) { m_sd.rp[0].ppTextureList[index] = pTexture; }
+    virtual void Validate();
+    virtual void SetAlternateShader(EShader*) {}
+    virtual void SetAlphaTestThreshold(float threshold, int pass) { m_sd.rp[pass].alphaTestThreshold = threshold; }
+    virtual void UpdateMaterialCoefficients() {}
+    virtual void Update(float deltaTime);
+    virtual EShader* Clone();
+    static void DirtyShader() { m_gLastShaderSet = NULL; }
+    EMaterial* GetMaterial() const { return (EMaterial*)&m_sd.mat; }
+    const EShaderDef* GetShaderDef() const { return &m_sd; }
+    bool IsAlphaShader() const { return m_sd.IsAlphaShader(); }
+    const char* GetName() const { return "Shader"; }
+    EShader();
+    void AddToUpdateList();
+    void RemoveFromUpdateList();
+    static void UpdateAll(float deltaTime);
+    void ChangeMaterial(EMaterial& mat);
+    ETexture* GetTexture(int i) const;
+    static void SetShadowAlpha(float alpha);
+    void ClearZTest();
+
+    static EShader* m_gLastShaderSet;
+    static TLinkedList<EShaderUpdate, 0x1C, 0x20> m_updateList;
+    static EMutex m_updateListMutex;
+
+protected:
+    EShaderDef m_sd;
+    unsigned int m_validsig;
+
+    friend class ENgcRC;
+    friend class ESubModelShader;
+    friend class ENgcRenderer;
+
+    EShaderUpdate* m_pUpdate;
+    unsigned char m_textureIdx;
+    unsigned char m_textureSeqIdx;
+    unsigned short m_framesElapsedSinceLastTextureChange;
+
+private:
+    friend class EGraphics;
+    friend class ERShader;
+};
+
+extern DepthFade g_depthFade;
+
+#endif

@@ -1,0 +1,278 @@
+#include "target/game/loadingscreen.h"
+#include "common/base/core/e_vec3.h"
+#include "common/base/core/e_vec2.h"
+#include "common/base/core/e_vec4.h"
+#include "common/base/core/e_rect.h"
+#include "common/engine/graphics/e_graphics.h"
+#include "common/engine/graphics/e_rc.h"
+#include "common/engine/resource/e_rshader.h"
+#include "common/engine/resource/e_rfont.h"
+#include "common/engine/manager/e_shaderman.h"
+#include "common/engine/ngc/e_ngcrenderstatecache.h"
+#include "common/engine/effects/frameeffects.h"
+#include "common/engine/effects/frameeffectsmanager.h"
+#include "target/game/global.h"
+#include "target/game/camera.h"
+#include "target/game/appmain.h"
+#include "target/game/statemachine/livemode.h"
+#include <stdlib.h>
+#include "target/game/assets/shaders.h"
+#include "common/base/e_standard_macros.h"
+#include "target/game/simulator/utility/ctgmicrotimer.h"
+
+
+static EVec3 s_camEye(0.0f, -2.75f, 0.0f);
+static EVec3 s_camTarget(0.0f, 0.0f, 0.0f);
+static EVec3 s_camUp(0.0f, 0.0f, 1.0f);
+static EVec3 s_glowColor(0.12f, 0.12f, 0.12f);
+static EVec3 s_plumbBobLightColor(0.0f, 1.0f, 0.0f);
+int CLoadingScreen::m_messageNumber = 123456789;
+static bool s_bDrawPressStart;
+
+CLoadingScreen::CLoadingScreen(CLoadingScreen::eLoadingScreenMode mode, const char*)
+    : m_bDrawEnable(false)
+    , m_mode(mode)
+    , m_pBgShader(NULL)
+    , m_pLeftFootShader(NULL)
+    , m_pRightFootShader(NULL)
+    , m_pIrisTransition(NULL)
+    , m_bLoadingText(false)
+    , m_updateState(0)
+    , m_tileAnimOffset(0)
+    , m_hintMessageEnable(false)
+    , m_timeOfBirth(0)
+{
+    m_timeOfBirth = timeGetTime();
+    ProfileLoadStages_LoadingScreenStart(m_timeOfBirth);
+    s_bDrawPressStart = false;
+    m_pLeftFootShader = _shaderman.AddRef(kShader_ls_footprint_left, NULL, 0);
+    m_pRightFootShader = _shaderman.AddRef(kShader_ls_footprint_right, NULL, 0);
+    m_feetAlphas[0] = 0.0f;
+    m_feetAlphas[1] = 0.0f;
+    m_feetAlphas[2] = 0.0f;
+    m_feetAlphas[3] = 0.0f;
+    m_feetAlphas[4] = 0.0f;
+    m_feetAlphas[5] = 0.0f;
+    m_feetAlphas[6] = 0.0f;
+    m_feetAlphas[7] = 0.0f;
+    m_feetAlphas[8] = 0.0f;
+    m_feetAlphas[9] = 0.0f;
+    m_feetAlphas[10] = 0.0f;
+    m_feetAlphas[11] = 0.0f;
+    m_feetAlphas[12] = 0.0f;
+    m_feetAlphas[13] = 0.0f;
+    m_totalFeetTime = 0.0f;
+    m_currentFoot = 0;
+    switch (m_mode)
+    {
+        case eLoadingScreenMode_to_cas:
+        case eLoadingScreenMode_to_freeplay:
+        case eLoadingScreenMode_to_caf:
+        case eLoadingScreenMode_to_lot:
+        case eLoadingScreenMode_to_lot_with_iris:
+        case eLoadingScreenMode_from_cas:
+            m_hintMessageEnable = true;
+        case eLoadingScreenMode_to_main:
+        case eLoadingScreenMode_to_main_with_iris:
+        case eLoadingScreenMode_to_pregame:
+            m_bLoadingText = true;
+            break;
+        case eLoadingScreenMode_LAST:
+            break;
+    }
+    if (m_messageNumber == 123456789)
+    {
+        m_messageNumber = rand() >> 1;
+    }
+    if (m_hintMessageEnable)
+    {
+        m_messageNumber += 17;
+    }
+    m_alphaOne = false;
+}
+
+CLoadingScreen::~CLoadingScreen()
+{
+    SAFE_DEL_REF(m_pBgShader);
+    SAFE_DEL_REF(m_pLeftFootShader);
+    SAFE_DEL_REF(m_pRightFootShader);
+    if (_globals.m_pCameraDirector != NULL)
+    {
+        FrameEffectsManager* feMgr = _globals.m_pCameraDirector->GetFrameEffectsManager();
+        if (feMgr != NULL)
+        {
+            DepthOfField* dofObj = feMgr->DepthOfFieldObject();
+            if (dofObj != NULL && dofObj->GetEffectState() != FrameEffect::kNotRunning)
+            {
+                dofObj->Enable(false);
+            }
+        }
+    }
+    timeGetTime();
+}
+
+const char* CLoadingScreen::ModeToText(CLoadingScreen::eLoadingScreenMode mode)
+{
+    switch (mode)
+    {
+        case eLoadingScreenMode_to_main:
+            return "To Main";
+        case eLoadingScreenMode_to_pregame:
+            return "To Pre-game";
+        case eLoadingScreenMode_to_cas:
+            return "To CAS";
+        case eLoadingScreenMode_to_freeplay:
+            return "To Freeplay";
+        case eLoadingScreenMode_to_caf:
+            return "To CAF";
+        case eLoadingScreenMode_to_lot:
+            return "To Lot";
+        case eLoadingScreenMode_from_cas:
+            return "From CAS";
+        case eLoadingScreenMode_to_lot_with_iris:
+            return "To Lot with Iris";
+        case eLoadingScreenMode_to_main_with_iris:
+            return "To Main with Iris";
+    }
+    return "unknown";
+}
+
+void CLoadingScreen::InitAsync()
+{
+    m_bDrawEnable = true;
+    if (_globals.m_pCameraDirector != NULL)
+    {
+        FrameEffectsManager* feMgr = _globals.m_pCameraDirector->GetFrameEffectsManager();
+        if (feMgr != NULL)
+        {
+            DepthOfField* dofObj = feMgr->DepthOfFieldObject();
+            if (dofObj != NULL && dofObj->GetEffectState() == FrameEffect::kNotRunning)
+            {
+                DepthOfFieldSettings settings;
+                settings.m_blurFactor = 0.3f;
+                dofObj->SetTargetSettings(settings);
+                dofObj->Enable(true);
+            }
+        }
+    }
+}
+
+void CLoadingScreen::Update(float dt)
+{
+    float fadeOutFactor = 0.005f;
+    float walkSpeed = 0.75f;
+    m_totalFeetTime += dt;
+    if (m_totalFeetTime > walkSpeed)
+    {
+        m_feetAlphas[m_currentFoot++] = 1.0f;
+        m_totalFeetTime = 0.0f;
+    }
+    if (m_currentFoot >= kNumFeet)
+    {
+        m_currentFoot = 0;
+    }
+    for (int i = 0; i < kNumFeet; i++)
+    {
+        m_feetAlphas[i] -= fadeOutFactor;
+        if (m_feetAlphas[i] < 0.0f)
+        {
+            m_feetAlphas[i] = 0.0f;
+        }
+    }
+    m_tileAnimOffset++;
+    switch (m_updateState)
+    {
+        case 0:
+            InitAsync();
+            m_updateState = 3;
+            break;
+        case 3:
+            break;
+    }
+}
+
+void CLoadingScreen::DrawTopmost(ERC* prc, float alpha)
+{
+    if (m_bDrawEnable && !_app.IsMoviePlaying())
+    {
+        E3DWindow* win = &m_win;
+        float fNear = 1.0f;
+        float fFar = 200.0f;
+        win->SetProjection(45.0f * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(), fNear,
+                           fFar);
+        win->SetLookAt(s_camEye, s_camTarget, s_camUp);
+        win->SetViewport(TRect<float>(0, 0, 1, 1));
+        win->Select(prc);
+        SetOrthoProjectionMode(true);
+        _globals.m_pWhiteShader->Select(prc, 0);
+        prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
+        prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
+        prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
+        prc->Rect(EVec2(-_pGfx->GetWiiWideScreenXOffsetScaled(), 0.0f),
+                  EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                  EVec4(0.8509804f, 0.8352941f, 0.7372549f, alpha), 0.0f);
+        prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+        prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+        float scale = 2.0f;
+        float xsize = 32.0f * scale;
+        float ysize = 16.0f * scale;
+        float gait = 20.0f * scale;
+        if (_pGfx->GetWiiWideScreen())
+        {
+            gait *= 1.6f;
+        }
+        float fx = 0.0f;
+        float fx2 = 0.0f;
+        float fy = 0.0f;
+        float fy2 = 0.0f;
+        float startx = 0.0f;
+        if (m_pLeftFootShader != NULL)
+        {
+            for (int feet = 0; feet < 7; feet++)
+            {
+                m_pLeftFootShader->Select(prc, 0);
+                startx = -(32.0f * scale + gait) / 4.0f;
+                fy = 0.6f;
+                fx = (startx + feet * xsize + feet * gait - _pGfx->GetWiiWideScreenXOffset()) / SCREEN_WIDTH;
+                fx2 = fx + xsize / SCREEN_WIDTH;
+                fy2 = fy + ysize / SCREEN_HEIGHT;
+                prc->Rect(EVec2(fx, fy), EVec2(fx2, fy2), EVec2(0, 1), EVec2(1, 0),
+                          EVec4(1.0f, 1.0f, 1.0f, m_feetAlphas[feet * 2]), 0.0f);
+                prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+                prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+            }
+        }
+        if (m_pRightFootShader != NULL)
+        {
+            for (int feet = 0; feet < 7; feet++)
+            {
+                m_pRightFootShader->Select(prc, 0);
+                startx = (32.0f * scale + gait) / 4.0f;
+                fy = 0.7f;
+                fx = (startx + feet * xsize + feet * gait - _pGfx->GetWiiWideScreenXOffset()) / SCREEN_WIDTH;
+                fx2 = fx + xsize / SCREEN_WIDTH;
+                fy2 = fy + ysize / SCREEN_HEIGHT;
+                prc->Rect(EVec2(fx, fy), EVec2(fx2, fy2), EVec2(0, 1), EVec2(1, 0),
+                          EVec4(1.0f, 1.0f, 1.0f, m_feetAlphas[feet * 2 + 1]), 0.0f);
+                prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+                prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+            }
+        }
+        prc->SetAlpha(1.0f);
+        win->SetOrthoProjection(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT_NTSC, 0.0f, 1.0f, 1000.0f);
+        SetOrthoProjectionMode(false);
+        if (m_bLoadingText)
+        {
+            BString2 loading;
+            loading = GetLoadString();
+            _globals.m_pFont->Select(prc);
+            _globals.m_pFont->SetColor(EVec4(1.0f, 1.0f, 1.0f, alpha));
+            _globals.m_pFont->SetSize(16.0f, 1.0f, true);
+            _globals.m_pFont->DrawDs(prc, loading.c_str(), EVec2(0.5f, 0.85f), E_FAX_CENTER, E_FAY_CENTER, NULL, 2.0f,
+                                     alpha, true);
+            prc->SetAlpha(1.0f);
+        }
+    }
+}
+
+const unsigned short* CLoadingScreen::GetLoadString() { return _globals.GetNewUIString("loading_please_wait", NULL); }

@@ -1,0 +1,18 @@
+object_base: orig/R42E69
+object: sys/main.dol
+name: sys/main
+hash: 84c39948821636f5710a9179ca87d647dc0984ba
+symbols: config/R42E69/symbols.txt
+splits: config/R42E69/splits.txt
+mw_comment_version: 14
+# Every symbol comes from the shipped ELF's symbol table, so stop dtk from
+# inventing fn_/lbl_ symbols or re-deriving function boundaries.
+symbols_known: true
+# False-positive pointer: two bool constants (0x80, 0x40) plus padding read as
+# 0x80400000. The ELF's own relocation table has no entry here.
+block_relocations:
+- source: .sdata2:0x805DB4E0
+# GameData::GetLocalizedSims2Logo returns the integer 0x804D9B43 (a localized
+# resource ID) with lis/addi; dtk reads it as g_rbDecompPoolRotBuffer+0x31DC3.
+- source: .text:0x80228DF8
+- source: .text:0x80228DFC
