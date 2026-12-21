@@ -75,11 +75,11 @@ public:
     {
         kStatusFlagConnected = 1 << 0,
         kStatusFlagStable = 1 << 1,
-        kStatusFlagUnknown2 = 1 << 2,
+        kStatusFlagAnalog = 1 << 2,
     };
 
-    static const int kStatusConnectedMask = kStatusFlagConnected | kStatusFlagUnknown2;
-    static const int kStatusAllMask = kStatusFlagConnected | kStatusFlagStable | kStatusFlagUnknown2;
+    static const int kStatusConnectedMask = kStatusFlagConnected | kStatusFlagAnalog;
+    static const int kStatusAllMask = kStatusFlagConnected | kStatusFlagStable | kStatusFlagAnalog;
 
 public:
     virtual ~EController();
