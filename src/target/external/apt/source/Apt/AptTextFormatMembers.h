@@ -110,6 +110,7 @@ TextFormatMembers* TextFormatMembersIndex::in_word_set(const char* str, unsigned
         { "", 0 },
         { "blockIndent", 2 },
     };
+
     if (len <= 11 && len >= 3)
     {
         int key = hash(str, len);
@@ -120,6 +121,7 @@ TextFormatMembers* TextFormatMembersIndex::in_word_set(const char* str, unsigned
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 

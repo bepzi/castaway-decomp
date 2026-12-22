@@ -178,16 +178,15 @@ public:
         if (mpFunction->aszParams[nIndex].nRegister)
         {
             SetRegisterValue(mpFunction->aszParams[nIndex].nRegister, pValue);
+            return;
         }
-        else
+
+        if (!spFrameStack)
         {
-            if (!spFrameStack)
-            {
-                CreateFrameStack();
-            }
-            EAStringC sName(mpFunction->aszParams[nIndex].szParamName);
-            spFrameStack->SetInLocalScope(&sName, pValue);
+            CreateFrameStack();
         }
+        EAStringC sName(mpFunction->aszParams[nIndex].szParamName);
+        spFrameStack->SetInLocalScope(&sName, pValue);
     }
     virtual void CleanupAfterExecution(AptScriptFunctionState* pState);
     AptScriptFunction2(AptScriptFunctionBase* pCreatorFunction,

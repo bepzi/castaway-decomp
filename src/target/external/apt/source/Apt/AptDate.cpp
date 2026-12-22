@@ -94,6 +94,7 @@ int AptDate::dateGetNumDaysInMonth(int nMonth, int nYear)
             nNumDays = 30;
             break;
     }
+
     return nNumDays;
 }
 
@@ -107,6 +108,7 @@ void AptDate::setDates(AptSysClock* mTM1, AptSysClock* mTM2, int hd)
     mTM2->Month = month;
     date = mTM1->Date;
     mTM2->Date = date;
+
     mTM2->Hour = mTM1->Hour - hd;
     int tmp = mTM1->Hour - hd;
     if (tmp > 23)
@@ -138,6 +140,7 @@ void AptDate::setDates(AptSysClock* mTM1, AptSysClock* mTM2, int hd)
             mTM2->Date = dateGetNumDaysInMonth(mTM2->Month, mTM2->Year);
         }
     }
+
     mTM2->Minute = mTM1->Minute;
     mTM2->Second = mTM1->Second;
     mTM2->Hundredths = mTM1->Hundredths;
@@ -150,6 +153,7 @@ int AptDate::getDayOfWeek(int year, int month, int day)
     int nCentury;
     int aCentury[4] = { 3, 2, 0, 5 };
     int nDoomsMonth = month + 1;
+
     if (year / 100 < 19)
     {
         nTmp2 = 4 - abs(year / 100 - 19) % 4;
@@ -160,6 +164,7 @@ int AptDate::getDayOfWeek(int year, int month, int day)
     }
     nCentury = aCentury[nTmp2];
     nTmp1 = year - year % 100;
+
     if (month == 1)
     {
         nDoomsMonth = dateIsYearLeap(year) ? 29 : 28;
@@ -191,14 +196,17 @@ int AptDate::getDayOfWeek(int year, int month, int day)
             nDoomsMonth = dateIsYearLeap(year) ? 32 : 31;
         }
     }
+
     if (nCentury < 0 || nDoomsMonth < 0)
     {
         return -1;
     }
+
     if (nDoomsMonth > day)
     {
         day = nDoomsMonth + (7 - (nDoomsMonth - day) % 7);
     }
+
     int nYear = year - nTmp1;
     nTmp1 = day - nDoomsMonth;
     nTmp1 %= 7;
@@ -213,6 +221,7 @@ void AptDate::toString(EAStringC& sDate)
     // RETAIL BUG (possibly intentional): July is "Jly", as retail has it (retail-bugs.md 15)
     char mon[12][4] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jly", "Aug", "Sep", "Oct", "Nov", "Dec" };
     char szTemp[4];
+
     sDate = EAStringC(days[getDayOfWeek(mTM.Year, mTM.Month, mTM.Date)]);
     sDate += " ";
     sDate += mon[mTM.Month];
@@ -220,6 +229,7 @@ void AptDate::toString(EAStringC& sDate)
     sprintf(szTemp, "%d", mTM.Date);
     sDate += szTemp;
     sDate += " ";
+
     sprintf(szTemp, "%02d", mTM.Hour);
     sDate += szTemp;
     sDate += ":";
@@ -228,11 +238,14 @@ void AptDate::toString(EAStringC& sDate)
     sDate += ":";
     sprintf(szTemp, "%02d", mTM.Second);
     sDate += szTemp;
+
     sDate += " GMT";
     sDate += hourDiff < 0 ? "-" : "+";
     sprintf(szTemp, "%02d", abs(hourDiff));
     sDate += szTemp;
     sDate += "00 ";
+
+    // POTENTIAL RETAIL BUG: overflows szTemp
     sprintf(szTemp, "%d", mTM.Year);
     sDate += szTemp;
 }
@@ -303,6 +316,7 @@ AptValue* AptDate::sMethod_setFullYear(AptValue* pThis, int nParams)
 {
     if (nParams < 1)
         return gpUndefinedValue;
+
     pThis->c_date()->mTM.Year = gAptActionInterpreter.stackAt(0)->toInteger();
     if (nParams > 1)
     {
@@ -312,6 +326,7 @@ AptValue* AptDate::sMethod_setFullYear(AptValue* pThis, int nParams)
     {
         pThis->c_date()->mTM.Date = gAptActionInterpreter.stackAt(2)->toInteger();
     }
+
     pThis->c_date()->setDates(&pThis->c_date()->mTM, &pThis->c_date()->mTMU, pThis->c_date()->hourDiff);
     return AptInteger::Create(0);
 }
@@ -376,6 +391,7 @@ AptValue* AptDate::sMethod_setUTCFullYear(AptValue* pThis, int nParams)
 {
     if (nParams < 1)
         return gpUndefinedValue;
+
     pThis->c_date()->mTMU.Year = gAptActionInterpreter.stackAt(0)->toInteger();
     if (nParams > 1)
     {
@@ -385,6 +401,7 @@ AptValue* AptDate::sMethod_setUTCFullYear(AptValue* pThis, int nParams)
     {
         pThis->c_date()->mTMU.Date = gAptActionInterpreter.stackAt(2)->toInteger();
     }
+
     pThis->c_date()->setDates(&pThis->c_date()->mTMU, &pThis->c_date()->mTM, -pThis->c_date()->hourDiff);
     return AptInteger::Create(0);
 }
@@ -537,6 +554,7 @@ AptValue* AptDate::objectMemberLookup(AptValue* const pContext, const AptNativeS
                 APT_NATIVE_METHOD(psMethod_UTC, sMethod_UTC, SOURCE_LINE(813));
         }
     }
+
     return NULL;
 }
 

@@ -65,6 +65,7 @@ MathMembers* MathMembersIndex::in_word_set(const char* str, unsigned int len)
         -1, -1, -1, 0,  -1, 1,  -1, -1, 2,  3,  4,  -1, -1, 5,  -1, -1, 6,  -1, 7,  8,  -1, -1, -1, 9,  10,
         -1, -1, -1, 11, -1, 12, -1, -1, 13, -1, -1, -1, -1, 14, -1, -1, -1, -1, 15, -1, -1, -1, -2, -2, -66,
     };
+
     if (len <= 6 && len >= 3)
     {
         int key = hash(str, len);
@@ -92,6 +93,7 @@ MathMembers* MathMembersIndex::in_word_set(const char* str, unsigned int len)
             }
         }
     }
+
     return NULL;
 }
 

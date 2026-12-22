@@ -65,6 +65,7 @@ LoadVarsMembers* LoadVarsMembersIndex::in_word_set(const char* str, unsigned int
         { "", 0 },
         { "sendAndLoad", 3 },
     };
+
     if (len <= 14 && len >= 4)
     {
         int key = hash(str, len);
@@ -75,6 +76,7 @@ LoadVarsMembers* LoadVarsMembersIndex::in_word_set(const char* str, unsigned int
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 

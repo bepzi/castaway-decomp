@@ -143,13 +143,16 @@ namespace EA
                 int size = other.mSize;
                 other.mSize = mSize;
                 mSize = size;
+
                 int capa = other.Capacity();
                 other.Capacity(Capacity());
                 Capacity(capa);
+
                 bool doingSmallString = DoingSmallStringOptimization();
                 bool otherDoingSmallString = other.DoingSmallStringOptimization();
                 T* otherString = other.mString;
                 T* string = mString;
+
                 if (otherDoingSmallString)
                 {
                     mString = mSmallString;
@@ -166,6 +169,7 @@ namespace EA
                 {
                     other.mString = string;
                 }
+
                 if (otherDoingSmallString || doingSmallString)
                 {
                     T s[2];
@@ -180,25 +184,27 @@ namespace EA
 
             void Reserve(int capacity)
             {
-                if (capacity > Capacity())
+                if (capacity <= Capacity())
                 {
-                    if (capacity <= 1)
-                    {
-                        Capacity(capacity);
-                    }
-                    else
-                    {
-                        T* string = ReAlloc(0, 0, capacity + 1);
-                        Policy::Copy(Begin(), End(), string);
-                        Capacity(capacity);
-                        if (!DoingSmallStringOptimization())
-                        {
-                            ReAlloc(mString, 0, 0);
-                        }
-                        mString = string;
-                        mString[mSize] = T();
-                    }
+                    return;
                 }
+
+                if (capacity <= 1)
+                {
+                    Capacity(capacity);
+                    return;
+                }
+
+                T* string = ReAlloc(0, 0, capacity + 1);
+                Policy::Copy(Begin(), End(), string);
+
+                Capacity(capacity);
+                if (!DoingSmallStringOptimization())
+                {
+                    ReAlloc(mString, 0, 0);
+                }
+                mString = string;
+                mString[mSize] = T();
             }
 
             void PushBack(const T& c) { Insert(&c, &c + 1, End()); }
@@ -208,36 +214,38 @@ namespace EA
             {
                 int distance = end - begin;
                 Policy::Assert(!(distance < 0), "Can't pass negative ranges, c&b.");
-                if (distance)
+                if (!distance)
                 {
-                    int newSize = mSize + distance;
-                    if (newSize < Capacity())
+                    return;
+                }
+
+                int newSize = mSize + distance;
+                if (newSize < Capacity())
+                {
+                    if (at == End())
                     {
-                        if (at == End())
-                        {
-                            Policy::Copy(begin, end, mString + mSize);
-                            mString[newSize] = T();
-                        }
-                        else
-                        {
-                            Policy::Move(at, End(), mString + (at - Begin()) + distance);
-                            Policy::Copy(begin, end, at);
-                            mString[newSize] = T();
-                        }
-                        mSize = newSize;
+                        Policy::Copy(begin, end, mString + mSize);
+                        mString[newSize] = T();
                     }
                     else
                     {
-                        int newCapacity = Capacity() * Policy::GrowthFactor();
-                        if (newCapacity < newSize)
-                        {
-                            newCapacity = newSize;
-                        }
-                        int insertPos = at - Begin();
-                        Reserve(newCapacity);
-                        Insert(begin, end, Begin() + insertPos);
+                        Policy::Move(at, End(), mString + (at - Begin()) + distance);
+                        Policy::Copy(begin, end, at);
+                        mString[newSize] = T();
                     }
+                    mSize = newSize;
+                    return;
                 }
+
+                int newCapacity = Capacity() * Policy::GrowthFactor();
+                if (newCapacity < newSize)
+                {
+                    newCapacity = newSize;
+                }
+
+                int insertPos = at - Begin();
+                Reserve(newCapacity);
+                Insert(begin, end, Begin() + insertPos);
             }
 
             bool DoingSmallStringOptimization() const { return mString == mSmallString; }

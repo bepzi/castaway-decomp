@@ -562,6 +562,7 @@ public:
         hourDiff = 0;
         gAptFuncs.pfnGetRealTimeClock(&mTM, 1);
         gAptFuncs.pfnGetRealTimeClock(&mTMU, 0);
+
         if (mTM.Date > mTMU.Date || (mTM.Date == mTMU.Date && mTM.Hour > mTMU.Hour))
         {
             if (mTM.Date > mTMU.Date)
@@ -576,27 +577,35 @@ public:
             else
                 hourDiff = mTM.Hour - mTMU.Hour;
         }
+
         if (year == -1)
             year = mTM.Year;
         mTM.Year = year;
+
         if (month == -1)
             month = mTM.Month;
         mTM.Month = month;
+
         if (date == -1)
             date = mTM.Date;
         mTM.Date = date;
+
         if (hour == -1)
             hour = mTM.Hour;
         mTM.Hour = hour;
+
         if (minute == -1)
             minute = mTM.Minute;
         mTM.Minute = minute;
+
         if (second == -1)
             second = mTM.Second;
         mTM.Second = second;
+
         if (millisecond == -1)
             millisecond = mTM.Hundredths;
         mTM.Hundredths = millisecond;
+
         setDates(&mTM, &mTMU, hourDiff);
     }
     bool dateIsYearLeap(int nYear);
@@ -885,6 +894,7 @@ struct TextFormat
     {
         fSize = fFonstSize;
         nColor = nFontColor;
+
         nFontStyle = AptFontStyle_Default;
         if (isBold == 0)
         {
@@ -910,13 +920,16 @@ struct TextFormat
         {
             nFontStyle |= AptFontStyle_UnderlineSet | AptFontStyle_Underline;
         }
+
         nIndent = nIndentation;
         nLeftMargin = nLMargin;
         nRightMargin = nRMargin;
+
         if (!pFName->isUndefined())
         {
             pFName->toString(pFontName);
         }
+
         if (!pStringAlignment->isUndefined())
         {
             EAStringC szBuf;

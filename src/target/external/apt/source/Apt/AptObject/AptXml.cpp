@@ -41,6 +41,7 @@ AptXml::AptXml(AptValue* pszSource) : AptXmlNode(AptVFT_Xml, NULL)
     {
         pNewAptXml = gpAptXmlImpl->createNewAptXml(NULL);
     }
+
     if (pNewAptXml)
     {
         pIXmlNode = pNewAptXml;
@@ -58,6 +59,7 @@ AptValue* AptXml::objectMemberLookup(AptValue* const pContext, const AptNativeSt
     {
         return pValueFromXmlNode;
     }
+
     XmlMembers* pProp = pContext ? XmlMemberIndex::in_word_set(pName->c_str(), pName->Size()) : NULL;
     if (pProp)
     {
@@ -79,6 +81,7 @@ AptValue* AptXml::objectMemberLookup(AptValue* const pContext, const AptNativeSt
                 }
                 return pString;
             }
+
             case XmlMember_docTypeDecl:
             {
                 AptString* pString = AptString::Create();
@@ -93,6 +96,7 @@ AptValue* AptXml::objectMemberLookup(AptValue* const pContext, const AptNativeSt
                 }
                 return pString;
             }
+
             case XmlMember_getBytesTotal:
                 APT_NATIVE_METHOD(psMethod_getBytesTotal, sMethod_getBytesTotal, SOURCE_LINE(242));
             case XmlMember_getBytesLoaded:
@@ -109,6 +113,7 @@ AptValue* AptXml::objectMemberLookup(AptValue* const pContext, const AptNativeSt
                 return AptInteger::Create(pIXml->status());
         }
     }
+
     return NULL;
 }
 
@@ -148,6 +153,7 @@ AptValue* AptXml::sMethod_load(AptValue* pThis, int nArgs)
     {
         return gpUndefinedValue;
     }
+
     if (pThis->isXml())
     {
         AptValue* pUrl = gAptActionInterpreter.stackAt(0);
@@ -163,6 +169,7 @@ AptValue* AptXml::sMethod_load(AptValue* pThis, int nArgs)
             }
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -172,6 +179,7 @@ AptValue* AptXml::sMethod_parseXml(AptValue* pThis, int nArgs)
     {
         return gpUndefinedValue;
     }
+
     if (pThis->isXml())
     {
         AptValue* pSource = gAptActionInterpreter.stackAt(0);
@@ -187,5 +195,6 @@ AptValue* AptXml::sMethod_parseXml(AptValue* pThis, int nArgs)
             }
         }
     }
+
     return gpUndefinedValue;
 }

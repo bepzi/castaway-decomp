@@ -105,6 +105,7 @@ Objects* ObjectIndex::in_word_set(const char* str, unsigned int len)
         -1,  -1, -1, 0,  -1,  1,  2,  3,  -56, 14,  15, 16, 17, 18, 19, 20, 21, 22, -33,
         -10, 23, -1, 24, -66, -1, 30, 31, 32,  -12, -5, 33, -1, 34, -1, -1, 35, -1, 36,
     };
+
     if (len <= 8 && len >= 3)
     {
         int key = hash(str, len);
@@ -132,6 +133,7 @@ Objects* ObjectIndex::in_word_set(const char* str, unsigned int len)
             }
         }
     }
+
     return NULL;
 }
 

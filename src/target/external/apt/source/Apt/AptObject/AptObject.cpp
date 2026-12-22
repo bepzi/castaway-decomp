@@ -67,6 +67,7 @@ bool AptObject::DoesImplementObject(AptValue* pPrototype) const
         }
         pProto = pProto->GetNativeHashVirtual()->Get__Proto__();
     }
+
     if (mnImplementedObjects)
     {
         EAStringC sTmp("__INTERFACES__");
@@ -79,5 +80,6 @@ bool AptObject::DoesImplementObject(AptValue* pPrototype) const
             }
         }
     }
+
     return false;
 }

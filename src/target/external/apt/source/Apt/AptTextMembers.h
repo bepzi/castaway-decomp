@@ -109,6 +109,7 @@ TextMembers* TextMembersIndex::in_word_set(const char* str, unsigned int len)
         { "", 0 },
         { "type", 16 },
     };
+
     if (len <= 17 && len >= 4)
     {
         int key = hash(str, len);
@@ -119,6 +120,7 @@ TextMembers* TextMembersIndex::in_word_set(const char* str, unsigned int len)
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 

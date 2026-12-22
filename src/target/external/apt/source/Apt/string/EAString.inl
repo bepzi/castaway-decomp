@@ -188,6 +188,7 @@ inline unsigned short EAStringC::CalculateHashValue(const char* pStrText)
         uHash ^= c;
         uHash *= 0x01000193;
     }
+
     if ((unsigned short)uHash == 0)
     {
         return 0x4567;
@@ -246,6 +247,7 @@ inline char* EAStringC::UTF8_GetBuffer(const char* pBuffer, int iIndex)
             return NULL;
         }
     }
+
     return (char*)pBufferToParse;
 }
 
@@ -263,6 +265,7 @@ inline int EAStringC::UTF8_GetSize(const char* pBuffer)
         }
         nSize++;
     }
+
     return nSize;
 }
 
@@ -292,6 +295,7 @@ inline int EAStringC::UTF8_GetCharacter(const char* pBuffer)
         unicode |= (pBuffer[2] & 0x3F) << 6;
         unicode |= pBuffer[3] & 0x3F;
     }
+
     return unicode;
 }
 
@@ -354,6 +358,7 @@ inline void EAStringC::UTF8_SetOneCharacter(int iCharacter)
         pBuffer[4] = 0;
         SetInternalSize(4);
     }
+
     InvalidateHashValue();
 }
 
@@ -388,6 +393,7 @@ inline char* EAStringC::UTF8_ReadCharacter(const char* pBuffer, int* pCharacter)
         unicode |= pBuffer[3] & 0x3F;
         pCurrentBuffer = pBuffer + 4;
     }
+
     *pCharacter = unicode;
     return (char*)pCurrentBuffer;
 }

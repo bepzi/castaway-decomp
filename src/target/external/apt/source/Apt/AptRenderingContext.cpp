@@ -12,12 +12,14 @@ AptRenderingContext::AptRenderingContext()
     curCXForm.translate[1] = 0.0f;
     curCXForm.translate[2] = 0.0f;
     curCXForm.translate[3] = 0.0f;
+
     curVertexMatrix.a = 1.0f;
     curVertexMatrix.b = 0.0f;
     curVertexMatrix.c = 0.0f;
     curVertexMatrix.d = 1.0f;
     curVertexMatrix.tx = 0.0f;
     curVertexMatrix.ty = 0.0f;
+
     nCXFormStack = 0;
     nVertexMatrixStack = 0;
 }
@@ -93,11 +95,13 @@ void AptRenderingContext::expandBoundingRect(AptRect* pRect, AptRect* pBounds)
     y[2] = pBounds->fBottom;
     x[3] = pBounds->fLeft;
     y[3] = pBounds->fBottom;
+
     for (int i = 0; i < kNumCorners; i++)
     {
         xfX[i] = curVertexMatrix.a * x[i] + curVertexMatrix.c * y[i] + curVertexMatrix.tx;
         xfY[i] = curVertexMatrix.b * x[i] + curVertexMatrix.d * y[i] + curVertexMatrix.ty;
     }
+
     for (int i = 0; i < kNumCorners; i++)
     {
         if (xfX[i] < pRect->fLeft)

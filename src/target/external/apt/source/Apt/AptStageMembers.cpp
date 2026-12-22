@@ -13,23 +13,22 @@ StageMembers* StageMembersIndex::in_word_set(const char* str, unsigned int len)
     static signed char lookup[] = {
         -1, -1, -1, -1, -1, 0, 1, -1, -1, 2, 3, 4, -1, -1, 5,
     };
+
     if (len <= 14 && len >= 5)
     {
         int key = hash(str, len);
         if (key <= 14 && key >= 0)
         {
             int index = lookup[key];
-            if (index >= 0)
+            if (index >= 0 && len == lengthtable[index])
             {
-                if (len == lengthtable[index])
-                {
-                    const char* s = wordlist[index].szName;
-                    if (*str == *s && !memcmp(str + 1, s + 1, len - 1))
-                        return &wordlist[index];
-                }
+                const char* s = wordlist[index].szName;
+                if (*str == *s && !memcmp(str + 1, s + 1, len - 1))
+                    return &wordlist[index];
             }
         }
     }
+
     return NULL;
 }
 
@@ -47,6 +46,7 @@ unsigned int StageMembersIndex::hash(const char* str, unsigned int len)
         15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
         15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
     };
+
     int hval = len;
     switch (hval)
     {
@@ -63,5 +63,6 @@ unsigned int StageMembersIndex::hash(const char* str, unsigned int len)
             hval += asso_values[(unsigned char)str[1]];
             break;
     }
+
     return hval;
 }

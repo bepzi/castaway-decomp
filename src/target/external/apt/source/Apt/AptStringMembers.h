@@ -59,6 +59,7 @@ StringMembers* StringMembersIndex::in_word_set(const char* str, unsigned int len
     static signed char lookup[] = {
         -1, -1, -1, -1, -1, 0, -26, 3, -1, 4, 5, 6, -12, -2, -1, 7, 8, -1, -3, -2, 9, -32, 12,
     };
+
     if (len <= 12 && len >= 5)
     {
         int key = hash(str, len);
@@ -86,6 +87,7 @@ StringMembers* StringMembersIndex::in_word_set(const char* str, unsigned int len
             }
         }
     }
+
     return NULL;
 }
 

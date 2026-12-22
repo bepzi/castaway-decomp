@@ -20,10 +20,12 @@ static unsigned int _randReloadMersenneTwister()
     unsigned int s0;
     unsigned int s1;
     int j;
+
     if (s_RandLeft < -1)
     {
         AptSeedRand(4357U);
     }
+
     s_RandLeft = MT_N - 1, s_RandNext = s_RandState + 1;
     for (s0 = s_RandState[0], s1 = s_RandState[1], j = MT_N - MT_M + 1; --j; s0 = s1, s1 = *p2++)
     {
@@ -34,6 +36,7 @@ static unsigned int _randReloadMersenneTwister()
         *p0++ = *pM++ ^ (mixBits(s0, s1) >> 1) ^ (loBit(s1) ? MT_K : 0U);
     }
     s1 = s_RandState[0], *p0 = *pM ^ (mixBits(s0, s1) >> 1) ^ (loBit(s1) ? MT_K : 0U);
+
     s1 ^= (s1 >> 11);
     s1 ^= (s1 << 7) & 0x9D2C5680U;
     s1 ^= (s1 << 15) & 0xEFC60000U;
@@ -46,6 +49,7 @@ unsigned int AptRand()
     {
         return _randReloadMersenneTwister();
     }
+
     unsigned int y = *s_RandNext++;
     y ^= (y >> 11);
     y ^= (y << 7) & 0x9D2C5680U;

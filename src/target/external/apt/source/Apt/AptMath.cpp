@@ -12,22 +12,27 @@ void AptMath::ClipStackMakeUnit()
     Vec4_t vUnitOne = { 1.0f, 1.0f, 1.0f, 1.0f };
     Vec4_t vUnitZero = { 0.0f, 0.0f, 0.0f, 0.0f };
     ClipTransform_t* pTransform = ClipStackGetTop();
+
     pTransform->Pos44.m[0] = 1.0f;
     pTransform->Pos44.m[1] = 0.0f;
     pTransform->Pos44.m[2] = 0.0f;
     pTransform->Pos44.m[3] = 0.0f;
+
     pTransform->Pos44.m[4] = 0.0f;
     pTransform->Pos44.m[5] = 1.0f;
     pTransform->Pos44.m[6] = 0.0f;
     pTransform->Pos44.m[7] = 0.0f;
+
     pTransform->Pos44.m[8] = 0.0f;
     pTransform->Pos44.m[9] = 0.0f;
     pTransform->Pos44.m[10] = 1.0f;
     pTransform->Pos44.m[11] = 0.0f;
+
     pTransform->Pos44.m[12] = 0.0f;
     pTransform->Pos44.m[13] = 0.0f;
     pTransform->Pos44.m[14] = 0.0f;
     pTransform->Pos44.m[15] = 1.0f;
+
     pTransform->vColorMul4 = vUnitOne;
     pTransform->vColorAdd4 = vUnitZero;
 }
@@ -48,6 +53,7 @@ void AptMath::ClipStackInit(unsigned int nMaxTransforms)
         temp &= ~15;
     }
     m_pStackBase = (ClipTransform_t*)temp;
+
     m_nStackCapacity = nMaxTransforms;
     m_nStackCount = 0;
     ClipStackMakeUnit();

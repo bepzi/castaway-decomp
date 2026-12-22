@@ -20,15 +20,18 @@ public:
         int nCount = mnElements;
         for (int i = 0; i < mnMaxElements; i++)
         {
-            if (maElements[i])
+            if (!maElements[i])
             {
-                maElements[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(25));
-                if (--nCount == 0)
-                {
-                    break;
-                }
+                continue;
+            }
+
+            maElements[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(25));
+            if (--nCount == 0)
+            {
+                break;
             }
         }
+
         gpNonGCPoolManager->Deallocate(maElements, mnMaxElements * sizeof(T));
     }
     void clear()
@@ -57,6 +60,7 @@ public:
         {
             return 0;
         }
+
         int i;
         for (i = 0; i < mnMaxElements && maElements[i] != pValue; i++) {}
         if (i < mnMaxElements)

@@ -23,6 +23,7 @@ void StringPool::Initialize(int iSize)
             saConstant[i].Validate();
         }
     }
+
     saConstant[SC___proto__] = EAStringC("__proto__");
     saConstant[SC__alpha] = EAStringC("_alpha");
     saConstant[SC__currentframe] = EAStringC("_currentframe");
@@ -201,6 +202,7 @@ void StringPool::Initialize(int iSize)
     saConstant[SC_XML] = EAStringC("XML");
     saConstant[SC_yMax] = EAStringC("yMax");
     saConstant[SC_yMin] = EAStringC("yMin");
+
     spPool = (AptString**)gpNonGCPoolManager->Allocate(iSize * sizeof(*spPool));
     memset(spPool, 0, iSize * sizeof(*spPool));
     spPoolSize = iSize;
@@ -225,13 +227,16 @@ void StringPool::Teardown()
                 pString = pNextString;
             }
         }
+
         if (bRemoved)
         {
             gpValuesToRelease->ReleaseValues();
         }
     }
+
     gpNonGCPoolManager->Deallocate(spPool, spPoolSize * 4);
     spPoolSize = 0;
+
     for (i = 0; i < SC_LAST; i++)
     {
         saConstant[i].Clear();
@@ -246,20 +251,18 @@ AptString* StringPool::GetFromPool(const char* const pText)
     while (pString)
     {
         EAStringC* pNativeString = pString->GetInternalString();
-        if (uHash == pNativeString->GetHashValue())
+        if (uHash == pNativeString->GetHashValue() && pNativeString->Equal(pText))
         {
-            if (pNativeString->Equal(pText))
+            const unsigned int iCurrentGCRoot = pString->getGCRoot();
+            if (iCurrentGCRoot != AptValue::MAX_GCROOT)
             {
-                const unsigned int iCurrentGCRoot = pString->getGCRoot();
-                if (iCurrentGCRoot != 0x3F)
-                {
-                    pString->incGCRoot();
-                }
-                return pString;
+                pString->incGCRoot();
             }
+            return pString;
         }
         pString = pString->GetNext();
     }
+
     pString = AptString::Create();
     pString->str = EAStringC(pText);
     pString->str.CalculateHashValue();
@@ -273,27 +276,32 @@ AptString* StringPool::GetFromPool(const char* const pText)
 void StringPool::RemoveFromPool(AptString* const pString)
 {
     const unsigned int iCurrentGCRoot = pString->getGCRoot();
-    if (iCurrentGCRoot != 0x3F)
+    if (iCurrentGCRoot == AptValue::MAX_GCROOT)
     {
-        pString->decGCRoot();
-        if (iCurrentGCRoot == 1)
-        {
-            const unsigned short uHash = pString->str.GetHashValue() % spPoolSize;
-            AptString* pLocalString = spPool[uHash];
-            if (pLocalString == pString)
-            {
-                spPool[uHash] = pString->GetNext();
-                pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(583));
-                return;
-            }
-            while (pLocalString->GetNext() != pString)
-            {
-                pLocalString = pLocalString->GetNext();
-            }
-            pLocalString->SetNext(pString->GetNext());
-            pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(594));
-        }
+        return;
     }
+
+    pString->decGCRoot();
+    if (iCurrentGCRoot != 1)
+    {
+        return;
+    }
+
+    const unsigned short uHash = pString->str.GetHashValue() % spPoolSize;
+    AptString* pLocalString = spPool[uHash];
+    if (pLocalString == pString)
+    {
+        spPool[uHash] = pString->GetNext();
+        pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(583));
+        return;
+    }
+
+    while (pLocalString->GetNext() != pString)
+    {
+        pLocalString = pLocalString->GetNext();
+    }
+    pLocalString->SetNext(pString->GetNext());
+    pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(594));
 }
 
 void StringPool::ClearTemporaryPool()

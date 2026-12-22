@@ -48,14 +48,16 @@ public:
     }
     void Pop(const int nItems)
     {
-        if (m_nElements >= nItems)
+        if (m_nElements < nItems)
         {
-            for (int iLoop = 1; iLoop <= nItems; iLoop++)
-            {
-                m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(180));
-            }
-            m_nElements -= nItems;
+            return;
         }
+
+        for (int iLoop = 1; iLoop <= nItems; iLoop++)
+        {
+            m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(180));
+        }
+        m_nElements -= nItems;
     }
     void PopNoDec()
     {
@@ -66,16 +68,18 @@ public:
     }
     void PopAndPush(const int nItems, T* element)
     {
-        if (m_nElements >= nItems)
+        if (m_nElements < nItems)
         {
-            element->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(211));
-            for (int iLoop = 1; iLoop <= nItems; iLoop++)
-            {
-                m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(220));
-            }
-            m_aElements[m_nElements - nItems] = element;
-            m_nElements -= nItems - 1;
+            return;
         }
+
+        element->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(211));
+        for (int iLoop = 1; iLoop <= nItems; iLoop++)
+        {
+            m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(220));
+        }
+        m_aElements[m_nElements - nItems] = element;
+        m_nElements -= nItems - 1;
     }
     void SafePop(const int nItems)
     {

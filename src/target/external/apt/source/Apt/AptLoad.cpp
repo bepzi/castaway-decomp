@@ -23,46 +23,51 @@ bool AptFileNameCompare(const char* str1, const char* str2)
     {
         return false;
     }
+
     int nlen1 = strlen(str1);
     if (nlen1 != (int)strlen(str2))
     {
         return false;
     }
-    for (int i = 0; i < nlen1; i++)
+
+    for (int i = 0; i < nlen1; str1++, str2++, i++)
     {
         char cChar2 = *str2;
         char cChar1 = *str1;
-        if (cChar1 != cChar2)
+        if (cChar1 == cChar2)
         {
-            int nChar1 = cChar1;
-            if (nChar1 >= 'a' && nChar1 <= 'z')
-            {
-                nChar1 = (char)(nChar1 - ('a' - 'A'));
-            }
-            else if (nChar1 == '\\')
-            {
-                nChar1 = '/';
-            }
-            if ((char)nChar1 != cChar2)
-            {
-                int nChar2 = cChar2;
-                if (nChar2 >= 'a' && nChar2 <= 'z')
-                {
-                    nChar2 = (char)(nChar2 - ('a' - 'A'));
-                }
-                else if (nChar2 == '\\')
-                {
-                    nChar2 = '/';
-                }
-                if ((char)nChar1 != (char)nChar2)
-                {
-                    return false;
-                }
-            }
+            continue;
         }
-        str1++;
-        str2++;
+
+        int nChar1 = cChar1;
+        if (nChar1 >= 'a' && nChar1 <= 'z')
+        {
+            nChar1 = (char)(nChar1 - ('a' - 'A'));
+        }
+        else if (nChar1 == '\\')
+        {
+            nChar1 = '/';
+        }
+        if ((char)nChar1 == cChar2)
+        {
+            continue;
+        }
+
+        int nChar2 = cChar2;
+        if (nChar2 >= 'a' && nChar2 <= 'z')
+        {
+            nChar2 = (char)(nChar2 - ('a' - 'A'));
+        }
+        else if (nChar2 == '\\')
+        {
+            nChar2 = '/';
+        }
+        if ((char)nChar1 != (char)nChar2)
+        {
+            return false;
+        }
     }
+
     return true;
 }
 
@@ -97,6 +102,7 @@ void AptLoader::Invalidate(AptFile* pFile)
         mFiles.PopFront();
         return;
     }
+
     for (Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
     {
         Iterator next(i);
@@ -188,6 +194,7 @@ void AptLoader::Update()
             {
                 goto next;
             }
+
             i = mFiles.Begin();
             goto restart;
         next:;
@@ -197,23 +204,27 @@ void AptLoader::Update()
 
 void AptLoader::CompleteLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstTable, void* pUserData)
 {
-    if (pData)
+    if (!pData)
     {
-        unsigned char* pBase = (unsigned char*)pData;
-        AptConstFile* pConstFile = (AptConstFile*)pConstTable;
-        if (pConstFile->pMainCharacter)
-        {
-            pConstFile->pMainCharacter = (AptCharacter*)((char*)pBase + (int)pConstFile->pMainCharacter);
-        }
-        pConstFile->pMainCharacter->animation.Resolve(pData, pConstFile, pUserData);
-        f->setDataPointers(pData, pConstFile->pMainCharacter, pUserData);
-        f->setState(AptFile::WaitingForImports);
-        if (pConstFile->pMainCharacter)
-        {
-            pConstFile->pMainCharacter = (AptCharacter*)((unsigned char*)pConstFile->pMainCharacter - pBase);
-        }
-        gAptFuncs.pfnFreeConstantTable(pConstTable);
+        return;
     }
+
+    unsigned char* pBase = (unsigned char*)pData;
+    AptConstFile* pConstFile = (AptConstFile*)pConstTable;
+    if (pConstFile->pMainCharacter)
+    {
+        pConstFile->pMainCharacter = (AptCharacter*)((char*)pBase + (int)pConstFile->pMainCharacter);
+    }
+
+    pConstFile->pMainCharacter->animation.Resolve(pData, pConstFile, pUserData);
+    f->setDataPointers(pData, pConstFile->pMainCharacter, pUserData);
+    f->setState(AptFile::WaitingForImports);
+
+    if (pConstFile->pMainCharacter)
+    {
+        pConstFile->pMainCharacter = (AptCharacter*)((unsigned char*)pConstFile->pMainCharacter - pBase);
+    }
+    gAptFuncs.pfnFreeConstantTable(pConstTable);
 }
 
 void AptLoader::CancelPreloadedAnimation(const EAStringC& name)
@@ -223,6 +234,7 @@ void AptLoader::CancelPreloadedAnimation(const EAStringC& name)
     {
         return;
     }
+
     AptFile::State state = f->GetState();
     if (state == AptFile::Queued) {}
     else if (state == AptFile::WaitingForData)
@@ -246,6 +258,7 @@ void AptLoader::CancelPreloadedAnimation(const EAStringC& name)
             }
         }
     }
+
     f.Dispose();
 }
 
@@ -275,6 +288,7 @@ void AptLinker::Update()
     {
         return;
     }
+
     int nOrigLength = mLoadedFilesWaitingForLink.Size();
     EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy>::DbgIterator i =
         mLoadedFilesWaitingForLink.Begin();
@@ -296,6 +310,7 @@ void AptLinker::Update()
                     int SwfID = pAnim->getSwfVersion();
                     AptSetSwfVersion(SwfID);
                 }
+
                 pTarget->ClearCIH(true);
                 pTarget->setVtblIndex(AptVFT_CharacterAnimationInst);
                 pTarget->pData = (AptCharacterInst*)pAnim;
@@ -304,10 +319,12 @@ void AptLinker::Update()
                 pTarget->getSpriteInstBase()->bJustLoaded = 1;
                 pTarget->tick();
                 thingy->SetAttachedToMovie(true);
+
                 if (gAptFuncs.pfnLoadAnimationCompleted)
                 {
                     gAptFuncs.pfnLoadAnimationCompleted(f->GetName().ConstRawPtr(), pTarget->mMyName.ConstRawPtr());
                 }
+
                 if (gbSavedInputsEnabled)
                 {
                     const EAStringC& sName = f->GetName();
@@ -318,6 +335,7 @@ void AptLinker::Update()
                     strcpy(&inputRecord.szBuf[1], sName.ConstRawPtr());
                     gAptFuncs.pfnDebugAddSavedInput(&inputRecord, nLength + 6);
                 }
+
                 if (nOrigLength != mLoadedFilesWaitingForLink.Size())
                 {
                     i = mLoadedFilesWaitingForLink.Begin();
@@ -327,15 +345,18 @@ void AptLinker::Update()
                 }
             }
         }
+
         if (!flag)
         {
             ++i;
         }
     }
+
     if (gSIPlayback.pSavedInputs)
     {
         gpSavedInputCheckpoints->AllLinked();
     }
+
     if (nOrigLength > 0)
     {
         EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy> tmp;
@@ -366,6 +387,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
     {
         return;
     }
+
     AptSharedPtr<AptFile> f(NULL);
     if (sFilename == EAStringC("")) {}
     else
@@ -380,6 +402,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
             Notify(f);
         }
     }
+
     AptCIH* pCIH = pTarget->c_cih(false);
     pCIH->ClearCIH(true);
     if (pCIH->getZombieState() == 1)
@@ -392,15 +415,18 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
             mThingys.Erase(j);
             pFileTemp->setState(AptFile::Zombie);
         }
+
         AptCIH* pNew = new AptCIH(AptVFT_CharacterLevelInst, NULL, pCIH->pParent);
         pNew->nDepth = pCIH->nDepth;
         pNew->mMyName = pCIH->mMyName;
+
         if (pCIH->pParent)
         {
             pNew->pPrev = pCIH->pPrev;
             pNew->pNext = pCIH->pNext;
             pCIH->pParent->GetNativeHashVirtual()->Set(&pCIH->mMyName, pNew);
             pCIH->pParent->getSpriteInstBase()->displayList.removeObject(pCIH);
+
             if (pNew->pPrev)
             {
                 pNew->pPrev->pNext = pNew;
@@ -409,6 +435,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
             {
                 pNew->pNext->pPrev = pNew;
             }
+
             pCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(729));
             pNew->pParent->getSpriteInstBase()->displayList.placeObject(pNew, pNew->nDepth, NULL, &pNew->mMyName,
                                                                         pNew->pParent, 1, -1, &pNew->cxform,
@@ -422,6 +449,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
             pNew->pPrev = pCIH->pPrev;
             pNew->pNext = pCIH->pNext;
             AptDisplayListState::remove(pCIH);
+
             if (pNew->pPrev)
             {
                 pNew->pPrev->pNext = pNew;
@@ -431,13 +459,16 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
                 pNew->pNext->pPrev = pNew;
             }
         }
+
         pNew->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(759));
         pCIH->setGCRoot(1);
         pCIH = pNew;
     }
+
     pCIH->setVtblIndex(AptVFT_CharacterLevelInst);
     pCIH->pData = NULL;
     pCIH->setIsDefined(true);
+
     Iterator thingy = findThingy(pCIH);
     if (thingy == mThingys.End())
     {

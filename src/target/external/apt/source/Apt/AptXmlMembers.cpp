@@ -82,6 +82,7 @@ XmlMembers* XmlMemberIndex::in_word_set(const char* str, unsigned int len)
         { "", 0 },
         { "previousSibling", 14 },
     };
+
     if (len <= 15 && len >= 4)
     {
         int key = hash(str, len);
@@ -92,6 +93,7 @@ XmlMembers* XmlMemberIndex::in_word_set(const char* str, unsigned int len)
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 
@@ -109,6 +111,7 @@ unsigned int XmlMemberIndex::hash(const char* str, unsigned int len)
         77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77,
         77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77,
     };
+
     int hval = len;
     switch (hval)
     {
@@ -125,5 +128,6 @@ unsigned int XmlMemberIndex::hash(const char* str, unsigned int len)
             hval += asso_values[(unsigned char)str[1]];
             break;
     }
+
     return hval;
 }

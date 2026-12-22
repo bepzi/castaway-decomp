@@ -56,11 +56,13 @@ AptValue* AptString::sMethod_charAt(AptValue* pThis, int)
     {
         return gpUndefinedValue;
     }
+
     const char* pBuffer = pLocalString->UTF8_GetBuffer(nIndex);
     if (!pBuffer)
     {
         return gpUndefinedValue;
     }
+
     EAStringC localString;
     localString.UTF8_Append(pBuffer, 1);
     AptString* pReturnedString = AptString::Create();
@@ -77,11 +79,13 @@ AptValue* AptString::sMethod_charCodeAt(AptValue* pThis, int)
     {
         return gpUndefinedValue;
     }
+
     const char* pBuffer = pLocalString->UTF8_GetBuffer(nIndex);
     if (!pBuffer)
     {
         return gpUndefinedValue;
     }
+
     char strBuffer[8];
     int unicode = EAStringC::UTF8_GetCharacter(pBuffer);
     sprintf(strBuffer, "%d", unicode);
@@ -102,6 +106,7 @@ AptValue* AptString::sMethod_concat(AptValue* pThis, int nParams)
         pVal->toString(sAdd);
         sResult += sAdd;
     }
+
     AptString* pStr = AptString::Create();
     pStr->str = sResult;
     return pStr;
@@ -118,6 +123,7 @@ AptValue* AptString::sMethod_fromCharCode(AptValue*, int nParams)
         strOneCode.UTF8_Initialize(unicode);
         localString += strOneCode;
     }
+
     AptString* pReturnedString = AptString::Create();
     pReturnedString->cpy(&localString);
     return pReturnedString;
@@ -133,6 +139,7 @@ AptValue* AptString::sMethod_indexOf(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pLookFor = gAptActionInterpreter.stackAt(0);
     pLookFor->toString(sLookFor);
     if (nParams == 2)
@@ -144,6 +151,7 @@ AptValue* AptString::sMethod_indexOf(AptValue* pThis, int nParams)
             nStartOffsset = 0;
         }
     }
+
     return AptInteger::Create(sString.UTF8_Find(sLookFor, nStartOffsset));
 }
 
@@ -158,6 +166,7 @@ AptValue* AptString::sMethod_slice(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     if (nParams >= 1)
     {
         AptValue* pStart = gAptActionInterpreter.stackAt(0);
@@ -168,6 +177,7 @@ AptValue* AptString::sMethod_slice(AptValue* pThis, int nParams)
         AptValue* pEnd = gAptActionInterpreter.stackAt(1);
         nEnd = pEnd->toInteger();
     }
+
     pThis->toString(sString);
     int nStrLen = sString.UTF8_Size();
     if (nStart < 0)
@@ -178,6 +188,7 @@ AptValue* AptString::sMethod_slice(AptValue* pThis, int nParams)
     {
         nEnd += nStrLen;
     }
+
     if (nStart < 0)
     {
         nStart = 0;
@@ -194,6 +205,7 @@ AptValue* AptString::sMethod_slice(AptValue* pThis, int nParams)
     {
         nEnd = nStrLen;
     }
+
     EAStringC newString;
     newString = sString.UTF8_Mid(nStart, nEnd - nStart);
     AptString* pSubStr = AptString::Create();
@@ -218,6 +230,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
         {
             nLimit = gAptActionInterpreter.stackAt(1)->toInteger();
         }
+
         EAStringC localString(*pThis->c_string()->GetInternalString());
         int nSepSize = sSeps.Size();
         if (nSepSize == 0)
@@ -232,6 +245,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
                 {
                     break;
                 }
+
                 EAStringC subString;
                 subString.UTF8_Initialize(iChar);
                 AptString* pTemp = AptString::Create();
@@ -260,6 +274,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
                     pArray->set(i, pTemp);
                     break;
                 }
+
                 AptString* pTemp = AptString::Create();
                 EAStringC subString;
                 subString.Append(pBuffer + lastIndex, index - lastIndex);
@@ -270,6 +285,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
             }
         }
     }
+
     return pArray;
 }
 
@@ -282,6 +298,7 @@ AptValue* AptString::sMethod_substr(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     if (nParams >= 1)
     {
         AptValue* pStart = gAptActionInterpreter.stackAt(0);
@@ -292,12 +309,14 @@ AptValue* AptString::sMethod_substr(AptValue* pThis, int nParams)
         AptValue* pLength = gAptActionInterpreter.stackAt(1);
         nLength = pLength->toInteger();
     }
+
     pThis->toString(sString);
     int nStrLen = sString.UTF8_Size();
     if (nStart < 0)
     {
         nStart += nStrLen;
     }
+
     AptString* pSubStr = AptString::Create();
     pSubStr->str = sString.UTF8_Mid(nStart, nLength);
     return pSubStr;
@@ -312,6 +331,7 @@ AptValue* AptString::sMethod_substring(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     if (nParams >= 1)
     {
         AptValue* pStart = gAptActionInterpreter.stackAt(0);
@@ -322,12 +342,14 @@ AptValue* AptString::sMethod_substring(AptValue* pThis, int nParams)
         AptValue* pEnd = gAptActionInterpreter.stackAt(1);
         nEnd = pEnd->toInteger();
     }
+
     if (nStart > nEnd)
     {
         int nTemp = nEnd;
         nEnd = nStart;
         nStart = nTemp;
     }
+
     if (nStart < 0)
     {
         nStart = 0;
@@ -336,12 +358,14 @@ AptValue* AptString::sMethod_substring(AptValue* pThis, int nParams)
     {
         nEnd = 0;
     }
+
     if (nStart > nEnd)
     {
         int nTemp = nEnd;
         nEnd = nStart;
         nStart = nTemp;
     }
+
     pThis->toString(sString);
     AptString* pSubStr = AptString::Create();
     pSubStr->str = sString.UTF8_Mid(nStart, nEnd - nStart);
@@ -407,6 +431,7 @@ AptValue* AptString::objectMemberLookup(AptValue* const pContext, const AptNativ
                 APT_NATIVE_METHOD(psMethod_toUpperCase, sMethod_toUpperCase, SOURCE_LINE(592));
         }
     }
+
     return NULL;
 }
 

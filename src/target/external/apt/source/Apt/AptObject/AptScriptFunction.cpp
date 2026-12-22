@@ -65,6 +65,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
     mpParentAnim = NULL;
     mpCreatorScope = NULL;
     mnFrameStackReserve = 0;
+
     if (pCreatorFunction)
     {
         pCreatorFunction->CreatingNestedFunction();
@@ -74,6 +75,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
             mpCreatorScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(250));
         }
     }
+
     if (pCurCIH->isCIH(false))
     {
         mpParentAnim = mpCIH->getRootAnimation();
@@ -82,9 +84,11 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
     {
         mpParentAnim = _AptGetAnimationAtLevel(0);
     }
+
     mpCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(259));
     mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(260));
     mpParentAnim->incZombieCount();
+
     if (bNeedsPrototype)
     {
         AptPrototype* pPrototype = new AptPrototype;
@@ -102,6 +106,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
     mpParentAnim = NULL;
     mnFrameStackReserve = 0;
     mpCreatorScope = pOrigFunc->mpCreatorScope;
+
     if (pCurCIH->isCIH(false))
     {
         mpParentAnim = mpCIH->getRootAnimation();
@@ -110,6 +115,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
     {
         mpParentAnim = _AptGetAnimationAtLevel(0);
     }
+
     if (mpCreatorScope)
     {
         mpCreatorScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(317));
@@ -117,6 +123,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
     mpCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(318));
     mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(319));
     mpParentAnim->incZombieCount();
+
     AptValue* pTemp = pOrigFunc->mNativeHash.GetPrototype();
     mNativeHash.SetPrototype(pTemp);
     pTemp = pOrigFunc->mNativeHash.Get__Proto__();
@@ -218,17 +225,21 @@ void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, Ap
     AptValue* pTemp;
     AptScriptFunctionBase::SetupBeforeExecution(pState, pContext);
     int nStartReg = 1;
+
     pState->mpRegBlockPreviousFrameBase = spRegBlockCurrentFrameBase;
     spRegBlockCurrentFrameBase += snRegBlockCurrentFrameCount;
     snRegBlockCurrentFrameCount = 0;
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadThis))
     {
         SetRegisterValue(nStartReg++, mpCIH->findChild(StringPool::GetString(SC_this), NULL));
     }
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadArguments))
     {
         SetRegisterValue(nStartReg++, gpUndefinedValue);
     }
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadSuper))
     {
         pTemp = pContext->findChild(StringPool::GetString(SC_super), NULL);
@@ -238,11 +249,13 @@ void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, Ap
         }
         SetRegisterValue(nStartReg++, pTemp);
     }
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadRoot))
     {
         EAStringC pTmpStr("_root");
         SetRegisterValue(nStartReg++, mpCIH->findChild(&pTmpStr, NULL));
     }
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadParent))
     {
         EAStringC pTmpStr("_parent");
@@ -253,6 +266,7 @@ void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, Ap
         }
         SetRegisterValue(nStartReg++, pTemp);
     }
+
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadGlobal))
     {
         SetRegisterValue(nStartReg, (AptValue*)gpGlobalGlobalObject);

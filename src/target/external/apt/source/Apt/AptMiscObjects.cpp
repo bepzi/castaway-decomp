@@ -25,6 +25,7 @@
 
 static const int BUTTONACTIONCODE_TO_KEYCODE[20] = { -1, 37, 39, 36, 35, 45, 46, -1, 8, -1,
                                                      -1, -1, -1, 13, 38, 40, 33, 34, 9, 27 };
+
 AptNativeFunction* AptMathObj::psMethod_sin;
 AptNativeFunction* AptMathObj::psMethod_cos;
 AptNativeFunction* AptMathObj::psMethod_atan2;
@@ -43,6 +44,7 @@ AptNativeFunction* AptMathObj::psMethod_pow;
 AptNativeFunction* AptMathObj::psMethod_random;
 AptNativeFunction* AptMathObj::psMethod_sqrt;
 AptNativeFunction* AptMathObj::psMethod_tan;
+
 AptNativeFunction* AptKey::psMethod_isDown;
 AptNativeFunction* AptKey::psMethod_isToggled;
 AptNativeFunction* AptKey::psMethod_getCode;
@@ -51,12 +53,14 @@ AptNativeFunction* AptKey::psMethod_getController;
 AptNativeFunction* AptKey::psMethod_addListener;
 AptNativeFunction* AptKey::psMethod_removeListener;
 AptNativeFunction* AptKey::psMethod_getAnalogStickInfo;
+
 AptNativeFunction* AptLoadVars::psMethod_load;
 AptNativeFunction* AptLoadVars::psMethod_send;
 AptNativeFunction* AptLoadVars::psMethod_sendAndLoad;
 AptNativeFunction* AptLoadVars::psMethod_getBytesTotal;
 AptNativeFunction* AptLoadVars::psMethod_getBytesLoaded;
 AptNativeFunction* AptLoadVars::psMethod_toString;
+
 AptNativeFunction* AptError::psMethod_toString;
 
 void AptMathObj::CleanNativeFunctions()
@@ -126,6 +130,7 @@ AptValue* AptMathObj::objectMemberLookup(AptValue* const pContext, const AptNati
                 APT_NATIVE_METHOD(psMethod_tan, sMethod_tan, SOURCE_LINE(235));
         }
     }
+
     return NULL;
 }
 
@@ -329,6 +334,7 @@ AptValue* AptKey::objectMemberLookup(AptValue* const pContext, const AptNativeSt
     {
         bIsKey = true;
     }
+
     KeyMembers* pProp = bIsKey ? KeyMembersIndex::in_word_set(pName->c_str(), pName->Size()) : NULL;
     if (pProp)
     {
@@ -388,6 +394,7 @@ AptValue* AptKey::objectMemberLookup(AptValue* const pContext, const AptNativeSt
                 APT_NATIVE_METHOD(psMethod_getAscii, sMethod_getAscii, SOURCE_LINE(562));
         }
     }
+
     return NULL;
 }
 
@@ -398,7 +405,7 @@ AptValue* AptKey::sMethod_isDown(AptValue*, int)
     if ((gAptActionInterpreter.input & 3) == 1)
     {
         nInt = gAptActionInterpreter.input >> 17;
-        if (nInt >= 0x20 && nInt <= 0x7E)
+        if (nInt >= AptInputType_ASCII32 && nInt <= AptInputType_ASCII126)
         {
             nInt = toupper(nInt);
         }
@@ -406,9 +413,11 @@ AptValue* AptKey::sMethod_isDown(AptValue*, int)
         {
             nInt = BUTTONACTIONCODE_TO_KEYCODE[nInt];
         }
+
         int lookingForValue = pValue->toInteger();
         return AptBoolean::Create(nInt == lookingForValue);
     }
+
     return AptBoolean::Create(false);
 }
 
@@ -417,7 +426,7 @@ AptValue* AptKey::sMethod_isToggled(AptValue*, int) { return AptBoolean::Create(
 AptValue* AptKey::sMethod_getCode(AptValue*, int)
 {
     int nInt = gAptActionInterpreter.input >> 17;
-    if (nInt >= 0x20 && nInt <= 0x7E)
+    if (nInt >= AptInputType_ASCII32 && nInt <= AptInputType_ASCII126)
     {
         nInt = toupper(nInt);
     }
@@ -436,6 +445,7 @@ AptValue* AptKey::sMethod_getAscii(AptValue*, int)
     {
         return AptInteger::Create(nInt);
     }
+
     if (nInt < 0x14)
     {
         nInt = BUTTONACTIONCODE_TO_KEYCODE[nInt];
@@ -452,21 +462,21 @@ AptValue* AptKey::sMethod_addListener(AptValue*, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pParam = gAptActionInterpreter.stackAt(0);
     if (pParam->getIsDefined())
     {
-        if (pParam->isCIH(false))
+        if (pParam->isCIH(false) && ((AptCIH*)pParam)->getZombieState())
         {
-            if (((AptCIH*)pParam)->getZombieState())
-            {
-                return gpUndefinedValue;
-            }
+            return gpUndefinedValue;
         }
+
         if (!gpPool->listenerSet.has(pParam))
         {
             gpPool->listenerSet.add(pParam);
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -476,14 +486,12 @@ AptValue* AptKey::sMethod_removeListener(AptValue*, int nParams)
     {
         return AptBoolean::Create(false);
     }
+
     AptValue* pParam = gAptActionInterpreter.stackAt(0);
-    if (pParam->getIsDefined())
+    if (pParam->getIsDefined() && gpPool->listenerSet.has(pParam))
     {
-        if (gpPool->listenerSet.has(pParam))
-        {
-            gpPool->listenerSet.remove(pParam);
-            return AptBoolean::Create(true);
-        }
+        gpPool->listenerSet.remove(pParam);
+        return AptBoolean::Create(true);
     }
     return AptBoolean::Create(false);
 }
@@ -497,9 +505,11 @@ AptValue* AptKey::sMethod_getAnalogStickInfo(AptValue*, int)
         eType = (AptInputType)(gAptActionInterpreter.input >> 17);
         nInt = (gAptActionInterpreter.input >> 2) & 0xFF;
     }
+
     AptObject* pObject = new AptObject(AptVFT_Object, 8);
     AptInteger* pController = AptInteger::Create(nInt - 2);
     pObject->Set(StringPool::GetString(SC_controller), pController);
+
     EAStringC pTmpStr("fXAxisValue");
     if (eType == AptInputType_LeftAnalogStick)
     {
@@ -518,6 +528,7 @@ AptValue* AptKey::sMethod_getAnalogStickInfo(AptValue*, int)
         pTmpStr = EAStringC("fYAxisValue");
         pObject->Set(&pTmpStr, pfYAxis);
     }
+
     return pObject;
 }
 
@@ -550,6 +561,7 @@ AptValue* AptLoadVars::objectMemberLookup(AptValue* const pContext, const AptNat
             }
         }
     }
+
     return NULL;
 }
 
@@ -573,14 +585,17 @@ AptValue* AptLoadVars::sMethod_load(AptValue* pThis, int nParams)
     {
         return AptBoolean::Create(false);
     }
+
     pUrl = gAptActionInterpreter.stackAt(0);
     EAStringC sBuf;
     pUrl->toString(sBuf);
+
     AptNativeHash* pObjHash = pThis->GetNativeHashVirtual();
     if (!pObjHash)
     {
         return AptBoolean::Create(false);
     }
+
     for (AptHashItem* pInitItem = pObjHash->GetFirstItem(); pInitItem; pInitItem = pObjHash->GetNextItem(pInitItem))
     {
         if (!pInitItem->Key.Equal(*StringPool::GetString(SC___proto__)) &&
@@ -589,6 +604,7 @@ AptValue* AptLoadVars::sMethod_load(AptValue* pThis, int nParams)
             pObjHash->Unset(&pInitItem->Key);
         }
     }
+
     gAptActionInterpreter.loadVariables(pThis, NULL, &sBuf);
     pThis->c_loadvars()->iIsLoaded = 1;
     return AptBoolean::Create(true);
@@ -600,21 +616,25 @@ AptValue* AptLoadVars::sMethod_send(AptValue* pThis, int nParams)
     {
         return AptBoolean::Create(false);
     }
+
     AptValue* pUrl = gAptActionInterpreter.stackAt(0);
     EAStringC sUrl;
     pUrl->toString(sUrl);
+
     EAStringC sTarget;
     if (nParams > 1)
     {
         AptValue* pTarget = gAptActionInterpreter.stackAt(1);
         pTarget->toString(sTarget);
     }
+
     EAStringC sMethod;
     if (nParams > 2)
     {
         AptValue* pMethod = gAptActionInterpreter.stackAt(2);
         pMethod->toString(sMethod);
     }
+
     EAStringC sProp = pThis->urlEncode();
     gAptFuncs.pfnSendVariables(sUrl.ConstRawPtr(), sTarget.ConstRawPtr(), sMethod.ConstRawPtr(), sProp.ConstRawPtr(),
                                0);
@@ -629,15 +649,18 @@ AptValue* AptLoadVars::sMethod_sendAndLoad(AptValue* pThis, int nParams)
     {
         return AptBoolean::Create(false);
     }
+
     pUrl = gAptActionInterpreter.stackAt(0);
     EAStringC sUrl;
     pUrl->toString(sUrl);
+
     AptValue* pTarget = NULL;
     EAStringC sTarget;
     if (nParams > 1)
     {
         pTarget = gAptActionInterpreter.stackAt(1);
     }
+
     AptValue* pMethod = NULL;
     EAStringC sMethod;
     if (nParams > 2)
@@ -645,14 +668,17 @@ AptValue* AptLoadVars::sMethod_sendAndLoad(AptValue* pThis, int nParams)
         pMethod = gAptActionInterpreter.stackAt(2);
         pMethod->toString(sMethod);
     }
+
     EAStringC sProp = pThis->urlEncode();
     gAptFuncs.pfnSendVariables(sUrl.ConstRawPtr(), sTarget.ConstRawPtr(), sMethod.ConstRawPtr(), sProp.ConstRawPtr(),
                                1);
+
     AptNativeHash* pObjHash = pThis->GetNativeHashVirtual();
     if (!pObjHash)
     {
         return AptBoolean::Create(false);
     }
+
     for (AptHashItem* pInitItem = pObjHash->GetFirstItem(); pInitItem; pInitItem = pObjHash->GetNextItem(pInitItem))
     {
         if (!pInitItem->Key.Equal(*StringPool::GetString(SC___proto__)) &&
@@ -661,6 +687,7 @@ AptValue* AptLoadVars::sMethod_sendAndLoad(AptValue* pThis, int nParams)
             pObjHash->Unset(&pInitItem->Key);
         }
     }
+
     gAptActionInterpreter.loadVariables(pTarget, NULL, NULL);
     pThis->c_loadvars()->iIsLoaded = 1;
     return AptBoolean::Create(true);
@@ -703,6 +730,7 @@ AptValue* AptError::objectMemberLookup(AptValue* const, const AptNativeString* c
     {
         APT_NATIVE_METHOD(psMethod_toString, sMethod_toString, SOURCE_LINE(1263));
     }
+
     return NULL;
 }
 
@@ -722,6 +750,7 @@ bool AptError::objectMemberSet(AptValue*, const EAStringC* const pName, AptValue
         msName.Duplicate(t);
         return true;
     }
+
     return false;
 }
 
@@ -762,5 +791,6 @@ AptValue* AptStage::objectMemberLookup(AptValue* const pContext, const EAStringC
                 break;
         }
     }
+
     return NULL;
 }

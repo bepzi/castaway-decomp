@@ -56,14 +56,17 @@ public:
         pOut->m[1] = pIn->b;
         pOut->m[2] = 0.0f;
         pOut->m[3] = 0.0f;
+
         pOut->m[4] = pIn->c;
         pOut->m[5] = pIn->d;
         pOut->m[6] = 0.0f;
         pOut->m[7] = 0.0f;
+
         pOut->m[8] = 0.0f;
         pOut->m[9] = 0.0f;
         pOut->m[10] = 1.0f;
         pOut->m[11] = 0.0f;
+
         pOut->m[12] = pIn->tx;
         pOut->m[13] = pIn->ty;
         pOut->m[14] = 0.0f;

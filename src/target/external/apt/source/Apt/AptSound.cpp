@@ -35,20 +35,24 @@ AptValue* AptSound::sMethod_attachSound(AptValue* pThis, int)
         AptSound* pSound = pThis->c_sound();
         AptCharacterAnimation* pAnim = &pSound->pParentAnim->animation;
         pName->toString(sBuf);
+
         for (int i = 0; i < pAnim->nExports; i++)
         {
-            if (sBuf.EqualNoCase(pAnim->aExports[i].szName))
+            if (!sBuf.EqualNoCase(pAnim->aExports[i].szName))
             {
-                AptCharacter* pChar = pAnim->apCharacters[pAnim->aExports[i].nID];
-                if (pChar->eType == AptCharacterType_Sound)
-                {
-                    pSound->zID = pChar->sound.zID;
-                    pSound->szName = pAnim->aExports[i].szName;
-                }
-                break;
+                continue;
             }
+
+            AptCharacter* pChar = pAnim->apCharacters[pAnim->aExports[i].nID];
+            if (pChar->eType == AptCharacterType_Sound)
+            {
+                pSound->zID = pChar->sound.zID;
+                pSound->szName = pAnim->aExports[i].szName;
+            }
+            break;
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -86,5 +90,6 @@ AptValue* AptSound::objectMemberLookup(AptValue* const pContext, const AptNative
                 APT_NATIVE_METHOD(psMethod_stop, sMethod_stop, SOURCE_LINE(151));
         }
     }
+
     return NULL;
 }

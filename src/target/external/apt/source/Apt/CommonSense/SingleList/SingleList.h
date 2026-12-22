@@ -95,20 +95,20 @@ namespace CommonSense
                 if (it.mRep == tmp)
                 {
                     PopFront();
+                    return;
                 }
-                else
+
+                while (tmp && tmp->mNext != it.mRep)
                 {
-                    while (tmp && tmp->mNext != it.mRep)
-                    {
-                        tmp = tmp->mNext;
-                    }
-                    Node* pVictim = tmp->mNext;
-                    if (pVictim)
-                    {
-                        tmp->mNext = pVictim->mNext;
-                    }
-                    delete pVictim;
+                    tmp = tmp->mNext;
                 }
+
+                Node* pVictim = tmp->mNext;
+                if (pVictim)
+                {
+                    tmp->mNext = pVictim->mNext;
+                }
+                delete pVictim;
             }
 
         private:

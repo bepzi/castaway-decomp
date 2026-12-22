@@ -33,14 +33,17 @@ AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC*
                     default:
                         return gpUndefinedValue;
                 }
+
                 return pTemp;
             }
+
             case TextFormatMember_bold:
             {
                 if ((nFontStyle & AptFontStyle_BoldSet) != AptFontStyle_BoldSet)
                 {
                     return gpUndefinedValue;
                 }
+
                 bool bIsBold = false;
                 if ((nFontStyle & AptFontStyle_Bold) == AptFontStyle_Bold)
                 {
@@ -48,34 +51,40 @@ AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC*
                 }
                 return AptBoolean::Create(bIsBold);
             }
+
             case TextFormatMember_color:
                 if (nColor == -1)
                 {
                     return gpUndefinedValue;
                 }
                 return AptInteger::Create(nColor & 0xFFFFFF);
+
             case TextFormatMember_font:
             {
                 if (pFontName.IsEmpty())
                 {
                     return gpUndefinedValue;
                 }
+
                 AptString* pString = AptString::Create();
                 pString->cpy((const char*)pFontName);
                 return pString;
             }
+
             case TextFormatMember_indent:
                 if (nIndent == -1)
                 {
                     return gpUndefinedValue;
                 }
                 return AptInteger::Create(nIndent);
+
             case TextFormatMember_italic:
             {
                 if ((nFontStyle & AptFontStyle_ItalicSet) != AptFontStyle_ItalicSet)
                 {
                     return gpUndefinedValue;
                 }
+
                 bool bIsItalic = false;
                 if ((nFontStyle & AptFontStyle_Italic) == AptFontStyle_Italic)
                 {
@@ -83,6 +92,7 @@ AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC*
                 }
                 return AptBoolean::Create(bIsItalic);
             }
+
             case TextFormatMember_leftMargin:
                 if (nLeftMargin == -1)
                 {
@@ -101,12 +111,14 @@ AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC*
                     return gpUndefinedValue;
                 }
                 return AptFloat::Create(fSize);
+
             case TextFormatMember_underline:
             {
                 if ((nFontStyle & AptFontStyle_UnderlineSet) != AptFontStyle_UnderlineSet)
                 {
                     return gpUndefinedValue;
                 }
+
                 bool bIsUnderline = false;
                 if ((nFontStyle & AptFontStyle_Underline) == AptFontStyle_Underline)
                 {
@@ -116,6 +128,7 @@ AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC*
             }
         }
     }
+
     return NULL;
 }
 
@@ -146,8 +159,10 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                 {
                     eAlignment = AptStringAlignment_None;
                 }
+
                 return true;
             }
+
             case TextFormatMember_color:
                 nColor = pValue->toInteger() & 0xFFFFFF;
                 return true;
@@ -156,6 +171,7 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                 return true;
             case TextFormatMember_blockIndent:
                 return true;
+
             case TextFormatMember_bold:
             {
                 EAStringC szBuf;
@@ -173,13 +189,16 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                         nFontStyle ^= AptFontStyle_Bold;
                     }
                 }
+
                 return true;
             }
+
             case TextFormatMember_bullet:
                 return true;
             case TextFormatMember_indent:
                 nIndent = pValue->toInteger();
                 return true;
+
             case TextFormatMember_italic:
             {
                 EAStringC szBuf;
@@ -202,8 +221,10 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                     nFontStyle |= AptFontStyle_Italic;
                     nFontStyle ^= AptFontStyle_Italic;
                 }
+
                 return true;
             }
+
             case TextFormatMember_leading:
                 return true;
             case TextFormatMember_leftMargin:
@@ -215,6 +236,7 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
             case TextFormatMember_tabStops:
             case TextFormatMember_target:
                 return true;
+
             case TextFormatMember_underline:
             {
                 EAStringC szBuf;
@@ -238,8 +260,10 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                     nFontStyle |= AptFontStyle_UnderlineSet;
                     nFontStyle ^= AptFontStyle_Underline;
                 }
+
                 return true;
             }
+
             case TextFormatMember_url:
                 return true;
             case TextFormatMember_size:
@@ -247,5 +271,6 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                 return true;
         }
     }
+
     return false;
 }

@@ -43,12 +43,14 @@ static ListenerEventType _aListenerEvents[_nListenerEvents] = {
 
 #include <ctype.h>
 #include "target/external/apt/source/Apt/string/EAString.inl"
+
 static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY)
 {
     if (strText.IsEmpty())
     {
         return false;
     }
+
     const char* pStr = strText.c_str();
     int len = strText.Size();
     const char* szPtr = pStr + (len - 1);
@@ -56,6 +58,7 @@ static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY
     {
         return false;
     }
+
     while (isdigit(*szPtr))
     {
         szPtr--;
@@ -64,6 +67,7 @@ static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY
     {
         *pY = atoi(szPtr + 1);
     }
+
     if (*szPtr-- != '_')
     {
         return false;
@@ -72,6 +76,7 @@ static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY
     {
         return false;
     }
+
     while (isdigit(*szPtr))
     {
         szPtr--;
@@ -80,6 +85,7 @@ static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY
     {
         *pX = atoi(szPtr + 1);
     }
+
     return true;
 }
 
@@ -124,6 +130,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
     {
         return NULL;
     }
+
     AptHashItem* pItem;
     int nFocusX = 0;
     int nFocusY = 0;
@@ -133,6 +140,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
     {
         _getCharacterGridPosition(pInstStart->mMyName, &nFocusX, &nFocusY);
     }
+
     for (pItem = pCIH->pData->GetNativeHash()->GetFirstItem(); pItem;
          pItem = pCIH->pData->GetNativeHash()->GetNextItem(pItem))
     {
@@ -141,6 +149,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         {
             continue;
         }
+
         AptCIH* pInst = pValue->c_cih(false);
         if (pInstStart == pInst)
         {
@@ -150,6 +159,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         {
             continue;
         }
+
         int nX;
         int nY;
         if (!_getCharacterGridPosition(pItem->Key, &nX, &nY))
@@ -160,11 +170,13 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         {
             continue;
         }
+
         if (!pInstStart)
         {
             pNewInst = pInst;
             break;
         }
+
         float fCurScore = _getButtonScore(eType, nFocusX, nFocusY, nX, nY);
         if (fCurScore >= 0.0f && fCurScore < fBestScore)
         {
@@ -172,6 +184,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
             fBestScore = fCurScore;
         }
     }
+
     if (pNewInst)
     {
         if (pNewInst->isSpriteInst(false))
@@ -180,6 +193,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         }
         return pNewInst;
     }
+
     return _getBestButton(eType, pCIH->pParent, pCIH);
 }
 
@@ -214,21 +228,25 @@ void AptAnimationPoolData::_doButtonActions(AptCIH* pInst, int nTransition)
             addActionBack(&pChar->button.aActionConditions[i].actions, pInst->pParent, gNullInput);
         }
     }
+
     int nEventFlag = _ActionConditionFlagToActionEventFlags(nTransition);
     if (pInst->GetNativeHashVirtual()->HasEventHandler(nEventFlag))
     {
         for (i = 0; i < _nInputFlags; i++)
         {
-            if (nEventFlag & _aInputFlags[i].nFlag)
+            if (!(nEventFlag & _aInputFlags[i].nFlag))
             {
-                AptValue* pValue = pInst->getNativeHash()->Lookup(StringPool::GetString(_aInputFlags[i].eName));
-                if (pValue)
-                {
-                    gpPool->addFunctionFront(pInst, pValue, 0, ((_aInputFlags[i].nInputState & 0x7F) << 10) | 5);
-                }
+                continue;
+            }
+
+            AptValue* pValue = pInst->getNativeHash()->Lookup(StringPool::GetString(_aInputFlags[i].eName));
+            if (pValue)
+            {
+                gpPool->addFunctionFront(pInst, pValue, 0, ((_aInputFlags[i].nInputState & 0x7F) << 10) | 5);
             }
         }
     }
+
     if (pChar->button.pButtonSound)
     {
         switch (nTransition)
@@ -259,6 +277,7 @@ void AptAnimationPoolData::_doButtonActions(AptCIH* pInst, int nTransition)
                 break;
         }
     }
+
     runActions();
 }
 
@@ -271,6 +290,7 @@ void AptAnimationPoolData::setValidFocusButton()
     {
         return;
     }
+
     if (pFocusButton)
     {
         pFocusButton->gotoState(AptCharacterButtonRecordState_Up);
@@ -281,6 +301,7 @@ void AptAnimationPoolData::setValidFocusButton()
         pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(360));
     }
     pFocusButton = NULL;
+
     int nCount = 0;
     for (i = 0; i < buttonSet.capacity(); i++)
     {
@@ -288,20 +309,21 @@ void AptAnimationPoolData::setValidFocusButton()
         {
             break;
         }
-        if (buttonSet.maElements[i])
+        if (!buttonSet.maElements[i])
         {
-            if (!buttonSet.maElements[i]->mMyName.IsEmpty())
-            {
-                if (_getCharacterGridPosition(buttonSet.maElements[i]->mMyName, &nX, &nY))
-                {
-                    pFocusButton = buttonSet.maElements[i];
-                    pFocusButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(377));
-                    break;
-                }
-            }
-            nCount++;
+            continue;
         }
+
+        if (!buttonSet.maElements[i]->mMyName.IsEmpty() &&
+            _getCharacterGridPosition(buttonSet.maElements[i]->mMyName, &nX, &nY))
+        {
+            pFocusButton = buttonSet.maElements[i];
+            pFocusButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(377));
+            break;
+        }
+        nCount++;
     }
+
     if (pFocusButton)
     {
         pFocusButton->gotoState(AptCharacterButtonRecordState_Over);
@@ -319,6 +341,7 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
     AptCIH* pButton;
     AptActionConditionBlock* aConds;
     bool bQueuedKeyPress = false;
+
     int nCount = 0;
     for (int i = 0; i < inputSet.capacity(); i++)
     {
@@ -326,70 +349,79 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
         {
             break;
         }
+
         pInst = inputSet.maElements[i];
-        if (pInst)
+        if (!pInst || gpPool->isInputMasked(pInst))
         {
-            if (!gpPool->isInputMasked(pInst))
-            {
-                switch (eState)
-                {
-                    case AptInputState_Pressed:
-                        if (((input & 3) == 1 && (int)(input >> 17) == AptInputType_RightAnalogStick) ||
-                            (int)(input >> 17) == AptInputType_LeftAnalogStick)
-                        {
-                            pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
-                        }
-                        else if ((input & 3) == 1)
-                        {
-                            pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
-                            if (!bQueuedKeyPress)
-                            {
-                                bQueuedKeyPress = pInst->queueClipEvents(AptEventFlag_KeyPress, input, 1);
-                            }
-                        }
-                        break;
-                    case AptInputState_Released:
-                        if ((input & 3) == 1)
-                        {
-                            pInst->queueClipEvents(AptEventFlag_KeyUp, input, 0);
-                        }
-                        break;
-                }
-                nCount++;
-            }
+            continue;
         }
-    }
-    if (eState == AptInputState_Pressed && buttonSet.mnElements && !bQueuedKeyPress)
-    {
-        nCount = 0;
-        for (int i = 0; i < buttonSet.capacity(); i++)
+
+        switch (eState)
         {
-            if (nCount == buttonSet.mnElements)
-            {
-                break;
-            }
-            pButton = buttonSet.maElements[i];
-            if (pButton)
-            {
-                if (!gpPool->isInputMasked(pButton))
+            case AptInputState_Pressed:
+                if (((input & 3) == 1 && (int)(input >> 17) == AptInputType_RightAnalogStick) ||
+                    (int)(input >> 17) == AptInputType_LeftAnalogStick)
                 {
-                    AptCharacter* pChar = pButton->pData->pCharacter;
-                    for (int j = 0; j < pChar->button.nActionConditions; j++)
+                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
+                }
+                else if ((input & 3) == 1)
+                {
+                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
+                    if (!bQueuedKeyPress)
                     {
-                        aConds = pChar->button.aActionConditions;
-                        if (aConds[j].nConditions & 0xFE00)
-                        {
-                            if (eType == ((aConds[j].nConditions >> 9) & 0x7F))
-                            {
-                                addActionBack(&aConds[j].actions, pButton->pParent, gNullInput);
-                                return;
-                            }
-                        }
+                        bQueuedKeyPress = pInst->queueClipEvents(AptEventFlag_KeyPress, input, 1);
                     }
-                    nCount++;
                 }
+                break;
+
+            case AptInputState_Released:
+                if ((input & 3) == 1)
+                {
+                    pInst->queueClipEvents(AptEventFlag_KeyUp, input, 0);
+                }
+                break;
+        }
+        nCount++;
+    }
+
+    if (eState != AptInputState_Pressed)
+    {
+        return;
+    }
+    if (!buttonSet.mnElements)
+    {
+        return;
+    }
+    if (bQueuedKeyPress)
+    {
+        return;
+    }
+
+    nCount = 0;
+    for (int i = 0; i < buttonSet.capacity(); i++)
+    {
+        if (nCount == buttonSet.mnElements)
+        {
+            break;
+        }
+
+        pButton = buttonSet.maElements[i];
+        if (!pButton || gpPool->isInputMasked(pButton))
+        {
+            continue;
+        }
+
+        AptCharacter* pChar = pButton->pData->pCharacter;
+        for (int j = 0; j < pChar->button.nActionConditions; j++)
+        {
+            aConds = pChar->button.aActionConditions;
+            if ((aConds[j].nConditions & 0xFE00) && eType == ((aConds[j].nConditions >> 9) & 0x7F))
+            {
+                addActionBack(&aConds[j].actions, pButton->pParent, gNullInput);
+                return;
             }
         }
+        nCount++;
     }
 }
 
@@ -399,29 +431,34 @@ void AptAnimationPoolData::ProcessListenerEvents(AptInputType eType,
                                                  AptInputController eController)
 {
     int nCount = 0;
-    if ((unsigned int)eState <= AptInputState_Released)
+    if ((unsigned int)eState > AptInputState_Released)
     {
-        for (int i = 0; i < listenerSet.capacity(); i++)
+        return;
+    }
+
+    for (int i = 0; i < listenerSet.capacity(); i++)
+    {
+        if (nCount == listenerSet.mnElements)
         {
-            if (nCount == listenerSet.mnElements)
-            {
-                break;
-            }
-            AptValue* pListener = listenerSet.maElements[i];
-            if (pListener)
-            {
-                switch (eState)
-                {
-                    case AptInputState_Pressed:
-                        AddListenerToQueue(pListener, AptEventFlag_KeyDown, input);
-                        break;
-                    case AptInputState_Released:
-                        AddListenerToQueue(pListener, AptEventFlag_KeyUp, input);
-                        break;
-                }
-                nCount++;
-            }
+            break;
         }
+
+        AptValue* pListener = listenerSet.maElements[i];
+        if (!pListener)
+        {
+            continue;
+        }
+
+        switch (eState)
+        {
+            case AptInputState_Pressed:
+                AddListenerToQueue(pListener, AptEventFlag_KeyDown, input);
+                break;
+            case AptInputState_Released:
+                AddListenerToQueue(pListener, AptEventFlag_KeyUp, input);
+                break;
+        }
+        nCount++;
     }
 }
 
@@ -431,36 +468,41 @@ void AptAnimationPoolData::AddListenerToQueue(AptValue* pValue, int nEventFlags,
     {
         return;
     }
+
+    AptNativeHash* pHash = pValue->GetNativeHashVirtual();
+    if (!pValue->isCIH(false) && !pHash->HasEventHandler(nEventFlags) && pHash->mp__proto__ &&
+        !pHash->mp__proto__->GetNativeHashVirtual()->HasEventHandler(nEventFlags))
     {
-        AptNativeHash* pHash = pValue->GetNativeHashVirtual();
-        if (!pValue->isCIH(false) && !pHash->HasEventHandler(nEventFlags) && pHash->mp__proto__ &&
-            !pHash->mp__proto__->GetNativeHashVirtual()->HasEventHandler(nEventFlags))
-        {
-            return;
-        }
+        return;
     }
+
     for (int i = 0; i < _nListenerEvents; i++)
     {
-        if (nEventFlags & _aListenerEvents[i].nFlag)
+        if (!(nEventFlags & _aListenerEvents[i].nFlag))
         {
-            AptValue* pValue1 = pValue->findChild(StringPool::GetString(_aListenerEvents[i].eName), NULL);
-            if (pValue1 && pValue1->getIsDefined() && pValue1->isScriptFunction())
-            {
-                AptScriptFunctionBase* pFuncBase = pValue1->c_scriptfunction();
-                pValue1 = pFuncBase->mpCIH;
-                if (pValue1 != pValue)
-                {
-                    pFuncBase = pFuncBase->Duplicate((AptCIH*)pValue);
-                    pFuncBase->mpParentAnim->decZombieCount();
-                    pFuncBase->mpParentAnim->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1194));
-                    pFuncBase->mpParentAnim = (AptCIH*)pValue1;
-                    ((AptCIH*)pValue1)->incZombieCount();
-                    pFuncBase->mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1199));
-                    pFuncBase->setGCRoot(1);
-                }
-                gpPool->addFunctionBack((AptCIH*)pValue, pFuncBase, pFuncBase->GetNumArguments(), input);
-            }
+            continue;
         }
+
+        AptValue* pValue1 = pValue->findChild(StringPool::GetString(_aListenerEvents[i].eName), NULL);
+        if (!pValue1 || !pValue1->getIsDefined() || !pValue1->isScriptFunction())
+        {
+            continue;
+        }
+
+        AptScriptFunctionBase* pFuncBase = pValue1->c_scriptfunction();
+        pValue1 = pFuncBase->mpCIH;
+        if (pValue1 != pValue)
+        {
+            pFuncBase = pFuncBase->Duplicate((AptCIH*)pValue);
+            pFuncBase->mpParentAnim->decZombieCount();
+            pFuncBase->mpParentAnim->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1194));
+            pFuncBase->mpParentAnim = (AptCIH*)pValue1;
+            ((AptCIH*)pValue1)->incZombieCount();
+            pFuncBase->mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1199));
+            pFuncBase->setGCRoot(1);
+        }
+
+        gpPool->addFunctionBack((AptCIH*)pValue, pFuncBase, pFuncBase->GetNumArguments(), input);
     }
 }
 
@@ -468,6 +510,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
 {
     const EAStringC* pStrText;
     *ppNewButton = NULL;
+
     if (!pFocusButton)
     {
         return false;
@@ -476,6 +519,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
     {
         return false;
     }
+
     switch (eType)
     {
         case AptInputType_Up:
@@ -493,12 +537,14 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
         default:
             return false;
     }
+
     AptCIH* pParent = pFocusButton->pParent;
     AptValue* pValue = pParent->getCharacterInst()->GetNativeHash()->Lookup(pStrText);
     if (!pValue)
     {
         return false;
     }
+
     if (pValue->isString())
     {
         EAStringC sVar;
@@ -521,12 +567,14 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
             }
         }
     }
+
     if (pValue->isScriptFunction())
     {
         AptActionSetup oActionSetup;
         void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
         gAptActionInterpreter.callFunction(pParent, pValue, 0);
         gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+
         AptValue* pReturnedValue = gAptActionInterpreter.stackAt(0);
         pValue = pReturnedValue;
         if (pValue->isCIH(false))
@@ -544,11 +592,13 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
     {
         pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1313));
     }
+
     if ((pValue->c_cih(false)->isButtonInst(false) || pValue->c_cih(false)->isSpriteInstBase(false)) &&
         !gpPool->isInputMasked(pValue->c_cih(false)))
     {
         *ppNewButton = pValue->c_cih(false);
     }
+
     pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1321));
     return false;
 }
@@ -561,36 +611,43 @@ void AptAnimationPoolData::HandleAutoNav(AptCIH* pNewButton, AptInputType eType,
         case AptInputType_Right:
         case AptInputType_Up:
         case AptInputType_Down:
-            if (!bButtonDown && eState == AptInputState_Pressed)
+            if (bButtonDown || eState != AptInputState_Pressed)
             {
-                setValidFocusButton();
-                if (pFocusButton)
-                {
-                    if (!pNewButton)
-                    {
-                        pNewButton = _getBestButton(eType, pFocusButton->pParent, pFocusButton);
-                    }
-                    else if (pNewButton->isSpriteInstBase(false))
-                    {
-                        pNewButton = _getBestButton(eType, pNewButton, NULL);
-                    }
-                    if (pNewButton)
-                    {
-                        pFocusButton->gotoState(AptCharacterButtonRecordState_Up);
-                        pNewButton->gotoState(AptCharacterButtonRecordState_Over);
-                        _doButtonActions(pFocusButton, AptButtonTransition_OverUpToIdle);
-                        _doButtonActions(pNewButton, AptButtonTransition_IdleToOverUp);
-                        if (pFocusButton)
-                        {
-                            pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1387));
-                        }
-                        pFocusButton = pNewButton;
-                        if (pNewButton)
-                        {
-                            pNewButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1389));
-                        }
-                    }
-                }
+                break;
+            }
+
+            setValidFocusButton();
+            if (!pFocusButton)
+            {
+                break;
+            }
+
+            if (!pNewButton)
+            {
+                pNewButton = _getBestButton(eType, pFocusButton->pParent, pFocusButton);
+            }
+            else if (pNewButton->isSpriteInstBase(false))
+            {
+                pNewButton = _getBestButton(eType, pNewButton, NULL);
+            }
+            if (!pNewButton)
+            {
+                break;
+            }
+
+            pFocusButton->gotoState(AptCharacterButtonRecordState_Up);
+            pNewButton->gotoState(AptCharacterButtonRecordState_Over);
+            _doButtonActions(pFocusButton, AptButtonTransition_OverUpToIdle);
+            _doButtonActions(pNewButton, AptButtonTransition_IdleToOverUp);
+
+            if (pFocusButton)
+            {
+                pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1387));
+            }
+            pFocusButton = pNewButton;
+            if (pNewButton)
+            {
+                pNewButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1389));
             }
             break;
     }
@@ -602,6 +659,7 @@ void AptAnimationPoolData::ProcessAptInput(unsigned int input, bool bFirst)
     AptInputState eState = (AptInputState)((input >> 10) & 0x7F);
     AptInputController eController = (AptInputController)((input >> 2) & 0xFF);
     AptCIH* pNewButton = NULL;
+
     ProcessInputSet(eType, eState, input, eController, bFirst);
     ProcessListenerEvents(eType, eState, input, eController);
     if (!HandleFocusButton(eType, eState, &pNewButton))

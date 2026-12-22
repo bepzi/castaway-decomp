@@ -56,12 +56,15 @@ void AptArray::DestroyGCPointers()
     AptObject::DestroyGCPointers();
     for (int i = 0; i < mnLength; i++)
     {
-        if (mpValues[i])
+        if (!mpValues[i])
         {
-            mpValues[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(138));
-            mpValues[i] = NULL;
+            continue;
         }
+
+        mpValues[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(138));
+        mpValues[i] = NULL;
     }
+
     if (mpValues)
     {
         gpNonGCPoolManager->Deallocate(mpValues, mnCapacity * sizeof(AptValue*));
@@ -86,33 +89,37 @@ void AptArray::RegisterReferences() const
 void AptArray::_reserve(int nSize)
 {
     int nCapSize = 0;
-    if (mnCapacity < nSize)
+    if (mnCapacity >= nSize)
     {
-        for (int n = nSize - 1; n; n >>= 1)
-        {
-            nCapSize++;
-        }
-        nSize = (1 << nCapSize) < 8 ? 8 : 1 << nCapSize;
-        AptValue** _aArray = (AptValue**)gpNonGCPoolManager->Allocate(nSize * sizeof(*_aArray));
-        memset(_aArray, 0, nSize * sizeof(*_aArray));
-        if (mpValues)
-        {
-            memcpy(_aArray, mpValues, mnCapacity * sizeof(*_aArray));
-            gpNonGCPoolManager->Deallocate(mpValues, mnCapacity * sizeof(AptValue*));
-        }
-        mpValues = _aArray;
-        mnCapacity = nSize;
+        return;
     }
+
+    for (int n = nSize - 1; n; n >>= 1)
+    {
+        nCapSize++;
+    }
+    nSize = (1 << nCapSize) < 8 ? 8 : 1 << nCapSize;
+
+    AptValue** _aArray = (AptValue**)gpNonGCPoolManager->Allocate(nSize * sizeof(*_aArray));
+    memset(_aArray, 0, nSize * sizeof(*_aArray));
+    if (mpValues)
+    {
+        memcpy(_aArray, mpValues, mnCapacity * sizeof(*_aArray));
+        gpNonGCPoolManager->Deallocate(mpValues, mnCapacity * sizeof(AptValue*));
+    }
+    mpValues = _aArray;
+    mnCapacity = nSize;
 }
 
 void AptArray::set(int nIndex, AptValue* pValue)
 {
-    if (nIndex >= 0)
+    if (nIndex < 0)
     {
-        _reserve(nIndex + 1);
-        SetAt(nIndex, pValue);
-        mnLength = nIndex + 1 > mnLength ? nIndex + 1 : mnLength;
+        return;
     }
+    _reserve(nIndex + 1);
+    SetAt(nIndex, pValue);
+    mnLength = nIndex + 1 > mnLength ? nIndex + 1 : mnLength;
 }
 
 AptValue* AptArray::get(int nIndex)
@@ -141,6 +148,7 @@ void AptArray::toString(EAStringC& sBuf, const char* szSeparator)
             pValue->toString(sVal);
             sBuf += sVal;
         }
+
         if (i < mnLength - 1)
         {
             sBuf += szSeparator;
@@ -183,6 +191,7 @@ AptValue* AptArray::objectMemberLookup(AptValue* const pContext, const AptNative
                 APT_NATIVE_METHOD(psMethod_sortOn, sMethod_sortOn, SOURCE_LINE(460));
         }
     }
+
     char* pEnd = NULL;
     int nRet = strtol(pName->c_str(), &pEnd, 10);
     int nLen = pName->Size();
@@ -190,6 +199,7 @@ AptValue* AptArray::objectMemberLookup(AptValue* const pContext, const AptNative
     {
         return pContext->c_array()->get(nRet);
     }
+
     return Lookup(pName);
 }
 
@@ -229,6 +239,7 @@ AptValue* AptArray::sMethod_concat(AptValue* pThis, int nParams)
         {
             pNewArray->set(pNewArray->mnLength, pArray->GetAt(i));
         }
+
         for (i = 0; i < nParams; i++)
         {
             AptValue* pValue = gAptActionInterpreter.stackAt(i);
@@ -245,8 +256,10 @@ AptValue* AptArray::sMethod_concat(AptValue* pThis, int nParams)
                 pNewArray->set(pNewArray->mnLength, pValue);
             }
         }
+
         return pNewArray;
     }
+
     return gpUndefinedValue;
 }
 
@@ -266,10 +279,12 @@ AptValue* AptArray::sMethod_join(AptValue* pThis, int nParams)
         {
             pArray->toString(sBuf, ",");
         }
+
         AptString* pString = AptString::Create();
         pString->str = sBuf;
         return pString;
     }
+
     return gpUndefinedValue;
 }
 
@@ -339,8 +354,10 @@ AptValue* AptArray::sMethod_unshift(AptValue* pThis, int nParams)
                 pArray->set(i, gAptActionInterpreter.stackAt(i));
             }
         }
+
         return AptInteger::Create(pArray->mnLength);
     }
+
     return gpUndefinedValue;
 }
 
@@ -361,6 +378,7 @@ int AptArray::scriptFunctionSortFunc(const void* a, const void* b)
     {
         return 0;
     }
+
     AptValue* pA = ConvertAptValue(*(AptValue**)a);
     AptValue* pB = ConvertAptValue(*(AptValue**)b);
     AptActionSetup oActionSetup;
@@ -368,6 +386,7 @@ int AptArray::scriptFunctionSortFunc(const void* a, const void* b)
     gAptActionInterpreter.stackPush(pB);
     gAptActionInterpreter.stackPush(pA);
     gAptActionInterpreter.callFunction((AptValue*)gpfnScriptSortFunctionContext, gpfnScriptSortFunctionFunction, 2);
+
     int nResult = gAptActionInterpreter.stackAt(0)->toInteger();
     gAptActionInterpreter.stackPop();
     gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
@@ -420,6 +439,7 @@ int AptArray::defaultSortOnCompareFunc(const void* a, const void* b)
     {
         return 0;
     }
+
     return 0;
 }
 
@@ -468,6 +488,7 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
             {
                 nStart += pArray->mnLength;
             }
+
             int nNumToDelete = pArray->mnLength - nStart;
             if (nParams > 1)
             {
@@ -481,6 +502,7 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
             {
                 nNumToDelete = 0;
             }
+
             for (i = 0; i < nNumToDelete; i++)
             {
                 AptValue* pValue = pArray->GetAt(nStart + i);
@@ -489,6 +511,7 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
                     pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(885));
                 }
             }
+
             memmove(&pArray->mpValues[nStart], &pArray->mpValues[nStart + nNumToDelete],
                     (pArray->mnLength - (nStart + nNumToDelete)) * sizeof(*pArray->mpValues));
             for (i = 0; i < nNumToDelete; i++)
@@ -496,6 +519,7 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
                 pArray->mpValues[pArray->mnLength - nNumToDelete + i] = NULL;
             }
             pArray->mnLength -= nNumToDelete;
+
             if (nParams > 2)
             {
                 int nNumToAdd = nParams - 2;
@@ -514,8 +538,10 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
         {
             return gpUndefinedValue;
         }
+
         return pThis;
     }
+
     return gpUndefinedValue;
 }
 
@@ -536,6 +562,7 @@ AptValue* AptArray::sMethod_slice(AptValue* pThis, int nParams)
                 nStart += pArray->mnLength;
             }
         }
+
         if (nParams > 1)
         {
             nEnd = gAptActionInterpreter.stackAt(1)->toInteger();
@@ -552,6 +579,7 @@ AptValue* AptArray::sMethod_slice(AptValue* pThis, int nParams)
         {
             return gpUndefinedValue;
         }
+
         pNewArray = new AptArray();
         for (i = nStart; i < nEnd; i++)
         {
@@ -559,5 +587,6 @@ AptValue* AptArray::sMethod_slice(AptValue* pThis, int nParams)
         }
         return pNewArray;
     }
+
     return gpUndefinedValue;
 }

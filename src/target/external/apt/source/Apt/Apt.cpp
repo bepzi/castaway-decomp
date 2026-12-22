@@ -52,6 +52,7 @@ extern const unsigned char AptValueSizesByVType[AptVFT_NumVFTs] = {
     0,  4,  0,  12, 16, 16,  16, 16, 16, 40, 0,  12, 100, 100, 100, 100, 100, 100, 100, 100, 36, 48, 48, 36,
     36, 36, 40, 36, 36, 104, 36, 36, 44, 44, 40, 40, 68,  20,  36,  36,  0,   44,  40,  56,  56, 72, 100
 };
+
 AptUserFunctions gAptFuncs;
 unsigned int gNullInput;
 static int bInitialized;
@@ -131,19 +132,23 @@ void AptInitialize(const AptInitParmsT* pAptInitParms, bool)
     AptInitParmsT defParms;
     pAptInitParms = pAptInitParms ? pAptInitParms : &defParms;
     gAptInitParms = *pAptInitParms;
+
     if (!gstrTempString.IsValid())
     {
         gstrTempString.Validate();
     }
+
     bDefaultMouseWheel = false;
     bPrintZombieReferences = pAptInitParms->bPrintZombieDump;
     if (!gAptFuncs.pfnMemFreeSize)
     {
         gAptFuncs.pfnMemFreeSize = _passthruToMemFree;
     }
+
     AptInitializeGC();
     EAStringC::MemInitialize(&gAptFuncs);
     StringPool::Initialize(pAptInitParms->iStringPoolSize);
+
     gpValuesToRelease = new AptValueVector(pAptInitParms->iDeferedVectorSize);
     if (!pAptInitParms->iZombieVectorSize)
     {
@@ -153,12 +158,14 @@ void AptInitialize(const AptInitParmsT* pAptInitParms, bool)
     {
         gpZombieVector = new AptValueVector(pAptInitParms->iZombieVectorSize);
     }
+
     AptValueInitialize();
     gAptActionInterpreter.initialize(*pAptInitParms);
     gpLoader = new AptLoader;
     gpLinker = new AptLinker;
     gpSavedInputCheckpoints = new AptSavedInputCheckpoints;
     gpPool = new AptAnimationPoolData(*pAptInitParms);
+
     _profileInit();
     AptMath::ClipStackInit(128);
     bInitialized = true;
@@ -177,25 +184,30 @@ void AptShutdown(int bQuiet)
     AptMath::ClipStackShutdown();
     gpPool->PreDestroy();
     AptUpdateZombieVector(true);
+
     delete gpLoader;
     delete gpLinker;
     delete gpSavedInputCheckpoints;
+
     AptValueShutdown(bQuiet);
     CleanAllNativeFunctions();
     AptGC::CleanAll();
     AptValueShutdownRemaining();
     gpValuesToRelease->ReleaseValues();
+
     SAFE_DELETE(gpPool);
     if (gpZombieVector)
     {
         delete gpZombieVector;
     }
     gpZombieVector = NULL;
+
     gstrTempString.Clear();
     StringPool::Teardown();
     gpValuesToRelease->ReleaseValues();
     SAFE_DELETE(gpValuesToRelease);
     EAStringC::MemUninitialize();
+
     gAptActionInterpreter.shutdown();
     AptBoolean::ClearPool();
     AptInteger::ClearPool();
@@ -255,6 +267,7 @@ AptCIH* _AptGetAnimationAtLevel(int nLevel)
     {
         return NULL;
     }
+
     for (AptCIH* pCur = gpPool->displayList.pState->pHead; pCur; pCur = pCur->pNext)
     {
         if (pCur->nDepth == nLevel)
@@ -262,6 +275,7 @@ AptCIH* _AptGetAnimationAtLevel(int nLevel)
             return pCur;
         }
     }
+
     AptCIH* pNewLevel = new AptCIH(AptVFT_CharacterLevelInst, NULL);
     pNewLevel->setGCRoot(1);
     gpPool->displayList.pState->insert(nLevel, pNewLevel);
@@ -270,34 +284,36 @@ AptCIH* _AptGetAnimationAtLevel(int nLevel)
 
 void AptGetAnimationSize(int* pnWidth, int* pnHeight)
 {
-    if (gpPool)
+    if (!gpPool)
     {
-        if (gpPool->displayList.pState)
+        return;
+    }
+    if (!gpPool->displayList.pState)
+    {
+        return;
+    }
+
+    if (gpPool->displayList.pState->pHead->pNext && gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
+    {
+        AptCharacterAnimationInst* pSprInst = gpPool->displayList.pState->pHead->pNext->getAnimationInst();
+        if (pnWidth)
         {
-            if (gpPool->displayList.pState->pHead->pNext &&
-                gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
-            {
-                AptCharacterAnimationInst* pSprInst = gpPool->displayList.pState->pHead->pNext->getAnimationInst();
-                if (pnWidth)
-                {
-                    *pnWidth = pSprInst->pCharacter->animation.nWidth;
-                }
-                if (pnHeight)
-                {
-                    *pnHeight = pSprInst->pCharacter->animation.nHeight;
-                }
-            }
-            else
-            {
-                if (pnWidth)
-                {
-                    *pnWidth = 0;
-                }
-                if (pnHeight)
-                {
-                    *pnHeight = 0;
-                }
-            }
+            *pnWidth = pSprInst->pCharacter->animation.nWidth;
+        }
+        if (pnHeight)
+        {
+            *pnHeight = pSprInst->pCharacter->animation.nHeight;
+        }
+    }
+    else
+    {
+        if (pnWidth)
+        {
+            *pnWidth = 0;
+        }
+        if (pnHeight)
+        {
+            *pnHeight = 0;
         }
     }
 }
@@ -313,16 +329,19 @@ void AptLoadAnimation(const char* szBaseName, const char* szTarget)
 
 static void _addScreenGrabToSavedInputs()
 {
-    if (gbSavedInputsEnabled)
+    if (!gbSavedInputsEnabled)
     {
-        char szBuf[16];
-        sprintf(szBuf, "%06d", gnCurTick);
-        gAptFuncs.pfnDebugSetScreenGrabPending(szBuf);
-        AptSavedInputRecordInput inputRecord;
-        inputRecord.nTick = gnCurTick;
-        inputRecord.nInput = 3;
-        gAptFuncs.pfnDebugAddSavedInput(&inputRecord, 5);
+        return;
     }
+
+    char szBuf[16];
+    sprintf(szBuf, "%06d", gnCurTick);
+    gAptFuncs.pfnDebugSetScreenGrabPending(szBuf);
+
+    AptSavedInputRecordInput inputRecord;
+    inputRecord.nTick = gnCurTick;
+    inputRecord.nInput = 3;
+    gAptFuncs.pfnDebugAddSavedInput(&inputRecord, 5);
 }
 
 static int _tick(unsigned int nDeltaTime)
@@ -332,9 +351,11 @@ static int _tick(unsigned int nDeltaTime)
     {
         return 0;
     }
+
     AptCharacterAnimationInst* pAnimInst = gpPool->displayList.pState->pHead->pNext->getAnimationInst();
     unsigned int nMillisecondsPerFrame = pAnimInst->pCharacter->animation.nMillisecondsPerFrame;
     nDeltaTime += pAnimInst->nLeftoverTime;
+
     while (nDeltaTime >= nMillisecondsPerFrame)
     {
         gpPool->tickIntervalTimers(nMillisecondsPerFrame);
@@ -342,9 +363,11 @@ static int _tick(unsigned int nDeltaTime)
         gpPool->runActions();
         gpPool->ProcessInputs();
         gpLinker->Update();
+
         nDeltaTime -= nMillisecondsPerFrame;
         bAdvancedFrame = 1;
         gnCurTick += nMillisecondsPerFrame;
+
         if (!gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
         {
             return 1;
@@ -354,11 +377,13 @@ static int _tick(unsigned int nDeltaTime)
             break;
         }
     }
+
     if (gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
     {
         AptCharacterAnimationInst* pAnimInst = gpPool->displayList.pState->pHead->pNext->getAnimationInst();
         pAnimInst->nLeftoverTime = nDeltaTime;
     }
+
     return bAdvancedFrame;
 }
 
@@ -371,6 +396,7 @@ static void _playbackSavedInputs(unsigned int)
         {
             break;
         }
+
         if (gpSavedInputCheckpoints->CanContinueSavedInputs())
         {
             while (*(unsigned int*)gSIPlayback.pCurSavedInput <= gSIPlayback.nCurTick)
@@ -393,6 +419,7 @@ static void _playbackSavedInputs(unsigned int)
                         gpSavedInputCheckpoints->Checkpoint(EAStringC(szName));
                         break;
                     }
+
                     case 3:
                         switch (*gSIPlayback.pCurSavedInput & 3)
                         {
@@ -405,6 +432,7 @@ static void _playbackSavedInputs(unsigned int)
                                     gAptFuncs.pfnDebugSetScreenGrabPending(szBuf);
                                 }
                                 break;
+
                             case 7:
                             {
                                 gSIPlayback.pCurSavedInput += 2;
@@ -423,6 +451,7 @@ static void _playbackSavedInputs(unsigned int)
                 }
             }
         }
+
         if (gSIPlayback.pCurSavedInput - gSIPlayback.pSavedInputs >= gSIPlayback.nInputFileSize)
         {
             gSIPlayback.pSavedInputs = NULL;
@@ -433,6 +462,7 @@ static void _playbackSavedInputs(unsigned int)
             }
             break;
         }
+
         int bCorrectAnimsLoaded = gpSavedInputCheckpoints->CanContinueSavedInputs();
         if (bCorrectAnimsLoaded && gpPool->displayList.pState->pHead->pNext &&
             gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
@@ -455,6 +485,7 @@ static void _AptInternalUpdate(unsigned int nDeltaTime)
 {
     AptSharedPtr<AptFile> aLoadedFiles[96];
     gpLoader->GetFileVector(aLoadedFiles, 96);
+
     if (gSIPlayback.pSavedInputs)
     {
         _playbackSavedInputs(nDeltaTime);
@@ -472,6 +503,7 @@ static void _AptInternalUpdate(unsigned int nDeltaTime)
         gpLinker->Update();
         gpPool->nQueuedInputs = 0;
     }
+
     gpValuesToRelease->ReleaseValues();
     if (gbGarbageCollectThisFrame)
     {
@@ -482,13 +514,14 @@ static void _AptInternalUpdate(unsigned int nDeltaTime)
 
 static void _AptInternalRender()
 {
-    if (gpPool)
+    if (!gpPool)
     {
-        gpPool->clearBIL();
-        AptMath::ClipStackPushUnit();
-        gpPool->displayList.render(gpRenderingContext, AptMaskRenderOperation_None);
-        AptMath::ClipStackPop();
+        return;
     }
+    gpPool->clearBIL();
+    AptMath::ClipStackPushUnit();
+    gpPool->displayList.render(gpRenderingContext, AptMaskRenderOperation_None);
+    AptMath::ClipStackPop();
 }
 
 void AptUpdate(unsigned int nDeltaTime)
@@ -534,6 +567,7 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
     {
         pContext = _AptGetAnimationAtLevel(0);
     }
+
     va_list varargs;
     va_start(varargs, nNumParams);
     int i;
@@ -546,11 +580,13 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
     {
         gAptActionInterpreter.stackPush(apStrings[i]);
     }
+
     EAStringC strName(szName);
     AptValue* pFuncValue = gAptActionInterpreter.getVariable(pContext, NULL, &strName, 1, 1, 0);
     void* pFuncState = AptScriptFunctionBase::PushStaticData();
     gAptActionInterpreter.callFunction(pContext, pFuncValue, nNumParams);
     AptScriptFunctionBase::PopStaticData(pFuncState);
+
     if (szReturnValue)
     {
         AptValue* pVal = gAptActionInterpreter.stackAt(0);
@@ -579,12 +615,9 @@ void AptSetXMLImplementor(IAptXmlImpl* pImpl)
 
 void AptFlushInputQueue()
 {
-    if (!gSIPlayback.pSavedInputs)
+    if (!gSIPlayback.pSavedInputs && gpPool)
     {
-        if (gpPool)
-        {
-            gpPool->nQueuedInputs = 0;
-        }
+        gpPool->nQueuedInputs = 0;
     }
 }
 
@@ -596,31 +629,37 @@ int AptGetSwfVersion() { return nSwfVersion; }
 
 void AptUpdateZombieVector(bool bClean)
 {
-    if (gpZombieVector)
+    if (!gpZombieVector)
     {
-        AptCIH* pCIH;
-        int nNumVals = gpZombieVector->GetNumValues();
-        for (int i = nNumVals - 1; i >= 0; i--)
+        return;
+    }
+
+    AptCIH* pCIH;
+    int nNumVals = gpZombieVector->GetNumValues();
+    for (int i = nNumVals - 1; i >= 0; i--)
+    {
+        if (gpZombieVector->GetNumValues() <= i)
         {
-            if (gpZombieVector->GetNumValues() <= i)
-            {
-                break;
-            }
-            pCIH = gpZombieVector->GetAt(i)->c_cih(true);
-            if (pCIH->getZombieState() == 1 && (bClean || pCIH->getZombieCount() == 0))
-            {
-                AptCharacterAnimationInst* pAnimation = pCIH->getAnimationInst();
-                gpZombieVector->RemoveAt(i);
-                pCIH->setZombieSate(0);
-                pAnimation->pFile.Get()->setState(AptFile::Resolved);
-                pAnimation->pFile = AptSharedPtr<AptFile>(NULL);
-                pCIH->setGCRoot(0);
-                pCIH->pData->PreDestroy();
-                pCIH->pData->DestroyGCPointers();
-                SAFE_DELETE(pCIH->pData);
-                AptPartialGarbageCollection();
-            }
+            break;
         }
+
+        pCIH = gpZombieVector->GetAt(i)->c_cih(true);
+        if (pCIH->getZombieState() != 1 || (!bClean && pCIH->getZombieCount() != 0))
+        {
+            continue;
+        }
+
+        AptCharacterAnimationInst* pAnimation = pCIH->getAnimationInst();
+        gpZombieVector->RemoveAt(i);
+        pCIH->setZombieSate(0);
+        pAnimation->pFile.Get()->setState(AptFile::Resolved);
+        pAnimation->pFile = AptSharedPtr<AptFile>(NULL);
+
+        pCIH->setGCRoot(0);
+        pCIH->pData->PreDestroy();
+        pCIH->pData->DestroyGCPointers();
+        SAFE_DELETE(pCIH->pData);
+        AptPartialGarbageCollection();
     }
 }
 

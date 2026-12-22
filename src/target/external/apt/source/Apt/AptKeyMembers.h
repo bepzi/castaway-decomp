@@ -114,6 +114,7 @@ KeyMembers* KeyMembersIndex::in_word_set(const char* str, unsigned int len)
         -1, -1, 0,  1,  2,  3,  -1, 4,  5,  6,  7,  8,  9,  10, 11, 12, -1, -1, 13, 14, -1, -1, 15, 16, 17,
         18, 19, -1, -1, 20, -1, 21, -1, -1, 22, -1, -1, -1, -1, 23, -1, -1, -1, 24, -1, -1, -1, -1, -1, 25,
     };
+
     if (len <= 18 && len >= 2)
     {
         int key = hash(str, len);
@@ -131,6 +132,7 @@ KeyMembers* KeyMembersIndex::in_word_set(const char* str, unsigned int len)
             }
         }
     }
+
     return NULL;
 }
 

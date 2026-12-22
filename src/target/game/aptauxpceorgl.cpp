@@ -129,47 +129,52 @@ static void setExternVariable(const char* szVariable, const char* szValue)
         }
         return;
     }
+
     if (szVariable[0] == '_')
     {
         if (strcmp("_debug", szVariable) == 0)
         {
-            if (_globals.Cheats.m_debugEnableFlashDebugMessages)
+            if (!_globals.Cheats.m_debugEnableFlashDebugMessages)
             {
-                int nLevel;
-                bool bAssert = false;
-                if (strstr(szValue, "[WARNING]"))
-                {
-                    nLevel = 1;
-                }
-                else if (strstr(szValue, "[ERROR]"))
-                {
-                    nLevel = 2;
-                }
-                else if (strstr(szValue, "[FATAL]"))
-                {
-                    nLevel = 3;
-                    bAssert = true;
-                }
-                else if (strstr(szValue, "[BPOINT]"))
-                {
-                    nLevel = 4;
-                    bAssert = true;
-                }
-                else if (strstr(szValue, "[DEBUG]"))
-                {
-                    nLevel = 5;
-                }
-                else if (strstr(szValue, "[VERBOSE]"))
-                {
-                    nLevel = 6;
-                }
-                if (bAssert)
-                {
-                    EA_DEBUG_BREAK();
-                }
+                return;
+            }
+
+            int nLevel;
+            bool bAssert = false;
+            if (strstr(szValue, "[WARNING]"))
+            {
+                nLevel = 1;
+            }
+            else if (strstr(szValue, "[ERROR]"))
+            {
+                nLevel = 2;
+            }
+            else if (strstr(szValue, "[FATAL]"))
+            {
+                nLevel = 3;
+                bAssert = true;
+            }
+            else if (strstr(szValue, "[BPOINT]"))
+            {
+                nLevel = 4;
+                bAssert = true;
+            }
+            else if (strstr(szValue, "[DEBUG]"))
+            {
+                nLevel = 5;
+            }
+            else if (strstr(szValue, "[VERBOSE]"))
+            {
+                nLevel = 6;
+            }
+
+            if (bAssert)
+            {
+                EA_DEBUG_BREAK();
             }
             return;
         }
+
         if (strcmp("_r", szVariable) == 0)
         {
             _gpAptViewer->AllowControllerReading(true);
@@ -190,6 +195,7 @@ static void setExternVariable(const char* szVariable, const char* szValue)
             return;
         }
     }
+
     for (int i = 0; i < 1; i++)
     {
         if (gpUiObjectList[i])
@@ -298,6 +304,7 @@ static AptValue* getExternVariable(const char* szVar)
             szString = (char*)gAptFuncs.pfnMemAlloc(2);
             Sprintf(szString, "0");
         }
+
         if (szString)
         {
             AptValue* pResult = AptValueFactory::CreateString(szString);
@@ -305,22 +312,27 @@ static AptValue* getExternVariable(const char* szVar)
             return pResult;
         }
     }
+
     char* szString = NULL;
     for (int i = 0; i < 1; i++)
     {
-        if (gpUiObjectList[i])
+        if (!gpUiObjectList[i])
         {
-            szString = gpUiObjectList[i]->GetVariable(szVar);
-            if (szString)
-                break;
+            continue;
         }
+
+        szString = gpUiObjectList[i]->GetVariable(szVar);
+        if (szString)
+            break;
     }
+
     if (szString)
     {
         AptValue* pValue = AptValueFactory::CreateString(szString);
         SimsAptFreeFunc(szString);
         return pValue;
     }
+
     return AptValueFactory::CreateString(szVar);
 }
 
@@ -337,43 +349,47 @@ static void _loadGeometry(const char* pName, AptAuxLayerInfo* pLevel)
     strcat(szFilename, ".geo");
     AptAuxGeoInfo* pInfo = pLevel->pBigData->GetGeometry(szFilename);
     pLevel->pGEOData = pInfo;
-    if (pInfo)
+    if (!pInfo)
     {
-        if (pInfo->aShapes)
+        return;
+    }
+
+    if (pInfo->aShapes)
+    {
+        pInfo->aShapes = (AptAuxShape*)((char*)pInfo + (int)pInfo->aShapes);
+    }
+    if (pInfo->remappedTextures)
+    {
+        pInfo->remappedTextures = (AptAuxTexRemap*)((char*)pInfo + (int)pInfo->remappedTextures);
+    }
+    if (pInfo->textureAssets)
+    {
+        pInfo->textureAssets = (char*)pInfo + (int)pInfo->textureAssets;
+    }
+
+    for (int i = 0; i < pInfo->nShapeIDs; i++)
+    {
+        int nID = pInfo->aShapes[i].nID;
+        if (nID >= (int)pLevel->aIDToChar.size())
         {
-            pInfo->aShapes = (AptAuxShape*)((char*)pInfo + (int)pInfo->aShapes);
+            pLevel->aIDToChar.resize(nID + 1);
         }
-        if (pInfo->remappedTextures)
+        pLevel->aIDToChar[pInfo->aShapes[i].nID] = AptAuxIDToChar(AptAuxCharacterType_Geometry, &pInfo->aShapes[i]);
+
+        if (pInfo->aShapes[i].apUnits)
         {
-            pInfo->remappedTextures = (AptAuxTexRemap*)((char*)pInfo + (int)pInfo->remappedTextures);
+            pInfo->aShapes[i].apUnits = (AptAuxUnit**)((char*)pInfo + (int)pInfo->aShapes[i].apUnits);
         }
-        if (pInfo->textureAssets)
+        for (int j = 0; j < pInfo->aShapes[i].nUnits; j++)
         {
-            pInfo->textureAssets = (char*)pInfo + (int)pInfo->textureAssets;
-        }
-        for (int i = 0; i < pInfo->nShapeIDs; i++)
-        {
-            int nID = pInfo->aShapes[i].nID;
-            if (nID >= (int)pLevel->aIDToChar.size())
+            if (pInfo->aShapes[i].apUnits[j])
             {
-                pLevel->aIDToChar.resize(nID + 1);
+                pInfo->aShapes[i].apUnits[j] = (AptAuxUnit*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]);
             }
-            pLevel->aIDToChar[pInfo->aShapes[i].nID] = AptAuxIDToChar(AptAuxCharacterType_Geometry, &pInfo->aShapes[i]);
-            if (pInfo->aShapes[i].apUnits)
+            if (pInfo->aShapes[i].apUnits[j]->prims.pData)
             {
-                pInfo->aShapes[i].apUnits = (AptAuxUnit**)((char*)pInfo + (int)pInfo->aShapes[i].apUnits);
-            }
-            for (int j = 0; j < pInfo->aShapes[i].nUnits; j++)
-            {
-                if (pInfo->aShapes[i].apUnits[j])
-                {
-                    pInfo->aShapes[i].apUnits[j] = (AptAuxUnit*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]);
-                }
-                if (pInfo->aShapes[i].apUnits[j]->prims.pData)
-                {
-                    pInfo->aShapes[i].apUnits[j]->prims.pData =
-                        (float*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]->prims.pData);
-                }
+                pInfo->aShapes[i].apUnits[j]->prims.pData =
+                    (float*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]->prims.pData);
             }
         }
     }
@@ -406,6 +422,7 @@ static void* loadTexture(void* pUserData, int nID)
             }
         }
     }
+
     int texNum = 0;
     for (int i = 0; i < kMaxTextures; i++)
     {
@@ -416,6 +433,7 @@ static void* loadTexture(void* pUserData, int nID)
             break;
         }
     }
+
     char szBuf[32];
     Sprintf(szBuf, "%03d.tgq", nID);
     int width = 0;
@@ -423,6 +441,7 @@ static void* loadTexture(void* pUserData, int nID)
     gpTextures[texNum] = pLevel->pBigData->GetTexture(szBuf, width, height);
     pWXH[texNum].x = width;
     pWXH[texNum].y = height;
+
     EShaderDef sd;
     sd.geometryModes = 0;
     sd.nRenderPasses = 1;
@@ -432,6 +451,7 @@ static void* loadTexture(void* pUserData, int nID)
     rpd.rasterModes = E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4;
     rpd.combine = E_COMBINE_MODULATE;
     gpShaders[texNum] = _pGfx->CreateShader(sd);
+
     if (pLoadedTexture)
     {
         *(int*)pLoadedTexture = texNum;
@@ -459,27 +479,30 @@ static void bindTexture(void* pUserData, int nID, void* texture)
         pLevel->aIDToChar.resize(nID + 1);
     }
     pLevel->aIDToChar[nID] = AptAuxIDToChar(AptAuxCharacterType_Texture, texture);
+
     AptAuxIDToChar* e = pLevel->aIDToChar.end();
     for (AptAuxIDToChar* i = pLevel->aIDToChar.begin(); i != e; i++)
     {
-        if (i->GetType() == AptAuxCharacterType_Geometry)
+        if (i->GetType() != AptAuxCharacterType_Geometry)
         {
-            AptAuxShape* pShape = (AptAuxShape*)i->GetData();
-            for (int iUnit = 0; iUnit < pShape->nUnits; iUnit++)
+            continue;
+        }
+
+        AptAuxShape* pShape = (AptAuxShape*)i->GetData();
+        for (int iUnit = 0; iUnit < pShape->nUnits; iUnit++)
+        {
+            AptAuxUnit* pUnit = pShape->apUnits[iUnit];
+            switch (pUnit->eType)
             {
-                AptAuxUnit* pUnit = pShape->apUnits[iUnit];
-                switch (pUnit->eType)
+                case AptAuxUnitType_TriTiled:
+                case AptAuxUnitType_TriClipped:
                 {
-                    case AptAuxUnitType_TriTiled:
-                    case AptAuxUnitType_TriClipped:
+                    int nTexID = (int)pLevel->aIDToChar[pUnit->triTiled.nBitmapCharID].GetData();
+                    if ((int)texture == nTexID)
                     {
-                        int nTexID = (int)pLevel->aIDToChar[pUnit->triTiled.nBitmapCharID].GetData();
-                        if ((int)texture == nTexID)
-                        {
-                            pUnit->triTiled.nTextureID = nTexID;
-                        }
-                        break;
+                        pUnit->triTiled.nTextureID = nTexID;
                     }
+                    break;
                 }
             }
         }
@@ -551,9 +574,11 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     {
         return;
     }
+
     int len = strlen(szTarget);
     while (--len > 0 && szTarget[len - 1] != '/') {}
     char* useStr = szTarget + len;
+
     float rectListArgs[16];
     EVec2 vTL;
     EVec2 vBR;
@@ -565,6 +590,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     EVec4 fixColorTranslate;
     AptAuxShape* pShape = (AptAuxShape*)renderingUnit;
     const EMat4& projection = _gpAptViewer->GetNormalizedProjection();
+
     fixColorScale[0] = colourScale[1] < 0.0f ? 0.0f : (colourScale[1] > 1.0f ? 1.0f : colourScale[1]);
     fixColorScale[1] = colourScale[2] < 0.0f ? 0.0f : (colourScale[2] > 1.0f ? 1.0f : colourScale[2]);
     fixColorScale[2] = colourScale[3] < 0.0f ? 0.0f : (colourScale[3] > 1.0f ? 1.0f : colourScale[3]);
@@ -573,6 +599,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     fixColorTranslate[1] = colourTranslate[2] < 0.0f ? 0.0f : (colourTranslate[2] > 1.0f ? 1.0f : colourTranslate[2]);
     fixColorTranslate[2] = colourTranslate[3] < 0.0f ? 0.0f : (colourTranslate[3] > 1.0f ? 1.0f : colourTranslate[3]);
     fixColorTranslate[3] = colourTranslate[0] < 0.0f ? 0.0f : (colourTranslate[0] > 1.0f ? 1.0f : colourTranslate[0]);
+
     float zValue = 0.5f;
     if (pShape->nUnits == 1)
     {
@@ -597,16 +624,19 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
                 if (vBR.y < y)
                     vBR.y = y;
             }
+
             tl.Set(vTL.x, vTL.y, 0.0f);
             tl *= vertexMatrix;
             tl *= projection;
             vTransformedTL = tl;
+
             br.Set(vBR.x, vBR.y, 0.0f);
             br *= vertexMatrix;
             br *= projection;
             vTransformedBR = br;
         }
     }
+
     EShader::DirtyShader();
     bool bCCRMA = false;
     unsigned char bCCRMS = 0;
@@ -618,6 +648,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     {
         bCCRMS = 1;
     }
+
     if (!strcmp(szType, "CCR2D") || bCCRMA || bCCRMS)
     {
         UI2D* pUi2d = UI2D::Instance();
@@ -626,6 +657,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         {
             return;
         }
+
         if (bCCRMA)
         {
             gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
@@ -661,13 +693,16 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
             pShader->Select(gPrc, 0);
         }
+
         EVec4 color(1.0f);
         color.Mult(color, fixColorScale);
         color += fixColorTranslate;
+
         if (!bCCRMA && (!bCCRMS & !iUseStencilCCR & !iUseStencil))
         {
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
         }
+
         if (vTL.x != -vBR.x)
         {
             float dist = 0.5f * (vBR.x - vTL.x);
@@ -680,14 +715,17 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             vertexMatrix[3] += vertexMatrix[1] * (vBR.y - dist);
             vBR.y = dist;
         }
+
         rectListArgs[0] = -vBR.x;
         rectListArgs[1] = -vBR.y;
         rectListArgs[2] = vBR.x;
         rectListArgs[3] = vBR.y;
+
         rectListArgs[4] = 0.0f;
         rectListArgs[5] = 1.0f;
         rectListArgs[6] = 1.0f;
         rectListArgs[7] = 0.0f;
+
         float scaleX = projection[0].x;
         float scaleY = projection[1].y;
         rectListArgs[8] = scaleX * vertexMatrix[0].x;
@@ -698,6 +736,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         rectListArgs[13] = scaleY * vertexMatrix[1].y;
         rectListArgs[14] = scaleY * vertexMatrix[3].y + projection[3].y;
         rectListArgs[15] = 0.0f;
+
         gPrc->RectListRot(1, rectListArgs, color, zValue);
     }
     else if (!strcmp(szType, "CCR3D"))
@@ -708,6 +747,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         {
             return;
         }
+
         pDisplay->SetDisplayBox(vTransformedTL.x, vTransformedTL.y, vTransformedBR.x, vTransformedBR.y);
         pDisplay->Draw(gPrc);
     }
@@ -725,6 +765,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     {
         return;
     }
+
     EShader::DirtyShader();
 }
 
@@ -743,6 +784,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
             i++;
         }
     } while (!found && i < 250);
+
     AllocatedString* pAllocString = &allocStrings[i];
     if (!found)
     {
@@ -759,8 +801,10 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
                 SAFE_DELETE(defaultAllocString.pParagraph);
             }
         }
+
         pAllocString = &defaultAllocString;
     }
+
     pAllocString->bUsed = 1;
     pAllocString->fLeft = pParameters->x0;
     pAllocString->fTop = pParameters->y0;
@@ -769,6 +813,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
     pAllocString->eAlignment = pParameters->eAlignment;
     pAllocString->nColour = pParameters->nColour;
     pAllocString->fontSize = pParameters->fFontHeight;
+
     int len = 0;
     if (pParameters->szString)
     {
@@ -785,6 +830,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
         pAllocString->szText = (char*)gAptFuncs.pfnMemAlloc(strlen(defaultString) + 1);
         strcpy(pAllocString->szText, defaultString);
     }
+
     if (!pAllocString->pParagraph)
     {
         unsigned short* localString = (unsigned short*)MainHeap()->MallocWrapper(4096 * sizeof(*localString), 0);
@@ -819,18 +865,21 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
             UTF8ToUCS2(pAllocString->szText, strlen(szText) + 1, localString);
             UIQDTarget::UIQDSubstitutionStrings(localString);
         }
+
         EVec4 vColor;
         unsigned int color = pAllocString->nColour;
         vColor.x = ((color >> 16) & 0xFF) / 255.0f;
         vColor.y = ((color >> 8) & 0xFF) / 255.0f;
         vColor.z = (color & 0xFF) / 255.0f;
         vColor.w = 1.0f;
+
         EVec2 tl(pAllocString->fLeft, pAllocString->fTop);
         EVec2 br(pAllocString->fRight, pAllocString->fBottom);
         AptParagraph* pParagraph = new AptParagraph;
         pParagraph->Build(tl, br, pAllocString->fontSize, vColor, pAllocString->eAlignment, localString);
         pAllocString->pParagraph = pParagraph;
         MainHeap()->Free(localString);
+
         int lines = 0;
         for (AptLine* line = pParagraph->m_pLineList; line; line = line->m_pNext)
         {
@@ -840,6 +889,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
         pParameters->fTextWidth = pAllocString->pParagraph->m_vTextSize.x / SCREEN_WIDTH;
         pParameters->fTextHeight = pAllocString->pParagraph->m_vTextSize.y / SCREEN_HEIGHT;
     }
+
     return pAllocString;
 }
 
@@ -853,6 +903,7 @@ void Debug_DrawTextBox(ERC* prc, EVec2& tl, EVec2& br, int which)
         tl.y = 0.0f;
     if (tl.y > 1.0f)
         tl.y = 1.0f;
+
     if (br.x < 0.0f)
         br.x = 0.0f;
     if (br.x > 1.0f)
@@ -861,6 +912,7 @@ void Debug_DrawTextBox(ERC* prc, EVec2& tl, EVec2& br, int which)
         br.y = 0.0f;
     if (br.y > 1.0f)
         br.y = 1.0f;
+
     EVec4 color;
     float alpha = 0.25f;
     switch (which % 8)
@@ -890,6 +942,7 @@ void Debug_DrawTextBox(ERC* prc, EVec2& tl, EVec2& br, int which)
             color = EVec4(1.0f, 1.0f, 1.0f, alpha);
             break;
     }
+
     prc->Texture(NULL, 0);
     prc->Rect(tl, br, EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), color, 0.0f);
 }
@@ -901,6 +954,7 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     {
         return;
     }
+
     strlen(pString->szText);
     EVec4 vColor;
     EVec4 fixColorScale;
@@ -909,6 +963,7 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     vColor.y = ((pString->nColour >> 8) & 0xFF) / 255.0f;
     vColor.z = (pString->nColour & 0xFF) / 255.0f;
     vColor.w = 1.0f;
+
     fixColorScale[0] = colourScale[1] < 0.0f ? 0.0f : (colourScale[1] > 1.0f ? 1.0f : colourScale[1]);
     fixColorScale[1] = colourScale[2] < 0.0f ? 0.0f : (colourScale[2] > 1.0f ? 1.0f : colourScale[2]);
     fixColorScale[2] = colourScale[3] < 0.0f ? 0.0f : (colourScale[3] > 1.0f ? 1.0f : colourScale[3]);
@@ -917,14 +972,17 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     fixColorTranslate[1] = colourTranslate[2] < 0.0f ? 0.0f : (colourTranslate[2] > 1.0f ? 1.0f : colourTranslate[2]);
     fixColorTranslate[2] = colourTranslate[3] < 0.0f ? 0.0f : (colourTranslate[3] > 1.0f ? 1.0f : colourTranslate[3]);
     fixColorTranslate[3] = colourTranslate[0] < 0.0f ? 0.0f : (colourTranslate[0] > 1.0f ? 1.0f : colourTranslate[0]);
+
     vColor.Mult(vColor, fixColorScale);
     vColor += fixColorTranslate;
+
     EVec2 vTrans;
     vTrans.x = vertexMatrix.d[3][0] / _pGfx->GetScreenXSize();
     vTrans.y = vertexMatrix.d[3][1] / _pGfx->GetScreenYSize();
     EVec2 vScale;
     vScale.x = vertexMatrix.d[0][0];
     vScale.y = vertexMatrix.d[1][1];
+
     if (_globals.Cheats.m_debugEnableFlashBoundingBoxes)
     {
         EVec3 vCTL(pString->fLeft, pString->fTop, 0.0f);
@@ -937,8 +995,10 @@ void drawStringEor(void* string, AptMaskRenderOperation)
         int fhich = 16.0f * vCTL.y + 16.0f * vCTL.x;
         Debug_DrawTextBox(gPrc, vCTL, vCBR, fhich);
     }
+
     gpFont->Select(gPrc);
     gpFont->SetColor(vColor);
+
     if (pString->pParagraph)
     {
         if (iUseStencil)
@@ -951,12 +1011,14 @@ void drawStringEor(void* string, AptMaskRenderOperation)
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
         }
+
         EMat4 mTransform(vertexMatrix);
         EShader::DirtyShader();
         gpFont->SetSize(pString->pParagraph->m_fontSize, 1.0f, true);
         pString->pParagraph->Draw(gPrc, &mTransform, &fixColorScale, &fixColorTranslate);
         return;
     }
+
     EVec2 vTL;
     vTL.x = pString->fLeft / _pGfx->GetScreenXSize();
     vTL.y = pString->fTop / _pGfx->GetScreenYSize();
@@ -966,12 +1028,14 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     EVec2 vSize;
     vSize.x = vBR.x - vTL.x;
     vSize.y = vBR.y - vTL.y;
+
     EVec2 vOrigin;
     vOrigin.x = vTL.x + vTrans.x;
     vOrigin.y = vTL.y + vTrans.y;
     EVec2 vCenter;
     vCenter.x = vOrigin.x + vSize.x / 2.0f;
     vCenter.y = vOrigin.y + vSize.y / 2.0f;
+
     unsigned short* outString = (unsigned short*)MainHeap()->MallocWrapper(2048 * sizeof(*outString), 0);
     UTF8ToUCS2(pString->szText, strlen(((AllocatedString*)string)->szText) + 1, outString);
     EVec2 vPrintArea;
@@ -1015,30 +1079,32 @@ void AptAuxCheckFlashLoadingForBeingDone()
         {
             break;
         }
+
         LoadParams* pLP = elem.pLP;
         char szFilename[256];
         pLP->pLevel->pBigData = flash->GetFlashBigData();
         flash->DelRef();
+
         strcpy(szFilename, elem.szBaseFilename->c_str());
         strcat(szFilename, ".apt");
         pLP->pLevel->pMainData = pLP->pLevel->pBigData->GetDataSection(szFilename);
         pLP->pMainData = pLP->pLevel->pMainData;
+
         strcpy(szFilename, elem.szBaseFilename->c_str());
         strcat(szFilename, ".const");
         pLP->pConstTable = pLP->pLevel->pBigData->GetDataSection(szFilename);
         _loadGeometry(elem.szBaseFilename->c_str(), pLP->pLevel);
+
         aFinishedLoads[nFinishedLoads++] = pLP;
         AptAuxPCEorGL_FinishAsyncLoads();
         AptCallFunction("handleSWFLoadComplete", NULL, NULL, 1, elem.szBaseFilename->c_str());
         loadingQueue.Dequeue(elem);
         SAFE_DELETE(elem.szBaseFilename);
     }
-    if (loadingQueue.Count() == 0)
+
+    if (loadingQueue.Count() == 0 && !GetAptAuxAsyncFlashLoadQueueEmpty())
     {
-        if (!GetAptAuxAsyncFlashLoadQueueEmpty())
-        {
-            SetAptAuxAsyncFlashLoadQueueEmpty(true);
-        }
+        SetAptAuxAsyncFlashLoadQueueEmpty(true);
     }
 }
 
@@ -1046,6 +1112,7 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
 {
     AptFlushInputQueue();
     AptAuxCheckFlashLoadingForBeingDone();
+
     LoadParams* pLP = (LoadParams*)MainHeap()->MallocWrapper(sizeof(*pLP), 0);
     memset(pLP, 0, sizeof(*pLP));
     strcpy(pLP->szName, szBaseName);
@@ -1059,6 +1126,7 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
         }
     }
     pLP->pAsyncLoadContext = pAsyncLoadContext;
+
     char szFilename[256];
     char szBaseFilename[256];
     const char* pSlash;
@@ -1069,6 +1137,7 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
             break;
         }
     }
+
     if (pSlash >= pLP->szName)
     {
         strcpy(szBaseFilename, pSlash + 1);
@@ -1077,6 +1146,7 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
     {
         strcpy(szBaseFilename, pLP->szName);
     }
+
     strcpy(szFilename, szBaseFilename);
     LoadingFlashItems elem;
     elem.pLP = pLP;
@@ -1161,8 +1231,10 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
     gAptFuncs.pfnDeallocateString = deallocateString;
     gAptFuncs.pfnGetStageWidth = getStageWidth;
     gAptFuncs.pfnGetStageHeight = getStageHeight;
+
     AptAllocatorInitialize(0x10000, 0x4000, 0x10000, 0x4000);
     savedInputsFile = NULL;
+
     colourTranslate[0] = 0.0f;
     colourTranslate[1] = 0.0f;
     colourTranslate[2] = 0.0f;
@@ -1173,15 +1245,18 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
     colourScale[3] = 1.0f;
     vertexMatrix.Id();
     hardwareInit(nWidth, nHeight);
+
     if (gaSavedInputs)
     {
         AptDebugPlaySavedInputs(gaSavedInputs, gnSavedInputFileSize);
     }
+
     aptClock = new EClock;
     if (!gpFont && _fontman.IsValid(GetGameFontID()))
     {
         gpFont = _fontman.AddRef(GetGameFontID(), NULL, 0);
     }
+
     memset(allocStrings, 0, sizeof(allocStrings));
     memset(aFinishedLoads, 0, sizeof(aFinishedLoads));
     nFinishedLoads = 0;
@@ -1193,6 +1268,7 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
         gTextureSlots[i] = -1;
         gpTextures[i] = NULL;
     }
+
     PSystemCreate(&g_pTextParticleSystem, "textpsys");
 }
 
@@ -1207,11 +1283,13 @@ void AptAuxPCEorGL_Shutdown()
         MainHeap()->Free(gaSavedInputs);
     }
     AptAllocatorShutdown();
+
     memset(allocStrings, 0, sizeof(allocStrings));
     memset(aFinishedLoads, 0, sizeof(aFinishedLoads));
     nFinishedLoads = 0;
     memset(gLevelInfo, 0, sizeof(gLevelInfo));
     memset(gpUiObjectList, 0, sizeof(gpUiObjectList));
+
     gpFont->DelRef();
     gpFont = NULL;
     PSystemDestroy(&g_pTextParticleSystem);
@@ -1223,6 +1301,7 @@ static void GetScaledVertexColor(unsigned int* pColor, unsigned int color)
     float r = (1.0f / 255.0f) * ((color >> 16) & 0xFF);
     float g = (1.0f / 255.0f) * ((color >> 8) & 0xFF);
     float b = (1.0f / 255.0f) * (color & 0xFF);
+
     a *= colourScale[0];
     r *= colourScale[1];
     g *= colourScale[2];
@@ -1235,6 +1314,7 @@ static void GetScaledVertexColor(unsigned int* pColor, unsigned int color)
     r *= 255.0f;
     g *= 255.0f;
     b *= 255.0f;
+
     a = a <= 0.0f ? 0.0f : a;
     r = r <= 0.0f ? 0.0f : r;
     g = g <= 0.0f ? 0.0f : g;
@@ -1253,6 +1333,7 @@ static void GetScaledVertexColor(unsigned int* pColor, unsigned int color)
         g = g >= 255.0f ? 255.0f : g;
         b = b >= 255.0f ? 255.0f : b;
     }
+
     pColor[0] = (int)r;
     pColor[1] = (int)g;
     pColor[2] = (int)b;
@@ -1266,6 +1347,7 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
     unsigned int vertexColor[4];
     EShader::DirtyShader();
     gPrc->ModelMatrix(&vertexMatrix);
+
     float zValue = 20.0f;
     if (maskOp == AptMaskRenderOperation_Add)
     {
@@ -1291,6 +1373,7 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
     {
         gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     }
+
     GetScaledVertexColor(vertexColor, pUnit->triSolid.nColour);
     EGEVert verts[kNumTriangleVerts];
     int count = pUnit->prims.nPrims;
@@ -1303,14 +1386,17 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
             verts[vert].vModel.y = *p++;
             verts[vert].vModel.z = zValue;
             verts[vert].vModel.w = 0.0f;
+
             verts[vert].color[0] = vertexColor[0];
             verts[vert].color[1] = vertexColor[1];
             verts[vert].color[2] = vertexColor[2];
             verts[vert].color[3] = vertexColor[3];
         }
+
         gPrc->TriStrip(verts, kNumTriangleVerts);
         count--;
     }
+
     if (iUseStencil)
     {
         gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
@@ -1334,13 +1420,16 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
         DrawTriSolid(pUnit, maskOp);
         return;
     }
+
     int vert = pUnit->triTiled.nTextureID;
     if (!gpShaders[vert])
     {
         return;
     }
+
     gPrc->ModelMatrix(&vertexMatrix);
     gpShaders[vert]->Select(gPrc, 0);
+
     float zValue = 20.0f;
     if (iUseStencil)
     {
@@ -1352,6 +1441,7 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
         gPrc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_UNKNOWN3, 0);
         gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     }
+
     GetScaledVertexColor(vertexColor, pUnit->triTiled.nColour);
     EGEVert verts[kNumTriangleVerts];
     count = pUnit->prims.nPrims;
@@ -1365,14 +1455,17 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
             verts[vert].vModel.y = *p++;
             verts[vert].vModel.z = zValue;
             verts[vert].vModel.w = 0.0f;
+
             verts[vert].tc.x = pUnit->triTiled.afUVs[_aptTriangleUVidx[vertexUvNumber]];
             verts[vert].tc.y = pUnit->triTiled.afUVs[_aptTriangleUVidx[vertexUvNumber + 1]];
             vertexUvNumber += 2;
+
             verts[vert].color[0] = vertexColor[0];
             verts[vert].color[1] = vertexColor[1];
             verts[vert].color[2] = vertexColor[2];
             verts[vert].color[3] = vertexColor[3];
         }
+
         if (vertexUvNumber >= 12)
         {
             vertexUvNumber = 0;
@@ -1380,6 +1473,7 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
         gPrc->TriStrip(verts, kNumTriangleVerts);
         count--;
     }
+
     gPrc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
     EShader::DirtyShader();
 }
@@ -1390,6 +1484,7 @@ UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
 {
     if (!uiObject)
         return NULL;
+
     AptAuxPCEorGL_RemoveUiObject(uiObject);
     int i;
     for (i = 0; i < 1; i++)
@@ -1400,6 +1495,7 @@ UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
             break;
         }
     }
+
     if (i)
         return gpUiObjectList[i - 1];
     return NULL;
@@ -1417,6 +1513,7 @@ bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
             break;
         }
     }
+
     if (bFound)
     {
         for (; i < 0; i++)
@@ -1425,6 +1522,7 @@ bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
         }
         gpUiObjectList[0] = NULL;
     }
+
     return bFound;
 }
 
@@ -1463,6 +1561,7 @@ void UCS2ToUTF8(unsigned short* pSrc, int nLen, char* pDst)
         }
         nLen++;
     }
+
     for (int i = 0; i < nLen; i++)
     {
         if (*pSrc <= 0x7F)
@@ -1490,6 +1589,7 @@ void UTF8ToUCS2(char* szSrc, int nLen, unsigned short* szDst)
     unsigned short* pDst = szDst;
     while (pSrc < (unsigned char*)szSrc + nLen)
     {
+        // POTENTIAL RETAIL BUG: invalid bytes loop forever
         if (*pSrc <= 0x7F)
         {
             *pDst++ = *pSrc++;

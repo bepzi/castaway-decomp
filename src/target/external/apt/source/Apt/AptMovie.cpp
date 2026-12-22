@@ -37,6 +37,7 @@ void AptMovie::resolve(unsigned char* pBase, AptConstFile* aConstantFile, int* p
                     AptActionInterpreter::resolveStream(aFrames[i].apControls[j]->action.actions.aActionStream, pBase,
                                                         aConstantFile, pnCurrentConstantIndex);
                     break;
+
                 case AptControlType_DoInitAction:
                     if (aFrames[i].apControls[j]->initAction.actions.aActionStream)
                         aFrames[i].apControls[j]->initAction.actions.aActionStream =
@@ -45,6 +46,7 @@ void AptMovie::resolve(unsigned char* pBase, AptConstFile* aConstantFile, int* p
                     AptActionInterpreter::resolveStream(aFrames[i].apControls[j]->initAction.actions.aActionStream,
                                                         pBase, aConstantFile, pnCurrentConstantIndex);
                     break;
+
                 case AptControlType_PlaceObject2:
                 {
                     if (aFrames[i].apControls[j]->placeObject2.szName)
@@ -53,24 +55,26 @@ void AptMovie::resolve(unsigned char* pBase, AptConstFile* aConstantFile, int* p
                     if (aFrames[i].apControls[j]->placeObject2.pActions)
                         aFrames[i].apControls[j]->placeObject2.pActions =
                             (AptEventActionSet*)((char*)pBase + (int)aFrames[i].apControls[j]->placeObject2.pActions);
+
                     AptEventActionSet* pActions = aFrames[i].apControls[j]->placeObject2.pActions;
-                    if (pActions)
+                    if (!pActions)
                     {
-                        if (pActions->aEventActions)
-                            pActions->aEventActions =
-                                (AptEventActionBlock*)((char*)pBase + (int)pActions->aEventActions);
-                        for (int k = 0; k < pActions->nEventActions; k++)
-                        {
-                            if (pActions->aEventActions[k].actions.aActionStream)
-                                pActions->aEventActions[k].actions.aActionStream =
-                                    (unsigned char*)((char*)pBase +
-                                                     (int)pActions->aEventActions[k].actions.aActionStream);
-                            AptActionInterpreter::resolveStream(pActions->aEventActions[k].actions.aActionStream, pBase,
-                                                                aConstantFile, pnCurrentConstantIndex);
-                        }
+                        break;
+                    }
+
+                    if (pActions->aEventActions)
+                        pActions->aEventActions = (AptEventActionBlock*)((char*)pBase + (int)pActions->aEventActions);
+                    for (int k = 0; k < pActions->nEventActions; k++)
+                    {
+                        if (pActions->aEventActions[k].actions.aActionStream)
+                            pActions->aEventActions[k].actions.aActionStream =
+                                (unsigned char*)((char*)pBase + (int)pActions->aEventActions[k].actions.aActionStream);
+                        AptActionInterpreter::resolveStream(pActions->aEventActions[k].actions.aActionStream, pBase,
+                                                            aConstantFile, pnCurrentConstantIndex);
                     }
                     break;
                 }
+
                 case AptControlType_FrameLabel:
                 {
                     if (aFrames[i].apControls[j]->frameLabel.szLabel)
@@ -100,6 +104,7 @@ void AptMovie::unresolve(unsigned char* pBase, int* pnCurrentConstantIndex)
                         aFrames[i].apControls[j]->action.actions.aActionStream =
                             (unsigned char*)(aFrames[i].apControls[j]->action.actions.aActionStream - pBase);
                     break;
+
                 case AptControlType_DoInitAction:
                     AptActionInterpreter::unresolveStream(aFrames[i].apControls[j]->initAction.actions.aActionStream,
                                                           pBase, pnCurrentConstantIndex);
@@ -110,6 +115,7 @@ void AptMovie::unresolve(unsigned char* pBase, int* pnCurrentConstantIndex)
                         aFrames[i].apControls[j]->initAction.nSpriteID =
                             -aFrames[i].apControls[j]->initAction.nSpriteID;
                     break;
+
                 case AptControlType_PlaceObject2:
                 {
                     AptEventActionSet* pActions = aFrames[i].apControls[j]->placeObject2.pActions;
@@ -127,6 +133,7 @@ void AptMovie::unresolve(unsigned char* pBase, int* pnCurrentConstantIndex)
                             pActions->aEventActions =
                                 (AptEventActionBlock*)((unsigned char*)pActions->aEventActions - pBase);
                     }
+
                     if (aFrames[i].apControls[j]->placeObject2.szName)
                         aFrames[i].apControls[j]->placeObject2.szName =
                             (char*)((unsigned char*)aFrames[i].apControls[j]->placeObject2.szName - pBase);
@@ -136,18 +143,22 @@ void AptMovie::unresolve(unsigned char* pBase, int* pnCurrentConstantIndex)
                                                  pBase);
                     break;
                 }
+
                 case AptControlType_FrameLabel:
                     if (aFrames[i].apControls[j]->frameLabel.szLabel)
                         aFrames[i].apControls[j]->frameLabel.szLabel =
                             (char*)((unsigned char*)aFrames[i].apControls[j]->frameLabel.szLabel - pBase);
                     break;
             }
+
             if (aFrames[i].apControls[j])
                 aFrames[i].apControls[j] = (AptControl*)((unsigned char*)aFrames[i].apControls[j] - pBase);
         }
+
         if (aFrames[i].apControls)
             aFrames[i].apControls = (AptControl**)((unsigned char*)aFrames[i].apControls - pBase);
     }
+
     if (aFrames)
         aFrames = (AptFrame*)((unsigned char*)aFrames - pBase);
     if (phLabels)
@@ -176,6 +187,8 @@ void AptMovie::DoTemporaryFrameControls(AptPseudoDisplayList* pPseudoDisplayList
                     pCharacter = pSprInst->pData->pCharacter->pParentAnim->animation
                                      .apCharacters[pControl->placeObject2.nCharacterID];
                 }
+
+                // POTENTIAL RETAIL BUG: flag check always true
                 if (pItem && pControl->placeObject2.nCharacterID == -1 &&
                     (pControl->placeObject2.eFlags & AptPlaceObjectFlag_Move | AptPlaceObjectFlag_CXForm |
                      AptPlaceObjectFlag_Ratio | AptPlaceObjectFlag_Actions))
@@ -202,9 +215,11 @@ void AptMovie::DoTemporaryFrameControls(AptPseudoDisplayList* pPseudoDisplayList
                 }
                 break;
             }
+
             case AptControlType_RemoveObject2:
                 pPseudoDisplayList->Insert(new AptPseudoCIH_t(pControl, nFrame, pControl->removeObject2.nDepth, NULL));
                 break;
+
             case AptControlType_StartSound:
                 if (pSprInst && nFrame == 0)
                 {
@@ -214,6 +229,7 @@ void AptMovie::DoTemporaryFrameControls(AptPseudoDisplayList* pPseudoDisplayList
                         NULL);
                 }
                 break;
+
             case AptControlType_BackgroundColour:
             case AptControlType_StartSoundStream:
             case AptControlType_DoInitAction:
@@ -227,16 +243,19 @@ void AptMovie::doFrameControls(AptDisplayList* pDisplayList, AptCIH* pInst, int 
     for (int i = 0; i < aFrames[nFrame].nControls; i++)
     {
         AptControl* pControl = aFrames[nFrame].apControls[i];
-        if (pControl->eType == AptControlType_DoInitAction && pControl->initAction.nSpriteID >= 0)
+        if (pControl->eType != AptControlType_DoInitAction || pControl->initAction.nSpriteID < 0)
         {
-            AptActionSetup oActionSetup;
-            void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
-            gAptActionInterpreter.runStream(pControl->initAction.actions.aActionStream, pInst, -1,
-                                            pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
-            pControl->initAction.nSpriteID = -pControl->initAction.nSpriteID;
-            gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+            continue;
         }
+
+        AptActionSetup oActionSetup;
+        void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+        gAptActionInterpreter.runStream(pControl->initAction.actions.aActionStream, pInst, -1,
+                                        pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
+        pControl->initAction.nSpriteID = -pControl->initAction.nSpriteID;
+        gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
     }
+
     for (int i = 0; i < aFrames[nFrame].nControls; i++)
     {
         AptControl* pControl = aFrames[nFrame].apControls[i];
@@ -249,6 +268,7 @@ void AptMovie::doFrameControls(AptDisplayList* pDisplayList, AptCIH* pInst, int 
                     gbBackgroundColorSet = true;
                 }
                 break;
+
             case AptControlType_PlaceObject2:
                 pInst->pData->pCharacter->pParentAnim->animation.ExecuteInitActions(
                     pInst, pControl->placeObject2.nCharacterID);
@@ -274,14 +294,16 @@ void AptMovie::runFrameActions(AptCIH* pInst, int nFrame)
     for (int i = 0; i < aFrames[nFrame].nControls; i++)
     {
         AptControl* pControl = aFrames[nFrame].apControls[i];
-        if (pControl->eType == AptControlType_DoAction)
+        if (pControl->eType != AptControlType_DoAction)
         {
-            AptActionSetup oActionSetup;
-            void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
-            gAptActionInterpreter.runStream(pControl->action.actions.aActionStream, pInst, -1,
-                                            pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
-            gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+            continue;
         }
+
+        AptActionSetup oActionSetup;
+        void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+        gAptActionInterpreter.runStream(pControl->action.actions.aActionStream, pInst, -1,
+                                        pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
+        gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
     }
 }
 

@@ -64,6 +64,7 @@ int AptValue::toInteger() const
     {
         return 0;
     }
+
     switch (getVtblIndex())
     {
         case AptVFT_StringValue:
@@ -77,6 +78,7 @@ int AptValue::toInteger() const
             }
             return atoi(sBuf->c_str());
         }
+
         case AptVFT_Boolean:
             return ((const AptBoolean*)this)->GetBool();
         case AptVFT_Integer:
@@ -94,6 +96,7 @@ float AptValue::toFloat() const
     {
         return 0.0f;
     }
+
     switch (getVtblIndex())
     {
         case AptVFT_StringValue:
@@ -121,6 +124,7 @@ bool AptValue::toBool() const
             {
                 return !c_string()->str.IsEmpty();
             }
+
             AptString* pString = c_string();
             EAStringC* sBuf = pString->GetInternalString();
             if (sBuf->Size() > 2 && (*sBuf)[0] == '0' && (*sBuf)[1] == 'x')
@@ -129,6 +133,7 @@ bool AptValue::toBool() const
             }
             return Apt_atoff(c_string()->GetInternalString()->c_str()) != 0.0f;
         }
+
         case AptVFT_Boolean:
             return c_boolean()->GetBool();
         case AptVFT_Integer:
@@ -155,6 +160,7 @@ void AptValue::toString(EAStringC& sBuf) const
         sBuf.Clear();
         return;
     }
+
     switch (getVtblIndex())
     {
         case AptVFT_StringValue:
@@ -175,6 +181,7 @@ void AptValue::toString(EAStringC& sBuf) const
             sprintf(szTemp, "%d", ((AptInteger*)this)->GetInt());
             sBuf = EAStringC(szTemp);
             break;
+
         case AptVFT_Float:
         {
             AptFloat* pF = (AptFloat*)this;
@@ -189,6 +196,7 @@ void AptValue::toString(EAStringC& sBuf) const
             sBuf = EAStringC(szTemp);
             break;
         }
+
         case AptVFT_Array:
         {
             AptArray* pA = c_array();
@@ -278,6 +286,7 @@ static AptValue* _gObjRegistrationFunc(AptValue*, int nParams)
     {
         return AptBoolean::Create(false);
     }
+
     AptValue* pParam1 = gAptActionInterpreter.stackAt(0);
     if (pParam1->getIsDefined() && pParam1->isString())
     {
@@ -286,6 +295,7 @@ static AptValue* _gObjRegistrationFunc(AptValue*, int nParams)
         {
             return AptBoolean::Create(false);
         }
+
         if (!gpObjRegistrationHash)
         {
             gpObjRegistrationHash = new AptNativeHash(8);
@@ -298,14 +308,17 @@ static AptValue* _gObjRegistrationFunc(AptValue*, int nParams)
         {
             gpObjRegistrationHash->Set(pParam1->c_string()->GetInternalString(), pParam2);
         }
+
         return AptBoolean::Create(true);
     }
+
     return AptBoolean::Create(false);
 }
 
 static void _constructBuiltInObjects()
 {
     gpValuesToRelease->ReleaseValues();
+
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_Object), new AptNativeFunction(_constructorObject));
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_Array), new AptNativeFunction(_constructorObject));
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_Sound), new AptNativeFunction(_constructorObject));
@@ -317,6 +330,7 @@ static void _constructBuiltInObjects()
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_LoadVars), new AptNativeFunction(_constructorObject));
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_Error), new AptNativeFunction(_constructorObject));
     gpGlobalGlobalObject->Set(StringPool::GetString(SC_String), new AptNativeFunction(_constructorObject));
+
     {
         AptValue* pObject = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Object));
         gpObjectPrototype = new AptPrototype();
@@ -325,6 +339,7 @@ static void _constructBuiltInObjects()
         pObject->setGCRoot(1);
         gpObjectPrototype->setGCRoot(1);
     }
+
     {
         AptValue* pArray = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Array));
         AptValue* pConstructorPrototypeArray = new AptPrototype();
@@ -333,6 +348,7 @@ static void _constructBuiltInObjects()
         pArray->setGCRoot(1);
         pConstructorPrototypeArray->setGCRoot(1);
     }
+
     {
         AptValue* pSound = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Sound));
         AptValue* pConstructorPrototypeSound = new AptPrototype();
@@ -341,6 +357,7 @@ static void _constructBuiltInObjects()
         pSound->setGCRoot(1);
         pConstructorPrototypeSound->setGCRoot(1);
     }
+
     {
         AptValue* pColor = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Color));
         AptValue* pConstructorPrototypeColor = new AptPrototype();
@@ -349,6 +366,7 @@ static void _constructBuiltInObjects()
         pColor->setGCRoot(1);
         pConstructorPrototypeColor->setGCRoot(1);
     }
+
     {
         AptValue* pDate = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Date));
         AptValue* pConstructorPrototypeDate = new AptPrototype();
@@ -357,6 +375,7 @@ static void _constructBuiltInObjects()
         pDate->setGCRoot(1);
         pConstructorPrototypeDate->setGCRoot(1);
     }
+
     {
         AptValue* pTextFormat = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_TextFormat));
         AptValue* pConstructorPrototypeTextFormat = new AptPrototype();
@@ -365,6 +384,7 @@ static void _constructBuiltInObjects()
         pTextFormat->setGCRoot(1);
         pConstructorPrototypeTextFormat->setGCRoot(1);
     }
+
     {
         AptValue* pMovieClip = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_MovieClip));
         AptValue* pConstructorPrototypeMovieClip = new AptPrototype();
@@ -374,6 +394,7 @@ static void _constructBuiltInObjects()
         pMovieClip->GetNativeHashVirtual()->SetPrototype(pConstructorPrototypeMovieClip);
         pMovieClip->GetNativeHashVirtual()->Set__Proto__(gpObjectPrototype);
     }
+
     {
         AptValue* pXml = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_XML));
         AptValue* pConstructorPrototypeXML = new AptPrototype();
@@ -382,6 +403,7 @@ static void _constructBuiltInObjects()
         pXml->setGCRoot(1);
         pConstructorPrototypeXML->setGCRoot(1);
     }
+
     {
         AptValue* pLoadVars = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_LoadVars));
         AptValue* pConstructorPrototypeLoadVars = new AptPrototype();
@@ -390,6 +412,7 @@ static void _constructBuiltInObjects()
         pLoadVars->setGCRoot(1);
         pConstructorPrototypeLoadVars->setGCRoot(1);
     }
+
     {
         AptValue* pNativeFunction = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Error));
         AptValue* pPrototype = new AptPrototype();
@@ -398,6 +421,7 @@ static void _constructBuiltInObjects()
         pNativeFunction->setGCRoot(1);
         pPrototype->setGCRoot(1);
     }
+
     {
         AptValue* pNativeFunction = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_String));
         AptValue* pPrototype = new AptPrototype();
@@ -406,6 +430,7 @@ static void _constructBuiltInObjects()
         pNativeFunction->setGCRoot(1);
         pPrototype->setGCRoot(1);
     }
+
     gpObjRegistrationFunc = new AptNativeFunction(_gObjRegistrationFunc);
     gpObjRegistrationFunc->setGCRoot(1);
     gpObjRegistrationFunc->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(713));
@@ -417,6 +442,7 @@ void AptValueInitialize()
     gpUndefinedValue = new AptNone();
     gpRenderingContext = new AptRenderingContext();
     gpExternValue = new AptExtern();
+
     gpGlobalMathObject = new AptMathObj();
     gpGlobalMathObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(732));
     gpGlobalKeyObject = new AptKey();
@@ -430,8 +456,10 @@ void AptValueInitialize()
     gpGlobalStringObject = AptString::Create();
     gpGlobalStringObject->setGCRoot(1);
     gpGlobalStringObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(754));
+
     gpObjRegistrationHash = NULL;
     _constructBuiltInObjects();
+
     gIdentityCXForm.scale[0] = 1.0f;
     gIdentityCXForm.scale[1] = 1.0f;
     gIdentityCXForm.scale[2] = 1.0f;
@@ -440,12 +468,14 @@ void AptValueInitialize()
     gIdentityCXForm.translate[1] = 0.0f;
     gIdentityCXForm.translate[2] = 0.0f;
     gIdentityCXForm.translate[3] = 0.0f;
+
     gIdentityMatrix.a = 1.0f;
     gIdentityMatrix.b = 0.0f;
     gIdentityMatrix.c = 0.0f;
     gIdentityMatrix.d = 1.0f;
     gIdentityMatrix.tx = 0.0f;
     gIdentityMatrix.ty = 0.0f;
+
     gpCBsetInterval = new AptNativeFunction(AptActionInterpreter::cbCallMethod_setInterval);
     gpCBsetInterval->setGCRoot(1);
     gpCBsetInterval->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(781));
@@ -467,6 +497,7 @@ void AptValueInitialize()
     gpASSetPropFlags = new AptNativeFunction(AptActionInterpreter::cbCallMethod_ASSetPropFlags);
     gpASSetPropFlags->setGCRoot(1);
     gpASSetPropFlags->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(801));
+
     memset(gAptActionInterpreter.apRegisters, 0, sizeof(gAptActionInterpreter.apRegisters));
     gpValuesToRelease->ReleaseValues();
 }
@@ -478,6 +509,7 @@ void AptValueShutdown(int)
         gpObjRegistrationHash->DestroyGCPointers();
         SAFE_DELETE(gpObjRegistrationHash);
     }
+
     ((AptValue*)gpGlobalExtensionObject)->DestroyGCPointers();
     ((AptValue*)gpGlobalExtensionObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(825));
     gpGlobalExtensionObject = NULL;
@@ -497,6 +529,7 @@ void AptValueShutdown(int)
     ((AptValue*)gpGlobalStringObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(855));
     gpGlobalStringObject = NULL;
     delete gpRenderingContext;
+
     ((AptValue*)gpCBsetInterval)->DestroyGCPointers();
     ((AptValue*)gpCBsetInterval)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(861));
     gpCBsetInterval = NULL;
@@ -536,24 +569,29 @@ EAStringC AptValue::urlEncode()
     {
         return sResult;
     }
+
     AptNativeHash* pObjHash = GetNativeHashVirtual();
     if (!pObjHash)
     {
         return sResult;
     }
+
     EAStringC sValueBuf;
     for (AptHashItem* pInitItem = pObjHash->GetFirstItem(); pInitItem; pInitItem = pObjHash->GetNextItem(pInitItem))
     {
-        if (!pInitItem->Key.EqualNoCase(*StringPool::GetString(SC___proto__)) &&
-            !pInitItem->Key.EqualNoCase(*StringPool::GetString(SC_prototype)))
+        if (pInitItem->Key.EqualNoCase(*StringPool::GetString(SC___proto__)) ||
+            pInitItem->Key.EqualNoCase(*StringPool::GetString(SC_prototype)))
         {
-            pInitItem->mValue->toString(sValueBuf);
-            sResult += pInitItem->Key;
-            sResult += "=";
-            sResult += sValueBuf;
-            sResult += "&";
+            continue;
         }
+
+        pInitItem->mValue->toString(sValueBuf);
+        sResult += pInitItem->Key;
+        sResult += "=";
+        sResult += sValueBuf;
+        sResult += "&";
     }
+
     sResult.EndWithRemove("&");
     return sResult;
 }
@@ -565,11 +603,13 @@ EAStringC AptValue::urlEncodeCustomRender()
     {
         return sResult;
     }
+
     AptNativeHash* pObjHash = GetNativeHashVirtual();
     if (!pObjHash)
     {
         return sResult;
     }
+
     EAStringC sValueBuf;
     for (AptHashItem* pInitItem = pObjHash->GetFirstItem(); pInitItem; pInitItem = pObjHash->GetNextItem(pInitItem))
     {
@@ -585,6 +625,7 @@ EAStringC AptValue::urlEncodeCustomRender()
             {
                 continue;
             }
+
             AptValue* pValue = pInitItem->mValue;
             if (!pValue->isNativeFunction())
             {
@@ -596,6 +637,7 @@ EAStringC AptValue::urlEncodeCustomRender()
             }
         }
     }
+
     sResult.EndWithRemove("&");
     return sResult;
 }
@@ -615,6 +657,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                 {
                     return this;
                 }
+
                 if (gAptActionInterpreter.withStack.size() > 0 && !gAptActionInterpreter.withStack.top()->isUndefined())
                 {
                     AptValue* pWithStkTop = gAptActionInterpreter.withStack.top();
@@ -622,6 +665,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     {
                         return pValue;
                     }
+
                     AptNativeHash* pNativeHash = pWithStkTop->GetNativeHashVirtual();
                     while (pNativeHash)
                     {
@@ -637,6 +681,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                         pNativeHash = pTempValue->GetNativeHashVirtual();
                     }
                 }
+
                 AptNativeHash* pNativeHash = GetNativeHashVirtual();
                 while (pNativeHash)
                 {
@@ -651,8 +696,10 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     }
                     pNativeHash = pValue1->GetNativeHashVirtual();
                 }
+
                 return gAptActionInterpreter.thisStack.top();
             }
+
             case Object_root:
                 if (!pContext->isCIH(false))
                 {
@@ -667,6 +714,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     }
                     return _AptGetAnimationAtLevel(0);
                 }
+
                 if (pContext->isCIH(false))
                 {
                     AptCIH* pRootCIH = pContext->c_cih(false);
@@ -677,6 +725,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     return pRootCIH;
                 }
                 break;
+
             case Object_global:
                 return (AptValue*)gpGlobalGlobalObject;
             case Object_Key:
@@ -691,63 +740,67 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                 return (AptValue*)gpGlobalStageObject;
             case Object_extern:
                 return (AptValue*)gpExternValue;
+
             case Object_super:
             {
                 AptValue* pStackTop = gAptActionInterpreter.thisStack.top();
                 AptNativeHash* pNativeHash = pStackTop->GetNativeHashVirtual();
-                if (pNativeHash)
+                AptValue* pValue;
+                if (pNativeHash && (pValue = pNativeHash->Get__Proto__()) != NULL)
                 {
-                    AptValue* pValue = pNativeHash->Get__Proto__();
-                    if (pValue)
+                    if (pStackTop != this && pStackTop->isMCInParentChain() && !pStackTop->isCIH(false))
                     {
-                        if (pStackTop != this && pStackTop->isMCInParentChain() && !pStackTop->isCIH(false))
+                        if (pStackTop->isObject() && pStackTop->c_object()->getInMainInst())
                         {
-                            if (pStackTop->isObject() && pStackTop->c_object()->getInMainInst())
+                            pNativeHash = pValue->GetNativeHashVirtual();
+                            if (pNativeHash)
                             {
-                                pNativeHash = pValue->GetNativeHashVirtual();
-                                if (pNativeHash)
-                                {
-                                    return pNativeHash->Get__Proto__();
-                                }
+                                return pNativeHash->Get__Proto__();
                             }
-                            return pValue;
                         }
-                        if (pStackTop->isPrototype())
+                        return pValue;
+                    }
+
+                    if (pStackTop->isPrototype())
+                    {
+                        return pValue;
+                    }
+
+                    if (pValue->isPrototype() && pValue->c_prototype()->GetSuperConstructor())
+                    {
+                        if (gAptActionInterpreter.withStack.size() > 0 &&
+                            gAptActionInterpreter.withStack.top() == pStackTop)
                         {
-                            return pValue;
-                        }
-                        if (pValue->isPrototype() && pValue->c_prototype()->GetSuperConstructor())
-                        {
-                            if (gAptActionInterpreter.withStack.size() > 0 &&
-                                gAptActionInterpreter.withStack.top() == pStackTop)
+                            if (pStackTop->isCIH(false))
                             {
-                                if (pStackTop->isCIH(false))
-                                {
-                                    if (!pStackTop->c_cih(false)->IsInCtor())
-                                    {
-                                        return pValue->GetNativeHashVirtual()->Get__Proto__();
-                                    }
-                                }
-                                else if (pStackTop->isObject() && pStackTop->getHasClass())
+                                if (!pStackTop->c_cih(false)->IsInCtor())
                                 {
                                     return pValue->GetNativeHashVirtual()->Get__Proto__();
                                 }
                             }
-                            return pValue;
-                        }
-                        pNativeHash = pValue->GetNativeHashVirtual();
-                        if (pNativeHash)
-                        {
-                            pValue = pNativeHash->Get__Proto__();
-                            if (pValue)
+                            else if (pStackTop->isObject() && pStackTop->getHasClass())
                             {
-                                return pValue;
+                                return pValue->GetNativeHashVirtual()->Get__Proto__();
                             }
+                        }
+
+                        return pValue;
+                    }
+
+                    pNativeHash = pValue->GetNativeHashVirtual();
+                    if (pNativeHash)
+                    {
+                        pValue = pNativeHash->Get__Proto__();
+                        if (pValue)
+                        {
+                            return pValue;
                         }
                     }
                 }
+
                 return (AptValue*)gpUndefinedValue;
             }
+
             case Object_parent:
                 if (pContext->isCIH(false))
                 {
@@ -786,17 +839,21 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                 return _AptGetAnimationAtLevel(nLevel);
             }
         }
+
         return NULL;
     }
+
     if (pContext->isUndefined())
     {
         return NULL;
     }
+
     AptNativeHash* pNativeHash = pContext->GetNativeHashVirtual();
     if (!pNativeHash && pContext->isCIH(false) && pContext->c_cih(false)->isButtonInst(false))
     {
         pNativeHash = pContext->c_cih(false)->getNativeHash();
     }
+
     while (pNativeHash)
     {
         AptValue* pRet = pNativeHash->Lookup(pName);
@@ -804,6 +861,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
         {
             return pRet;
         }
+
         AptValue* pProto = pNativeHash->Get__Proto__();
         if (!pProto)
         {
@@ -811,6 +869,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
         }
         pNativeHash = pProto->GetNativeHashVirtual();
     }
+
     AptValue* pRet = gpGlobalExtensionObject->Lookup(pName);
     if (!pRet)
     {
@@ -825,10 +884,12 @@ int AptValue::isMCInParentChain() const
     AptValue* pPrototypeMovieClip = pMovieClip->GetNativeHashVirtual()->GetPrototype();
     AptValue* pObject = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_Object));
     AptValue* pPrototypeObject = pObject->GetNativeHashVirtual()->GetPrototype();
+
     if (this == pPrototypeMovieClip)
     {
         return 1;
     }
+
     AptNativeHash* pNativeHash = ((AptValue*)this)->GetNativeHashVirtual();
     while (pNativeHash)
     {
@@ -847,6 +908,7 @@ int AptValue::isMCInParentChain() const
         }
         pNativeHash = pValue->GetNativeHashVirtual();
     }
+
     return 0;
 }
 
@@ -897,32 +959,41 @@ void AptValue::Release(const char*, const char*, int)
         EAStringC temp;
         toString(temp);
     }
+
     setRefCount(nRefCount - 1);
-    if (nRefCount - 1 == 0 && (!sbSuspendRefcountDeletions || !IsGarbageCollected()))
+    if (nRefCount - 1 != 0)
     {
-        if (GetMaxRefCountHit())
+        return;
+    }
+    if (sbSuspendRefcountDeletions && IsGarbageCollected())
+    {
+        return;
+    }
+
+    if (GetMaxRefCountHit())
+    {
+        setRefCount(MAX_REFCOUNT);
+    }
+    else if (GetAllowDelayedDeletion())
+    {
+        if (IsReleaseAtEnd())
         {
-            setRefCount(MAX_REFCOUNT);
+            return;
         }
-        else if (GetAllowDelayedDeletion())
+
+        if (!gpValuesToRelease->IsVectorFull())
         {
-            if (!IsReleaseAtEnd())
-            {
-                if (!gpValuesToRelease->IsVectorFull())
-                {
-                    SetReleaseAtEnd();
-                    gpValuesToRelease->PushValue(this);
-                }
-                else
-                {
-                    ForceDelete();
-                }
-            }
+            SetReleaseAtEnd();
+            gpValuesToRelease->PushValue(this);
         }
         else
         {
             ForceDelete();
         }
+    }
+    else
+    {
+        ForceDelete();
     }
 }
 

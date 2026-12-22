@@ -58,6 +58,7 @@ ArrayMembers* ArrayMembersIndex::in_word_set(const char* str, unsigned int len)
         { "", 0 },        { "", 0 },        { "slice", 11 },    { "splice", 10 }, { "", 0 },       { "", 0 },
         { "", 0 },        { "", 0 },        { "", 0 },          { "reverse", 8 },
     };
+
     if (len <= 8 && len >= 3)
     {
         int key = hash(str, len);
@@ -68,6 +69,7 @@ ArrayMembers* ArrayMembersIndex::in_word_set(const char* str, unsigned int len)
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 

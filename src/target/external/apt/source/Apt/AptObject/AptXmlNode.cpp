@@ -74,6 +74,7 @@ bool AptXmlNode::objectMemberSet(AptValue* const pContext, const EAStringC* cons
             }
         }
     }
+
     return true;
 }
 
@@ -87,6 +88,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
         {
             case XmlMember_appendChild:
                 APT_NATIVE_METHOD(psMethod_appendChild, sMethod_appendChild, SOURCE_LINE(206));
+
             case XmlMember_attributes:
             {
                 AptXmlAttributes* pXmlAttr = new AptXmlAttributes(AptVFT_XmlAttributes, pXmlNode->pIXmlNode);
@@ -102,32 +104,38 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                         XmlAttribPair = pXmlNode->pIXmlNode->getNextAttribute();
                     }
                 }
+
                 if (pXmlAttr)
                 {
                     return pXmlAttr;
                 }
                 return gpUndefinedValue;
             }
+
             case XmlMember_childNodes:
                 if (pXmlNode->pIXmlNode)
                 {
                     AptArray* paChildNodes = new AptArray();
-                    if (paChildNodes)
+                    if (!paChildNodes)
                     {
-                        IAptXmlNode* pChildNode = pXmlNode->pIXmlNode->getFirstChildNode();
-                        int iArrIndex = 0;
-                        while (pChildNode)
-                        {
-                            paChildNodes->set(iArrIndex++, new AptXmlNode(AptVFT_XmlNode, pChildNode));
-                            pChildNode = pXmlNode->pIXmlNode->getNextChildNode();
-                        }
-                        return paChildNodes;
+                        break;
                     }
-                    break;
+
+                    IAptXmlNode* pChildNode = pXmlNode->pIXmlNode->getFirstChildNode();
+                    int iArrIndex = 0;
+                    while (pChildNode)
+                    {
+                        paChildNodes->set(iArrIndex++, new AptXmlNode(AptVFT_XmlNode, pChildNode));
+                        pChildNode = pXmlNode->pIXmlNode->getNextChildNode();
+                    }
+
+                    return paChildNodes;
                 }
                 return gpUndefinedValue;
+
             case XmlMember_cloneNode:
                 APT_NATIVE_METHOD(psMethod_cloneNode, sMethod_cloneNode, SOURCE_LINE(267));
+
             case XmlMember_firstChild:
                 if (pXmlNode->pIXmlNode)
                 {
@@ -144,10 +152,12 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                     return gpUndefinedValue;
                 }
                 return gpUndefinedValue;
+
             case XmlMember_hasChildNodes:
                 APT_NATIVE_METHOD(psMethod_hasChildNodes, sMethod_hasChildNodes, SOURCE_LINE(293));
             case XmlMember_insertBefore:
                 APT_NATIVE_METHOD(psMethod_insertBefore, sMethod_insertBefore, SOURCE_LINE(297));
+
             case XmlMember_lastChild:
                 if (pXmlNode->pIXmlNode)
                 {
@@ -164,6 +174,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                     return gpUndefinedValue;
                 }
                 return gpUndefinedValue;
+
             case XmlMember_nextSibling:
                 if (pXmlNode->pIXmlNode)
                 {
@@ -180,6 +191,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                     return gpUndefinedValue;
                 }
                 return gpUndefinedValue;
+
             case XmlMember_nodeName:
             {
                 AptString* pString = AptString::Create();
@@ -194,12 +206,14 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 }
                 return pString;
             }
+
             case XmlMember_nodeType:
                 if (pXmlNode->pIXmlNode)
                 {
                     return AptInteger::Create(pXmlNode->pIXmlNode->nodeType());
                 }
                 return gpUndefinedValue;
+
             case XmlMember_nodeValue:
             {
                 AptString* pString = AptString::Create();
@@ -214,6 +228,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 }
                 return pString;
             }
+
             case XmlMember_parentNode:
             {
                 AptXmlNode* pParentAptXmlNode = (AptXmlNode*)gpUndefinedValue;
@@ -231,6 +246,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 }
                 return pParentAptXmlNode;
             }
+
             case XmlMember_previousSibling:
                 if (pXmlNode->pIXmlNode)
                 {
@@ -247,12 +263,14 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                     return gpUndefinedValue;
                 }
                 return gpUndefinedValue;
+
             case XmlMember_removeNode:
                 APT_NATIVE_METHOD(psMethod_removeNode, sMethod_removeNode, SOURCE_LINE(430));
             case XmlMember_toString:
                 APT_NATIVE_METHOD(psMethod_toString, sMethod_toString, SOURCE_LINE(434));
         }
     }
+
     return NULL;
 }
 
@@ -266,6 +284,7 @@ AptValue* AptXmlNode::sMethod_hasChildNodes(AptValue* pThis, int)
     {
         return AptBoolean::Create(false);
     }
+
     AptXmlNode* pXmlNode = pThis->c_xmlnode();
     if (pXmlNode->pIXmlNode)
     {
@@ -285,6 +304,7 @@ AptValue* AptXmlNode::sMethod_toString(AptValue* pThis, int)
     {
         return gpUndefinedValue;
     }
+
     AptXmlNode* pXmlNode = pThis->c_xmlnode();
     AptString* pString = AptString::Create();
     pString->cpy(*StringPool::GetString(SC_null));
@@ -296,5 +316,6 @@ AptValue* AptXmlNode::sMethod_toString(AptValue* pThis, int)
             pString->cpy(szToString);
         }
     }
+
     return pString;
 }

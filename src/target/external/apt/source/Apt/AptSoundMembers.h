@@ -45,6 +45,7 @@ SoundMembers* SoundMembersIndex::in_word_set(const char* str, unsigned int len)
         { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 }, { "stop", 3 }, { "start", 2 },
         { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 },     { "attachSound", 1 },
     };
+
     if (len <= 11 && len >= 4)
     {
         int key = hash(str, len);
@@ -55,6 +56,7 @@ SoundMembers* SoundMembersIndex::in_word_set(const char* str, unsigned int len)
                 return &wordlist[key];
         }
     }
+
     return NULL;
 }
 

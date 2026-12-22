@@ -78,6 +78,7 @@ public:
         matrix.d = 1.0f;
         matrix.tx = 0.0f;
         matrix.ty = 0.0f;
+
         cxform.scale[0] = 1.0f;
         cxform.scale[1] = 1.0f;
         cxform.scale[2] = 1.0f;
@@ -86,11 +87,13 @@ public:
         cxform.translate[1] = 0.0f;
         cxform.translate[2] = 0.0f;
         cxform.translate[3] = 0.0f;
+
         pParent = _pParent;
         if (_pParent)
         {
             _pParent->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(99));
         }
+
         nZombieCounter = 0;
         mbASChange = 0;
         mbHasClass = 0;

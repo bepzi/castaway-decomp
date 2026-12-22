@@ -248,6 +248,7 @@ unsigned int SpriteMembersIndex::hash(const char* str, unsigned int len)
         212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212,
         212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212, 212,
     };
+
     int hval = len;
     switch (hval)
     {
@@ -266,5 +267,6 @@ unsigned int SpriteMembersIndex::hash(const char* str, unsigned int len)
             hval += asso_values[(unsigned char)str[0]];
             break;
     }
+
     return hval;
 }

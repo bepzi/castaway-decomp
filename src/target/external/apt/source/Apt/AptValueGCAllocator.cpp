@@ -32,6 +32,7 @@ AptValue* AptValueGC_PoolManager::GetNextAptValue(const AptValue* pPrevious)
     {
         return (AptValue*)GetNextOutsideAllocation(pPrevious);
     }
+
     _AptValueGC_MemItem* pItem = (_AptValueGC_MemItem*)pPrevious;
     unsigned int nItemSize;
     if (pItem->IsAllocated(snOffsetToStoreSize))
@@ -43,10 +44,12 @@ AptValue* AptValueGC_PoolManager::GetNextAptValue(const AptValue* pPrevious)
         nItemSize = pItem->GetSize(snOffsetToStoreSize);
     }
     pItem = (_AptValueGC_MemItem*)((char*)pItem + nItemSize);
+
     if (!pPool->PtrIsInThisPool(pItem) && (pPool = pPool->GetNextPool()) != NULL)
     {
         pItem = (_AptValueGC_MemItem*)pPool->GetFirstItem();
     }
+
     while (pPool)
     {
         while (pPool->PtrIsInThisPool(pItem))
@@ -58,9 +61,11 @@ AptValue* AptValueGC_PoolManager::GetNextAptValue(const AptValue* pPrevious)
             unsigned int nItemSize = pItem->GetSize(snOffsetToStoreSize);
             pItem = (_AptValueGC_MemItem*)((char*)pItem + nItemSize);
         }
+
         pPool = pPool->GetNextPool();
         pItem = (_AptValueGC_MemItem*)pPool->GetFirstItem();
     }
+
     return (AptValue*)GetFirstOutsideAllocation();
 }
 
@@ -80,6 +85,7 @@ AptValue* AptValueGC_PoolManager::GetFirstAptValue()
             pItem = (_AptValueGC_MemItem*)((char*)pItem + nItemSize);
         }
     } while ((pPool = pPool->GetNextPool()) != NULL);
+
     return NULL;
 }
 
@@ -90,6 +96,7 @@ void AptValueGC_PoolManager::StaticInitialize()
     snOffsetToStoreNext = 0;
     snOffsetToStoreSize = 4;
     snOffsetToStorePrev = 8;
+
     unsigned int minSizeSoFar = 1000000;
     maxSizeSoFar = 0;
     for (int i = 1; i < AptVFT_NumVFTs; i++)
@@ -103,6 +110,7 @@ void AptValueGC_PoolManager::StaticInitialize()
             minSizeSoFar = AptValueSizesByVType[i];
         }
     }
+
     snMaxAllocation = 0;
     if (minSizeSoFar < 12)
     {

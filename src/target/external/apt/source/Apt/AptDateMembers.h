@@ -119,6 +119,7 @@ DateMembers* DateMembersIndex::in_word_set(const char* str, unsigned int len)
         -1, 12, -1,  13, 14,  -82, 17,  18, -73, -1, 21,  22, -1,  23,  24, -18, -2, -80, 27, -1,
         28, 29, -12, -2, -22, -2,  -31, -2, 30,  -1, -6,  -2, -88, 33,  -1, 34,  35, 36,
     };
+
     if (len <= 18 && len >= 3)
     {
         int key = hash(str, len);
@@ -146,6 +147,7 @@ DateMembers* DateMembersIndex::in_word_set(const char* str, unsigned int len)
             }
         }
     }
+
     return NULL;
 }
 

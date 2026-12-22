@@ -14,6 +14,7 @@ inline AptValue::AptValue(AptVirtualFunctionTable_Indices eType)
     setGCRoot(0);
     SetAllowDelayedDeletion(true);
     mnID = snCurrentAllocationNumber++;
+
     if (eType == AptVFT_Prototype || (unsigned int)(eType - AptVFT_ScriptFunction1) <= 1)
     {
         ClearReleaseAtEnd();
@@ -23,6 +24,7 @@ inline AptValue::AptValue(AptVirtualFunctionTable_Indices eType)
         SetReleaseAtEnd();
         gpValuesToRelease->PushValue(this);
     }
+
     SetMaxRefCountHit(false);
 }
 

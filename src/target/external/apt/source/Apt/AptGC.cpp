@@ -29,21 +29,20 @@ void AptGC::CleanUnreachable()
     AptValue::sReferenceRegistrationCb = (void (*)(AptValue*, AptValue*, char*))sReferenceRegistrationCb;
     while (pObject)
     {
-        if (pObject->getGCRoot())
+        if (pObject->getGCRoot() && !pObject->getGCMark())
         {
             if (!pObject->getGCMark())
             {
-                if (!pObject->getGCMark())
-                {
-                    pObject->setGCMark(true);
-                    pObject->RegisterReferences();
-                }
+                pObject->setGCMark(true);
+                pObject->RegisterReferences();
             }
         }
         pObject = gpGCPoolManager->GetNextAptValue(pObject);
     }
+
     AptRegisterGlobalReferences();
     AptValue::sReferenceRegistrationCb = pOldValue;
+
     {
         AptValue* pObject = gpGCPoolManager->GetFirstAptValue();
         bool bOldVal = AptValue::sbSuspendRefcountDeletions;
@@ -59,6 +58,7 @@ void AptGC::CleanUnreachable()
         }
         AptValue::sbSuspendRefcountDeletions = bOldVal;
     }
+
     {
         AptValue* pObject = gpGCPoolManager->GetFirstAptValue();
         while (pObject)
@@ -75,6 +75,7 @@ void AptGC::CleanUnreachable()
             }
         }
     }
+
     gpValuesToRelease->ReleaseValues();
     AptBoolean::ClearPool();
     AptInteger::ClearPool();
@@ -95,6 +96,7 @@ void AptGC::CleanAll()
         pObject = gpGCPoolManager->GetNextAptValue(pObject);
     }
     AptValue::sbSuspendRefcountDeletions = bOldVal;
+
     gpValuesToRelease->ReleaseValues();
     pObject = gpGCPoolManager->GetFirstAptValue();
     while (pObject)
@@ -102,6 +104,7 @@ void AptGC::CleanAll()
         pObject->DeleteThis();
         pObject = gpGCPoolManager->GetNextAptValue(pObject);
     }
+
     gpValuesToRelease->ReleaseValues();
     AptBoolean::ClearPool();
     AptInteger::ClearPool();

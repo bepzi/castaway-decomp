@@ -48,11 +48,13 @@ EAStringC& EAStringC::operator+=(const EAStringC& strText)
         *this = strText;
         return *this;
     }
+
     unsigned int uLength2 = strText.GetLength();
     if (uLength2 == 0)
     {
         return *this;
     }
+
     ChangeBuffer(uLength1 + uLength2, 0, uLength1, CB_NO_PUSH_ZERO, uLength1 + uLength2);
     char* pStrBuffer = GetInternalBuffer();
     memcpy(pStrBuffer + uLength1, strText.GetBuffer(), uLength2 + 1);
@@ -67,11 +69,13 @@ EAStringC& EAStringC::operator+=(const char* const pStrText)
         *this = EAStringC(pStrText);
         return *this;
     }
+
     unsigned int uLength2 = strlen(pStrText);
     if (uLength2 == 0)
     {
         return *this;
     }
+
     ChangeBuffer(uLength1 + uLength2, 0, uLength1, CB_NO_PUSH_ZERO, uLength1 + uLength2);
     char* pStrBuffer = GetInternalBuffer();
     memcpy(pStrBuffer + uLength1, pStrText, uLength2 + 1);
@@ -86,11 +90,13 @@ EAStringC operator+(const char* const pStrText, const EAStringC& strText)
     {
         return EAStringC(pStrText);
     }
+
     uLength1 = strlen(pStrText);
     if (uLength1 == 0)
     {
         return strText;
     }
+
     EAStringC strNewText(uLength1 + uLength2);
     char* pStrBuffer = strNewText.GetInternalBuffer();
     memcpy(pStrBuffer, pStrText, uLength1);
@@ -141,6 +147,7 @@ EAStringC& EAStringC::Append(const char* const pStrText, unsigned int uMaxLength
     {
         return *this;
     }
+
     uLength1 = GetLength();
     ChangeBuffer(uLength1 + uLength2, 0, uLength1, CB_PUSH_ZERO, uLength1 + uLength2);
     char* pStrBuffer = GetInternalBuffer();
@@ -169,8 +176,10 @@ void EAStringC::vsFormat(const char* const pStrFormat, __va_list_struct* Args)
         {
             break;
         }
+
         iSize *= 2;
     }
+
     pStrBuffer[iFilled] = 0;
     SetInternalSize(iFilled);
     InvalidateHashValue();
@@ -182,10 +191,12 @@ int EAStringC::Find(const char* const pStrText, int iStart) const
     {
         return -1;
     }
+
     if (iStart < 0)
     {
         iStart = 0;
     }
+
     const char* pFound = strstr(GetBuffer() + iStart, pStrText);
     if (pFound)
     {
@@ -201,10 +212,12 @@ int EAStringC::Find(char cChar, int iStart) const
     {
         return -1;
     }
+
     if (iStart < 0)
     {
         iStart = 0;
     }
+
     const char* pFound = strchr(GetBuffer() + iStart, cChar);
     if (pFound)
     {
@@ -228,6 +241,7 @@ int EAStringC::Delete(int iFirst, int iCount)
         Clear();
         return 0;
     }
+
     if (iFirst < 0)
     {
         iClampedIndex = 0;
@@ -237,17 +251,20 @@ int EAStringC::Delete(int iFirst, int iCount)
     {
         iClampedEnd = iOldSize;
     }
+
     if (iClampedIndex == 0)
     {
         int newSize = iOldSize - iClampedEnd;
         ChangeBuffer(newSize, iClampedEnd, newSize, CB_PUSH_ZERO, newSize);
         return newSize;
     }
+
     if (iClampedEnd == iOldSize)
     {
         ChangeBuffer(iClampedIndex, 0, iClampedIndex, CB_PUSH_ZERO, iClampedIndex);
         return iClampedIndex;
     }
+
     char* pOldBuffer = GetInternalBuffer();
     ChangeBuffer(iClampedIndex + (iOldSize - iClampedEnd), 0, iClampedIndex, CB_NO_PUSH_ZERO,
                  iClampedIndex + (iOldSize - iClampedEnd));
@@ -265,6 +282,7 @@ EAStringC EAStringC::Left(int iCount) const
     {
         return *this;
     }
+
     EAStringC strText(*this);
     strText.ChangeBuffer(iCount, 0, iCount, CB_PUSH_ZERO, iCount);
     return strText;
@@ -276,11 +294,13 @@ EAStringC EAStringC::Mid(int iFirst) const
     {
         return *this;
     }
+
     int iSize = GetLength() - iFirst;
     if (iSize <= 0)
     {
         return EAStringC(EMPTY_STRING);
     }
+
     EAStringC strText(*this);
     strText.ChangeBuffer(iSize, iFirst, iSize, CB_PUSH_ZERO, iSize);
     return strText;
@@ -299,15 +319,18 @@ EAStringC EAStringC::Mid(int iFirst, int iCount) const
     {
         return EAStringC(EMPTY_STRING);
     }
+
     int iSize = GetLength() - iClampedFirst;
     if (iSize <= 0)
     {
         return EAStringC(EMPTY_STRING);
     }
+
     if (iClampedCount < iSize)
     {
         iSize = iClampedCount;
     }
+
     EAStringC strText(*this);
     strText.ChangeBuffer(iSize, iFirst, iSize, CB_PUSH_ZERO, iSize);
     return strText;
@@ -339,6 +362,7 @@ EAStringC& EAStringC::TrimRight(const char* const pStrText)
             break;
         }
     }
+
     EAStringC strText;
     strText = Left(uSize - i);
     *this = strText;
@@ -353,6 +377,7 @@ bool EAStringC::EndWithRemove(const char* const pStrText)
     {
         return false;
     }
+
     if (memcmp(GetBuffer() + uLength1 - uLength2, pStrText, uLength2) == 0)
     {
         *this = Left(uLength1 - uLength2);
@@ -373,12 +398,14 @@ EAStringC EAStringC::UTF8_Mid(int iFirst) const
     {
         iClampedFirst = 0;
     }
+
     pBufferStart = c_str();
     const char* pBufferFirst = UTF8_GetBuffer(pBufferStart, iClampedFirst);
     if (!pBufferFirst)
     {
         return EAStringC(EMPTY_STRING);
     }
+
     return Mid(pBufferFirst - pBufferStart);
 }
 
@@ -395,21 +422,20 @@ EAStringC EAStringC::UTF8_Mid(int iFirst, int iCount) const
     {
         return EAStringC(EMPTY_STRING);
     }
+
     const char* pBufferStart = c_str();
     const char* pBufferFirst = UTF8_GetBuffer(pBufferStart, iClampedFirst);
     if (!pBufferFirst)
     {
         return EAStringC(EMPTY_STRING);
     }
+
     const char* pBufferCount = UTF8_GetBuffer(pBufferFirst, iClampedCount);
     if (pBufferCount == NULL)
     {
         return Mid(pBufferFirst - pBufferStart);
     }
-    else
-    {
-        return Mid(pBufferFirst - pBufferStart, pBufferCount - pBufferFirst);
-    }
+    return Mid(pBufferFirst - pBufferStart, pBufferCount - pBufferFirst);
 }
 
 EAStringC& EAStringC::UTF8_Append(const char* const pStrText, int iSize)
@@ -436,12 +462,14 @@ int EAStringC::UTF8_Find(const char* const pStrText, int iStart) const
     {
         return -1;
     }
+
     int iStartASCII = pBuffer - pBufferStart;
     int iFoundASCII = Find(pStrText, iStartASCII);
     if (iFoundASCII < 0)
     {
         return -1;
     }
+
     int iFoundUTF8 = iStart;
     const char* pCurrentBuffer = pBufferStart;
     for (i = iStartASCII; i < iFoundASCII;)
@@ -468,8 +496,10 @@ EAStringC& EAStringC::UTF8_MakeLower()
         {
             break;
         }
+
         UTF8_SetCharacter(pPrevBuffer, tolower(iCharacter));
     }
+
     return *this;
 }
 
@@ -487,8 +517,10 @@ EAStringC& EAStringC::UTF8_MakeUpper()
         {
             break;
         }
+
         UTF8_SetCharacter(pPrevBuffer, toupper(iCharacter));
     }
+
     return *this;
 }
 
@@ -519,31 +551,31 @@ void EAStringC::ChangeBuffer(unsigned int uSizeToReserve,
         {
             GetInternalBuffer()[uInternalSize] = 0;
         }
+        return;
+    }
+
+    char* pOldBuffer = GetInternalBuffer();
+    DebugDataC* pData = m_pData;
+    if (uSizeToReserve)
+    {
+        unsigned int uRealReservedSize = uSizeToReserve;
+        uRealReservedSize += uRealReservedSize >> 3;
+        AllocateBuffer(uRealReservedSize);
+        SetInternalSize(uInternalSize);
+        InvalidateHashValue();
+        memcpy(GetInternalBuffer(), pOldBuffer + uOffsetCopy, uSizeCopy);
+        if (bPushZero)
+        {
+            GetInternalBuffer()[uInternalSize] = 0;
+        }
     }
     else
     {
-        char* pOldBuffer = GetInternalBuffer();
-        DebugDataC* pData = m_pData;
-        if (uSizeToReserve)
-        {
-            unsigned int uRealReservedSize = uSizeToReserve;
-            uRealReservedSize += uRealReservedSize >> 3;
-            AllocateBuffer(uRealReservedSize);
-            SetInternalSize(uInternalSize);
-            InvalidateHashValue();
-            memcpy(GetInternalBuffer(), pOldBuffer + uOffsetCopy, uSizeCopy);
-            if (bPushZero)
-            {
-                GetInternalBuffer()[uInternalSize] = 0;
-            }
-        }
-        else
-        {
-            m_pData = (DebugDataC*)s_EmptyInternalData;
-            IncreaseInternalRefCount();
-        }
-        DecreaseInternalRefCount(pData);
+        m_pData = (DebugDataC*)s_EmptyInternalData;
+        IncreaseInternalRefCount();
     }
+
+    DecreaseInternalRefCount(pData);
 }
 
 void EAStringC::InitFromBuffer(const char* const pStrText)
@@ -554,6 +586,7 @@ void EAStringC::InitFromBuffer(const char* const pStrText)
         IncreaseInternalRefCount();
         return;
     }
+
     int iSize = strlen(pStrText);
     AllocateBuffer(iSize);
     SetInternalSize(iSize);

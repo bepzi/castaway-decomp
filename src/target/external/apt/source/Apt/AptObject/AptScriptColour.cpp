@@ -60,6 +60,7 @@ AptValue* AptScriptColour::objectMemberLookup(AptValue* const, const AptNativeSt
     {
         APT_NATIVE_METHOD(psMethod_setTransform, sMethod_setTransform, SOURCE_LINE(153));
     }
+
     return NULL;
 }
 
@@ -73,14 +74,17 @@ AptValue* AptScriptColour::sMethod_setRGB(AptValue* pThis, int)
         float r = (nInt & 0xff0000) >> 16;
         float g = (nInt & 0xff00) >> 8;
         float b = nInt & 0xff;
+
         pSpr->setProceduralProperty(AptProceduralProperty_Red, r, false);
         pSpr->setProceduralProperty(AptProceduralProperty_Green, g, false);
         pSpr->setProceduralProperty(AptProceduralProperty_Blue, b, false);
+
         pSpr->cxform.scale[1] = 0.0f;
         pSpr->cxform.scale[2] = 0.0f;
         pSpr->cxform.scale[3] = 0.0f;
         pSpr->setASChanged(1);
     }
+
     return gpUndefinedValue;
 }
 
@@ -102,6 +106,7 @@ AptValue* AptScriptColour::sMethod_getTransform(AptValue* pThis, int nArgs)
 {
     if (nArgs > 0)
         return gpUndefinedValue;
+
     AptScriptColour* pTemp = pThis->c_scriptcolour();
     AptCIH* pSpr = pTemp->pSprite;
     if (pSpr->getIsDefined())
@@ -115,6 +120,7 @@ AptValue* AptScriptColour::sMethod_getTransform(AptValue* pThis, int nArgs)
         pObject->Set(StringPool::GetString(SC_ba), pBA);
         AptInteger* pAA = AptInteger::Create(100.0f * pSpr->cxform.scale[0]);
         pObject->Set(StringPool::GetString(SC_aa), pAA);
+
         AptInteger* pRB = AptInteger::Create(255.0f * pSpr->cxform.translate[1]);
         pObject->Set(StringPool::GetString(SC_rb), pRB);
         AptInteger* pGB = AptInteger::Create(255.0f * pSpr->cxform.translate[2]);
@@ -123,8 +129,10 @@ AptValue* AptScriptColour::sMethod_getTransform(AptValue* pThis, int nArgs)
         pObject->Set(StringPool::GetString(SC_bb), pBB);
         AptInteger* pAB = AptInteger::Create(255.0f * pSpr->cxform.translate[0]);
         pObject->Set(StringPool::GetString(SC_ab), pAB);
+
         return pObject;
     }
+
     return gpUndefinedValue;
 }
 
@@ -132,11 +140,13 @@ AptValue* AptScriptColour::sMethod_setTransform(AptValue* pThis, int nArgs)
 {
     if (nArgs <= 0)
         return gpUndefinedValue;
+
     AptValue* pParam = gAptActionInterpreter.stackAt(0);
     AptScriptColour* pTemp = pThis->c_scriptcolour();
     AptCIH* pSpr = pTemp->pSprite;
     if (pSpr->isUndefined())
         return gpUndefinedValue;
+
     if (pParam->getIsDefined() && pParam->isObject())
     {
         AptObject* pObject = pParam->c_object();
@@ -146,18 +156,21 @@ AptValue* AptScriptColour::sMethod_setTransform(AptValue* pThis, int nArgs)
         AptValue* pRB = pObject->Lookup(StringPool::GetString(SC_rb));
         if (pRB)
             pSpr->cxform.translate[1] = pRB->toInteger() / 255.0f;
+
         AptValue* pGA = pObject->Lookup(StringPool::GetString(SC_ga));
         if (pGA)
             pSpr->cxform.scale[2] = pGA->toInteger() / 100.0f;
         AptValue* pGB = pObject->Lookup(StringPool::GetString(SC_gb));
         if (pGB)
             pSpr->cxform.translate[2] = pGB->toInteger() / 255.0f;
+
         AptValue* pBA = pObject->Lookup(StringPool::GetString(SC_ba));
         if (pBA)
             pSpr->cxform.scale[3] = pBA->toInteger() / 100.0f;
         AptValue* pBB = pObject->Lookup(StringPool::GetString(SC_bb));
         if (pBB)
             pSpr->cxform.translate[3] = pBB->toInteger() / 255.0f;
+
         AptValue* pAA = pObject->Lookup(StringPool::GetString(SC_aa));
         if (pAA)
             pSpr->cxform.scale[0] = pAA->toInteger() / 100.0f;
@@ -165,6 +178,7 @@ AptValue* AptScriptColour::sMethod_setTransform(AptValue* pThis, int nArgs)
         if (pAB)
             pSpr->cxform.translate[0] = pAB->toInteger() / 255.0f;
     }
+
     return gpUndefinedValue;
 }
 

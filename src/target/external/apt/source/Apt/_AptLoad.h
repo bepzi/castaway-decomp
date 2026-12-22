@@ -232,6 +232,7 @@ struct AptSavedInputCheckpoints
                 return;
             }
         }
+
         mPending.PushBack(AptFileSavedInputState(name, ifNotFound));
     }
     bool allStatesAre2(AptFileSavedInputState::State state0, AptFileSavedInputState::State state1)
@@ -262,6 +263,7 @@ struct AptSavedInputCheckpoints
                 return;
             }
         }
+
         if (gpLoader->IsLoaded(s))
         {
             mPending.PushBack(AptFileSavedInputState(s, AptFileSavedInputState::ReadyToBeLinked));

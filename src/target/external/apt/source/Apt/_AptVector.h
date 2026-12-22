@@ -15,6 +15,7 @@ struct StringAsVectorPolicy : public EA::String::DefaultPolicy
         {
             return new T[newNum];
         }
+
         if (newNum)
         {
             ret = new T[newNum];
@@ -23,12 +24,14 @@ struct StringAsVectorPolicy : public EA::String::DefaultPolicy
             {
                 numElem = newNum;
             }
+
             T* dst = ret;
             while (numElem--)
             {
                 *dst++ = *ptr++;
             }
         }
+
         delete[] ptr;
         return ret;
     }
@@ -57,6 +60,7 @@ inline char* StringAsVectorPolicy::ReAlloc<char>(const char* ptr, int oldNum, in
     {
         return (char*)gpNonGCPoolManager->Allocate(newNum);
     }
+
     if (newNum)
     {
         ret = (char*)gpNonGCPoolManager->Allocate(newNum);
@@ -65,12 +69,14 @@ inline char* StringAsVectorPolicy::ReAlloc<char>(const char* ptr, int oldNum, in
         {
             numElem = newNum;
         }
+
         char* dst = ret;
         while (numElem--)
         {
             *dst++ = *ptr++;
         }
     }
+
     gpNonGCPoolManager->Deallocate((void*)ptr, oldNum);
     return ret;
 }

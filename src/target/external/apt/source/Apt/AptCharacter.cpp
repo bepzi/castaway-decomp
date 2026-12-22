@@ -48,6 +48,7 @@ static const int aSpriteGperfToActionFlag[19] = { AptEventFlag_Data,
                                                   -1,
                                                   AptEventFlag_Unload,
                                                   AptEventFlag_MouseWheel };
+
 AptNativeFunction* AptCharacterInst::psMethod_gotoAndStop;
 AptNativeFunction* AptCharacterInst::psMethod_gotoAndPlay;
 AptNativeFunction* AptCharacterInst::psMethod_attachMovie;
@@ -85,6 +86,7 @@ void AptCharacter::render(AptRenderingContext* pRenderingContext,
         pRenderingContext->pushVertexMatrix();
         pRenderingContext->appendVertexMatrix(pMatrix);
     }
+
     switch (eType)
     {
         case AptCharacterType_Shape:
@@ -93,6 +95,7 @@ void AptCharacter::render(AptRenderingContext* pRenderingContext,
         case AptCharacterType_None:
             break;
     }
+
     if (pMatrix)
     {
         pRenderingContext->popVertexMatrix();
@@ -106,6 +109,7 @@ void AptCharacter::_getBoundingRect(AptRenderingContext* pRenderingContext, AptR
         pRenderingContext->pushVertexMatrix();
         pRenderingContext->appendVertexMatrix(pMatrix);
     }
+
     switch (eType)
     {
         case AptCharacterType_None:
@@ -117,6 +121,7 @@ void AptCharacter::_getBoundingRect(AptRenderingContext* pRenderingContext, AptR
             pRenderingContext->expandBoundingRect(pRect, &statictext.rBounds);
             break;
     }
+
     if (pMatrix)
     {
         pRenderingContext->popVertexMatrix();
@@ -134,6 +139,7 @@ AptCharacterSpriteInstBase::AptCharacterSpriteInstBase()
     SetNativeHash(new AptNativeHash(8));
     nFrame = -1;
     bCreatedDynamic = 0;
+
     AptValue* pMovieClip = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_MovieClip));
     AptValue* pPrototypeMovieClip = pMovieClip->GetNativeHashVirtual()->GetPrototype();
     GetNativeHash()->Set__Proto__(pPrototypeMovieClip);
@@ -151,82 +157,91 @@ void AptCharacterSpriteInstBase::PreDestroy() { displayList.PreDestroy(); }
 
 void AptCharacterTextInst::SetText(AptCIH* const pParent)
 {
-    if (!mVarValue.IsEmpty())
+    if (mVarValue.IsEmpty())
     {
-        if (*mVarValue.c_str() == '$')
-        {
-            mTextValue = mVarValue;
-            return;
-        }
-        AptCIH* pLocalParent = pParent;
-        while (pLocalParent && !pLocalParent->isSpriteInstBase(false))
-        {
-            if (!pLocalParent->pParent)
-            {
-                break;
-            }
-            pLocalParent = pLocalParent->pParent;
-        }
-        AptValue* pValue = gAptActionInterpreter.getVariable(pLocalParent, NULL, &mVarValue, 1, 1, 0);
-        if (pValue->isUndefined())
-        {
-            AptString* pString = AptString::Create();
-            if (pCharacter->text.szInitialText)
-            {
-                pString->str = EAStringC(pCharacter->text.szInitialText);
-            }
-            else
-            {
-                pString->str = EAStringC("");
-            }
-            mTextValue = pString->str;
-            gAptActionInterpreter.setVariable(pLocalParent, NULL, &mVarValue, pString, 1, 1, 0);
-            return;
-        }
-        pValue->toString(mTextValue);
+        return;
     }
+    if (*mVarValue.c_str() == '$')
+    {
+        mTextValue = mVarValue;
+        return;
+    }
+
+    AptCIH* pLocalParent = pParent;
+    while (pLocalParent && !pLocalParent->isSpriteInstBase(false))
+    {
+        if (!pLocalParent->pParent)
+        {
+            break;
+        }
+        pLocalParent = pLocalParent->pParent;
+    }
+
+    AptValue* pValue = gAptActionInterpreter.getVariable(pLocalParent, NULL, &mVarValue, 1, 1, 0);
+    if (pValue->isUndefined())
+    {
+        AptString* pString = AptString::Create();
+        if (pCharacter->text.szInitialText)
+        {
+            pString->str = EAStringC(pCharacter->text.szInitialText);
+        }
+        else
+        {
+            pString->str = EAStringC("");
+        }
+
+        mTextValue = pString->str;
+        gAptActionInterpreter.setVariable(pLocalParent, NULL, &mVarValue, pString, 1, 1, 0);
+        return;
+    }
+
+    pValue->toString(mTextValue);
 }
 
 void AptCharacterTextInst::UpdateText(AptCIH* const pParent)
 {
-    if (!mVarValue.IsEmpty())
+    if (mVarValue.IsEmpty())
     {
-        if (*mVarValue.c_str() == '$')
+        return;
+    }
+    if (*mVarValue.c_str() == '$')
+    {
+        return;
+    }
+
+    EAStringC strNewText;
+    AptCIH* pLocalParent = pParent;
+    while (pLocalParent && !pLocalParent->isSpriteInstBase(false))
+    {
+        if (!pLocalParent->pParent)
         {
-            return;
+            break;
         }
-        EAStringC strNewText;
-        AptCIH* pLocalParent = pParent;
-        while (pLocalParent && !pLocalParent->isSpriteInstBase(false))
+        pLocalParent = pLocalParent->pParent;
+    }
+
+    AptValue* pValue = gAptActionInterpreter.getVariable(pLocalParent, NULL, &mVarValue, 1, 1, 0);
+    if (pValue->isUndefined())
+    {
+        if (pCharacter->text.szInitialText)
         {
-            if (!pLocalParent->pParent)
-            {
-                break;
-            }
-            pLocalParent = pLocalParent->pParent;
-        }
-        AptValue* pValue = gAptActionInterpreter.getVariable(pLocalParent, NULL, &mVarValue, 1, 1, 0);
-        if (pValue->isUndefined())
-        {
-            if (pCharacter->text.szInitialText)
-            {
-                strNewText = EAStringC(pCharacter->text.szInitialText);
-            }
-            else
-            {
-                strNewText = EAStringC("");
-            }
+            strNewText = EAStringC(pCharacter->text.szInitialText);
         }
         else
         {
-            pValue->toString(strNewText);
+            strNewText = EAStringC("");
         }
-        if (mTextValue != strNewText)
-        {
-            mTextValue = strNewText;
-            eFlags &= ~AptTextFlag_Allocated;
-            eFlags |= AptTextFlag_Text;
-        }
+    }
+    else
+    {
+        pValue->toString(strNewText);
+    }
+
+    if (mTextValue != strNewText)
+    {
+        mTextValue = strNewText;
+        eFlags &= ~AptTextFlag_Allocated;
+        eFlags |= AptTextFlag_Text;
     }
 }
 
@@ -254,6 +269,7 @@ AptCharacterTextInst::~AptCharacterTextInst()
     nColour = 0;
     nFontID = 0;
     fFontSize = 0.0f;
+
     if (pMyTextFormat)
     {
         SAFE_DELETE(pMyTextFormat);
@@ -263,12 +279,9 @@ AptCharacterTextInst::~AptCharacterTextInst()
         gAptFuncs.pfnDeallocateString(zID, AptTextFlag_Text);
         zID = NULL;
     }
-    if (bCreatedDynamic)
+    if (bCreatedDynamic && pCharacter)
     {
-        if (pCharacter)
-        {
-            gpNonGCPoolManager->Deallocate(pCharacter, sizeof(AptCharacter));
-        }
+        gpNonGCPoolManager->Deallocate(pCharacter, sizeof(AptCharacter));
     }
 }
 
@@ -278,6 +291,7 @@ AptValue* AptCharacterInst::_gotoAndX(AptValue* pThis, int nParams, int bPlay)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pFrame = gAptActionInterpreter.stackAt(0);
     int nFrame;
     AptCIH* pCIH = pThis->c_cih(false);
@@ -285,6 +299,7 @@ AptValue* AptCharacterInst::_gotoAndX(AptValue* pThis, int nParams, int bPlay)
     {
         return gpUndefinedValue;
     }
+
     if (pFrame->isString())
     {
         AptCharacterSpriteInstBase* pInstBase = pCIH->getSpriteInstBase();
@@ -297,6 +312,7 @@ AptValue* AptCharacterInst::_gotoAndX(AptValue* pThis, int nParams, int bPlay)
     {
         nFrame = pFrame->toInteger();
     }
+
     if (nFrame - 1 >= 0)
     {
         pThis->c_cih(false)->jumpToFrame(nFrame - 1);
@@ -348,6 +364,7 @@ AptValue* AptCharacterInst::sMethod_attachMovie(AptValue* pThis, int nParams)
     AptValue* pTargetName = gAptActionInterpreter.stackAt(1);
     AptValue* pDepth = gAptActionInterpreter.stackAt(2);
     AptValue* pRef = nParams >= 4 ? gAptActionInterpreter.stackAt(3) : NULL;
+
     EAStringC sIDName;
     pIDName->toString(sIDName);
     AptCharacter* pNewCharacter = findCharacterInLibrary(pThis->c_cih(false), &sIDName, true);
@@ -365,6 +382,7 @@ AptValue* AptCharacterInst::sMethod_attachMovie(AptValue* pThis, int nParams)
             return pNew;
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -378,6 +396,7 @@ inline AptCharacter* findCharacterInLibrary(AptCIH* pThis, EAStringC* sIDName, b
             return pAnim->apCharacters[pAnim->aExports[i].nID];
         }
     }
+
     if (bSearchImports)
     {
         for (int i = 0; i < pAnim->nImports; i++)
@@ -388,6 +407,7 @@ inline AptCharacter* findCharacterInLibrary(AptCIH* pThis, EAStringC* sIDName, b
             }
         }
     }
+
     AptCIH* pThispParent = pThis->c_cih(false)->pParent;
     if (pThispParent)
     {
@@ -413,9 +433,11 @@ AptValue* AptCharacterInst::sMethod_loadMovie(AptValue* pThis, int)
         {
             sBuf.Delete(nLength - 4, 4);
         }
+
         AptActionInterpreter::getName(pThis->c_cih(false), sMovieName);
         gpLinker->Load(sBuf, sMovieName);
     }
+
     return gpUndefinedValue;
 }
 
@@ -441,6 +463,7 @@ AptValue* AptCharacterInst::sMethod_duplicateMovieClip(AptValue* pThis, int nPar
     {
         pRef = NULL;
     }
+
     int nDepthInt = pDepth->toInteger();
     return gAptActionInterpreter._doCloneSprite(pThis->c_cih(false), NULL, pThis->c_cih(false), pTarget,
                                                 nDepthInt + AptDisplayList::BASE_MOVIE_DEPTH, pRef);
@@ -480,12 +503,14 @@ AptValue* AptCharacterInst::sMethod_createTextField(AptValue* pThis, int nParams
     {
         return gpUndefinedValue;
     }
+
     AptValue* pInstName = gAptActionInterpreter.stackAt(0);
     AptValue* pDepth = gAptActionInterpreter.stackAt(1);
     AptValue* pX = gAptActionInterpreter.stackAt(2);
     AptValue* pY = gAptActionInterpreter.stackAt(3);
     AptValue* pWidth = gAptActionInterpreter.stackAt(4);
     AptValue* pHeight = gAptActionInterpreter.stackAt(5);
+
     int nDepth = pDepth->toInteger();
     float fX = pX->toFloat();
     float fY = pY->toFloat();
@@ -494,6 +519,7 @@ AptValue* AptCharacterInst::sMethod_createTextField(AptValue* pThis, int nParams
     EAStringC sInstName;
     pInstName->toString(sInstName);
     AptCIH* pSourceCIH = pThis->c_cih(false);
+
     AptCharacter* pCharacter = (AptCharacter*)gpNonGCPoolManager->Allocate(sizeof(*pCharacter));
     pCharacter->eType = AptCharacterType_Text;
     pCharacter->text.rBounds.fLeft = 0.0f;
@@ -510,6 +536,7 @@ AptValue* AptCharacterInst::sMethod_createTextField(AptValue* pThis, int nParams
     pCharacter->text.szVariable = NULL;
     pCharacter->text.nFontID = -1;
     pCharacter->pParentAnim = pThis->c_cih(false)->getCharacterInst()->pCharacter->pParentAnim;
+
     AptCharacterAnimation* pAnim = &pThis->c_cih(false)->getCharacterInst()->pCharacter->pParentAnim->animation;
     for (int i = 0; i < pAnim->nCharacters; i++)
     {
@@ -519,6 +546,7 @@ AptValue* AptCharacterInst::sMethod_createTextField(AptValue* pThis, int nParams
             break;
         }
     }
+
     AptCIH* pNewText = pSourceCIH->getSpriteInstBase()->displayList.placeObject(
         NULL, nDepth + AptDisplayList::BASE_MOVIE_DEPTH, pCharacter, &sInstName, pSourceCIH, 1, -1, NULL, NULL, NULL,
         0.0f, NULL);
@@ -541,9 +569,11 @@ AptValue* AptCharacterInst::sMethod_createTextField(AptValue* pThis, int nParams
         pTextInst->eAlignment = pCharacter->text.eAlignment;
         pTextInst->nFontID = pCharacter->text.nFontID;
         pTextInst->eFlags = AptTextFlag_Text | AptTextFlag_Layout;
+
         pNewText->setProceduralProperty(AptProceduralProperty_X, fX, false);
         pNewText->setProceduralProperty(AptProceduralProperty_Y, fY, false);
     }
+
     return gpUndefinedValue;
 }
 
@@ -562,6 +592,7 @@ AptValue* AptCharacterInst::sMethod_swapDepths(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptCIH* pThisInst = pThis->c_cih(false);
     AptValue* pTarget = gAptActionInterpreter.stackAt(0);
     AptCIH* pTargetCIH = NULL;
@@ -583,14 +614,17 @@ AptValue* AptCharacterInst::sMethod_swapDepths(AptValue* pThis, int nParams)
         {
             return gpUndefinedValue;
         }
+
         pThisInst->pParent->getSpriteInstBase()->displayList.pState->findInst(targetDepth, NULL, &pPrevCIH,
                                                                               &pTargetCIH);
     }
+
     if (pTargetCIH && pTargetCIH->getIsDefined() && pTargetCIH != pThisInst)
     {
         int nTargetDepth = pTargetCIH->c_cih(false)->nDepth;
         pTargetCIH->c_cih(false)->nDepth = pThisInst->nDepth;
         pThisInst->nDepth = nTargetDepth;
+
         AptDisplayListState::remove(pTargetCIH);
         AptDisplayListState::remove(pThisInst);
         pThisInst->pParent->getSpriteInstBase()->displayList.pState->insert(pThisInst->nDepth, pThisInst);
@@ -605,6 +639,7 @@ AptValue* AptCharacterInst::sMethod_swapDepths(AptValue* pThis, int nParams)
             pTarget->toInteger() + AptDisplayList::BASE_MOVIE_DEPTH, pThisInst);
         pThisInst->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1194));
     }
+
     return gpUndefinedValue;
 }
 
@@ -614,6 +649,7 @@ AptValue* AptCharacterInst::sMethod_setMask(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptCIH* pThisInst = pThis->c_cih(false);
     AptValue* pTarget = gAptActionInterpreter.stackAt(0);
     AptCIH* pTargetCIH;
@@ -621,15 +657,16 @@ AptValue* AptCharacterInst::sMethod_setMask(AptValue* pThis, int nParams)
     {
         pTargetCIH = pTarget->c_cih(false);
     }
-    else
+    else if (pTarget == gpUndefinedValue)
     {
-        if (pTarget == gpUndefinedValue)
-        {
-            pThisInst->getCharacterInst()->nClipDepth = -1;
-            return gpUndefinedValue;
-        }
+        pThisInst->getCharacterInst()->nClipDepth = -1;
         return gpUndefinedValue;
     }
+    else
+    {
+        return gpUndefinedValue;
+    }
+
     if (pTargetCIH && pTargetCIH->getIsDefined())
     {
         int nTargetDepth = pTargetCIH->c_cih(false)->nDepth;
@@ -645,6 +682,7 @@ AptValue* AptCharacterInst::sMethod_getBounds(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptCIH* pTargetSpace = pThis->c_cih(false);
     if (nParams == 1)
     {
@@ -653,8 +691,10 @@ AptValue* AptCharacterInst::sMethod_getBounds(AptValue* pThis, int nParams)
         {
             return gpUndefinedValue;
         }
+
         pTargetSpace = pNewSpace->c_cih(false);
     }
+
     AptObject* pObject = new AptObject(AptVFT_Object, 8);
     AptRect rect;
     pThis->c_cih(false)->getBoundingRect(&rect);
@@ -662,6 +702,7 @@ AptValue* AptCharacterInst::sMethod_getBounds(AptValue* pThis, int nParams)
     rect.fLeft -= pTargetSpace->matrix.tx;
     rect.fTop -= pTargetSpace->matrix.ty;
     rect.fBottom -= pTargetSpace->matrix.ty;
+
     AptFloat* pXMax = AptFloat::Create(rect.fRight);
     pObject->Set(StringPool::GetString(SC_xMax), pXMax);
     AptFloat* pXMin = AptFloat::Create(rect.fLeft);
@@ -670,6 +711,7 @@ AptValue* AptCharacterInst::sMethod_getBounds(AptValue* pThis, int nParams)
     pObject->Set(StringPool::GetString(SC_yMax), pYMax);
     AptFloat* pYMin = AptFloat::Create(rect.fTop);
     pObject->Set(StringPool::GetString(SC_yMin), pYMin);
+
     return pObject;
 }
 
@@ -677,17 +719,20 @@ AptValue* AptCharacterInst::sMethod_startDrag(AptValue* pThis, int nParams)
 {
     pThis->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1344));
     gpPool->pDragMC = pThis;
+
     gpPool->mDragPos.tx = 0.0f;
     gpPool->mDragPos.ty = 0.0f;
     gpPool->mDragPos.a = -9999.0f;
     gpPool->mDragPos.b = -9999.0f;
     gpPool->mDragPos.c = -9999.0f;
     gpPool->mDragPos.d = -9999.0f;
+
     if (nParams == 0 || !gAptActionInterpreter.stackAt(0)->c_boolean()->toInteger())
     {
         gpPool->mDragPos.tx = gpPool->nXMousePos - pThis->c_cih(false)->matrix.tx;
         gpPool->mDragPos.ty = gpPool->nYMousePos - pThis->c_cih(false)->matrix.ty;
     }
+
     if (nParams > 0)
     {
         gpPool->mDragPos.a = gAptActionInterpreter.stackAt(1)->toFloat();
@@ -707,6 +752,7 @@ AptValue* AptCharacterInst::sMethod_startDrag(AptValue* pThis, int nParams)
     {
         gpPool->mDragPos.d = gAptActionInterpreter.stackAt(4)->toFloat();
     }
+
     return gpUndefinedValue;
 }
 
@@ -742,6 +788,7 @@ AptValue* AptCharacterInst::sMethod_hitTest(AptValue* pThis, int nParams)
         {
             return AptInteger::Create(gAptFuncs.pfnPointHitTest(fX, fY, pThis));
         }
+
         AptRect rect;
         pThis->c_cih(false)->getBoundingRect(&rect);
         if (fX >= rect.fLeft && fX <= rect.fRight && fY >= rect.fTop && fY <= rect.fBottom)
@@ -749,6 +796,7 @@ AptValue* AptCharacterInst::sMethod_hitTest(AptValue* pThis, int nParams)
             return AptInteger::Create(1);
         }
     }
+
     return AptInteger::Create(0);
 }
 
@@ -758,9 +806,11 @@ AptValue* AptCharacterInst::sMethod_createEmptyMovieClip(AptValue* pThis, int nP
     {
         return gpUndefinedValue;
     }
+
     AptValue* pInstName = gAptActionInterpreter.stackAt(0);
     AptValue* pDepth = gAptActionInterpreter.stackAt(1);
     int nDepth = pDepth->toInteger();
+
     AptCharacter* pCharacter = (AptCharacter*)gpNonGCPoolManager->Allocate(sizeof(*pCharacter));
     pCharacter->eType = AptCharacterType_Sprite;
     pCharacter->sprite.movie.nFrames = 0;
@@ -768,6 +818,7 @@ AptValue* AptCharacterInst::sMethod_createEmptyMovieClip(AptValue* pThis, int nP
     pCharacter->sprite.movie.phLabels = NULL;
     AptCharacterAnimation* pAnim = &pThis->c_cih(false)->getCharacterInst()->pCharacter->pParentAnim->animation;
     pCharacter->pParentAnim = pAnim->apCharacters[0];
+
     EAStringC sInstName;
     pInstName->toString(sInstName);
     AptCIH* pSourceCIH = pThis->c_cih(false);
@@ -778,6 +829,7 @@ AptValue* AptCharacterInst::sMethod_createEmptyMovieClip(AptValue* pThis, int nP
     {
         pNewInst->getSpriteInst()->bCreatedDynamic = 1;
     }
+
     if (pNewInst)
     {
         return pNewInst;
@@ -836,13 +888,12 @@ AptValue* AptCharacterInst::sMethod_getBytesTotal(AptValue* pThis, int)
     {
         return AptFloat::Create(0.0f);
     }
-    if (pThis->isCIH(false))
+
+    if (pThis->isCIH(false) && pThis->c_cih(false)->isAnimationInst(false))
     {
-        if (pThis->c_cih(false)->isAnimationInst(false))
-        {
-            sBuf += pThis->c_cih(false)->getAnimationInst()->pFile->GetName();
-        }
+        sBuf += pThis->c_cih(false)->getAnimationInst()->pFile->GetName();
     }
+
     float fFloat = 0.0f;
     if (pThis->c_cih(false)->isAnimationInst(false))
     {
@@ -854,13 +905,11 @@ AptValue* AptCharacterInst::sMethod_getBytesTotal(AptValue* pThis, int)
 AptValue* AptCharacterInst::sMethod_getBytesLoaded(AptValue* pThis, int)
 {
     EAStringC sBuf;
-    if (pThis->isCIH(false))
+    if (pThis->isCIH(false) && pThis->c_cih(false)->isAnimationInst(false))
     {
-        if (pThis->c_cih(false)->isAnimationInst(false))
-        {
-            sBuf += pThis->c_cih(false)->getAnimationInst()->pFile->GetName();
-        }
+        sBuf += pThis->c_cih(false)->getAnimationInst()->pFile->GetName();
     }
+
     float fFloat = 0.0f;
     if (pThis->c_cih(false)->isAnimationInst(false))
     {
@@ -871,194 +920,213 @@ AptValue* AptCharacterInst::sMethod_getBytesLoaded(AptValue* pThis, int)
 
 bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC* const pName, AptValue* const pValue)
 {
-    if (pContext->c_cih(false)->isTextInst())
+    TextMembers* pTextProp;
+    if (pContext->c_cih(false)->isTextInst() &&
+        (pTextProp = TextMembersIndex::in_word_set(pName->c_str(), pName->Size())) != NULL)
     {
-        TextMembers* pProp = TextMembersIndex::in_word_set(pName->c_str(), pName->Size());
-        if (pProp)
+        AptCharacterTextInst* pTextInst = pContext->c_cih(false)->getTextInst();
+        switch (pTextProp->nIndex)
         {
-            AptCharacterTextInst* pTextInst = pContext->c_cih(false)->getTextInst();
-            switch (pProp->nIndex)
+            case TextMember_autoSize:
             {
-                case TextMember_autoSize:
+                EAStringC szBuf;
+                pValue->toString(szBuf);
+                szBuf.MakeLower();
+
+                // POTENTIAL RETAIL BUG: || is always true
+                if (pTextInst->eBoxAlignment == AptStringAlignment_None &&
+                    (szBuf != *StringPool::GetString(SC_false) || szBuf != *StringPool::GetString(SC_none)))
                 {
-                    EAStringC szBuf;
-                    pValue->toString(szBuf);
-                    szBuf.MakeLower();
-                    if (pTextInst->eBoxAlignment == AptStringAlignment_None &&
-                        (szBuf != *StringPool::GetString(SC_false) || szBuf != *StringPool::GetString(SC_none)))
-                    {
-                        pTextInst->eFlags |= AptTextFlag_AutoSizeOn;
-                    }
-                    else
-                    {
-                        pTextInst->eFlags |= AptTextFlag_AutoSize;
-                    }
-                    if (szBuf == *StringPool::GetString(SC_left) || szBuf == *StringPool::GetString(SC_true))
-                    {
-                        pTextInst->eBoxAlignment = AptStringAlignment_Left;
-                    }
-                    else if (szBuf == *StringPool::GetString(SC_center))
-                    {
-                        pTextInst->eBoxAlignment = AptStringAlignment_Center;
-                    }
-                    else if (szBuf == *StringPool::GetString(SC_right))
-                    {
-                        pTextInst->eBoxAlignment = AptStringAlignment_Right;
-                    }
-                    else if (szBuf == *StringPool::GetString(SC_false) || szBuf == *StringPool::GetString(SC_none))
-                    {
-                        pTextInst->eBoxAlignment = AptStringAlignment_None;
-                    }
-                    pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout;
-                    return true;
+                    pTextInst->eFlags |= AptTextFlag_AutoSizeOn;
                 }
-                case TextMember_background:
+                else
                 {
-                    int nVal = pValue->toInteger();
-                    pTextInst->bBackground = nVal;
-                    pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Background;
-                    return true;
+                    pTextInst->eFlags |= AptTextFlag_AutoSize;
                 }
-                case TextMember_backgroundColor:
-                    pTextInst->nBackColor = pValue->toInteger() | 0xFF000000;
-                    pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_BackgroundColor;
-                    return true;
-                case TextMember_border:
+
+                if (szBuf == *StringPool::GetString(SC_left) || szBuf == *StringPool::GetString(SC_true))
                 {
-                    int nVal = pValue->toInteger();
-                    pTextInst->bBorder = nVal;
-                    pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Border;
-                    return true;
+                    pTextInst->eBoxAlignment = AptStringAlignment_Left;
                 }
-                case TextMember_borderColor:
-                    pTextInst->nBorderColor = pValue->toInteger() | 0xFF000000;
-                    pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_BorderColor;
-                    return true;
-                case TextMember_hscroll:
-                    return true;
-                case TextMember_maxChars:
-                    return true;
-                case TextMember_multiline:
+                else if (szBuf == *StringPool::GetString(SC_center))
                 {
-                    int nVal = pValue->toInteger();
-                    pTextInst->pCharacter->text.bMultiLine = nVal;
-                    break;
+                    pTextInst->eBoxAlignment = AptStringAlignment_Center;
                 }
-                case TextMember_scroll:
+                else if (szBuf == *StringPool::GetString(SC_right))
                 {
-                    int nNewScroll = pValue->toInteger();
-                    int nOldScroll = pTextInst->nScroll;
-                    if (pTextInst->eFlags & AptTextFlag_Layout)
-                    {
-                        pContext->c_cih(false)->ensureStringAllocated(pContext->c_cih(false)->pParent);
-                    }
-                    pTextInst->nScroll = nNewScroll;
-                    if (pTextInst->nScroll > pTextInst->nMaxScroll)
-                    {
-                        pTextInst->nScroll = pTextInst->nMaxScroll;
-                    }
-                    if (pTextInst->nScroll < 1)
-                    {
-                        pTextInst->nScroll = 1;
-                    }
-                    if (nOldScroll != pTextInst->nScroll)
-                    {
-                        pTextInst->eFlags = AptTextFlag_Layout | AptTextFlag_Scroll;
-                    }
-                    break;
+                    pTextInst->eBoxAlignment = AptStringAlignment_Right;
                 }
-                case TextMember_text:
+                else if (szBuf == *StringPool::GetString(SC_false) || szBuf == *StringPool::GetString(SC_none))
                 {
-                    EAStringC sBuf;
-                    pValue->toString(sBuf);
-                    if (pTextInst->mTextValue != sBuf)
-                    {
-                        pTextInst->mTextValue = sBuf;
-                        if (!pTextInst->mVarValue.IsEmpty())
-                        {
-                            AptString* pString;
-                            AptCIH* pParent = pContext->c_cih(false);
-                            while (pParent && !pParent->isSpriteInstBase(false))
-                            {
-                                if (!pParent->pParent)
-                                {
-                                    break;
-                                }
-                                pParent = pParent->pParent;
-                            }
-                            pString = AptString::Create();
-                            pString->str = sBuf;
-                            gAptActionInterpreter.setVariable(pParent, NULL, &pTextInst->mVarValue, pString, 1, 1, 0);
-                        }
-                        pTextInst->eFlags = AptTextFlag_Layout | AptTextFlag_Scroll;
-                    }
-                    return true;
+                    pTextInst->eBoxAlignment = AptStringAlignment_None;
                 }
-                case TextMember_textColor:
-                    pTextInst->nColour = pValue->toInteger() | 0xFF000000;
-                    pTextInst->eFlags &= ~AptTextFlag_Allocated;
-                    pTextInst->eFlags |= AptTextFlag_TextColor;
-                    if (pTextInst->pMyTextFormat)
-                    {
-                        pTextInst->pMyTextFormat->nColor = pTextInst->nColour & 0xFFFFFF;
-                    }
-                    return true;
-                case TextMember_type:
-                    return true;
-                case TextMember_variable:
-                {
-                    EAStringC strBuf;
-                    pValue->toString(strBuf);
-                    if (pTextInst->mVarValue != strBuf)
-                    {
-                        pTextInst->mVarValue = strBuf;
-                        pTextInst->SetText(pContext->c_cih(false));
-                        pTextInst->eFlags &= ~AptTextFlag_Allocated;
-                        pTextInst->eFlags |= AptTextFlag_Layout | AptTextFlag_Scroll;
-                    }
-                    return true;
-                }
-                case TextMember_wordWrap:
-                {
-                    int nVal = pValue->toInteger();
-                    pTextInst->pCharacter->text.bWordWrap = nVal;
-                    pTextInst->eFlags =
-                        (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_WordWrap;
-                    return true;
-                }
-                case TextMember_height:
-                    if (!pValue->isUndefined())
-                    {
-                        float fFloat = pValue->toFloat();
-                        if (fFloat < 0.0f)
-                        {
-                            return true;
-                        }
-                        pTextInst->rBounds.fBottom = pTextInst->rBounds.fTop + fFloat;
-                        pTextInst->eFlags =
-                            (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_Height;
-                        return true;
-                    }
-                    return false;
-                case TextMember_width:
-                    if (!pValue->isUndefined())
-                    {
-                        float fFloat = pValue->toFloat();
-                        if (fFloat < 0.0f)
-                        {
-                            return true;
-                        }
-                        pTextInst->rBounds.fRight = pTextInst->rBounds.fLeft + fFloat;
-                        pTextInst->eFlags =
-                            (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_Width;
-                        return true;
-                    }
-                    return false;
-                case TextMember_mouseWheelEnabled:
-                    break;
+
+                pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout;
+                return true;
             }
+
+            case TextMember_background:
+            {
+                int nVal = pValue->toInteger();
+                pTextInst->bBackground = nVal;
+                pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Background;
+                return true;
+            }
+            case TextMember_backgroundColor:
+                pTextInst->nBackColor = pValue->toInteger() | 0xFF000000;
+                pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_BackgroundColor;
+                return true;
+            case TextMember_border:
+            {
+                int nVal = pValue->toInteger();
+                pTextInst->bBorder = nVal;
+                pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Border;
+                return true;
+            }
+            case TextMember_borderColor:
+                pTextInst->nBorderColor = pValue->toInteger() | 0xFF000000;
+                pTextInst->eFlags = (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_BorderColor;
+                return true;
+            case TextMember_hscroll:
+                return true;
+            case TextMember_maxChars:
+                return true;
+            case TextMember_multiline:
+            {
+                int nVal = pValue->toInteger();
+                pTextInst->pCharacter->text.bMultiLine = nVal;
+                break;
+            }
+
+            case TextMember_scroll:
+            {
+                int nNewScroll = pValue->toInteger();
+                int nOldScroll = pTextInst->nScroll;
+                if (pTextInst->eFlags & AptTextFlag_Layout)
+                {
+                    pContext->c_cih(false)->ensureStringAllocated(pContext->c_cih(false)->pParent);
+                }
+
+                pTextInst->nScroll = nNewScroll;
+                if (pTextInst->nScroll > pTextInst->nMaxScroll)
+                {
+                    pTextInst->nScroll = pTextInst->nMaxScroll;
+                }
+                if (pTextInst->nScroll < 1)
+                {
+                    pTextInst->nScroll = 1;
+                }
+
+                if (nOldScroll != pTextInst->nScroll)
+                {
+                    pTextInst->eFlags = AptTextFlag_Layout | AptTextFlag_Scroll;
+                }
+                break;
+            }
+
+            case TextMember_text:
+            {
+                EAStringC sBuf;
+                pValue->toString(sBuf);
+                if (pTextInst->mTextValue != sBuf)
+                {
+                    pTextInst->mTextValue = sBuf;
+                    if (!pTextInst->mVarValue.IsEmpty())
+                    {
+                        AptString* pString;
+                        AptCIH* pParent = pContext->c_cih(false);
+                        while (pParent && !pParent->isSpriteInstBase(false))
+                        {
+                            if (!pParent->pParent)
+                            {
+                                break;
+                            }
+                            pParent = pParent->pParent;
+                        }
+
+                        pString = AptString::Create();
+                        pString->str = sBuf;
+                        gAptActionInterpreter.setVariable(pParent, NULL, &pTextInst->mVarValue, pString, 1, 1, 0);
+                    }
+
+                    pTextInst->eFlags = AptTextFlag_Layout | AptTextFlag_Scroll;
+                }
+
+                return true;
+            }
+
+            case TextMember_textColor:
+                pTextInst->nColour = pValue->toInteger() | 0xFF000000;
+                pTextInst->eFlags &= ~AptTextFlag_Allocated;
+                pTextInst->eFlags |= AptTextFlag_TextColor;
+                if (pTextInst->pMyTextFormat)
+                {
+                    pTextInst->pMyTextFormat->nColor = pTextInst->nColour & 0xFFFFFF;
+                }
+                return true;
+            case TextMember_type:
+                return true;
+
+            case TextMember_variable:
+            {
+                EAStringC strBuf;
+                pValue->toString(strBuf);
+                if (pTextInst->mVarValue != strBuf)
+                {
+                    pTextInst->mVarValue = strBuf;
+                    pTextInst->SetText(pContext->c_cih(false));
+                    pTextInst->eFlags &= ~AptTextFlag_Allocated;
+                    pTextInst->eFlags |= AptTextFlag_Layout | AptTextFlag_Scroll;
+                }
+                return true;
+            }
+
+            case TextMember_wordWrap:
+            {
+                int nVal = pValue->toInteger();
+                pTextInst->pCharacter->text.bWordWrap = nVal;
+                pTextInst->eFlags =
+                    (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_WordWrap;
+                return true;
+            }
+
+            case TextMember_height:
+                if (!pValue->isUndefined())
+                {
+                    float fFloat = pValue->toFloat();
+                    if (fFloat < 0.0f)
+                    {
+                        return true;
+                    }
+
+                    pTextInst->rBounds.fBottom = pTextInst->rBounds.fTop + fFloat;
+                    pTextInst->eFlags =
+                        (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_Height;
+                    return true;
+                }
+                return false;
+
+            case TextMember_width:
+                if (!pValue->isUndefined())
+                {
+                    float fFloat = pValue->toFloat();
+                    if (fFloat < 0.0f)
+                    {
+                        return true;
+                    }
+
+                    pTextInst->rBounds.fRight = pTextInst->rBounds.fLeft + fFloat;
+                    pTextInst->eFlags =
+                        (pTextInst->eFlags & ~AptTextFlag_Allocated) | AptTextFlag_Layout | AptTextFlag_Width;
+                    return true;
+                }
+                return false;
+
+            case TextMember_mouseWheelEnabled:
+                break;
         }
     }
+
     if (pContext->c_cih(false)->isSpriteInstBase(false) || pContext->c_cih(false)->isButtonInst(false) ||
         pContext->c_cih(false)->isTextInst() || pContext->c_cih(false)->isLevelInst())
     {
@@ -1146,6 +1214,7 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
                         return true;
                     }
                     return false;
+
                 case SpriteMember_onData:
                 case SpriteMember_onEnterFrame:
                 case SpriteMember_onLoad:
@@ -1155,9 +1224,11 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
                     {
                         return false;
                     }
-                    int nFlag = aSpriteGperfToActionFlag[pProp->nIndex - 200];
+
+                    int nFlag = aSpriteGperfToActionFlag[pProp->nIndex - SpriteMember_onData];
                     AptNativeHash* pNativeHash = pCIH->GetNativeHashVirtual();
                     pNativeHash->Set(pName, pValue);
+
                     if (!pValue || pValue->isUndefined())
                     {
                         pCIH->RemoveEventHandler(nFlag);
@@ -1168,6 +1239,7 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
                     }
                     return true;
                 }
+
                 case SpriteMember_onDragOut:
                 case SpriteMember_onDragOver:
                 case SpriteMember_onKeyDown:
@@ -1185,9 +1257,11 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
                     {
                         return false;
                     }
-                    int nFlag = aSpriteGperfToActionFlag[pProp->nIndex - 200];
+
+                    int nFlag = aSpriteGperfToActionFlag[pProp->nIndex - SpriteMember_onData];
                     AptNativeHash* pNativeHash = pCIH->GetNativeHashVirtual();
                     pNativeHash->Set(pName, pValue);
+
                     if (!pValue || pValue->isUndefined())
                     {
                         pCIH->RemoveEventHandler(nFlag);
@@ -1207,20 +1281,25 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
                             gpPool->inputSet.add(pCIH);
                         }
                     }
+
                     return true;
                 }
+
                 case SpriteMember_onKillFocus:
                 case SpriteMember_onSetFocus:
                     break;
             }
+
             return false;
         }
+
         if (pName->EqualNoCase("this"))
         {
             return false;
         }
         return false;
     }
+
     return false;
 }
 
@@ -1255,8 +1334,10 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
                             pTemp->cpy(StringPool::GetString(SC_none));
                             break;
                     }
+
                     return pTemp;
                 }
+
                 case TextMember_background:
                     return AptBoolean::Create(pTextInst->bBackground);
                 case TextMember_backgroundColor:
@@ -1323,33 +1404,39 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
                     return (AptValue*)gpUndefinedValue;
                 case TextMember_wordWrap:
                     return AptBoolean::Create((pTextInst->pCharacter->text.bWordWrap & 0xFFFFFF) != 0);
+
                 case TextMember_height:
                 {
                     if (pTextInst->eFlags & AptTextFlag_Layout)
                     {
                         pContext->c_cih(false)->ensureStringAllocated(pContext->c_cih(false)->pParent);
                     }
+
                     AptRect rect;
                     pContext->c_cih(false)->getBoundingRect(&rect);
                     float fFloat = rect.fBottom - rect.fTop;
                     return AptFloat::Create(fFloat < 0.0f ? 0.0f : fFloat);
                 }
+
                 case TextMember_width:
                 {
                     if (pTextInst->eFlags & AptTextFlag_Layout)
                     {
                         pContext->c_cih(false)->ensureStringAllocated(pContext->c_cih(false)->pParent);
                     }
+
                     AptRect rect;
                     pContext->c_cih(false)->getBoundingRect(&rect);
                     float fFloat = rect.fRight - rect.fLeft;
                     return AptFloat::Create(fFloat < 0.0f ? 0.0f : fFloat);
                 }
+
                 case TextMember_mouseWheelEnabled:
                     return AptBoolean::Create(pTextInst->bMouseWheelEnabled);
             }
         }
     }
+
     bool bIsCIH = false;
     if (pContext && pContext->isCIH(false))
     {
@@ -1373,8 +1460,10 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
                         pCIH->ensureStringAllocated(pCIH->pParent);
                     }
                 }
+
                 fFloat = pCIH->GetProceduralProperty(AptProceduralProperty_X);
                 break;
+
             case SpriteMember_y:
                 fFloat = pCIH->GetProceduralProperty(AptProceduralProperty_Y);
                 break;
@@ -1434,6 +1523,7 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
             case SpriteMember_framesloaded:
                 fFloat = pCharInst->pCharacter->sprite.movie.nFrames;
                 break;
+
             case SpriteMember_xmouse:
             {
                 AptCIH* pCur = pCIH;
@@ -1442,11 +1532,13 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
                 {
                     AptRenderingContext::multMatrix(&cur, &pCur->matrix, &cur);
                 }
+
                 float nx = gpPool->nXMousePos - cur.tx;
                 float ny = gpPool->nYMousePos - cur.ty;
                 fFloat = nx * cur.a - ny * cur.b;
                 break;
             }
+
             case SpriteMember_ymouse:
             {
                 AptCIH* pCur = pCIH;
@@ -1455,11 +1547,13 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
                 {
                     AptRenderingContext::multMatrix(&cur, &pCur->matrix, &cur);
                 }
+
                 float nx = gpPool->nXMousePos - cur.tx;
                 float ny = gpPool->nYMousePos - cur.ty;
                 fFloat = nx * cur.c + ny * cur.d;
                 break;
             }
+
             case SpriteMember_hitTest:
                 APT_NATIVE_METHOD(psMethod_hitTest, sMethod_hitTest, SOURCE_LINE(2483));
             case SpriteMember_startDrag:
@@ -1531,8 +1625,10 @@ AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const A
             default:
                 return NULL;
         }
+
         return AptFloat::Create(fFloat);
     }
+
     return NULL;
 }
 
@@ -1542,11 +1638,13 @@ AptValue* AptCharacterInst::sMethod_setTextFormat(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pParam = gAptActionInterpreter.stackAt(0);
     if (pParam->getIsDefined() && pParam->isTextFormat())
     {
         AptCharacterTextInst* pTextInst = pThis->c_cih(false)->getTextInst();
         AptTextFormat* pTextFormat = pParam->c_textformat();
+
         unsigned int nTempFontStyle;
         if (!pTextInst->pMyTextFormat)
         {
@@ -1559,6 +1657,7 @@ AptValue* AptCharacterInst::sMethod_setTextFormat(AptValue* pThis, int nParams)
             pTextInst->pMyTextFormat->copyTextFormatObj(pTextFormat);
         }
         pTextInst->pMyTextFormat->nFontStyle = nTempFontStyle;
+
         if (!pTextFormat->pFontName.IsEmpty())
         {
             pTextInst->pMyTextFormat->pFontName = pTextFormat->pFontName;
@@ -1568,6 +1667,7 @@ AptValue* AptCharacterInst::sMethod_setTextFormat(AptValue* pThis, int nParams)
             pTextInst->eFlags &= ~AptTextFlag_Allocated;
             pTextInst->eFlags |= AptTextFlag_TextFormat | AptTextFlag_TextColor;
         }
+
         if (-1.0f != pTextFormat->fSize)
         {
             pTextInst->fFontSize = pTextFormat->fSize;
@@ -1578,6 +1678,7 @@ AptValue* AptCharacterInst::sMethod_setTextFormat(AptValue* pThis, int nParams)
             pTextInst->eFlags &= ~AptTextFlag_Allocated;
             pTextInst->eFlags |= AptTextFlag_TextFormat | AptTextFlag_Layout;
         }
+
         if (pTextFormat->eAlignment != AptStringAlignment_None)
         {
             pTextInst->eAlignment = pTextFormat->eAlignment;
@@ -1589,6 +1690,7 @@ AptValue* AptCharacterInst::sMethod_setTextFormat(AptValue* pThis, int nParams)
             pTextInst->eFlags |= AptTextFlag_TextColor;
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -1598,16 +1700,19 @@ AptValue* AptCharacterInst::sMethod_getNewTextFormat(AptValue* pThis, int nParam
     {
         return gpUndefinedValue;
     }
+
     if (!pThis->c_cih(false)->getTextInst()->pMyTextFormat)
     {
         pThis->c_cih(false)->getTextInst()->pMyTextFormat =
             new TextFormat(gpUndefinedValue, -1.0f, 0xFFFFFFFF, -1, -1, -1, 0, 0, gpUndefinedValue, -1, -1, -1, -1);
     }
+
     AptTextFormat* pTextFormat = new AptTextFormat(pThis->c_cih(false)->getTextInst()->pMyTextFormat);
     if (pTextFormat->nColor == -1)
     {
         pTextFormat->nColor = pThis->c_cih(false)->getTextInst()->nColour;
     }
+
     AptCharacterAnimation* pAnim = &pThis->c_cih(false)->getCharacterInst()->pCharacter->pParentAnim->animation;
     if (pThis->c_cih(false)->getTextInst()->pCharacter->text.nFontID < pAnim->nCharacters &&
         pThis->c_cih(false)->getTextInst()->pCharacter->text.nFontID != -1 &&
@@ -1621,6 +1726,7 @@ AptValue* AptCharacterInst::sMethod_getNewTextFormat(AptValue* pThis, int nParam
     {
         pTextFormat->pFontName = EAStringC("");
     }
+
     pTextFormat->eAlignment = pThis->c_cih(false)->getTextInst()->eAlignment;
     pTextFormat->fSize = pThis->c_cih(false)->getTextInst()->fFontSize;
     return pTextFormat;
@@ -1632,6 +1738,7 @@ AptValue* AptCharacterInst::sMethod_getTextFormat(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptTextFormat* pTextFormat =
         new AptTextFormat(gpUndefinedValue, 0.0f, 0xFFFFFFFF, 0, 0, 0, 0, 0, AptBoolean::Create(true), 0, 0, 0, 0);
     if (!pThis->c_cih(false)->getTextInst()->pMyTextFormat)
@@ -1640,6 +1747,7 @@ AptValue* AptCharacterInst::sMethod_getTextFormat(AptValue* pThis, int nParams)
             new TextFormat(gpUndefinedValue, -1.0f, 0xFFFFFFFF, -1, -1, -1, 0, 0, gpUndefinedValue, -1, -1, -1, -1);
     }
     pTextFormat->copyTextFormatObj(pThis->c_cih(false)->getTextInst()->pMyTextFormat);
+
     if ((pTextFormat->nFontStyle & AptFontStyle_ItalicSet) != AptFontStyle_ItalicSet)
     {
         pTextFormat->nFontStyle |= AptFontStyle_ItalicSet;
@@ -1656,6 +1764,7 @@ AptValue* AptCharacterInst::sMethod_getTextFormat(AptValue* pThis, int nParams)
     {
         pTextFormat->nColor = pThis->c_cih(false)->getTextInst()->nColour & 0xFFFFFF;
     }
+
     AptCharacterAnimation* pAnim = &pThis->c_cih(false)->getCharacterInst()->pCharacter->pParentAnim->animation;
     if (pThis->c_cih(false)->getTextInst()->pCharacter->text.nFontID < pAnim->nCharacters &&
         pThis->c_cih(false)->getTextInst()->pCharacter->text.nFontID != -1 &&
@@ -1669,6 +1778,7 @@ AptValue* AptCharacterInst::sMethod_getTextFormat(AptValue* pThis, int nParams)
     {
         pTextFormat->pFontName = EAStringC("");
     }
+
     pTextFormat->eAlignment = pThis->c_cih(false)->getTextInst()->eAlignment;
     pTextFormat->fSize = pThis->c_cih(false)->getTextInst()->fFontSize;
     return pTextFormat;
@@ -1680,6 +1790,7 @@ AptValue* AptCharacterInst::sMethod_localToGlobal(AptValue* pThis, int nParams)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pParam = gAptActionInterpreter.stackAt(0);
     AptObject* pObject = pParam->c_object();
     EAStringC xCoordinate("x");
@@ -1688,6 +1799,7 @@ AptValue* AptCharacterInst::sMethod_localToGlobal(AptValue* pThis, int nParams)
     AptValue* pY = pObject->Lookup(&yCoordinate);
     AptFloat* xLocal = pX->c_float();
     AptFloat* yLocal = pY->c_float();
+
     AptMatrix local;
     local.tx = xLocal->GetFloat();
     local.ty = yLocal->GetFloat();
@@ -1695,6 +1807,7 @@ AptValue* AptCharacterInst::sMethod_localToGlobal(AptValue* pThis, int nParams)
     {
         AptRenderingContext::multMatrix(&pCur->matrix, &local, &local);
     }
+
     pObject->Set(&xCoordinate, AptFloat::Create(local.tx));
     pObject->Set(&yCoordinate, AptFloat::Create(local.ty));
     return gpUndefinedValue;
