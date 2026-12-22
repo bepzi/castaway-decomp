@@ -2,6 +2,7 @@
 #define COMMON_BASE_CORE_E_FILE_H
 
 #include <stddef.h>
+#include <EABase/eabase.h>
 #include "target/game/e_simsdataman_enums.h"
 #include "common/base/e_standard_heap.h"
 
@@ -18,7 +19,7 @@ public:
         AM_SEQUENTIAL_SCAN = 1,
         AM_CHECK_ACCESS = 2,
         _AM_COUNT = 3,
-        AM_UNSPECIFIED = -2147483647 - 1
+        AM_UNSPECIFIED = INT32_MIN
     };
     enum DeviceType
     {
@@ -29,7 +30,7 @@ public:
         DT_MC0 = 4,
         DT_MC1 = 5,
         _DT_COUNT = 6,
-        DT_UNSPECIFIED = -2147483647 - 1
+        DT_UNSPECIFIED = INT32_MIN
     };
     enum ErrorCode
     {
@@ -62,7 +63,7 @@ public:
         _IOM_COUNT = 8,
         IOM_USER_MASK = 255,
         IOM_DESTROY = 1 << 16,
-        IOM_UNSPECIFIED = -2147483647 - 1
+        IOM_UNSPECIFIED = INT32_MIN
     };
     enum SeekType
     {
@@ -70,7 +71,7 @@ public:
         ST_CURRENT = 1,
         ST_END = 2,
         _ST_COUNT = 3,
-        ST_UNSPECIFIED = -2147483647 - 1
+        ST_UNSPECIFIED = INT32_MIN
     };
 
 public:

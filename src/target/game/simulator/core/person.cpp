@@ -699,7 +699,7 @@ void cXPerson::Initialize()
     }
 
     ClearIgnoringObject();
-    m_idleLoopCount = -32768;
+    m_idleLoopCount = INT16_MIN;
 }
 
 void cXPerson::Reset(bool simonce)
@@ -719,7 +719,7 @@ void cXPerson::Reset(bool simonce)
     fAnimator->Reset();
 
     m_rainItem = 0;
-    m_idleLoopCount = -32768;
+    m_idleLoopCount = INT16_MIN;
     ClearIgnoringObject();
     LoadMotiveEffects();
 }
@@ -3684,7 +3684,7 @@ TreeReturnCode cXPerson::TryIdleAnimate(StackElem* elem, XPrimParam* param)
         return kTrueComplete;
     }
 
-    if (m_idleLoopCount == -32768)
+    if (m_idleLoopCount == INT16_MIN)
     {
         if (param->idleAnimateParam.GetLoopsStoredInLiteralField())
         {
@@ -3703,7 +3703,7 @@ TreeReturnCode cXPerson::TryIdleAnimate(StackElem* elem, XPrimParam* param)
     if (m_idleLoopCount == 0)
     {
         SetData(kObjDataFlags, GetData(kObjDataFlags) & ~kObjFlagNotified);
-        m_idleLoopCount = -32768;
+        m_idleLoopCount = INT16_MIN;
         return kTrueComplete;
     }
 

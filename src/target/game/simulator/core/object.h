@@ -192,7 +192,7 @@ private:
 
     static simstd::byte_key_map<18, simstd::byte_key_map<kNumVariables, short> > s_CategoryVariableMapSet;
     static signed char s_indexLookup[kNumVariables];
-    static unsigned char s_serializing;
+    static bool s_serializing;
     static bool s_bTaggedGraphicField;
 };
 
@@ -699,7 +699,7 @@ private:
     static int sYDirTable[kTileDirectionCount + 1];
     static int gPersonWidth;
     static bool sFreeWill;
-    static unsigned char sFreeWillClassic;
+    static bool sFreeWillClassic;
     static BString2 sLastUserTypedName;
     static unsigned int sCameraAnimPending;
 };

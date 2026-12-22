@@ -500,48 +500,48 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
         case CHEAT_TYPE_S8:
             if (button == E_DMB_LEFT)
             {
-                if (*(signed char*)m_pVariable->GetVarPointer() > -128)
+                if (*(signed char*)m_pVariable->GetVarPointer() > INT8_MIN)
                 {
                     (*(signed char*)m_pVariable->GetVarPointer())--;
                 }
                 else
                 {
-                    *(signed char*)m_pVariable->GetVarPointer() = 127;
+                    *(signed char*)m_pVariable->GetVarPointer() = INT8_MAX;
                 }
             }
             else if (button == E_DMB_RIGHT)
             {
-                if (*(signed char*)m_pVariable->GetVarPointer() < 127)
+                if (*(signed char*)m_pVariable->GetVarPointer() < INT8_MAX)
                 {
                     (*(signed char*)m_pVariable->GetVarPointer())++;
                 }
                 else
                 {
-                    *(signed char*)m_pVariable->GetVarPointer() = -128;
+                    *(signed char*)m_pVariable->GetVarPointer() = INT8_MIN;
                 }
             }
             break;
         case CHEAT_TYPE_S16:
             if (button == E_DMB_LEFT)
             {
-                if (*(short*)m_pVariable->GetVarPointer() > -32768)
+                if (*(short*)m_pVariable->GetVarPointer() > INT16_MIN)
                 {
                     (*(short*)m_pVariable->GetVarPointer())--;
                 }
                 else
                 {
-                    *(short*)m_pVariable->GetVarPointer() = 32767;
+                    *(short*)m_pVariable->GetVarPointer() = INT16_MAX;
                 }
             }
             else if (button == E_DMB_RIGHT)
             {
-                if (*(short*)m_pVariable->GetVarPointer() < 32767)
+                if (*(short*)m_pVariable->GetVarPointer() < INT16_MAX)
                 {
                     (*(short*)m_pVariable->GetVarPointer())++;
                 }
                 else
                 {
-                    *(short*)m_pVariable->GetVarPointer() = -32768;
+                    *(short*)m_pVariable->GetVarPointer() = INT16_MIN;
                 }
             }
             break;
@@ -577,7 +577,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
                 inc = -inc;
             }
             sval += inc;
-            val = sval < -128 ? -128 : (sval > 127 ? 127 : sval);
+            val = sval < INT8_MIN ? INT8_MIN : (sval > INT8_MAX ? INT8_MAX : sval);
             break;
         }
         case CHEAT_TYPE_S16:
@@ -589,7 +589,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
                 inc = -inc;
             }
             sval += inc;
-            val = sval < -32768 ? -32768 : (sval > 32767 ? 32767 : sval);
+            val = sval < INT16_MIN ? INT16_MIN : (sval > INT16_MAX ? INT16_MAX : sval);
             break;
         }
         case CHEAT_TYPE_NONE:

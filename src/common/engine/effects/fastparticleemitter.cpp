@@ -1,5 +1,6 @@
 #include "common/engine/effects/fastparticleemitter.h"
 #include <EABase/eabase.h>
+#include <float.h>
 #include "common/base/core/fastallocpool.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_vec2.h"
@@ -811,7 +812,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
     }
     if (m_currRadiusSpeed != 0.0f)
     {
-        if (m_pEmitterInitData->m_radiusDrag > 1.1754944e-38f)
+        if (m_pEmitterInitData->m_radiusDrag > FLT_MIN)
         {
             m_currRadiusSpeed -= m_pEmitterInitData->m_radiusSpeed * (currentDT / m_pEmitterInitData->m_radiusDrag);
             if (m_pEmitterInitData->m_radiusSpeed > 0.0f)
@@ -1111,7 +1112,7 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
         float d = __fabs(ds * (dP * dp));
         if (d > 1e-12f)
         {
-            float ood = 1.0f / fastsqrtf(1.1754944e-38f + d);
+            float ood = 1.0f / fastsqrtf(FLT_MIN + d);
             a = ood * (P * ds);
             b = ood * (P * dp);
             a = dp * (a - (int)a);

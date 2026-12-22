@@ -48,8 +48,6 @@ static const int kReadThreadPriority = 13;
 static const int kMovieCentred = -1;
 static const int kBufferAlign = 32;
 static const int kVolumeShift = 15;
-static const int kSampleMin = -32768;
-static const int kSampleMax = 32767;
 static THPTextureSet* const kTextureSetUndecided = (THPTextureSet*)-1;
 static void* const kPrepareReady = (void*)1;
 static void* const kPrepareFailed = NULL;
@@ -1048,16 +1046,16 @@ static void MixAudio(short* destination, short* source, unsigned int sample)
                         }
                         attenuation = VolumeTable[(int)ActivePlayer.curVolume];
                         mix = libsrc[0] + ((attenuation * thpsrc[0]) >> kVolumeShift);
-                        if (mix < kSampleMin)
-                            mix = kSampleMin;
-                        if (mix > kSampleMax)
-                            mix = kSampleMax;
+                        if (mix < INT16_MIN)
+                            mix = INT16_MIN;
+                        if (mix > INT16_MAX)
+                            mix = INT16_MAX;
                         dst[0] = mix;
                         mix = libsrc[1] + ((attenuation * thpsrc[1]) >> kVolumeShift);
-                        if (mix < kSampleMin)
-                            mix = kSampleMin;
-                        if (mix > kSampleMax)
-                            mix = kSampleMax;
+                        if (mix < INT16_MIN)
+                            mix = INT16_MIN;
+                        if (mix > INT16_MAX)
+                            mix = INT16_MAX;
                         dst[1] = mix;
                         dst += 2;
                         libsrc += 2;
@@ -1127,16 +1125,16 @@ static void MixAudio(short* destination, short* source, unsigned int sample)
                         }
                         attenuation = VolumeTable[(int)ActivePlayer.curVolume];
                         mix = (attenuation * thpsrc[0]) >> kVolumeShift;
-                        if (mix < kSampleMin)
-                            mix = kSampleMin;
-                        if (mix > kSampleMax)
-                            mix = kSampleMax;
+                        if (mix < INT16_MIN)
+                            mix = INT16_MIN;
+                        if (mix > INT16_MAX)
+                            mix = INT16_MAX;
                         dst[0] = mix;
                         mix = (attenuation * thpsrc[1]) >> kVolumeShift;
-                        if (mix < kSampleMin)
-                            mix = kSampleMin;
-                        if (mix > kSampleMax)
-                            mix = kSampleMax;
+                        if (mix < INT16_MIN)
+                            mix = INT16_MIN;
+                        if (mix > INT16_MAX)
+                            mix = INT16_MAX;
                         dst[1] = mix;
                         dst += 2;
                         thpsrc += 2;
