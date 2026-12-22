@@ -14,7 +14,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 void AptMovie::resolve(unsigned char* pBase, AptConstFile* aConstantFile, int* pnCurrentConstantIndex)
 {
     phLabels = new AptNativeHash(2);

@@ -23,7 +23,6 @@
 #include "target/external/apt/include/apt/AptValue/AptString.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 static const int BUTTONACTIONCODE_TO_KEYCODE[20] = { -1, 37, 39, 36, 35, 45, 46, -1, 8, -1,
                                                      -1, -1, -1, 13, 38, 40, 33, 34, 9, 27 };
 AptNativeFunction* AptMathObj::psMethod_sin;
@@ -81,7 +80,6 @@ void AptMathObj::CleanNativeFunctions()
     APT_RELEASE_NATIVE(psMethod_sqrt, SOURCE_LINE(133));
     APT_RELEASE_NATIVE(psMethod_tan, SOURCE_LINE(134));
 }
-
 
 AptValue* AptMathObj::objectMemberLookup(AptValue* const pContext, const AptNativeString* const pName) const
 {
@@ -323,7 +321,6 @@ void AptKey::CleanNativeFunctions()
     APT_RELEASE_NATIVE(psMethod_getAnalogStickInfo, SOURCE_LINE(430));
     APT_RELEASE_NATIVE(psMethod_getAscii, SOURCE_LINE(431));
 }
-
 
 AptValue* AptKey::objectMemberLookup(AptValue* const pContext, const AptNativeString* const pName) const
 {

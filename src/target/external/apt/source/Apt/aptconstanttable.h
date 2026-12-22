@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTCONSTANTTABLE_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTCONSTANTTABLE_H
 
-
 #include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 
 struct AptConstantTable

@@ -55,7 +55,6 @@ void AptScriptFunctionBase::PopStaticData(void* pPushValue)
     spRegBlockCurrentFrameBase = pSaveBase;
 }
 
-
 AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eType,
                                              AptScriptFunctionBase* pCreatorFunction,
                                              AptCIH* pCurCIH,

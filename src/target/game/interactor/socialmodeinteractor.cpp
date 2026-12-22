@@ -3,7 +3,6 @@
 #include "target/game/interactor/interactor.h"
 #include "target/game/interactor/interactorinputmanager.h"
 
-
 #include "target/game/interactor/socialmodeinteractor.h"
 
 InteractorModule::SocialModeInteractor::~SocialModeInteractor() {}

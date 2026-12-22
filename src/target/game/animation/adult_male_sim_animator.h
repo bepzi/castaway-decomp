@@ -9,7 +9,6 @@ class EAnimController;
 class EVec3;
 class cXPerson;
 
-
 class AdultMaleSimAnimator : public AdultSimAnimator
 {
 public:

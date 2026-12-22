@@ -895,6 +895,14 @@ private:
     unsigned char inputIndex;
 };
 
+enum LookType
+{
+    kLookTypeNone = 0,
+    kLookTypeFaceCamera = 1,
+    kLookTypeFaceStackObject = 2,
+    kLookTypeFaceAwayFromStackObject = 3
+};
+
 class LookTowardsParam
 {
 public:

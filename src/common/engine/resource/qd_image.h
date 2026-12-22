@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_RESOURCE_QD_IMAGE_H
 #define COMMON_ENGINE_RESOURCE_QD_IMAGE_H
 
-
 template <class T>
 struct ERQTable
 {

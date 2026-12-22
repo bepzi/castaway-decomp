@@ -2,7 +2,6 @@
 #include "target/external/apt/include/apt/DogmaAllocator.h"
 #include "target/external/apt/include/apt/AptSharedPtr.h"
 
-
 AptMath::ClipTransform_t* AptMath::m_pStackBase;
 AptMath::ClipTransform_t* AptMath::m_pAllocatedBase;
 unsigned short AptMath::m_nStackCapacity;

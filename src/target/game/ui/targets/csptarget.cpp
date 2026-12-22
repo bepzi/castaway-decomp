@@ -12,7 +12,6 @@
 #include "target/game/assets/shaders.h"
 #include "target/game/cas/ezodiac.h"
 
-
 static const unsigned int CSP_TabIconIds[3] = { kShader_cat_career, kShader_cat_skills, kShader_cat_personality };
 static const unsigned int CSP_TabSelectedIconIds[3] = { kShader_cat_career_hi, kShader_cat_skills_hi,
                                                         kShader_cat_personality_hi };

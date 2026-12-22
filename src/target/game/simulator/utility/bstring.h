@@ -4,7 +4,6 @@
 #include "common/base/e_standard_heap.h"
 #include <stddef.h>
 
-
 class BString;
 class basic_string_ref;
 

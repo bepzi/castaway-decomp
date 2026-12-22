@@ -11,7 +11,6 @@
 #include "common/base/core/e_file.h"
 #include "common/base/e_standard_macros.h"
 
-
 E_IMPLEMENT_TYPE(REffectsEmitter, 1);
 
 REffectsEmitter::REffectsEmitter()

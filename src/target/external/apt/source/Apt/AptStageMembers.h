@@ -3,13 +3,11 @@
 
 #include <string.h>
 
-
 struct StageMembers
 {
     char* szName;
     int nIndex;
 };
-
 
 enum StageMemberId
 {
@@ -20,7 +18,6 @@ enum StageMemberId
     StageMember_addListener = 100,
     StageMember_removeListener = 101,
 };
-
 
 class StageMembersIndex
 {

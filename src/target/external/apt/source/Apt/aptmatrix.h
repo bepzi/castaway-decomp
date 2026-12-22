@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTMATRIX_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTMATRIX_H
 
-
 struct AptMatrix
 {
     float a;

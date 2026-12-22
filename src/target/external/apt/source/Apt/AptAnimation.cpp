@@ -412,7 +412,6 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
     }
 }
 
-
 AptAnimationPoolData::AptAnimationPoolData(const AptInitParmsT& aptInitParms)
     : buttonSet(aptInitParms.iButtonSetSize)
     , listenerSet(aptInitParms.iListenerSetSize)
@@ -615,7 +614,6 @@ void AptAnimationPoolData::runActions()
     _tickNewInsts();
     pCurrentPool->ClearActions();
 }
-
 
 void AptAnimationPoolData::addInput(unsigned int input)
 {

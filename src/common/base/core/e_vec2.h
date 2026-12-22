@@ -28,7 +28,6 @@ public:
     float& operator[](int i) { return d[i]; }
     float operator[](int i) const { return d[i]; }
 
-
     EVec2 operator+(const EVec2& v) const { return EVec2(x + v.x, y + v.y); }
     EVec2& operator+=(const EVec2& v)
     {
@@ -45,7 +44,6 @@ public:
         return *this;
     }
     EVec2 operator*(float scaler) const { return EVec2(x * scaler, y * scaler); }
-
 
     EVec2& operator*=(float f)
     {
@@ -87,7 +85,6 @@ public:
         y = fy;
     }
     void Set(float f) { x = y = f; }
-
 
     union
     {

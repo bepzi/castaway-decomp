@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_LEVEL_PMATRIX4_H
 #define TARGET_GAME_LEVEL_PMATRIX4_H
 
-
 class PMatrix4
 {
 public:

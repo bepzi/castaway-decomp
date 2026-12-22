@@ -100,7 +100,6 @@ void EFontSize::Read(EStream& s)
     }
 }
 
-
 void EFontSize::Load(EFile& s)
 {
     Deallocate();

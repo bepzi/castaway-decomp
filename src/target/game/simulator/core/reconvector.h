@@ -73,7 +73,6 @@ void DoPtrVectorStream(eastl::vector<T*, eastl::allocator>& cont, ReconBuffer* r
     }
 }
 
-
 template <class T>
 int ReconLoadVector(eastl::vector<T, eastl::allocator>& vec, iResFile* file, int type, short id, int* version);
 template <class T>

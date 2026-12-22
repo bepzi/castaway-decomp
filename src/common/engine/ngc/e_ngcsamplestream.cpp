@@ -425,7 +425,6 @@ static unsigned int ENgcSFXStreamer_GetVoiceHandle()
     return handle;
 }
 
-
 static void ENgcSFXStreamer_enable_IRQ()
 {
     if (ENgcSFXStreamer_irq_counter)

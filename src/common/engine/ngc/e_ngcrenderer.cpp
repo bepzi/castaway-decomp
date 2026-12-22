@@ -139,7 +139,6 @@ void* ENgcRenderer::s_frameXfb;
 EEvent* ENgcRenderer::s_frameEvent;
 extern const _GXColor _gxWhite = { 255, 255, 255, 255 };
 
-
 ENgcRenderer::ENgcRenderer()
     : m_tevImpl(gNGCRenderStateCache,
                 m_renderPassDefs,

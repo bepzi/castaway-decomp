@@ -132,7 +132,6 @@ namespace Weather
     };
 } // namespace Weather
 
-
 namespace Weather
 {
     enum RainLevel

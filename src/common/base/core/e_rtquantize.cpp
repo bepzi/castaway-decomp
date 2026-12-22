@@ -363,7 +363,6 @@ void ERTQuantize::GetPaletteEntry(int index, unsigned char* pal)
     }
 }
 
-
 int ERTQuantize::GetClosestColor(unsigned char* c)
 {
     unsigned int packedColor = c[0] | (c[1] << 8) | (c[2] << 16);
@@ -411,7 +410,6 @@ int ERTQuantize::GetClosestColor(unsigned char* c)
     }
     return cn.data;
 }
-
 
 void ERTQuantize::ClosestColor(ERTQNode* node)
 {

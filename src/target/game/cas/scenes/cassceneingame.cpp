@@ -36,7 +36,6 @@ CasSceneInGame::~CasSceneInGame()
 
 void CasSceneInGame::Reload()
 {
-
     SetProjectionParams(kSceneFOV, kSceneNearPlaneDistance, kSceneFarPlaneDistance);
     m_bAdvanceWeatherTime = false;
     m_nCurrentGameTime.SetTime(GameTime::GameStartYear, GameTime::GameStartMonth, GameTime::GameStartDay,

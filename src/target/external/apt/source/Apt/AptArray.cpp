@@ -12,7 +12,6 @@
 #include "target/external/apt/include/apt/AptValue/AptString.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptArray::psMethod_concat;
 AptNativeFunction* AptArray::psMethod_join;
 AptNativeFunction* AptArray::psMethod_pop;
@@ -148,7 +147,6 @@ void AptArray::toString(EAStringC& sBuf, const char* szSeparator)
         }
     }
 }
-
 
 AptValue* AptArray::objectMemberLookup(AptValue* const pContext, const AptNativeString* const pName) const
 {

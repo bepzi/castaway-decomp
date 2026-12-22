@@ -11,7 +11,6 @@
 #include <stdlib.h>
 #include <extras.h>
 
-
 struct TreeSetHeader
 {
     int version;

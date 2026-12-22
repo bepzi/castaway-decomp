@@ -20,7 +20,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
-
 static EVec3 s_camEye(0.0f, -2.75f, 0.0f);
 static EVec3 s_camTarget(0.0f, 0.0f, 0.0f);
 static EVec3 s_camUp(0.0f, 0.0f, 1.0f);

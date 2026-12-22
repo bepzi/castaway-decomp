@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_APTAUXGEOINFO_H
 #define TARGET_GAME_APTAUXGEOINFO_H
 
-
 struct AptAuxShape;
 struct AptAuxTexRemap;
 

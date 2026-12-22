@@ -7,7 +7,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-
 static inline bool IsWhiteSpace(char c) { return c == ' ' || c == '\t'; }
 
 ConfigReader::ConfigReader()

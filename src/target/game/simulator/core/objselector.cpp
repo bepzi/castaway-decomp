@@ -41,7 +41,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/fileutils.h"
 
-
 ObjSelector::ObjSelector()
     : fFile(NULL)
     , fNamespaceID(-1)

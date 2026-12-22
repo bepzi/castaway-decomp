@@ -2872,7 +2872,7 @@ float SAnimator2::getUseSpeed(float maxSpeed, float rampUpTime, float dist, floa
 
     if (dist < ThresholdDist && m_CurrentDestNode >= (int)m_pDestList->size() - 2)
     {
-        if (m_pPerson->GetData(cXObject::kObjDataUnknown9) == 0)
+        if (m_pPerson->GetData(cXObject::kObjDataLooseArrival) == 0)
         {
             float tempnum = maxSpeed * maxSpeed + 2.0f * acc * (ThresholdDist - dist);
             UseSpeed = maxSpeed + (-maxSpeed + fastsqrtf(tempnum));

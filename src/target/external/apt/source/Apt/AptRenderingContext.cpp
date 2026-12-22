@@ -2,7 +2,6 @@
 #include "target/external/apt/source/Apt/AptUserFunctions.h"
 #include "target/external/apt/source/Apt/_Apt.h"
 
-
 AptRenderingContext::AptRenderingContext()
 {
     curCXForm.scale[0] = 1.0f;

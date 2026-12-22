@@ -8,7 +8,6 @@
 #include "target/external/apt/source/Apt/AptUserFunctions.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptSound::psMethod_attachSound;
 AptNativeFunction* AptSound::psMethod_start;
 AptNativeFunction* AptSound::psMethod_stop;

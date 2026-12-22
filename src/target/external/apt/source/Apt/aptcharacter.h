@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTCHARACTER_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTCHARACTER_H
 
-
 #include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/_Apt_enums.h"
 #include "target/external/apt/source/Apt/AptDisplayList_enums.h"

@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_NGC_SDSPADPCM_H
 #define COMMON_ENGINE_NGC_SDSPADPCM_H
 
-
 struct sDSPADPCM
 {
     unsigned int num_samples;

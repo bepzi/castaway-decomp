@@ -1,7 +1,6 @@
 #ifndef COMMON_BASE_CORE_E_BITARRAY_H
 #define COMMON_BASE_CORE_E_BITARRAY_H
 
-
 inline float BitsToFloat(unsigned int bits) { return *(float*)&bits; }
 
 class EBitArray

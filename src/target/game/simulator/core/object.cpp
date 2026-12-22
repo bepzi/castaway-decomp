@@ -30,7 +30,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/walls.h"
 
-
 const unsigned char EdithVariableSet::s_VariablesUsed[kNumVariables] = {
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1

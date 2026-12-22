@@ -49,7 +49,6 @@
 #include "common/base/ngc/dvd_fileinfo.h"
 #include "common/engine/graphics/e_window.h"
 
-
 static const unsigned short* s_NintendoLicenseText = (const unsigned short*)L"Licensed by Nintendo";
 GameData _gd;
 QTimer GameData::s_stageTimer;

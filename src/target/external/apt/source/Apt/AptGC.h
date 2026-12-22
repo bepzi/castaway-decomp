@@ -12,7 +12,6 @@
 
 class AptValue;
 
-
 class AptGC
 {
 public:

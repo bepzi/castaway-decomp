@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_RESOURCE_E_RESLOADER_H
 #define COMMON_ENGINE_RESOURCE_E_RESLOADER_H
 
-
 typedef unsigned int EResIndexWord;
 
 class EFile;

@@ -13,7 +13,6 @@
 #include "target/external/apt/include/apt/AptValue/AptString.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptXmlNode::psMethod_appendChild;
 AptNativeFunction* AptXmlNode::psMethod_cloneNode;
 AptNativeFunction* AptXmlNode::psMethod_hasChildNodes;

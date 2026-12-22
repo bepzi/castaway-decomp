@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_UTILITY_TEXTUREUTILS_H
 #define COMMON_ENGINE_UTILITY_TEXTUREUTILS_H
 
-
 class ETexture;
 
 class TextureUtils

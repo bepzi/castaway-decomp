@@ -45,10 +45,8 @@
 #include "common/base/e_standard_macros.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 void AptInitializeGC();
 void CleanAllNativeFunctions();
-
 
 extern const unsigned char AptValueSizesByVType[AptVFT_NumVFTs] = {
     0,  4,  0,  12, 16, 16,  16, 16, 16, 40, 0,  12, 100, 100, 100, 100, 100, 100, 100, 100, 36, 48, 48, 36,

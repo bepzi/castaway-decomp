@@ -21,7 +21,6 @@ Queue<LoadingFlashItems, 256> loadingQueue;
 static EVec4 WT_COLOR(0.0f, 0.0625f, 0.53125f, 1.0f);
 EMat4 AptFormat::s_restoreMatrix;
 
-
 AptFormat::AptFormat(AptWord* pWord)
     : m_bSize(false)
     , m_bColor(false)

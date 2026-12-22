@@ -17,7 +17,6 @@ struct ELevelDrawData;
 class EOrderTableData;
 class GameEffectsManager;
 
-
 class GameEffectsManager
 {
 public:

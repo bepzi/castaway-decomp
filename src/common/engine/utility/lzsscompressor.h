@@ -4,7 +4,6 @@
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 
-
 class LZSSCompressor
 {
 public:

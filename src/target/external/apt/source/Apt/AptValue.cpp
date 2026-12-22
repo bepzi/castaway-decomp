@@ -600,7 +600,6 @@ EAStringC AptValue::urlEncodeCustomRender()
     return sResult;
 }
 
-
 AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
 {
     pContext = pContext ? pContext : this;

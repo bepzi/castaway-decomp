@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_LEVEL_PEMITTERINFO_H
 #define TARGET_GAME_LEVEL_PEMITTERINFO_H
 
-
 #include "target/game/level/pmatrix4.h"
 #include "target/game/level/pvector4.h"
 

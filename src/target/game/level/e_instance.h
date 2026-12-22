@@ -211,7 +211,6 @@ public:
     void (*GetOtherSideFn())(unsigned int, bool, short&, short&)
     { return (void (*)(unsigned int, bool, short&, short&))m_otherSideFn; }
 
-
     unsigned int GetOtherSideData() { return m_otherSideData; }
     void RegisterThisSideFn(unsigned int data, void (*fn)(unsigned int, bool, short&, short&))
     {

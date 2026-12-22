@@ -46,7 +46,6 @@ const char* gTemplatePersonName = "templateperson";
 const char* gTemplatePetName = "templatepet";
 unsigned int ObjectFolder::fGlobalFileID = 0xFFFFFFFF;
 
-
 static void ConvertToBackslash(StringBuffer& str)
 {
     int len = str.length();

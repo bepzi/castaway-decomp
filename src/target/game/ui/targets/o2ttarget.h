@@ -27,7 +27,6 @@
 class MSSTarget;
 class O2TTarget;
 
-
 enum O2T_TopLevelState
 {
     eStateO2TargetAudio = 0,
@@ -36,7 +35,6 @@ enum O2T_TopLevelState
 
     eStateO2TargetCardinal
 };
-
 
 class O2TTarget : public UIObjectBase
 {

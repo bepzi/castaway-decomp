@@ -29,7 +29,6 @@
 #include "target/external/apt/include/apt/AptValue/AptString.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 static const int aSpriteGperfToActionFlag[19] = { AptEventFlag_Data,
                                                   AptEventFlag_DragOut,
                                                   AptEventFlag_DragOver,
@@ -230,7 +229,6 @@ void AptCharacterTextInst::UpdateText(AptCIH* const pParent)
         }
     }
 }
-
 
 AptCharacterTextInst::AptCharacterTextInst()
 {
@@ -1225,7 +1223,6 @@ bool AptCharacterInst::objectMemberSet(AptValue* const pContext, const EAStringC
     }
     return false;
 }
-
 
 AptValue* AptCharacterInst::objectMemberLookup(AptValue* const pContext, const AptNativeString* const pName)
 {

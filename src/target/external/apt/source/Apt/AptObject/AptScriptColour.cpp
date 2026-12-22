@@ -10,7 +10,6 @@
 #include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptScriptColour::psMethod_setRGB;
 AptNativeFunction* AptScriptColour::psMethod_getRGB;
 AptNativeFunction* AptScriptColour::psMethod_getTransform;

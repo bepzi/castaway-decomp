@@ -124,7 +124,6 @@ void ENLattice::ProcessControlPoints()
     }
 }
 
-
 static inline EVec3 ReflectVector(EVec3 d0, EVec3 d1)
 {
     d0 = d0.Normalize();

@@ -7,7 +7,6 @@
 #include "target/game/level/llnode.h"
 #include "common/engine/effects/effectsmath.h"
 
-
 static LLNode* g_LLTracerStack[8];
 static PVector4 g_PSystemGravity;
 static pool* g_LLMemPool;

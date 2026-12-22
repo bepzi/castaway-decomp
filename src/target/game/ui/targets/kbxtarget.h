@@ -24,7 +24,6 @@
 class K2YTarget;
 class Neighbor;
 
-
 class KBXTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:

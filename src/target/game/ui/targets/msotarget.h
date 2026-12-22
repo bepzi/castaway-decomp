@@ -29,7 +29,6 @@
 struct IngredientToken;
 class ShopItem;
 
-
 class MSOItemManager
 {
 public:
@@ -44,7 +43,6 @@ private:
     ShopItem* m_StoreItems;
     unsigned int m_ShopItemCount;
 };
-
 
 class MSOTarget : public UIObjectBase, public HelpDialogCallback
 {
@@ -94,7 +92,6 @@ protected:
     static int m_ReturnPoints;
 };
 
-
 class PlazaStoreBakery : public MSOTarget
 {
 public:
@@ -103,7 +100,6 @@ public:
     virtual void InitializeItemManager();
     PlazaStoreBakery();
 };
-
 
 class PlazaStoreToystore : public MSOTarget
 {
@@ -114,7 +110,6 @@ public:
     PlazaStoreToystore();
 };
 
-
 class PlazaStoreEmporium : public MSOTarget
 {
 public:
@@ -123,7 +118,6 @@ public:
     virtual void InitializeItemManager();
     PlazaStoreEmporium();
 };
-
 
 class PlazaStoreSmoothie : public MSOTarget
 {
@@ -134,7 +128,6 @@ public:
     PlazaStoreSmoothie();
 };
 
-
 class PlazaStoreIceCream : public MSOTarget
 {
 public:
@@ -143,7 +136,6 @@ public:
     virtual void InitializeItemManager();
     PlazaStoreIceCream();
 };
-
 
 class PlazaStoreCoffee : public MSOTarget
 {

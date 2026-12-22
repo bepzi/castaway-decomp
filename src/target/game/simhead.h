@@ -54,5 +54,4 @@ protected:
     EVec3 m_pos;
 };
 
-
 #endif

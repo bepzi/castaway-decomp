@@ -15,7 +15,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptXml::psMethod_getBytesTotal;
 AptNativeFunction* AptXml::psMethod_getBytesLoaded;
 AptNativeFunction* AptXml::psMethod_load;

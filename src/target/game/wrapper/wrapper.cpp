@@ -12,7 +12,6 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/e_standard_macros.h"
 
-
 struct Style
 {
     EVec4 color;

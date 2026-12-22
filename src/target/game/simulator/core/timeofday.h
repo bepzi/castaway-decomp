@@ -32,7 +32,6 @@ public:
 public:
     ~GameTime() {}
 
-
     GameTime();
     GameTime(const GameTime& other);
     GameTime(const int& secs);

@@ -8,6 +8,12 @@ enum NodeAction
     kNA_StopSim = 2
 };
 
+enum PrimState
+{
+    kPrimStateStart = 0,
+    kPrimStateInProgress = 1
+};
+
 enum TreeError
 {
     kTreeErrorNone = 0,

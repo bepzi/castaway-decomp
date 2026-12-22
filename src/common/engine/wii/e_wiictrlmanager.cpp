@@ -47,7 +47,6 @@ public:
     bool m_bMotorTwoActive;
 };
 
-
 EWiiControllerManager _wiiCtrlman;
 
 static WPADInfo _wpadInfo[4];

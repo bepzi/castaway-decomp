@@ -11,7 +11,6 @@
 #include "common/engine/effects/fastparticleemitter.h"
 #include "common/engine/ngc/e_ngcengine.h"
 
-
 class EffectsPreRenderVisitor : public Effects::EffectsVisitor
 {
 public:

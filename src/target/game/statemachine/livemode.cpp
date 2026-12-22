@@ -87,7 +87,6 @@
 #include "target/external/apt/include/apt/apt.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
-
 static const int kNumLevelShaders = 4;
 static unsigned int g_levelShaders[kNumLevelShaders] = { kShader_ceiling, kShader_floor_grass_warmgreen,
                                                          kShader_ls_footprint_left, kShader_ls_footprint_right };

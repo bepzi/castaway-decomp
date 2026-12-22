@@ -44,8 +44,6 @@ void GoalUnlock::DoStream(ReconBuffer* rb, int version)
 
 void GoalUnlock::ClearGoalsAndUnlocks()
 {
-
-
     memset(m_goalAndUnlockVars, 0, sizeof(m_goalAndUnlockVars));
     for (int i = kGoalVars; i < kTutorialVars; i++)
     {

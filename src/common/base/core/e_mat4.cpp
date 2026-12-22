@@ -8,7 +8,6 @@
 #include "common/base/e_standard_macros.h"
 #include <revolution/MTX/mtx44.h>
 
-
 #pragma push
 #ifdef FORCE_WII_MATCH
 #pragma opt_lifetimes off

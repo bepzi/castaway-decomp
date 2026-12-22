@@ -22,7 +22,6 @@ static const char* BANNER_BIN_SPA_FILENAME = "/banner_SPA.bin";
 static const char* BANNER_BIN_FILENAME = "banner.bin";
 static size_t _nandBannerSize;
 
-
 static inline bool NandIsBusy(long result) { return result == NAND_RESULT_ALLOC_FAILED || result == NAND_RESULT_BUSY; }
 
 static inline EMC_OpStatus NandResultToStatus(long result)

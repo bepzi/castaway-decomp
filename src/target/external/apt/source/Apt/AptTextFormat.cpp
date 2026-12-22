@@ -7,7 +7,6 @@
 #include "target/external/apt/source/Apt/string/StringPool.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC* const pName) const
 {
     TextFormatMembers* pProp = pContext ? TextFormatMembersIndex::in_word_set(pName->c_str(), pName->Size()) : NULL;

@@ -47,7 +47,6 @@
 #include "common/engine/wii/e_wiimemorycard.h"
 #include "common/base/core/e_typeinfo.h"
 
-
 EClock _sysclock;
 EMat4 _mId;
 EMat4 _mShadowId;

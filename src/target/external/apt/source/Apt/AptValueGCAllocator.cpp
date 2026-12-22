@@ -24,7 +24,6 @@ void AptValueGC_PoolManager::DeallocateAptValueGC(AptValueGC* pValue, size_t nSi
     }
 }
 
-
 AptValue* AptValueGC_PoolManager::GetNextAptValue(const AptValue* pPrevious)
 {
     _DOGMA_MemPool* pPool = mpFirstPool;
@@ -83,7 +82,6 @@ AptValue* AptValueGC_PoolManager::GetFirstAptValue()
     } while ((pPool = pPool->GetNextPool()) != NULL);
     return NULL;
 }
-
 
 void AptValueGC_PoolManager::StaticInitialize()
 {

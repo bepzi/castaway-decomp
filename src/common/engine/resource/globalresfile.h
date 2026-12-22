@@ -3,7 +3,6 @@
 
 struct ResFile;
 
-
 struct GlobalResFile
 { ResFile* file; };
 

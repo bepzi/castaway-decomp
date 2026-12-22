@@ -8,7 +8,6 @@
 struct IconIDMap;
 class StringSet;
 
-
 class IconGroup
 {
 public:

@@ -64,7 +64,6 @@ public:
         return *this;
     }
 
-
     EVec4& operator=(float f)
     {
         x = f;
@@ -85,7 +84,6 @@ public:
         z += v.z;
         return *this;
     }
-
 
     EVec4& operator+=(const EVec4& v)
     {

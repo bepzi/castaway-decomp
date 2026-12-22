@@ -104,7 +104,6 @@ public:
 static char _DirtyXml_strRetnBuf0[128];
 static char _DirtyXml_strRetnBuf1[128];
 
-
 static CDirtyXmlNode* _ParseNode(CDirtyXmlNode* pNode, const unsigned char* pXmlData)
 {
     XmlNodeTypeE eType = XML_TEXT_NODE;

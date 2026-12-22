@@ -10,7 +10,6 @@
 #include "common/engine/manager/e_resourceman.h"
 #include "common/engine/core/e_engine.h"
 
-
 EAHeap* g_ResourceHeap;
 
 EAHeap* ResourceHeap()

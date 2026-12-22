@@ -33,7 +33,6 @@ namespace Interests
     static const short kInterestCutoffs[kNumInterestCutoffs] = { 299, 499, 799, 1000 };
 } // namespace Interests
 
-
 namespace Interests
 {
     void SetInterests(short* neighborPersonData)

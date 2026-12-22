@@ -11,7 +11,6 @@
 #include "target/game/assets/soundevents.h"
 #include "target/game/ui/targets/msstarget.h"
 
-
 struct EChecksummedConfigBuffer
 {
     unsigned int Checksum;

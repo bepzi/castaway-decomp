@@ -27,7 +27,6 @@
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 
-
 class ShopItem
 {
 public:

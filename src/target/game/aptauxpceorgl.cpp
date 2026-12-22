@@ -997,7 +997,6 @@ static void deallocateString(void* string, unsigned int)
 
 static void hardwareInit(float, float) {}
 
-
 const char* FreeAptAuxFileName(EString* name)
 {
     const char* s = name->c_str();

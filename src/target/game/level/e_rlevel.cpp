@@ -59,7 +59,6 @@
 #include "target/game/assets/models.h"
 #include "common/base/e_standard_macros.h"
 
-
 const unsigned int ERLevel::kMidLotObjectResIDs[20] = { 37001220,
                                                         kModel_ispalmtreetrunk,
                                                         kModel_isdatepalmtreetrunk,

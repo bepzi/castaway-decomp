@@ -22,7 +22,6 @@ void AptPrototype::RegisterReferences() const
     }
 }
 
-
 AptValue* AptObject::objectMemberLookup(AptValue*, const EAStringC* pName) const
 {
     if (*pName == "registerClass")

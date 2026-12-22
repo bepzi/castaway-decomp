@@ -8,7 +8,6 @@
 #include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-
 AptNativeFunction* AptString::psMethod_charAt;
 AptNativeFunction* AptString::psMethod_charCodeAt;
 AptNativeFunction* AptString::psMethod_concat;
@@ -368,7 +367,6 @@ AptValue* AptString::sMethod_toUpperCase(AptValue* pThis, int)
     pStr->str = sNew;
     return pStr;
 }
-
 
 AptValue* AptString::objectMemberLookup(AptValue* const pContext, const AptNativeString* const pName) const
 {

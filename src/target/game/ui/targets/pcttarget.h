@@ -58,7 +58,6 @@ class ObjSelector;
 struct WallTile;
 class cXObject;
 
-
 enum eBBTButtonID
 {
     kBBTButton_ObjectCatalog = 100,
@@ -86,7 +85,6 @@ enum ePCTInteractorState
     kPCTIS_PaperIdle = 7,
     kPCTIS_PaperAnchored = 8
 };
-
 
 class PCTTarget : public UIObjectBase
 {

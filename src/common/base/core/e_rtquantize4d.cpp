@@ -389,7 +389,6 @@ int ERTQuantize4D::GetPaletteSize() { return m_nColors; }
 
 void ERTQuantize4D::GetPaletteEntry(int index, unsigned char* pEntry) { TransformFromYuva(m_colormap[index], pEntry); }
 
-
 int ERTQuantize4D::GetClosestColor(unsigned char* color)
 {
     unsigned int packedColor = color[0] | (color[1] << 8) | (color[2] << 16) | (color[3] << 24);
@@ -440,7 +439,6 @@ int ERTQuantize4D::GetClosestColor(unsigned char* color)
     }
     return cn.data;
 }
-
 
 void ERTQuantize4D::ClosestColor(ERTQ4Node* node)
 {

@@ -4,7 +4,6 @@
 #include "common/engine/wii/e_wiipadinfo.h"
 #include "target/game/statemachine/statemachine.h"
 
-
 class EController;
 
 struct ControllerStatus

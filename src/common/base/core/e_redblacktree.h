@@ -99,7 +99,6 @@ struct ERedBlackTreeNode
     unsigned int value;
 };
 
-
 inline RBIteratorPtrType* ERedBlackTree::Next(RBIteratorPtrType* i)
 { return (RBIteratorPtrType*)TLinkedList<ERedBlackTreeNode, 12, 16>::Next(i); }
 inline unsigned int ERedBlackTree::GetValue(RBIteratorPtrType* i) { return ((ERedBlackTreeNode*)i)->value; }

@@ -23,7 +23,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
-
 bool AmbientScorePlayer::s_duckAmbient;
 
 AmbientScorePlayer::AmbientScorePlayer()

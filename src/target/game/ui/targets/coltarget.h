@@ -20,7 +20,6 @@
 #include "target/game/statemachine/statemachineflow.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 
-
 class COLTarget : public UIObjectBase
 {
 public:

@@ -1136,7 +1136,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
 
 TreeReturnCode cXObject::TryCallNamedTree(StackElem* elem, XPrimParam* param)
 {
-    if (elem->fPrimState == 1)
+    if (elem->fPrimState == kPrimStateInProgress)
     {
         return GetLastResult() ? kTrueComplete : kFalseComplete;
     }
@@ -1261,7 +1261,7 @@ TreeReturnCode cXObject::TryCallNamedTree(StackElem* elem, XPrimParam* param)
         {
             return kFalseComplete;
         }
-        elem->fPrimState = 1;
+        elem->fPrimState = kPrimStateInProgress;
         retcode = kStackLoaded;
     }
     else
@@ -5022,7 +5022,7 @@ TreeReturnCode cXObject::TryDialog(StackElem* elem, XPrimParam* param, bool bPar
 
 TreeReturnCode cXObject::TryKillObject(StackElem* elem, XPrimParam* param, short* pKillID)
 {
-    if (elem->fPrimState == 1)
+    if (elem->fPrimState == kPrimStateInProgress)
     {
         return kTrueComplete;
     }
@@ -5059,7 +5059,7 @@ TreeReturnCode cXObject::TryKillObject(StackElem* elem, XPrimParam* param, short
         }
         if (killSelf && !param->killObject.GetReturnImmediately())
         {
-            elem->fPrimState = 1;
+            elem->fPrimState = kPrimStateInProgress;
             return kEngaged;
         }
         return kTrueComplete;

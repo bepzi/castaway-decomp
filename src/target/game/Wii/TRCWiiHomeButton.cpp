@@ -236,7 +236,6 @@ bool TRCHomeButton::InitInfo()
     return true;
 }
 
-
 bool TRCHomeButton::InitHBMLibrary()
 {
     m_hbmInfo.mem = msInitParams.pAllocAlignFunc("HomeBtnInfo_Mem", 0x80000, 0x40);
@@ -246,7 +245,6 @@ bool TRCHomeButton::InitHBMLibrary()
     HBMCreate(&m_hbmInfo);
     return true;
 }
-
 
 bool TRCHomeButton::InitSound()
 {
@@ -379,7 +377,6 @@ void TRCHomeButton::UpdateControllersKPAD()
     {
         if (m_Pad_Type[i] == 2 && m_Wpad_Result[i] == 0 && m_ConData.wiiCon[i].kpad)
         {
-
             memset(&m_ConData.wiiCon[i].kpad->ex_status, 0, sizeof(m_ConData.wiiCon[i].kpad->ex_status));
         }
         if (m_Wpad_Result[i] == 0 && m_Kpad_Read[i] > 0 && m_ConData.wiiCon[i].kpad &&

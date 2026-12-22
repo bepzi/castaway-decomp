@@ -753,7 +753,6 @@ inline AptCIH* SortedArrayMask::getElement(int index) { return aMasks[index]; }
 
 inline int SortedArrayMask::getNumElements() { return nElements; }
 
-
 void AptDisplayList::render(AptRenderingContext* pRenderingContext, AptMaskRenderOperation eMaskOperation)
 {
     AptCIH* pCur = pState->pHead->pNext;

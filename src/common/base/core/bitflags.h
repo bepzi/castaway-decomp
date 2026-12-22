@@ -1,7 +1,6 @@
 #ifndef COMMON_BASE_CORE_BITFLAGS_H
 #define COMMON_BASE_CORE_BITFLAGS_H
 
-
 template <class T>
 class BitFlags
 {

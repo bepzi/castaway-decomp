@@ -32,7 +32,6 @@ public:
         return *this;
     }
 
-
     bool operator!=(const EBound3& b) const { return vMin != b.vMin || vMax != b.vMax; }
     EBound3& operator=(const EVec3& v)
     {

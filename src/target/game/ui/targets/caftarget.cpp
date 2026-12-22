@@ -76,7 +76,6 @@
 #include "target/game/ui/targets/m2mtarget.h"
 #include "common/engine/graphics/e_graphics.h"
 
-
 namespace CAFTargetPlumbBob
 {
     static EVec3 kCARPlumbBobLightDir(0.5773f, 0.5773f, -0.5773f);

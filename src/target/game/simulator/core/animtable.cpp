@@ -22,7 +22,6 @@ public:
     const AnimRefTable* m_pAnimRefTable;
 };
 
-
 AnimTable* AnimTable::CreateInstance() { return new AnimTableImpl; }
 
 void AnimTable::DestroyInstance(AnimTable* p) { delete p; }

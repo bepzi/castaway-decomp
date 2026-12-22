@@ -26,7 +26,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-
 enum eCLPLaunch
 {
     eCLPLaunch_hats = 0,
@@ -39,7 +38,6 @@ enum eCLPLaunch
 
     eCLPLaunch_cardinal
 };
-
 
 class CLPTarget : public UIObjectBase
 {

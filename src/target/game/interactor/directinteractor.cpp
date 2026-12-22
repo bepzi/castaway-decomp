@@ -303,7 +303,6 @@ void InteractorModule::DirectInteractor::InterpretFreeMoveInput()
 }
 void InteractorModule::DirectInteractor::Update(float delta)
 {
-
     _globals.SetFastForwardEnable(!m_stickMovementOccured);
     if (GetSimulator()->IsStalled())
     {

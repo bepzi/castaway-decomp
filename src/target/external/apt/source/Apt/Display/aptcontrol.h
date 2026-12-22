@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_DISPLAY_APTCONTROL_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_DISPLAY_APTCONTROL_H
 
-
 #include "target/external/apt/source/Apt/aptcontrolplaceobject2.h"
 #include "target/external/apt/source/Apt/aptcontrolremoveobject2.h"
 #include "target/external/apt/source/Apt/aptactionblock.h"

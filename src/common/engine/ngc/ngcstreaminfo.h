@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_NGC_NGCSTREAMINFO_H
 #define COMMON_ENGINE_NGC_NGCSTREAMINFO_H
 
-
 class EFile;
 
 struct NGCStreamInfo

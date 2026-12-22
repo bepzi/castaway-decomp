@@ -3,13 +3,11 @@
 
 #include <string.h>
 
-
 struct XmlMembers
 {
     char* szName;
     int nIndex;
 };
-
 
 enum XmlMemberId
 {
@@ -43,7 +41,6 @@ enum XmlMemberId
     XmlMember_sendAndLoad = 111,
     XmlMember_status = 112,
 };
-
 
 class XmlMemberIndex
 {

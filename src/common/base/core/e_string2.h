@@ -3,7 +3,6 @@
 
 #include "common/base/core/e_string.h"
 
-
 class EString2
 {
 public:

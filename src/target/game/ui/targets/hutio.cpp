@@ -23,7 +23,6 @@
 #include "target/game/interactor/interactorutils.h"
 #include "target/game/simulator/utility/swizzle.h"
 
-
 bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
 {
     ERBinary* pBinaryHutData = _binaryman.AddRef(hutFileResId, NULL, 0);

@@ -18,7 +18,6 @@
 #include "target/game/eorhouse.h"
 #include "common/base/e_standard_macros.h"
 
-
 InteractorModule::InteractorManager* InteractorModule::InteractorManager::s_pInteractorManager;
 InteractorModule::InteractorInputManager* InteractorModule::InteractorManager::s_pInputManager;
 InteractorModule::InteractorVisualizer* InteractorModule::InteractorManager::s_pVisualizer;

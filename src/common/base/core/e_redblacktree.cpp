@@ -4,7 +4,6 @@ ERedBlackTreeNode ERedBlackTree::m_sentinel = {
     &ERedBlackTree::m_sentinel, &ERedBlackTree::m_sentinel, 0, 0, 0, RB_BLACK, 0, 0,
 };
 
-
 ERedBlackTree::ERedBlackTree() : m_pRoot(&m_sentinel) {}
 
 void ERedBlackTree::RotateLeft(ERedBlackTreeNode* x)

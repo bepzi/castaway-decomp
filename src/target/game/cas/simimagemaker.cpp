@@ -98,7 +98,6 @@ void CharacterImageMaker::RenderCharacter(ERC* prc)
 
 ETexture* CharacterImageMaker::CreateImage(bool bCatalogThumbnail)
 {
-
     if (m_bUseShadowMapAsRenderSurface)
     {
         m_width = 128;

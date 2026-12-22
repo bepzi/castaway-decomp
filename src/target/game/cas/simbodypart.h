@@ -114,7 +114,6 @@ namespace Weather
     struct DamageEvent;
 }
 
-
 class SimBodyPart
 {
 public:

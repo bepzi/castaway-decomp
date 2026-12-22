@@ -240,7 +240,7 @@ bool TreeSim::Gosub(Behavior* pTransfer, const short* inStack, short treeID)
     {
         return false;
     }
-    newElem.fPrimState = 0;
+    newElem.fPrimState = kPrimStateStart;
     newElem.fBehavior = pTransfer;
     newElem.SetTreeID(treeID);
     newElem.fObjectID = lastElem ? lastElem->fObjectID : 0;
@@ -279,7 +279,7 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
         return false;
     }
     newElem.fNodeNum = 0;
-    newElem.fPrimState = 1;
+    newElem.fPrimState = kPrimStateInProgress;
     newElem.fBehavior = NULL;
     newElem.SetTreeID(-1);
     newElem.fObjectID = 0;
@@ -416,14 +416,14 @@ NodeAction TreeSim::DoNodeActionPrimitive(StackElem* elem, BehaviorNode* node)
             elem->fNodeNum = node->trueTrans;
             fLastTrans = node->trueTrans;
             fLastResult = true;
-            elem->fPrimState = 0;
+            elem->fPrimState = kPrimStateStart;
             return kNA_Continue;
         case kFalseComplete:
             TREE_STOP_IF(node->falseTrans == 253, kTreeErrorBadTransition);
             elem->fNodeNum = node->falseTrans;
             fLastTrans = node->falseTrans;
             fLastResult = false;
-            elem->fPrimState = 0;
+            elem->fPrimState = kPrimStateStart;
             return kNA_Continue;
         case kEngaged:
             return kNA_TickFinished;
@@ -464,7 +464,7 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
             {
                 fLastResult = false;
             }
-            if (elem->fPrimState != 0)
+            if (elem->fPrimState != kPrimStateStart)
             {
                 return kNA_Continue;
             }

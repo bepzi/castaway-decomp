@@ -214,7 +214,7 @@ public:
         kObjDataRouteID = 6,
         kObjDataRoomImpact = 7,
         kObjDataFlags = 8,
-        kObjDataUnknown9 = 9,
+        kObjDataLooseArrival = 9, // nonzero: end a route without turning to its final direction
         kObjDataRoutePenalty = 10,
         kObjDataObjectID = 11,
         kObjDataWallPlacementFlags = 13,
@@ -780,6 +780,5 @@ enum PlacementError
 
 extern int gPlacementError;
 extern cXObject* gPlacementConflict;
-
 
 #endif

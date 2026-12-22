@@ -11,7 +11,6 @@
 #include "common/base/e_standard_heap.h"
 #include "target/game/simulator/utility/fileutils.h"
 
-
 #include "target/game/simulator/core/iffresfile2.h"
 #include "common/base/e_standard_macros.h"
 

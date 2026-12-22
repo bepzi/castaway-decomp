@@ -12,7 +12,6 @@
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/shaders.h"
 
-
 CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonality)
     : m_bLoadPersonality(bLoadPersonality)
 #if defined(EA_PLATFORM_REVOLUTION)

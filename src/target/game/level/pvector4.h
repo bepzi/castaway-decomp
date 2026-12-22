@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_LEVEL_PVECTOR4_H
 #define TARGET_GAME_LEVEL_PVECTOR4_H
 
-
 class PVector4
 {
 public:

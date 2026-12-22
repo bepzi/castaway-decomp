@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTCONTROLPLACEOBJECT2_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTCONTROLPLACEOBJECT2_H
 
-
 #include "target/external/apt/source/Apt/aptmatrix.h"
 #include "target/external/apt/source/Apt/aptncxform.h"
 

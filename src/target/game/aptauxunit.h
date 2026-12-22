@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_APTAUXUNIT_H
 #define TARGET_GAME_APTAUXUNIT_H
 
-
 enum AptAuxUnitType
 {
     AptAuxUnitType_None = 0,

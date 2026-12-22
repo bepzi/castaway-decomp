@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_EFFECTS_FASTPARTICLEEMITTERINITDATA_H
 #define COMMON_ENGINE_EFFECTS_FASTPARTICLEEMITTERINITDATA_H
 
-
 #include "common/base/core/e_vec3.h"
 
 namespace Effects

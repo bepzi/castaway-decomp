@@ -14,7 +14,6 @@
 #include "target/game/statemachine/statemachineflow.h"
 #include "uisimulatorsupport.h"
 
-
 class SVQTarget : public UIObjectBase
 {
 public:

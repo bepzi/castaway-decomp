@@ -1,7 +1,6 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTMOVIE_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTMOVIE_H
 
-
 class AptCIH;
 struct AptConstFile;
 struct AptDisplayList;

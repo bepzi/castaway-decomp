@@ -11,7 +11,6 @@
 #include "target/game/simulator/utility/stringbuffer2.h"
 #include "target/game/wstringutil.h"
 
-
 enum PPCSelectionState
 {
     PPC_ADJUSTING = 0,
@@ -20,7 +19,6 @@ enum PPCSelectionState
 
     PPC_COUNT
 };
-
 
 class PPCTarget : public UIObjectBase
 {

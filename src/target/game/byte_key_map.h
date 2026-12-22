@@ -137,7 +137,6 @@ namespace simstd
             return iterator(&_M_keys_t, &_M_data_t, bitPos, 0);
         }
 
-
         iterator end() { return iterator(&_M_keys_t, &_M_data_t, N, _M_data_t.size()); }
         const_iterator end() const { return const_iterator(&_M_keys_t, &_M_data_t, N, _M_data_t.size()); }
 
@@ -207,7 +206,6 @@ namespace simstd
             return __result;
         }
 
-
         size_t _M_do_find_key_index(size_t k) const
         {
             size_t count = _M_do_count_to(k);
@@ -267,7 +265,6 @@ namespace simstd
             }
             return iterator(&_M_keys_t, &_M_data_t, N, _M_data_t.size());
         }
-
 
         static size_t _S_end_index;
 

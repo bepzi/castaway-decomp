@@ -10,7 +10,6 @@
 #include "target/external/apt/source/Apt/string/EAString.inl"
 #include "target/external/apt/source/Apt/_Apt.h"
 
-
 void AptGC::Initialize() {}
 
 void AptGC::sReferenceRegistrationCb(const AptValue*, AptValue* pToRef, const char*)

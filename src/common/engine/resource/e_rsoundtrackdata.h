@@ -1,7 +1,6 @@
 #ifndef COMMON_ENGINE_RESOURCE_E_RSOUNDTRACKDATA_H
 #define COMMON_ENGINE_RESOURCE_E_RSOUNDTRACKDATA_H
 
-
 #include <new>
 #include "common/base/core/e_typeinfo.h"
 
