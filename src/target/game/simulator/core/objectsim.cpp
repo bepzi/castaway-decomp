@@ -109,6 +109,7 @@ bool TryFindSafeLocForSim(cXObject* newObj, FTilePt& loc, int level, cXObject* p
             }
         }
     }
+
     return false;
 }
 
@@ -181,6 +182,7 @@ TreeReturnCode cXObject::TryUserEvent(StackElem* elem, XPrimParam* param)
         E_ASSERT(param->userEvent.GetJustCenter());
         return kEngaged;
     }
+
     return kTrueComplete;
 }
 
@@ -192,6 +194,7 @@ TreeReturnCode cXObject::TryTestObjectType(StackElem* elem, XPrimParam* param)
     {
         return kError;
     }
+
     cXObject* obj = GetObjectFromID(id);
     TREE_ERROR_IF(obj == NULL, kTreeErrorUnknown23);
 
@@ -254,6 +257,7 @@ TreeReturnCode cXObject::TryIsPersonInArea(StackElem* elem, XPrimParam* param)
     {
         return kError;
     }
+
     cXObject* originObject = GetObjectModule()->GetObjectFromID(originID);
     if (originObject == NULL)
     {
@@ -303,6 +307,7 @@ TreeReturnCode cXObject::TryIsPersonInArea(StackElem* elem, XPrimParam* param)
                     person = NULL;
                 }
                 break;
+
             case kAreaTargetUnknown3:
             {
                 int player = -1;
@@ -333,6 +338,7 @@ TreeReturnCode cXObject::TryIsPersonInArea(StackElem* elem, XPrimParam* param)
                 }
                 break;
             }
+
             default:
                 break;
         }
@@ -349,6 +355,7 @@ TreeReturnCode cXObject::TryIsPersonInArea(StackElem* elem, XPrimParam* param)
                 {
                     return kFalseComplete;
                 }
+
                 cXObject* pOtherSide = portal->GetOtherSide();
                 if (pOtherSide == NULL)
                 {
@@ -516,6 +523,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
                 _gd.m_pHUDTarget->CloseMenu(false);
             }
         }
+
         return kTrueComplete;
     }
     else if (sc == kFindGoodLocationRelObjFacing || sc == kFindGoodLocationRelObjSideways)
@@ -563,6 +571,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
             PlacementSpec::sLookingForRoof = false;
             return kTrueComplete;
         }
+
         PlacementSpec::sLookingForRoof = false;
         return kFalseComplete;
     }
@@ -621,6 +630,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
             PlacementSpec::sLookingForRoof = false;
             return kTrueComplete;
         }
+
         PlacementSpec::sLookingForRoof = false;
         return kFalseComplete;
     }
@@ -671,6 +681,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
                 return kTrueComplete;
             }
         } while (timesToTry > 0);
+
         PlacementSpec::sLookingForRoof = false;
         return kFalseComplete;
     }
@@ -715,6 +726,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
             PlacementSpec::sLookingForRoof = false;
             return kTrueComplete;
         }
+
         PlacementSpec::sLookingForRoof = false;
         return kFalseComplete;
     }
@@ -861,59 +873,60 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
                 return kTrueComplete;
             }
         }
+
         PlacementSpec::sLookingForRoof = false;
         return kFalseComplete;
     }
-    else
+
+    FindGoodLocationParams fglp;
+    fglp.SetStartLocation(start, level);
+    fglp.SetPreferEmptyTiles(param->findGoodLocation.GetPreferEmptyTiles());
+    fglp.SetEditableTilesOnly(param->findGoodLocation.GetEditableTilesOnly());
+    fglp.SetStayInRoom(true);
+    fglp.SetPreferUnderRoof(param->findGoodLocation.GetPreferUnderRoof());
+    PlacementSpec::sLookingForRoof = param->findGoodLocation.GetPreferUnderRoof();
+
+    bool success = obj->FindGoodLocation(fglp, &start);
+    if (!success && param->findGoodLocation.GetPreferUnderRoof())
     {
-        FindGoodLocationParams fglp;
-        fglp.SetStartLocation(start, level);
-        fglp.SetPreferEmptyTiles(param->findGoodLocation.GetPreferEmptyTiles());
-        fglp.SetEditableTilesOnly(param->findGoodLocation.GetEditableTilesOnly());
-        fglp.SetStayInRoom(true);
-        fglp.SetPreferUnderRoof(param->findGoodLocation.GetPreferUnderRoof());
-        PlacementSpec::sLookingForRoof = param->findGoodLocation.GetPreferUnderRoof();
-
-        bool success = obj->FindGoodLocation(fglp, &start);
-        if (!success && param->findGoodLocation.GetPreferUnderRoof())
-        {
-            fglp.SetPreferUnderRoof(false);
-            PlacementSpec::sLookingForRoof = false;
-            success = obj->FindGoodLocation(fglp, &start);
-        }
-        if (!success)
-        {
-            fglp.SetStayInRoom(false);
-            success = obj->FindGoodLocation(fglp, &start);
-        }
-
-        if (success && obj->CanPlace(start, level, NULL, 0))
-        {
-            obj->Place(start, level, NULL, 0);
-            if (param->findGoodLocation.GetOrientationInTemp0())
-            {
-                short dir = fTemp[0];
-                if (!obj->GetPerson())
-                {
-                    dir &= ~1;
-                }
-                obj->SetData(kObjDataDirection, dir);
-                if (obj->GetPerson())
-                {
-                    obj->GetPerson()->GetSAnimator()->setAnimationDirectionToPersonDirection();
-                }
-            }
-
-            obj->ForceLocation();
-            *action = TFGL_FORCE;
-            *pStart = start;
-            *pLevel = level;
-            PlacementSpec::sLookingForRoof = false;
-            return kTrueComplete;
-        }
+        fglp.SetPreferUnderRoof(false);
         PlacementSpec::sLookingForRoof = false;
-        return kFalseComplete;
+        success = obj->FindGoodLocation(fglp, &start);
     }
+
+    if (!success)
+    {
+        fglp.SetStayInRoom(false);
+        success = obj->FindGoodLocation(fglp, &start);
+    }
+
+    if (success && obj->CanPlace(start, level, NULL, 0))
+    {
+        obj->Place(start, level, NULL, 0);
+        if (param->findGoodLocation.GetOrientationInTemp0())
+        {
+            short dir = fTemp[0];
+            if (!obj->GetPerson())
+            {
+                dir &= ~1;
+            }
+            obj->SetData(kObjDataDirection, dir);
+            if (obj->GetPerson())
+            {
+                obj->GetPerson()->GetSAnimator()->setAnimationDirectionToPersonDirection();
+            }
+        }
+
+        obj->ForceLocation();
+        *action = TFGL_FORCE;
+        *pStart = start;
+        *pLevel = level;
+        PlacementSpec::sLookingForRoof = false;
+        return kTrueComplete;
+    }
+
+    PlacementSpec::sLookingForRoof = false;
+    return kFalseComplete;
 }
 
 TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
@@ -933,6 +946,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
     {
         return kTrueComplete;
     }
+
     SpriteSlot* slot = targ ? &targ->fSpriteSlots[0] : NULL;
 
     int priority;
@@ -1032,6 +1046,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
                 slot->SetSprite(obj->GetSelector()->GetMasterSelector());
                 break;
             }
+
             case 1:
             {
                 Neighbor* n = GetNeighborhood()->FindNeighborByID(elem->fObjectID);
@@ -1042,6 +1057,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
                 slot->SetSprite(n->GetSelector());
                 break;
             }
+
             case 2:
             {
                 signed short localNum = param->setBalloon.GetLocalNum();
@@ -1054,6 +1070,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
                 slot->SetSprite(obj->GetSelector()->GetMasterSelector());
                 break;
             }
+
             default:
                 return kTrueComplete;
         }
@@ -1074,6 +1091,7 @@ TreeReturnCode cXObject::TrySetBalloon(StackElem* elem, XPrimParam* param)
                 return kTrueComplete;
             }
         }
+
         slot->SetSprite(id, 1, param->setBalloon.GetReverse());
     }
 
@@ -1250,6 +1268,7 @@ TreeReturnCode cXObject::TryCallNamedTree(StackElem* elem, XPrimParam* param)
     {
         retcode = kFalseComplete;
     }
+
     return retcode;
 }
 
@@ -1343,43 +1362,42 @@ void cXObject::ParseUIString(BString2& rawText,
     BString2 sGenderString((const unsigned short*)L"$GS");
     BString2 sJobTrack((const unsigned short*)L"$JobTrackName");
 
-    int pos = 0;
-    while ((pos = rawText.find(sNeighborSub, pos)) != -1)
+    int pos;
+    for (pos = 0; (pos = rawText.find(sNeighborSub, pos)) != -1; pos++)
     {
         if (bUseDefaultReplace)
         {
             rawText.replace(pos, sNeighborSub.length(), (const unsigned short*)L"ABCDEFGHI");
+            continue;
+        }
+
+        ObjSelector* sel = GetNeighborhood()->GetNeighborSelector(stackObjectID);
+        if (!sel)
+        {
+            continue;
+        }
+
+        if (stackObjType)
+        {
+            *stackObjType = sel;
+        }
+
+        if (sel->GetIsPerson())
+        {
+            rawText.replace(pos, sNeighborSub.length(), sel->GetUserName());
         }
         else
         {
-            ObjSelector* sel = GetNeighborhood()->GetNeighborSelector(stackObjectID);
-            if (sel)
-            {
-                if (stackObjType)
-                {
-                    *stackObjType = sel;
-                }
-
-                if (sel->GetIsPerson())
-                {
-                    rawText.replace(pos, sNeighborSub.length(), sel->GetUserName());
-                }
-                else
-                {
-                    rawText.replace(pos, sNeighborSub.length(), sel->GetSelectorCatalogName());
-                }
-
-                if (stackVars)
-                {
-                    *stackVars = stackObjectID;
-                }
-            }
+            rawText.replace(pos, sNeighborSub.length(), sel->GetSelectorCatalogName());
         }
-        pos++;
+
+        if (stackVars)
+        {
+            *stackVars = stackObjectID;
+        }
     }
 
-    pos = 0;
-    while ((pos = rawText.find(sMeSub, pos)) != -1)
+    for (pos = 0; (pos = rawText.find(sMeSub, pos)) != -1; pos++)
     {
         ObjSelector* sel = GetSelector();
         if (sel->GetIsPerson())
@@ -1390,137 +1408,141 @@ void cXObject::ParseUIString(BString2& rawText,
         {
             rawText.replace(pos, sMeSub.length(), GetObjectCatalogName());
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = rawText.find(sObjectSub, pos)) != -1)
+    for (pos = 0; (pos = rawText.find(sObjectSub, pos)) != -1; pos++)
     {
         if (bUseDefaultReplace)
         {
             rawText.replace(pos, sObjectSub.length(), (const unsigned short*)L"ABCDEFGHIJKLMNOPQRST");
+            continue;
+        }
+
+        cXObject* obj = GetObjectFromID(stackObjectID);
+        if (!obj)
+        {
+            continue;
+        }
+
+        ObjSelector* sel = obj->GetSelector();
+        if (!sel)
+        {
+            continue;
+        }
+
+        if (stackObjType)
+        {
+            *stackObjType = sel;
+        }
+
+        if (sel->GetIsPerson())
+        {
+            rawText.replace(pos, sObjectSub.length(), sel->GetUserName());
         }
         else
         {
-            cXObject* obj = GetObjectFromID(stackObjectID);
-            if (obj)
-            {
-                ObjSelector* sel = obj->GetSelector();
-                if (sel)
-                {
-                    if (stackObjType)
-                    {
-                        *stackObjType = sel;
-                    }
-
-                    if (sel->GetIsPerson())
-                    {
-                        rawText.replace(pos, sObjectSub.length(), sel->GetUserName());
-                    }
-                    else
-                    {
-                        rawText.replace(pos, sObjectSub.length(), obj->GetObjectCatalogName());
-                    }
-                }
-            }
+            rawText.replace(pos, sObjectSub.length(), obj->GetObjectCatalogName());
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sNameLocal, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sNameLocal, pos, &length, &local1, &local2)) != -1; pos++)
     {
-        if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
+        if (!elem || local1 < 0 || local1 >= elem->fNumLocalVars)
         {
-            if (bUseDefaultReplace)
-            {
-                rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJKLMNOPQRST");
-            }
-            else
-            {
-                cXObject* obj = GetObjectFromID(elem->GetLocals()[local1]);
-                if (obj)
-                {
-                    ObjSelector* sel = obj->GetSelector();
-                    if (sel)
-                    {
-                        if (stackObjType)
-                        {
-                            *stackObjType = sel;
-                        }
-
-                        if (sel->GetIsPerson())
-                        {
-                            rawText.replace(pos, length, sel->GetUserName());
-                        }
-                        else
-                        {
-                            rawText.replace(pos, length, obj->GetObjectCatalogName());
-                        }
-                    }
-                }
-            }
+            continue;
         }
-        pos++;
+
+        if (bUseDefaultReplace)
+        {
+            rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJKLMNOPQRST");
+            continue;
+        }
+
+        cXObject* obj = GetObjectFromID(elem->GetLocals()[local1]);
+        if (!obj)
+        {
+            continue;
+        }
+
+        ObjSelector* sel = obj->GetSelector();
+        if (!sel)
+        {
+            continue;
+        }
+
+        if (stackObjType)
+        {
+            *stackObjType = sel;
+        }
+
+        if (sel->GetIsPerson())
+        {
+            rawText.replace(pos, length, sel->GetUserName());
+        }
+        else
+        {
+            rawText.replace(pos, length, obj->GetObjectCatalogName());
+        }
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sLastNameLocal, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sLastNameLocal, pos, &length, &local1, &local2)) != -1; pos++)
     {
-        if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
+        if (!elem || local1 < 0 || local1 >= elem->fNumLocalVars)
         {
-            if (bUseDefaultReplace)
-            {
-                rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJKLMNOPQRST");
-            }
-            else
-            {
-                cXObject* obj = GetObjectFromID(elem->GetLocals()[local1]);
-                if (obj)
-                {
-                    ObjSelector* sel = obj->GetSelector();
-                    if (sel)
-                    {
-                        if (stackObjType)
-                        {
-                            *stackObjType = sel;
-                        }
-
-                        if (sel->GetIsPerson())
-                        {
-                            rawText.replace(pos, length, sel->GetUserLastName());
-                        }
-                    }
-                }
-            }
+            continue;
         }
-        pos++;
+
+        if (bUseDefaultReplace)
+        {
+            rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJKLMNOPQRST");
+            continue;
+        }
+
+        cXObject* obj = GetObjectFromID(elem->GetLocals()[local1]);
+        if (!obj)
+        {
+            continue;
+        }
+
+        ObjSelector* sel = obj->GetSelector();
+        if (!sel)
+        {
+            continue;
+        }
+
+        if (stackObjType)
+        {
+            *stackObjType = sel;
+        }
+
+        if (sel->GetIsPerson())
+        {
+            rawText.replace(pos, length, sel->GetUserLastName());
+        }
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sTokenNameLocal, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sTokenNameLocal, pos, &length, &local1, &local2)) != -1; pos++)
     {
-        if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
+        if (!elem || local1 < 0 || local1 >= elem->fNumLocalVars)
         {
-            if (bUseDefaultReplace)
-            {
-                rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJ_TOKENNAME");
-            }
-            else
-            {
-                const InventoryTokens* pToken = InventoryItems::GetTokenFromID(elem->GetLocals()[local1]);
-                ELocString name;
-                if (pToken && pToken->GetName(name))
-                {
-                    rawText.replace(pos, length, name.c_str());
-                }
-            }
+            continue;
         }
-        pos++;
+
+        if (bUseDefaultReplace)
+        {
+            rawText.replace(pos, length, (const unsigned short*)L"ABCDEFGHIJ_TOKENNAME");
+            continue;
+        }
+
+        const InventoryTokens* pToken = InventoryItems::GetTokenFromID(elem->GetLocals()[local1]);
+        ELocString name;
+        if (pToken && pToken->GetName(name))
+        {
+            rawText.replace(pos, length, name.c_str());
+        }
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sLocalSub, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sLocalSub, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
         {
@@ -1528,76 +1550,68 @@ void cXObject::ParseUIString(BString2& rawText,
             numStr.appendNum(bUseDefaultReplace ? 999999 : elem->GetLocals()[local1]);
             rawText.replace(pos, length, numStr.c_str());
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sMoneyLocalSub, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sMoneyLocalSub, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
         {
             MakeMoneyString(numStr, bUseDefaultReplace ? 999999 : elem->GetLocals()[local1]);
             rawText.replace(pos, length, numStr.c_str());
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sPlayerFunds, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sPlayerFunds, pos, &length, &local1, &local2)) != -1; pos++)
     {
         MakeMoneyString(numStr, GetSimulator()->GetFunds());
         rawText.replace(pos, length, numStr.c_str());
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sLocationName, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sLocationName, pos, &length, &local1, &local2)) != -1; pos++)
     {
-        if (elem && local1 >= 0)
+        if (!elem || local1 < 0)
         {
-            const ERQTable<HouseData>* pHouseData;
-            _globals.m_pUrbzUiData->GetTable("HouseData", &pHouseData);
-            if (local1 < pHouseData->uNumRows)
-            {
-                BString2 locationStr(pHouseData->pData[local1].dialogHouseName);
-                rawText.replace(pos, length, locationStr);
-            }
+            continue;
         }
-        pos++;
+
+        const ERQTable<HouseData>* pHouseData;
+        _globals.m_pUrbzUiData->GetTable("HouseData", &pHouseData);
+        if (local1 < pHouseData->uNumRows)
+        {
+            BString2 locationStr(pHouseData->pData[local1].dialogHouseName);
+            rawText.replace(pos, length, locationStr);
+        }
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sLocationNameLocal, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sLocationNameLocal, pos, &length, &local1, &local2)) != -1; pos++)
     {
-        if (elem && elem->GetLocals()[local1])
+        if (!elem || !elem->GetLocals()[local1])
         {
-            const ERQTable<HouseData>* pHouseData;
-            _globals.m_pUrbzUiData->GetTable("HouseData", &pHouseData);
-            signed short lotNum = elem->GetLocals()[local1];
-            if (lotNum < pHouseData->uNumRows)
-            {
-                BString2 locationStr(pHouseData->pData[lotNum].dialogHouseName);
-                rawText.replace(pos, length, locationStr);
-            }
+            continue;
         }
-        pos++;
+
+        const ERQTable<HouseData>* pHouseData;
+        _globals.m_pUrbzUiData->GetTable("HouseData", &pHouseData);
+        signed short lotNum = elem->GetLocals()[local1];
+        if (lotNum < pHouseData->uNumRows)
+        {
+            BString2 locationStr(pHouseData->pData[lotNum].dialogHouseName);
+            rawText.replace(pos, length, locationStr);
+        }
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sPlayerName, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sPlayerName, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (local1 == 1)
         {
             Neighbor* neighbor = _gd.GetPlayer()->GetSelectedNeighbor();
             rawText.replace(pos, length, neighbor->GetSelector()->GetUserName());
         }
-        pos++;
     }
 
     bool getreplacement = true;
     BString2 replacement;
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sFoodName, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sFoodName, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (getreplacement)
         {
@@ -1607,39 +1621,29 @@ void cXObject::ParseUIString(BString2& rawText,
             get_food_replacement_string(foodid, foodstate, replacement);
         }
         rawText.replace(pos, length, replacement);
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sJobName, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sJobName, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (elem && local1 >= 0 && local1 < elem->fNumLocalVars && local2 >= 0 && local2 < elem->fNumLocalVars)
         {
             BString2 tempStr((const unsigned short*)L"Temp name for Job.  Add code support. ");
             rawText.replace(pos, length, tempStr);
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sJobDesc, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sJobDesc, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (elem && local1 >= 0 && local1 < elem->fNumLocalVars && local2 >= 0 && local2 < elem->fNumLocalVars)
         {
             BString2 tempStr((const unsigned short*)L"Temp description for Job.  Add code support. ");
             rawText.replace(pos, length, tempStr);
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sJobTrack, pos, &length, &local1, &local2)) != -1)
-    {
-        pos++;
-    }
+    for (pos = 0; (pos = ParseOneString(rawText, sJobTrack, pos, &length, &local1, &local2)) != -1; pos++) {}
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sTimeLocal, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sTimeLocal, pos, &length, &local1, &local2)) != -1; pos++)
     {
         if (elem && local1 >= 0 && local1 < elem->fNumLocalVars)
         {
@@ -1648,27 +1652,26 @@ void cXObject::ParseUIString(BString2& rawText,
             GetTimeString(hour, 0, NULL, timeStr);
             rawText.replace(pos, length, timeStr.c_str());
         }
-        pos++;
     }
 
-    pos = 0;
-    while ((pos = ParseOneString(rawText, sGenderString, pos, &length, &local1, &local2)) != -1)
+    for (pos = 0; (pos = ParseOneString(rawText, sGenderString, pos, &length, &local1, &local2)) != -1; pos++)
     {
         char testStr[8];
         char gStr[8];
         CUCS2ToUTF8(rawText.c_str() + pos + 3, 2, testStr);
         testStr[2] = 0;
-        if (isdigit(testStr[0]) && isdigit(testStr[1]) && (testStr[2] == ' ' || testStr[2] == 0))
+        if (!isdigit(testStr[0]) || !isdigit(testStr[1]) || (testStr[2] != ' ' && testStr[2] != 0))
         {
-            length += 2;
-            strcpy(gStr, "GS");
-            strcat(gStr, testStr);
-            bool male = _globals._pSelectedSim->IsMale();
-            BString2 genderStr;
-            genderStr = _globals.GetGenderString(gStr, male);
-            rawText.replace(pos, length, genderStr.c_str());
+            continue;
         }
-        pos++;
+
+        length += 2;
+        strcpy(gStr, "GS");
+        strcat(gStr, testStr);
+        bool male = _globals._pSelectedSim->IsMale();
+        BString2 genderStr;
+        genderStr = _globals.GetGenderString(gStr, male);
+        rawText.replace(pos, length, genderStr.c_str());
     }
 }
 
@@ -1750,6 +1753,7 @@ TreeReturnCode cXObject::TryMakeActionString(StackElem* elem, XPrimParam* param)
             p->SetCurrentActionText(rawText);
         }
     }
+
     return kTrueComplete;
 }
 
@@ -1775,6 +1779,7 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
         TREE_ERROR_IF(object == NULL, kTreeErrorUnknown23);
         return kFalseComplete;
     }
+
     if (object->IsMultiTile())
     {
         object = object->GetInteractionLeader();
@@ -1862,6 +1867,7 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
         }
         return kFalseComplete;
     }
+
     TREE_ERROR(kTreeErrorBadStackObject) return kError;
 }
 
@@ -1941,11 +1947,13 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
                     thePet = GetObjectFromID(elem->fObjectID);
                 }
                 break;
+
             case kRelStackObjToMe:
                 TREE_ERROR_IF(_param->relationship2.GetUseNeighbors(), kTreeErrorUnknown91);
                 relObj = GetObjectFromID(elem->fObjectID);
                 thePetNeighbor = ngh->FindNeighborByID(fID);
                 break;
+
             case kRelStackObjToLocal:
                 TREE_ERROR_IF(_param->relationship2.localForObject >= elem->fNumLocalVars, kTreeErrorBadLocal);
                 relObj = GetObjectFromID(elem->fObjectID);
@@ -1958,6 +1966,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
                     thePet = GetObjectFromID(elem->GetLocals()[_param->relationship2.localForObject]);
                 }
                 break;
+
             case kRelLocalToStackObj:
                 TREE_ERROR_IF(_param->relationship2.localForObject >= elem->fNumLocalVars, kTreeErrorBadLocal);
                 relObj = GetObjectFromID(elem->GetLocals()[_param->relationship2.localForObject]);
@@ -2072,6 +2081,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
             {
                 TREE_ERROR(kTreeErrorUnknown86) return kError;
             }
+
             fModule->RelationshipAccessed(aNeighbor, ngh->FindNeighborByID(key), _param->relationship2.whichVar,
                                           _param->relationship2.GetAssign());
         }
@@ -2090,6 +2100,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
         {
             return kFalseComplete;
         }
+
         matrix->SetArraySize(key, _param->relationship2.whichVar + 1);
         if (matrix->GetArraySize(key) <= _param->relationship2.whichVar)
         {
@@ -2118,6 +2129,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
         InterpWriteValue(_param->relationship2.owner, _param->relationship2.data, &stackVar,
                          matrix->GetValue(key, _param->relationship2.whichVar));
     }
+
     return kTrueComplete;
 }
 
@@ -2217,6 +2229,7 @@ TreeReturnCode cXObject::TryRelationship(StackElem* elem, XPrimParam* param)
         {
             return kFalseComplete;
         }
+
         matrix->SetArraySize(key, index + 1);
         if (matrix->GetArraySize(key) <= index)
         {
@@ -2235,6 +2248,7 @@ TreeReturnCode cXObject::TryRelationship(StackElem* elem, XPrimParam* param)
     {
         *stackVar = matrix->GetValue(key, index);
     }
+
     return kTrueComplete;
 }
 
@@ -2305,6 +2319,7 @@ TreeReturnCode StartFireAtObjectLoc(cXObject* obj, ObjSelector* const fireSel)
         GetObjectModule()->KillObject(newFireID);
         return kFalseComplete;
     }
+
     return kTrueComplete;
 }
 
@@ -2346,6 +2361,7 @@ TreeReturnCode cXObject::TryBurn(StackElem* elem, XPrimParam* param)
                 return kFalseComplete;
             }
         }
+
         if (tw.HasDiagonal())
         {
             return kFalseComplete;
@@ -2398,6 +2414,7 @@ TreeReturnCode cXObject::TryBurn(StackElem* elem, XPrimParam* param)
             fireObj->Place(location, level, NULL, 0);
             return kTrueComplete;
         }
+
         fModule->KillObject(newFireID);
         return kFalseComplete;
     }
@@ -2436,6 +2453,7 @@ TreeReturnCode cXObject::TryBurn(StackElem* elem, XPrimParam* param)
         {
             return kFalseComplete;
         }
+
         if (nFiresNeeded + nFires > 30)
         {
             return kFalseComplete;
@@ -2455,6 +2473,7 @@ TreeReturnCode cXObject::TryBurn(StackElem* elem, XPrimParam* param)
                     }
                     mt = mt->GetNextMultiTileObject();
                 }
+
                 return madeAFire != 0 ? kTrueComplete : kFalseComplete;
             }
         }
@@ -2481,8 +2500,10 @@ TreeReturnCode cXObject::TryBurn(StackElem* elem, XPrimParam* param)
             obj->Place(location, level, NULL, 0);
             obj->ForceLocation();
         }
+
         return StartFireAtObjectLoc(obj, fireSel);
     }
+
     return kFalseComplete;
 }
 
@@ -2546,18 +2567,22 @@ TreeReturnCode cXObject::TryCreateObject(StackElem* elem, XPrimParam* param)
             wallCheck = (dir + fData[kObjDataDirection] + 4) % kTileDirectionCount;
             break;
         }
+
         case kCreateInFrontOfMe:
             loc = fLocation;
             loc += FTilePt(fData[kObjDataDirection]);
             break;
+
         case kCreateUnknown1:
             loc = fLocation;
             top = this;
             break;
+
         case kCreateOnMe:
             loc = fLocation;
             top = this;
             break;
+
         case kCreateInFrontOfStackObj:
         {
             cXObject* stackObj = GetObjectFromID(elem->fObjectID);
@@ -2574,6 +2599,7 @@ TreeReturnCode cXObject::TryCreateObject(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kCreateOnStackObj:
         {
             cXObject* stackObj = GetObjectFromID(elem->fObjectID);
@@ -2591,9 +2617,11 @@ TreeReturnCode cXObject::TryCreateObject(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kCreateAtMyLocation:
             loc = fLocation;
             break;
+
         case kCreateAtParam0Object:
         {
             TREE_ERROR_IF(elem->fNumParams == 0, kTreeErrorBadParam);
@@ -2602,10 +2630,12 @@ TreeReturnCode cXObject::TryCreateObject(StackElem* elem, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             level = obj->GetLevel();
             obj->GetLocation(&loc);
             break;
         }
+
         case kCreateAtLocalObject:
         {
             TREE_ERROR_IF(param->createObject.local < 0 || param->createObject.local >= elem->fNumLocalVars,
@@ -2615,10 +2645,12 @@ TreeReturnCode cXObject::TryCreateObject(StackElem* elem, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             level = obj->GetLevel();
             obj->GetLocation(&loc);
             break;
         }
+
         case kCreateOutOfWorld:
             level = 1;
             loc.Set(-1, -1);
@@ -2797,6 +2829,7 @@ TreeReturnCode cXObject::TryPreloadObject(StackElem* elem, XPrimParam* param)
             return kTrueComplete;
         }
     }
+
     return kFalseComplete;
 }
 
@@ -2869,6 +2902,7 @@ TreeReturnCode cXObject::TrySnapObject(StackElem* elem, XPrimParam* param)
     {
         return kError;
     }
+
     GetShortComboValue(sp->slotLoc, &slotOwner, &slotData);
     if (InterpValue(slotOwner, slotData, NULL, NULL, &slotID, NULL) == kError)
     {
@@ -2917,6 +2951,7 @@ TreeReturnCode cXObject::TrySnapObject(StackElem* elem, XPrimParam* param)
         person->GetSAnimator()->SnapToGrid();
         person->GetSAnimator()->setAnimationDirectionToPersonDirection();
     }
+
     return result;
 }
 
@@ -2973,8 +3008,10 @@ TreeReturnCode cXObject::TryBudget(StackElem* elem, XPrimParam* param)
                     break;
             }
         }
+
         return kTrueComplete;
     }
+
     return kFalseComplete;
 }
 
@@ -3000,6 +3037,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
     {
         case kNextUnknown10:
             return kFalseComplete;
+
         case kNextPartOfMultiTile:
         {
             obj = GetObjectFromID(*dest);
@@ -3037,17 +3075,21 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                         InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest, 0);
                         return kFalseComplete;
                     }
+
                     InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest,
                                      mtobj->GetID());
                     return kTrueComplete;
                 }
+
                 InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest,
                                  obj->GetID());
                 return kTrueComplete;
             }
+
             InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest, 0);
             return kFalseComplete;
         }
+
         case kNextNeighborID:
         {
             Neighborhood* n = GetNeighborhood();
@@ -3055,11 +3097,13 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                              n->GetNextNeighborID(*dest));
             return (TreeReturnCode)(*dest != 0);
         }
+
         case kNextNeighborOfType:
         {
             Neighborhood* n = GetNeighborhood();
             InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest,
                              n->GetNextNeighborID(*dest));
+
             while (*dest != 0)
             {
                 Neighbor* nb = n->FindNeighborByID(*dest);
@@ -3076,6 +3120,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                             return kTrueComplete;
                         }
                     }
+
                     if (guid == param->setToNext.guid)
                     {
                         return kTrueComplete;
@@ -3085,14 +3130,17 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                 InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest,
                                  n->GetNextNeighborID(*dest));
             }
+
             return kFalseComplete;
         }
+
         case kNextObjectOnSameTile:
         {
             if (*dest == 0)
             {
                 return kFalseComplete;
             }
+
             obj = GetObjectFromID(*dest);
             TREE_ERROR_IF(!obj, kTreeErrorUnknown51);
             if (!obj || !obj->IsInWorld())
@@ -3149,6 +3197,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
             InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest, (*i)->GetID());
             return kTrueComplete;
         }
+
         case kNextObjectAdjacentToLocal:
         {
             obj = GetObjectFromID(*dest);
@@ -3221,8 +3270,10 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                     }
                 }
             }
+
             return kFalseComplete;
         }
+
         case kNextPerson:
         {
             int iNumPeople = fModule->GetNumPeople();
@@ -3259,6 +3310,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
             }
             return kTrueComplete;
         }
+
         case kNextObjectOfType:
         {
             ObjSelector* sel;
@@ -3295,12 +3347,9 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                         break;
                     }
                 }
-                else
+                else if (o && o->GetSelector() == sel)
                 {
-                    if (o && o->GetSelector() == sel)
-                    {
-                        break;
-                    }
+                    break;
                 }
             }
 
@@ -3319,6 +3368,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
             }
             return kTrueComplete;
         }
+
         case kNextNeighborHouse:
         {
             int iNumHouses = GetNeighborhood()->GetNumNeighborHouses();
@@ -3350,9 +3400,11 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             InterpWriteValue(param->setToNext.GetTargetOwner(), param->setToNext.GetTargetData(), &dest, iHouse);
             return kTrueComplete;
         }
+
         default:
             if (*dest != 0)
             {
@@ -3648,6 +3700,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
         case kSimCallHurricane:
             GetWeatherManager()->SetWeatherState("hurricane", 2, false);
             break;
+
         case kSimCallSwapContainers:
         {
             cXPerson* PersonA = GetPerson();
@@ -3698,17 +3751,20 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
 
             slot = objA->GetObjectSlot(0);
-            if (slot)
+            if (!slot)
             {
-                float slotx = slot->GetXOffset();
-                float sloty = slot->GetYOffset();
-                CardinalRotateCoords<float>(objA->GetData(kObjDataDirection), slotx, sloty);
-                xdisp += slotx;
-                ydisp += sloty;
-                PersonB->GetSAnimator()->SetAnimDisplacements(xdisp, ydisp, dirDisp);
+                break;
             }
+
+            float slotx = slot->GetXOffset();
+            float sloty = slot->GetYOffset();
+            CardinalRotateCoords<float>(objA->GetData(kObjDataDirection), slotx, sloty);
+            xdisp += slotx;
+            ydisp += sloty;
+            PersonB->GetSAnimator()->SetAnimDisplacements(xdisp, ydisp, dirDisp);
             break;
         }
+
         case kSimCallDeathTombstone:
         {
             cXObject* obj = GetObjectFromID(elem->fObjectID);
@@ -3724,6 +3780,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             TREE_ERROR(kTreeErrorNotAPerson) return kError;
         }
+
         case kSimCallChangeActionIcon:
         {
             cXObject* obj = GetObjectFromID(elem->fObjectID);
@@ -3738,6 +3795,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallAddToFamily:
         {
             result = kFalseComplete;
@@ -3786,9 +3844,11 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                     }
                 }
             }
+
             result = kTrueComplete;
             break;
         }
+
         case kSimCallMergeFamilyAssets:
         {
             result = kFalseComplete;
@@ -3803,6 +3863,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallRemoveFromFamily:
         {
             result = kFalseComplete;
@@ -3815,6 +3876,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallStartLoadingScreen:
             if (fTemp[0] != 0)
             {
@@ -3831,6 +3893,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                 return kTrueComplete;
             }
             return kGlobalEngaged;
+
         case kSimCallFinishLoadingScreen:
             _gd.m_pLiveMode->m_waitTimer = 0.0f;
             LoadingScreenStateMachine::LoadFinishing();
@@ -3854,6 +3917,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
         case kSimCallSetRadioStation:
             GetSimulator()->SetGlobal(cSimulator::kSimGlobalRadioStation, fTemp[0]);
             break;
+
         case kSimCallSetFootprintMask:
         {
             cXPerson* person = GetPerson();
@@ -3866,6 +3930,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallPlaySequence:
         {
             SequenceManager* sm = SequenceManager::GetSingleton();
@@ -3909,8 +3974,10 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             {
                 _gd.m_pH2DTarget->TriggerGameOver();
             }
+
             return kTrueComplete;
         }
+
         case kSimCallSetFreeWillOverride:
             GetSimulator()->SetGlobal(cSimulator::kSimGlobalFreeWillOverride, fTemp[0]);
             break;
@@ -3923,6 +3990,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
         case kSimCallChangeSelectedSim:
             ChangeSelectedSimL();
             break;
+
         case kSimCallSetSelectedPerson:
         {
             cXObject* pObj = GetObjectModule()->GetObjectFromID(fTemp[0]);
@@ -3930,6 +3998,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             cXPerson* pPerson = pObj->GetPerson();
             if (pPerson)
             {
@@ -3938,8 +4007,10 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             return kFalseComplete;
         }
+
         case kSimCallShowAllObjectDialogs:
             return ShowAllObjectDialogs(elem, param);
+
         case kSimCallGotoWardrobe:
         {
             int enteringSimNeighborId = fTemp[2];
@@ -3950,27 +4021,29 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                 p1SelectedNeighborId = _globals._pSelectedSim->GetNeighborID();
             }
 
-            if (_gd.m_pHUDTarget)
+            if (!_gd.m_pHUDTarget)
             {
-                if (_gd.m_pHUDTarget->GetHudTransitionTarget() == HUDTarget::kHudTransitionUnknown3)
-                {
-                    result = kEngaged;
-                }
-                else
-                {
-                    UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeInGame);
-                    UIDB::UIDBSetInt("CAS_neighborID", enteringSimNeighborId);
-                    int nGameTime = GetSimulator()->GetCurrentGameTime();
-                    UIDB::UIDBSetInt("CAS_CurrentGameTime", nGameTime);
-                    UIDB::UIDBSetInt("CAS_lotnumber", fTemp[1]);
-                    UIDB::UIDBSetInt("PlayerNumber", 0);
-
-                    StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_WARDROBE);
-                    _gd.SetInitialSimSelection(p1SelectedNeighborId);
-                }
+                break;
             }
+
+            if (_gd.m_pHUDTarget->GetHudTransitionTarget() == HUDTarget::kHudTransitionUnknown3)
+            {
+                result = kEngaged;
+                break;
+            }
+
+            UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeInGame);
+            UIDB::UIDBSetInt("CAS_neighborID", enteringSimNeighborId);
+            int nGameTime = GetSimulator()->GetCurrentGameTime();
+            UIDB::UIDBSetInt("CAS_CurrentGameTime", nGameTime);
+            UIDB::UIDBSetInt("CAS_lotnumber", fTemp[1]);
+            UIDB::UIDBSetInt("PlayerNumber", 0);
+
+            StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_WARDROBE);
+            _gd.SetInitialSimSelection(p1SelectedNeighborId);
             break;
         }
+
         case kSimCallIsObjectInWorld:
         {
             cXObject* obj = GetObjectModule()->GetObjectFromID(fTemp[0]);
@@ -3992,10 +4065,12 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallUnknown40:
             fTemp[0] = 0;
             result = kTrueComplete;
             break;
+
         case kSimCallUnknown41:
         {
             signed short playerNum = fTemp[0];
@@ -4005,6 +4080,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             result = kTrueComplete;
             break;
         }
+
         case kSimCallIsCameraDirectorIdle:
         {
             bool bControl = _globals.m_pCameraDirector->IsInControl();
@@ -4012,6 +4088,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             result = kTrueComplete;
             break;
         }
+
         case kSimCallCountModelessDialogs:
         {
             int numModelessDialogs = 0;
@@ -4023,6 +4100,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             result = kTrueComplete;
             break;
         }
+
         case kSimCallCleanupModelessDialogs:
             if (_gd.m_pH2DTarget)
             {
@@ -4030,36 +4108,44 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             result = kTrueComplete;
             break;
+
         case kSimCallObjectActionMenu:
         {
             unsigned short id = elem->fObjectID;
-            if (id != 0)
+            if (id == 0)
             {
-                EGlobal& pGlobals = *GetEORGlobals();
-                if (pGlobals._pSelectedSim && GetESimPerson() == pGlobals._pSelectedSim->GetESimPerson())
+                break;
+            }
+
+            EGlobal& pGlobals = *GetEORGlobals();
+            if (!pGlobals._pSelectedSim || GetESimPerson() != pGlobals._pSelectedSim->GetESimPerson())
+            {
+                break;
+            }
+
+            InteractorModule::Interactor* pInteractor =
+                InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
+                    0, InteractorModule::INVALID_TYPE);
+            if (!pInteractor)
+            {
+                break;
+            }
+
+            if (fTemp[0] == -1)
+            {
+                pInteractor->StopInObjectMenu();
+            }
+            else
+            {
+                cXObject* pObj = GetObjectFromID(id);
+                if (pObj)
                 {
-                    InteractorModule::Interactor* pInteractor =
-                        InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
-                            0, InteractorModule::INVALID_TYPE);
-                    if (pInteractor)
-                    {
-                        if (fTemp[0] == -1)
-                        {
-                            pInteractor->StopInObjectMenu();
-                        }
-                        else
-                        {
-                            cXObject* pObj = GetObjectFromID(id);
-                            if (pObj)
-                            {
-                                pInteractor->ExecuteObjectActionMenu(pObj);
-                            }
-                        }
-                    }
+                    pInteractor->ExecuteObjectActionMenu(pObj);
                 }
             }
             break;
         }
+
         case kSimCallAddAspirationPoints:
         {
             int totalPoints = GetNeighborhood()->GetTotalAspirationPoints();
@@ -4075,91 +4161,98 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             result = kTrueComplete;
             break;
+
         case kSimCallSetTilesNonRoutable:
         {
             result = kFalseComplete;
             cXObject* obj = GetObjectModule()->GetObjectFromID(elem->fObjectID);
             TREE_ERROR_IF(!obj, kTreeErrorUnknown51);
-            if (obj)
+            if (!obj)
             {
-                bool makeNonRouteAble = fTemp[0] != 0;
-                int xSize = fTemp[1];
-                int ySize = fTemp[2];
-                TREE_ERROR_IF(xSize <= 0 || ySize <= 0, kTreeErrorUnknown20);
+                break;
+            }
 
-                if (xSize > 0 && ySize > 0)
+            bool makeNonRouteAble = fTemp[0] != 0;
+            int xSize = fTemp[1];
+            int ySize = fTemp[2];
+            TREE_ERROR_IF(xSize <= 0 || ySize <= 0, kTreeErrorUnknown20);
+
+            if (xSize <= 0 || ySize <= 0)
+            {
+                break;
+            }
+
+            signed short direction = obj->GetData(kObjDataDirection);
+            CTilePt startTile(obj->GetLocation(), 0);
+            int minMaxX = 0;
+            int minMaxY = 0;
+            switch (direction)
+            {
+                case kTileDirectionNorth:
+                    minMaxX = startTile.GetX() + (xSize - 1);
+                    minMaxY = startTile.GetY() + (ySize - 1);
+                    break;
+                case kTileDirectionEast:
+                    minMaxX = startTile.GetY() - (ySize - 1);
+                    minMaxY = startTile.GetX() + (xSize - 1);
+                    break;
+                case kTileDirectionSouth:
+                    minMaxX = startTile.GetX() - (xSize - 1);
+                    minMaxY = startTile.GetY() - (ySize - 1);
+                    break;
+                case kTileDirectionWest:
+                    minMaxX = startTile.GetY() + (ySize - 1);
+                    minMaxY = startTile.GetX() - (xSize - 1);
+                    break;
+            }
+
+            bool inBounds = obj->IsInWorld() && minMaxX >= 0 && minMaxX <= GetFixedWorld()->GetXSize() &&
+                            minMaxY >= 0 && minMaxY <= GetFixedWorld()->GetYSize();
+            TREE_ERROR_IF(!inBounds, kTreeErrorOutOfWorldBounds);
+            if (inBounds)
+            {
+                for (int i = 0; i < xSize; i++)
                 {
-                    signed short direction = obj->GetData(kObjDataDirection);
-                    CTilePt startTile(obj->GetLocation(), 0);
-                    int minMaxX = 0;
-                    int minMaxY = 0;
-                    switch (direction)
+                    for (int j = 0; j < ySize; j++)
                     {
-                        case kTileDirectionNorth:
-                            minMaxX = startTile.GetX() + (xSize - 1);
-                            minMaxY = startTile.GetY() + (ySize - 1);
-                            break;
-                        case kTileDirectionEast:
-                            minMaxX = startTile.GetY() - (ySize - 1);
-                            minMaxY = startTile.GetX() + (xSize - 1);
-                            break;
-                        case kTileDirectionSouth:
-                            minMaxX = startTile.GetX() - (xSize - 1);
-                            minMaxY = startTile.GetY() - (ySize - 1);
-                            break;
-                        case kTileDirectionWest:
-                            minMaxX = startTile.GetY() + (ySize - 1);
-                            minMaxY = startTile.GetX() - (xSize - 1);
-                            break;
-                    }
-
-                    bool inBounds = obj->IsInWorld() && minMaxX >= 0 && minMaxX <= GetFixedWorld()->GetXSize() &&
-                                    minMaxY >= 0 && minMaxY <= GetFixedWorld()->GetYSize();
-                    TREE_ERROR_IF(!inBounds, kTreeErrorOutOfWorldBounds);
-                    if (inBounds)
-                    {
-                        for (int i = 0; i < xSize; i++)
+                        int x = startTile.GetX();
+                        int y = startTile.GetY();
+                        switch (direction)
                         {
-                            for (int j = 0; j < ySize; j++)
-                            {
-                                int x = startTile.GetX();
-                                int y = startTile.GetY();
-                                switch (direction)
-                                {
-                                    case kTileDirectionNorth:
-                                        x += i;
-                                        y += j;
-                                        break;
-                                    case kTileDirectionEast:
-                                        x -= j;
-                                        y += i;
-                                        break;
-                                    case kTileDirectionSouth:
-                                        x -= i;
-                                        y -= j;
-                                        break;
-                                    case kTileDirectionWest:
-                                        x += j;
-                                        y -= i;
-                                        break;
-                                }
-
-                                CTilePt tile(x, y, 0);
-                                signed char flags = GetFixedWorld()->GetFlags(tile);
-                                flags &= ~kTileFlagNotRoutable;
-                                if (makeNonRouteAble)
-                                {
-                                    flags |= kTileFlagNotRoutable;
-                                }
-                                GetFixedWorld()->SetFlags(tile, flags);
-                            }
+                            case kTileDirectionNorth:
+                                x += i;
+                                y += j;
+                                break;
+                            case kTileDirectionEast:
+                                x -= j;
+                                y += i;
+                                break;
+                            case kTileDirectionSouth:
+                                x -= i;
+                                y -= j;
+                                break;
+                            case kTileDirectionWest:
+                                x += j;
+                                y -= i;
+                                break;
                         }
-                        result = kTrueComplete;
+
+                        CTilePt tile(x, y, 0);
+                        signed char flags = GetFixedWorld()->GetFlags(tile);
+                        flags &= ~kTileFlagNotRoutable;
+                        if (makeNonRouteAble)
+                        {
+                            flags |= kTileFlagNotRoutable;
+                        }
+                        GetFixedWorld()->SetFlags(tile, flags);
                     }
                 }
+
+                result = kTrueComplete;
             }
             break;
         }
+
         case kSimCallUnknown52:
             fTemp[2] = 0;
             break;
@@ -4179,6 +4272,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                     return kFalseComplete;
             }
             return kFalseComplete;
+
         case kSimCallAddToFreeFamily:
         {
             result = kFalseComplete;
@@ -4196,23 +4290,27 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                 }
             }
 
-            if (familyNum <= nMaxFamilyNum)
+            if (familyNum > nMaxFamilyNum)
             {
-                Family* fam = GetNeighborhood()->GetFamily(familyNum);
-                if (!fam)
-                {
-                    fam = GetNeighborhood()->MakeNewFreePlayFamily(familyNum);
-                }
-
-                GetNeighborhood()->AddToFamily(n, fam);
-                fTemp[1] = familyNum;
-                result = kTrueComplete;
+                break;
             }
+
+            Family* fam = GetNeighborhood()->GetFamily(familyNum);
+            if (!fam)
+            {
+                fam = GetNeighborhood()->MakeNewFreePlayFamily(familyNum);
+            }
+
+            GetNeighborhood()->AddToFamily(n, fam);
+            fTemp[1] = familyNum;
+            result = kTrueComplete;
             break;
         }
+
         case kSimCallGetPetColor:
             result = kFalseComplete;
             break;
+
         case kSimCallClearCachedCatalogResource:
         {
             cXObject* obj = GetObjectModule()->GetObjectFromID(elem->fObjectID);
@@ -4243,6 +4341,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             result = kTrueComplete;
             break;
         }
+
         case kSimCallSetWallBetweenObjects:
         {
             ObjectModule* om = GetObjectModule();
@@ -4320,6 +4419,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallIsBuildBuyMode:
             return (TreeReturnCode)(_gd.IsBuildBuyMode() != 0);
         case kSimCallToggleAllPlansInUI:
@@ -4331,6 +4431,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
         case kSimCallForceAllPlansToUnlock:
             PlanManager::GetInstance()->ForceAllPlansToUnlock();
             break;
+
         case kSimCallGetPlanOfObject:
         {
             cXObject* obj = GetObjectFromID(elem->fObjectID);
@@ -4373,6 +4474,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallGetPlanOfToken:
         {
             const Plan* plan = PlanManager::GetInstance()->GetPlanByTokenID(fTemp[0]);
@@ -4387,6 +4489,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallGetLotTransitionForNeighbor:
         {
             signed short neighborID = fTemp[0];
@@ -4429,11 +4532,14 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                 {
                     return kFalseComplete;
                 }
+
                 fTemp[1] = transitions[i - 1];
                 return kTrueComplete;
             }
+
             return kFalseComplete;
         }
+
         case kSimCallIsInventoryToken:
         {
             InventoryItems* pInventory = InventoryItems::GetTribeInventory();
@@ -4455,6 +4561,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallTryEvaluateGoals:
         {
             signed short dialogID = GetNeighborhood()->GetGoalAndUnlockData()->TryEvaluateGoals(fTemp[0]);
@@ -4469,6 +4576,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallSetupHarvestCount:
             if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
             {
@@ -4526,6 +4634,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kSimCallAutonomousFoodSelection:
         {
             signed short mode = fTemp[1];
@@ -4538,6 +4647,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             return kFalseComplete;
         }
+
         case kSimCallTransitionHandoff:
         case kSimCallUnknown46:
         case kSimCallUnknown47:
@@ -4577,6 +4687,7 @@ TreeReturnCode cXObject::ShowAllObjectDialogs(StackElem* elem, XPrimParam*)
         objIndex += 1;
         return kGlobalEngaged;
     }
+
     ObjSelector* pSel = pObj->GetSelector();
     if (pSel == NULL)
     {
@@ -4623,81 +4734,83 @@ TreeReturnCode cXObject::ShowAllObjectDialogs(StackElem* elem, XPrimParam*)
         for (int n = 0; n < iNumNodes; n++)
         {
             const BehaviorNode* node = tree->GetNode(n);
-            if (node->GetPrimCode() == kDialog && pSel->GetBehavior()->IsNodeReachable(treeIDs[vectorPos], n))
+            if (node->GetPrimCode() != kDialog || !pSel->GetBehavior()->IsNodeReachable(treeIDs[vectorPos], n))
             {
-                if (dialogCount != curDialogDisplayed)
+                continue;
+            }
+
+            if (dialogCount != curDialogDisplayed)
+            {
+                dialogCount++;
+                continue;
+            }
+
+            StackElem stackElem;
+            stackElem.fTreeID = treeIDs[vectorPos];
+            stackElem.fNodeNum = n;
+            stackElem.fObjectID = elem->fObjectID;
+            stackElem.fNumLocalVars = tree->GetNumLocals();
+            stackElem.fNumParams = tree->GetNumParams();
+            stackElem.fPrimState = elem->fPrimState;
+            stackElem.fBehavior = pSel->GetBehavior();
+
+            XPrimParam primParam = *(const XPrimParam*)&node->param;
+            if (((primParam.dialog.type == kDialogTypeMessage || primParam.dialog.type == kDialogTypeOK ||
+                  primParam.dialog.type == kDialogTypeYesNo) &&
+                 !doingModeless) ||
+                ((primParam.dialog.type == kDialogTypeModeless ||
+                  primParam.dialog.type == kDialogTypeModelessNoTimeout) &&
+                 doingModeless))
+            {
+                TreeReturnCode result;
+                bool skipThis = false;
+                int messageHash;
+                unsigned int fileID;
+                if (primParam.dialog.IsUsingSemiGlobalStrings())
                 {
-                    dialogCount++;
-                    continue;
+                    fileID = stackElem.fBehavior->GetSemiGlobalNamespaceID();
+                    messageHash = 0x10000;
+                }
+                else
+                {
+                    fileID = stackElem.fBehavior->GetNamespaceID();
+                    messageHash = 0x20000;
                 }
 
-                StackElem stackElem;
-                stackElem.fTreeID = treeIDs[vectorPos];
-                stackElem.fNodeNum = n;
-                stackElem.fObjectID = elem->fObjectID;
-                stackElem.fNumLocalVars = tree->GetNumLocals();
-                stackElem.fNumParams = tree->GetNumParams();
-                stackElem.fPrimState = elem->fPrimState;
-                stackElem.fBehavior = pSel->GetBehavior();
+                ConsoleAutoRefCount<StringSet> dialogStrings;
+                GetSmartDataFactory().CreateObject(kIID_StringSet, fileID, dialogStrings.AsPPVoidParam());
+                dialogStrings->LoadLocRes(fileID, kDialogStringsID);
 
-                XPrimParam primParam = *(const XPrimParam*)&node->param;
-                if (((primParam.dialog.type == kDialogTypeMessage || primParam.dialog.type == kDialogTypeOK ||
-                      primParam.dialog.type == kDialogTypeYesNo) &&
-                     !doingModeless) ||
-                    ((primParam.dialog.type == kDialogTypeModeless ||
-                      primParam.dialog.type == kDialogTypeModelessNoTimeout) &&
-                     doingModeless))
+                int index = primParam.dialog.messageStr;
+                messageHash |= index << 8;
+                messageHash |= primParam.dialog.titleStr;
+
+                for (int usedPos = 0; usedPos < (int)alreadyDisplayed.size(); usedPos++)
                 {
-                    TreeReturnCode result;
-                    bool skipThis = false;
-                    int messageHash;
-                    unsigned int fileID;
-                    if (primParam.dialog.IsUsingSemiGlobalStrings())
-                    {
-                        fileID = stackElem.fBehavior->GetSemiGlobalNamespaceID();
-                        messageHash = 0x10000;
-                    }
-                    else
-                    {
-                        fileID = stackElem.fBehavior->GetNamespaceID();
-                        messageHash = 0x20000;
-                    }
-
-                    ConsoleAutoRefCount<StringSet> dialogStrings;
-                    GetSmartDataFactory().CreateObject(kIID_StringSet, fileID, dialogStrings.AsPPVoidParam());
-                    dialogStrings->LoadLocRes(fileID, kDialogStringsID);
-
-                    int index = primParam.dialog.messageStr;
-                    messageHash |= index << 8;
-                    messageHash |= primParam.dialog.titleStr;
-
-                    for (int usedPos = 0; usedPos < (int)alreadyDisplayed.size(); usedPos++)
-                    {
-                        if (messageHash == (int)alreadyDisplayed[usedPos])
-                        {
-                            skipThis = true;
-                            break;
-                        }
-                    }
-                    if (index <= 0 || index == DialogParam::kStringNone || index == DialogParam::kStringFromTemp)
+                    if (messageHash == (int)alreadyDisplayed[usedPos])
                     {
                         skipThis = true;
-                    }
-
-                    if (!skipThis)
-                    {
-                        alreadyDisplayed.push_back(messageHash);
-                        result = TryDialog(&stackElem, &primParam, true);
-                        if (result == kGlobalEngaged)
-                        {
-                            return result;
-                        }
+                        break;
                     }
                 }
+                if (index <= 0 || index == DialogParam::kStringNone || index == DialogParam::kStringFromTemp)
+                {
+                    skipThis = true;
+                }
 
-                dialogCount++;
-                curDialogDisplayed += 1;
+                if (!skipThis)
+                {
+                    alreadyDisplayed.push_back(messageHash);
+                    result = TryDialog(&stackElem, &primParam, true);
+                    if (result == kGlobalEngaged)
+                    {
+                        return result;
+                    }
+                }
             }
+
+            dialogCount++;
+            curDialogDisplayed += 1;
         }
     }
 
@@ -4758,14 +4871,16 @@ void cXObject::TransitionToLot(short target, short mode, short transitionID)
 
             for (int i = 0; i < kMaxSimsPerFamily; i++)
             {
-                if (fTemp != NULL && fTemp[i] > 0)
+                if (fTemp == NULL || fTemp[i] <= 0)
                 {
-                    Neighbor* neighbor = neighborhood->FindNeighborByID(fTemp[i]);
-                    if (neighbor != NULL)
-                    {
-                        int lotNum = _globals._pCurHouse->GetLotNum();
-                        neighbor->SetNeighborPersonData(Neighbor::kNeighborDataTransitionLot, lotNum);
-                    }
+                    continue;
+                }
+
+                Neighbor* neighbor = neighborhood->FindNeighborByID(fTemp[i]);
+                if (neighbor != NULL)
+                {
+                    int lotNum = _globals._pCurHouse->GetLotNum();
+                    neighbor->SetNeighborPersonData(Neighbor::kNeighborDataTransitionLot, lotNum);
                 }
             }
 
@@ -4949,6 +5064,7 @@ TreeReturnCode cXObject::TryKillObject(StackElem* elem, XPrimParam* param, short
         }
         return kTrueComplete;
     }
+
     return kFalseComplete;
 }
 
@@ -4978,6 +5094,7 @@ TreeReturnCode cXObject::TryIdle(StackElem* elem, XPrimParam* param)
         *var = *var - 1;
         return kEngaged;
     }
+
     SetIdleStatus(*var - 1);
     return kEngaged;
 }
@@ -5057,25 +5174,28 @@ TreeReturnCode cXObject::TryGrab(StackElem* elem, XPrimParam* param)
                 }
                 pISim->SetObjOrient();
 
-                cXObject* pContained = grab->GetContainedObject(0);
-                while (pContained != NULL)
+                for (cXObject* pContained = grab->GetContainedObject(0); pContained != NULL;
+                     pContained = pContained->GetContainedObject(0))
                 {
                     IBaseSimInstance* pISimContained = pContained->GetBaseISimInstance();
-                    if (pISimContained != NULL)
+                    if (pISimContained == NULL)
                     {
-                        pISimContained->SetCursFlags(pISim->GetCursFlags() | kCursFlagHeld | kCursFlagFollowsContainer);
-                        if (param->grab.IsInitialized() && param->grab.GetParentingPropBone())
-                        {
-                            pISimContained->SetCursFlags(pISim->GetCursFlags() | kCursFlagParentingPropBone);
-                        }
-                        pISimContained->SetObjOrient();
+                        continue;
                     }
-                    pContained = pContained->GetContainedObject(0);
+
+                    pISimContained->SetCursFlags(pISim->GetCursFlags() | kCursFlagHeld | kCursFlagFollowsContainer);
+                    if (param->grab.IsInitialized() && param->grab.GetParentingPropBone())
+                    {
+                        pISimContained->SetCursFlags(pISim->GetCursFlags() | kCursFlagParentingPropBone);
+                    }
+                    pISimContained->SetObjOrient();
                 }
             }
         }
+
         return kTrueComplete;
     }
+
     return kFalseComplete;
 }
 
@@ -5086,6 +5206,7 @@ TreeReturnCode cXObject::TryTreeBreak(StackElem*, XPrimParam* param)
     {
         return kError;
     }
+
     if (check != 0 && !param->treeBreak.GetLogOnly() && param->treeBreak.GetBreakAll())
     {
         TREE_ERROR_IF(check != 0, kTreeErrorTreeBreak);
@@ -5170,6 +5291,7 @@ TreeReturnCode cXObject::TryRoomEffect(StackElem* elem, XPrimParam* param)
     {
         return kFalseComplete;
     }
+
     Room* pRoom = RoomManager::GetRoomManager()->GetRoom(roomId);
     TREE_ERROR_IF(pRoom == NULL, kTreeErrorBadRoom);
 
@@ -5301,6 +5423,7 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             cXPerson* person = pObj->GetPerson();
             if (person == NULL)
             {
@@ -5309,18 +5432,21 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
 
             InteractorModule::InteractorManager* interactorManager =
                 InteractorModule::InteractorManager::GetSingleton();
-            if (_globals._pSelectedSim == person)
+            if (_globals._pSelectedSim != person)
             {
-                InteractorModule::DirectInteractor* dc_interactor =
-                    (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
-                        0, InteractorModule::DIRECT_INTERACTOR);
-                if (dc_interactor != NULL && !dc_interactor->IsAutonomous())
-                {
-                    return kTrueComplete;
-                }
+                break;
+            }
+
+            InteractorModule::DirectInteractor* dc_interactor =
+                (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
+                    0, InteractorModule::DIRECT_INTERACTOR);
+            if (dc_interactor != NULL && !dc_interactor->IsAutonomous())
+            {
+                return kTrueComplete;
             }
             break;
         }
+
         case 1:
         {
             cXObject* pObj = GetObjectFromID(id);
@@ -5345,6 +5471,7 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
                 return kTrueComplete;
             }
             break;
+
         case 4:
         {
             tRelationshipType relType = (tRelationshipType)fTemp[0];
@@ -5365,6 +5492,7 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
             fTemp[0] = numRelationsOfType;
             return kTrueComplete;
         }
+
         case 5:
         {
             cXObject* pObj = GetObjectFromID(id);
@@ -5372,6 +5500,7 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
             {
                 return kFalseComplete;
             }
+
             cXPerson* person = pObj->GetPerson();
             if (person == NULL)
             {
@@ -5380,18 +5509,21 @@ TreeReturnCode cXObject::TryCheckObject(StackElem*, XPrimParam* param)
 
             InteractorModule::InteractorManager* interactorManager =
                 InteractorModule::InteractorManager::GetSingleton();
-            if (_globals._pSelectedSim == person)
+            if (_globals._pSelectedSim != person)
             {
-                InteractorModule::DirectInteractor* dc_interactor =
-                    (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
-                        0, InteractorModule::DIRECT_INTERACTOR);
-                if (dc_interactor == NULL)
-                {
-                    return kTrueComplete;
-                }
+                break;
+            }
+
+            InteractorModule::DirectInteractor* dc_interactor =
+                (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
+                    0, InteractorModule::DIRECT_INTERACTOR);
+            if (dc_interactor == NULL)
+            {
+                return kTrueComplete;
             }
             break;
         }
+
         default:
             break;
     }
@@ -5761,6 +5893,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                 _animman.AddRefAsync(sCameraAnimPending);
                 return kEngaged;
             }
+
             sCameraAnimPending = 0;
 
             bool isObject = false;
@@ -5834,18 +5967,20 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                             for (int i = Character::kSIM_BODY_PARTS_TSC6_BEGIN;
                                  i <= Character::kSIM_BODY_PARTS_TSC6_END; i++)
                             {
-                                if (pSims->GetModelPart(i) && pSims->GetModelPart(i)->GetModel())
+                                if (!pSims->GetModelPart(i) || !pSims->GetModelPart(i)->GetModel())
                                 {
-                                    ERModel* pModel = pSims->GetModelPart(i)->GetModel();
-                                    if (initial)
-                                    {
-                                        BBox = pModel->m_boundBox;
-                                        initial = false;
-                                    }
-                                    else
-                                    {
-                                        BBox += pModel->m_boundBox;
-                                    }
+                                    continue;
+                                }
+
+                                ERModel* pModel = pSims->GetModelPart(i)->GetModel();
+                                if (initial)
+                                {
+                                    BBox = pModel->m_boundBox;
+                                    initial = false;
+                                }
+                                else
+                                {
+                                    BBox += pModel->m_boundBox;
                                 }
                             }
 
@@ -5929,6 +6064,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                     elem->fPrimState = 1;
                 }
                 break;
+
             case CameraControlParam::kTransInterp:
                 pCameraDirector->RegisterCurrentCamera(pCam, false);
                 if (dummyNode != NULL)
@@ -5952,6 +6088,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                         pCameraDirector->SetCameraInterpAnim(animResId, param->cameraControl.interpSpeed,
                                                              CAMDIR_INTERPTYPE_SPEED, zOffset, &isCameraMirrored);
                     }
+
                     if (returnInfoInTemp1)
                     {
                         fTemp[1] = isCameraMirrored ? 2 : 1;
@@ -5971,10 +6108,12 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                     elem->fPrimState = 1;
                 }
                 break;
+
             case CameraControlParam::kTransReleaseToGame:
                 pCameraDirector->ReleaseToGameCamera();
                 elem->fPrimState = 3;
                 break;
+
             case CameraControlParam::kTransInterpToGame:
                 if (param->cameraControl.flag01 & CameraControlParam::kFlag01InterpByTime)
                 {
@@ -5987,6 +6126,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                 }
                 elem->fPrimState = 3;
                 break;
+
             default:
                 elem->fPrimState = 0;
                 return kFalseComplete;
@@ -6040,6 +6180,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
             }
             return kEngaged;
         }
+
         elem->fPrimState = 0;
         return kTrueComplete;
     }
@@ -6052,6 +6193,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
         }
         return kEngaged;
     }
+
     elem->fPrimState = 0;
     return kFalseComplete;
 }
@@ -6072,6 +6214,7 @@ TreeReturnCode cXObject::TryDistanceTo(StackElem* elem, XPrimParam* param)
         fTemp[distanceTo.destTemp] = -1;
         return kTrueComplete;
     }
+
     cXObject* to = GetObjectFromID(elem->fObjectID);
     if (to == NULL)
     {
@@ -6122,38 +6265,35 @@ TreeReturnCode cXObject::TryNotifyStackObject(StackElem* elem, XPrimParam*)
     TREE_ERROR_IF(stackObj == NULL, kTreeErrorBadStackObject);
 
     StackElem* objElem = stackObj->GetMainSimElem();
-    if (objElem != NULL)
+    BehaviorNode node;
+    if (objElem != NULL && objElem->fBehavior->GetNode(objElem->GetTreeID(), objElem->fNodeNum, &node))
     {
-        BehaviorNode node;
-        bool nodeExists = objElem->fBehavior->GetNode(objElem->GetTreeID(), objElem->fNodeNum, &node);
-        if (nodeExists)
+        XPrimParam* nodeParam = (XPrimParam*)&node.param;
+        if (node.GetPrimCode() == kIdle)
         {
-            XPrimParam* nodeParam = (XPrimParam*)&node.param;
-            if (node.GetPrimCode() == kIdle)
+            TREE_ERROR_IF(nodeParam->idle.decStackVar < 0 || nodeParam->idle.decStackVar >= objElem->fNumParams,
+                          kTreeErrorBadParam);
+            objElem->GetParams()[nodeParam->idle.decStackVar] = 0;
+            stackObj->SetIdleStatus(0);
+        }
+        else if (node.GetPrimCode() == kIdleForInput)
+        {
+            TREE_ERROR_IF(
+                nodeParam->idleForInput.decParam < 0 || nodeParam->idleForInput.decParam >= objElem->fNumParams,
+                kTreeErrorBadParam);
+            objElem->GetParams()[nodeParam->idleForInput.decParam] = 0;
+        }
+        else if (node.GetPrimCode() == kIdleAnimate)
+        {
+            cXPerson* pPerson = stackObj->GetPerson();
+            TREE_ERROR_IF(pPerson == NULL, kTreeErrorNotAPerson);
+            if (pPerson != NULL)
             {
-                TREE_ERROR_IF(nodeParam->idle.decStackVar < 0 || nodeParam->idle.decStackVar >= objElem->fNumParams,
-                              kTreeErrorBadParam);
-                objElem->GetParams()[nodeParam->idle.decStackVar] = 0;
-                stackObj->SetIdleStatus(0);
-            }
-            else if (node.GetPrimCode() == kIdleForInput)
-            {
-                TREE_ERROR_IF(
-                    nodeParam->idleForInput.decParam < 0 || nodeParam->idleForInput.decParam >= objElem->fNumParams,
-                    kTreeErrorBadParam);
-                objElem->GetParams()[nodeParam->idleForInput.decParam] = 0;
-            }
-            else if (node.GetPrimCode() == kIdleAnimate)
-            {
-                cXPerson* pPerson = stackObj->GetPerson();
-                TREE_ERROR_IF(pPerson == NULL, kTreeErrorNotAPerson);
-                if (pPerson != NULL)
-                {
-                    pPerson->SetIdleLoopCount(0);
-                }
+                pPerson->SetIdleLoopCount(0);
             }
         }
     }
+
     return kTrueComplete;
 }
 
@@ -6229,6 +6369,7 @@ TreeReturnCode cXObject::TryMemory(StackElem* elem, XPrimParam* _param)
                 TREE_ERROR_IF(person == NULL || relPerson == NULL, kTreeErrorNotAPerson);
                 break;
             }
+
             case kRelStackObjToMe:
             {
                 obj = GetObjectFromID(elem->fObjectID);
@@ -6238,6 +6379,7 @@ TreeReturnCode cXObject::TryMemory(StackElem* elem, XPrimParam* _param)
                 TREE_ERROR_IF(person == NULL || relPerson == NULL, kTreeErrorNotAPerson);
                 break;
             }
+
             case kRelStackObjToLocal:
             {
                 TREE_ERROR_IF(_param->memoryParam.localForObject >= elem->fNumLocalVars, kTreeErrorBadLocal);
@@ -6250,6 +6392,7 @@ TreeReturnCode cXObject::TryMemory(StackElem* elem, XPrimParam* _param)
                 TREE_ERROR_IF(person == NULL || relPerson == NULL, kTreeErrorNotAPerson);
                 break;
             }
+
             case kRelLocalToStackObj:
             {
                 TREE_ERROR_IF(_param->memoryParam.localForObject >= elem->fNumLocalVars, kTreeErrorBadLocal);
@@ -6269,6 +6412,7 @@ TreeReturnCode cXObject::TryMemory(StackElem* elem, XPrimParam* _param)
     {
         return kError;
     }
+
     if (bWrite)
     {
         TREE_ERROR_IF(stackVar == NULL, kTreeErrorNullVariable);
@@ -6399,6 +6543,7 @@ TreeReturnCode cXObject::TryPassiveInfluence(StackElem* elem, XPrimParam* param)
         elem->fObjectID = 0;
         return kError;
     }
+
     originObject = GetObjectModule()->GetObjectFromID(originID);
 
     if (param->passiveInfluence.targetArea == kPassiveInfluenceAreaRemove)
@@ -6413,6 +6558,7 @@ TreeReturnCode cXObject::TryPassiveInfluence(StackElem* elem, XPrimParam* param)
         {
             return kError;
         }
+
         if (areaSize > 32)
         {
             areaSize = 32;
@@ -6433,6 +6579,7 @@ TreeReturnCode cXObject::TryPassiveInfluence(StackElem* elem, XPrimParam* param)
             originObject, param->passiveInfluence.animType, param->passiveInfluence.targetArea, (unsigned char)areaSize,
             param->passiveInfluence.flags, triggerDistance, lockoutObject);
     }
+
     return kTrueComplete;
 }
 
@@ -6513,6 +6660,7 @@ TreeReturnCode cXObject::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
         GetSimulator()->GetPassiveInfluenceSystem()->SetInfluenceMotiveDelta(pObj, param->setMotiveDelta.motiveNum,
                                                                              incPerTick, maxValue, typeFlags);
     }
+
     return kTrueComplete;
 }
 
@@ -6558,6 +6706,7 @@ bool cXObject::Simulate(int ticks)
             i->Tick();
         }
     }
+
     return engaged;
 }
 
@@ -6572,6 +6721,7 @@ TreeReturnCode cXObject::TryElement(StackElem* elem, short prim, XPrimParam* par
         case kMakeNewCharacter:
             result = TryIsPersonInArea(elem, param);
             return result;
+
         case kFindGoodLocation:
         {
             TFGL_ACTIONS action;
@@ -6581,6 +6731,7 @@ TreeReturnCode cXObject::TryElement(StackElem* elem, short prim, XPrimParam* par
             result = TryFindGoodLocation(elem, param, &action, &start, &level, &relID);
             return result;
         }
+
         case kRelationship2:
             result = TryRelationship2(elem, param);
             return result;
@@ -6906,6 +7057,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = (TreeReturnCode)(lhs > rhs);
             writingToLHS = true;
             break;
+
         case kExprOpGreaterEqual:
             if (lhs >= rhs)
             {
@@ -6916,6 +7068,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpLessEqual:
             if (lhs <= rhs)
             {
@@ -6926,6 +7079,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpNotEqual:
             if (lhs != rhs)
             {
@@ -6936,18 +7090,21 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpAnd:
             TREE_ERROR_IF(!plhs, kTreeErrorNullVariable);
             InterpWriteValue(expression->lhsOwner, expression->lhsData, &plhs, *plhs & rhs);
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpOr:
             TREE_ERROR_IF(!plhs, kTreeErrorNullVariable);
             InterpWriteValue(expression->lhsOwner, expression->lhsData, &plhs, *plhs | rhs);
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpModulo:
             TREE_ERROR_IF(!plhs, kTreeErrorNullVariable);
             TREE_ERROR_IF(rhs == 0, kTreeErrorDivideByZero);
@@ -6963,6 +7120,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpIncrementAndLessThan:
             if (plhs)
             {
@@ -6981,6 +7139,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = (TreeReturnCode)(rhs > lhs);
             writingToLHS = true;
             break;
+
         case kExprOpLessThan:
             if (lhs < rhs)
             {
@@ -6991,6 +7150,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpGreaterThan:
             if (lhs > rhs)
             {
@@ -7001,6 +7161,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpEqual:
             if (lhs == rhs)
             {
@@ -7011,6 +7172,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         case kExprOpAssign:
             if (plhs)
             {
@@ -7027,6 +7189,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpAdd:
             if (plhs)
             {
@@ -7043,6 +7206,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpSubtract:
             if (plhs)
             {
@@ -7059,6 +7223,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpMultiply:
             if (plhs)
             {
@@ -7075,6 +7240,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpDivide:
             TREE_ERROR_IF(rhs == 0, kTreeErrorDivideByZero);
             if (plhs)
@@ -7092,6 +7258,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpSetFlag:
             TREE_ERROR_IF(rhs > 16, kTreeErrorValueOutOfRange);
             if (plhs)
@@ -7113,6 +7280,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             result = kTrueComplete;
             writingToLHS = true;
             break;
+
         case kExprOpClearFlag:
             TREE_ERROR_IF(rhs > 16, kTreeErrorValueOutOfRange);
             if (plhs)
@@ -7133,6 +7301,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             result = kTrueComplete;
             break;
+
         case kExprOpTestFlag:
             TREE_ERROR_IF(rhs > 16, kTreeErrorValueOutOfRange);
             if (lhs & (1 << (rhs - 1)))
@@ -7144,6 +7313,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
                 result = kFalseComplete;
             }
             break;
+
         default:
             TREE_ERROR(kTreeErrorBadExpressionOperator) return kError;
     }
@@ -7155,16 +7325,18 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             case kOwnerMyMotive:
             case kOwnerStackObjMotive:
             case kOwnerStackObjMotiveByTemp:
-                if (pflhs)
+                if (!pflhs)
                 {
-                    if (*pflhs < -100.0f)
-                    {
-                        *pflhs = -100.0f;
-                    }
-                    else if (*pflhs > 100.0f)
-                    {
-                        *pflhs = 100.0f;
-                    }
+                    break;
+                }
+
+                if (*pflhs < -100.0f)
+                {
+                    *pflhs = -100.0f;
+                }
+                else if (*pflhs > 100.0f)
+                {
+                    *pflhs = 100.0f;
                 }
                 break;
         }
@@ -7183,6 +7355,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             EdithVariableSet::s_bTaggedGraphicField = false;
         }
     }
+
     return result;
 }
 
@@ -7293,6 +7466,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = 0;
             }
             break;
+
         case kOwnerNeighborhoodVar:
             TREE_ERROR_IF(dataField <= 0 || dataField >= Neighborhood::kNeighborhoodVarCount, kTreeErrorUnknown60);
             *dataRef = &GetNeighborhood()->GetNeighborhoodVarRef(dataField);
@@ -7302,8 +7476,10 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
             }
             break;
+
         case kOwnerJobData:
             TREE_ERROR(kTreeErrorUnknown58) return kError;
+
         case kOwnerStackObjDynSpriteFlagsByTemp:
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
             obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -7316,6 +7492,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerConstant:
         case kOwnerConstantByTemps:
         {
@@ -7327,6 +7504,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 {
                     TREE_ERROR(kTreeErrorBadConstant) return kError;
                 }
+
                 if (index == XObjLang::kConstantIndexFromTemp)
                 {
                     index = fTemp[0];
@@ -7356,9 +7534,11 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerNeighborData:
             data = GetNeighborhood()->GetNeighborData(GetCurElem()->fObjectID, dataField, dataRef);
             break;
+
         case kOwnerRoomByTemp0:
         {
             unsigned short roomID = fTemp[0];
@@ -7375,6 +7555,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     TREE_ERROR_IF(!r, kTreeErrorBadRoom);
                     data = 100.0f * r->GetAmbientLight();
                     break;
+
                 case kRoomDataIsOutside:
                     if (roomID == Room::kInvalidRoomID)
                     {
@@ -7385,6 +7566,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     TREE_ERROR_IF(!r, kTreeErrorBadRoom);
                     data = r->IsOutside() ? 1 : 0;
                     break;
+
                 case kRoomDataExists:
                     if (roomID == Room::kInvalidRoomID)
                     {
@@ -7395,6 +7577,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     TREE_ERROR_IF(!r, kTreeErrorBadRoom);
                     data = 1;
                     break;
+
                 case kRoomDataArea:
                     if (roomID == Room::kInvalidRoomID)
                     {
@@ -7405,16 +7588,19 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     TREE_ERROR_IF(!r, kTreeErrorBadRoom);
                     data = r->GetArea();
                     break;
+
                 case kRoomDataEnvironmentScore:
                     r = RoomManager::GetRoomManager()->GetRoom(roomID);
                     TREE_ERROR_IF(!r, kTreeErrorBadRoom);
                     data = RoomManager::GetRoomManager()->GetRoomEnvironmentScore(roomID);
                     break;
+
                 default:
                     TREE_ERROR(kTreeErrorBadRoomDataField) return kError;
             }
             break;
         }
+
         case kOwnerStackObjAttributeByParam:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetCurElem()->fNumParams, kTreeErrorBadParam);
             dataField = GetCurElem()->GetParams()[dataField];
@@ -7424,6 +7610,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             *dataRef = &obj->fAttrs[dataField];
             data = **dataRef;
             break;
+
         case kOwnerStackObjDefinition:
             TREE_ERROR_IF(dataField >= kNumDefinitionFields, kTreeErrorBadDefinitionField);
             obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -7432,7 +7619,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = ((const signed short*)obj->GetDef())[dataField];
                 break;
             }
+
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerMyPersonData:
         {
             bool valPData = cXPerson::isValidPersonDataField(dataField);
@@ -7469,6 +7658,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerMyPersonDataByTemp:
         {
             TREE_ERROR_IF(GetType() != kObjTypePerson, kTreeErrorNotAPerson);
@@ -7507,6 +7697,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerStackObjPersonDataByTemp:
         {
             cXObject* obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -7547,6 +7738,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerNeighborPersonData:
         {
             Neighbor* n = GetNeighborhood()->FindNeighborByID(GetCurElem()->fObjectID);
@@ -7556,6 +7748,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = n->GetNeighborPersonData(Neighbor::TranslasteToNewNeighborPersonDataIndex(dataField, true));
             break;
         }
+
         case kOwnerStackObjPersonData:
         {
             bool valPData = cXPerson::isValidPersonDataField(dataField);
@@ -7594,6 +7787,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerStackObjFamilyStat:
         {
             Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(GetCurElem()->fObjectID);
@@ -7605,6 +7799,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerCheckTreeAdRange:
             if (cXPerson::sbAllowingCheckTreeAds)
             {
@@ -7620,6 +7815,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 *dataRef = &tempDataPrim;
             }
             break;
+
         case kOwnerCheckTreeAdPersonalityVar:
             if (cXPerson::sbAllowingCheckTreeAds)
             {
@@ -7635,6 +7831,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 *dataRef = &tempDataPrim;
             }
             break;
+
         case kOwnerCheckTreeAdMin:
             if (cXPerson::sbAllowingCheckTreeAds)
             {
@@ -7650,6 +7847,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 *dataRef = &tempDataPrim;
             }
             break;
+
         case kOwnerMySlot:
         {
             ObjectSlot* slot = GetObjectSlot(dataField);
@@ -7660,6 +7858,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             TREE_ERROR(kTreeErrorBadSlot) return kError;
         }
+
         case kOwnerStackObjSlot:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7673,6 +7872,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 TREE_ERROR(kTreeErrorBadSlot) return kError;
             }
             TREE_ERROR(kTreeErrorBadStackObject) return kError;
+
         case kOwnerStackObjMotive:
         {
             TREE_ERROR_IF(dataField < 0 || dataField >= kMotiveCount, kTreeErrorBadMotive);
@@ -7690,6 +7890,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             fModule->MotiveAccessed(person, dataField, isWrite);
             break;
         }
+
         case kOwnerStackObjMotiveByTemp:
         {
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
@@ -7708,6 +7909,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             fModule->MotiveAccessed(person, dataField, isWrite);
             break;
         }
+
         case kOwnerMyMotive:
         {
             TREE_ERROR_IF(dataField < 0 || dataField >= kMotiveCount, kTreeErrorBadMotive);
@@ -7723,32 +7925,38 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             fModule->MotiveAccessed(person, dataField, isWrite);
             break;
         }
+
         case kOwnerMyAttribute:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetNumAttr(), kTreeErrorBadAttribute);
             *dataRef = &fAttrs[dataField];
             data = **dataRef;
             break;
+
         case kOwnerMySemiAttribute:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetNumSemiAttr(), kTreeErrorBadAttribute);
             *dataRef = &fSemiAttrs[dataField];
             data = **dataRef;
             break;
+
         case kOwnerMyStaticAttribute:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetNumStaticAttr(), kTreeErrorBadAttribute);
             *dataRef = &fStaticAttrs[dataField];
             data = **dataRef;
             break;
+
         case kOwnerMyTypeAttribute:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetSelector()->CountTypeAttributes(),
                           kTreeErrorBadTypeAttribute);
             *dataRef = &GetSelector()->GetTypeAttributes()[dataField];
             data = **dataRef;
             break;
+
         case kOwnerStackObjID:
             TREE_ERROR_IF(dataField != 0, kTreeErrorBadStackObjIDField);
             *dataRef = &GetNthElem(GetStackSize() - 1 - dataField)->fObjectID;
             data = **dataRef;
             break;
+
         case kOwnerStackObjAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7758,7 +7966,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
+
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerStackObjSemiAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7768,7 +7978,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
+
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerStackObjStaticAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7778,7 +7990,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
+
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerStackObjTypeAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7790,6 +8004,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerMyData:
             TREE_ERROR_IF(!ContainsData(dataField), kTreeErrorBadDataField);
             *dataRef = &fData[dataField];
@@ -7799,6 +8014,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 ClearIdleStatus();
             }
             break;
+
         case kOwnerStackObjData:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7815,6 +8031,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 obj->ClearIdleStatus();
             }
             break;
+
         case kOwnerGlobal:
             TREE_ERROR_IF(dataField < 0 || dataField >= cSimulator::kSimGlobalCount, kTreeErrorBadGlobal);
             if (GetSimulator()->GetGlobalRef(dataField, (short**)dataRef))
@@ -7840,14 +8057,17 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = GetSimulator()->GetGlobal(dataField);
             }
             break;
+
         case kOwnerLiteral:
             data = dataField;
             break;
+
         case kOwnerTemp:
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
             *dataRef = &fTemp[dataField];
             data = **dataRef;
             break;
+
         case kOwnerStackObjTemp:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
             if (obj)
@@ -7857,7 +8077,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
+
             TREE_ERROR(kTreeErrorUnknown10) return kError;
+
         case kOwnerTempByTemp:
             if (dataField < 0 || dataField >= kNumTemps)
             {
@@ -7867,16 +8089,19 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             *dataRef = &fTemp[fTemp[dataField]];
             data = **dataRef;
             break;
+
         case kOwnerParam:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetCurElem()->fNumParams, kTreeErrorBadParam);
             *dataRef = &GetCurElem()->GetParams()[dataField];
             data = **dataRef;
             break;
+
         case kOwnerLocal:
             TREE_ERROR_IF(dataField < 0 || dataField >= GetCurElem()->fNumLocalVars, kTreeErrorBadParam);
             *dataRef = &GetCurElem()->GetLocals()[dataField];
             data = **dataRef;
             break;
+
         case kOwnerLotVisited:
             if (LotManager::Instance()->HasLotBeenVisited(dataField))
             {
@@ -7887,6 +8112,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = 0;
             }
             break;
+
         case kOwnerTutorialUnlocked:
         {
             IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
@@ -7896,6 +8122,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = isUnlocked ? 1 : 0;
             break;
         }
+
         case kOwnerNeighborDefinition:
         {
             Neighbor* n = GetNeighborhood()->FindNeighborByID(GetCurElem()->fObjectID);
@@ -7908,6 +8135,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = ((const signed short*)n->GetSelector()->GetDefinition())[dataField];
             break;
         }
+
         case kOwnerUnknown43:
         case kOwnerUnknown44:
         {
@@ -7929,9 +8157,11 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerUnknown39:
             data = 0;
             break;
+
         case kOwnerIngredientByTemp0:
         {
             signed short fcsTokenID = fTemp[0];
@@ -7941,36 +8171,36 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             if (!pToken)
             {
                 data = 0;
+                break;
             }
-            else
+
+            switch (dataField)
             {
-                switch (dataField)
-                {
-                    case kIngredientDataCost:
-                        data = pToken->m_Cost;
-                        break;
-                    case kIngredientDataFoodColor:
-                        data = pToken->m_FoodColor;
-                        break;
-                    case kIngredientDataHungerModifier:
-                        data = pToken->m_HungerModifier;
-                        break;
-                    case kIngredientDataEnergyModifier:
-                        data = pToken->m_EnergyModifier;
-                        break;
-                    case kIngredientDataFunModifier:
-                        data = pToken->m_FunModifier;
-                        break;
-                    case kIngredientDataBladderModifier:
-                        data = pToken->m_BladderModifier;
-                        break;
-                    case kIngredientDataUnlockLevel:
-                        data = pToken->m_UnlockLevel;
-                        break;
-                }
+                case kIngredientDataCost:
+                    data = pToken->m_Cost;
+                    break;
+                case kIngredientDataFoodColor:
+                    data = pToken->m_FoodColor;
+                    break;
+                case kIngredientDataHungerModifier:
+                    data = pToken->m_HungerModifier;
+                    break;
+                case kIngredientDataEnergyModifier:
+                    data = pToken->m_EnergyModifier;
+                    break;
+                case kIngredientDataFunModifier:
+                    data = pToken->m_FunModifier;
+                    break;
+                case kIngredientDataBladderModifier:
+                    data = pToken->m_BladderModifier;
+                    break;
+                case kIngredientDataUnlockLevel:
+                    data = pToken->m_UnlockLevel;
+                    break;
             }
             break;
         }
+
         case kOwnerInventoryTokenByTemp0:
         {
             const InventoryTokens* pToken = InventoryItems::GetTokenFromID(fTemp[0]);
@@ -7978,83 +8208,83 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             if (!pToken)
             {
                 data = 0;
+                break;
             }
-            else
+
+            switch (dataField)
             {
-                switch (dataField)
+                case kTokenDataToolClass:
+                    data = pToken->toolClass;
+                    break;
+                case kTokenDataToolLevel:
+                    data = pToken->toolLevel;
+                    break;
+                case kTokenDataHarvestHeight:
+                    data = pToken->harvestHeight;
+                    break;
+                case kTokenDataToolClassHarvest:
+                    data = pToken->toolClassHarvest;
+                    break;
+                case kTokenDataToolLevelHarvest:
+                    data = pToken->toolLevelHarvest;
+                    break;
+                case kTokenDataReplenishRate:
+                    data = pToken->replenishRate;
+                    break;
+                case 6:
+                    data = 0;
+                    break;
+                case kTokenDataFcsID:
+                    data = pToken->FCS_ID;
+                    break;
+                case kTokenDataFlagsLow:
+                    data = (unsigned short)pToken->flags;
+                    break;
+                case kTokenDataFlagsHigh:
+                    data = (unsigned int)pToken->flags >> 16;
+                    break;
+                case kTokenDataGuidLow:
+                    data = (unsigned short)pToken->GUID;
+                    break;
+                case kTokenDataGuidHigh:
+                    data = (unsigned int)pToken->GUID >> 16;
+                    break;
+                case kTokenDataInventoryIndex:
                 {
-                    case kTokenDataToolClass:
-                        data = pToken->toolClass;
-                        break;
-                    case kTokenDataToolLevel:
-                        data = pToken->toolLevel;
-                        break;
-                    case kTokenDataHarvestHeight:
-                        data = pToken->harvestHeight;
-                        break;
-                    case kTokenDataToolClassHarvest:
-                        data = pToken->toolClassHarvest;
-                        break;
-                    case kTokenDataToolLevelHarvest:
-                        data = pToken->toolLevelHarvest;
-                        break;
-                    case kTokenDataReplenishRate:
-                        data = pToken->replenishRate;
-                        break;
-                    case 6:
-                        data = 0;
-                        break;
-                    case kTokenDataFcsID:
-                        data = pToken->FCS_ID;
-                        break;
-                    case kTokenDataFlagsLow:
-                        data = (unsigned short)pToken->flags;
-                        break;
-                    case kTokenDataFlagsHigh:
-                        data = (unsigned int)pToken->flags >> 16;
-                        break;
-                    case kTokenDataGuidLow:
-                        data = (unsigned short)pToken->GUID;
-                        break;
-                    case kTokenDataGuidHigh:
-                        data = (unsigned int)pToken->GUID >> 16;
-                        break;
-                    case kTokenDataInventoryIndex:
+                    InventoryItems* pInventory = InventoryItems::GetTribeInventory();
+                    if (pInventory)
                     {
-                        InventoryItems* pInventory = InventoryItems::GetTribeInventory();
-                        if (pInventory)
-                        {
-                            data = pInventory->GetTokenItemIndex(fTemp[0]);
-                        }
-                        else
-                        {
-                            data = -1;
-                        }
-                        break;
+                        data = pInventory->GetTokenItemIndex(fTemp[0]);
                     }
-                    case kTokenDataSeedSourceGuidLow:
-                        data = (unsigned short)pToken->seedSourceGUID;
-                        break;
-                    case kTokenDataSeedSourceGuidHigh:
-                        data = (unsigned int)pToken->seedSourceGUID >> 16;
-                        break;
-                    case kTokenDataHarvestTool:
-                        data = (unsigned short)pToken->GetHarvestTool();
-                        break;
-                    case kTokenDataEverCollected:
+                    else
                     {
-                        data = 0;
-                        InventoryItems* pInventory = InventoryItems::GetTribeInventory();
-                        if (pInventory && pInventory->HasTokenEverBeenCollected(pToken->ID))
-                        {
-                            data = 1;
-                        }
-                        break;
+                        data = -1;
                     }
+                    break;
+                }
+                case kTokenDataSeedSourceGuidLow:
+                    data = (unsigned short)pToken->seedSourceGUID;
+                    break;
+                case kTokenDataSeedSourceGuidHigh:
+                    data = (unsigned int)pToken->seedSourceGUID >> 16;
+                    break;
+                case kTokenDataHarvestTool:
+                    data = (unsigned short)pToken->GetHarvestTool();
+                    break;
+                case kTokenDataEverCollected:
+                {
+                    data = 0;
+                    InventoryItems* pInventory = InventoryItems::GetTribeInventory();
+                    if (pInventory && pInventory->HasTokenEverBeenCollected(pToken->ID))
+                    {
+                        data = 1;
+                    }
+                    break;
                 }
             }
             break;
         }
+
         case kOwnerPlanByTemp0:
         {
             signed short planID = fTemp[0];
@@ -8063,188 +8293,188 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             if (!pPlan)
             {
                 data = 0;
+                break;
             }
-            else
+
+            switch (dataField)
             {
-                switch (dataField)
-                {
-                    case kPlanDataUnlocked:
-                        if (PlanManager::GetInstance()->IsPlanUnlocked(planID))
-                        {
-                            data = 1;
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataType:
-                        data = pPlan->type;
-                        break;
-                    case kPlanDataTokenID:
-                        data = pPlan->tokenID;
-                        break;
-                    case kPlanDataGuidLow:
-                        data = (unsigned short)pPlan->GUID;
-                        break;
-                    case kPlanDataGuidHigh:
-                        data = (unsigned int)pPlan->GUID >> 16;
-                        break;
-                    case kPlanDataPutItemInHand:
-                        if (pPlan->PutItemInHand())
-                        {
-                            data = 1;
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataPutItemOnGround:
-                        if (pPlan->PutItemOnGround())
-                        {
-                            data = 1;
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataPutItemInInventory:
-                        if (pPlan->PutItemInInventory())
-                        {
-                            data = 1;
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataAddTokenToInventory:
-                        if (pPlan->AddTokenToInventory())
-                        {
-                            data = 1;
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataConstructionMotion:
-                        data = pPlan->GetConstructionMotion();
-                        break;
-                    case kPlanDataToolToken:
-                        data = pPlan->ResolveToolEnumToExistingToken(pPlan->GetToolUsed());
-                        break;
-                    case kPlanDataResourcePile:
-                        data = pPlan->GetResourcePile();
-                        break;
-                    case kPlanDataToolUsed:
-                        data = pPlan->GetToolUsed();
-                        break;
-                    case kPlanDataTimeToMake:
-                        data = pPlan->GetTimeToMake();
-                        break;
-                    case kPlanDataBuildMotive0:
-                        if (pPlan->GetNumberOfBuildMotives() > 0)
-                        {
-                            data = pPlan->buildMotive[0];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveDelta0:
-                        if (pPlan->GetNumberOfBuildMotives() > 0)
-                        {
-                            data = pPlan->buildMotiveDelta[0];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveMax0:
-                        if (pPlan->GetNumberOfBuildMotives() > 0)
-                        {
-                            data = pPlan->buildMotiveMax[0];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotive1:
-                        if (pPlan->GetNumberOfBuildMotives() > 1)
-                        {
-                            data = pPlan->buildMotive[1];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveDelta1:
-                        if (pPlan->GetNumberOfBuildMotives() > 1)
-                        {
-                            data = pPlan->buildMotiveDelta[1];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveMax1:
-                        if (pPlan->GetNumberOfBuildMotives() > 1)
-                        {
-                            data = pPlan->buildMotiveMax[1];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotive2:
-                        if (pPlan->GetNumberOfBuildMotives() > 2)
-                        {
-                            data = pPlan->buildMotive[2];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveDelta2:
-                        if (pPlan->GetNumberOfBuildMotives() > 2)
-                        {
-                            data = pPlan->buildMotiveDelta[2];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataBuildMotiveMax2:
-                        if (pPlan->GetNumberOfBuildMotives() > 2)
-                        {
-                            data = pPlan->buildMotiveMax[2];
-                        }
-                        else
-                        {
-                            data = 0;
-                        }
-                        break;
-                    case kPlanDataSkillToImprove:
-                        data = pPlan->GetSkillToImprove();
-                        break;
-                    case kPlanDataSkillBump:
-                        data = pPlan->skillBump;
-                        break;
-                }
+                case kPlanDataUnlocked:
+                    if (PlanManager::GetInstance()->IsPlanUnlocked(planID))
+                    {
+                        data = 1;
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataType:
+                    data = pPlan->type;
+                    break;
+                case kPlanDataTokenID:
+                    data = pPlan->tokenID;
+                    break;
+                case kPlanDataGuidLow:
+                    data = (unsigned short)pPlan->GUID;
+                    break;
+                case kPlanDataGuidHigh:
+                    data = (unsigned int)pPlan->GUID >> 16;
+                    break;
+                case kPlanDataPutItemInHand:
+                    if (pPlan->PutItemInHand())
+                    {
+                        data = 1;
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataPutItemOnGround:
+                    if (pPlan->PutItemOnGround())
+                    {
+                        data = 1;
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataPutItemInInventory:
+                    if (pPlan->PutItemInInventory())
+                    {
+                        data = 1;
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataAddTokenToInventory:
+                    if (pPlan->AddTokenToInventory())
+                    {
+                        data = 1;
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataConstructionMotion:
+                    data = pPlan->GetConstructionMotion();
+                    break;
+                case kPlanDataToolToken:
+                    data = pPlan->ResolveToolEnumToExistingToken(pPlan->GetToolUsed());
+                    break;
+                case kPlanDataResourcePile:
+                    data = pPlan->GetResourcePile();
+                    break;
+                case kPlanDataToolUsed:
+                    data = pPlan->GetToolUsed();
+                    break;
+                case kPlanDataTimeToMake:
+                    data = pPlan->GetTimeToMake();
+                    break;
+                case kPlanDataBuildMotive0:
+                    if (pPlan->GetNumberOfBuildMotives() > 0)
+                    {
+                        data = pPlan->buildMotive[0];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveDelta0:
+                    if (pPlan->GetNumberOfBuildMotives() > 0)
+                    {
+                        data = pPlan->buildMotiveDelta[0];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveMax0:
+                    if (pPlan->GetNumberOfBuildMotives() > 0)
+                    {
+                        data = pPlan->buildMotiveMax[0];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotive1:
+                    if (pPlan->GetNumberOfBuildMotives() > 1)
+                    {
+                        data = pPlan->buildMotive[1];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveDelta1:
+                    if (pPlan->GetNumberOfBuildMotives() > 1)
+                    {
+                        data = pPlan->buildMotiveDelta[1];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveMax1:
+                    if (pPlan->GetNumberOfBuildMotives() > 1)
+                    {
+                        data = pPlan->buildMotiveMax[1];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotive2:
+                    if (pPlan->GetNumberOfBuildMotives() > 2)
+                    {
+                        data = pPlan->buildMotive[2];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveDelta2:
+                    if (pPlan->GetNumberOfBuildMotives() > 2)
+                    {
+                        data = pPlan->buildMotiveDelta[2];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataBuildMotiveMax2:
+                    if (pPlan->GetNumberOfBuildMotives() > 2)
+                    {
+                        data = pPlan->buildMotiveMax[2];
+                    }
+                    else
+                    {
+                        data = 0;
+                    }
+                    break;
+                case kPlanDataSkillToImprove:
+                    data = pPlan->GetSkillToImprove();
+                    break;
+                case kPlanDataSkillBump:
+                    data = pPlan->skillBump;
+                    break;
             }
             break;
         }
+
         case kOwnerLotTransitionByTemp0:
         {
             signed short transitionID = fTemp[0];
@@ -8283,6 +8513,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerStackObjQueuedInteraction:
         {
             cXObject* pObj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -8320,12 +8551,14 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerMyNewPersonData:
             TREE_ERROR_IF(GetType() != kObjTypePerson, kTreeErrorNotAPerson);
             TREE_ERROR_IF(dataField < 0 || dataField >= cXPerson::kPersonDataCount, kTreeErrorBadPersonDataField);
             *dataRef = &GetPerson()->GetPersonDataArray()[dataField];
             data = **dataRef;
             break;
+
         case kOwnerMyNewPersonDataByTemp:
             TREE_ERROR_IF(GetType() != kObjTypePerson, kTreeErrorNotAPerson);
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
@@ -8334,6 +8567,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             *dataRef = &GetPerson()->GetPersonDataArray()[dataField2];
             data = **dataRef;
             break;
+
         case kOwnerStackObjNewPersonData:
         {
             TREE_ERROR_IF(dataField < 0 || dataField >= cXPerson::kPersonDataCount, kTreeErrorBadPersonDataField);
@@ -8345,6 +8579,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = **dataRef;
             break;
         }
+
         case kOwnerStackObjNewPersonDataByTemp:
         {
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
@@ -8358,6 +8593,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = **dataRef;
             break;
         }
+
         case kOwnerMyNeighborPersonData:
         case kOwnerUnknown58:
         {
@@ -8379,6 +8615,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerMyNeighborPersonDataByTemp:
         case kOwnerUnknown59:
         {
@@ -8402,6 +8639,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerStackObjNeighborPersonData:
         case kOwnerUnknown60:
         {
@@ -8425,6 +8663,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerStackObjNeighborPersonDataByTemp:
         case kOwnerUnknown61:
         {
@@ -8450,6 +8689,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             break;
         }
+
         case kOwnerNeighborNewPersonData:
         case kOwnerUnknown62:
         {
@@ -8460,6 +8700,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = **dataRef;
             break;
         }
+
         case kOwnerNeighborNewPersonDataByTemp:
         case kOwnerUnknown63:
         {
@@ -8472,6 +8713,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             data = **dataRef;
             break;
         }
+
         default:
             TREE_ERROR(kTreeErrorBadOwner) return kError;
     }
@@ -8536,6 +8778,7 @@ TreeReturnCode cXObject::InterpWriteValue(short ownerField, short dataField, con
             TREE_ERROR_IF(!fData.Contains(dataField), kTreeErrorBadDataField);
             *varToSet = &fData.WriteVar(dataField, valueToWrite);
             break;
+
         case kOwnerStackObjData:
         {
             cXObject* obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -8550,6 +8793,7 @@ TreeReturnCode cXObject::InterpWriteValue(short ownerField, short dataField, con
             }
             break;
         }
+
         default:
             TREE_ERROR(kTreeErrorBadOwner) return kError;
     }
@@ -8737,6 +8981,7 @@ TreeReturnCode cXObject::TrySnap(StackElem* elem, XPrimParam* param)
 
     cXPerson* person = GetPerson();
     SetData(kObjDataSnapResult, 0);
+
     if (result == kTrueComplete)
     {
         if (person)
@@ -8839,6 +9084,7 @@ TreeReturnCode cXObject::TrySnap(const FTilePt& loc,
             SetData(kObjDataPlacementConflictID, 0);
             return kFalseComplete;
         }
+
         SetData(kObjDataDirection, stashDir);
     }
 
@@ -8950,6 +9196,7 @@ TreeReturnCode cXObject::TryHUDAddItem(StackElem* elem, XPrimParam* param)
                                  param->hudAddRemoveItemParam.GetControlInstanceData(), &controlPtr, controlID);
             }
             break;
+
         case kHUDItemRemove:
             if (!_gd.m_pHUDTarget->RemoveHUDControl(hudID, controlID))
             {
@@ -8962,6 +9209,7 @@ TreeReturnCode cXObject::TryHUDAddItem(StackElem* elem, XPrimParam* param)
         case kHUDItemUnknown6:
         case kHUDItemUnknown7:
             break;
+
         case kHUDItemApplyMotiveCurveArray:
         {
             if (controlID != 5)
@@ -8979,6 +9227,7 @@ TreeReturnCode cXObject::TryHUDAddItem(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         default:
             TREE_ERROR(kTreeErrorUnknown20) return kError;
     }
@@ -9039,15 +9288,18 @@ TreeReturnCode cXObject::TryCustomUI(StackElem* elem, XPrimParam* param)
                     sbModalDialogDisplayed = false;
                     return kFalseComplete;
                 }
+
                 sbModalDialogDisplayed = true;
                 result = kGlobalEngaged;
                 break;
             }
+
             case kCustomUILeaveLot:
             case kCustomUIGiveSocialInventory:
             case kCustomUICultivatableInventory:
                 runCustomUI = true;
                 break;
+
             case kCustomUIKeyboard:
             {
                 Neighbor* n = GetNeighborhood()->FindNeighborByID(fTemp[0]);
@@ -9055,6 +9307,7 @@ TreeReturnCode cXObject::TryCustomUI(StackElem* elem, XPrimParam* param)
                 runCustomUI = true;
                 break;
             }
+
             case kCustomUICrafting:
             {
                 KFTTarget::eKFTType mode = KFTTarget::eKFTType_none;
@@ -9086,16 +9339,19 @@ TreeReturnCode cXObject::TryCustomUI(StackElem* elem, XPrimParam* param)
                         break;
                 }
 
-                if (mode != KFTTarget::eKFTType_none)
+                if (mode == KFTTarget::eKFTType_none)
                 {
-                    if (!_gd.m_pH2DTarget->AutolaunchCrafting(mode))
-                    {
-                        sbModalDialogDisplayed = false;
-                        return kFalseComplete;
-                    }
-                    sbModalDialogDisplayed = true;
-                    result = kGlobalEngaged;
+                    break;
                 }
+
+                if (!_gd.m_pH2DTarget->AutolaunchCrafting(mode))
+                {
+                    sbModalDialogDisplayed = false;
+                    return kFalseComplete;
+                }
+
+                sbModalDialogDisplayed = true;
+                result = kGlobalEngaged;
                 break;
             }
         }
@@ -9289,6 +9545,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                         retval = inv->AddObjectItem(param->familyInventoryParam.guid) ? kTrueComplete : kFalseComplete;
                     }
                     break;
+
                 case InventoryItem::kCategoryOwnable:
                     if (param->familyInventoryParam.GetFromInstanceID())
                     {
@@ -9301,6 +9558,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                         retval = inv->AddOwnableItem(param->familyInventoryParam.guid) ? kTrueComplete : kFalseComplete;
                     }
                     break;
+
                 case InventoryItem::kCategoryToken:
                 {
                     short numToAdd = GetValueFromShortOwnerCombo(param->familyInventoryParam.valueLocation);
@@ -9314,6 +9572,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                     }
                     break;
                 }
+
                 case InventoryItem::kCategoryClothing:
                     if (param->familyInventoryParam.GetFromInstanceID())
                     {
@@ -9327,6 +9586,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kFamilyInventoryRemoveItem:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9364,6 +9624,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                             inv->RemoveObjectItem(param->familyInventoryParam.guid) ? kTrueComplete : kFalseComplete;
                     }
                     break;
+
                 case InventoryItem::kCategoryOwnable:
                     if (param->familyInventoryParam.GetFromInstanceID())
                     {
@@ -9376,6 +9637,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                                                                                                      kFalseComplete;
                     }
                     break;
+
                 case InventoryItem::kCategoryToken:
                 {
                     short numToRemove = GetValueFromShortOwnerCombo(param->familyInventoryParam.valueLocation);
@@ -9390,6 +9652,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                     }
                     break;
                 }
+
                 case InventoryItem::kCategoryClothing:
                     if (param->familyInventoryParam.GetFromInstanceID())
                     {
@@ -9404,6 +9667,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             }
             break;
         }
+
         case kFamilyInventoryGetItemIndex:
         {
             short index;
@@ -9433,12 +9697,14 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             retval = (index >= 0) ? kTrueComplete : kFalseComplete;
             break;
         }
+
         case kFamilyInventoryCountItems:
         {
             short count = inv->CountItems();
             SetValueInShortOwnerCombo(param->familyInventoryParam.indexLocation, count);
             break;
         }
+
         case kFamilyInventoryAddAttribute:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9447,6 +9713,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             item->AddAtribute(attributeValue);
             break;
         }
+
         case kFamilyInventoryGetAttribute:
         {
             int attrIndex = fTemp[0];
@@ -9456,6 +9723,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             SetValueInShortOwnerCombo(param->familyInventoryParam.valueLocation, attrVal);
             break;
         }
+
         case kFamilyInventoryGetNumAttributes:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9464,6 +9732,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             SetValueInShortOwnerCombo(param->familyInventoryParam.valueLocation, numAttr);
             break;
         }
+
         case kFamilyInventoryGetOwnerID:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9474,6 +9743,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             SetValueInShortOwnerCombo(param->familyInventoryParam.valueLocation, ownerID);
             break;
         }
+
         case kFamilyInventoryGetCategory:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9483,6 +9753,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             SetValueInShortOwnerCombo(param->familyInventoryParam.valueLocation, category);
             break;
         }
+
         case kFamilyInventoryGetCount:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9492,6 +9763,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             SetValueInShortOwnerCombo(param->familyInventoryParam.valueLocation, count);
             break;
         }
+
         case kFamilyInventorySetStatusText:
         {
             short index = GetValueFromShortOwnerCombo(param->familyInventoryParam.indexLocation);
@@ -9500,12 +9772,14 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             item->SetStatusText(param->familyInventoryParam.guid);
             break;
         }
+
         case kFamilyInventoryGetNonTokenCount:
         {
             short count = inv->GetNonTokenCount();
             SetValueInShortOwnerCombo(param->familyInventoryParam.indexLocation, count);
             break;
         }
+
         case kFamilyInventorySetAttribute:
         {
             short attrIndex = fTemp[0];
@@ -9515,6 +9789,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
             item->SetAttribute(attrIndex, value);
             break;
         }
+
         case kFamilyInventoryGetItemID:
         {
             short ID;
@@ -9548,6 +9823,7 @@ TreeReturnCode cXObject::TryListenForInput(StackElem* elem, XPrimParam* param)
     {
         TREE_ERROR(kTreeErrorUnknown23) return kError;
     }
+
     short listenerID = *pObjectID;
     cXObject* obj = GetObjectFromID(listenerID);
     if (!obj)
@@ -9730,6 +10006,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
                              &valuePtr, result);
             break;
         }
+
         case kClothingOpDamage:
         {
             if (InterpValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(), NULL,
@@ -9744,6 +10021,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             person->ApplyDamage(damage, 1);
             break;
         }
+
         case kClothingOpRepair:
             if (location == kClothingBodyPartInInventory)
             {
@@ -9754,6 +10032,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             TREE_ERROR_IF(location < 0 || location >= kClothingBodyPartCount, kTreeErrorBadClothingLocation);
             inventory->RepairClothingItem(neighborID, CASParts[location]);
             break;
+
         case kClothingOpUnknown4:
             TREE_ERROR_IF(location < 0 || location >= kClothingBodyPartCount, kTreeErrorBadClothingLocation);
             inventory->GetClothingItem(neighborID, CASParts[location]);
@@ -9766,6 +10045,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             InterpWriteValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),
                              &valuePtr, 0);
             break;
+
         case kClothingOpIsDamaged:
             TREE_ERROR_IF(location < 0 || location >= kClothingBodyPartCount, kTreeErrorBadClothingLocation);
             if (inventory->IsClothingDamaged(neighborID, CASParts[location]) == true)
@@ -9777,6 +10057,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
                 retval = kFalseComplete;
             }
             break;
+
         case kClothingOpPutOn:
         {
             signed short result = location;
@@ -9792,6 +10073,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             }
             return (TreeReturnCode)(inventory->PutOnClothingItem(neighborID, pItem) != 0);
         }
+
         case kClothingOpGetCount:
         {
             signed short result = location;
@@ -9820,18 +10102,23 @@ char* GetJobHUDControlName(short index)
     {
         StackString<64> text("bar0");
         JobControlNameList.push_back(text);
+
         text.erase();
         text.append("bar1", -1);
         JobControlNameList.push_back(text);
+
         text.erase();
         text.append("bar2", -1);
         JobControlNameList.push_back(text);
+
         text.erase();
         text.append("bar3", -1);
         JobControlNameList.push_back(text);
+
         text.erase();
         text.append("bar4", -1);
         JobControlNameList.push_back(text);
+
         text.erase();
         text.append("mood/job score", -1);
         JobControlNameList.push_back(text);
