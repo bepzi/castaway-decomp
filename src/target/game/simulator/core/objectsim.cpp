@@ -136,14 +136,14 @@ NodeAction cXObject::HandleBreakpoint(StackElem* elem, BehaviorNode* p1) { retur
 
 TreeReturnCode cXObject::TryUserEvent(StackElem* elem, XPrimParam* param)
 {
-    if (elem->fPrimState == 0)
+    if (elem->fPrimState == kPrimStateStart)
     {
-        elem->fPrimState = 1;
+        elem->fPrimState = kUserEventStateRun;
         return kEngaged;
     }
-    else if (elem->fPrimState == 1)
+    else if (elem->fPrimState == kUserEventStateRun)
     {
-        elem->fPrimState = 2;
+        elem->fPrimState = kUserEventStateDone;
         cXObject* obj = GetObjectFromID(elem->fObjectID);
         TREE_ERROR_IF(obj == NULL, kTreeErrorUnknown23);
 
@@ -5760,7 +5760,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
 
     if (_globals.Cheats.m_configSkipLotIntro)
     {
-        elem->fPrimState = 0;
+        elem->fPrimState = kPrimStateStart;
         return kFalseComplete;
     }
 
@@ -5795,7 +5795,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
     {
         if (!pCameraDirector->IsInControl() || _globals.m_pCameraDirector->IsHoldState())
         {
-            elem->fPrimState = 0;
+            elem->fPrimState = kPrimStateStart;
             return kTrueComplete;
         }
         return kFalseComplete;
@@ -5878,7 +5878,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
         }
     }
 
-    if (elem->fPrimState == 0)
+    if (elem->fPrimState == kPrimStateStart)
     {
         ENDummy* dummyNode = NULL;
         EMat4* offsetMat = NULL;
@@ -6057,11 +6057,11 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
 
                 if (dummyNode != NULL)
                 {
-                    elem->fPrimState = 3;
+                    elem->fPrimState = kCameraControlStateWaitForTransition;
                 }
                 else
                 {
-                    elem->fPrimState = 1;
+                    elem->fPrimState = kCameraControlStateStartAnim;
                 }
                 break;
 
@@ -6101,17 +6101,17 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
 
                 if (dummyNode != NULL)
                 {
-                    elem->fPrimState = 3;
+                    elem->fPrimState = kCameraControlStateWaitForTransition;
                 }
                 else
                 {
-                    elem->fPrimState = 1;
+                    elem->fPrimState = kCameraControlStateStartAnim;
                 }
                 break;
 
             case CameraControlParam::kTransReleaseToGame:
                 pCameraDirector->ReleaseToGameCamera();
-                elem->fPrimState = 3;
+                elem->fPrimState = kCameraControlStateWaitForTransition;
                 break;
 
             case CameraControlParam::kTransInterpToGame:
@@ -6124,30 +6124,30 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                 {
                     pCameraDirector->InterpToGameCamera(param->cameraControl.interpSpeed, CAMDIR_INTERPTYPE_SPEED);
                 }
-                elem->fPrimState = 3;
+                elem->fPrimState = kCameraControlStateWaitForTransition;
                 break;
 
             default:
-                elem->fPrimState = 0;
+                elem->fPrimState = kPrimStateStart;
                 return kFalseComplete;
         }
 
         return kEngaged;
     }
-    else if (elem->fPrimState == 3)
+    else if (elem->fPrimState == kCameraControlStateWaitForTransition)
     {
         if (pCameraDirector->IsLockedState() || pCameraDirector->IsHoldState())
         {
-            elem->fPrimState = 1;
+            elem->fPrimState = kCameraControlStateStartAnim;
         }
         else if (!pCameraDirector->IsInControl())
         {
-            elem->fPrimState = 0;
+            elem->fPrimState = kPrimStateStart;
             return kTrueComplete;
         }
         return kEngaged;
     }
-    else if (elem->fPrimState == 1)
+    else if (elem->fPrimState == kCameraControlStateStartAnim)
     {
         if (animResId != 0)
         {
@@ -6173,7 +6173,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                                            (param->cameraControl.flag01 & CameraControlParam::kFlag01HoldAtEnd) != 0);
             }
 
-            elem->fPrimState = 2;
+            elem->fPrimState = kCameraControlStateWaitForAnim;
             if (param->cameraControl.flag & CameraControlParam::kFlagReturnAfterStart)
             {
                 return kTrueComplete;
@@ -6181,20 +6181,20 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
             return kEngaged;
         }
 
-        elem->fPrimState = 0;
+        elem->fPrimState = kPrimStateStart;
         return kTrueComplete;
     }
-    else if (elem->fPrimState == 2)
+    else if (elem->fPrimState == kCameraControlStateWaitForAnim)
     {
         if (pCameraDirector->IsLockedState())
         {
-            elem->fPrimState = 0;
+            elem->fPrimState = kPrimStateStart;
             return kTrueComplete;
         }
         return kEngaged;
     }
 
-    elem->fPrimState = 0;
+    elem->fPrimState = kPrimStateStart;
     return kFalseComplete;
 }
 

@@ -14,6 +14,19 @@ enum PrimState
     kPrimStateInProgress = 1
 };
 
+enum UserEventState
+{
+    kUserEventStateRun = 1,
+    kUserEventStateDone = 2
+};
+
+enum CameraControlState
+{
+    kCameraControlStateStartAnim = 1,
+    kCameraControlStateWaitForAnim = 2,
+    kCameraControlStateWaitForTransition = 3
+};
+
 enum TreeError
 {
     kTreeErrorNone = 0,
