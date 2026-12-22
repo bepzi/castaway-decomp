@@ -140,6 +140,12 @@ public:
         kAwarenessFollowEnd = 8,
         kFirstAwarenessFollowMode = 6,
     };
+    enum PortalWalkMode
+    {
+        kPortalWalkNone = 0,
+        kPortalWalkCrossing = 1,   // the walk ends in another room, so the Sim doesn't slow down for it
+        kPortalWalkContinuing = 2, // the walk after a crossing, which starts without a standing turn
+    };
     enum eIKBones
     {
         kIKLeftHandBone = 0,

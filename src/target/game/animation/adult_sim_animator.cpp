@@ -560,7 +560,7 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
 {
     bool scale = false;
     float fBlendTime = 0.0f;
-    if (param->GetBehavior() == 5)
+    if (param->GetBehavior() == kAnimateBehaviorBlendedCarry)
     {
         fBlendTime = BlendingTweakTool::kCarryBlendTime;
     }

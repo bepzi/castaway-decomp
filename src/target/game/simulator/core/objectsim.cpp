@@ -6669,11 +6669,11 @@ TreeReturnCode cXObject::TryAnimate(StackElem* elem, const AnimateNewParam* para
     const AnimRef* skill = NULL;
     int behavior = param->GetBehavior();
     cXObject* pObj;
-    if (behavior == 7)
+    if (behavior == kAnimateBehaviorPassiveInfluenceSelf)
     {
         pObj = this;
     }
-    else if (behavior == 8)
+    else if (behavior == kAnimateBehaviorPassiveInfluenceStackObject)
     {
         pObj = GetObjectModule()->GetObjectFromID(elem->fObjectID);
     }

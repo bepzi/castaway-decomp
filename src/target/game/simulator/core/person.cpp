@@ -1336,7 +1336,7 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
         }
         if (fRouteStack.size() == 0)
         {
-            fAnimator->m_PortalWalkMode = 0;
+            fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
         }
         fRouteStack.push_back(temp);
         primState = RoutingState_Initial;
@@ -1494,7 +1494,7 @@ cXPerson::RoutingState cXPerson::Routing_Initial(bool& bYieldPrimitive, TreeRetu
     }
     if (ShouldInterrupt() && fAnimator->IsInterruptable())
     {
-        route->SetResult(4);
+        route->SetResult(kRouteResultInterrupted);
         return RoutingState_Failed;
     }
     route->BuildGoalList();
@@ -1539,7 +1539,7 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForPortal(bool& bYieldPrimitive,
     XRoute* route = GetCurrentRoute();
     if (ShouldInterrupt() && fAnimator->IsInterruptable())
     {
-        route->SetResult(4);
+        route->SetResult(kRouteResultInterrupted);
         return RoutingState_Failed;
     }
     cXObject* dest = route->GetDest();
@@ -1560,7 +1560,7 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForPortal(bool& bYieldPrimitive,
             bYieldPrimitive = true;
             return RoutingState_WaitingForPortal;
         }
-        route->SetResult(2);
+        route->SetResult(kRouteResultRoomNotFound);
         return RoutingState_NeedFailureFeedback;
     }
     SetPersonData(kPersonDataFootprintMask, route->GetFootprintMask());
@@ -1572,7 +1572,7 @@ cXPerson::RoutingState cXPerson::Routing_Walking(bool& bYieldPrimitive, TreeRetu
     XRoute* route = GetCurrentRoute();
     if (ShouldInterrupt() && fAnimator->IsInterruptable())
     {
-        route->SetResult(4);
+        route->SetResult(kRouteResultInterrupted);
         return RoutingState_WalkTerminated;
     }
     if (fRouteStack.size() == 0)
@@ -1606,9 +1606,9 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForSit(bool&, TreeReturnCode&)
         return RoutingState_Succeeded;
     }
     signed short chairResult = GetPersonData(kPersonDataRouteResult);
-    if (chairResult == 0)
+    if (chairResult == kRouteResultSuccess)
     {
-        route->SetResult(5);
+        route->SetResult(kRouteResultCouldntSit);
     }
     else
     {
@@ -1632,7 +1632,7 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForStand(bool&, TreeReturnCode&)
     {
         GetIdleState();
     }
-    route->SetResult(6);
+    route->SetResult(kRouteResultCouldntStand);
     return RoutingState_NeedFailureFeedback;
 }
 
@@ -1652,7 +1652,7 @@ cXPerson::RoutingState cXPerson::Routing_Trapped(bool& bYieldPrimitive, TreeRetu
     s_nNumRoutedThisFrame++;
     PopFromRoutingQueue(this);
     result = kEngaged;
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     XRoute* route = GetCurrentRoute();
     if (route->GetTrapCount() == 0)
     {
@@ -1693,9 +1693,9 @@ cXPerson::RoutingState cXPerson::Routing_Trapped(bool& bYieldPrimitive, TreeRetu
 cXPerson::RoutingState cXPerson::Routing_Failed(bool& bYieldPrimitive, TreeReturnCode& result)
 {
     XRoute* route = GetCurrentRoute();
-    if (route->GetResult() == 0)
+    if (route->GetResult() == kRouteResultSuccess)
     {
-        route->SetResult(1);
+        route->SetResult(kRouteResultCantRoute);
     }
     CleanUpAfterFinishingRoute(RoutingState_Failed);
     result = kFalseComplete;
@@ -1729,7 +1729,7 @@ cXPerson::RoutingState cXPerson::Routing_Succeeded(bool& bYieldPrimitive, TreeRe
             SetData(kObjDataDirection, final.GetApproximateDirection(fDestList[fDestList.size() - 1]));
             ForceLocation();
         }
-        route->SetResult(0);
+        route->SetResult(kRouteResultSuccess);
         result = kTrueComplete;
         bYieldPrimitive = true;
     }
@@ -1737,11 +1737,11 @@ cXPerson::RoutingState cXPerson::Routing_Succeeded(bool& bYieldPrimitive, TreeRe
     {
         if (GetPersonData(kPersonDataIdleState) == kIdleStateStanding)
         {
-            route->SetResult(1);
+            route->SetResult(kRouteResultCantRoute);
             bYieldPrimitive = false;
             return RoutingState_Failed;
         }
-        route->SetResult(0);
+        route->SetResult(kRouteResultSuccess);
         bYieldPrimitive = true;
         result = kTrueComplete;
     }
@@ -1793,7 +1793,7 @@ cXPerson::RoutingState cXPerson::Routing_Waiting(bool& bYieldPrimitive, TreeRetu
     XRoute* route = GetCurrentRoute();
     if (ShouldInterrupt() && fAnimator->IsInterruptable())
     {
-        route->SetResult(4);
+        route->SetResult(kRouteResultInterrupted);
         return RoutingState_Failed;
     }
     int waitStartTicks = route->GetWaitStartTicks();
@@ -1813,7 +1813,7 @@ cXPerson::RoutingState cXPerson::Routing_Waiting(bool& bYieldPrimitive, TreeRetu
         }
     }
     route->SetWaitStartTicks(0);
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     return RoutingState_Initial;
 }
 
@@ -1822,10 +1822,10 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForPersonToMove(bool& bYieldPrim
     XRoute* route = GetCurrentRoute();
     if (ShouldInterrupt() && fAnimator->IsInterruptable())
     {
-        route->SetResult(4);
+        route->SetResult(kRouteResultInterrupted);
         return RoutingState_Failed;
     }
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     if (route->GetMovingPerson() == NULL)
     {
         route->SetWaitStartTicks(0);
@@ -1876,9 +1876,9 @@ cXPerson::RoutingState cXPerson::Routing_RouteInvalidatedWhileWalking(bool& bYie
 cXPerson::RoutingState cXPerson::Routing_NeedFailureFeedback(bool& bYieldPrimitive, TreeReturnCode& result)
 {
     XRoute* route = GetCurrentRoute();
-    if (route->GetResult() == 0)
+    if (route->GetResult() == kRouteResultSuccess)
     {
-        route->SetResult(1);
+        route->SetResult(kRouteResultCantRoute);
     }
     SetPersonData(kPersonDataRouteResult, route->GetResult());
     RoutingSlot* slot = route->GetRoutingSlot();
@@ -1900,7 +1900,7 @@ cXPerson::RoutingState cXPerson::Routing_NeedFailureFeedback(bool& bYieldPrimiti
     {
         bYieldPrimitive = true;
     }
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     return RoutingState_Failed;
 }
 
@@ -1908,7 +1908,7 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForFailureFeedback(bool&, TreeRe
 {
     XRoute* route = GetCurrentRoute();
     SetPersonData(kPersonDataRouteResult, route->GetResult());
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     return RoutingState_Failed;
 }
 
@@ -1948,7 +1948,7 @@ cXPerson::RoutingState cXPerson::Routing_FoundGoals(bool& bYieldPrimitive, TreeR
 
 cXPerson::RoutingState cXPerson::Routing_ObjectDeleted(bool&, TreeReturnCode&)
 {
-    fAnimator->m_PortalWalkMode = 0;
+    fAnimator->m_PortalWalkMode = SAnimator2::kPortalWalkNone;
     return cXPerson::RoutingState_Failed;
 }
 
@@ -2369,7 +2369,7 @@ TreeReturnCode cXPerson::InitRoute(XRoute* route)
             }
             if (result == kFalseComplete)
             {
-                route->SetResult(5);
+                route->SetResult(kRouteResultCouldntSit);
             }
         }
     }
@@ -2609,7 +2609,7 @@ TreeReturnCode cXPerson::TryElement(StackElem* elem, short id, XPrimParam* param
         case kAnimateNew:
         {
             int beh = param->animateNew.GetBehavior();
-            if (beh == 7 || beh == 8)
+            if (beh == kAnimateBehaviorPassiveInfluenceSelf || beh == kAnimateBehaviorPassiveInfluenceStackObject)
             {
                 result = TryAnimate(elem, &param->animateNew);
             }
@@ -3398,7 +3398,7 @@ TreeReturnCode cXPerson::TryIdleAnimate(StackElem* elem, XPrimParam* param)
     {
         return kError;
     }
-    if (!beh)
+    if (beh == kIdleAnimateDontWait)
     {
         return kTrueComplete;
     }
@@ -3423,11 +3423,11 @@ TreeReturnCode cXPerson::TryIdleAnimate(StackElem* elem, XPrimParam* param)
         m_idleLoopCount = -32768;
         return kTrueComplete;
     }
-    if (beh == 1)
+    if (beh == kIdleAnimateCountTicks)
     {
         m_idleLoopCount -= 1;
     }
-    else if (beh == 2)
+    else if (beh == kIdleAnimateCountLoops)
     {
         if (GetESimPerson())
         {

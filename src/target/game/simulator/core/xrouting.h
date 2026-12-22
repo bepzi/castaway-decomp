@@ -28,6 +28,24 @@ enum EvalTile
     kEvalTileAllClear = 5
 };
 
+enum RouteResult
+{
+    kRouteResultSuccess = 0,
+    kRouteResultCantRoute = 1,
+    kRouteResultRoomNotFound = 2,
+    kRouteResultPathNotFound = 3,
+    kRouteResultInterrupted = 4,
+    kRouteResultCouldntSit = 5,
+    kRouteResultCouldntStand = 6,
+    kRouteResultNoValidGoals = 7,
+    kRouteResultDestinationTileOccupied = 8,
+    kRouteResultDestinationChairOccupied = 9,
+    kRouteResultNoChairFound = 10,
+    kRouteResultWallInWay = 11,
+    kRouteResultAltitudesDontMatch = 12,
+    kRouteResultDestinationOccupiedByPerson = 13
+};
+
 struct RouteBlockers
 {
     int ComputeRouteResult();

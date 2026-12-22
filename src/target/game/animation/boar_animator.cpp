@@ -202,7 +202,7 @@ TreeReturnCode BoarAnimator::CarryBehavior(const AnimateNewParam* param,
                                            StackElem* elem)
 {
     float fBlendTime = 0.0f;
-    if (param->GetBehavior() == 5)
+    if (param->GetBehavior() == kAnimateBehaviorBlendedCarry)
     {
         fBlendTime = 0.6f;
     }
@@ -368,7 +368,7 @@ bool BoarAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Delt
 {
     bool bRetVal = false;
     if (!(m_AnimState == SAnimator2::kAnimStateSMStartShuffle || m_AnimState == SAnimator2::kAnimStateSMEndShuffle) ||
-        m_PortalWalkMode != 0)
+        m_PortalWalkMode != kPortalWalkNone)
     {
         float TurnRate = GetTurnRate();
         float DeltaMovement = DeltaTime * TurnRate;

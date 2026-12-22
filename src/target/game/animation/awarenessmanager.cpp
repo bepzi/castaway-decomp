@@ -1257,7 +1257,7 @@ void AwarenessManager::getAwarenessSkillID(int action, int category, const AnimR
 bool AwarenessManager::shouldAutoCarry()
 {
     bool bRetVal = false;
-    if (m_pPerson->GetMotive(kMotiveRain) > 0.0f && m_pSAnimator->GetPortalMode() != 1 &&
+    if (m_pPerson->GetMotive(kMotiveRain) > 0.0f && m_pSAnimator->GetPortalMode() != SAnimator2::kPortalWalkCrossing &&
         !(m_pAC->ExecutingFlags() & E_AC_SKILL_TRACK) && m_pSim->IsAdult() == true && !m_pPerson->IsGhost() &&
         !m_pPerson->IsInSocialMode() &&
         (!m_pPerson->GetCurrentInteractionStackObject() || m_pPerson->IsRouting() == true))

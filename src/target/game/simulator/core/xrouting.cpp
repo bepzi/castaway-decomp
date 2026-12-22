@@ -300,7 +300,7 @@ void XRoute::Construct(cXObject* start, cXObject* dest, const RoutingSlot* slot)
     fCurPortal = NULL;
     fValid = true;
     fMoveSuccess = false;
-    fResult = 0;
+    fResult = kRouteResultSuccess;
     fBlockingObjectID = 0;
     fIgnoreAllPeople = false;
     fFootprintMask = 0;
@@ -711,9 +711,9 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     }
     if (size() == 0)
     {
-        if (GetResult() == 1)
+        if (GetResult() == kRouteResultCantRoute)
         {
-            SetResult(7);
+            SetResult(kRouteResultNoValidGoals);
         }
         return false;
     }
@@ -914,7 +914,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     }
     if (unreachable)
     {
-        SetResult(3);
+        SetResult(kRouteResultPathNotFound);
         return false;
     }
     thePath.InitPath(&prs);
@@ -946,7 +946,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     {
         return true;
     }
-    SetResult(3);
+    SetResult(kRouteResultPathNotFound);
     return false;
 }
 
@@ -1077,21 +1077,25 @@ inline int RouteBlockers::ComputeRouteResult()
 {
     if (fChairOccupied)
     {
-        return 9;
+        return kRouteResultDestinationChairOccupied;
     }
     if (fTileOccupiedByPerson)
     {
-        return 13;
+        return kRouteResultDestinationOccupiedByPerson;
     }
     if (fTileOccupied)
     {
-        return 8;
+        return kRouteResultDestinationTileOccupied;
     }
     if (fWallInTheWay)
     {
-        return 11;
+        return kRouteResultWallInWay;
     }
-    return fChairOnly ? 10 : 0;
+    if (fChairOnly)
+    {
+        return kRouteResultNoChairFound;
+    }
+    return kRouteResultSuccess;
 }
 
 inline void RouteBlockers::ProcessTile(int tileResult)

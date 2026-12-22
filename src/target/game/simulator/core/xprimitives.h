@@ -90,6 +90,28 @@ enum AnimSource
     kAnimSourceMisc = 3
 };
 
+// What an animate primitive does with its animation. An animID of 0 stops a background, carry or FX animation.
+enum AnimateBehavior
+{
+    kAnimateBehaviorNormal = 0,
+    kAnimateBehaviorBackground = 1,
+    kAnimateBehaviorCarry = 2,
+    kAnimateBehaviorOverrideCarry = 3, // plays normally, with the carry animation suspended
+    kAnimateBehaviorFX = 4,
+    kAnimateBehaviorBlendedCarry = 5, // a carry animation that blends in and out
+    kAnimateBehaviorAlgorithmicIdle = 6,
+    kAnimateBehaviorPassiveInfluenceSelf = 7,
+    kAnimateBehaviorPassiveInfluenceStackObject = 8
+};
+
+// When an idle animate primitive finishes
+enum IdleAnimateBehavior
+{
+    kIdleAnimateDontWait = 0,
+    kIdleAnimateCountTicks = 1,
+    kIdleAnimateCountLoops = 2
+};
+
 class AnimateNewParam
 {
 public:
@@ -104,14 +126,14 @@ public:
         unsigned char additionalBeh = additionalBehaviors & 0x7f;
         if (additionalBeh != 0)
         {
-            beh = additionalBeh + 3;
+            beh = additionalBeh + kAnimateBehaviorOverrideCarry;
         }
         else
         {
             if (flags & 1)
-                beh |= 1;
+                beh |= kAnimateBehaviorBackground;
             if (flags & 0x10)
-                beh |= 2;
+                beh |= kAnimateBehaviorCarry;
         }
         return beh;
     }

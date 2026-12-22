@@ -229,7 +229,7 @@ TreeReturnCode ChimpAnimator::CarryBehavior(const AnimateNewParam* param,
 {
     bool scale;
     float fBlendTime = 0.0f;
-    if (param->GetBehavior() == 5)
+    if (param->GetBehavior() == kAnimateBehaviorBlendedCarry)
     {
         fBlendTime = 0.6f;
     }
@@ -399,7 +399,7 @@ bool ChimpAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Del
 {
     bool bRetVal = false;
     if (!(m_AnimState == SAnimator2::kAnimStateSMStartShuffle || m_AnimState == SAnimator2::kAnimStateSMEndShuffle) ||
-        m_PortalWalkMode)
+        m_PortalWalkMode != kPortalWalkNone)
     {
         float TurnRate = GetTurnRate();
         float DeltaMovement = DeltaTime * TurnRate;
