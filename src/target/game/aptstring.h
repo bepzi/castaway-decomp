@@ -206,7 +206,8 @@ struct AllocatedString
     AptParagraph* pParagraph;
 };
 
-extern AllocatedString allocStrings[250];
+static const int kMaxAllocStrings = 250;
+extern AllocatedString allocStrings[kMaxAllocStrings];
 extern ERFont* gpFont;
 extern AllocatedString defaultAllocString;
 

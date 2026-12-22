@@ -64,13 +64,14 @@ static float colourTranslate[4];
 static EMat4 vertexMatrix;
 static const size_t kMaxLevels = 60;
 static const int kMaxTextures = 350;
+static const int kMaxUiObjects = 1;
 static AptAuxLayerInfo gLevelInfo[kMaxLevels];
 static LoadParams* aFinishedLoads[256];
 static EVec2 pWXH[kMaxTextures];
 static ERTexture* gpTextures[kMaxTextures];
 static EShader* gpShaders[kMaxTextures];
 static int gTextureSlots[kMaxTextures];
-AllocatedString allocStrings[250];
+AllocatedString allocStrings[kMaxAllocStrings];
 static bool bAptAuxAsyncFlashLoadQueueEmpty = true;
 static _FILE* savedInputsFile;
 static AptSavedInputRecord* gaSavedInputs;
@@ -78,7 +79,7 @@ static int gnSavedInputFileSize;
 static int nFinishedLoads;
 static ERC* gPrc;
 static EClock* aptClock;
-static UIObjectBase* gpUiObjectList[1];
+static UIObjectBase* gpUiObjectList[kMaxUiObjects];
 static bool gbFinishedFlashInit;
 static const char* gszFlashInitFile;
 int iUseStencil;
@@ -196,7 +197,7 @@ static void setExternVariable(const char* szVariable, const char* szValue)
         }
     }
 
-    for (int i = 0; i < 1; i++)
+    for (int i = 0; i < kMaxUiObjects; i++)
     {
         if (gpUiObjectList[i])
         {
@@ -314,7 +315,7 @@ static AptValue* getExternVariable(const char* szVar)
     }
 
     char* szString = NULL;
-    for (int i = 0; i < 1; i++)
+    for (int i = 0; i < kMaxUiObjects; i++)
     {
         if (!gpUiObjectList[i])
         {
@@ -783,7 +784,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
         {
             i++;
         }
-    } while (!found && i < 250);
+    } while (!found && i < kMaxAllocStrings);
 
     AllocatedString* pAllocString = &allocStrings[i];
     if (!found)
@@ -1409,7 +1410,8 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
     EShader::DirtyShader();
 }
 
-static int _aptTriangleUVidx[12] = { 0, 3, 0, 1, 2, 1, 2, 1, 2, 3, 0, 3 };
+static const int kNumTriangleUVIndices = 12;
+static int _aptTriangleUVidx[kNumTriangleUVIndices] = { 0, 3, 0, 1, 2, 1, 2, 1, 2, 3, 0, 3 };
 
 static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
 {
@@ -1466,7 +1468,7 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
             verts[vert].color[3] = vertexColor[3];
         }
 
-        if (vertexUvNumber >= 12)
+        if (vertexUvNumber >= kNumTriangleUVIndices)
         {
             vertexUvNumber = 0;
         }
@@ -1487,7 +1489,7 @@ UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
 
     AptAuxPCEorGL_RemoveUiObject(uiObject);
     int i;
-    for (i = 0; i < 1; i++)
+    for (i = 0; i < kMaxUiObjects; i++)
     {
         if (!gpUiObjectList[i])
         {
@@ -1505,7 +1507,7 @@ bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
 {
     int i;
     bool bFound = false;
-    for (i = 0; i < 1; i++)
+    for (i = 0; i < kMaxUiObjects; i++)
     {
         if (uiObject == gpUiObjectList[i])
         {
@@ -1516,11 +1518,11 @@ bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
 
     if (bFound)
     {
-        for (; i < 0; i++)
+        for (; i < kMaxUiObjects - 1; i++)
         {
             gpUiObjectList[i] = gpUiObjectList[i + 1];
         }
-        gpUiObjectList[0] = NULL;
+        gpUiObjectList[kMaxUiObjects - 1] = NULL;
     }
 
     return bFound;
