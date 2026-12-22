@@ -20,9 +20,9 @@ struct Style
 
 static char* s_pButtonName[WrapperPaneBase::kNumButtons] = { "accept",   "decline",  "alt1", "alt2",
                                                              "flipper1", "flipper2", "walls" };
-static Style s_style[10] = {
-    { _WHITE, 0 }, { _BLUEBLACK, 0 }, { _BLUE, 0 }, { _DK_GREAY, 0 }, { _LT_GREAY, 0 },
-    { _WHITE, 1 }, { _YELLOW, 1 },    { _BLUE, 0 }, { _WHITE, 0 },    { _ORANGE, 0 },
+static Style s_style[kItemStyleMax] = {
+    { _WHITE, false }, { _BLUEBLACK, false }, { _BLUE, false }, { _DK_GREAY, false }, { _LT_GREAY, false },
+    { _WHITE, true },  { _YELLOW, true },     { _BLUE, false }, { _WHITE, false },    { _ORANGE, false },
 };
 static bool s_bStyleInited;
 ERFont* Wrapper::s_pDefaultFont;
@@ -38,6 +38,7 @@ static void DrawIcon(ERC* prc, EVec2& rPos, EVec2& rSize, EVec4& vColor, ERShade
     EVec2 vPos(rPos);
     vPos.x -= 0.5f * rSize.x;
     vPos.y -= 0.5f * rSize.y;
+
     pShader->Select(prc, 0);
     if (vColor[3] != 1.0f)
     {
@@ -50,6 +51,9 @@ static void DrawIcon(ERC* prc, EVec2& rPos, EVec2& rSize, EVec4& vColor, ERShade
     }
 }
 
+static const float kDefaultLineGap = 0.00223f;
+static const float kSelectedFontScale = 1.178f;
+
 void TextBaseItem::Startup()
 {
     PaneItem::Startup();
@@ -58,29 +62,32 @@ void TextBaseItem::Startup()
     m_textBlock.SetYPosCentered(true);
     m_textBlock.SetCenterJustify();
     m_textBlock.SetVerticalCenter(true);
-    m_textBlock.SetLineGap(0.00223f);
+    m_textBlock.SetLineGap(kDefaultLineGap);
 }
 
 void TextBaseItem::Draw(ERC* prc, float fAlpha)
 {
-    if (IsEnabled())
+    if (!IsEnabled())
     {
-        ItemStyle oldStyle = GetStyle();
-        float oldSize = GetFontSize();
-        if (IsSelected())
+        return;
+    }
+
+    ItemStyle oldStyle = GetStyle();
+    float oldSize = GetFontSize();
+    if (IsSelected())
+    {
+        SetFontSize(kSelectedFontScale * oldSize);
+        if (oldStyle != kNotSelectable)
         {
-            SetFontSize(1.178f * oldSize);
-            if (oldStyle != kNotSelectable)
-            {
-                SetStyle(kSelectedMenuText);
-            }
+            SetStyle(kSelectedMenuText);
         }
-        m_textBlock.DrawText(prc, fAlpha);
-        if (IsSelected())
-        {
-            SetFontSize(oldSize);
-            SetStyle(oldStyle);
-        }
+    }
+
+    m_textBlock.DrawText(prc, fAlpha);
+    if (IsSelected())
+    {
+        SetFontSize(oldSize);
+        SetStyle(oldStyle);
     }
 }
 
@@ -110,6 +117,7 @@ void TextBaseItem::SetStyle(ItemStyle itemStyle)
         s_style[kSelectedMenuText].color = _ORANGE;
         s_bStyleInited = true;
     }
+
     m_textBlock.SetColor(s_style[itemStyle].color);
     m_textBlock.SetDropShadow(s_style[itemStyle].dropShadow);
 }
@@ -174,26 +182,30 @@ void WrapperPaneBase::Shutdown()
 {
     SAFE_DEL_REF(m_pBackground);
     DeleteItemList();
-    if (m_flags & kPaneButtonMask)
+
+    if (!(m_flags & kPaneButtonMask))
     {
-        if (m_pContextName != NULL)
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
-        }
-        else
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
-        }
-        for (int i = 0; i < kNumButtons; i++)
-        {
-            m_pButton[i] = NULL;
-            if (m_flags & (kPaneFlagButtonAccept << i))
-            {
-                _globals._pAptViewer->CallFunction("destroyButton", NULL, NULL, 1, s_pButtonName[i]);
-            }
-        }
-        _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
+        return;
     }
+
+    if (m_pContextName != NULL)
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
+    }
+    else
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
+    }
+
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        m_pButton[i] = NULL;
+        if (m_flags & (kPaneFlagButtonAccept << i))
+        {
+            _globals._pAptViewer->CallFunction("destroyButton", NULL, NULL, 1, s_pButtonName[i]);
+        }
+    }
+    _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
 }
 
 void WrapperPaneBase::DrawBackground(ERC* prc)
@@ -212,30 +224,35 @@ void WrapperPaneBase::DrawBackground(ERC* prc)
             {
                 _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
             }
+
             _globals._pAptViewer->CallFunction("resetButton", NULL, NULL, 1, s_pButtonName[i]);
             _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
             pButton->SetWaitingToReset(false);
         }
     }
-    if (m_flags & kPaneFlagDrawEnabled)
+
+    if (!(m_flags & kPaneFlagDrawEnabled))
     {
-        if (m_pBackground != NULL)
+        return;
+    }
+    if (m_pBackground == NULL)
+    {
+        return;
+    }
+
+    m_pBackground->Select(prc, 0);
+    float fAlpha = m_fAlpha * m_fBackgroundAlpha;
+    if (fAlpha > 0.0f)
+    {
+        if (fAlpha != 1.0f)
         {
-            m_pBackground->Select(prc, 0);
-            float fAlpha = m_fAlpha * m_fBackgroundAlpha;
-            if (fAlpha > 0.0f)
-            {
-                if (fAlpha != 1.0f)
-                {
-                    prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
-                }
-                prc->Rect(m_vBackgroundTopLeft, m_vBackgroundBottomRight, EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
-                          EVec4(1.0f, 1.0f, 1.0f, fAlpha), 0.0f);
-                if (fAlpha != 1.0f)
-                {
-                    prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
-                }
-            }
+            prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
+        }
+        prc->Rect(m_vBackgroundTopLeft, m_vBackgroundBottomRight, EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                  EVec4(1.0f, 1.0f, 1.0f, fAlpha), 0.0f);
+        if (fAlpha != 1.0f)
+        {
+            prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
         }
     }
 }
@@ -246,6 +263,7 @@ void WrapperPaneBase::DrawItems(ERC* prc, bool bDrawBeforeApt)
     {
         return;
     }
+
     for (PaneItem** itemIter = m_itemList.begin(); itemIter != m_itemList.end(); ++itemIter)
     {
         PaneItem* pItem = *itemIter;
@@ -263,18 +281,22 @@ void WrapperPaneBase::SetSelected(ItemType type, int enabledItemIndex)
     for (itemIter = m_itemList.begin(); itemIter != m_itemList.end(); ++itemIter)
     {
         PaneItem* pItem = *itemIter;
-        if (pItem->IsType(type))
+        if (!pItem->IsType(type))
         {
-            pItem->Deselect();
-            if (pItem->IsEnabled())
-            {
-                if (iEnabledItemIndex == enabledItemIndex)
-                {
-                    pItem->Select();
-                }
-                iEnabledItemIndex++;
-            }
+            continue;
         }
+
+        pItem->Deselect();
+        if (!pItem->IsEnabled())
+        {
+            continue;
+        }
+
+        if (iEnabledItemIndex == enabledItemIndex)
+        {
+            pItem->Select();
+        }
+        iEnabledItemIndex++;
     }
 }
 
@@ -311,14 +333,15 @@ PaneItem* WrapperPaneBase::GetItem(ItemType type, int index)
     for (itemIter = m_itemList.begin(); itemIter != m_itemList.end(); ++itemIter)
     {
         PaneItem* pItem = *itemIter;
-        if (pItem->IsType(type))
+        if (!pItem->IsType(type))
         {
-            if (iItemIndex == index)
-            {
-                return pItem;
-            }
-            iItemIndex++;
+            continue;
         }
+        if (iItemIndex == index)
+        {
+            return pItem;
+        }
+        iItemIndex++;
     }
     return NULL;
 }
@@ -425,15 +448,18 @@ int WrapperPaneBase::CalculateMenuWidthPixels()
     for (PaneItem** itemIter = GetItemList().begin(); itemIter != GetItemList().end(); ++itemIter)
     {
         PaneItem* pItem = *itemIter;
-        if (pItem->IsType(kMenu))
+        if (!pItem->IsType(kMenu))
         {
-            EVec2 vSize = pItem->GetSize();
-            if (vSize.x > fWidestWidthFound)
-            {
-                fWidestWidthFound = vSize.x;
-            }
+            continue;
+        }
+
+        EVec2 vSize = pItem->GetSize();
+        if (vSize.x > fWidestWidthFound)
+        {
+            fWidestWidthFound = vSize.x;
         }
     }
+
     float fScreenX = _pGfx->GetScreenXSize();
     int iWidestPixels = fWidestWidthFound * fScreenX;
     return iWidestPixels;
@@ -462,6 +488,7 @@ void AddTextItemAt(WrapperPaneBase* pPane, float x, float y)
     TextBaseItem* pItem = new TextBaseItem(kText);
     pItem->Reset();
     delete pItem;
+
     pItem = new ButtonItem();
     pPane->AddItem(pItem);
     pItem->SetPosX(x);
@@ -472,50 +499,56 @@ void AddTextItemAt(WrapperPaneBase* pPane, float x, float y)
 
 void WrapperPaneBase::ShowEnabledButtons()
 {
-    if (m_flags & kPaneButtonMask)
+    if (!(m_flags & kPaneButtonMask))
     {
-        if (m_pContextName != NULL)
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
-        }
-        else
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
-        }
-        for (int i = 0; i < kNumButtons; i++)
-        {
-            ButtonItem* pButton = m_pButton[i];
-            if (pButton != NULL && pButton->IsEnabled() && (m_flags & (kPaneFlagButtonAccept << i)))
-            {
-                _globals._pAptViewer->CallFunction("showButton", NULL, NULL, 1, s_pButtonName[i]);
-            }
-        }
-        _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
+        return;
     }
+
+    if (m_pContextName != NULL)
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
+    }
+    else
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
+    }
+
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        ButtonItem* pButton = m_pButton[i];
+        if (pButton != NULL && pButton->IsEnabled() && (m_flags & (kPaneFlagButtonAccept << i)))
+        {
+            _globals._pAptViewer->CallFunction("showButton", NULL, NULL, 1, s_pButtonName[i]);
+        }
+    }
+    _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
 }
 
 void WrapperPaneBase::HideEnabledButtons()
 {
-    if (m_flags & kPaneButtonMask)
+    if (!(m_flags & kPaneButtonMask))
     {
-        if (m_pContextName != NULL)
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
-        }
-        else
-        {
-            _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
-        }
-        for (int i = 0; i < kNumButtons; i++)
-        {
-            ButtonItem* pButton = m_pButton[i];
-            if (pButton != NULL && pButton->IsEnabled() && (m_flags & (kPaneFlagButtonAccept << i)))
-            {
-                _globals._pAptViewer->CallFunction("hideButton", NULL, NULL, 1, s_pButtonName[i]);
-            }
-        }
-        _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
+        return;
     }
+
+    if (m_pContextName != NULL)
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
+    }
+    else
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
+    }
+
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        ButtonItem* pButton = m_pButton[i];
+        if (pButton != NULL && pButton->IsEnabled() && (m_flags & (kPaneFlagButtonAccept << i)))
+        {
+            _globals._pAptViewer->CallFunction("hideButton", NULL, NULL, 1, s_pButtonName[i]);
+        }
+    }
+    _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
 }
 
 void WrapperPaneBase::EnableButton(int button, bool bEnable)
@@ -560,10 +593,12 @@ void Wrapper::WrapperShutdown()
         pPane->Shutdown();
         delete pPane;
     }
+
     {
         eastl::vector<WrapperPaneBase*, eastl::allocator> temp;
         temp.swap(m_paneList);
     }
+
     if (m_pMsgHandler != NULL)
     {
         _globals._pAptViewer->NewRemoveMessageHandler(m_pMsgHandler);
@@ -583,6 +618,7 @@ void Wrapper::WrapperDraw(ERC* prc)
     WrapperPaneBase** paneIter;
     bool bAnyVisiblePanes = false;
     prc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+
     for (paneIter = m_paneList.begin(); paneIter != m_paneList.end(); ++paneIter)
     {
         WrapperPaneBase* pPane = *paneIter;
@@ -593,15 +629,22 @@ void Wrapper::WrapperDraw(ERC* prc)
             pPane->DrawItems(prc, true);
         }
     }
-    if (bAnyVisiblePanes && IsDrawOverApt())
+
+    if (!bAnyVisiblePanes)
     {
-        for (paneIter = m_paneList.begin(); paneIter != m_paneList.end(); ++paneIter)
+        return;
+    }
+    if (!IsDrawOverApt())
+    {
+        return;
+    }
+
+    for (paneIter = m_paneList.begin(); paneIter != m_paneList.end(); ++paneIter)
+    {
+        WrapperPaneBase* pPane = *paneIter;
+        if (pPane->GetAlpha() > 0.0f)
         {
-            WrapperPaneBase* pPane = *paneIter;
-            if (pPane->GetAlpha() > 0.0f)
-            {
-                pPane->DrawItems(prc, false);
-            }
+            pPane->DrawItems(prc, false);
         }
     }
 }

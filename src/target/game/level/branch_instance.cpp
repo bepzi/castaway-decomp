@@ -37,7 +37,7 @@ void BranchInstance::Init()
             m_eBranchStyle = WindTree::kBananaBranch;
             break;
         case EMidLotInstance::kPapayaBranch:
-            m_eBranchStyle = WindTree::kPapayaBranch;
+            m_eBranchStyle = WindTree::kPapayaBranch; // POTENTIAL RETAIL BUG: missing break
         default:
             m_eBranchStyle = WindTree::kPalmBranch;
             break;
@@ -90,25 +90,29 @@ void BranchInstance::Draw(ERC* prc, TreeInstance* pTree, InstanceData* pInstance
     {
         pInstanceData = &m_instanceData;
     }
-    if (pInstanceData->m_pModel != NULL)
+
+    if (pInstanceData->m_pModel == NULL)
     {
-        bool bHasAlpha = m_instanceAlpha < 1.0f;
-        EOrderTableData otd;
-        otd.pvPos = &pInstanceData->m_boundSphere.vCenter;
-        otd.pInstance = (EInstance*)this;
-        otd.callbackParam3 = (unsigned int)pInstanceData;
-        otd.m_flags = E_OTD_DIRECT_CALLBACK;
-        otd.pfnCallback = BranchInstance::BranchMidOrderTableCallback;
-        otd.callbackParam1 = (unsigned int)pTree;
-        if (!bHasAlpha)
-        {
-            DrawSetup(prc, pInstanceData);
-        }
-        DrawDigests(prc, otd, bHasAlpha, pInstanceData);
-        if (!bHasAlpha)
-        {
-            DrawFinish(prc);
-        }
+        return;
+    }
+
+    bool bHasAlpha = m_instanceAlpha < 1.0f;
+    EOrderTableData otd;
+    otd.pvPos = &pInstanceData->m_boundSphere.vCenter;
+    otd.pInstance = (EInstance*)this;
+    otd.callbackParam3 = (unsigned int)pInstanceData;
+    otd.m_flags = E_OTD_DIRECT_CALLBACK;
+    otd.pfnCallback = BranchInstance::BranchMidOrderTableCallback;
+    otd.callbackParam1 = (unsigned int)pTree;
+
+    if (!bHasAlpha)
+    {
+        DrawSetup(prc, pInstanceData);
+    }
+    DrawDigests(prc, otd, bHasAlpha, pInstanceData);
+    if (!bHasAlpha)
+    {
+        DrawFinish(prc);
     }
 }
 
@@ -121,25 +125,29 @@ void BranchInstance::Draw(ERC* prc, ISimInstance* pTree, InstanceData* pInstance
     {
         pInstanceData = &m_instanceData;
     }
-    if (pInstanceData->m_pModel != NULL)
+
+    if (pInstanceData->m_pModel == NULL)
     {
-        bool bHasAlpha = m_instanceAlpha < 1.0f;
-        EOrderTableData otd;
-        otd.pvPos = &pInstanceData->m_boundSphere.vCenter;
-        otd.pInstance = (EInstance*)this;
-        otd.callbackParam3 = (unsigned int)pInstanceData;
-        otd.m_flags = E_OTD_DIRECT_CALLBACK;
-        otd.pfnCallback = BranchInstance::BranchSimOrderTableCallback;
-        otd.callbackParam1 = (unsigned int)pTree;
-        if (!bHasAlpha)
-        {
-            DrawSetup(prc, pInstanceData);
-        }
-        DrawDigests(prc, otd, bHasAlpha, pInstanceData);
-        if (!bHasAlpha)
-        {
-            DrawFinish(prc);
-        }
+        return;
+    }
+
+    bool bHasAlpha = m_instanceAlpha < 1.0f;
+    EOrderTableData otd;
+    otd.pvPos = &pInstanceData->m_boundSphere.vCenter;
+    otd.pInstance = (EInstance*)this;
+    otd.callbackParam3 = (unsigned int)pInstanceData;
+    otd.m_flags = E_OTD_DIRECT_CALLBACK;
+    otd.pfnCallback = BranchInstance::BranchSimOrderTableCallback;
+    otd.callbackParam1 = (unsigned int)pTree;
+
+    if (!bHasAlpha)
+    {
+        DrawSetup(prc, pInstanceData);
+    }
+    DrawDigests(prc, otd, bHasAlpha, pInstanceData);
+    if (!bHasAlpha)
+    {
+        DrawFinish(prc);
     }
 }
 
@@ -149,14 +157,17 @@ void BranchInstance::BranchMidOrderTableCallback(ELevelDrawData& renderParam, EO
     InstanceData* pInstanceData = (InstanceData*)otd->callbackParam3;
     TreeInstance* pTree = (TreeInstance*)otd->callbackParam1;
     unsigned int iDigest = otd->callbackParam2;
+
     float instAlpha = pTree->GetInstAlpha();
     pInstance->SetInstAlpha(instAlpha);
+
     EVec3 tipPos = pTree->GetTreeTipPos();
     unsigned int orientId = pInstance->GetBranchOrient();
     unsigned int branchStyleId = pTree->GetTreeType();
     EVec3 delta = tipPos - TreeBranchManager::GetManager()->GetLastPosition(branchStyleId, orientId);
     pInstance->UpdateDrawPosition(delta);
     TreeBranchManager::GetManager()->SetLastPosition(tipPos, branchStyleId, orientId);
+
     const DigestGeomShaderPtr* pDigest = &pInstanceData->m_pDigest[iDigest];
     pInstance->DrawSetup(renderParam.prc, pInstanceData);
     pInstance->DrawDigest(renderParam.prc, pDigest);
@@ -169,14 +180,17 @@ void BranchInstance::BranchSimOrderTableCallback(ELevelDrawData& renderParam, EO
     InstanceData* pInstanceData = (InstanceData*)otd->callbackParam3;
     ISimInstance* pTree = (ISimInstance*)otd->callbackParam1;
     unsigned int iDigest = otd->callbackParam2;
+
     float instAlpha = pTree->GetInstAlpha();
     pInstance->SetInstAlpha(instAlpha);
+
     EVec3 tipPos = pTree->GetLastNodePos();
     unsigned int orientId = pInstance->GetBranchOrient();
     unsigned int branchStyleId = pTree->GetTreeType();
     EVec3 delta = tipPos - TreeBranchManager::GetManager()->GetLastPosition(branchStyleId, orientId);
     pInstance->UpdateDrawPosition(delta);
     TreeBranchManager::GetManager()->SetLastPosition(tipPos, branchStyleId, orientId);
+
     const DigestGeomShaderPtr* pDigest = &pInstanceData->m_pDigest[iDigest];
     pInstance->DrawSetup(renderParam.prc, pInstanceData);
     pInstance->DrawDigest(renderParam.prc, pDigest);
@@ -190,9 +204,11 @@ unsigned int BranchInstance::VisibilityTest(E3DWindow& win)
     EMat4& mat = m_AC.GetNodeMatrix(0);
     EVec3 center = (EVec3&)mat[3];
     EBoundSphere sphere(center, radiusBSphere);
+
     if (m_visFlags == E_VIS_CULLED)
     {
         return E_VIS_CULLED;
     }
+
     return win.Test(sphere);
 }

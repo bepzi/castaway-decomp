@@ -20,7 +20,7 @@ namespace Effects
             unsigned int i;
             float f;
         } r;
-        r.i = (Rand2() & 0x7FFFFF) | 0x3F800000;
+        r.i = (Rand2() & kFloatMantissaMask) | kFloatOneBits;
         return r.f - 1.0f;
     }
 } // namespace Effects

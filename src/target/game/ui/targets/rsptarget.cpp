@@ -51,7 +51,13 @@ static const char* const RSP_shdr4 = "RSP_shdr4";
 static const char* const RSP_shdr5 = "RSP_shdr5";
 static const char* const RSP_shdr6 = "RSP_shdr6";
 static const char* const RSP_shdr7 = "RSP_shdr7";
+
 static const int kNumHeadShaders = 8;
+static const int kNoSocialHighlight = kNumHeadShaders;
+static const float kRSPInitialUpdateDelay = 20.0f;
+static const float kRSPUpdateInterval = 10.0f;
+static const float kRSPMaxDtAccumulation = 12.0f / 30.0f;
+
 static char* const RSP_headShaderNames[kNumHeadShaders] = {
     (char*)RSP_shdr0, (char*)RSP_shdr1, (char*)RSP_shdr2, (char*)RSP_shdr3,
     (char*)RSP_shdr4, (char*)RSP_shdr5, (char*)RSP_shdr6, (char*)RSP_shdr7,
@@ -68,19 +74,23 @@ RSPTarget::RSPTarget()
     m_recordCount = 0;
     m_displayCount = 0;
     m_updateImmediately = false;
-    m_updateCountDownTimer = 20.0f;
+    m_updateCountDownTimer = kRSPInitialUpdateDelay;
     m_dtAccumulation = 0.0f;
-    m_socialHighlight = 8;
+    m_socialHighlight = kNoSocialHighlight;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &RSPTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &RSPTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &RSPTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "RSPTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(RSP_exists);
     InstallGetVariableCommand(RSP_hilite);
+
     InstallGetLocalizableCommand(RSP_rel0);
     InstallGetLocalizableCommand(RSP_rel1);
     InstallGetLocalizableCommand(RSP_rel2);
@@ -97,10 +107,12 @@ RSPTarget::RSPTarget()
     InstallGetLocalizableCommand(RSP_pu5);
     InstallGetLocalizableCommand(RSP_pu6);
     InstallGetLocalizableCommand(RSP_pu7);
+
     for (int i = 0; i < kNumHeadShaders; i++)
     {
         Install2DObject(RSP_headShaderNames[i], kShader_empty, 0);
     }
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_RelationshipSidePanel);
 }
 
@@ -116,8 +128,9 @@ RSPTarget::~RSPTarget()
 
 char* RSPTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (strcmp(RSP_hilite, szVar) == 0)
     {
         Sprintf(retStr, "%d", m_socialHighlight);
@@ -127,6 +140,7 @@ char* RSPTarget::GetVariable(const char* szVar)
         m_RSPLoaded = true;
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -135,6 +149,7 @@ unsigned short* RSPTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (strncmp("RSP_rel", szVar, 7) == 0)
     {
         int num = 0;
@@ -166,9 +181,11 @@ unsigned short* RSPTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, (const unsigned short*)L" ");
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -178,41 +195,45 @@ unsigned short* RSPTarget::GetLocalizable(const char* szVar)
 void RSPTarget::Update()
 {
     char pStr[8];
-    if (m_RSPLoaded)
+    if (!m_RSPLoaded)
     {
-        if (m_displayState && !m_RSPActive)
+        return;
+    }
+
+    if (m_displayState && !m_RSPActive)
+    {
+        if (m_displayCount == 0)
         {
-            if (m_displayCount == 0)
-            {
-                RefreshRelationships();
-            }
-            Sprintf(pStr, "%d", m_displayCount);
-            _gpAptViewer->NewCallFunction("rspShow", NULL, NULL, 3, pStr, "0", "0");
-            m_RSPActive = true;
+            RefreshRelationships();
         }
-        else if (!m_displayState && m_RSPActive)
+        Sprintf(pStr, "%d", m_displayCount);
+        _gpAptViewer->NewCallFunction("rspShow", NULL, NULL, 3, pStr, "0", "0");
+        m_RSPActive = true;
+    }
+    else if (!m_displayState && m_RSPActive)
+    {
+        _gpAptViewer->NewCallFunction("rspHide", NULL, NULL, 0);
+        m_RSPActive = false;
+    }
+
+    if (m_textButtonPressed != m_textPanelVisible)
+    {
+        if (m_textButtonPressed)
         {
-            _gpAptViewer->NewCallFunction("rspHide", NULL, NULL, 0);
-            m_RSPActive = false;
+            _gpAptViewer->NewCallFunction("rspShowText", NULL, NULL, 0);
+            m_textPanelVisible = true;
         }
-        if (m_textButtonPressed != m_textPanelVisible)
+        else
         {
-            if (m_textButtonPressed)
-            {
-                _gpAptViewer->NewCallFunction("rspShowText", NULL, NULL, 0);
-                m_textPanelVisible = true;
-            }
-            else
-            {
-                _gpAptViewer->NewCallFunction("rspHideText", NULL, NULL, 0);
-                m_textPanelVisible = false;
-            }
+            _gpAptViewer->NewCallFunction("rspHideText", NULL, NULL, 0);
+            m_textPanelVisible = false;
         }
-        m_dtAccumulation += _dt;
-        if (m_dtAccumulation > 12.0f / 30.0f)
-        {
-            m_dtAccumulation = 12.0f / 30.0f;
-        }
+    }
+
+    m_dtAccumulation += _dt;
+    if (m_dtAccumulation > kRSPMaxDtAccumulation)
+    {
+        m_dtAccumulation = kRSPMaxDtAccumulation;
     }
 }
 
@@ -227,13 +248,14 @@ void RSPTarget::UpdateRelationshipSidePanel()
             m_updateImmediately = true;
             m_lastSelectedSim = _globals._pSelectedSim;
         }
+
         if (m_updateCountDownTimer > 0.0f || m_updateImmediately)
         {
             m_updateCountDownTimer -= m_dtAccumulation;
             if (m_updateCountDownTimer <= 0.0f || m_updateImmediately)
             {
                 m_updateImmediately = false;
-                m_updateCountDownTimer = 10.0f;
+                m_updateCountDownTimer = kRSPUpdateInterval;
                 RefreshRelationships();
                 Sprintf(pStr, "%d", m_displayCount);
                 _gpAptViewer->NewCallFunction("rspRefresh", NULL, NULL, 1, pStr);
@@ -270,10 +292,12 @@ int sort_records_by_distance(const void* recordAsVoid1, const void* recordAsVoid
     {
         return 0;
     }
+
     bool r1InFamily = _globals._pSelectedSim->GetNeighbor()->GetFamily()->TestMember(record1->pNeighbor->GetGUID());
     bool r2InFamily = _globals._pSelectedSim->GetNeighbor()->GetFamily()->TestMember(record2->pNeighbor->GetGUID());
     unsigned char r1OnLot = record1->pNeighbor->GetPerson() != NULL;
     unsigned char r2OnLot = record2->pNeighbor->GetPerson() != NULL;
+
     if (r1OnLot && r2OnLot)
     {
         result = record1->distance - record2->distance;
@@ -306,6 +330,7 @@ int sort_records_by_distance(const void* recordAsVoid1, const void* recordAsVoid
             result = ewcscmp(record1->lastName.c_str(), record2->lastName.c_str());
         }
     }
+
     return result;
 }
 
@@ -324,81 +349,101 @@ void RSPTarget::RefreshRelationships()
     {
         Install2DObject(RSP_headShaderNames[i], kShader_empty, 0);
     }
+
     m_recordCount = 0;
     cXPerson* pPerson = _globals._pSelectedSim;
-    if (pPerson)
+    if (!pPerson)
     {
-        cXPerson* interactionPerson = pPerson->GetInteractionPerson();
-        eastl::vector<Neighbor*, eastl::allocator> relList;
-        HoodManager::GetRelatedPeople(0, pPerson, &relList);
-        Neighborhood& hood = *GetNeighborhood();
-        Neighbor* pSelf = hood.FindNeighborByGUID(pPerson->GetDef()->guid);
-        int i;
+        return;
+    }
+
+    cXPerson* interactionPerson = pPerson->GetInteractionPerson();
+    eastl::vector<Neighbor*, eastl::allocator> relList;
+    HoodManager::GetRelatedPeople(0, pPerson, &relList);
+
+    Neighborhood& hood = *GetNeighborhood();
+    Neighbor* pSelf = hood.FindNeighborByGUID(pPerson->GetDef()->guid);
+
+    int i;
+    for (i = 0; i < (int)relList.size(); i++)
+    {
+        Neighbor* pNeighbor = relList[i];
+        if (pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum))
+        {
+            m_recordCount++;
+        }
+    }
+
+    m_displayCount = 0;
+    SAFE_DELETE_ARR(m_records);
+
+    if (m_recordCount)
+    {
+        m_records = new RSPRecord[m_recordCount];
+
+        int n = 0;
         for (i = 0; i < (int)relList.size(); i++)
         {
             Neighbor* pNeighbor = relList[i];
-            if (pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum))
+            if (!pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum))
             {
-                m_recordCount++;
+                continue;
             }
+
+            if (!pSelf->GetRelationship(pNeighbor, m_records[n].relValue))
+            {
+                m_records[n].relValue = 0;
+            }
+
+            m_records[n].guid = pNeighbor->GetGUID();
+            m_records[n].firstName = pNeighbor->GetSelector()->GetUserName();
+            m_records[n].lastName = pNeighbor->GetSelector()->GetUserLastName();
+            m_records[n].pNeighbor = pNeighbor;
+            m_records[n].bIsMarried = pSelf->IsMarriedTo(pNeighbor);
+            m_records[n].shader = NULL;
+
+            cXPerson* pPerson2 = pNeighbor->GetPerson();
+            if (pPerson2)
+            {
+                m_records[n].distance = pPerson2->GetLocation().SquareDist(pPerson->GetLocation());
+            }
+
+            n++;
         }
-        m_displayCount = 0;
-        SAFE_DELETE_ARR(m_records);
-        if (m_recordCount)
+
+        qsort(m_records, m_recordCount, sizeof(*m_records), sort_records_by_distance);
+
+        // POTENTIAL RETAIL BUG: can overflow m_records
+        m_displayCount = relList.size() <= kNumHeadShaders ? relList.size() : kNumHeadShaders;
+
+        i = 0;
+        do
         {
-            m_records = new RSPRecord[m_recordCount];
-            int n = 0;
-            for (i = 0; i < (int)relList.size(); i++)
+            if (!m_records[i].pNeighbor->GetPerson())
             {
-                Neighbor* pNeighbor = relList[i];
-                if (pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum))
-                {
-                    if (!pSelf->GetRelationship(pNeighbor, m_records[n].relValue))
-                    {
-                        m_records[n].relValue = 0;
-                    }
-                    m_records[n].guid = pNeighbor->GetGUID();
-                    m_records[n].firstName = pNeighbor->GetSelector()->GetUserName();
-                    m_records[n].lastName = pNeighbor->GetSelector()->GetUserLastName();
-                    m_records[n].pNeighbor = pNeighbor;
-                    m_records[n].bIsMarried = pSelf->IsMarriedTo(pNeighbor);
-                    m_records[n].shader = NULL;
-                    cXPerson* pPerson2 = pNeighbor->GetPerson();
-                    if (pPerson2)
-                    {
-                        m_records[n].distance = pPerson2->GetLocation().SquareDist(pPerson->GetLocation());
-                    }
-                    n++;
-                }
+                m_displayCount = i;
             }
-            qsort(m_records, m_recordCount, sizeof(*m_records), sort_records_by_distance);
-            m_displayCount = relList.size() <= kNumHeadShaders ? relList.size() : kNumHeadShaders;
-            i = 0;
-            do
+        } while (++i < m_displayCount);
+
+        if (m_displayCount)
+        {
+            qsort(m_records, m_displayCount, sizeof(*m_records), sort_records_by_relationship);
+            m_socialHighlight = kNoSocialHighlight;
+
+            for (i = 0; i < m_displayCount; i++)
             {
-                if (!m_records[i].pNeighbor->GetPerson())
+                RSPRecord* rec = &m_records[i];
+                ERShader* pShader = NULL;
+                rec->pNeighbor->GetSelector()->GetThumbnail(&pShader);
+                if (pShader)
                 {
-                    m_displayCount = i;
+                    Install2DObject(RSP_headShaderNames[i], pShader, 0);
+                    pShader->DelRef();
                 }
-            } while (++i < m_displayCount);
-            if (m_displayCount)
-            {
-                qsort(m_records, m_displayCount, sizeof(*m_records), sort_records_by_relationship);
-                m_socialHighlight = 8;
-                for (i = 0; i < m_displayCount; i++)
+
+                if (interactionPerson && interactionPerson->GetNeighbor() == rec->pNeighbor)
                 {
-                    RSPRecord* rec = &m_records[i];
-                    ERShader* pShader = NULL;
-                    rec->pNeighbor->GetSelector()->GetThumbnail(&pShader);
-                    if (pShader)
-                    {
-                        Install2DObject(RSP_headShaderNames[i], pShader, 0);
-                        pShader->DelRef();
-                    }
-                    if (interactionPerson && interactionPerson->GetNeighbor() == rec->pNeighbor)
-                    {
-                        m_socialHighlight = i;
-                    }
+                    m_socialHighlight = i;
                 }
             }
         }

@@ -16,12 +16,14 @@ bool QuickDataSoundInfo::LoadFromDataID(const ObjectDataID& id)
     {
         return false;
     }
+
     const SndInfo* sndInfo = FindRes<const SndInfo>(pData->FWAV.begin(), pData->FWAV.end(), id.GetResourceID());
     if (sndInfo)
     {
         soundEventID = sndInfo->sndEventID;
         return true;
     }
+
     soundEventID = 0;
     return false;
 }

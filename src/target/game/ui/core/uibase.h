@@ -151,35 +151,38 @@ inline void UIObjectBase::UIObjectBaseInit()
 
 inline void UIObjectBase::UIObjectBaseClean()
 {
-    if (m_initialized)
+    if (!m_initialized)
     {
-        m_pGVCTable->UnInstallAllCommands(m_getFtor);
-        m_pSVCTable->UnInstallAllCommands(m_setFtor);
-        m_pGLCTable->UnInstallAllCommands(m_getlocFtor);
-        if (m_updateFtor)
-        {
-            m_pUpdateTable->UnInstallEntry(m_updateFtor);
-        }
-        if (m_drawFtor)
-        {
-            m_pDrawTable->UnInstallEntry(m_drawFtor);
-        }
-        if (m_pUserDrawCBTable)
-        {
-            m_pUserDrawCBTable->UnInstallAllName(m_className);
-        }
-        if (m_pUi2d)
-        {
-            m_pUi2d->UnInstallAllEntries(m_className);
-        }
-        if (m_pUi3d)
-        {
-            m_pUi3d->UnInstallAllEntries(m_className);
-        }
-        if (m_pAudio)
-        {
-            m_pAudio->UnInstallAllEntries(m_className);
-        }
+        return;
+    }
+
+    m_pGVCTable->UnInstallAllCommands(m_getFtor);
+    m_pSVCTable->UnInstallAllCommands(m_setFtor);
+    m_pGLCTable->UnInstallAllCommands(m_getlocFtor);
+
+    if (m_updateFtor)
+    {
+        m_pUpdateTable->UnInstallEntry(m_updateFtor);
+    }
+    if (m_drawFtor)
+    {
+        m_pDrawTable->UnInstallEntry(m_drawFtor);
+    }
+    if (m_pUserDrawCBTable)
+    {
+        m_pUserDrawCBTable->UnInstallAllName(m_className);
+    }
+    if (m_pUi2d)
+    {
+        m_pUi2d->UnInstallAllEntries(m_className);
+    }
+    if (m_pUi3d)
+    {
+        m_pUi3d->UnInstallAllEntries(m_className);
+    }
+    if (m_pAudio)
+    {
+        m_pAudio->UnInstallAllEntries(m_className);
     }
 }
 

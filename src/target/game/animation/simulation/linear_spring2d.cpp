@@ -33,21 +33,27 @@ void LinearSpring2D::CalculateConstants(float fElasticMod, float fStiffMulFactor
     m_viscousDrag = 1.0f / TWO_PI * (2.0f * fDragMulFactor) * sqrtf(m_stiffness / m_mass);
 }
 
+static const unsigned int kMinLinearIterLimit = 20;
+
 void LinearSpring2D::Update(float dt)
 {
     m_curForce = (TreeManager::GetManager()->GetWindForceMultiplier() * GetWeatherManager()->GetWindSpeed()) *
                  GetWeatherManager()->GetWindDirection();
+
     if (dt > MAX_TIME_STEP)
     {
         unsigned int kMaxIter =
-            (GetWeatherManager()->GetWindLevel() > Weather::WIND_LEVEL_LIGHT ? GetWeatherManager()->GetWindLevel() : 1);
+            (GetWeatherManager()->GetWindLevel() > Weather::WIND_LEVEL_LIGHT ? GetWeatherManager()->GetWindLevel() :
+                                                                               Weather::WIND_LEVEL_LIGHT);
         kMaxIter *= kMaxIter;
-        kMaxIter = kMaxIter > 20 ? kMaxIter : 20;
+        kMaxIter = kMaxIter > kMinLinearIterLimit ? kMaxIter : kMinLinearIterLimit;
+
         unsigned int updateIter = MAX_TIME_STEP_INV * dt;
         if (updateIter > kMaxIter)
         {
             updateIter = kMaxIter;
         }
+
         for (unsigned int i = 0; i < updateIter; i++)
         {
             EVec3 oldAcc(m_acc);
@@ -81,17 +87,21 @@ void LinearSpring2D::ComputeTipRotationTranslation(float lengthRatio,
     float invAreaRatioSq = 1.0f / (areaRatio * areaRatio);
     float ratio = invAreaRatioSq * invAreaRatioSq * (lengthRatio * (lengthRatio * lengthRatio));
     ratio = ratio < 0.0f ? 0.0f : (ratio > 4.0f ? 4.0f : ratio);
+
     trans = ratio * m_pos;
     trans *= -1.0f;
+
     float totDeflection = trans.Mag();
     float slope = 3.0f * totDeflection / (m_length * lengthRatio);
     float angle = mulfac * atanf(slope);
+
     EVec3 rotAxis = ComputeRotationAxis();
     // RETAIL BUG: a spring at rest (no axis) leaves rot unset, and the callers pass an uninitialised quaternion
     if (fabsf(rotAxis.Mag() - 1.0f) < 0.001f)
     {
         rot = EQuat(rotAxis, angle);
     }
+
     trans = EVec3(0.0f);
 }
 
@@ -104,10 +114,12 @@ EVec3 LinearSpring2D::ComputeRotationAxis()
     {
         rotAxis *= -1.0f;
     }
+
     if (rotAxis.MagSq() < 1.00000005e-20f)
     {
         rotAxis *= 1e20f;
     }
+
     rotAxis.Normalize();
     return rotAxis;
 }

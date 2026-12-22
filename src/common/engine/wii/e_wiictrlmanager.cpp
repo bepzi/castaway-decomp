@@ -49,13 +49,13 @@ public:
 
 EWiiControllerManager _wiiCtrlman;
 
-static WPADInfo _wpadInfo[4];
-static int _wpadInfoUpdate[4];
+static WPADInfo _wpadInfo[EControllerManager::kMaxControllers];
+static int _wpadInfoUpdate[EControllerManager::kMaxControllers];
 static int _wpadInfoPollTime = 400;
 EWiiController** _wiiCtrlPads;
 EControllerManager* _pCtrlMan;
 static bool _wpadInfoCallbackPending;
-static bool _wpadInfoFlag[4];
+static bool _wpadInfoFlag[EControllerManager::kMaxControllers];
 
 static void* WPADalloc32(unsigned long size) { return ResourceHeap()->MallocAlignedWrapper(size, 32, 0, 0); }
 
@@ -67,7 +67,7 @@ static u8 WPADfree32(void* addr)
 
 static void WPADGetInfoCallback(long chan, long result)
 {
-    if (result == 0)
+    if (result == WPAD_ERR_NONE)
     {
         _wpadInfoFlag[chan] = true;
     }
@@ -87,6 +87,7 @@ bool EWiiControllerManager::Init()
     WPADRegisterAllocator(WPADalloc32, WPADfree32);
     KPADInit();
     _wiiCtrlPads = (EWiiController**)_ctrlPads;
+
     for (int i = 0; i < m_numControllers; i++)
     {
         _wiiCtrlPads[i] = new EWiiController;
@@ -95,6 +96,7 @@ bool EWiiControllerManager::Init()
         KPADSetPosParam(i, 0.2f, 0.1f);
         KPADSetAccParam(i, 0.1f, 1.0f);
     }
+
     ENgcControllerManager::Init();
     return true;
 }
@@ -107,26 +109,28 @@ inline void EWiiControllerManager::UpdatePad(int i)
     EWiiController* pPad = _wiiCtrlPads[i];
     pPad->UpdateWPADInfo();
     pPad->UpdateVibration();
-    if (status.wpad_err == 0)
+
+    if (status.wpad_err == WPAD_ERR_NONE)
     {
         pPad->m_status |= EController::kStatusAllMask;
         pPad->ResetControllerData(true);
         pPad->UpdateButtonData(pPad->m_bIsControlFaked ? pPad->m_fakeButtons : pPad->GetButtons(status));
-        pPad->UpdateStickData(0, 0, pPad->GetStick(status, 0, 0));
-        pPad->UpdateStickData(0, 1, pPad->GetStick(status, 0, 1));
-        pPad->UpdateStickData(1, 0, 0.0f);
-        pPad->UpdateStickData(1, 1, 0.0f);
+        pPad->UpdateStickData(E_STICK_LEFT, E_STICK_AXIS_X, pPad->GetStick(status, E_STICK_LEFT, E_STICK_AXIS_X));
+        pPad->UpdateStickData(E_STICK_LEFT, E_STICK_AXIS_Y, pPad->GetStick(status, E_STICK_LEFT, E_STICK_AXIS_Y));
+        pPad->UpdateStickData(E_STICK_RIGHT, E_STICK_AXIS_X, 0.0f);
+        pPad->UpdateStickData(E_STICK_RIGHT, E_STICK_AXIS_Y, 0.0f);
+
         float x;
         float y;
         pPad->GetControllerCursorPosition(status, &x, &y);
         pPad->UpdateCursorData(x, y);
         pPad->UpdateNunchukTiltData(pPad->GetNunchukTiltPosition(status));
     }
-    else if (status.wpad_err == -3 || status.wpad_err == -2)
+    else if (status.wpad_err == WPAD_ERR_TRANSFER || status.wpad_err == WPAD_ERR_BUSY)
     {
         pPad->m_status &= ~EController::kStatusFlagStable;
     }
-    else if (status.wpad_err == -1)
+    else if (status.wpad_err == WPAD_ERR_NO_CONTROLLER)
     {
         pPad->m_status &= ~EController::kStatusAllMask;
         pPad->ClearAllData();
@@ -144,7 +148,7 @@ void EWiiControllerManager::Update()
     for (int i = 0; i < m_numControllers; i++)
     {
         m_kpads[i][0].trig &= ~KPAD_BUTTON_HOME;
-        m_numReads = KPADRead(i, m_kpads[i], 16);
+        m_numReads = KPADRead(i, m_kpads[i], KPAD_MAX_READ_BUFS);
         if (m_numReads > 0)
         {
             UpdatePad(i);
@@ -159,12 +163,14 @@ void EWiiControllerManager::Update()
 
 float EWiiController::GetNunchukTiltPosition(const KPADStatus& status)
 {
-    if (status.dev_type == 1)
+    if (status.dev_type == WPAD_DEV_FREESTYLE)
     {
         return status.ex_status.fs.acc.z;
     }
     return 0.0f;
 }
+
+static const float kInvalidCursorPosition = -1000.0f;
 
 void EWiiController::GetControllerCursorPosition(const KPADStatus& status, float* x, float* y)
 {
@@ -175,21 +181,21 @@ void EWiiController::GetControllerCursorPosition(const KPADStatus& status, float
     }
     else
     {
-        *x = -1000.0f;
-        *y = -1000.0f;
+        *x = kInvalidCursorPosition;
+        *y = kInvalidCursorPosition;
     }
 }
 
 float EWiiController::GetStick(const KPADStatus& status, int stick, int axis)
 {
     float value = 0.0f;
-    if (status.dev_type == 1 && (unsigned)stick <= 1)
+    if (status.dev_type == WPAD_DEV_FREESTYLE && (unsigned)stick <= E_STICK_RIGHT)
     {
-        if (axis == 0)
+        if (axis == E_STICK_AXIS_X)
         {
             value = status.ex_status.fs.stick.x;
         }
-        else if (axis == 1)
+        else if (axis == E_STICK_AXIS_Y)
         {
             value = status.ex_status.fs.stick.y;
         }
@@ -197,12 +203,15 @@ float EWiiController::GetStick(const KPADStatus& status, int stick, int axis)
     return value;
 }
 
+static const float kStickButtonThreshold = 0.25f;
+
 unsigned int EWiiController::GetButtons(const KPADStatus& status)
 {
     unsigned int buttons = 0;
     m_bIsButtonCHold = (status.hold & KPAD_BUTTON_C) != 0;
     m_bIsButtonZHold = (status.hold & KPAD_BUTTON_Z) != 0;
     m_bIsButtonBHold = (status.hold & KPAD_BUTTON_B) != 0;
+
     if (m_bIsButtonCHold)
     {
         buttons |= E_BTN_NUNCHUK_C;
@@ -251,20 +260,22 @@ unsigned int EWiiController::GetButtons(const KPADStatus& status)
     {
         buttons |= E_BTN_DPAD_UP;
     }
+
     float left_stick_x = 0.0f;
-    if (status.dev_type == 1)
+    if (status.dev_type == WPAD_DEV_FREESTYLE)
     {
         left_stick_x = status.ex_status.fs.stick.x;
     }
     float left_stick_y = 0.0f;
-    if (status.dev_type == 1)
+    if (status.dev_type == WPAD_DEV_FREESTYLE)
     {
         left_stick_y = status.ex_status.fs.stick.y;
     }
-    float fr = left_stick_x > 0.25f ? left_stick_x : 0.0f;
-    float fl = left_stick_x < -0.25f ? -left_stick_x : 0.0f;
-    float fu = left_stick_y > 0.25f ? left_stick_y : 0.0f;
-    float fd = left_stick_y < -0.25f ? -left_stick_y : 0.0f;
+    float fr = left_stick_x > kStickButtonThreshold ? left_stick_x : 0.0f;
+    float fl = left_stick_x < -kStickButtonThreshold ? -left_stick_x : 0.0f;
+    float fu = left_stick_y > kStickButtonThreshold ? left_stick_y : 0.0f;
+    float fd = left_stick_y < -kStickButtonThreshold ? -left_stick_y : 0.0f;
+
     if (fu > 2.0f * fr)
     {
         fr = 0.0f;
@@ -297,6 +308,7 @@ unsigned int EWiiController::GetButtons(const KPADStatus& status)
     {
         fd = 0.0f;
     }
+
     if (fu)
     {
         buttons |= E_BTN_LSTICK_UP;
@@ -313,67 +325,72 @@ unsigned int EWiiController::GetButtons(const KPADStatus& status)
     {
         buttons |= E_BTN_LSTICK_LEFT;
     }
+
     return buttons;
 }
 
 void EWiiController::UpdateWPADInfo()
 {
-    if ((GetStatus() & kStatusConnectedMask) == kStatusConnectedMask)
+    if ((GetStatus() & kStatusConnectedMask) != kStatusConnectedMask)
     {
-        int chan = m_channel;
-        if (_wpadInfoUpdate[chan] > _wpadInfoPollTime)
+        return;
+    }
+
+    int chan = m_channel;
+    if (_wpadInfoUpdate[chan] > _wpadInfoPollTime)
+    {
+        long result = WPAD_ERR_BUSY;
+        if (!_wpadInfoCallbackPending)
         {
-            long result = -2;
-            if (!_wpadInfoCallbackPending)
+            if (_wpadInfoFlag[chan])
             {
-                if (_wpadInfoFlag[chan])
+                m_WiiPadInfo.dpd = _wpadInfo[chan].dpd != 0;
+                m_WiiPadInfo.speaker = _wpadInfo[chan].speaker != 0;
+                m_WiiPadInfo.attach = _wpadInfo[chan].attach != 0;
+                m_WiiPadInfo.lowBat = _wpadInfo[chan].lowBat != 0;
+                m_WiiPadInfo.nearempty = _wpadInfo[chan].nearempty != 0;
+                m_WiiPadInfo.battery = (_PADWiiBatteryStatus)_wpadInfo[chan].battery;
+                m_WiiPadInfo.led = _wpadInfo[chan].led;
+                m_WiiPadInfo.reserved = 0;
+                _wpadInfoFlag[chan] = false;
+            }
+            else
+            {
+                result = WPADGetInfoAsync(chan, &_wpadInfo[chan], WPADGetInfoCallback);
+                if (result == WPAD_ERR_NONE)
                 {
-                    m_WiiPadInfo.dpd = _wpadInfo[chan].dpd != 0;
-                    m_WiiPadInfo.speaker = _wpadInfo[chan].speaker != 0;
-                    m_WiiPadInfo.attach = _wpadInfo[chan].attach != 0;
-                    m_WiiPadInfo.lowBat = _wpadInfo[chan].lowBat != 0;
-                    m_WiiPadInfo.nearempty = _wpadInfo[chan].nearempty != 0;
-                    m_WiiPadInfo.battery = (_PADWiiBatteryStatus)_wpadInfo[chan].battery;
-                    m_WiiPadInfo.led = _wpadInfo[chan].led;
-                    m_WiiPadInfo.reserved = 0;
-                    _wpadInfoFlag[chan] = false;
-                }
-                else
-                {
-                    result = WPADGetInfoAsync(chan, &_wpadInfo[chan], WPADGetInfoCallback);
-                    if (result == 0)
-                    {
-                        _wpadInfoCallbackPending = true;
-                    }
+                    _wpadInfoCallbackPending = true;
                 }
             }
-            if (result == 0)
-            {
-                _wpadInfoUpdate[m_channel] = 0;
-            }
         }
-        else
+
+        if (result == WPAD_ERR_NONE)
         {
-            _wpadInfoUpdate[chan]++;
+            _wpadInfoUpdate[m_channel] = 0;
         }
+    }
+    else
+    {
+        _wpadInfoUpdate[chan]++;
     }
 }
 
 bool EWiiControllerManager::WasHomeButtonPressed(bool bClear, unsigned int chan)
 {
     int first;
-    if (chan < 4)
+    if (chan < kMaxControllers)
     {
         first = chan;
     }
     else
     {
         first = 0;
-        chan = 3;
+        chan = kMaxControllers - 1;
     }
+
     bool bFound = false;
     KPADStatus* pKpad = m_kpads[first];
-    for (int i = first; i <= (int)chan; i++, pKpad += 16)
+    for (int i = first; i <= (int)chan; i++, pKpad += KPAD_MAX_READ_BUFS)
     {
         if (pKpad->trig & KPAD_BUTTON_HOME)
         {
@@ -425,6 +442,7 @@ inline void EWiiController::UpdateMotors()
             bWasInError = false;
             break;
     }
+
     if (!IsMotorOneActive() && !IsMotorTwoActive())
     {
         if (!s_bShuttingDown && !bWasInError &&

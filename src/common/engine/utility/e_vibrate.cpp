@@ -51,7 +51,7 @@ void EVibrate::TurnOff(unsigned char port) { m_VControls[port].VibrationOn = fal
 
 bool EVibrate::IsControllerOn(unsigned char port)
 {
-    int check = port - 2;
+    int check = port - kNumPorts;
     if (((unsigned)check >> 31) == 0)
     {
         return false;
@@ -81,15 +81,17 @@ bool EVibrate::VibrateAll(unsigned char Port, float I1, float I2, float D1, floa
 
 void EVibrate::StopAllVibration()
 {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < EControllerManager::kMaxControllers; i++)
     {
-        if (IsControllerOn(i))
+        if (!IsControllerOn(i))
         {
-            EController* pController = _pCtrlMan->GetController(i);
-            if (pController)
-            {
-                pController->StopVibration();
-            }
+            continue;
+        }
+
+        EController* pController = _pCtrlMan->GetController(i);
+        if (pController)
+        {
+            pController->StopVibration();
         }
     }
 }

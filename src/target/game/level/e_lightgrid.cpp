@@ -25,12 +25,15 @@ ELightGrid::ELightGrid()
 {
     m_isOutdated = false;
     m_isSetupCompleted = false;
+
     memset(m_vertices, 0, sizeof(m_vertices));
     memset(m_portalData, 0, sizeof(m_portalData));
+
     m_lightVertexDummy[0] = -1;
     m_lightVertexDummy[1] = -1;
     m_lightVertexDummy[2] = -1;
     m_lightVertexDummy[3] = -1;
+
     m_initStage = 0;
     Flush();
 }
@@ -51,13 +54,15 @@ void ELightGrid::Flush()
         }
         curr++;
     }
+
     for (int i = 0; i < kMaxRooms; i++)
     {
         m_roomData[i].Flush();
     }
+
     m_roomDataCount = 0;
     m_portalLightsBegin = m_portalLightsEnd = 0;
-    m_pointLightsBegin = m_pointLightsEnd = 256;
+    m_pointLightsBegin = m_pointLightsEnd = kFirstPointLight;
     m_isOutdated = true;
     m_isSetupCompleted = false;
     m_numStableFrames = 0;
@@ -72,7 +77,7 @@ void ELightGrid::RoomData::Flush()
     }
     m_nNumDirectional = 0;
     m_portalLightsBegin = m_portalLightsEnd = 0;
-    m_pointLightsBegin = m_pointLightsEnd = 256;
+    m_pointLightsBegin = m_pointLightsEnd = kFirstPointLight;
 }
 
 void ELightGrid::Update(const TNodeList<EILight*>& lights, EInstance**, int, int numRooms)
@@ -83,92 +88,96 @@ void ELightGrid::Update(const TNodeList<EILight*>& lights, EInstance**, int, int
         EILight::SetHaveLightsChanged(false);
         m_numStableFrames = 0;
         m_initStage++;
+
         if (lights.GetSize() == 0 || numRooms == 0)
         {
             return;
         }
+
+        m_portalLightsEnd = 0;
+        m_portalLightsBegin = 0;
+        m_pointLightsEnd = kFirstPointLight;
+        m_pointLightsBegin = kFirstPointLight;
+        m_roomDataCount = numRooms;
+
+        for (int roomId = 0; roomId < numRooms; roomId++)
         {
-            m_portalLightsEnd = 0;
-            m_portalLightsBegin = 0;
-            m_pointLightsEnd = 256;
-            m_pointLightsBegin = 256;
-            m_roomDataCount = numRooms;
-            for (int roomId = 0; roomId < numRooms; roomId++)
+            RoomData* rd = &m_roomData[roomId];
+            rd->m_portalLightsBegin = m_portalLightsEnd;
+            rd->m_pointLightsBegin = m_pointLightsEnd;
+            rd->m_nNumDirectional = 0;
+
+            for (NLIteratorPtrType* i = lights.Head(); i != NULL; i = ENodeList::Next(i))
             {
-                RoomData* rd = &m_roomData[roomId];
-                rd->m_portalLightsBegin = m_portalLightsEnd;
-                rd->m_pointLightsBegin = m_pointLightsEnd;
-                rd->m_nNumDirectional = 0;
-                for (NLIteratorPtrType* i = lights.Head(); i != NULL; i = ENodeList::Next(i))
+                EILight* l = TNodeList<EILight*>::GetData(i);
+                short id;
+                short loc;
+                l->GetLocationId(loc, id);
+                if (id != roomId)
                 {
-                    EILight* l = TNodeList<EILight*>::GetData(i);
-                    short id;
-                    short loc;
-                    l->GetLocationId(loc, id);
-                    if (id == roomId)
+                    continue;
+                }
+
+                LightType type = l->GetLightType();
+                if (type == ePortalLight)
+                {
+                    short portalToId;
+                    l->GetOtherSide(loc, portalToId);
+                    if (id != portalToId && portalToId >= 0 && portalToId < numRooms &&
+                        m_portalLightsEnd < kMaxPortalLights)
                     {
-                        LightType type = l->GetLightType();
-                        if (type == ePortalLight)
-                        {
-                            short portalToId;
-                            l->GetOtherSide(loc, portalToId);
-                            if (id != portalToId && portalToId >= 0 && portalToId < numRooms)
-                            {
-                                if (m_portalLightsEnd < 256)
-                                {
-                                    int n = m_portalLightsEnd++;
-                                    m_lights[n].m_light = l;
-                                }
-                            }
-                        }
-                        else if (type == eAmbientLight)
-                        {
-                            rd->m_ambient.m_light = l;
-                        }
-                        else if (type == eDirectionalLight)
-                        {
-                            if (rd->m_nNumDirectional >= 0 && rd->m_nNumDirectional < RoomData::kNumDirectionalLights)
-                            {
-                                rd->m_directional[rd->m_nNumDirectional].m_light = l;
-                                rd->m_nNumDirectional++;
-                            }
-                        }
-                        else if (type == ePointLight)
-                        {
-                            if (m_pointLightsEnd < 512)
-                            {
-                                int n = m_pointLightsEnd++;
-                                m_lights[n].m_light = l;
-                            }
-                        }
+                        int n = m_portalLightsEnd++;
+                        m_lights[n].m_light = l;
                     }
                 }
-                rd->m_portalLightsEnd = m_portalLightsEnd;
-                rd->m_pointLightsEnd = m_pointLightsEnd;
-                EvaluatePointLights(rd->m_pointLightsBegin, rd->m_pointLightsEnd);
-                rd->EvaluateAmbientAndDirectionalLights();
-            }
-            for (int roomId = 0; roomId < numRooms; roomId++)
-            {
-                RoomData* rd = &m_roomData[roomId];
-                float x = ConnectPortalLights(rd);
-                if (roomId == Room::kOutsideRoomID)
+                else if (type == eAmbientLight)
                 {
-                    rd->m_diffuseIntensity = 1.0f;
+                    rd->m_ambient.m_light = l;
                 }
-                else
+                else if (type == eDirectionalLight)
                 {
-                    float lumina = x / RoomManager::GetRoomManager()->GetRoom(roomId)->GetArea();
-                    if (lumina > 1.0f)
-                        lumina = 1.0f;
-                    lumina *= g_levelLightingTuning.m_roomDiffuseRange;
-                    rd->m_diffuseIntensity = lumina;
+                    if (rd->m_nNumDirectional >= 0 && rd->m_nNumDirectional < RoomData::kNumDirectionalLights)
+                    {
+                        rd->m_directional[rd->m_nNumDirectional].m_light = l;
+                        rd->m_nNumDirectional++;
+                    }
                 }
-                EvaluatePortalLights(rd->m_portalLightsBegin, rd->m_portalLightsEnd);
+                else if (type == ePointLight && m_pointLightsEnd < kMaxLights)
+                {
+                    int n = m_pointLightsEnd++;
+                    m_lights[n].m_light = l;
+                }
             }
-            AddLightsToVertices();
-            EvaluateOuterLotLights();
+
+            rd->m_portalLightsEnd = m_portalLightsEnd;
+            rd->m_pointLightsEnd = m_pointLightsEnd;
+            EvaluatePointLights(rd->m_pointLightsBegin, rd->m_pointLightsEnd);
+            rd->EvaluateAmbientAndDirectionalLights();
         }
+
+        for (int roomId = 0; roomId < numRooms; roomId++)
+        {
+            RoomData* rd = &m_roomData[roomId];
+            float x = ConnectPortalLights(rd);
+
+            if (roomId == Room::kOutsideRoomID)
+            {
+                rd->m_diffuseIntensity = 1.0f;
+            }
+            else
+            {
+                float lumina = x / RoomManager::GetRoomManager()->GetRoom(roomId)->GetArea();
+                if (lumina > 1.0f)
+                    lumina = 1.0f;
+                lumina *= g_levelLightingTuning.m_roomDiffuseRange;
+                rd->m_diffuseIntensity = lumina;
+            }
+
+            EvaluatePortalLights(rd->m_portalLightsBegin, rd->m_portalLightsEnd);
+        }
+
+        AddLightsToVertices();
+        EvaluateOuterLotLights();
     }
     else
     {
@@ -195,6 +204,7 @@ float ELightGrid::ConnectPortalLights(ELightGrid::RoomData* rd)
         EILight* l = m_lights[j].m_light;
         EVec3 pos;
         l->GetPosition(pos);
+
         LightWeight lw[PortalData::kMaxLights];
         short portalToRoomId;
         short unused;
@@ -208,6 +218,7 @@ float ELightGrid::ConnectPortalLights(ELightGrid::RoomData* rd)
                 lum += ((EIPortalPointLight*)l)->GetLumina();
             }
         }
+
         m_roomData[portalToRoomId].FindClosestPointLights(pos, m_lights, lw, PortalData::kMaxLights);
         PortalData& pd = m_portalData[j];
         for (int i = 0; i < PortalData::kMaxLights; i++)
@@ -223,6 +234,7 @@ float ELightGrid::ConnectPortalLights(ELightGrid::RoomData* rd)
             }
         }
     }
+
     return lum;
 }
 
@@ -244,6 +256,7 @@ void ELightGrid::RoomData::FindClosestLights(const EVec3& pos,
         {
             dot = 0.0001f;
         }
+
         float w = lights[ix].m_radius * lights[ix].m_radius / dot;
         for (int i = 0; i < numOut; i++)
         {
@@ -273,6 +286,7 @@ int ELightGrid::RoomData::GetStrongestDirectionalLightIndex() const
             nIndexOfStrongestDirectional = i;
         }
     }
+
     return nIndexOfStrongestDirectional;
 }
 
@@ -289,10 +303,13 @@ void ELightGrid::EvaluatePointLights(int begin, int end)
     }
 }
 
+static const int kReservedPointLights = 2;
+
 void ELightGrid::AddLightsToVertices()
 {
     EVec3 pos;
     pos.z = 0.0f;
+
     for (int i = 2; i < kGridSize - 1; i++)
     {
         for (int j = 2; j < kGridSize - 1; j++)
@@ -300,6 +317,7 @@ void ELightGrid::AddLightsToVertices()
             pos.x = i;
             pos.y = j;
             VertexData& vd = m_vertices[i][j];
+
             for (int k = 0; k < VertexData::kNumRooms; k++)
             {
                 int roomId = vd.m_roomIds[k];
@@ -307,8 +325,10 @@ void ELightGrid::AddLightsToVertices()
                 {
                     break;
                 }
+
                 LightWeight points[VertexData::kMaxLightsPerRoom];
                 m_roomData[roomId].FindClosestPointLights(pos, m_lights, points, VertexData::kMaxLightsPerRoom);
+
                 int n;
                 for (n = 0; n < VertexData::kMaxLightsPerRoom; n++)
                 {
@@ -317,12 +337,13 @@ void ELightGrid::AddLightsToVertices()
                         break;
                     }
                 }
-                if (n > 2)
+                if (n > kReservedPointLights)
                 {
-                    n = 2;
+                    n = kReservedPointLights;
                 }
                 m_roomData[roomId].FindClosestPortalLights(pos, m_lights, points + n,
                                                            VertexData::kMaxLightsPerRoom - n);
+
                 for (n = 0; n < VertexData::kMaxLightsPerRoom; n++)
                 {
                     int m = 0;
@@ -335,6 +356,7 @@ void ELightGrid::AddLightsToVertices()
                             w = points[p].m_weight;
                         }
                     }
+
                     points[m].m_weight = -2.0f;
                     int id = points[m].m_lightId;
                     vd.m_lightIds[k][n] = id;
@@ -354,42 +376,49 @@ void ELightGrid::EvaluateLights()
 
 void ELightGrid::EvaluateOuterLotLights()
 {
-    if (m_roomDataCount != 0)
+    if (m_roomDataCount == 0)
     {
-        const RoomData& rd = m_roomData[0];
-        m_outerLotLights.amb.vColor = rd.m_ambient.m_color;
-        m_outerLotLights.numDir = 0;
-        for (int i = 0; i < rd.m_nNumDirectional; i++)
+        return;
+    }
+
+    const RoomData& rd = m_roomData[Room::kOutsideRoomID];
+    m_outerLotLights.amb.vColor = rd.m_ambient.m_color;
+
+    m_outerLotLights.numDir = 0;
+    for (int i = 0; i < rd.m_nNumDirectional; i++)
+    {
+        m_outerLotLights.dir[i].vColor = rd.m_directional[i].m_color;
+        m_outerLotLights.dir[i].vDir = rd.m_directional[i].m_position;
+        m_outerLotLights.numDir++;
+    }
+
+    m_outerLotLights.numPoint = 0;
+    ESim* pSelectedSim = NULL;
+    if (_globals._pSelectedSim && _globals._pSelectedSim->GetPerson())
+    {
+        pSelectedSim = _globals._pSelectedSim->GetPerson()->GetESimPerson();
+    }
+    if (!pSelectedSim)
+    {
+        return;
+    }
+
+    EVec3 vTargetPos = pSelectedSim->GetInstanceData()->m_boundSphere.vCenter;
+    const short* ids = GetLightsAtLocation(vTargetPos, Room::kOutsideRoomID);
+    for (int i = 0; i < VertexData::kMaxLightsPerRoom; i++)
+    {
+        int ix = ids[i];
+        if (ix == -1)
         {
-            m_outerLotLights.dir[i].vColor = rd.m_directional[i].m_color;
-            m_outerLotLights.dir[i].vDir = rd.m_directional[i].m_position;
-            m_outerLotLights.numDir++;
+            break;
         }
-        m_outerLotLights.numPoint = 0;
-        ESim* pSelectedSim = NULL;
-        if (_globals._pSelectedSim && _globals._pSelectedSim->GetPerson())
-        {
-            pSelectedSim = _globals._pSelectedSim->GetPerson()->GetESimPerson();
-        }
-        if (pSelectedSim)
-        {
-            EVec3 vTargetPos = pSelectedSim->GetInstanceData()->m_boundSphere.vCenter;
-            const short* ids = GetLightsAtLocation(vTargetPos, 0);
-            for (int i = 0; i < VertexData::kMaxLightsPerRoom; i++)
-            {
-                int ix = ids[i];
-                if (ix == -1)
-                {
-                    break;
-                }
-                EPointLight& p = m_outerLotLights.point[m_outerLotLights.numPoint];
-                p.pLight = m_lights[ix].m_light;
-                p.radius = m_lights[ix].m_radius;
-                p.vPos = m_lights[ix].m_position;
-                p.vColor = m_lights[ix].m_color;
-                m_outerLotLights.numPoint++;
-            }
-        }
+
+        EPointLight& p = m_outerLotLights.point[m_outerLotLights.numPoint];
+        p.pLight = m_lights[ix].m_light;
+        p.radius = m_lights[ix].m_radius;
+        p.vPos = m_lights[ix].m_position;
+        p.vColor = m_lights[ix].m_color;
+        m_outerLotLights.numPoint++;
     }
 }
 
@@ -408,6 +437,7 @@ void ELightGrid::RoomData::EvaluateAmbientAndDirectionalLights()
     {
         l->LightingParameters(m_ambient.m_position, m_ambient.m_radius, m_ambient.m_position, m_ambient.m_color);
     }
+
     for (int i = 0; i < m_nNumDirectional; i++)
     {
         l = m_directional[i].m_light;
@@ -432,9 +462,11 @@ void ELightGrid::EvaluatePortalLight(ELightGrid::LightData* ld, ELightGrid::Port
 {
     EVec3 color(0.0f);
     EIPortalPointLight* pl = (EIPortalPointLight*)ld->m_light;
+
     short otherRoom;
     short objOtherRoom;
     pl->GetOtherSide(objOtherRoom, otherRoom);
+
     if (pl->GetRoomId() == Room::kOutsideRoomID && otherRoom != Room::kOutsideRoomID)
     {
         color += m_roomData[otherRoom].m_ambient.m_color * sAmbientPortalScaler;
@@ -447,6 +479,7 @@ void ELightGrid::EvaluatePortalLight(ELightGrid::LightData* ld, ELightGrid::Port
             color += m_roomData[otherRoom].m_directional[nIndexOfStrongestDirectional].m_color;
         }
     }
+
     EVec3 pos = ld->m_position;
     for (int i = 0; i < PortalData::kMaxLights; i++)
     {
@@ -455,18 +488,21 @@ void ELightGrid::EvaluatePortalLight(ELightGrid::LightData* ld, ELightGrid::Port
         {
             break;
         }
+
         EVec3 v2l = ld->m_position - pos;
         float distSq = v2l.MagSq();
         if (distSq == 0.0f)
         {
             distSq = 0.0001f;
         }
+
         float radius = ld->m_radius;
         float distanceFactor = radius * radius / distSq;
         distanceFactor = distanceFactor < 1.0f ? distanceFactor : 1.0f;
         EVec3 lightColor = distanceFactor * ld->m_color;
         color += lightColor;
     }
+
     float hi = k_maxPortalColor;
     if (color.x > hi)
     {
@@ -480,10 +516,12 @@ void ELightGrid::EvaluatePortalLight(ELightGrid::LightData* ld, ELightGrid::Port
     {
         hi = color.z;
     }
+
     float scale = k_maxPortalColor / hi;
     color.x = color.x * scale;
     color.y = color.y * scale;
     color.z = color.z * scale;
+
     pl->SetColor(color);
     EVec3 crap;
     pl->LightingParameters(crap, ld->m_radius, ld->m_position, ld->m_color);
@@ -497,33 +535,37 @@ void MergeLightWeights(int roomId,
 {
     for (int i = 0; i < ELightGrid::VertexData::kNumRooms; i++)
     {
-        if (roomId == vd->m_roomIds[i])
+        if (roomId != vd->m_roomIds[i])
         {
-            const short* ids = vd->m_lightIds[i];
-            for (int k = 0; k < ELightGrid::VertexData::kMaxLightsPerRoom; k++)
+            continue;
+        }
+
+        const short* ids = vd->m_lightIds[i];
+        for (int k = 0; k < ELightGrid::VertexData::kMaxLightsPerRoom; k++)
+        {
+            short ix = ids[k];
+            if (ix == -1)
             {
-                short ix = ids[k];
-                if (ix == -1)
+                return;
+            }
+
+            int j;
+            for (j = 0; j < numAssigned; j++)
+            {
+                if (ix == lw[j].m_lightId)
                 {
-                    return;
-                }
-                int j;
-                for (j = 0; j < numAssigned; j++)
-                {
-                    if (ix == lw[j].m_lightId)
-                    {
-                        lw[j].m_weight += w;
-                        break;
-                    }
-                }
-                if (j == numAssigned)
-                {
-                    lw[numAssigned].m_lightId = ix;
-                    lw[numAssigned++].m_weight = w;
+                    lw[j].m_weight += w;
+                    break;
                 }
             }
-            return;
+            if (j == numAssigned)
+            {
+                lw[numAssigned].m_lightId = ix;
+                lw[numAssigned++].m_weight = w;
+            }
         }
+
+        return;
     }
 }
 
@@ -533,10 +575,12 @@ void ELightGrid::GetLightWeightsAtLocation(const EVec3& pos, int roomId, ELightG
     int y = pos.y;
     float dx = pos.x - x;
     float dy = pos.y - y;
+    // POTENTIAL RETAIL BUG: should be kGridSize - 2
     if (x < 0 || x > kGridSize - 1 || y < 0 || y > kGridSize - 1)
     {
         return;
     }
+
     float t = 1.0f - dx - dy;
     const VertexData* vd;
     if (t > 0.0f)
@@ -551,24 +595,30 @@ void ELightGrid::GetLightWeightsAtLocation(const EVec3& pos, int roomId, ELightG
         t = -t;
         vd = &m_vertices[x + 1][y + 1];
     }
+
     int numAssigned = 0;
     for (int i = 0; i < VertexData::kNumRooms; i++)
     {
-        if (roomId == vd->m_roomIds[i])
+        if (roomId != vd->m_roomIds[i])
         {
-            for (int j = 0; j < VertexData::kMaxLightsPerRoom; j++)
-            {
-                short ix = vd->m_lightIds[i][j];
-                if (ix == -1)
-                {
-                    break;
-                }
-                lightWeights[numAssigned].m_lightId = ix;
-                lightWeights[numAssigned++].m_weight = t;
-            }
-            break;
+            continue;
         }
+
+        for (int j = 0; j < VertexData::kMaxLightsPerRoom; j++)
+        {
+            short ix = vd->m_lightIds[i][j];
+            if (ix == -1)
+            {
+                break;
+            }
+
+            lightWeights[numAssigned].m_lightId = ix;
+            lightWeights[numAssigned++].m_weight = t;
+        }
+
+        break;
     }
+
     vd = &m_vertices[x + 1][y];
     MergeLightWeights(roomId, vd, dx, lightWeights, numAssigned);
     vd = &m_vertices[x][y + 1];
@@ -596,6 +646,7 @@ const signed short* ELightGrid::GetLightsAtLocation(const EVec3& pos, int roomId
     int y = pos.y + 0.5f;
     x = x < 0 ? 0 : (x > kGridSize - 1 ? kGridSize - 1 : x);
     y = y < 0 ? 0 : (y > kGridSize - 1 ? kGridSize - 1 : y);
+
     const VertexData* vd = &m_vertices[x][y];
     for (int i = 0; i < VertexData::kNumRooms; i++)
     {
@@ -604,6 +655,7 @@ const signed short* ELightGrid::GetLightsAtLocation(const EVec3& pos, int roomId
             return vd->m_lightIds[i];
         }
     }
+
     return m_lightVertexDummy;
 }
 

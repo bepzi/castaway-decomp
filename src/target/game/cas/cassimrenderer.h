@@ -56,6 +56,20 @@ public:
         kSKINCHANGE_STATE_END
     };
 
+    enum PersonalityAnim
+    {
+        kPersonalityAnimSloppy = 0,
+        kPersonalityAnimNeat = 1,
+        kPersonalityAnimShy = 2,
+        kPersonalityAnimOutgoing = 3,
+        kPersonalityAnimLazy = 4,
+        kPersonalityAnimActive = 5,
+        kPersonalityAnimSerious = 6,
+        kPersonalityAnimPlayful = 7,
+        kPersonalityAnimGrouchy = 8,
+        kPersonalityAnimNice = 9
+    };
+
     static const int CAS_IDLE_FIDGET_MAX = 100;
     static const int CAS_IDLE_FIDGET_MAX_A = 15;
     static const int CAS_IDLE_FIDGET_MAX_B = 30;

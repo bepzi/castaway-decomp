@@ -16,6 +16,8 @@ class HutRecipe;
 class cXMTObject;
 class cXObject;
 
+static const int kTreeHutObjectForceCompletion = 0x1FC;
+
 class HRFloorRecord
 {
 public:
@@ -91,6 +93,8 @@ public:
 class HUTIO
 {
 public:
+    static const int kRightAngleDirectionMask = 6;
+
     HUTIO()
     {
         m_placementObject = NULL;

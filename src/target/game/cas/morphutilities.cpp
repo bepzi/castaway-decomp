@@ -175,7 +175,7 @@ float LatticeParam::GetMorphValNormal(Character::eSpecies species, Sim::eLattice
                 case Sim::kLATTICE_MORPH_REGION_SIM_TORSO:
                 case Sim::kLATTICE_MORPH_REGION_SIM_ARMS:
                 case Sim::kLATTICE_MORPH_REGION_SIM_LEGS:
-                    return m_pBodyPartTypeInfoTable->latticeMorph[region].morphValueForBodyType[0];
+                    return m_pBodyPartTypeInfoTable->latticeMorph[region].morphValueForBodyType[Sim::kBODYTYPE_NORMAL];
                 default:
                     return 0.0f;
             }
@@ -304,17 +304,15 @@ MorphUtilities::~MorphUtilities() { m_pModels = NULL; }
 
 void MorphUtilities::ApplyAllLatticeMorphs(CasSimDescription* pSimDesc)
 {
-    if (pSimDesc)
+    if (!pSimDesc)
     {
-        ApplyLattice(CasEventMorphCharacter::SIM_TORSO,
-                     pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO));
-        ApplyLattice(CasEventMorphCharacter::SIM_ARMS,
-                     pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS));
-        ApplyLattice(CasEventMorphCharacter::SIM_LEGS,
-                     pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS));
-        ApplyLattice(CasEventMorphCharacter::SIM_HEAD,
-                     pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_HEAD));
+        return;
     }
+    ApplyLattice(CasEventMorphCharacter::SIM_TORSO,
+                 pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO));
+    ApplyLattice(CasEventMorphCharacter::SIM_ARMS, pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS));
+    ApplyLattice(CasEventMorphCharacter::SIM_LEGS, pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS));
+    ApplyLattice(CasEventMorphCharacter::SIM_HEAD, pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_HEAD));
 }
 
 unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, LatticeParam::eMorphLattice lattice)
@@ -336,6 +334,7 @@ unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, Latt
                     break;
             }
             break;
+
         case LatticeParam::kMORPH_LATTICE_1:
             switch (bodyPart)
             {
@@ -346,6 +345,7 @@ unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, Latt
                     break;
             }
             break;
+
         case LatticeParam::kMORPH_LATTICE_2:
             switch (bodyPart)
             {
@@ -356,6 +356,7 @@ unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, Latt
                     break;
             }
             break;
+
         case LatticeParam::kMORPH_LATTICE_3:
             switch (bodyPart)
             {
@@ -372,6 +373,7 @@ unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, Latt
                     break;
             }
             break;
+
         case LatticeParam::kMORPH_LATTICE_4:
             switch (bodyPart)
             {
@@ -382,6 +384,7 @@ unsigned int MorphUtilities::GetLatticeIndex(Character::eBodyPart bodyPart, Latt
             }
             break;
     }
+
     return 0;
 }
 
@@ -400,6 +403,7 @@ void MorphUtilities::ApplyLattice(CasEventMorphCharacter::eMorphRegion region, f
             ApplySimHeadLatticeToBodyPart(Character::kSIM_NECKLACE_EARRING_TSC6, LatticeParam::kMORPH_LATTICE_0,
                                           fMorphValue);
             break;
+
         case CasEventMorphCharacter::SIM_TORSO:
             ApplySimBodyLatticeToBodyPart(Character::kSIM_HEAD_TSC6, Sim::kLATTICE_MORPH_REGION_SIM_TORSO,
                                           LatticeParam::kMORPH_LATTICE_3, fMorphValue);
@@ -416,6 +420,7 @@ void MorphUtilities::ApplyLattice(CasEventMorphCharacter::eMorphRegion region, f
             ApplySimBodyLatticeToBodyPart(Character::kSIM_FACIALFEATURE_TSC6, Sim::kLATTICE_MORPH_REGION_SIM_TORSO,
                                           LatticeParam::kMORPH_LATTICE_3, fMorphValue);
             break;
+
         case CasEventMorphCharacter::SIM_ARMS:
             ApplySimBodyLatticeToBodyPart(Character::kSIM_SLEEVES_TSC6, Sim::kLATTICE_MORPH_REGION_SIM_ARMS,
                                           LatticeParam::kMORPH_LATTICE_2, fMorphValue);
@@ -426,6 +431,7 @@ void MorphUtilities::ApplyLattice(CasEventMorphCharacter::eMorphRegion region, f
             ApplySimBodyLatticeToBodyPart(Character::kSIM_ARM_ACCESSORY_TSC6, Sim::kLATTICE_MORPH_REGION_SIM_ARMS,
                                           LatticeParam::kMORPH_LATTICE_1, fMorphValue);
             break;
+
         case CasEventMorphCharacter::SIM_LEGS:
             ApplySimBodyLatticeToBodyPart(Character::kSIM_LOWERBODY_TSC6, Sim::kLATTICE_MORPH_REGION_SIM_LEGS,
                                           LatticeParam::kMORPH_LATTICE_4, fMorphValue);
@@ -442,6 +448,7 @@ void MorphUtilities::ApplySimHeadLatticeToBodyPart(Character::eBodyPart bodyPart
     unsigned int latticeIndex = GetLatticeIndex(bodyPart, lattice);
     int latticeKeyframeIndexPrimary;
     int latticeKeyframeIndexSecondary;
+
     switch (bodyPart)
     {
         case Character::kSIM_HEAD_TSC6:
@@ -455,35 +462,41 @@ void MorphUtilities::ApplySimHeadLatticeToBodyPart(Character::eBodyPart bodyPart
         default:
             return;
     }
+
     unsigned int bodyPartIndex = CasUtils::GetBodyPartIndex(bodyPart);
     if (m_pModels[bodyPartIndex] == NULL || m_pModels[bodyPartIndex]->GetModel() == NULL)
     {
         return;
     }
+
     ERModel* pModel = m_pModels[bodyPartIndex]->GetModel();
     if (pModel->GetNumLattices() < 1)
     {
         return;
     }
-    int latticeKeyframeIndex = m_pBodyPartTypeInfoTable->latticeMorph[0].numKeyframes;
+
+    int latticeKeyframeIndex = m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].numKeyframes;
     if (pModel->GetNumLatticeKeyframes(latticeIndex) < latticeKeyframeIndex)
     {
         return;
     }
-    if (morphValue < m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeBegin)
+
+    if (morphValue < m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeBegin)
     {
-        morphValue = m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeBegin;
+        morphValue = m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeBegin;
     }
-    if (morphValue > m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeEnd)
+    if (morphValue > m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeEnd)
     {
-        morphValue = m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeEnd;
+        morphValue = m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeEnd;
     }
+
     latticeKeyframeIndexPrimary = 0;
     latticeKeyframeIndexSecondary = -1;
     float latticeWeightPrimary = 0.0f;
     float latticeWeightSecondary = 0.0f;
     GetSimHeadLatticeKeyframeIndicesAndWeights(morphValue, latticeWeightPrimary, latticeKeyframeIndexPrimary,
                                                latticeWeightSecondary, latticeKeyframeIndexSecondary);
+
     if (latticeKeyframeIndexPrimary >= 0 && pModel->GetNumLattices() > latticeIndex &&
         latticeKeyframeIndexPrimary < pModel->GetNumLatticeKeyframes(latticeIndex))
     {
@@ -494,6 +507,7 @@ void MorphUtilities::ApplySimHeadLatticeToBodyPart(Character::eBodyPart bodyPart
     {
         pModel->SetLatticeWeight(latticeIndex, latticeKeyframeIndexSecondary, latticeWeightSecondary);
     }
+
     for (latticeKeyframeIndex = 0; latticeKeyframeIndex < pModel->GetNumLatticeKeyframes(latticeIndex);
          latticeKeyframeIndex++)
     {
@@ -505,10 +519,11 @@ void MorphUtilities::ApplySimHeadLatticeToBodyPart(Character::eBodyPart bodyPart
         }
     }
 }
-unsigned char MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart bodyPart,
-                                                            Sim::eLatticeMorphRegion morphRegion,
-                                                            LatticeParam::eMorphLattice lattice,
-                                                            float morphValue)
+
+bool MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart bodyPart,
+                                                   Sim::eLatticeMorphRegion morphRegion,
+                                                   LatticeParam::eMorphLattice lattice,
+                                                   float morphValue)
 {
     unsigned int latticeIndex = GetLatticeIndex(bodyPart, lattice);
     int latticeKeyframeIndexPrimary = 0;
@@ -516,15 +531,18 @@ unsigned char MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart
     float latticeWeightPrimary = 0.0f;
     float latticeWeightSecondary = 0.0f;
     bool morphed = false;
+
     unsigned int bodyPartIndex = CasUtils::GetBodyPartIndex(bodyPart);
     if (m_pModels[bodyPartIndex] == NULL || m_pModels[bodyPartIndex]->GetModel() == NULL)
     {
-        return 0;
+        return false;
     }
+
     ERModel* pModel = m_pModels[bodyPartIndex]->GetModel();
     GetSimBodyLatticeKeyframeIndicesAndWeights(morphValue, morphRegion, latticeWeightPrimary,
                                                latticeKeyframeIndexPrimary, latticeWeightSecondary,
                                                latticeKeyframeIndexSecondary);
+
     if (pModel->GetNumLattices() > latticeIndex &&
         latticeKeyframeIndexPrimary < pModel->GetNumLatticeKeyframes(latticeIndex))
     {
@@ -537,6 +555,7 @@ unsigned char MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart
         pModel->SetLatticeWeight(latticeIndex, latticeKeyframeIndexSecondary, latticeWeightSecondary);
         morphed = true;
     }
+
     for (int subIndex = 0; subIndex < m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].numKeyframes; subIndex++)
     {
         if (subIndex != latticeKeyframeIndexPrimary && subIndex != latticeKeyframeIndexSecondary &&
@@ -545,6 +564,7 @@ unsigned char MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart
             pModel->SetLatticeWeight(latticeIndex, subIndex, 0.0f);
         }
     }
+
     return morphed;
 }
 
@@ -558,6 +578,7 @@ void MorphUtilities::GetSimFacialMorphTargetIndicesAndWeights(float morphValue,
     morphTargetWeightPrimary = 0.0f;
     morphTargetIndexSecondary = -1;
     morphTargetWeightSecondary = 0.0f;
+
     if (morphValue >= m_pBodyPartTypeInfoTable->morphTargetValues[0] &&
         morphValue < m_pBodyPartTypeInfoTable->morphTargetValueNormal)
     {
@@ -591,19 +612,23 @@ void MorphUtilities::GetSimBodyLatticeKeyframeIndicesAndWeights(float morphValue
     latticeKeyframeIndexSecondary = -1;
     latticeWeightPrimary = 0.0f;
     latticeWeightSecondary = 0.0f;
+
     if (morphValue >= m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphRangeBegin &&
-        morphValue < m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[0])
+        morphValue < m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[Sim::kBODYTYPE_NORMAL])
     {
         latticeKeyframeIndexPrimary = 1;
         latticeWeightPrimary =
-            m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[0] - morphValue;
+            m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[Sim::kBODYTYPE_NORMAL] -
+            morphValue;
     }
-    else if (morphValue >= m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[0] &&
+    else if (morphValue >=
+                 m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[Sim::kBODYTYPE_NORMAL] &&
              morphValue <= m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphRangeEnd)
     {
         latticeKeyframeIndexPrimary = 0;
         latticeWeightPrimary =
-            morphValue - m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[0];
+            morphValue -
+            m_pBodyPartTypeInfoTable->latticeMorph[morphRegion].morphValueForBodyType[Sim::kBODYTYPE_NORMAL];
     }
 }
 
@@ -617,31 +642,41 @@ void MorphUtilities::GetSimHeadLatticeKeyframeIndicesAndWeights(float morphValue
     latticeKeyframeIndexSecondary = -1;
     latticeWeightPrimary = 0.0f;
     latticeWeightSecondary = 0.0f;
-    if (morphValue < m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeBegin ||
-        morphValue > m_pBodyPartTypeInfoTable->latticeMorph[0].morphRangeEnd)
+
+    if (morphValue < m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeBegin ||
+        morphValue > m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].morphRangeEnd)
     {
         return;
     }
+
     latticeKeyframeIndexPrimary = floorf(morphValue);
     latticeWeightPrimary = 1.0f - (morphValue - floorf(morphValue));
-    if (latticeKeyframeIndexPrimary < m_pBodyPartTypeInfoTable->latticeMorph[0].keyframeIndexEnd)
+
+    if (latticeKeyframeIndexPrimary <
+        m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD].keyframeIndexEnd)
     {
         latticeKeyframeIndexSecondary = latticeKeyframeIndexPrimary + 1;
         latticeWeightSecondary = 1.0f - latticeWeightPrimary;
     }
-    if (latticeKeyframeIndexPrimary == m_pBodyPartTypeInfoTable->latticeMorph[0].keyframeForBodyType[0])
+
+    if (latticeKeyframeIndexPrimary == m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD]
+                                           .keyframeForBodyType[Sim::kBODYTYPE_NORMAL])
     {
         latticeKeyframeIndexPrimary = -1;
     }
-    else if (latticeKeyframeIndexPrimary > m_pBodyPartTypeInfoTable->latticeMorph[0].keyframeForBodyType[0])
+    else if (latticeKeyframeIndexPrimary > m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD]
+                                               .keyframeForBodyType[Sim::kBODYTYPE_NORMAL])
     {
         latticeKeyframeIndexPrimary -= 1;
     }
-    if (latticeKeyframeIndexSecondary == m_pBodyPartTypeInfoTable->latticeMorph[0].keyframeForBodyType[0])
+
+    if (latticeKeyframeIndexSecondary == m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD]
+                                             .keyframeForBodyType[Sim::kBODYTYPE_NORMAL])
     {
         latticeKeyframeIndexSecondary = -1;
     }
-    else if (latticeKeyframeIndexSecondary > m_pBodyPartTypeInfoTable->latticeMorph[0].keyframeForBodyType[0])
+    else if (latticeKeyframeIndexSecondary > m_pBodyPartTypeInfoTable->latticeMorph[Sim::kLATTICE_MORPH_REGION_SIM_HEAD]
+                                                 .keyframeForBodyType[Sim::kBODYTYPE_NORMAL])
     {
         latticeKeyframeIndexSecondary -= 1;
     }

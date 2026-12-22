@@ -28,6 +28,8 @@
 #include "common/base/core/e_file.h"
 #include "target/game/assets/shaders.h"
 
+static const int kResourcesToFree = 3;
+
 EResourceManager::EResourceManager() : m_nManagerType(kManagerTypeNone), m_freeResourceManager(&m_dataMutex)
 {
     m_initialized = false;
@@ -61,6 +63,7 @@ void EResourceManager::Init(const char* dataType)
     m_dataType = (char*)dataType;
     CalcPath();
     m_pIndex = _pResLoader->AddManager(this);
+
     if (!strcmp("shaders", m_dataType))
     {
         m_resourceMap.SetCapacity(800, m_dataType);
@@ -182,16 +185,20 @@ void EResourceManager::Init(const char* dataType)
     {
         m_resourceMap.SetCapacity(16, m_dataType);
     }
+
     m_initialized = true;
 }
+
+static const int kMaxArchiveNameLength = 8;
 
 void EResourceManager::CalcPath()
 {
     m_path = m_dataType;
-    if (m_path.GetLength() > 8)
+    if (m_path.GetLength() > kMaxArchiveNameLength)
     {
-        m_path = m_path.Left(8);
+        m_path = m_path.Left(kMaxArchiveNameLength);
     }
+
     EString m_pathPrefix;
     m_pathPrefix = "DATA/";
     m_path = m_pathPrefix + m_path + ".arc";
@@ -219,7 +226,7 @@ EFile* EResourceManager::GetArchiveFile()
 
 void EResourceManager::CloseArchiveFile()
 {
-    m_dataMutex.Acquire(-1);
+    m_dataMutex.Acquire(ESyncObject::kWaitForever);
     EFile* pArchiveFile = m_pArchiveFile;
     m_pArchiveFile = NULL;
     m_dataMutex.Release();
@@ -249,6 +256,7 @@ int EResourceManager::BinarySearch(unsigned int id, EResIndexWord* ids, int coun
                 right = mid;
             }
         }
+
         mid = -1;
         if (id == ids[left])
         {
@@ -295,12 +303,14 @@ static inline void ReadIndexRecord(EResIndexWord* pIndex, int cur, EResourceMana
         rec.m_len = pRecord[1];
     }
 }
+
 void EResourceManager::AddRefAll()
 {
     if (!m_pIndex)
     {
         return;
     }
+
     eastl::vector<ResourceIndexRecord> tempArray;
     int count;
     IndexIds(count);
@@ -313,6 +323,7 @@ void EResourceManager::AddRefAll()
         ReadIndexRecord(m_pIndex, cur, rec);
         tempArray.push_back(rec);
     }
+
     eastl::quick_sort(tempArray.begin(), tempArray.end(), ResourceIndexRecord::CheckPos);
     for (int cur = 0; cur < count; cur++)
     {
@@ -326,6 +337,7 @@ void EResourceManager::AddDelRefAll()
     {
         return;
     }
+
     eastl::vector<ResourceIndexRecord> tempArray;
     int count;
     IndexIds(count);
@@ -338,6 +350,7 @@ void EResourceManager::AddDelRefAll()
         ReadIndexRecord(m_pIndex, cur, rec);
         tempArray.push_back(rec);
     }
+
     eastl::quick_sort(tempArray.begin(), tempArray.end(), ResourceIndexRecord::CheckPos);
     for (int cur = 0; cur < count; cur++)
     {
@@ -348,15 +361,17 @@ void EResourceManager::AddDelRefAll()
 
 void EResourceManager::DelRefAll()
 {
-    if (m_pIndex)
+    if (!m_pIndex)
     {
-        int count;
-        IndexIds(count);
-        for (int cur = 0; cur < count; cur++)
-        {
-            int n;
-            DelRef(IndexIds(n)[cur], ENABLE_CACHING);
-        }
+        return;
+    }
+
+    int count;
+    IndexIds(count);
+    for (int cur = 0; cur < count; cur++)
+    {
+        int n;
+        DelRef(IndexIds(n)[cur], ENABLE_CACHING);
     }
 }
 
@@ -367,6 +382,7 @@ EResource* EResourceManager::GetRef(unsigned int id)
     {
         return NULL;
     }
+
     EResource* pResource;
     bool isLoaded;
     EAutoMutex mutex(m_dataMutex);
@@ -424,15 +440,18 @@ EResource* EResourceManager::addRef(unsigned int id, EFile* pSourceFile, unsigne
         E_ASSERT(_pApp->IsCallingThread());
     }
     _pResLoader->AreLoadsPaused();
+
     if (id == 0)
     {
         return NULL;
     }
+
     eastl::map<unsigned int, unsigned int>::iterator iter = m_resIdTranslation.find(id);
     if (iter != m_resIdTranslation.end())
     {
         id = iter->second;
     }
+
     EResource* pResource = NULL;
     if (TryIncrementResource(id, &pResource))
     {
@@ -445,15 +464,17 @@ EResource* EResourceManager::addRef(unsigned int id, EFile* pSourceFile, unsigne
     {
         pResource = _pResLoader->Load(this, id, pSourceFile, 0, length, bWait);
     }
+
     return pResource;
 }
 
 bool EResourceManager::TryIncrementResource(unsigned int id, EResource** pResource)
 {
     *pResource = NULL;
-    m_dataMutex.Acquire(-1);
+    m_dataMutex.Acquire(ESyncObject::kWaitForever);
     bool isFound = m_resourceMap.Find(id, pResource);
     bool result = false;
+
     if (isFound)
     {
         if ((*pResource)->GetNumRefs() == 0)
@@ -467,7 +488,7 @@ bool EResourceManager::TryIncrementResource(unsigned int id, EResource** pResour
                 (*pResource)->m_loadingCount++;
                 m_dataMutex.Release();
                 (*pResource)->AddRefSubResources();
-                m_dataMutex.Acquire(-1);
+                m_dataMutex.Acquire(ESyncObject::kWaitForever);
                 (*pResource)->m_nRefs++;
                 (*pResource)->m_loadingCount--;
                 result = true;
@@ -492,6 +513,7 @@ bool EResourceManager::TryIncrementResource(unsigned int id, EResource** pResour
             result = true;
         }
     }
+
     m_dataMutex.Release();
     if (!result)
     {
@@ -506,27 +528,30 @@ void EResourceManager::LogResourceLoad(EResource*) {}
 
 void EResourceManager::AddResource(EResource* pResource, unsigned int id, bool loadable)
 {
-    if (pResource)
+    if (!pResource)
     {
-        EAutoMutex mutex(m_dataMutex);
-        bool ok = m_resourceMap.Insert(this, id, pResource, m_dataType);
-        if (!ok)
-        {
-            EResource* pAlreadyThere;
-            bool ok2 = m_resourceMap.Find(id, &pAlreadyThere);
-            if (ok2)
-            {
-                pResource->m_nRefs++;
-            }
-        }
-        else
-        {
-            pResource->m_pManager = this;
-            pResource->m_resId = id;
-            pResource->m_loadable = loadable;
-        }
-        pResource->Init();
+        return;
     }
+
+    EAutoMutex mutex(m_dataMutex);
+    bool ok = m_resourceMap.Insert(this, id, pResource, m_dataType);
+    if (!ok)
+    {
+        EResource* pAlreadyThere;
+        bool ok2 = m_resourceMap.Find(id, &pAlreadyThere);
+        if (ok2)
+        {
+            pResource->m_nRefs++;
+        }
+    }
+    else
+    {
+        pResource->m_pManager = this;
+        pResource->m_resId = id;
+        pResource->m_loadable = loadable;
+    }
+
+    pResource->Init();
 }
 
 void EResourceManager::RefreshResource(EResource* pResource, EFile* pFile) { pResource->Refresh(pFile); }
@@ -565,11 +590,13 @@ void EResourceManager::DelRef(unsigned int id, DelRefMode allowCaching)
     {
         id = iter->second;
     }
+
     m_resourceMap.Find(id, &pResource);
     if (!pResource)
     {
         return;
     }
+
     DelRef(pResource, allowCaching);
 }
 #pragma auto_inline reset
@@ -585,23 +612,23 @@ void EResourceManager::DelRefAsync(const char* name, EResourceManager::DelRefMod
 
 void EResourceManager::DelRefAsync(unsigned int id, EResourceManager::DelRefMode allowCaching)
 {
-    if (!_pResLoader || !_pResLoader->CollapseDelRef(this, id))
+    if (_pResLoader && _pResLoader->CollapseDelRef(this, id))
     {
-        {
-            EResource* pResource = NULL;
-            EAutoMutex mutex(m_dataMutex);
-            m_resourceMap.Find(id, &pResource);
-            if (pResource)
-            {
-                if (pResource->GetNumRefs() && !pResource->m_loadingCount)
-                {
-                    DelRef(pResource, allowCaching);
-                    return;
-                }
-            }
-        }
-        _pResLoader->Unload(this, id);
+        return;
     }
+
+    {
+        EResource* pResource = NULL;
+        EAutoMutex mutex(m_dataMutex);
+        m_resourceMap.Find(id, &pResource);
+        if (pResource && pResource->GetNumRefs() && !pResource->m_loadingCount)
+        {
+            DelRef(pResource, allowCaching);
+            return;
+        }
+    }
+
+    _pResLoader->Unload(this, id);
 }
 
 void EResourceManager::DelRef(EResource* pResource, EResourceManager::DelRefMode allowCaching)
@@ -614,12 +641,14 @@ void EResourceManager::DelRef(EResource* pResource, EResourceManager::DelRefMode
     {
         return;
     }
-    m_dataMutex.Acquire(-1);
+
+    m_dataMutex.Acquire(ESyncObject::kWaitForever);
     if (pResource->GetNumRefs() <= 0)
     {
         m_dataMutex.Release();
         return;
     }
+
     pResource->m_nRefs--;
     if (CanCache(pResource) && allowCaching)
     {
@@ -634,11 +663,13 @@ void EResourceManager::DelRef(EResource* pResource, EResourceManager::DelRefMode
         m_dataMutex.Release();
         return;
     }
+
     if (pResource->GetNumRefs() != 0)
     {
         m_dataMutex.Release();
         return;
     }
+
     m_resourceMap.Remove(pResource->m_resId);
     m_dataMutex.Release();
     pResource->SafeDelete();
@@ -648,7 +679,7 @@ void EResourceManager::Detach(EResource* pResource)
 {
     if (m_initialized)
     {
-        m_dataMutex.Acquire(-1);
+        m_dataMutex.Acquire(ESyncObject::kWaitForever);
         m_resourceMap.Remove(pResource->m_resId);
         m_dataMutex.Release();
     }
@@ -700,7 +731,7 @@ unsigned int EResourceManager::MakeSpace()
     unsigned int nBytesFreed;
     if (m_freeResourceManager.GetUnreferencedResourceCount())
     {
-        nBytesFreed = m_freeResourceManager.MakeSpace(3);
+        nBytesFreed = m_freeResourceManager.MakeSpace(kResourcesToFree);
     }
     else
     {
@@ -711,13 +742,14 @@ unsigned int EResourceManager::MakeSpace()
 
 bool EResourceManager::FreeOverFlowUnreferencedResources()
 {
-    unsigned int nBytesFreed = m_freeResourceManager.MakeSpaceExceptInThisHeap(GetHeap(), 0x7FFFFF);
+    unsigned int nBytesFreed =
+        m_freeResourceManager.MakeSpaceExceptInThisHeap(GetHeap(), FreeResourceManager::kFreeAllResources);
     return nBytesFreed != 0;
 }
 
 bool EResourceManager::FreeUnreferencedResources()
 {
-    unsigned int nBytesFreed = m_freeResourceManager.MakeSpace(0x7FFFFF);
+    unsigned int nBytesFreed = m_freeResourceManager.MakeSpace(FreeResourceManager::kFreeAllResources);
     return nBytesFreed != 0;
 }
 
@@ -853,33 +885,38 @@ bool EResourceMap::Find(unsigned int id, EResource** ppRes)
 
 void EResourceMap::SetCapacity(int capacity, const char*)
 {
-    if (capacity > m_maxNumEntries)
+    if (capacity <= m_maxNumEntries)
     {
-        MapEntry* newEntries = (MapEntry*)MainHeap()->MallocWrapper(capacity * sizeof(*newEntries), 0);
-        if (newEntries)
-        {
-            memcpy(newEntries, m_entries, m_maxNumEntries * sizeof(*newEntries));
-            MainHeap()->Free(m_entries);
-            m_entries = newEntries;
-            m_maxNumEntries = capacity;
-        }
+        return;
+    }
+
+    MapEntry* newEntries = (MapEntry*)MainHeap()->MallocWrapper(capacity * sizeof(*newEntries), 0);
+    if (newEntries)
+    {
+        memcpy(newEntries, m_entries, m_maxNumEntries * sizeof(*newEntries));
+        MainHeap()->Free(m_entries);
+        m_entries = newEntries;
+        m_maxNumEntries = capacity;
     }
 }
 
 static inline void GrowEntries(MapEntry*& entries, int& maxNum, int newMax)
 {
-    if (newMax > maxNum)
+    if (newMax <= maxNum)
     {
-        MapEntry* pNew = (MapEntry*)MainHeap()->MallocWrapper(newMax * sizeof(*pNew), 0);
-        if (pNew)
-        {
-            memcpy(pNew, entries, maxNum * sizeof(*pNew));
-            MainHeap()->Free(entries);
-            entries = pNew;
-            maxNum = newMax;
-        }
+        return;
+    }
+
+    MapEntry* pNew = (MapEntry*)MainHeap()->MallocWrapper(newMax * sizeof(*pNew), 0);
+    if (pNew)
+    {
+        memcpy(pNew, entries, maxNum * sizeof(*pNew));
+        MainHeap()->Free(entries);
+        entries = pNew;
+        maxNum = newMax;
     }
 }
+
 bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource* res, const char*)
 {
     if (m_numEntries == m_maxNumEntries)
@@ -892,7 +929,7 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
         {
             if (manager->m_freeResourceManager.GetUnreferencedResourceCount())
             {
-                manager->m_freeResourceManager.MakeSpace(3);
+                manager->m_freeResourceManager.MakeSpace(kResourcesToFree);
             }
         }
         else
@@ -900,6 +937,7 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
             return false;
         }
     }
+
     int ix = 0;
     if (m_numEntries)
     {
@@ -914,15 +952,18 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
             {
                 return false;
             }
+
             for (int i = m_numEntries - 1; i >= ix; i--)
             {
                 m_entries[i + 1] = m_entries[i];
             }
         }
     }
+
     m_entries[ix].id = id;
     m_entries[ix].res = res;
     m_numEntries++;
+
     if (m_numEntries > m_maxLoaded)
     {
         m_maxLoaded = m_numEntries;
@@ -931,6 +972,7 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
     {
         m_maxUsed = m_numEntries - manager->m_freeResourceManager.GetUnreferencedResourceCount();
     }
+
     return true;
 }
 
@@ -938,10 +980,12 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
 bool EResourceMap::Remove(unsigned int id)
 {
     int i = FindIndex(id);
+    // POTENTIAL RETAIL BUG: missing bounds check
     if (id != m_entries[i].id)
     {
         return false;
     }
+
     m_entries[i].res->m_pManager = NULL;
     for (; i < m_numEntries - 1; i++)
     {

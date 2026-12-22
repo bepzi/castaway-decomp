@@ -60,13 +60,15 @@ int GetMaxedCareers()
     {
         return -1;
     }
-    for (int i = 11; i <= 20; i++)
+
+    for (int i = PRGTarget::kFirstCareerStat; i <= PRGTarget::kLastCareerStat; i++)
     {
-        if (family->GetStatValue(i) == 9)
+        if (family->GetStatValue(i) == PRGTarget::kMaxCareerPromotions)
         {
             numMaxed++;
         }
     }
+
     return numMaxed;
 }
 
@@ -74,14 +76,15 @@ int GetFamilyTotalPromotions()
 {
     Family* pFamily = GetNeighborhood()->GetFamily(_gd.GetSelectedFamily());
     int total = 0;
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < PRGTarget::kNumCareers; i++)
     {
-        total += pFamily->GetStatValue(i + 11);
-        if (total > 90)
+        total += pFamily->GetStatValue(i + PRGTarget::kFirstCareerStat);
+        if (total > PRGTarget::kMaxTotalPromotions)
         {
-            total = 90;
+            total = PRGTarget::kMaxTotalPromotions;
         }
     }
+
     return total;
 }
 
@@ -91,14 +94,15 @@ int GetIndividualTotalSkillPoints()
     int result = 0;
     if (n)
     {
-        result = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) / 100 +
-                 n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) / 100;
+        result = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) / Neighbor::kSkillPointsPerLevel +
+                 n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) / Neighbor::kSkillPointsPerLevel;
     }
+
     return result;
 }
 
@@ -108,25 +112,26 @@ int GetIndividualMaxedSkills()
     int result = 0;
     if (n)
     {
-        int a = n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) == 1000;
-        int b = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) == 1000;
-        int c = n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) == 1000;
-        int d = n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) == 1000;
-        int e = n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) == 1000;
-        int f = n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) == 1000;
-        int g = n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) == 1000;
+        int a = n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) == Neighbor::kMaxSkillPoints;
+        int b = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) == Neighbor::kMaxSkillPoints;
+        int c = n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) == Neighbor::kMaxSkillPoints;
+        int d = n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) == Neighbor::kMaxSkillPoints;
+        int e = n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) == Neighbor::kMaxSkillPoints;
+        int f = n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) == Neighbor::kMaxSkillPoints;
+        int g = n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) == Neighbor::kMaxSkillPoints;
         result = b + a + c + d + e + f + g;
     }
+
     return result;
 }
 
-int GetMaxedCareersPossible() { return 10; }
+int GetMaxedCareersPossible() { return PRGTarget::kNumCareers; }
 
-int GetFamilyTotalPromotionsPossible() { return 90; }
+int GetFamilyTotalPromotionsPossible() { return PRGTarget::kMaxTotalPromotions; }
 
-int GetIndividualTotalSkillPointsPossible() { return 70; }
+int GetIndividualTotalSkillPointsPossible() { return PRGTarget::kNumSkills * Neighbor::kMaxSkillLevel; }
 
-int GetIndividualMaxedSkillsPossible() { return 7; }
+int GetIndividualMaxedSkillsPossible() { return PRGTarget::kNumSkills; }
 
 struct PersonalInfoStat
 {
@@ -135,12 +140,13 @@ struct PersonalInfoStat
     char* uiString;
 };
 
-PersonalInfoStat m_StatusFetchers[13] = {
+PersonalInfoStat m_StatusFetchers[PRGTarget::kNumStats] = {
     { GetIndividualTotalSkillPoints, GetIndividualTotalSkillPointsPossible, "unlock_skill_points" },
     { GetIndividualMaxedSkills, GetIndividualMaxedSkillsPossible, "unlock_skill_maxed" },
     { GetMaxedCareers, GetMaxedCareersPossible, "stats_maxed_careers" },
     { GetFamilyTotalPromotions, GetFamilyTotalPromotionsPossible, "unlock_promotions" },
 };
+
 static const char* const PRG_TabIcon0 = "PRG_TabIcon0";
 
 PRGTarget::PRGTarget(bool load_flash)
@@ -151,13 +157,17 @@ PRGTarget::PRGTarget(bool load_flash)
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PRGTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "PRGTarget";
     UIObjectBaseInit();
+
     InstallGetVariableCommand(PRG_exists);
     InstallGetVariableCommand(PRG_Sections);
+
     InstallSetVariableCommand(PRG_CANCEL_BUTTON);
     InstallSetVariableCommand(PRG_CLOSE_MENU);
     InstallSetVariableCommand("PRG_Cancel");
+
     InstallGetLocalizableCommand("PRG_title");
     InstallGetLocalizableCommand("PRG_aspiration_title");
     InstallGetLocalizableCommand("PRG_aspiration_value");
@@ -192,12 +202,15 @@ PRGTarget::PRGTarget(bool load_flash)
     InstallGetLocalizableCommand(PRG_StatVal10);
     InstallGetLocalizableCommand(PRG_StatVal11);
     InstallGetLocalizableCommand(PRG_StatVal12);
+
     Install2DObject(PRG_TabIcon0, kShader_cat_stats, 0);
     InstallAudio("PRG_SndCancel", kSample_ui_cancel);
+
     if (load_flash)
     {
         _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_PRGTarget);
     }
+
     m_ControllerFilterID = pushAptButtonFilterALL("PRGTarget");
 }
 
@@ -237,8 +250,10 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
     {
         szVar++;
     }
+
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     *wideStr = 0;
+
     if (strcmp("PRG_Text", szVar) == 0)
     {
         ewcscpy(wideStr, (const unsigned short*)L"Progress");
@@ -255,68 +270,70 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
     {
         int totalScore = GetNeighborhood()->GetTotalAspirationPoints();
         StackString2<256> monStr;
-        GetMoneyString(totalScore, monStr, kMoneyStringType0);
+        GetMoneyString(totalScore, monStr, kMoneyStringNoSymbol);
         ewcscpy(wideStr, monStr.c_str());
     }
     else if (strcmp("PRG_overall_title", szVar) == 0)
     {
         ewcscpy(wideStr, _globals.GetPDAString("unlock_overall"));
     }
-    else if (strcmp("PRG_overall_value", szVar) != 0)
+    else if (strcmp("PRG_overall_value", szVar) == 0) {}
+    else if (strncmp("PRG_Section", szVar, 11) == 0)
     {
-        if (strncmp("PRG_Section", szVar, 11) == 0)
+        int n = 0;
+        Sscanf(szVar, "PRG_Section%d", &n);
+        n += m_SkipSections;
+        switch (n)
         {
-            int n = 0;
-            Sscanf(szVar, "PRG_Section%d", &n);
-            n += m_SkipSections;
-            switch (n)
-            {
-                case 0:
-                    ewcscpy(wideStr, _globals.GetPDAString("stats_individual"));
-                    break;
-                case 1:
-                    ewcscpy(wideStr, _globals.GetPDAString("stats_family"));
-                    break;
-                case 2:
-                    ewcscpy(wideStr, _globals.GetPDAString("stats_town"));
-                    break;
-            }
-        }
-        else if (strncmp("PRG_StatVal", szVar, 11) == 0)
-        {
-            int n = 0;
-            Sscanf(szVar, "PRG_StatVal%d", &n);
-            n += m_SkipStats;
-            int statValue = m_StatusFetchers[n].calculationFunction();
-            makeNumberString(statValue, wideStr);
-            int possible = m_StatusFetchers[n].possibleFucntion();
-            if (possible > 0)
-            {
-                unsigned short possibleStr[64];
-                makeNumberString(possible, possibleStr);
-                ewcscat(wideStr, (const unsigned short*)L"/");
-                ewcscat(wideStr, possibleStr);
-            }
-            else
-            {
-                makeMoneyString(statValue, wideStr, false);
-            }
-        }
-        else if (strncmp("PRG_Stat", szVar, 8) == 0)
-        {
-            int n = 0;
-            Sscanf(szVar, "PRG_Stat%d", &n);
-            n += m_SkipStats;
-            ewcscpy(wideStr, _globals.GetPDAString(m_StatusFetchers[n].uiString));
-        }
-        else if (strcmp("PRG_HelpButton", szVar) == 0)
-        {
-            ewcscpy(wideStr, _globals.GetNewUIString("callout_help", NULL));
+            case kSectionIndividual:
+                ewcscpy(wideStr, _globals.GetPDAString("stats_individual"));
+                break;
+            case kSectionFamily:
+                ewcscpy(wideStr, _globals.GetPDAString("stats_family"));
+                break;
+            case kSectionTown:
+                ewcscpy(wideStr, _globals.GetPDAString("stats_town"));
+                break;
         }
     }
+    else if (strncmp("PRG_StatVal", szVar, 11) == 0)
+    {
+        int n = 0;
+        Sscanf(szVar, "PRG_StatVal%d", &n);
+        n += m_SkipStats;
+
+        int statValue = m_StatusFetchers[n].calculationFunction();
+        makeNumberString(statValue, wideStr);
+
+        int possible = m_StatusFetchers[n].possibleFucntion();
+        if (possible > 0)
+        {
+            unsigned short possibleStr[64];
+            makeNumberString(possible, possibleStr);
+            ewcscat(wideStr, (const unsigned short*)L"/");
+            ewcscat(wideStr, possibleStr);
+        }
+        else
+        {
+            makeMoneyString(statValue, wideStr, false);
+        }
+    }
+    else if (strncmp("PRG_Stat", szVar, 8) == 0)
+    {
+        int n = 0;
+        Sscanf(szVar, "PRG_Stat%d", &n);
+        n += m_SkipStats;
+        ewcscpy(wideStr, _globals.GetPDAString(m_StatusFetchers[n].uiString));
+    }
+    else if (strcmp("PRG_HelpButton", szVar) == 0)
+    {
+        ewcscpy(wideStr, _globals.GetNewUIString("callout_help", NULL));
+    }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -327,6 +344,7 @@ char* PRGTarget::GetVariable(const char* szVar)
 {
     char* retStr = (char*)SimsAptMalloc(32);
     *retStr = 0;
+
     if (varcmp(PRG_Sections, szVar))
     {
         if (UISimulatorSupport::SelectedSimIsPet())
@@ -347,6 +365,7 @@ char* PRGTarget::GetVariable(const char* szVar)
         m_bPRGLoaded = true;
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }

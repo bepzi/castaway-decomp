@@ -73,6 +73,7 @@ unsigned int EChecksum::ComputeSymbol(const char* str, unsigned int seed)
     {
         crc = (crc >> 8) ^ m_table[(crc & 0xFF) ^ '_'];
     }
+
     while (*str)
     {
         char c = *str;
@@ -84,8 +85,10 @@ unsigned int EChecksum::ComputeSymbol(const char* str, unsigned int seed)
         {
             c = '_';
         }
+
         str++;
         crc = (crc >> 8) ^ m_table[(crc & 0xFF) ^ c];
     }
+
     return crc ^ 0xFFFFFFFF;
 }

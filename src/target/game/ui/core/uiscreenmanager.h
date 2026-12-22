@@ -68,7 +68,7 @@ public:
     int SuspendScreenList(const UIScreenID* screenlist);
     bool AddScreen(UIScreenID id, int group);
     int FindRecordIndexByID(UIScreenID id) const;
-    unsigned char GetScreenFlashName(char* pOutName, UIScreenID id);
+    bool GetScreenFlashName(char* pOutName, UIScreenID id);
     bool IsUIScreenUnloaded(UIScreenID id);
     bool IsUIScreenMarkedForUnloading(UIScreenID id);
     bool SetHandlesInput(UIScreenID id, bool value);

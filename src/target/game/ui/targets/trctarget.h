@@ -18,6 +18,9 @@ enum eTRCState
 class TRCTarget : public UIObjectBase, public UIDialog
 {
 public:
+    static const int kNumButtons = 3;
+
+public:
     virtual void SetVariable(const char* szCommand, const char*);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
@@ -57,5 +60,7 @@ private:
     bool m_tweenActive;
     UIReflow reflow;
 };
+
+extern char* TRC_buttonN_Table[TRCTarget::kNumButtons];
 
 #endif

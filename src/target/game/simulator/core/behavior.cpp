@@ -27,29 +27,35 @@
 eastl::vector<ObjectDataBehaviorTree*, eastl::allocator> Behavior::s_cachedTrees;
 int Behavior::s_cacheTreesRefCount;
 
+static const int kNumCachedTrees = 3;
+
 Language::~Language() {}
 
 Behavior::Behavior() {}
 
 Behavior::~Behavior()
 {
-    if (--s_cacheTreesRefCount <= 0)
+    if (--s_cacheTreesRefCount > 0)
     {
-        if (s_cachedTrees.size() != 0)
-        {
-            for (int i = 0; i < (int)s_cachedTrees.size(); i++)
-            {
-                if (s_cachedTrees[i])
-                {
-                    s_cachedTrees[i]->Release();
-                    s_cachedTrees[i] = NULL;
-                }
-            }
-            eastl::vector<ObjectDataBehaviorTree*, eastl::allocator> temp;
-            temp.swap(s_cachedTrees);
-        }
-        s_cacheTreesRefCount = 0;
+        return;
     }
+
+    if (s_cachedTrees.size() != 0)
+    {
+        for (int i = 0; i < (int)s_cachedTrees.size(); i++)
+        {
+            if (s_cachedTrees[i])
+            {
+                s_cachedTrees[i]->Release();
+                s_cachedTrees[i] = NULL;
+            }
+        }
+
+        eastl::vector<ObjectDataBehaviorTree*, eastl::allocator> temp;
+        temp.swap(s_cachedTrees);
+    }
+
+    s_cacheTreesRefCount = 0;
 }
 
 bool Behavior::HasTree(short treeID)
@@ -81,11 +87,13 @@ bool Behavior::GetNodeRef(short treeID, short nodeNum, BehaviorNode** ppNode)
     {
         return false;
     }
+
     *ppNode = NULL;
     ObjectDataBehaviorTree* tree = NULL;
     int currentNamespace = GetResFileID(treeID);
     ObjectDataID currentID(currentNamespace, treeID);
     unsigned int i;
+
     for (i = 0; i < s_cachedTrees.size(); i++)
     {
         if (s_cachedTrees[i]->m_objDataID == currentID)
@@ -100,6 +108,7 @@ bool Behavior::GetNodeRef(short treeID, short nodeNum, BehaviorNode** ppNode)
             break;
         }
     }
+
     if (!tree)
     {
         i = s_cachedTrees.size() - 1;
@@ -115,10 +124,12 @@ bool Behavior::GetNodeRef(short treeID, short nodeNum, BehaviorNode** ppNode)
         }
         s_cachedTrees[0] = tree;
     }
+
     if (nodeNum < 0 || nodeNum >= tree->GetNumNodes())
     {
         return false;
     }
+
     BehaviorNode* pNode = tree->GetNode(nodeNum);
     if (pNode)
     {
@@ -139,6 +150,7 @@ bool Behavior::IsNodeReachable(short treeID, int nodeNum)
     {
         return false;
     }
+
     int iNumNodes = tree->GetNumNodes();
     for (int i = 0; i < iNumNodes; i++)
     {
@@ -147,6 +159,7 @@ bool Behavior::IsNodeReachable(short treeID, int nodeNum)
             return true;
         }
     }
+
     return false;
 }
 
@@ -174,6 +187,7 @@ unsigned int Behavior::GetResFileID(short treeID)
 signed short Behavior::GetBaseID(short treeClass)
 {
     signed short baseID = 0;
+
     switch (treeClass)
     {
         case kTreeClassPrimitive:
@@ -189,12 +203,13 @@ signed short Behavior::GetBaseID(short treeClass)
             baseID = kSemiGlobalBaseID;
             break;
     }
+
     return baseID;
 }
 
 signed short Behavior::GetTreeClass(short treeID)
 {
-    if (treeID >= 0 && treeID <= kGlobalBaseID - 1)
+    if (treeID >= kPrimitiveBaseID && treeID <= kGlobalBaseID - 1)
     {
         return kTreeClassPrimitive;
     }
@@ -220,33 +235,40 @@ int Behavior::GetCumulativeTreeVersion(short inTreeID)
     open.clear();
     closed.clear();
     open.push_back(inTreeID);
+
     ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
     while (open.size() != 0)
     {
         short treeID = open[open.size() - 1];
         open.pop_back();
-        if (eastl::find(closed.begin(), closed.end(), treeID) == closed.end())
+        if (eastl::find(closed.begin(), closed.end(), treeID) != closed.end())
         {
-            closed.push_back(treeID);
-            if (GetTree(treeID, tree.AsPPTypeParam(), true))
+            continue;
+        }
+
+        closed.push_back(treeID);
+        if (!GetTree(treeID, tree.AsPPTypeParam(), true))
+        {
+            continue;
+        }
+
+        int iNumNodes = tree->GetNumNodes();
+        for (int n = 0; n < iNumNodes; n++)
+        {
+            const BehaviorNode* node = tree->GetNode(n);
+            if (node->GetTreeID() >= kGlobalBaseID)
             {
-                int iNumNodes = tree->GetNumNodes();
-                for (int n = 0; n < iNumNodes; n++)
-                {
-                    const BehaviorNode* node = tree->GetNode(n);
-                    if (node->GetTreeID() >= kGlobalBaseID)
-                    {
-                        open.push_back(node->GetTreeID());
-                    }
-                }
+                open.push_back(node->GetTreeID());
             }
         }
     }
+
     int version = 0;
     if (GetTree(inTreeID, tree.AsPPTypeParam(), true))
     {
         version = tree->GetTreeVersion() << 16;
     }
+
     for (short* i = closed.begin(); i != closed.end(); i++)
     {
         if (GetTree(*i, tree.AsPPTypeParam(), true))
@@ -254,6 +276,7 @@ int Behavior::GetCumulativeTreeVersion(short inTreeID)
             version += tree->GetTreeVersion();
         }
     }
+
     return version;
 }
 
@@ -264,11 +287,13 @@ bool Behavior::GetTree(short treeID, ObjectDataBehaviorTree** ppTree, bool doLoa
     {
         return false;
     }
+
     ObjectDataID objID(fileID, treeID);
     if (*ppTree == NULL)
     {
         GetSmartDataFactory().CreateObject(kIID_ObjectDataBehaviorTree, objID, (void**)ppTree);
     }
+
     if (*ppTree)
     {
         if (doLoad)
@@ -276,11 +301,9 @@ bool Behavior::GetTree(short treeID, ObjectDataBehaviorTree** ppTree, bool doLoa
             bool retcode = (*ppTree)->LoadFromDataID(objID);
             return retcode;
         }
-        else
-        {
-            bool retcode = (*ppTree)->GetFromDataID(objID);
-            return retcode;
-        }
+
+        bool retcode = (*ppTree)->GetFromDataID(objID);
+        return retcode;
     }
     return false;
 }
@@ -303,15 +326,17 @@ void Behavior::Init(Language* pLanguage, ObjSelector* pOwner)
     fLanguage = pLanguage;
     fOwner = pOwner;
     fSwizzler = pLanguage->GetSwizzler();
+
     if (s_cachedTrees.size() == 0)
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < kNumCachedTrees; i++)
         {
             ObjectDataBehaviorTree* tree = new ResourceBehaviorTree();
             tree->AddRef();
             s_cachedTrees.push_back(tree);
         }
     }
+
     s_cacheTreesRefCount++;
 }
 
@@ -333,6 +358,7 @@ ResourceBehavior::~ResourceBehavior()
 void ResourceBehavior::Init(Language* pLanguage, ObjSelector* pOwner)
 {
     Behavior::Init(pLanguage, pOwner);
+
     int edithTreeSetId = pOwner->GetResFileData()->treeSetId;
     if (edithTreeSetId)
     {
@@ -342,11 +368,13 @@ void ResourceBehavior::Init(Language* pLanguage, ObjSelector* pOwner)
     {
         m_resource = NULL;
     }
+
     const ResFile* semiGlobFile = pOwner->GetResFileData()->semiGlobFile;
     if (semiGlobFile)
     {
         m_semiGlobalResource = _edithtreesetman.AddRef(semiGlobFile->treeSetId, NULL, 0);
     }
+
     iResFile* globFile = GetObjectFolder()->GetFileByID(GetGlobNamespaceID());
     edithTreeSetId = globFile->GetResFileData()->treeSetId;
     m_globalResource = _edithtreesetman.AddRef(edithTreeSetId, NULL, 0);
@@ -367,14 +395,12 @@ int ResourceBehavior::CountTrees(short treeClass)
             pResource = m_semiGlobalResource;
             break;
     }
+
     if (pResource == NULL)
     {
         return 0;
     }
-    else
-    {
-        return pResource->GetNumTrees();
-    }
+    return pResource->GetNumTrees();
 }
 
 signed short ResourceBehavior::GetTreeIDByName(const char* treeName)
@@ -406,10 +432,12 @@ bool ResourceBehavior::GetTreeByIndex(int index, short treeClass, ObjectDataBeha
             pResource = m_semiGlobalResource;
             break;
     }
+
     if (!pResource)
     {
         return false;
     }
+
     int treeId = pResource->GetTreeIDByIndex(index);
     if (treeId == 0)
     {
@@ -439,6 +467,7 @@ int IFFBehavior::CountTrees(short treeClass)
             fileID = GetSemiGlobalNamespaceID();
             break;
     }
+
     if (fileID == 0xFFFFFFFF)
     {
         return 0;
@@ -461,20 +490,24 @@ bool IFFBehavior::GetTreeByIndex(int index, short treeClass, ObjectDataBehaviorT
             fileID = GetSemiGlobalNamespaceID();
             break;
     }
+
     if (fileID == 0xFFFFFFFF)
     {
         return false;
     }
+
     iResFile* file = GetObjectFolder()->GetFileByID(fileID);
     if (!file)
     {
         return false;
     }
+
     Memory::HandleNode* handle = file->GetByIndex('BHAV', index, NULL);
     if (!handle)
     {
         return false;
     }
+
     short treeID = 0;
     file->GetID(handle, &treeID);
     Memory::HUnlock(handle);
@@ -486,24 +519,30 @@ signed short IFFBehavior::GetTreeIDByName(const char* name)
     static const int kNumTreeClasses = 3;
     int classes[kNumTreeClasses] = { kTreeClassPrivate, kTreeClassSemiGlobal, kTreeClassGlobal };
     StackString<kMaxPathLength> treeName(name);
+
     for (int i = 0; i < kNumTreeClasses; i++)
     {
         unsigned int fileID = GetResFileID(GetBaseID(classes[i]));
-        if (fileID != 0xFFFFFFFF)
+        if (fileID == 0xFFFFFFFF)
         {
-            iResFile* file = GetObjectFolder()->GetFileByID(fileID);
-            if (file)
-            {
-                Memory::HandleNode* handle = file->GetByName('BHAV', treeName, NULL);
-                if (handle)
-                {
-                    short resID = 0;
-                    file->GetID(handle, &resID);
-                    return resID;
-                }
-            }
+            continue;
+        }
+
+        iResFile* file = GetObjectFolder()->GetFileByID(fileID);
+        if (!file)
+        {
+            continue;
+        }
+
+        Memory::HandleNode* handle = file->GetByName('BHAV', treeName, NULL);
+        if (handle)
+        {
+            short resID = 0;
+            file->GetID(handle, &resID);
+            return resID;
         }
     }
+
     return 0;
 }
 

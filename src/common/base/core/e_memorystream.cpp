@@ -6,9 +6,11 @@ int EMemoryReadStream::Read(void* pDest, int size)
     {
         return 0;
     }
+
     unsigned char* src = m_pData + m_pos;
     unsigned char* dest = (unsigned char*)pDest;
     m_pos += size;
+
     switch (size)
     {
         default:
@@ -25,6 +27,7 @@ int EMemoryReadStream::Read(void* pDest, int size)
         case 0:
             break;
     }
+
     return size;
 }
 
@@ -33,6 +36,7 @@ int EMemoryBufferWriteStream::Write(const void* pSrc, int size)
     unsigned char* dest = m_pData + m_pos;
     unsigned char* src = (unsigned char*)pSrc;
     m_pos += size;
+
     switch (size)
     {
         default:
@@ -49,6 +53,7 @@ int EMemoryBufferWriteStream::Write(const void* pSrc, int size)
         case 0:
             break;
     }
+
     return size;
 }
 
@@ -59,16 +64,16 @@ int EMemoryWriteStream::Write(const void* pSrc, int size)
     if (size == 0)
         return 0;
 
-    if (m_pos + size > m_blocks.GetSize() * 0x1000)
+    if (m_pos + size > m_blocks.GetSize() * kBlockSize)
     {
         int written = 0;
         unsigned char* pSeg = m_pos ? m_blocks[m_blocks.GetSize() - 1] : NULL;
         for (int i = 0; i < size; i++)
         {
-            int offset = m_pos & 0xFFF;
+            int offset = m_pos & (kBlockSize - 1);
             if (offset == 0)
             {
-                pSeg = (unsigned char*)MainHeap()->MallocWrapper(0x1000, 0);
+                pSeg = (unsigned char*)MainHeap()->MallocWrapper(kBlockSize, 0);
                 if (pSeg)
                     m_blocks.Add(pSeg);
                 else
@@ -81,9 +86,10 @@ int EMemoryWriteStream::Write(const void* pSrc, int size)
     }
     else
     {
-        unsigned char* pDest = m_blocks[m_blocks.GetSize() - 1] + (m_pos & 0xFFF);
+        unsigned char* pDest = m_blocks[m_blocks.GetSize() - 1] + (m_pos & (kBlockSize - 1));
         unsigned char* src = (unsigned char*)pSrc;
         m_pos += size;
+
         switch (size)
         {
             default:
@@ -101,5 +107,6 @@ int EMemoryWriteStream::Write(const void* pSrc, int size)
                 break;
         }
     }
+
     return size;
 }

@@ -7,6 +7,7 @@
 #include "target/game/ui/targets/tsupport.h"
 #include "target/game/assets/shaders.h"
 #include "target/game/simulator/core/igoalunlock.h"
+#include "target/game/ui/targets/uisimulatorsupport.h"
 
 class GOLTarget : public UIObjectBase
 {
@@ -22,15 +23,15 @@ public:
 
         TabPage()
         {
-            unlocked = 0;
-            goalState[0] = -1;
-            goalState[1] = -1;
-            goalState[2] = -1;
-            goalState[3] = -1;
+            unlocked = false;
+            goalState[0] = UISimulatorSupport::kGoalStateUnused;
+            goalState[1] = UISimulatorSupport::kGoalStateUnused;
+            goalState[2] = UISimulatorSupport::kGoalStateUnused;
+            goalState[3] = UISimulatorSupport::kGoalStateUnused;
         }
 
         int goalState[kNumGoals];
-        unsigned char unlocked;
+        bool unlocked;
     };
     struct BookTab
     {
@@ -43,7 +44,7 @@ public:
             tabShaderHiId = kShader_empty;
             totalPagesUnlocked = 0;
             currentPage = 0;
-            unlocked = 0;
+            unlocked = false;
         }
 
         int tabShaderId;
@@ -52,7 +53,7 @@ public:
         TabPage pages[kNumPages];
         int currentPage;
         int totalPagesUnlocked;
-        unsigned char unlocked;
+        bool unlocked;
     };
 
     virtual ~GOLTarget();

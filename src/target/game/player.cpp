@@ -26,6 +26,7 @@ void Player::Reset(int)
     {
         m_pCamera = new ESimsCam;
     }
+
     if (m_pCamera)
     {
         m_pCamera->Init();
@@ -51,6 +52,7 @@ Neighbor* Player::GetPrimaryNeighbor()
             }
         }
     }
+
     m_neighbor = pNeighbor;
     return pNeighbor;
 }

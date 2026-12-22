@@ -4,12 +4,20 @@
 
 #define BIG_BYTE(ptr, n) (((const unsigned char*)(ptr))[n])
 
+enum BigType
+{
+    kBigTypeNone = 0,
+    kBigTypeC0FB = 1,
+    kBigTypeBIGF = 2,
+    kBigTypeBIGDigit = 3
+};
+
 inline int BIG_type(const void* pBig)
 {
-    int type = 0;
+    int type = kBigTypeNone;
     if ((unsigned int)((BIG_BYTE(pBig, 0) << 8) | BIG_BYTE(pBig, 1)) == 0xC0FB)
     {
-        type = 1;
+        type = kBigTypeC0FB;
     }
     else
     {
@@ -17,11 +25,11 @@ inline int BIG_type(const void* pBig)
             (BIG_BYTE(pBig, 0) << 24) | (BIG_BYTE(pBig, 1) << 16) | (BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3);
         if (magic == 'BIGF')
         {
-            type = 2;
+            type = kBigTypeBIGF;
         }
-        else if ((magic & 0xFFFFFF00) == 0x42494700)
+        else if ((magic & 0xFFFFFF00) == 'BIG\0')
         {
-            type = 3;
+            type = kBigTypeBIGDigit;
         }
     }
     return type;
@@ -32,11 +40,11 @@ inline int BIG_headersize(const void* pBig)
     int size = 0;
     switch (BIG_type(pBig))
     {
-        case 1:
+        case kBigTypeC0FB:
             size = ((BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3)) + 4;
             break;
-        case 2:
-        case 3:
+        case kBigTypeBIGF:
+        case kBigTypeBIGDigit:
             size = (BIG_BYTE(pBig, 12) << 24) | (BIG_BYTE(pBig, 13) << 16) | (BIG_BYTE(pBig, 14) << 8) |
                    BIG_BYTE(pBig, 15);
             break;
@@ -49,11 +57,11 @@ int BIG_sizeofheader(const void* pBig)
     int size = 0;
     switch (BIG_type(pBig))
     {
-        case 1:
+        case kBigTypeC0FB:
             size = ((BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3)) + 4;
             break;
-        case 2:
-        case 3:
+        case kBigTypeBIGF:
+        case kBigTypeBIGDigit:
             size = (BIG_BYTE(pBig, 12) << 24) | (BIG_BYTE(pBig, 13) << 16) | (BIG_BYTE(pBig, 14) << 8) |
                    BIG_BYTE(pBig, 15);
             break;
@@ -145,9 +153,10 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
     int sizeofoffset = 4;
     int sizeoflen = 4;
     unsigned char* hend = (unsigned char*)bigfileptr + BIG_headersize(bigfileptr) - infosize;
+
     switch (BIG_type(bigfileptr))
     {
-        case 3:
+        case kBigTypeBIGDigit:
             sizeofoffset = ((const char*)bigfileptr)[3] - '0';
             sizeoflen = sizeofoffset;
             if (sizeofoffset > 4)
@@ -155,12 +164,13 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 sizeoflen = 4;
             }
             break;
-        case 1:
+        case kBigTypeC0FB:
             bigentry = (const unsigned char*)bigfileptr + 6;
             sizeofoffset = 3;
             sizeoflen = 3;
             break;
     }
+
     if (name)
     {
         while (bigentry < hend)
@@ -182,6 +192,7 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 }
                 return (char*)bigentryname;
             }
+
             bigentry = (const unsigned char*)bigentryname + strlen(bigentryname) + 1;
             i++;
         }
@@ -203,10 +214,12 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 }
                 return (char*)bigentryname;
             }
+
             bigentry = (const unsigned char*)bigentryname + strlen(bigentryname) + 1;
             i++;
         }
     }
+
     if (entryoffset)
     {
         *entryoffset = 0;
@@ -226,11 +239,11 @@ int BIG_count(const void* pBig)
     int count = 0;
     switch (BIG_type(pBig))
     {
-        case 1:
+        case kBigTypeC0FB:
             count = (BIG_BYTE(pBig, 4) << 8) | BIG_BYTE(pBig, 5);
             break;
-        case 2:
-        case 3:
+        case kBigTypeBIGF:
+        case kBigTypeBIGDigit:
             count =
                 (BIG_BYTE(pBig, 8) << 24) | (BIG_BYTE(pBig, 9) << 16) | (BIG_BYTE(pBig, 10) << 8) | BIG_BYTE(pBig, 11);
             break;

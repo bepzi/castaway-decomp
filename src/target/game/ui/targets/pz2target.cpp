@@ -59,15 +59,22 @@ static const char* const PAZ_money = "PAZ_money";
 static const char* const PAZ_pet_points = "PAZ_pet_points";
 static const int kNumRootItems = 9;
 static const PAZItemInfo sRootItems[kNumRootItems] = {
-    { 0, "PAZ_Shad_0", kShader_main_plans, "header_plans", 0, 0xC },
-    { 1, "PAZ_Shad_1", kShader_main_inventory_hi, "header_family_inventory", 1, 0xC },
-    { 2, "PAZ_Shad_2", kShader_main_personal_hi, "header_personal_info", 2, 0xC },
-    { 3, "PAZ_Shad_3", kShader_main_neightborhood_hi, "main_neighborhood", 3, 0xC },
-    { 4, "PAZ_Shad_4", kShader_main_game_hi, "main_game_options", 4, 0xC },
-    { 5, "PAZ_Shad_5", kShader_main_goals, "goals", 5, 0xC },
-    { 6, "PAZ_Shad_6", kShader_main_collectibles, "header_collectibles", 6, 0xC },
-    { 7, "PAZ_Shad_7", kShader_main_cas, "header_fashion", 7, 0xC },
-    { 8, "PAZ_Shad_8", kShader_main_savequit_hi, "main_save_quit", 8, 0xC },
+    { 0, "PAZ_Shad_0", kShader_main_plans, "header_plans", PAZItemInfo::kActionPlans, PAZItemInfo::kActionReturnToHUD },
+    { 1, "PAZ_Shad_1", kShader_main_inventory_hi, "header_family_inventory", PAZItemInfo::kActionInventory,
+      PAZItemInfo::kActionReturnToHUD },
+    { 2, "PAZ_Shad_2", kShader_main_personal_hi, "header_personal_info", PAZItemInfo::kActionPersonalInfo,
+      PAZItemInfo::kActionReturnToHUD },
+    { 3, "PAZ_Shad_3", kShader_main_neightborhood_hi, "main_neighborhood", PAZItemInfo::kActionNeighborhood,
+      PAZItemInfo::kActionReturnToHUD },
+    { 4, "PAZ_Shad_4", kShader_main_game_hi, "main_game_options", PAZItemInfo::kActionOptions,
+      PAZItemInfo::kActionReturnToHUD },
+    { 5, "PAZ_Shad_5", kShader_main_goals, "goals", PAZItemInfo::kActionGoals, PAZItemInfo::kActionReturnToHUD },
+    { 6, "PAZ_Shad_6", kShader_main_collectibles, "header_collectibles", PAZItemInfo::kActionCollectibles,
+      PAZItemInfo::kActionReturnToHUD },
+    { 7, "PAZ_Shad_7", kShader_main_cas, "header_fashion", PAZItemInfo::kActionWardrobe,
+      PAZItemInfo::kActionReturnToHUD },
+    { 8, "PAZ_Shad_8", kShader_main_savequit_hi, "main_save_quit", PAZItemInfo::kActionSaveQuit,
+      PAZItemInfo::kActionReturnToHUD },
 };
 
 PAZTarget::PAZTarget(bool launchMode)
@@ -82,6 +89,7 @@ PAZTarget::PAZTarget(bool launchMode)
     m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
+
     m_launchFromLiveMode = launchMode;
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PAZTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PAZTarget::SetVariable);
@@ -90,17 +98,20 @@ PAZTarget::PAZTarget(bool launchMode)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "PAZTarget";
     UIObjectBaseInit();
+
     UISimulatorSupport::ClearActionMenu();
     PLNTarget::m_object = KFTTarget::eKFTType_none;
     m_pItemInfoArray = sRootItems;
     m_SelectedItem = sInitialSelectedItem_Root;
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallAudio("PAZ_SndOpen", kSample_ui_open_sub);
     InstallAudio("PAZ_SndClose", kSample_ui_close_sub);
     InstallAudio("PAZ_SndBrowse", kSample_ui_browse);
     InstallAudio("PAZ_SndError", kSample_ui_out_of_bounds);
     InstallAudio("PAZ_SndSelect", kSample_ui_select);
     InstallAudio("PAZ_SndCancel", kSample_ui_close);
+
     InstallGetVariableCommand(PAZ_exists);
     InstallGetVariableCommand(PAZ_GetTabCount);
     InstallGetVariableCommand(PAZ_GetTabIndex);
@@ -112,19 +123,23 @@ PAZTarget::PAZTarget(bool launchMode)
     InstallGetVariableCommand(PAZ_On_Plaza);
     InstallGetVariableCommand(PAZ_LaunchFromLiveMode);
     InstallGetVariableCommand(PAZ_HideOnCancel);
+
     InstallSetVariableCommand(PAZ_TabsReady);
     InstallSetVariableCommand(PAZ_SetCurrTab);
     InstallSetVariableCommand(PAZ_TabSelected);
     InstallSetVariableCommand(PAZ_Cancel);
     InstallSetVariableCommand(PAZ_rgKey);
+
     InstallGetLocalizableCommand(PAZ_TabName);
     InstallGetLocalizableCommand(PAZ_sim_name);
     InstallGetLocalizableCommand(PAZ_money);
     InstallGetLocalizableCommand(PAZ_pet_points);
+
     for (int i = 0; i < kNumRootItems; i++)
     {
         Install2DObject(sRootItems[i].mFlashShaderName, sRootItems[i].mShaderId, 0);
     }
+
     ERShader* pSimShader = NULL;
     if (_globals._pSelectedSim && _globals._pSelectedSim->GetSelector())
     {
@@ -136,9 +151,11 @@ PAZTarget::PAZTarget(bool launchMode)
     {
         Install2DObject("PAZ_sim", kShader_empty, 0);
     }
+
     Install2DObject("PAZ_icon", kShader_pausemenu_icon, 0);
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_PZ5);
     m_ControllerFilterID = pushAptButtonFilterALL("PauseMenu");
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -148,12 +165,13 @@ PAZTarget::PAZTarget(bool launchMode)
 #elif defined(EA_PLATFORM_PS2)
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PAZTarget::PAZTarget");
 #endif
+
     AptViewer_CallFunction("showBlackPoly", NULL, NULL, 0, NULL);
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
-    _gd.m_CraftingMode = 0;
+    _gd.m_CraftingMode = GameData::kCraftingModeNone;
 }
 
 PAZTarget::~PAZTarget()
@@ -163,6 +181,7 @@ PAZTarget::~PAZTarget()
     UIObjectBaseClean();
     popAptButtonFilter(m_ControllerFilterID);
     m_ControllerFilterID = 0;
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
@@ -178,7 +197,7 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
     if (varcmp(PAZ_SetCurrTab, szCommand))
     {
         Sscanf(szValue, "%d", &m_SelectedItem);
-        m_SelectedItem %= 9;
+        m_SelectedItem %= kNumRootItems;
         if (_globals.m_pOptionsRecon->m_bRumble)
         {
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
@@ -188,7 +207,7 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
     {
         switch (m_pItemInfoArray[m_SelectedItem].mAcceptID)
         {
-            case 0:
+            case PAZItemInfo::kActionPlans:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -200,7 +219,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_PLANS);
                 }
                 break;
-            case 1:
+
+            case PAZItemInfo::kActionInventory:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -212,7 +232,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_INVENTORY);
                 }
                 break;
-            case 2:
+
+            case PAZItemInfo::kActionPersonalInfo:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim())
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -224,7 +245,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_PERSONAL_INFO);
                 }
                 break;
-            case 3:
+
+            case PAZItemInfo::kActionNeighborhood:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -245,10 +267,12 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT_NGH);
                 }
                 break;
-            case 4:
+
+            case PAZItemInfo::kActionOptions:
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_OPTIONS);
                 break;
-            case 6:
+
+            case PAZItemInfo::kActionCollectibles:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim())
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -260,7 +284,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_COLLECTIBLES);
                 }
                 break;
-            case 5:
+
+            case PAZItemInfo::kActionGoals:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim())
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -272,7 +297,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_GOALS);
                 }
                 break;
-            case 7:
+
+            case PAZItemInfo::kActionWardrobe:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
                 {
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
@@ -285,6 +311,7 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeInGame);
                     UIDB::UIDBSetInt("CAS_lotnumber", _globals._pCurHouse->GetLotNum());
                     UIDB::UIDBSetInt("CAS_CurrentGameTime", GetSimulator()->GetCurrentGameTime());
+
                     if (_globals._pSelectedSim)
                     {
                         int neighborId = _globals._pSelectedSim->GetNeighborID();
@@ -295,14 +322,15 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
                     }
                 }
                 break;
-            case 8:
+
+            case PAZItemInfo::kActionSaveQuit:
                 AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT);
                 break;
-            case 9:
+            case PAZItemInfo::kActionObjectCatalog:
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_OBJECT_CATALOG);
                 break;
-            case 10:
+            case PAZItemInfo::kActionBuy:
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_BUY);
                 break;
         }
@@ -311,7 +339,7 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
     {
         switch (m_pItemInfoArray[m_SelectedItem].mCancelID)
         {
-            case 0xC:
+            case PAZItemInfo::kActionReturnToHUD:
                 AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
                 break;
@@ -331,11 +359,12 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
 
 char* PAZTarget::GetVariable(const char* szVar)
 {
-    char* pResultString = (char*)SimsAptMalloc(0x20);
+    char* pResultString = (char*)SimsAptMalloc(32);
     *pResultString = 0;
+
     if (varcmp(PAZ_GetTabCount, szVar))
     {
-        Sprintf(pResultString, "%d", 9);
+        Sprintf(pResultString, "%d", kNumRootItems);
     }
     else if (varcmp(PAZ_GetTabIndex, szVar))
     {
@@ -354,16 +383,13 @@ char* PAZTarget::GetVariable(const char* szVar)
         }
         else
         {
-            bool bSocial = false;
-            if (_globals.IsPlayerInSocialMode(0) || _globals.IsPlayerInSocialMode(1))
-            {
-                bSocial = true;
-            }
+            bool bSocial = _globals.IsPlayerInSocialMode(0) || _globals.IsPlayerInSocialMode(1);
             if (bSocial)
             {
                 bIsEnabled = false;
             }
         }
+
         strcpy(pResultString, bIsEnabled ? "1" : "0");
     }
     else if (varcmp(PAZ_GetProgressStatus, szVar))
@@ -403,8 +429,7 @@ char* PAZTarget::GetVariable(const char* szVar)
             bool bAllow = true;
             switch (sRootItems[i].mAcceptID)
             {
-                case 5:
-                {
+                case PAZItemInfo::kActionGoals:
                     bAllow = false;
                     for (int i = 0; i < GoalUnlock::kNumBooks; i++)
                     {
@@ -415,11 +440,12 @@ char* PAZTarget::GetVariable(const char* szVar)
                         }
                     }
                     break;
-                }
-                case 7:
+
+                case PAZItemInfo::kActionWardrobe:
                     if (_globals._pSelectedSim)
                     {
-                        if (_globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataOutfit) != 0)
+                        if (_globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataOutfit) !=
+                            SAnimator::kOutfitNormal)
                         {
                             bAllow = false;
                         }
@@ -438,32 +464,35 @@ char* PAZTarget::GetVariable(const char* szVar)
                         bAllow = false;
                     }
                     break;
-                case 0:
-                case 1:
-                case 3:
+
+                case PAZItemInfo::kActionPlans:
+                case PAZItemInfo::kActionInventory:
+                case PAZItemInfo::kActionNeighborhood:
                     if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
                     {
                         bAllow = false;
                     }
                     break;
-                case 2:
-                case 6:
+                case PAZItemInfo::kActionPersonalInfo:
+                case PAZItemInfo::kActionCollectibles:
                     if (UISimulatorSupport::IsDeathImminentOrNoSim())
                     {
                         bAllow = false;
                     }
                     break;
-                case 4:
-                case 8:
+                case PAZItemInfo::kActionOptions:
+                case PAZItemInfo::kActionSaveQuit:
                     break;
             }
+
             strcat(pResultString, bAllow ? "1" : "0");
-            if (i < 8)
+            if (i < kNumRootItems - 1)
             {
                 strcat(pResultString, ",");
             }
         }
     }
+
     strlen(pResultString);
     return pResultString;
 }
@@ -472,6 +501,7 @@ unsigned short* PAZTarget::GetLocalizable(const char* szVar)
 {
     unsigned short widestring[8192] = { 0 };
     unsigned short* pResultString;
+
     if (varcmp(PAZ_TabName, szVar))
     {
         if (m_pItemInfoArray[m_SelectedItem].mTabNameID)
@@ -498,14 +528,17 @@ unsigned short* PAZTarget::GetLocalizable(const char* szVar)
     {
         makeMoneyString(GetSimPetPoints(), widestring, false);
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     if (pResultString == NULL)
     {
         return NULL;
     }
+
     ewcscpy(pResultString, widestring);
     return pResultString;
 }
@@ -513,14 +546,11 @@ unsigned short* PAZTarget::GetLocalizable(const char* szVar)
 void PAZTarget::Update()
 {
 #if defined(EA_PLATFORM_REVOLUTION)
-    if (!_globals.Cheats.m_StopReadingDPD)
+    if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
-        if (ReadControllerCursorPosition(_pCtrlMan))
-        {
-            EVec2 dummy(0.0f);
-            m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
-            m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
-        }
+        EVec2 dummy(0.0f);
+        m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
+        m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
 #endif
 }

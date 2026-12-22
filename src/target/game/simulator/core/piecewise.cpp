@@ -21,13 +21,16 @@ void PiecewiseFn::SetMaxPoints(int maxPoints)
         delete[] fPoints;
     }
     fPoints = NULL;
+
     if (fReciprocals)
     {
         delete[] fReciprocals;
     }
     fReciprocals = NULL;
+
     fNumPoints = 0;
     fMaxPoints = maxPoints;
+
     if (maxPoints > 0)
     {
         fPoints = new PiecewisePt[maxPoints];
@@ -41,28 +44,33 @@ void PiecewiseFn::SetMaxPoints(int maxPoints)
 
 void PiecewiseFn::AddPoint(const PiecewisePt& inPt)
 {
-    if (fNumPoints != fMaxPoints)
+    if (fNumPoints == fMaxPoints)
     {
-        int newIndex = 0;
-        for (int i = 0; i < fNumPoints; i++)
-        {
-            if (fPoints[i].fX == inPt.fX)
-                return;
-            if (inPt.fX < fPoints[i].fX)
-            {
-                newIndex = i;
-                break;
-            }
-            newIndex = i + 1;
-        }
-        fNumPoints++;
-        for (int j = fNumPoints - 1; j >= newIndex + 1; j--)
-        {
-            fPoints[j] = fPoints[j - 1];
-        }
-        fPoints[newIndex] = inPt;
-        UpdateReciprocals();
+        return;
     }
+
+    int newIndex = 0;
+    for (int i = 0; i < fNumPoints; i++)
+    {
+        if (fPoints[i].fX == inPt.fX)
+            return;
+
+        if (inPt.fX < fPoints[i].fX)
+        {
+            newIndex = i;
+            break;
+        }
+        newIndex = i + 1;
+    }
+
+    fNumPoints++;
+    for (int j = fNumPoints - 1; j >= newIndex + 1; j--)
+    {
+        fPoints[j] = fPoints[j - 1];
+    }
+
+    fPoints[newIndex] = inPt;
+    UpdateReciprocals();
 }
 
 void PiecewiseFn::AddPointsFromText(const char* text)
@@ -72,15 +80,18 @@ void PiecewiseFn::AddPointsFromText(const char* text)
     int x;
     int y;
     PiecewisePt newPoint;
+
     for (;;)
     {
         while (*scan != 0 && *scan != '(')
             scan++;
+
         int len = 0;
         while (scan[len] != 0 && scan[len] != ')')
             len++;
         if (len == 0 || scan[len] == 0)
             break;
+
         for (int cnt = 0; cnt < len + 1; cnt++)
         {
             point[cnt] = scan[cnt];

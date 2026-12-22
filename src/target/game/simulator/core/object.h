@@ -69,6 +69,14 @@ enum ObjectLightSource
     kOLS_Lamp = 1
 };
 
+enum ObjectHeight
+{
+    kObjHeightNone = 0,
+    kObjHeightFence = 1,
+    kObjHeightWall = 2,
+    kObjHeightRoof = 3
+};
+
 enum ObjectCategory
 {
     kObjCategoryUnknown = 0,
@@ -159,6 +167,7 @@ class EdithVariableSet
 {
 public:
     static const int kNumVariables = 72;
+    static const int kMaxCategories = 18;
 
     static const int kFastArraySize = 8;
     static const signed short s_InvalidReference;
@@ -190,7 +199,7 @@ private:
     unsigned char m_Category;
     signed short m_FastArray[kFastArraySize];
 
-    static simstd::byte_key_map<18, simstd::byte_key_map<kNumVariables, short> > s_CategoryVariableMapSet;
+    static simstd::byte_key_map<kMaxCategories, simstd::byte_key_map<kNumVariables, short> > s_CategoryVariableMapSet;
     static signed char s_indexLookup[kNumVariables];
     static bool s_serializing;
     static bool s_bTaggedGraphicField;
@@ -312,6 +321,7 @@ public:
         kObjAnimRestart = 1 << 2,
         kObjAnimEngaged = 1 << 3
     };
+
     enum MiscFlag
     {
         kMF_HiliteSelected = 1 << 1,
@@ -396,22 +406,12 @@ public:
     void SetElevation(float e) { fElevation = e; }
     bool IsOccupied() { return (fData[kObjDataFlags] & kObjFlagOccupied) != 0; }
     bool IsStructure() { return GetType() == kObjTypeStructure; }
-    bool IsPortal()
-    {
-        bool r = false;
-        if (GetType() == kObjTypePortal && GetPortal() != NULL)
-            r = true;
-        return r;
-    }
-    bool IsWindow()
-    {
-        bool r = false;
-        if (GetType() == kObjTypePortal && GetTreeID(kOEP_portal) == 0)
-            r = true;
-        return r;
-    }
-    bool IsDoor() { return GetType() == kObjTypePortal && GetHeight() == 2 && GetTreeID(kOEP_portal) != 0; }
-    bool IsGate() { return GetType() == kObjTypePortal && GetHeight() == 1 && GetTreeID(kOEP_portal) != 0; }
+    bool IsPortal() { return GetType() == kObjTypePortal && GetPortal() != NULL; }
+    bool IsWindow() { return GetType() == kObjTypePortal && GetTreeID(kOEP_portal) == 0; }
+    bool IsDoor()
+    { return GetType() == kObjTypePortal && GetHeight() == kObjHeightWall && GetTreeID(kOEP_portal) != 0; }
+    bool IsGate()
+    { return GetType() == kObjTypePortal && GetHeight() == kObjHeightFence && GetTreeID(kOEP_portal) != 0; }
     bool IsRoof() { return GetType() == kObjTypeRoofs; }
     bool IsHutObject() { return GetType() == kObjTypeHutObject; }
     CatalogResource* GetCachedObjectCatalogResource() { return fCatalogResource; }
@@ -442,7 +442,7 @@ public:
         ObjectSlot* s = GetObjectSlot(index);
         return s ? GetObjectFromID(s->GetObjectID()) : NULL;
     }
-    unsigned short GetRoom() const { return (fData)[29]; }
+    unsigned short GetRoom() const { return fData[kObjDataRoom]; }
     ObjDefinition* GetDef() { return fDef; }
     signed short GetType() const { return fDef->type; }
     signed short GetID() { return fID; }
@@ -469,7 +469,7 @@ public:
     bool CanBurn() { return (fData[kObjDataFlags2] & kObjFlag2CanBurn) != 0; }
     bool IsBeingKilled() { return (fData[kObjDataFlags] & kObjFlagBeingKilled) != 0; }
     bool IsFireproof() { return (fData[kObjDataFlags] & kObjFlagFireproof) != 0; }
-    bool WaterSurfacePlacement() { return (fData[kObjDataPlacementFlags] >> 7) & 1; }
+    bool WaterSurfacePlacement() { return (fData[kObjDataPlacementFlags] & kPlacementFlagWaterSurface) != 0; }
     bool HasZeroExtent() { return (GetFlags() & kObjFlagZeroExtent) != 0; }
     bool CanIntersectPeople()
     {
@@ -721,16 +721,19 @@ enum WallPlacementFlag
     kWallPlacementFlagAllowFence = 1 << 12
 };
 
-enum PlacementFlag
+enum RoomPlacement
 {
-    kPlacementFlagAllowOnFloor = 1 << 0,
-    kPlacementFlagAllowOnGrass = 1 << 1,
-    kPlacementFlagAllowOnWater = 1 << 2,
-    kPlacementFlagWaterSurface = 1 << 7,
-    kPlacementFlagAllowIntersectWall = 1 << 10,
-    kPlacementFlagAllowInWater = 1 << 11,
-    kPlacementFlagRequireWater = 1 << 12,
-    kPlacementFlagAllowOnUnbuildable = 1 << 13
+    kRoomPlacementAnywhere = 0,
+    kRoomPlacementOutside = 1,
+    kRoomPlacementInside = 2
+};
+
+enum WallAdjacencyFlag
+{
+    kWallAdjacencyFlagTopLeft = 1 << 0,
+    kWallAdjacencyFlagBottomRight = 1 << 1,
+    kWallAdjacencyFlagTopRight = 1 << 2,
+    kWallAdjacencyFlagBottomLeft = 1 << 3
 };
 
 enum MovementFlag

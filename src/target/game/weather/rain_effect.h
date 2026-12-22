@@ -14,6 +14,8 @@ class ERC;
 class ERCharacter;
 class ERModel;
 
+static const float kRainBlendDuration = 2.0f;
+
 class RainEffect
 {
 public:

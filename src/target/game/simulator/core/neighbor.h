@@ -125,6 +125,13 @@ public:
         kNeighborDataCount
     };
 
+    static const int kMaxSkillPoints = 1000;
+    static const int kSkillPointsPerLevel = 100;
+    static const int kMaxSkillLevel = kMaxSkillPoints / kSkillPointsPerLevel;
+    static const int kPersonalityPointsPerLevel = 100;
+    static const int kDefaultAge = 27;
+    static const size_t kNumOldPersonDataFields = 80;
+
     enum NeighborFlag
     {
         kNeighborFlagInvisible = 1 << 0,
@@ -132,6 +139,13 @@ public:
         kNeighborFlagGhost = 1 << 2,
         kNeighborFlagInMotiveFailure = 1 << 4,
         kNeighborFlagJustCreated = 1 << 6
+    };
+
+    enum RelationshipVar
+    {
+        kRelVarValue = 0,
+        kRelVarMiscFlags = 1,
+        kRelVarMemory = 2
     };
 
     static const int kLoveBit = 1;
@@ -219,7 +233,7 @@ public:
                                   GetNeighborPersonData(kNeighborDataFlags) & ~kNeighborFlagJustCreated);
     }
 
-    static signed char sOldNeighborPersondataIndexArray[80];
+    static signed char sOldNeighborPersondataIndexArray[kNumOldPersonDataFields];
     static int sRelationshipLevelMin[Rel_NumTypes];
     static int sRelationshipLevelMax[Rel_NumTypes];
     static int sCrushMemoryThreshold;

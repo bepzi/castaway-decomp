@@ -19,14 +19,17 @@ EController::EController() : m_id(_nCtrlPads++), m_status(0), m_filterStackTop(-
     m_pControllerThreadData = NULL;
     m_pControllerAppData = NULL;
     m_bEnableVibration = true;
+
     m_pControllerThreadData = new EControllerData;
     m_pControllerAppData = new EControllerData;
-    m_bAxesSwapped[0] = false;
-    m_axisDirection[0][1] = 1;
-    m_axisDirection[0][0] = 1;
-    m_bAxesSwapped[1] = false;
-    m_axisDirection[1][1] = 1;
-    m_axisDirection[1][0] = 1;
+
+    m_bAxesSwapped[E_STICK_LEFT] = false;
+    m_axisDirection[E_STICK_LEFT][E_STICK_AXIS_Y] = 1;
+    m_axisDirection[E_STICK_LEFT][E_STICK_AXIS_X] = 1;
+    m_bAxesSwapped[E_STICK_RIGHT] = false;
+    m_axisDirection[E_STICK_RIGHT][E_STICK_AXIS_Y] = 1;
+    m_axisDirection[E_STICK_RIGHT][E_STICK_AXIS_X] = 1;
+
     for (int i = 0; i < kNumAutoRepeatButtons; i++)
     {
         m_autoRepeat[i] = m_autoRepeatDelay;
@@ -101,10 +104,12 @@ void EController::SetCommandMap(EBtnToCmdAssoc* commands, int numCommands)
 
 bool EController::IsInUse()
 {
-    bool buttons = GetBtnDownAny(0xFFFFFFFF, 0xFFFFFFFF) || GetBtnPressedAny(0xFFFFFFFF, 0xFFFFFFFF) ||
-                   GetBtnReleasedAny(0xFFFFFFFF, 0xFFFFFFFF);
-    return buttons || GetStick(0, 0, 0xFFFFFFFF) != 0.0f || GetStick(0, 1, 0xFFFFFFFF) != 0.0f ||
-           GetStick(1, 0, 0xFFFFFFFF) != 0.0f || GetStick(1, 1, 0xFFFFFFFF) != 0.0f;
+    bool buttons = GetBtnDownAny(E_BTN_ALL_MASK, kIgnoreFilters) || GetBtnPressedAny(E_BTN_ALL_MASK, kIgnoreFilters) ||
+                   GetBtnReleasedAny(E_BTN_ALL_MASK, kIgnoreFilters);
+    return buttons || GetStick(E_STICK_LEFT, E_STICK_AXIS_X, kIgnoreFilters) != 0.0f ||
+           GetStick(E_STICK_LEFT, E_STICK_AXIS_Y, kIgnoreFilters) != 0.0f ||
+           GetStick(E_STICK_RIGHT, E_STICK_AXIS_X, kIgnoreFilters) != 0.0f ||
+           GetStick(E_STICK_RIGHT, E_STICK_AXIS_Y, kIgnoreFilters) != 0.0f;
 }
 
 void EController::Flush()
@@ -205,6 +210,7 @@ bool EController::UpdateVibration()
             StopMotorOne();
         }
     }
+
     if (m_MotorStates.m_DelayTwo != 0.0f)
     {
         m_MotorStates.m_DelayTwo -= _dt;
@@ -229,16 +235,16 @@ void EController::ResumeMotors()
                m_MotorStatesBackup.m_DelayTwo);
 }
 
-unsigned char EController::GetControllerCursorPosition(EVec2* pPos)
+bool EController::GetControllerCursorPosition(EVec2* pPos)
 {
     *pPos = m_pControllerAppData->cursorData;
-    return 1;
+    return true;
 }
 
-unsigned char EController::GetNunchukTilt(float* pTilt)
+bool EController::GetNunchukTilt(float* pTilt)
 {
     *pTilt = m_pControllerAppData->tilt;
-    return 1;
+    return true;
 }
 
 void EController::ResetControllerData(bool keepUp) { m_pControllerThreadData->Reset(keepUp); }
@@ -249,23 +255,27 @@ void EController::UpdateButtonData(unsigned int buttons)
     m_pControllerThreadData->buttons = buttons;
     unsigned int newReleased = m_pControllerThreadData->lastButtons & ~m_pControllerThreadData->buttons;
     unsigned int newPressed = m_pControllerThreadData->buttons & ~m_pControllerThreadData->lastButtons;
-    for (int i = 0; i < 32; i++)
+
+    for (int i = 0; i < kNumButtonBits; i++)
     {
         unsigned int mask = 1 << i;
-        if (!(m_pControllerThreadData->bGotEvent & mask))
+        if (m_pControllerThreadData->bGotEvent & mask)
         {
-            if ((newPressed & mask) && !(newReleased & mask))
-            {
-                m_pControllerThreadData->bPressedFirst |= mask;
-                m_pControllerThreadData->bGotEvent |= mask;
-            }
-            else if ((newReleased & mask) && !(newPressed & mask))
-            {
-                m_pControllerThreadData->bPressedFirst &= ~mask;
-                m_pControllerThreadData->bGotEvent |= mask;
-            }
+            continue;
+        }
+
+        if ((newPressed & mask) && !(newReleased & mask))
+        {
+            m_pControllerThreadData->bPressedFirst |= mask;
+            m_pControllerThreadData->bGotEvent |= mask;
+        }
+        else if ((newReleased & mask) && !(newPressed & mask))
+        {
+            m_pControllerThreadData->bPressedFirst &= ~mask;
+            m_pControllerThreadData->bGotEvent |= mask;
         }
     }
+
     m_pControllerThreadData->wasDown |= m_pControllerThreadData->buttons;
     m_pControllerThreadData->wasUp |= ~m_pControllerThreadData->buttons;
     m_pControllerThreadData->released |= newReleased;
@@ -282,7 +292,7 @@ void EController::UpdateStickData(int stick, int axis, float value)
     }
     if (value * m_pControllerThreadData->lastStick[stick][axis] <= 0.0f)
     {
-        m_pControllerThreadData->bThroughZero[stick][axis] = 1;
+        m_pControllerThreadData->bThroughZero[stick][axis] = true;
     }
 }
 
@@ -298,20 +308,21 @@ void EController::UpdateNunchukTiltData(float tilt) { m_pControllerThreadData->t
 float EController::GetStick(int stickIndex, int axisIndexIn, unsigned int filterId)
 {
     unsigned int mask = GetFilterMask(filterId);
-    if (stickIndex == 0)
+    if (stickIndex == E_STICK_LEFT)
     {
         if (mask & E_BTN_LSTICK_MASK)
         {
             return 0.0f;
         }
     }
-    else if (stickIndex == 1)
+    else if (stickIndex == E_STICK_RIGHT)
     {
         if (mask & E_BTN_RSTICK_MASK)
         {
             return 0.0f;
         }
     }
+
     int axisIndex = axisIndexIn;
     if (m_bAxesSwapped[stickIndex])
     {
@@ -323,12 +334,12 @@ float EController::GetStick(int stickIndex, int axisIndexIn, unsigned int filter
 
 bool EController::StickMoved(int index, float minDelta, unsigned int filterId)
 {
-    float tmp = GetStick(index, 0, filterId) - GetLastStick(index, 0, filterId);
+    float tmp = GetStick(index, E_STICK_AXIS_X, filterId) - GetLastStick(index, E_STICK_AXIS_X, filterId);
     if ((float)__fabs(tmp) >= minDelta)
     {
         return true;
     }
-    tmp = GetStick(index, 1, filterId) - GetLastStick(index, 1, filterId);
+    tmp = GetStick(index, E_STICK_AXIS_Y, filterId) - GetLastStick(index, E_STICK_AXIS_Y, filterId);
     tmp = (float)__fabs(tmp);
     return tmp >= minDelta;
 }
@@ -336,20 +347,21 @@ bool EController::StickMoved(int index, float minDelta, unsigned int filterId)
 float EController::GetLastStick(int stickIndex, int axisIndexIn, unsigned int filterId)
 {
     unsigned int mask = GetFilterMask(filterId);
-    if (stickIndex == 0)
+    if (stickIndex == E_STICK_LEFT)
     {
         if (mask & E_BTN_LSTICK_MASK)
         {
             return 0.0f;
         }
     }
-    else if (stickIndex == 1)
+    else if (stickIndex == E_STICK_RIGHT)
     {
         if (mask & E_BTN_RSTICK_MASK)
         {
             return 0.0f;
         }
     }
+
     int axisIndex = axisIndexIn;
     if (m_bAxesSwapped[stickIndex])
     {
@@ -430,19 +442,17 @@ bool EController::GetCmdResult(unsigned int nCommandId, unsigned int state1, uns
     {
         return false;
     }
+
     for (EBtnToCmdAssoc* firstCommand = FindFirstCommand(nCommandId);
          firstCommand && firstCommand->nCommandId == nCommandId; firstCommand++)
     {
-        if (state1 & firstCommand->nBitfield)
+        if ((state1 & firstCommand->nBitfield) && firstCommand->nBitfield == (firstCommand->nBitfield & state2))
         {
-            if (firstCommand->nBitfield == (firstCommand->nBitfield & state2))
+            if (excl)
             {
-                if (excl)
-                {
-                    m_pControllerAppData->bClearExclusive = true;
-                }
-                return true;
+                m_pControllerAppData->bClearExclusive = true;
             }
+            return true;
         }
     }
     return false;
@@ -452,15 +462,18 @@ unsigned int EController::AddFilter(unsigned int buttonMask, const char*, int pr
 {
     static unsigned int lastfilterId = 1;
     m_pControllerAppData->Clear((m_status & kStatusFlagStable) != 0);
+
     if (m_filterStackTop < kMaxFilters - 1)
     {
         unsigned int filterId = ++lastfilterId;
         int cur = m_filterStackTop;
+        // POTENTIAL RETAIL BUG: reads m_filterStack[-1]
         while (priority < m_filterStack[cur].m_filterPriority && cur >= 0)
         {
             m_filterStack[cur + 1] = m_filterStack[cur];
             cur--;
         }
+
         m_filterStack[cur + 1].m_filterId = filterId;
         m_filterStack[cur + 1].m_filterMask = buttonMask;
         m_filterStack[cur + 1].m_filterPriority = priority;
@@ -474,19 +487,22 @@ void EController::RemoveFilter(unsigned int filterId)
 {
     m_pControllerAppData->Clear((m_status & kStatusFlagStable) != 0);
     int index = GetFilterIndex(filterId);
-    if (index >= 0)
+    if (index < 0)
     {
-        for (; index < m_filterStackTop; index++)
-        {
-            m_filterStack[index].m_filterId = m_filterStack[index + 1].m_filterId;
-            m_filterStack[index].m_filterPriority = m_filterStack[index + 1].m_filterPriority;
-            m_filterStack[index].m_filterMask = m_filterStack[index + 1].m_filterMask;
-        }
-        m_filterStack[index].m_filterId = 0;
-        m_filterStack[index].m_filterMask = 0;
-        m_filterStack[index].m_filterPriority = 0;
-        m_filterStackTop--;
+        return;
     }
+
+    for (; index < m_filterStackTop; index++)
+    {
+        m_filterStack[index].m_filterId = m_filterStack[index + 1].m_filterId;
+        m_filterStack[index].m_filterPriority = m_filterStack[index + 1].m_filterPriority;
+        m_filterStack[index].m_filterMask = m_filterStack[index + 1].m_filterMask;
+    }
+
+    m_filterStack[index].m_filterId = 0;
+    m_filterStack[index].m_filterMask = 0;
+    m_filterStack[index].m_filterPriority = 0;
+    m_filterStackTop--;
 }
 
 void EController::AddCmdToFilter(unsigned int filterId, unsigned int nCommandId)
@@ -542,10 +558,11 @@ int EController::GetFilterIndex(unsigned int filterId)
 
 unsigned int EController::GetFilterMask(unsigned int filterId)
 {
-    if (filterId == 0xFFFFFFFF)
+    if (filterId == kIgnoreFilters)
     {
         return 0;
     }
+
     unsigned int mask = 0;
     int index = GetFilterIndex(filterId);
     for (int start = index + 1; start <= m_filterStackTop; start++)

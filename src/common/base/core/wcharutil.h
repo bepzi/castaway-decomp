@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-inline bool IsSpaceW(unsigned short c) { return c == 0x20 || (c >= 0x9 && c <= 0xD); }
+inline bool IsSpaceW(unsigned short c) { return c == L' ' || (c >= L'\t' && c <= L'\r'); }
 size_t ewcslen(const unsigned short* s);
 int ewcscmp(const unsigned short* a, const unsigned short* b);
 unsigned short* ewcscpy(unsigned short* out, const unsigned short* in);

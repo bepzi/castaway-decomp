@@ -61,6 +61,24 @@ namespace EA
             };
 
         public:
+            enum Option
+            {
+                kOptionEnableMutex = 1,
+                kOptionEnableHighFence = 2,
+                kOptionEnableSystemAlloc = 3,
+                kOptionNewCoreSize = 4,
+                kOptionCoreIncrementSize = 5,
+                kOptionMaxFastBinChunkSize = 6,
+                kOptionTrimThreshold = 7,
+                kOptionTopPad = 8,
+                kOptionMMapThreshold = 9,
+                kOptionMMapMaxAllowed = 10,
+                kOptionMMapTopDown = 11,
+                kOptionTraceInternalMemory = 12,
+                kOptionMaxMallocFailureCount = 13,
+                kOptionEnableFastBinAllocs = 14
+            };
+
             enum AllocationFlag
             {
                 kAllocationFlagExactFit = 1 << 2,
@@ -78,8 +96,15 @@ namespace EA
             static const unsigned int kChunkSizeMask = ~CHUNK_FLAG_MASK;
             static const unsigned int kHaveFastChunks = 1;
 
+            static const unsigned int kDataAlignment = 8;
             static const unsigned int kDataPtrOffset = 2 * sizeof(unsigned int);
             static const unsigned int kMinChunkSize = sizeof(Chunk);
+            static const unsigned int kFenceChunkSize = 8;
+            static const unsigned int kMinLargeBinChunkSize = 512;
+
+            static const int kNumBins = 128;
+            static const int kNumFastBins = 10;
+            static const int kNumBinBitmapWords = 4;
 
             static void* GetDataPtrFromChunkPtr(const Chunk* pChunk) { return (char*)pChunk + kDataPtrOffset; }
             static Chunk* GetChunkPtrFromDataPtr(const void* pData) { return (Chunk*)((char*)pData - kDataPtrOffset); }
@@ -127,6 +152,7 @@ namespace EA
                 {
                     return 119 + (nSize >> 15);
                 }
+
                 int nIndex = 126;
                 if ((nSize >> 18) <= 2)
                 {
@@ -151,19 +177,20 @@ namespace EA
                 pChunk->mnPriorSize = 0;
                 nSize |= kChunkFlagPrevInUse;
                 unsigned int nChunkSize = nSize & kChunkSizeMask;
-                nChunkSize = (nChunkSize - 2 * 8) & ~7;
+                nChunkSize = (nChunkSize - 2 * kFenceChunkSize) & ~7;
                 nSize = (nSize & CHUNK_FLAG_MASK) | nChunkSize;
                 pChunk->mnSize = nSize;
+
                 Chunk* const pFenceChunk = GetChunkAtOffset(pChunk, nChunkSize);
                 pFenceChunk->mnPriorSize = nChunkSize;
-                pFenceChunk->mnSize = 8;
-                GetChunkAtOffset(pFenceChunk, 8)->mnPriorSize = 8;
-                GetChunkAtOffset(pFenceChunk, 8)->mnSize = 8 | kChunkFlagPrevInUse;
+                pFenceChunk->mnSize = kFenceChunkSize;
+                GetChunkAtOffset(pFenceChunk, kFenceChunkSize)->mnPriorSize = kFenceChunkSize;
+                GetChunkAtOffset(pFenceChunk, kFenceChunkSize)->mnSize = kFenceChunkSize | kChunkFlagPrevInUse;
                 return pChunk;
             }
             static void SetFreeChunkSize(Chunk* pChunk, unsigned int nSize)
             {
-                pChunk->mnSize = nSize | 1;
+                pChunk->mnSize = nSize | kChunkFlagPrevInUse;
                 GetChunkAtOffset(pChunk, nSize)->mnPriorSize = nSize;
             }
             static void InitTopChunk(Chunk* pChunk, unsigned int nSize)
@@ -179,6 +206,7 @@ namespace EA
                 mpTopChunk = pChunk;
                 pChunk->mpNextChunk = pChunk;
                 mpTopChunk->mpPrevChunk = pChunk;
+
                 if (pPrevTopChunk != pBin && bFreePrevTopChunk)
                 {
                     Chunk* const pNext = pBin->mpNextChunk;
@@ -241,9 +269,9 @@ namespace EA
             bool mbInitialized;
             unsigned int mnMaxFastBinChunkSize;
             bool mbOptionEnableFastBinAllocs;
-            Chunk* mpFastBinArray[10];
-            Chunk* mpBinArray[256];
-            unsigned int mBinBitmap[4];
+            Chunk* mpFastBinArray[kNumFastBins];
+            Chunk* mpBinArray[2 * kNumBins];
+            unsigned int mBinBitmap[kNumBinBitmapWords];
             Chunk* mpTopChunk;
             Chunk* mpLastRemainderChunk;
             EA::Allocator::GeneralAllocator::CoreBlock mHeadCoreBlock;

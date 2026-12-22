@@ -7,6 +7,8 @@ class CBFunctor0;
 class UIUpdateTable
 {
 public:
+    static const int kNumRecords = 64;
+
     enum UpdateTablePriority
     {
         eHighPriority = 75,

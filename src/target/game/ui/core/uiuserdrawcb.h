@@ -18,6 +18,9 @@ public:
 class UIUserDrawCBTable
 {
 public:
+    static const int kNumRecords = 32;
+
+public:
     class UserDrawCBTableRecord;
     class UserDrawCBTableRecord
     {

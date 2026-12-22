@@ -5,7 +5,7 @@ UIDrawTable* UIDrawTable::s_pInstance;
 UIDrawTable::UIDrawTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     DrawTableRecord* prev = NULL;
-    for (int i = 0; i < 64; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         DrawTableRecord* pRecord = new DrawTableRecord;
         if (!m_freelist)
@@ -30,6 +30,7 @@ UIDrawTable::~UIDrawTable()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         UIDrawTable::DrawTableRecord* next = record->next;
@@ -46,9 +47,11 @@ void UIDrawTable::AddRecord(UIDrawTable::DrawTablePriority priority, CBFunctor1<
     {
         m_freelist->prev = NULL;
     }
+
     newRecord->entry.priority = priority;
     newRecord->entry.ftor = &ftor;
     newRecord->entry.name = name;
+
     DrawTableRecord* record = m_head;
     if (!record)
     {
@@ -58,6 +61,7 @@ void UIDrawTable::AddRecord(UIDrawTable::DrawTablePriority priority, CBFunctor1<
         newRecord->next = NULL;
         return;
     }
+
     bool done = false;
     do
     {
@@ -108,6 +112,7 @@ void UIDrawTable::RemoveRecord(UIDrawTable::DrawTableRecord* record)
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -118,6 +123,7 @@ void UIDrawTable::RemoveRecord(UIDrawTable::DrawTableRecord* record)
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.priority = eDefaultPriority;
     m_freelist->entry.ftor = NULL;
     m_freelist->entry.name = NULL;
@@ -134,6 +140,7 @@ bool UIDrawTable::InstallEntry(UIDrawTable::DrawTablePriority priority, CBFuncto
                 return false;
             }
         }
+
         AddRecord(priority, ftor, name);
         return true;
     }

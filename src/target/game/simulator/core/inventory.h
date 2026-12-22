@@ -64,6 +64,9 @@ class InventoryItems
 {
 public:
     static const int ItemStatusArraySize = 4;
+    static const unsigned char MaxNonTokenItems = 32;
+    static const int kNumTreasureMapPieces = 9;
+    static const int kNumHieroglyphs = 9;
 
 private:
     unsigned char mNonTokenCount;
@@ -75,7 +78,7 @@ private:
 public:
     static int GetIndexFromTable(int index);
     void SetFamily(Family* f) { mFamily = f; }
-    bool CanHoldMoreNonTokens() { return mNonTokenCount < 32; }
+    bool CanHoldMoreNonTokens() { return mNonTokenCount < MaxNonTokenItems; }
     int CountItems() { return mItems.size(); }
     InventoryItem* GetItem(int i)
     {
@@ -148,7 +151,6 @@ public:
     bool HasTokenEverBeenCollected(short tokenID);
     static void GiveBasicItems();
     static char* ItemStatusArray[ItemStatusArraySize];
-    static unsigned char MaxNonTokenItems;
     static signed short kMAX_INSTANCE_ID;
     static short s_nNextInstanceID;
 };

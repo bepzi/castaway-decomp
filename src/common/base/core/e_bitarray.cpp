@@ -8,7 +8,7 @@ EBitArray::EBitArray()
     m_p = NULL;
     m_allocSize = 0;
     m_size = 0;
-    SetGrowBy(0x1000);
+    SetGrowBy(4096);
 }
 
 void* EBitArray::AllocateMemory(unsigned long size) { return MainHeap()->MallocWrapper(size, 0); }
@@ -35,10 +35,12 @@ void EBitArray::SetSize(int size, int allocSize)
         Deallocate();
         return;
     }
+
     if (m_allocSize == allocSize)
     {
         if (m_size < size)
         {
+            // POTENTIAL RETAIL BUG: bounds are swapped
             for (int i = size; i < m_size; i++)
             {
                 m_p[(unsigned int)i >> 5] &= ~(1 << (i & 31));
@@ -47,29 +49,33 @@ void EBitArray::SetSize(int size, int allocSize)
         m_size = size;
         return;
     }
+
     int copySize;
     int heapAllocSize = allocSize / 8;
     unsigned int* pNew = (unsigned int*)AllocateMemory(heapAllocSize);
-    if (pNew)
+    if (!pNew)
     {
-        if (m_p)
-        {
-            copySize = heapAllocSize;
-            int oldHeapAllocSize = ((unsigned int)(m_size + 31) >> 5) * 4;
-            if (oldHeapAllocSize < heapAllocSize)
-                copySize = oldHeapAllocSize;
-            memcpy(pNew, m_p, copySize);
-            MainHeap()->Free(m_p);
-            memset((char*)pNew + copySize, 0, heapAllocSize - copySize);
-        }
-        else
-        {
-            memset(pNew, 0, heapAllocSize);
-        }
-        m_p = pNew;
-        m_size = size;
-        m_allocSize = allocSize;
+        return;
     }
+
+    if (m_p)
+    {
+        copySize = heapAllocSize;
+        int oldHeapAllocSize = ((unsigned int)(m_size + 31) >> 5) * sizeof(*m_p);
+        if (oldHeapAllocSize < heapAllocSize)
+            copySize = oldHeapAllocSize;
+        memcpy(pNew, m_p, copySize);
+        MainHeap()->Free(m_p);
+        memset((char*)pNew + copySize, 0, heapAllocSize - copySize);
+    }
+    else
+    {
+        memset(pNew, 0, heapAllocSize);
+    }
+
+    m_p = pNew;
+    m_size = size;
+    m_allocSize = allocSize;
 }
 
 void EBitArray::Trim()

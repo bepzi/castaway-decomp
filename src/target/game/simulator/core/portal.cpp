@@ -2,6 +2,13 @@
 #include "target/game/simulator/core/wallstyles.h"
 
 static const float UNDEFINED = 10001.0f;
+static const float kUnreachableScore = 10000.0f;
+static const float kMaxDistanceScore = 1000.0f;
+static const float kFirstAttemptScore = 1001.0f;
+static const float kLastAttemptScore = 1100.0f;
+static const float kFailedScore = 1101.0f;
+
+static const int kMaxRouteIDs = 10000;
 
 cXPortal::cXPortal(ObjSelector* sel, cXMTObject* leader, ObjectModule* module) : cXMTObject(sel, leader, module)
 { setPortal(this); }
@@ -34,56 +41,61 @@ void cXPortal::ApplyWallStyle(bool)
     {
         cXPortal* portal = obj->GetPortal();
         WallStyle portalWallStyle = portal->GetWallStyle();
-        if (portalWallStyle != kNoStyle)
+        if (portalWallStyle == kNoStyle)
         {
-            TileWallsSegment seg = portal->GetRequiredSegment();
-            if (seg != kNoWalls)
+            continue;
+        }
+
+        TileWallsSegment seg = portal->GetRequiredSegment();
+        if (seg == kNoWalls)
+        {
+            continue;
+        }
+
+        CTilePt loc = portal->GetCTilePt();
+        if (!world->OutOfBounds(loc))
+        {
+            TileWalls walls = world->GetWall(loc);
+            if (walls.HasWall(seg))
             {
-                CTilePt loc = portal->GetCTilePt();
-                if (!world->OutOfBounds(loc))
+                switch (walls.GetStyle(seg))
                 {
-                    TileWalls walls = world->GetWall(loc);
-                    if (walls.HasWall(seg))
-                    {
-                        switch (walls.GetStyle(seg))
-                        {
-                            case kFenceStyle1:
-                                portalWallStyle = kGateStyle1;
-                                break;
-                            case kFenceStyle2:
-                                portalWallStyle = kGateStyle2;
-                                break;
-                            case kFenceStyle3:
-                                portalWallStyle = kGateStyle3;
-                                break;
-                            case kFenceStyle4:
-                                portalWallStyle = kGateStyle4;
-                                break;
-                            case kFenceStyle5:
-                                portalWallStyle = kGateStyle5;
-                                break;
-                            case kGateStyle1:
-                                portalWallStyle = kGateStyle1;
-                                break;
-                            case kGateStyle2:
-                                portalWallStyle = kGateStyle2;
-                                break;
-                            case kGateStyle3:
-                                portalWallStyle = kGateStyle3;
-                                break;
-                            case kGateStyle4:
-                                portalWallStyle = kGateStyle4;
-                                break;
-                            case kGateStyle5:
-                                portalWallStyle = kGateStyle5;
-                                break;
-                            default:
-                                break;
-                        }
-                        walls.SetStyle(portalWallStyle, seg);
-                        world->SetWall(loc, walls);
-                    }
+                    case kFenceStyle1:
+                        portalWallStyle = kGateStyle1;
+                        break;
+                    case kFenceStyle2:
+                        portalWallStyle = kGateStyle2;
+                        break;
+                    case kFenceStyle3:
+                        portalWallStyle = kGateStyle3;
+                        break;
+                    case kFenceStyle4:
+                        portalWallStyle = kGateStyle4;
+                        break;
+                    case kFenceStyle5:
+                        portalWallStyle = kGateStyle5;
+                        break;
+                    case kGateStyle1:
+                        portalWallStyle = kGateStyle1;
+                        break;
+                    case kGateStyle2:
+                        portalWallStyle = kGateStyle2;
+                        break;
+                    case kGateStyle3:
+                        portalWallStyle = kGateStyle3;
+                        break;
+                    case kGateStyle4:
+                        portalWallStyle = kGateStyle4;
+                        break;
+                    case kGateStyle5:
+                        portalWallStyle = kGateStyle5;
+                        break;
+                    default:
+                        break;
                 }
+
+                walls.SetStyle(portalWallStyle, seg);
+                world->SetWall(loc, walls);
             }
         }
     }
@@ -99,30 +111,36 @@ bool cXPortal::CanPlace(const FTilePt& newLoc, int inLevel, cXObject* ontop, int
     }
     if (!cXMTObject::CanPlace(newLoc, inLevel, ontop, slotNum))
         return false;
+
     cFixedWorld* world = GetFixedWorld();
     cXMTObject* obj = GetFirstMultiTileObject();
     for (; obj != NULL; obj = obj->GetNextMultiTileObject())
     {
         cXPortal* portal = obj->GetPortal();
-        if (portal->GetWallStyle() != kNoStyle)
+        if (portal->GetWallStyle() == kNoStyle)
         {
-            TileWallsSegment seg = portal->GetRequiredSegment();
-            if (seg != kNoWalls)
-            {
-                CTilePt loc(newLoc, inLevel);
-                loc.SetX(portal->fXOff + loc.GetX());
-                loc.SetY(portal->fYOff + loc.GetY());
-                loc.SetLevel(inLevel + portal->fLevelOff);
-                if (!world->OutOfBounds(loc))
-                {
-                    TileWalls walls = world->GetWall(loc);
-                    WallStyle style = walls.GetStyle(seg);
-                    if (style != kNormalStyle)
-                        IsFenceStyle(style);
-                }
-            }
+            continue;
+        }
+
+        TileWallsSegment seg = portal->GetRequiredSegment();
+        if (seg == kNoWalls)
+        {
+            continue;
+        }
+
+        CTilePt loc(newLoc, inLevel);
+        loc.SetX(portal->fXOff + loc.GetX());
+        loc.SetY(portal->fYOff + loc.GetY());
+        loc.SetLevel(inLevel + portal->fLevelOff);
+        if (!world->OutOfBounds(loc))
+        {
+            TileWalls walls = world->GetWall(loc);
+            WallStyle style = walls.GetStyle(seg);
+            if (style != kNormalStyle)
+                IsFenceStyle(style);
         }
     }
+
     FTilePt center(newLoc);
     center.CenterOnTile();
     if (newLoc != center)
@@ -130,6 +148,7 @@ bool cXPortal::CanPlace(const FTilePt& newLoc, int inLevel, cXObject* ontop, int
         gPlacementError = kPlacementErrorNotCentered;
         return false;
     }
+
     return true;
 }
 
@@ -140,24 +159,29 @@ void cXPortal::Pickup()
     for (; obj != NULL; obj = obj->GetNextMultiTileObject())
     {
         cXPortal* portal = obj->GetPortal();
-        if (portal->GetWallStyle() != kNoStyle)
+        if (portal->GetWallStyle() == kNoStyle)
         {
-            TileWallsSegment seg = portal->GetRequiredSegment();
-            if (seg != kNoWalls)
+            continue;
+        }
+
+        TileWallsSegment seg = portal->GetRequiredSegment();
+        if (seg == kNoWalls)
+        {
+            continue;
+        }
+
+        CTilePt loc(portal->fLocation, portal->GetLevel());
+        if (!world->OutOfBounds(loc))
+        {
+            TileWalls walls = world->GetWall(loc);
+            if (walls.HasWall(seg))
             {
-                CTilePt loc(portal->fLocation, portal->GetLevel());
-                if (!world->OutOfBounds(loc))
-                {
-                    TileWalls walls = world->GetWall(loc);
-                    if (walls.HasWall(seg))
-                    {
-                        walls.RemoveWall(seg);
-                        world->SetWall(loc, walls);
-                    }
-                }
+                walls.RemoveWall(seg);
+                world->SetWall(loc, walls);
             }
         }
     }
+
     cXMTObject::Pickup();
     DirtyAllRoutes(fModule);
 }
@@ -181,29 +205,33 @@ int cXPortal::ReconType() { return 'DOOR'; }
 void cXPortal::ReconStream(ReconBuffer* r, int version, bool b)
 {
     cXMTObject::ReconStream(r, version, b);
-    if (version >= 15)
+    if (version < 15)
     {
-        int size = fRouteScoreTable.size();
-        r->ReconInt(&size, 1);
-        while (size < fRouteScoreTable.size())
+        return;
+    }
+
+    int size = fRouteScoreTable.size();
+    r->ReconInt(&size, 1);
+
+    while (size < fRouteScoreTable.size())
+    {
+        fRouteScoreTable.erase(fRouteScoreTable.end() - 1);
+    }
+    while (size > fRouteScoreTable.size())
+    {
+        fRouteScoreTable.push_back(0.0f);
+    }
+
+    if (version > 37)
+    {
+        r->ReconFloat(fRouteScoreTable.begin(), size);
+    }
+    else
+    {
+        for (int i = 0; i < size; i++)
         {
-            fRouteScoreTable.erase(fRouteScoreTable.end() - 1);
-        }
-        while (size > fRouteScoreTable.size())
-        {
-            fRouteScoreTable.push_back(0.0f);
-        }
-        if (version > 37)
-        {
-            r->ReconFloat(fRouteScoreTable.begin(), size);
-        }
-        else
-        {
-            for (int i = 0; i < size; i++)
-            {
-                int t = 0;
-                r->ReconInt(&t, 1);
-            }
+            int t = 0;
+            r->ReconInt(&t, 1);
         }
     }
 }
@@ -213,7 +241,8 @@ signed short cXPortal::FindAvailRouteID(ObjectModule* module)
     int iNumPeople = module->GetNumPeople();
     int iNumPortals = module->GetNumPortals();
     short routeID = 1;
-    for (; routeID < 10000; routeID++)
+
+    for (; routeID < kMaxRouteIDs; routeID++)
     {
         for (int i = 0; i < iNumPeople; i++)
         {
@@ -221,15 +250,18 @@ signed short cXPortal::FindAvailRouteID(ObjectModule* module)
             if (routeID == ((cXObject*)person)->GetData(kObjDataRouteID))
                 goto next;
         }
+
         for (int i = 0; i < iNumPortals; i++)
         {
             cXPortal* portal = module->GetPortal(i);
             if (routeID == portal->GetData(kObjDataRouteID))
                 goto next;
         }
+
         return routeID;
     next:;
     }
+
     return 0;
 }
 
@@ -242,7 +274,7 @@ void cXPortal::DirtyAllRoutes(ObjectModule* module)
         eastl::vector<float, eastl::allocator>& rt = portal->fRouteScoreTable;
         for (float* j = rt.begin(); j != rt.end(); j++)
         {
-            *j = 10001.0f;
+            *j = UNDEFINED;
         }
     }
 }
@@ -255,7 +287,7 @@ bool cXPortal::InitPortalRoute(ObjectModule* module, cXObject* from, cXObject*)
         routeID = FindAvailRouteID(module);
         from->SetData(kObjDataRouteID, routeID);
     }
-    ClearRoute(module, routeID, 10001.0f);
+    ClearRoute(module, routeID, UNDEFINED);
     return true;
 }
 
@@ -266,12 +298,14 @@ float cXPortal::GetDistToPortal(cXPortal* other)
     {
         routeID = FindAvailRouteID(fModule);
         SetData(kObjDataRouteID, routeID);
-        ClearRoute(fModule, routeID, 10001.0f);
+        ClearRoute(fModule, routeID, UNDEFINED);
     }
-    if (routeID > fRouteScoreTable.size() || GetRouteScore(routeID) == 10001.0f)
+
+    if (routeID > fRouteScoreTable.size() || GetRouteScore(routeID) == UNDEFINED)
     {
-        ClearRoute(fModule, routeID, 10000.0f);
+        ClearRoute(fModule, routeID, kUnreachableScore);
         SetRouteScore(routeID, 0.0f);
+
         eastl::vector<cXPortal*, eastl::allocator> open;
         open.push_back(this);
         while (open.size() != 0)
@@ -284,29 +318,34 @@ float cXPortal::GetDistToPortal(cXPortal* other)
                 if (open[i]->GetRouteScore(routeID) < open[s]->GetRouteScore(routeID))
                     s = i;
             }
+
             p = open[s];
             open.erase(&open[s]);
+
             cXPortal* opp = p->GetOtherSide();
             int iNumPortals = fModule->GetNumPortals();
             for (int i = 0; i < iNumPortals; i++)
             {
                 cXPortal* portal = fModule->GetPortal(i);
-                if (portal->GetRoom() == p->GetRoom() || portal == opp)
+                if (portal->GetRoom() != p->GetRoom() && portal != opp)
                 {
-                    float dist = portal->GetRouteScore(routeID);
-                    if (dist > p->GetRouteScore(routeID))
+                    continue;
+                }
+
+                float dist = portal->GetRouteScore(routeID);
+                if (dist > p->GetRouteScore(routeID))
+                {
+                    dist = 1.0f + (p->GetRouteScore(routeID) + p->CalcShortDistance(portal));
+                    if (dist < portal->GetRouteScore(routeID))
                     {
-                        dist = 1.0f + (p->GetRouteScore(routeID) + p->CalcShortDistance(portal));
-                        if (dist < portal->GetRouteScore(routeID))
-                        {
-                            portal->SetRouteScore(routeID, dist);
-                            open.push_back(portal);
-                        }
+                        portal->SetRouteScore(routeID, dist);
+                        open.push_back(portal);
                     }
                 }
             }
         }
     }
+
     return other->GetRouteScore(routeID);
 }
 
@@ -327,9 +366,9 @@ void cXPortal::ClearRouteScores(ObjectModule* module, short routeID)
     {
         cXPortal* portal = module->GetPortal(i);
         float oldScore = portal->GetRouteScore(routeID);
-        if (oldScore >= 0.0f && oldScore <= 1100.0f)
+        if (oldScore >= 0.0f && oldScore <= kLastAttemptScore)
         {
-            portal->SetRouteScore(routeID, 10001.0f);
+            portal->SetRouteScore(routeID, UNDEFINED);
         }
     }
 }
@@ -341,85 +380,101 @@ cXPortal* cXPortal::FindBestPortal(ObjectModule* module, cXObject* start, cXObje
     {
         return NULL;
     }
+
     cXPortal* bestPortal = NULL;
     int iNumPortals = module->GetNumPortals();
     int i;
     int j;
     unsigned short startRoom = start->GetRoom();
     unsigned short goalRoom = goal->GetRoom();
+
     for (i = 0; i < iNumPortals; i++)
     {
         cXPortal* p1 = module->GetPortal(i);
-        if (startRoom == p1->GetRoom())
+        if (startRoom != p1->GetRoom())
         {
-            float distStartToI = p1->GetRouteScore(routeID);
-            if (distStartToI == 10001.0f)
+            continue;
+        }
+
+        float distStartToI = p1->GetRouteScore(routeID);
+        if (distStartToI == UNDEFINED)
+        {
+            p1->SetRouteScore(routeID, kUnreachableScore);
+            if (startRoom == Room::kOutsideRoomID)
             {
-                p1->SetRouteScore(routeID, 10000.0f);
-                if (startRoom == Room::kOutsideRoomID)
+                distStartToI = start->CalcDistanceWithPentalties(p1);
+            }
+            else
+            {
+                distStartToI = start->CalcShortDistance(p1);
+            }
+
+            for (j = 0; j < iNumPortals; j++)
+            {
+                cXPortal* p2 = module->GetPortal(j);
+                if (goalRoom != p2->GetRoom())
                 {
-                    distStartToI = start->CalcDistanceWithPentalties(p1);
+                    continue;
+                }
+
+                float p2RouteScore = p2->GetRouteScore(routeID);
+                if (p2RouteScore != UNDEFINED && p2RouteScore > kMaxDistanceScore)
+                {
+                    continue;
+                }
+
+                float distItoJ = p1->GetDistToPortal(p2);
+                if (distItoJ == kUnreachableScore)
+                {
+                    continue;
+                }
+
+                float distOtherSideToJ = p1->GetOtherSide()->GetDistToPortal(p2);
+                if (distOtherSideToJ > distItoJ)
+                {
+                    continue;
+                }
+
+                float distJToGoal;
+                if (goalRoom == Room::kOutsideRoomID)
+                {
+                    distJToGoal = p2->CalcDistanceWithPentalties(goal);
                 }
                 else
                 {
-                    distStartToI = start->CalcShortDistance(p1);
+                    distJToGoal = p2->CalcShortDistance(goal);
                 }
-                for (j = 0; j < iNumPortals; j++)
+
+                float dist = distJToGoal + (distStartToI + distItoJ);
+                if (dist > kMaxDistanceScore)
                 {
-                    cXPortal* p2 = module->GetPortal(j);
-                    if (goalRoom == p2->GetRoom())
-                    {
-                        float p2RouteScore = p2->GetRouteScore(routeID);
-                        if (p2RouteScore == 10001.0f || !(p2RouteScore > 1000.0f))
-                        {
-                            float distItoJ = p1->GetDistToPortal(p2);
-                            if (distItoJ != 10000.0f)
-                            {
-                                float distOtherSideToJ = p1->GetOtherSide()->GetDistToPortal(p2);
-                                if (!(distOtherSideToJ > distItoJ))
-                                {
-                                    float distJToGoal;
-                                    if (goalRoom == Room::kOutsideRoomID)
-                                    {
-                                        distJToGoal = p2->CalcDistanceWithPentalties(goal);
-                                    }
-                                    else
-                                    {
-                                        distJToGoal = p2->CalcShortDistance(goal);
-                                    }
-                                    float dist = distJToGoal + (distStartToI + distItoJ);
-                                    if (dist > 1000.0f)
-                                    {
-                                        dist = 1000.0f;
-                                    }
-                                    if (dist < p1->GetRouteScore(routeID))
-                                    {
-                                        p1->SetRouteScore(routeID, dist);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    dist = kMaxDistanceScore;
                 }
-                distStartToI = p1->GetRouteScore(routeID);
-            }
-            if (distStartToI != 10000.0f && distStartToI != 1101.0f)
-            {
-                if (bestPortal == NULL || distStartToI < bestPortal->GetRouteScore(routeID))
+
+                if (dist < p1->GetRouteScore(routeID))
                 {
-                    bestPortal = p1;
+                    p1->SetRouteScore(routeID, dist);
                 }
             }
+
+            distStartToI = p1->GetRouteScore(routeID);
+        }
+
+        if (distStartToI != kUnreachableScore && distStartToI != kFailedScore &&
+            (bestPortal == NULL || distStartToI < bestPortal->GetRouteScore(routeID)))
+        {
+            bestPortal = p1;
         }
     }
+
     return bestPortal;
 }
 
 void cXPortal::FailedPortalTree(ObjectModule* module, cXObject* from, cXPortal* to)
 {
     short routeID = from->GetData(kObjDataRouteID);
-    to->SetRouteScore(routeID, 1101.0f);
-    to->GetOtherSide()->SetRouteScore(routeID, 1101.0f);
+    to->SetRouteScore(routeID, kFailedScore);
+    to->GetOtherSide()->SetRouteScore(routeID, kFailedScore);
     ClearRouteScores(module, routeID);
 }
 
@@ -427,31 +482,37 @@ void cXPortal::BeginningPortalTree(ObjectModule* module, cXObject* from, cXPorta
 {
     short routeID = from->GetData(kObjDataRouteID);
     float score = to->GetRouteScore(routeID);
-    if (score >= 1001.0f && score <= 1100.0f)
+    if (score >= kFirstAttemptScore && score <= kLastAttemptScore)
     {
-        to->SetRouteScore(routeID, 1101.0f);
-        to->GetOtherSide()->SetRouteScore(routeID, 1101.0f);
+        to->SetRouteScore(routeID, kFailedScore);
+        to->GetOtherSide()->SetRouteScore(routeID, kFailedScore);
+        return;
     }
-    else if (score != 1101.0f)
+    if (score == kFailedScore)
     {
-        unsigned short room = from->GetRoom();
-        int iNumPortals = module->GetNumPortals();
-        float newDist = 1001.0f;
-        for (int i = 0; i < iNumPortals; i++)
+        return;
+    }
+
+    unsigned short room = from->GetRoom();
+    int iNumPortals = module->GetNumPortals();
+    float newDist = kFirstAttemptScore;
+    for (int i = 0; i < iNumPortals; i++)
+    {
+        cXPortal* portal = module->GetPortal(i);
+        if (room != portal->GetRoom())
         {
-            cXPortal* portal = module->GetPortal(i);
-            if (room == portal->GetRoom())
-            {
-                float dist = portal->GetRouteScore(routeID);
-                if (dist >= 1001.0f && dist <= 1100.0f && dist >= newDist)
-                {
-                    newDist = 1.0f + dist;
-                }
-            }
+            continue;
         }
-        to->SetRouteScore(routeID, newDist);
-        to->GetOtherSide()->SetRouteScore(routeID, newDist);
+
+        float dist = portal->GetRouteScore(routeID);
+        if (dist >= kFirstAttemptScore && dist <= kLastAttemptScore && dist >= newDist)
+        {
+            newDist = 1.0f + dist;
+        }
     }
+
+    to->SetRouteScore(routeID, newDist);
+    to->GetOtherSide()->SetRouteScore(routeID, newDist);
 }
 
 void cXPortal::PostLoad(int version, Globs::TransitionType type)

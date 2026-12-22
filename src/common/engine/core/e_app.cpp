@@ -12,6 +12,10 @@
 #include "common/base/core/e_thread.h"
 #include "common/base/e_standard_trace.h"
 
+static const int kApplicationThreadPriority = 24;
+static const int kMaxArgs = 100;
+static const int kMaxArgLength = 512;
+
 EApp* _pApp;
 
 EApp::EApp()
@@ -54,22 +58,25 @@ void EApp::Main()
     EORDbgTrace("  sizeof(int)       = %d\n", sizeof(int));
     EORDbgTrace("  sizeof(float)     = %d\n", sizeof(float));
     EORDbgTrace("  sizeof(double)    = %d\n", sizeof(double));
+
     _pApp->SetupPaths();
-    if (_pEngine->Init())
+    if (!_pEngine->Init())
     {
-        SystemInit();
-        while (!m_done)
-        {
-            SystemUpdate();
-        }
-        Shutdown();
-        _pEngine->ShutdownThreads(true);
+        return;
     }
+
+    SystemInit();
+    while (!m_done)
+    {
+        SystemUpdate();
+    }
+    Shutdown();
+    _pEngine->ShutdownThreads(true);
 }
 
 void StartApplicationThread(EApp* pApp)
 {
-    pApp->Create(24, pApp->GetAppStackSize(), NULL);
+    pApp->Create(kApplicationThreadPriority, pApp->GetAppStackSize(), NULL);
     pApp->SetName("Application");
     pApp->Start();
 }
@@ -103,6 +110,7 @@ void EApp::SystemUpdate()
     {
         return;
     }
+
     if (m_appState == E_APPSTATE_MOVIEPLAY && m_appNextState != E_APPSTATE_MOVIEPLAY)
     {
         _pGfx->Flush();
@@ -115,6 +123,7 @@ void EApp::SystemUpdate()
         }
         CleanupAfterMovie();
     }
+
     if (m_appNextState == E_APPSTATE_NEXTMOVIEPLAY)
     {
         _pActualAudio->StopMusic();
@@ -132,6 +141,7 @@ void EApp::SystemUpdate()
         }
         m_uNextMovieID = 0;
     }
+
     m_appState = m_appNextState;
     _pEngine->PreFrameUpdate();
     if (m_pRMovie)
@@ -141,10 +151,12 @@ void EApp::SystemUpdate()
     Update();
     _pEngine->PostFrameUpdate();
     PostFrameUpdate();
+
     if (m_pRMovie && m_pRMovie->IsFinished())
     {
         m_appNextState = E_APPSTATE_NORMAL;
     }
+
     EThread::ValidateAllStacks();
 }
 
@@ -161,30 +173,48 @@ void EApp::PlayMovie(unsigned int movieID, int x, int y)
 
 void EApp::StopMovie() { m_appNextState = E_APPSTATE_NORMAL; }
 
-bool EApp::IsMovieStarting() { return (unsigned int)(m_appNextState - E_APPSTATE_NEXTMOVIEPLAY) <= 1; }
+bool EApp::IsMovieStarting()
+{
+    if (m_appNextState == E_APPSTATE_NEXTMOVIEPLAY || m_appNextState == E_APPSTATE_MOVIEPLAY)
+    {
+        return true;
+    }
+    return false;
+}
 
-bool EApp::IsMoviePlaying() { return (unsigned int)(m_appState - E_APPSTATE_NEXTMOVIEPLAY) <= 1; }
+bool EApp::IsMoviePlaying()
+{
+    if (m_appState == E_APPSTATE_NEXTMOVIEPLAY || m_appState == E_APPSTATE_MOVIEPLAY)
+    {
+        return true;
+    }
+    return false;
+}
 
 EAHeap* EApp::GetMovieHeap() { return MainHeap(); }
 
 void EApp::SetArgs(int nArgc, char** ppszArgv)
 {
     szArgumentString[0] = 0;
-    if (nArgc < 0 || nArgc > 100)
+    if (nArgc < 0 || nArgc > kMaxArgs)
     {
         nArgc = 0;
     }
+
     for (int c = 0; c < nArgc; c++)
     {
         if (c)
         {
             strcat(szArgumentString, " ");
         }
+        // POTENTIAL RETAIL BUG: overflows szArgumentString
         strcat(szArgumentString, ppszArgv[c]);
-        TString<512> strArg(ppszArgv[c]);
+
+        TString<kMaxArgLength> strArg(ppszArgv[c]);
         strArg.Remove('"');
         strcpy(ppszArgv[c], strArg);
     }
+
     m_nArgc = nArgc;
     m_ppszArgv = (const char**)ppszArgv;
 }
@@ -201,7 +231,7 @@ const char* EApp::GetArg(const char* pszFlag) const
     {
         for (iArg = 0; iArg < m_nArgc; iArg++)
         {
-            TString<512> strArg(m_ppszArgv[iArg]);
+            TString<kMaxArgLength> strArg(m_ppszArgv[iArg]);
             if (strArg.FindNoCase(pszFlag) == 0)
             {
                 pszArg = m_ppszArgv[iArg] + strlen(pszFlag);
@@ -209,5 +239,6 @@ const char* EApp::GetArg(const char* pszFlag) const
             }
         }
     }
+
     return pszArg;
 }

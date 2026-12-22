@@ -91,15 +91,18 @@ void InfluenceMap::CalculateAffectedArea(cXObject* obj, const ITreeTableEntry* e
         east = (unsigned char)(numXTiles * 4) + 4;
         south = (unsigned char)(numYTiles * 4) + 4;
     }
+
     activationArea.SetWhole(-8 - west * 4, -8 - north * 4, east * 4 + 8, south * 4 + 8);
     FTilePt subTileOffset;
     subTileOffset.Set(subTileX - (obj->GetDef()->subIndex >> 8), subTileY - (obj->GetDef()->subIndex & 0xFF));
     activationArea += subTileOffset;
+
     if (!obj->IsPerson())
     {
         activationArea.Rotate(obj->GetData(cXObject::kObjDataDirection));
     }
     activationArea += obj->GetLocation();
+
     if (activationArea.left.whole < 0)
     {
         activationArea.left.whole = 0;
@@ -108,13 +111,13 @@ void InfluenceMap::CalculateAffectedArea(cXObject* obj, const ITreeTableEntry* e
     {
         activationArea.top.whole = 0;
     }
-    if (activationArea.right.whole > (m_xSize << 4))
+    if (activationArea.right.whole > (m_xSize << kTileFracBits))
     {
-        activationArea.right.whole = m_xSize << 4;
+        activationArea.right.whole = m_xSize << kTileFracBits;
     }
-    if (activationArea.bottom.whole > (m_ySize << 4))
+    if (activationArea.bottom.whole > (m_ySize << kTileFracBits))
     {
-        activationArea.bottom.whole = m_ySize << 4;
+        activationArea.bottom.whole = m_ySize << kTileFracBits;
     }
 }
 
@@ -125,37 +128,45 @@ void InfluenceMap::AddObjectToMap(cXObject* baseObj)
     bool haveProcessedDefaultActivation;
     bool needToAdd;
     interactionObj = baseObj->GetInteractionLeader();
-    if (baseObj == interactionObj)
+    if (baseObj != interactionObj)
     {
-        if (interactionObj->IsInWorld())
+        return;
+    }
+
+    if (!interactionObj->IsInWorld())
+    {
+        return;
+    }
+    if (!interactionObj->GetISimInstance())
+    {
+        return;
+    }
+
+    treeTab = interactionObj->GetTreeTab();
+    if (!treeTab)
+    {
+        return;
+    }
+
+    haveProcessedDefaultActivation = false;
+    int count = treeTab->CountEntries();
+    for (int cnt = 0; cnt < count; cnt++)
+    {
+        needToAdd = false;
+        const ITreeTableEntry* entry = treeTab->GetNthEntry(cnt);
+        if (entry->GetUseCustomActivation())
         {
-            if (interactionObj->GetISimInstance())
-            {
-                treeTab = interactionObj->GetTreeTab();
-                if (treeTab)
-                {
-                    haveProcessedDefaultActivation = false;
-                    int count = treeTab->CountEntries();
-                    for (int cnt = 0; cnt < count; cnt++)
-                    {
-                        needToAdd = false;
-                        const ITreeTableEntry* entry = treeTab->GetNthEntry(cnt);
-                        if (entry->GetUseCustomActivation())
-                        {
-                            needToAdd = true;
-                        }
-                        else if (!haveProcessedDefaultActivation)
-                        {
-                            haveProcessedDefaultActivation = true;
-                            needToAdd = true;
-                        }
-                        if (needToAdd)
-                        {
-                            AddObjectEntry(interactionObj, entry);
-                        }
-                    }
-                }
-            }
+            needToAdd = true;
+        }
+        else if (!haveProcessedDefaultActivation)
+        {
+            haveProcessedDefaultActivation = true;
+            needToAdd = true;
+        }
+
+        if (needToAdd)
+        {
+            AddObjectEntry(interactionObj, entry);
         }
     }
 }
@@ -164,19 +175,22 @@ void InfluenceMap::AddObjectEntry(cXObject* obj, const ITreeTableEntry* entry)
 {
     FTileRect activationArea;
     CalculateAffectedArea(obj, entry, activationArea);
+
     const FTilePt& entryOrigin = obj->GetLocation();
     EVec2 gameWorldLocation;
     float fy = entryOrigin.y.whole;
-    fy *= 0.0625f;
+    fy *= 1.0f / kFracsPerTile;
     gameWorldLocation.x = fy;
     float fx = entryOrigin.x.whole;
-    fx *= 0.0625f;
+    fx *= 1.0f / kFracsPerTile;
     gameWorldLocation.y = fx;
+
     EVec2 affectedTile;
     EVec2 junkResult;
-    for (int x = activationArea.left.whole / 16; x <= (activationArea.right.whole - 1) / 16; x++)
+    for (int x = activationArea.left.whole / kFracsPerTile; x <= (activationArea.right.whole - 1) / kFracsPerTile; x++)
     {
-        for (int y = activationArea.top.whole / 16; y <= (activationArea.bottom.whole - 1) / 16; y++)
+        for (int y = activationArea.top.whole / kFracsPerTile; y <= (activationArea.bottom.whole - 1) / kFracsPerTile;
+             y++)
         {
             affectedTile.y = 0.5f + x;
             affectedTile.x = 0.5f + y;
@@ -197,37 +211,45 @@ void InfluenceMap::RemoveObjectFromMap(cXObject* baseObj)
     bool haveProcessedDefaultActivation;
     bool needToRemove;
     interactionObj = baseObj->GetInteractionLeader();
-    if (baseObj == interactionObj)
+    if (baseObj != interactionObj)
     {
-        if (interactionObj->IsInWorld())
+        return;
+    }
+
+    if (!interactionObj->IsInWorld())
+    {
+        return;
+    }
+    if (!interactionObj->GetISimInstance())
+    {
+        return;
+    }
+
+    treeTab = interactionObj->GetTreeTab();
+    if (!treeTab)
+    {
+        return;
+    }
+
+    haveProcessedDefaultActivation = false;
+    int count = treeTab->CountEntries();
+    for (int cnt = 0; cnt < count; cnt++)
+    {
+        needToRemove = false;
+        const ITreeTableEntry* entry = treeTab->GetNthEntry(cnt);
+        if (entry->GetUseCustomActivation())
         {
-            if (interactionObj->GetISimInstance())
-            {
-                treeTab = interactionObj->GetTreeTab();
-                if (treeTab)
-                {
-                    haveProcessedDefaultActivation = false;
-                    int count = treeTab->CountEntries();
-                    for (int cnt = 0; cnt < count; cnt++)
-                    {
-                        needToRemove = false;
-                        const ITreeTableEntry* entry = treeTab->GetNthEntry(cnt);
-                        if (entry->GetUseCustomActivation())
-                        {
-                            needToRemove = true;
-                        }
-                        else if (!haveProcessedDefaultActivation)
-                        {
-                            haveProcessedDefaultActivation = true;
-                            needToRemove = true;
-                        }
-                        if (needToRemove)
-                        {
-                            RemoveObjectEntry(interactionObj, entry);
-                        }
-                    }
-                }
-            }
+            needToRemove = true;
+        }
+        else if (!haveProcessedDefaultActivation)
+        {
+            haveProcessedDefaultActivation = true;
+            needToRemove = true;
+        }
+
+        if (needToRemove)
+        {
+            RemoveObjectEntry(interactionObj, entry);
         }
     }
 }
@@ -236,9 +258,10 @@ void InfluenceMap::RemoveObjectEntry(cXObject* obj, const ITreeTableEntry* entry
 {
     FTileRect activationArea;
     CalculateAffectedArea(obj, entry, activationArea);
-    for (int x = activationArea.left.whole / 16; x <= (activationArea.right.whole - 1) / 16; x++)
+    for (int x = activationArea.left.whole / kFracsPerTile; x <= (activationArea.right.whole - 1) / kFracsPerTile; x++)
     {
-        for (int y = activationArea.top.whole / 16; y <= (activationArea.bottom.whole - 1) / 16; y++)
+        for (int y = activationArea.top.whole / kFracsPerTile; y <= (activationArea.bottom.whole - 1) / kFracsPerTile;
+             y++)
         {
             m_map[x * m_ySize + y].RemoveObject(obj);
         }

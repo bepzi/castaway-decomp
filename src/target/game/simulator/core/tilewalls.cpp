@@ -10,7 +10,7 @@
 #include <string.h>
 
 TileWallsSegment TileWalls::sRotateSegmentLookup[kNumRotations][1 << kNumTileWallsSegments];
-DiagonalSideSelector TileWalls::sRotateDiagonalLookup[kNumRotations][5];
+DiagonalSideSelector TileWalls::sRotateDiagonalLookup[kNumRotations][kNumDiagonalSelectors];
 
 TileWalls::TileWalls(const TileWallStorage& in,
                      bool inAboveLeftHasDiagonal,
@@ -20,32 +20,36 @@ TileWalls::TileWalls(const TileWallStorage& in,
 {
     mSegments = (TileWallsSegment)in.mSegments;
     mPlacement = in.mPlacement;
-    mStyles[0] = in.mTopLeftStyle;
-    mStyles[1] = in.mTopRightStyle;
-    mStyles[4] = in.mDiagonalStyle;
-    mStyles[5] = in.mDiagonalStyle;
-    mPatterns[0] = in.mTopLeftPattern;
-    mPatterns[1] = in.mTopRightPattern;
-    mPatterns[2] = in.mBottomRightPattern;
-    mPatterns[3] = in.mBottomLeftPattern;
+    mStyles[kStyleIndexTopLeft] = in.mTopLeftStyle;
+    mStyles[kStyleIndexTopRight] = in.mTopRightStyle;
+    mStyles[kStyleIndexHorizDiag] = in.mDiagonalStyle;
+    mStyles[kStyleIndexVertDiag] = in.mDiagonalStyle;
+
+    mPatterns[kPatternIndexTopLeft] = in.mTopLeftPattern;
+    mPatterns[kPatternIndexTopRight] = in.mTopRightPattern;
+    mPatterns[kPatternIndexBottomRight] = in.mBottomRightPattern;
+    mPatterns[kPatternIndexBottomLeft] = in.mBottomLeftPattern;
+
     if (mSegments & kHorizDiag)
     {
-        mPatterns[4] = in.mDiagTopLeftPattern;
-        mPatterns[5] = in.mDiagBottomRightPattern;
+        mPatterns[kPatternIndexHorizDiagTop] = in.mDiagTopLeftPattern;
+        mPatterns[kPatternIndexHorizDiagBottom] = in.mDiagBottomRightPattern;
     }
     else
     {
-        mPatterns[4] = mPatterns[5] = 0;
+        mPatterns[kPatternIndexHorizDiagTop] = mPatterns[kPatternIndexHorizDiagBottom] = 0;
     }
+
     if (mSegments & kVertDiag)
     {
-        mPatterns[6] = in.mDiagTopLeftPattern;
-        mPatterns[7] = in.mDiagBottomRightPattern;
+        mPatterns[kPatternIndexVertDiagLeft] = in.mDiagTopLeftPattern;
+        mPatterns[kPatternIndexVertDiagRight] = in.mDiagBottomRightPattern;
     }
     else
     {
-        mPatterns[6] = mPatterns[7] = 0;
+        mPatterns[kPatternIndexVertDiagLeft] = mPatterns[kPatternIndexVertDiagRight] = 0;
     }
+
     mRotation = 0;
     mAboveLeftHasDiagonal = inAboveLeftHasDiagonal;
     mAboveRightHasDiagonal = inAboveRightHasDiagonal;
@@ -99,28 +103,32 @@ void TileWalls::GenerateRotationLookups()
                 sRotateSegmentLookup[rot][seg] = (TileWallsSegment)temp;
             }
         }
+
         for (int iseg = 1; iseg < 1 << kNumTileWallsSegments; iseg++)
         {
-            if (sRotateSegmentLookup[rot][iseg] == kNoWalls)
+            if (sRotateSegmentLookup[rot][iseg] != kNoWalls)
             {
-                for (s = 0; s < kNumTileWallsSegments; s++)
+                continue;
+            }
+
+            for (s = 0; s < kNumTileWallsSegments; s++)
+            {
+                seg = (TileWallsSegment)(1 << s);
+                if (iseg & seg)
                 {
-                    seg = (TileWallsSegment)(1 << s);
-                    if (iseg & seg)
-                    {
-                        sRotateSegmentLookup[rot][iseg] =
-                            (TileWallsSegment)(sRotateSegmentLookup[rot][iseg] | sRotateSegmentLookup[rot][seg]);
-                    }
+                    sRotateSegmentLookup[rot][iseg] =
+                        (TileWallsSegment)(sRotateSegmentLookup[rot][iseg] | sRotateSegmentLookup[rot][seg]);
                 }
             }
         }
+
         memset(sRotateDiagonalLookup[rot], 0, sizeof(sRotateDiagonalLookup[rot]));
         for (s = kLeft; s <= kBottom; s++)
         {
             int temp = s + rot;
             if (temp > kBottom)
             {
-                temp -= 4;
+                temp -= kBottom;
             }
             sRotateDiagonalLookup[rot][s] = (DiagonalSideSelector)temp;
         }
@@ -132,11 +140,11 @@ TileWalls::SheerPlacement TileWalls::GetPlacement(TileWallsSegment inSeg) const
     HasWall(inSeg);
     IsSingleWall(inSeg);
     int index = SegmentToIndex(inSeg, kNotSpecified);
-    if (index > 3)
+    if (index > kStyleIndexBottomLeft)
     {
         return kBoth;
     }
-    return (SheerPlacement)((mPlacement & (3 << (index * 2))) >> (index * 2));
+    return (SheerPlacement)((mPlacement & (kBoth << (index * kPlacementBits))) >> (index * kPlacementBits));
 }
 
 TileWallsSegment TileWalls::SetPlacement(TileWalls::SheerPlacement inPlc, TileWallsSegment inSeg)
@@ -144,9 +152,9 @@ TileWallsSegment TileWalls::SetPlacement(TileWalls::SheerPlacement inPlc, TileWa
     HasWall(inSeg);
     IsSingleWall(inSeg);
     int index = SegmentToIndex(inSeg, kNotSpecified);
-    if (index < 4)
+    if (index < kStyleIndexHorizDiag)
     {
-        mPlacement = (mPlacement & ~(3 << (index * 2))) | (inPlc << (index * 2));
+        mPlacement = (mPlacement & ~(kBoth << (index * kPlacementBits))) | (inPlc << (index * kPlacementBits));
     }
     return inSeg;
 }
@@ -154,13 +162,15 @@ TileWallsSegment TileWalls::SetPlacement(TileWalls::SheerPlacement inPlc, TileWa
 void TileWalls::Rotate(int inRot)
 {
     TileWalls viewRep(*this);
-    viewRep.mRotation = (viewRep.mRotation + inRot) & 3;
+    viewRep.mRotation = (viewRep.mRotation + inRot) & (kNumRotations - 1);
     viewRep.RemoveAllWalls();
+
     for (TileWallsSegment ourSegs = First(); ourSegs != kNoWalls; ourSegs = Next(ourSegs))
     {
         TileWallsSegment viewSegs = RotateSegment(ourSegs, inRot);
         viewRep.AddWall(viewSegs);
         viewRep.SetStyle(GetStyle(ourSegs), viewSegs);
+
         if (ourSegs == kVertDiag)
         {
             viewRep.SetPattern(GetPattern(ourSegs, kLeft), viewSegs, RotateDiagonal(kLeft, inRot));
@@ -181,6 +191,7 @@ void TileWalls::Rotate(int inRot)
         }
         viewRep.SetPlacement(GetPlacement(ourSegs), viewSegs);
     }
+
     *this = viewRep;
 }
 
@@ -192,12 +203,13 @@ bool TileWalls::CanAdd(TileWallsSegment inSeg) const
     {
         return false;
     }
+
     if (mBelowLeftHasDiagonal || mBelowRightHasDiagonal || mAboveLeftHasDiagonal || mAboveRightHasDiagonal)
     {
         int effective_rotation = 0;
         if (mRotation != 0)
         {
-            effective_rotation = 4 - mRotation;
+            effective_rotation = kNumRotations - mRotation;
         }
         TileWallsSegment rotSeg = effective_rotation ? RotateSegment(inSeg, effective_rotation) : inSeg;
         switch (rotSeg)
@@ -212,6 +224,7 @@ bool TileWalls::CanAdd(TileWallsSegment inSeg) const
                 return !mAboveRightHasDiagonal;
         }
     }
+
     return true;
 }
 
@@ -306,6 +319,7 @@ bool TileWalls::GetWallSegsBetweenTiles(CTilePt* tile1, CTilePt* tile2, TileWall
     {
         return false;
     }
+
     CTilePt tile(*tile1);
     tile -= *tile2;
     int i;
@@ -320,6 +334,7 @@ bool TileWalls::GetWallSegsBetweenTiles(CTilePt* tile1, CTilePt* tile2, TileWall
     {
         return false;
     }
+
     switch (i)
     {
         case kSE:
@@ -341,6 +356,7 @@ bool TileWalls::GetWallSegsBetweenTiles(CTilePt* tile1, CTilePt* tile2, TileWall
         default:
             return false;
     }
+
     return true;
 }
 
@@ -355,6 +371,7 @@ int TileWalls::SegmentToIndex(TileWallsSegment inSeg, DiagonalSideSelector inSel
         index++;
         allBits >>= 1;
     }
+
     switch (inSel)
     {
         case kNotSpecified:
@@ -370,6 +387,7 @@ int TileWalls::SegmentToIndex(TileWallsSegment inSeg, DiagonalSideSelector inSel
             index += 2;
             break;
     }
+
     return index;
 }
 
@@ -384,6 +402,7 @@ TileWallsSegment TileWalls::IndexToSegment(int index, DiagonalSideSelector* outS
     {
         return (TileWallsSegment)segs;
     }
+
     if (segs == kHorizDiag)
     {
         *outSel = kTop;
@@ -394,12 +413,12 @@ TileWallsSegment TileWalls::IndexToSegment(int index, DiagonalSideSelector* outS
         *outSel = kBottom;
         return kHorizDiag;
     }
-    if (segs == 0x40)
+    if (segs == 1 << kPatternIndexVertDiagLeft)
     {
         *outSel = kLeft;
         return kVertDiag;
     }
-    if (segs == 0x80)
+    if (segs == 1 << kPatternIndexVertDiagRight)
     {
         *outSel = kRight;
         return kVertDiag;
@@ -487,6 +506,7 @@ TileWallsSegment TileWalls::SetPattern(WallPattern inPattern, TileWallsSegment i
     {
         HasWall(inSeg);
     }
+
     if (inSeg == kHorizDiag && inSel == kNotSpecified)
     {
         inSel = kBottom;
@@ -495,6 +515,7 @@ TileWallsSegment TileWalls::SetPattern(WallPattern inPattern, TileWallsSegment i
     {
         inSel = kLeft;
     }
+
     for (unsigned int i = 0; i < kNumPatterns; i++)
     {
         if ((inSeg & IndexToSegment(i, &outSel)) && outSel == inSel)
@@ -535,8 +556,8 @@ TileWallsSegment TileWalls::AddWall(TileWallsSegment inSeg)
     mSegments = (TileWallsSegment)(mSegments | inSeg);
     if (inSeg == kHorizDiag || inSeg == kVertDiag)
     {
-        mStyles[0] = 0;
-        mPatterns[0] = 0;
+        mStyles[kStyleIndexTopLeft] = 0;
+        mPatterns[kPatternIndexTopLeft] = 0;
     }
     return inSeg;
 }
@@ -554,7 +575,7 @@ TileWallsSegment TileWalls::First() const
 {
     if (mSegments != kNoWalls)
     {
-        unsigned int out = 1;
+        unsigned int out = kTopLeft;
         while (!HasWall((TileWallsSegment)out))
         {
             out <<= 1;
@@ -573,6 +594,7 @@ TileWallsSegment TileWalls::Next(TileWallsSegment inPrevious) const
     {
         out <<= 1;
     } while (!HasWall((TileWallsSegment)out) && out < kVertDiag);
+    // POTENTIAL RETAIL BUG: skips kVertDiag
     if (out >= kVertDiag)
     {
         return kNoWalls;
@@ -584,9 +606,9 @@ FloorPattern TileWalls::GetFloorValue(DiagonalSideSelector inSel) const
 {
     if (inSel == kLeft || inSel == kTop)
     {
-        return (FloorPattern)mStyles[0];
+        return (FloorPattern)mStyles[kStyleIndexTopLeft];
     }
-    return (FloorPattern)mPatterns[0];
+    return (FloorPattern)mPatterns[kPatternIndexTopLeft];
 }
 
 FloorPattern TileWalls::SetFloorValue(FloorPattern inPat, DiagonalSideSelector inSel)
@@ -594,13 +616,13 @@ FloorPattern TileWalls::SetFloorValue(FloorPattern inPat, DiagonalSideSelector i
     FloorPattern pat;
     if (inSel == kLeft || inSel == kTop)
     {
-        pat = (FloorPattern)mStyles[0];
-        mStyles[0] = inPat;
+        pat = (FloorPattern)mStyles[kStyleIndexTopLeft];
+        mStyles[kStyleIndexTopLeft] = inPat;
     }
     else
     {
-        pat = (FloorPattern)mPatterns[0];
-        mPatterns[0] = inPat;
+        pat = (FloorPattern)mPatterns[kPatternIndexTopLeft];
+        mPatterns[kPatternIndexTopLeft] = inPat;
     }
     return pat;
 }
@@ -609,7 +631,7 @@ void TileWalls::ConvertToWorldCoords()
 {
     if (mRotation != 0)
     {
-        Rotate(4 - mRotation);
+        Rotate(kNumRotations - mRotation);
     }
 }
 

@@ -12,6 +12,10 @@
 #include "target/game/appmain.h"
 #include <limits.h>
 
+static const int kMaxCheatDescriptionLength = 350;
+static const int kCheatDescriptionColumn = 51;
+static const int kMaxCheatIncrement = 10;
+
 ECheats::ECheats()
 {
     EmptyLookupList();
@@ -42,6 +46,7 @@ void ECheats::Init(const EGlobal& Globals)
     ADD_CHEAT("VMODE", CHEAT_TYPE_STRING, (void*)&Globals.Cheats.m_ps2SystemVideoStandard, "", false, true);
     ADD_CHEAT("TEXT_TEST_STRING", CHEAT_TYPE_STRING, (void*)&Globals.Cheats.m_textTestString, "", true, true);
     ADD_CHEAT("cheat_version", CHEAT_TYPE_VERSION, (void*)&Globals.Cheats.m_debugCheatVersion, "", true, true);
+
     ADD_CHEAT("skip_assert_waitforbutton", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugSkipAssertWaitForButton,
               "If enabled will skip the WaitForButton code when ASSERTS occur", false, true);
     ADD_CHEAT("skip_startup_movies", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_configSkipStartupMovies,
@@ -54,6 +59,7 @@ void ECheats::Init(const EGlobal& Globals)
               "If enabled the start screen won't be shown", false, true);
     ADD_CHEAT("skip_lot_intro", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_configSkipLotIntro,
               "If enabled the lot intro camera and thought balloons won't be played", true, true);
+
     ADD_CHEAT("dont_check_savegame_version", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugDontCheckSavegameVersion,
               "If enabled the savegame version check is ignored", false, true);
     ADD_CHEAT("enable_anim_preload_checks", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugEnableAnimPreloadChecks,
@@ -76,6 +82,7 @@ void ECheats::Init(const EGlobal& Globals)
         "juice_disable", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_configJuiceDisable,
         "Disables Juice to allow a faster game startup time.  Information will not be collected by Juice when turned off.",
         true, true);
+
     ADD_CHEAT("enable_3d_wall_fade", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugEnable3DWallFade,
               "If enabled the 3d wall fade system is used instead of 2d system", false, true);
     ADD_CHEAT("disable_object_highlighting", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugDisableObjectHighlighting,
@@ -92,6 +99,7 @@ void ECheats::Init(const EGlobal& Globals)
               "Enable midlot fade flags.", false, true);
     ADD_CHEAT("disable_pet_wants_balloons", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_disablePetWantsBalloons,
               "If enabled allow pets to have a wants panel in HUD", true, true);
+
     ADD_CHEAT("enable_modal_dialog_timeout", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugEnableModalDialogTimeout,
               "Used to let modal dialogs timeout for autotesting.", false, true);
     ADD_CHEAT("disable_edith_dialogs", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugDisableEdithDialogs,
@@ -118,6 +126,7 @@ void ECheats::Init(const EGlobal& Globals)
               "If enabled will disable vibration by default", false, true);
     ADD_CHEAT("enable_all_interactors", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_enableAllInteractors,
               "If enabled cycle btwn all 3 interactors. Direct, Ray(2d), Sim(beam)", true, true);
+
     ADD_CHEAT("enable_free_items", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_cheatEnableFreeItems,
               "If enabled all items don't cost any money when bought", false, true);
     ADD_CHEAT("show_selector_names", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_cheatShowSelectorNames,
@@ -134,6 +143,7 @@ void ECheats::Init(const EGlobal& Globals)
               "This turns off passive influence for everything EXCEPT MFJH.", true, true);
     ADD_CHEAT("enable_sound", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_audioEnableSound,
               "If set enables sound. Otherwise sound is turned off", true, true);
+
     ADD_CHEAT("stop_reading_DPD", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_StopReadingDPD,
               "Stop reading the dpd for the cursor", false, true);
     ADD_CHEAT("enable_DPD_Panning", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_UseDpdPanning,
@@ -146,6 +156,7 @@ void ECheats::Init(const EGlobal& Globals)
               "Use CPU smooth skins (slower but prettier)", false, true);
     ADD_CHEAT("use_wii_vertex_intensity", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_UseWiiVertexIntensity,
               "Use Wii vertex intensity", false, true);
+
     ADD_CHEAT(
         "skip_to_lot", CHEAT_TYPE_U8, (void*)&Globals.Cheats.m_debugSkipToLot,
         "if not 255 then skip mainmenu & cas and go straight into lot (1..16) specified (alw050607 - I don't think this still works",
@@ -164,6 +175,7 @@ void ECheats::Init(const EGlobal& Globals)
               "maximum time on sequenced lot (in secs.)", false, true);
     ADD_CHEAT("sequence_lots_ff", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugSequenceLotsFastForward,
               "If enabled will fast forward during in-lot time of sequencing lots", true, true);
+
     ADD_CHEAT("show_missing_assets", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugShowMissingAssets,
               "If enabled, notifications of missing assets will be shown on-screen.", false, true);
     ADD_CHEAT("show_fire_code_values", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_ShowFireCodeValues,
@@ -184,6 +196,7 @@ void ECheats::Init(const EGlobal& Globals)
               "Wants and Fears CUI log will automatically capture to a file", false, true);
     ADD_CHEAT("motive_delta_logging", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_traceSetMotiveDelta,
               "Turns on Set Motive logging for Selected Sim.", false, true);
+
     ADD_CHEAT(
         "tree_sim_prim_profiling_on", CHEAT_TYPE_BOOL, (void*)&TreeSim::sTestingTooLongInPrim,
         "Remembers and toggles Tree Sim primitive profiling on or off.  Can also be set from the Edith Testing dialog.",
@@ -212,6 +225,7 @@ void ECheats::Init(const EGlobal& Globals)
               "Dumps the #n top scores for the Sim to the window.", false, true);
     ADD_CHEAT("display_performance_metrics", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_debugDisplayPerformanceMetrics,
               "Used to display the fps and cpu.", true, true);
+
     ADD_CHEAT("enable_clothing_catalog", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_cheatEnableClothingCatalog,
               "If enabled the CAS has all the clothing in the game available", false, true);
     ADD_CHEAT("enable_cas_extra_debug_info", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_casExtraDebugInfo,
@@ -235,10 +249,12 @@ void ECheats::Init(const EGlobal& Globals)
               "Disable the slideshow after CAS", false, true);
     ADD_CHEAT("enable_default_as_male", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_casEnableDefaultAsMale,
               "If enabled CAS starts of with a male character as default", true, true);
+
     bool bOldSoundValue = _globals.Cheats.m_audioEnableSound;
     ReadCheatsFile();
     WriteCheatsFile();
-    _globals.m_pOptionsRecon->m_bRumble = _globals.Cheats.m_debugDefaultVibrationOff == 0;
+    _globals.m_pOptionsRecon->m_bRumble = !_globals.Cheats.m_debugDefaultVibrationOff;
+
     if (_pApp->GetArg("-nomovies") || _pApp->GetArg("-test_NGC"))
     {
         _globals.Cheats.m_configSkipStartupMovies = true;
@@ -246,14 +262,17 @@ void ECheats::Init(const EGlobal& Globals)
         _globals.Cheats.m_configSkipMaxisLogo = true;
         _globals.Cheats.m_configSkipStartScreen = true;
     }
+
     if (_pApp->GetArg("-enable_dialog_timeout") || _pApp->GetArg("-test_NGC"))
     {
         _globals.Cheats.m_debugEnableModalDialogTimeout = true;
     }
+
     if (!bOldSoundValue)
     {
         _globals.Cheats.m_audioEnableSound = false;
     }
+
     m_bCheatsOn = false;
     EnableCheats();
 }
@@ -334,9 +353,10 @@ ECheatLookup::ECheatLookup(int index,
     m_type = type;
     m_name[sizeof(m_name) - 1] = 0;
     m_pVar = pVar;
+
     strlen(pDescr);
     int len = strlen(pDescr) + 1;
-    if (len > 350)
+    if (len > kMaxCheatDescriptionLength)
     {
         m_pDescription = "";
     }
@@ -344,6 +364,7 @@ ECheatLookup::ECheatLookup(int index,
     {
         m_pDescription = pDescr;
     }
+
     m_bAddToMenu = addToMenu;
     m_bExtraNewLine = extraNewLine;
     m_pDMI = NULL;
@@ -356,6 +377,7 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
     int numTab;
     int i;
     s[0] = 0;
+
     switch (m_type)
     {
         case CHEAT_TYPE_BOOL:
@@ -381,10 +403,11 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
         default:
             break;
     }
+
     if (m_pDescription && *m_pDescription)
     {
         len = strlen(s);
-        numTab = (51 - len) >> 2;
+        numTab = (kCheatDescriptionColumn - len) >> 2;
         if (numTab == 0)
         {
             numTab = 1;
@@ -393,19 +416,22 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
         {
             for (i = 0; i < numTab; i++)
             {
-                s[len + i] = 9;
+                s[len + i] = '\t';
             }
             s[len + i] = 0;
         }
+
         strcat(s, "// ");
         strcat(s, m_pDescription);
     }
+
     strcat(s, "\r\n");
     len = strlen(s);
     if (len != 0)
     {
         pFile->Write(s, len);
     }
+
     if (m_bExtraNewLine)
     {
         Sprintf(s, "\r\n");
@@ -434,6 +460,7 @@ void ECheatDMI::GetValue(char* szBuffer)
                 strcpy(szBuffer, "false");
             }
             break;
+
         case CHEAT_TYPE_U8:
             Sprintf(szBuffer, "%d", *(unsigned char*)m_pVariable->GetVarPointer());
             break;
@@ -458,11 +485,12 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
     switch (m_pVariable->GetType())
     {
         case CHEAT_TYPE_BOOL:
-            if ((unsigned)button <= E_DMB_RIGHT)
+            if (button == E_DMB_LEFT || button == E_DMB_RIGHT)
             {
                 *(bool*)m_pVariable->GetVarPointer() = !*(bool*)m_pVariable->GetVarPointer();
             }
             break;
+
         case CHEAT_TYPE_U8:
             if (button == E_DMB_LEFT)
             {
@@ -472,12 +500,12 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
                 }
                 else
                 {
-                    *(unsigned char*)m_pVariable->GetVarPointer() = 0xFF;
+                    *(unsigned char*)m_pVariable->GetVarPointer() = UINT8_MAX;
                 }
             }
             else if (button == E_DMB_RIGHT)
             {
-                if (*(unsigned char*)m_pVariable->GetVarPointer() < 0xFF)
+                if (*(unsigned char*)m_pVariable->GetVarPointer() < UINT8_MAX)
                 {
                     (*(unsigned char*)m_pVariable->GetVarPointer())++;
                 }
@@ -487,6 +515,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
                 }
             }
             break;
+
         case CHEAT_TYPE_FLOAT:
             if (button == E_DMB_LEFT)
             {
@@ -497,6 +526,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
                 *(float*)m_pVariable->GetVarPointer() += 0.1f;
             }
             break;
+
         case CHEAT_TYPE_S8:
             if (button == E_DMB_LEFT)
             {
@@ -521,6 +551,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
                 }
             }
             break;
+
         case CHEAT_TYPE_S16:
             if (button == E_DMB_LEFT)
             {
@@ -545,6 +576,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
                 }
             }
             break;
+
         default:
             break;
     }
@@ -553,7 +585,8 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
 void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
 {
     int inc = 10.0f * f;
-    inc = inc < 1 ? 1 : (inc > 10 ? 10 : inc);
+    inc = inc < 1 ? 1 : (inc > kMaxCheatIncrement ? kMaxCheatIncrement : inc);
+
     switch (m_pVariable->GetType())
     {
         case CHEAT_TYPE_U8:
@@ -565,9 +598,10 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
                 inc = -inc;
             }
             sval += inc;
-            val = sval < 0 ? 0 : (sval > 255 ? 255 : sval);
+            val = sval < 0 ? 0 : (sval > (int)UINT8_MAX ? UINT8_MAX : sval);
             break;
         }
+
         case CHEAT_TYPE_S8:
         {
             signed char& val = *(signed char*)m_pVariable->GetVarPointer();
@@ -580,6 +614,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
             val = sval < INT8_MIN ? INT8_MIN : (sval > INT8_MAX ? INT8_MAX : sval);
             break;
         }
+
         case CHEAT_TYPE_S16:
         {
             signed short& val = *(signed short*)m_pVariable->GetVarPointer();
@@ -592,6 +627,7 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
             val = sval < INT16_MIN ? INT16_MIN : (sval > INT16_MAX ? INT16_MAX : sval);
             break;
         }
+
         case CHEAT_TYPE_NONE:
         case CHEAT_TYPE_BOOL:
         case CHEAT_TYPE_LOG_LEVEL:
@@ -605,8 +641,8 @@ inline CheatType ECheatDMI::GetType() { return m_pVariable->GetType(); }
 
 inline void* ECheatDMI::GetVariable() { return m_pVariable->GetVarPointer(); }
 
-int g_simsCtrlNumCommands = 73;
-EBtnToCmdAssoc g_simsCtrlCommands[73] = {
+int g_simsCtrlNumCommands = kNumSimsCtrlCommands;
+EBtnToCmdAssoc g_simsCtrlCommands[kNumSimsCtrlCommands] = {
     { ECTRL_CMD_CHAT_HISTORY_UP, 0 },
     { ECTRL_CMD_CHAT_HISTORY_DOWN, 0 },
     { ECTRL_CMD_CHAT_TOGGLE, 0 },

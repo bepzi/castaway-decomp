@@ -26,6 +26,8 @@
 #include "common/base/core/e_mat4.h"
 #include "common/base/e_standard_macros.h"
 
+static const float kMaxInterestObjectDistance = 2.0f;
+
 static char* s_houseNames[kLotCount - 1] = { "house 01", "house 02", "house 03", "house 04", "house 05", "house 06",
                                              "house 07", "house 08", "house 09", "house 10", "house 11", "house 12",
                                              "house 13", "house 14", "house 15", "house 16", "house 17", "house 18",
@@ -43,6 +45,7 @@ char* GetHouseNameText(int lot)
     {
         houseId = NghResFile::GetNumHouses() - 1;
     }
+
     return s_houseNames[houseId];
 }
 
@@ -63,6 +66,7 @@ EHouse::EHouse(const EVec2& vOff, int lot, ERLevel* pLevel, bool bObjects, bool 
     m_forceLightUpdate = true;
     m_pWallMan = bWalls ? new ERoom : NULL;
     m_pObjectMan = bObjects ? new EIObjectMan(this) : NULL;
+
     if (pLevel == NULL)
     {
         unsigned int levelId = _globals.GetHouseLevelId(GetHouseName());
@@ -84,6 +88,7 @@ EHouse::EHouse(const EVec2& vOff, int lot, ERLevel* pLevel, bool bObjects, bool 
         pLevel->AddRef();
         _pEngine->SetCurrentLevel(m_pLevel);
     }
+
     if (m_pLevel)
     {
         m_pLevel->SetDayNightLightTable(_globals.GetHouseLightingSequence(m_lotNum));
@@ -91,6 +96,7 @@ EHouse::EHouse(const EVec2& vOff, int lot, ERLevel* pLevel, bool bObjects, bool 
         m_pLevelModel = (ERModel*)_modelman.GetRef(m_pLevel->GetResId());
         m_pLevel->SetDrawWallShadowsFunc(EIWallPart::DrawOutsideShadows);
     }
+
     m_binUpdate = false;
     m_bIsBuilt = false;
     m_cursorOrderTableData.SetDefaults();
@@ -114,25 +120,30 @@ void EHouse::BuildHouse()
     EBound3 bLevel = m_pLevel->CalcBounds();
     EBoundSphere tempSphere;
     bLevel.CalcBoundSphere(tempSphere);
+
     m_forceLightUpdate = true;
     if (m_bAmInit)
     {
         Cleanup();
     }
+
     if (m_pObjectMan)
     {
         m_pObjectMan->Init();
         m_pObjectMan->PostLoad();
     }
+
     m_pLevel->ClearWallIndexSaves();
     m_pWallMan->Init();
     m_pLevel->CreateMidLotObjects();
+
     if (!m_bForNeighborHoodMode)
     {
         m_roomCount = GetRoomManager()->GetMaxRoomId() + 1;
         m_pLevel->UpdateRooms(m_roomCount);
         InitRoomLighting();
     }
+
     m_bIsBuilt = true;
     SAnimator2::SetIsRaining(false);
 }
@@ -151,12 +162,14 @@ void EHouse::SetNextWallMode()
             m_wallUpDownState = WallFade;
             break;
     }
+
     g_heightFade.SetCeilingForceInvisible(m_wallUpDownState == WallDown);
     if (m_pWallMan)
     {
         m_pWallMan->SetWallState(m_wallUpDownState);
         m_pLevel->SetWallFadeState(m_wallUpDownState);
     }
+
     _pGfx->Flush();
 }
 
@@ -164,10 +177,12 @@ static void SetupInterestFade()
 {
     bool bLetterBox = _globals._pCurCameraDirector && _globals._pCurCameraDirector->GetLetterBox();
     bool bDisable = (_gd.m_pLiveMode && _gd.m_pLiveMode->IsRunningIntroCamera()) || bLetterBox;
+
     g_pyramidFade.SetEnabled(!bDisable);
     g_lineFade.SetEnabled(!bDisable);
     _interestFade.Enable(!bDisable);
     g_pyramidFade.SetInstantFade(false);
+
     ESimsCam* pCam = _globals._pCurCam;
     if (_globals.Cheats.m_debugEnable3DWallFade && pCam)
     {
@@ -183,8 +198,10 @@ static void SetupInterestFade()
                                ERoom::s_wallFadeParms->m_fadeRecipricalRange, ERoom::s_wallFadeParms->m_fadeMaxAlpha,
                                ERoom::s_wallFadeParms->m_fadeMinAlpha, ERoom::s_wallFadeParms->m_fadeLowAlpha,
                                ERoom::s_wallFadeParms->m_3d, 3);
+
         _interestFade.SetEye(eye);
         _interestFade.SetUp(_globals._pCurCam->GetWin()->m_mLookAtPos[1]);
+
         const InteractorModule::InteractorInfo& info =
             InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractorInfo(0);
         EVec3 top(info.m_floorPos.x, info.m_floorPos.y, info.m_extents.y);
@@ -195,11 +212,14 @@ static void SetupInterestFade()
         {
             right.Normalize();
         }
+
         EVec2 leftSide(top.x - right.x * halfWidth, top.y - right.y * halfWidth);
         EVec2 rightSide(top.x + right.x * halfWidth, top.y + right.y * halfWidth);
+
         EInstance* inst = NULL;
         EInstance* cont = NULL;
         bool isPointTest = true;
+
         cXPerson* person = _globals.GetSelectedPerson();
         if (person)
         {
@@ -209,6 +229,7 @@ static void SetupInterestFade()
             {
                 obj = action.GetStackObject();
             }
+
             if (obj)
             {
                 inst = (EInstance*)obj->GetISimInstance();
@@ -218,6 +239,7 @@ static void SetupInterestFade()
                     cont = (EInstance*)obj2->GetISimInstance();
                 }
             }
+
             CameraDirector* director = _globals.m_pCameraDirector;
             if (director && director->IsInControl())
             {
@@ -228,7 +250,9 @@ static void SetupInterestFade()
                     const EBound3& bbox = inst->GetBounds();
                     EVec2 objCenter(0.5f * (bbox.vMax.x + bbox.vMin.x), 0.5f * (bbox.vMax.y + bbox.vMin.y));
                     EVec2 simCenter(targetMatrix->d[3][0], targetMatrix->d[3][1]);
-                    if (fabsf(objCenter.x - simCenter.x) <= 2.0f && fabsf(objCenter.y - simCenter.y) <= 2.0f)
+
+                    if (fabsf(objCenter.x - simCenter.x) <= kMaxInterestObjectDistance &&
+                        fabsf(objCenter.y - simCenter.y) <= kMaxInterestObjectDistance)
                     {
                         isPointTest = false;
                         float objDot = right * EVec3(objCenter);
@@ -243,6 +267,7 @@ static void SetupInterestFade()
                             leftSide = simCenter;
                             rightSide = objCenter;
                         }
+
                         top.x = 0.5f * (leftSide.x + rightSide.x);
                         top.y = 0.5f * (leftSide.y + rightSide.y);
                     }
@@ -260,21 +285,26 @@ static void SetupInterestFade()
             {
                 g_pyramidFade.SetExcludeFromFadeHeight(1.5f);
             }
+
             float alphaMin = 0.5f;
             g_pyramidFade.SetAlphaMin(alphaMin);
         }
+
         g_pyramidFade.m_excludeFromFade[0] = inst;
         g_pyramidFade.m_excludeFromFade[1] = cont;
         g_pyramidFade.SetPointTest(isPointTest);
         g_pyramidFade.SetSimPos(top);
+
         EVec3 corners[4];
         corners[0] = EVec3(leftSide.x, leftSide.y, 0.0f);
         corners[1] = EVec3(rightSide.x, rightSide.y, 0.0f);
         corners[2] = EVec3(rightSide.x, rightSide.y, top.z);
         corners[3] = EVec3(leftSide.x, leftSide.y, top.z);
+
         g_pyramidFade.Setup(eye, corners);
         g_lineFade.Setup(eye, EVec3(top.x, top.y, 0.5f));
         g_heightFade.Setup(eye);
+
         EVec3 adjustedInterestPoint = g_heightFade.GenerateAdjustedInterestPt(eye, EVec3(top));
         _interestFade.SetInterest(adjustedInterestPoint);
     }
@@ -286,12 +316,14 @@ static void SetupInterestFade()
 
 void EHouse::Draw(ERC* prc)
 {
-    if (m_pLevel)
+    if (!m_pLevel)
     {
-        SetupInterestFade();
-        m_pWallMan->UpdateWallFade(0);
-        m_pLevel->Draw(prc);
+        return;
     }
+
+    SetupInterestFade();
+    m_pWallMan->UpdateWallFade(0);
+    m_pLevel->Draw(prc);
 }
 
 void EHouse::Update()
@@ -301,12 +333,14 @@ void EHouse::Update()
     {
         Refresh();
     }
+
     if (EIFloor::m_bRebuildFloors)
     {
         EIFloor::DestroyFloors();
         EIFloor::CreateFloors(_globals._pCurHouse);
         EIFloor::m_bRebuildFloors = false;
     }
+
     m_binUpdate = true;
     WeatherManager* pWeatherManager = GetWeatherManager();
     short hour = GetSimulator()->GetGlobal(cSimulator::kSimGlobalHour);
@@ -314,17 +348,21 @@ void EHouse::Update()
     short seconds = GetSimulator()->GetGlobal(cSimulator::kSimGlobalSecond);
     m_timeInHours = seconds / 3600.0f + (hour + minutes / 60.0f);
     pWeatherManager->Update(GetSimulator()->GetCurrentGameTime());
+
     Level::CreatedLightingEntry lighting;
     if (m_pLevel)
     {
         m_pLevel->OutsideLightsUpdate(m_timeInHours, lighting.lightingEntry, true);
     }
+
     UpdateRoomAmbient(lighting.lightingEntry);
     UpdateRoomLights();
+
     if (m_pLevel)
     {
         m_pLevel->Update();
     }
+
     m_binUpdate = false;
 }
 
@@ -348,10 +386,12 @@ void EHouse::Cleanup()
     {
         m_pObjectMan->RemoveObjectsFromHouse(m_pLevel);
     }
+
     CleanUpRoomLights();
     DestroyWalls();
     EIFloor::DestroyFloors();
     SAFE_DELETE(m_pObjectMan);
+
     m_pLevel->InitializeLightingGrid();
     m_pLevel->SetRoomCount(0);
     SAFE_DEL_REF(m_pLevel);
@@ -371,33 +411,40 @@ void EHouse::DestroyWalls()
 
 void EHouse::ReCalcHouse()
 {
-    if (m_pLevel)
+    if (!m_pLevel)
     {
-        if (IsBuilt())
-        {
-            _pGfx->Flush();
-            CleanUpRoomLights();
-            DestroyWalls();
-            EIFloor::DestroyFloors();
-            m_roomCount = GetRoomManager()->GetMaxRoomId() + 1;
-            m_pLevel->ClearWallIndexSaves();
-            m_pWallMan = new ERoom;
-            m_pWallMan->Init();
-            if (!m_bForNeighborHoodMode)
-            {
-                m_pLevel->ResetLightLocations();
-                m_pLevel->UpdateRooms(m_roomCount);
-                InitRoomLighting();
-                EIFloor::CreateFloors(this);
-                GetObjectModule()->UpdateInteractionInfluences();
-            }
-            if (m_pObjectMan)
-            {
-                m_pObjectMan->ReOrientHouse(false);
-            }
-            SAnimator2::SetWallArrayDirty();
-        }
+        return;
     }
+    if (!IsBuilt())
+    {
+        return;
+    }
+
+    _pGfx->Flush();
+    CleanUpRoomLights();
+    DestroyWalls();
+    EIFloor::DestroyFloors();
+
+    m_roomCount = GetRoomManager()->GetMaxRoomId() + 1;
+    m_pLevel->ClearWallIndexSaves();
+    m_pWallMan = new ERoom;
+    m_pWallMan->Init();
+
+    if (!m_bForNeighborHoodMode)
+    {
+        m_pLevel->ResetLightLocations();
+        m_pLevel->UpdateRooms(m_roomCount);
+        InitRoomLighting();
+        EIFloor::CreateFloors(this);
+        GetObjectModule()->UpdateInteractionInfluences();
+    }
+
+    if (m_pObjectMan)
+    {
+        m_pObjectMan->ReOrientHouse(false);
+    }
+
+    SAnimator2::SetWallArrayDirty();
 }
 
 void EHouse::UpdateRoomLights()
@@ -406,6 +453,7 @@ void EHouse::UpdateRoomLights()
     {
         m_pLevel->m_isFloorLightingCompleted = !g_levelLightingTuning.m_alwaysUpdateFloorLighting;
     }
+
     RoomManager* pRoomman = GetRoomManager();
     const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& roomlist =
         pRoomman->GetRoomCollection();
@@ -414,21 +462,22 @@ void EHouse::UpdateRoomLights()
     for (; roomItr != roomlist.end(); ++roomItr)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
-        if (pRoom)
+        if (!pRoom)
         {
-            pRoom->SetPointLightDimmer(m_pLevel->GetPointLightDimmer());
-            Room* pLightRoom = pRoomman->GetRoom(pRoom->GetLightingGroup());
-            if (pRoom->Used() && pLightRoom && pLightRoom->IsRoomIntensityScaleDirty())
+            continue;
+        }
+
+        pRoom->SetPointLightDimmer(m_pLevel->GetPointLightDimmer());
+        Room* pLightRoom = pRoomman->GetRoom(pRoom->GetLightingGroup());
+        if (pRoom->Used() && pLightRoom && pLightRoom->IsRoomIntensityScaleDirty())
+        {
+            if (pLightRoom->GetRoomID() == Room::kOutsideRoomID)
             {
-                if (pLightRoom->GetRoomID() == Room::kOutsideRoomID)
-                {
-                    m_pLevel->GetSun()->SetIntensityScale(pLightRoom->GetRoomIntensityScale());
-                    m_pLevel->GetMoon()->SetIntensityScale(pLightRoom->GetRoomIntensityScale());
-                }
-                m_pLevel->UpdateLightsIntensityScale(pLightRoom->GetRoomID(),
-                                                     EVec3(pLightRoom->GetRoomIntensityScale()));
-                pLightRoom->ClearRoomIntensityScaleDirty();
+                m_pLevel->GetSun()->SetIntensityScale(pLightRoom->GetRoomIntensityScale());
+                m_pLevel->GetMoon()->SetIntensityScale(pLightRoom->GetRoomIntensityScale());
             }
+            m_pLevel->UpdateLightsIntensityScale(pLightRoom->GetRoomID(), EVec3(pLightRoom->GetRoomIntensityScale()));
+            pLightRoom->ClearRoomIntensityScaleDirty();
         }
     }
 }
@@ -437,6 +486,7 @@ void LightLocation(unsigned int loc_, bool, short& loc, short& lightLoc)
 {
     lightLoc = loc_;
     loc = loc_;
+
     RoomManager* roomManager = GetRoomManager();
     if (roomManager && VALIDROOMID(loc))
     {
@@ -453,10 +503,11 @@ void EHouse::InitRoomLighting()
     CleanUpRoomLights();
     m_forceLightUpdate = true;
     m_roomAmbientLights = new EIAmbLight*[m_roomCount];
+
     RoomManager* roomManager = GetRoomManager();
     for (int c = 0; c < m_roomCount; c++)
     {
-        if (roomManager->GetRoom(c)->GetLightingGroup() != 0)
+        if (roomManager->GetRoom(c)->GetLightingGroup() != Room::kOutsideRoomID)
         {
             EIAmbLight* pLight = new EIAmbLight;
             pLight->Init();
@@ -469,11 +520,13 @@ void EHouse::InitRoomLighting()
             m_roomAmbientLights[c] = NULL;
         }
     }
+
     Level::CreatedLightingEntry lighting;
     if (m_pLevel)
     {
         m_pLevel->OutsideLightsInit(m_timeInHours, lighting.lightingEntry);
     }
+
     UpdateRoomAmbient(lighting.lightingEntry);
     if (m_pLevel)
     {
@@ -484,29 +537,29 @@ void EHouse::InitRoomLighting()
 
 void EHouse::CleanUpRoomLights()
 {
-    if (m_roomAmbientLights)
+    if (!m_roomAmbientLights)
     {
-        for (int c = 1; c < m_roomCount; c++)
-        {
-            if (m_roomAmbientLights[c])
-            {
-                m_pLevel->RemoveLight(m_roomAmbientLights[c]);
-                delete m_roomAmbientLights[c];
-            }
-        }
-        SAFE_DELETE_ARR(m_roomAmbientLights);
+        return;
     }
+
+    for (int c = 1; c < m_roomCount; c++)
+    {
+        if (m_roomAmbientLights[c])
+        {
+            m_pLevel->RemoveLight(m_roomAmbientLights[c]);
+            delete m_roomAmbientLights[c];
+        }
+    }
+
+    SAFE_DELETE_ARR(m_roomAmbientLights);
 }
 
 void EHouse::InsertHouseObject(EOrderTableData* pData)
 {
-    if (m_pLevel)
+    if (m_pLevel && pData)
     {
-        if (pData)
-        {
-            pData->pInstance = &m_cursorInstance;
-            m_pLevel->InsertHouseObject(pData);
-        }
+        pData->pInstance = &m_cursorInstance;
+        m_pLevel->InsertHouseObject(pData);
     }
 }
 

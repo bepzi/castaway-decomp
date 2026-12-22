@@ -61,8 +61,8 @@ public:
     static EVec3 kDefaultCameraPos;
     static EVec3 kDefaultCameraTarget;
     static EVec3 kDefaultCameraUp;
-    static EVec3 kDefaultDirLightColor[4];
-    static EVec3 kDefaultDirLightDir[4];
+    static EVec3 kDefaultDirLightColor[ELights::kMaxDirLights];
+    static EVec3 kDefaultDirLightDir[ELights::kMaxDirLights];
 
 protected:
     unsigned int m_width;
@@ -86,8 +86,8 @@ protected:
 class SimImageMaker : public CharacterImageMaker
 {
 public:
-    static const unsigned int kDefaultAnimID[2];
-    static const unsigned int kSkeletonID[2];
+    static const unsigned int kDefaultAnimID[Character::kNumSimGenders];
+    static const unsigned int kSkeletonID[Character::kNumSimGenders];
 
 public:
     virtual ~SimImageMaker();

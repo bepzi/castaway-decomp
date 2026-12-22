@@ -3,17 +3,21 @@
 #include "common/base/core/e_math.h"
 #include <float.h>
 
-unsigned char g_rbDecompPoolRotBuffer[298264];
+static const int kNumPoolRotDecomps = 1050;
+
+unsigned char g_rbDecompPoolRotBuffer[kNumPoolRotDecomps * sizeof(ERotDecomp) + kPoolBufferAlign];
 ProtectedAllocPool g_poolRotAnimDecompObjects(NULL,
-                                              (void*)(((unsigned int)g_rbDecompPoolRotBuffer + 63) & ~63),
-                                              284,
-                                              1050);
+                                              (void*)(((unsigned int)g_rbDecompPoolRotBuffer + kPoolBufferAlign - 1) &
+                                                      ~(kPoolBufferAlign - 1)),
+                                              sizeof(ERotDecomp),
+                                              kNumPoolRotDecomps);
 
 void ERotDecomp::Init(EBitArray* pData, int pos)
 {
     m_pData = pData;
     m_nKeyframes = pData->GetBits(pos, 20);
     m_nBitsDeltaTime = m_pData->GetBits(pos + 20, 5);
+
     m_nBitsBias = m_pData->GetBits(pos + 25, 5);
     if (m_nBitsBias)
     {
@@ -23,20 +27,24 @@ void ERotDecomp::Init(EBitArray* pData, int pos)
     {
         m_biasScale = 0.0f;
     }
+
     int k = m_pData->GetBits(pos + 30, 5);
     m_nBitsQuat = k;
     if (m_nBitsQuat == 0)
     {
-        m_nBitsQuat = 32;
+        m_nBitsQuat = kNumFloatBits;
     }
     m_quatScale = 1.0f / ((1 << (m_nBitsQuat - 1)) - 1);
+
     m_startDataPos = pos + 35;
     m_nBitsKeyframe = m_nBitsDeltaTime + m_nBitsBias + 2 + m_nBitsQuat * 3;
+
     m_nFrames = 0;
     for (k = 0; k < m_nKeyframes; k++)
     {
         m_nFrames += m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
     }
+
     Reset();
 }
 
@@ -71,12 +79,15 @@ EQuat ERotDecomp::GetFrame(float frame)
     {
         return EQuat(0.0f, 0.0f, 0.0f, 1.0f);
     }
+
     if (m_pData == NULL)
     {
         return EQuat(0.0f, 0.0f, 0.0f, 1.0f);
     }
+
     float fCurrentSplineStartFrame = m_currentSplineStartFrame;
     float fCurrentSplineEndFrame = m_currentSplineEndFrame;
+
     if (frame > fCurrentSplineEndFrame)
     {
         if (frame - fCurrentSplineEndFrame <= (m_nFrames - 1) - frame)
@@ -123,12 +134,15 @@ EQuat ERotDecomp::GetFrame(float frame)
             fCurrentSplineStartFrame = m_currentSplineStartFrame;
         }
     }
+
     m_lastFrame = frame;
     float u = (frame - fCurrentSplineStartFrame) / (fCurrentSplineEndFrame - fCurrentSplineStartFrame);
+
     EQuat qOut;
     EQuat q0;
     EQuat q1;
     EQuat q2;
+
     if (!m_qnContinuous && !m_qnp1Continuous)
     {
         qOut.Lerp(u, m_qn, m_qnp1).Normalize();
@@ -140,6 +154,7 @@ EQuat ERotDecomp::GetFrame(float frame)
         q2.Lerp(u, q0, m_qnp1);
         qOut.Lerp(u, q1, q2).Normalize();
     }
+
     return qOut;
 }
 
@@ -150,8 +165,8 @@ void ERotDecomp::NextSegment(float)
     int nextTimePos = m_startDataPos + (m_currentKeyframe + 1) * m_nBitsKeyframe;
     m_currentSplineEndFrame += m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
     int nextKeyframe = (m_nKeyframes - 1 < m_currentKeyframe + 1) ? m_nKeyframes - 1 : m_currentKeyframe + 1;
-    GetQ(1, m_currentKeyframe, m_bn);
-    GetQ(0, nextKeyframe, m_anp1);
+    GetQ(E_SPLINE_CONTROL_B, m_currentKeyframe, m_bn);
+    GetQ(E_SPLINE_CONTROL_A, nextKeyframe, m_anp1);
     m_qn = m_qnp1;
     m_qnContinuous = m_qnp1Continuous;
     m_qnp1 = ReadQ(nextKeyframe, m_qnp1Continuous);
@@ -164,8 +179,8 @@ void ERotDecomp::LastSegment(float)
     int lastTimePos = m_startDataPos + (m_currentKeyframe + 1) * m_nBitsKeyframe;
     m_currentSplineStartFrame -= m_pData->GetBits(lastTimePos, m_nBitsDeltaTime) + 1;
     int kf = m_currentKeyframe;
-    GetQ(1, kf, m_bn);
-    GetQ(0, kf + 1, m_anp1);
+    GetQ(E_SPLINE_CONTROL_B, kf, m_bn);
+    GetQ(E_SPLINE_CONTROL_A, kf + 1, m_anp1);
     m_qnp1 = m_qn;
     m_qnp1Continuous = m_qnContinuous;
     m_qn = ReadQ(m_currentKeyframe, m_qnContinuous);
@@ -177,13 +192,16 @@ void ERotDecomp::Reset()
     m_currentSplineStartFrame = 0;
     m_lastFrame = FLT_MAX;
     m_indexLastKeyFrame = -1;
+
     int nextTimePos = m_startDataPos + m_nBitsKeyframe;
     m_currentSplineEndFrame = m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
+
     for (int i = 0; i < kNumCachedKeyFrames; i++)
     {
         m_CachedKeyFrames[i].m_Index = -1;
     }
     m_LastCacheInsertPosition = -1;
+
     ReadAllQs();
 }
 
@@ -200,10 +218,10 @@ void ERotDecomp::ResetEnd()
 void ERotDecomp::ReadAllQs()
 {
     m_qn = ReadQ(m_currentKeyframe, m_qnContinuous);
-    GetQ(1, m_currentKeyframe, m_bn);
+    GetQ(E_SPLINE_CONTROL_B, m_currentKeyframe, m_bn);
     int nextKeyframe = (m_currentKeyframe + 1 < m_nKeyframes - 1) ? m_currentKeyframe + 1 : m_nKeyframes - 1;
     m_qnp1 = ReadQ(nextKeyframe, m_qnp1Continuous);
-    GetQ(0, nextKeyframe, m_anp1);
+    GetQ(E_SPLINE_CONTROL_A, nextKeyframe, m_anp1);
 }
 
 void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
@@ -214,12 +232,14 @@ void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
         int currentKeyframe = m_currentKeyframe;
         int currentTime = m_currentSplineStartFrame;
         int currentPos = m_startDataPos + currentKeyframe * m_nBitsKeyframe;
+
         while (currentKeyframe > keyframe)
         {
             currentTime -= m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
             currentPos -= m_nBitsKeyframe;
             currentKeyframe--;
         }
+
         while (currentKeyframe < keyframe)
         {
             currentPos += m_nBitsKeyframe;
@@ -227,6 +247,7 @@ void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
             currentTime += delta;
             currentKeyframe++;
         }
+
         out.time = currentTime;
         currentPos += m_nBitsDeltaTime;
         out.bias = m_biasScale * m_pData->GetSignedBits(currentPos, m_nBitsBias);
@@ -243,7 +264,7 @@ void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
 
 void ERotDecomp::GetQuatVal(int dataPos, EQuat& q)
 {
-    if (m_nBitsQuat != 32)
+    if (m_nBitsQuat != kNumFloatBits)
     {
         q.x = m_quatScale * m_pData->GetSignedBits(dataPos, m_nBitsQuat);
         q.y = m_quatScale * m_pData->GetSignedBits(dataPos + m_nBitsQuat, m_nBitsQuat);
@@ -251,12 +272,14 @@ void ERotDecomp::GetQuatVal(int dataPos, EQuat& q)
     }
     else
     {
-        q.x = BitsToFloat(m_pData->GetBits(dataPos, 32));
-        q.y = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat, 32));
-        q.z = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat * 2, 32));
+        q.x = BitsToFloat(m_pData->GetBits(dataPos, kNumFloatBits));
+        q.y = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat, kNumFloatBits));
+        q.z = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat * 2, kNumFloatBits));
     }
+
     float w = 1.0f - (q.z * q.z + (q.x * q.x + q.y * q.y));
     bool bNegative = m_pData->GetBit(dataPos + m_nBitsQuat * 3);
+
     if (w > 0.0f)
     {
         q.w = fastsqrtf(w);
@@ -278,8 +301,10 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
     ERotKeyframe kn1;
     EQuat* qn_1;
     EQuat* qn1;
+
     GetKeyframe(keyframe, kn);
     EQuat* qn = &kn.q;
+
     if (keyframe == 0)
     {
         GetKeyframe(keyframe + 1, kn1);
@@ -287,6 +312,7 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
         qOut.Lerp(0.5f * (1.0f + kn.bias), *qn, *qn1).Normalize();
         return;
     }
+
     if (keyframe == m_nKeyframes - 1)
     {
         GetKeyframe(keyframe - 1, kn_1);
@@ -294,15 +320,18 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
         qOut.Lerp(0.5f * (1.0f - kn.bias), *qn, *qn_1).Normalize();
         return;
     }
+
     GetKeyframe(keyframe - 1, kn_1);
     GetKeyframe(keyframe + 1, kn1);
     qn_1 = &kn_1.q;
     qn1 = &kn1.q;
+
     int d1 = kn.time - kn_1.time;
     int d2 = kn1.time - kn.time;
+
     float f;
     float adjust;
-    if (sel == 0)
+    if (sel == E_SPLINE_CONTROL_A)
     {
         f = 1.0f;
         adjust = d1;
@@ -313,9 +342,11 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
         adjust = d2;
     }
     adjust /= d1 + d2;
+
     EQuat g1;
     EQuat g2;
     EQuat t;
+
     g1.Lerp(0.5f * -(1.0f + kn.bias), *qn, *qn_1).Normalize();
     g2.Lerp(0.5f * (1.0f - kn.bias), *qn, *qn1).Normalize();
     t.Lerp(0.5f, g1, g2).Normalize();

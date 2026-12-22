@@ -6,8 +6,11 @@
 int _lastCtrlUpdate;
 unsigned int gUnsafeToFreeResourceEncountered;
 
+static const int kResourcesToFreeWhenFull = 5;
+static const int kMaxDeletesPerCall = 256;
+
 FreeResourceManager::FreeResourceManager(EThreadMutex* resMutex)
-    : m_resMutex(resMutex), m_numEntries(0), m_maxNumEntries(800)
+    : m_resMutex(resMutex), m_numEntries(0), m_maxNumEntries(kMaxFreeEntries)
 {
 }
 
@@ -17,12 +20,13 @@ void FreeResourceManager::AddItem(EResource* res)
     {
         return;
     }
-    m_mutex.Acquire(-1);
+
+    m_mutex.Acquire(ESyncObject::kWaitForever);
     if (m_numEntries == m_maxNumEntries)
     {
         m_mutex.Release();
-        MakeSpace(5);
-        m_mutex.Acquire(-1);
+        MakeSpace(kResourcesToFreeWhenFull);
+        m_mutex.Acquire(ESyncObject::kWaitForever);
         if (m_numEntries == m_maxNumEntries)
         {
             m_mutex.Release();
@@ -30,6 +34,7 @@ void FreeResourceManager::AddItem(EResource* res)
             return;
         }
     }
+
     m_entries[m_numEntries] = res;
     m_numEntries++;
     m_mutex.Release();
@@ -37,7 +42,7 @@ void FreeResourceManager::AddItem(EResource* res)
 
 bool FreeResourceManager::RemoveItem(EResource* res)
 {
-    m_mutex.Acquire(-1);
+    m_mutex.Acquire(ESyncObject::kWaitForever);
     int i;
     for (i = 0; i < m_numEntries; i++)
     {
@@ -51,6 +56,7 @@ bool FreeResourceManager::RemoveItem(EResource* res)
         m_mutex.Release();
         return false;
     }
+
     for (; i < m_numEntries - 1; i++)
     {
         m_entries[i] = m_entries[i + 1];
@@ -66,19 +72,22 @@ unsigned int FreeResourceManager::MakeSpaceExceptInThisHeap(EAHeap* myHeap, int 
     {
         return 0;
     }
-    m_resMutex->Acquire(-1);
-    m_mutex.Acquire(-1);
+
+    m_resMutex->Acquire(ESyncObject::kWaitForever);
+    m_mutex.Acquire(ESyncObject::kWaitForever);
+
     int count = m_numEntries;
     if (max < count)
     {
         count = max;
     }
-    int n = 256;
-    if (count < 256)
+    int n = kMaxDeletesPerCall;
+    if (count < kMaxDeletesPerCall)
     {
         n = count;
     }
-    EResource* delList[256];
+
+    EResource* delList[kMaxDeletesPerCall];
     int i;
     for (i = 0; i < n; i++)
     {
@@ -98,6 +107,7 @@ unsigned int FreeResourceManager::MakeSpaceExceptInThisHeap(EAHeap* myHeap, int 
             res->m_pManager->m_resourceMap.Remove(res->m_resId);
         }
     }
+
     for (i = 0; i < m_numEntries - n; i++)
     {
         m_entries[i] = m_entries[i + n];
@@ -105,6 +115,7 @@ unsigned int FreeResourceManager::MakeSpaceExceptInThisHeap(EAHeap* myHeap, int 
     m_numEntries -= n;
     m_resMutex->Release();
     m_mutex.Release();
+
     unsigned int bytes = 0;
     for (i = 0; i < n; i++)
     {

@@ -1,6 +1,7 @@
 #ifndef TARGET_GAME_UI_TARGETS_CSPTARGET_H
 #define TARGET_GAME_UI_TARGETS_CSPTARGET_H
 
+#include "target/game/cas/ezodiac.h"
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/ui/core/helpdialog.h"
 #include "target/game/ui/core/uibase.h"
@@ -11,11 +12,26 @@ class Neighbor;
 class CSPTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
+    static const int kNumTabs = 3;
+    static const int kNumJobs = 4;
+    static const int kNumSkillIcons = 6;
+    static const int kNumZodiacIcons = kNumZodiacSigns + 1;
+
     enum eTabs
     {
+        eTabs_None = -1,
         eTabs_Career = 0,
         eTabs_Skills = 1,
         eTabs_Personality = 2
+    };
+
+    enum eJobs
+    {
+        eJobs_Collector = 0,
+        eJobs_Cook = 1,
+        eJobs_Fisherman = 2,
+        eJobs_Gatherer = 3,
+        eJobs_None = 4
     };
 
     enum eSkills
@@ -50,7 +66,7 @@ private:
     int m_jobID;
     bool m_isMale;
     int m_skillValues[eSkills_COUNT];
-    int m_zodiacValues[5];
+    int m_zodiacValues[kNumPersonalityTraits];
     int m_zodiacSign;
     BString2 m_zodiacSignStr;
     HelpDialog m_helpDialog;

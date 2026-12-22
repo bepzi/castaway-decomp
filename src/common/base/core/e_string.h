@@ -10,6 +10,8 @@ class EStream;
 class EString;
 class TArrayDefaultAllocator;
 
+static const int kMaxFileNameLength = 260;
+
 class EString
 {
 public:

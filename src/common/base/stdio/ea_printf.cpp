@@ -8,6 +8,9 @@
 const int kNoPrecision = INT_MAX;
 const int kMaxWidth = 512;
 const int kMaxPrecision = 512;
+const int kConversionBufferSize = kMaxPrecision + 8;
+const int kFcvtBufferSize = 60;
+const int kFloatExponentInfOrNaN = 0xFF;
 
 struct SnprintfContext8
 {
@@ -54,16 +57,18 @@ extern "C"
         int neg = 0;
         int expcnt = 0;
         char* buf = pConversionBuffer;
-        char* p = pConversionBuffer + 59;
+        char* p = pConversionBuffer + (kFcvtBufferSize - 1);
         __ieee_float_shape_type ieeef;
 
         if (dec)
         {
             *dec = 0;
         }
+
         ieeef.value = value;
-        if (ieeef.number.exponent == 0xFF)
+        if (ieeef.number.exponent == kFloatExponentInfOrNaN)
         {
+            // POTENTIAL RETAIL BUG: *sign is not set
             if (ieeef.number.fraction)
             {
                 buf[0] = 'N';
@@ -72,17 +77,20 @@ extern "C"
                 buf[3] = 0;
                 return buf;
             }
+
             buf[0] = 'I';
             buf[1] = 'N';
             buf[2] = 'F';
             buf[3] = 0;
             return buf;
         }
+
         if (fval < 0)
         {
             neg = 1;
             fval = -fval;
         }
+
         float fract = modf(fval, &integer);
         if (fval >= 1)
         {
@@ -92,6 +100,7 @@ extern "C"
                 *p-- = (int)((tmp + .01f) * 10) + '0';
             }
         }
+
         char* t = buf;
         *t++ = 0;
         buf = t;
@@ -106,18 +115,17 @@ extern "C"
         {
             *t++ = '0';
         }
-        if (precision > 0)
+        if (precision > 0 && dec)
         {
-            if (dec)
-            {
-                *dec = t - buf;
-            }
+            *dec = t - buf;
         }
+
         for (; precision && fract; --precision)
         {
             fract = modf(fract * 10, &tmp);
             *t++ = (int)tmp + '0';
         }
+
         if (fract)
         {
             char* scan = t - 1;
@@ -134,6 +142,7 @@ extern "C"
                     {
                         break;
                     }
+
                     *scan = '0';
                     if (scan == buf)
                     {
@@ -151,6 +160,7 @@ extern "C"
                     {
                         break;
                     }
+
                     if (*scan == '.')
                     {
                         --scan;
@@ -159,6 +169,7 @@ extern "C"
                     {
                         break;
                     }
+
                     if (scan == buf)
                     {
                         neg = 0;
@@ -166,11 +177,13 @@ extern "C"
                 }
             }
         }
+
         for (; precision--;)
         {
             *t++ = '0';
         }
         *t = 0;
+
         if (sign)
         {
             *sign = neg != 0;
@@ -186,6 +199,7 @@ static bool StringWriter8(const char* pData, size_t nCount, void* pContext8)
     {
         nCount = pSnprintfContext8->m_maxCount - pSnprintfContext8->m_count;
     }
+
     if (pSnprintfContext8->m_pDestination)
     {
         memcpy(pSnprintfContext8->m_pDestination + pSnprintfContext8->m_count, pData, nCount);
@@ -201,6 +215,7 @@ static bool StringWriter16To8(const char* pData, size_t nCount, void* pContext8)
     {
         nCount = pSnprintfContext8->m_maxCount - pSnprintfContext8->m_count;
     }
+
     if (pSnprintfContext8->m_pDestination)
     {
         const char* pSrc = pData;
@@ -269,6 +284,7 @@ flags_done:
 
     if (c == '*')
     {
+        // POTENTIAL RETAIL BUG: should set the width
         fd.m_precision = va_arg(*hArguments, int);
         if (fd.m_precision < 0)
         {
@@ -334,6 +350,7 @@ flags_done:
                 fd.m_modifier = kModifierShort;
             }
             break;
+
         case 'l':
             if (pFormatCurrent[1] == 'l')
             {
@@ -345,6 +362,7 @@ flags_done:
                 fd.m_modifier = kModifierLong;
             }
             break;
+
         case 'j':
             fd.m_modifier = kModifierMax_t;
             break;
@@ -357,6 +375,7 @@ flags_done:
         case 'L':
             fd.m_modifier = kModifierLongDouble;
             break;
+
         case 'I':
             if ((c = pFormatCurrent[1]) == '8')
             {
@@ -389,6 +408,7 @@ flags_done:
                 return (char*)pFormatCurrent + 1;
             }
             break;
+
         default:
             bModifierPresent = false;
             break;
@@ -418,6 +438,7 @@ flags_done:
                 fd.m_alignment = kAlignmentRight;
             }
             break;
+
         case 'g':
         case 'G':
             if (fd.m_precision == kNoPrecision)
@@ -435,12 +456,14 @@ flags_done:
                 fd.m_precision = 6;
             }
             break;
+
         case 'p':
             fd.m_modifier = kModifierInt32;
             fd.m_precision = 1;
             fd.m_type = 'x';
             fd.m_bAlternativeForm = true;
             break;
+
         case 'c':
         case 'C':
         case 's':
@@ -482,6 +505,7 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
 
     *--pCurrent = 0;
 
+    // POTENTIAL RETAIL BUG: negative values print nothing
     if (lValue > 0 || nDigitCountSum > 0 || fd.m_bAlternativeForm)
     {
         switch (fd.m_type)
@@ -530,6 +554,7 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
                 nDigit = ulValue & nAnd;
                 ulValue >>= nShift;
             }
+
             if (nDigit < 10)
             {
                 nDigit = '0' + nDigit;
@@ -596,6 +621,7 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
             *--pCurrent = '0';
         }
     }
+
     return pCurrent;
 }
 
@@ -613,6 +639,7 @@ static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBuffer
 
     *--pCurrent = 0;
 
+    // POTENTIAL RETAIL BUG: negative values print nothing
     if (lValue > 0 || nDigitCountSum > 0 || fd.m_bAlternativeForm)
     {
         switch (fd.m_type)
@@ -661,6 +688,7 @@ static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBuffer
                 nDigit = ulValue & nAnd;
                 ulValue >>= nShift;
             }
+
             if (nDigit < 10)
             {
                 nDigit = '0' + nDigit;
@@ -727,6 +755,7 @@ static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBuffer
             *--pCurrent = '0';
         }
     }
+
     return pCurrent;
 }
 
@@ -737,9 +766,10 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
     int nSign;
     char* pBufferFcvt;
     char* pResult8 = NULL;
-    char fcvtConversionBuffer[60];
+    // POTENTIAL RETAIL BUG: can overflow
+    char fcvtConversionBuffer[kFcvtBufferSize];
 
-    if (fd.m_precision <= kMaxPrecision + 8)
+    if (fd.m_precision <= kConversionBufferSize)
     {
         pBufferFcvt = local_fcvt(dValue, fd.m_precision, &nDecimalPoint, &nSign, fcvtConversionBuffer);
 
@@ -766,6 +796,7 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
                 }
                 return pBufferEnd8;
             }
+
             if (*pCurrent8 == 'i' || *pCurrent8 == 'I')
             {
                 *--pBufferEnd8 = 0;
@@ -791,6 +822,7 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
 
         pCurrent = pBufferEnd8;
         *--pCurrent = 0;
+
         switch (fd.m_type)
         {
             case 'e':
@@ -808,10 +840,12 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
                     memcpy(pCurrent, pBufferFract, fractSize);
                     *pBufferFract = 0;
                 }
+
                 *--pCurrent = '.';
                 int intSize = strlen(pBufferFcvt);
                 pCurrent -= intSize;
                 memcpy(pCurrent, pBufferFcvt, intSize);
+
                 if (nSign)
                 {
                     *--pCurrent = '-';
@@ -824,6 +858,7 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
                 {
                     *--pCurrent = ' ';
                 }
+
                 if (fd.m_alignment == kAlignmentRight)
                 {
                     for (int nWidth = pBufferEnd8 - pCurrent; nWidth < fd.m_width; nWidth++)
@@ -831,11 +866,13 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
                         *--pCurrent = ' ';
                     }
                 }
+
                 pResult8 = pCurrent;
                 break;
             }
         }
     }
+
     return pResult8;
 }
 
@@ -852,9 +889,9 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
     FormatData fd;
     int nWriteCountSum;
     int nWriteCountCurrent;
-    char vprintfConversionBuffer[520];
+    char vprintfConversionBuffer[kConversionBufferSize];
     char* pBuffer8 = vprintfConversionBuffer;
-    char* const pBufferEnd8 = vprintfConversionBuffer + 520;
+    char* const pBufferEnd8 = vprintfConversionBuffer + kConversionBufferSize;
     char* pBufferData8 = NULL;
     long lValue;
     unsigned long ulValue;
@@ -866,6 +903,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
     fd.m_precision = kNoPrecision;
     fd.m_modifier = kModifierNone;
     fd.m_type = 0;
+
     nWriteCountSum = 0;
     lValue = 0;
     ulValue = 0;
@@ -879,6 +917,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
         {
             ++pFormatSpec;
         }
+
         int nWriteCount = pFormatSpec - pFormatCurrent;
         if (nWriteCount)
         {
@@ -889,13 +928,13 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
             nWriteCountSum += nWriteCount;
             pFormatCurrent = pFormatSpec;
         }
+
         if (!*pFormatSpec)
         {
             continue;
         }
 
         pFormatCurrent = ReadFormat8(pFormatSpec, &fd, &arguments);
-
         switch (fd.m_type)
         {
             case 'd':
@@ -915,6 +954,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
+                    // POTENTIAL RETAIL BUG: read but never printed
                     va_arg(arguments, long long);
                     llValue = va_arg(arguments, long long);
                 }
@@ -922,6 +962,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 {
                     lValue = va_arg(arguments, int);
                 }
+
                 if (fd.m_modifier == kModifierLongLong)
                 {
                     pBufferData8 = WriteLongLong(fd, llValue, pBufferEnd8);
@@ -961,6 +1002,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
+                    // POTENTIAL RETAIL BUG: read but never printed
                     va_arg(arguments, unsigned long long);
                     ullValue = va_arg(arguments, unsigned long long);
                 }
@@ -968,6 +1010,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 {
                     ulValue = va_arg(arguments, unsigned int);
                 }
+
                 if (fd.m_modifier == kModifierLongLong)
                 {
                     pBufferData8 = WriteLongLong(fd, ullValue, pBufferEnd8);
@@ -1015,6 +1058,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                     {
                         pBufferData8 = "(null)";
                     }
+
                     if (fd.m_precision != kNoPrecision)
                     {
                         const char* pBufferCurrent = pBufferData8;
@@ -1042,6 +1086,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                     {
                         pBufferData8 = "(null)";
                     }
+
                     if (fd.m_precision != kNoPrecision)
                     {
                         const char* pBufferCurrent8 = pBufferData8;
@@ -1134,6 +1179,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
             {
                 nFill = ' ';
             }
+
             while (nWriteCountCurrent < fd.m_width)
             {
                 if (!pWriteFunction8(&nFill, 1, pWriteFunctionContext8))
@@ -1143,6 +1189,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 ++nWriteCountCurrent;
             }
         }
+
         if (nWriteCount)
         {
             if (fd.m_type == 'S' && fd.m_modifier == kModifierWChar)
@@ -1157,6 +1204,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 return -1;
             }
         }
+
         if (fd.m_alignment == kAlignmentLeft)
         {
             static const char nSpace = ' ';
@@ -1169,8 +1217,10 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 ++nWriteCountCurrent;
             }
         }
+
         nWriteCountSum += nWriteCountCurrent;
     }
+
     return nWriteCountSum;
 }
 #pragma pop
@@ -1183,6 +1233,7 @@ int Vsnprintf(char* pDestination, size_t n, const char* pFormat, va_list argumen
     sc.m_maxCount = n;
     sc.m_bEnglish = false;
     int nRequiredLength = VprintfCore8(StringWriter8, &sc, pFormat, arguments);
+
     if (pDestination && nRequiredLength >= 0)
     {
         if ((size_t)nRequiredLength < n)
@@ -1191,9 +1242,10 @@ int Vsnprintf(char* pDestination, size_t n, const char* pFormat, va_list argumen
         }
         else
         {
-            pDestination[n - 1] = 0;
+            pDestination[n - 1] = 0; // POTENTIAL RETAIL BUG: n can be 0
         }
     }
+
     return nRequiredLength;
 }
 
@@ -1239,17 +1291,20 @@ static float local_atof(const char* s, const char** end)
     {
         s++;
     }
+
     if (*s == '-')
     {
         sign = -1.0f;
         s++;
     }
+
     char c;
     while ((c = *s) >= '0' && c <= '9')
     {
         result = 10.0f * result + (float)(c - '0');
         s++;
     }
+
     if (*s == '.')
     {
         float digit = 0.1f;
@@ -1261,6 +1316,7 @@ static float local_atof(const char* s, const char** end)
             s++;
         }
     }
+
     if (end)
     {
         *end = s;
@@ -1276,17 +1332,20 @@ static int local_atoi(const char* s, const char** end)
     {
         s++;
     }
+
     if (*s == '-')
     {
         sign = -1;
         s++;
     }
+
     char c;
     while ((c = *s) >= '0' && c <= '9')
     {
         result = c + result * 10 - '0';
         s++;
     }
+
     if (end)
     {
         *end = s;
@@ -1309,31 +1368,34 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
     const char* p = pFormat;
     int count = 0;
     const char* pNextChar;
+
     while (*p)
     {
-        while ((c = *p) != 0)
+        for (; (c = *p) != 0; p++)
         {
-            if (!IsSpace(c))
+            if (IsSpace(c))
             {
-                if (c == '%')
-                {
-                    break;
-                }
-                if (c != *pSrc)
-                {
-                    return count;
-                }
-                if (*pSrc)
-                {
-                    pSrc++;
-                }
+                continue;
             }
-            p++;
+            if (c == '%')
+            {
+                break;
+            }
+            if (c != *pSrc)
+            {
+                return count;
+            }
+
+            if (*pSrc)
+            {
+                pSrc++;
+            }
         }
         if (c == 0)
         {
             return count;
         }
+
         if (p[1] != 'c' && p[1] != 'C' && (p[1] < '0' || p[1] > '9'))
         {
             while ((c = *pSrc) != 0)
@@ -1345,6 +1407,7 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                 pSrc++;
             }
         }
+
         switch (p[1])
         {
             case 'e':
@@ -1355,6 +1418,7 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                 count++;
                 pSrc = pNextChar;
                 break;
+
             case 'x':
             {
                 int val = 0;
@@ -1378,11 +1442,13 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                     }
                     pSrc++;
                 }
+
                 pInt = va_arg(arguments, int*);
                 count++;
                 *pInt = val;
                 break;
             }
+
             case 'd':
             case 'i':
                 pInt = va_arg(arguments, int*);
@@ -1390,29 +1456,35 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                 count++;
                 pSrc = pNextChar;
                 break;
+
             case 's':
             {
                 char* p8 = va_arg(arguments, char*);
-                if (p8)
+                if (!p8)
                 {
-                    while ((c = *pSrc) != 0)
-                    {
-                        if (IsSpace(c))
-                        {
-                            break;
-                        }
-                        *p8++ = c;
-                        pSrc++;
-                    }
-                    *p8 = 0;
-                    count++;
+                    break;
                 }
+
+                while ((c = *pSrc) != 0)
+                {
+                    if (IsSpace(c))
+                    {
+                        break;
+                    }
+                    *p8++ = c;
+                    pSrc++;
+                }
+                *p8 = 0;
+                count++;
                 break;
             }
+
             default:
                 return count;
         }
+
         p += 2;
     }
+
     return count;
 }

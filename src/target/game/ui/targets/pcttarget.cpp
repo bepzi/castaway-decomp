@@ -171,7 +171,22 @@ static const char* const BBS_usable_1_05 = "BBS_usable_1_05";
 static const char* const BBS_usable_1_06 = "BBS_usable_1_06";
 static const char* const BBS_usable_1_07 = "BBS_usable_1_07";
 
-static const PCTTarget::PCTTabInfo BB5TabInfoForObjects[19] = {
+enum CatalogSortType
+{
+    kCatalogSortByName = 1,
+    kCatalogSortByCost = 2
+};
+
+enum ObjectCatalogSection
+{
+    kObjectCatalogSectionBuy = 0,
+    kObjectCatalogSectionBuild = 1
+};
+
+static const int kNumBuyTabs = 12;
+static const int kNumBuildTabs = 7;
+
+static const PCTTarget::PCTTabInfo BB5TabInfoForObjects[kNumBuyTabs + kNumBuildTabs] = {
     { PCTTarget::kPCTType_Object, kBuildModeTypeNone, kObjFunctionFlagSeating, kShader_cat_seating, "cat_tab_seating",
       BBS_icn_0_00 },
     { PCTTarget::kPCTType_Object, kBuildModeTypeNone, kObjFunctionFlagAppliances, kShader_cat_appliances,
@@ -211,7 +226,7 @@ static const PCTTarget::PCTTabInfo BB5TabInfoForHutObjects[1] = {
     { PCTTarget::kPCTType_HutObject, kBuildModeTypeHut, 0, kShader_ico_huts, "cat_tab_huts", BBS_icn_0_00 },
 };
 static const PCTTarget::PCTTabInfo BB5TabInfoForWalls[1] = {
-    { PCTTarget::kPCTType_Wall, 0, 0, kShader_empty, "cat_tab_walls", 0 },
+    { PCTTarget::kPCTType_Wall, 0, 0, kShader_empty, "cat_tab_walls", NULL },
 };
 static const PCTTarget::PCTTabInfo BB5TabInfoForWallpaper[5] = {
     { PCTTarget::kPCTType_Wallpaper, WallTile::kWallTile_IndoorDrywall, 0, kShader_cat_wallpaper_indoor,
@@ -252,23 +267,26 @@ static const PCTTarget::PCTTabInfo BB5TabInfoForTools[10] = {
     { PCTTarget::kPCTType_None, kBBTButton_Huts, 0, kShader_ico_huts, "cat_tab_huts", BBS_icn_0_09 },
 };
 
-unsigned char get_person_selector_name(ObjSelector* pObjSelector, char* pDst)
+bool get_person_selector_name(ObjSelector* pObjSelector, char* pDst)
 {
     if (!pDst)
     {
-        return 0;
+        return false;
     }
+
     pDst[0] = 0;
     if (!pObjSelector)
     {
-        return 0;
+        return false;
     }
+
     const BString2& lastname = pObjSelector->GetUserLastName();
     UCS2ToUTF8((const unsigned short*)lastname.c_str(), lastname.length(), pDst);
     pDst[lastname.length()] = ',';
+
     const BString2& firstname = pObjSelector->GetUserName();
     UCS2ToUTF8((const unsigned short*)firstname.c_str(), firstname.length() + 1, pDst + lastname.length() + 1);
-    return 1;
+    return true;
 }
 
 int sort_selectors_by_name(const void* pCellInfoAsVoid1, const void* pCellInfoAsVoid2)
@@ -277,10 +295,12 @@ int sort_selectors_by_name(const void* pCellInfoAsVoid1, const void* pCellInfoAs
     {
         return 0;
     }
+
     ObjSelector* const pObjSelector1 =
         ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->mpObjSelector->GetMasterSelector();
     ObjSelector* const pObjSelector2 =
         ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->mpObjSelector->GetMasterSelector();
+
     const unsigned short* pName1 = pObjSelector1->GetSelectorCatalogName();
     const unsigned short* pName2 = pObjSelector2->GetSelectorCatalogName();
     if (pName1 == pName2)
@@ -295,14 +315,16 @@ int sort_selectors_by_name(const void* pCellInfoAsVoid1, const void* pCellInfoAs
     {
         return 1;
     }
-    if (*pName1 == 0x22u)
+
+    if (*pName1 == L'"')
     {
         pName1++;
     }
-    if (*pName2 == 0x22u)
+    if (*pName2 == L'"')
     {
         pName2++;
     }
+
     return ewcscmp(pName1, pName2);
 }
 
@@ -312,14 +334,17 @@ int sort_selectors_by_selector_name(const void* pCellInfoAsVoid1, const void* pC
     {
         return 0;
     }
+
     ObjSelector* const pObjSelector1 =
         ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->mpObjSelector->GetMasterSelector();
     ObjSelector* const pObjSelector2 =
         ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->mpObjSelector->GetMasterSelector();
+
     const char* pName1 = pObjSelector1->GetName();
     const char* pName2 = pObjSelector2->GetName();
     char tempbuff1[1024];
     char tempbuff2[1024];
+
     if (pObjSelector1->GetIsPerson() && strcmp(pName1, kUserDefined) == 0)
     {
         get_person_selector_name(pObjSelector1, tempbuff1);
@@ -330,6 +355,7 @@ int sort_selectors_by_selector_name(const void* pCellInfoAsVoid1, const void* pC
         get_person_selector_name(pObjSelector2, tempbuff2);
         pName2 = tempbuff2;
     }
+
     return stricmp(pName1, pName2);
 }
 
@@ -339,12 +365,14 @@ static int sort_cellinfo_by_cost(const void* pCellInfoAsVoid1, const void* pCell
     {
         return 0;
     }
+
     int value1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->GetPrice();
     int value2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->GetPrice();
     if (value1 == value2)
     {
         return 0;
     }
+
     return value1 < value2 ? -1 : 1;
 }
 
@@ -354,6 +382,7 @@ static int sort_walls_by_name(const void* pCellInfoAsVoid1, const void* pCellInf
     {
         return 0;
     }
+
     const FenceData* pObj1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->mpFenceData;
     const FenceData* pObj2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->mpFenceData;
     const unsigned short* pName1 = pObj1->name;
@@ -367,6 +396,7 @@ static int sort_wallpaper_by_name(const void* pCellInfoAsVoid1, const void* pCel
     {
         return 0;
     }
+
     const WallTile* pObj1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->mpWallTile;
     const WallTile* pObj2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->mpWallTile;
     const unsigned short* pName1 = pObj1->name;
@@ -380,12 +410,14 @@ static int sort_wallpaper_by_cost(const void* pCellInfoAsVoid1, const void* pCel
     {
         return 0;
     }
+
     int value1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->GetPrice();
     int value2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->GetPrice();
     if (value1 == value2)
     {
         return sort_wallpaper_by_name(pCellInfoAsVoid1, pCellInfoAsVoid2);
     }
+
     return value1 < value2 ? -1 : 1;
 }
 
@@ -395,6 +427,7 @@ static int sort_floors_by_name(const void* pCellInfoAsVoid1, const void* pCellIn
     {
         return 0;
     }
+
     const FloorTile* pObj1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->mpFloorTile;
     const FloorTile* pObj2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->mpFloorTile;
     const unsigned short* pName1 = pObj1->name;
@@ -408,12 +441,14 @@ static int sort_floors_by_cost(const void* pCellInfoAsVoid1, const void* pCellIn
     {
         return 0;
     }
+
     int value1 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid1)->GetPrice();
     int value2 = ((const PCTTarget::cCellInfo*)pCellInfoAsVoid2)->GetPrice();
     if (value1 == value2)
     {
         return sort_floors_by_name(pCellInfoAsVoid1, pCellInfoAsVoid2);
     }
+
     return value1 < value2 ? -1 : 1;
 }
 
@@ -487,11 +522,13 @@ bool PCTTarget::cCellInfo::Init(ObjSelector* pObjSelector, PCTTarget::ePCTType t
     {
         return false;
     }
+
     mPCTType = type;
     mpObjSelector = pObjSelector;
     mItemID = pObjSelector->GetGUID();
     mIsLocked = false;
     mIsNew = false;
+
     mShaderID = UISimulatorSupport::GetObjectIconFromSelector(pObjSelector);
     if (mShaderID == 0)
     {
@@ -506,9 +543,11 @@ bool PCTTarget::cCellInfo::Init(int itemID, const FenceData* pData)
     {
         return false;
     }
+
     mpFenceData = pData;
     mPCTType = PCTTarget::kPCTType_Wall;
     mItemID = itemID;
+
     mShaderID = pData->shaderID;
     if (mShaderID == 0)
     {
@@ -523,9 +562,11 @@ bool PCTTarget::cCellInfo::Init(int itemID, const WallTile* pData)
     {
         return false;
     }
+
     mpWallTile = pData;
     mPCTType = PCTTarget::kPCTType_Wallpaper;
     mItemID = itemID;
+
     mShaderID = pData->shaderID;
     if (mShaderID == 0)
     {
@@ -540,9 +581,11 @@ bool PCTTarget::cCellInfo::Init(int itemID, const FloorTile* pData)
     {
         return false;
     }
+
     mpFloorTile = pData;
     mPCTType = PCTTarget::kPCTType_Floor;
     mItemID = itemID;
+
     mShaderID = pData->shaderID;
     if (mShaderID == 0)
     {
@@ -558,17 +601,11 @@ int PCTTarget::cCellInfo::GetPrice() const
         case kPCTType_Object:
             return UISimulatorSupport::get_price(mpObjSelector);
         case kPCTType_Wall:
-        {
             return mpFenceData ? mpFenceData->cost : 0;
-        }
         case kPCTType_Wallpaper:
-        {
             return mpWallTile ? mpWallTile->cost : 0;
-        }
         case kPCTType_Floor:
-        {
             return mpFloorTile ? mpFloorTile->cost : 0;
-        }
         case kPCTType_None:
         default:
             return 0;
@@ -584,7 +621,6 @@ bool PCTTarget::cCellInfo::GetName(unsigned short* pDst) const
         case kPCTType_HutObject:
             return UISimulatorSupport::get_name(mpObjSelector, pDst);
         case kPCTType_Wall:
-        {
             if (!mpFenceData)
             {
                 return false;
@@ -592,9 +628,7 @@ bool PCTTarget::cCellInfo::GetName(unsigned short* pDst) const
             pName = mpFenceData->name;
             ewcscpy(pDst, pName);
             return true;
-        }
         case kPCTType_Wallpaper:
-        {
             if (!mpWallTile)
             {
                 return false;
@@ -602,9 +636,7 @@ bool PCTTarget::cCellInfo::GetName(unsigned short* pDst) const
             pName = mpWallTile->name;
             ewcscpy(pDst, pName);
             return true;
-        }
         case kPCTType_Floor:
-        {
             if (!mpFloorTile)
             {
                 return false;
@@ -612,7 +644,6 @@ bool PCTTarget::cCellInfo::GetName(unsigned short* pDst) const
             pName = mpFloorTile->name;
             ewcscpy(pDst, pName);
             return true;
-        }
         default:
             return false;
     }
@@ -640,11 +671,11 @@ bool PCTTarget::InitializeStaticData()
 }
 
 PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
-    : m_GridShaderTable("CAT_item%s", 25, 2)
-    , m_MotiveShaderTable("CAT_MotiveIcon%s", 4, 1)
+    : m_GridShaderTable("CAT_item%s", UISimulatorSupport::kNumCatalogGridCells, 2)
+    , m_MotiveShaderTable("CAT_MotiveIcon%s", kNumMotiveRatings, 1)
     , m_PCTMode(pctmode)
     , m_IsCancelled(false)
-    , m_SortType(2)
+    , m_SortType(kCatalogSortByCost)
     , m_SelectorCount(0)
     , m_pSelectorArray(NULL)
     , m_pTabInfo(NULL)
@@ -685,25 +716,31 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PCTTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &PCTTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = PCTTargetName;
     UIObjectBaseInit();
+
     _gd.SetBuildBuyMode(true);
     if (_gd.IsAuthorMode())
     {
         HUTIO hutio;
     }
+
     EResource* pTemp = _datasetman.AddRef(kDataset_buildbuy, NULL, 0);
     if (pTemp)
     {
         pTemp->DelRef();
     }
+
     memset(m_MotiveRatingIDs, 0, sizeof(m_MotiveRatingIDs));
     memset(m_MotiveRatingValues, 0, sizeof(m_MotiveRatingValues));
     m_GrassShaderID = _globals.GetHouseGrassShaderId(_globals._pCurHouse ? _globals._pCurHouse->GetHouseName() : "");
+
     UISimulatorSupport::ClearActionMenu();
     InstallUpdate(UIUpdateTable::eHighPriority);
     m_pController = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     m_ControllerFilterID = pushAptButtonFilterALL(PCTTargetName);
+
     size_t index;
     ObjectFolder* pObjectFolder = GetObjectFolder();
     if (pObjectFolder)
@@ -719,27 +756,33 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             {
                 break;
             }
+
             m_pSelectorArray[index] = pObjSelector;
             index++;
         }
     }
+
     InstallSetVariableCommand(tsc5_catalog_sections_ready);
     InstallSetVariableCommand(BBS_Hilite);
     InstallSetVariableCommand(BBS_Hit);
     InstallSetVariableCommand(BBS_Cancel);
+
     InstallGetVariableCommand(BBS_exists);
     InstallGetVariableCommand(BBS_iniSelect);
     InstallGetVariableCommand(BBS_config);
     InstallGetVariableCommand(BBS_horiz);
     InstallGetVariableCommand(BBS_noTitle);
+
     InstallGetLocalizableCommand(BBS_title);
     InstallGetLocalizableCommand(BBS_section0);
     InstallGetLocalizableCommand(BBS_section1);
     InstallGetLocalizableCommand(BBS_section);
+
     InstallAudio("CAT_SND_TAB_CHNG", kSample_ui_panel_scroll);
     InstallAudio("CAT_SND_BROWSE", kSample_ui_browse);
     InstallAudio("CAT_SND_SEL", kSample_ui_select);
     InstallAudio("CAT_SND_CANCEL", kSample_ui_cancel);
+
     InstallGetVariableCommand(CAT_exists);
     InstallGetVariableCommand(CAT_GetInitialTab);
     InstallGetVariableCommand(CAT_GetTabCount);
@@ -766,6 +809,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
     InstallGetVariableCommand(CAT_TotInv);
     InstallGetVariableCommand(CAT_NewInv);
     InstallGetVariableCommand(CAT_UnavInv);
+
     InstallSetVariableCommand(CAT_Accept);
     InstallSetVariableCommand(CAT_Cancel);
     InstallSetVariableCommand(CAT_CurrTab);
@@ -778,6 +822,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
     InstallSetVariableCommand(CAT_ScrollCB);
     InstallSetVariableCommand(CAT_ShadMax);
     InstallSetVariableCommand(CAT_ShadToItem);
+
     InstallGetLocalizableCommand(CAT_Money);
     InstallGetLocalizableCommand(CAT_MotiveValue0);
     InstallGetLocalizableCommand(CAT_MotiveValue1);
@@ -791,6 +836,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
     InstallGetLocalizableCommand(CAT_Points);
     InstallGetLocalizableCommand(CAT_ScreenTitle);
     InstallGetLocalizableCommand(CAT_TabName);
+
     for (index = 0; index < m_GridShaderTable.Size(); index++)
     {
         Install2DObject(m_GridShaderTable[index], kShader_empty, 0);
@@ -801,11 +847,13 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
         Install2DObject(m_MotiveShaderTable[index], kShader_empty, 0);
     }
     Install2DObject(CAT_TitleIcon, kShader_main_buildbuy_hi, 0);
+
     m_TabCount = EAArrayCount(BB5TabInfoForObjects);
     m_pTabInfo = BB5TabInfoForObjects;
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_InventoryScreen);
     m_pBBHTarget = new BBHTarget(false);
     Install2DObject("BBS_titleIcn", kShader_main_buildbuy_hi, 0);
+
     switch (m_PCTMode)
     {
         case kPCTMode_ObjectCatalog:
@@ -815,6 +863,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             m_TabCount = EAArrayCount(BB5TabInfoForObjects);
             m_pTabInfo = BB5TabInfoForObjects;
             launch_bbs();
+
             if (!_globals.Cheats.m_StopReadingDPD)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget::ShowCursor");
@@ -831,6 +880,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             m_TabCount = EAArrayCount(BB5TabInfoForTools);
             install_bbs_icons(m_pTabInfo, EAArrayCount(BB5TabInfoForTools));
             _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_BuildBuySections);
+
             if (!_globals.Cheats.m_StopReadingDPD)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget::ShowCursor");
@@ -838,6 +888,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             }
             break;
     }
+
     ESimsCam* pSimsCam = _gd.GetPlayerCamera();
     if (pSimsCam)
     {
@@ -849,10 +900,12 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
         m_PrevMaxZoom = pParams->m_maxZoom;
         m_PrevMinTilt = pParams->m_minTilt;
         m_PrevMaxTilt = pParams->m_maxTilt;
+
         pParams->m_minZoom = 8.0f;
         pParams->m_maxZoom = 20.0f;
         pParams->m_minTilt = 20.0f;
         pParams->m_maxTilt = 60.0f;
+
         if (pSimsCam->GetZoom() < pParams->m_minZoom)
         {
             pSimsCam->SetZoom(pParams->m_minZoom);
@@ -861,6 +914,7 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
         {
             pSimsCam->SetZoom(pParams->m_maxZoom);
         }
+
         if (pSimsCam->GetTilt() < pParams->m_minTilt)
         {
             pSimsCam->SetTilt(pParams->m_minTilt);
@@ -870,13 +924,12 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             pSimsCam->SetTilt(pParams->m_maxTilt);
         }
     }
-    if (InteractorModule::IsCameraDirectorInControl())
+
+    if (InteractorModule::IsCameraDirectorInControl() && _globals.m_pCameraDirector)
     {
-        if (_globals.m_pCameraDirector)
-        {
-            _globals.m_pCameraDirector->ReleaseCurrentCamera();
-        }
+        _globals.m_pCameraDirector->ReleaseCurrentCamera();
     }
+
     if (_gd.m_pH2DTarget)
     {
         H2DTarget::IncPause(false);
@@ -889,24 +942,30 @@ PCTTarget::~PCTTarget()
     _gd.SetBuildBuyMode(false);
     m_FireMarshall.EnforceFireCode();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_InventoryScreen);
+
     SAFE_DELETE_ARR(m_pSelectorArray);
     SAFE_DELETE_ARR(m_pCellInfo);
     SAFE_DELETE(m_pBBHTarget);
+
     if (m_ControllerFilterID)
     {
         popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     if (m_SecondaryCURRefID)
     {
         CURTarget::Instance()->AddVisibilityRef(m_SecondaryCURRefID, "Secondary PCT BBS add from ~");
     }
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PCTTarget::~PCTTarget");
     }
+
     _gd.SetBuildBuyPlayer(-1);
     InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy();
+
     ESimsCam* pSimsCam = _gd.GetPlayerCamera();
     if (pSimsCam)
     {
@@ -915,11 +974,13 @@ PCTTarget::~PCTTarget()
         pParams->m_maxZoom = m_PrevMaxZoom;
         pParams->m_minTilt = m_PrevMinTilt;
         pParams->m_maxTilt = m_PrevMaxTilt;
+
         pSimsCam->SetMode((ESimsCam::CameraMode)m_PrevCameraMode);
         pSimsCam->SetZoom(m_PrevZoom);
         pSimsCam->SetTilt(m_PrevTilt);
         pSimsCam->CenterOnSelectedSim();
     }
+
     if (_gd.m_pH2DTarget)
     {
         _gd.m_pH2DTarget->ReleasePause(false);
@@ -932,14 +993,12 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
     int scanresult;
     int gridindex;
     int cellindex;
+
     if (varcmp(CAT_Accept, zVarName))
     {
-        if (!m_IsCancelled)
+        if (!m_IsCancelled && !on_PCT_EnterPlaceMode())
         {
-            if (!on_PCT_EnterPlaceMode())
-            {
-                UISimulatorSupport::play_sound(kSample_ui_error);
-            }
+            UISimulatorSupport::play_sound(kSample_ui_error);
         }
     }
     else if (varcmp(CAT_Cancel, zVarName))
@@ -992,24 +1051,21 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
         gridindex = -1;
         cellindex = -1;
         scanresult = Sscanf(zValue, "%d,%d", &gridindex, &cellindex);
-        if (scanresult == 2)
+        if (scanresult == 2 && gridindex >= 0)
         {
-            if (gridindex >= 0)
+            if (cellindex < m_CellInfoCount)
             {
-                if (cellindex < m_CellInfoCount)
+                cCellInfo* pCellInfo = &m_pCellInfo[cellindex];
+                if (pCellInfo)
                 {
-                    cCellInfo* pCellInfo = &m_pCellInfo[cellindex];
-                    if (pCellInfo)
-                    {
 #ifdef FORCE_WII_MATCH
-                        *(unsigned int*)&shaderid = pCellInfo->mShaderID;
+                    *(unsigned int*)&shaderid = pCellInfo->mShaderID;
 #else
-                        shaderid = pCellInfo->mShaderID;
+                    shaderid = pCellInfo->mShaderID;
 #endif
-                    }
                 }
-                Install2DObject(m_GridShaderTable[gridindex], shaderid, 0);
             }
+            Install2DObject(m_GridShaderTable[gridindex], shaderid, 0);
         }
     }
     else if (varcmp(tsc5_catalog_sections_ready, zVarName))
@@ -1025,17 +1081,19 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
         {
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
+
         int category = 0;
         int subcategory = 0;
         scanresult = Sscanf(zValue, "%d_%d", &category, &subcategory);
         if (scanresult == 2)
         {
             m_BBSSelectionIndex = 0;
-            if (category == 1)
+            if (category == kObjectCatalogSectionBuild)
             {
-                m_BBSSelectionIndex = 12;
+                m_BBSSelectionIndex = kNumBuyTabs;
             }
             m_BBSSelectionIndex += subcategory;
+
             switch (m_BBTButtonID)
             {
                 case kBBTButton_ToolMenu:
@@ -1060,31 +1118,31 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
     {
         UISimulatorSupport::play_sound(kSample_ui_select);
         m_BBS_OpenAsChild = true;
+
         if (m_BBTButtonID == kBBTButton_ToolMenu)
         {
-            if (m_pTabInfo)
+            if (m_pTabInfo && m_BBSSelectionIndex < m_TabCount)
             {
-                if (m_BBSSelectionIndex < m_TabCount)
+                const PCTTabInfo* pInfo = &m_pTabInfo[m_BBSSelectionIndex];
+                _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_BuildBuySections);
+                if (!_globals.Cheats.m_StopReadingDPD)
                 {
-                    const PCTTabInfo* pInfo = &m_pTabInfo[m_BBSSelectionIndex];
-                    _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_BuildBuySections);
-                    if (!_globals.Cheats.m_StopReadingDPD)
-                    {
-                        CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PCTTarget BBS");
-                    }
-                    else
-                    {
-                        CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget BBS");
-                    }
-                    popAptButtonFilter(m_BBSControllerFilterID);
-                    m_BBSControllerFilterID = 0;
-                    m_BBTButtonID = pInfo->mBuildModeType;
-                    if (m_BBTButtonID == kBBTButton_AddWall)
-                    {
-                        Install2DObject(CAT_TitleIcon, pInfo->mIconID, 0);
-                    }
-                    onToolMenuItemSelected(pInfo->mBuildModeType);
+                    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PCTTarget BBS");
                 }
+                else
+                {
+                    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget BBS");
+                }
+
+                popAptButtonFilter(m_BBSControllerFilterID);
+                m_BBSControllerFilterID = 0;
+
+                m_BBTButtonID = pInfo->mBuildModeType;
+                if (m_BBTButtonID == kBBTButton_AddWall)
+                {
+                    Install2DObject(CAT_TitleIcon, pInfo->mIconID, 0);
+                }
+                onToolMenuItemSelected(pInfo->mBuildModeType);
             }
         }
         else
@@ -1094,8 +1152,10 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
             {
                 m_CurrentTabIndex = 0;
             }
+
             Install2DObject(CAT_TitleIcon, m_pTabInfo[m_CurrentTabIndex].mIconID, 0);
             on_tab_changed();
+
             _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_BuildBuySections);
             if (!_globals.Cheats.m_StopReadingDPD)
             {
@@ -1105,6 +1165,7 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget BBS");
             }
+
             UISimulatorSupport::set_interactor_to_null();
             set_dialog_visible(true, m_ResetCatalog, true);
         }
@@ -1117,6 +1178,7 @@ void PCTTarget::SetVariable(const char* zVarName, const char* zValue)
         popAptButtonFilter(m_BBSControllerFilterID);
         m_BBSControllerFilterID = 0;
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget BBS");
+
         if (m_BBTButtonID == kBBTButton_ToolMenu)
         {
             exit_build_buy();
@@ -1144,6 +1206,7 @@ char* PCTTarget::GetVariable(const char* zVarName)
         return NULL;
     }
     pResult[0] = 0;
+
     if (varcmp(CAT_exists, zVarName))
     {
         strcpy(pResult, "loaded");
@@ -1277,7 +1340,7 @@ char* PCTTarget::GetVariable(const char* zVarName)
     {
         if (m_BBTButtonID == kBBTButton_ObjectGrab || m_BBTButtonID == kBBTButton_ObjectCatalog)
         {
-            Sprintf(pResult, "%d,%d", 12, 7);
+            Sprintf(pResult, "%d,%d", kNumBuyTabs, kNumBuildTabs);
         }
         else
         {
@@ -1292,13 +1355,13 @@ char* PCTTarget::GetVariable(const char* zVarName)
     {
         if (m_BBTButtonID == kBBTButton_ObjectGrab || m_BBTButtonID == kBBTButton_ObjectCatalog)
         {
-            if (m_BBSSelectionIndex < 12)
+            if (m_BBSSelectionIndex < kNumBuyTabs)
             {
-                Sprintf(pResult, "%d_%02d", 0, m_BBSSelectionIndex);
+                Sprintf(pResult, "%d_%02d", kObjectCatalogSectionBuy, m_BBSSelectionIndex);
             }
             else
             {
-                Sprintf(pResult, "%d_%02d", 1, m_BBSSelectionIndex - 12);
+                Sprintf(pResult, "%d_%02d", kObjectCatalogSectionBuild, m_BBSSelectionIndex - kNumBuyTabs);
             }
         }
         else
@@ -1314,6 +1377,7 @@ char* PCTTarget::GetVariable(const char* zVarName)
     {
         strcpy(pResult, m_BBS_OpenAsChild ? "1" : "0");
     }
+
     strlen(pResult);
     return pResult;
 }
@@ -1322,6 +1386,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
 {
     const unsigned short* pString;
     unsigned short widestring[4096] = { 0 };
+
     if (varcmp(CAT_Money, zVarName))
     {
         int funds = GetSimulatorFunds();
@@ -1362,6 +1427,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         if (pCellInfo->mIsLocked)
         {
             if (pCellInfo->mPCTType == kPCTType_Object)
@@ -1371,11 +1437,13 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
                 {
                     return NULL;
                 }
+
                 unsigned short numberstring[64];
                 pString = UISimulatorSupport::COLOR_RedText;
                 ewcscpy(numberstring, pString);
                 makeMoneyString(pObjDefinition->aspirationThreshhold * 100, numberstring + ewcslen(pString), false);
                 UIDB::UIDBSetString("unlock_aspiration_points", numberstring);
+
                 pString = _globals.GetPDAString("cat_locked_msg");
                 if (!pString)
                 {
@@ -1400,6 +1468,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         int price = pCellInfo->GetPrice();
         bool bIsRed = price > GetSimulatorFunds();
         UISimulatorSupport::MakeCatalogPriceMoneyString(widestring, price, bIsRed);
@@ -1412,6 +1481,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         if (_globals.Cheats.m_cheatShowSelectorNames)
         {
             if (pCellInfo->mPCTType == kPCTType_Object)
@@ -1422,6 +1492,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
                 {
                     zName = "";
                 }
+
                 if (pCellInfo->mpObjSelector->GetIsPerson() && strcmp(zName, kUserDefined) == 0)
                 {
                     get_person_selector_name(pCellInfo->mpObjSelector, tempbuff);
@@ -1433,23 +1504,17 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
             {
                 pCellInfo->GetName(widestring);
                 size_t len = ewcslen(widestring);
-                widestring[len] = 0x20;
+                widestring[len] = L' ';
                 makeNumberString(pCellInfo->mItemID, &widestring[len + 1]);
             }
-            else
-            {
-                if (!pCellInfo->GetName(widestring))
-                {
-                    return NULL;
-                }
-            }
-        }
-        else
-        {
-            if (!pCellInfo->GetName(widestring))
+            else if (!pCellInfo->GetName(widestring))
             {
                 return NULL;
             }
+        }
+        else if (!pCellInfo->GetName(widestring))
+        {
+            return NULL;
         }
     }
     else if (varcmp(CAT_ObjPrice, zVarName)) {}
@@ -1463,11 +1528,13 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         const PCTTabInfo* pInfo = &m_pTabInfo[m_BBSSelectionIndex];
         if (!pInfo)
         {
             return NULL;
         }
+
         pString = _globals.GetPDAString(pInfo->mTabNameString);
         if (!pString)
         {
@@ -1502,6 +1569,7 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
                 pString = _globals.GetPDAString("header_catalog_buildbuy");
                 break;
         }
+
         if (!pString)
         {
             return NULL;
@@ -1532,11 +1600,13 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         const PCTTabInfo* pInfo = &m_pTabInfo[m_BBSSelectionIndex];
         if (!pInfo)
         {
             return NULL;
         }
+
         pString = _globals.GetPDAString(pInfo->mTabNameString);
         if (!pString)
         {
@@ -1548,9 +1618,11 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     doUIQDStringSubstitution(widestring);
     size_t len = ewcslen(widestring);
+
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -1580,6 +1652,7 @@ void PCTTarget::Update()
             }
             break;
     }
+
     if (m_pBBHTarget && m_pBBHTarget->IsBuildBuyHUDActive())
     {
         m_pBBHTarget->UpdateBuildBuyHUD();
@@ -1601,12 +1674,15 @@ PCTTarget::cCellInfo* PCTTarget::get_cell_info_at_gridindex(size_t gridindex) co
 
 bool PCTTarget::on_tab_changed()
 {
+    // POTENTIAL RETAIL BUG: off by one
     if (m_CurrentTabIndex > m_TabCount)
     {
         return false;
     }
+
     SAFE_DELETE_ARR(m_pCellInfo);
     m_CellInfoCount = 0;
+
     switch (m_pTabInfo[m_CurrentTabIndex].mPCTType)
     {
         case kPCTType_Object:
@@ -1627,6 +1703,7 @@ bool PCTTarget::on_tab_changed()
         default:
             break;
     }
+
     return true;
 }
 
@@ -1636,21 +1713,20 @@ static bool filter_object(const PCTTarget::PCTTabInfo* pTabInfo, ObjSelector* pO
     {
         return false;
     }
+
     const ObjDefinition* pObjDefinition = UISimulatorSupport::get_definition(pObjSelector);
     if (!pObjDefinition)
     {
         return false;
     }
+
     if (pObjDefinition->buildModeType != pTabInfo->mBuildModeType)
     {
         return false;
     }
-    if (pTabInfo->mFunctionFlags != 0)
+    if (pTabInfo->mFunctionFlags != 0 && !(pObjDefinition->functionFlags & pTabInfo->mFunctionFlags))
     {
-        if (!(pObjDefinition->functionFlags & pTabInfo->mFunctionFlags))
-        {
-            return false;
-        }
+        return false;
     }
     return true;
 }
@@ -1662,6 +1738,7 @@ bool PCTTarget::on_tab_changed_objects(PCTTarget::ePCTType type)
     {
         return false;
     }
+
     size_t selectorindex;
     for (selectorindex = 0; selectorindex < m_SelectorCount; selectorindex++)
     {
@@ -1674,6 +1751,7 @@ bool PCTTarget::on_tab_changed_objects(PCTTarget::ePCTType type)
     {
         return true;
     }
+
     size_t cellinfoindex = 0;
     m_pCellInfo = new cCellInfo[m_CellInfoCount];
     for (selectorindex = 0; selectorindex < m_SelectorCount && cellinfoindex < m_CellInfoCount; selectorindex++)
@@ -1683,10 +1761,11 @@ bool PCTTarget::on_tab_changed_objects(PCTTarget::ePCTType type)
             m_pCellInfo[cellinfoindex++].Init(m_pSelectorArray[selectorindex], type);
         }
     }
+
     int (*pQSortFunc)(const void*, const void*) = NULL;
     switch (m_SortType)
     {
-        case 1:
+        case kCatalogSortByName:
             if (_globals.Cheats.m_cheatShowSelectorNames)
             {
                 pQSortFunc = sort_selectors_by_selector_name;
@@ -1696,10 +1775,11 @@ bool PCTTarget::on_tab_changed_objects(PCTTarget::ePCTType type)
                 pQSortFunc = sort_selectors_by_name;
             }
             break;
-        case 2:
+        case kCatalogSortByCost:
             pQSortFunc = sort_cellinfo_by_cost;
             break;
     }
+
     if (pQSortFunc)
     {
         qsort(m_pCellInfo, m_CellInfoCount, sizeof(cCellInfo), pQSortFunc);
@@ -1713,6 +1793,7 @@ bool PCTTarget::on_tab_changed_wall()
     m_CellInfoCount = fenceset.size() + 1;
     m_pCellInfo = new cCellInfo[m_CellInfoCount];
     m_pCellInfo[0].Init(kNormalStyle, UISimulatorSupport::GetFenceDataFromWallStyle(kNormalStyle));
+
     size_t cellinfoindex = 1;
     for (FenceData* const* it = fenceset.begin(); it != fenceset.end(); ++it)
     {
@@ -1723,16 +1804,18 @@ bool PCTTarget::on_tab_changed_wall()
             cellinfoindex++;
         }
     }
+
     int (*pQSortFunc)(const void*, const void*) = NULL;
     switch (m_SortType)
     {
-        case 1:
+        case kCatalogSortByName:
             pQSortFunc = sort_walls_by_name;
             break;
-        case 2:
+        case kCatalogSortByCost:
             pQSortFunc = sort_cellinfo_by_cost;
             break;
     }
+
     if (pQSortFunc)
     {
         qsort(m_pCellInfo + 1, m_CellInfoCount - 1, sizeof(cCellInfo), pQSortFunc);
@@ -1760,6 +1843,7 @@ bool PCTTarget::on_tab_changed_wallpaper()
     {
         return false;
     }
+
     const WallSet& wallset = _globals.GetWallSet();
     m_CellInfoCount = 0;
     WallTile* const* it;
@@ -1774,6 +1858,7 @@ bool PCTTarget::on_tab_changed_wallpaper()
     {
         return true;
     }
+
     m_pCellInfo = new cCellInfo[m_CellInfoCount];
     int wallpaperid = 0;
     size_t cellinfoindex = 0;
@@ -1785,16 +1870,18 @@ bool PCTTarget::on_tab_changed_wallpaper()
             cellinfoindex++;
         }
     }
+
     int (*pQSortFunc)(const void*, const void*) = NULL;
     switch (m_SortType)
     {
-        case 1:
+        case kCatalogSortByName:
             pQSortFunc = sort_wallpaper_by_name;
             break;
-        case 2:
+        case kCatalogSortByCost:
             pQSortFunc = sort_wallpaper_by_cost;
             break;
     }
+
     if (pQSortFunc)
     {
         qsort(m_pCellInfo, m_CellInfoCount, sizeof(cCellInfo), pQSortFunc);
@@ -1830,6 +1917,7 @@ bool PCTTarget::on_tab_changed_floor()
     {
         return false;
     }
+
     const FloorSet& floorset = _globals.GetFloorSet();
     m_CellInfoCount = 0;
     size_t floorid = 0;
@@ -1845,6 +1933,7 @@ bool PCTTarget::on_tab_changed_floor()
     {
         return true;
     }
+
     m_pCellInfo = new cCellInfo[m_CellInfoCount];
     size_t cellindex = 0;
     floorid = 0;
@@ -1856,16 +1945,18 @@ bool PCTTarget::on_tab_changed_floor()
             cellindex++;
         }
     }
+
     int (*pQSortFunc)(const void*, const void*) = NULL;
     switch (m_SortType)
     {
-        case 1:
+        case kCatalogSortByName:
             pQSortFunc = sort_floors_by_name;
             break;
-        case 2:
+        case kCatalogSortByCost:
             pQSortFunc = sort_floors_by_cost;
             break;
     }
+
     if (pQSortFunc)
     {
         qsort(m_pCellInfo, m_CellInfoCount, sizeof(cCellInfo), pQSortFunc);
@@ -1884,35 +1975,35 @@ bool PCTTarget::on_selection_changed()
                             0);
         }
     }
+
     cCellInfo* pCellInfo = get_cell_info_at_gridindex(m_CurrentGridIndex);
     m_bShowObjDisp2D = false;
     m_bShowObjDisp3D = false;
-    if (update_object_shader())
+    if (update_object_shader() && pCellInfo)
     {
-        if (pCellInfo)
+        switch (pCellInfo->mPCTType)
         {
-            switch (pCellInfo->mPCTType)
-            {
-                case kPCTType_None:
-                    break;
-                case kPCTType_Object:
-                case kPCTType_HutObject:
-                    m_bShowObjDisp3D = true;
-                    break;
-                case kPCTType_Wall:
-                case kPCTType_Wallpaper:
-                case kPCTType_Floor:
-                    m_bShowObjDisp2D = true;
-                    break;
-            }
+            case kPCTType_None:
+                break;
+            case kPCTType_Object:
+            case kPCTType_HutObject:
+                m_bShowObjDisp3D = true;
+                break;
+            case kPCTType_Wall:
+            case kPCTType_Wallpaper:
+            case kPCTType_Floor:
+                m_bShowObjDisp2D = true;
+                break;
         }
     }
+
     m_CanAffordObject = can_afford_selection();
     set_control_visible(CAT_ObjDisp2D, m_bShowObjDisp2D);
     if (!m_bShowObjDisp2D && m_pUi2d->ContainsEntry(CAT_ObjDisp2D))
     {
         UnInstall2DObject(CAT_ObjDisp2D);
     }
+
     set_control_visible(CAT_ObjDisp3D, m_bShowObjDisp3D);
     if (!m_bShowObjDisp3D && m_pUi3d->ContainsEntry(CAT_ObjDisp3D))
     {
@@ -1928,12 +2019,14 @@ bool PCTTarget::on_PCT_EnterPlaceMode()
     {
         return false;
     }
+
     if (pCellInfo->mPCTType != kPCTType_None && pCellInfo->mPCTType >= 0 && pCellInfo->mPCTType < kPCTType_COUNT)
     {
         if (!m_FireMarshall.AllowPlacement())
         {
             return false;
         }
+
         if (!_globals.Cheats.m_cheatEnableFreeItems)
         {
             int funds = GetSimulatorFunds();
@@ -1942,6 +2035,7 @@ bool PCTTarget::on_PCT_EnterPlaceMode()
                 return false;
             }
         }
+
         m_IsPlaceMode = true;
         return set_dialog_visible(false, false, true);
     }
@@ -1971,11 +2065,13 @@ bool PCTTarget::on_PCT_SetVisible(bool visible)
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
             return true;
         }
+
         if (m_IsPlaceMode)
         {
             m_pBBHTarget->ShowBuildBuyHUD();
             return enter_place_mode(get_cell_info_at_gridindex(m_CurrentGridIndex));
         }
+
         if (m_TabCount == 1)
         {
             m_BBTButtonID = kBBTButton_ToolMenu;
@@ -2005,11 +2101,13 @@ bool PCTTarget::update_object_shader()
     {
         return false;
     }
+
     cCellInfo* pCellInfo = m_pCellInfo + cellinfoindex;
     if (!pCellInfo)
     {
         return false;
     }
+
     ObjectDefinition info;
     switch (pCellInfo->mPCTType)
     {
@@ -2038,11 +2136,13 @@ bool PCTTarget::calc_motive_ratings()
 {
     memset(m_MotiveRatingIDs, 0, sizeof(m_MotiveRatingIDs));
     memset(m_MotiveRatingValues, 0, sizeof(m_MotiveRatingValues));
+
     size_t cellinfoindex = get_cell_info_array_index(m_CurrentGridIndex);
     if (cellinfoindex >= m_CellInfoCount)
     {
         return false;
     }
+
     cCellInfo* pCellInfo = m_pCellInfo + cellinfoindex;
     if (!pCellInfo)
     {
@@ -2056,11 +2156,13 @@ bool PCTTarget::calc_motive_ratings()
     {
         return false;
     }
+
     ObjSelector* pObjSelector = pCellInfo->mpObjSelector->GetMasterSelector();
     if (!pObjSelector)
     {
         return false;
     }
+
     eastl::multimap<int, int, eastl::greater<int>, eastl::allocator> intmap(eastl::allocator("EASTL multimap"));
     int index;
     for (index = 0; index < kCatalogRatingCount; index++)
@@ -2068,24 +2170,25 @@ bool PCTTarget::calc_motive_ratings()
         int ratingvalue = pObjSelector->GetCatalogRating(index);
         if (UISimulatorSupport::IsSkillCatalogRating(index) && ratingvalue != 0)
         {
-            ratingvalue = 99;
+            ratingvalue = UISimulatorSupport::kSkillCatalogRatingValue;
         }
         intmap.insert(eastl::pair<const int, int>(ratingvalue, index));
     }
+
     size_t motivedisplaycount = kNumMotiveRatings;
     if (intmap.size() < kNumMotiveRatings)
     {
         motivedisplaycount = intmap.size();
     }
+
     index = 0;
     eastl::multimap<int, int, eastl::greater<int>, eastl::allocator>::const_iterator it = intmap.begin();
-    for (index = 0; index < (int)motivedisplaycount;)
+    for (index = 0; index < (int)motivedisplaycount; index++, ++it)
     {
         m_MotiveRatingIDs[index] = (*it).second;
         m_MotiveRatingValues[index] = (*it).first;
-        index++;
-        ++it;
     }
+
     return true;
 }
 
@@ -2099,6 +2202,7 @@ bool PCTTarget::get_motive_rating_value(size_t index, unsigned short* pDst) cons
     {
         return false;
     }
+
     makeNumberString(m_MotiveRatingValues[index], pDst);
     return true;
 }
@@ -2127,9 +2231,11 @@ bool PCTTarget::can_afford_selection() const
     {
         return false;
     }
+
     int funds = GetSimulatorFunds();
     int price = pCellInfo->GetPrice();
     bool result = funds >= price;
+
     if (pCellInfo->mIsLocked)
     {
         result = false;
@@ -2164,6 +2270,7 @@ bool PCTTarget::on_PCT_ShowHelp(int)
         default:
             return false;
     }
+
     return true;
 }
 
@@ -2172,12 +2279,14 @@ bool PCTTarget::enter_tool_mode(PCTTarget::ePCTType t, bool bSetStartPos)
     SetUIStatusText(NULL);
     m_BuildItemPrice = 0;
     m_BuildItemShaderID = 0;
+
     if (m_pBBHTarget)
     {
         m_pBBHTarget->ShowBuildBuyHUD();
         m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
         m_pBBHTarget->SetSellingPig(false);
     }
+
     switch (t)
     {
         case kPCTType_Object:
@@ -2186,12 +2295,14 @@ bool PCTTarget::enter_tool_mode(PCTTarget::ePCTType t, bool bSetStartPos)
             {
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Grab);
             }
+
             InteractorModule::GrabManipulator::GrabManipulatorParams params;
             params.iPlayerID = 0;
             params.m_pFireMarshall = &m_FireMarshall;
             params.fnNotificationCallBack =
                 (void (*)(InteractorModule::Interactor::CallbackData*))static_GrabManipulatorCallback;
             params.uiCallbackUserData = (int)this;
+
             if (bSetStartPos)
             {
                 InteractorModule::Interactor* pInteractor =
@@ -2203,6 +2314,7 @@ bool PCTTarget::enter_tool_mode(PCTTarget::ePCTType t, bool bSetStartPos)
                     params.m_StartPos = pInteractor->GetPos();
                 }
             }
+
             bool result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
             return result;
         }
@@ -2223,6 +2335,7 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
 {
     const InteractorModule::GrabManipulator::CallbackData* pGrabData =
         (const InteractorModule::GrabManipulator::CallbackData*)pData;
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -2248,6 +2361,7 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
                 m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
                 m_pBBHTarget->SetSellingPig(false);
             }
+
             if (pGrabData->m_IsCloneMode)
             {
                 if (!_globals.Cheats.m_cheatEnableFreeItems)
@@ -2263,6 +2377,7 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
             {
                 UISimulatorSupport::play_sound(kSample_ui_place_object);
             }
+
             SetUIStatusText(NULL);
             return true;
         case InteractorModule::Interactor::CNS_OPERATION_STATE_GRAB_PICKUP:
@@ -2276,17 +2391,20 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
                 {
                     bWasPlacedFromInventory = true;
                 }
+
                 m_UIDialog.continueType = 1;
                 m_UIDialog.timeoutEnabled = 0;
+
                 if (bWasPlacedFromInventory)
                 {
                     m_UIDialog.number_of_selections = 3;
-                    m_UIDialog.preselected = 2;
+                    m_UIDialog.preselected = UIDialog::kSelection2;
                     m_UIDialog.title = _globals.GetPDAString("cat_sell_dialog_title");
                     m_UIDialog.body = _globals.GetPDAString("cat_sell_dialog_body");
                     m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
                     m_UIDialog.selection1 = _globals.GetNewUIString("dlg_add_to_inventory", NULL);
                     m_UIDialog.selection2 = _globals.GetNewUIString("no", NULL);
+
                     m_UIDialog.m_cbFtor =
                         makeFunctor((CBFunctor1<int>*)NULL, *this, &PCTTarget::sell_dialog_selection_callback);
                     m_UIDialog.m_cbFtorZeroInputs =
@@ -2297,11 +2415,12 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
                 else
                 {
                     m_UIDialog.number_of_selections = 2;
-                    m_UIDialog.preselected = 1;
+                    m_UIDialog.preselected = UIDialog::kSelection1;
                     m_UIDialog.title = _globals.GetPDAString("inv_add_reject_delete_title");
                     m_UIDialog.body = _globals.GetPDAString("inv_add_reject_delete_query");
                     m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
                     m_UIDialog.selection1 = _globals.GetNewUIString("no", NULL);
+
                     m_UIDialog.m_cbFtor =
                         makeFunctor((CBFunctor1<int>*)NULL, *this, &PCTTarget::delete_dialog_selection_callback);
                     m_UIDialog.m_cbFtorZeroInputs =
@@ -2309,6 +2428,7 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
                     m_UIDialog.m_cbFtorDialogClosed =
                         makeFunctor((CBFunctor0*)NULL, *this, &PCTTarget::DialogClosedCallback);
                 }
+
                 m_bUIDialogExecuting = true;
                 m_UIDialog.SpawnDialog();
             }
@@ -2341,18 +2461,20 @@ bool PCTTarget::GrabManipulatorCallback(const InteractorModule::Interactor::Call
 void PCTTarget::delete_dialog_selection_callback(int selection)
 {
     m_bUIDialogExecuting = false;
-    if (selection == UIDialog::kSelection0)
+    if (selection != UIDialog::kSelection0)
     {
-        UISimulatorSupport::DeleteObjectInHand();
-        UISimulatorSupport::play_sound(kSample_ui_remove_object);
-        if (m_pBBHTarget)
-        {
-            m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Grab);
-            m_pBBHTarget->SetSellingPig(false);
-            m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
-        }
-        m_FireMarshall.UpdateFireCode();
+        return;
     }
+
+    UISimulatorSupport::DeleteObjectInHand();
+    UISimulatorSupport::play_sound(kSample_ui_remove_object);
+    if (m_pBBHTarget)
+    {
+        m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Grab);
+        m_pBBHTarget->SetSellingPig(false);
+        m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
+    }
+    m_FireMarshall.UpdateFireCode();
 }
 
 void PCTTarget::sell_dialog_selection_callback(int selection)
@@ -2377,6 +2499,7 @@ void PCTTarget::sell_dialog_selection_callback(int selection)
     {
         return;
     }
+
     m_CanAffordObject = can_afford_selection();
     if (m_pBBHTarget)
     {
@@ -2397,14 +2520,17 @@ bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
     {
         return false;
     }
+
     if (m_pBBHTarget)
     {
         m_pBBHTarget->ShowBuildBuyHUD();
         m_pBBHTarget->SetSellingPig(false);
     }
+
     m_BuildItemPrice = pCellInfo->GetPrice();
     m_BuildItemShaderID = pCellInfo->mShaderID;
     UISimulatorSupport::play_sound(kSample_ui_select);
+
     switch (pCellInfo->mPCTType)
     {
         case kPCTType_Object:
@@ -2415,6 +2541,7 @@ bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
                 m_pBBHTarget->SetCurrentPriceAndShaderID(&priceInfo, pCellInfo->mShaderID);
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Place);
             }
+
             InteractorModule::PlaceManipulator::PlaceManipulatorParams params;
             result = false;
             params.iPlayerID = result;
@@ -2424,6 +2551,7 @@ bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
             params.uiCallbackUserData = (int)this;
             params.m_ObjectGUID = pCellInfo->mpObjSelector->GetGUID();
             params.m_ColorIndex = result;
+
             result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
             return result;
         }
@@ -2435,6 +2563,7 @@ bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
                 m_pBBHTarget->SetCurrentPriceAndShaderID(&priceInfo, pCellInfo->mShaderID);
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_HutPlace);
             }
+
             InteractorModule::HutPlaceManipulator::HutPlaceManipulatorParams params;
             result = false;
             params.iPlayerID = result;
@@ -2444,6 +2573,7 @@ bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
             params.uiCallbackUserData = (int)this;
             params.m_ObjectGUID = pCellInfo->mpObjSelector->GetGUID();
             params.m_ColorIndex = result;
+
             result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
             return result;
         }
@@ -2475,6 +2605,7 @@ bool PCTTarget::PickedUpObject(cXObject* pObject, bool bIsCloneMode)
             showpig = false;
         }
     }
+
     if (m_pBBHTarget)
     {
         if (bIsCloneMode)
@@ -2485,11 +2616,13 @@ bool PCTTarget::PickedUpObject(cXObject* pObject, bool bIsCloneMode)
         {
             m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Place);
         }
+
         unsigned int shaderid = UISimulatorSupport::GetObjectIconFromObject(pObject);
         BBHPriceInfo priceInfo(price, 0, true);
         m_pBBHTarget->SetSellingPig(showpig);
         m_pBBHTarget->SetCurrentPriceAndShaderID(&priceInfo, shaderid);
     }
+
     return true;
 }
 
@@ -2497,6 +2630,7 @@ bool PCTTarget::PlaceModeCallback(const InteractorModule::Interactor::CallbackDa
 {
     const InteractorModule::PlaceManipulator::CallbackData* pPlaceData =
         (const InteractorModule::PlaceManipulator::CallbackData*)pData;
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -2512,6 +2646,7 @@ bool PCTTarget::PlaceModeCallback(const InteractorModule::Interactor::CallbackDa
             int price = UISimulatorSupport::get_price(pObjSelector);
             NotifyWantsFearsSystemOfPurchase(pObjSelector);
             bool bRestartPlacement = false;
+
             if (_globals.Cheats.m_cheatEnableFreeItems)
             {
                 m_CanAffordObject = true;
@@ -2526,6 +2661,7 @@ bool PCTTarget::PlaceModeCallback(const InteractorModule::Interactor::CallbackDa
                 }
                 m_CanAffordObject = can_afford_selection();
             }
+
             UISimulatorSupport::play_sound(kSample_ui_place_object);
             m_FireMarshall.UpdateFireCode();
             if (bRestartPlacement && !m_FireMarshall.AllowPlacement())
@@ -2533,6 +2669,7 @@ bool PCTTarget::PlaceModeCallback(const InteractorModule::Interactor::CallbackDa
                 bRestartPlacement = false;
             }
             pPlaceData->m_RestartPlacement = bRestartPlacement;
+
             if (!bRestartPlacement)
             {
                 if (m_pBBHTarget)
@@ -2541,6 +2678,7 @@ bool PCTTarget::PlaceModeCallback(const InteractorModule::Interactor::CallbackDa
                 }
                 enter_tool_mode(kPCTType_Object, true);
             }
+
             return true;
         }
         case InteractorModule::Interactor::CNS_SHOW_CATALOG:
@@ -2572,6 +2710,7 @@ bool PCTTarget::HutPlaceModeCallback(const InteractorModule::Interactor::Callbac
 {
     const InteractorModule::HutPlaceManipulator::CallbackData* pPlaceData =
         (const InteractorModule::HutPlaceManipulator::CallbackData*)pData;
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -2587,6 +2726,7 @@ bool PCTTarget::HutPlaceModeCallback(const InteractorModule::Interactor::Callbac
             int price = UISimulatorSupport::get_price(pObjSelector);
             NotifyWantsFearsSystemOfPurchase(pObjSelector);
             bool bRestartPlacement = false;
+
             if (_globals.Cheats.m_cheatEnableFreeItems)
             {
                 m_CanAffordObject = true;
@@ -2601,6 +2741,7 @@ bool PCTTarget::HutPlaceModeCallback(const InteractorModule::Interactor::Callbac
                 }
                 m_CanAffordObject = can_afford_selection();
             }
+
             UISimulatorSupport::play_sound(kSample_ui_place_object);
             m_FireMarshall.UpdateFireCode();
             if (bRestartPlacement && !m_FireMarshall.AllowPlacement())
@@ -2608,6 +2749,7 @@ bool PCTTarget::HutPlaceModeCallback(const InteractorModule::Interactor::Callbac
                 bRestartPlacement = false;
             }
             pPlaceData->m_RestartPlacement = bRestartPlacement;
+
             if (!bRestartPlacement)
             {
                 if (m_pBBHTarget)
@@ -2616,6 +2758,7 @@ bool PCTTarget::HutPlaceModeCallback(const InteractorModule::Interactor::Callbac
                 }
                 enter_tool_mode(kPCTType_Object, true);
             }
+
             return true;
         }
         case InteractorModule::Interactor::CNS_SHOW_CATALOG:
@@ -2644,7 +2787,8 @@ bool PCTTarget::enter_wall_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceMo
         (void (*)(InteractorModule::Interactor::CallbackData*))static_WallManipulatorCallback;
     params.uiCallbackUserData = (int)this;
     params.m_pFireMarshall = &m_FireMarshall;
-    if (!pCellInfo || pCellInfo->mItemID == 1)
+
+    if (!pCellInfo || pCellInfo->mItemID == kNormalStyle)
     {
         params.m_inFenceMode = false;
         params.m_fenceData.id = kNormalStyle;
@@ -2656,10 +2800,12 @@ bool PCTTarget::enter_wall_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceMo
         {
             return false;
         }
+
         params.m_inFenceMode = true;
         params.m_fenceData.id = pCellInfo->mItemID;
         params.m_fenceData.fenceData = pCellInfo->mpFenceData;
     }
+
     params.m_segmentsThatCanBeBuilt =
         InteractorModule::WallManipulator::CalculateAvailableItemCount(pCellInfo ? pCellInfo->GetPrice() : 0);
     m_IsPlaceMode = bIsPlaceMode;
@@ -2671,6 +2817,7 @@ bool PCTTarget::enter_wall_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceMo
     {
         params.m_inSellMode = true;
     }
+
     if (m_pBBHTarget)
     {
         if (bIsPlaceMode)
@@ -2682,6 +2829,7 @@ bool PCTTarget::enter_wall_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceMo
             m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Wall_Remove);
         }
     }
+
     result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
     return result;
 }
@@ -2692,6 +2840,7 @@ bool PCTTarget::WallManipulatorCallback(const InteractorModule::Interactor::Call
     {
         return false;
     }
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -2720,12 +2869,14 @@ bool PCTTarget::WallManipulatorCallback(const InteractorModule::Interactor::Call
                 SetSimulatorFunds(newfunds);
                 UISimulatorSupport::play_sound(kSample_ui_sell_item);
             }
+
             m_CanAffordObject = can_afford_selection();
             if (m_pBBHTarget)
             {
                 m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
                 m_pBBHTarget->SetSellingPig(false);
             }
+
             SetUIStatusText(NULL);
             return true;
         }
@@ -2738,11 +2889,13 @@ bool PCTTarget::WallManipulatorCallback(const InteractorModule::Interactor::Call
             {
                 priceInfo.value = (float)priceInfo.value;
             }
+
             if (m_pBBHTarget)
             {
                 m_pBBHTarget->SetCurrentPriceAndShaderID(&priceInfo, m_BuildItemShaderID);
                 m_pBBHTarget->SetSellingPig(priceInfo.value != 0);
             }
+
             SetUIStatusText("WallManipulator: %d segments, $%d\n", pWallData->m_numChangeInNumSegments,
                             priceInfo.value);
             return true;
@@ -2759,13 +2912,10 @@ bool PCTTarget::WallManipulatorCallback(const InteractorModule::Interactor::Call
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Wall);
                 const InteractorModule::WallManipulator::CallbackData* pWallData =
                     (const InteractorModule::WallManipulator::CallbackData*)pData;
-                if (pWallData->m_pWallData)
+                if (pWallData->m_pWallData && pWallData->m_pWallData->fenceData)
                 {
-                    if (pWallData->m_pWallData->fenceData)
-                    {
-                        m_BuildItemPrice = pWallData->m_pWallData->fenceData->cost;
-                        m_BuildItemShaderID = pWallData->m_pWallData->fenceData->shaderID;
-                    }
+                    m_BuildItemPrice = pWallData->m_pWallData->fenceData->cost;
+                    m_BuildItemShaderID = pWallData->m_pWallData->fenceData->shaderID;
                 }
             }
             return true;
@@ -2799,9 +2949,11 @@ BBHPriceInfo PCTTarget::calc_wall_value(const InteractorModule::Interactor::Call
     {
         return retInfo;
     }
+
     const InteractorModule::WallManipulator::CallbackData* pWallData =
         (const InteractorModule::WallManipulator::CallbackData*)pData;
     retInfo.toolActive = pWallData->m_IsArmed;
+
     if (m_IsPlaceMode)
     {
         retInfo.value = __abs(pWallData->m_numChangeInNumSegments * m_BuildItemPrice);
@@ -2821,6 +2973,7 @@ BBHPriceInfo PCTTarget::calc_wall_value(const InteractorModule::Interactor::Call
             retInfo.count += it->sellCount;
         }
     }
+
     return retInfo;
 }
 
@@ -2830,15 +2983,13 @@ int get_price_from_wall_style(const FenceSet& fenceset, WallStyle wallstyle)
     {
         return 1;
     }
+
     for (FenceData* const* it = fenceset.begin(); it != fenceset.end(); ++it)
     {
         const FenceData* pFenceData = *it;
-        if (pFenceData)
+        if (pFenceData && pFenceData->type == wallstyle)
         {
-            if (pFenceData->type == wallstyle)
-            {
-                return pFenceData->cost;
-            }
+            return pFenceData->cost;
         }
     }
     return 0;
@@ -2853,11 +3004,13 @@ bool PCTTarget::enter_hut_mode(PCTTarget::cCellInfo*, bool bIsPlaceMode)
         (void (*)(InteractorModule::Interactor::CallbackData*))static_HutPlaceManipulatorCallback;
     params.uiCallbackUserData = (int)this;
     params.m_pFireMarshall = &m_FireMarshall;
+
     m_IsPlaceMode = bIsPlaceMode;
     if (m_pBBHTarget)
     {
         m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_HutPlace);
     }
+
     result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
     return result;
 }
@@ -2869,6 +3022,7 @@ bool PCTTarget::enter_wallpaper_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPl
     params.iPlayerID = result;
     params.fnNotificationCallBack = (void (*)(InteractorModule::Interactor::CallbackData*))static_WallPainterCallback;
     params.uiCallbackUserData = (int)this;
+
     if (pCellInfo)
     {
         params.m_paperData.id = pCellInfo->mItemID;
@@ -2880,6 +3034,7 @@ bool PCTTarget::enter_wallpaper_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPl
         params.m_paperData.wallTile = paperSet[0];
         params.m_paperData.id = 0;
     }
+
     params.m_segmentsThatCanBeBuilt =
         InteractorModule::WallPainter::CalculateAvailableItemCount(pCellInfo ? pCellInfo->GetPrice() : 0);
     m_IsPlaceMode = bIsPlaceMode;
@@ -2891,6 +3046,7 @@ bool PCTTarget::enter_wallpaper_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPl
     {
         params.m_inRemoveMode = true;
     }
+
     if (bIsPlaceMode)
     {
         m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Wallpaper);
@@ -2899,6 +3055,7 @@ bool PCTTarget::enter_wallpaper_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPl
     {
         m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Wallpaper_Remove);
     }
+
     result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
     return result;
 }
@@ -2910,9 +3067,11 @@ BBHPriceInfo PCTTarget::calc_wallpaper_value(const InteractorModule::Interactor:
     {
         return retInfo;
     }
+
     const InteractorModule::WallPainter::CallbackData* pWallpaperData =
         (const InteractorModule::WallPainter::CallbackData*)pData;
     retInfo.toolActive = pWallpaperData->m_IsArmed;
+
     if (m_IsPlaceMode)
     {
         retInfo.value = __abs(pWallpaperData->m_numChangeInNumSegments * m_BuildItemPrice);
@@ -2925,19 +3084,23 @@ BBHPriceInfo PCTTarget::calc_wallpaper_value(const InteractorModule::Interactor:
         int wallpapersetsize = wallpaperset.size();
         const eastl::vector<InteractorModule::PatternSellCount, eastl::allocator>& soldpaper =
             pWallpaperData->m_returnedSellList;
+
         for (const InteractorModule::PatternSellCount* it = soldpaper.begin(); it != soldpaper.end(); ++it)
         {
-            if (it->pattern < wallpapersetsize)
+            if (it->pattern >= wallpapersetsize)
             {
-                const WallTile* pWallpaper = wallpaperset[it->pattern];
-                if (pWallpaper)
-                {
-                    retInfo.value += pWallpaper->cost * it->sellCount;
-                    retInfo.count += it->sellCount;
-                }
+                continue;
+            }
+
+            const WallTile* pWallpaper = wallpaperset[it->pattern];
+            if (pWallpaper)
+            {
+                retInfo.value += pWallpaper->cost * it->sellCount;
+                retInfo.count += it->sellCount;
             }
         }
     }
+
     return retInfo;
 }
 
@@ -2947,6 +3110,7 @@ bool PCTTarget::WallPainterCallback(const InteractorModule::Interactor::Callback
     {
         return false;
     }
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -2962,6 +3126,7 @@ bool PCTTarget::WallPainterCallback(const InteractorModule::Interactor::Callback
             {
                 priceInfo.value = (float)priceInfo.value;
             }
+
             if (priceInfo.value != 0)
             {
                 unsigned int soundid;
@@ -2976,15 +3141,18 @@ bool PCTTarget::WallPainterCallback(const InteractorModule::Interactor::Callback
                     soundid = kSample_ui_sell_item;
                     newfunds += priceInfo.value;
                 }
+
                 SetSimulatorFunds(newfunds);
                 UISimulatorSupport::play_sound(soundid);
             }
+
             m_CanAffordObject = can_afford_selection();
             if (m_pBBHTarget)
             {
                 m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
                 m_pBBHTarget->SetSellingPig(false);
             }
+
             SetUIStatusText(NULL);
             return true;
         }
@@ -3015,13 +3183,10 @@ bool PCTTarget::WallPainterCallback(const InteractorModule::Interactor::Callback
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Wallpaper);
                 const InteractorModule::WallPainter::CallbackData* pWallData =
                     (const InteractorModule::WallPainter::CallbackData*)pData;
-                if (pWallData->m_pWallPaperData)
+                if (pWallData->m_pWallPaperData && pWallData->m_pWallPaperData->wallTile)
                 {
-                    if (pWallData->m_pWallPaperData->wallTile)
-                    {
-                        m_BuildItemPrice = pWallData->m_pWallPaperData->wallTile->cost;
-                        m_BuildItemShaderID = pWallData->m_pWallPaperData->wallTile->shaderID;
-                    }
+                    m_BuildItemPrice = pWallData->m_pWallPaperData->wallTile->cost;
+                    m_BuildItemShaderID = pWallData->m_pWallPaperData->wallTile->shaderID;
                 }
                 m_IsPlaceMode = true;
             }
@@ -3058,6 +3223,7 @@ bool PCTTarget::enter_floor_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceM
     params.uiCallbackUserData = (int)this;
     params.pInvStockChanges = NULL;
     params.bIsPlaceMode = bIsPlaceMode;
+
     if (pCellInfo)
     {
         params.floorData.id = pCellInfo->mItemID;
@@ -3069,6 +3235,7 @@ bool PCTTarget::enter_floor_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceM
         params.floorData.floorTile = floorSet[0];
         params.floorData.id = 0;
     }
+
     params.tileCount =
         InteractorModule::FloorPainter::CalculateAvailableItemCount(pCellInfo ? pCellInfo->GetPrice() : 0);
     m_IsPlaceMode = bIsPlaceMode;
@@ -3080,6 +3247,7 @@ bool PCTTarget::enter_floor_mode(PCTTarget::cCellInfo* pCellInfo, bool bIsPlaceM
     {
         m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Floor_Remove);
     }
+
     result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
     return result;
 }
@@ -3090,6 +3258,7 @@ bool PCTTarget::FloorPainterCallback(const InteractorModule::Interactor::Callbac
     {
         return false;
     }
+
     switch (pData->state)
     {
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
@@ -3109,6 +3278,7 @@ bool PCTTarget::FloorPainterCallback(const InteractorModule::Interactor::Callbac
             {
                 return true;
             }
+
             if (((const InteractorModule::FloorPainter::CallbackData*)pData)->m_IsRemoveMode)
             {
                 priceInfo.value = -priceInfo.value;
@@ -3118,6 +3288,7 @@ bool PCTTarget::FloorPainterCallback(const InteractorModule::Interactor::Callbac
             {
                 UISimulatorSupport::play_sound(kSample_ui_place_floor);
             }
+
             int newfunds = GetSimulatorFunds() - priceInfo.value;
             SetSimulatorFunds(newfunds);
             m_CanAffordObject = can_afford_selection();
@@ -3146,13 +3317,10 @@ bool PCTTarget::FloorPainterCallback(const InteractorModule::Interactor::Callbac
                 m_pBBHTarget->SetBBHMode(BBHTarget::eBBHMode_Floor);
                 const InteractorModule::FloorPainter::CallbackData* pFloorCallbackData =
                     (const InteractorModule::FloorPainter::CallbackData*)pData;
-                if (pFloorCallbackData->m_pFloorData)
+                if (pFloorCallbackData->m_pFloorData && pFloorCallbackData->m_pFloorData->floorTile)
                 {
-                    if (pFloorCallbackData->m_pFloorData->floorTile)
-                    {
-                        m_BuildItemPrice = pFloorCallbackData->m_pFloorData->floorTile->cost;
-                        m_BuildItemShaderID = pFloorCallbackData->m_pFloorData->floorTile->shaderID;
-                    }
+                    m_BuildItemPrice = pFloorCallbackData->m_pFloorData->floorTile->cost;
+                    m_BuildItemShaderID = pFloorCallbackData->m_pFloorData->floorTile->shaderID;
                 }
             }
             return true;
@@ -3186,28 +3354,30 @@ BBHPriceInfo PCTTarget::calc_floor_tile_value(const InteractorModule::Interactor
     {
         return retInfo;
     }
+
     const InteractorModule::FloorPainter::CallbackData* pFloorData =
         (const InteractorModule::FloorPainter::CallbackData*)pData;
     retInfo.toolActive = pFloorData->m_IsArmed;
+
     if (pFloorData->m_IsRemoveMode && pFloorData->m_pInvStockList && !pFloorData->m_pInvStockList->empty())
     {
         int result = 0;
         const FloorSet& floorset = _globals.GetFloorSet();
         int floorsetsize = floorset.size();
+
         for (const InteractorModule::InvStock* it = pFloorData->m_pInvStockList->begin();
              it != pFloorData->m_pInvStockList->end(); ++it)
         {
-            if (it->guid < floorsetsize)
+            if (it->guid >= floorsetsize)
             {
-                const FloorTile* pFloorTile = floorset[it->guid];
-                if (pFloorTile)
-                {
-                    if (pFloorTile->shaderID != m_GrassShaderID)
-                    {
-                        result += pFloorTile->cost * it->count;
-                        retInfo.count += it->count;
-                    }
-                }
+                continue;
+            }
+
+            const FloorTile* pFloorTile = floorset[it->guid];
+            if (pFloorTile && pFloorTile->shaderID != m_GrassShaderID)
+            {
+                result += pFloorTile->cost * it->count;
+                retInfo.count += it->count;
             }
         }
         retInfo.value = (float)result;
@@ -3218,6 +3388,7 @@ BBHPriceInfo PCTTarget::calc_floor_tile_value(const InteractorModule::Interactor
         retInfo.count = pFloorData->m_TileCount;
         retInfo.unitValue = m_BuildItemPrice;
     }
+
     return retInfo;
 }
 
@@ -3240,6 +3411,7 @@ ePCTInteractorState PCTTarget::get_interactor_state() const
             {
                 return kPCTIS_Other;
             }
+
             result = kPCTIS_WallIdle;
             if (pWallManipulator->IsAnchored() || pWallManipulator->IsRoomPreview())
             {
@@ -3255,6 +3427,7 @@ ePCTInteractorState PCTTarget::get_interactor_state() const
             {
                 return kPCTIS_Other;
             }
+
             result = kPCTIS_PaperIdle;
             if (pWallPainter->IsAnchored() || pWallPainter->IsRoomPreview())
             {
@@ -3270,6 +3443,7 @@ ePCTInteractorState PCTTarget::get_interactor_state() const
             {
                 return kPCTIS_Other;
             }
+
             result = kPCTIS_FloorIdle;
             if (pFloorPainter->IsInAnchorState() || pFloorPainter->IsInFillState())
             {
@@ -3286,6 +3460,7 @@ ePCTInteractorState PCTTarget::get_interactor_state() const
             {
                 return kPCTIS_Other;
             }
+
             result = kPCTIS_ObjectIdle;
             if (pObjectManipulator->GetPlacementObject().GetObjectInHand())
             {
@@ -3298,6 +3473,7 @@ ePCTInteractorState PCTTarget::get_interactor_state() const
         default:
             break;
     }
+
     return result;
 }
 
@@ -3307,6 +3483,7 @@ bool PCTTarget::onToolMenuItemSelected(int buttonID)
     m_pTabInfo = NULL;
     m_TabCount = 0;
     m_SavedToolIndex = m_BBSSelectionIndex;
+
     switch (buttonID)
     {
         case kBBTButton_ObjectCatalog:
@@ -3364,6 +3541,7 @@ bool PCTTarget::onToolMenuItemSelected(int buttonID)
         default:
             break;
     }
+
     if (!result)
     {
         UISimulatorSupport::play_sound(kSample_ui_error);
@@ -3377,6 +3555,7 @@ bool PCTTarget::exit_build_buy()
     m_IsCancelled = true;
     UISimulatorSupport::set_interactor_to_null();
     m_pBBHTarget->HideBuildBuyHUD();
+
     if (m_IsVisible)
     {
         set_dialog_visible(false, false, false);
@@ -3416,12 +3595,9 @@ static const PCTTarget::PCTTabInfo* find_tab_info(int type, const PCTTarget::PCT
 {
     for (size_t index = 0; index < count; index++, pInfo++)
     {
-        if (pInfo)
+        if (pInfo && pInfo->mBuildModeType == type)
         {
-            if (pInfo->mBuildModeType == type)
-            {
-                return pInfo;
-            }
+            return pInfo;
         }
     }
     return NULL;
@@ -3455,16 +3631,15 @@ bool PCTTarget::install_bbs_icons(const PCTTarget::PCTTabInfo* pTabInfo, int cou
     {
         return false;
     }
+
     unsigned int titleiconid = get_title_icon(m_BBTButtonID);
     Install2DObject("BBS_titleIcn", titleiconid, 0);
+
     for (int index = 0; index < count; pTabInfo++, index++)
     {
-        if (pTabInfo)
+        if (pTabInfo && pTabInfo->mShaderName)
         {
-            if (pTabInfo->mShaderName)
-            {
-                Install2DObject(pTabInfo->mShaderName, pTabInfo->mIconID, 0);
-            }
+            Install2DObject(pTabInfo->mShaderName, pTabInfo->mIconID, 0);
         }
     }
     return true;

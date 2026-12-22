@@ -6,7 +6,9 @@
 #include "globs.h"
 #include "target/game/simulator/core/simmemory.h"
 
-int GetIndividualMemory(int a, int b) { return (a >> (b * 3)) & 7; }
+static const int kBitsPerSimMemory = 3;
+
+int GetIndividualMemory(int a, int b) { return (a >> (b * kBitsPerSimMemory)) & ObjectModule::kMaxSimMemoryValue; }
 
 static void SetupMatrixAndKey(int neighborId, int neighbor2Id, RelMatrix*& matrix, int& key)
 {
@@ -15,9 +17,9 @@ static void SetupMatrixAndKey(int neighborId, int neighbor2Id, RelMatrix*& matri
     ngh->FindNeighborByID(neighbor2Id);
     matrix = &neighbor->GetRelations();
     key = neighbor2Id;
-    if (matrix->GetArraySize(key) <= 2)
+    if (matrix->GetArraySize(key) <= Neighbor::kRelVarMemory)
     {
-        matrix->SetArraySize(key, 3);
+        matrix->SetArraySize(key, Neighbor::kRelVarMemory + 1);
         matrix->GetArraySize(key);
     }
 }
@@ -48,18 +50,20 @@ int ObjectModule::GetSimMemory(int a, int b, int memID)
     RelMatrix* matrix = NULL;
     int key = 0;
     SetupMatrixAndKey(a, b, matrix, key);
-    int relationship = matrix->GetValue(key, 0);
+    int relationship = matrix->GetValue(key, Neighbor::kRelVarValue);
+
     switch (memID)
     {
         case kSimMemoryPissedOff:
-            if (relationship < Neighbor::sRelationshipLevelMin[2])
+            if (relationship < Neighbor::sRelationshipLevelMin[Rel_Enemy])
                 return kMaxSimMemoryValue;
             break;
         case kSimMemoryFriendship:
-            if (relationship >= Neighbor::sRelationshipLevelMin[6])
+            if (relationship >= Neighbor::sRelationshipLevelMin[Rel_Friend])
                 return kMaxSimMemoryValue;
             break;
     }
+
     return 0;
 }
 
@@ -70,8 +74,8 @@ int ObjectModule::GetDominantMemory(int a, int b, int c)
     RelMatrix* matrix = NULL;
     int key;
     SetupMatrixAndKey(a, b, matrix, key);
-    int relationship = matrix->GetValue(key, 0);
+    int relationship = matrix->GetValue(key, Neighbor::kRelVarValue);
     if (relationship >= Neighbor::sRelationshipLevelMin[Rel_Friend])
-        return kMaxSimMemoryValue;
-    return relationship < Neighbor::sRelationshipLevelMin[Rel_Enemy] ? 3 : -1;
+        return kSimMemoryFriendship;
+    return relationship < Neighbor::sRelationshipLevelMin[Rel_Enemy] ? kSimMemoryPissedOff : kSimMemoryNone;
 }

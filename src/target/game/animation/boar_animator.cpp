@@ -3,14 +3,15 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/assets/animations.h"
 
-const unsigned int BoarAnimator::s_lRequiredAnimations[12] = {
+const unsigned int BoarAnimator::s_lRequiredAnimations[] = {
     kAnimation_h_idle_loop1,        kAnimation_h_idle_to_walk_cw135, kAnimation_h_idle_to_walk_cw180,
     kAnimation_h_idle_to_walk_cw45, kAnimation_h_idle_to_walk_cw90,  kAnimation_h_run_base,
     kAnimation_h_turn_cw135,        kAnimation_h_turn_cw180,         kAnimation_h_turn_cw22half,
     kAnimation_h_turn_cw45,         kAnimation_h_turn_cw90,          kAnimation_h_walk_base
 };
 float BoarAnimator::s_RightArmCarryIndexArray[kBoarNode_Count];
-const unsigned int BoarAnimator::s_nNumRequiredAnimations = 12;
+const unsigned int BoarAnimator::s_nNumRequiredAnimations =
+    sizeof(s_lRequiredAnimations) / sizeof(s_lRequiredAnimations[0]);
 
 BoarAnimator::BoarAnimator() {}
 
@@ -60,8 +61,10 @@ bool BoarAnimator::Initialize(cXPerson* person)
 {
     m_pAwarenessManager = new AwarenessManager;
     SAnimator2::Initialize(person);
+
     GetAnimController().SetRootTransBone(kBoarNode_root);
     GetAnimController().SetRootRotBone(kBoarNode_root);
+
     SetBoneIndex(kRightHandBoneID, kBoarNode_r_front_hoof);
     SetBoneIndex(kLeftHandBoneID, kBoarNode_l_front_hoof);
     SetBoneIndex(kHeadBoneID, kBoarNode_head);
@@ -69,14 +72,15 @@ bool BoarAnimator::Initialize(cXPerson* person)
     SetBoneIndex(kTorsoBoneID, kBoarNode_spine1);
     SetBoneIndex(kRightFootBoneID, kBoarNode_r_foot_hind);
     SetBoneIndex(kLeftFootBoneID, kBoarNode_l_foot_hind);
+
     for (unsigned int i = 0; i < SAnimator2::kTotalIKBones; i++)
     {
         m_pikData[i] = new IKDataBoar;
-        if (i == 0 || i == 2)
+        if (i == kIKLeftHandBone || i == kIKRightHandBone)
         {
             m_pikData[i]->SetIsArm(true);
         }
-        if (i <= 1)
+        if (i <= kIKLeftFootBone)
         {
             m_pikData[i]->SetIsLeft(true);
         }
@@ -85,6 +89,7 @@ bool BoarAnimator::Initialize(cXPerson* person)
             m_pikData[i]->SetIsLeft(false);
         }
     }
+
     for (unsigned int i = 0; i < SAnimator2::kTotalIKBones; i++)
     {
         unsigned int rootBoneIdx;
@@ -93,6 +98,7 @@ bool BoarAnimator::Initialize(cXPerson* person)
         GetAllIKBoneIndices((SAnimator2::eIKBones)i, rootBoneIdx, midBoneIdx, endBoneIdx);
         GetIKData((SAnimator2::eIKBones)i)->Init(rootBoneIdx, midBoneIdx, endBoneIdx);
     }
+
     GetAnimController().SetMirrorAxis(E_AC_X_AXIS);
     GetAnimController().AddMirrorBonePair(kBoarNode_root, kBoarNode_root);
     GetAnimController().AddMirrorBonePair(kBoarNode_face_jaw, kBoarNode_face_jaw);
@@ -115,6 +121,7 @@ bool BoarAnimator::Initialize(cXPerson* person)
     GetAnimController().AddMirrorBonePair(kBoarNode_r_front_hoof, kBoarNode_l_front_hoof);
     GetAnimController().AddMirrorBonePair(kBoarNode_face_mouth_corner_r, kBoarNode_face_mouth_corner_l);
     GetAnimController().AddMirrorBonePair(kBoarNode_face_mouth_upper_r, kBoarNode_face_mouth_upper_l);
+
     m_pAwarenessManager->Init(this, &GetAnimController());
     return true;
 }
@@ -129,6 +136,7 @@ void BoarAnimator::setMovementVelocityFromAnimation()
     float* pVelocity;
     unsigned int valueFlag;
     bool scale;
+
     if (m_WalkRunStyle == kTiredWalkStyle)
     {
         pVelocity = &m_TiredWalkVelocity;
@@ -150,6 +158,7 @@ void BoarAnimator::setMovementVelocityFromAnimation()
         pVelocity = &m_RoutingWalkVelocity;
         valueFlag = kMotionFlagWalkVelocity;
     }
+
     if (!(m_MotionFlags & valueFlag))
     {
         getWalkRunSkillID(SkillId, scale);
@@ -162,6 +171,7 @@ void BoarAnimator::setMovementVelocityFromAnimation()
             {
                 tempTrack.pRAnim = animPointer;
                 GetAnimController().CreateStreams(&tempTrack);
+
                 EAnimNodeDataPos* pNodeDataPos = animPointer->m_nodes;
                 int trans = ((EAnimNodeDataPos*)animPointer->m_nodes)[kBoarNode_root].trans;
                 pStreams = tempTrack.nodeStreams;
@@ -173,15 +183,17 @@ void BoarAnimator::setMovementVelocityFromAnimation()
                     }
                     else
                     {
-                        vTrans = pStreams[1].pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
+                        vTrans = pStreams[kBoarNode_root].pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
                     }
+
                     float distance = vTrans.y;
                     if (distance > kMinWalkAnimDistance)
                     {
-                        distance *= 16.0f;
+                        distance *= kFracsPerTile;
                         *pVelocity = distance / duration;
                     }
                 }
+
                 GetAnimController().DestroyStreams(&tempTrack);
             }
             else
@@ -189,6 +201,7 @@ void BoarAnimator::setMovementVelocityFromAnimation()
                 _animman.DelRef(animPointer, EResourceManager::ENABLE_CACHING);
                 tempTrack.pRAnim = NULL;
             }
+
             m_MotionFlags |= valueFlag;
         }
     }
@@ -204,14 +217,16 @@ TreeReturnCode BoarAnimator::CarryBehavior(const AnimateNewParam* param,
     float fBlendTime = 0.0f;
     if (param->GetBehavior() == kAnimateBehaviorBlendedCarry)
     {
-        fBlendTime = 0.6f;
+        fBlendTime = BlendingTweakTool::kCarryBlendTime;
     }
+
     if (animID == 0)
     {
         if (GetAnimController().IsTrackValid(E_AC_CARRY_TRACK))
         {
-            GetAnimController().SetTrackBlendSmooth(E_AC_CARRY_TRACK, 0.0f, fBlendTime, 0.01f);
+            GetAnimController().SetTrackBlendSmooth(E_AC_CARRY_TRACK, 0.0f, fBlendTime, kBlendSmoothThreshold);
         }
+
         if (m_StateFlags & kStateFlagDefaultCarry)
         {
             m_StateFlags = (m_StateFlags | kStateFlagDefaultCarryReplaced) & ~kStateFlagDefaultCarry;
@@ -220,9 +235,11 @@ TreeReturnCode BoarAnimator::CarryBehavior(const AnimateNewParam* param,
         {
             m_StateFlags &= ~kStateFlagCustomCarry;
         }
+
         UpdateAnimationValidity();
         return kTrueComplete;
     }
+
     bool scale;
     TreeReturnCode code = resolveSkillForPrimitive(elem, param, skill, scale);
     if (code == kTrueComplete)
@@ -234,11 +251,13 @@ TreeReturnCode BoarAnimator::CarryBehavior(const AnimateNewParam* param,
         UpdateAnimationValidity();
         return code;
     }
-    EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, -1, -1.0f, NULL);
+
+    EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, E_AC_BLEND_DEFAULT, -1.0f, NULL);
     UpdateTrackScale(pTrack, scale);
-    GetAnimController().SetTrackIntensity(pTrack, 0.0001f, true);
-    GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, 0.01f);
+    GetAnimController().SetTrackIntensity(pTrack, s_minIntensity, true);
+    GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, kBlendSmoothThreshold);
     lockCarryArmNodes(s_RightArmCarryIndexArray, pTrack);
+
     if (param->GetBackwards() == true)
     {
         GetAnimController().SetTrackSpeed(pTrack, -m_TimeMultiplier);
@@ -248,6 +267,7 @@ TreeReturnCode BoarAnimator::CarryBehavior(const AnimateNewParam* param,
     {
         GetAnimController().SetTrackSpeed(pTrack, m_TimeMultiplier);
     }
+
     m_StateFlags = (m_StateFlags | kStateFlagCustomCarry) & ~kStateFlagDefaultCarry;
     UpdateAnimationValidity();
     return kTrueComplete;
@@ -275,9 +295,11 @@ float BoarAnimator::GetZRotation()
             float trackFrames = GetAnimController().GetTrackFrame(E_AC_SHUFFLE_TRACK);
             return m_LastDir + trackFrames * (0.03333333f * m_DirCompensation);
         }
+
         m_StateFlags &= ~kStateFlagTurnStarted;
         return m_LastDir;
     }
+
     if ((m_StateFlags & kStateFlagWalkRunFadeIn) || (m_StateFlags & kStateFlagWalkToTurn))
     {
         float blendinfactor = 0.0f;
@@ -294,6 +316,7 @@ float BoarAnimator::GetZRotation()
         {
             blendinfactor = m_MotionBlendingFactor;
         }
+
         float rot = lastDir - m_Dir;
         rot = EABS(rot);
         if (rot > PI)
@@ -311,6 +334,7 @@ float BoarAnimator::GetZRotation()
         {
             rot = lastDir * (1.0f - blendinfactor) + m_Dir * blendinfactor;
         }
+
         while (rot < -PI)
         {
             rot += TWO_PI;
@@ -319,14 +343,19 @@ float BoarAnimator::GetZRotation()
         {
             rot -= TWO_PI;
         }
+
         return rot;
     }
+
     return m_Dir;
 }
 
+static const float kBoarMoveWalkVelocity = 28.8f;
+static const float kBoarMoveRunVelocity = 64.0f;
+
 float BoarAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle style)
 {
-    float fVelocity = 28.8f;
+    float fVelocity = kBoarMoveWalkVelocity;
     switch (style)
     {
         case kWalkingStyle:
@@ -339,14 +368,14 @@ float BoarAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle style
             return m_BladderLowWalkVelocity;
         case kRunningStyle:
         case kImmediateRunStyle:
-            return 64.0f;
+            return kBoarMoveRunVelocity;
         case kFreeMoveRunStyle:
             return fVelocity;
         case kPreSidestepStyle:
         case kPostSidestepStyle:
             return 0.0f;
         case kSidestepStyle:
-            return 24.0f;
+            return DirectControlTweakTool::kRoutingSidestepVelocity;
     }
     return fVelocity;
 }
@@ -392,6 +421,7 @@ bool BoarAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Delt
                     RotateDirection = 1.0f;
                 }
             }
+
             m_Dir += RotateDirection * DeltaMovement;
             while (m_Dir > PI)
             {
@@ -403,28 +433,27 @@ bool BoarAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Delt
             }
         }
     }
-    else
+    else if (GetAnimController().ExecutingFlags() & E_AC_SHUFFLE_TRACK)
     {
-        if (GetAnimController().ExecutingFlags() & E_AC_SHUFFLE_TRACK)
+        if (GetAnimController().IsTrackAnimComplete(E_AC_SHUFFLE_TRACK))
         {
-            if (GetAnimController().IsTrackAnimComplete(E_AC_SHUFFLE_TRACK))
+            bRetVal = true;
+            m_Dir = DesiredDir;
+            if (m_AnimState == SAnimator2::kAnimStateSMEndShuffle)
             {
-                bRetVal = true;
-                m_Dir = DesiredDir;
-                if (m_AnimState == SAnimator2::kAnimStateSMEndShuffle)
-                {
-                    setPersonDirection(m_Dir);
-                }
+                setPersonDirection(m_Dir);
             }
-            m_bMustComputeAnimationThisFrame = true;
         }
+        m_bMustComputeAnimationThisFrame = true;
     }
+
     if (m_TimeMultiplier * m_pauseMultiplier >= 2.0f)
     {
         m_Dir = DesiredDir;
         setPersonDirection(m_Dir);
         bRetVal = true;
     }
+
     return bRetVal;
 }
 
@@ -448,30 +477,27 @@ float BoarAnimator::ComputeOffset()
     {
         if (IsFrontBackLower())
         {
-            retOffset = m_raycast_elevation[0];
-            float o = m_raycast_elevation[2];
+            retOffset = m_raycast_elevation[kRaycast_Front];
+            float o = m_raycast_elevation[kRaycast_Back];
             return retOffset < o ? retOffset : o;
         }
-        else
-        {
-            retOffset = m_raycast_elevation[1];
-            float o = m_raycast_elevation[3];
-            return retOffset < o ? retOffset : o;
-        }
+
+        retOffset = m_raycast_elevation[kRaycast_Left];
+        float o = m_raycast_elevation[kRaycast_Right];
+        return retOffset < o ? retOffset : o;
+    }
+
+    if (IsFrontBackLower())
+    {
+        retOffset = 0.5f * (m_raycast_elevation[kRaycast_Front] + m_raycast_elevation[kRaycast_Back]);
     }
     else
     {
-        if (IsFrontBackLower())
-        {
-            retOffset = 0.5f * (m_raycast_elevation[0] + m_raycast_elevation[2]);
-        }
-        else
-        {
-            retOffset = m_raycast_elevation[1];
-            float o = m_raycast_elevation[3];
-            return retOffset < o ? retOffset : o;
-        }
+        retOffset = m_raycast_elevation[kRaycast_Left];
+        float o = m_raycast_elevation[kRaycast_Right];
+        return retOffset < o ? retOffset : o;
     }
+
     return retOffset;
 }
 
@@ -481,6 +507,7 @@ void BoarAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
     bool isFrontBackLower = IsFrontBackLower();
     float deltaOffset = GetIKLeftRightDelta();
     float deltaFrontBackOffset = GetIKFrontBackDelta();
+
     if (pIKData->IsLeft())
     {
         if (!IsLeftBoneLower())
@@ -492,7 +519,7 @@ void BoarAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
                 {
                     totalDelta += deltaFrontBackOffset;
                 }
-                totalDelta *= 0.0625f;
+                totalDelta *= 1.0f / kFracsPerTile;
                 pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
             }
             else
@@ -502,81 +529,72 @@ void BoarAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
                 {
                     totalDelta += deltaFrontBackOffset;
                 }
-                totalDelta *= 0.0625f;
+                totalDelta *= 1.0f / kFracsPerTile;
                 pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
             }
+        }
+        else if (pIKData->IsArm())
+        {
+            float totalDelta = socialModeDelta;
+            if (isFrontBackLower && !IsFrontBoneLower())
+            {
+                totalDelta += deltaFrontBackOffset;
+            }
+            totalDelta *= 1.0f / kFracsPerTile;
+            pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
         else
         {
-            if (pIKData->IsArm())
+            float totalDelta = socialModeDelta;
+            if (isFrontBackLower && IsFrontBoneLower())
             {
-                float totalDelta = socialModeDelta;
-                if (isFrontBackLower && !IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
+                totalDelta += deltaFrontBackOffset;
             }
-            else
-            {
-                float totalDelta = socialModeDelta;
-                if (isFrontBackLower && IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
-            }
+            totalDelta *= 1.0f / kFracsPerTile;
+            pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
+    }
+    else if (IsLeftBoneLower())
+    {
+        if (pIKData->IsArm())
+        {
+            float totalDelta = socialModeDelta + deltaOffset;
+            if (isFrontBackLower && !IsFrontBoneLower())
+            {
+                totalDelta += deltaFrontBackOffset;
+            }
+            totalDelta *= 1.0f / kFracsPerTile;
+            pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
+        }
+        else
+        {
+            float totalDelta = socialModeDelta + deltaOffset;
+            if (isFrontBackLower && IsFrontBoneLower())
+            {
+                totalDelta += deltaFrontBackOffset;
+            }
+            totalDelta *= 1.0f / kFracsPerTile;
+            pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
+        }
+    }
+    else if (pIKData->IsArm())
+    {
+        float totalDelta = socialModeDelta;
+        if (isFrontBackLower && !IsFrontBoneLower())
+        {
+            totalDelta += deltaFrontBackOffset;
+        }
+        totalDelta *= 1.0f / kFracsPerTile;
+        pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
     }
     else
     {
-        if (IsLeftBoneLower())
+        float totalDelta = socialModeDelta;
+        if (isFrontBackLower && IsFrontBoneLower())
         {
-            if (pIKData->IsArm())
-            {
-                float totalDelta = socialModeDelta + deltaOffset;
-                if (isFrontBackLower && !IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
-            }
-            else
-            {
-                float totalDelta = socialModeDelta + deltaOffset;
-                if (isFrontBackLower && IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
-            }
+            totalDelta += deltaFrontBackOffset;
         }
-        else
-        {
-            if (pIKData->IsArm())
-            {
-                float totalDelta = socialModeDelta;
-                if (isFrontBackLower && !IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
-            }
-            else
-            {
-                float totalDelta = socialModeDelta;
-                if (isFrontBackLower && IsFrontBoneLower())
-                {
-                    totalDelta += deltaFrontBackOffset;
-                }
-                totalDelta *= 0.0625f;
-                pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
-            }
-        }
+        totalDelta *= 1.0f / kFracsPerTile;
+        pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
     }
 }

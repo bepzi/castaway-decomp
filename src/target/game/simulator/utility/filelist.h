@@ -48,6 +48,7 @@ public:
                 return 0;
             }
         }
+
         AddRef(file);
         return file;
     }

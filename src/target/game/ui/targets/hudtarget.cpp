@@ -30,6 +30,7 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/objectsim.h"
+#include "target/game/simulator/core/xprimitives.h"
 
 ERFont* HUDTarget::m_pFont;
 
@@ -40,6 +41,7 @@ bool StartFire()
     {
         return false;
     }
+
     int xsize = GetFixedWorld()->GetXSize();
     int ysize = GetFixedWorld()->GetYSize();
     int attemptcount = 99;
@@ -54,14 +56,17 @@ bool StartFire()
             return true;
         }
     } while (attemptcount-- != 0);
+
     return false;
 }
 
 void CUCS2ToUTF8(const unsigned short* pSrc, int nLen, char* pDst) { UCS2ToUTF8((unsigned short*)pSrc, nLen, pDst); }
 
+static const int kNumTutorialLockStages = 8;
+
 unsigned int GetTutorialLocks(int stage)
 {
-    static const unsigned int tutorialLockTable[8] = {
+    static const unsigned int tutorialLockTable[kNumTutorialLockStages] = {
         kTutorialLockHUD | kTutorialLockUnknown3 | kTutorialLockUnknown4,
         kTutorialLockHUD | kTutorialLockUnknown3 | kTutorialLockUnknown4,
         kTutorialLockUnknown3 | kTutorialLockUnknown4,
@@ -71,9 +76,10 @@ unsigned int GetTutorialLocks(int stage)
         kTutorialLockUnknown4,
         kTutorialLockUnknown4,
     };
+
     unsigned int tutorialLocks = 0;
     int idx = stage + 1;
-    if (idx < 8)
+    if (idx < kNumTutorialLockStages)
     {
         tutorialLocks = tutorialLockTable[idx];
     }
@@ -89,6 +95,7 @@ HUDTarget::HUDTarget() : m_pHudMotiveCurveArray(NULL)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "HUDTarget";
     UIObjectBaseInit();
+
     m_clockFrames = 1;
     m_hudMode = 0;
     m_hudJobLevel = 0;
@@ -98,21 +105,25 @@ HUDTarget::HUDTarget() : m_pHudMotiveCurveArray(NULL)
     m_pModelessDialogTail = NULL;
     m_dialogState = eDialogState_None;
     m_bInstalledIcon = false;
+
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallHUDIcons();
     m_hudCtrlFilterIDs = 0;
     AttachControllers();
+
     if (_fontman.IsValid(_globals.GetGameFontID()))
     {
         m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
     }
+
     m_bHUDInitialized = false;
-    m_nHUDState = 0;
-    m_nPlayerHUDState = 0;
+    m_nHUDState = kHudStateHidden;
+    m_nPlayerHUDState = kHudStateHidden;
     m_nPlayerTutorial = 0;
     UpdateClock();
     m_transitionRequested = kHudTransitionNone;
     m_jobActivePlayerNum = 0;
+
     m_pH2DTarget = new H2DTarget();
     _gd.m_pH2DTarget = m_pH2DTarget;
     m_bHUDInitialized = true;
@@ -135,7 +146,8 @@ HUDTarget::~HUDTarget()
 void HUDTarget::AttachControllers()
 {
     EController* pController0 = _pCtrlMan->GetPlayerController();
-    m_hudCtrlFilterIDs = pController0->AddFilter(0, "HUDTarget::AttachControllers", 100);
+    m_hudCtrlFilterIDs =
+        pController0->AddFilter(0, "HUDTarget::AttachControllers", EController::kDefaultFilterPriority);
     pController0->AddCmdToFilter(m_hudCtrlFilterIDs, ECTRL_CMD_SLOW_TIME);
     pController0->AddCmdToFilter(m_hudCtrlFilterIDs, ECTRL_CMD_SPEED_TIME);
 }
@@ -162,16 +174,16 @@ void HUDTarget::SetPlayerVariable(const char* szCommand, const char* szParams)
     {
         switch (m_nHUDState = AtoI(szParams))
         {
-            case 0:
+            case kHudStateHidden:
                 OnHUDHide();
                 break;
-            case 1:
+            case kHudStateHiding:
                 OnHUDHideStart();
                 break;
-            case 2:
+            case kHudStateShown:
                 OnHUDShow();
                 break;
-            case 3:
+            case kHudStateUnknown3:
                 break;
         }
     }
@@ -180,17 +192,17 @@ void HUDTarget::SetPlayerVariable(const char* szCommand, const char* szParams)
         unsigned int newState = AtoI(szParams);
         switch (newState)
         {
-            case 0:
+            case kHudStateHidden:
                 OnPlayerHUDHide();
                 break;
-            case 1:
+            case kHudStateHiding:
                 OnPlayerHUDHideStart();
                 break;
-            case 2:
+            case kHudStateShown:
                 OnPlayerHUDShow();
                 break;
-            case 3:
-                m_nPlayerHUDState = 3;
+            case kHudStateUnknown3:
+                m_nPlayerHUDState = kHudStateUnknown3;
                 break;
         }
     }
@@ -200,8 +212,8 @@ void HUDTarget::SetPlayerVariable(const char* szCommand, const char* szParams)
         OnPlayerHUDHideStart();
         OnPlayerHUDHide();
         OnHUDHide();
-        m_nHUDState = 0;
-        m_nPlayerHUDState = 0;
+        m_nHUDState = kHudStateHidden;
+        m_nPlayerHUDState = kHudStateHidden;
     }
     else if (strcmp("HUD_preload_flash", szCommand) == 0) {}
     else if (strcmp("HUD_gotoXAMFailed", szCommand) == 0)
@@ -214,8 +226,9 @@ char* HUDTarget::GetVariable(const char* szVar) { return GetPlayerVariable(szVar
 
 char* HUDTarget::GetPlayerVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     *retStr = 0;
+
     if (strncmp("HUD_tutorial", szVar, 12) == 0)
     {
         Sprintf(retStr, "%d", m_nPlayerTutorial);
@@ -261,6 +274,7 @@ char* HUDTarget::GetPlayerVariable(const char* szVar)
             strcpy(retStr, "loaded");
         }
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -271,6 +285,7 @@ unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     *wideStr = 0;
+
     if (strcmp("HUD_modeless_dialog_title", szVar) == 0)
     {
         if (m_pModelessDialogs && !m_pModelessDialogs->m_DialogTitle.empty())
@@ -303,6 +318,7 @@ unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
         {
             houseName = _globals._pCurHouse->GetHouseName();
         }
+
         if (houseName)
         {
             ELocString loc = _globals.HouseNameText(houseName);
@@ -313,9 +329,11 @@ unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
             }
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -327,7 +345,7 @@ void HUDTarget::ShowHUD()
     if (GetTutorialLocks(m_nPlayerTutorial) & kTutorialLockHUD || !m_bHUDInitialized)
         return;
     UpdateClock();
-    if (m_nHUDState == 0)
+    if (m_nHUDState == kHudStateHidden)
     {
         _gpAptViewer->NewCallFunction("showHud", NULL, NULL, 0);
     }
@@ -337,7 +355,7 @@ void HUDTarget::HideHUD() const
 {
     if (GetTutorialLocks(m_nPlayerTutorial) & kTutorialLockHUD || !m_bHUDInitialized)
         return;
-    if (m_nHUDState == 2)
+    if (m_nHUDState == kHudStateShown)
     {
         _gpAptViewer->NewCallFunction("hideHud", NULL, NULL, 0);
     }
@@ -345,13 +363,13 @@ void HUDTarget::HideHUD() const
 
 void HUDTarget::OnPlayerHUDShow()
 {
-    m_nPlayerHUDState = 2;
+    m_nPlayerHUDState = kHudStateShown;
     UpdateActivePlayer(true);
 }
 
 void HUDTarget::OnPlayerHUDHide()
 {
-    m_nPlayerHUDState = 0;
+    m_nPlayerHUDState = kHudStateHidden;
     InstallHUDIcons();
 }
 
@@ -365,7 +383,7 @@ void HUDTarget::OnPlayerHUDHideStart()
     {
         UpdateActivePlayer(false);
     }
-    m_nPlayerHUDState = 1;
+    m_nPlayerHUDState = kHudStateHiding;
 }
 
 void HUDTarget::OnHUDShow() const {}
@@ -402,16 +420,18 @@ bool HUDTarget::ShouldHUDBeVisible() const
 void HUDTarget::UpdateTutorialLocks()
 {
     static int tutorialStage = 10;
-    unsigned char unlocked = (tutorialStage != m_nPlayerTutorial);
+    bool unlocked = (tutorialStage != m_nPlayerTutorial);
     m_nPlayerTutorial = tutorialStage;
-    if (unlocked)
+    if (!unlocked)
     {
-        switch (tutorialStage)
-        {
-            case 1:
-                ShowHUD();
-                break;
-        }
+        return;
+    }
+
+    switch (tutorialStage)
+    {
+        case 1:
+            ShowHUD();
+            break;
     }
 }
 
@@ -428,26 +448,30 @@ void HUDTarget::Update()
 void HUDTarget::UpdateClock() const
 {
     cSimulator* simulator = GetSimulator();
-    if (simulator)
+    if (!simulator)
     {
-        UIDB::UIDBSetInt("mins", simulator->GetGlobal(cSimulator::kSimGlobalMinute));
-        UIDB::UIDBSetInt("secs", simulator->GetGlobal(cSimulator::kSimGlobalSecond));
-        unsigned int hour = simulator->GetGlobal(cSimulator::kSimGlobalHour);
-        UIDB::UIDBSetInt("hours24", hour);
-        if (hour >= 12)
-        {
-            UIDB::UIDBSetString("meridian", (const unsigned short*)L"pm");
-        }
-        else
-        {
-            UIDB::UIDBSetString("meridian", (const unsigned short*)L"am");
-        }
-        if (hour > 12)
-            hour -= 12;
-        if (hour == 0)
-            hour = 12;
-        UIDB::UIDBSetInt("hours", hour);
+        return;
     }
+
+    UIDB::UIDBSetInt("mins", simulator->GetGlobal(cSimulator::kSimGlobalMinute));
+    UIDB::UIDBSetInt("secs", simulator->GetGlobal(cSimulator::kSimGlobalSecond));
+
+    unsigned int hour = simulator->GetGlobal(cSimulator::kSimGlobalHour);
+    UIDB::UIDBSetInt("hours24", hour);
+    if (hour >= 12)
+    {
+        UIDB::UIDBSetString("meridian", (const unsigned short*)L"pm");
+    }
+    else
+    {
+        UIDB::UIDBSetString("meridian", (const unsigned short*)L"am");
+    }
+
+    if (hour > 12)
+        hour -= 12;
+    if (hour == 0)
+        hour = 12;
+    UIDB::UIDBSetInt("hours", hour);
 }
 
 void HUDTarget::UpdateActivePlayer(bool b) const
@@ -547,6 +571,7 @@ bool HUDTarget::RequestHUD(short hudMode, short jobLevel, short playerNum)
     char strHudMode[8];
     if (m_hudMode == hudMode && m_hudJobLevel == jobLevel)
         return true;
+
     if (hudMode != 0)
         m_jobActivePlayerNum = playerNum;
     else
@@ -554,6 +579,7 @@ bool HUDTarget::RequestHUD(short hudMode, short jobLevel, short playerNum)
     unsigned short mode = hudMode;
     m_hudMode = mode;
     m_hudJobLevel = mode ? jobLevel : 0;
+
     Sprintf(strPlayerNum, "%d", m_jobActivePlayerNum);
     Sprintf(strHudMode, "%d", m_hudMode);
     _gpAptViewer->NewCallFunction("setHUDMode", NULL, NULL, 2, strPlayerNum, strHudMode);
@@ -577,13 +603,13 @@ bool HUDTarget::ManageHUD(short a, short b, short c)
 {
     switch (b)
     {
-        case 0:
+        case HUDManageParam::kShowHUD:
             ShowHUD();
             break;
-        case 1:
+        case HUDManageParam::kHideHUD:
             HideHUD();
             break;
-        case 2:
+        case HUDManageParam::kResetHUDMode:
             RequestHUD(0, 0, a);
             break;
     }
@@ -596,10 +622,12 @@ bool HUDTarget::ApplyMotiveCurveArray(unsigned int namespaceID, short curveTable
     {
         return false;
     }
+
     if (m_pHudMotiveCurveArray != NULL)
     {
         SAFE_DELETE(m_pHudMotiveCurveArray);
     }
+
     m_pHudMotiveCurveArray = new MotiveCurveTable(m_hudJobLevel + 2, 8);
     m_pHudMotiveCurveArray->LoadFromFile(namespaceID, curveTable);
     m_pHudMotiveCurveArray->size();

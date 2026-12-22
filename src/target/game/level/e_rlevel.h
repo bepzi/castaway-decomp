@@ -92,15 +92,18 @@ struct ELevelDrawData
         pWin = pWin3D;
         vEyePos = pWin3D->GetLookPos();
         m_mSkyDome[3] = pWin3D->m_mLookAtPos[3];
+
         m_vOutsideLight = vOutsideLight;
         m_vOutsideLight.z -= 0.4f;
         m_vOutsideLight.Normalize();
         lightZScale = -1.0f / m_vOutsideLight.z;
+
         m_mShadowView.Id();
         m_mShadowView.d[2][0] = m_vOutsideLight.x / lightZScale;
         m_mShadowView.d[2][1] = m_vOutsideLight.y / lightZScale;
         m_mShadowView.d[2][2] = 0.0f;
         m_mShadowView *= pWin3D->m_mLookAt;
+
         m_pCurrShader = NULL;
         m_pmCurrModelMatrix = NULL;
         m_pmCurrViewMatrix = NULL;
@@ -148,23 +151,26 @@ struct ELevelDrawData
     void DirtyViewMatrix() { m_pmCurrViewMatrix = NULL; }
     void AnimController(EAnimController* pAnimController, int bMatsInDL)
     {
-        if (m_pCurrAnimController != pAnimController)
+        if (m_pCurrAnimController == pAnimController)
         {
-            m_pCurrAnimController = pAnimController;
-            m_pmCurrModelMatrix = NULL;
-            const EMat4* modelMatrices = pAnimController->GetNodeMatrices();
-            int modelMatrixCount = pAnimController->GetNodeCount();
-            if (bMatsInDL)
-            {
-                prc->ModelMatrixList(modelMatrices, modelMatrixCount);
-            }
-            else
-            {
-                prc->ModelMatrices(modelMatrices, modelMatrixCount);
-            }
+            return;
+        }
+
+        m_pCurrAnimController = pAnimController;
+        m_pmCurrModelMatrix = NULL;
+
+        const EMat4* modelMatrices = pAnimController->GetNodeMatrices();
+        int modelMatrixCount = pAnimController->GetNodeCount();
+        if (bMatsInDL)
+        {
+            prc->ModelMatrixList(modelMatrices, modelMatrixCount);
+        }
+        else
+        {
+            prc->ModelMatrices(modelMatrices, modelMatrixCount);
         }
     }
-    unsigned char ChangeShader(ERShader* pShader, unsigned int overrideColorId)
+    bool ChangeShader(ERShader* pShader, unsigned int overrideColorId)
     {
         bool bChanged = false;
         if (m_pCurrShader != pShader)
@@ -210,10 +216,12 @@ struct EOrderTableEntry
     int entries;
 };
 
+static const float kOuterLotRayStartHeight = 1000.0f;
+
 class ERLevel : public EResource
 {
 public:
-    static const unsigned int kMidLotObjectResIDs[20];
+    static const unsigned int kMidLotObjectResIDs[EMidLotInstance::kMidLotObjectTypes];
     static const unsigned int kMidLotObjectSim0CupAnimID = kAnimation_o_sim0_cac_cup_rhandpose;
     static const unsigned int kMidLotObjectSim3CupAnimID = kAnimation_o_sim3_cac_cup_rhandpose;
     static const unsigned int kMidLotObjectSim5sCupAnimID = kAnimation_o_sim5_cac_cup_rhandpose;
@@ -446,8 +454,8 @@ private:
 public:
     eastl::vector<MidLotObject, eastl::allocator> m_midLotObj;
 
-    static unsigned char m_drawingOrderTable;
-    static unsigned char m_fillingOrderTable;
+    static bool m_drawingOrderTable;
+    static bool m_fillingOrderTable;
     static int m_raycastThisFrame;
     static int m_raycastThreshold;
     static int m_raycastThrottled;

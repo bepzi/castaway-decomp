@@ -65,9 +65,9 @@ namespace InteractorModule
         static const int UNLIMITED_STOCK = -1;
         static const float m_wallToolHeight;
         static const float m_affectedWallToolHeight;
-        static const int m_textGetModeValid = 2;
-        static const int m_textGetModeSellValid = 0;
-        static const int m_textGetModeInvalid = 0;
+        static const int m_textGetModeValid = kTexGenModeAlongT;
+        static const int m_textGetModeSellValid = kTexGenModeConstant;
+        static const int m_textGetModeInvalid = kTexGenModeConstant;
 
     public:
         struct CallbackData;
@@ -106,12 +106,12 @@ namespace InteractorModule
         virtual void PreDraw(InteractorModule::InteractorVisualizer& visualizer);
         virtual void Draw(InteractorModule::InteractorVisualizer& visualizer);
         bool IsAnchored() const { return m_StateFlags & kStateFlagAnchored; }
-        bool IsValidWallSegment() const { return (m_StateFlags >> 7) & 1; }
-        bool IsRoomPreview() const { return (m_StateFlags >> 4) & 1; }
+        bool IsValidWallSegment() const { return (m_StateFlags & kStateFlagValidWallSegment) != 0; }
+        bool IsRoomPreview() const { return (m_StateFlags & kStateFlagRoomPreview) != 0; }
         bool IsBuyMode() const { return true; }
-        bool IsSellMode() const { return (m_StateFlags >> 3) & 1; }
-        bool IsFenceMode() const { return (m_StateFlags >> 8) & 1; }
-        bool IsDestructMode() const { return (m_StateFlags >> 9) & 1; }
+        bool IsSellMode() const { return (m_StateFlags & kStateFlagSellMode) != 0; }
+        bool IsFenceMode() const { return (m_StateFlags & kStateFlagFenceMode) != 0; }
+        bool IsDestructMode() const { return (m_StateFlags & kStateFlagDestructMode) != 0; }
         void SetAnchorPoint(EVec3& p) { m_anchorPoint = p; }
         void SetAnchorPointDrawPos(EVec3& p) { m_anchorPointDrawPos = p; }
         static int CalculateAvailableItemCount(int priceperitem);

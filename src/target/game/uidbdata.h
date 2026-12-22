@@ -5,9 +5,9 @@ struct UIDBData
 {
     enum eUIDBDataType
     {
-        eUIDBInt = 105,
-        eUIDBFloat = 102,
-        eUIDBString = 115,
+        eUIDBInt = 'i',
+        eUIDBFloat = 'f',
+        eUIDBString = 's',
         eUIDBNone = 0
     };
 

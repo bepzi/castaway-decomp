@@ -36,7 +36,9 @@ namespace Effects
 
 namespace Effects
 {
-    static const float kSinCosTable[20][4] = {
+    static const int kSinCosStepsPerQuarter = 18;
+
+    static const float kSinCosTable[kSinCosStepsPerQuarter + 2][4] = {
         { 0.0f, 0.087155744f, 1.0f, -0.0038053019f },
         { 0.087155744f, 0.086492434f, 0.9961947f, -0.011386945f },
         { 0.17364818f, 0.085170865f, 0.9848077f, -0.018881926f },
@@ -70,6 +72,7 @@ namespace Effects
             cosOut = 1.0f;
             return;
         }
+
         float xf = 0.63661975f * x;
         int xi = xf;
         float frac = xf - xi;
@@ -79,12 +82,14 @@ namespace Effects
             frac = 1.0f + frac;
             xi--;
         }
-        float y = 18.0f * frac;
+
+        float y = kSinCosStepsPerQuarter * frac;
         int yi = y;
         float delta = y - yi;
         const float* entry = s_pSinCosTable[yi];
         float s = entry[0] + delta * entry[1];
         float c = entry[2] + delta * entry[3];
+
         switch (xi)
         {
             case 0:
@@ -117,6 +122,7 @@ namespace Effects
         float sinp;
         float cosr;
         float sinr;
+
         if (r == 0.0f)
         {
             if (p == 0.0f)
@@ -229,6 +235,7 @@ namespace Effects
                 }
             }
         }
+
         dest[2][3] = 0.0f;
         dest[1][3] = 0.0f;
         dest[0][3] = 0.0f;

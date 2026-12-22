@@ -36,12 +36,9 @@ EFileStream::EFileStream(EFile* pFile, FSReadWriteMode mode, bool bOwn) : m_pEor
 
 void EFileStream::Close()
 {
-    if (m_bOwn)
+    if (m_bOwn && m_pEorFile)
     {
-        if (m_pEorFile)
-        {
-            _eorFileSys.Destroy(m_pEorFile);
-        }
+        _eorFileSys.Destroy(m_pEorFile);
     }
     m_pEorFile = NULL;
 }
@@ -55,22 +52,21 @@ int EFileStream::Read(void* p, int size)
         {
             read = m_pEorFile->Read(p, size);
         }
+        // POTENTIAL RETAIL BUG: Seek returns the position
+        else if (m_pEorFile->Seek(size, EFile::ST_CURRENT))
+        {
+            read = 0;
+        }
         else
         {
-            if (m_pEorFile->Seek(size, EFile::ST_CURRENT))
-            {
-                read = 0;
-            }
-            else
-            {
-                read = size;
-            }
+            read = size;
         }
     }
     else
     {
         read = 0;
     }
+
     return read;
 }
 

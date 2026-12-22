@@ -12,11 +12,13 @@
 #include "common/engine/ngc/e_ngctexturebase_enums.h"
 
 static inline void TGAPutByte(unsigned char* dst, unsigned char v) { memcpy(dst, &v, sizeof(v)); }
+
 static inline void TGAPutShort(unsigned char* dst, unsigned short v)
 {
     unsigned short s = (v >> 8) | (v << 8);
     memcpy(dst, &s, sizeof(s));
 }
+
 bool TGAWriter::Write(const char* szFileName,
                       ETexture* pTexture,
                       bool bWriteTDF,
@@ -28,6 +30,7 @@ bool TGAWriter::Write(const char* szFileName,
     {
         return false;
     }
+
     bool bSwizzled;
     if (!pTexture)
     {
@@ -42,11 +45,13 @@ bool TGAWriter::Write(const char* szFileName,
             pTexture->ClearSwizzleFlag();
         }
     }
+
     bool bTexturePalettized = false;
     if (pTexture->GetPaletteFormat())
     {
         bTexturePalettized = true;
     }
+
     pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
     void* paletteData = NULL;
     if (bTexturePalettized)
@@ -56,21 +61,25 @@ bool TGAWriter::Write(const char* szFileName,
     int pitchX = 0;
     int pitchY = 0;
     void* pixelData = pTexture->UpdateMipLevel(0, pitchX, pitchY);
+
     m_fileName = szFileName;
     m_fileName.MakeLower();
     m_pPaletteData = paletteData;
     m_info.width = pTexture->GetXSize();
     m_info.height = pTexture->GetYSize();
+
     EString strTGAName;
     strTGAName.Format("%s.tga", (const char*)m_fileName);
     OpenTGA(strTGAName, m_info);
     WriteTGARows(pixelData, m_info.width, m_info.height);
     CloseTGA();
     pTexture->UpdateEnd();
+
     if (pTexture && bSwizzled)
     {
         pTexture->SetSwizzleFlag();
     }
+
     if (bWriteTDF)
     {
         WriteTDF(pTDFOverride, bCatalogThumbnail);
@@ -89,11 +98,14 @@ bool TGAWriter::OpenTGA(const char* fileName, TGA_INFO& info)
     {
         return false;
     }
+
     if (!_eorFileSys.Create(m_pTGAFile, fileName, "w", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
     {
+        // POTENTIAL RETAIL BUG: CloseTGA frees it again
         MainHeap()->Free(m_pPixelBuffer);
         return false;
     }
+
     m_info = info;
     unsigned char* p = (unsigned char*)m_pPixelBuffer;
     TGAPutByte(p, info.identsize);
@@ -108,7 +120,8 @@ bool TGAWriter::OpenTGA(const char* fileName, TGA_INFO& info)
     TGAPutShort(p + 14, info.height);
     TGAPutByte(p + 16, info.bits);
     TGAPutByte(p + 17, info.descriptor);
-    m_pTGAFile->Write(m_pPixelBuffer, 0x12);
+
+    m_pTGAFile->Write(m_pPixelBuffer, TGA_INFO::kHeaderSize);
     return true;
 }
 
@@ -118,6 +131,7 @@ bool TGAWriter::WriteTGARows(void* pPixelData, unsigned int width, unsigned int 
     {
         return false;
     }
+
     if (m_pPaletteData)
     {
         unsigned int color;
@@ -167,6 +181,7 @@ bool TGAWriter::CloseTGA()
         _eorFileSys.Destroy(m_pTGAFile);
         m_pTGAFile = NULL;
     }
+
     if (m_pPixelBuffer)
     {
         MainHeap()->Free(m_pPixelBuffer);
@@ -188,10 +203,12 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
     EString strFormat("Index256");
     EString strClamp("Tile");
     EString strSourceFile("");
+
     strWidth.Convert(m_info.width);
     strHeight.Convert(m_info.height);
     strDoubleWidth.Convert(m_info.width * 2);
     strDoubleHeight.Convert(m_info.height * 2);
+
     if (pTDFOverride)
     {
         if (((const TDF_INFO*)pTDFOverride)->width != 0)
@@ -221,6 +238,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
             strSourceFile = (const char*)pTDFOverride->sourceFile;
         }
     }
+
     strTDF = "Version=4\n";
     strTDF += "MinorVersion=0\n";
     strTDF += "PS2:Width=" + strWidth + "\n";
@@ -266,6 +284,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
     strTDF += "NGC:U=" + strClamp + "\n";
     strTDF += "NGC:V=" + strClamp + "\n";
     strTDF += "SourceFile=" + strSourceFile + "\n";
+
     return WriteFile(strTDFName, strTDF.c_str(), strTDF.GetLength());
 }
 
@@ -274,6 +293,7 @@ bool TGAWriter::WriteSDF(bool bCatalogThumbnail)
     EString strSDFPath;
     strSDFPath.Format("%s.sdf", (const char*)m_fileName);
     EString strSDF;
+
     if (bCatalogThumbnail)
     {
         strSDF += "Version=3\n";
@@ -358,6 +378,7 @@ bool TGAWriter::WriteSDF(bool bCatalogThumbnail)
         strSDF += "0:ZTest=True\n";
         strSDF += "0:ZWrite=True\n";
     }
+
     return WriteFile(strSDFPath, strSDF.c_str(), strSDF.GetLength());
 }
 

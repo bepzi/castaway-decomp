@@ -2,12 +2,24 @@
 
 #include "target/game/simulator/core/iffresfile2.h"
 #include "target/game/simulator/utility/fileutils.h"
+
+enum OpenSpecFileType
+{
+    kOpenSpecNone = 0,
+    kOpenSpecIFF = 2,
+    kOpenSpecIFFBeh3 = 3,
+    kOpenSpecIFFBeh4 = 4
+};
+
+static const int kErrNoMatchingSpec = -250;
+
 static int TryCatExtension(StackString<kMaxPathLength>& origPath, SeqResFile::OpenSpec* openSpec)
 {
-    if (openSpec->fileType == 0)
+    if (openSpec->fileType == kOpenSpecNone)
         return 0;
     if (openSpec->extension.length() < 2 || openSpec->extension.charAt(0) != '.')
         return 0;
+
     StackString<kMaxPathLength> myExt(openSpec->extension);
     StackString<kMaxPathLength> ext;
     StackString<kMaxPathLength> barePath;
@@ -16,10 +28,12 @@ static int TryCatExtension(StackString<kMaxPathLength>& origPath, SeqResFile::Op
     {
         return ext.compareNoCase(myExt) == 0;
     }
+
     StackString<kMaxPathLength> bareName;
     ExtractFileName(barePath, bareName);
     if (bareName.length() == 0)
         return 0;
+
     origPath.copy(barePath);
     origPath.append(myExt, -1);
     return 1;
@@ -42,16 +56,18 @@ int SeqResFile::CreateIResFile(iResFile* resFile,
                                int& createCnt,
                                StackString<32>** createdStr)
 {
-    int lastErr = -250;
+    int lastErr = kErrNoMatchingSpec;
     if (resFile)
     {
         StackString<kMaxPathLength> name;
         name.copy(inName);
-        int temErr = -250;
+
+        int temErr = kErrNoMatchingSpec;
         if (TryCatExtension(name, &fOpenSpecs[ct]))
         {
             temErr = resFile->Create(name);
         }
+
         if (temErr)
         {
             lastErr = temErr;
@@ -60,37 +76,38 @@ int SeqResFile::CreateIResFile(iResFile* resFile,
         {
             (*createdStr)[createCnt++].copy(fOpenSpecs[ct].extension);
         }
+
         delete resFile;
         return lastErr;
     }
-    return -250;
+    return kErrNoMatchingSpec;
 }
 
 int SeqResFile::OpenIResFile(iResFile* resFile, const StringBuffer& inName, int ct, bool& success)
 {
     bool bad;
-    int lastErr = -0xfa;
+    int lastErr = kErrNoMatchingSpec;
     if (resFile)
     {
         StackString<kMaxPathLength> name;
         name.copy(inName);
-        int temErr = -0xfa;
+
+        int temErr = kErrNoMatchingSpec;
         if (TryCatExtension(name, &fOpenSpecs[ct]))
         {
             temErr = resFile->Open(name);
         }
+
         bad = false;
-        if (temErr)
+        if (temErr && !resFile->ValidFile())
         {
-            if (!resFile->ValidFile())
-            {
-                bad = true;
-            }
+            bad = true;
         }
         if (!bad && !temErr)
         {
             resFile->ValidFile();
         }
+
         if (temErr)
         {
             lastErr = temErr;
@@ -102,34 +119,38 @@ int SeqResFile::OpenIResFile(iResFile* resFile, const StringBuffer& inName, int 
             success = true;
         }
     }
+
     return lastErr;
 }
 
 int SeqResFile::DeleteIResFile(iResFile* resFile, const StringBuffer& inName, int ct)
 {
-    int lastErr = -0xfa;
+    int lastErr = kErrNoMatchingSpec;
     if (resFile)
     {
         StackString<kMaxPathLength> name;
         name.copy(inName);
-        int temErr = -0xfa;
+
+        int temErr = kErrNoMatchingSpec;
         if (TryCatExtension(name, &fOpenSpecs[ct]))
         {
             temErr = resFile->Delete(name);
         }
+
         if (temErr)
         {
             lastErr = temErr;
         }
+
         delete resFile;
         return lastErr;
     }
-    return -0xfa;
+    return kErrNoMatchingSpec;
 }
 
 int SeqResFile::Create(const StringBuffer& inName)
 {
-    int lastErr = -0xfa;
+    int lastErr = kErrNoMatchingSpec;
     StackString<32> created[8];
     int createCnt = 0;
     for (int ct = 0; fOpenSpecs[ct].fileType; ct++)
@@ -145,72 +166,82 @@ int SeqResFile::Create(const StringBuffer& inName)
                 break;
             }
         }
-        if (!extCreated)
+
+        if (extCreated)
         {
-            iResFile* temFile = NULL;
-            switch (fOpenSpecs[ct].fileType)
-            {
-                case 2:
-                    temFile = (iResFile*)new IFFResFile2();
-                    break;
-                case 3:
-                    temFile = (iResFile*)new IFFBehResFile();
-                    break;
-                case 4:
-                    temFile = (iResFile*)new IFFBehResFile();
-                    break;
-            }
-            lastErr = CreateIResFile(temFile, inName, ct, createCnt, (StackString<32>**)created);
+            continue;
         }
+
+        iResFile* temFile = NULL;
+        switch (fOpenSpecs[ct].fileType)
+        {
+            case kOpenSpecIFF:
+                temFile = (iResFile*)new IFFResFile2();
+                break;
+            case kOpenSpecIFFBeh3:
+                temFile = (iResFile*)new IFFBehResFile();
+                break;
+            case kOpenSpecIFFBeh4:
+                temFile = (iResFile*)new IFFBehResFile();
+                break;
+        }
+
+        // POTENTIAL RETAIL BUG: wrong pointer type
+        lastErr = CreateIResFile(temFile, inName, ct, createCnt, (StackString<32>**)created);
     }
+
     return createCnt ? 0 : lastErr;
 }
 
 int SeqResFile::Delete(const StringBuffer& inName)
 {
-    int lastErr = -0xfa;
+    int lastErr = kErrNoMatchingSpec;
     for (int ct = 0; fOpenSpecs[ct].fileType; ct++)
     {
         iResFile* temFile = NULL;
         switch (fOpenSpecs[ct].fileType)
         {
-            case 2:
+            case kOpenSpecIFF:
                 temFile = (iResFile*)new IFFResFile2();
                 break;
-            case 3:
+            case kOpenSpecIFFBeh3:
                 temFile = (iResFile*)new IFFBehResFile();
                 break;
-            case 4:
+            case kOpenSpecIFFBeh4:
                 temFile = (iResFile*)new IFFBehResFile();
                 break;
         }
+
         lastErr = DeleteIResFile(temFile, inName, ct);
     }
+
     return lastErr;
 }
 
 int SeqResFile::Open(const StringBuffer& inName)
 {
-    int lastErr = -0xfa;
+    int lastErr = kErrNoMatchingSpec;
     Close();
+
     bool success = false;
     for (int ct = 0; fOpenSpecs[ct].fileType; ct++)
     {
         iResFile* temFile = NULL;
         switch (fOpenSpecs[ct].fileType)
         {
-            case 2:
+            case kOpenSpecIFF:
                 temFile = (iResFile*)new IFFResFile2();
                 break;
-            case 3:
+            case kOpenSpecIFFBeh3:
                 temFile = (iResFile*)new IFFBehResFile();
                 break;
-            case 4:
+            case kOpenSpecIFFBeh4:
                 temFile = (iResFile*)new IFFBehResFile();
                 break;
         }
+
         lastErr = OpenIResFile(temFile, inName, ct, success);
-        if (fOpenSpecs[ct].fileType == 2)
+        if (fOpenSpecs[ct].fileType == kOpenSpecIFF)
         {
             AddProhibitedType(temFile, 'BHAV');
             AddProhibitedType(temFile, 'POSI');
@@ -218,6 +249,7 @@ int SeqResFile::Open(const StringBuffer& inName)
             AddProhibitedType(temFile, 'TPRP');
         }
     }
+
     return success ? 0 : lastErr;
 }
 

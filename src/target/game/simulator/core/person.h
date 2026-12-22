@@ -200,6 +200,21 @@ public:
         kIdleStateLyingDead = 4,
         kIdleStateSwimming = 5
     };
+    enum RainItem
+    {
+        kRainItemNone = 0,
+        kRainItemBananaLeaf = 1,
+        kRainItemUmbrella = 2
+    };
+    enum PersonType
+    {
+        kPersonTypeFamilyMember = 0,
+        kPersonTypeVisitor = 1,
+        kPersonTypeService = 2,
+        kPersonTypeScornedResident = 3,
+        kPersonTypeClone = 4,
+        kPersonTypePartyCrasher = 5
+    };
     enum CensorFlag
     {
         kCensorFlagPelvis = 1 << 0,
@@ -244,7 +259,6 @@ public:
 
     static const int kSimTicksPerMotiveTick = 60;
     static const size_t kMaxMotiveCurvePoints = 5;
-    static const size_t kNumOldPersonDataFields = 80;
     static const int kWaitLimitTicks = 30;
     static const int kMoveRequestWaitLimitTicks = 300;
     static const int ROUTING_QUEUE_MAX_SIZE = 24;
@@ -292,7 +306,7 @@ public:
     signed short GetNeighborID() const { return GetPersonData(kPersonDataNeighborID); }
     void SetNeighborID(short id) { SetPersonData(kPersonDataNeighborID, id); }
     Neighbor* GetNeighbor() const { return mNeighbor; }
-    bool IsVisitor() { return GetPersonData(kPersonDataPersonType) != 0; }
+    bool IsVisitor() { return GetPersonData(kPersonDataPersonType) != kPersonTypeFamilyMember; }
     bool IsInvisible() { return GetPersonData(kPersonDataNeighborID) ? GetNeighbor()->IsInvisible() : false; }
     bool IsGreen() { return GetPersonData(kPersonDataNeighborID) ? GetNeighbor()->IsGreen() : false; }
     bool IsGhost() { return GetPersonData(kPersonDataNeighborID) ? GetNeighbor()->IsGhost() : false; }
@@ -484,7 +498,7 @@ private:
     static bool sDumpTFBA;
     static signed short sDumpTFBACount;
     static bool sbAllowingCheckTreeAds;
-    static signed char sOldPersondataIndexArray[kNumOldPersonDataFields];
+    static signed char sOldPersondataIndexArray[Neighbor::kNumOldPersonDataFields];
     static int s_nNumRoutedThisFrame;
     static Queue<cXPerson*, ROUTING_QUEUE_MAX_SIZE> s_RoutingQueue;
     static int s_nNumTrappedThisFrame;

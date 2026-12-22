@@ -91,6 +91,9 @@ static const int kNumLevelShaders = 4;
 static unsigned int g_levelShaders[kNumLevelShaders] = { kShader_ceiling, kShader_floor_grass_warmgreen,
                                                          kShader_ls_footprint_left, kShader_ls_footprint_right };
 
+static const float kDefaultNeighborhoodIntroDelay = 10.0f;
+static const float kEdithCameraTimeout = 10.0f;
+
 static void LoadLevelGlobalData()
 {
     AptPartialGarbageCollection();
@@ -109,6 +112,7 @@ static void UnloadLevelGlobalData()
     {
         _shaderman.DelRef(g_levelShaders[shd], EResourceManager::ENABLE_CACHING);
     }
+
     cGZSndSys::FreeUnusedSounds();
     Path::DeallocateAllPathData();
     XRoute::DeallocateAllPathData();
@@ -116,6 +120,7 @@ static void UnloadLevelGlobalData()
     EIFloor::UnloadCeilingShader();
     SAnimator2::DeallocateStaticAnimationElements();
     AptPartialGarbageCollection();
+
     cFixedWorld* pWorld = GetFixedWorld();
     if (pWorld)
     {
@@ -129,25 +134,27 @@ namespace
     void RenderPostProcessEffects(int, ERC* rc)
     {
         FrameEffectsManager* feMgr = _globals.m_pCameraDirector->GetFrameEffectsManager();
-        if (feMgr)
+        if (!feMgr)
         {
-            Bloom* bloomObj = feMgr->BloomObject();
-            MotionBlur* blurObj = feMgr->MotionBlurObject();
-            if (bloomObj)
-            {
-                bloomObj->Update(_dt, rc);
-            }
-            if (blurObj)
-            {
-                blurObj->Update(_dt, rc);
-            }
+            return;
+        }
+
+        Bloom* bloomObj = feMgr->BloomObject();
+        MotionBlur* blurObj = feMgr->MotionBlurObject();
+        if (bloomObj)
+        {
+            bloomObj->Update(_dt, rc);
+        }
+        if (blurObj)
+        {
+            blurObj->Update(_dt, rc);
         }
     }
 } // namespace
 
 ELiveMode::ELiveMode()
 {
-    m_state = EGameStateId(1);
+    m_state = EGameStateId(EGameStateId::kLiveMode);
     m_p2PlayerDivShad = NULL;
     m_bInitialized = false;
     m_bDontDraw = true;
@@ -173,6 +180,43 @@ void ELiveMode::Init(int)
     _gd.m_iCenterOnSelectedDelayFrames = 0;
 }
 
+enum LiveModeInitStage
+{
+    kLiveModeInitWaitForLoadingScreen = 0,
+    kLiveModeInitInteractors = 1,
+    kLiveModeInitResetCamera = 2,
+    kLiveModeInitClearCaches = 3,
+    kLiveModeInitPreloadLot = 4,
+    kLiveModeInitEnterLot = 5,
+    kLiveModeInitSetCurHouse = 6,
+    kLiveModeInitReleaseLotObjects = 7,
+    kLiveModeInitRequestMULoad = 8,
+    kLiveModeInitWaitForMULoad = 9,
+    kLiveModeInitWaitForLoader = 10,
+    kLiveModeInitLoadHouse = 11,
+    kLiveModeInitWaitForHouse = 12,
+    kLiveModeInitWaitForHouseResources = 13,
+    kLiveModeInitClearDataset = 14,
+    kLiveModeInitSelectSim = 15,
+    kLiveModeInitPlaceSim = 16,
+    kLiveModeInitStartSimulator = 17,
+    kLiveModeInitHouseInit = 18,
+    kLiveModeInitWaitForHouseInit = 19,
+    kLiveModeInitUnknown20 = 20,
+    kLiveModeInitEnableUI = 21,
+    kLiveModeInitUnknown22 = 22,
+    kLiveModeInitUnknown23 = 23,
+    kLiveModeInitClearGotoModes = 24,
+    kLiveModeInitFlushResQueue = 25,
+    kLiveModeInitWaitForFlush = 26,
+    kLiveModeInitUnknown27 = 27,
+    kLiveModeInitUpdateHouse = 28,
+    kLiveModeInitLoadUITargets = 29,
+    kLiveModeInitEnterLiveMode = 30,
+    kLiveModeInitResumeSounds = 31,
+    kLiveModeInitFinish = 32
+};
+
 void LiveModeInitState::Shutdown()
 {
     StateMachineState::Shutdown();
@@ -183,16 +227,18 @@ void LiveModeInitState::Reset()
 {
     if (g_pBoxX)
     {
-        g_pBoxX->m_soundModeManager.FadeOutMusic(0x20);
-        g_pBoxX->m_soundModeManager.FadeOutSFX(0x20);
+        g_pBoxX->m_soundModeManager.FadeOutMusic(cSoundModeManager::kStateChangeFadeDelta);
+        g_pBoxX->m_soundModeManager.FadeOutSFX(cSoundModeManager::kStateChangeFadeDelta);
     }
     GetSoundPlayer()->SetGameMode(snd::kLoad);
+
     g_hddThread.SetPriorityLow();
     StateMachineState::Reset();
     _globals._pAptViewer->SetUseButtonFilters(true);
+
     m_asyncDatasetId = 0;
-    SetStage(0);
-    _gd.StageInitTiming(NULL, 0x21);
+    SetStage(kLiveModeInitWaitForLoadingScreen);
+    _gd.StageInitTiming(NULL, kLiveModeInitFinish + 1);
 }
 
 void LiveModeInitState::Update(float dt)
@@ -200,23 +246,27 @@ void LiveModeInitState::Update(float dt)
     StateMachineState::Update(dt);
     if (_gd.m_bMUQuitBackToMainMenu)
     {
-        if (BGCall_IsComplete())
+        if (!BGCall_IsComplete())
         {
-            if (DatasetPendingAddRefAsync())
-            {
-                DatasetFinishAddRefAsync();
-            }
-            OwnerReturnFromState(0);
+            return;
         }
+
+        if (DatasetPendingAddRefAsync())
+        {
+            DatasetFinishAddRefAsync();
+        }
+        OwnerReturnFromState(kReturnNone);
         return;
     }
+
     bool bDone = false;
     int iOldStage = GetStage();
     _gd.StageStartFrame();
     ProfileLoadStages_Tick(iOldStage);
+
     switch (iOldStage)
     {
-        case 0:
+        case kLiveModeInitWaitForLoadingScreen:
             GetWeatherManager()->Suspend();
             _gd.m_pLiveMode->m_bSettingUp = true;
             GetSoundPlayer()->SetGameMode(snd::kLoad);
@@ -227,7 +277,7 @@ void LiveModeInitState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 1:
+        case kLiveModeInitInteractors:
             if (_datasetman.GetRef(m_asyncDatasetId))
             {
                 InteractorModule::InitializeInteractorModule();
@@ -236,7 +286,7 @@ void LiveModeInitState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 2:
+        case kLiveModeInitResetCamera:
             _globals.SetUIUpdateEnable(false);
             if (_globals.m_pCameraDirector)
             {
@@ -244,11 +294,12 @@ void LiveModeInitState::Update(float dt)
             }
             NextStage(1);
             break;
-        case 3:
+        case kLiveModeInitClearCaches:
             GetObjectFolder()->ClearAllCaches();
             GetRoomManager()->ResetRoomManager();
             NextStage(1);
-        case 4:
+
+        case kLiveModeInitPreloadLot:
             if (!_pResLoader->IsBusy())
             {
                 char lotpredataset[64];
@@ -262,46 +313,50 @@ void LiveModeInitState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 5:
+
+        case kLiveModeInitEnterLot:
+        {
             if (!_datasetman.GetRef(m_asyncDatasetId))
             {
                 break;
             }
-            {
-                char lotpredataset[64];
-                GetNeighborhood()->AddRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
-                _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
-                _datasetman.DelRef("gameglobal", EResourceManager::ENABLE_CACHING);
-                Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
-                _datasetman.DelRefAsync(lotpredataset, EResourceManager::ENABLE_CACHING);
-                m_asyncDatasetId = 0;
-                GetSoundPlayer()->QuietAll();
-                GetSoundPlayer()->EnableSound(false);
-                LoadLevelGlobalData();
-                _globals._pCurHouse = NULL;
-                GetNghResFile()->SetCurrentHouse(_globals.m_StoryModeMoveIntoHouseNum);
-                LotManager::Instance()->LotEntered(_globals.m_StoryModeMoveIntoHouseNum);
-                NextStage(1);
-            }
-        case 6:
+
+            char lotpredataset[64];
+            GetNeighborhood()->AddRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
+            _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
+            _datasetman.DelRef("gameglobal", EResourceManager::ENABLE_CACHING);
+            Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
+            _datasetman.DelRefAsync(lotpredataset, EResourceManager::ENABLE_CACHING);
+            m_asyncDatasetId = 0;
+
+            GetSoundPlayer()->QuietAll();
+            GetSoundPlayer()->EnableSound(false);
+            LoadLevelGlobalData();
+            _globals._pCurHouse = NULL;
+            GetNghResFile()->SetCurrentHouse(_globals.m_StoryModeMoveIntoHouseNum);
+            LotManager::Instance()->LotEntered(_globals.m_StoryModeMoveIntoHouseNum);
+            NextStage(1);
+        }
+
+        case kLiveModeInitSetCurHouse:
             if (BGCall_IsComplete())
             {
                 BGCall_SetCurHouse();
                 NextStage(1);
             }
             break;
-        case 7:
+        case kLiveModeInitReleaseLotObjects:
             if (BGCall_IsComplete())
             {
                 GetNeighborhood()->DelRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
                 NextStage(1);
             }
             break;
-        case 8:
+        case kLiveModeInitRequestMULoad:
             MUStateMachine::MURequest(MUStateMachine::eMURequest_loadHouse);
             NextStage(1);
             break;
-        case 9:
+        case kLiveModeInitWaitForMULoad:
         {
             eMUResult muResult = MUStateMachine::MUPollForResult(MUStateMachine::eMURequest_loadHouse);
             if (muResult == eMUResult_Success)
@@ -314,36 +369,37 @@ void LiveModeInitState::Update(float dt)
             }
             break;
         }
-        case 10:
+        case kLiveModeInitWaitForLoader:
             if (!_pResLoader->IsBusy())
             {
                 NextStage(1);
             }
             break;
-        case 11:
+        case kLiveModeInitLoadHouse:
             if (BGCall_IsComplete())
             {
                 BGCall_LoadHouse();
                 NextStage(1);
             }
             break;
-        case 12:
+        case kLiveModeInitWaitForHouse:
             if (BGCall_IsComplete())
             {
                 NextStage(1);
             }
             break;
-        case 13:
+        case kLiveModeInitWaitForHouseResources:
             if (!_pResLoader->IsBusy())
             {
                 m_asyncDatasetId = 0;
                 NextStage(1);
             }
             break;
-        case 14:
+        case kLiveModeInitClearDataset:
             m_asyncDatasetId = 0;
             NextStage(1);
-        case 15:
+
+        case kLiveModeInitSelectSim:
             if (_gd.IsAuthorMode())
             {
                 int neighborid = 0;
@@ -359,7 +415,8 @@ void LiveModeInitState::Update(float dt)
             }
             NextStage(1);
             break;
-        case 16:
+
+        case kLiveModeInitPlaceSim:
             GetObjectModule()->SelectPlayerSims();
             if (_gd.IsAuthorMode())
             {
@@ -370,6 +427,7 @@ void LiveModeInitState::Update(float dt)
                 fglp.SetPreferEmptyTiles(true);
                 fglp.SetEditableTilesOnly(true);
                 fglp.SetStayInRoom(false);
+
                 bool success = false;
                 if (_globals.GetSelectedPerson())
                 {
@@ -381,30 +439,32 @@ void LiveModeInitState::Update(float dt)
                     _globals.GetSelectedPerson()->ForceLocation();
                 }
             }
+
             NextStage(1);
             break;
-        case 17:
-            GetSimulator()->SetMode((cSimulator::Mode)(_gd.IsAuthorMode() ? 4 : 1));
+
+        case kLiveModeInitStartSimulator:
+            GetSimulator()->SetMode(_gd.IsAuthorMode() ? cSimulator::kAuthorMode : cSimulator::kSimMode);
             GetSimulator()->Resume();
             GetSimulator()->SetGlobal(cSimulator::kSimGlobalUnknown24, 0);
             GetWeatherManager()->Resume(GetSimulator()->GetCurrentGameTime());
             NextStage(1);
-        case 18:
+        case kLiveModeInitHouseInit:
             if (BGCall_IsComplete())
             {
                 BGCall_CurHouseInit();
                 NextStage(1);
             }
             break;
-        case 19:
+        case kLiveModeInitWaitForHouseInit:
             if (!BGCall_IsComplete())
             {
                 break;
             }
             NextStage(1);
-        case 20:
+        case kLiveModeInitUnknown20:
             NextStage(1);
-        case 21:
+        case kLiveModeInitEnableUI:
             if (BGCall_IsComplete())
             {
                 _gd.GetPlayerCamera()->UpdateWin();
@@ -413,44 +473,44 @@ void LiveModeInitState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 22:
+        case kLiveModeInitUnknown22:
             if (BGCall_IsComplete())
             {
                 NextStage(1);
             }
             break;
-        case 23:
+        case kLiveModeInitUnknown23:
             NextStage(1);
             break;
-        case 24:
+        case kLiveModeInitClearGotoModes:
             _globals.m_bGotoNeighborhoodMode = false;
             _globals.m_bGotoTransportMode = false;
             NextStage(1);
             break;
-        case 25:
+        case kLiveModeInitFlushResQueue:
             if (BGCall_IsComplete())
             {
                 BGCall_FlushResQueue();
                 NextStage(1);
             }
             break;
-        case 26:
+        case kLiveModeInitWaitForFlush:
             if (!BGCall_IsComplete())
             {
                 break;
             }
             NextStage(1);
-        case 27:
+        case kLiveModeInitUnknown27:
             NextStage(1);
             break;
-        case 28:
+        case kLiveModeInitUpdateHouse:
             if (_globals._pCurHouse)
             {
                 _globals._pCurHouse->Update();
             }
             NextStage(1);
             break;
-        case 29:
+        case kLiveModeInitLoadUITargets:
             if (_globals._pCurHouse)
             {
                 _globals._pCurHouse->Update();
@@ -459,11 +519,13 @@ void LiveModeInitState::Update(float dt)
             _datasetman.AddRefAsync(kDataset_uitargets);
             NextStage(1);
             break;
-        case 30:
+
+        case kLiveModeInitEnterLiveMode:
             if (!_datasetman.GetRef(m_asyncDatasetId))
             {
                 break;
             }
+
             if (_globals.m_bStoryModeStart)
             {
                 _globals.m_bStoryModeStart = false;
@@ -472,6 +534,7 @@ void LiveModeInitState::Update(float dt)
                 GetSimulator()->Pause();
                 _globals.m_pVibrate->StopAllVibration();
             }
+
             _gd.m_pLiveMode->m_bGoingToNeighborhoodMode = false;
             if (_gd.IsAuthorMode())
             {
@@ -487,9 +550,10 @@ void LiveModeInitState::Update(float dt)
                 _gd.m_pLiveMode->TriggerIntroCamera(_globals.m_pCameraDirector);
                 if (_gd.m_bLoadDefaultNeighborhood)
                 {
-                    _gd.m_pLiveMode->m_waitTimer = 10.0f;
+                    _gd.m_pLiveMode->m_waitTimer = kDefaultNeighborhoodIntroDelay;
                 }
             }
+
             if (GetHouse())
             {
                 if (_globals.GetTransitionType() == Globs::kTTViaMap)
@@ -503,7 +567,8 @@ void LiveModeInitState::Update(float dt)
                 InventoryItems::GiveBasicItems();
             }
             NextStage(1);
-        case 31:
+
+        case kLiveModeInitResumeSounds:
             if (_globals._pCurHouse)
             {
                 if (BGCall_IsComplete())
@@ -518,57 +583,68 @@ void LiveModeInitState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 32:
-            if (BGCall_IsComplete())
+
+        case kLiveModeInitFinish:
+            if (!BGCall_IsComplete())
             {
-                PlumbBob::StartupAll();
-                InteractorModule::InteractorManager::GetSingleton()->Update(_dt);
-                if (!_gd.m_pHUDTarget)
-                {
-                    _gd.m_pHUDTarget = new HUDTarget();
-                }
-                _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
-                m_asyncDatasetId = 0;
-                _gd.m_pLiveMode->SetInitialized(true);
-                for (unsigned int dmp = 1; dmp <= NghResFile::GetNumHouses(); dmp++)
-                {
-                    if (dmp != GetNghResFile()->GetCurrentHouse() && !_globals.m_bKeepCurrentNGHLoaded)
-                    {
-                        GetNghResFile()->FlushHouseContents(dmp);
-                    }
-                }
-                _gd.m_bUpdateWalls = true;
-                OwnerReturnFromState(0);
-                bDone = true;
-                if (_globals._pCurHouse)
-                {
-                    _gd.GetMemoryMeterWin()->PollMemoryLevels();
-                }
-                NextStage(1);
+                break;
             }
+
+            PlumbBob::StartupAll();
+            InteractorModule::InteractorManager::GetSingleton()->Update(_dt);
+            if (!_gd.m_pHUDTarget)
+            {
+                _gd.m_pHUDTarget = new HUDTarget();
+            }
+
+            _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
+            m_asyncDatasetId = 0;
+            _gd.m_pLiveMode->SetInitialized(true);
+
+            for (unsigned int dmp = 1; dmp <= NghResFile::GetNumHouses(); dmp++)
+            {
+                if (dmp != GetNghResFile()->GetCurrentHouse() && !_globals.m_bKeepCurrentNGHLoaded)
+                {
+                    GetNghResFile()->FlushHouseContents(dmp);
+                }
+            }
+
+            _gd.m_bUpdateWalls = true;
+            OwnerReturnFromState(kReturnNone);
+            bDone = true;
+            if (_globals._pCurHouse)
+            {
+                _gd.GetMemoryMeterWin()->PollMemoryLevels();
+            }
+            NextStage(1);
             break;
+
         default:
             return;
     }
+
     _gd.StageEndFrame("LiveModeInitState::Update()", iOldStage, GetStage());
-    if (bDone)
+    if (!bDone)
     {
-        const char* tableLabel;
-        if (_gd.GetGameState() == GameData::kGameState_StoryMode)
-        {
-            tableLabel = "StoryMode";
-        }
-        else if (_gd.GetGameState() == GameData::kGameState_Continue)
-        {
-            tableLabel = "Continue";
-        }
-        else
-        {
-            tableLabel = (_gd.GetGameState() == GameData::kGameState_FreePlay) ? "FreePlay" : "Unknown";
-        }
-        _gd.StageEnd("LiveModeInitState::Update()", tableLabel, false);
-        ProfileLoadStages_Done();
+        return;
     }
+
+    const char* tableLabel;
+    if (_gd.GetGameState() == GameData::kGameState_StoryMode)
+    {
+        tableLabel = "StoryMode";
+    }
+    else if (_gd.GetGameState() == GameData::kGameState_Continue)
+    {
+        tableLabel = "Continue";
+    }
+    else
+    {
+        tableLabel = (_gd.GetGameState() == GameData::kGameState_FreePlay) ? "FreePlay" : "Unknown";
+    }
+
+    _gd.StageEnd("LiveModeInitState::Update()", tableLabel, false);
+    ProfileLoadStages_Done();
 }
 
 void LiveModeInitState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
@@ -583,13 +659,14 @@ void ELiveMode::Reset(int)
 {
     if (g_pBoxX)
     {
-        g_pBoxX->m_soundModeManager.FadeOutMusic(0x20);
-        g_pBoxX->m_soundModeManager.FadeOutSFX(0x20);
+        g_pBoxX->m_soundModeManager.FadeOutMusic(cSoundModeManager::kStateChangeFadeDelta);
+        g_pBoxX->m_soundModeManager.FadeOutSFX(cSoundModeManager::kStateChangeFadeDelta);
     }
     if (GetSoundPlayer())
     {
         GetSoundPlayer()->SetGameMode(snd::kLoad);
     }
+
     UnloadLevelGlobalData();
     _globals.m_pVibrate->StopAllVibration();
     SAFE_DEL_REF(m_p2PlayerDivShad);
@@ -600,6 +677,7 @@ void ELiveMode::Reset(int)
     {
         GetWeatherManager()->Suspend();
     }
+
     _globals.ClearCurHouse();
     m_bInitialized = false;
     m_bDontDraw = true;
@@ -607,6 +685,7 @@ void ELiveMode::Reset(int)
     {
         GetObjectModule()->ClearKillQueue();
     }
+
     ObjectFolder* pObjectFolder = GetObjectFolder();
     if (pObjectFolder)
     {
@@ -656,16 +735,18 @@ void ChangeHouseSaveHouse::Update(float dt)
 {
     StateMachineState::Update(dt);
     eMUResult muResult = MUStateMachine::MUPollForResult(MUStateMachine::eMURequest_transitionAutoSaveExisting);
-    if (muResult != eMUResult_None)
+    if (muResult == eMUResult_None)
     {
-        if (muResult == eMUResult_Failed || muResult == eMUResult_Quit)
-        {
-            GetStateMachine()->OwnerReturnFromState(1);
-        }
-        else if (muResult == eMUResult_Success)
-        {
-            OwnerSetNextState(LiveModeChangeHouseStateMachine::kStateUnloadHouse, 0.0f);
-        }
+        return;
+    }
+
+    if (muResult == eMUResult_Failed || muResult == eMUResult_Quit)
+    {
+        GetStateMachine()->OwnerReturnFromState(kReturnFailed);
+    }
+    else if (muResult == eMUResult_Success)
+    {
+        OwnerSetNextState(LiveModeChangeHouseStateMachine::kStateUnloadHouse, 0.0f);
     }
 }
 
@@ -673,16 +754,18 @@ void ChangeHouseUnloadHouse::Reset()
 {
     if (g_pBoxX)
     {
-        g_pBoxX->m_soundModeManager.FadeOutMusic(0x20);
-        g_pBoxX->m_soundModeManager.FadeOutSFX(0x20);
+        g_pBoxX->m_soundModeManager.FadeOutMusic(cSoundModeManager::kStateChangeFadeDelta);
+        g_pBoxX->m_soundModeManager.FadeOutSFX(cSoundModeManager::kStateChangeFadeDelta);
     }
     GetSoundPlayer()->SetGameMode(snd::kLoad);
+
     StateMachineState::Reset();
     GetHouse()->SetFamilyToNull();
     if (GetWeatherManager())
     {
         GetWeatherManager()->Suspend();
     }
+
     _globals.ClearCurHouse();
     _globals._pCurCam = NULL;
     _gd.m_bInTransition = true;
@@ -690,6 +773,7 @@ void ChangeHouseUnloadHouse::Reset()
     GetRoomManager()->ResetRoomManager();
     GetObjectFolder()->ClearAllCaches();
     InteractorModule::ShutdownInteractorModule();
+
     PSystemIsEmpty(g_pParticleSystem);
     PSystemIsEmpty(g_pParticleWeatherSystem);
     PSystemIsEmpty(g_pParticleModelSystem);
@@ -705,6 +789,37 @@ void ChangeHouseUnloadHouse::Update(float dt)
     OwnerSetNextState(LiveModeChangeHouseStateMachine::kStateLoadHouse, 0.0f);
 }
 
+enum ChangeHouseLoadStage
+{
+    kChangeHouseStart = 0,
+    kChangeHouseInteractors = 1,
+    kChangeHouseResetCamera = 2,
+    kChangeHousePreloadLot = 3,
+    kChangeHouseEnterLot = 4,
+    kChangeHouseSetCurHouse = 5,
+    kChangeHouseRequestMULoad = 6,
+    kChangeHouseWaitForMULoad = 7,
+    kChangeHouseUnknown8 = 8,
+    kChangeHouseWaitForLoader = 9,
+    kChangeHouseLoadHouse = 10,
+    kChangeHouseWaitForHouse = 11,
+    kChangeHouseClearDataset = 12,
+    kChangeHouseUnknown13 = 13,
+    kChangeHouseUnknown14 = 14,
+    kChangeHouseUnknown15 = 15,
+    kChangeHouseHouseInit = 16,
+    kChangeHouseEnableUI = 17,
+    kChangeHouseUnknown18 = 18,
+    kChangeHouseUpdateHouse = 19,
+    kChangeHouseUpdateHouseAgain = 20,
+    kChangeHouseEnterLiveMode = 21,
+    kChangeHouseResumeSounds = 22,
+    kChangeHouseStartSimulator = 23,
+    kChangeHouseSelectSim = 24,
+    kChangeHouseLotTransition = 25,
+    kChangeHouseFinish = 26
+};
+
 void ChangeHouseLoadHouse::DatasetFinishAddRefAsync()
 {
     _datasetman.DelRefAsync(m_asyncDatasetId, EResourceManager::ENABLE_CACHING);
@@ -716,13 +831,14 @@ void ChangeHouseLoadHouse::Reset()
     StateMachineState::Reset();
     if (g_pBoxX)
     {
-        g_pBoxX->m_soundModeManager.FadeOutMusic(0x20);
-        g_pBoxX->m_soundModeManager.FadeOutSFX(0x20);
+        g_pBoxX->m_soundModeManager.FadeOutMusic(cSoundModeManager::kStateChangeFadeDelta);
+        g_pBoxX->m_soundModeManager.FadeOutSFX(cSoundModeManager::kStateChangeFadeDelta);
     }
     GetSoundPlayer()->SetGameMode(snd::kLoad);
+
     m_asyncDatasetId = 0;
-    SetStage(0);
-    _gd.StageInitTiming(NULL, 0x1b);
+    SetStage(kChangeHouseStart);
+    _gd.StageInitTiming(NULL, kChangeHouseFinish + 1);
 }
 
 void ChangeHouseLoadHouse::Update(float dt)
@@ -730,29 +846,35 @@ void ChangeHouseLoadHouse::Update(float dt)
     StateMachineState::Update(dt);
     if (_gd.m_bMUQuitBackToMainMenu)
     {
-        if (BGCall_IsComplete())
+        if (!BGCall_IsComplete())
         {
-            if (DatasetPendingAddRefAsync())
-            {
-                DatasetFinishAddRefAsync();
-            }
-            GetStateMachine()->OwnerReturnFromState(1);
+            return;
         }
+
+        if (DatasetPendingAddRefAsync())
+        {
+            DatasetFinishAddRefAsync();
+        }
+        GetStateMachine()->OwnerReturnFromState(kReturnFailed);
         return;
     }
+
     bool bDone = false;
     int iOldStage = GetStage();
     _gd.StageStartFrame();
     ProfileLoadStages_Tick(iOldStage);
+
     switch (iOldStage)
     {
-        case 0:
+        case kChangeHouseStart:
             GetWeatherManager()->Suspend();
             _gd.m_pLiveMode->m_bSettingUp = true;
             GetSoundPlayer()->SetGameMode(snd::kLoad);
             _globals.SetUIUpdateEnable(false);
+
             m_asyncDatasetId = kDataset_playerinteractorset;
             _datasetman.AddRefAsync(kDataset_playerinteractorset);
+
             if (_gd.m_pHUDTarget)
             {
                 _gd.m_pHUDTarget->NotifyLotEndOccured();
@@ -761,7 +883,8 @@ void ChangeHouseLoadHouse::Update(float dt)
             _gpAptViewer->NewCallFunction("hideBlackPoly", NULL, NULL, 0);
             NextStage(1);
             break;
-        case 1:
+
+        case kChangeHouseInteractors:
             if (_datasetman.GetRef(m_asyncDatasetId))
             {
                 InteractorModule::InitializeInteractorModule();
@@ -770,14 +893,15 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 2:
+        case kChangeHouseResetCamera:
             if (_globals.m_pCameraDirector)
             {
                 _globals.m_pCameraDirector->Reset();
             }
             NextStage(1);
             break;
-        case 3:
+
+        case kChangeHousePreloadLot:
             if (!_pResLoader->IsBusy())
             {
                 char lotpredataset[64];
@@ -790,34 +914,38 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 4:
+
+        case kChangeHouseEnterLot:
+        {
             if (!_datasetman.GetRef(m_asyncDatasetId))
             {
                 break;
             }
-            {
-                char lotpredataset[64];
-                GetNeighborhood()->AddRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
-                _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
-                _datasetman.DelRef("gameglobal", EResourceManager::ENABLE_CACHING);
-                Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
-                _datasetman.DelRefAsync(lotpredataset, EResourceManager::ENABLE_CACHING);
-                m_asyncDatasetId = 0;
-                _gd.m_bInTransition = false;
-                LoadLevelGlobalData();
-                _globals._pCurHouse = NULL;
-                GetNghResFile()->SetCurrentHouse(_globals.m_StoryModeMoveIntoHouseNum);
-                LotManager::Instance()->LotEntered(_globals.m_StoryModeMoveIntoHouseNum);
-                NextStage(1);
-            }
-        case 5:
+
+            char lotpredataset[64];
+            GetNeighborhood()->AddRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
+            _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
+            _datasetman.DelRef("gameglobal", EResourceManager::ENABLE_CACHING);
+            Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
+            _datasetman.DelRefAsync(lotpredataset, EResourceManager::ENABLE_CACHING);
+            m_asyncDatasetId = 0;
+
+            _gd.m_bInTransition = false;
+            LoadLevelGlobalData();
+            _globals._pCurHouse = NULL;
+            GetNghResFile()->SetCurrentHouse(_globals.m_StoryModeMoveIntoHouseNum);
+            LotManager::Instance()->LotEntered(_globals.m_StoryModeMoveIntoHouseNum);
+            NextStage(1);
+        }
+
+        case kChangeHouseSetCurHouse:
             if (BGCall_IsComplete())
             {
                 BGCall_SetCurHouse();
                 NextStage(1);
             }
             break;
-        case 6:
+        case kChangeHouseRequestMULoad:
             if (BGCall_IsComplete())
             {
                 GetNeighborhood()->DelRefObjectsInLot(_globals.m_StoryModeMoveIntoHouseNum);
@@ -826,7 +954,7 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 7:
+        case kChangeHouseWaitForMULoad:
         {
             eMUResult muResult = MUStateMachine::MUPollForResult(MUStateMachine::eMURequest_loadHouse);
             if (muResult == eMUResult_Failed || muResult == eMUResult_Quit)
@@ -842,45 +970,45 @@ void ChangeHouseLoadHouse::Update(float dt)
             }
             break;
         }
-        case 8:
+        case kChangeHouseUnknown8:
             NextStage(1);
-        case 9:
+        case kChangeHouseWaitForLoader:
             if (_simsdataman.GetLoadProgress() >= 0.0f || _pResLoader->IsBusy())
             {
                 break;
             }
             NextStage(1);
-        case 10:
+        case kChangeHouseLoadHouse:
             if (BGCall_IsComplete())
             {
                 BGCall_LoadHouse();
                 NextStage(1);
             }
             break;
-        case 11:
+        case kChangeHouseWaitForHouse:
             if (BGCall_IsComplete() && !_pResLoader->IsBusy())
             {
                 NextStage(1);
             }
             break;
-        case 12:
+        case kChangeHouseClearDataset:
             m_asyncDatasetId = 0;
             NextStage(1);
-        case 13:
+        case kChangeHouseUnknown13:
             NextStage(1);
             break;
-        case 14:
+        case kChangeHouseUnknown14:
             NextStage(1);
-        case 15:
+        case kChangeHouseUnknown15:
             NextStage(1);
-        case 16:
+        case kChangeHouseHouseInit:
             if (BGCall_IsComplete())
             {
                 BGCall_CurHouseInit();
                 NextStage(1);
             }
             break;
-        case 17:
+        case kChangeHouseEnableUI:
             if (BGCall_IsComplete())
             {
                 _gd.GetPlayerCamera()->UpdateWin();
@@ -889,24 +1017,25 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 18:
-            if (BGCall_IsComplete())
+        case kChangeHouseUnknown18:
+            if (!BGCall_IsComplete())
             {
-                NextStage(1);
-                case 19:
-                    _globals._pCurHouse->Update();
-                    NextStage(1);
+                break;
             }
-            break;
-        case 20:
+            NextStage(1);
+        case kChangeHouseUpdateHouse:
             _globals._pCurHouse->Update();
             NextStage(1);
             break;
-        case 21:
+        case kChangeHouseUpdateHouseAgain:
+            _globals._pCurHouse->Update();
+            NextStage(1);
+            break;
+        case kChangeHouseEnterLiveMode:
             GetHouse()->EnterLiveMode();
             InventoryItems::GiveBasicItems();
             NextStage(1);
-        case 22:
+        case kChangeHouseResumeSounds:
             GetSoundPlayer()->EnableSound(true);
             if (BGCall_IsComplete())
             {
@@ -916,10 +1045,10 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 23:
+        case kChangeHouseStartSimulator:
             if (BGCall_IsComplete() && _datasetman.GetRef(m_asyncDatasetId))
             {
-                GetSimulator()->SetMode((cSimulator::Mode)(_gd.IsAuthorMode() ? 4 : 1));
+                GetSimulator()->SetMode(_gd.IsAuthorMode() ? cSimulator::kAuthorMode : cSimulator::kSimMode);
                 GetSimulator()->Resume();
                 GetSimulator()->SetGlobal(cSimulator::kSimGlobalUnknown24, 0);
                 PlumbBob::StartupAll();
@@ -928,13 +1057,15 @@ void ChangeHouseLoadHouse::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 24:
+
+        case kChangeHouseSelectSim:
             GetWeatherManager()->Resume(GetSimulator()->GetCurrentGameTime());
             _gd.m_pLiveMode->SetGoingToNeighborhoodMode(false);
             _gd.GetPlayerCamera()->Reset();
             _gd.m_pLiveMode->SetDontDraw(false);
             _globals.SetUIUpdateEnable(true);
             _globals.SetUIDrawEnable(true);
+
             if (_globals.GetTransitioningNeighborID() != 0)
             {
                 _gd.SetInitialSimSelection(_globals.GetTransitioningNeighborID());
@@ -952,7 +1083,8 @@ void ChangeHouseLoadHouse::Update(float dt)
             }
             NextStage(1);
             break;
-        case 25:
+
+        case kChangeHouseLotTransition:
             if (_gd.GetPlayer() && _gd.GetPlayer()->GetPrimaryNeighbor())
             {
                 Neighbor* pNeighbor = _gd.GetPlayer()->GetPrimaryNeighbor();
@@ -963,7 +1095,8 @@ void ChangeHouseLoadHouse::Update(float dt)
             }
             NextStage(1);
             break;
-        case 26:
+
+        case kChangeHouseFinish:
             _gd.m_bCenterOnSelected = true;
             _gd.m_iCenterOnSelectedDelayFrames = 1;
             if (!_gd.m_pHUDTarget)
@@ -974,18 +1107,22 @@ void ChangeHouseLoadHouse::Update(float dt)
             {
                 _gd.m_pHUDTarget->NotifyLotStartOccured();
             }
+
             _datasetman.DelRef(m_asyncDatasetId, EResourceManager::DISABLE_CACHING);
             m_asyncDatasetId = 0;
             if (_globals._pCurHouse)
             {
                 _gd.GetMemoryMeterWin()->PollMemoryLevels();
             }
-            GetStateMachine()->OwnerReturnFromState(2);
+
+            GetStateMachine()->OwnerReturnFromState(kReturnSuccess);
             bDone = true;
             break;
+
         default:
             return;
     }
+
     _gd.StageEndFrame("ChangeHouseLoadHouse::Update()", iOldStage, GetStage());
     if (bDone)
     {
@@ -1010,6 +1147,7 @@ void LiveModeChangeHouseStateMachine::Startup()
     {
         _globals.SetTransitioningNeighborID(_globals.GetSelectedPerson()->GetNeighborID());
     }
+
     ProfileLoadStages_Init();
     StateMachine::Startup();
     AddState(new ChangeHouseDemolishHouse(kStateDemolishHouse));
@@ -1060,6 +1198,7 @@ void ELiveMode::QuitToMainMenu()
     _gd.m_bInGamePlay = false;
     _globals._pAptViewer->SetUseButtonFilters(false);
     m_bGoingToNeighborhoodMode = false;
+
     PlumbBob::ShutdownAll();
     GetObjectModule()->KillAllObjects();
     InteractorModule::ShutdownInteractorModule();
@@ -1068,6 +1207,7 @@ void ELiveMode::QuitToMainMenu()
     {
         GetNeighborhood()->GetSimCache().ClearSimCache();
     }
+
     GetSoundPlayer()->QuietAll();
     _gd.m_bQuitGamePlay = true;
     _app.m_pGameStateMan->KillState();
@@ -1092,11 +1232,13 @@ bool ELiveMode::IsReadyForUpdate()
         }
         return false;
     }
+
     if (!IsInitialized())
     {
         StateMachineManager::GetManager()->FindMachineById('SIMS')->CallState(TheSimsStateMachine::kStateLiveModeInit);
         return false;
     }
+
     _gd.m_bInGamePlay = true;
     if (_gd.m_bCenterOnSelected)
     {
@@ -1107,6 +1249,7 @@ bool ELiveMode::IsReadyForUpdate()
         }
         _gd.m_bUpdateWalls = true;
     }
+
     if (m_bGoingToNeighborhoodMode)
     {
         if (_globals.m_bStoryModeTransferHouses)
@@ -1119,12 +1262,14 @@ bool ELiveMode::IsReadyForUpdate()
             return false;
         }
     }
+
     if (m_bStoryModeIntroScreenUp == true)
     {
         m_bStoryModeIntroScreenUp = false;
         GetSimulator()->Resume();
         return false;
     }
+
     return true;
 }
 
@@ -1145,6 +1290,7 @@ void ELiveMode::UpdateIntroCamera()
         LoadingScreenStateMachine::LoadFinishing();
         return;
     }
+
     bool exitStage = false;
     switch (m_introCameraState)
     {
@@ -1163,22 +1309,25 @@ void ELiveMode::UpdateIntroCamera()
                     }
                 }
             }
-            if (exitStage)
+            if (!exitStage)
             {
-                m_introCameraState = INTROCAMERA_INTOGAME;
-                _globals.m_casIntroCamType = CasMediator::kCasModeNewGame;
-                _globals.m_pCameraDirector->Reset();
-                _globals.m_pCameraDirector->LetterBox(false);
-                _gd.GetPlayerCamera()->Reset();
-                SetDontDraw(false);
-                _globals.SetUIUpdateEnable(true);
-                _globals.SetUIDrawEnable(true);
-                if (_globals.GetTransitionType() == Globs::kTTSavedGame)
-                {
-                    LoadingScreenStateMachine::LoadFinishing();
-                }
+                break;
+            }
+
+            m_introCameraState = INTROCAMERA_INTOGAME;
+            _globals.m_casIntroCamType = CasMediator::kCasModeNewGame;
+            _globals.m_pCameraDirector->Reset();
+            _globals.m_pCameraDirector->LetterBox(false);
+            _gd.GetPlayerCamera()->Reset();
+            SetDontDraw(false);
+            _globals.SetUIUpdateEnable(true);
+            _globals.SetUIDrawEnable(true);
+            if (_globals.GetTransitionType() == Globs::kTTSavedGame)
+            {
+                LoadingScreenStateMachine::LoadFinishing();
             }
             break;
+
         case INTROCAMERA_WAITTOSTART:
             if (StartIntroCamera(_globals.m_pCameraDirector, _gd.GetPlayerCamera()))
             {
@@ -1199,9 +1348,10 @@ void ELiveMode::UpdateIntroCamera()
                 m_introCameraState = INTROCAMERA_WAITFOREDITHCAM;
                 _globals.m_pCameraDirector->SetHoldState(0.0f);
                 _globals.m_pCameraDirector->Enable();
-                m_waitTimer = 10.0f;
+                m_waitTimer = kEdithCameraTimeout;
             }
             break;
+
         case INTROCAMERA_WAITFOREDITHCAM:
             if (_globals.m_pCameraDirector->IsInControl() && !_globals.m_pCameraDirector->IsHoldState())
             {
@@ -1221,6 +1371,7 @@ void ELiveMode::UpdateIntroCamera()
                 }
             }
             break;
+
         case INTROCAMERA_INTERPTOGAME:
             if (_globals.m_pCameraDirector && !_globals.m_pCameraDirector->IsInControl())
             {
@@ -1245,6 +1396,7 @@ void ELiveMode::Update()
     {
         return;
     }
+
     if (!m_bSettingUp)
     {
         _globals.SetCameraDirector(_globals.m_pCameraDirector);
@@ -1254,18 +1406,21 @@ void ELiveMode::Update()
     {
         CameraManager::GetSingleton()->SetCamera(_gd.GetPlayerCamera());
     }
+
     GetSimulator()->Simulate();
     _globals.m_pCameraDirector->Update();
     if (m_introCameraState != INTROCAMERA_NONE)
     {
         UpdateIntroCamera();
     }
+
     GetRoomManager()->UpdateRooms();
     _globals.m_pSpriteMan->Update();
     if (_gd.m_bMUQuitBackToMainMenu)
     {
         return;
     }
+
     if (!m_bSettingUp)
     {
         float speedMult;
@@ -1284,6 +1439,7 @@ void ELiveMode::Update()
     {
         _gamedt = 0.0f;
     }
+
     if (_globals._pCurHouse)
     {
         ESimsCam* pCam = NULL;
@@ -1298,6 +1454,7 @@ void ELiveMode::Update()
         }
         _globals._pCurHouse->Update();
     }
+
     SequenceManager::GetSingleton()->UpdateSequenceManager(_dt);
     if (_globals.m_pPiP)
     {
@@ -1305,6 +1462,7 @@ void ELiveMode::Update()
     }
     GetSimulator()->RestoreTrueDt();
     _globals.m_pVibrate->UpdateVibration();
+
     short freeWillOverride = GetSimulator()->GetGlobal(cSimulator::kSimGlobalFreeWillOverride);
     if (freeWillOverride == -1)
     {
@@ -1317,6 +1475,7 @@ void ELiveMode::Update()
         cXObject::SetFreeWill(freeWillOverride == 1);
         cXObject::SetFreeWillClassic(freeWillOverride == 1);
     }
+
     if (_globals.m_bGotoNeighborhoodMode || _globals.m_bGotoTransportMode)
     {
         GetNeighborhood()->SaveHouse(GetNghResFile());
@@ -1325,6 +1484,7 @@ void ELiveMode::Update()
         {
             _globals.m_NeighborhoodHouseNum = _globals._pCurHouse->GetLotNum();
         }
+
         if (_globals.m_bGotoNeighborhoodMode)
         {
             _globals.m_bGotoNeighborhoodMode = false;
@@ -1340,6 +1500,7 @@ void ELiveMode::Update()
             _globals.m_bGotoTransportMode = false;
         }
     }
+
     if (_globals.m_bGotoStartMode == true)
     {
         if (!LoadingScreenStateMachine::LoadInProgress())
@@ -1351,87 +1512,104 @@ void ELiveMode::Update()
             _globals.m_bGotoStartMode = false;
         }
     }
-    if (_globals._pCurHouse && !m_bSettingUp)
+
+    if (!_globals._pCurHouse)
     {
-        float interactorUpdateTime = _dt;
-        if (GetSimulator() && GetSimulator()->IsPausedAtAll())
-        {
-            interactorUpdateTime = 0.0f;
-        }
-        InteractorModule::InteractorManager::GetSingleton()->Update(interactorUpdateTime);
-        CameraManager::GetSingleton()->Update();
-        ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
-        bool moved = false;
-        if (pCam && pCam->GetbMoved())
-        {
-            moved = true;
-        }
-        if (moved)
-        {
-            GetSoundPlayer()->NotifyViewChange();
-        }
+        return;
+    }
+    if (m_bSettingUp)
+    {
+        return;
+    }
+
+    float interactorUpdateTime = _dt;
+    if (GetSimulator() && GetSimulator()->IsPausedAtAll())
+    {
+        interactorUpdateTime = 0.0f;
+    }
+    InteractorModule::InteractorManager::GetSingleton()->Update(interactorUpdateTime);
+
+    CameraManager::GetSingleton()->Update();
+    ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
+    bool moved = false;
+    if (pCam && pCam->GetbMoved())
+    {
+        moved = true;
+    }
+    if (moved)
+    {
+        GetSoundPlayer()->NotifyViewChange();
     }
 }
 
 void ELiveMode::Draw(ERC* prc)
 {
-    if (!m_bDontDraw && IsInitialized())
+    if (m_bDontDraw)
     {
-        DrawMain(prc);
-        if (m_bStoryModeIntroScreenUp == true)
+        return;
+    }
+    if (!IsInitialized())
+    {
+        return;
+    }
+
+    DrawMain(prc);
+    if (m_bStoryModeIntroScreenUp == true)
+    {
+        if (m_bAskingToSave == true && !_globals.m_bDisableSave)
         {
-            if (m_bAskingToSave == true && !_globals.m_bDisableSave)
-            {
-                _app.m_pFullWindow->Select(prc);
-                _globals.m_pWhiteShader->Select(prc, 0);
-                prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0, 1), EVec2(1, 0), EVec4(0.0f, 0.0f, 0.0f, 0.5f), 0.0f);
-            }
-            else
-            {
-                static float Accumulator;
-                static bool FlipFlop = true;
-                Accumulator += _dt;
-                if (Accumulator > 1.0f)
-                {
-                    Accumulator = 0.0f;
-                    FlipFlop = (!FlipFlop);
-                }
-                if (FlipFlop == true)
-                {
-                    const unsigned short* string = _globals.GetLiveModeMenuUIString("start_storymode_house");
-                    _globals.m_pFont->SetSize(18.0f, 1.0f, true);
-                    _globals.m_pFont->SetColor(_WHITE);
-                    _globals.m_pFont->Select(prc);
-                    EVec2 Dimensions = _globals.m_pFont->GetStringSize(string, NULL, true);
-                    EVec2 Pos;
-                    _globals.m_pFont->SetColor(_BLACK);
-                    Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x) + 1.0f / _pGfx->GetScreenXSize();
-                    Pos.y = 0.8f + 1.0f / _pGfx->GetScreenYSize();
-                    _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR,
-                                           NULL, true);
-                    _globals.m_pFont->SetColor(_WHITE);
-                    Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x);
-                    Pos.y = 0.8f;
-                    _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR,
-                                           NULL, true);
-                }
-            }
+            _app.m_pFullWindow->Select(prc);
+            _globals.m_pWhiteShader->Select(prc, 0);
+            prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0, 1), EVec2(1, 0), EVec4(0.0f, 0.0f, 0.0f, 0.5f), 0.0f);
+            return;
         }
-        else if (m_bGoingToNeighborhoodMode)
+
+        static float Accumulator;
+        static bool FlipFlop = true;
+        Accumulator += _dt;
+        if (Accumulator > 1.0f)
         {
-            _pGfx->Flush();
+            Accumulator = 0.0f;
+            FlipFlop = (!FlipFlop);
         }
-        else if (_globals._pCurHouse && _globals._pCurHouse->GetRLevel())
+
+        if (FlipFlop == true)
         {
-            m_BackgroundColorSet = true;
-            EVec3 ambient;
-            EDirLight directional;
-            _globals._pCurHouse->GetRLevel()->GetSunLight(ambient, directional);
-            EVec3 bgColor;
-            float mixRatio = 0.9f;
-            bgColor = ambient * mixRatio + directional.vColor * (1.0f - mixRatio);
-            _globals.SetBackgroundColor(bgColor[0], bgColor[1], bgColor[2]);
+            const unsigned short* string = _globals.GetLiveModeMenuUIString("start_storymode_house");
+            _globals.m_pFont->SetSize(18.0f, 1.0f, true);
+            _globals.m_pFont->SetColor(_WHITE);
+            _globals.m_pFont->Select(prc);
+            EVec2 Dimensions = _globals.m_pFont->GetStringSize(string, NULL, true);
+
+            EVec2 Pos;
+            _globals.m_pFont->SetColor(_BLACK);
+            Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x) + 1.0f / _pGfx->GetScreenXSize();
+            Pos.y = 0.8f + 1.0f / _pGfx->GetScreenYSize();
+            _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL,
+                                   true);
+
+            _globals.m_pFont->SetColor(_WHITE);
+            Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x);
+            Pos.y = 0.8f;
+            _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL,
+                                   true);
         }
+    }
+    else if (m_bGoingToNeighborhoodMode)
+    {
+        _pGfx->Flush();
+    }
+    else if (_globals._pCurHouse && _globals._pCurHouse->GetRLevel())
+    {
+        m_BackgroundColorSet = true;
+        EVec3 ambient;
+        EDirLight directional;
+        _globals._pCurHouse->GetRLevel()->GetSunLight(ambient, directional);
+
+        EVec3 bgColor;
+        float mixRatio = 0.9f;
+        bgColor = ambient * mixRatio + directional.vColor * (1.0f - mixRatio);
+        _globals.SetBackgroundColor(bgColor[0], bgColor[1], bgColor[2]);
     }
 }
 
@@ -1444,16 +1622,19 @@ void ELiveMode::DrawMain(ERC* prc)
     {
         pCam = _gd.GetPlayerCamera();
     }
+
     if (pCam)
     {
         _globals.SetCameraDirector(_globals.m_pCameraDirector);
         _globals.SetCam(pCam);
+
         E3DWindow* win = pCam->GetWin();
         win->SetProjection(pCam->GetFov() * _pGfx->GetActualScreenYSize() / _pGfx->GetActualScreenXSize(),
                            _pGfx->GetScreenAspect(), pCam->GetNearPlane(), pCam->GetFarPlane());
-        win->SetFrustumType(1);
+        win->SetFrustumType(E_FRUSTUM_FULL);
         win->SetViewport(TRect<float>(0, 0, 1, 1));
         win->Select(prc);
+
         _globals.m_renderPass = 0;
         prc->ModelMatrixId();
         if (_globals._pCurHouse)
@@ -1466,15 +1647,18 @@ void ELiveMode::DrawMain(ERC* prc)
                 _globals.m_pPiP->Draw(prc);
             }
         }
+
         prc->ModelMatrixId();
         if (!_globals._pCurHouse)
         {
             _globals.m_pSpriteMan->DrawDirectly(prc);
         }
+
         _globals._pCurCameraDirector->Draw(prc);
         _globals._pCurCam->DrawCameraInfo(prc);
         RenderPostProcessEffects(0, prc);
     }
+
     if (_globals._pCurCam)
     {
         _globals._pCurCam->GetWin()->Select(prc);
@@ -1497,10 +1681,12 @@ bool ELiveMode::StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCam
 {
     const ERQTable<AnimRef>* pAnimRefTable;
     const char* szQuery;
+
     if (pCamera)
     {
         pCamera->Reset();
     }
+
     if (pCameraDirector)
     {
         pCameraDirector->Enable();
@@ -1508,23 +1694,24 @@ bool ELiveMode::StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCam
         {
             pCameraDirector->RegisterCurrentCamera(pCamera, true);
         }
+
         ERQuickdata* pObjectData = _quickdataman.AddRef(kQuickData_simsobjects, NULL, 0);
         pObjectData->GetTable<AnimRef>("AnimRef", &pAnimRefTable);
         const AnimRef* pAnimRef = NULL;
         EString strIntroCameraName;
+
         switch (_globals.m_casIntroCamType)
         {
             case CasMediator::kCasModeNewGame:
-            {
                 m_currIntoCameraLevel = GetNghResFile()->GetCurrentHouse() - 1;
                 strIntroCameraName.Format("cam_intro_lot%02u_story_part01", m_currIntoCameraLevel + 1);
                 szQuery = strIntroCameraName.c_str();
                 break;
-            }
             default:
                 szQuery = "cam_transition_cas_exit";
                 break;
         }
+
         if (szQuery)
         {
             pObjectData->GetRow<AnimRef>(pAnimRefTable, szQuery, &pAnimRef);
@@ -1533,6 +1720,7 @@ bool ELiveMode::StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCam
         {
             return false;
         }
+
         bool relative = false;
         if (_globals.m_casIntroCamType != CasMediator::kCasModeNewGame && pCameraDirector && pCamera &&
             _globals._pSelectedSim && ((TreeSim*)_globals._pSelectedSim)->GetESimPerson())
@@ -1541,6 +1729,7 @@ bool ELiveMode::StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCam
                                          (EMat4*)&((TreeSim*)_globals._pSelectedSim)->GetESimPerson()->GetOrient());
             relative = true;
         }
+
         if (pCameraDirector->StartAnim(pAnimRef, relative, false))
         {
             pCamera->SetActiveNoiseSetting(CAMERA_NOISE_SETTING_PRIMITVE_0);
@@ -1549,6 +1738,7 @@ bool ELiveMode::StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCam
             return true;
         }
     }
+
     return false;
 }
 
@@ -1563,7 +1753,7 @@ bool ELiveMode::EndIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCamer
             case CasMediator::kCasModeNewGame:
             {
                 int level = GetNghResFile()->GetCurrentHouse() - 1;
-                if (level == 2 || level == 10 || level == 11)
+                if (level == kLotDeepJungle - 1 || level == kLotWestRiverPlains - 1 || level == kLotEastRiverPlains - 1)
                 {
                     time = 0.0f;
                 }
@@ -1576,6 +1766,7 @@ bool ELiveMode::EndIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCamer
             default:
                 break;
         }
+
         pCameraDirector->Enable();
         pCameraDirector->ReleaseToGameCamera();
         if (pCamera)
@@ -1583,6 +1774,7 @@ bool ELiveMode::EndIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCamer
             pCamera->SetActiveNoiseSetting(CAMERA_NOISE_OFF);
         }
     }
+
     return ret;
 }
 

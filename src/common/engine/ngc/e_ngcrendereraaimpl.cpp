@@ -72,9 +72,9 @@ void NGCRendererAAImpl::EndFrame()
     if (m_bCopyPrevFrame)
     {
         GXSetTexCopySrc(0, 0, m_renderMode.fbWidth, m_renderMode.efbHeight);
-        GXSetTexCopyDst(m_renderMode.fbWidth >> 1, m_renderMode.efbHeight >> 1, GX_TF_RGB565, true);
-        GXCopyTex(m_prevFrameTexMem, false);
+        GXSetTexCopyDst(m_renderMode.fbWidth >> 1, m_renderMode.efbHeight >> 1, GX_TF_RGB565, GX_TRUE);
+        GXCopyTex(m_prevFrameTexMem, GX_FALSE);
     }
     GXSetDispCopySrc(0, 0, m_renderMode.fbWidth, m_renderMode.efbHeight);
-    GXCopyDisp(m_xFrameBuffer, true);
+    GXCopyDisp(m_xFrameBuffer, GX_TRUE);
 }

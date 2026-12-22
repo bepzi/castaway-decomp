@@ -27,6 +27,9 @@ public:
         KNL_ARROW_HIT = 2
     };
 
+    static const int kFadeDurationMS = 250;
+    static const int kFontSize = 12;
+
 public:
     virtual ~KNLTarget();
     virtual void SetVariable(const char* szCommand, const char*);

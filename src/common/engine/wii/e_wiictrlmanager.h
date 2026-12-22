@@ -26,7 +26,7 @@ public:
     EWiiControllerManager()
     {
         _pCtrlMan = this;
-        m_numControllers = 4;
+        m_numControllers = kMaxControllers;
     }
     virtual ~EWiiControllerManager();
     virtual void Update();
@@ -39,7 +39,7 @@ public:
     void UpdatePad(int i);
 
 protected:
-    KPADStatus m_kpads[4][16];
+    KPADStatus m_kpads[kMaxControllers][KPAD_MAX_READ_BUFS];
     int m_numControllers;
     int m_numReads;
     bool m_dpd1Enabled;

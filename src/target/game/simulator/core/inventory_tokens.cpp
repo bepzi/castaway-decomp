@@ -15,6 +15,7 @@ bool InventoryTokens::GetName(ELocString& name) const
         name = catalogRef->m_Name;
         return true;
     }
+
     if (GUID)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -33,6 +34,7 @@ bool InventoryTokens::GetDescription(ELocString& desc) const
         desc = catalogRef->m_Desc;
         return true;
     }
+
     if (GUID)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -46,16 +48,14 @@ bool InventoryTokens::GetDescription(ELocString& desc) const
 
 unsigned int InventoryTokens::GetLargeShaderSymbol(bool fromInventory) const
 {
-    if (!fromInventory || (flags & kFlagsFood) > 0)
+    if ((!fromInventory || (flags & kFlagsFood) > 0) && catalogRef)
     {
-        if (catalogRef)
-        {
-            if (catalogRef->m_LargeIconID)
-                return catalogRef->m_LargeIconID;
-            if (catalogRef->m_SmallIconID)
-                return catalogRef->m_SmallIconID;
-        }
+        if (catalogRef->m_LargeIconID)
+            return catalogRef->m_LargeIconID;
+        if (catalogRef->m_SmallIconID)
+            return catalogRef->m_SmallIconID;
     }
+
     if (GUID)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -70,6 +70,7 @@ unsigned int InventoryTokens::GetLargeShaderSymbol(bool fromInventory) const
             }
         }
     }
+
     if (fromInventory == true && catalogRef)
     {
         if (catalogRef->m_LargeIconID)
@@ -77,21 +78,20 @@ unsigned int InventoryTokens::GetLargeShaderSymbol(bool fromInventory) const
         if (catalogRef->m_SmallIconID)
             return catalogRef->m_SmallIconID;
     }
+
     return kShader_rel_friend;
 }
 
 unsigned int InventoryTokens::GetSmallShaderSymbol(bool fromInventory) const
 {
-    if (!fromInventory || (flags & kFlagsFood) > 0)
+    if ((!fromInventory || (flags & kFlagsFood) > 0) && catalogRef)
     {
-        if (catalogRef)
-        {
-            if (catalogRef->m_SmallIconID)
-                return catalogRef->m_SmallIconID;
-            if (catalogRef->m_LargeIconID)
-                return catalogRef->m_LargeIconID;
-        }
+        if (catalogRef->m_SmallIconID)
+            return catalogRef->m_SmallIconID;
+        if (catalogRef->m_LargeIconID)
+            return catalogRef->m_LargeIconID;
     }
+
     if (GUID)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -106,6 +106,7 @@ unsigned int InventoryTokens::GetSmallShaderSymbol(bool fromInventory) const
             }
         }
     }
+
     if (fromInventory == true && catalogRef)
     {
         if (catalogRef->m_SmallIconID)
@@ -113,6 +114,7 @@ unsigned int InventoryTokens::GetSmallShaderSymbol(bool fromInventory) const
         if (catalogRef->m_LargeIconID)
             return catalogRef->m_LargeIconID;
     }
+
     return kShader_rel_friend;
 }
 

@@ -26,6 +26,12 @@ class BSplineVolume;
 
 struct _UVWNode
 {
+    enum
+    {
+        kStripIndexShift = 16,
+        kVertIndexMask = 0xFFFF
+    };
+
     EVec3 uvw;
     int vertIdx;
     int cell;
@@ -115,7 +121,7 @@ public:
 struct ESMSStrip
 {
     static const int kNumMorphTargets = 4;
-    static const int kNumMatrixIndices = 4;
+    static const int kNumMatrixIndices = ERC::kNumMatrixIndices;
 
     ESMSStrip()
     {
@@ -135,7 +141,7 @@ struct ESMSStrip
         pOther = NULL;
         for (int k = 0; k < kNumMatrixIndices; k++)
         {
-            mIndices[k] = 0xff;
+            mIndices[k] = E_MODELMATRIX_UNSET;
         }
         stripLength = 0;
         cMatrices = 0;
@@ -177,6 +183,10 @@ enum ESubModelShaderFlags
     E_SMS_MORPH_DELTAS = 1 << 8,
     E_SMS_VERTEX_INTENSITY = 1 << 9
 };
+
+static const float kModelFixedToFloat = 1.0f / 4096.0f;
+static const float kModelFloatToFixed = 4096.0f;
+static const int kMinIndex16Verts = 255;
 
 class ESubModelShader
 {

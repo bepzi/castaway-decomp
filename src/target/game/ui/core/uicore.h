@@ -14,6 +14,9 @@ public:
 class GetVariableCommandTable
 {
 public:
+    static const int kNumRecords = 200;
+
+public:
     class GetVariableCommandTableRecord;
     class GetVariableCommandTableRecord
     {
@@ -72,6 +75,9 @@ public:
 
 class SetVariableCommandTable
 {
+public:
+    static const int kNumRecords = 200;
+
 public:
     class SetVariableCommandTableRecord;
     class SetVariableCommandTableRecord
@@ -132,6 +138,9 @@ public:
 
 class GetLocalizableCommandTable
 {
+public:
+    static const int kNumRecords = 300;
+
 public:
     class GetLocalizableCommandTableRecord;
     class GetLocalizableCommandTableRecord

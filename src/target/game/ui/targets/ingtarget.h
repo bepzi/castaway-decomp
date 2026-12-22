@@ -24,6 +24,15 @@ enum ING_FoodCreationMode
 class RefrigeratorIngredient
 {
 public:
+    enum Motive
+    {
+        kMotiveUnknown0 = 0,
+        kMotiveEnergy = 1,
+        kMotiveHunger = 2,
+        kMotiveBladder = 3
+    };
+
+public:
     RefrigeratorIngredient();
     void GetName(unsigned short* output);
     void GetDescription(unsigned short* output);
@@ -52,6 +61,9 @@ private:
 class RefrigeratorTab
 {
 public:
+    static const int kMaxCells = 48;
+
+public:
     RefrigeratorTab() : m_UsedCellCount(0), m_pIngredientType(NULL) {}
     int GetCount();
     RefrigeratorIngredient* GetItem(int i);
@@ -61,7 +73,7 @@ public:
     void GetName(unsigned short* output);
 
 private:
-    RefrigeratorIngredient m_Ingredients[48];
+    RefrigeratorIngredient m_Ingredients[kMaxCells];
     int m_UsedCellCount;
     const IngredientType* m_pIngredientType;
 };
@@ -153,6 +165,11 @@ class INGTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
     static int m_sRefrigeratorLevel;
+    static const int kGroupMealMultiplier = 3;
+    static const int kNumMotiveIcons = 4;
+    static const size_t kNumHelpPages = 2;
+    static const size_t kReturnStringSize = 128;
+    static const int kMaxListEntryLength = 5;
 
 public:
     virtual ~INGTarget();

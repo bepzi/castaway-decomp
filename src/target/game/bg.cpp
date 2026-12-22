@@ -67,7 +67,7 @@ void BGCall_FlushResQueue()
 static void BGExec_SetCurHouse()
 {
     Globs::TransitionType tt = _globals.GetTransitionType();
-    if (tt <= 0 || tt > Globs::kTTAutoTest)
+    if (tt <= Globs::kTTUninitialized || tt > Globs::kTTAutoTest)
     {
         _globals.SetTransitionType(Globs::kTTViaPortal);
     }
@@ -102,6 +102,7 @@ static void BGExec_CASTargetInit()
             _gd.m_pCharacterTarget = new CASTargetTSC6(s_casTargetSkipUI);
             break;
     }
+
     _bg.End();
 }
 

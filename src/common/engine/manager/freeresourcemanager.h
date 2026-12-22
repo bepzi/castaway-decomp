@@ -10,6 +10,9 @@ class EThreadMutex;
 class FreeResourceManager
 {
 public:
+    static const int kMaxFreeEntries = 800;
+    static const int kFreeAllResources = 0x7FFFFF;
+
     FreeResourceManager(EThreadMutex* resMutex);
     void AddItem(EResource* res);
     bool RemoveItem(EResource* res);
@@ -20,7 +23,7 @@ public:
 private:
     EMutex m_mutex;
     EThreadMutex* m_resMutex;
-    EResource* m_entries[800];
+    EResource* m_entries[kMaxFreeEntries];
     int m_numEntries;
     int m_maxNumEntries;
 };

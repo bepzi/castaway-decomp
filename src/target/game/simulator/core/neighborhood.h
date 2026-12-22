@@ -65,6 +65,8 @@ class Neighborhood
 public:
     static const int kNumEventFlags1 = 1;
     static const int kNumEventFlags = 2;
+    static const int kFirstIslandFamily = 1;
+    static const int kLastIslandFamily = 7;
 
     enum EventFlag
     {
@@ -156,9 +158,9 @@ public:
     void UpdateFamilyFriendsCount(Family* f);
     int GetNumberOfPeopleOnIslands();
     int GetHousePrice(cSimulator* sim) const;
-    unsigned char GetFamilyInfo(Family* f, FamilyInfo* info, bool inNgh) const;
-    unsigned char GetFamilyInfo(int number, FamilyInfo* info);
-    unsigned char GetHouseInfo(NghResFile* pFile, int houseNumber, HouseInfo* info);
+    bool GetFamilyInfo(Family* f, FamilyInfo* info, bool inNgh) const;
+    bool GetFamilyInfo(int number, FamilyInfo* info);
+    bool GetHouseInfo(NghResFile* pFile, int houseNumber, HouseInfo* info);
     bool GetHouseInfo(NghResFile* pFile, HouseInfo* info);
     bool GetHouseFileInfo(NghResFile* inFile, int* price, bool* isTutorial, bool* hasHouse, bool* moveInAllowed);
     static bool compareHouses(const int& h1, const int& h2);

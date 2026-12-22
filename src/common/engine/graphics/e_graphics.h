@@ -40,6 +40,8 @@ private:
     friend class ENgcScheduler;
 
 public:
+    static const int kMaxCensorRects = 16;
+
     virtual ~EGraphics();
     virtual void ManagedShutdown();
     virtual bool Init();
@@ -154,10 +156,10 @@ protected:
     ERLevel* m_pCurrentLevel;
     ECoordinateSystem m_coordSys;
     EVec2 m_vLTInd;
-    unsigned char m_rgCensorEnabled[16];
-    EVec3 m_rgCensorUpperLeft[16];
-    EVec3 m_rgCensorLowerRight[16];
-    bool m_rgBrighten[16];
+    bool m_rgCensorEnabled[kMaxCensorRects];
+    EVec3 m_rgCensorUpperLeft[kMaxCensorRects];
+    EVec3 m_rgCensorLowerRight[kMaxCensorRects];
+    bool m_rgBrighten[kMaxCensorRects];
     int m_currentCensor;
     bool m_allowWireframe;
     bool m_renderOnlyFirstPass;

@@ -46,20 +46,31 @@ enum PersonalityEnum
     kPersonalityActive
 };
 
+enum CharDescVersion
+{
+    kCharDescVersionBodyParts = 3,
+    kCharDescVersionTSC6 = 4,
+    kCharDescVersionThumbnailIndex = 5,
+    kCharDescVersionSkinHitPoints = 6,
+    kCharDescVersionHairHitPoints = 7,
+    kCharDescVersionCurrent = 7
+};
+
 class CasSimDescription
 {
 public:
     static const size_t kMaxNameLength = 32;
+    static const int kNumSkinColors = 5;
     static const int kINVALID_THUMBNAIL_INDEX = -1;
     static const signed short sCharDescDefaultUniqueIdentifier = 0xFEED;
-    static const char s_SimPartsMapNames[4][4];
-    static const unsigned char s_nudeTattooIndex[4][2];
+    static const char s_SimPartsMapNames[Sim::kSIMPARTS_NUM_MAPS][4];
+    static const unsigned char s_nudeTattooIndex[Sim::kNUM_TATTOO_LOCATIONS_TSC6][Character::kNumSimGenders];
 
 public:
     static const char* GetPartDumpFormat();
     virtual ~CasSimDescription() {}
     bool GetFlag(int i) const { return m_nCharacterDescriptionFlags[i]; }
-    virtual Character::eSpecies GetSpecies() const { return (Character::eSpecies)(GetFlag(kCharacterFlagMale) == 0); }
+    virtual Character::eSpecies GetSpecies() const { return (Character::eSpecies)!GetFlag(kCharacterFlagMale); }
     virtual PersistentData::tSimType GetSimType() const { return PersistentData::kAdult; }
     virtual void DoStream(ReconBuffer* r, int, bool bStreamUID);
     virtual void DoStreamTSC5Pet(ReconBuffer* r, int, bool bStreamUID);

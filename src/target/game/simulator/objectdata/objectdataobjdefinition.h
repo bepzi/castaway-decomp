@@ -14,7 +14,7 @@ public:
     virtual bool QueryInterface(unsigned int riid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
-    virtual unsigned char GetResourceName(StringBuffer* name) const;
+    virtual bool GetResourceName(StringBuffer* name) const;
     virtual unsigned int GetResourceType() const;
     virtual bool LoadFromQDataByID(unsigned int fileID, short id);
     virtual bool LoadFromIFFByID(unsigned int fileID, short id);

@@ -33,17 +33,19 @@ IngredientManager::IngredientManager()
     }
 }
 
-unsigned char IngredientManager::GetIngredientTypes(const IngredientType** dst, size_t count) const
+bool IngredientManager::GetIngredientTypes(const IngredientType** dst, size_t count) const
 {
     const ERQTable<IngredientType>* pIngredientTypeTable;
     if (!dst)
     {
         return false;
     }
+
     if (!count)
     {
         return false;
     }
+
     memset(dst, 0, count * sizeof(*dst));
     GetObjectFolder()->GetObjectsDatabase()->GetTable("IngredientType", &pIngredientTypeTable);
     for (size_t i = 0; i < pIngredientTypeTable->uNumRows; i++)
@@ -54,26 +56,30 @@ unsigned char IngredientManager::GetIngredientTypes(const IngredientType** dst, 
         }
         dst[i] = &pIngredientTypeTable->pData[i];
     }
+
     return true;
 }
 
-unsigned char IngredientManager::GetIngredientTokens(const IngredientToken** dst, size_t count) const
+bool IngredientManager::GetIngredientTokens(const IngredientToken** dst, size_t count) const
 {
     const ERQTable<IngredientToken>* pIngredientTable;
     if (!dst)
     {
         return false;
     }
+
     if (!count)
     {
         return false;
     }
+
     memset(dst, 0, count * sizeof(*dst));
     GetObjectFolder()->GetObjectsDatabase()->GetTable("Ingredient", &pIngredientTable);
     for (size_t i = 0; i < pIngredientTable->uNumRows && i < count; i++)
     {
         dst[i] = &pIngredientTable->pData[i];
     }
+
     return pIngredientTable->uNumRows <= count;
 }
 
@@ -88,13 +94,14 @@ int IngredientManager::less_int16_t(const void* a, const void* b)
     return x < y ? -1 : 1;
 }
 
-unsigned char IngredientManager::get_ingredient_type_array(const FoodResult* pFoodResult, short* types)
+bool IngredientManager::get_ingredient_type_array(const FoodResult* pFoodResult, short* types)
 {
     types[0] = types[1] = types[2] = types[3] = 0;
     if (!pFoodResult)
     {
         return false;
     }
+
     if (pFoodResult->m_IngredientType1)
     {
         types[0] = pFoodResult->m_IngredientType1->m_ID;
@@ -111,7 +118,8 @@ unsigned char IngredientManager::get_ingredient_type_array(const FoodResult* pFo
     {
         types[3] = pFoodResult->m_IngredientType4->m_ID;
     }
-    qsort(types, 4, sizeof(short), less_int16_t);
+
+    qsort(types, kTypesPerFoodResult, sizeof(short), less_int16_t);
     return true;
 }
 
@@ -121,6 +129,7 @@ bool IngredientManager::make_ingredient_type_array(short a, short b, short c, sh
     {
         return false;
     }
+
     types[0] = types[1] = types[2] = types[3] = 0;
     types[0] = a;
     if (a != b)
@@ -135,7 +144,8 @@ bool IngredientManager::make_ingredient_type_array(short a, short b, short c, sh
     {
         types[3] = d;
     }
-    qsort(types, 4, sizeof(short), less_int16_t);
+
+    qsort(types, kTypesPerFoodResult, sizeof(short), less_int16_t);
     return true;
 }
 
@@ -171,10 +181,11 @@ const FoodResult* IngredientManager::FindFoodResult(short id) const
 
 const FoodResult* IngredientManager::MixIngredients(short a, short b, short c, short d) const
 {
-    signed short input[4] = { 0, 0, 0, 0 };
+    signed short input[kTypesPerFoodResult] = { 0, 0, 0, 0 };
     const ERQTable<FoodResult>* pFoodResultTable;
     size_t count;
-    signed short foodingtypes[4];
+    signed short foodingtypes[kTypesPerFoodResult];
+
     if (make_ingredient_type_array(a, b, c, d, input))
     {
         GetObjectFolder()->GetObjectsDatabase()->GetTable("FoodResult", &pFoodResultTable);
@@ -190,6 +201,7 @@ const FoodResult* IngredientManager::MixIngredients(short a, short b, short c, s
             }
         }
     }
+
     return NULL;
 }
 

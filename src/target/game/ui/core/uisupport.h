@@ -27,6 +27,14 @@ class UIButtonImages
 public:
     static const int kNumButtonImages = 35;
 
+    enum ButtonPlatform
+    {
+        kButtonPlatformPS2 = 0,
+        kButtonPlatformPS2CircleAccept = 1,
+        kButtonPlatformXBox = 2,
+        kButtonPlatformWii = 3
+    };
+
 public:
     virtual ~UIButtonImages();
     static void Startup();
@@ -89,6 +97,7 @@ public:
 
     static const int m_sAlphaValueLow = 35;
     static const int m_sAlphaValueMax = 100;
+    static const int kCursorStackSize = 30;
 
 public:
     virtual ~CURTarget();
@@ -126,10 +135,10 @@ private:
     int m_ScreenBottomCursorCutoff;
     int m_AlphaValue;
     CURTarget::CursorState m_CursorState;
-    bool m_bHighlighted;
+    bool m_bHighlighted; // POTENTIAL RETAIL BUG: constructor leaves it unset
     bool m_bUseClamping;
     int m_currentCURRefID;
-    CursorStackItem m_cursorStack[30];
+    CursorStackItem m_cursorStack[kCursorStackSize];
 };
 
 #endif

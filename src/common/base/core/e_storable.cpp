@@ -20,7 +20,9 @@ EStorable* EStorable::CreateCopy() const
             }
         }
     }
+
     EStorable* pNewDataStructure;
+    // POTENTIAL RETAIL BUG: pData can be NULL
     EMemoryReadStream readStream(pData);
     readStream >> pNewDataStructure;
     MainHeap()->Free(pData);
@@ -42,6 +44,7 @@ EStorable* EStorable::DynamicCast(ETypeInfo* pType)
         {
             b = false;
         }
+
         if (b)
         {
             return this;

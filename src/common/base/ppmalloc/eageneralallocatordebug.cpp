@@ -36,15 +36,17 @@ bool EA::Allocator::GeneralAllocatorDebug::VerifyGuardFill(const unsigned char* 
 {
     for (size_t i = 0; i < nGuardSize; i++)
     {
-        if (pGuard[i] != mnFillGuard)
+        if (pGuard[i] == mnFillGuard)
         {
-            if (mpAssertionFailureFunction)
-            {
-                mpAssertionFailureFunction("GeneralAllocatorDebug::VerifyGuardFill failure.",
-                                           mpAssertionFailureFunctionContext);
-            }
-            return false;
+            continue;
         }
+
+        if (mpAssertionFailureFunction)
+        {
+            mpAssertionFailureFunction("GeneralAllocatorDebug::VerifyGuardFill failure.",
+                                       mpAssertionFailureFunctionContext);
+        }
+        return false;
     }
     return true;
 }
@@ -53,15 +55,17 @@ bool EA::Allocator::GeneralAllocatorDebug::VerifyDelayedFreeFill(const unsigned 
 {
     for (size_t i = 0; i < nDataSize; i++)
     {
-        if (pData[i] != mnFillDelayedFree)
+        if (pData[i] == mnFillDelayedFree)
         {
-            if (mpAssertionFailureFunction)
-            {
-                mpAssertionFailureFunction("GeneralAllocatorDebug::VerifyDelayedFreeFill failure.",
-                                           mpAssertionFailureFunctionContext);
-            }
-            return false;
+            continue;
         }
+
+        if (mpAssertionFailureFunction)
+        {
+            mpAssertionFailureFunction("GeneralAllocatorDebug::VerifyDelayedFreeFill failure.",
+                                       mpAssertionFailureFunctionContext);
+        }
+        return false;
     }
     return true;
 }

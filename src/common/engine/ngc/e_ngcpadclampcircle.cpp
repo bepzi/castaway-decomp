@@ -1,21 +1,33 @@
 #include <revolution/PAD.h>
 #include <math.h>
 #include "common/base/core/e_math.h"
+#include "common/engine/ngc/e_ngcctrlmanager.h"
+
+static const float kStickRadius = 56.0f;
+static const float kSubstickRadius = 44.0f;
+static const int kStickMin = 15;
+static const int kSubstickMin = 15;
+static const int kTriggerMin = 30;
+static const int kTriggerMax = 180;
 
 static void ClampGenericStick(signed char* px, signed char* py, float, float, int min, int minSq);
 static void ClampGenericTrigger(unsigned char* p, unsigned char lo, unsigned char hi);
 
 extern "C" void PADClampCircle(PADStatus* status)
 {
-    for (unsigned int i = 0; i < 4; i++, status++)
+    for (unsigned int i = 0; i < kNumPads; i++, status++)
     {
-        if (status->err == 0)
+        if (status->err != PAD_ERR_NONE)
         {
-            ClampGenericStick(&status->stickX, &status->stickY, 56.0f, 3136.0f, 15, 225);
-            ClampGenericStick(&status->substickX, &status->substickY, 44.0f, 1936.0f, 15, 225);
-            ClampGenericTrigger(&status->triggerLeft, 30, 180);
-            ClampGenericTrigger(&status->triggerRight, 30, 180);
+            continue;
         }
+
+        ClampGenericStick(&status->stickX, &status->stickY, kStickRadius, kStickRadius * kStickRadius, kStickMin,
+                          kStickMin * kStickMin);
+        ClampGenericStick(&status->substickX, &status->substickY, kSubstickRadius, kSubstickRadius * kSubstickRadius,
+                          kSubstickMin, kSubstickMin * kSubstickMin);
+        ClampGenericTrigger(&status->triggerLeft, kTriggerMin, kTriggerMax);
+        ClampGenericTrigger(&status->triggerRight, kTriggerMin, kTriggerMax);
     }
 }
 
@@ -40,6 +52,7 @@ static void ClampGenericStick(signed char* px, signed char* py, float, float, in
         xStick = xFloatValue;
         yStick = yFloatValue;
     }
+
     *px = xStick;
     *py = yStick;
 }

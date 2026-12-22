@@ -44,6 +44,7 @@ class M2MTarget : public UIObjectBase, private UIDialog
 {
 public:
     static const int MAX_SS_ITEMS = 8;
+    static const int kNumMemCardSlots = 2;
 
     enum WidgetState
     {
@@ -157,7 +158,7 @@ private:
     BString2 m_body;
     BString2 m_item_text[MAX_SS_ITEMS];
     bool m_selectionMemory[MAX_SS_ITEMS];
-    int m_bootcheckresults[2];
+    int m_bootcheckresults[kNumMemCardSlots];
     int m_boxHeight;
     unsigned int m_optionHeight;
     M2MTarget::WidgetState m_widgetState;

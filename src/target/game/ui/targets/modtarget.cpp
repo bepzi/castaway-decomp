@@ -1,6 +1,7 @@
 #include "target/game/global.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/modtarget.h"
+#include "target/game/ui/targets/mottarget.h"
 #include "target/game/weather/weather_manager.h"
 #include "target/game/esim.h"
 #include "target/game/simulator/core/person.h"
@@ -34,6 +35,11 @@ static const char* const HUD_warning_text = "HUD_warning_text";
 static const char* const HUD_warning_icon = "HUD_warning_icon";
 static const char* const HUD_icon = "HUD_icon";
 
+static const int kNumMoodMeterSteps = 16;
+static const int kMoodSoundLockFrames = 10;
+static const int kMinutesPerTimeOfDayStep = 5;
+static const int kNumTimeOfDaySteps = 24 * 60 / kMinutesPerTimeOfDayStep;
+
 MODTarget::MODTarget()
 {
     m_MODActive = false;
@@ -41,18 +47,21 @@ MODTarget::MODTarget()
     m_dpadState = eSidePanelIcon_None;
     m_firstMoodUpdate = true;
     m_updateMoodOnce = false;
-    m_meterValue = 8;
+    m_meterValue = kNumMoodMeterSteps / 2;
     m_warningMotive = -1;
     m_lastWarningMotive = -1;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MODTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MODTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MODTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &MODTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "MODTarget";
     UIObjectBaseInit();
     m_soundLockTimer = 0;
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(HUD_exists);
     InstallGetVariableCommand(HUD_meter);
     InstallGetVariableCommand(HUD_tod);
@@ -60,6 +69,7 @@ MODTarget::MODTarget()
     InstallGetVariableCommand(HUD_moon);
     InstallGetLocalizableCommand(HUD_warning_text);
     Install2DObject(HUD_warning_icon, get_blank_shader_id(), 0);
+
     if (m_initialized)
     {
         m_userDrawCBFtor = new CBFunctor2<ERC*, structDrawCBparams*>();
@@ -67,6 +77,7 @@ MODTarget::MODTarget()
             makeFunctor((CBFunctor2<ERC*, structDrawCBparams*>*)NULL, *this, &MODTarget::DrawMoodHeadCallback);
         m_pUserDrawCBTable->InstallEntry(HUD_icon, m_userDrawCBFtor, m_className);
     }
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_HUD);
 }
 
@@ -80,8 +91,9 @@ void MODTarget::SetVariable(const char*, const char*) {}
 
 char* MODTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (UIObjectBase::varcmp(HUD_meter, szVar))
     {
         int value = GetMeterDisplayValue();
@@ -109,6 +121,7 @@ char* MODTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
         SetDpadIcons(eSidePanelIcon_None);
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -117,6 +130,7 @@ unsigned short* MODTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (strcmp(HUD_warning_text, szVar) == 0)
     {
         if (m_warningMotive == -1)
@@ -128,9 +142,11 @@ unsigned short* MODTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, _globals.GetNewUIString("motive_warning", NULL));
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -154,32 +170,35 @@ int MODTarget::GetMeterDisplayValue()
 
 void MODTarget::SetMeterValue(float f, bool b)
 {
-    float scaledMeter = (16.0f * f) / 100.0f;
+    float scaledMeter = (kNumMoodMeterSteps * f) / 100.0f;
     int value = 0.5f + scaledMeter;
     if (value < 0)
     {
         value = 0;
     }
-    else if (value > 15)
+    else if (value > kNumMoodMeterSteps - 1)
     {
-        value = 15;
+        value = kNumMoodMeterSteps - 1;
     }
-    if (value != m_meterValue)
+
+    if (value == m_meterValue)
     {
-        if (m_soundLockTimer <= 0 && b)
+        return;
+    }
+
+    if (m_soundLockTimer <= 0 && b)
+    {
+        if (m_firstMoodUpdate)
         {
-            if (m_firstMoodUpdate)
-            {
-                m_firstMoodUpdate = false;
-            }
-            else if (value < 1)
-            {
-                UIAUDIO::Instance()->PlaySound(kSample_ui_mood_low);
-            }
-            m_soundLockTimer = 10;
+            m_firstMoodUpdate = false;
         }
-        m_meterValue = value;
+        else if (value < 1)
+        {
+            UIAUDIO::Instance()->PlaySound(kSample_ui_mood_low);
+        }
+        m_soundLockTimer = kMoodSoundLockFrames;
     }
+    m_meterValue = value;
 }
 
 bool MODTarget::GetIsCloudy()
@@ -205,6 +224,7 @@ int MODTarget::GetTimeOfDayDisplayValue()
     cSimulator* pSimulator = GetSimulator();
     unsigned int hour = 0;
     unsigned int minutes = 0;
+
     if (pSimulator && _globals._pCurHouse)
     {
         minutes = pSimulator->GetGlobal(cSimulator::kSimGlobalMinute);
@@ -215,48 +235,61 @@ int MODTarget::GetTimeOfDayDisplayValue()
         hour = GameTime::EpochHour + pWeatherManager->GetCurrentHour();
         minutes = GameTime::EpochMinute + pWeatherManager->GetCurrentMinute();
     }
+
     minutes += hour * 60;
-    int value = minutes / 5;
-    value %= 288;
+    int value = minutes / kMinutesPerTimeOfDayStep;
+    value %= kNumTimeOfDaySteps;
     return value;
 }
 
 void MODTarget::DrawMoodHeadCallback(ERC* prc, structDrawCBparams* params)
 {
-    if (m_MODActive)
+    if (!m_MODActive)
     {
-        ESim* pPerson1 = _globals._pSelectedSim ? _globals._pSelectedSim->GetESimPerson() : NULL;
-        ESims3DHead* head = pPerson1 ? pPerson1->GetSimHead() : NULL;
-        if (head)
-        {
-            head->Draw(prc, params);
-        }
-        int houseNumber = PassiveInfluencePortal::lotToDisplayTextFor;
-        if (houseNumber > 0 && houseNumber <= kLotCount - 1)
-        {
-            BString2 houseNameString;
-            char* houseName = GetHouseNameText(houseNumber);
-            houseNameString.assign(_globals.HouseNameText(houseName));
-            AptParagraph paragraph;
-            EVec4 vColor(0.99f, 0.99f, 0.51f, 1.0f);
-            float fontSize = 20.0f;
-            EVec2 vTL(60.0f, 224.0f - fontSize / 2.0f);
-            EVec2 vBR(580.0f, 224.0f + fontSize / 2.0f);
-            paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Center, houseNameString.c_str());
-            EMat4 mat;
-            mat.Id();
-            _globals.m_pFont->SetColor(vColor);
-            EVec4 vColorScale(1.0f);
-            EVec4 vColorTranslate(0.0f);
-            static ERFont* pFont = NULL;
-            if (!pFont)
-            {
-                pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
-            }
-            pFont->Select(prc);
-            paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
-        }
+        return;
     }
+
+    ESim* pPerson1 = _globals._pSelectedSim ? _globals._pSelectedSim->GetESimPerson() : NULL;
+    ESims3DHead* head = pPerson1 ? pPerson1->GetSimHead() : NULL;
+    if (head)
+    {
+        head->Draw(prc, params);
+    }
+
+    int houseNumber = PassiveInfluencePortal::lotToDisplayTextFor;
+    if (houseNumber <= 0)
+    {
+        return;
+    }
+    if (houseNumber > kLotCount - 1)
+    {
+        return;
+    }
+
+    BString2 houseNameString;
+    char* houseName = GetHouseNameText(houseNumber);
+    houseNameString.assign(_globals.HouseNameText(houseName));
+
+    AptParagraph paragraph;
+    EVec4 vColor(0.99f, 0.99f, 0.51f, 1.0f);
+    float fontSize = 20.0f;
+    EVec2 vTL(60.0f, 224.0f - fontSize / 2.0f);
+    EVec2 vBR(580.0f, 224.0f + fontSize / 2.0f);
+    paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Center, houseNameString.c_str());
+
+    EMat4 mat;
+    mat.Id();
+    _globals.m_pFont->SetColor(vColor);
+    EVec4 vColorScale(1.0f);
+    EVec4 vColorTranslate(0.0f);
+
+    static ERFont* pFont = NULL;
+    if (!pFont)
+    {
+        pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
+    }
+    pFont->Select(prc);
+    paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
 }
 
 void MODTarget::ShowMood()
@@ -276,41 +309,49 @@ void MODTarget::UpdateMood()
     static int lastTime = 99999;
     static int lastMeter = 99999;
     static int lastMoon = 99999;
-    if (m_MODActive)
+
+    if (!m_MODActive)
     {
-        if (m_soundLockTimer > 0)
-        {
-            m_soundLockTimer--;
-        }
-        cSimulator* pSimulator = GetSimulator();
-        if (pSimulator)
-        {
-            int currentTime = GetTimeOfDayDisplayValue();
-            if (currentTime != lastTime)
-            {
-                lastTime = currentTime;
-                char valStr[8];
-                Sprintf(valStr, "%d", currentTime);
-                _globals._pAptViewer->NewCallFunction("hudTod", NULL, NULL, 1, valStr);
-            }
-            int currentMeter = GetMeterDisplayValue();
-            if (currentMeter != lastMeter)
-            {
-                lastMeter = currentMeter;
-                char valStr[8];
-                Sprintf(valStr, "%d", currentMeter);
-                _globals._pAptViewer->NewCallFunction("hudMeter", NULL, NULL, 1, valStr);
-                UIDB::UIDBSetInt("MoodMeter", currentMeter);
-            }
-            int currentMoon = GetMoonDisplayValue();
-            if (currentMoon != lastMoon)
-            {
-                lastMoon = currentMoon;
-                char valStr[8];
-                Sprintf(valStr, "%d", currentMoon);
-                _globals._pAptViewer->NewCallFunction("hudMoon", NULL, NULL, 1, valStr);
-            }
-        }
+        return;
+    }
+
+    if (m_soundLockTimer > 0)
+    {
+        m_soundLockTimer--;
+    }
+
+    cSimulator* pSimulator = GetSimulator();
+    if (!pSimulator)
+    {
+        return;
+    }
+
+    int currentTime = GetTimeOfDayDisplayValue();
+    if (currentTime != lastTime)
+    {
+        lastTime = currentTime;
+        char valStr[8];
+        Sprintf(valStr, "%d", currentTime);
+        _globals._pAptViewer->NewCallFunction("hudTod", NULL, NULL, 1, valStr);
+    }
+
+    int currentMeter = GetMeterDisplayValue();
+    if (currentMeter != lastMeter)
+    {
+        lastMeter = currentMeter;
+        char valStr[8];
+        Sprintf(valStr, "%d", currentMeter);
+        _globals._pAptViewer->NewCallFunction("hudMeter", NULL, NULL, 1, valStr);
+        UIDB::UIDBSetInt("MoodMeter", currentMeter);
+    }
+
+    int currentMoon = GetMoonDisplayValue();
+    if (currentMoon != lastMoon)
+    {
+        lastMoon = currentMoon;
+        char valStr[8];
+        Sprintf(valStr, "%d", currentMoon);
+        _globals._pAptViewer->NewCallFunction("hudMoon", NULL, NULL, 1, valStr);
     }
 }
 
@@ -318,22 +359,24 @@ bool MODTarget::IsMoodActive() { return m_MODActive; }
 
 void MODTarget::SetWarning(int motiveIndex)
 {
-    if (m_lastWarningMotive != motiveIndex)
+    if (m_lastWarningMotive == motiveIndex)
     {
-        m_lastWarningMotive = motiveIndex;
-        if (motiveIndex >= 0 && motiveIndex < 18)
-        {
-            m_warningMotive = motiveIndex;
-            int crMotiveIndex = MapBarToCatalogRating(motiveIndex);
-            Install2DObject(HUD_warning_icon, UISimulatorSupport::RedMotiveShaderIDs[crMotiveIndex], 0);
-            _globals._pAptViewer->NewCallFunction("hudResetWarning", NULL, NULL, 1, "1");
-        }
-        else
-        {
-            m_warningMotive = -1;
-            Install2DObject(HUD_warning_icon, get_blank_shader_id(), 0);
-            _globals._pAptViewer->NewCallFunction("hudResetWarning", NULL, NULL, 1, "0");
-        }
+        return;
+    }
+
+    m_lastWarningMotive = motiveIndex;
+    if (motiveIndex >= 0 && motiveIndex < kCatalogRatingCount)
+    {
+        m_warningMotive = motiveIndex;
+        int crMotiveIndex = MapBarToCatalogRating(motiveIndex);
+        Install2DObject(HUD_warning_icon, UISimulatorSupport::RedMotiveShaderIDs[crMotiveIndex], 0);
+        _globals._pAptViewer->NewCallFunction("hudResetWarning", NULL, NULL, 1, "1");
+    }
+    else
+    {
+        m_warningMotive = -1;
+        Install2DObject(HUD_warning_icon, get_blank_shader_id(), 0);
+        _globals._pAptViewer->NewCallFunction("hudResetWarning", NULL, NULL, 1, "0");
     }
 }
 
@@ -341,21 +384,21 @@ int MODTarget::MapBarToCatalogRating(int bar)
 {
     switch (bar)
     {
-        case 0:
+        case MOTTarget::kMotiveBarSocial:
             return kCatalogRatingSocial;
-        case 1:
+        case MOTTarget::kMotiveBarBladder:
             return kCatalogRatingBladder;
-        case 2:
+        case MOTTarget::kMotiveBarHygiene:
             return kCatalogRatingHygiene;
-        case 3:
+        case MOTTarget::kMotiveBarHunger:
             return kCatalogRatingHunger;
-        case 4:
+        case MOTTarget::kMotiveBarFun:
             return kCatalogRatingFun;
-        case 5:
+        case MOTTarget::kMotiveBarEnergy:
             return kCatalogRatingEnergy;
-        case 6:
+        case MOTTarget::kMotiveBarComfort:
             return kCatalogRatingComfort;
-        case 7:
+        case MOTTarget::kMotiveBarRoom:
             return kCatalogRatingRoom;
     }
     return kCatalogRatingScratch;

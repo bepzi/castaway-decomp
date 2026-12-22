@@ -5,9 +5,11 @@ class ERSampledata;
 
 struct EVoice
 {
+    static const unsigned int kNoVoice = 0xFFFFFFFF;
+
     EVoice()
     {
-        voiceHandle = 0xFFFFFFFF;
+        voiceHandle = kNoVoice;
         bInUse = false;
         pitch = 1.0f;
         volumeR = 1.0f;

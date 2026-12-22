@@ -32,10 +32,12 @@ bool EffectsPreRenderVisitor::Visit(Effects::FastParticleEmitter& emitter)
     {
         return true;
     }
+
     EOrderTableData otd;
     otd.SetDefaults();
     const Effects::Effect::ClientParams& params = emitter.GetClientParams();
     otd.callbackParam1 = (unsigned int)&emitter;
+
     if (params.m_bUseEmitterPosForAlphaSort || params.m_pSortPos == NULL)
     {
         otd.pvPos = &emitter.GetWorldPos();
@@ -47,11 +49,13 @@ bool EffectsPreRenderVisitor::Visit(Effects::FastParticleEmitter& emitter)
     otd.sortOffset = params.m_sortOffset;
     otd.pInstance = &s_DaveRemoveTheSuck;
     otd.pfnCallback = GameEffectsManager::RenderCB;
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (!pLevel)
     {
         return false;
     }
+
     if (params.m_bForegroundEffect)
     {
         otd.sortMode = E_SHADER_SORT_FOREGROUND;
@@ -61,6 +65,7 @@ bool EffectsPreRenderVisitor::Visit(Effects::FastParticleEmitter& emitter)
     {
         pLevel->InsertInOrderTable(otd);
     }
+
     return true;
 }
 

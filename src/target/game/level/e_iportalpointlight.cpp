@@ -1,4 +1,5 @@
 #include "target/game/level/e_iportalpointlight.h"
+#include "target/game/simulator/core/rooms.h"
 #include <float.h>
 
 static float c_outerLarge[2] = { 12.0f, 24.0f };
@@ -56,6 +57,7 @@ void EIPortalPointLight::Read(EStream& s)
             s >> vPos >> m_falloffStartDistance >> m_falloffEndDistance >> m_distanceFalloffEnabled;
             break;
     }
+
     SetPosition(vPos);
 }
 
@@ -65,9 +67,11 @@ void EIPortalPointLight::LightingParameters(EVec3& vDirectionOut, float& r, EVec
     short objLocOtherSide;
     short objLightLoc;
     short objLightLocOtherSide;
+
     r = m_falloffEndDistance / 4.0f;
     GetPosition(vPos);
     vDirectionOut = EVec3(0.0f);
+
     GetLocationId(objLoc, objLightLoc);
     GetOtherSide(objLocOtherSide, objLightLocOtherSide);
     if (objLightLoc != objLightLocOtherSide)
@@ -94,6 +98,7 @@ void EIPortalPointLight::Setup()
         b.vMin = EVec3(-FLT_MAX);
         b.vMax = EVec3(FLT_MAX);
     }
+
     SetBounds(b);
 }
 
@@ -101,6 +106,7 @@ void EIPortalPointLight::Update()
 {
     short thisLocation;
     short thisLightLoc;
+
     if (m_isFlip)
     {
         RegisterThisSideFn(m_pPortalObject->GetOtherSideData(), m_pPortalObject->GetOtherSideFn());
@@ -111,6 +117,7 @@ void EIPortalPointLight::Update()
         RegisterThisSideFn(m_pPortalObject->GetThisSideData(), m_pPortalObject->GetThisSideFn());
         RegisterOtherSideFn(m_pPortalObject->GetOtherSideData(), m_pPortalObject->GetOtherSideFn());
     }
+
     EMat4 portalMatrix;
     m_pPortalObject->GetOrient(portalMatrix);
     EVec3 vLocalPos(0.0f, _portalOffset, 0.0f);
@@ -119,8 +126,9 @@ void EIPortalPointLight::Update()
         vLocalPos.y = -vLocalPos.y;
     }
     EVec3 vNewPos = portalMatrix * vLocalPos;
+
     GetLocationId(thisLocation, thisLightLoc);
-    int ix = thisLightLoc != 0;
+    int ix = thisLightLoc != Room::kOutsideRoomID;
     switch (m_pPortalObject->GetPortalType())
     {
         case ePortalStandardWindow:
@@ -139,6 +147,7 @@ void EIPortalPointLight::Update()
             SetIntensity(c_intensityLarge[ix]);
             break;
     }
+
     SetPosition(vNewPos);
 }
 
@@ -150,6 +159,7 @@ bool EIPortalPointLight::IsEnabled()
     short objLightLocOtherSide;
     GetLocationId(objLoc, objLightLoc);
     GetOtherSide(objLocOtherSide, objLightLocOtherSide);
+
     bool r = false;
     if (objLightLocOtherSide != objLightLoc && EILight::IsEnabled())
     {

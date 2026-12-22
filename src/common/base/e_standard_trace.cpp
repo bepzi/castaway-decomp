@@ -10,7 +10,7 @@ class ESingleLock
 {
 public:
     ESingleLock(ESyncObject* pObject) : m_pObject(pObject), m_bAcquired(false), m_bAutoUnlock(true)
-    { m_bAcquired = m_pObject->Acquire(-1); }
+    { m_bAcquired = m_pObject->Acquire(ESyncObject::kWaitForever); }
     ~ESingleLock()
     {
         if (m_bAutoUnlock && m_bAcquired)
@@ -32,12 +32,14 @@ void EORDbgTrace(const char* pszFormat, ...)
     ESingleLock syncLock(&traceMutex);
     va_list vaArgPtr;
     int numChars = 0;
+
     if (pszFormat)
     {
         va_start(vaArgPtr, pszFormat);
         numChars = Vsprintf(pszBuff, pszFormat, vaArgPtr);
         va_end(vaArgPtr);
     }
+
     if (numChars <= 0)
     {
         return;

@@ -232,8 +232,8 @@ public:
             fFlags |= TreeTableEntry::kPermitDynamicAds;
         }
     }
-    virtual bool GetManualOnly() const { return fMinAutonomy >= 100; }
-    virtual int CountAds() const { return 16; }
+    virtual bool GetManualOnly() const { return fMinAutonomy >= TreeTableEntry::kManualOnlyAutonomy; }
+    virtual int CountAds() const { return kMotiveCount; }
     virtual signed short* GetRangeRef(int i) const { return (signed short*)&fAds[i].fRange; }
     virtual signed short* GetMinRef(int i) const { return (signed short*)&fAds[i].fMin; }
     virtual signed short* GetPersonalityVarRef(int i) const { return (signed short*)&fAds[i].fPersonalityAd; }
@@ -280,7 +280,7 @@ public:
 private:
     signed short fCheckTreeID;
     signed short fActionTreeID;
-    TreeTableAdScratch fAds[16];
+    TreeTableAdScratch fAds[kMotiveCount];
     ITreeTableEntry::Attenuation fAttenuation;
     float fAttenuationVal;
 

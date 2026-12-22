@@ -22,12 +22,14 @@ bool ENgcFileSystem::Init(EFile::DeviceType eDefaultType)
     {
         eDefaultType = EFile::DT_DVD;
     }
+
     bool result = EFileSystem::Init(eDefaultType);
     if (result)
     {
         RegisterFileCreator(EFile::DT_UNSPECIFIED, EFile::IOM_UNSPECIFIED, EFile::AM_UNSPECIFIED, NULL,
                             ENgcFile::Creator);
     }
+
     RegisterFileCreator(EFile::DT_UNSPECIFIED, EFile::IOM_WRITE, EFile::AM_UNSPECIFIED, NULL, EWiicorderFile::Creator);
     RegisterFileCreator(EFile::DT_HOST, EFile::IOM_READ, EFile::AM_UNSPECIFIED, NULL, ENgcFile::Creator);
     InitResetFileList();
@@ -71,42 +73,49 @@ void ENgcFileSystem::InitResetFileList()
 
 void ENgcFileSystem::AddFileToResetList(EFile* pFile)
 {
-    if (m_pFilesToCloseOnReset)
+    if (!m_pFilesToCloseOnReset)
     {
-        if (eastl::find(m_pFilesToCloseOnReset->begin(), m_pFilesToCloseOnReset->end(), pFile) ==
-            m_pFilesToCloseOnReset->end())
-        {
-            m_pFilesToCloseOnReset->push_back(pFile);
-        }
+        return;
+    }
+
+    if (eastl::find(m_pFilesToCloseOnReset->begin(), m_pFilesToCloseOnReset->end(), pFile) ==
+        m_pFilesToCloseOnReset->end())
+    {
+        m_pFilesToCloseOnReset->push_back(pFile);
     }
 }
 
 void ENgcFileSystem::DeleteFileFromResetList(EFile* pFile)
 {
-    if (m_pFilesToCloseOnReset)
+    if (!m_pFilesToCloseOnReset)
     {
-        eastl::vector<EFile*>::iterator it =
-            eastl::find(m_pFilesToCloseOnReset->begin(), m_pFilesToCloseOnReset->end(), pFile);
-        if (it != m_pFilesToCloseOnReset->end())
-        {
-            m_pFilesToCloseOnReset->erase(it);
-        }
+        return;
+    }
+
+    eastl::vector<EFile*>::iterator it =
+        eastl::find(m_pFilesToCloseOnReset->begin(), m_pFilesToCloseOnReset->end(), pFile);
+    if (it != m_pFilesToCloseOnReset->end())
+    {
+        m_pFilesToCloseOnReset->erase(it);
     }
 }
 
 void ENgcFileSystem::ShutdownResetList()
 {
-    if (m_pFilesToCloseOnReset)
+    if (!m_pFilesToCloseOnReset)
     {
-        for (eastl::vector<EFile*>::iterator iter = m_pFilesToCloseOnReset->begin();
-             iter != m_pFilesToCloseOnReset->end(); ++iter)
-        {
-            EFile* pFile = *iter;
-            Destroy(pFile);
-        }
-        m_pFilesToCloseOnReset->clear();
-        SAFE_DELETE(m_pFilesToCloseOnReset);
+        return;
     }
+
+    for (eastl::vector<EFile*>::iterator iter = m_pFilesToCloseOnReset->begin(); iter != m_pFilesToCloseOnReset->end();
+         ++iter)
+    {
+        EFile* pFile = *iter;
+        Destroy(pFile);
+    }
+
+    m_pFilesToCloseOnReset->clear();
+    SAFE_DELETE(m_pFilesToCloseOnReset);
 }
 
 template void eastl::vector<EFile*>::DoInsertValue(EFile** position, EFile* const& value);

@@ -4,7 +4,12 @@
 #include "common/engine/ngc/e_ngcclock.h"
 #include "common/base/ngc/dvd_fileinfo.h"
 
+static const int kPadChannel = 3;
 static const int kTriggerThreshold = 10;
+static const float kStickRange = 40.0f;
+static const float kSubstickRange = 28.0f;
+static const float kStickDeadZoneMin = -(12.0f / 127.0f);
+static const float kStickDeadZoneMax = 0.09375f;
 
 class ENgcController : public EController
 {
@@ -36,10 +41,11 @@ bool ENgcControllerManager::Init()
     PADRecalibrate(PAD_CHAN1_BIT);
     PADRecalibrate(PAD_CHAN2_BIT);
     PADRecalibrate(PAD_CHAN3_BIT);
+
     _ngcCtrlPads = (ENgcController**)_ctrlPads;
-    _ngcCtrlPads[3] = new ENgcController;
-    _ngcCtrlPads[3]->m_channel = 3;
-    _ctrlLastActivetime[3].Reset();
+    _ngcCtrlPads[kPadChannel] = new ENgcController;
+    _ngcCtrlPads[kPadChannel]->m_channel = kPadChannel;
+    _ctrlLastActivetime[kPadChannel].Reset();
     return true;
 }
 
@@ -50,7 +56,8 @@ void ENgcControllerManager::Update()
     unsigned int resetMask = 0;
     PADRead(m_Pads);
     PADClampCircle(m_Pads);
-    if (m_Pads[3].err == PAD_ERR_NO_CONTROLLER)
+
+    if (m_Pads[kPadChannel].err == PAD_ERR_NO_CONTROLLER)
     {
         resetMask |= PAD_CHAN3_BIT;
     }
@@ -58,18 +65,20 @@ void ENgcControllerManager::Update()
     {
         PADReset(resetMask);
     }
-    PADStatus status = m_Pads[3];
-    ENgcController* pPad = _ngcCtrlPads[3];
+
+    PADStatus status = m_Pads[kPadChannel];
+    ENgcController* pPad = _ngcCtrlPads[kPadChannel];
     pPad->UpdateVibration();
+
     if (status.err == PAD_ERR_NONE)
     {
         pPad->m_status |= EController::kStatusAllMask;
         pPad->ResetControllerData(true);
         pPad->UpdateButtonData(pPad->m_bIsControlFaked ? pPad->m_fakeButtons : pPad->GetButtons(status));
-        pPad->UpdateStickData(0, 0, pPad->GetStick(status, 0, 0));
-        pPad->UpdateStickData(0, 1, pPad->GetStick(status, 0, 1));
-        pPad->UpdateStickData(1, 0, pPad->GetStick(status, 1, 0));
-        pPad->UpdateStickData(1, 1, pPad->GetStick(status, 1, 1));
+        pPad->UpdateStickData(E_STICK_LEFT, E_STICK_AXIS_X, pPad->GetStick(status, E_STICK_LEFT, E_STICK_AXIS_X));
+        pPad->UpdateStickData(E_STICK_LEFT, E_STICK_AXIS_Y, pPad->GetStick(status, E_STICK_LEFT, E_STICK_AXIS_Y));
+        pPad->UpdateStickData(E_STICK_RIGHT, E_STICK_AXIS_X, pPad->GetStick(status, E_STICK_RIGHT, E_STICK_AXIS_X));
+        pPad->UpdateStickData(E_STICK_RIGHT, E_STICK_AXIS_Y, pPad->GetStick(status, E_STICK_RIGHT, E_STICK_AXIS_Y));
     }
     else if (status.err == -3 || status.err == -2)
     {
@@ -86,6 +95,7 @@ void ENgcControllerManager::Update()
         pPad->m_status = ~EController::kStatusAllMask;
         pPad->ClearAllData();
     }
+
     EControllerManager::Update();
 }
 
@@ -105,30 +115,31 @@ static inline float ClampStick(float value, float lo, float hi)
 float ENgcController::GetStick(const PADStatus& status, int stick, int axis)
 {
     float value = 0.0f;
-    if (stick == 0)
+    if (stick == E_STICK_LEFT)
     {
-        if (axis == 0)
+        if (axis == E_STICK_AXIS_X)
         {
             value = status.stickX;
         }
-        else if (axis == 1)
+        else if (axis == E_STICK_AXIS_Y)
         {
             value = status.stickY;
         }
-        value = ClampStick(value / 40.0f, -1.0f, 1.0f);
+        value = ClampStick(value / kStickRange, -1.0f, 1.0f);
     }
-    else if (stick == 1)
+    else if (stick == E_STICK_RIGHT)
     {
-        if (axis == 0)
+        if (axis == E_STICK_AXIS_X)
         {
             value = status.substickX;
         }
-        else if (axis == 1)
+        else if (axis == E_STICK_AXIS_Y)
         {
             value = status.substickY;
         }
-        value = ClampStick(value / 28.0f, -1.0f, 1.0f);
+        value = ClampStick(value / kSubstickRange, -1.0f, 1.0f);
     }
+
     return value;
 }
 
@@ -136,6 +147,7 @@ unsigned int ENgcController::GetButtons(const PADStatus& s)
 {
     unsigned int buttons = 0;
     float fr, fl;
+
     if (s.button & PAD_BUTTON_A)
         buttons |= E_BTN_X;
     if (s.button & PAD_BUTTON_B)
@@ -160,14 +172,17 @@ unsigned int ENgcController::GetButtons(const PADStatus& s)
         buttons |= E_BTN_DPAD_DOWN;
     if (s.button & PAD_BUTTON_UP)
         buttons |= E_BTN_DPAD_UP;
-    float left_stick_x = s.stickX / 40.0f;
+
+    float left_stick_x = s.stickX / kStickRange;
     left_stick_x = left_stick_x < -1.0f ? -1.0f : (left_stick_x > 1.0f ? 1.0f : left_stick_x);
-    float left_stick_y = s.stickY / 40.0f;
+    float left_stick_y = s.stickY / kStickRange;
     left_stick_y = left_stick_y < -1.0f ? -1.0f : (left_stick_y > 1.0f ? 1.0f : left_stick_y);
-    fr = left_stick_x > 0.09375f ? left_stick_x : 0.0f;
-    fl = left_stick_x < -(12.0f / 127.0f) ? -left_stick_x : 0.0f;
-    float fu = left_stick_y > 0.09375f ? left_stick_y : 0.0f;
-    float fd = left_stick_y < -(12.0f / 127.0f) ? -left_stick_y : 0.0f;
+
+    fr = left_stick_x > kStickDeadZoneMax ? left_stick_x : 0.0f;
+    fl = left_stick_x < kStickDeadZoneMin ? -left_stick_x : 0.0f;
+    float fu = left_stick_y > kStickDeadZoneMax ? left_stick_y : 0.0f;
+    float fd = left_stick_y < kStickDeadZoneMin ? -left_stick_y : 0.0f;
+
     if (fu > 2.0f * fr)
         fr = 0.0f;
     if (fu > 2.0f * fl)
@@ -184,6 +199,7 @@ unsigned int ENgcController::GetButtons(const PADStatus& s)
         fu = 0.0f;
     if (fl > 2.0f * fd)
         fd = 0.0f;
+
     if (fu)
         buttons |= E_BTN_LSTICK_UP;
     if (fd)
@@ -192,22 +208,25 @@ unsigned int ENgcController::GetButtons(const PADStatus& s)
         buttons |= E_BTN_LSTICK_RIGHT;
     if (fl)
         buttons |= E_BTN_LSTICK_LEFT;
-    fu = s.substickX / 28.0f;
+
+    fu = s.substickX / kSubstickRange;
     fu = fu < -1.0f ? -1.0f : (fu > 1.0f ? 1.0f : fu);
     if (fu > 0.0f)
         buttons |= E_BTN_RSTICK_RIGHT;
-    fu = s.substickX / 28.0f;
+    fu = s.substickX / kSubstickRange;
     fu = fu < -1.0f ? -1.0f : (fu > 1.0f ? 1.0f : fu);
     if (fu < 0.0f)
         buttons |= E_BTN_RSTICK_LEFT;
-    fu = s.substickY / 28.0f;
+
+    fu = s.substickY / kSubstickRange;
     fu = fu < -1.0f ? -1.0f : (fu > 1.0f ? 1.0f : fu);
     if (fu > 0.0f)
         buttons |= E_BTN_RSTICK_UP;
-    fu = s.substickY / 28.0f;
+    fu = s.substickY / kSubstickRange;
     fu = fu < -1.0f ? -1.0f : (fu > 1.0f ? 1.0f : fu);
     if (fu < 0.0f)
         buttons |= E_BTN_RSTICK_DOWN;
+
     return buttons;
 }
 
@@ -232,6 +251,7 @@ inline void ENgcController::UpdateMotors()
             bWasInError = false;
             break;
     }
+
     if (!s_bShuttingDown && !bWasInError && m_MotorStates.m_IntensityOne > 0.0f && m_MotorStates.m_IntensityTwo > 0.0f)
     {
         PADControlMotor(m_channel, PAD_MOTOR_RUMBLE);

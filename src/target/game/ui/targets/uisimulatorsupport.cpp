@@ -48,6 +48,7 @@ namespace UISimulatorSupport
         kShader_cat_motive_chew,    kShader_cat_motive_room,    kShader_cat_motive_social
     };
 } // namespace UISimulatorSupport
+
 namespace UISimulatorSupport
 {
     const unsigned int RedMotiveShaderIDs[kCatalogRatingCount] = { kShader__200_motive_icon_hunger_red,
@@ -69,6 +70,7 @@ namespace UISimulatorSupport
                                                                    kShader__213_motive_icon_environment_red,
                                                                    kShader__210_motive_icon_social_red };
 } // namespace UISimulatorSupport
+
 namespace UISimulatorSupport
 {
     const unsigned short* const COLOR_RedText = (const unsigned short*)L"<COLOR_FFD02C2C>";
@@ -111,6 +113,7 @@ namespace UISimulatorSupport
         {
             ewcscpy(dest, (const unsigned short*)L"");
         }
+
         ewcscat(dest, (const unsigned short*)_globals.GetPDAString("label_price"));
         MakeCatalogMoneyString(dest + ewcslen(dest), price, isRed);
         ConvertSpacesToUnderscores(dest);
@@ -129,6 +132,7 @@ namespace UISimulatorSupport
         {
             ewcscpy(dest, (const unsigned short*)L"");
         }
+
         ewcscat(dest, (const unsigned short*)_globals.GetPDAString("label_price"));
         UIObjectBase::makePetPointString(price, dest + ewcslen(dest), true);
         ConvertSpacesToUnderscores(dest);
@@ -142,7 +146,7 @@ namespace UISimulatorSupport
         int length = ewcslen(widestring);
         for (int i = 0; i < length; i++)
         {
-            if (widestring[i] == 0x20u)
+            if (widestring[i] == (unsigned int)' ')
                 widestring[i] = '_';
         }
     }
@@ -154,9 +158,11 @@ namespace UISimulatorSupport
     {
         if (!pDst || !pSel)
             return false;
+
         pSel = pSel->GetMasterSelector();
         if (!pSel)
             return false;
+
         const unsigned short* const pName = pSel->GetSelectorCatalogName();
         if (pName)
         {
@@ -166,6 +172,7 @@ namespace UISimulatorSupport
         {
             *pDst = 0;
         }
+
         return pName != NULL;
     }
 } // namespace UISimulatorSupport
@@ -176,9 +183,11 @@ namespace UISimulatorSupport
     {
         if (!pDst || !pSel)
             return false;
+
         pSel = pSel->GetMasterSelector();
         if (!pSel)
             return false;
+
         const unsigned short* const pName = pSel->GetSelectorCatalogDescription();
         if (pName)
         {
@@ -188,6 +197,7 @@ namespace UISimulatorSupport
         {
             *pDst = 0;
         }
+
         return true;
     }
 } // namespace UISimulatorSupport
@@ -224,6 +234,7 @@ namespace UISimulatorSupport
                                                     kNormalStyle, -1 };
             return &sFenceDataForWalls;
         }
+
         const FenceSet& fenceset = _globals.GetFenceSet();
         for (FenceData* const* it = fenceset.begin(); it != fenceset.end(); ++it)
         {
@@ -231,6 +242,7 @@ namespace UISimulatorSupport
             if (pFenceData && pFenceData->type == wallstyle)
                 return pFenceData;
         }
+
         return NULL;
     }
 } // namespace UISimulatorSupport
@@ -332,21 +344,22 @@ namespace UISimulatorSupport
     {
         if (!pObject)
             return 0;
+
         int result = pObject->GetCurrentValue();
         ObjSelector* pObjSelector = pObject->GetSelector();
         if (!pObjSelector)
             return result;
+
         ObjSelector* pObjMasterSel = pObjSelector->GetMasterSelector();
         if (!pObjMasterSel)
             return result;
+
         ObjDefinition* pObjDefinition = pObjMasterSel->GetDefinition();
-        if (pObjDefinition)
+        if (pObjDefinition && IsPlazaShopObject(pObjDefinition->buildModeType, pObjDefinition->functionFlags))
         {
-            if (IsPlazaShopObject(pObjDefinition->buildModeType, pObjDefinition->functionFlags))
-            {
-                result = result * GetPlazaSellBackRate();
-            }
+            result = result * GetPlazaSellBackRate();
         }
+
         return result;
     }
 } // namespace UISimulatorSupport
@@ -375,6 +388,7 @@ namespace UISimulatorSupport
             default:
                 break;
         }
+
         bool result = InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractorToNull(0);
         return result;
     }
@@ -387,23 +401,28 @@ namespace UISimulatorSupport
         InteractorModule::GrabManipulator* pGrabManipulator =
             (InteractorModule::GrabManipulator*)InteractorModule::InteractorManager::GetSingleton()
                 ->GetPlayerInteractor(0, InteractorModule::GRAB_MANIPULATOR);
-        if (pGrabManipulator)
+        if (!pGrabManipulator)
         {
-            cXObject* sellingObj = pGrabManipulator->GetPlacementObject().GetObjectInHand();
-            if (sellingObj)
-            {
-                play_sound(kSample_ui_sell_item);
-                if (!_globals.Cheats.m_cheatEnableFreeItems)
-                {
-                    SetSimulatorFunds(GetSimulatorFunds() + GetObjectValue(sellingObj));
-                }
-                bool bIsALight = sellingObj->GetObjectLightSource() == kOLS_Lamp;
-                pGrabManipulator->DestroyObjectInHand(InteractorModule::GrabManipulator::kDOC_Sell);
-                if (bIsALight)
-                    InteractorModule::RecomputeLightingGrid(NULL);
-                FireMarshall::GetCompositeFireValue(true);
-            }
+            return;
         }
+
+        cXObject* sellingObj = pGrabManipulator->GetPlacementObject().GetObjectInHand();
+        if (!sellingObj)
+        {
+            return;
+        }
+
+        play_sound(kSample_ui_sell_item);
+        if (!_globals.Cheats.m_cheatEnableFreeItems)
+        {
+            SetSimulatorFunds(GetSimulatorFunds() + GetObjectValue(sellingObj));
+        }
+
+        bool bIsALight = sellingObj->GetObjectLightSource() == kOLS_Lamp;
+        pGrabManipulator->DestroyObjectInHand(InteractorModule::GrabManipulator::kDOC_Sell);
+        if (bIsALight)
+            InteractorModule::RecomputeLightingGrid(NULL);
+        FireMarshall::GetCompositeFireValue(true);
     }
 } // namespace UISimulatorSupport
 
@@ -428,21 +447,26 @@ namespace UISimulatorSupport
                 ->GetPlayerInteractor(0, InteractorModule::GRAB_MANIPULATOR);
         if (!pGrabManipulator)
             return false;
+
         InventoryItems* inventory = GetInventoryFromCurrentFamily();
         if (!inventory)
             return false;
         if (!inventory->CanHoldMoreNonTokens())
             return false;
+
         cXObject* sellingObj = pGrabManipulator->GetPlacementObject().GetObjectInHand();
         if (!sellingObj)
             return false;
+
         ObjSelector* sellingObjSel = sellingObj->GetSelector();
         if (!sellingObjSel)
             return false;
+
         if (sellingObjSel->GetDefinition()->isOwnable)
             inventory->AddOwnableItem(sellingObj);
         else
             inventory->AddObjectItem(sellingObj);
+
         pGrabManipulator->DestroyObjectInHand(InteractorModule::GrabManipulator::kDOC_Inventory);
         return true;
     }
@@ -452,22 +476,25 @@ namespace UISimulatorSupport
 {
     void NotifyInventoryOfObjectDeletion(cXObject* pObject)
     {
-        if (pObject)
+        if (!pObject)
         {
-            InventoryItems* pInventory = GetInventoryFromCurrentFamily();
-            if (pInventory)
-                pInventory->NotifyItemDestroyed(pObject);
+            return;
         }
+        InventoryItems* pInventory = GetInventoryFromCurrentFamily();
+        if (pInventory)
+            pInventory->NotifyItemDestroyed(pObject);
     }
 } // namespace UISimulatorSupport
 
 namespace UISimulatorSupport
 {
+    static const int kFamilyStatPetPointsSpent = 21;
+
     void RecordPetPointsSpent(short numSpent)
     {
         PlayerFamilyImpl* family = (PlayerFamilyImpl*)GetNeighborhood()->GetFamily(_gd.GetSelectedFamily());
-        short previousNumSpent = family->GetStatValue(0x15);
-        family->SetStatValue(0x15, previousNumSpent + numSpent);
+        short previousNumSpent = family->GetStatValue(kFamilyStatPetPointsSpent);
+        family->SetStatValue(kFamilyStatPetPointsSpent, previousNumSpent + numSpent);
     }
 } // namespace UISimulatorSupport
 
@@ -484,13 +511,15 @@ namespace UISimulatorSupport
 
 namespace UISimulatorSupport
 {
-    unsigned char get_motives(ObjSelector* pSel, unsigned int num_motives, int* motiveValuesOut, int* motiveIDsOut)
+    bool get_motives(ObjSelector* pSel, unsigned int num_motives, int* motiveValuesOut, int* motiveIDsOut)
     {
         if (!pSel)
             return false;
+
         ObjSelector* masterSelector = pSel->GetMasterSelector();
         if (!masterSelector)
             return false;
+
         eastl::multimap<int, int, eastl::greater<int> > intmap(eastl::allocator("EASTL multimap"));
         unsigned int index;
         for (index = 0; index < kCatalogRatingCount; index++)
@@ -499,15 +528,17 @@ namespace UISimulatorSupport
             if (index == kCatalogRatingEnvironment)
                 ratingvalue = 0;
             if (IsSkillCatalogRating(index) && ratingvalue != 0)
-                ratingvalue = 99;
+                ratingvalue = kSkillCatalogRatingValue;
             intmap.insert(eastl::pair<const int, int>(ratingvalue, index));
         }
+
         eastl::multimap<int, int, eastl::greater<int> >::const_iterator it = intmap.begin();
         for (index = 0; index < num_motives; index++, ++it)
         {
             motiveIDsOut[index] = (*it).second;
             motiveValuesOut[index] = (*it).first;
         }
+
         return true;
     }
 } // namespace UISimulatorSupport
@@ -524,9 +555,11 @@ namespace UISimulatorSupport
             ObjDefinition* pObjDefinition = pCurObjSelector->GetDefinition();
             if (pObjDefinition && pObjDefinition->pResData)
                 return pCurObjSelector;
+
             pCurObjSelector = pObjFolder->GetNthSubSelector(pCurObjSelector, i);
             i++;
         }
+
         return NULL;
     }
 } // namespace UISimulatorSupport
@@ -571,13 +604,16 @@ namespace UISimulatorSupport
     {
         if (!info || !pSel)
             return false;
+
         ObjSelector* pResObjSelector = FindSelectorContainingResData(pSel);
         if (!pResObjSelector)
             return false;
+
         ObjDefinition* pObjDefinition = pResObjSelector->GetDefinition();
         ResData* pResData = pObjDefinition->pResData;
         if (!pResData->objectStates.size())
             return false;
+
         ObjAnimDef& objanimdef = *pResData->objectStates.begin();
         info->modelID = objanimdef.GetModelID();
         info->characterID = pResData->eorcharacterID;
@@ -599,6 +635,7 @@ namespace UISimulatorSupport
         {
             selectorCount = pObjectFolder->CountSelectors();
             selectorArray = new ObjSelector*[selectorCount];
+
             ObjSelector* pObjSelector = NULL;
             index = 0;
             for (;;)
@@ -610,6 +647,7 @@ namespace UISimulatorSupport
                 index++;
             }
         }
+
         *count = selectorCount;
         *output = selectorArray;
     }
@@ -630,9 +668,11 @@ bool UISimulatorSupport::SelectorFilterFunctor::ObjectAllowed(ObjSelector* pObjS
         return false;
     if (pObjSelector->GetIsMultiTileSubObject())
         return false;
+
     const ObjDefinition* pObjDefinition = get_definition(pObjSelector);
     if (!pObjDefinition)
         return false;
+
     if (pObjDefinition->buildModeType == m_buildModeType || !m_forceCorrectBMT)
     {
         if (pObjDefinition->functionFlags == 0 && !m_allowFlagZeroObjects)
@@ -665,19 +705,19 @@ namespace UISimulatorSupport
         {
             *filteredOutputCount = 0;
             *filteredOutput = NULL;
+            return;
         }
-        else
+
+        filteredArray = new ObjSelector*[filteredItemCount];
+        dst = filteredArray;
+        for (selectorindex = 0; selectorindex < unfilteredCount; selectorindex++)
         {
-            filteredArray = new ObjSelector*[filteredItemCount];
-            dst = filteredArray;
-            for (selectorindex = 0; selectorindex < unfilteredCount; selectorindex++)
-            {
-                if (filter->ObjectAllowed(unfilteredInput[selectorindex]))
-                    *dst++ = unfilteredInput[selectorindex];
-            }
-            *filteredOutputCount = filteredItemCount;
-            *filteredOutput = filteredArray;
+            if (filter->ObjectAllowed(unfilteredInput[selectorindex]))
+                *dst++ = unfilteredInput[selectorindex];
         }
+
+        *filteredOutputCount = filteredItemCount;
+        *filteredOutput = filteredArray;
     }
 } // namespace UISimulatorSupport
 
@@ -722,7 +762,7 @@ namespace UISimulatorSupport
         {
             return pGoalUnlock->IsCompleted(booknum, pagenum, goalnum);
         }
-        return -1;
+        return kGoalStateUnused;
     }
 } // namespace UISimulatorSupport
 
@@ -738,6 +778,8 @@ namespace UISimulatorSupport
 
 namespace UISimulatorSupport
 {
+    static const float kDeathImminentHunger = -98.0f;
+
     bool IsDeathImminentOrNoSim()
     {
         bool rc = false;
@@ -747,10 +789,11 @@ namespace UISimulatorSupport
         }
         else if (_globals._pSelectedSim)
         {
-            float hungerMotive = _globals._pSelectedSim->GetMotives()->Motive[7];
-            if (hungerMotive <= -98.0f)
+            float hungerMotive = _globals._pSelectedSim->GetMotives()->Motive[kMotiveHunger];
+            if (hungerMotive <= kDeathImminentHunger)
                 rc = true;
         }
+
         return rc;
     }
 } // namespace UISimulatorSupport
@@ -761,6 +804,7 @@ namespace UISimulatorSupport
     {
         if (!objlist.Head())
             return false;
+
         ActionMenu* pActionMenu;
         ISimInstance* pIobject;
         cXObject* pObj;
@@ -780,6 +824,7 @@ namespace UISimulatorSupport
         {
             return false;
         }
+
         BString2 name;
         ERShader* pShader = NULL;
         for (NLIteratorPtrType* nli = objlist.Head(); nli; nli = ENodeList::Next(nli))
@@ -791,6 +836,7 @@ namespace UISimulatorSupport
             pActionMenu->AddMenuItem(pObj, NULL, name, shaderid, pShader, false);
             SAFE_DEL_REF(pShader);
         }
+
         pActionMenu->ShowMenu(false);
         return true;
     }
@@ -837,6 +883,9 @@ void UISimulatorSupport::NumericalInputSpinner::NotifyInputHappened() { m_frames
 
 int UISimulatorSupport::NumericalInputSpinner::GetFramesPressed() { return m_framesPressed; }
 
+static const float kFireCodeFirstThreshold = 0.8f;
+static const float kFireCodeSecondThreshold = 0.95f;
+
 UISimulatorSupport::FireMarshall::FireMarshall()
 {
     m_seenFireCodeFirstThreshold = false;
@@ -848,11 +897,12 @@ UISimulatorSupport::FireMarshall::FireMarshall()
     m_hasDialogOpen = false;
     m_SavedWallValue = 0.0f;
     m_SavedFenceValue = 0.0f;
+
     float firevalue = GetCompositeFireValue(true);
-    if (firevalue > 0.8f)
+    if (firevalue > kFireCodeFirstThreshold)
     {
         m_seenFireCodeFirstThreshold = true;
-        if (firevalue > 0.95f)
+        if (firevalue > kFireCodeSecondThreshold)
             m_seenFireCodeSecondThreshold = true;
     }
 }
@@ -862,32 +912,36 @@ void UISimulatorSupport::FireMarshall::EnforceFireCode()
     if (m_placedObjectAfterSecondWarning && _gd.m_pH2DTarget)
     {
         float firevalue = GetCompositeFireValue(true);
-        if (firevalue > 0.95f)
+        if (firevalue > kFireCodeSecondThreshold)
             _gd.m_pH2DTarget->m_StartFire = true;
     }
 }
 
 void UISimulatorSupport::FireMarshall::LaunchWarnings()
 {
-    if (m_spawnFireCodeDialog || m_spawnFireCodeDialogFirstThreshold || m_spawnFireCodeDialogSecondThreshold)
+    if (!m_spawnFireCodeDialog && !m_spawnFireCodeDialogFirstThreshold && !m_spawnFireCodeDialogSecondThreshold)
     {
-        if (m_spawnFireCodeDialog)
-        {
-            SpawnFirecodeDialog("firecode_text_1");
-            m_spawnFireCodeDialog = false;
-        }
-        else if (m_spawnFireCodeDialogFirstThreshold)
-        {
-            SpawnFirecodeDialog("firecode_text_2");
-            m_spawnFireCodeDialogFirstThreshold = false;
-        }
-        else if (m_spawnFireCodeDialogSecondThreshold)
-        {
-            SpawnFirecodeDialog("firecode_text_3");
-            m_spawnFireCodeDialogSecondThreshold = false;
-        }
+        return;
+    }
+
+    if (m_spawnFireCodeDialog)
+    {
+        SpawnFirecodeDialog("firecode_text_1");
+        m_spawnFireCodeDialog = false;
+    }
+    else if (m_spawnFireCodeDialogFirstThreshold)
+    {
+        SpawnFirecodeDialog("firecode_text_2");
+        m_spawnFireCodeDialogFirstThreshold = false;
+    }
+    else if (m_spawnFireCodeDialogSecondThreshold)
+    {
+        SpawnFirecodeDialog("firecode_text_3");
+        m_spawnFireCodeDialogSecondThreshold = false;
     }
 }
+
+static const float kFireValueWithCheat = 0.97f;
 
 float UISimulatorSupport::FireMarshall::GetObjectFireValue(bool recalculate)
 {
@@ -895,7 +949,7 @@ float UISimulatorSupport::FireMarshall::GetObjectFireValue(bool recalculate)
         _gd.GetMemoryMeterWin()->PollMemoryLevels();
     float object_meter = _gd.GetMemoryMeterWin()->m_curPercent;
     if (object_meter >= 1.0f && _globals.Cheats.m_enableBuildPastFireCode)
-        object_meter = 0.97f;
+        object_meter = kFireValueWithCheat;
     return object_meter;
 }
 
@@ -909,6 +963,7 @@ float UISimulatorSupport::FireMarshall::GetCompositeFireValue(bool recalculate)
         float w = ERoomWall::GetWallMeterValue(totalrooms);
         wall_fence_meter = 0.5f * (w + EIFenceWall::GetFenceMeterValue());
     }
+
     if (object_meter > wall_fence_meter)
     {
         return object_meter;
@@ -928,16 +983,18 @@ bool UISimulatorSupport::FireMarshall::AllowPlacement()
 
 void UISimulatorSupport::FireMarshall::SpawnFirecodeDialog(char* bodyText)
 {
-    m_UIDialog.preselected = 0;
+    m_UIDialog.preselected = UIDialog::kSelection0;
     m_UIDialog.title = _globals.GetNewUIString("firecode_dialog_title", NULL);
     m_UIDialog.body = _globals.GetNewUIString(bodyText, NULL);
     m_UIDialog.number_of_selections = 1;
     m_UIDialog.m_iconShaderId = kShader_icon_warning;
     m_UIDialog.selection0 = _globals.GetNewUIString("ok", NULL);
+
     m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &FireMarshall::DialogSelectionCallback);
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &FireMarshall::DialogClosedCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &FireMarshall::DialogClosedCallback);
     m_UIDialog.timeoutEnabled = 0;
+
     play_sound(kSample_ui_error);
     m_hasDialogOpen = true;
     m_UIDialog.SpawnDialog();
@@ -946,14 +1003,14 @@ void UISimulatorSupport::FireMarshall::SpawnFirecodeDialog(char* bodyText)
 void UISimulatorSupport::FireMarshall::UpdateFireCode()
 {
     float firevalue = GetCompositeFireValue(true);
-    if (firevalue > 0.8f)
+    if (firevalue > kFireCodeFirstThreshold)
     {
         if (!m_seenFireCodeFirstThreshold)
         {
             m_seenFireCodeFirstThreshold = true;
             m_spawnFireCodeDialogFirstThreshold = true;
         }
-        else if (firevalue > 0.95f)
+        else if (firevalue > kFireCodeSecondThreshold)
         {
             if (m_seenFireCodeSecondThreshold)
             {
@@ -976,14 +1033,17 @@ UISimulatorSupport::TutorialGUIManager::TutorialGUIManager()
 {
     m_TutorialIsActive = false;
     m_pTutorialDialogCallback = NULL;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &TutorialGUIManager::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
     m_getlocFtor =
         makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "TUH";
     UIObjectBaseInit();
+
     InstallGetVariableCommand("TUH_exists");
 }
 
@@ -1017,42 +1077,42 @@ void UISimulatorSupport::TutorialGUIManager::TryCreateTutorialDialog(
     {
         return;
     }
+
+    if (goalUnlock->IsUnlocked(IGoalUnlock::kUnlockTypeTutorial, index))
     {
-        {
-            if (!goalUnlock->IsUnlocked(IGoalUnlock::kUnlockTypeTutorial, index))
-            {
-                _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Dummy_TutorialSuspend);
-                m_pTutorialDialogCallback = pTutorialDialogCallback;
-                if (bMarkDialogAsViewed)
-                {
-                    goalUnlock->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, index);
-                }
-                m_UIDialog.preselected = 0;
-                if (bUseNewUIStrings)
-                {
-                    m_UIDialog.title = _globals.GetNewUIString(titleid, NULL);
-                    m_UIDialog.body = _globals.GetNewUIString(bodyid, NULL);
-                }
-                else
-                {
-                    m_UIDialog.title = _globals.GetPDAString(titleid);
-                    m_UIDialog.body = _globals.GetPDAString(bodyid);
-                }
-                m_UIDialog.number_of_selections = 1;
-                m_UIDialog.selection0 = _globals.GetNewUIString("ok", NULL);
-                m_UIDialog.m_cbFtor =
-                    makeFunctor((CBFunctor1<int>*)NULL, *this, &TutorialGUIManager::DialogSelectionCallback);
-                m_UIDialog.m_cbFtorZeroInputs =
-                    makeFunctor((CBFunctor0*)NULL, *this, &TutorialGUIManager::DialogClosedCallback);
-                m_UIDialog.m_cbFtorDialogClosed =
-                    makeFunctor((CBFunctor0*)NULL, *this, &TutorialGUIManager::DialogClosedCallback);
-                m_UIDialog.timeoutEnabled = 1;
-                m_UIDialog.m_iconShaderId = kShader_wf_tutorial;
-                m_TutorialIsActive = true;
-                m_UIDialog.SpawnDialog();
-            }
-        }
+        return;
     }
+
+    _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Dummy_TutorialSuspend);
+    m_pTutorialDialogCallback = pTutorialDialogCallback;
+    if (bMarkDialogAsViewed)
+    {
+        goalUnlock->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, index);
+    }
+
+    m_UIDialog.preselected = UIDialog::kSelection0;
+    if (bUseNewUIStrings)
+    {
+        m_UIDialog.title = _globals.GetNewUIString(titleid, NULL);
+        m_UIDialog.body = _globals.GetNewUIString(bodyid, NULL);
+    }
+    else
+    {
+        m_UIDialog.title = _globals.GetPDAString(titleid);
+        m_UIDialog.body = _globals.GetPDAString(bodyid);
+    }
+
+    m_UIDialog.number_of_selections = 1;
+    m_UIDialog.selection0 = _globals.GetNewUIString("ok", NULL);
+
+    m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &TutorialGUIManager::DialogSelectionCallback);
+    m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &TutorialGUIManager::DialogClosedCallback);
+    m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &TutorialGUIManager::DialogClosedCallback);
+    m_UIDialog.timeoutEnabled = 1;
+    m_UIDialog.m_iconShaderId = kShader_wf_tutorial;
+
+    m_TutorialIsActive = true;
+    m_UIDialog.SpawnDialog();
 }
 
 void UISimulatorSupport::TutorialGUIManager::DialogSelectionCallback(int selection)
@@ -1110,8 +1170,8 @@ int UISimulatorSupport::UICatalogItemObject::GetUnlockLevel() const
     return 0;
 }
 
-unsigned char UISimulatorSupport::UICatalogItemObject::GetMotives(int* motiveValuesOut, int* b) const
-{ return get_motives(m_pObjSelector, 3, motiveValuesOut, b); }
+bool UISimulatorSupport::UICatalogItemObject::GetMotives(int* motiveValuesOut, int* b) const
+{ return get_motives(m_pObjSelector, kNumMotives, motiveValuesOut, b); }
 
 bool UISimulatorSupport::UICatalogItemObject::IsPutInHand() const
 {
@@ -1183,10 +1243,11 @@ int UISimulatorSupport::UICatalogItemIngredient::GetPrice() const { return m_pIn
 
 int UISimulatorSupport::UICatalogItemIngredient::GetUnlockLevel() const { return m_pIngredient->m_UnlockLevel; }
 
-unsigned char UISimulatorSupport::UICatalogItemIngredient::GetMotives(int* motiveValuesOut, int* motiveIDsOut) const
+bool UISimulatorSupport::UICatalogItemIngredient::GetMotives(int* motiveValuesOut, int* motiveIDsOut) const
 {
     motiveValuesOut[0] = m_pIngredient->m_HungerModifier;
     motiveIDsOut[0] = kCatalogRatingHunger;
+
     if (m_pIngredient->m_StoreAvailability == kPlazaShopFunctionFlagSmoothie ||
         m_pIngredient->m_StoreAvailability == kPlazaShopFunctionFlagIceCream)
     {
@@ -1198,9 +1259,10 @@ unsigned char UISimulatorSupport::UICatalogItemIngredient::GetMotives(int* motiv
         motiveValuesOut[1] = m_pIngredient->m_BladderModifier;
         motiveIDsOut[1] = kCatalogRatingBladder;
     }
+
     motiveValuesOut[2] = m_pIngredient->m_EnergyModifier;
     motiveIDsOut[2] = kCatalogRatingEnergy;
-    return 0;
+    return false;
 }
 
 bool UISimulatorSupport::UICatalogItemIngredient::CanAddToInventory(InventoryItems*) const { return true; }
@@ -1259,7 +1321,7 @@ int UISimulatorSupport::UICatalogItemInventoryToken::GetPrice() const { return 0
 
 int UISimulatorSupport::UICatalogItemInventoryToken::GetUnlockLevel() const { return 0; }
 
-unsigned char UISimulatorSupport::UICatalogItemInventoryToken::GetMotives(int* motiveValuesOut, int* motiveIDsOut) const
+bool UISimulatorSupport::UICatalogItemInventoryToken::GetMotives(int* motiveValuesOut, int* motiveIDsOut) const
 {
     if (m_pInventoryToken && m_pInventoryToken->FCS_ID)
     {
@@ -1276,7 +1338,7 @@ unsigned char UISimulatorSupport::UICatalogItemInventoryToken::GetMotives(int* m
                 motiveIDsOut[2] = kCatalogRatingEnergy;
             }
     }
-    return 0;
+    return false;
 }
 
 bool UISimulatorSupport::UICatalogItemInventoryToken::CanAddToInventory(InventoryItems*) const { return true; }
@@ -1369,7 +1431,7 @@ int UISimulatorSupport::UICatalogItemClothing::GetPrice() const { return 0; }
 
 int UISimulatorSupport::UICatalogItemClothing::GetUnlockLevel() const { return 0; }
 
-unsigned char UISimulatorSupport::UICatalogItemClothing::GetMotives(int*, int*) const { return 0; }
+bool UISimulatorSupport::UICatalogItemClothing::GetMotives(int*, int*) const { return false; }
 
 bool UISimulatorSupport::UICatalogItemClothing::CanAddToInventory(InventoryItems*) const { return true; }
 

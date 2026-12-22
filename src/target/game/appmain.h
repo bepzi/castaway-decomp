@@ -88,7 +88,8 @@ private:
 };
 
 void ProfileHook();
-extern EBtnToCmdAssoc g_simsCtrlCommands[73];
+static const int kNumSimsCtrlCommands = 73;
+extern EBtnToCmdAssoc g_simsCtrlCommands[kNumSimsCtrlCommands];
 extern PlayerCheats g_playerCheats;
 extern char rebootName[256];
 extern int g_simsCtrlNumCommands;

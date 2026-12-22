@@ -31,6 +31,9 @@ public:
 class cFixedWorld : public Commander
 {
 public:
+    static const int kMaxWorldSize = 64;
+
+public:
     int CountFences();
     int CountObjects(const CTilePt& pt);
     virtual ~cFixedWorld();
@@ -90,7 +93,7 @@ public:
     bool HasRoof(const CTilePt& in) const
     {
         unsigned char tileFlags = GetFlags(in);
-        return (tileFlags >> 3) & 1;
+        return (tileFlags & kTileFlagHasRoof) != 0;
     }
 
     bool IsBuildable(const CTilePt& in) const

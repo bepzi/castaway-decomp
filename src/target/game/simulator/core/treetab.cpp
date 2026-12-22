@@ -31,23 +31,21 @@ float CalculateAttenuationValue(bool visitor, int attenuation, float customValue
                 return 0.02f;
         }
     }
-    else
+
+    switch (attenuation)
     {
-        switch (attenuation)
-        {
-            case ITreeTableEntry::kCustom:
-                return customValue;
-            case ITreeTableEntry::kNone:
-                return 0.0f;
-            case ITreeTableEntry::kLow:
-                return gLowAttenuation;
-            case ITreeTableEntry::kModerate:
-                return gModerateAttenuation;
-            case ITreeTableEntry::kHigh:
-                return gHighAttenuation;
-            default:
-                return 0.02f;
-        }
+        case ITreeTableEntry::kCustom:
+            return customValue;
+        case ITreeTableEntry::kNone:
+            return 0.0f;
+        case ITreeTableEntry::kLow:
+            return gLowAttenuation;
+        case ITreeTableEntry::kModerate:
+            return gModerateAttenuation;
+        case ITreeTableEntry::kHigh:
+            return gHighAttenuation;
+        default:
+            return 0.02f;
     }
 }
 
@@ -80,6 +78,7 @@ void TTabScratchEntry::CopyFrom(const ITreeTableEntry* other)
 {
     fCheckTreeID = other->GetCheckTreeID();
     fActionTreeID = other->GetActionTreeID();
+
     int adsToCopy = CountAds();
     if (adsToCopy > other->CountAds())
     {
@@ -89,6 +88,7 @@ void TTabScratchEntry::CopyFrom(const ITreeTableEntry* other)
     {
         SetAd(i, *other->GetAd(i));
     }
+
     fIndex = other->GetIndex();
     fAttenuation = other->GetAttenuation();
     fAttenuationVal = other->GetCustomAttenuationValue();

@@ -57,6 +57,7 @@ namespace InteractorModule
     extern const float c_SelectionConeAngle;
     const float c_SelectionConeAngle = ANGLE_DTOR(20.0f);
 } // namespace InteractorModule
+
 EVec3 InteractorModule::DirectInteractor::s_invalidPos(-1000.0f);
 
 InteractorModule::DirectInteractor::DirectInteractor()
@@ -83,52 +84,67 @@ InteractorModule::DirectInteractor::DirectInteractor()
     FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
     pPiMenu->InitDirectControlData();
 }
+
 InteractorModule::DirectInteractor::~DirectInteractor()
 {
-    if (m_simSwitcherMode)
+    if (m_simSwitcherMode && _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pSWSTarget)
     {
-        if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pSWSTarget)
-        {
-            _gd.m_pH2DTarget->DeactivateSimSwitcher();
-        }
+        _gd.m_pH2DTarget->DeactivateSimSwitcher();
     }
     FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
     pPiMenu->InitDirectControlData();
 }
+
 void InteractorModule::DirectInteractor::OnCreate()
 { InteractorManager::GetSingleton()->GetVisualizer()->CreateResources(*this); }
+
 void InteractorModule::DirectInteractor::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
+
+static const int kDirectInteractorButtonCount = 3;
+static const int kDirectInteractorStickCount = 4;
+
 void InteractorModule::DirectInteractor::OnStart(const InteractorModule::Interactor::InteractorParams*)
 {
-    InteractorInputManager::ButtonSemantic butSems[3] = { { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
-                                                          { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
-                                                          { ECTRL_CMD_CURSOR_ROOM_PREVIEW,
-                                                            InteractorInputManager::EICMD_SHOW_CATALOG } };
-    InteractorInputManager::StickSemantic stickSems[4] = { { 0, 0, InteractorInputManager::EICMD_PLAYER_MOVE_X },
-                                                           { 0, 1, InteractorInputManager::EICMD_PLAYER_MOVE_Y },
-                                                           { 1, 0, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
-                                                           { 1, 1, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y } };
-    InteractorManager::GetInputManager()->OpenSession(0, this, 3, butSems, 4, stickSems, "DirectInteractor", 90);
+    InteractorInputManager::ButtonSemantic butSems[kDirectInteractorButtonCount] = {
+        { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
+        { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
+        { ECTRL_CMD_CURSOR_ROOM_PREVIEW, InteractorInputManager::EICMD_SHOW_CATALOG }
+    };
+
+    InteractorInputManager::StickSemantic stickSems[kDirectInteractorStickCount] = {
+        { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_PLAYER_MOVE_X },
+        { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_PLAYER_MOVE_Y },
+        { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
+        { E_STICK_RIGHT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y }
+    };
+
+    InteractorManager::GetInputManager()->OpenSession(0, this, kDirectInteractorButtonCount, butSems,
+                                                      kDirectInteractorStickCount, stickSems, "DirectInteractor", 90);
+
     SetupCamera();
     m_posInited = false;
     m_pos = s_invalidPos;
     m_pPlayer = _globals._pSelectedSim;
     ResetInputState();
+
     m_pPlumbBob = PlumbBob::GetPlumbob();
     m_pPlumbBob->SetBobbing(true);
     m_pPlumbBob->SetRotating(true);
+
     ResetIdleTime();
     m_swapControlModes = false;
     ClearCancelTimer();
+
     if (m_pPlayer)
     {
         SendNeutralFreeMoveInput();
     }
 }
+
 void InteractorModule::DirectInteractor::OnStop()
 {
-    _globals._playerInteractorType[m_playerId] = 0;
+    _globals._playerInteractorType[m_playerId] = DIRECT_INTERACTOR;
     InteractorManager::GetInputManager()->CloseSession(m_playerId);
     m_pPlumbBob = PlumbBob::GetPlumbob();
     if (m_pPlumbBob)
@@ -136,21 +152,27 @@ void InteractorModule::DirectInteractor::OnStop()
         m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
     }
 }
+
 void InteractorModule::DirectInteractor::ParseControls()
 {
-    m_bStickCentered[0] = false;
-    m_bStickCentered[1] = false;
-    if (fabsf(m_StickInputValueRead[0].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
-        fabsf(m_StickInputValueRead[0].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    m_bStickCentered[kMoveStick] = false;
+    m_bStickCentered[kCameraStick] = false;
+
+    if (fabsf(m_StickInputValueRead[kMoveStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[kMoveStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
     {
-        m_bStickCentered[0] = true;
+        m_bStickCentered[kMoveStick] = true;
     }
-    if (fabsf(m_StickInputValueRead[1].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
-        fabsf(m_StickInputValueRead[1].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+
+    if (fabsf(m_StickInputValueRead[kCameraStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[kCameraStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
     {
-        m_bStickCentered[1] = true;
+        m_bStickCentered[kCameraStick] = true;
     }
 }
+
+static const float kMaxWalkStickMagnitude = 0.96040004f;
+
 SAnimator2::eAnimState InteractorModule::DirectInteractor::GetDesiredAnimState(bool bFlag, const EVec2& stick)
 {
     SAnimator2::eAnimState desiredAnimState;
@@ -169,7 +191,7 @@ SAnimator2::eAnimState InteractorModule::DirectInteractor::GetDesiredAnimState(b
         {
             desiredAnimState = SAnimator2::kAnimStateFMTurning;
         }
-        else if (fStickMagnitude <= 0.96040004f)
+        else if (fStickMagnitude <= kMaxWalkStickMagnitude)
         {
             desiredAnimState = SAnimator2::kAnimStateFMWalking;
         }
@@ -178,18 +200,23 @@ SAnimator2::eAnimState InteractorModule::DirectInteractor::GetDesiredAnimState(b
             desiredAnimState = SAnimator2::kAnimStateFMRunning;
         }
     }
+
     return desiredAnimState;
 }
+
 bool InteractorModule::DirectInteractor::InitPlayerPos()
 {
     EVec3 selectedSimPos;
     bool bRetVal = true;
+
     FTilePt playerLocation(m_pPlayer->GetLocation());
-    selectedSimPos.y = playerLocation.x.whole / 16.0f;
-    selectedSimPos.x = playerLocation.y.whole / 16.0f;
+    selectedSimPos.y = playerLocation.x.whole / (float)kFracsPerTile;
+    selectedSimPos.x = playerLocation.y.whole / (float)kFracsPerTile;
     selectedSimPos.z = 0.0f;
+
     FTilePt simTile(selectedSimPos.y, selectedSimPos.x);
     simTile.CenterOnTile();
+
     if (!m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0)))
     {
         if (m_pPlumbBob)
@@ -202,6 +229,7 @@ bool InteractorModule::DirectInteractor::InitPlayerPos()
             }
         }
     }
+
     if (!IsPosOutsideWorld(selectedSimPos))
     {
         m_posInited = true;
@@ -212,8 +240,10 @@ bool InteractorModule::DirectInteractor::InitPlayerPos()
     {
         bRetVal = false;
     }
+
     return bRetVal;
 }
+
 void InteractorModule::DirectInteractor::UpdatePlumbBob()
 {
     EVec3 simPos;
@@ -225,6 +255,7 @@ void InteractorModule::DirectInteractor::UpdatePlumbBob()
         anim->GetBonePos(SAnimator::kHeadBoneID, simPos);
         simPos.z = z;
     }
+
     m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
     m_pPlumbBob->SetTargetPos(&simPos);
     m_pPlumbBob->Update(m_playerId);
@@ -232,6 +263,7 @@ void InteractorModule::DirectInteractor::UpdatePlumbBob()
     E_ASSERT(m_pPlumbBob->GetParticleVisibility());
     IsSimulatorPaused();
 }
+
 void InteractorModule::DirectInteractor::UpdateControlStatus()
 {
     m_controlStatus = kDCStatusFreeMove;
@@ -252,6 +284,7 @@ void InteractorModule::DirectInteractor::UpdateControlStatus()
         }
     }
 }
+
 bool InteractorModule::DirectInteractor::CameraDirectorPermitsDirectControl()
 {
     bool bRetVal = true;
@@ -261,6 +294,7 @@ bool InteractorModule::DirectInteractor::CameraDirectorPermitsDirectControl()
     }
     return bRetVal;
 }
+
 void InteractorModule::DirectInteractor::SetVelocityModifiers()
 {
     if (m_pPlayer)
@@ -269,67 +303,80 @@ void InteractorModule::DirectInteractor::SetVelocityModifiers()
         animator->SetCameraZoomRatio(m_pCamera->GetCurZoomRatio());
     }
 }
+
 void InteractorModule::DirectInteractor::SendNeutralFreeMoveInput()
 {
-    if (m_pPlayer)
+    if (!m_pPlayer)
     {
-        SAnimator2* animator = m_pPlayer->GetSAnimator();
-        if (animator)
-        {
-            animator->SetDesiredFacing(-10000.0f);
-            animator->SetDesiredAnimState(SAnimator2::kAnimStateFMIdle);
-        }
+        return;
+    }
+
+    SAnimator2* animator = m_pPlayer->GetSAnimator();
+    if (animator)
+    {
+        animator->SetDesiredFacing(kNoDesiredFacing);
+        animator->SetDesiredAnimState(SAnimator2::kAnimStateFMIdle);
     }
 }
+
 void InteractorModule::DirectInteractor::InterpretFreeMoveInput()
 {
-    if (m_pPlayer)
+    if (!m_pPlayer)
     {
-        SAnimator2* animator = m_pPlayer->GetSAnimator();
-        SAnimator2::eAnimState desiredAnimState = GetDesiredAnimState(m_bStickCentered[0], m_StickInputValueRead[0]);
-        float fDesiredFacing;
-        if (desiredAnimState != SAnimator2::kAnimStateFMIdle)
-        {
-            float fStickAngle = 0.0f;
-            fDesiredFacing = GetCameraRelativeStickAngle(m_StickInputValueRead[0], m_pCamera, &fStickAngle);
-        }
-        else
-        {
-            fDesiredFacing = -10000.0f;
-        }
-        animator->SetDesiredFacing(fDesiredFacing);
-        animator->SetDesiredAnimState(desiredAnimState);
+        return;
     }
+
+    SAnimator2* animator = m_pPlayer->GetSAnimator();
+    SAnimator2::eAnimState desiredAnimState =
+        GetDesiredAnimState(m_bStickCentered[kMoveStick], m_StickInputValueRead[kMoveStick]);
+
+    float fDesiredFacing;
+    if (desiredAnimState != SAnimator2::kAnimStateFMIdle)
+    {
+        float fStickAngle = 0.0f;
+        fDesiredFacing = GetCameraRelativeStickAngle(m_StickInputValueRead[kMoveStick], m_pCamera, &fStickAngle);
+    }
+    else
+    {
+        fDesiredFacing = kNoDesiredFacing;
+    }
+
+    animator->SetDesiredFacing(fDesiredFacing);
+    animator->SetDesiredAnimState(desiredAnimState);
 }
+
 void InteractorModule::DirectInteractor::Update(float delta)
 {
     _globals.SetFastForwardEnable(!m_stickMovementOccured);
     if (GetSimulator()->IsStalled())
     {
-        if (m_simSwitcherMode && _gd.m_pH2DTarget)
+        if (m_simSwitcherMode && _gd.m_pH2DTarget &&
+            (_globals.m_pG2DTarget->HasPendingTransition() || _globals.m_pG2DTarget->IsG2DSpawned()))
         {
-            if (_globals.m_pG2DTarget->HasPendingTransition() || _globals.m_pG2DTarget->IsG2DSpawned())
-            {
-                m_simSwitcherCountDown = 0;
-                m_simSwitcherMode = false;
-                _gd.m_pH2DTarget->DeactivateSimSwitcher();
-            }
+            m_simSwitcherCountDown = 0;
+            m_simSwitcherMode = false;
+            _gd.m_pH2DTarget->DeactivateSimSwitcher();
         }
         return;
     }
+
     ParseControls();
     Interactor::Update(delta);
+
     if (!_globals._pSelectedSim)
     {
         ResetIdleTime();
         return;
     }
+
     FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
     m_pPlayer = _globals._pSelectedSim;
+
     if (GetSimulator()->GetGlobal(cSimulator::kSimGlobalFreeWill) == 0)
     {
         ResetIdleTime();
     }
+
     if (!m_bAutonomy && m_pPlayer->IsPet() && !_globals.Cheats.m_enablePlayerSelectablePets)
     {
         m_pPlayer->SetIdlePlayerSimAutonomous();
@@ -346,6 +393,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
             m_controlStatus = kDCStatusNoFreeMove;
         }
     }
+
     if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsSimSwitcherActive())
     {
         cXPerson* pNewPlayer = _gd.m_pH2DTarget->GetSimSwitcherPlayer();
@@ -363,21 +411,27 @@ void InteractorModule::DirectInteractor::Update(float delta)
                     }
                     SendNeutralFreeMoveInput();
                 }
+
+                // POTENTIAL RETAIL BUG: checks the wrong target
                 if (_gd.m_pH2DTarget)
                 {
                     _gd.m_pHUDTarget->CloseMenu(false);
                 }
+
                 pPiMenu->ResetDirectControlData();
                 m_pPlayer = _globals._pSelectedSim;
+
                 const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
                 EVec3 newInteractorPos;
-                newInteractorPos.x = simPos.y.whole / 16.0f;
-                newInteractorPos.y = simPos.x.whole / 16.0f;
+                newInteractorPos.x = simPos.y.whole / (float)kFracsPerTile;
+                newInteractorPos.y = simPos.x.whole / (float)kFracsPerTile;
                 newInteractorPos.z = 0.0f;
+
                 SnapToPos(newInteractorPos);
                 StartCancelTimer();
             }
         }
+
         if (m_simSwitcherMode)
         {
             bool forceReleaseSimSwitcher = false;
@@ -392,6 +446,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                     forceReleaseSimSwitcher = true;
                 }
             }
+
             if (forceReleaseSimSwitcher)
             {
                 m_simSwitcherCountDown = 0;
@@ -400,14 +455,17 @@ void InteractorModule::DirectInteractor::Update(float delta)
             }
         }
     }
+
     if (!m_posInited && !InitPlayerPos())
     {
         return;
     }
+
     if (m_pPlumbBob)
     {
         m_pPlumbBob->ClearFrameUpdateCount();
     }
+
     if (!IsSimulatorPaused())
     {
         if (!m_bAutonomy && CheckCancelTimer())
@@ -415,6 +473,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
             ClearCancelTimer();
             CancelQueuedActions();
         }
+
         if (!m_swapControlModes && m_idleTime <= (_globals.m_pOptionsRecon->m_nDelayInitiateFreeWill * 60))
         {
             UpdateControlStatus();
@@ -439,6 +498,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
             }
         }
     }
+
     if (m_pISimAdvanceRight && m_actionProximity > 1)
     {
         if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsActionMenuFlashReady() && _gd.m_pHUDTarget)
@@ -462,6 +522,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         it = ENodeList::Next(it);
                     }
                 }
+
                 if (!pNextISim)
                 {
                     it = m_lastObjList.Tail();
@@ -470,6 +531,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         pNextISim = TNodeList<ISimInstance*>::GetData(it);
                     }
                 }
+
                 ResetDisplayArrows(m_lastObjList, it);
                 if (pNextISim)
                 {
@@ -480,6 +542,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         pPiMenu->DirectControlCreateObjectMenuFromObjList(objList, true, m_playerMoveOccured, true);
                     }
                 }
+
                 m_pISimAdvanceRight = NULL;
             }
             else if (_gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuActive())
@@ -511,11 +574,13 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         it = ENodeList::Next(it);
                     }
                 }
+
                 if (!pPrevISim)
                 {
                     itp = m_lastObjList.Head();
                     pPrevISim = TNodeList<ISimInstance*>::GetData(itp);
                 }
+
                 ResetDisplayArrows(m_lastObjList, itp);
                 if (pPrevISim)
                 {
@@ -526,6 +591,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         pPiMenu->DirectControlCreateObjectMenuFromObjList(objList, true, m_playerMoveOccured, true);
                     }
                 }
+
                 m_pISimAdvanceLeft = NULL;
             }
             else if (_gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuActive())
@@ -542,15 +608,15 @@ void InteractorModule::DirectInteractor::Update(float delta)
             {
                 NLIteratorPtrType* it = m_lastObjList.Head();
                 ISimInstance* pCurrISim = NULL;
-                while (it)
+                for (; it; it = ENodeList::Next(it))
                 {
                     if (m_pISimExpandMenu == TNodeList<ISimInstance*>::GetData(it))
                     {
                         pCurrISim = TNodeList<ISimInstance*>::GetData(it);
                         break;
                     }
-                    it = ENodeList::Next(it);
                 }
+
                 if (!pCurrISim)
                 {
                     it = m_lastObjList.Head();
@@ -559,6 +625,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         pCurrISim = TNodeList<ISimInstance*>::GetData(it);
                     }
                 }
+
                 ResetDisplayArrows(m_lastObjList, it);
                 if (pCurrISim)
                 {
@@ -569,6 +636,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                         pPiMenu->DirectControlCreateObjectMenuFromObjList(objList, false, m_playerMoveOccured, false);
                     }
                 }
+
                 m_pISimExpandMenu = NULL;
             }
             else if (_gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuActive())
@@ -589,6 +657,7 @@ void InteractorModule::DirectInteractor::Update(float delta)
                 last_pos = m_pos;
             }
         }
+
         bool bCarryFlag = false;
         if (m_pPlayer->IsCarrying() || m_pPlayer->IsCarryingDCObject())
         {
@@ -597,108 +666,109 @@ void InteractorModule::DirectInteractor::Update(float delta)
             {
                 cXObject* pObj = GetObjectModule()->GetObjectFromID(m_carryObjectID);
                 ISimInstance* instance = pObj->GetISimInstance();
-                if (instance)
+                if (instance && instance->HasInteractions())
                 {
-                    if (instance->HasInteractions())
-                    {
-                        bCarryFlag = true;
-                    }
+                    bCarryFlag = true;
                 }
             }
         }
-        if (!GetSimulator()->IsPaused())
+
+        if (!GetSimulator()->IsPaused() && _gd.m_pH2DTarget && _gd.m_pH2DTarget->IsActionMenuFlashReady() &&
+            _gd.m_pH2DTarget->m_pActionMenu && _gd.m_pHUDTarget && !m_usingEdithMenu && pPiMenu)
         {
-            if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsActionMenuFlashReady() && _gd.m_pH2DTarget->m_pActionMenu &&
-                _gd.m_pHUDTarget && !m_usingEdithMenu && pPiMenu)
+            TNodeList<ISimInstance*> objList(true);
+            GetInteractionMenuObjectList(objList);
+
+            if (m_actionProximity && objList.GetCount() && !pPiMenu->IsExpandedMenuLocked())
             {
-                TNodeList<ISimInstance*> objList(true);
-                GetInteractionMenuObjectList(objList);
-                if (m_actionProximity && objList.GetCount() && !pPiMenu->IsExpandedMenuLocked())
+                SetLeftArrow(false);
+                SetRightArrow(objList.GetCount() > 1);
+
+                if (_gd.m_pHUDTarget->IsMenuAvailable())
                 {
-                    SetLeftArrow(false);
-                    SetRightArrow(objList.GetCount() > 1);
-                    if (_gd.m_pHUDTarget->IsMenuAvailable())
+                    m_bAction = true;
+                }
+                else if (_gd.m_pH2DTarget->m_pActionMenu->IsMenuActive())
+                {
+                    bool objectsToSelectFromHasChanged = false;
+                    int objListCount = objList.GetCount();
+                    int lastObjListCount = m_lastObjList.GetCount();
+                    if (objListCount == lastObjListCount)
                     {
-                        m_bAction = true;
-                    }
-                    else if (_gd.m_pH2DTarget->m_pActionMenu->IsMenuActive())
-                    {
-                        bool objectsToSelectFromHasChanged = false;
-                        int objListCount = objList.GetCount();
-                        int lastObjListCount = m_lastObjList.GetCount();
-                        if (objListCount == lastObjListCount)
+                        bool same = true;
+                        NLIteratorPtrType* it = objList.Head();
+                        NLIteratorPtrType* it2 = m_lastObjList.Head();
+                        while (it && it2 && same)
                         {
-                            bool same = true;
-                            NLIteratorPtrType* it = objList.Head();
-                            NLIteratorPtrType* it2 = m_lastObjList.Head();
-                            while (it && it2 && same)
+                            if (TNodeList<ISimInstance*>::GetData(it) != TNodeList<ISimInstance*>::GetData(it2))
                             {
-                                if (TNodeList<ISimInstance*>::GetData(it) != TNodeList<ISimInstance*>::GetData(it2))
-                                {
-                                    same = false;
-                                }
-                                it = ENodeList::Next(it);
-                                it2 = ENodeList::Next(it2);
+                                same = false;
                             }
-                            if (!same)
-                            {
-                                objectsToSelectFromHasChanged = true;
-                            }
+                            it = ENodeList::Next(it);
+                            it2 = ENodeList::Next(it2);
                         }
-                        else
+
+                        if (!same)
                         {
                             objectsToSelectFromHasChanged = true;
                         }
-                        if (objectsToSelectFromHasChanged)
-                        {
-                            m_dcObjectChange = true;
-                            _gd.m_pHUDTarget->CloseMenu(true);
-                        }
+                    }
+                    else
+                    {
+                        objectsToSelectFromHasChanged = true;
+                    }
+
+                    if (objectsToSelectFromHasChanged)
+                    {
+                        m_dcObjectChange = true;
+                        _gd.m_pHUDTarget->CloseMenu(true);
                     }
                 }
-                else if (bCarryFlag && !pPiMenu->IsExpandedMenuLocked())
+            }
+            else if (bCarryFlag && !pPiMenu->IsExpandedMenuLocked())
+            {
+                if (_gd.m_pHUDTarget->IsMenuAvailable())
                 {
-                    if (_gd.m_pHUDTarget->IsMenuAvailable())
+                    m_bAction = true;
+                }
+            }
+            else if (_gd.m_pH2DTarget->m_pActionMenu)
+            {
+                if (_gd.m_pH2DTarget->m_pActionMenu->IsMenuActive() ||
+                    _gd.m_pH2DTarget->m_pActionMenu->IsGhostDisplay() || pPiMenu->IsExpandedMenuLocked())
+                {
+                    if (!m_usingEdithMenu && (!pPiMenu->IsExpandedMenuLocked() || m_playerMoveOccured))
                     {
-                        m_bAction = true;
+                        pPiMenu->ResetDirectControlData();
+                        _gd.m_pHUDTarget->CloseMenu(false);
                     }
                 }
-                else if (_gd.m_pH2DTarget->m_pActionMenu)
+            }
+
+            if (m_bAction)
+            {
+                m_lastObjList = objList;
+                if (_gd.m_pHUDTarget->IsMenuAvailable())
                 {
-                    if (_gd.m_pH2DTarget->m_pActionMenu->IsMenuActive() ||
-                        _gd.m_pH2DTarget->m_pActionMenu->IsGhostDisplay() || pPiMenu->IsExpandedMenuLocked())
-                    {
-                        if (!m_usingEdithMenu)
-                        {
-                            if (!pPiMenu->IsExpandedMenuLocked() || m_playerMoveOccured)
-                            {
-                                pPiMenu->ResetDirectControlData();
-                                _gd.m_pHUDTarget->CloseMenu(false);
-                            }
-                        }
-                    }
-                }
-                if (m_bAction)
-                {
-                    m_lastObjList = objList;
-                    if (_gd.m_pHUDTarget->IsMenuAvailable())
-                    {
-                        ExecuteActionMenu();
-                    }
+                    ExecuteActionMenu();
                 }
             }
         }
     }
+
     if (m_pPlumbBob)
     {
         UpdatePlumbBob();
     }
+
     if (m_pCamera && m_pCamera->GetMode() == ESimsCam::CAM_MODE_RAY_INTERACTOR)
     {
         m_pCamera->SetMode(ESimsCam::CAM_MODE_TRACK_SIM);
     }
+
     m_stickMovementOccured = false;
 }
+
 void InteractorModule::DirectInteractor::UpdateInteractorPos()
 {
     if (m_pPlayer)
@@ -707,6 +777,7 @@ void InteractorModule::DirectInteractor::UpdateInteractorPos()
         m_pos = animator->GetEngineFormatPos();
     }
 }
+
 void InteractorModule::DirectInteractor::SetAdvanceRightISim(cXObject* obj)
 {
     if (obj)
@@ -714,6 +785,7 @@ void InteractorModule::DirectInteractor::SetAdvanceRightISim(cXObject* obj)
         m_pISimAdvanceRight = obj->GetISimInstance();
     }
 }
+
 void InteractorModule::DirectInteractor::SetAdvanceLeftISim(cXObject* obj)
 {
     if (obj)
@@ -721,6 +793,7 @@ void InteractorModule::DirectInteractor::SetAdvanceLeftISim(cXObject* obj)
         m_pISimAdvanceLeft = obj->GetISimInstance();
     }
 }
+
 void InteractorModule::DirectInteractor::SetExpandedMenuISim(cXObject* obj)
 {
     if (obj)
@@ -728,6 +801,7 @@ void InteractorModule::DirectInteractor::SetExpandedMenuISim(cXObject* obj)
         m_pISimExpandMenu = obj->GetISimInstance();
     }
 }
+
 void InteractorModule::DirectInteractor::SetLeftArrow(bool b)
 {
     if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
@@ -766,6 +840,7 @@ void InteractorModule::DirectInteractor::GetInteractionMenuObjectList(TNodeList<
                 break;
             }
         }
+
         ISimInstance* pISimInstance = pObj->GetISimInstance();
         if (pISimInstance->HasInteractions())
         {
@@ -784,8 +859,10 @@ bool InteractorModule::DirectInteractor::ShouldHighlightObject(cXObject* obj, fl
     {
         return false;
     }
+
     float final_max_distance = maxDist;
     ISimInstance* inst = obj->GetISimInstance();
+
     bool is_person = inst->GetXOb()->IsPerson();
     bool is_pet = false;
     if (is_person)
@@ -796,13 +873,16 @@ bool InteractorModule::DirectInteractor::ShouldHighlightObject(cXObject* obj, fl
             final_max_distance = 2.0f * maxDist;
         }
     }
+
     FTilePt objCenterLocation = obj->GetAverageLocation();
-    EVec3 centerVec(objCenterLocation.y.whole / 16.0f, objCenterLocation.x.whole / 16.0f, 0.0f);
+    EVec3 centerVec(objCenterLocation.y.whole / (float)kFracsPerTile, objCenterLocation.x.whole / (float)kFracsPerTile,
+                    0.0f);
     EVec3 delta = centerVec - m_pos;
     if (delta.MagSq() < final_max_distance * final_max_distance)
     {
         ISimInstance* instance = obj->GetISimInstance();
         EBound3 objBound(instance->GetBounds());
+
         if (is_pet)
         {
             EVec3 pet_pos;
@@ -812,6 +892,7 @@ bool InteractorModule::DirectInteractor::ShouldHighlightObject(cXObject* obj, fl
             objBound.vMin = min_corner;
             objBound.vMax = max_corner;
         }
+
         float facingDir = selectedSim->GetSAnimator()->GetRealDir();
         facingDir += HALF_PI;
         EVec2 facingVec(cosf(facingDir), sinf(facingDir));
@@ -825,6 +906,7 @@ bool InteractorModule::DirectInteractor::ShouldHighlightObject(cXObject* obj, fl
     {
         shouldHighlight = false;
     }
+
     return shouldHighlight;
 }
 
@@ -853,18 +935,20 @@ void InteractorModule::DirectInteractor::ClearCancelTimer()
 
 void InteractorModule::DirectInteractor::CancelQueuedActions()
 {
-    if (m_pPlayer)
+    if (!m_pPlayer)
     {
-        SAnimator2* animator = m_pPlayer->GetSAnimator();
-        if (animator && animator->IsRouting())
-        {
-            m_pPlayer->CancelAllActions();
-            m_usingEdithMenu = false;
-        }
-        else
-        {
-            m_pPlayer->CancelAllButLastActions();
-        }
+        return;
+    }
+
+    SAnimator2* animator = m_pPlayer->GetSAnimator();
+    if (animator && animator->IsRouting())
+    {
+        m_pPlayer->CancelAllActions();
+        m_usingEdithMenu = false;
+    }
+    else
+    {
+        m_pPlayer->CancelAllButLastActions();
     }
 }
 
@@ -894,31 +978,37 @@ void InteractorModule::DirectInteractor::OnCommandRepeated(
     {
         return;
     }
-    if (!(player && player->IsInSocialMode() && !player->IsPet() &&
-          cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1))
+
+    if (player && player->IsInSocialMode() && !player->IsPet() &&
+        cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1)
     {
-        if (cmd == InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherCountDown < 10)
+        return;
+    }
+
+    if (cmd == InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV &&
+        m_simSwitcherCountDown < kSimSwitcherRepeatFrames)
+    {
+        m_simSwitcherCountDown = kSimSwitcherRepeatFrames;
+        bool doSwitch = true;
+        CameraDirector* camDir = _globals.m_pCameraDirector;
+        if (camDir && camDir->IsInControl())
         {
-            m_simSwitcherCountDown = 10;
-            bool doSwitch = true;
-            CameraDirector* camDir = _globals.m_pCameraDirector;
-            if (camDir && camDir->IsInControl())
+            if (camDir->CanCancel())
             {
-                if (camDir->CanCancel())
-                {
-                    camDir->ReleaseCurrentCamera();
-                }
-                else
-                {
-                    doSwitch = false;
-                }
+                camDir->ReleaseCurrentCamera();
             }
-            if (doSwitch && !m_simSwitcherMode && _globals._pSelectedSim && !_gd.m_SimSwitcherLockout &&
-                _gd.m_pH2DTarget->m_pSWSTarget && _gd.m_pH2DTarget)
+            else
             {
-                _gd.m_pH2DTarget->ActivateSimSwitcher();
-                m_simSwitcherMode = true;
+                doSwitch = false;
             }
+        }
+
+        // POTENTIAL RETAIL BUG: null check after use
+        if (doSwitch && !m_simSwitcherMode && _globals._pSelectedSim && !_gd.m_SimSwitcherLockout &&
+            _gd.m_pH2DTarget->m_pSWSTarget && _gd.m_pH2DTarget)
+        {
+            _gd.m_pH2DTarget->ActivateSimSwitcher();
+            m_simSwitcherMode = true;
         }
     }
 }
@@ -932,54 +1022,59 @@ void InteractorModule::DirectInteractor::OnCommandPressed(
     {
         return;
     }
-    if (!(player->IsInSocialMode() && cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1))
+
+    if (player->IsInSocialMode() && cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1)
     {
-        if (cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1 &&
-            (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
+        return;
+    }
+
+    if (cmd == InteractorModule::InteractorInputManager::EICMD_ACCEPT_1 &&
+        (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
+    {
+        m_bAction = true;
+    }
+    else if (cmd == InteractorModule::InteractorInputManager::EICMD_SHOW_CATALOG)
+    {
+        if (_gd.m_pH2DTarget)
         {
-            m_bAction = true;
+            _gd.m_pH2DTarget->ToggleHutObjectTransparency();
         }
-        else if (cmd == InteractorModule::InteractorInputManager::EICMD_SHOW_CATALOG)
+    }
+    else if (cmd == InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+    {
+        bool doSwitch = true;
+        CameraDirector* camDir = _globals.m_pCameraDirector;
+        if (camDir && camDir->IsInControl())
         {
-            if (_gd.m_pH2DTarget)
+            if (camDir->CanCancel())
             {
-                _gd.m_pH2DTarget->ToggleHutObjectTransparency();
+                camDir->ReleaseCurrentCamera();
+            }
+            else
+            {
+                doSwitch = false;
             }
         }
-        else if (cmd == InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+
+        if (doSwitch && !_gd.m_SimSwitcherLockout && _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pSWSTarget &&
+            !m_simSwitcherMode)
         {
-            bool doSwitch = true;
-            CameraDirector* camDir = _globals.m_pCameraDirector;
-            if (camDir && camDir->IsInControl())
-            {
-                if (camDir->CanCancel())
-                {
-                    camDir->ReleaseCurrentCamera();
-                }
-                else
-                {
-                    doSwitch = false;
-                }
-            }
-            if (doSwitch && !_gd.m_SimSwitcherLockout && _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pSWSTarget &&
-                !m_simSwitcherMode)
-            {
-                m_simSwitcherMode = true;
-                m_simSwitcherCountDown = 30;
-                _gd.m_pH2DTarget->ActivateSimSwitcher();
-            }
+            m_simSwitcherMode = true;
+            m_simSwitcherCountDown = kSimSwitcherPressFrames;
+            _gd.m_pH2DTarget->ActivateSimSwitcher();
         }
-        else if (cmd == InteractorModule::InteractorInputManager::EICMD_CANCEL)
-        {
-            player->CancelAllActions();
-            m_usingEdithMenu = false;
-        }
-        if (cmd != InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_bCancelTimerActive &&
-            (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
-        {
-            ClearCancelTimer();
-            CancelQueuedActions();
-        }
+    }
+    else if (cmd == InteractorModule::InteractorInputManager::EICMD_CANCEL)
+    {
+        player->CancelAllActions();
+        m_usingEdithMenu = false;
+    }
+
+    if (cmd != InteractorModule::InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_bCancelTimerActive &&
+        (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
+    {
+        ClearCancelTimer();
+        CancelQueuedActions();
     }
 }
 
@@ -992,19 +1087,19 @@ void InteractorModule::DirectInteractor::OnCommandReleased(
     }
     else if (cmd == InteractorInputManager::EICMD_PLAYER_MOVE_X)
     {
-        m_StickInputValueRead[0].x = 0.0f;
+        m_StickInputValueRead[kMoveStick].x = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_PLAYER_MOVE_Y)
     {
-        m_StickInputValueRead[0].y = 0.0f;
+        m_StickInputValueRead[kMoveStick].y = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
     {
-        m_StickInputValueRead[1].x = 0.0f;
+        m_StickInputValueRead[kCameraStick].x = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1].y = 0.0f;
+        m_StickInputValueRead[kCameraStick].y = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
     {
@@ -1024,22 +1119,22 @@ void InteractorModule::DirectInteractor::OnCommandUpdate(
     if (cmd == InteractorInputManager::EICMD_PLAYER_MOVE_X &&
         (!UISimulatorSupport::SelectedSimIsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
     {
-        m_StickInputValueRead[0].x = value;
+        m_StickInputValueRead[kMoveStick].x = value;
         m_stickMovementOccured = true;
     }
     else if (cmd == InteractorInputManager::EICMD_PLAYER_MOVE_Y &&
              (!UISimulatorSupport::SelectedSimIsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
     {
-        m_StickInputValueRead[0].y = value;
+        m_StickInputValueRead[kMoveStick].y = value;
         m_stickMovementOccured = true;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
     {
-        m_StickInputValueRead[1].x = value;
+        m_StickInputValueRead[kCameraStick].x = value;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1].y = value;
+        m_StickInputValueRead[kCameraStick].y = value;
     }
 }
 
@@ -1073,13 +1168,16 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
         m_bAction = false;
         return;
     }
+
     if (m_pPlayer && m_pPlayer->CountActions(true) > 0)
     {
         m_bAction = false;
         return;
     }
+
     TNodeList<ISimInstance*> objList(true);
     _globals._pCurHouse->m_pObjectMan->GetObjectsWithCursorHighlight(kCursFlagHighlightPlayer2, objList);
+
     os = _globals._pSelectedSim->GetObjectSlot(0);
     if (os && os->GetObjectID())
     {
@@ -1096,10 +1194,12 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
                     break;
                 }
             }
+
             ISimInstance* pIobject = pObj->GetISimInstance();
             objList.AddHead(pIobject);
         }
     }
+
     if (!objList.IsEmpty())
     {
         NLIteratorPtrType* nli2 = objList.Tail();
@@ -1108,6 +1208,7 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
             pS = _globals._pSelectedSim->GetISimInstance();
             EVec3 vPos0;
             pS->GetPos(vPos0);
+
             do
             {
                 changeOccurred = false;
@@ -1121,10 +1222,12 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
                     EVec3 vPos2;
                     p1->GetPos(vPos1);
                     p2->GetPos(vPos2);
+
                     EVec3 t = vPos0 - vPos1;
                     float ds1 = t.MagSq();
                     t = vPos0 - vPos2;
                     float ds2 = t.MagSq();
+
                     if (ds2 < ds1)
                     {
                         temp = TNodeList<ISimInstance*>::GetData(nli1);
@@ -1133,6 +1236,7 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
                         nli1 = nli2;
                         changeOccurred = true;
                     }
+
                     nli1 = ENodeList::Next(nli1);
                     if (nli1)
                     {
@@ -1142,6 +1246,7 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
             } while (changeOccurred);
         }
     }
+
     if (!objList.IsEmpty())
     {
         FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
@@ -1151,6 +1256,7 @@ void InteractorModule::DirectInteractor::ExecuteActionMenu()
         }
         m_dcObjectChange = false;
     }
+
     ResetInputState();
 }
 
@@ -1160,18 +1266,19 @@ void InteractorModule::DirectInteractor::ExecuteObjectActionMenu(cXObject* pObj)
     {
         return;
     }
+
+    TNodeList<ISimInstance*> objList(true);
+    ISimInstance* pData = pObj->GetISimInstance();
+    objList.AddTail(pData);
+
+    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+    if (pPiMenu && pPiMenu->CreateObjectMenuFromObjList(objList))
     {
-        TNodeList<ISimInstance*> objList(true);
-        ISimInstance* pData = pObj->GetISimInstance();
-        objList.AddTail(pData);
-        FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-        if (pPiMenu && pPiMenu->CreateObjectMenuFromObjList(objList))
-        {
-            m_usingEdithMenu = true;
-        }
-        objList.RemoveAll();
-        ResetInputState();
+        m_usingEdithMenu = true;
     }
+
+    objList.RemoveAll();
+    ResetInputState();
 }
 
 void InteractorModule::DirectInteractor::StopInObjectMenu()
@@ -1202,99 +1309,116 @@ void InteractorModule::DirectInteractor::SetupCamera()
     }
 }
 
+static const float kObjectHighlightDistance = 5.0f;
+static const float kPersonHighlightDistance = 1.5f;
+
 void InteractorModule::DirectInteractor::UpdateObjectHighlights(EIObjectMan* objMan)
 {
     const eastl::vector<cXObject*, eastl::allocator>* objects;
 
     objMan->TurnOffAllHighlights(0);
     objMan->TurnOffAllHighlights(1);
-    if (_globals._pSelectedSim)
+
+    if (!_globals._pSelectedSim)
     {
-        if (m_pPlayer != _globals._pSelectedSim)
+        return;
+    }
+
+    if (m_pPlayer != _globals._pSelectedSim)
+    {
+        m_pPlayer = _globals._pSelectedSim;
+    }
+
+    if ((m_pPlayer && m_pPlayer->CountActions(true) > 0) || GetSimulator()->IsPaused())
+    {
+        return;
+    }
+
+    objects = GetFixedWorld()->GetInfluenceMap()->GetObjectList(m_pos.y, m_pos.x);
+    if (!objects)
+    {
+        return;
+    }
+
+    cXObject* pSelectedObject = NULL;
+    if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
+    {
+        pSelectedObject = _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject();
+    }
+
+    if (pSelectedObject)
+    {
+        int numberOfItemsHighlighted = 0;
+        for (cXObject* const* iter = objects->begin(); iter != objects->end(); ++iter)
         {
-            m_pPlayer = _globals._pSelectedSim;
-        }
-        if ((m_pPlayer && m_pPlayer->CountActions(true) > 0) || GetSimulator()->IsPaused())
-        {
-            return;
-        }
-        {
+            cXObject* currentObj = *iter;
+            ISimInstance* instance = currentObj->GetISimInstance();
+            if (ShouldHighlightObject(currentObj, kObjectHighlightDistance))
             {
-                objects = GetFixedWorld()->GetInfluenceMap()->GetObjectList(m_pos.y, m_pos.x);
-                if (objects)
-                {
-                    cXObject* pSelectedObject = NULL;
-                    if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
-                    {
-                        pSelectedObject = _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject();
-                    }
-                    if (pSelectedObject)
-                    {
-                        int numberOfItemsHighlighted = 0;
-                        for (cXObject* const* iter = objects->begin(); iter != objects->end(); ++iter)
-                        {
-                            cXObject* currentObj = *iter;
-                            ISimInstance* instance = currentObj->GetISimInstance();
-                            if (ShouldHighlightObject(currentObj, 5.0f))
-                            {
-                                instance->SetHighlight(kCursFlagHighlightPlayer2, true);
-                                ++numberOfItemsHighlighted;
-                            }
-                            instance->PropigateFlagsToSubModels();
-                        }
-                        signed short carryId = _globals._pSelectedSim->GetObjectSlot(0)->GetObjectID();
-                        cXObject* pCarryObject = GetObjectModule()->GetObjectFromID(carryId);
-                        ISimInstance* pSelectedInstance = pSelectedObject->GetISimInstance();
-                        if (pSelectedInstance &&
-                            (!pCarryObject || pSelectedInstance != pCarryObject->GetISimInstance() ||
-                             numberOfItemsHighlighted) &&
-                            pSelectedInstance->HasInteractions())
-                        {
-                            pSelectedInstance->SetHighlight(kCursFlagHighlightPlayer1, true);
-                        }
-                    }
-                    for (cXObject* const* iter = objects->begin(); iter != objects->end(); ++iter)
-                    {
-                        cXObject* currentObj = *iter;
-                        if (ShouldHighlightObject(currentObj, 5.0f))
-                        {
-                            ++m_actionProximity;
-                            ISimInstance* instance = currentObj->GetISimInstance();
-                            instance->SetHighlight(kCursFlagHighlightPlayer2, true);
-                            instance->PropigateFlagsToSubModels();
-                        }
-                    }
-                    int numPeople = GetObjectModule()->GetNumPeople();
-                    for (int i = 0; i < numPeople; ++i)
-                    {
-                        cXPerson* curPerson = GetObjectModule()->GetPeople(i);
-                        if (curPerson)
-                        {
-                            ISimInstance* instance = curPerson->GetISimInstance();
-                            instance->SetHighlight(kCursFlagHighlightPlayer2, false);
-                        }
-                        if (ShouldHighlightObject(curPerson, 1.5f))
-                        {
-                            EVec2 personWorldCoord;
-                            personWorldCoord.x = curPerson->GetLocation().y.whole / 16.0f;
-                            personWorldCoord.y = curPerson->GetLocation().x.whole / 16.0f;
-                            cXPerson* selectedSim = _globals._pSelectedSim;
-                            EVec2 myWorldCoord;
-                            myWorldCoord.x = selectedSim->GetLocation().y.whole / 16.0f;
-                            myWorldCoord.y = selectedSim->GetLocation().x.whole / 16.0f;
-                            EVec2 resultPos;
-                            if (!CollisionMap::DoesCollideEnvironment(myWorldCoord, personWorldCoord, 0.0625f, false,
-                                                                      false, false, resultPos, NULL))
-                            {
-                                ++m_actionProximity;
-                                ISimInstance* instance = curPerson->GetISimInstance();
-                                instance->SetHighlight(kCursFlagHighlightPlayer2, true);
-                                instance->PropigateFlagsToSubModels();
-                            }
-                        }
-                    }
-                }
+                instance->SetHighlight(kCursFlagHighlightPlayer2, true);
+                ++numberOfItemsHighlighted;
             }
+            instance->PropigateFlagsToSubModels();
+        }
+
+        signed short carryId = _globals._pSelectedSim->GetObjectSlot(0)->GetObjectID();
+        cXObject* pCarryObject = GetObjectModule()->GetObjectFromID(carryId);
+        ISimInstance* pSelectedInstance = pSelectedObject->GetISimInstance();
+
+        if (pSelectedInstance &&
+            (!pCarryObject || pSelectedInstance != pCarryObject->GetISimInstance() || numberOfItemsHighlighted) &&
+            pSelectedInstance->HasInteractions())
+        {
+            pSelectedInstance->SetHighlight(kCursFlagHighlightPlayer1, true);
+        }
+    }
+
+    for (cXObject* const* iter = objects->begin(); iter != objects->end(); ++iter)
+    {
+        cXObject* currentObj = *iter;
+        if (ShouldHighlightObject(currentObj, kObjectHighlightDistance))
+        {
+            // POTENTIAL RETAIL BUG: never reset
+            ++m_actionProximity;
+            ISimInstance* instance = currentObj->GetISimInstance();
+            instance->SetHighlight(kCursFlagHighlightPlayer2, true);
+            instance->PropigateFlagsToSubModels();
+        }
+    }
+
+    int numPeople = GetObjectModule()->GetNumPeople();
+    for (int i = 0; i < numPeople; ++i)
+    {
+        cXPerson* curPerson = GetObjectModule()->GetPeople(i);
+        if (curPerson)
+        {
+            ISimInstance* instance = curPerson->GetISimInstance();
+            instance->SetHighlight(kCursFlagHighlightPlayer2, false);
+        }
+
+        // POTENTIAL RETAIL BUG: curPerson may be NULL
+        if (!ShouldHighlightObject(curPerson, kPersonHighlightDistance))
+        {
+            continue;
+        }
+
+        EVec2 personWorldCoord;
+        personWorldCoord.x = curPerson->GetLocation().y.whole / (float)kFracsPerTile;
+        personWorldCoord.y = curPerson->GetLocation().x.whole / (float)kFracsPerTile;
+
+        cXPerson* selectedSim = _globals._pSelectedSim;
+        EVec2 myWorldCoord;
+        myWorldCoord.x = selectedSim->GetLocation().y.whole / (float)kFracsPerTile;
+        myWorldCoord.y = selectedSim->GetLocation().x.whole / (float)kFracsPerTile;
+
+        EVec2 resultPos;
+        if (!CollisionMap::DoesCollideEnvironment(myWorldCoord, personWorldCoord, 0.0625f, false, false, false,
+                                                  resultPos, NULL))
+        {
+            ++m_actionProximity;
+            ISimInstance* instance = curPerson->GetISimInstance();
+            instance->SetHighlight(kCursFlagHighlightPlayer2, true);
+            instance->PropigateFlagsToSubModels();
         }
     }
 }
@@ -1310,20 +1434,23 @@ void InteractorModule::DirectInteractor::SetAutonomous()
 
 void InteractorModule::DirectInteractor::ResetIdleTime()
 {
-    if (!(_globals._pSelectedSim && _globals._pSelectedSim->IsPet()) || _globals.Cheats.m_enablePlayerSelectablePets)
+    if (_globals._pSelectedSim && _globals._pSelectedSim->IsPet() && !_globals.Cheats.m_enablePlayerSelectablePets)
     {
-        m_idleTime = 0.0f;
-        if (m_bAutonomy)
+        return;
+    }
+
+    m_idleTime = 0.0f;
+    if (m_bAutonomy)
+    {
+        m_bAutonomy = false;
+    }
+
+    if (_globals._pSelectedSim)
+    {
+        SAnimator2* pAnimator = _globals._pSelectedSim->GetSAnimator();
+        if (pAnimator && pAnimator->GetAnimState() == SAnimator2::kAnimStateFMImpatientIdle)
         {
-            m_bAutonomy = false;
-        }
-        if (_globals._pSelectedSim)
-        {
-            SAnimator2* pAnimator = _globals._pSelectedSim->GetSAnimator();
-            if (pAnimator && pAnimator->GetAnimState() == SAnimator2::kAnimStateFMImpatientIdle)
-            {
-                pAnimator->SetDesiredAnimState(SAnimator2::kAnimStateFMIdle);
-            }
+            pAnimator->SetDesiredAnimState(SAnimator2::kAnimStateFMIdle);
         }
     }
 }

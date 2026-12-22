@@ -14,20 +14,22 @@
 #include "target/game/cas/skincompositor.h"
 #include "common/base/e_standard_macros.h"
 
-const Character::eBodyPart SimModelTSC6::s_simBodyPartRenderOrder[14] = { Character::kSIM_HEAD_TSC6,
-                                                                          Character::kSIM_SLEEVES_TSC6,
-                                                                          Character::kSIM_SHOES_TSC6,
-                                                                          Character::kSIM_LOWERBODY_TSC6,
-                                                                          Character::kSIM_TORSO_TSC6,
-                                                                          Character::kSIM_ADDON_UPPER_BODY_TSC6,
-                                                                          Character::kSIM_ADDON_LOWER_BODY_TSC6,
-                                                                          Character::kSIM_FACIALFEATURE_TSC6,
-                                                                          Character::kSIM_NECKLACE_EARRING_TSC6,
-                                                                          Character::kSIM_ARM_ACCESSORY_TSC6,
-                                                                          Character::kSIM_BELT_TSC6,
-                                                                          Character::kSIM_GLASSES_TSC6,
-                                                                          Character::kSIM_HAT_TSC6,
-                                                                          Character::kSIM_HAIR_TSC6 };
+const Character::eBodyPart SimModelTSC6::s_simBodyPartRenderOrder[kNumRenderableBodyParts] = {
+    Character::kSIM_HEAD_TSC6,
+    Character::kSIM_SLEEVES_TSC6,
+    Character::kSIM_SHOES_TSC6,
+    Character::kSIM_LOWERBODY_TSC6,
+    Character::kSIM_TORSO_TSC6,
+    Character::kSIM_ADDON_UPPER_BODY_TSC6,
+    Character::kSIM_ADDON_LOWER_BODY_TSC6,
+    Character::kSIM_FACIALFEATURE_TSC6,
+    Character::kSIM_NECKLACE_EARRING_TSC6,
+    Character::kSIM_ARM_ACCESSORY_TSC6,
+    Character::kSIM_BELT_TSC6,
+    Character::kSIM_GLASSES_TSC6,
+    Character::kSIM_HAT_TSC6,
+    Character::kSIM_HAIR_TSC6
+};
 
 SimModelTSC6::SimModelTSC6() : m_pModels(NULL), m_pSimDesc(NULL)
 {
@@ -35,6 +37,7 @@ SimModelTSC6::SimModelTSC6() : m_pModels(NULL), m_pSimDesc(NULL)
     m_pChangingTexturePart = NULL;
     m_bHighRes = true;
     gSimPartsMapSizeMultiplier_CAS = _globals.Cheats.m_display_game_assets_in_cas ? 1 : 2;
+
     m_simModelPartHead.Init(this, true);
     m_simModelPartFacialFeature.Init(this, true);
     m_simModelPartHair.Init(this, true);
@@ -50,14 +53,20 @@ SimModelTSC6::SimModelTSC6() : m_pModels(NULL), m_pSimDesc(NULL)
     m_simModelPartAddonLowerBody.Init(this, true);
     m_simModelPartSleeves.Init(this, true);
     m_simModelPartUnused.Init(this, true);
+
     for (int i = 0; i < Character::kSIM_NUM_BODY_PARTS_TSC6; i++)
     {
         m_pSimModelPart[i]->SetSimModel(this);
     }
-    m_simTexturePart[0].Init(this, Sim::kSIMPARTS_MAP_UL, CasSimDescription::s_SimPartsMapNames[0]);
-    m_simTexturePart[1].Init(this, Sim::kSIMPARTS_MAP_UR, CasSimDescription::s_SimPartsMapNames[1]);
-    m_simTexturePart[2].Init(this, Sim::kSIMPARTS_MAP_LL, CasSimDescription::s_SimPartsMapNames[2]);
-    m_simTexturePart[3].Init(this, Sim::kSIMPARTS_MAP_LR, CasSimDescription::s_SimPartsMapNames[3]);
+
+    m_simTexturePart[Sim::kSIMPARTS_MAP_UL].Init(this, Sim::kSIMPARTS_MAP_UL,
+                                                 CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_UL]);
+    m_simTexturePart[Sim::kSIMPARTS_MAP_UR].Init(this, Sim::kSIMPARTS_MAP_UR,
+                                                 CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_UR]);
+    m_simTexturePart[Sim::kSIMPARTS_MAP_LL].Init(this, Sim::kSIMPARTS_MAP_LL,
+                                                 CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_LL]);
+    m_simTexturePart[Sim::kSIMPARTS_MAP_LR].Init(this, Sim::kSIMPARTS_MAP_LR,
+                                                 CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_LR]);
 }
 
 SimModelTSC6::~SimModelTSC6()
@@ -103,6 +112,7 @@ void SimModelTSC6::DeallocateChangingData()
         }
         SAFE_DELETE_ARR(m_ppChangingSimModelParts);
     }
+
     if (m_pChangingTexturePart)
     {
         SAFE_DELETE_ARR(m_pChangingTexturePart);
@@ -152,10 +162,11 @@ void SimModelTSC6::SetModelFlag(Character::eBodyPart bodyPart, int flag, bool va
 void SimModelTSC6::ChangeClothing(bool bDeallocateCurrentModelsBeforeChange, bool bRemoveMorphResources)
 {
     GetChangedModels(NULL);
-    if (!m_simTexturePart[0].GetTexture())
+    if (!m_simTexturePart[Sim::kSIMPARTS_MAP_UL].GetTexture())
     {
         CreateSkin(GetSimDescriptionRef().GetCompositeTextureBaseName().c_str());
     }
+
     if (bDeallocateCurrentModelsBeforeChange)
     {
         SetAllModels();
@@ -175,6 +186,7 @@ void SimModelTSC6::ChangeClothing(bool bDeallocateCurrentModelsBeforeChange, boo
             ApplyAllMorphTargets(bRemoveMorphResources, m_ppChangingSimModelParts);
             UpdateReweld(bRemoveMorphResources, m_ppChangingSimModelParts);
         }
+
         CompositeAllSkin(m_pChangingTexturePart);
     }
 }
@@ -186,33 +198,34 @@ void SimModelTSC6::UseChangingModels()
     {
         return;
     }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+        bModelChanged[bodyPartIndex] = false;
+        if (m_ppChangingSimModelParts[bodyPartIndex])
         {
-            bModelChanged[bodyPartIndex] = false;
-            if (m_ppChangingSimModelParts[bodyPartIndex])
-            {
-                EIStaticModel* pOldStaticModel = m_pSimModelPart[bodyPartIndex]->GetModel();
-                BitFlags<unsigned int> nOldModelFlags = m_pSimModelPart[bodyPartIndex]->GetModelFlags();
-                m_pSimModelPart[bodyPartIndex]->SwapChangingData(
-                    m_ppChangingSimModelParts[bodyPartIndex]->GetModel(),
-                    m_ppChangingSimModelParts[bodyPartIndex]->GetModelFlags());
-                m_ppChangingSimModelParts[bodyPartIndex]->SwapChangingData(pOldStaticModel, nOldModelFlags);
-                bModelChanged[bodyPartIndex] = true;
-            }
-            m_pSimModelPart[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagChanging, false);
+            EIStaticModel* pOldStaticModel = m_pSimModelPart[bodyPartIndex]->GetModel();
+            BitFlags<unsigned int> nOldModelFlags = m_pSimModelPart[bodyPartIndex]->GetModelFlags();
+            m_pSimModelPart[bodyPartIndex]->SwapChangingData(m_ppChangingSimModelParts[bodyPartIndex]->GetModel(),
+                                                             m_ppChangingSimModelParts[bodyPartIndex]->GetModelFlags());
+            m_ppChangingSimModelParts[bodyPartIndex]->SwapChangingData(pOldStaticModel, nOldModelFlags);
+            bModelChanged[bodyPartIndex] = true;
         }
-        for (unsigned char i = 0; i < kNumTextureParts; i++)
+
+        m_pSimModelPart[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagChanging, false);
+    }
+
+    for (unsigned char i = 0; i < kNumTextureParts; i++)
+    {
+        ERTexture* pOldTexture = m_simTexturePart[i].SwapChangingData(m_pChangingTexturePart[i].GetTexture());
+        m_pChangingTexturePart[i].SwapChangingData(pOldTexture);
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (!bModelChanged[bodyPartIndex])
         {
-            ERTexture* pOldTexture = m_simTexturePart[i].SwapChangingData(m_pChangingTexturePart[i].GetTexture());
-            m_pChangingTexturePart[i].SwapChangingData(pOldTexture);
-        }
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
-        {
-            if (!bModelChanged[bodyPartIndex])
-            {
-                m_pSimModelPart[bodyPartIndex]->ReapplySkin();
-            }
+            m_pSimModelPart[bodyPartIndex]->ReapplySkin();
         }
     }
 }
@@ -232,12 +245,14 @@ bool SimModelTSC6::PrepareChangingModels()
     {
         DeallocateChangingData();
     }
+
     m_ppChangingSimModelParts = new SimModelPart*[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (int bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN; bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END;
          bodyPart++)
     {
         unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
         m_ppChangingSimModelParts[bodyPartIndex] = NULL;
+
         unsigned int nCurrentModelID = m_pSimModelPart[bodyPartIndex]->GetCurrentModelID();
         unsigned int nNewModelID = m_pSimModelPart[bodyPartIndex]->GetExpectedModelID();
         if (nCurrentModelID != nNewModelID ||
@@ -250,13 +265,15 @@ bool SimModelTSC6::PrepareChangingModels()
             m_ppChangingSimModelParts[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagChanging, true);
         }
     }
+
     bool bAnyBodyPartsLoadedForMorphing;
     bool bChecked[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         bChecked[bodyPartIndex] = false;
     }
-    unsigned int connectionList[3];
+
+    unsigned int connectionList[Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6];
     do
     {
         bAnyBodyPartsLoadedForMorphing = false;
@@ -264,43 +281,53 @@ bool SimModelTSC6::PrepareChangingModels()
              bodyPart++)
         {
             unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
-            if (m_ppChangingSimModelParts[bodyPartIndex] && !bChecked[bodyPartIndex])
+            if (!m_ppChangingSimModelParts[bodyPartIndex] || bChecked[bodyPartIndex])
             {
-                unsigned int nConnectionListSize = 0;
-                m_ppChangingSimModelParts[bodyPartIndex]->GetWeldableBodyPartConnections(connectionList,
-                                                                                         nConnectionListSize, 3);
-                for (unsigned int i = 0; i < nConnectionListSize; i++)
-                {
-                    if (connectionList[i] != Character::kINVALID_BODY_PART)
-                    {
-                        unsigned char bodyPartIndex2 =
-                            CasUtils::GetBodyPartIndex((Character::eBodyPart)connectionList[i]);
-                        if (!m_ppChangingSimModelParts[bodyPartIndex2])
-                        {
-                            bAnyModelsChanged = true;
-                            bAnyBodyPartsLoadedForMorphing = true;
-                            m_ppChangingSimModelParts[bodyPartIndex2] =
-                                SimModelPart::CreateInstance((Character::eBodyPart)connectionList[i]);
-                            m_ppChangingSimModelParts[bodyPartIndex2]->Init(this, false);
-                            m_ppChangingSimModelParts[bodyPartIndex2]->SetSimDescription(GetSimDescriptionRef());
-                            m_ppChangingSimModelParts[bodyPartIndex2]->SetModelFlag(SimModelPart::kModelFlagChanging,
-                                                                                    true);
-                        }
-                    }
-                }
-                bChecked[bodyPartIndex] = true;
+                continue;
             }
+
+            unsigned int nConnectionListSize = 0;
+            m_ppChangingSimModelParts[bodyPartIndex]->GetWeldableBodyPartConnections(
+                connectionList, nConnectionListSize, Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6);
+            for (unsigned int i = 0; i < nConnectionListSize; i++)
+            {
+                if (connectionList[i] == Character::kINVALID_BODY_PART)
+                {
+                    continue;
+                }
+
+                unsigned char bodyPartIndex2 = CasUtils::GetBodyPartIndex((Character::eBodyPart)connectionList[i]);
+                if (!m_ppChangingSimModelParts[bodyPartIndex2])
+                {
+                    bAnyModelsChanged = true;
+                    bAnyBodyPartsLoadedForMorphing = true;
+                    m_ppChangingSimModelParts[bodyPartIndex2] =
+                        SimModelPart::CreateInstance((Character::eBodyPart)connectionList[i]);
+                    m_ppChangingSimModelParts[bodyPartIndex2]->Init(this, false);
+                    m_ppChangingSimModelParts[bodyPartIndex2]->SetSimDescription(GetSimDescriptionRef());
+                    m_ppChangingSimModelParts[bodyPartIndex2]->SetModelFlag(SimModelPart::kModelFlagChanging, true);
+                }
+            }
+
+            bChecked[bodyPartIndex] = true;
         }
     } while (bAnyBodyPartsLoadedForMorphing);
+
     m_pChangingTexturePart = new SimTexturePart[kNumTextureParts];
-    m_pChangingTexturePart[0].Init(this, Sim::kSIMPARTS_MAP_UL, CasSimDescription::s_SimPartsMapNames[0]);
-    m_pChangingTexturePart[1].Init(this, Sim::kSIMPARTS_MAP_UR, CasSimDescription::s_SimPartsMapNames[1]);
-    m_pChangingTexturePart[2].Init(this, Sim::kSIMPARTS_MAP_LL, CasSimDescription::s_SimPartsMapNames[2]);
-    m_pChangingTexturePart[3].Init(this, Sim::kSIMPARTS_MAP_LR, CasSimDescription::s_SimPartsMapNames[3]);
+    m_pChangingTexturePart[Sim::kSIMPARTS_MAP_UL].Init(this, Sim::kSIMPARTS_MAP_UL,
+                                                       CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_UL]);
+    m_pChangingTexturePart[Sim::kSIMPARTS_MAP_UR].Init(this, Sim::kSIMPARTS_MAP_UR,
+                                                       CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_UR]);
+    m_pChangingTexturePart[Sim::kSIMPARTS_MAP_LL].Init(this, Sim::kSIMPARTS_MAP_LL,
+                                                       CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_LL]);
+    m_pChangingTexturePart[Sim::kSIMPARTS_MAP_LR].Init(this, Sim::kSIMPARTS_MAP_LR,
+                                                       CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_MAP_LR]);
+
     for (unsigned int i = 0; i < kNumTextureParts; i++)
     {
         m_pChangingTexturePart[i].Create(m_simTexturePart[i].GetBaseName(), (m_simTexturePart[i].IsHighRes()));
     }
+
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         if (m_ppChangingSimModelParts[bodyPartIndex])
@@ -309,32 +336,37 @@ bool SimModelTSC6::PrepareChangingModels()
                                                                   false, false, false);
         }
     }
+
     return bAnyModelsChanged;
 }
 
 EIStaticModel* SimModelTSC6::GetModelPart(Character::eBodyPart bodyPart)
 { return m_pSimModelPart[GetSimDescriptionRef().GetBodyPartIndex(bodyPart)]->GetModel(); }
 
-unsigned char SimModelTSC6::GetChangedModels(int* modelIDList)
+bool SimModelTSC6::GetChangedModels(int* modelIDList)
 {
     bool bAnyChanged = false;
     if (modelIDList)
     {
         memset(modelIDList, -1, Character::kSIM_NUM_BODY_PARTS_TSC6 * sizeof(*modelIDList));
     }
+
     for (unsigned char nBodyPartIndex = 0; nBodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; nBodyPartIndex++)
     {
         unsigned int nCurrentModelID = m_pSimModelPart[nBodyPartIndex]->GetCurrentModelID();
         unsigned int nNewModelID = m_pSimModelPart[nBodyPartIndex]->GetExpectedModelID();
-        if (nCurrentModelID != nNewModelID)
+        if (nCurrentModelID == nNewModelID)
         {
-            if (modelIDList)
-            {
-                modelIDList[nBodyPartIndex] = nNewModelID;
-            }
-            bAnyChanged = true;
+            continue;
         }
+
+        if (modelIDList)
+        {
+            modelIDList[nBodyPartIndex] = nNewModelID;
+        }
+        bAnyChanged = true;
     }
+
     return bAnyChanged;
 }
 
@@ -342,40 +374,45 @@ void SimModelTSC6::WeldChangedBodyParts() { WeldChangedBodyParts(m_pSimModelPart
 
 void SimModelTSC6::WeldChangedBodyParts(SimModelPart** ppSimModelParts)
 {
-    unsigned int connectionList[3];
+    unsigned int connectionList[Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6];
     bool bWelded[Character::kSIM_NUM_BODY_PARTS_TSC6][Character::kSIM_NUM_BODY_PARTS_TSC6];
-    if (ppSimModelParts)
+    if (!ppSimModelParts)
     {
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+        return;
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        for (unsigned char bodyPartIndex2 = 0; bodyPartIndex2 < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex2++)
         {
-            for (unsigned char bodyPartIndex2 = 0; bodyPartIndex2 < Character::kSIM_NUM_BODY_PARTS_TSC6;
-                 bodyPartIndex2++)
-            {
-                bWelded[bodyPartIndex][bodyPartIndex2] = 0;
-            }
+            bWelded[bodyPartIndex][bodyPartIndex2] = false;
         }
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (!ppSimModelParts[bodyPartIndex] ||
+            !ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagModified))
         {
-            if (ppSimModelParts[bodyPartIndex] &&
-                ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagModified))
+            continue;
+        }
+
+        unsigned int nConnectionListSize = 0;
+        ppSimModelParts[bodyPartIndex]->GetWeldableBodyPartConnections(
+            connectionList, nConnectionListSize, Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6);
+        for (unsigned int i = 0; i < nConnectionListSize; i++)
+        {
+            if (connectionList[i] == Character::kINVALID_BODY_PART)
             {
-                unsigned int nConnectionListSize = 0;
-                ppSimModelParts[bodyPartIndex]->GetWeldableBodyPartConnections(connectionList, nConnectionListSize, 3);
-                for (unsigned int i = 0; i < nConnectionListSize; i++)
-                {
-                    if (connectionList[i] != Character::kINVALID_BODY_PART)
-                    {
-                        unsigned char bodyPartIndex2 =
-                            CasUtils::GetBodyPartIndex((Character::eBodyPart)connectionList[i]);
-                        if (!bWelded[bodyPartIndex][bodyPartIndex2] && !bWelded[bodyPartIndex2][bodyPartIndex])
-                        {
-                            ppSimModelParts[bodyPartIndex]->WeldSharedVertices((Character::eBodyPart)connectionList[i],
-                                                                               false);
-                            bWelded[bodyPartIndex][bodyPartIndex2] = 1;
-                            bWelded[bodyPartIndex2][bodyPartIndex] = 1;
-                        }
-                    }
-                }
+                continue;
+            }
+
+            unsigned char bodyPartIndex2 = CasUtils::GetBodyPartIndex((Character::eBodyPart)connectionList[i]);
+            if (!bWelded[bodyPartIndex][bodyPartIndex2] && !bWelded[bodyPartIndex2][bodyPartIndex])
+            {
+                ppSimModelParts[bodyPartIndex]->WeldSharedVertices((Character::eBodyPart)connectionList[i], false);
+                bWelded[bodyPartIndex][bodyPartIndex2] = true;
+                bWelded[bodyPartIndex2][bodyPartIndex] = true;
             }
         }
     }
@@ -385,50 +422,56 @@ void SimModelTSC6::UpdateReweld(bool bRemoveMorphResources) { UpdateReweld(bRemo
 
 void SimModelTSC6::UpdateReweld(bool bRemoveMorphResources, SimModelPart** ppSimModelParts)
 {
-    if (ppSimModelParts)
+    if (!ppSimModelParts)
     {
-        WeldChangedBodyParts(ppSimModelParts);
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+        return;
+    }
+    WeldChangedBodyParts(ppSimModelParts);
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex])
         {
-            if (ppSimModelParts[bodyPartIndex])
-            {
-                ppSimModelParts[bodyPartIndex]->RebuildModified();
-            }
-        }
-        if (bRemoveMorphResources)
-        {
-            bool bNeedToMorph = false;
-            for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
-            {
-                if (ppSimModelParts[bodyPartIndex] &&
-                    ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphTargets) &&
-                    !ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphResourcesFreed) &&
-                    ppSimModelParts[bodyPartIndex]->GetModel() &&
-                    ppSimModelParts[bodyPartIndex]->GetModel()->GetModel())
-                {
-                    ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->BuildDisplayListStripsMorph();
-                    ppSimModelParts[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagModified, true);
-                    bNeedToMorph = true;
-                }
-            }
-            if (bNeedToMorph)
-            {
-                for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6;
-                     bodyPartIndex++)
-                {
-                    if (ppSimModelParts[bodyPartIndex] && ppSimModelParts[bodyPartIndex]->GetModel() &&
-                        ppSimModelParts[bodyPartIndex]->GetModel()->GetModel())
-                    {
-                        ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ResetStripsMorph();
-                        ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ApplyLatticesToStripsMorph();
-                        ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ApplyMorphTargetsToStripsMorph();
-                        ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->BuildDisplayListStripsMorph();
-                    }
-                }
-                DeallocateMorphResources(ppSimModelParts);
-            }
+            ppSimModelParts[bodyPartIndex]->RebuildModified();
         }
     }
+
+    if (!bRemoveMorphResources)
+    {
+        return;
+    }
+
+    bool bNeedToMorph = false;
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex] &&
+            ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphTargets) &&
+            !ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphResourcesFreed) &&
+            ppSimModelParts[bodyPartIndex]->GetModel() && ppSimModelParts[bodyPartIndex]->GetModel()->GetModel())
+        {
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->BuildDisplayListStripsMorph();
+            ppSimModelParts[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagModified, true);
+            bNeedToMorph = true;
+        }
+    }
+
+    if (!bNeedToMorph)
+    {
+        return;
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex] && ppSimModelParts[bodyPartIndex]->GetModel() &&
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel())
+        {
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ResetStripsMorph();
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ApplyLatticesToStripsMorph();
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->ApplyMorphTargetsToStripsMorph();
+            ppSimModelParts[bodyPartIndex]->GetModel()->GetModel()->BuildDisplayListStripsMorph();
+        }
+    }
+
+    DeallocateMorphResources(ppSimModelParts);
 }
 
 bool SimModelTSC6::VerifyRequiredModels() { return VerifyRequiredModels(m_pSimModelPart); }
@@ -439,6 +482,7 @@ bool SimModelTSC6::VerifyRequiredModels(SimModelPart** ppSimModelParts)
     {
         return false;
     }
+
     bool bResult = true;
     for (unsigned char nBodyPartIndex = 0; nBodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; nBodyPartIndex++)
     {
@@ -447,6 +491,7 @@ bool SimModelTSC6::VerifyRequiredModels(SimModelPart** ppSimModelParts)
             bResult &= ppSimModelParts[nBodyPartIndex]->VerifyRequiredModels();
         }
     }
+
     return bResult;
 }
 
@@ -464,14 +509,13 @@ bool SimModelTSC6::AllMorphDataDeallocated()
     {
         if (GetModelPart((Character::eBodyPart)bodyPart) && GetModelPart((Character::eBodyPart)bodyPart)->GetModel() &&
             (GetModelPart((Character::eBodyPart)bodyPart)->GetModel()->GetNumLattices() != 0 ||
-             GetModelPart((Character::eBodyPart)bodyPart)->GetModel()->IsWeldable()))
+             GetModelPart((Character::eBodyPart)bodyPart)->GetModel()->IsWeldable()) &&
+            !GetModelFlag((Character::eBodyPart)bodyPart, SimModelPart::kModelFlagMorphResourcesFreed))
         {
-            if (!GetModelFlag((Character::eBodyPart)bodyPart, SimModelPart::kModelFlagMorphResourcesFreed))
-            {
-                return false;
-            }
+            return false;
         }
     }
+
     return true;
 }
 
@@ -499,7 +543,7 @@ void SimModelTSC6::GetImageModels(Sim::eImageModelSetType imageModelSetType,
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_FACIALFEATURE:
-            if (nMaxBodyParts > 1)
+            if (nMaxBodyParts > 1) // POTENTIAL RETAIL BUG: checks 2, writes 3
             {
                 bodyParts[0] = Character::kSIM_HEAD_TSC6;
                 nNumParts = 1;
@@ -519,7 +563,7 @@ void SimModelTSC6::GetImageModels(Sim::eImageModelSetType imageModelSetType,
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_GLASSES:
-            if (nMaxBodyParts > 1)
+            if (nMaxBodyParts > 1) // POTENTIAL RETAIL BUG: checks 2, writes 3
             {
                 bodyParts[0] = Character::kSIM_HEAD_TSC6;
                 nNumParts = 1;
@@ -640,39 +684,44 @@ void SimModelTSC6::ApplyAllLatticeMorphs() { ApplyAllLatticeMorphs(m_pSimModelPa
 void SimModelTSC6::ApplyAllLatticeMorphs(SimModelPart** ppSimModelParts)
 {
     EIStaticModel* bodyPartsToMorph[Character::kSIM_NUM_BODY_PARTS_TSC6];
-    if (ppSimModelParts)
+    if (!ppSimModelParts)
     {
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
-        {
-            if (ppSimModelParts[bodyPartIndex] &&
-                ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagLatticeMorph) &&
-                !ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphResourcesFreed))
-            {
-                bodyPartsToMorph[bodyPartIndex] = ppSimModelParts[bodyPartIndex]->GetModel();
-                ppSimModelParts[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagModified, true);
-            }
-            else
-            {
-                bodyPartsToMorph[bodyPartIndex] = NULL;
-            }
-        }
-        MorphUtilities morpher(bodyPartsToMorph, GetSimDescriptionRef().GetSpecies());
-        morpher.ApplyAllLatticeMorphs(m_pSimDesc);
+        return;
     }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex] &&
+            ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagLatticeMorph) &&
+            !ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphResourcesFreed))
+        {
+            bodyPartsToMorph[bodyPartIndex] = ppSimModelParts[bodyPartIndex]->GetModel();
+            ppSimModelParts[bodyPartIndex]->SetModelFlag(SimModelPart::kModelFlagModified, true);
+        }
+        else
+        {
+            bodyPartsToMorph[bodyPartIndex] = NULL;
+        }
+    }
+
+    MorphUtilities morpher(bodyPartsToMorph, GetSimDescriptionRef().GetSpecies());
+    morpher.ApplyAllLatticeMorphs(m_pSimDesc);
 }
 
 void SimModelTSC6::DeallocateMorphResources() { DeallocateMorphResources(m_pSimModelPart); }
 
 void SimModelTSC6::DeallocateMorphResources(SimModelPart** ppSimModelParts)
 {
-    if (ppSimModelParts)
+    if (!ppSimModelParts)
     {
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+        return;
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex])
         {
-            if (ppSimModelParts[bodyPartIndex])
-            {
-                ppSimModelParts[bodyPartIndex]->DeallocateMorphResources();
-            }
+            ppSimModelParts[bodyPartIndex]->DeallocateMorphResources();
         }
     }
 }
@@ -691,15 +740,17 @@ void SimModelTSC6::ApplyAllMorphTargets(bool bUnregisterMorphTargets)
 
 void SimModelTSC6::ApplyAllMorphTargets(bool bUnregisterMorphTargets, SimModelPart** ppSimModelParts)
 {
-    if (ppSimModelParts)
+    if (!ppSimModelParts)
     {
-        for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+        return;
+    }
+
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (ppSimModelParts[bodyPartIndex] &&
+            ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphTargets))
         {
-            if (ppSimModelParts[bodyPartIndex] &&
-                ppSimModelParts[bodyPartIndex]->GetModelFlag(SimModelPart::kModelFlagMorphTargets))
-            {
-                ppSimModelParts[bodyPartIndex]->ApplyMorphTargets(bUnregisterMorphTargets);
-            }
+            ppSimModelParts[bodyPartIndex]->ApplyMorphTargets(bUnregisterMorphTargets);
         }
     }
 }
@@ -729,6 +780,7 @@ Sim::eMorphTargetRegion SimModelTSC6::GetMorphRegionStart(Character::eBodyPart b
             morphRegionStart = Sim::kMORPH_TARGET_REGION_INVALID_REGION;
             break;
     }
+
     return morphRegionStart;
 }
 
@@ -739,14 +791,16 @@ void SimModelTSC6::UnregisterUserSelectedMorphTargetsInRegion(Character::eBodyPa
     {
         return;
     }
-    if (morphRegion != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    if (morphRegion == Sim::kMORPH_TARGET_REGION_INVALID_REGION)
     {
-        ERModel* pModel = GetModelPart(bodyPart)->GetModel();
-        Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
-        if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
-        {
-            pModel->UnregisterUserSelectedMorphTargetInRegion(morphRegion - morphRegionStart);
-        }
+        return;
+    }
+
+    ERModel* pModel = GetModelPart(bodyPart)->GetModel();
+    Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
+    if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    {
+        pModel->UnregisterUserSelectedMorphTargetInRegion(morphRegion - morphRegionStart);
     }
 }
 
@@ -756,14 +810,16 @@ void SimModelTSC6::PromoteCurrentBrowseMorphTargets(Character::eBodyPart bodyPar
     {
         return;
     }
-    if (morphRegion != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    if (morphRegion == Sim::kMORPH_TARGET_REGION_INVALID_REGION)
     {
-        ERModel* pModel = GetModelPart(bodyPart)->GetModel();
-        Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
-        if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
-        {
-            pModel->PromoteCurrentBrowseMorphTarget(morphRegion - morphRegionStart);
-        }
+        return;
+    }
+
+    ERModel* pModel = GetModelPart(bodyPart)->GetModel();
+    Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
+    if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    {
+        pModel->PromoteCurrentBrowseMorphTarget(morphRegion - morphRegionStart);
     }
 }
 
@@ -784,14 +840,16 @@ void SimModelTSC6::CopyWeightsFromUserSelectedToCurrentBrowse(Character::eBodyPa
     {
         return;
     }
-    if (morphRegion != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    if (morphRegion == Sim::kMORPH_TARGET_REGION_INVALID_REGION)
     {
-        ERModel* pModel = GetModelPart(bodyPart)->GetModel();
-        Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
-        if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
-        {
-            pModel->CopyWeightsFromUserSelectedToCurrentBrowse(morphRegion - morphRegionStart);
-        }
+        return;
+    }
+
+    ERModel* pModel = GetModelPart(bodyPart)->GetModel();
+    Sim::eMorphTargetRegion morphRegionStart = GetMorphRegionStart(bodyPart);
+    if (morphRegionStart != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    {
+        pModel->CopyWeightsFromUserSelectedToCurrentBrowse(morphRegion - morphRegionStart);
     }
 }
 
@@ -807,25 +865,33 @@ void SimModelTSC6::CompositeAllSkin() { CompositeAllSkin(m_simTexturePart); }
 
 void SimModelTSC6::CompositeAllSkin(SimTexturePart* pSimTextureParts)
 {
-    if (pSimTextureParts && m_pSimDesc)
+    if (!pSimTextureParts)
     {
-        ERDataset* pSkinDataset = NULL;
-        if (!GetSimDescriptionRef().GetFlag(kCharacterFlagPrecompositedSkin))
+        return;
+    }
+    if (!m_pSimDesc)
+    {
+        return;
+    }
+
+    ERDataset* pSkinDataset = NULL;
+    if (!GetSimDescriptionRef().GetFlag(kCharacterFlagPrecompositedSkin))
+    {
+        unsigned int nSkinTextureDatasetID = GetSimDescriptionRef().GetSkinTexturesDatasetID(!m_bHighRes);
+        if (_datasetman.IsValid(nSkinTextureDatasetID))
         {
-            unsigned int nSkinTextureDatasetID = GetSimDescriptionRef().GetSkinTexturesDatasetID(!m_bHighRes);
-            if (_datasetman.IsValid(nSkinTextureDatasetID))
-            {
-                pSkinDataset = _datasetman.AddRef(nSkinTextureDatasetID, NULL, 0);
-            }
+            pSkinDataset = _datasetman.AddRef(nSkinTextureDatasetID, NULL, 0);
         }
-        for (unsigned char i = 0; i < kNumTextureParts; i++)
-        {
-            pSimTextureParts[i].Composite();
-        }
-        if (pSkinDataset)
-        {
-            _datasetman.DelRef(pSkinDataset, EResourceManager::DISABLE_CACHING);
-        }
+    }
+
+    for (unsigned char i = 0; i < kNumTextureParts; i++)
+    {
+        pSimTextureParts[i].Composite();
+    }
+
+    if (pSkinDataset)
+    {
+        _datasetman.DelRef(pSkinDataset, EResourceManager::DISABLE_CACHING);
     }
 }
 
@@ -848,138 +914,139 @@ void SimModelTSC6::HandleEventChangeCharacter(const CasEventChangeCharacter& eve
             return;
         case CasEventChangeCharacter::SET:
         case CasEventChangeCharacter::WEAR_CLOTHING_INSTANCE:
-            CasEventChangeCharacter::CharacterPart eventCharacterPart = event.GetPart();
-            switch (eventCharacterPart)
+            break;
+    }
+
+    CasEventChangeCharacter::CharacterPart eventCharacterPart = event.GetPart();
+    switch (eventCharacterPart)
+    {
+        case CasEventChangeCharacter::INNER_LAYER_TORSO:
+        case CasEventChangeCharacter::INNER_LAYER_TORSO_TORSO_STYLE:
+        case CasEventChangeCharacter::INNER_LAYER_TORSO_DEGRADATION:
+            m_simModelPartTorso.Update(true, true, true);
+            m_simModelPartSleeves.Update(true, true, true);
+            m_simModelPartBelt.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::INNER_LAYER_TORSO_TEXTURE:
+            m_simModelPartTorso.Update(false, true, false);
+            m_simModelPartSleeves.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::LOWERBODY:
+        case CasEventChangeCharacter::LOWERBODY_LEG_STYLE:
+        case CasEventChangeCharacter::LOWERBODY_DEGRADATION:
+            m_simModelPartLowerBody.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::LOWERBODY_TEXTURE:
+            m_simModelPartLowerBody.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::SHOES:
+        case CasEventChangeCharacter::SHOES_DEGRADATION:
+            m_simModelPartShoes.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::SHOES_TEXTURE:
+            m_simModelPartShoes.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::HAIR:
+        case CasEventChangeCharacter::HAIR_MODEL_CODE:
+        case CasEventChangeCharacter::HAIR_DEGRADATION:
+            m_simModelPartHair.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::HAIR_STYLE:
+            m_simModelPartHair.Update(true, false, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::HAIR_TEXTURE:
+            m_simModelPartHair.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::HEAD:
+            m_simModelPartHead.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::FACIAL_FEATURE_TEXTURE:
+            m_simModelPartFacialFeature.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::FACIAL_FEATURE:
+        case CasEventChangeCharacter::FACIAL_FEATURE_STYLE:
+        case CasEventChangeCharacter::FACIAL_FEATURE_DEGRADATION:
+            m_simModelPartFacialFeature.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::TATTOO_ARM:
+        case CasEventChangeCharacter::TATTOO_TORSO:
+        case CasEventChangeCharacter::TATTOO_LOWER_BODY:
+        case CasEventChangeCharacter::TATTOO_FACE:
+            CompositeAllSkin();
+            break;
+        case CasEventChangeCharacter::HAT:
+            m_simModelPartHat.Update(true, true, true);
+            m_simModelPartHair.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::HAT_STYLE:
+            m_simModelPartHat.Update(true, false, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::HAT_TEXTURE:
+            m_simModelPartHat.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::GLASSES:
+            m_simModelPartGlasses.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::GLASSES_TEXTURE:
+            m_simModelPartGlasses.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::ARM_ACCESSORY:
+            m_simModelPartArmAccessory.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::ARM_ACCESSORY_STYLE:
+            m_simModelPartArmAccessory.Update(true, false, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::ARM_ACCESSORY_TEXTURE:
+            m_simModelPartArmAccessory.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::NECKLACE_EARRING:
+            m_simModelPartNecklaceEarring.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::NECKLACE_EARRING_TEXTURE:
+            m_simModelPartNecklaceEarring.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::BELT:
+            m_simModelPartBelt.Update(true, true, true);
+            WeldChangedBodyParts();
+            break;
+        case CasEventChangeCharacter::BELT_TEXTURE:
+            m_simModelPartBelt.Update(false, true, false);
+            break;
+        case CasEventChangeCharacter::BODY_TYPE:
+        {
+            CasSimDescription& simDesc = GetSimDescriptionRef();
+            simDesc.SetBodyTypeMorphValues();
+            if (pMediator != NULL)
             {
-                case CasEventChangeCharacter::INNER_LAYER_TORSO:
-                case CasEventChangeCharacter::INNER_LAYER_TORSO_TORSO_STYLE:
-                case CasEventChangeCharacter::INNER_LAYER_TORSO_DEGRADATION:
-                    m_simModelPartTorso.Update(true, true, true);
-                    m_simModelPartSleeves.Update(true, true, true);
-                    m_simModelPartBelt.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::INNER_LAYER_TORSO_TEXTURE:
-                    m_simModelPartTorso.Update(false, true, false);
-                    m_simModelPartSleeves.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::LOWERBODY:
-                case CasEventChangeCharacter::LOWERBODY_LEG_STYLE:
-                case CasEventChangeCharacter::LOWERBODY_DEGRADATION:
-                    m_simModelPartLowerBody.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::LOWERBODY_TEXTURE:
-                    m_simModelPartLowerBody.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::SHOES:
-                case CasEventChangeCharacter::SHOES_DEGRADATION:
-                    m_simModelPartShoes.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::SHOES_TEXTURE:
-                    m_simModelPartShoes.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::HAIR:
-                case CasEventChangeCharacter::HAIR_MODEL_CODE:
-                case CasEventChangeCharacter::HAIR_DEGRADATION:
-                    m_simModelPartHair.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::HAIR_STYLE:
-                    m_simModelPartHair.Update(true, false, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::HAIR_TEXTURE:
-                    m_simModelPartHair.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::HEAD:
-                    m_simModelPartHead.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::FACIAL_FEATURE_TEXTURE:
-                    m_simModelPartFacialFeature.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::FACIAL_FEATURE:
-                case CasEventChangeCharacter::FACIAL_FEATURE_STYLE:
-                case CasEventChangeCharacter::FACIAL_FEATURE_DEGRADATION:
-                    m_simModelPartFacialFeature.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::TATTOO_ARM:
-                case CasEventChangeCharacter::TATTOO_TORSO:
-                case CasEventChangeCharacter::TATTOO_LOWER_BODY:
-                case CasEventChangeCharacter::TATTOO_FACE:
-                    CompositeAllSkin();
-                    break;
-                case CasEventChangeCharacter::HAT:
-                    m_simModelPartHat.Update(true, true, true);
-                    m_simModelPartHair.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::HAT_STYLE:
-                    m_simModelPartHat.Update(true, false, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::HAT_TEXTURE:
-                    m_simModelPartHat.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::GLASSES:
-                    m_simModelPartGlasses.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::GLASSES_TEXTURE:
-                    m_simModelPartGlasses.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::ARM_ACCESSORY:
-                    m_simModelPartArmAccessory.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::ARM_ACCESSORY_STYLE:
-                    m_simModelPartArmAccessory.Update(true, false, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::ARM_ACCESSORY_TEXTURE:
-                    m_simModelPartArmAccessory.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::NECKLACE_EARRING:
-                    m_simModelPartNecklaceEarring.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::NECKLACE_EARRING_TEXTURE:
-                    m_simModelPartNecklaceEarring.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::BELT:
-                    m_simModelPartBelt.Update(true, true, true);
-                    WeldChangedBodyParts();
-                    break;
-                case CasEventChangeCharacter::BELT_TEXTURE:
-                    m_simModelPartBelt.Update(false, true, false);
-                    break;
-                case CasEventChangeCharacter::BODY_TYPE:
-                {
-                    CasSimDescription& simDesc = GetSimDescriptionRef();
-                    simDesc.SetBodyTypeMorphValues();
-                    if (pMediator != NULL)
-                    {
-                        pMediator->PostEvent(
-                            CasEventMorphCharacter(CasEventMorphCharacter::SIM_TORSO,
-                                                   simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO)));
-                        pMediator->PostEvent(
-                            CasEventMorphCharacter(CasEventMorphCharacter::SIM_ARMS,
-                                                   simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS)));
-                        pMediator->PostEvent(
-                            CasEventMorphCharacter(CasEventMorphCharacter::SIM_LEGS,
-                                                   simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS)));
-                    }
-                    break;
-                }
-                case CasEventChangeCharacter::SKIN_COLOR:
-                    CompositeAllSkin();
-                    break;
-                default:
-                    break;
+                pMediator->PostEvent(
+                    CasEventMorphCharacter(CasEventMorphCharacter::SIM_TORSO,
+                                           simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO)));
+                pMediator->PostEvent(
+                    CasEventMorphCharacter(CasEventMorphCharacter::SIM_ARMS,
+                                           simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS)));
+                pMediator->PostEvent(
+                    CasEventMorphCharacter(CasEventMorphCharacter::SIM_LEGS,
+                                           simDesc.GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS)));
             }
+            break;
+        }
+        case CasEventChangeCharacter::SKIN_COLOR:
+            CompositeAllSkin();
+            break;
+        default:
             break;
     }
 }
@@ -998,10 +1065,11 @@ void SimModelTSC6::HandleEventMorphCharacter(const CasEventMorphCharacter& event
             {
                 ppModelList[bodyPartIndex] = m_pSimModelPart[bodyPartIndex]->GetModel();
             }
+
             MorphUtilities morpher(ppModelList, GetSimDescription()->GetSpecies());
             morpher.ApplyLattice(event.GetMorphRegion(), event.GetMorphValue());
+            break;
         }
-        break;
         default:
             return;
         case CasEventMorphCharacter::SIM_EYES:
@@ -1047,11 +1115,13 @@ SimModelPart* SimModelTSC6::GetChangingSimModelPart(Character::eBodyPart bodyPar
     {
         return NULL;
     }
-    unsigned char bodyPartDBIndex = CasUtils::GetBodyPartDBIndex(bodyPart);
+
+    unsigned char bodyPartDBIndex = CasUtils::GetBodyPartDBIndex(bodyPart); // POTENTIAL RETAIL BUG: wrong for sleeves
     if (bodyPartDBIndex != Character::kINVALID_BODY_PART && m_ppChangingSimModelParts[bodyPartDBIndex] != NULL)
     {
         return m_ppChangingSimModelParts[bodyPartDBIndex];
     }
+
     return NULL;
 }
 
@@ -1061,11 +1131,13 @@ EIStaticModel* SimModelTSC6::GetChangingModelPart(Character::eBodyPart bodyPart)
     {
         return NULL;
     }
-    unsigned char bodyPartDBIndex = CasUtils::GetBodyPartDBIndex(bodyPart);
+
+    unsigned char bodyPartDBIndex = CasUtils::GetBodyPartDBIndex(bodyPart); // POTENTIAL RETAIL BUG: wrong for sleeves
     if (bodyPartDBIndex != Character::kINVALID_BODY_PART && m_ppChangingSimModelParts[bodyPartDBIndex] != NULL)
     {
         return m_ppChangingSimModelParts[bodyPartDBIndex]->GetModel();
     }
+
     return NULL;
 }
 

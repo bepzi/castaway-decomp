@@ -53,10 +53,10 @@ CachedSimRenderer::~CachedSimRenderer() {}
 
 void CachedSimRenderer::SetupAnimController()
 {
-    m_AC.SetModelScaler(1.0f / 4096.0f);
+    m_AC.SetModelScaler(kModelFixedToFloat);
     m_AC.SetGlobalSpeed(1.0f);
     m_AC.Init(kCharacter_female_adult, E_AC_SIM_TYPE, 0);
-    m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_a_idle_wr, -1, -1.0f, NULL);
+    m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_a_idle_wr, E_AC_BLEND_DEFAULT, -1.0f, NULL);
 }
 
 void CachedSimRenderer::SetPos(EVec3& pos) { m_vPos = pos; }
@@ -81,6 +81,7 @@ void CachedSimRenderer::Update()
         EVec3 mRot(0.0f, 0.0f, m_fRot);
         EAnimController::CalcOrientMatrix(m_vPos, mRot, vScale, mSimOrient);
     }
+
     m_AC.Update(NULL, NULL, EVec3(1.0f));
     m_AC.Compute(mSimOrient);
 }

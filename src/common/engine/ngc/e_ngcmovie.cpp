@@ -145,12 +145,14 @@ ENgcMovie::ENgcMovie()
 {
     m_initialized = false;
     _ngcAudio.InitAudio();
+
     if (gAudioEnabled == 0 && miniaudioboot == 0)
     {
         AIInit(NULL);
         AXInit();
         MIXInit();
         AXSetMode(AX_MODE_DPL2);
+
         unsigned int soundMode = SCGetSoundMode();
         if ((soundMode & 0xff) == 0)
         {
@@ -160,8 +162,10 @@ ENgcMovie::ENgcMovie()
         {
             MIXSetSoundMode(MIX_SOUND_MODE_DPL2);
         }
+
         miniaudioboot = 1;
     }
+
     memset(&ActivePlayer, 0, sizeof(ActivePlayer));
     PlayerInit(kMovieAudioMixDelayed);
 }
@@ -174,16 +178,20 @@ bool ENgcMovie::Load(EFile*, unsigned int start, unsigned int, unsigned int)
     {
         OSPanic(__FILE__, SOURCE_LINE(335), "Fail to open the thp file\n");
     }
+
     PlayerGetVideoInfo(&m_videoInfo);
     PlayerGetAudioInfo(&m_audioInfo);
+
     m_rmode = _ngcRenderer.GetRenderMode();
     if (!m_rmode)
     {
         _pGfx->Init();
         m_rmode = _ngcRenderer.GetRenderMode();
     }
+
     m_x = (m_rmode->fbWidth - m_videoInfo.xSize) >> 1;
     m_y = (m_rmode->efbHeight - m_videoInfo.ySize) >> 1;
+
     m_allocGroup.SetAllocHeap(_pApp->GetMovieHeap());
     PlayerCreateBuffers(m_allocGroup);
     m_audioTrack = 0;
@@ -191,6 +199,7 @@ bool ENgcMovie::Load(EFile*, unsigned int start, unsigned int, unsigned int)
     {
         OSPanic(__FILE__, SOURCE_LINE(361), "Fail to prepare\n");
     }
+
     return true;
 }
 
@@ -212,6 +221,7 @@ void ENgcMovie::Start(int x, int y)
     {
         m_x = x;
     }
+
     if (y == kMovieCentred)
     {
         if (m_videoInfo.ySize > m_rmode->efbHeight)
@@ -227,6 +237,7 @@ void ENgcMovie::Start(int x, int y)
     {
         m_y = y;
     }
+
     PlayerPlay();
     m_MovieY = m_y;
     m_MovieX = m_x;
@@ -259,24 +270,28 @@ bool ENgcMovie::GetNextFrame()
         case DVD_STATE_COVER_OPEN:
         case DVD_STATE_WRONG_DISK:
         case DVD_STATE_RETRY:
-            if (!bPausedDueToDiskError)
+            if (bPausedDueToDiskError)
             {
-                if (ActivePlayer.state == kMoviePlayerPlaying)
-                {
-                    bWasPlayingWhenPaused = true;
-                    PlayerPause();
-                }
-                else
-                {
-                    bWasPlayingWhenPaused = false;
-                }
-                bPausedDueToDiskError = true;
+                break;
             }
+
+            if (ActivePlayer.state == kMoviePlayerPlaying)
+            {
+                bWasPlayingWhenPaused = true;
+                PlayerPause();
+            }
+            else
+            {
+                bWasPlayingWhenPaused = false;
+            }
+            bPausedDueToDiskError = true;
             break;
+
         case DVD_STATE_END:
         case DVD_STATE_WAITING:
         case DVD_STATE_PAUSING:
             break;
+
         default:
             if (bPausedDueToDiskError)
             {
@@ -288,6 +303,7 @@ bool ENgcMovie::GetNextFrame()
             }
             break;
     }
+
     if (!bPausedDueToDiskError && !s_bShuttingDown)
     {
         m_frame = PlayerDrawCurrentFrame(m_rmode, m_x, m_y, m_videoInfo.xSize, m_videoInfo.ySize);
@@ -297,6 +313,7 @@ bool ENgcMovie::GetNextFrame()
         }
         PlayerDrawDone();
     }
+
     return Result;
 }
 
@@ -305,10 +322,12 @@ bool ENgcMovie::PlayerInit(int audioSystem)
     memset(&ActivePlayer, 0, sizeof(ActivePlayer));
     LCEnable();
     OSInitMessageQueue(&UsedTextureSetQueue, UsedTextureSetMessage, THPPlayer::kNumTextureSets);
+
     if (!THPInit())
     {
         return false;
     }
+
     unsigned char old = OSDisableInterrupts() != 0;
     AudioSystem = audioSystem;
     SoundBufferIndex = 0;
@@ -322,6 +341,7 @@ bool ENgcMovie::PlayerInit(int audioSystem)
         return false;
     }
     OSRestoreInterrupts(old);
+
     if (AudioSystem == kMovieAudioAlone)
     {
         memset(SoundBuffer, 0, sizeof(SoundBuffer));
@@ -329,6 +349,7 @@ bool ENgcMovie::PlayerInit(int audioSystem)
         AIInitDMA(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
         AIStartDMA();
     }
+
     m_initialized = true;
     return true;
 }
@@ -349,6 +370,7 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
 {
     int i;
     const char* fileName = "data/movies.arc";
+
     if (!m_initialized)
     {
         return false;
@@ -357,17 +379,21 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
     {
         return false;
     }
+
     memset(&ActivePlayer.videoInfo, 0, sizeof(ActivePlayer.videoInfo));
     memset(&ActivePlayer.audioInfo, 0, sizeof(ActivePlayer.audioInfo));
+
     if (!DVDOpen(fileName, &ActivePlayer.fileInfo))
     {
         return false;
     }
+
     if (DVDReadPrio(&ActivePlayer.fileInfo, WorkBuffer, sizeof(WorkBuffer), start, kMovieReadPriority) < 0)
     {
         DVDClose(&ActivePlayer.fileInfo);
         return false;
     }
+
     memcpy(&ActivePlayer.header, WorkBuffer, sizeof(ActivePlayer.header));
     if (strcmp(ActivePlayer.header.magic, "THP") != 0)
     {
@@ -379,10 +405,12 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
         DVDClose(&ActivePlayer.fileInfo);
         return false;
     }
+
     ActivePlayer.header.compInfoDataOffsets += start;
     ActivePlayer.header.offsetDataOffsets += start;
     ActivePlayer.header.movieDataOffsets += start;
     ActivePlayer.header.finalFrameDataOffsets += start;
+
     int offset = ActivePlayer.header.compInfoDataOffsets;
     if (DVDReadPrio(&ActivePlayer.fileInfo, WorkBuffer, ROUND_UP(sizeof(ActivePlayer.compInfo), kBufferAlign), offset,
                     kMovieReadPriority) < 0)
@@ -390,9 +418,11 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
         DVDClose(&ActivePlayer.fileInfo);
         return false;
     }
+
     memcpy(&ActivePlayer.compInfo, WorkBuffer, sizeof(ActivePlayer.compInfo));
     start = offset + sizeof(THPFrameCompInfo);
     ActivePlayer.audioExist = false;
+
     for (i = 0; i < (int)ActivePlayer.compInfo.numComponents; i++)
     {
         switch (ActivePlayer.compInfo.frameComp[i])
@@ -404,9 +434,11 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
                     DVDClose(&ActivePlayer.fileInfo);
                     return false;
                 }
+
                 memcpy(&ActivePlayer.videoInfo, WorkBuffer, sizeof(ActivePlayer.videoInfo));
                 start += sizeof(THPVideoInfo);
                 break;
+
             case kTHPComponentAudio:
                 if (DVDReadPrio(&ActivePlayer.fileInfo, WorkBuffer,
                                 ROUND_UP(sizeof(ActivePlayer.audioInfo), kBufferAlign), start, kMovieReadPriority) < 0)
@@ -414,14 +446,17 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
                     DVDClose(&ActivePlayer.fileInfo);
                     return false;
                 }
+
                 memcpy(&ActivePlayer.audioInfo, WorkBuffer, sizeof(ActivePlayer.audioInfo));
                 ActivePlayer.audioExist = true;
                 start += sizeof(THPAudioInfo);
                 break;
+
             default:
                 return false;
         }
     }
+
     ActivePlayer.internalState = kMoviePlayerStopped;
     ActivePlayer.state = kMoviePlayerStopped;
     ActivePlayer.playFlag = 0;
@@ -435,14 +470,11 @@ bool ENgcMovie::PlayerOpen(unsigned int start, bool onMemory)
 
 bool ENgcMovie::PlayerClose()
 {
-    if (ActivePlayer.open)
+    if (ActivePlayer.open && ActivePlayer.state == kMoviePlayerStopped)
     {
-        if (!ActivePlayer.state)
-        {
-            ActivePlayer.open = false;
-            DVDClose(&ActivePlayer.fileInfo);
-            return true;
-        }
+        ActivePlayer.open = false;
+        DVDClose(&ActivePlayer.fileInfo);
+        return true;
     }
     return false;
 }
@@ -450,7 +482,7 @@ bool ENgcMovie::PlayerClose()
 bool ENgcMovie::PlayerCreateBuffers(EAllocGroup& allocGroup)
 {
     unsigned int i;
-    if (ActivePlayer.open && !ActivePlayer.state)
+    if (ActivePlayer.open && ActivePlayer.state == kMoviePlayerStopped)
     {
         if (ActivePlayer.onMemory)
         {
@@ -465,6 +497,7 @@ bool ENgcMovie::PlayerCreateBuffers(EAllocGroup& allocGroup)
                     ROUND_UP(ActivePlayer.header.bufSize, kBufferAlign), kMovieAllocAlign);
             }
         }
+
         unsigned int ysize = ROUND_UP(ActivePlayer.videoInfo.xSize * ActivePlayer.videoInfo.ySize, kBufferAlign);
         unsigned int uvsize = ROUND_UP(ActivePlayer.videoInfo.xSize * ActivePlayer.videoInfo.ySize / 4, kBufferAlign);
         for (i = 0; i < THPPlayer::kNumTextureSets; i++)
@@ -476,6 +509,7 @@ bool ENgcMovie::PlayerCreateBuffers(EAllocGroup& allocGroup)
             ActivePlayer.textureSet[i].vtexture = (unsigned char*)allocGroup.Alloc(uvsize, kMovieAllocAlign);
             DCInvalidateRange(ActivePlayer.textureSet[i].vtexture, uvsize);
         }
+
         if (ActivePlayer.audioExist)
         {
             int asize = ROUND_UP(ActivePlayer.header.audioMaxSamples * kSampleSize, kBufferAlign);
@@ -486,6 +520,7 @@ bool ENgcMovie::PlayerCreateBuffers(EAllocGroup& allocGroup)
                 ActivePlayer.audioBuffer[i].validSample = 0;
             }
         }
+
         ActivePlayer.thpWork = allocGroup.Alloc(kTHPWorkSize, kMovieAllocAlign);
         return true;
     }
@@ -494,7 +529,7 @@ bool ENgcMovie::PlayerCreateBuffers(EAllocGroup& allocGroup)
 
 bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
 {
-    if (ActivePlayer.open && !ActivePlayer.state)
+    if (ActivePlayer.open && ActivePlayer.state == kMoviePlayerStopped)
     {
         if (frameNum > 0)
         {
@@ -502,6 +537,7 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
             {
                 return false;
             }
+
             if ((int)ActivePlayer.header.numFrames > frameNum)
             {
                 int offset = ActivePlayer.header.offsetDataOffsets + (frameNum - 1) * sizeof(WorkBuffer[0]);
@@ -510,6 +546,7 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
                 {
                     return false;
                 }
+
                 ActivePlayer.initReadFrame = frameNum;
                 ActivePlayer.initOffset = ActivePlayer.header.movieDataOffsets + WorkBuffer[0];
                 ActivePlayer.initReadSize = WorkBuffer[1] - WorkBuffer[0];
@@ -525,17 +562,21 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
             ActivePlayer.initReadSize = ActivePlayer.header.firstFrameSize;
             ActivePlayer.initReadFrame = frameNum;
         }
+
         if (ActivePlayer.audioExist)
         {
             if (audioTrack < 0 || audioTrack >= (int)ActivePlayer.audioInfo.sndNumTracks)
             {
                 return false;
             }
+
             ActivePlayer.curAudioTrack = audioTrack;
         }
+
         playFlag &= kMoviePlayLoop;
         ActivePlayer.playFlag = playFlag;
         ActivePlayer.videoAhead = 0;
+
         if (ActivePlayer.onMemory)
         {
             if (DVDReadPrio(&ActivePlayer.fileInfo, ActivePlayer.movieData, ActivePlayer.header.movieDataSize,
@@ -543,6 +584,7 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
             {
                 return false;
             }
+
             unsigned char* ptr =
                 ActivePlayer.movieData + ActivePlayer.initOffset - ActivePlayer.header.movieDataOffsets;
             CreateVideoDecodeThread(kVideoDecodeThreadPriority, ptr);
@@ -560,6 +602,7 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
             }
             CreateReadThread(kReadThreadPriority);
         }
+
         InitAllMessageQueue();
         VideoDecodeThreadStart();
         if (ActivePlayer.audioExist)
@@ -570,10 +613,12 @@ bool ENgcMovie::PlayerPrepare(int frameNum, int playFlag, int audioTrack)
         {
             ReadThreadStart();
         }
+
         if (!WaitUntilPrepare())
         {
             return false;
         }
+
         ActivePlayer.state = kMoviePlayerPrepared;
         ActivePlayer.internalState = kMoviePlayerStopped;
         ActivePlayer.dispTextureSet = NULL;
@@ -602,30 +647,39 @@ bool ENgcMovie::PlayerPlay()
 void ENgcMovie::PlayerStop()
 {
     void* texture;
-    if (ActivePlayer.open && ActivePlayer.state)
+    if (!ActivePlayer.open)
     {
-        ActivePlayer.internalState = kMoviePlayerStopped;
-        ActivePlayer.state = kMoviePlayerStopped;
-        VISetPostRetraceCallback(OldVIPostCallback);
-        if (!ActivePlayer.onMemory)
-        {
-            DVDCancel(&ActivePlayer.fileInfo.cb);
-            ReadThreadCancel();
-        }
-        VideoDecodeThreadCancel();
-        if (ActivePlayer.audioExist)
-        {
-            AudioDecodeThreadCancel();
-        }
-        do
-        {
-            texture = PopUsedTextureSet();
-        } while (texture);
-        ActivePlayer.rampCount = 0;
-        ActivePlayer.curVolume = ActivePlayer.targetVolume;
-        ActivePlayer.dvdError = 0;
-        ActivePlayer.videoError = 0;
+        return;
     }
+    if (ActivePlayer.state == kMoviePlayerStopped)
+    {
+        return;
+    }
+
+    ActivePlayer.internalState = kMoviePlayerStopped;
+    ActivePlayer.state = kMoviePlayerStopped;
+    VISetPostRetraceCallback(OldVIPostCallback);
+
+    if (!ActivePlayer.onMemory)
+    {
+        DVDCancel(&ActivePlayer.fileInfo.cb);
+        ReadThreadCancel();
+    }
+    VideoDecodeThreadCancel();
+    if (ActivePlayer.audioExist)
+    {
+        AudioDecodeThreadCancel();
+    }
+
+    do
+    {
+        texture = PopUsedTextureSet();
+    } while (texture);
+
+    ActivePlayer.rampCount = 0;
+    ActivePlayer.curVolume = ActivePlayer.targetVolume;
+    ActivePlayer.dvdError = 0;
+    ActivePlayer.videoError = 0;
 }
 
 bool ENgcMovie::PlayerPause()
@@ -646,7 +700,7 @@ int ENgcMovie::PlayerDrawCurrentFrame(_GXRenderModeObj* rmode,
                                       unsigned int polygonH)
 {
     int currentFrameNumber = -1;
-    if (ActivePlayer.open && ActivePlayer.state && ActivePlayer.dispTextureSet)
+    if (ActivePlayer.open && ActivePlayer.state != kMoviePlayerStopped && ActivePlayer.dispTextureSet)
     {
         THPGXYuv2RgbSetup(rmode);
         THPGXYuv2RgbDraw(ActivePlayer.dispTextureSet->ytexture, ActivePlayer.dispTextureSet->utexture,
@@ -683,17 +737,19 @@ int ENgcMovie::PlayerGetState() { return ActivePlayer.state; }
 void ENgcMovie::PlayerDrawDone()
 {
     GXDrawDone();
-    if (m_initialized)
+    if (!m_initialized)
     {
-        for (;;)
+        return;
+    }
+
+    for (;;)
+    {
+        void* textureSet = PopUsedTextureSet();
+        if (!textureSet)
         {
-            void* textureSet = PopUsedTextureSet();
-            if (!textureSet)
-            {
-                break;
-            }
-            PushFreeTextureSet(textureSet);
+            break;
         }
+        PushFreeTextureSet(textureSet);
     }
 }
 
@@ -719,15 +775,19 @@ static void THPGXYuv2RgbDraw(unsigned char* y_data,
     GXTexObj tobj0;
     GXTexObj tobj1;
     GXTexObj tobj2;
-    GXInitTexObj(&tobj0, y_data, textureWidth, textureHeight, GX_TF_I8, GX_CLAMP, GX_CLAMP, false);
-    GXInitTexObjLOD(&tobj0, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+
+    GXInitTexObj(&tobj0, y_data, textureWidth, textureHeight, GX_TF_I8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(&tobj0, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     GXLoadTexObj(&tobj0, GX_TEXMAP0);
-    GXInitTexObj(&tobj1, u_data, textureWidth >> 1, textureHeight >> 1, GX_TF_I8, GX_CLAMP, GX_CLAMP, false);
-    GXInitTexObjLOD(&tobj1, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+
+    GXInitTexObj(&tobj1, u_data, textureWidth >> 1, textureHeight >> 1, GX_TF_I8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(&tobj1, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     GXLoadTexObj(&tobj1, GX_TEXMAP1);
-    GXInitTexObj(&tobj2, v_data, textureWidth >> 1, textureHeight >> 1, GX_TF_I8, GX_CLAMP, GX_CLAMP, false);
-    GXInitTexObjLOD(&tobj2, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+
+    GXInitTexObj(&tobj2, v_data, textureWidth >> 1, textureHeight >> 1, GX_TF_I8, GX_CLAMP, GX_CLAMP, GX_FALSE);
+    GXInitTexObjLOD(&tobj2, GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
     GXLoadTexObj(&tobj2, GX_TEXMAP2);
+
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     GXPosition3s16(x, y, 1);
     GXTexCoord2u16(0, 0);
@@ -748,10 +808,12 @@ static void InitAllMessageQueue()
             PushFreeReadBuffer(&ActivePlayer.readBuffer[i]);
         }
     }
+
     for (int i = 0; i < THPPlayer::kNumTextureSets; i++)
     {
         PushFreeTextureSet(&ActivePlayer.textureSet[i]);
     }
+
     if (ActivePlayer.audioExist)
     {
         for (int i = 0; i < THPPlayer::kNumAudioBuffers; i++)
@@ -759,6 +821,7 @@ static void InitAllMessageQueue()
             PushFreeAudioBuffer(&ActivePlayer.audioBuffer[i]);
         }
     }
+
     OSInitMessageQueue(&PrepareReadyQueue, &PrepareReadyMessage, 1);
 }
 
@@ -775,102 +838,114 @@ static void PlayControl(unsigned long retrace)
     {
         OldVIPostCallback(retrace);
     }
+
     THPTextureSet* textureSet = kTextureSetUndecided;
-    if (ActivePlayer.open && ActivePlayer.state == kMoviePlayerPlaying)
+    if (!ActivePlayer.open)
     {
-        if (ActivePlayer.dvdError || ActivePlayer.videoError)
+        return;
+    }
+    if (ActivePlayer.state != kMoviePlayerPlaying)
+    {
+        return;
+    }
+    if (ActivePlayer.dvdError || ActivePlayer.videoError)
+    {
+        ActivePlayer.internalState = kMoviePlayerError;
+        ActivePlayer.state = kMoviePlayerError;
+        return;
+    }
+
+    ActivePlayer.retraceCount++;
+    if (ActivePlayer.retraceCount == 0)
+    {
+        if (ProperTimingForStart())
         {
-            ActivePlayer.internalState = kMoviePlayerError;
-            ActivePlayer.state = kMoviePlayerError;
-            return;
-        }
-        ActivePlayer.retraceCount++;
-        if (ActivePlayer.retraceCount == 0)
-        {
-            if (ProperTimingForStart())
+            if (ActivePlayer.audioExist)
             {
-                if (ActivePlayer.audioExist)
+                if (ActivePlayer.curVideoNumber - ActivePlayer.curAudioNumber <= 1)
                 {
-                    if (ActivePlayer.curVideoNumber - ActivePlayer.curAudioNumber <= 1)
-                    {
-                        textureSet = (THPTextureSet*)PopDecodedTextureSet(0);
-                        ActivePlayer.videoAhead--;
-                        ActivePlayer.curVideoNumber++;
-                    }
-                    else
-                    {
-                        ActivePlayer.internalState = kMoviePlayerPlaying;
-                    }
+                    textureSet = (THPTextureSet*)PopDecodedTextureSet(OS_MESSAGE_NOBLOCK);
+                    ActivePlayer.videoAhead--;
+                    ActivePlayer.curVideoNumber++;
                 }
                 else
                 {
-                    textureSet = (THPTextureSet*)PopDecodedTextureSet(0);
+                    ActivePlayer.internalState = kMoviePlayerPlaying;
                 }
             }
             else
             {
-                ActivePlayer.retraceCount = -1;
+                textureSet = (THPTextureSet*)PopDecodedTextureSet(OS_MESSAGE_NOBLOCK);
             }
         }
         else
         {
-            if (ActivePlayer.retraceCount == 1)
-            {
-                ActivePlayer.internalState = kMoviePlayerPlaying;
-            }
-            if (ProperTimingForGettingNextFrame())
-            {
-                if (ActivePlayer.audioExist)
-                {
-                    if (ActivePlayer.curVideoNumber - ActivePlayer.curAudioNumber <= 1)
-                    {
-                        textureSet = (THPTextureSet*)PopDecodedTextureSet(0);
-                        ActivePlayer.videoAhead--;
-                        ActivePlayer.curVideoNumber++;
-                    }
-                }
-                else
-                {
-                    textureSet = (THPTextureSet*)PopDecodedTextureSet(0);
-                }
-            }
+            ActivePlayer.retraceCount = -1;
         }
-        if (textureSet != NULL && textureSet != kTextureSetUndecided)
+    }
+    else
+    {
+        if (ActivePlayer.retraceCount == 1)
         {
-            if (ActivePlayer.dispTextureSet)
-            {
-                PushUsedTextureSet(ActivePlayer.dispTextureSet);
-            }
-            ActivePlayer.dispTextureSet = textureSet;
+            ActivePlayer.internalState = kMoviePlayerPlaying;
         }
-        if (!(ActivePlayer.playFlag & kMoviePlayLoop))
+
+        if (ProperTimingForGettingNextFrame())
         {
             if (ActivePlayer.audioExist)
             {
-                int curFrame = ActivePlayer.curAudioNumber + ActivePlayer.initReadFrame;
-                if (curFrame == (int)ActivePlayer.header.numFrames && ActivePlayer.playAudioBuffer == NULL)
+                if (ActivePlayer.curVideoNumber - ActivePlayer.curAudioNumber <= 1)
                 {
-                    ActivePlayer.internalState = kMoviePlayerEnded;
-                    ActivePlayer.state = kMoviePlayerEnded;
+                    textureSet = (THPTextureSet*)PopDecodedTextureSet(OS_MESSAGE_NOBLOCK);
+                    ActivePlayer.videoAhead--;
+                    ActivePlayer.curVideoNumber++;
                 }
             }
             else
             {
-                int curFrame;
-                if (ActivePlayer.dispTextureSet)
-                {
-                    curFrame = ActivePlayer.dispTextureSet->frameNumber + ActivePlayer.initReadFrame;
-                }
-                else
-                {
-                    curFrame = ActivePlayer.initReadFrame - 1;
-                }
-                if (curFrame == (int)ActivePlayer.header.numFrames - 1 && textureSet == NULL)
-                {
-                    ActivePlayer.internalState = kMoviePlayerEnded;
-                    ActivePlayer.state = kMoviePlayerEnded;
-                }
+                textureSet = (THPTextureSet*)PopDecodedTextureSet(OS_MESSAGE_NOBLOCK);
             }
+        }
+    }
+
+    if (textureSet != NULL && textureSet != kTextureSetUndecided)
+    {
+        if (ActivePlayer.dispTextureSet)
+        {
+            PushUsedTextureSet(ActivePlayer.dispTextureSet);
+        }
+        ActivePlayer.dispTextureSet = textureSet;
+    }
+
+    if (ActivePlayer.playFlag & kMoviePlayLoop)
+    {
+        return;
+    }
+
+    if (ActivePlayer.audioExist)
+    {
+        int curFrame = ActivePlayer.curAudioNumber + ActivePlayer.initReadFrame;
+        if (curFrame == (int)ActivePlayer.header.numFrames && ActivePlayer.playAudioBuffer == NULL)
+        {
+            ActivePlayer.internalState = kMoviePlayerEnded;
+            ActivePlayer.state = kMoviePlayerEnded;
+        }
+    }
+    else
+    {
+        int curFrame;
+        if (ActivePlayer.dispTextureSet)
+        {
+            curFrame = ActivePlayer.dispTextureSet->frameNumber + ActivePlayer.initReadFrame;
+        }
+        else
+        {
+            curFrame = ActivePlayer.initReadFrame - 1;
+        }
+        if (curFrame == (int)ActivePlayer.header.numFrames - 1 && textureSet == NULL)
+        {
+            ActivePlayer.internalState = kMoviePlayerEnded;
+            ActivePlayer.state = kMoviePlayerEnded;
         }
     }
 }
@@ -925,6 +1000,7 @@ static bool ProperTimingForGettingNextFrame()
         {
             ActivePlayer.curCount = ActivePlayer.retraceCount * frameRate / kNtscFieldRate;
         }
+
         if (ActivePlayer.prevCount != ActivePlayer.curCount)
         {
             ActivePlayer.prevCount = ActivePlayer.curCount;
@@ -954,6 +1030,7 @@ static void THPAudioMixCallback()
         OldAIDCallback();
         return;
     }
+
     if (AudioSystem == kMovieAudioAlone)
     {
         SoundBufferIndex ^= 1;
@@ -962,34 +1039,34 @@ static void THPAudioMixCallback()
         MixAudio(SoundBuffer[SoundBufferIndex], NULL, kSoundBufferSamples);
         DCFlushRange(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
         OSRestoreInterrupts(old);
+        return;
+    }
+
+    if (AudioSystem == kMovieAudioMixDelayed)
+    {
+        if (LastAudioBuffer)
+        {
+            CurAudioBuffer = LastAudioBuffer;
+        }
+        OldAIDCallback();
+        LastAudioBuffer = (short*)OSPhysicalToCached(AIGetDMAStartAddr());
     }
     else
     {
-        if (AudioSystem == kMovieAudioMixDelayed)
-        {
-            if (LastAudioBuffer)
-            {
-                CurAudioBuffer = LastAudioBuffer;
-            }
-            OldAIDCallback();
-            LastAudioBuffer = (short*)OSPhysicalToCached(AIGetDMAStartAddr());
-        }
-        else
-        {
-            OldAIDCallback();
-            CurAudioBuffer = (short*)OSPhysicalToCached(AIGetDMAStartAddr());
-        }
-        SoundBufferIndex ^= 1;
-        AIInitDMA(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
-        old = OSEnableInterrupts();
-        if (CurAudioBuffer)
-        {
-            DCInvalidateRange(CurAudioBuffer, sizeof(SoundBuffer[0]));
-        }
-        MixAudio(SoundBuffer[SoundBufferIndex], CurAudioBuffer, kSoundBufferSamples);
-        DCFlushRange(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
-        OSRestoreInterrupts(old);
+        OldAIDCallback();
+        CurAudioBuffer = (short*)OSPhysicalToCached(AIGetDMAStartAddr());
     }
+
+    SoundBufferIndex ^= 1;
+    AIInitDMA(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+    old = OSEnableInterrupts();
+    if (CurAudioBuffer)
+    {
+        DCInvalidateRange(CurAudioBuffer, sizeof(SoundBuffer[0]));
+    }
+    MixAudio(SoundBuffer[SoundBufferIndex], CurAudioBuffer, kSoundBufferSamples);
+    DCFlushRange(SoundBuffer[SoundBufferIndex], sizeof(SoundBuffer[0]));
+    OSRestoreInterrupts(old);
 }
 
 static void MixAudio(short* destination, short* source, unsigned int sample)
@@ -1012,7 +1089,7 @@ static void MixAudio(short* destination, short* source, unsigned int sample)
             {
                 if (ActivePlayer.playAudioBuffer == NULL)
                 {
-                    ActivePlayer.playAudioBuffer = (THPAudioBuffer*)PopDecodedAudioBuffer(0);
+                    ActivePlayer.playAudioBuffer = (THPAudioBuffer*)PopDecodedAudioBuffer(OS_MESSAGE_NOBLOCK);
                     if (ActivePlayer.playAudioBuffer == NULL)
                     {
                         memcpy(dst, libsrc, requestSample * kSampleSize);
@@ -1020,59 +1097,67 @@ static void MixAudio(short* destination, short* source, unsigned int sample)
                     }
                     ActivePlayer.curAudioNumber++;
                 }
+
                 // RETAIL BUG: a decoded buffer with no samples is never freed, so the loop spins forever
                 // in the audio callback (the movie's sound would hang the game); needs THPAudioDecode to return 0.
-                if (ActivePlayer.playAudioBuffer->validSample)
+                if (ActivePlayer.playAudioBuffer->validSample == 0)
                 {
-                    if (ActivePlayer.playAudioBuffer->validSample >= requestSample)
+                    continue;
+                }
+
+                if (ActivePlayer.playAudioBuffer->validSample >= requestSample)
+                {
+                    sampleNum = requestSample;
+                }
+                else
+                {
+                    sampleNum = ActivePlayer.playAudioBuffer->validSample;
+                }
+
+                thpsrc = ActivePlayer.playAudioBuffer->curPtr;
+                for (unsigned int i = 0; i < sampleNum; i++)
+                {
+                    if (ActivePlayer.rampCount)
                     {
-                        sampleNum = requestSample;
+                        ActivePlayer.rampCount--;
+                        ActivePlayer.curVolume += ActivePlayer.deltaVolume;
                     }
                     else
                     {
-                        sampleNum = ActivePlayer.playAudioBuffer->validSample;
+                        ActivePlayer.curVolume = ActivePlayer.targetVolume;
                     }
-                    thpsrc = ActivePlayer.playAudioBuffer->curPtr;
-                    for (unsigned int i = 0; i < sampleNum; i++)
-                    {
-                        if (ActivePlayer.rampCount)
-                        {
-                            ActivePlayer.rampCount--;
-                            ActivePlayer.curVolume += ActivePlayer.deltaVolume;
-                        }
-                        else
-                        {
-                            ActivePlayer.curVolume = ActivePlayer.targetVolume;
-                        }
-                        attenuation = VolumeTable[(int)ActivePlayer.curVolume];
-                        mix = libsrc[0] + ((attenuation * thpsrc[0]) >> kVolumeShift);
-                        if (mix < INT16_MIN)
-                            mix = INT16_MIN;
-                        if (mix > INT16_MAX)
-                            mix = INT16_MAX;
-                        dst[0] = mix;
-                        mix = libsrc[1] + ((attenuation * thpsrc[1]) >> kVolumeShift);
-                        if (mix < INT16_MIN)
-                            mix = INT16_MIN;
-                        if (mix > INT16_MAX)
-                            mix = INT16_MAX;
-                        dst[1] = mix;
-                        dst += 2;
-                        libsrc += 2;
-                        thpsrc += 2;
-                    }
-                    requestSample -= sampleNum;
-                    ActivePlayer.playAudioBuffer->validSample -= sampleNum;
-                    ActivePlayer.playAudioBuffer->curPtr = thpsrc;
-                    if (ActivePlayer.playAudioBuffer->validSample == 0)
-                    {
-                        PushFreeAudioBuffer(ActivePlayer.playAudioBuffer);
-                        ActivePlayer.playAudioBuffer = NULL;
-                    }
-                    if (requestSample == 0)
-                    {
-                        break;
-                    }
+
+                    attenuation = VolumeTable[(int)ActivePlayer.curVolume];
+                    mix = libsrc[0] + ((attenuation * thpsrc[0]) >> kVolumeShift);
+                    if (mix < INT16_MIN)
+                        mix = INT16_MIN;
+                    if (mix > INT16_MAX)
+                        mix = INT16_MAX;
+                    dst[0] = mix;
+                    mix = libsrc[1] + ((attenuation * thpsrc[1]) >> kVolumeShift);
+                    if (mix < INT16_MIN)
+                        mix = INT16_MIN;
+                    if (mix > INT16_MAX)
+                        mix = INT16_MAX;
+                    dst[1] = mix;
+
+                    dst += 2;
+                    libsrc += 2;
+                    thpsrc += 2;
+                }
+
+                requestSample -= sampleNum;
+                ActivePlayer.playAudioBuffer->validSample -= sampleNum;
+                ActivePlayer.playAudioBuffer->curPtr = thpsrc;
+                if (ActivePlayer.playAudioBuffer->validSample == 0)
+                {
+                    PushFreeAudioBuffer(ActivePlayer.playAudioBuffer);
+                    ActivePlayer.playAudioBuffer = NULL;
+                }
+
+                if (requestSample == 0)
+                {
+                    break;
                 }
             }
         }
@@ -1081,83 +1166,88 @@ static void MixAudio(short* destination, short* source, unsigned int sample)
             memcpy(destination, source, sample * kSampleSize);
         }
     }
-    else
+    else if (ActivePlayer.open && ActivePlayer.internalState == kMoviePlayerPlaying && ActivePlayer.audioExist)
     {
-        if (ActivePlayer.open && ActivePlayer.internalState == kMoviePlayerPlaying && ActivePlayer.audioExist)
+        requestSample = sample;
+        dst = destination;
+        while (true)
         {
-            requestSample = sample;
-            dst = destination;
-            while (true)
+            if (ActivePlayer.playAudioBuffer == NULL)
             {
+                ActivePlayer.playAudioBuffer = (THPAudioBuffer*)PopDecodedAudioBuffer(OS_MESSAGE_NOBLOCK);
                 if (ActivePlayer.playAudioBuffer == NULL)
                 {
-                    ActivePlayer.playAudioBuffer = (THPAudioBuffer*)PopDecodedAudioBuffer(0);
-                    if (ActivePlayer.playAudioBuffer == NULL)
-                    {
-                        memset(dst, 0, requestSample * kSampleSize);
-                        break;
-                    }
-                    ActivePlayer.curAudioNumber++;
+                    memset(dst, 0, requestSample * kSampleSize);
+                    break;
                 }
-                // RETAIL BUG: a decoded buffer with no samples is never freed, so the loop spins forever
-                // in the audio callback (the movie's sound would hang the game); needs THPAudioDecode to return 0.
-                if (ActivePlayer.playAudioBuffer->validSample)
+                ActivePlayer.curAudioNumber++;
+            }
+
+            // RETAIL BUG: a decoded buffer with no samples is never freed, so the loop spins forever
+            // in the audio callback (the movie's sound would hang the game); needs THPAudioDecode to return 0.
+            if (ActivePlayer.playAudioBuffer->validSample == 0)
+            {
+                continue;
+            }
+
+            if (ActivePlayer.playAudioBuffer->validSample >= requestSample)
+            {
+                sampleNum = requestSample;
+            }
+            else
+            {
+                sampleNum = ActivePlayer.playAudioBuffer->validSample;
+            }
+
+            thpsrc = ActivePlayer.playAudioBuffer->curPtr;
+            for (unsigned int i = 0; i < sampleNum; i++)
+            {
+                if (ActivePlayer.rampCount)
                 {
-                    if (ActivePlayer.playAudioBuffer->validSample >= requestSample)
-                    {
-                        sampleNum = requestSample;
-                    }
-                    else
-                    {
-                        sampleNum = ActivePlayer.playAudioBuffer->validSample;
-                    }
-                    thpsrc = ActivePlayer.playAudioBuffer->curPtr;
-                    for (unsigned int i = 0; i < sampleNum; i++)
-                    {
-                        if (ActivePlayer.rampCount)
-                        {
-                            ActivePlayer.rampCount--;
-                            ActivePlayer.curVolume += ActivePlayer.deltaVolume;
-                        }
-                        else
-                        {
-                            ActivePlayer.curVolume = ActivePlayer.targetVolume;
-                        }
-                        attenuation = VolumeTable[(int)ActivePlayer.curVolume];
-                        mix = (attenuation * thpsrc[0]) >> kVolumeShift;
-                        if (mix < INT16_MIN)
-                            mix = INT16_MIN;
-                        if (mix > INT16_MAX)
-                            mix = INT16_MAX;
-                        dst[0] = mix;
-                        mix = (attenuation * thpsrc[1]) >> kVolumeShift;
-                        if (mix < INT16_MIN)
-                            mix = INT16_MIN;
-                        if (mix > INT16_MAX)
-                            mix = INT16_MAX;
-                        dst[1] = mix;
-                        dst += 2;
-                        thpsrc += 2;
-                    }
-                    requestSample -= sampleNum;
-                    ActivePlayer.playAudioBuffer->validSample -= sampleNum;
-                    ActivePlayer.playAudioBuffer->curPtr = thpsrc;
-                    if (ActivePlayer.playAudioBuffer->validSample == 0)
-                    {
-                        PushFreeAudioBuffer(ActivePlayer.playAudioBuffer);
-                        ActivePlayer.playAudioBuffer = NULL;
-                    }
-                    if (requestSample == 0)
-                    {
-                        break;
-                    }
+                    ActivePlayer.rampCount--;
+                    ActivePlayer.curVolume += ActivePlayer.deltaVolume;
                 }
+                else
+                {
+                    ActivePlayer.curVolume = ActivePlayer.targetVolume;
+                }
+
+                attenuation = VolumeTable[(int)ActivePlayer.curVolume];
+                mix = (attenuation * thpsrc[0]) >> kVolumeShift;
+                if (mix < INT16_MIN)
+                    mix = INT16_MIN;
+                if (mix > INT16_MAX)
+                    mix = INT16_MAX;
+                dst[0] = mix;
+                mix = (attenuation * thpsrc[1]) >> kVolumeShift;
+                if (mix < INT16_MIN)
+                    mix = INT16_MIN;
+                if (mix > INT16_MAX)
+                    mix = INT16_MAX;
+                dst[1] = mix;
+
+                dst += 2;
+                thpsrc += 2;
+            }
+
+            requestSample -= sampleNum;
+            ActivePlayer.playAudioBuffer->validSample -= sampleNum;
+            ActivePlayer.playAudioBuffer->curPtr = thpsrc;
+            if (ActivePlayer.playAudioBuffer->validSample == 0)
+            {
+                PushFreeAudioBuffer(ActivePlayer.playAudioBuffer);
+                ActivePlayer.playAudioBuffer = NULL;
+            }
+
+            if (requestSample == 0)
+            {
+                break;
             }
         }
-        else
-        {
-            memset(destination, 0, sample * kSampleSize);
-        }
+    }
+    else
+    {
+        memset(destination, 0, sample * kSampleSize);
     }
 }
 
@@ -1168,6 +1258,7 @@ static bool CreateReadThread(long param)
     {
         return false;
     }
+
     OSInitMessageQueue(&FreeReadBufferQueue, FreeReadBufferMessage, THPPlayer::kNumReadBuffers);
     OSInitMessageQueue(&ReadedBufferQueue, ReadedBufferMessage, THPPlayer::kNumReadBuffers);
     OSInitMessageQueue(&ReadedBufferQueue2, ReadedBufferMessage2, THPPlayer::kNumReadBuffers);
@@ -1221,6 +1312,7 @@ static void* Reader(void*)
     int readFrame = 0;
     offset = ActivePlayer.initOffset;
     size = ActivePlayer.initReadSize;
+
     while (true)
     {
         readBuffer = (THPReadBuffer*)PopFreeReadBuffer();
@@ -1237,6 +1329,7 @@ static void* Reader(void*)
             }
             OSSuspendThread(&ReadThread);
         }
+
         readBuffer->frameNumber = readFrame;
         PushReadedBuffer(readBuffer);
         offset += size;
@@ -1252,6 +1345,7 @@ static void* Reader(void*)
                 OSSuspendThread(&ReadThread);
             }
         }
+
         readFrame++;
     }
     return NULL;
@@ -1279,15 +1373,13 @@ static bool CreateAudioDecodeThread(long param, unsigned char* ptr)
             return false;
         }
     }
-    else
+    else if (!OSCreateThread(&AudioDecodeThread, AudioDecoder, NULL,
+                             AudioDecodeThreadStack + sizeof(AudioDecodeThreadStack), sizeof(AudioDecodeThreadStack),
+                             param, OS_THREAD_DETACHED))
     {
-        if (!OSCreateThread(&AudioDecodeThread, AudioDecoder, NULL,
-                            AudioDecodeThreadStack + sizeof(AudioDecodeThreadStack), sizeof(AudioDecodeThreadStack),
-                            param, OS_THREAD_DETACHED))
-        {
-            return false;
-        }
+        return false;
     }
+
     OSInitMessageQueue(&FreeAudioBufferQueue, FreeAudioBufferMessage, THPPlayer::kNumAudioBuffers);
     OSInitMessageQueue(&DecodedAudioBufferQueue, DecodedAudioBufferMessage, THPPlayer::kNumAudioBuffers);
     AudioDecodeThreadCreated = 1;
@@ -1331,6 +1423,7 @@ static void* AudioDecoderForOnMemory(void* ptr)
     int readFrame = 0;
     size = ActivePlayer.initReadSize;
     readBuffer.ptr = (unsigned char*)ptr;
+
     while (true)
     {
         readBuffer.frameNumber = readFrame;
@@ -1353,6 +1446,7 @@ static void* AudioDecoderForOnMemory(void* ptr)
             readBuffer.ptr += size;
             size = tmp;
         }
+
         readFrame++;
     }
     return NULL;
@@ -1368,6 +1462,7 @@ static void AudioDecode(THPReadBuffer* readBuffer)
     compSizePtr = (unsigned int*)(readBuffer->ptr + kTHPFrameHeaderSize);
     ptr += kTHPFrameHeaderSize;
     audioBuffer = (THPAudioBuffer*)PopFreeAudioBuffer();
+
     for (unsigned int i = 0; i < ActivePlayer.compInfo.numComponents; i++)
     {
         switch (ActivePlayer.compInfo.frameComp[i])
@@ -1380,6 +1475,7 @@ static void AudioDecode(THPReadBuffer* readBuffer)
                 PushDecodedAudioBuffer(audioBuffer);
                 return;
         }
+
         ptr += *compSizePtr;
         compSizePtr++;
     }
@@ -1417,15 +1513,13 @@ static bool CreateVideoDecodeThread(long param, unsigned char* ptr)
             return false;
         }
     }
-    else
+    else if (!OSCreateThread(&VideoDecodeThread, VideoDecoder, NULL,
+                             VideoDecodeThreadStack + sizeof(VideoDecodeThreadStack), sizeof(VideoDecodeThreadStack),
+                             param, OS_THREAD_DETACHED))
     {
-        if (!OSCreateThread(&VideoDecodeThread, VideoDecoder, NULL,
-                            VideoDecodeThreadStack + sizeof(VideoDecodeThreadStack), sizeof(VideoDecodeThreadStack),
-                            param, OS_THREAD_DETACHED))
-        {
-            return false;
-        }
+        return false;
     }
+
     OSInitMessageQueue(&FreeTextureSetQueue, FreeTextureSetMessage, THPPlayer::kNumTextureSets);
     OSInitMessageQueue(&DecodedTextureSetQueue, DecodedTextureSetMessage, THPPlayer::kNumTextureSets);
     VideoDecodeThreadCreated = 1;
@@ -1460,19 +1554,18 @@ static void* VideoDecoder(void*)
             while (ActivePlayer.videoAhead < 0)
             {
                 readBuffer = (THPReadBuffer*)PopReadedBuffer2();
-                if (IsLastFrame(readBuffer->frameNumber))
+                if (IsLastFrame(readBuffer->frameNumber) && !(ActivePlayer.playFlag & kMoviePlayLoop))
                 {
-                    if (!(ActivePlayer.playFlag & kMoviePlayLoop))
-                    {
-                        VideoDecode(readBuffer);
-                    }
+                    VideoDecode(readBuffer);
                 }
                 OSSendMessage(&FreeReadBufferQueue, readBuffer, OS_MESSAGE_BLOCK);
+
                 bool old = OSDisableInterrupts();
                 ActivePlayer.videoAhead++;
                 OSRestoreInterrupts(old);
             }
         }
+
         if (ActivePlayer.audioExist)
         {
             readBuffer = (THPReadBuffer*)PopReadedBuffer2();
@@ -1481,6 +1574,7 @@ static void* VideoDecoder(void*)
         {
             readBuffer = (THPReadBuffer*)PopReadedBuffer();
         }
+
         VideoDecode(readBuffer);
         OSSendMessage(&FreeReadBufferQueue, readBuffer, OS_MESSAGE_BLOCK);
     }
@@ -1496,6 +1590,7 @@ static void* VideoDecoderForOnMemory(void* ptr)
     int readFrame = 0;
     size = ActivePlayer.initReadSize;
     readBuffer.ptr = (unsigned char*)ptr;
+
     while (true)
     {
         if (ActivePlayer.audioExist)
@@ -1505,6 +1600,7 @@ static void* VideoDecoderForOnMemory(void* ptr)
                 bool old = OSDisableInterrupts();
                 ActivePlayer.videoAhead++;
                 OSRestoreInterrupts(old);
+
                 if (IsLastFrame(readFrame))
                 {
                     if (ActivePlayer.playFlag & kMoviePlayLoop)
@@ -1523,9 +1619,11 @@ static void* VideoDecoderForOnMemory(void* ptr)
                     readBuffer.ptr += size;
                     size = tmp;
                 }
+
                 readFrame++;
             }
         }
+
     decode:
         readBuffer.frameNumber = readFrame;
         VideoDecode(&readBuffer);
@@ -1547,6 +1645,7 @@ static void* VideoDecoderForOnMemory(void* ptr)
             readBuffer.ptr += size;
             size = tmp;
         }
+
         readFrame++;
     }
     return NULL;
@@ -1562,6 +1661,7 @@ static void VideoDecode(THPReadBuffer* readBuffer)
     compSizePtr = (unsigned int*)(readBuffer->ptr + kTHPFrameHeaderSize);
     ptr += kTHPFrameHeaderSize;
     textureSet = (THPTextureSet*)PopFreeTextureSet();
+
     for (i = 0; i < ActivePlayer.compInfo.numComponents; i++)
     {
         switch (ActivePlayer.compInfo.frameComp[i])
@@ -1578,16 +1678,20 @@ static void VideoDecode(THPReadBuffer* readBuffer)
                     }
                     OSSuspendThread(&VideoDecodeThread);
                 }
+
                 textureSet->frameNumber = readBuffer->frameNumber;
                 PushDecodedTextureSet(textureSet);
+
                 bool old = OSDisableInterrupts();
                 ActivePlayer.videoAhead++;
                 OSRestoreInterrupts(old);
                 break;
         }
+
         ptr += *compSizePtr;
         compSizePtr++;
     }
+
     if (First)
     {
         OSSendMessage(&PrepareReadyQueue, kPrepareReady, OS_MESSAGE_BLOCK);

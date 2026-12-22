@@ -23,7 +23,6 @@ class ERTQuantize : public IRTQuantize
 {
 public:
     static const int kCacheSize = 511;
-    static const int kNumChildren = 8;
 
 public:
     virtual bool Init(unsigned int maxColors,
@@ -97,9 +96,9 @@ protected:
     unsigned int m_nColors;
     unsigned int m_pruningThreshold;
     unsigned int m_nextPruningThreshold;
-    unsigned int m_shift[11];
+    unsigned int m_shift[kMaxDepth + 1];
     unsigned int m_color_number;
-    EVec3 m_colormap[256];
+    EVec3 m_colormap[kMaxColors];
     EVec3 m_vColor;
     float m_distance;
     bool m_YUVColorSpace;

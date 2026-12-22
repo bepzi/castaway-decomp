@@ -101,11 +101,13 @@ namespace Level
                 {
                     fEntryStartTime += fSunsetAdd;
                 }
+
                 if (fEntryStartTime > fTimeInHours)
                 {
                     break;
                 }
             }
+
             nPrev = (i + nEntriesCount - 1) % nEntriesCount;
             nCur = i % nEntriesCount;
         }
@@ -125,6 +127,7 @@ namespace Level
         float sunDeclinationMod;
     };
 } // namespace Level
+
 namespace Level
 {
     struct DayData

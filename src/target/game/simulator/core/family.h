@@ -9,6 +9,7 @@ class cXPerson;
 class iResFile;
 
 static const int kMaxSimsPerFamily = 6;
+static const int kPlayerFamilyNumber = 1;
 
 class Family
 {

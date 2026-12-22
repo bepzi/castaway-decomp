@@ -11,6 +11,15 @@
 #include "target/game/assets/datasets.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/cas/casmediator.h"
+#include "target/game/interactor/interactormanager_enums.h"
+
+enum PreGameStage
+{
+    kPreGameStart = 0,
+    kPreGameLoadNeighborhood = 1,
+    kPreGameWaitForNeighborhood = 2,
+    kPreGameDone = 3
+};
 
 void PreGameState::Reset()
 {
@@ -18,8 +27,8 @@ void PreGameState::Reset()
     StateMachineState::Reset();
     UIDB::UIDBSetInt("PlayerNumber", 0);
     m_nASyncDatasetID = 0;
-    SetStage(0);
-    _gd.StageInitTiming(NULL, 3);
+    SetStage(kPreGameStart);
+    _gd.StageInitTiming(NULL, kPreGameDone);
 }
 
 void PreGameState::Update(float dt)
@@ -29,11 +38,13 @@ void PreGameState::Update(float dt)
     QTimer lqtimer;
     int iOldStage = GetStage();
     _gd.StageStartFrame();
+
     switch (iOldStage)
     {
-        case 0:
-            _globals._playerInteractorType[0] = 0;
-            _globals._playerInteractorType[1] = 0;
+        case kPreGameStart:
+            _globals._playerInteractorType[0] = InteractorModule::DIRECT_INTERACTOR;
+            _globals._playerInteractorType[1] = InteractorModule::DIRECT_INTERACTOR;
+
             if (_gd.m_bLoadDefaultNeighborhood)
             {
                 _globals.m_playerFamilyNumber = 1;
@@ -44,24 +55,28 @@ void PreGameState::Update(float dt)
             }
             NextStage(1);
             break;
-        case 1:
+
+        case kPreGameLoadNeighborhood:
             if (_gd.m_bLoadDefaultNeighborhood)
             {
                 BGCall_LoadDefaultNeighborhood();
             }
             NextStage(1);
             break;
-        case 2:
+
+        case kPreGameWaitForNeighborhood:
             if (BGCall_IsComplete())
             {
                 NextStage(1);
             }
             break;
+
         default:
             OwnerSetNextState(TheSimsStateMachine::kStatePreGameSetup, 0.0f);
             bDone = true;
             break;
     }
+
     _gd.StageEndFrame("PreGameState::Update()", iOldStage, GetStage());
     if (bDone)
     {
@@ -95,48 +110,58 @@ void PreGameCreateAFamilyState::Update(float dt)
         {
             if (CASAccepted())
             {
-                OwnerReturnFromState(2);
+                OwnerReturnFromState(kReturnSuccess);
             }
             else if (CASCanceled())
             {
-                OwnerReturnFromState(1);
+                OwnerReturnFromState(kReturnFailed);
             }
         }
     }
-    if (StateMachineFlow::IsFlowRequestPending())
+
+    if (!StateMachineFlow::IsFlowRequestPending())
     {
-        eGameState flowStateRequest = StateMachineFlow::GetFlowRequest();
-        if (flowStateRequest == StateMachineFlow::GAMESTATE_ENTER_LEVEL)
+        return;
+    }
+
+    eGameState flowStateRequest = StateMachineFlow::GetFlowRequest();
+    if (flowStateRequest != StateMachineFlow::GAMESTATE_ENTER_LEVEL)
+    {
+        return;
+    }
+
+    if (!LoadingScreenStateMachine::LoadInProgress())
+    {
+        LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+    }
+    else if (LoadingScreenStateMachine::IsFadedIn())
+    {
+        if (!_gd.m_pCAFTarget)
         {
-            if (!LoadingScreenStateMachine::LoadInProgress())
-            {
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
-            }
-            else if (LoadingScreenStateMachine::IsFadedIn())
-            {
-                if (_gd.m_pCAFTarget)
-                {
-                    if (!_gd.m_pCAFTarget->IsShuttingdown())
-                    {
-                        _gd.m_pCAFTarget->Shutdown();
-                    }
-                    if (_gd.m_pCAFTarget->IsShutdown())
-                    {
-                        StateMachineFlow::AcceptFlowRequest();
-                        SAFE_DELETE(_gd.m_pCAFTarget);
-                        SAFE_DELETE(_gd.m_pM2MTarget);
-                        _globals.m_pOptionsRecon->m_bFreeplayUnlocked = false;
-                        _globals.m_StoryModeMoveIntoHouseNum = -1;
-                        _globals.SetUIUpdateEnable(false);
-                        _globals.SetUIDrawEnable(false);
-                        _gd.UseConfigOptions();
-                        _gd.PlayerEnterHouse();
-                        _gd.GotoLiveMode();
-                        OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
-                    }
-                }
-            }
+            return;
         }
+
+        if (!_gd.m_pCAFTarget->IsShuttingdown())
+        {
+            _gd.m_pCAFTarget->Shutdown();
+        }
+        if (!_gd.m_pCAFTarget->IsShutdown())
+        {
+            return;
+        }
+
+        StateMachineFlow::AcceptFlowRequest();
+        SAFE_DELETE(_gd.m_pCAFTarget);
+        SAFE_DELETE(_gd.m_pM2MTarget);
+
+        _globals.m_pOptionsRecon->m_bFreeplayUnlocked = false;
+        _globals.m_StoryModeMoveIntoHouseNum = -1;
+        _globals.SetUIUpdateEnable(false);
+        _globals.SetUIDrawEnable(false);
+        _gd.UseConfigOptions();
+        _gd.PlayerEnterHouse();
+        _gd.GotoLiveMode();
+        OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
     }
 }
 
@@ -153,25 +178,28 @@ void InLevelCreateASimState::Reset()
 void InLevelCreateASimState::Update(float dt)
 {
     CreateASimBaseState::Update(dt);
-    if (CASAccepted() || CASCanceled())
+    if (!CASAccepted() && !CASCanceled())
     {
-        if (!LoadingScreenStateMachine::LoadInProgress())
+        return;
+    }
+
+    if (!LoadingScreenStateMachine::LoadInProgress())
+    {
+        LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+    }
+    else if (LoadingScreenStateMachine::IsFadedIn())
+    {
+        _gd.GotoLiveMode();
+        _globals.SetUIUpdateEnable(false);
+        _globals.SetUIDrawEnable(false);
+
+        bool bAccepted = CASAccepted();
+        int ret = kReturnFailed;
+        if (bAccepted)
         {
-            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+            ret = kReturnSuccess;
         }
-        else if (LoadingScreenStateMachine::IsFadedIn())
-        {
-            _gd.GotoLiveMode();
-            _globals.SetUIUpdateEnable(false);
-            _globals.SetUIDrawEnable(false);
-            bool bAccepted = CASAccepted();
-            int ret = 1;
-            if (bAccepted)
-            {
-                ret = 2;
-            }
-            OwnerReturnFromState(ret);
-        }
+        OwnerReturnFromState(ret);
     }
 }
 
@@ -181,6 +209,7 @@ void PreGameSetupState::Startup()
     UIDB::UIDBSetString("Player1FirstName", _globals.GetNewUIString("default_player1_first_name", NULL));
     UIDB::UIDBSetString("Player1LastName", _globals.GetNewUIString("default_player1_last_name", NULL));
     UIDB::UIDBSetString("FamilyName", _globals.GetNewUIString("default_player1_last_name", NULL));
+
     if (_globals.Cheats.m_casEnable || _globals.InNPCEditorBasedToolMode())
     {
         UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeNewGame);
@@ -189,27 +218,30 @@ void PreGameSetupState::Startup()
     {
         UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCreateAFamily);
     }
+
     if (_gd.m_bLoadDefaultNeighborhood == true)
     {
-        _app.SetStartLot(1);
+        _app.SetStartLot(kLotFirstBeach);
         _gd.SetSelectedFamily(1);
         _globals.m_playerFamilyNumber = 1;
-        LotManager::Instance()->LotEntered(1);
-        UIDB::UIDBSetInt("CAS_lotnumber", 1);
-        Family* pFamily = GetNeighborhood()->GetFamily(1);
+        LotManager::Instance()->LotEntered(kLotFirstBeach);
+        UIDB::UIDBSetInt("CAS_lotnumber", kLotFirstBeach);
+
+        Family* pFamily = GetNeighborhood()->GetFamily(kPlayerFamilyNumber);
         if (pFamily == NULL)
         {
-            pFamily = GetNeighborhood()->MakeNewFreePlayFamily(1);
+            pFamily = GetNeighborhood()->MakeNewFreePlayFamily(kPlayerFamilyNumber);
         }
-        Family* pLotFamily = GetNeighborhood()->GetFamilyInHouse(1);
+
+        Family* pLotFamily = GetNeighborhood()->GetFamilyInHouse(kLotFirstBeach);
         if (pLotFamily != NULL && pLotFamily->GetNumber() != 1)
         {
-            HoodManager::EvictFamily(1, true);
+            HoodManager::EvictFamily(kLotFirstBeach, true);
             pLotFamily = NULL;
         }
         if (pLotFamily == NULL)
         {
-            HoodManager::MoveInFamily(1, pFamily);
+            HoodManager::MoveInFamily(kLotFirstBeach, pFamily);
         }
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_CREATEAFAMILY);
     }
@@ -231,55 +263,59 @@ void PreGameSetupState::Update(float dt)
 {
     StateMachineState::Update(dt);
     int callStateResult = GetStateMachine()->GetReturnVal();
-    if (callStateResult != 0)
+    if (callStateResult != kReturnNone)
     {
         GetStateMachine()->ResetReturnVal();
-        if (callStateResult == 2)
+        if (callStateResult == kReturnSuccess)
         {
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_ENTER_LEVEL);
         }
         else
         {
             LoadingScreenStateMachine::LoadFinishing();
-            OwnerReturnFromState(1);
+            OwnerReturnFromState(kReturnFailed);
             return;
         }
     }
-    if (StateMachineFlow::IsFlowRequestPending())
+
+    if (!StateMachineFlow::IsFlowRequestPending())
     {
-        switch (StateMachineFlow::GetFlowRequest())
-        {
-            case StateMachineFlow::GAMESTATE_ENTER_LEVEL:
-                if (!LoadingScreenStateMachine::LoadInProgress())
-                {
-                    LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
-                }
-                else if (LoadingScreenStateMachine::IsFadedIn())
-                {
-                    StateMachineFlow::AcceptFlowRequest();
-                    _globals.m_StoryModeMoveIntoHouseNum = -1;
-                    _globals.SetUIUpdateEnable(false);
-                    _globals.SetUIDrawEnable(false);
-                    _gd.UseConfigOptions();
-                    _gd.PlayerEnterHouse();
-                    _gd.GotoLiveMode();
-                    OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
-                }
-                break;
-            case StateMachineFlow::GAMESTATE_CREATEAFAMILY:
-                if (!LoadingScreenStateMachine::LoadInProgress())
-                {
-                    LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_caf);
-                }
-                else if (LoadingScreenStateMachine::IsFadedIn())
-                {
-                    StateMachineFlow::AcceptFlowRequest();
-                    _globals.SetUIUpdateEnable(false);
-                    _globals.SetUIDrawEnable(false);
-                    OwnerCallState(TheSimsStateMachine::kStatePreGameCreateAFamily);
-                }
-                break;
-        }
+        return;
+    }
+
+    switch (StateMachineFlow::GetFlowRequest())
+    {
+        case StateMachineFlow::GAMESTATE_ENTER_LEVEL:
+            if (!LoadingScreenStateMachine::LoadInProgress())
+            {
+                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+            }
+            else if (LoadingScreenStateMachine::IsFadedIn())
+            {
+                StateMachineFlow::AcceptFlowRequest();
+                _globals.m_StoryModeMoveIntoHouseNum = -1;
+                _globals.SetUIUpdateEnable(false);
+                _globals.SetUIDrawEnable(false);
+                _gd.UseConfigOptions();
+                _gd.PlayerEnterHouse();
+                _gd.GotoLiveMode();
+                OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
+            }
+            break;
+
+        case StateMachineFlow::GAMESTATE_CREATEAFAMILY:
+            if (!LoadingScreenStateMachine::LoadInProgress())
+            {
+                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_caf);
+            }
+            else if (LoadingScreenStateMachine::IsFadedIn())
+            {
+                StateMachineFlow::AcceptFlowRequest();
+                _globals.SetUIUpdateEnable(false);
+                _globals.SetUIDrawEnable(false);
+                OwnerCallState(TheSimsStateMachine::kStatePreGameCreateAFamily);
+            }
+            break;
     }
 }
 
@@ -311,34 +347,40 @@ void NeighborhoodState::Update(float dt)
         {
             return;
         }
+
         m_datasetLoading = false;
         m_pLSMTarget = new LSMTarget();
         LoadingScreenStateMachine::LoadFinishing();
         _gd.SetBlackGraphicsBackgroundColor();
     }
-    if (StateMachineFlow::IsFlowRequestPending())
+
+    if (!StateMachineFlow::IsFlowRequestPending())
     {
-        E_ASSERT(StateMachineFlow::GetFlowRequest());
-        if (!LoadingScreenStateMachine::LoadInProgress())
+        return;
+    }
+
+    E_ASSERT(StateMachineFlow::GetFlowRequest());
+    if (!LoadingScreenStateMachine::LoadInProgress())
+    {
+        LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+    }
+    else if (LoadingScreenStateMachine::IsFadedIn())
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        _globals.SetUIUpdateEnable(false);
+        _globals.SetUIDrawEnable(false);
+
+        int selectedFamily = _gd.GetSelectedFamily();
+        Family* pFamily = GetNeighborhood()->GetFamily(selectedFamily);
+        if (pFamily)
         {
-            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
+            HoodManager::MoveInFamily(_app.GetStartLot(), pFamily);
         }
-        else if (LoadingScreenStateMachine::IsFadedIn())
-        {
-            StateMachineFlow::AcceptFlowRequest();
-            _globals.SetUIUpdateEnable(false);
-            _globals.SetUIDrawEnable(false);
-            int selectedFamily = _gd.GetSelectedFamily();
-            Family* pFamily = GetNeighborhood()->GetFamily(selectedFamily);
-            if (pFamily)
-            {
-                HoodManager::MoveInFamily(_app.GetStartLot(), pFamily);
-            }
-            _gd.UseConfigOptions();
-            _gd.PlayerEnterHouse();
-            _gd.GotoLiveMode();
-            OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
-        }
+
+        _gd.UseConfigOptions();
+        _gd.PlayerEnterHouse();
+        _gd.GotoLiveMode();
+        OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
     }
 }
 

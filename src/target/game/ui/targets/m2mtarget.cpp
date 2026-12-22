@@ -28,7 +28,7 @@
 
 char* M2M_buttonN_Table[M2MTarget::MAX_SS_ITEMS] = { "M2M_button0", "M2M_button1", "M2M_button2", "M2M_button3",
                                                      "M2M_button4", "M2M_button5", "M2M_button6", "M2M_button7" };
-char szItemTextID[15] = { 77, 50, 77, 95, 105, 116, 101, 109, 95, 116, 101, 120, 116, 78 };
+char szItemTextID[15] = "M2M_item_textN";
 
 M2MTarget::M2MTarget()
     : m_saveLoadTarget(NULL)
@@ -50,8 +50,10 @@ M2MTarget::M2MTarget()
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &M2MTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &M2MTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "M2MTarget";
     UIObjectBaseInit();
+
     m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &M2MTarget::SelectionCallback);
     m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &M2MTarget::ZeroInputCallback);
     m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &M2MTarget::DialogClosedCallback);
@@ -59,6 +61,7 @@ M2MTarget::M2MTarget()
     timeoutEnabled = 0;
     positioning = 3;
     smallDialogFlag = 0;
+
     InstallGetVariableCommand("M2M_exists");
     InstallGetVariableCommand("M2M_swf_Type");
     InstallGetVariableCommand("M2M_swf_boxWidth");
@@ -66,12 +69,14 @@ M2MTarget::M2MTarget()
     InstallGetVariableCommand("M2M_swf_boxHeight2");
     InstallGetVariableCommand("M2M_swf_boxHeight3");
     InstallGetVariableCommand("M2M_body_text");
+
     InstallSetVariableCommand("M2M_loaded");
     InstallSetVariableCommand("M2M_DPAD_UP");
     InstallSetVariableCommand("M2M_DPAD_DOWN");
     InstallSetVariableCommand("M2M_X_BUTTON");
     InstallSetVariableCommand("M2M_SELECT_BUTTON");
     InstallSetVariableCommand("M2M_CANCEL_BUTTON");
+
     InstallGetLocalizableCommand("M2M_body_text");
     InstallGetLocalizableCommand("M2M_item_text0");
     InstallGetLocalizableCommand("M2M_item_text1");
@@ -82,6 +87,7 @@ M2MTarget::M2MTarget()
     InstallGetLocalizableCommand("M2M_item_text6");
     InstallGetLocalizableCommand("M2M_item_text7");
     Install2DObject("M2M_icon", kShader_empty, 0);
+
     m_selectionMemory[0] = false;
     m_selectionMemory[1] = false;
     m_selectionMemory[2] = false;
@@ -90,9 +96,11 @@ M2MTarget::M2MTarget()
     m_selectionMemory[5] = false;
     m_selectionMemory[6] = false;
     m_selectionMemory[7] = false;
+
     InstallAudio("M2M_NAVIGATE_SOUND", kSample_ui_browse);
     InstallAudio("M2M_SELECT_SOUND", kSample_ui_select);
     InstallAudio("M2M_BADSELECT_SOUND", kSample_ui_back);
+
     m_port.Reset();
     int source = UIDB::UIDBGetInt("MEM_source");
     m_bInCreateASim = false;
@@ -105,14 +113,17 @@ M2MTarget::M2MTarget()
     {
         m_bInNeightborhood = true;
     }
+
     PushButtonFilters();
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "M2MTarget::M2MTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     UIScreenManager* pUISM = _globals.m_pUIScreenManager;
     if (!pUISM->IsScreenManaged(UIScreenID_M2M))
     {
         pUISM->LoadUIScreen(UIScreenID_M2M);
     }
+
     switch (source)
     {
         case kMemSourceMainMenu:
@@ -133,6 +144,7 @@ M2MTarget::M2MTarget()
             m_mode = kModeSaveBeforeQuit;
             SpawnSaveBeforeQuitCASDialog();
             break;
+
         case kMemSourcePauseQuit:
         {
             bool bOk = (_globals.IsPlayerInSocialMode(0) || _globals.IsPlayerInSocialMode(1)) ||
@@ -150,8 +162,10 @@ M2MTarget::M2MTarget()
             break;
         }
     }
+
     m_entryMode = m_mode;
     UIDB::UIDBSetInt("MEM_result", kMemResultCancelled);
+
     m_body.assign((const unsigned short*)L"");
     for (int j = 0; j < MAX_SS_ITEMS; j++)
     {
@@ -172,15 +186,16 @@ M2MTarget::~M2MTarget()
 
 char* M2MTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x80);
+    char* retStr = (char*)SimsAptMalloc(128);
     retStr[0] = 0;
+
     if (strcmp("M2M_exists", szVar) == 0)
     {
         strcpy(retStr, "loaded");
     }
     else if (UIObjectBase::varcmp("M2M_swf_boxWidth", szVar))
     {
-        Sprintf(retStr, "%i", 0x1b0);
+        Sprintf(retStr, "%i", 432);
     }
     else if (UIObjectBase::varcmp("M2M_swf_Type", szVar))
     {
@@ -205,6 +220,7 @@ char* M2MTarget::GetVariable(const char* szVar)
     {
         Sprintf(retStr, "%i", m_optionHeight);
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -214,55 +230,56 @@ unsigned short* M2MTarget::GetLocalizable(const char* szVar)
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     unsigned short* outString;
     wideStr[0] = 0;
+
     if (m_widgetState == WIDGETSTATE_INVISIBLE)
     {
         ewcscpy(wideStr, (const unsigned short*)L"");
     }
-    else
+    else if (strcmp("M2M_body_text", szVar) == 0)
     {
-        if (strcmp("M2M_body_text", szVar) == 0)
+        switch (m_mode)
         {
-            switch (m_mode)
-            {
-                case kModeSave:
-                    if (m_port.device == DEVICE_PENDING)
-                    {
-                        m_body = _globals.GetMemCardString(NULL);
-                    }
-                    else if (m_port.savenum == SAVENUM_PENDING)
-                    {
-                        m_body = _globals.GetMemCardString(NULL);
-                    }
-                    break;
-                case kModeLoad:
-                    if (m_port.device == DEVICE_PENDING)
-                    {
-                        m_body = _globals.GetMemCardString(NULL);
-                    }
-                    else if (m_port.savenum == SAVENUM_PENDING)
-                    {
-                        m_body = _globals.GetMemCardString(NULL);
-                    }
-                    break;
-            }
-            ewcscpy(wideStr, m_body.c_str());
+            case kModeSave:
+                if (m_port.device == DEVICE_PENDING)
+                {
+                    m_body = _globals.GetMemCardString(NULL);
+                }
+                else if (m_port.savenum == SAVENUM_PENDING)
+                {
+                    m_body = _globals.GetMemCardString(NULL);
+                }
+                break;
+            case kModeLoad:
+                if (m_port.device == DEVICE_PENDING)
+                {
+                    m_body = _globals.GetMemCardString(NULL);
+                }
+                else if (m_port.savenum == SAVENUM_PENDING)
+                {
+                    m_body = _globals.GetMemCardString(NULL);
+                }
+                break;
         }
-        else if (strncmp("M2M_item_text", szVar, 13) == 0)
+
+        ewcscpy(wideStr, m_body.c_str());
+    }
+    else if (strncmp("M2M_item_text", szVar, 13) == 0)
+    {
+        unsigned int nItem = szVar[13] - '0';
+        if (m_port.device == DEVICE_PENDING)
         {
-            unsigned int nItem = szVar[13] - '0';
-            if (m_port.device == DEVICE_PENDING)
-            {
-                GetItemTextDeviceSelect(nItem, wideStr);
-            }
-            else if (m_port.savenum == SAVENUM_PENDING)
-            {
-                GetItemTextSaveGameSelect(nItem, wideStr);
-            }
+            GetItemTextDeviceSelect(nItem, wideStr);
+        }
+        else if (m_port.savenum == SAVENUM_PENDING)
+        {
+            GetItemTextSaveGameSelect(nItem, wideStr);
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -278,14 +295,11 @@ void M2MTarget::SetVariable(const char* szCommand, const char*)
     else if (strcmp("M2M_X_BUTTON", szCommand) == 0)
     {
         bool bItemEnabled = IsItemEnabled(m_selection);
-        if (bItemEnabled)
+        if (bItemEnabled && m_widgetState == WIDGETSTATE_VISIBLE)
         {
-            if (m_widgetState == WIDGETSTATE_VISIBLE)
-            {
-                OnSlotSelectItemSelected(m_selection, m_port);
-                UIDB::UIDBSetInt("SelectedSaveGame", m_port.device);
-                HideWidget();
-            }
+            OnSlotSelectItemSelected(m_selection, m_port);
+            UIDB::UIDBSetInt("SelectedSaveGame", m_port.device);
+            HideWidget();
         }
     }
     else if (strcmp("M2M_DPAD_UP", szCommand) == 0)
@@ -302,14 +316,11 @@ void M2MTarget::SetVariable(const char* szCommand, const char*)
             UpdateSelection(1);
         }
     }
-    else if (strcmp("M2M_SELECT_BUTTON", szCommand) != 0)
+    else if (strcmp("M2M_SELECT_BUTTON", szCommand) != 0 && strcmp("M2M_CANCEL_BUTTON", szCommand) == 0)
     {
-        if (strcmp("M2M_CANCEL_BUTTON", szCommand) == 0)
+        if (m_widgetState == WIDGETSTATE_VISIBLE)
         {
-            if (m_widgetState == WIDGETSTATE_VISIBLE)
-            {
-                OnCancel();
-            }
+            OnCancel();
         }
     }
 }
@@ -341,11 +352,14 @@ void M2MTarget::Update()
     {
         return;
     }
+
+    // POTENTIAL RETAIL BUG: null check after use
     if ((!_globals.m_pG2DTarget || !_globals.m_pG2DTarget->IsG2DSpawned()) &&
         (m_widgetStatePrev != m_widgetState || m_widgetState == WIDGETSTATE_INITIALIZING))
     {
         UpdateWidgetState();
     }
+
     if (m_widgetState == WIDGETSTATE_UNLOADING)
     {
         if (_globals.m_pUIScreenManager->IsUIScreenUnloaded(UIScreenID_M2M))
@@ -353,159 +367,166 @@ void M2MTarget::Update()
             UnloadDialog();
             m_widgetState = WIDGETSTATE_UNLOADED;
         }
+        return;
     }
-    else
+
+    if (m_bSelectionMade)
     {
-        if (m_bSelectionMade)
+        m_bSelectionMade = false;
+        switch (m_mode)
         {
-            m_bSelectionMade = false;
-            switch (m_mode)
-            {
-                case kModeLoadNoCard:
-                    m_mode = kModeLoadNoCardDialog;
-                    SpawnContinueNoMemCardDialog();
-                    break;
-                case kModeSaveNoCard:
-                    m_mode = kModeSaveNoCardDialog;
-                    SpawnContinueNoMemCardDialog();
-                    break;
-                case kModeStart:
-                    if (_gd.m_pMMUTarget)
-                    {
-                        switch (_gd.m_pMMUTarget->GetCurrentMainScreenChoice())
-                        {
-                            case MMU_CREDIT_CHOICE:
-                                break;
-                            case MMU_CREATE_NEW_NEIGHBORHOOD:
-                                PrepareNewGame();
-                                break;
-                            case MMU_CONTINUE_EXISTING_NEIGHBORHOOD:
-                                PrepareLoadGame();
-                                break;
-                        }
-                    }
-                    else
-                    {
-                        PrepareLoadGame();
-                    }
-                    break;
-                case kModeNoSpace:
-                    SpawnNoSpaceDialog(M2MTarget::NOSPACE);
-                    break;
-                case kModeNoFiles:
-                    SpawnNoSpaceDialog(M2MTarget::NOSPACE_FILES);
-                    break;
-                case kModeConfirmNewGame:
-                    SpawnConfirmStartNewGameDialog();
-                    break;
-            }
-        }
-        if (m_mode == kModeLoaded)
-        {
-            StartLoadedGame();
-        }
-        if (m_mode == kModeLoadNoCardDialog && m_widgetState != WIDGETSTATE_INITIALIZING && DoesMemoryDeviceExist())
-        {
-            UIDialog::HideDialog();
-            _globals.m_playerFamilyNumber = 0;
-            m_mode = kModeLoad;
-            m_widgetState = WIDGETSTATE_INITIALIZING;
-        }
-#if defined(EA_PLATFORM_REVOLUTION)
-        if (m_widgetState == WIDGETSTATE_VISIBLE)
-        {
-            if (_globals.m_pUIScreenManager->ScreenHasFocus(UIScreenID_M2M))
-            {
-                numSel = m_numberOfItems;
-                unsigned int currentSel = m_selection;
-                EController* pCtrl = _gpAptViewer->GetPlayersController();
-                if (pCtrl)
-                {
-                    m_WiiMoteToMenuInteractor.DoWiiMoteDpadEmulation(pCtrl, numSel, currentSel,
-                                                                     _gpAptViewer->GetPlayersControllerNumber());
-                }
-            }
-        }
-#endif
-        if (m_widgetState == WIDGETSTATE_VISIBLE && m_port.device == DEVICE_PENDING &&
-            (m_mode == kModeLoad || m_mode == kModeSave))
-        {
-            bool bCardInSlot1 = false;
-            SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD1, bCardInSlot1);
-            bool bCardInSlot2 = false;
-            SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD2, bCardInSlot2);
-            if (m_mode == kModeLoad && !bCardInSlot1 && !bCardInSlot2)
-            {
+            case kModeLoadNoCard:
                 m_mode = kModeLoadNoCardDialog;
                 SpawnContinueNoMemCardDialog();
-            }
-            else if (bCardInSlot1 != m_bMemCard1Available || bCardInSlot2 != m_bMemCard2Available)
-            {
-                m_widgetState = WIDGETSTATE_INITIALIZING;
-            }
+                break;
+            case kModeSaveNoCard:
+                m_mode = kModeSaveNoCardDialog;
+                SpawnContinueNoMemCardDialog();
+                break;
+
+            case kModeStart:
+                if (_gd.m_pMMUTarget)
+                {
+                    switch (_gd.m_pMMUTarget->GetCurrentMainScreenChoice())
+                    {
+                        case MMU_CREDIT_CHOICE:
+                            break;
+                        case MMU_CREATE_NEW_NEIGHBORHOOD:
+                            PrepareNewGame();
+                            break;
+                        case MMU_CONTINUE_EXISTING_NEIGHBORHOOD:
+                            PrepareLoadGame();
+                            break;
+                    }
+                }
+                else
+                {
+                    PrepareLoadGame();
+                }
+                break;
+
+            case kModeNoSpace:
+                SpawnNoSpaceDialog(M2MTarget::NOSPACE);
+                break;
+            case kModeNoFiles:
+                SpawnNoSpaceDialog(M2MTarget::NOSPACE_FILES);
+                break;
+            case kModeConfirmNewGame:
+                SpawnConfirmStartNewGameDialog();
+                break;
         }
-        PollLoadSaveTarget();
     }
+
+    if (m_mode == kModeLoaded)
+    {
+        StartLoadedGame();
+    }
+
+    if (m_mode == kModeLoadNoCardDialog && m_widgetState != WIDGETSTATE_INITIALIZING && DoesMemoryDeviceExist())
+    {
+        UIDialog::HideDialog();
+        _globals.m_playerFamilyNumber = 0;
+        m_mode = kModeLoad;
+        m_widgetState = WIDGETSTATE_INITIALIZING;
+    }
+
+#if defined(EA_PLATFORM_REVOLUTION)
+    if (m_widgetState == WIDGETSTATE_VISIBLE && _globals.m_pUIScreenManager->ScreenHasFocus(UIScreenID_M2M))
+    {
+        numSel = m_numberOfItems;
+        unsigned int currentSel = m_selection;
+        EController* pCtrl = _gpAptViewer->GetPlayersController();
+        if (pCtrl)
+        {
+            m_WiiMoteToMenuInteractor.DoWiiMoteDpadEmulation(pCtrl, numSel, currentSel,
+                                                             _gpAptViewer->GetPlayersControllerNumber());
+        }
+    }
+#endif
+
+    if (m_widgetState == WIDGETSTATE_VISIBLE && m_port.device == DEVICE_PENDING &&
+        (m_mode == kModeLoad || m_mode == kModeSave))
+    {
+        bool bCardInSlot1 = false;
+        SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD1, bCardInSlot1);
+        bool bCardInSlot2 = false;
+        SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD2, bCardInSlot2);
+
+        if (m_mode == kModeLoad && !bCardInSlot1 && !bCardInSlot2)
+        {
+            m_mode = kModeLoadNoCardDialog;
+            SpawnContinueNoMemCardDialog();
+        }
+        else if (bCardInSlot1 != m_bMemCard1Available || bCardInSlot2 != m_bMemCard2Available)
+        {
+            m_widgetState = WIDGETSTATE_INITIALIZING;
+        }
+    }
+
+    PollLoadSaveTarget();
 }
 
 void M2MTarget::PollLoadSaveTarget()
 {
-    if (m_saveLoadTarget)
+    if (!m_saveLoadTarget)
     {
-        int result = m_saveLoadTarget->GetResult();
-        switch (result)
-        {
-            case MemCardSaveLoad::kResultSaveSkipped:
-                if (m_mode == kModeSave || m_mode == kModeBootCheck)
-                {
-                    OnSaveLoadSucceed();
-                }
-                else
-                {
-                    OnSaveLoadFailed(false);
-                }
-                break;
-            case MemCardSaveLoad::kResultSucceeded:
+        return;
+    }
+
+    int result = m_saveLoadTarget->GetResult();
+    switch (result)
+    {
+        case MemCardSaveLoad::kResultSaveSkipped:
+            if (m_mode == kModeSave || m_mode == kModeBootCheck)
+            {
                 OnSaveLoadSucceed();
-                break;
-            case MemCardSaveLoad::kResultFailed:
-            case MemCardSaveLoad::kResultLoadSkipped:
-            case MemCardSaveLoad::kResultNoCard:
-            case MemCardSaveLoad::kResultNoSpace:
-                if (m_mode == kModeBootCheck)
-                {
-                    m_bootcheckresults[0] = m_saveLoadTarget->GetResult();
-                }
+            }
+            else
+            {
                 OnSaveLoadFailed(false);
-                break;
-            case MemCardSaveLoad::kResultFailedRetry:
-                OnSaveLoadFailed(true);
-                break;
-            case MemCardSaveLoad::kResultCancelled:
-                ReturnFailureDestination();
-                break;
-            case MemCardSaveLoad::kResultCardOnOtherSlot:
-                SAFE_DELETE(m_saveLoadTarget);
-                if (m_mode == kModeLoad)
-                {
-                    m_mode = kModeLoadNoCard;
-                    HideWidget();
-                    m_port.Reset();
-                    m_bSelectionMade = true;
-                }
-                else if (m_mode == kModeSave)
-                {
-                    m_mode = kModeSaveNoCard;
-                    HideWidget();
-                    m_port.Reset();
-                    m_bSelectionMade = true;
-                }
-                else
-                {
-                    StartNGCMemoryCardBootChecks();
-                }
-                break;
-        }
+            }
+            break;
+        case MemCardSaveLoad::kResultSucceeded:
+            OnSaveLoadSucceed();
+            break;
+        case MemCardSaveLoad::kResultFailed:
+        case MemCardSaveLoad::kResultLoadSkipped:
+        case MemCardSaveLoad::kResultNoCard:
+        case MemCardSaveLoad::kResultNoSpace:
+            if (m_mode == kModeBootCheck)
+            {
+                m_bootcheckresults[0] = m_saveLoadTarget->GetResult();
+            }
+            OnSaveLoadFailed(false);
+            break;
+        case MemCardSaveLoad::kResultFailedRetry:
+            OnSaveLoadFailed(true);
+            break;
+        case MemCardSaveLoad::kResultCancelled:
+            ReturnFailureDestination();
+            break;
+
+        case MemCardSaveLoad::kResultCardOnOtherSlot:
+            SAFE_DELETE(m_saveLoadTarget);
+            if (m_mode == kModeLoad)
+            {
+                m_mode = kModeLoadNoCard;
+                HideWidget();
+                m_port.Reset();
+                m_bSelectionMade = true;
+            }
+            else if (m_mode == kModeSave)
+            {
+                m_mode = kModeSaveNoCard;
+                HideWidget();
+                m_port.Reset();
+                m_bSelectionMade = true;
+            }
+            else
+            {
+                StartNGCMemoryCardBootChecks();
+            }
+            break;
     }
 }
 
@@ -513,6 +534,7 @@ void M2MTarget::SelectionCallback(int selected)
 {
     m_bSelectionMade = true;
     int source = UIDB::UIDBGetInt("MEM_source");
+
     switch (m_mode)
     {
         case kModeSaveBeforeQuit:
@@ -526,6 +548,7 @@ void M2MTarget::SelectionCallback(int selected)
                     m_widgetState = WIDGETSTATE_INVISIBLE;
                     SetCurrState(M2MTarget::WIDGETSTATE_INVISIBLE);
                     break;
+
                 case kSelection1:
                     UIDB::UIDBSetInt("MEM_result", kMemResultProceed);
                     switch (source)
@@ -547,9 +570,11 @@ void M2MTarget::SelectionCallback(int selected)
                             m_destState = StateMachineFlow::GAMESTATE_CREATEASIM_PLAYER1_BACKOUT;
                             break;
                     }
+
                     HideWidget();
                     m_widgetState = WIDGETSTATE_RETURN;
                     break;
+
                 case kSelection2:
                 case kSelection3:
                     UIDB::UIDBSetInt("MEM_result", kMemResultCancelled);
@@ -567,11 +592,13 @@ void M2MTarget::SelectionCallback(int selected)
                             m_destState = StateMachineFlow::GAMESTATE_PREGAME;
                             break;
                     }
+
                     HideWidget();
                     m_widgetState = WIDGETSTATE_RETURN;
                     break;
             }
             break;
+
         case kModeNoSaveBeforeQuit:
             switch (selected)
             {
@@ -588,6 +615,7 @@ void M2MTarget::SelectionCallback(int selected)
                     break;
             }
             break;
+
         case kModeLoadNoCardDialog:
         case kModeLoad:
             switch (selected)
@@ -610,6 +638,7 @@ void M2MTarget::SelectionCallback(int selected)
                     break;
             }
             break;
+
         case kModeSaveNoCardDialog:
         case kModeSave:
             switch (selected)
@@ -633,6 +662,7 @@ void M2MTarget::SelectionCallback(int selected)
                     break;
             }
             break;
+
         case kModeConfirmNewGame:
             switch (selected)
             {
@@ -645,6 +675,7 @@ void M2MTarget::SelectionCallback(int selected)
                     break;
             }
             break;
+
         case kModeBootCheckFailed:
             switch (selected)
             {
@@ -662,6 +693,7 @@ void M2MTarget::SelectionCallback(int selected)
                     break;
             }
             break;
+
         case kModeNoSpace:
         case kModeNoFiles:
             switch (selected)
@@ -757,10 +789,12 @@ void M2MTarget::OnSaveLoadSucceed()
                     TRCStateMachine::Monitor(true, 0);
                     break;
             }
+
             HideWidget();
             m_widgetState = WIDGETSTATE_RETURN;
             break;
         }
+
         case kModeLoad:
             m_mode = kModeLoaded;
             HideWidget();
@@ -791,9 +825,11 @@ void M2MTarget::OnSaveLoadFailed(bool retrySaveLoad)
                 ReturnFailureDestination();
             }
             break;
+
         case kModeLoad:
             ReturnFailureDestination();
             break;
+
         case kModeBootCheck:
             if (m_saveLoadTarget == NULL)
             {
@@ -805,6 +841,7 @@ void M2MTarget::OnSaveLoadFailed(bool retrySaveLoad)
             }
             UIDB::UIDBSetInt("SelectedSaveGame", m_port.device);
             break;
+
         default:
             m_port.Reset();
             if (m_mode == kModeLoaded)
@@ -821,7 +858,7 @@ void M2MTarget::OnSlotSelectItemSelected(int n, MemoryDevicePort_t& port) const
     if (port.device == DEVICE_PENDING)
     {
         port.device = (MemoryDevice_t)n;
-        if ((unsigned int)n <= 1)
+        if ((unsigned int)n <= DEVICE_MEMCARD2)
         {
             port.savenum = SAVENUM_EXCLUSIVE;
         }
@@ -841,11 +878,11 @@ int M2MTarget::OnGetNumItems(const MemoryDevicePort_t& port) const
     int n_result = 0;
     if (port.device == DEVICE_PENDING)
     {
-        n_result = 2;
+        n_result = kNumMemCardSlots;
     }
     else if (port.savenum == SAVENUM_PENDING)
     {
-        n_result = 8;
+        n_result = SAVENUM_MAX;
     }
     return n_result;
 }
@@ -873,13 +910,14 @@ void M2MTarget::SpawnNoSpaceDialog(M2MTarget::NoSpaceType dialogType)
             body = _globals.GetMemCardString("wii_nospace");
             break;
     }
+
     selection0 = _globals.GetMemCardString("ngc_continue");
     selection1 = _globals.GetMemCardString("ngc_manage_memcard");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
     backoutEnabled = 1;
     closeCallbackEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -893,7 +931,7 @@ void M2MTarget::SpawnConfirmStartNewGameDialog()
     number_of_selections = 2;
     backoutEnabled = 1;
     closeCallbackEnabled = 1;
-    preselected = 1;
+    preselected = kSelection1;
     continueType = 0;
     SpawnDialog();
 }
@@ -909,7 +947,7 @@ void M2MTarget::SpawnContinueNoMemCardDialog()
     number_of_selections = 2;
     backoutEnabled = 1;
     closeCallbackEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -923,7 +961,7 @@ void M2MTarget::SpawnSaveBeforeQuitCASDialog()
     backoutEnabled = 1;
     closeCallbackEnabled = 0;
     number_of_selections = 3;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -937,7 +975,7 @@ void M2MTarget::SpawnSaveBeforeQuitGameDialog()
     backoutEnabled = 1;
     closeCallbackEnabled = 0;
     number_of_selections = 3;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -951,7 +989,7 @@ void M2MTarget::SpawnNoSaveBeforeQuitDialog()
     backoutEnabled = 1;
     closeCallbackEnabled = 0;
     number_of_selections = 2;
-    preselected = 1;
+    preselected = kSelection1;
     continueType = 0;
     SpawnDialog();
 }
@@ -960,19 +998,20 @@ void M2MTarget::GetItemTextDeviceSelect(int device_, unsigned short* retStr)
 {
     switch (device_)
     {
-        case 0:
+        case DEVICE_MEMCARD1:
             m_item_text[device_] = _globals.GetMemCardString("ngc_info_cardselect_memcard1");
             break;
-        case 1:
+        case DEVICE_MEMCARD2:
             m_item_text[device_] = _globals.GetMemCardString("ngc_info_cardselect_memcard2");
             break;
-        case 2:
+        case DEVICE_HDD:
             m_item_text[device_] = _globals.GetMemCardString(NULL);
             break;
         default:
             m_item_text[device_] = (const unsigned short*)L"";
             break;
     }
+
     ewcscpy(retStr, m_item_text[device_].c_str());
 }
 
@@ -981,6 +1020,7 @@ void M2MTarget::GetItemTextSaveGameSelect(int save_, unsigned short* retStr)
     bool bHasSave = false;
     MemoryDevicePort_t temp_port(m_port.device, (MemorySaveNum_t)save_);
     SimsMemCardWrap::HasSavedGame(temp_port, bHasSave);
+
     switch (save_)
     {
         case SAVENUM_1:
@@ -1019,6 +1059,7 @@ void M2MTarget::GetItemTextSaveGameSelect(int save_, unsigned short* retStr)
             m_item_text[save_] = (const unsigned short*)L"";
             break;
     }
+
     ewcscpy(retStr, m_item_text[save_].c_str());
 }
 
@@ -1028,7 +1069,7 @@ bool M2MTarget::IsItemEnabledDeviceSelect(int device_)
     EMC_OpStatus ops;
     switch (device_)
     {
-        case 0:
+        case DEVICE_MEMCARD1:
             ops = SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD1, m_bMemCard1Available);
             if (ops != EMC_SUCCESS)
             {
@@ -1036,7 +1077,7 @@ bool M2MTarget::IsItemEnabledDeviceSelect(int device_)
             }
             b_result = m_bMemCard1Available;
             break;
-        case 1:
+        case DEVICE_MEMCARD2:
             ops = SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD2, m_bMemCard2Available);
             if (ops != EMC_SUCCESS)
             {
@@ -1044,10 +1085,11 @@ bool M2MTarget::IsItemEnabledDeviceSelect(int device_)
             }
             b_result = m_bMemCard2Available;
             break;
-        case 2:
+        case DEVICE_HDD:
             b_result = true;
             break;
     }
+
     return b_result;
 }
 
@@ -1098,29 +1140,29 @@ void M2MTarget::ReturnFailureDestination()
                 break;
         }
     }
+    else if (_gd.m_pMMUTarget && _gd.m_pMMUTarget->GetCurrentMainScreenChoice() == MMU_CREATE_NEW_NEIGHBORHOOD)
+    {
+        m_destState = StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_CANCELED;
+    }
     else
     {
-        if (_gd.m_pMMUTarget && _gd.m_pMMUTarget->GetCurrentMainScreenChoice() == MMU_CREATE_NEW_NEIGHBORHOOD)
-        {
-            m_destState = StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_CANCELED;
-        }
-        else
-        {
-            m_destState = StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_CANCELED;
-        }
+        m_destState = StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_CANCELED;
     }
+
     HideWidget();
     m_widgetState = WIDGETSTATE_RETURN;
 }
 
 void M2MTarget::StartNGCMemoryCardBootChecks()
 {
-    m_bootcheckresults[0] = 0;
-    m_bootcheckresults[1] = 0;
+    m_bootcheckresults[0] = MemCardSaveLoad::kResultPending;
+    m_bootcheckresults[1] = MemCardSaveLoad::kResultPending;
+
     m_mode = kModeBootCheck;
     m_port.device = DEVICE_HDD;
     m_port.savenum = SAVENUM_EXCLUSIVE;
     UIDB::UIDBSetInt("SelectedSaveGame", DEVICE_HDD);
+
     if (m_saveLoadTarget == NULL)
     {
         m_saveLoadTarget =
@@ -1141,6 +1183,7 @@ void M2MTarget::UpdateWidgetState()
         case WIDGETSTATE_INITIALIZING:
             FillWidget();
             break;
+
         case WIDGETSTATE_VISIBLE:
             HideDialog();
             reflow.OpenReflowBlock();
@@ -1152,9 +1195,11 @@ void M2MTarget::UpdateWidgetState()
             reflow.Reflow_Id("M2M_body");
             reflow.Reflow_Visibility(true);
             reflow.SubmitReflowBlock();
+
             reflow.OpenTweenBlock("M2M", 250, 0, "show_callback_M2M");
             reflow.Tween_Alpha(255);
             reflow.SubmitTweenBlock();
+
             for (int j = 0; j < m_numberOfItems; j++)
             {
                 reflow.OpenReflowBlock();
@@ -1169,11 +1214,14 @@ void M2MTarget::UpdateWidgetState()
                 reflow.Reflow_Visibility(false);
                 reflow.SubmitReflowBlock();
             }
+
             ReflowButtonSelection();
             break;
+
         case WIDGETSTATE_RETURN:
             break;
     }
+
     m_widgetStatePrev = m_widgetState;
     SetCurrState(m_widgetState);
 }
@@ -1185,12 +1233,9 @@ void M2MTarget::FillWidget()
     for (int itemIndex = 0; itemIndex < m_numberOfItems; itemIndex++)
     {
         bool bItemEnabled = IsItemEnabled(itemIndex);
-        if (bItemEnabled)
+        if (bItemEnabled && m_selection == -1)
         {
-            if (m_selection == -1)
-            {
-                m_selection = itemIndex;
-            }
+            m_selection = itemIndex;
         }
     }
     if (m_selection == -1)
@@ -1200,8 +1245,10 @@ void M2MTarget::FillWidget()
 #if defined(EA_PLATFORM_REVOLUTION)
     m_WiiMoteToMenuInteractor.SetSelectedItem(m_selection);
 #endif
+
     SetupWidgetLayout();
     ReflowButtonSelection();
+
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("M2M_swf");
     reflow.Reflow_SwfAnimation("a0");
@@ -1221,34 +1268,42 @@ void M2MTarget::HideWidget()
     reflow.SubmitReflowBlock();
 }
 
+static const float kM2MOptionHeight = 34.0f;
+
 void M2MTarget::SetupWidgetLayout()
 {
     EVec2 vBackdropPos(320, 224);
     EVec2 vBodyBox(368.0f, 200.0f);
     EVec2 vBodyPos(vBackdropPos.x - vBodyBox.x / 2.0f, vBackdropPos.y - vBodyBox.y / 2.0f);
+
     void* scratch = GetLocalizable("M2M_body_text");
     SimsAptFreeFunc(scratch);
+
     AptParagraph paragraph;
     EVec4 vColor(1.0f, 1.0f, 1.0f, 1.0f);
     EVec2 vTL(0.0f, 0.0f);
     paragraph.Build(vTL, vBodyBox, 12.0f, vColor, AptStringAlignment_Left, m_body.c_str());
     float backdropHeight = paragraph.GetParagraphHeight();
     vBodyBox.y = paragraph.GetParagraphHeight();
+
     if (m_numberOfItems > 0)
     {
-        backdropHeight += 22.0f + 34.0f * m_numberOfItems;
+        backdropHeight += 22.0f + kM2MOptionHeight * m_numberOfItems;
     }
     m_boxHeight = (unsigned int)(24.0f + backdropHeight);
-    m_optionHeight = backdropHeight - 34.0f * m_numberOfItems;
+    m_optionHeight = backdropHeight - kM2MOptionHeight * m_numberOfItems;
+
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("M2M_swf_container");
-    reflow.Reflow_X(0x68);
+    reflow.Reflow_X(104);
     reflow.Reflow_Y((unsigned int)(224.0f - (32.0f + m_boxHeight) / 2.0f));
-    vBodyPos.y = 12.0f + (0xE0 - m_boxHeight / 2);
+
+    vBodyPos.y = 12.0f + (224 - m_boxHeight / 2);
     reflow.Reflow_Id("M2M_body");
-    reflow.Reflow_X((unsigned int)vBodyPos.x + 0x10);
+    reflow.Reflow_X((unsigned int)vBodyPos.x + 16);
     reflow.Reflow_Y((unsigned int)vBodyPos.y + 4);
     reflow.Reflow_W(vBodyBox.x);
+
     if (m_numberOfItems > 0)
     {
         float optionsY = 16.0f + (vBodyPos.y + vBodyBox.y);
@@ -1256,6 +1311,7 @@ void M2MTarget::SetupWidgetLayout()
         reflow.Reflow_X((unsigned int)(28.0f + ((vBackdropPos.x - 200.0f) - 32.0f)));
         reflow.Reflow_Y((unsigned int)optionsY);
     }
+
     for (int j = 0; j < m_numberOfItems; j++)
     {
         reflow.Reflow_Id(M2M_buttonN_Table[j]);
@@ -1268,6 +1324,7 @@ void M2MTarget::SetupWidgetLayout()
             reflow.Reflow_Action("DisableWithError");
         }
     }
+
     reflow.SubmitReflowBlock();
 }
 
@@ -1291,16 +1348,14 @@ void M2MTarget::UpdateSelection(int direction_)
                 m_selection = 0;
             }
         }
+
         if (IsItemEnabledDeviceSelect(m_selection) || m_selection == save)
         {
             bDone = true;
         }
-        if (bDone)
+        if (bDone && save != m_selection)
         {
-            if (save != m_selection)
-            {
-                ReflowButtonSelection();
-            }
+            ReflowButtonSelection();
         }
     }
 }
@@ -1349,6 +1404,7 @@ void M2MTarget::SetCurrState(M2MTarget::WidgetState state)
                 case kModeSaveNoCard:
                 case kModeSaveNoCardDialog:
                     break;
+
                 case kModeLoad:
                     if (m_port.device == DEVICE_PENDING || m_port.savenum == SAVENUM_PENDING)
                     {
@@ -1362,6 +1418,7 @@ void M2MTarget::SetCurrState(M2MTarget::WidgetState state)
                                                                   LoadGameTarget::kLoadFlagReportCancel);
                     }
                     break;
+
                 case kModeSave:
                     if (m_port.device == DEVICE_PENDING || m_port.savenum == SAVENUM_PENDING)
                     {
@@ -1382,11 +1439,13 @@ void M2MTarget::SetCurrState(M2MTarget::WidgetState state)
                         }
                     }
                     break;
+
                 case kModeCancelled:
                     ReturnFailureDestination();
                     break;
             }
             break;
+
         case WIDGETSTATE_UNLOADING:
             break;
         case WIDGETSTATE_INITIALIZING:
@@ -1395,9 +1454,11 @@ void M2MTarget::SetCurrState(M2MTarget::WidgetState state)
         case WIDGETSTATE_VISIBLE:
             HideDialog();
             break;
+
         case WIDGETSTATE_RETURN:
             HideWidget();
             HideDialog();
+
             switch (m_destState)
             {
                 case StateMachineFlow::GAMESTATE_MAINMENU:
@@ -1416,6 +1477,7 @@ void M2MTarget::SetCurrState(M2MTarget::WidgetState state)
                     StateMachineFlow::SetFlowRequest(m_destState);
                     break;
             }
+
             m_widgetState = WIDGETSTATE_UNLOADING;
             break;
     }
@@ -1442,6 +1504,7 @@ void M2MTarget::PrepareNewGame()
     MemoryDevicePort_t temp_port(DEVICE_HDD, SAVENUM_1);
     SimsMemCardWrap::HasSavedGame(temp_port, bHasSave);
     SimsMemCardWrap::HasSpaceForSave(DEVICE_HDD, bHasSpace, &nHDDSpaceStatus);
+
     if (!bHasSpace && !bHasSave)
     {
         switch (nHDDSpaceStatus)
@@ -1469,6 +1532,7 @@ void M2MTarget::PrepareLoadGame()
     m_bSelectionMade = true;
     GetNghResFile()->FlushAllData();
     _globals.m_playerFamilyNumber = 0;
+
     if (DoesMemoryDeviceExist())
     {
         m_mode = kModeLoad;

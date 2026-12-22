@@ -72,7 +72,7 @@ struct LotData
 class LotManager
 {
 public:
-    static const int kNumLots = kLotCount - 1;
+    static const int kNumLots = LotToLotTransition::kNumLots;
     static const int kNumLotTransitions = LotToLotTransition::kNumTransitions;
 
 public:

@@ -34,10 +34,23 @@ enum EButton
 };
 
 static const unsigned int E_BTN_BUTTONS_MASK = 0xFFFF;
+static const unsigned int E_BTN_ALL_MASK = 0xFFFFFFFF;
 static const unsigned int E_BTN_LSTICK_MASK =
     E_BTN_LSTICK_UP | E_BTN_LSTICK_RIGHT | E_BTN_LSTICK_DOWN | E_BTN_LSTICK_LEFT;
 static const unsigned int E_BTN_RSTICK_MASK =
     E_BTN_RSTICK_UP | E_BTN_RSTICK_RIGHT | E_BTN_RSTICK_DOWN | E_BTN_RSTICK_LEFT;
+
+enum EStick
+{
+    E_STICK_LEFT = 0,
+    E_STICK_RIGHT = 1
+};
+
+enum EStickAxis
+{
+    E_STICK_AXIS_X = 0,
+    E_STICK_AXIS_Y = 1
+};
 
 struct EBtnToCmdAssoc
 {
@@ -68,8 +81,13 @@ struct EVibrateState
 class EController
 {
 public:
-    static const int kNumAutoRepeatButtons = 32;
+    static const int kNumButtonBits = 32;
+    static const int kNumAutoRepeatButtons = kNumButtonBits;
+    static const int kNumSticks = 2;
+    static const int kNumStickAxes = 2;
+    static const int kDefaultFilterPriority = 100;
     static const int kMaxFilters = 32;
+    static const unsigned int kIgnoreFilters = 0xFFFFFFFF;
 
     enum StatusFlag
     {
@@ -84,7 +102,7 @@ public:
 public:
     virtual ~EController();
     virtual int GetStatus() { return m_status; }
-    virtual bool IsStable() { return (m_status >> 1) & 1; }
+    virtual bool IsStable() { return (m_status & kStatusFlagStable) != 0; }
     virtual bool HasVibration() const;
     virtual bool VibrateMotorOne(float Intensity);
     virtual bool VibrateMotorOne(float Intensity, float Delay);
@@ -128,8 +146,8 @@ public:
     void ClearAllData();
     void SetCommandMap(EBtnToCmdAssoc* commands, int numCommands);
     bool IsInUse();
-    unsigned char GetControllerCursorPosition(EVec2* pPos);
-    unsigned char GetNunchukTilt(float* pTilt);
+    bool GetControllerCursorPosition(EVec2* pPos);
+    bool GetNunchukTilt(float* pTilt);
     void ResetControllerData(bool keepUp);
     void UpdateButtonData(unsigned int buttons);
     void UpdateStickData(int stick, int axis, float value);
@@ -167,8 +185,8 @@ protected:
     int m_status;
     int m_filterStackTop;
     EButtonFilter m_filterStack[kMaxFilters];
-    bool m_bAxesSwapped[2];
-    int m_axisDirection[2][2];
+    bool m_bAxesSwapped[kNumSticks];
+    int m_axisDirection[kNumSticks][kNumStickAxes];
     EBtnToCmdAssoc* m_pButtonToCommand;
     int m_numCommands;
     bool m_bIsControlFaked;

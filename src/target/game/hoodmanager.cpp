@@ -22,6 +22,8 @@
 #include "target/game/simulator/core/recon.h"
 #include "target/game/simulator/core/reconvector.h"
 
+static const int kHouseNameLength = 16;
+
 bool GuidIsOk(int guid)
 {
     switch (guid)
@@ -61,6 +63,7 @@ bool GuidIsOk(int guid)
         case kGUID_scenery_outerlot_02:
             return false;
     }
+
     return true;
 }
 
@@ -78,13 +81,14 @@ static bool DeleteSelectorOnEvict(int guid)
 static void AddFamilyToPool(int iHouseSelection, int iAssets)
 {
     Family* f = GetNeighborhood()->GetFamilyInHouse(iHouseSelection);
-    if (f)
+    if (!f)
     {
-        f->SetFunds(iAssets + f->GetFunds());
-        f->SetHouseNumber(0);
-        f->SetHouseValue(0);
-        GetNeighborhood()->Save(GetNghResFile(), GetSaveFileVersion());
+        return;
     }
+    f->SetFunds(iAssets + f->GetFunds());
+    f->SetHouseNumber(0);
+    f->SetHouseValue(0);
+    GetNeighborhood()->Save(GetNghResFile(), GetSaveFileVersion());
 }
 
 bool HoodManager::MoveInFamily(int iWhichHouse0, Family* f)
@@ -108,6 +112,7 @@ void HoodManager::UnmarkFamilyForDeletion(int iWhichHouse0, Family* f)
     HouseRecon* recon = new HouseRecon();
     recon->LoadHouseData(GetNghResFile());
     GetNghResFile()->SetCurrentHouse(iWhichHouse0);
+
     for (int i = 0; i < recon->m_iNumSelectors; i++)
     {
         if (recon->m_selectors[i].pObjSel && recon->m_selectors[i].pObjSel->GetDefinition() &&
@@ -116,9 +121,11 @@ void HoodManager::UnmarkFamilyForDeletion(int iWhichHouse0, Family* f)
             recon->m_selectors[i].bDiscard = false;
         }
     }
+
     ReconLoadObject(GetSimulator(), GetNghResFile(), 'SIMI', kSimulatorResourceID, &version);
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalHasHouse, 1);
     ReconSaveObject(GetSimulator(), GetNghResFile(), 'SIMI', kSimulatorResourceID, version);
+
     recon->SaveHouseData(GetNghResFile(), GetSaveFileVersion());
     GetNghResFile()->SaveHouseContents(iWhichHouse0, NULL);
     GetNghResFile()->FlushHouseContents(iWhichHouse0);
@@ -133,6 +140,7 @@ void HoodManager::EvictFamily(int iWhichHouse0, bool bRefundMoney)
     HouseRecon* recon = new HouseRecon();
     recon->LoadHouseData(GetNghResFile());
     GetNghResFile()->SetCurrentHouse(iWhichHouse0);
+
     iAssets = 0;
     if (bRefundMoney)
     {
@@ -142,28 +150,32 @@ void HoodManager::EvictFamily(int iWhichHouse0, bool bRefundMoney)
         neighborhood->GetHouseInfo(GetNghResFile(), iWhichHouse0, &HInfo);
         iAssets = HInfo.mPrice;
     }
+
     for (int i = 0; i < recon->m_iNumSelectors; i++)
     {
-        if (recon->m_selectors[i].pObjSel && recon->m_selectors[i].pObjSel->GetDefinition())
+        if (!recon->m_selectors[i].pObjSel || !recon->m_selectors[i].pObjSel->GetDefinition())
         {
-            switch (recon->m_selectors[i].pObjSel->GetDefinition()->type)
-            {
-                case kObjTypeFurniture:
-                    if (DeleteSelectorOnEvict(recon->m_selectors[i].pObjSel->GetDefinition()->guid))
-                    {
-                        recon->m_selectors[i].bDiscard = true;
-                    }
-                    break;
-                case kObjTypePerson:
-                case kObjTypeUnused34:
-                    if (GuidIsOk(recon->m_selectors[i].pObjSel->GetDefinition()->guid))
-                    {
-                        recon->m_selectors[i].bDiscard = true;
-                    }
-                    break;
-            }
+            continue;
+        }
+
+        switch (recon->m_selectors[i].pObjSel->GetDefinition()->type)
+        {
+            case kObjTypeFurniture:
+                if (DeleteSelectorOnEvict(recon->m_selectors[i].pObjSel->GetDefinition()->guid))
+                {
+                    recon->m_selectors[i].bDiscard = true;
+                }
+                break;
+            case kObjTypePerson:
+            case kObjTypeUnused34:
+                if (GuidIsOk(recon->m_selectors[i].pObjSel->GetDefinition()->guid))
+                {
+                    recon->m_selectors[i].bDiscard = true;
+                }
+                break;
         }
     }
+
     recon->SaveHouseData(GetNghResFile(), GetSaveFileVersion());
     GetNghResFile()->SaveHouseContents(iWhichHouse0, NULL);
     GetNghResFile()->FlushHouseContents(iWhichHouse0);
@@ -177,6 +189,7 @@ bool HoodManager::ShouldObjectBeDeletedOnEvict(ObjSelector* sel)
     {
         return false;
     }
+
     switch (sel->GetDefinition()->type)
     {
         case kObjTypeFood:
@@ -194,6 +207,7 @@ bool HoodManager::ShouldObjectBeDeletedOnEvict(ObjSelector* sel)
             }
             break;
     }
+
     return false;
 }
 
@@ -210,16 +224,19 @@ bool HoodManager::ResetToPristine()
     int nextMemberCount;
     int houseNum;
     int funds;
-    char szHouseName[16];
-    unsigned short wideHouseName[16];
+    char szHouseName[kHouseNameLength];
+    unsigned short wideHouseName[kHouseNameLength];
+
     version = Globs::iSaveFileVersion;
     err = 0;
     NghResFile* pFile = GetNghResFile();
     pOM = GetObjectModule();
+
     while ((pObj = pOM->GetObjectByGUID(kGUID_newspaper)) != NULL)
     {
         pOM->KillObject(pObj->GetID());
     }
+
     int nHouseNumber = GetNeighborhood()->GetHouseNumber();
     bool bIsFreeplayLot = Neighborhood::IsFreeplayLot(nHouseNumber);
     for (pObj = pOM->GetFirst(); pObj; pObj = pNextObj)
@@ -243,16 +260,19 @@ bool HoodManager::ResetToPristine()
             pObj->ClearAttributes();
             pObj->Reset(false);
             pObj->SetData(cXObject::kObjDataGraphic, oldGraphicState);
+
             if (bIsFreeplayLot)
             {
                 pObj->SetWasPlacedByPlayer(true);
             }
         }
     }
+
     for (pObj = pOM->GetFirst(); pObj; pObj = pObj->GetNext())
     {
         pObj->UpdateChairFacing();
     }
+
     if (pOM->GetFirst())
     {
         GetHouse()->ComputeAndStoreLotData();
@@ -263,73 +283,85 @@ bool HoodManager::ResetToPristine()
         GetObjectModule()->BroadcastMessage("msg:show special", 0);
         GetNeighborhood()->SaveHouse(pFile);
     }
+
     GetNeighborhood()->GetGoalAndUnlockData()->ClearGoalsAndUnlocks();
     int famCnt = pFile->Count('FAMI');
     for (i = 0; i < famCnt; i++)
     {
         Memory::HandleNode* h = pFile->GetByIndex('FAMI', i + 1, NULL);
-        if (h)
+        if (!h)
         {
-            short famNum = -1;
-            pFile->GetID(h, &famNum);
-            if (famNum != -1)
-            {
-                bIsPlayerFamily = false;
-                if (famNum & PlayerFamilyImpl::kResfileStorageFlag)
-                {
-                    bIsPlayerFamily = true;
-                    f = new PlayerFamilyImpl(-1);
-                    famNum &= ~PlayerFamilyImpl::kResfileStorageFlag;
-                }
-                else
-                {
-                    f = new FamilyImpl(-1);
-                }
-                f->LoadFamily(pFile, famNum);
-                if (bIsPlayerFamily)
-                {
-                    nextMemberCount = 0;
-                    FamilyMember* member = f->GetIndexedMember(0);
-                    while (member)
-                    {
-                        nextMemberCount++;
-                        member = f->GetIndexedMember(nextMemberCount);
-                    }
-                    houseNum = 0;
-                    funds = 0;
-                    int petPoints = 0;
-                    int houseValue = 0;
-                    if (f->GetNumber() >= 1)
-                    {
-                        nextMemberCount = pFile->GetNumModifiableFamilies();
-                        if (f->GetNumber() <= nextMemberCount)
-                        {
-                            houseNum = f->GetHouseNumber();
-                            funds = f->GetFunds();
-                            petPoints = f->GetPetPoints();
-                            houseValue = f->GetHouseValue();
-                        }
-                    }
-                    f->ClearFamily();
-                    f->SetHouseNumber(houseNum);
-                    f->SetFunds(funds);
-                    f->SetPetPoints(petPoints);
-                    f->SetHouseValue(houseValue);
-                }
-                if (famNum < 1 || famNum > (int)pFile->GetNumModifiableFamilies())
-                {
-                    Sprintf(szHouseName, "#house%02d", f->GetHouseNumber());
-                    StackString2<16> sFinalHouseName;
-                    CopyCharStrToWString(szHouseName, wideHouseName, 16);
-                    sFinalHouseName.copy(wideHouseName);
-                    f->SetName(&sFinalHouseName);
-                }
-                bool succeeded = f->SaveFamily(pFile, version);
-                err = -(!succeeded);
-                delete f;
-            }
+            continue;
         }
+
+        short famNum = -1;
+        pFile->GetID(h, &famNum);
+        if (famNum == -1)
+        {
+            continue;
+        }
+
+        bIsPlayerFamily = false;
+        if (famNum & PlayerFamilyImpl::kResfileStorageFlag)
+        {
+            bIsPlayerFamily = true;
+            f = new PlayerFamilyImpl(-1);
+            famNum &= ~PlayerFamilyImpl::kResfileStorageFlag;
+        }
+        else
+        {
+            f = new FamilyImpl(-1);
+        }
+        f->LoadFamily(pFile, famNum);
+
+        if (bIsPlayerFamily)
+        {
+            nextMemberCount = 0;
+            FamilyMember* member = f->GetIndexedMember(0);
+            while (member)
+            {
+                nextMemberCount++;
+                member = f->GetIndexedMember(nextMemberCount);
+            }
+
+            houseNum = 0;
+            funds = 0;
+            int petPoints = 0;
+            int houseValue = 0;
+            if (f->GetNumber() >= 1)
+            {
+                nextMemberCount = pFile->GetNumModifiableFamilies();
+                if (f->GetNumber() <= nextMemberCount)
+                {
+                    houseNum = f->GetHouseNumber();
+                    funds = f->GetFunds();
+                    petPoints = f->GetPetPoints();
+                    houseValue = f->GetHouseValue();
+                }
+            }
+
+            f->ClearFamily();
+            f->SetHouseNumber(houseNum);
+            f->SetFunds(funds);
+            f->SetPetPoints(petPoints);
+            f->SetHouseValue(houseValue);
+        }
+
+        if (famNum < 1 || famNum > (int)pFile->GetNumModifiableFamilies())
+        {
+            Sprintf(szHouseName, "#house%02d", f->GetHouseNumber());
+            StackString2<kHouseNameLength> sFinalHouseName;
+            CopyCharStrToWString(szHouseName, wideHouseName, kHouseNameLength);
+            sFinalHouseName.copy(wideHouseName);
+            f->SetName(&sFinalHouseName);
+        }
+
+        bool succeeded = f->SaveFamily(pFile, version);
+        // POTENTIAL RETAIL BUG: keeps only the last result
+        err = -(!succeeded);
+        delete f;
     }
+
     if (err)
     {
         return false;
@@ -338,6 +370,7 @@ bool HoodManager::ResetToPristine()
     {
         return false;
     }
+
     int nCharCount = pFile->Count('User');
     for (int nChar = 1; nChar <= nCharCount; nChar++)
     {
@@ -347,8 +380,10 @@ bool HoodManager::ResetToPristine()
         {
             continue;
         }
+
         ReconLoadObject(&userData, handle, 'User', NULL);
     }
+
     return true;
 }
 
@@ -363,40 +398,44 @@ bool HoodManager::ResetNeighbors()
         for (Neighbor** n = fNeighbors.begin(); n != fNeighbors.end(); n++)
         {
             Neighbor* pNeighbor = *n;
-            if (pNeighbor)
+            if (!pNeighbor)
             {
-                Motives* pMot = pNeighbor->GetMotives();
-                for (int i = 0; i < kMotiveCount; i++)
+                continue;
+            }
+
+            Motives* pMot = pNeighbor->GetMotives();
+            for (int i = 0; i < kMotiveCount; i++)
+            {
+                switch (i)
                 {
-                    switch (i)
-                    {
-                        case kMotiveEnergy:
-                        case kMotiveComfort:
-                        case kMotiveHunger:
-                        case kMotiveHygiene:
-                        case kMotiveBladder:
-                        case kMotiveScratch:
-                        case kMotiveChew:
-                        case kMotiveRoom:
-                        case kMotiveSocial:
-                        case kMotiveFun:
-                            pMot->oldMotive[i] = 20.0f;
-                            pMot->Motive[i] = 20.0f;
-                            break;
-                        case kMotiveSleepState:
-                            pMot->oldMotive[i] = 0.0f;
-                            pMot->Motive[i] = 0.0f;
-                            break;
-                        default:
-                            pMot->oldMotive[i] = 0.0f;
-                            pMot->Motive[i] = 0.0f;
-                            break;
-                    }
+                    case kMotiveEnergy:
+                    case kMotiveComfort:
+                    case kMotiveHunger:
+                    case kMotiveHygiene:
+                    case kMotiveBladder:
+                    case kMotiveScratch:
+                    case kMotiveChew:
+                    case kMotiveRoom:
+                    case kMotiveSocial:
+                    case kMotiveFun:
+                        pMot->oldMotive[i] = 20.0f;
+                        pMot->Motive[i] = 20.0f;
+                        break;
+                    case kMotiveSleepState:
+                        pMot->oldMotive[i] = 0.0f;
+                        pMot->Motive[i] = 0.0f;
+                        break;
+                    default:
+                        pMot->oldMotive[i] = 0.0f;
+                        pMot->Motive[i] = 0.0f;
+                        break;
                 }
             }
         }
+
         err = ReconSavePtrVector(fNeighbors, pFile, 'NBRS', 1, version);
     }
+
     fNeighbors.DeleteAll();
     if (err)
     {
@@ -423,6 +462,7 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         return true;
     }
+
     inFamily1 = false;
     inFamily2 = false;
     isAPlayer1 = false;
@@ -435,8 +475,10 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         isAPlayer2 = n2->GetFamily()->GetNumber() == _gd.GetSelectedFamily();
     }
+
     GetObjectModule()->GetPersonByGUID(n1->GetGUID());
     GetObjectModule()->GetPersonByGUID(n2->GetGUID());
+
     if (isAPlayer1)
     {
         inFamily1 = true;
@@ -445,6 +487,7 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         inFamily2 = true;
     }
+
     if (inFamily1 && !inFamily2)
     {
         return true;
@@ -453,6 +496,7 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         return false;
     }
+
     bool inst1 = GetObjectModule()->GetPersonByGUID(n1->GetGUID()) != NULL;
     bool inst2 = GetObjectModule()->GetPersonByGUID(n2->GetGUID()) != NULL;
     if (inst1 && !inst2)
@@ -463,6 +507,7 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         return false;
     }
+
     Neighborhood& hood = *GetNeighborhood();
     int guid = ((cXObject*)_globals._pSelectedSim)->GetDef()->guid;
     Neighbor* nSelf = hood.FindNeighborByGUID(guid);
@@ -474,6 +519,7 @@ bool RelationsCmp::operator()(Neighbor* n1, Neighbor* n2) const
     {
         relValue2 = 0;
     }
+
     if (relValue1 > relValue2)
     {
         return true;
@@ -489,8 +535,10 @@ void HoodManager::GetRelatedPeople(int player, cXPerson* pSelf, void* pPeople)
 {
     eastl::vector<Neighbor*, eastl::allocator>& people = *(eastl::vector<Neighbor*, eastl::allocator>*)pPeople;
     people.clear();
+
     Neighborhood& hood = *GetNeighborhood();
     Neighbor* theNeighbor = hood.FindNeighborByGUID(((cXObject*)pSelf)->GetDef()->guid);
+
     short neighborID = 0;
     while ((neighborID = hood.GetNextNeighborID(neighborID)) != 0)
     {
@@ -506,6 +554,7 @@ void HoodManager::GetRelatedPeople(int player, cXPerson* pSelf, void* pPeople)
             }
         }
     }
+
     if (people.size() > 1)
     {
         RelationsCmp cmp(player);

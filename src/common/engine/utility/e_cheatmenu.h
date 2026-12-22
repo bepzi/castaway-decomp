@@ -1,7 +1,9 @@
 #ifndef COMMON_ENGINE_UTILITY_E_CHEATMENU_H
 #define COMMON_ENGINE_UTILITY_E_CHEATMENU_H
 
+#include <stddef.h>
 #include "common/base/core/e_linkedlist.h"
+#include "common/engine/utility/e_debugmenu.h"
 class EDebugMenuItem;
 
 class CheatMenuParams
@@ -15,7 +17,7 @@ public:
     static CheatMenuParams s_cheatMenuParams;
 
 private:
-    TLinkedList<EDebugMenuItem, 4, 8> m_cheatList;
+    TLinkedList<EDebugMenuItem, offsetof(EDebugMenuItem, m_pLast), offsetof(EDebugMenuItem, m_pNext)> m_cheatList;
     unsigned int m_cheatCount;
 };
 

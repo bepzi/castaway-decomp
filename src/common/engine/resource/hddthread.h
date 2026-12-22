@@ -37,10 +37,10 @@ public:
 public:
     HDDThread()
     {
-        m_doDelete = 0;
-        m_doCopy = 1;
-        m_doFormat = 0;
-        m_doTest = 0;
+        m_doDelete = false;
+        m_doCopy = true;
+        m_doFormat = false;
+        m_doTest = false;
         memset(m_readSpeed, 0, sizeof(m_readSpeed));
         memset(m_writeSpeed, 0, sizeof(m_writeSpeed));
         memset(m_sceReadSpeed, 0, sizeof(m_sceReadSpeed));
@@ -65,10 +65,10 @@ public:
 
 private:
     ArcFileInfo m_arcInfo[kMaxArcFiles];
-    unsigned char m_doDelete;
-    unsigned char m_doCopy;
-    unsigned char m_doFormat;
-    unsigned char m_doTest;
+    bool m_doDelete;
+    bool m_doCopy;
+    bool m_doFormat;
+    bool m_doTest;
     unsigned int m_readSpeed[7];
     unsigned int m_writeSpeed[7];
     unsigned int m_sceReadSpeed[7];

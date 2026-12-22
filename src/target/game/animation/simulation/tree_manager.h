@@ -12,7 +12,7 @@ class LinearSpring2D;
 class TreeManager
 {
 public:
-    static const int NUM_TREE_TRUNKS = 4;
+    static const int NUM_TREE_TRUNKS = WindTree::kTotalTreeTypes;
     static const float DEFAULT_WIND_FORCE_MULTIPLICATION_FACTOR;
     static const float DEFAULT_MAX_TRUNK_POSITION;
     static const float DEFAULT_MAX_TRUNK_VELOCITY;

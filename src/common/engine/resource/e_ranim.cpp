@@ -41,15 +41,17 @@ static void AddRefNoteSoundEffects(TArray<EAnimNote, TArrayERAnimAllocator>& not
     for (int i = 0; i < nNotes; i++)
     {
         EAnimNote& note = notes[i];
-        if (note.m_kind == anim::kSound)
+        if (note.m_kind != anim::kSound)
         {
-            unsigned int id = EResourceManager::CalcId(note.m_value, true);
-            ERSoundEvent* pSoundEvent = (ERSoundEvent*)g_soundeventman.AddRef(id, NULL, 0);
-            if (pSoundEvent)
-            {
-                pSoundEvent->AddRefSoundsEffects();
-                g_soundeventman.DelRef(id, EResourceManager::ENABLE_CACHING);
-            }
+            continue;
+        }
+
+        unsigned int id = EResourceManager::CalcId(note.m_value, true);
+        ERSoundEvent* pSoundEvent = (ERSoundEvent*)g_soundeventman.AddRef(id, NULL, 0);
+        if (pSoundEvent)
+        {
+            pSoundEvent->AddRefSoundsEffects();
+            g_soundeventman.DelRef(id, EResourceManager::ENABLE_CACHING);
         }
     }
 }
@@ -60,15 +62,17 @@ static void DelRefNoteSoundEffects(TArray<EAnimNote, TArrayERAnimAllocator>& not
     for (int i = 0; i < nNotes; i++)
     {
         EAnimNote& note = notes[i];
-        if (note.m_kind == anim::kSound)
+        if (note.m_kind != anim::kSound)
         {
-            unsigned int id = EResourceManager::CalcId(note.m_value, true);
-            ERSoundEvent* pSoundEvent = (ERSoundEvent*)g_soundeventman.AddRef(id, NULL, 0);
-            if (pSoundEvent)
-            {
-                pSoundEvent->DelRefSoundsEffectsAsync();
-                g_soundeventman.DelRef(id, EResourceManager::ENABLE_CACHING);
-            }
+            continue;
+        }
+
+        unsigned int id = EResourceManager::CalcId(note.m_value, true);
+        ERSoundEvent* pSoundEvent = (ERSoundEvent*)g_soundeventman.AddRef(id, NULL, 0);
+        if (pSoundEvent)
+        {
+            pSoundEvent->DelRefSoundsEffectsAsync();
+            g_soundeventman.DelRef(id, EResourceManager::ENABLE_CACHING);
         }
     }
 }
@@ -89,6 +93,7 @@ unsigned int CopyERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>
     memcpy(&size, buff, sizeof(size));
     buff += sizeof(size);
     array.SetSize(size, 0);
+
     for (int i = 0; i < (int)size; i++)
     {
         memcpy(&array[i].rot, buff, sizeof(array[i].rot));
@@ -108,6 +113,7 @@ unsigned int CopyERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>
         memcpy(&array[i].cameraFOV, buff, sizeof(array[i].cameraFOV));
         buff += sizeof(array[i].cameraFOV);
     }
+
     return buff - start;
 }
 
@@ -190,6 +196,7 @@ static inline unsigned int CopyERAnimEventArray(TArray<EAnimEvent, TArrayERAnimA
     memcpy(&size, buff, sizeof(size));
     buff += sizeof(size);
     array.SetSize(size, 0);
+
     for (int i = 0; i < (int)size; i++)
     {
         memcpy(&array[i].mOrient, buff, sizeof(array[i].mOrient));
@@ -207,6 +214,7 @@ static inline void ReadERAnimNodeArray(EFile* s, TArray<EAnimNodeDataPos, TArray
     int size;
     s->Read(&size, sizeof(size));
     array.SetSize(size, 0);
+
     for (int i = 0; i < size; i++)
     {
         s->Read(&array[i].rot, sizeof(array[i].rot));
@@ -259,11 +267,13 @@ static inline void ReadERAnimNoteArray(EFile* s, TArray<EAnimNote, TArrayERAnimA
     int size;
     s->Read(&size, sizeof(size));
     array.SetSize(size, 0);
+
     char buffer[512];
     for (int i = 0; i < size; i++)
     {
         s->Read(&array[i].m_time, sizeof(array[i].m_time));
         s->Read(&array[i].m_kind, sizeof(array[i].m_kind));
+
         int n = 0;
         do
         {
@@ -288,19 +298,26 @@ static inline void ReadERAnimEventArray(EFile* s, TArray<EAnimEvent, TArrayERAni
     }
 }
 
+static const unsigned int kAnimVersionMin = 18;
+static const unsigned int kAnimVersionMorphWeights = 20;
+static const unsigned int kAnimVersionOld = 21;
+static const unsigned int kAnimVersionMax = 22;
+
 void ERAnim::LoadFromFile(EFile* s, unsigned int version)
 {
     s->Read(&m_nFrames, sizeof(m_nFrames));
     s->Read(&m_vTransAccum, sizeof(m_vTransAccum));
     s->Read(&m_vRotAccum, sizeof(m_vRotAccum));
     ReadERAnimNodeArray(s, m_nodes);
-    if (version >= 20)
+    if (version >= kAnimVersionMorphWeights)
     {
         ReadERAnimMorphWeightChannelArray(s, m_morphWeightChannels);
     }
+
     s->Read(&m_radius, sizeof(m_radius));
     ReadERAnimFloatArray(s, m_constantData);
     m_streamData.Read(s);
+
     s->Read(&m_def.fps, sizeof(m_def.fps));
     s->Read(&m_def.intensity, sizeof(m_def.intensity));
     s->Read(&m_def.flags, sizeof(m_def.flags));
@@ -311,22 +328,21 @@ void ERAnim::LoadFromFile(EFile* s, unsigned int version)
     s->Read(&m_def.blendSpeed, sizeof(m_def.blendSpeed));
     s->Read(&m_def.rotAccum, 1);
     s->Read(&m_def.endAction, 1);
+
     ReadERAnimNoteArray(s, m_notes);
     ReadERAnimEventArray(s, m_events);
+
     m_duration = 1000.0f * (m_nFrames / m_def.fps);
-    if (m_notes.GetSize())
+    if (m_notes.GetSize() && m_notes[m_notes.GetSize() - 1].m_time > m_duration)
     {
-        if (m_notes[m_notes.GetSize() - 1].m_time > m_duration)
-        {
-            m_duration = m_notes[m_notes.GetSize() - 1].m_time;
-        }
+        m_duration = m_notes[m_notes.GetSize() - 1].m_time;
     }
 }
 
 void ERAnim::Load(EFile* s)
 {
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(*s, 'ANIM', 18, 22))
+    if (resourceHeader.Read(*s, 'ANIM', kAnimVersionMin, kAnimVersionMax))
     {
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
@@ -337,6 +353,7 @@ void ERAnim::Load(EFile* s)
         s->Seek(0, EFile::ST_SET);
         OldLoad(s);
     }
+
     if (IsExceptionAnim(this))
     {
         AddRefNoteSoundEffects(m_notes);
@@ -346,28 +363,31 @@ void ERAnim::Load(EFile* s)
 void ERAnim::OldLoad(EFile* s)
 {
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(*s, 'ANIM', 21, 21))
+    if (resourceHeader.Read(*s, 'ANIM', kAnimVersionOld, kAnimVersionOld))
     {
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
         char* buffer = (char*)MainHeap()->MallocWrapper(resourceHeader.m_nSize, 0);
         s->Read(buffer, resourceHeader.m_nSize);
+
         char* ptr = buffer;
         memcpy(&m_nFrames, ptr, sizeof(m_nFrames));
         memcpy(&m_vTransAccum, ptr + sizeof(m_nFrames), sizeof(m_vTransAccum));
         memcpy(&m_vRotAccum, ptr + sizeof(m_nFrames) + sizeof(m_vTransAccum), sizeof(m_vRotAccum));
         ptr += sizeof(m_nFrames) + sizeof(m_vTransAccum) + sizeof(m_vRotAccum);
         ptr += CopyERAnimNodeArray(m_nodes, ptr);
-        if (resourceHeader.m_nVersion >= 20)
+        if (resourceHeader.m_nVersion >= kAnimVersionMorphWeights)
         {
             ptr += CopyERAnimMorphWeightChannelArray(m_morphWeightChannels, ptr);
         }
+
         memcpy(&m_radius, ptr, sizeof(m_radius));
         ptr += sizeof(m_radius);
         ptr += CopyERAnimFloatArray(m_constantData, ptr);
         ptr += m_streamData.Copy(ptr);
         ptr += CopyERAnimDef(m_def, ptr);
         ptr += CopyERAnimEventArray(m_events, ptr);
+
         m_duration = 1000.0f * (m_nFrames / m_def.fps);
         MainHeap()->Free(buffer);
     }

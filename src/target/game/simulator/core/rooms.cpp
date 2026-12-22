@@ -38,12 +38,19 @@ static float sWallScoreRange;
 static float sWallScoreLowLimit;
 static RoomScoreConstants sTheClient;
 
+static const float kMinRoomScore = -100.0f;
+static const float kMaxRoomScore = 100.0f;
+static const float kOverheadLightLevel = 0.8f;
+static const int kHalfTilesPerTile = 2;
+static const int kNumDiagonalSides = 2;
+
 void RoomScoreConstants::UpdateConstants()
 {
     unsigned int fileID = GetFileID();
     signed short id = GetID();
     ConsoleAutoRefCount<FloatConstants> mc(FloatConstants::CreateInstance());
     mc->Load(fileID, id);
+
     sLightContributionFactor = mc->Get("object light contribution factor", 30.0f, true);
     sAreaScoreClip = mc->Get("area clip to score", 60.0f, true);
     sAreaScoreLowLimit = mc->Get("area score for zero tiles", -30.0f, true);
@@ -63,6 +70,7 @@ void RoomScoreConstants::UpdateConstants()
     float floorScoreHighLimit = mc->Get("floor score for 100%", 0.0f, true);
     sWallScoreLowLimit = mc->Get("wall score for 0%", -40.0f, true);
     float wallScoreHighLimit = mc->Get("wall score for 100%", 0.0f, true);
+
     sAreaScoreRange = areaScoreHighLimit - sAreaScoreLowLimit;
     sLightScoreRange = lightScoreHighLimit - sLightScoreLowLimit;
     sWallScoreRange = wallScoreHighLimit - sWallScoreLowLimit;
@@ -87,6 +95,7 @@ RoomManager::~RoomManager()
         Room* aRoom = (*i).second;
         delete aRoom;
     }
+
     fRooms.clear();
     fDiagonals.clear();
 }
@@ -151,51 +160,54 @@ void RoomManager::ComputeRooms()
         sTheClient.UpdateConstants();
         sConstantsLoaded = true;
     }
+
     if (!fLightsInited)
     {
         InitLights();
         fLightsInited = true;
     }
+
     fRooms.size();
     int houseArea = 0;
     eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator i;
     for (i = fRooms.begin(); !(i == fRooms.end()); ++i)
     {
         Room* aRoom = (*i).second;
-        if (aRoom && aRoom->Used())
+        if (aRoom && aRoom->Used() && aRoom->IsDirty())
         {
-            if (aRoom->IsDirty())
+            float old_ambient = aRoom->GetAmbientLight();
+            aRoom->Clear();
+            aRoom->SetDirty(false);
+            aRoom->SetUsed(1);
+
+            const eastl::vector<CTilePt, eastl::allocator>& roomList = aRoom->GetTileList();
+            const CTilePt* it = roomList.begin();
+            roomList.end();
+            roomList.begin();
+            if (it != roomList.end())
             {
-                float old_ambient = aRoom->GetAmbientLight();
-                aRoom->Clear();
-                aRoom->SetDirty(false);
-                aRoom->SetUsed(1);
-                const eastl::vector<CTilePt, eastl::allocator>& roomList = aRoom->GetTileList();
-                const CTilePt* it = roomList.begin();
-                roomList.end();
-                roomList.begin();
-                if (it != roomList.end())
+                aRoom->SetIsPool(false);
+                for (it = roomList.begin(); it != roomList.end(); ++it)
                 {
-                    aRoom->SetIsPool(false);
-                    for (it = roomList.begin(); it != roomList.end(); ++it)
-                    {
-                        aRoom->CollectTileStats(*it);
-                        ObjectIterator oi(*it, ObjectIterator::kAll);
-                        aRoom->CollectObjectStats(oi);
-                    }
-                }
-                aRoom->ComputeRoom();
-                if (old_ambient != aRoom->GetAmbientLight())
-                {
-                    GetRoomManager()->RoomLightingChanged(aRoom->GetRoomID());
+                    aRoom->CollectTileStats(*it);
+                    ObjectIterator oi(*it, ObjectIterator::kAll);
+                    aRoom->CollectObjectStats(oi);
                 }
             }
+
+            aRoom->ComputeRoom();
+            if (old_ambient != aRoom->GetAmbientLight())
+            {
+                GetRoomManager()->RoomLightingChanged(aRoom->GetRoomID());
+            }
         }
+
         if (aRoom && aRoom->Used() && !aRoom->IsOutside())
         {
             houseArea += aRoom->GetArea();
         }
     }
+
     fOutdoorObjectScore = 0.0f;
     for (i = fRooms.begin(); !(i == fRooms.end()); ++i)
     {
@@ -205,6 +217,7 @@ void RoomManager::ComputeRooms()
             fOutdoorObjectScore += aRoom->BasicScore();
         }
     }
+
     fOutdoorScore = fOutdoorObjectScore / sOutdoorObjectDivisor;
     switch (GetSimulator()->GetTimeOfDay())
     {
@@ -219,14 +232,16 @@ void RoomManager::ComputeRooms()
             fOutdoorScore += sOutdoorDawnDuskBonus;
             break;
     }
-    if (fOutdoorScore < -100.0f)
+
+    if (fOutdoorScore < kMinRoomScore)
     {
-        fOutdoorScore = -100.0f;
+        fOutdoorScore = kMinRoomScore;
     }
-    else if (fOutdoorScore > 100.0f)
+    else if (fOutdoorScore > kMaxRoomScore)
     {
-        fOutdoorScore = 100.0f;
+        fOutdoorScore = kMaxRoomScore;
     }
+
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalHouseArea, houseArea);
     areRoomsDirty = false;
 }
@@ -259,6 +274,7 @@ Room* RoomManager::GetNewRoom(unsigned short inRoomID)
         aRoom->SetUsed(1);
         return aRoom;
     }
+
     Room* aRoom = new Room(inRoomID, this);
     if (aRoom)
     {
@@ -318,6 +334,7 @@ bool RoomManager::ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRo
         default:
             break;
     }
+
     i = fDiagonals.find(inPt);
     if (i == fDiagonals.end())
     {
@@ -334,9 +351,11 @@ bool RoomManager::ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRo
             fDiagonals.erase(i);
             return false;
         }
+
         v.second.second.mID = inRoom;
         v.second.second.mSide = inSide;
     }
+
     return true;
 }
 
@@ -354,6 +373,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
         *outSide2 = *outSide1 = Room::kRoomNone;
         return false;
     }
+
     eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v = *i;
     *outRoom1 = GetRoom(v.second.first.mID);
     *outSide1 = v.second.first.mSide;
@@ -367,6 +387,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
         *outRoom2 = *outRoom1;
         *outSide2 = *outSide1 = Room::kRoomNone;
     }
+
     return true;
 }
 
@@ -380,10 +401,11 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
     i = fDiagonals.find(inPt);
     if (i == fDiagonals.end())
     {
-        *outRoom2 = *outRoom1 = 0;
+        *outRoom2 = *outRoom1 = Room::kOutsideRoomID;
         *outSide2 = *outSide1 = Room::kRoomNone;
         return false;
     }
+
     eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v = *i;
     *outRoom1 = v.second.first.mID;
     *outSide1 = v.second.first.mSide;
@@ -425,6 +447,7 @@ float RoomManager::GetOutsideAmbientLevel()
             ambient = 0.5f;
             break;
     }
+
     return ambient * GetLightingParameters()->gTweeks[3];
 }
 
@@ -440,16 +463,19 @@ void RoomManager::ClearRoomPartitions()
 
 void RoomManager::ResetRoomManager()
 {
-    if (fRooms.size() != 0)
+    if (fRooms.size() == 0)
     {
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
-        for (i = fRooms.begin(); i != fRooms.end(); ++i)
-        {
-            delete (*i).second;
-        }
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator> tempRooms;
-        tempRooms.swap(fRooms);
+        return;
     }
+
+    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    for (i = fRooms.begin(); i != fRooms.end(); ++i)
+    {
+        delete (*i).second;
+    }
+
+    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator> tempRooms;
+    tempRooms.swap(fRooms);
 }
 
 void RoomManager::SetRoomIntensityScale(int roomId, bool notRoom, float scale)
@@ -457,17 +483,20 @@ void RoomManager::SetRoomIntensityScale(int roomId, bool notRoom, float scale)
     RoomManager* pRoomman = GetRoomManager();
     const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& roomlist =
         pRoomman->GetRoomCollection();
+
     eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator roomItr(
         roomlist.begin());
     for (; roomItr != roomlist.end(); ++roomItr)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
-        if (pRoom && pRoom->Used())
+        if (!pRoom || !pRoom->Used())
         {
-            if ((pRoom->GetRoomID() == roomId && !notRoom) || (pRoom->GetRoomID() != roomId && notRoom))
-            {
-                pRoom->SetRoomIntensityScale(EVec3(scale));
-            }
+            continue;
+        }
+
+        if ((pRoom->GetRoomID() == roomId && !notRoom) || (pRoom->GetRoomID() != roomId && notRoom))
+        {
+            pRoom->SetRoomIntensityScale(EVec3(scale));
         }
     }
 }
@@ -478,19 +507,22 @@ void RoomManager::SetRoomIntensityColorScale(int roomId, bool notRoom, int color
     const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& roomlist =
         pRoomman->GetRoomCollection();
     EVec3 scaleVect;
+
     eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator roomItr(
         roomlist.begin());
     for (; roomItr != roomlist.end(); ++roomItr)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
-        if (pRoom && pRoom->Used())
+        if (!pRoom || !pRoom->Used())
         {
-            if ((roomId == pRoom->GetRoomID() && !notRoom) || (roomId != pRoom->GetRoomID() && notRoom))
-            {
-                scaleVect = pRoom->GetRoomIntensityScale();
-                scaleVect[color] = scale;
-                pRoom->SetRoomIntensityScale(scaleVect);
-            }
+            continue;
+        }
+
+        if ((roomId == pRoom->GetRoomID() && !notRoom) || (roomId != pRoom->GetRoomID() && notRoom))
+        {
+            scaleVect = pRoom->GetRoomIntensityScale();
+            scaleVect[color] = scale;
+            pRoom->SetRoomIntensityScale(scaleVect);
         }
     }
 }
@@ -498,17 +530,19 @@ void RoomManager::SetRoomIntensityColorScale(int roomId, bool notRoom, int color
 void RoomManager::ChangeLightingGroup(unsigned short targetRoomID, unsigned short newGroup)
 {
     Room* targetRoom = GetRoom(targetRoomID);
-    if (targetRoom)
+    if (!targetRoom)
     {
-        unsigned short oldGroup = targetRoom->GetLightingGroup();
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator roomItr;
-        for (roomItr = fRooms.begin(); roomItr != fRooms.end(); ++roomItr)
+        return;
+    }
+
+    unsigned short oldGroup = targetRoom->GetLightingGroup();
+    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator roomItr;
+    for (roomItr = fRooms.begin(); roomItr != fRooms.end(); ++roomItr)
+    {
+        Room* pRoom = (*roomItr).second;
+        if (oldGroup == pRoom->GetLightingGroup())
         {
-            Room* pRoom = (*roomItr).second;
-            if (oldGroup == pRoom->GetLightingGroup())
-            {
-                pRoom->SetLightingGroup(newGroup);
-            }
+            pRoom->SetLightingGroup(newGroup);
         }
     }
 }
@@ -574,6 +608,7 @@ void Room::ComputeRoom()
     float objAmbient;
     float windowAmbient;
     float outsideAmbient;
+
     if (IsOutside())
     {
         fLightLevel = fRoomManager->GetOutsideAmbientLevel();
@@ -582,10 +617,12 @@ void Room::ComputeRoom()
         fBasicScore = score;
         return;
     }
+
     objAmbient = fObjLightContribution;
     objAmbient /= 100.0f;
     objAmbient /= GetArea();
     objAmbient *= sLightContributionFactor;
+
     outsideAmbient = fRoomManager->GetOutsideAmbientLevel();
     windowAmbient = fWindowLightContribution;
     windowAmbient /= 100.0f;
@@ -596,6 +633,7 @@ void Room::ComputeRoom()
     {
         windowAmbient = outsideAmbient;
     }
+
     float tem = windowAmbient + objAmbient;
     if (tem < 0.01f)
     {
@@ -606,6 +644,7 @@ void Room::ComputeRoom()
         tem = 1.0f;
     }
     fLightLevel = tem;
+
     float areaScore = GetArea();
     if (areaScore > sAreaScoreClip)
     {
@@ -617,6 +656,7 @@ void Room::ComputeRoom()
     areaScore += sAreaScoreLowLimit;
     lightScore *= sLightScoreRange;
     lightScore += sLightScoreLowLimit;
+
     float effectiveArea = GetArea();
     if (effectiveArea < sEffectiveAreaLowClip)
     {
@@ -626,24 +666,28 @@ void Room::ComputeRoom()
     {
         effectiveArea = sEffectiveAreaHighClip;
     }
+
     float roomImpactScore = fRoomImpactContribution;
     roomImpactScore *= sRoomImpactMultiplier;
     roomImpactScore /= effectiveArea;
+
     float floorScore = (float)fFlooredArea / fArea;
     floorScore *= sFloorScoreRange;
     floorScore += sFloorScoreLowLimit;
+
     float wallScore = (float)fPatternedWallSegmentCount / fWallSegmentCount;
     wallScore *= sWallScoreRange;
     wallScore += sWallScoreLowLimit;
+
     score = wallScore + (floorScore + (roomImpactScore + (areaScore + lightScore)));
     fBasicScore = score;
-    if (score < -100.0f)
+    if (score < kMinRoomScore)
     {
-        fBasicScore = -100.0f;
+        fBasicScore = kMinRoomScore;
     }
-    else if (score > 100.0f)
+    else if (score > kMaxRoomScore)
     {
-        fBasicScore = 100.0f;
+        fBasicScore = kMaxRoomScore;
     }
 }
 
@@ -654,16 +698,18 @@ void Room::CollectTileStats(const CTilePt& tile)
     struct SegSearch
     {
         TileWallsSegment seg;
-        DiagonalSideSelector ds[2];
-        Sides side[2];
+        DiagonalSideSelector ds[kNumDiagonalSides];
+        Sides side[kNumDiagonalSides];
     };
     static SegSearch segSrch[2] = { { kHorizDiag, { kTop, kBottom }, { kRoomAbove, kRoomBelow } },
                                     { kVertDiag, { kLeft, kRight }, { kRoomLeft, kRoomRight } } };
+
     if (IsOutside())
     {
-        fArea += 2;
+        fArea += kHalfTilesPerTile;
         return;
     }
+
     TileWalls tw = GetFixedWorld()->GetWall(tile);
     if (tw.HasWall())
     {
@@ -674,7 +720,7 @@ void Room::CollectTileStats(const CTilePt& tile)
             WallStyle style = tw.GetStyle(ss->seg);
             bool hasPatt = false;
             bool hasFloor = false;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < kNumDiagonalSides; i++)
             {
                 WallPattern pattern = tw.GetPattern(ss->seg, ss->ds[i]);
                 if (pattern)
@@ -686,6 +732,7 @@ void Room::CollectTileStats(const CTilePt& tile)
                     hasFloor = true;
                 }
             }
+
             if (IsScoredStyle(style))
             {
                 fWallSegmentCount++;
@@ -694,6 +741,7 @@ void Room::CollectTileStats(const CTilePt& tile)
                     fPatternedWallSegmentCount++;
                 }
             }
+
             if (hasFloor)
             {
                 fFlooredArea++;
@@ -701,32 +749,35 @@ void Room::CollectTileStats(const CTilePt& tile)
         }
         else
         {
-            fArea += 2;
+            fArea += kHalfTilesPerTile;
             if (GetFixedWorld()->GetFloor(tile))
             {
-                fFlooredArea += 2;
+                fFlooredArea += kHalfTilesPerTile;
             }
+
             for (TileWallsSegment seg = tw.First(); seg; seg = tw.Next(seg))
             {
                 WallStyle style = tw.GetStyle(seg);
-                if (IsScoredStyle(style))
+                if (!IsScoredStyle(style))
                 {
-                    fWallSegmentCount++;
-                    WallPattern pattern = tw.GetPattern(seg, kNotSpecified);
-                    if (pattern)
-                    {
-                        fPatternedWallSegmentCount++;
-                    }
+                    continue;
+                }
+
+                fWallSegmentCount++;
+                WallPattern pattern = tw.GetPattern(seg, kNotSpecified);
+                if (pattern)
+                {
+                    fPatternedWallSegmentCount++;
                 }
             }
         }
     }
     else
     {
-        fArea += 2;
+        fArea += kHalfTilesPerTile;
         if (GetFixedWorld()->GetFloor(tile))
         {
-            fFlooredArea += 2;
+            fFlooredArea += kHalfTilesPerTile;
         }
     }
 }
@@ -747,6 +798,7 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
     {
         cXObject* object = *objectIter;
         fObjectCount++;
+
         int category = object->GetData(cXObject::kObjDataCategory);
         switch (category)
         {
@@ -761,16 +813,19 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
             case kObjCategoryColumn:
                 break;
         }
+
         if (object->GetType() == kObjTypePerson)
         {
             fPeopleCount++;
         }
+
         if (object->CanContributeLight())
         {
             if (object->GetType() != kObjTypePortal)
             {
                 fLampCount++;
             }
+
             int objContrib = object->GetLightingContribution();
             if (objContrib)
             {
@@ -782,6 +837,7 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
                 {
                     fObjLightContribution += objContrib;
                 }
+
                 if (object->GetObjectLightSource() == kOLS_Lamp)
                 {
                     FTilePt aPt;
@@ -792,6 +848,7 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
                 }
             }
         }
+
         fDirtyTotal += object->GetData(cXObject::kObjDataDirtyLevel);
         int roomImpact = object->GetData(cXObject::kObjDataRoomImpact);
         fRoomImpactContribution += roomImpact;
@@ -804,7 +861,7 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
 
 float Room::GetObjectDensity() { return (float)fObjectCount / (float)fArea; }
 
-int Room::GetArea() { return fArea / 2; }
+int Room::GetArea() { return fArea / kHalfTilesPerTile; }
 
 void Room::AbsorbNewRoomList(const eastl::vector<CTilePt, eastl::allocator>& inRoomList)
 {
@@ -829,6 +886,7 @@ bool Room::IsTileInRoom(const CTilePt& where)
             }
         }
     }
+
     return false;
 }
 
@@ -838,6 +896,7 @@ bool Room::IsOutside()
     {
         return false;
     }
+
     if (!fKnowIfOutside)
     {
         fRoomList.size();
@@ -850,11 +909,12 @@ bool Room::IsOutside()
             if (id == fRoomID)
             {
                 int flags = GetFixedWorld()->GetFlags(*it);
-                fOutside = (flags >> 2) & 1;
+                fOutside = (flags & kTileFlagOutside) != 0;
                 fKnowIfOutside = true;
                 break;
             }
         }
+
         if (!fKnowIfOutside)
         {
             if (fRoomList.size() == 1)
@@ -868,6 +928,7 @@ bool Room::IsOutside()
             fKnowIfOutside = true;
         }
     }
+
     return fOutside;
 }
 
@@ -876,7 +937,7 @@ void Room::SetOverheadLights(bool on)
     if (!IsOutside() && fOverheadLightsOn != on && !fIsPool)
     {
         fOverheadLightsOn = on;
-        if (fLampCount == 0 && fLightLevel < 0.8f)
+        if (fLampCount == 0 && fLightLevel < kOverheadLightLevel)
         {
             GetRoomManager()->RoomLightingChanged(GetRoomID());
         }
@@ -888,6 +949,7 @@ int Room::GetPeopleCount()
     int count = 0;
     ObjectModule* om = GetObjectModule();
     int iNumPeople = om->GetNumPeople();
+
     for (int i = 0; i < iNumPeople; i++)
     {
         cXPerson* p = om->GetPeople(i);
@@ -896,14 +958,15 @@ int Room::GetPeopleCount()
             count++;
         }
     }
+
     return count;
 }
 
 float Room::GetAmbientLight() const
 {
-    if (fIsPool || (fOverheadLightsOn && fLampCount == 0 && fPeopleCount > 0 && fLightLevel < 0.8f))
+    if (fIsPool || (fOverheadLightsOn && fLampCount == 0 && fPeopleCount > 0 && fLightLevel < kOverheadLightLevel))
     {
-        return 0.8f;
+        return kOverheadLightLevel;
     }
     return fLightLevel;
 }
@@ -912,6 +975,7 @@ float Room::GetAmbientLightMultiplier()
 {
     const eastl::vector<CTilePt, eastl::allocator>& tiles = GetTileList();
     float portalCount = 0.0f;
+
     for (const CTilePt* it = tiles.begin(); it != tiles.end(); it++)
     {
         int id = GetObjectModule()->GetTileObjectID(*it);
@@ -921,6 +985,7 @@ float Room::GetAmbientLightMultiplier()
             portalCount += 1.0f;
         }
     }
+
     float roomArea = portalCount / GetArea();
     float portalFactor = ECLAMP(roomArea, 0.0f, 1.0f);
     return BlendFloat(portalFactor, 1.0f, 1.25f);

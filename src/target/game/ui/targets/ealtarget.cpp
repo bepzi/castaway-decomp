@@ -20,6 +20,8 @@ static const char* const EAL_cancel = "EAL_cancel";
 static const char* const EAL_square = "EAL_square";
 static const char* const EAL_circle = "EAL_circle";
 
+static const int kEALReturnStringSize = 128;
+
 EALTarget::EALTarget() : m_ControllerFilterID0(0), m_bInitialized(false), m_bDone(false), m_buttonCombo(0)
 {
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &EALTarget::GetVariable);
@@ -27,9 +29,11 @@ EALTarget::EALTarget() : m_ControllerFilterID0(0), m_bInitialized(false), m_bDon
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &EALTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &EALTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     const char* name = EALTargetName;
     m_className = name;
     UIObjectBaseInit();
+
     InstallGetVariableCommand(EAL_exists);
     InstallSetVariableCommand(EAL_start);
     InstallSetVariableCommand(EAL_end);
@@ -37,6 +41,7 @@ EALTarget::EALTarget() : m_ControllerFilterID0(0), m_bInitialized(false), m_bDon
     InstallSetVariableCommand(EAL_cancel);
     InstallSetVariableCommand(EAL_square);
     InstallSetVariableCommand(EAL_circle);
+
     InstallAudio(ING_SndCancel, kSample_sims_ea_logo);
     m_ControllerFilterID0 = pushAptButtonFilterALL(name);
     InstallUpdate(UIUpdateTable::eHighPriority);
@@ -72,8 +77,8 @@ void EALTarget::SetVariable(const char* zVarName, const char*)
 
 char* EALTarget::GetVariable(const char* zVarName)
 {
-    char* pResultString = (char*)SimsAptMalloc(0x80);
-    memset(pResultString, 0, 0x80);
+    char* pResultString = (char*)SimsAptMalloc(kEALReturnStringSize);
+    memset(pResultString, 0, kEALReturnStringSize);
     if (varcmp(EAL_exists, zVarName))
     {
         m_bInitialized = true;

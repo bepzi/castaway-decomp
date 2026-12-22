@@ -21,10 +21,25 @@
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "common/base/e_standard_macros.h"
 
+enum UrbzModeNewGameStage
+{
+    kUrbzModeStartLoading = 0,
+    kUrbzModeLoadNeighborhood = 1,
+    kUrbzModeWaitForNeighborhood = 2,
+    kUrbzModeUnknown3 = 3,
+    kUrbzModeSetupFamily = 4,
+    kUrbzModeSaveCharacter = 5,
+    kUrbzModeWaitForTarget = 6,
+    kUrbzModeUnknown7 = 7,
+    kUrbzModeResetUIData = 8,
+    kUrbzModeEnterHouse = 9,
+    kUrbzModeFinish = 10
+};
+
 void UrbzModeNewGameState::Reset()
 {
     StateMachineState::Reset();
-    SetStage(0);
+    SetStage(kUrbzModeStartLoading);
     _globals.m_pOptionsRecon->ResetToDefaults();
     _globals.SetTransitionType(Globs::kTTDevMenu);
 }
@@ -37,9 +52,10 @@ void UrbzModeNewGameState::Update(float dt)
     int iOldStage = GetStage();
     Neighborhood* pNeighborhood;
     _gd.StageStartFrame();
+
     switch (iOldStage)
     {
-        case 0:
+        case kUrbzModeStartLoading:
             LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_lot);
             _pActualAudio->StopMusic();
             GetSoundPlayer()->SetGameMode(snd::kLoad);
@@ -49,28 +65,32 @@ void UrbzModeNewGameState::Update(float dt)
             }
             NextStage(1);
             break;
-        case 1:
+
+        case kUrbzModeLoadNeighborhood:
             BGCall_LoadDefaultNeighborhood();
             NextStage(1);
             break;
-        case 2:
+        case kUrbzModeWaitForNeighborhood:
             if (BGCall_IsComplete())
             {
                 NextStage(1);
             }
             break;
-        case 3:
+        case kUrbzModeUnknown3:
             NextStage(1);
             break;
-        case 4:
+
+        case kUrbzModeSetupFamily:
         {
             pNeighborhood = GetNeighborhood();
             s_oldLot = _app.GetStartLot();
-            Family* pFamily = pNeighborhood->GetFamily(1);
+
+            Family* pFamily = pNeighborhood->GetFamily(kPlayerFamilyNumber);
             if (pFamily == NULL)
             {
-                pFamily = pNeighborhood->MakeNewFreePlayFamily(1);
+                pFamily = pNeighborhood->MakeNewFreePlayFamily(kPlayerFamilyNumber);
             }
+
             if (_gd.IsAuthorMode())
             {
                 _gd.SetSelectedFamily(0);
@@ -81,49 +101,60 @@ void UrbzModeNewGameState::Update(float dt)
             {
                 _gd.SetSelectedFamily(pFamily->GetNumber());
                 HoodManager::MoveInFamily(s_oldLot, pFamily);
+
                 const FamilyMember* pFamilyMember = pFamily->GetIndexedMember(0);
                 if (pFamilyMember == NULL)
                 {
                     Neighbor* pNeighbor = NULL;
                     pNeighborhood->AddNewCharacter(&pNeighbor, false);
                     pNeighborhood->AddToFamily(pNeighbor, pFamily);
-                    pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataAge, 27);
+                    pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataAge, Neighbor::kDefaultAge);
                     pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataTransitionLot, s_oldLot);
                     _gd.SetInitialSimSelection(pNeighbor->GetID());
                 }
             }
+
             if (pFamily != NULL && !_gd.IsAuthorMode())
             {
                 int nNumMembers = pFamily->CountMembers();
                 InventoryItems* pInventory = pFamily->GetInventory();
                 int nPrimarySimIndex = -1;
+
                 for (int i = 0; pInventory && i < nNumMembers; i++)
                 {
                     const FamilyMember* pFamilyMember = pFamily->GetIndexedMember(i);
-                    if (pFamilyMember)
+                    if (!pFamilyMember)
                     {
-                        Neighbor* pNeighbor = pNeighborhood->FindNeighborByGUID(pFamilyMember->GetGUID());
-                        if (pNeighbor)
-                        {
-                            CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
-                            if (pSimDesc && nPrimarySimIndex == -1)
-                            {
-                                nPrimarySimIndex = i;
-                            }
-                        }
+                        continue;
+                    }
+
+                    Neighbor* pNeighbor = pNeighborhood->FindNeighborByGUID(pFamilyMember->GetGUID());
+                    if (!pNeighbor)
+                    {
+                        continue;
+                    }
+
+                    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+                    if (pSimDesc && nPrimarySimIndex == -1)
+                    {
+                        nPrimarySimIndex = i;
                     }
                 }
+
                 if (nPrimarySimIndex == -1)
                 {
                     nPrimarySimIndex = 0;
                 }
+
                 _gd.PrepCreateAFamilyData(pFamily->GetNumber());
                 _gd.SaveCreateAFamily(true, nPrimarySimIndex);
             }
+
             NextStage(1);
             break;
         }
-        case 5:
+
+        case kUrbzModeSaveCharacter:
             if (BGCall_IsComplete())
             {
                 if (_gd.m_pCAFTarget == NULL && _gd.m_pCharacterTarget != NULL)
@@ -134,7 +165,8 @@ void UrbzModeNewGameState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 6:
+
+        case kUrbzModeWaitForTarget:
             if (_gd.m_pCharacterTarget == NULL || _gd.m_pCharacterTarget->IsShutdown())
             {
                 SAFE_DELETE(_gd.m_pCharacterTarget);
@@ -142,22 +174,24 @@ void UrbzModeNewGameState::Update(float dt)
                 NextStage(1);
             }
             break;
-        case 7:
+
+        case kUrbzModeUnknown7:
             NextStage(1);
             break;
-        case 8:
+        case kUrbzModeResetUIData:
             SerializeUIGameData::SetupDefaultUIData();
             GetNghResFile()->FlushAllHouseContents();
             NextStage(1);
             break;
-        case 9:
-        {
+
+        case kUrbzModeEnterHouse:
             GetNeighborhood()->Save(GetNghResFile(), GetSaveFileVersion());
             if (!_gd.IsAuthorMode())
             {
                 Neighbor* n = _gd.GetPlayer()->GetPrimaryNeighbor();
                 n->SetNeighborPersonData(Neighbor::kNeighborDataTransitionLot, s_oldLot);
             }
+
             _gd.PlayerEnterHouse();
             if (_gd.IsAuthorMode())
             {
@@ -165,8 +199,8 @@ void UrbzModeNewGameState::Update(float dt)
             }
             _gd.GotoLiveMode();
             NextStage(1);
-        }
-        case 10:
+
+        case kUrbzModeFinish:
             OwnerSetNextState(TheSimsStateMachine::kStateInLevelStory, 0.0f);
             break;
     }

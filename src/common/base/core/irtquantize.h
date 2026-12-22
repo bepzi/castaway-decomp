@@ -4,6 +4,16 @@
 class IRTQuantize
 {
 public:
+    enum Mode
+    {
+        kModeUninitialized = 0,
+        kModeAddPixels = 1,
+        kModeComputed = 2
+    };
+
+    static const unsigned int kMaxColors = 256;
+    static const unsigned int kMaxDepth = 10;
+
     virtual bool Init(unsigned int maxColors,
                       unsigned int maxMemUsage,
                       void* (*)(unsigned int),

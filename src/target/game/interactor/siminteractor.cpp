@@ -39,6 +39,8 @@ EVec3 InteractorModule::SimInteractor::s_invalidPos(-1000.0f);
 const float InteractorModule::SimInteractor::s_beamStartGrowTime = 0.5f;
 const float InteractorModule::SimInteractor::s_beamGrowDuration = 1.0f;
 
+static const float kFadeSquareTime = 0.5f;
+
 FadeSquare::FadeSquare()
 {
     m_model = (ERModel*)_modelman.AddRefAsync(kModel_cursor_square);
@@ -61,7 +63,7 @@ void FadeSquare::StartDraw(EVec3& pos, bool initEfect)
 {
     m_pos = pos;
     m_fading = false;
-    m_time = 0.5f;
+    m_time = kFadeSquareTime;
     m_initEffect = initEfect;
 }
 
@@ -79,14 +81,17 @@ void FadeSquare::Update(float elapsedTime)
     {
         m_model = (ERModel*)_modelman.GetRef(kModel_cursor_square);
     }
-    if (m_fading)
+
+    if (!m_fading)
     {
-        m_time -= elapsedTime;
-        if (m_initEffect && m_time <= 0.0f)
-        {
-            m_initEffect = false;
-            m_time = 0.5f + m_time;
-        }
+        return;
+    }
+
+    m_time -= elapsedTime;
+    if (m_initEffect && m_time <= 0.0f)
+    {
+        m_initEffect = false;
+        m_time = kFadeSquareTime + m_time;
     }
 }
 
@@ -94,42 +99,47 @@ bool FadeSquare::ShouldDraw() { return m_time > 0.0f; }
 
 void FadeSquare::Draw(ERC* pERC, EVec3& color)
 {
-    if (m_model)
+    if (!m_model)
     {
-        ELights lightList;
-        lightList.numDir = 1;
-        lightList.numPoint = 0;
-        ESimsCam* pCam = _globals.GetCam();
-        lightList.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
-        float swapTmp = lightList.dir[0].vDir.x;
-        lightList.dir[0].vDir.x = -lightList.dir[0].vDir.y;
-        lightList.dir[0].vDir.y = swapTmp;
-        lightList.dir[0].vDir.Normalize();
-        lightList.dir[0].vColor = color;
-        lightList.amb.vColor = color * PlumbBob::s_plumbBobParms.m_ambScale;
-        EMat4 orient;
-        orient.Id();
-        orient.PostTranslate(m_pos);
-        if (m_initEffect)
-        {
-            orient.PreScale(m_model->m_scaler * (1.0f + 4.0f * m_time));
-        }
-        else
-        {
-            orient.PreScale(m_model->m_scaler * (0.5f + m_time));
-        }
-        pERC->Lights(&lightList);
-        pERC->ModelMatrix(&orient);
-        if (m_initEffect)
-        {
-            pERC->SetAlpha(0.5f - m_time);
-        }
-        else
-        {
-            pERC->SetAlpha(m_time);
-        }
-        m_model->Draw(pERC);
+        return;
     }
+
+    ELights lightList;
+    lightList.numDir = 1;
+    lightList.numPoint = 0;
+    ESimsCam* pCam = _globals.GetCam();
+    lightList.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
+    float swapTmp = lightList.dir[0].vDir.x;
+    lightList.dir[0].vDir.x = -lightList.dir[0].vDir.y;
+    lightList.dir[0].vDir.y = swapTmp;
+    lightList.dir[0].vDir.Normalize();
+
+    lightList.dir[0].vColor = color;
+    lightList.amb.vColor = color * PlumbBob::s_plumbBobParms.m_ambScale;
+
+    EMat4 orient;
+    orient.Id();
+    orient.PostTranslate(m_pos);
+    if (m_initEffect)
+    {
+        orient.PreScale(m_model->m_scaler * (1.0f + 4.0f * m_time));
+    }
+    else
+    {
+        orient.PreScale(m_model->m_scaler * (0.5f + m_time));
+    }
+
+    pERC->Lights(&lightList);
+    pERC->ModelMatrix(&orient);
+    if (m_initEffect)
+    {
+        pERC->SetAlpha(kFadeSquareTime - m_time);
+    }
+    else
+    {
+        pERC->SetAlpha(m_time);
+    }
+    m_model->Draw(pERC);
 }
 
 InteractorModule::SimInteractor::SimInteractor()
@@ -165,24 +175,35 @@ void InteractorModule::SimInteractor::OnCreate()
 void InteractorModule::SimInteractor::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
+static const int kSimInteractorButtonCount = 5;
+static const int kSimInteractorStickCount = 4;
+
 void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor::InteractorParams* params)
 {
-    InteractorInputManager::ButtonSemantic butSems[5] = {
+    InteractorInputManager::ButtonSemantic butSems[kSimInteractorButtonCount] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
         { ECTRL_CMD_CHANGE_CONTROL_MODE, InteractorInputManager::EICMD_CHANGE_CONTROL_MODE },
         { ECTRL_CMD_SWITCH_SIM_LEFT, InteractorInputManager::EICMD_SWITCH_SIM_PREV },
         { ECTRL_CMD_CONTROLLER_CURSOR_X, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X },
         { ECTRL_CMD_CONTROLLER_CURSOR_Y, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y }
     };
-    InteractorInputManager::StickSemantic stickSems[4] = { { 0, 0, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
-                                                           { 0, 1, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
-                                                           { 1, 0, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
-                                                           { 1, 1, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y } };
+
+    InteractorInputManager::StickSemantic stickSems[kSimInteractorStickCount] = {
+        { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
+        { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
+        { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
+        { E_STICK_RIGHT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y }
+    };
+
     m_playerId = params->iPlayerID;
-    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, 5, butSems, 4, stickSems, "SimInteractor", 100);
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, kSimInteractorButtonCount, butSems,
+                                                      kSimInteractorStickCount, stickSems, "SimInteractor",
+                                                      EController::kDefaultFilterPriority);
+
     SetupCamera();
     m_pos = s_invalidPos;
     ResetInputState();
+
     m_pPlumbBob = PlumbBob::GetPlumbob();
     m_pCamera = NULL;
     m_lastRumbleWell = EVec3(0.0f);
@@ -191,6 +212,7 @@ void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor
     m_bPlumbBobParticlesInitialized = false;
     m_gravityObject = NULL;
     m_lastGravityObject = NULL;
+
     m_state = FOLLOWING_SIM;
     for (int i = 0; i < kNumFadeSquares; i++)
     {
@@ -202,8 +224,9 @@ void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor
 
 void InteractorModule::SimInteractor::OnStop()
 {
-    _globals._playerInteractorType[m_playerId] = 1;
+    _globals._playerInteractorType[m_playerId] = RAY_INTERACTOR;
     InteractorManager::GetInputManager()->CloseSession(m_playerId);
+
     m_pPlumbBob = PlumbBob::GetPlumbob();
     if (m_pPlumbBob)
     {
@@ -213,19 +236,23 @@ void InteractorModule::SimInteractor::OnStop()
 
 void InteractorModule::SimInteractor::ParseControls()
 {
-    m_bStickCentered[1] = false;
-    m_bStickCentered[0] = false;
-    if (fabsf(m_StickInputValueRead[0].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
-        fabsf(m_StickInputValueRead[0].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    m_bStickCentered[kCameraStick] = false;
+    m_bStickCentered[kMoveStick] = false;
+
+    if (fabsf(m_StickInputValueRead[kMoveStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[kMoveStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
     {
-        m_bStickCentered[0] = true;
+        m_bStickCentered[kMoveStick] = true;
     }
-    if (fabsf(m_StickInputValueRead[1].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
-        fabsf(m_StickInputValueRead[1].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+
+    if (fabsf(m_StickInputValueRead[kCameraStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
+        fabsf(m_StickInputValueRead[kCameraStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
     {
-        m_bStickCentered[1] = true;
+        m_bStickCentered[kCameraStick] = true;
     }
 }
+
+static const float kFadeSquareHeight = 0.05f;
 
 void InteractorModule::SimInteractor::Update(float dt)
 {
@@ -235,171 +262,194 @@ void InteractorModule::SimInteractor::Update(float dt)
     {
         m_time += _dt;
     }
+
     EVec3 selectedSimPos;
     const cXPerson* pPerson = _globals._pSelectedSim;
-    if (pPerson)
+    if (!pPerson)
     {
-        GetPersonPosition(&selectedSimPos, pPerson, false, true);
-        FTilePt simTile(selectedSimPos.y, selectedSimPos.x);
-        simTile.CenterOnTile();
-        bool bInWorld = !m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0));
-        if (bInWorld && m_pPlumbBob)
-        {
-            m_bPlumbBobParticlesInitialized = true;
-            if (m_pos == s_invalidPos)
-            {
-                m_pos = selectedSimPos;
-                m_pos.z = 0.0f;
-                EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, 0.05f);
-                m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, true);
-                m_fadeSquare[m_nextFadeSquare].StartFade();
-            }
-        }
+        return;
+    }
+
+    GetPersonPosition(&selectedSimPos, pPerson, false, true);
+    FTilePt simTile(selectedSimPos.y, selectedSimPos.x);
+    simTile.CenterOnTile();
+    bool bInWorld = !m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0));
+
+    if (bInWorld && m_pPlumbBob)
+    {
+        m_bPlumbBobParticlesInitialized = true;
         if (m_pos == s_invalidPos)
         {
-            m_pos.x = m_pos.y = 1.0f;
+            m_pos = selectedSimPos;
             m_pos.z = 0.0f;
-            EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, 0.05f);
+            EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
             m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, true);
             m_fadeSquare[m_nextFadeSquare].StartFade();
         }
-        if (m_pPlumbBob)
+    }
+
+    if (m_pos == s_invalidPos)
+    {
+        m_pos.x = m_pos.y = 1.0f;
+        m_pos.z = 0.0f;
+        EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
+        m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, true);
+        m_fadeSquare[m_nextFadeSquare].StartFade();
+    }
+
+    if (m_pPlumbBob)
+    {
+        m_pPlumbBob->ClearFrameUpdateCount();
+    }
+    for (int i = 0; i < kNumFadeSquares; i++)
+    {
+        m_fadeSquare[i].Update(_dt);
+    }
+
+    if (m_pCamera && !IsCameraDirectorInControl())
+    {
+        if (m_bSnapTo)
         {
-            m_pPlumbBob->ClearFrameUpdateCount();
+            m_bSnapTo = false;
+            m_pos = m_snapPos;
         }
-        for (int i = 0; i < kNumFadeSquares; i++)
+        else
         {
-            m_fadeSquare[i].Update(_dt);
-        }
-        if (m_pCamera && !IsCameraDirectorInControl())
-        {
-            if (m_bSnapTo)
+            if (!m_bStickCentered[kMoveStick])
             {
-                m_bSnapTo = false;
-                m_pos = m_snapPos;
-            }
-            else
-            {
-                if (!m_bStickCentered[0])
+                EVec3 testPos(m_pos);
+                MoveCursorAlongCameraTargetVector(testPos, m_StickInputValueRead[kMoveStick], m_pCamera,
+                                                  m_pCamera->GetCursorSpeed());
+                if (IsPosOutsideWorld(testPos))
                 {
-                    EVec3 testPos(m_pos);
-                    MoveCursorAlongCameraTargetVector(testPos, m_StickInputValueRead[0], m_pCamera,
-                                                      m_pCamera->GetCursorSpeed());
-                    if (IsPosOutsideWorld(testPos))
-                    {
-                        m_StickInputValueRead[0].x = 0.0f;
-                        m_StickInputValueRead[0].y = 0.0f;
-                    }
-                    else
-                    {
-                        m_pos = testPos;
-                    }
+                    m_StickInputValueRead[kMoveStick].x = 0.0f;
+                    m_StickInputValueRead[kMoveStick].y = 0.0f;
                 }
-                switch (m_state)
+                else
                 {
-                    case FOLLOWING_SIM:
-                        m_state = FREE_MOVE;
-                        break;
-                    case FREE_MOVE:
+                    m_pos = testPos;
+                }
+            }
+
+            switch (m_state)
+            {
+                case FOLLOWING_SIM:
+                    m_state = FREE_MOVE;
+                    break;
+                case FREE_MOVE:
+                {
+                    EVec2 vecToSimPos2D(selectedSimPos.x, selectedSimPos.y);
+                    EVec2 curPos2D(m_pos.x, m_pos.y);
+                    vecToSimPos2D -= curPos2D;
+                    float dist = vecToSimPos2D.MagSq();
+
+                    if (dist <= 0.0625f)
                     {
-                        EVec2 vecToSimPos2D(selectedSimPos.x, selectedSimPos.y);
-                        EVec2 curPos2D(m_pos.x, m_pos.y);
-                        vecToSimPos2D -= curPos2D;
-                        float dist = vecToSimPos2D.MagSq();
-                        if (dist <= 0.0625f)
+                        m_gravityWell.z = selectedSimPos.z;
+                    }
+                    float dz = m_gravityWell.z - m_pos.z;
+                    m_pos.z = m_pos.z + dz * ESimsCam::s_newControlParms.m_gravityWellZFactor;
+                    m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
+                    m_pPlumbBob->SetTargetPos(&selectedSimPos);
+
+                    if ((int)m_lastPos.x != (int)m_pos.x || (int)m_lastPos.y != (int)m_pos.y)
+                    {
+                        m_fadeSquare[m_nextFadeSquare].StartFade();
+                        EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
+                        for (int i = 0; i < kNumFadeSquares; i++)
                         {
-                            m_gravityWell.z = selectedSimPos.z;
-                        }
-                        float dz = m_gravityWell.z - m_pos.z;
-                        m_pos.z = m_pos.z + dz * ESimsCam::s_newControlParms.m_gravityWellZFactor;
-                        m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
-                        m_pPlumbBob->SetTargetPos(&selectedSimPos);
-                        if ((int)m_lastPos.x != (int)m_pos.x || (int)m_lastPos.y != (int)m_pos.y)
-                        {
-                            m_fadeSquare[m_nextFadeSquare].StartFade();
-                            EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, 0.05f);
-                            for (int i = 0; i < kNumFadeSquares; i++)
+                            if (m_fadeSquare[i].GetPos() == centerOfSquare)
                             {
-                                if (m_fadeSquare[i].GetPos() == centerOfSquare)
-                                {
-                                    m_fadeSquare[i].StopDraw();
-                                }
+                                m_fadeSquare[i].StopDraw();
                             }
-                            m_nextFadeSquare = (m_nextFadeSquare + 1) % kNumFadeSquares;
-                            m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, false);
                         }
-                        if (m_bAction)
-                        {
-                            m_state = WAITING_FOR_MENU;
-                            ExecuteActionMenu();
-                            m_bAction = false;
-                        }
-                        break;
+
+                        m_nextFadeSquare = (m_nextFadeSquare + 1) % kNumFadeSquares;
+                        m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, false);
                     }
-                    case WAITING_FOR_MENU:
-                        if (!m_bStickCentered[0])
-                        {
-                            m_state = FREE_MOVE;
-                        }
-                        break;
-                }
-            }
-            if (m_bSetupCutToSimWasRequested)
-            {
-                m_bSetupCutToSimWasRequested = false;
-                m_timeToSnap = 0.0f;
-                ImmediatelyCutCursorAndCameraToPos(selectedSimPos);
-            }
-        }
-        if (IsCameraDirectorInControl() && m_pPlumbBob)
-        {
-            ReturnPlumbobToSim(m_pPlumbBob, selectedSimPos);
-        }
-        if (m_pPlumbBob)
-        {
-            m_pPlumbBob->Update(m_playerId);
-            m_pPlumbBob->GetExtents(m_extents);
-            E_ASSERT(m_pPlumbBob->GetParticleVisibility());
-            IsSimulatorPaused();
-        }
-        if (m_simSwitcherMode && _gd.m_pH2DTarget)
-        {
-            cXPerson* pNewPlayer = _gd.m_pH2DTarget->GetSimSwitcherPlayer();
-            if (pNewPlayer && pNewPlayer != _globals._pSelectedSim)
-            {
-                _globals.SetSelectedPerson(pNewPlayer);
-                if (_globals._pSelectedSim)
-                {
-                    const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
-                    EVec3 newInteractorPos;
-                    newInteractorPos.x = simPos.y.whole / 16.0f;
-                    newInteractorPos.y = simPos.x.whole / 16.0f;
-                    newInteractorPos.z = 0.0f;
-                    SnapToPos(newInteractorPos);
-                }
-            }
-            if (m_simSwitcherMode)
-            {
-                bool forceReleaseSimSwitcher = false;
-                if (!_globals._pSelectedSim)
-                {
-                    forceReleaseSimSwitcher = true;
-                }
-                else if (m_simSwitcherCountDown > 0)
-                {
-                    if (--m_simSwitcherCountDown == 0)
+
+                    if (m_bAction)
                     {
-                        forceReleaseSimSwitcher = true;
+                        m_state = WAITING_FOR_MENU;
+                        ExecuteActionMenu();
+                        m_bAction = false;
                     }
+                    break;
                 }
-                if (forceReleaseSimSwitcher)
-                {
-                    m_simSwitcherCountDown = 0;
-                    m_simSwitcherMode = false;
-                    _gd.m_pH2DTarget->DeactivateSimSwitcher();
-                }
+                case WAITING_FOR_MENU:
+                    if (!m_bStickCentered[kMoveStick])
+                    {
+                        m_state = FREE_MOVE;
+                    }
+                    break;
             }
         }
+
+        if (m_bSetupCutToSimWasRequested)
+        {
+            m_bSetupCutToSimWasRequested = false;
+            m_timeToSnap = 0.0f;
+            ImmediatelyCutCursorAndCameraToPos(selectedSimPos);
+        }
+    }
+
+    if (IsCameraDirectorInControl() && m_pPlumbBob)
+    {
+        ReturnPlumbobToSim(m_pPlumbBob, selectedSimPos);
+    }
+
+    if (m_pPlumbBob)
+    {
+        m_pPlumbBob->Update(m_playerId);
+        m_pPlumbBob->GetExtents(m_extents);
+        E_ASSERT(m_pPlumbBob->GetParticleVisibility());
+        IsSimulatorPaused();
+    }
+
+    if (!m_simSwitcherMode)
+    {
+        return;
+    }
+    if (!_gd.m_pH2DTarget)
+    {
+        return;
+    }
+
+    cXPerson* pNewPlayer = _gd.m_pH2DTarget->GetSimSwitcherPlayer();
+    if (pNewPlayer && pNewPlayer != _globals._pSelectedSim)
+    {
+        _globals.SetSelectedPerson(pNewPlayer);
+        if (_globals._pSelectedSim)
+        {
+            const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
+            EVec3 newInteractorPos;
+            newInteractorPos.x = simPos.y.whole / (float)kFracsPerTile;
+            newInteractorPos.y = simPos.x.whole / (float)kFracsPerTile;
+            newInteractorPos.z = 0.0f;
+            SnapToPos(newInteractorPos);
+        }
+    }
+
+    if (!m_simSwitcherMode)
+    {
+        return;
+    }
+
+    bool forceReleaseSimSwitcher = false;
+    if (!_globals._pSelectedSim)
+    {
+        forceReleaseSimSwitcher = true;
+    }
+    else if (m_simSwitcherCountDown > 0 && --m_simSwitcherCountDown == 0)
+    {
+        forceReleaseSimSwitcher = true;
+    }
+
+    if (forceReleaseSimSwitcher)
+    {
+        m_simSwitcherCountDown = 0;
+        m_simSwitcherMode = false;
+        _gd.m_pH2DTarget->DeactivateSimSwitcher();
     }
 }
 
@@ -424,23 +474,23 @@ void InteractorModule::SimInteractor::OnCommandRepeated(InteractorModule::Intera
     {
         return;
     }
+
     cXPerson* player = _globals._pSelectedSim;
     if (!player)
     {
         return;
     }
-    if (player->IsInSocialMode() && !player->IsPet())
+
+    if (player->IsInSocialMode() && !player->IsPet() &&
+        (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
+         cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT || cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV))
     {
-        if (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
-            cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT ||
-            cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
-        {
-            return;
-        }
+        return;
     }
-    if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherCountDown < 10)
+
+    if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherCountDown < kSimSwitcherRepeatFrames)
     {
-        m_simSwitcherCountDown = 10;
+        m_simSwitcherCountDown = kSimSwitcherRepeatFrames;
         if (!m_simSwitcherMode && _globals._pSelectedSim && _gd.m_pH2DTarget)
         {
             m_simSwitcherMode = true;
@@ -457,51 +507,53 @@ void InteractorModule::SimInteractor::OnCommandPressed(InteractorModule::Interac
     {
         return;
     }
-    if (player->IsInSocialMode())
+
+    if (player->IsInSocialMode() &&
+        (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
+         cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT || cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV))
     {
-        if (cmd == InteractorInputManager::EICMD_ACCEPT_1 || cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE ||
-            cmd == InteractorInputManager::EICMD_SWITCH_SIM_NEXT ||
-            cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
-        {
-            return;
-        }
+        return;
     }
-    if (cmd == InteractorInputManager::EICMD_ACCEPT_1)
+
+    if (cmd == InteractorInputManager::EICMD_ACCEPT_1 &&
+        (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
     {
-        if (!player->IsPet() || _globals.Cheats.m_enablePlayerSelectablePets)
-        {
-            m_bAction = true;
-            return;
-        }
+        m_bAction = true;
+        return;
     }
+
     if (cmd == InteractorInputManager::EICMD_ACCEPT_2)
     {
         m_bSetupCutToSimWasRequested = true;
     }
     else if (cmd == InteractorInputManager::EICMD_CHANGE_CONTROL_MODE)
     {
-        if (!_gd.m_pPAZTarget)
+        if (_gd.m_pPAZTarget)
         {
-            InteractorModule::Interactor::InteractorParams params;
-            params.type = InteractorModule::DIRECT_INTERACTOR;
-            params.iPlayerID = m_playerId;
-            params.fnNotificationCallBack = NULL;
-            params.uiCallbackUserData = 0;
-            InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
-            if (_gd.m_pHUDTarget)
+            return;
+        }
+
+        InteractorModule::Interactor::InteractorParams params;
+        params.type = InteractorModule::DIRECT_INTERACTOR;
+        params.iPlayerID = m_playerId;
+        params.fnNotificationCallBack = NULL;
+        params.uiCallbackUserData = 0;
+        InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
+
+        if (_gd.m_pHUDTarget)
+        {
+            _gd.m_pHUDTarget->CloseMenu(false);
+        }
+
+        if (player && !player->IsPet())
+        {
+            if (player->IsSleeping())
             {
-                _gd.m_pHUDTarget->CloseMenu(false);
+                player->CancelAllButLastActions();
             }
-            if (player && !player->IsPet())
+            else
             {
-                if (player->IsSleeping())
-                {
-                    player->CancelAllButLastActions();
-                }
-                else
-                {
-                    player->CancelAllActions();
-                }
+                player->CancelAllActions();
             }
         }
     }
@@ -520,13 +572,14 @@ void InteractorModule::SimInteractor::OnCommandPressed(InteractorModule::Interac
                 doSwitch = false;
             }
         }
+
         if (doSwitch && _gd.m_pH2DTarget && !m_simSwitcherMode)
         {
             if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
             {
                 m_bSetupCutToSimWasRequested = true;
                 m_simSwitcherMode = true;
-                m_simSwitcherCountDown = 30;
+                m_simSwitcherCountDown = kSimSwitcherPressFrames;
                 _gd.m_pH2DTarget->ActivateSimSwitcher();
             }
             else
@@ -536,20 +589,18 @@ void InteractorModule::SimInteractor::OnCommandPressed(InteractorModule::Interac
                 {
                     const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
                     EVec3 newInteractorPos;
-                    newInteractorPos.x = simPos.y.whole / 16.0f;
-                    newInteractorPos.y = simPos.x.whole / 16.0f;
+                    newInteractorPos.x = simPos.y.whole / (float)kFracsPerTile;
+                    newInteractorPos.y = simPos.x.whole / (float)kFracsPerTile;
                     newInteractorPos.z = 0.0f;
                     SnapToPos(newInteractorPos);
                 }
             }
         }
     }
-    else if (cmd == InteractorInputManager::EICMD_CANCEL)
+    else if (cmd == InteractorInputManager::EICMD_CANCEL &&
+             (!UISimulatorSupport::SelectedSimIsPet() || _globals.Cheats.m_enablePlayerSelectablePets))
     {
-        if (!UISimulatorSupport::SelectedSimIsPet() || _globals.Cheats.m_enablePlayerSelectablePets)
-        {
-            player->CancelLastAction();
-        }
+        player->CancelLastAction();
     }
 }
 
@@ -570,19 +621,19 @@ void InteractorModule::SimInteractor::OnCommandReleased(InteractorModule::Intera
     }
     else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
     {
-        m_StickInputValueRead[0].x = 0.0f;
+        m_StickInputValueRead[kMoveStick].x = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
     {
-        m_StickInputValueRead[0].y = 0.0f;
+        m_StickInputValueRead[kMoveStick].y = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
     {
-        m_StickInputValueRead[1].x = 0.0f;
+        m_StickInputValueRead[kCameraStick].x = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1].y = 0.0f;
+        m_StickInputValueRead[kCameraStick].y = 0.0f;
     }
     else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
@@ -592,14 +643,11 @@ void InteractorModule::SimInteractor::OnCommandReleased(InteractorModule::Intera
     {
         m_ControllerCursorPosition.y = 0.0f;
     }
-    else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
+    else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherMode && _gd.m_pH2DTarget)
     {
-        if (m_simSwitcherMode && _gd.m_pH2DTarget)
-        {
-            m_simSwitcherMode = false;
-            m_simSwitcherCountDown = 0;
-            _gd.m_pH2DTarget->DeactivateSimSwitcher();
-        }
+        m_simSwitcherMode = false;
+        m_simSwitcherCountDown = 0;
+        _gd.m_pH2DTarget->DeactivateSimSwitcher();
     }
 }
 
@@ -608,19 +656,19 @@ void InteractorModule::SimInteractor::OnCommandUpdate(InteractorModule::Interact
 {
     if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
     {
-        m_StickInputValueRead[0].x = value;
+        m_StickInputValueRead[kMoveStick].x = value;
     }
     else if (cmd == InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
     {
-        m_StickInputValueRead[0].y = value;
+        m_StickInputValueRead[kMoveStick].y = value;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_X)
     {
-        m_StickInputValueRead[1].x = value;
+        m_StickInputValueRead[kCameraStick].x = value;
     }
     else if (cmd == InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1].y = value;
+        m_StickInputValueRead[kCameraStick].y = value;
     }
     else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
@@ -698,37 +746,36 @@ void InteractorModule::SimInteractor::ExecuteActionMenu()
         m_bAction = false;
         return;
     }
+
     TNodeList<ISimInstance*> objList(true);
     _globals._pCurHouse->m_pObjectMan->GetObjectsWithCursorHighlight(kCursFlagHighlightPlayer1, objList);
-    if (!objList.IsEmpty())
+
+    if (!objList.IsEmpty() && _globals._pSelectedSim)
     {
-        if (_globals._pSelectedSim)
+        ObjectSlot* os = _globals._pSelectedSim->GetObjectSlot(0);
+        if (os && os->GetObjectID() != 0)
         {
-            ObjectSlot* os = _globals._pSelectedSim->GetObjectSlot(0);
-            if (os && os->GetObjectID() != 0)
+            cXObject* pObj = GetObjectModule()->GetObjectFromID(os->GetObjectID());
+            ISimInstance* handSimInstance = pObj->GetISimInstance();
+            for (NLIteratorPtrType* nli = objList.Head(); nli; nli = ENodeList::Next(nli))
             {
-                cXObject* pObj = GetObjectModule()->GetObjectFromID(os->GetObjectID());
-                ISimInstance* handSimInstance = pObj->GetISimInstance();
-                NLIteratorPtrType* nli = objList.Head();
-                while (nli)
+                if (TNodeList<ISimInstance*>::GetData(nli) == handSimInstance)
                 {
-                    if (TNodeList<ISimInstance*>::GetData(nli) == handSimInstance)
-                    {
-                        objList.Remove(nli);
-                        ISimInstance* pIobject = pObj->GetISimInstance();
-                        objList.AddHead(pIobject);
-                        break;
-                    }
-                    nli = ENodeList::Next(nli);
+                    objList.Remove(nli);
+                    ISimInstance* pIobject = pObj->GetISimInstance();
+                    objList.AddHead(pIobject);
+                    break;
                 }
             }
         }
     }
+
     FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
     if (pPiMenu && pPiMenu->CreateObjectMenuFromObjList(objList))
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_select);
     }
+
     ResetInputState();
 }
 
@@ -743,6 +790,7 @@ void InteractorModule::SimInteractor::UpdateObjectHighlights(EIObjectMan* objMan
     {
         pSelectedObject = _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject();
     }
+
     if (pSelectedObject)
     {
         objMan->TurnOffAllHighlights(0);
@@ -761,10 +809,12 @@ void InteractorModule::SimInteractor::UpdateObjectHighlights(EIObjectMan* objMan
         for (i = allObjects.Head(); i; i = ENodeList::Next(i))
         {
             instance = TNodeList<ISimInstance*>::GetData(i);
+
             EBound3 cursorBound;
             float radius = GetSelectionRadius();
             cursorBound.vMax.Set(m_pos.x + radius, m_pos.y + radius, 10.0f);
             cursorBound.vMin.Set(m_pos.x - radius, m_pos.y - radius, 0.0f);
+
             const EBound3& mBound = instance->GetBounds();
             bool shouldHighlight;
             bool overlap = mBound.Overlap(cursorBound);
@@ -776,6 +826,7 @@ void InteractorModule::SimInteractor::UpdateObjectHighlights(EIObjectMan* objMan
             {
                 shouldHighlight = false;
             }
+
             if (m_playerId == 0)
             {
                 instance->SetHighlight(kCursFlagHighlightPlayer1, shouldHighlight);

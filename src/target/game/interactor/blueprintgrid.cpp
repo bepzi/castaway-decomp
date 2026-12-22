@@ -24,6 +24,19 @@
 #include "common/engine/resource/e_rtexture.h"
 #include "common/base/e_standard_macros.h"
 
+static const int kGridSegmentSize = 64;
+
+enum GridColor
+{
+    kGridColorNone = 0,
+    kGridColorRed = 1,
+    kGridColorGreen = 2,
+    kGridColorBlue = 3,
+    kGridColorYellow = 4,
+    kGridColorCyan = 5,
+    kGridColorMagenta = 6
+};
+
 unsigned int InteractorModule::BluePrintGrid::m_Palette[kNumColors];
 bool InteractorModule::BluePrintGrid::m_bGridModeHasChanged = true;
 cXObject* InteractorModule::BluePrintGrid::m_pObjectInHand;
@@ -50,24 +63,28 @@ InteractorModule::BluePrintGrid::BluePrintGrid()
     char resourceName[24];
     m_xSize = world->GetYSize() - 1;
     m_ySize = world->GetXSize() - 1;
-    m_xCount = ceilf(m_xSize / 64.0f);
-    m_yCount = ceilf(m_ySize / 64.0f);
+    m_xCount = ceilf(m_xSize / (float)kGridSegmentSize);
+    m_yCount = ceilf(m_ySize / (float)kGridSegmentSize);
     m_segmentCount = m_xCount * m_yCount;
     m_gridSegments = new GridSegment[m_segmentCount];
+
     for (int y = 0; y < m_yCount; y++)
     {
         for (int x = 0; x < m_xCount; x++)
         {
             int segmentIndex = x + y * m_xCount;
             GridSegment* pSeg = &m_gridSegments[segmentIndex];
+
             Sprintf(resourceName, "*blueprintgrid_%d*", segmentIndex);
             InitializeShader(pSeg->GetERShader(), resourceName);
-            pSeg->m_x0 = x * 64 + 1;
-            pSeg->m_x1 = (pSeg->m_x0 + 63 < m_xSize) ? pSeg->m_x0 + 63 : m_xSize;
-            pSeg->m_y0 = y * 64 + 1;
-            pSeg->m_y1 = (pSeg->m_y0 + 63 < m_ySize) ? pSeg->m_y0 + 63 : m_ySize;
+
+            pSeg->m_x0 = x * kGridSegmentSize + 1;
+            pSeg->m_x1 = (pSeg->m_x0 + kGridSegmentSize - 1 < m_xSize) ? pSeg->m_x0 + kGridSegmentSize - 1 : m_xSize;
+            pSeg->m_y0 = y * kGridSegmentSize + 1;
+            pSeg->m_y1 = (pSeg->m_y0 + kGridSegmentSize - 1 < m_ySize) ? pSeg->m_y0 + kGridSegmentSize - 1 : m_ySize;
         }
     }
+
     m_bGridModeHasChanged = true;
     BuildTextures();
 }
@@ -94,19 +111,22 @@ void InteractorModule::BluePrintGrid::InitializeShader(ERShader* pShader, char* 
         color[3] = (unsigned char)((float)TextureUtils::s_fullAlphaValue * ((float)m_Colors[i][3] / 255.0));
         TextureUtils::ArrayToColor32(color, &m_Palette[i]);
     }
+
     ETextureDef td;
     td.name = resourceName;
-    td.ysize = 64;
-    td.xsize = 64;
+    td.ysize = kGridSegmentSize;
+    td.xsize = kGridSegmentSize;
     td.flags |= E_TEXDEF_SWIZZLED;
     td.bitsPerImagePixel = 32;
     td.imageFormat = E_TEX_IMAGE_RGBA;
     ETexture* pTexture = _pGfx->CreateTexture(td);
+
     unsigned int shaderID = EResourceManager::CalcId(resourceName, true);
     pShader->CreateEShaderForTexture(pTexture);
     pShader->SetResSize(sizeof(*pShader));
     pShader->SetResId(shaderID);
     pShader->GetRTextureForRenderPass(0)->SetResId(shaderID);
+    // POTENTIAL RETAIL BUG: passes the ID as the size
     pShader->GetRTextureForRenderPass(0)->SetResSize(shaderID);
     pShader->GetShader()->ClearZTest();
     _shaderman.AddResource(pShader, shaderID);
@@ -114,56 +134,67 @@ void InteractorModule::BluePrintGrid::InitializeShader(ERShader* pShader, char* 
 
 void InteractorModule::BluePrintGrid::BuildTextures()
 {
-    if (m_pObjectInHand && m_bGridModeHasChanged)
+    if (!m_pObjectInHand)
     {
-        m_bGridModeHasChanged = false;
-        cFixedWorld* world = GetFixedWorld();
-        bool isMultiTile = m_pObjectInHand->IsMultiTile();
-        if (!isMultiTile)
+        return;
+    }
+    if (!m_bGridModeHasChanged)
+    {
+        return;
+    }
+
+    m_bGridModeHasChanged = false;
+    cFixedWorld* world = GetFixedWorld();
+
+    bool isMultiTile = m_pObjectInHand->IsMultiTile();
+    if (!isMultiTile)
+    {
+        ObjSelector* pObjSelector = m_pObjectInHand->GetSelector();
+        if (pObjSelector)
         {
-            ObjSelector* pObjSelector = m_pObjectInHand->GetSelector();
-            if (pObjSelector)
+            ObjDefinition* pObjDefinition = pObjSelector->GetDefinition();
+            if (pObjDefinition && pObjDefinition->type == kObjTypePlacement)
             {
-                ObjDefinition* pObjDefinition = pObjSelector->GetDefinition();
-                if (pObjDefinition && pObjDefinition->type == kObjTypePlacement)
-                {
-                    isMultiTile = true;
-                }
+                isMultiTile = true;
             }
         }
-        for (int segmentIndex = 0; segmentIndex < m_segmentCount; segmentIndex++)
+    }
+
+    for (int segmentIndex = 0; segmentIndex < m_segmentCount; segmentIndex++)
+    {
+        GridSegment* pSeg = &m_gridSegments[segmentIndex];
+        ETexture* pDest = pSeg->GetERShader()->GetShader()->GetTexture(0);
+        bool bDestTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(pDest);
+
+        int pitchX;
+        int pitchY;
+        pDest->UpdateBegin(E_TEXUPDATE_READWRITE);
+        unsigned int* destPixels = (unsigned int*)pDest->UpdateMipLevel(0, pitchX, pitchY);
+        unsigned int destWidth = pDest->GetXSize();
+
+        for (int tileY = pSeg->m_y0; tileY <= pSeg->m_y1; tileY++)
         {
-            GridSegment* pSeg = &m_gridSegments[segmentIndex];
-            ETexture* pDest = pSeg->GetERShader()->GetShader()->GetTexture(0);
-            bool bDestTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(pDest);
-            int pitchX;
-            int pitchY;
-            pDest->UpdateBegin(E_TEXUPDATE_READWRITE);
-            unsigned int* destPixels = (unsigned int*)pDest->UpdateMipLevel(0, pitchX, pitchY);
-            unsigned int destWidth = pDest->GetXSize();
-            for (int tileY = pSeg->m_y0; tileY <= pSeg->m_y1; tileY++)
+            for (int tileX = pSeg->m_x0; tileX <= pSeg->m_x1; tileX++)
             {
-                for (int tileX = pSeg->m_x0; tileX <= pSeg->m_x1; tileX++)
+                CTilePt currentTile(tileY, tileX, 0);
+                unsigned char paletteIndex = kGridColorRed;
+                if (isMultiTile)
                 {
-                    CTilePt currentTile(tileY, tileX, 0);
-                    unsigned char paletteIndex = 1;
-                    if (isMultiTile)
+                    if (world->IsBuildable(currentTile))
                     {
-                        if (world->IsBuildable(currentTile))
-                        {
-                            paletteIndex = 0;
-                        }
+                        paletteIndex = kGridColorNone;
                     }
-                    else if (world->IsPlaceable(currentTile))
-                    {
-                        paletteIndex = 0;
-                    }
-                    destPixels[(tileY - 1) * destWidth + (tileX - 1)] = m_Palette[paletteIndex];
                 }
+                else if (world->IsPlaceable(currentTile))
+                {
+                    paletteIndex = kGridColorNone;
+                }
+                destPixels[(tileY - 1) * destWidth + (tileX - 1)] = m_Palette[paletteIndex];
             }
-            pDest->UpdateEnd();
-            TextureUtils::PostUpdateEnd(pDest, bDestTextureSwizzled);
         }
+
+        pDest->UpdateEnd();
+        TextureUtils::PostUpdateEnd(pDest, bDestTextureSwizzled);
     }
 }
 
@@ -173,6 +204,7 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
     {
         return;
     }
+
     BuildTextures();
     for (int segmentIndex = 0; segmentIndex < m_segmentCount; segmentIndex++)
     {
@@ -181,10 +213,13 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
         float r = pSeg->m_x1;
         float t = pSeg->m_y0;
         float b = pSeg->m_y1;
+
         int lotId = _globals._pCurHouse->GetLotNum();
         float k_z = InteractorVisualizer::s_gridDrawOffset[lotId - 1];
-        float w = ((r - l) + 1.0f) / 64.0f;
-        float h = ((b - t) + 1.0f) / 64.0f;
+
+        float w = ((r - l) + 1.0f) / (float)kGridSegmentSize;
+        float h = ((b - t) + 1.0f) / (float)kGridSegmentSize;
+
         pSeg->GetERShader()->Select(rc, 0);
         EGEVert v[4];
         v[0].color[0] = 0xFF;
@@ -197,6 +232,7 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
         v[0].normal[3] = 0xFF;
         v[0].tc = EVec2(w, 0.0f);
         v[0].vModel.Set(1.0f + r, t, k_z, 1.0f);
+
         v[1] = v[0];
         v[1].tc = EVec2(0.0f, 0.0f);
         v[1].vModel.Set(l, t, k_z, 1.0f);

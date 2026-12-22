@@ -22,11 +22,13 @@ TIRTarget::TIRTarget()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "TIRTarget";
     UIObjectBaseInit();
+
     InstallGetVariableCommand(TIR_exists);
     InstallSetVariableCommand(TIR_TransInDone);
     InstallSetVariableCommand(TIR_TransOutDone);
     InstallSetVariableCommand(TIR_Loaded);
     InstallSetVariableCommand(TIR_TransInProgress);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_TIR);
 }
 
@@ -68,7 +70,7 @@ void TIRTarget::SetVariable(const char* szCommand, const char*)
 
 char* TIRTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
     if (varcmp(TIR_exists, szVar))
     {
@@ -80,20 +82,24 @@ char* TIRTarget::GetVariable(const char* szVar)
 
 void TIRTarget::TransitionIn()
 {
-    if (!m_transPending)
+    if (m_transPending)
     {
-        _globals._pAptViewer->NewCallFunction("tirTransitionIn", NULL, NULL, 0);
-        m_transInDone = false;
-        m_transPending = true;
+        return;
     }
+
+    _globals._pAptViewer->NewCallFunction("tirTransitionIn", NULL, NULL, 0);
+    m_transInDone = false;
+    m_transPending = true;
 }
 
 void TIRTarget::TransitionOut()
 {
-    if (!m_transPending)
+    if (m_transPending)
     {
-        _globals._pAptViewer->NewCallFunction("tirTransitionOut", NULL, NULL, 0);
-        m_transOutDone = false;
-        m_transPending = true;
+        return;
     }
+
+    _globals._pAptViewer->NewCallFunction("tirTransitionOut", NULL, NULL, 0);
+    m_transOutDone = false;
+    m_transPending = true;
 }

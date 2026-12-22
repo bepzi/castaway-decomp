@@ -68,6 +68,16 @@ public:
 
     static const int kNumChannels = 12;
 
+    enum SyncCommand
+    {
+        kSyncCommandReserveChannel = 0,
+        kSyncCommandPreloadSample = 1,
+        kSyncCommandIsSampleLoaded = 2,
+        kSyncCommandPlaySample = 3,
+        kSyncCommandUnloadSample = 4,
+        kSyncCommandReleaseChannel = 5
+    };
+
 public:
     static void RestartQueueTimer(EClock& timer);
     virtual ~SyncAudio();

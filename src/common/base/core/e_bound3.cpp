@@ -5,7 +5,7 @@
 
 void EBound3::GetCorners(EVec3* pCorners) const
 {
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < kNumCorners; i++)
     {
         pCorners[i].Set((i & 1) ? vMax.x : vMin.x, (i & 2) ? vMax.y : vMin.y, (i & 4) ? vMax.z : vMin.z);
     }
@@ -49,12 +49,12 @@ static inline void AddTransformed(EBound3& b, const EVec3* pPoints, int n, const
 
 void EBound3::Compute(const EBound3& b, const EMat4& m)
 {
-    EA_ALIGNED(EVec3, vPoints[8], 4);
+    EA_ALIGNED(EVec3, vPoints[kNumCorners], 4);
     b.GetCorners(vPoints);
 
     *this = vPoints[0] * m;
 
-    AddTransformed(*this, &vPoints[1], 7, m);
+    AddTransformed(*this, &vPoints[1], kNumCorners - 1, m);
 }
 
 void EBound3::CalcBoundSphere(EBoundSphere& bsOut)

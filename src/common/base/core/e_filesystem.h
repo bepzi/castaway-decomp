@@ -53,27 +53,42 @@ public:
 
         friend class EFileSystem;
 
+        enum ScoreFlags
+        {
+            SCORE_EXT_MATCH = 1 << 0,
+            SCORE_ACCESS_MATCH = 1 << 1,
+            SCORE_IO_MODE_MATCH = 1 << 2,
+            SCORE_DEVICE_MATCH = 1 << 3,
+            SCORE_MISMATCH = 1 << 31
+        };
+
         int Score(EFile::DeviceType eDevice, EFile::IOMode eMode, EFile::AccessMode eAccess, const char* pszExt) const
         {
-            int score = (m_device == eDevice) ? 8 : ((m_device == EFile::DT_UNSPECIFIED) ? 0 : 0x80000000);
-            score |= (m_ioMode == eMode) ? 4 : ((m_ioMode == EFile::IOM_UNSPECIFIED) ? 0 : 0x80000000);
+            int score =
+                (m_device == eDevice) ? SCORE_DEVICE_MATCH : ((m_device == EFile::DT_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
+            score |=
+                (m_ioMode == eMode) ? SCORE_IO_MODE_MATCH : ((m_ioMode == EFile::IOM_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
             if (score < 0)
             {
                 return score;
             }
-            score |= (m_accMode == eAccess) ? 2 : ((m_accMode == EFile::AM_UNSPECIFIED) ? 0 : 0x80000000);
-            score &= 0x7FFFFFFF;
+
+            score |= (m_accMode == eAccess) ? SCORE_ACCESS_MATCH :
+                                              ((m_accMode == EFile::AM_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
+            score &= ~SCORE_MISMATCH;
+
             if (pszExt && *pszExt)
             {
                 if (*pszExt == '.')
                 {
                     pszExt++;
                 }
-                if (m_ext[0] && strncmp(m_ext, pszExt, 3) == 0)
+                if (m_ext[0] && strncmp(m_ext, pszExt, sizeof(m_ext) - 1) == 0)
                 {
-                    score |= 1;
+                    score |= SCORE_EXT_MATCH;
                 }
             }
+
             return score;
         }
 

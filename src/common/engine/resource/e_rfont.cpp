@@ -41,11 +41,13 @@ void ERFont::Deallocate()
     }
 }
 
+static const int kFontVersion = 10;
+
 void ERFont::Load(EFile& s)
 {
     Deallocate();
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(s, 'FONT', 10, 10))
+    if (resourceHeader.Read(s, 'FONT', kFontVersion, kFontVersion))
     {
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
@@ -55,6 +57,7 @@ void ERFont::Load(EFile& s)
         EString name;
         s >> name;
     }
+
     s >> m_fd;
     if (m_fd.m_sizeList.Head())
     {
@@ -70,6 +73,7 @@ void ERFont::SetSize(float ySize, float aspect, bool findClosest)
     {
         aspect *= m_vScaler.y / m_vScaler.x;
     }
+
     if (findClosest)
     {
         float closestDist = 0.0f;
@@ -83,6 +87,7 @@ void ERFont::SetSize(float ySize, float aspect, bool findClosest)
                 pClosest = pSize;
                 break;
             }
+
             if (pClosest)
             {
                 if (dist < 0.0f)
@@ -110,8 +115,10 @@ void ERFont::SetSize(float ySize, float aspect, bool findClosest)
                 pClosest = pSize;
             }
         }
+
         m_pCurrentSize = pClosest;
     }
+
     m_ysize = ySize;
     m_aspect = aspect;
 }
@@ -158,6 +165,11 @@ static inline void CenterRectInMatrix(float* pRect, EMat4& m)
     m[3] -= dx * m[0] + dy * m[1];
 }
 
+static const int kMaxFontPages = 64;
+static const int kMaxRects = 22;
+static const int kFloatsPerRect = 8;
+static const int kFloatsPerRotRect = 2 * kFloatsPerRect; // the rect, then its matrix
+
 void ERFont::DoDraw(void* szString,
                     bool doubleByte,
                     bool snapToPixelX,
@@ -191,10 +203,12 @@ void ERFont::DoDraw(void* szString,
         matTemp.Id();
     }
     const EMat4* pProjMat = p3D ? &p3D->GetNormalizedProjection() : &matTemp;
+
     if (fxData)
     {
         tmpFXdata = *fxData;
     }
+
     if (!szString || 0.0f == m_vScaler.x || 0.0f == m_vScaler.y)
     {
         if (pvBotRightPosOut)
@@ -203,6 +217,7 @@ void ERFont::DoDraw(void* szString,
         }
         return;
     }
+
     LoadFont();
     EVec2 vCurrentPos(vPos);
     EMat4 stringMat;
@@ -214,6 +229,7 @@ void ERFont::DoDraw(void* szString,
         stringMat[3].w = 1.0f;
         stringPivot = *pivot;
     }
+
     if (m_pCurrentSize->m_superSample == 1)
     {
         if (snapToPixelX)
@@ -233,6 +249,7 @@ void ERFont::DoDraw(void* szString,
             }
         }
     }
+
     float sizeScaler = m_ysize / m_fd.m_sourceImageSize;
     float fontScaler = m_ysize / m_pCurrentSize->m_size;
     float topLine = 1.0f + m_fd.m_topline * sizeScaler;
@@ -241,18 +258,21 @@ void ERFont::DoDraw(void* szString,
     float topPos = vCurrentPos.y - topLine;
     float bottomPos = topPos + height;
     float spaceWidth = m_aspect * (m_fd.m_spaceWidth * sizeScaler);
+
     int firstPage;
     int lastPage;
     EVec2 vStartPos(0.0f);
-    int charsToDraw[64];
+    int charsToDraw[kMaxFontPages];
     int numPages = m_pCurrentSize->m_pPages.GetSize();
     if (prc)
     {
         prc->EnableRasterModes(E_RASTER_UNKNOWN15, 0);
         prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
+
         firstPage = (m_cPage == -1) ? 0 : m_cPage;
         vStartPos = vCurrentPos;
         lastPage = firstPage + numPages - 1;
+
         if (numPages > 1)
         {
             for (int cp = 0; cp < numPages; cp++)
@@ -284,144 +304,159 @@ void ERFont::DoDraw(void* szString,
     {
         firstPage = lastPage = 0;
     }
+
     for (int cPage = firstPage; cPage <= lastPage; cPage++)
     {
         int usePage = cPage % numPages;
         int nChars = charsToDraw[usePage];
-        if (!prc || nChars)
+        if (prc && !nChars)
         {
-            float invTextureWidth = 0.0f;
-            float invTextureHeight = 0.0f;
-            float rectListArgs[352];
-            float* pCurArg = rectListArgs;
-            int numRectsInList = 0;
-            if (prc)
+            continue;
+        }
+
+        float invTextureWidth = 0.0f;
+        float invTextureHeight = 0.0f;
+        float rectListArgs[kMaxRects * kFloatsPerRotRect];
+        float* pCurArg = rectListArgs;
+        int numRectsInList = 0;
+        if (prc)
+        {
+            if (m_cPage != usePage)
             {
-                if (m_cPage != usePage)
-                {
-                    m_cPage = usePage;
-                    SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
-                }
-                EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
-                invTextureWidth = 1.0f / pPage->m_xsize;
-                invTextureHeight = 1.0f / pPage->m_ysize;
-                vCurrentPos = vStartPos;
-                prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
+                m_cPage = usePage;
+                SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
             }
-            int pos = 0;
-            unsigned int c = GetFontChar(szString, doubleByte, 0);
-            while (c)
+
+            EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
+            invTextureWidth = 1.0f / pPage->m_xsize;
+            invTextureHeight = 1.0f / pPage->m_ysize;
+            vCurrentPos = vStartPos;
+            prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
+        }
+
+        int pos = 0;
+        unsigned int c = GetFontChar(szString, doubleByte, 0);
+        while (c)
+        {
+            EFontCharCode nextChar(szString, doubleByte, ++pos);
+            EFontCharacter* pChar;
+            if (m_pCurrentSize->m_characters.FindFirst(c, &pChar))
             {
-                EFontCharCode nextChar(szString, doubleByte, ++pos);
-                EFontCharacter* pChar;
-                if (m_pCurrentSize->m_characters.FindFirst(c, &pChar))
+                float width = pChar->m_right - pChar->m_left;
+                width *= m_aspect;
+                float leftPos = vCurrentPos.x - 1.0f;
+                float rightPos = leftPos + fontScaler * width;
+
+                if (prc && pChar->m_page == m_cPage)
                 {
-                    float width = pChar->m_right - pChar->m_left;
-                    width *= m_aspect;
-                    float leftPos = vCurrentPos.x - 1.0f;
-                    float rightPos = leftPos + fontScaler * width;
-                    if (prc && pChar->m_page == m_cPage)
+                    float topV = invTextureHeight * (pChar->m_line * m_pCurrentSize->m_lineSize);
+                    float bottomV = invTextureHeight * ((pChar->m_line + 1) * m_pCurrentSize->m_lineSize - 1);
+                    float leftU = pChar->m_left * invTextureWidth;
+                    float rightU = pChar->m_right * invTextureWidth;
+
+                    if (mat)
                     {
-                        float topV = invTextureHeight * (pChar->m_line * m_pCurrentSize->m_lineSize);
-                        float bottomV = invTextureHeight * ((pChar->m_line + 1) * m_pCurrentSize->m_lineSize - 1);
-                        float leftU = pChar->m_left * invTextureWidth;
-                        float rightU = pChar->m_right * invTextureWidth;
-                        if (mat)
+                        tmpMat = *mat;
+                        if (fxData && fxData->effect)
                         {
-                            tmpMat = *mat;
-                            if (fxData && fxData->effect)
+                            ProcessFontFX(&tmpFXdata, &tmpMat, pos);
+                            EVec3 vCharPivot(stringPivot);
+                            if (matType == E_MATTYPE_APPLYCHAR)
                             {
-                                ProcessFontFX(&tmpFXdata, &tmpMat, pos);
-                                EVec3 vCharPivot(stringPivot);
-                                if (matType == E_MATTYPE_APPLYCHAR)
-                                {
-                                    vCharPivot.Set(0.5f * (leftPos + rightPos), 0.5f * (topPos + bottomPos), 0.0f);
-                                }
-                                tmpMat.PreTranslate(-vCharPivot);
-                                tmpMat.PostTranslate(vCharPivot);
+                                vCharPivot.Set(0.5f * (leftPos + rightPos), 0.5f * (topPos + bottomPos), 0.0f);
                             }
-                        }
-                        pCurArg[0] = leftPos;
-                        pCurArg[1] = topPos;
-                        pCurArg[2] = rightPos;
-                        pCurArg[3] = bottomPos;
-                        if (mat)
-                        {
-                            CenterRectInMatrix(pCurArg, tmpMat);
-                        }
-                        pCurArg[4] = leftU;
-                        pCurArg[5] = bottomV;
-                        pCurArg[6] = rightU;
-                        pCurArg[7] = topV;
-                        pCurArg += 8;
-                        if (!mat)
-                        {
-                            numRectsInList++;
-                            if (numRectsInList >= 22)
-                            {
-                                prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
-                                pCurArg = rectListArgs;
-                                numRectsInList = 0;
-                            }
-                        }
-                        else
-                        {
-                            tmpMat *= *pProjMat;
-                            numRectsInList++;
-                            pCurArg[0] = tmpMat.d[0][0];
-                            pCurArg[1] = tmpMat.d[0][1];
-                            pCurArg[2] = tmpMat.d[3][0];
-                            pCurArg[3] = 0.0f;
-                            pCurArg[4] = tmpMat.d[1][0];
-                            pCurArg[5] = tmpMat.d[1][1];
-                            pCurArg[6] = tmpMat.d[3][1];
-                            pCurArg[7] = 0.0f;
-                            pCurArg += 8;
-                            if (numRectsInList >= 22)
-                            {
-                                prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
-                                numRectsInList = 0;
-                                pCurArg = rectListArgs;
-                            }
+                            tmpMat.PreTranslate(-vCharPivot);
+                            tmpMat.PostTranslate(vCharPivot);
                         }
                     }
-                    vCurrentPos.x = rightPos - 1.0f;
-                }
-                else
-                {
-                    vCurrentPos.x += spaceWidth;
-                }
-                if (nextChar.c)
-                {
-                    int offset;
-                    if (!m_fd.m_kerningPairs.FindFirst((c << 16) | nextChar.c, &offset))
+
+                    pCurArg[0] = leftPos;
+                    pCurArg[1] = topPos;
+                    pCurArg[2] = rightPos;
+                    pCurArg[3] = bottomPos;
+                    if (mat)
                     {
-                        offset = m_fd.m_defaultSpacing;
+                        CenterRectInMatrix(pCurArg, tmpMat);
                     }
-                    float foffset = (float)offset * m_aspect;
-                    if (m_pCurrentSize->m_superSample == 1)
+                    pCurArg[4] = leftU;
+                    pCurArg[5] = bottomV;
+                    pCurArg[6] = rightU;
+                    pCurArg[7] = topV;
+                    pCurArg += kFloatsPerRect;
+
+                    if (!mat)
                     {
-                        foffset += foffset < 0.0f ? -0.5f : 0.5f;
-                        foffset = (int)foffset;
+                        numRectsInList++;
+                        if (numRectsInList >= kMaxRects)
+                        {
+                            prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                            pCurArg = rectListArgs;
+                            numRectsInList = 0;
+                        }
                     }
-                    foffset *= sizeScaler;
-                    vCurrentPos.x += foffset;
+                    else
+                    {
+                        tmpMat *= *pProjMat;
+                        numRectsInList++;
+                        pCurArg[0] = tmpMat.d[0][0];
+                        pCurArg[1] = tmpMat.d[0][1];
+                        pCurArg[2] = tmpMat.d[3][0];
+                        pCurArg[3] = 0.0f;
+                        pCurArg[4] = tmpMat.d[1][0];
+                        pCurArg[5] = tmpMat.d[1][1];
+                        pCurArg[6] = tmpMat.d[3][1];
+                        pCurArg[7] = 0.0f;
+                        pCurArg += kFloatsPerRect;
+
+                        if (numRectsInList >= kMaxRects)
+                        {
+                            prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                            numRectsInList = 0;
+                            pCurArg = rectListArgs;
+                        }
+                    }
                 }
-                c = nextChar.c;
+
+                vCurrentPos.x = rightPos - 1.0f;
             }
-            if (!mat)
+            else
             {
-                if (prc && numRectsInList > 0)
+                vCurrentPos.x += spaceWidth;
+            }
+
+            if (nextChar.c)
+            {
+                int offset;
+                if (!m_fd.m_kerningPairs.FindFirst((c << 16) | nextChar.c, &offset))
                 {
-                    prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                    offset = m_fd.m_defaultSpacing;
                 }
+
+                float foffset = (float)offset * m_aspect;
+                if (m_pCurrentSize->m_superSample == 1)
+                {
+                    foffset += foffset < 0.0f ? -0.5f : 0.5f;
+                    foffset = (int)foffset;
+                }
+                foffset *= sizeScaler;
+                vCurrentPos.x += foffset;
             }
-            else if (prc && numRectsInList > 0)
+            c = nextChar.c;
+        }
+
+        if (!mat)
+        {
+            if (prc && numRectsInList > 0)
             {
-                prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
             }
         }
+        else if (prc && numRectsInList > 0)
+        {
+            prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+        }
     }
+
     if (pvBotRightPosOut)
     {
         EVec2 vNextPos(vCurrentPos.x, topPos + baseLine);
@@ -439,6 +474,7 @@ void ERFont::DoDraw(void* szString,
         pvBotRightPosOut->x = vNextPos.x;
         pvBotRightPosOut->y = vNextPos.y;
     }
+
     if (prc)
     {
         prc->DisableRasterModes(E_RASTER_UNKNOWN15, 0);
@@ -464,6 +500,7 @@ void ERFont::DoDrawNormalize(void* szString,
     {
         tmpFXdata = *fxData;
     }
+
     if (!szString || 0.0f == m_vScaler.x || 0.0f == m_vScaler.y)
     {
         if (pvBotRightPosOut)
@@ -472,6 +509,7 @@ void ERFont::DoDrawNormalize(void* szString,
         }
         return;
     }
+
     LoadFont();
     EVec2 vCurrentPos(vPos);
     EMat4 stringMat;
@@ -483,6 +521,7 @@ void ERFont::DoDrawNormalize(void* szString,
         stringMat[3].w = 1.0f;
         stringPivot = *pivot;
     }
+
     if (!pWin)
     {
         pWin = EWindow::m_pCurrentWindow;
@@ -498,6 +537,7 @@ void ERFont::DoDrawNormalize(void* szString,
         stringPivot.x *= xScale;
         stringPivot.y *= yScale;
     }
+
     if (m_pCurrentSize->m_superSample == 1)
     {
         if (snapToPixelX)
@@ -517,6 +557,7 @@ void ERFont::DoDrawNormalize(void* szString,
             }
         }
     }
+
     float sizeScaler = m_ysize / m_fd.m_sourceImageSize;
     float fontScaler = m_ysize / m_pCurrentSize->m_size;
     float topLine = 1.0f + m_fd.m_topline * sizeScaler;
@@ -525,18 +566,21 @@ void ERFont::DoDrawNormalize(void* szString,
     float topPos = vCurrentPos.y - topLine;
     float bottomPos = topPos + height;
     float spaceWidth = m_aspect * (m_fd.m_spaceWidth * sizeScaler);
+
     int firstPage;
     int lastPage;
     EVec2 vStartPos(0.0f);
-    int charsToDraw[64];
+    int charsToDraw[kMaxFontPages];
     int numPages = m_pCurrentSize->m_pPages.GetSize();
     if (prc)
     {
         prc->EnableRasterModes(E_RASTER_UNKNOWN15, 0);
         prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
+
         firstPage = (m_cPage == -1) ? 0 : m_cPage;
         vStartPos = vCurrentPos;
         lastPage = firstPage + numPages - 1;
+
         if (numPages > 1)
         {
             for (int cp = 0; cp < numPages; cp++)
@@ -568,164 +612,184 @@ void ERFont::DoDrawNormalize(void* szString,
     {
         firstPage = lastPage = 0;
     }
+
     for (int cPage = firstPage; cPage <= lastPage; cPage++)
     {
         int usePage = cPage % numPages;
         int nChars = charsToDraw[usePage];
-        if (!prc || nChars)
+        if (prc && !nChars)
         {
-            float invTextureWidth = 0.0f;
-            float invTextureHeight = 0.0f;
-            float rectListArgs[352];
-            float* pCurArg = rectListArgs;
-            int numRectsInList = 0;
-            if (prc)
+            continue;
+        }
+
+        float invTextureWidth = 0.0f;
+        float invTextureHeight = 0.0f;
+        float rectListArgs[kMaxRects * kFloatsPerRotRect];
+        float* pCurArg = rectListArgs;
+        int numRectsInList = 0;
+        if (prc)
+        {
+            if (m_cPage != usePage)
             {
-                if (m_cPage != usePage)
-                {
-                    m_cPage = usePage;
-                    SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
-                }
-                EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
-                invTextureWidth = 1.0f / pPage->m_xsize;
-                invTextureHeight = 1.0f / pPage->m_ysize;
-                vCurrentPos = vStartPos;
+                m_cPage = usePage;
+                SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
             }
-            int pos = 0;
-            unsigned int c = GetFontChar(szString, doubleByte, 0);
-            while (c)
+
+            EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
+            invTextureWidth = 1.0f / pPage->m_xsize;
+            invTextureHeight = 1.0f / pPage->m_ysize;
+            vCurrentPos = vStartPos;
+        }
+
+        int pos = 0;
+        unsigned int c = GetFontChar(szString, doubleByte, 0);
+        while (c)
+        {
+            EFontCharCode nextChar(szString, doubleByte, ++pos);
+            EFontCharacter* pChar;
+            if (m_pCurrentSize->m_characters.FindFirst(c, &pChar))
             {
-                EFontCharCode nextChar(szString, doubleByte, ++pos);
-                EFontCharacter* pChar;
-                if (m_pCurrentSize->m_characters.FindFirst(c, &pChar))
+                float width = pChar->m_right - pChar->m_left;
+                width *= m_aspect;
+                float leftPos = vCurrentPos.x - 1.0f;
+                float rightPos = leftPos + fontScaler * width;
+
+                if (prc && pChar->m_page == m_cPage)
                 {
-                    float width = pChar->m_right - pChar->m_left;
-                    width *= m_aspect;
-                    float leftPos = vCurrentPos.x - 1.0f;
-                    float rightPos = leftPos + fontScaler * width;
-                    if (prc && pChar->m_page == m_cPage)
+                    float topV = invTextureHeight * (pChar->m_line * m_pCurrentSize->m_lineSize);
+                    float bottomV = invTextureHeight * ((pChar->m_line + 1) * m_pCurrentSize->m_lineSize - 1);
+                    float leftU = pChar->m_left * invTextureWidth;
+                    float rightU = pChar->m_right * invTextureWidth;
+
+                    float leftPosFinal = leftPos;
+                    float topPosFinal = topPos;
+                    float rightPosFinal = rightPos;
+                    float bottomPosFinal = bottomPos;
+                    if (mat)
                     {
-                        float topV = invTextureHeight * (pChar->m_line * m_pCurrentSize->m_lineSize);
-                        float bottomV = invTextureHeight * ((pChar->m_line + 1) * m_pCurrentSize->m_lineSize - 1);
-                        float leftU = pChar->m_left * invTextureWidth;
-                        float rightU = pChar->m_right * invTextureWidth;
-                        float leftPosFinal = leftPos;
-                        float topPosFinal = topPos;
-                        float rightPosFinal = rightPos;
-                        float bottomPosFinal = bottomPos;
-                        if (mat)
+                        if (matType == E_MATTYPE_APPLYWORD)
                         {
-                            if (matType == E_MATTYPE_APPLYWORD)
-                            {
-                                float xDist = 0.5f * (rightPosFinal - leftPosFinal);
-                                float yDist = 0.5f * (bottomPosFinal - topPosFinal);
-                                EVec4 centerRect(leftPosFinal + xDist - stringPivot.x,
-                                                 topPosFinal + yDist - stringPivot.y, 0.0f, 1.0f);
-                                centerRect = centerRect * stringMat;
-                                centerRect.x += stringPivot.x;
-                                centerRect.y += stringPivot.y;
-                                topPosFinal = centerRect.y - yDist;
-                                bottomPosFinal = centerRect.y + yDist;
-                                leftPosFinal = centerRect.x - xDist;
-                                rightPosFinal = centerRect.x + xDist;
-                            }
-                            else if (matType == E_MATTYPE_APPLYCHAR)
-                            {
-                                float xDist = 0.5f * (rightPosFinal - leftPosFinal);
-                                float yDist = 0.5f * (bottomPosFinal - topPosFinal);
-                                EVec4 centerRect(leftPosFinal + xDist - stringPivot.x,
-                                                 topPosFinal + yDist - stringPivot.y, 0.0f, 1.0f);
-                                centerRect.x *= stringMat.GetScaleX();
-                                centerRect.y *= stringMat.GetScaleY();
-                                centerRect.x += stringPivot.x;
-                                centerRect.y += stringPivot.y;
-                                topPosFinal = centerRect.y - yDist;
-                                bottomPosFinal = centerRect.y + yDist;
-                                leftPosFinal = centerRect.x - xDist;
-                                rightPosFinal = centerRect.x + xDist;
-                            }
-                            tmpMat = *mat;
-                            if (fxData && fxData->effect)
-                            {
-                                ProcessFontFX(&tmpFXdata, &tmpMat, pos);
-                            }
+                            float xDist = 0.5f * (rightPosFinal - leftPosFinal);
+                            float yDist = 0.5f * (bottomPosFinal - topPosFinal);
+                            EVec4 centerRect(leftPosFinal + xDist - stringPivot.x, topPosFinal + yDist - stringPivot.y,
+                                             0.0f, 1.0f);
+
+                            centerRect = centerRect * stringMat;
+                            centerRect.x += stringPivot.x;
+                            centerRect.y += stringPivot.y;
+
+                            topPosFinal = centerRect.y - yDist;
+                            bottomPosFinal = centerRect.y + yDist;
+                            leftPosFinal = centerRect.x - xDist;
+                            rightPosFinal = centerRect.x + xDist;
                         }
-                        pCurArg[0] = leftPosFinal * invXScale;
-                        pCurArg[1] = topPosFinal * invYScale;
-                        pCurArg[2] = rightPosFinal * invXScale;
-                        pCurArg[3] = bottomPosFinal * invYScale;
-                        pCurArg[4] = leftU;
-                        pCurArg[5] = bottomV;
-                        pCurArg[6] = rightU;
-                        pCurArg[7] = topV;
-                        pCurArg += 8;
-                        if (!mat)
+                        else if (matType == E_MATTYPE_APPLYCHAR)
                         {
-                            numRectsInList++;
-                            if (numRectsInList >= 22)
-                            {
-                                prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
-                                pCurArg = rectListArgs;
-                                numRectsInList = 0;
-                            }
+                            float xDist = 0.5f * (rightPosFinal - leftPosFinal);
+                            float yDist = 0.5f * (bottomPosFinal - topPosFinal);
+                            EVec4 centerRect(leftPosFinal + xDist - stringPivot.x, topPosFinal + yDist - stringPivot.y,
+                                             0.0f, 1.0f);
+
+                            centerRect.x *= stringMat.GetScaleX();
+                            centerRect.y *= stringMat.GetScaleY();
+                            centerRect.x += stringPivot.x;
+                            centerRect.y += stringPivot.y;
+
+                            topPosFinal = centerRect.y - yDist;
+                            bottomPosFinal = centerRect.y + yDist;
+                            leftPosFinal = centerRect.x - xDist;
+                            rightPosFinal = centerRect.x + xDist;
                         }
-                        else
+
+                        tmpMat = *mat;
+                        if (fxData && fxData->effect)
                         {
-                            pCurArg[0] = tmpMat.d[0][0];
-                            pCurArg[1] = tmpMat.d[0][1];
-                            pCurArg[2] = tmpMat.d[3][0];
-                            pCurArg[3] = 0.0f;
-                            pCurArg[4] = tmpMat.d[1][0];
-                            pCurArg[5] = tmpMat.d[1][1];
-                            pCurArg[6] = tmpMat.d[3][1];
-                            pCurArg[7] = 0.0f;
-                            numRectsInList++;
-                            pCurArg += 8;
-                            if (numRectsInList >= 22)
-                            {
-                                prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
-                                numRectsInList = 0;
-                                pCurArg = rectListArgs;
-                            }
+                            ProcessFontFX(&tmpFXdata, &tmpMat, pos);
                         }
                     }
-                    vCurrentPos.x = rightPos - 1.0f;
-                }
-                else
-                {
-                    vCurrentPos.x += spaceWidth;
-                }
-                if (nextChar.c)
-                {
-                    int offset;
-                    if (!m_fd.m_kerningPairs.FindFirst((c << 16) | nextChar.c, &offset))
+
+                    pCurArg[0] = leftPosFinal * invXScale;
+                    pCurArg[1] = topPosFinal * invYScale;
+                    pCurArg[2] = rightPosFinal * invXScale;
+                    pCurArg[3] = bottomPosFinal * invYScale;
+                    pCurArg[4] = leftU;
+                    pCurArg[5] = bottomV;
+                    pCurArg[6] = rightU;
+                    pCurArg[7] = topV;
+                    pCurArg += kFloatsPerRect;
+
+                    if (!mat)
                     {
-                        offset = m_fd.m_defaultSpacing;
+                        numRectsInList++;
+                        if (numRectsInList >= kMaxRects)
+                        {
+                            prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                            pCurArg = rectListArgs;
+                            numRectsInList = 0;
+                        }
                     }
-                    float foffset = (float)offset * m_aspect;
-                    if (m_pCurrentSize->m_superSample == 1)
+                    else
                     {
-                        foffset += foffset < 0.0f ? -0.5f : 0.5f;
-                        foffset = (int)foffset;
+                        pCurArg[0] = tmpMat.d[0][0];
+                        pCurArg[1] = tmpMat.d[0][1];
+                        pCurArg[2] = tmpMat.d[3][0];
+                        pCurArg[3] = 0.0f;
+                        pCurArg[4] = tmpMat.d[1][0];
+                        pCurArg[5] = tmpMat.d[1][1];
+                        pCurArg[6] = tmpMat.d[3][1];
+                        pCurArg[7] = 0.0f;
+                        numRectsInList++;
+                        pCurArg += kFloatsPerRect;
+
+                        if (numRectsInList >= kMaxRects)
+                        {
+                            prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                            numRectsInList = 0;
+                            pCurArg = rectListArgs;
+                        }
                     }
-                    foffset *= sizeScaler;
-                    vCurrentPos.x += foffset;
                 }
-                c = nextChar.c;
+
+                vCurrentPos.x = rightPos - 1.0f;
             }
-            if (!mat)
+            else
             {
-                if (prc && numRectsInList > 0)
+                vCurrentPos.x += spaceWidth;
+            }
+
+            if (nextChar.c)
+            {
+                int offset;
+                if (!m_fd.m_kerningPairs.FindFirst((c << 16) | nextChar.c, &offset))
                 {
-                    prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                    offset = m_fd.m_defaultSpacing;
                 }
+
+                float foffset = (float)offset * m_aspect;
+                if (m_pCurrentSize->m_superSample == 1)
+                {
+                    foffset += foffset < 0.0f ? -0.5f : 0.5f;
+                    foffset = (int)foffset;
+                }
+                foffset *= sizeScaler;
+                vCurrentPos.x += foffset;
             }
-            else if (prc && numRectsInList > 0)
+            c = nextChar.c;
+        }
+
+        if (!mat)
+        {
+            if (prc && numRectsInList > 0)
             {
-                prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+                prc->RectList(numRectsInList, rectListArgs, m_vColor, kFontZValue);
             }
         }
+        else if (prc && numRectsInList > 0)
+        {
+            prc->RectListRot(numRectsInList, rectListArgs, m_vColor, kFontZValue);
+        }
     }
+
     if (pvBotRightPosOut)
     {
         EVec2 vNextPos(vCurrentPos.x, topPos + baseLine);
@@ -743,6 +807,7 @@ void ERFont::DoDrawNormalize(void* szString,
         pvBotRightPosOut->x = invXScale * vNextPos.x;
         pvBotRightPosOut->y = invYScale * vNextPos.y;
     }
+
     if (prc)
     {
         prc->DisableRasterModes(E_RASTER_UNKNOWN15, 0);
@@ -767,29 +832,33 @@ EVec2 ERFont::DoGetStringSize(void* szString, bool doubleByte, bool normalized, 
 
 void ERFont::SnapPosToPixelNormalize(EVec2& pos, bool snapX, bool snapY, EWindow* pWin)
 {
-    if (snapX || snapY)
+    if (!snapX && !snapY)
     {
-        if (!pWin)
-        {
-            pWin = EWindow::m_pCurrentWindow;
-        }
-        float xScale = pWin ? pWin->m_mWindow.d[0][0] : (float)_pGfx->GetScreenXSize();
-        float yScale = pWin ? pWin->m_mWindow.d[1][1] : (float)_pGfx->GetScreenYSize();
-        float invXScale = 1.0f / xScale;
-        pos.x *= xScale;
-        pos.y *= yScale;
-        float invYScale = 1.0f / yScale;
-        if (snapX)
-        {
-            pos.x = (int)(0.5f + pos.x);
-        }
-        if (snapY)
-        {
-            pos.y = (int)(0.5f + pos.y);
-        }
-        pos.x *= invXScale;
-        pos.y *= invYScale;
+        return;
     }
+
+    if (!pWin)
+    {
+        pWin = EWindow::m_pCurrentWindow;
+    }
+    float xScale = pWin ? pWin->m_mWindow.d[0][0] : (float)_pGfx->GetScreenXSize();
+    float yScale = pWin ? pWin->m_mWindow.d[1][1] : (float)_pGfx->GetScreenYSize();
+    float invXScale = 1.0f / xScale;
+    pos.x *= xScale;
+    pos.y *= yScale;
+    float invYScale = 1.0f / yScale;
+
+    if (snapX)
+    {
+        pos.x = (int)(0.5f + pos.x);
+    }
+    if (snapY)
+    {
+        pos.y = (int)(0.5f + pos.y);
+    }
+
+    pos.x *= invXScale;
+    pos.y *= invYScale;
 }
 
 static inline EVec2 MeasureString(ERFont* pFont, void* szString, bool doubleByte, bool posNormalized)
@@ -829,6 +898,7 @@ void ERFont::DoDrawAlign(ERC* prc,
     {
         vSize = MeasureString(this, (void*)"", false, posNormalized);
     }
+
     bool bSnapX;
     bool bSnapY;
     if (m_pCurrentSize->m_superSample == 1)
@@ -850,6 +920,7 @@ void ERFont::DoDrawAlign(ERC* prc,
                 vPos.y = (int)(0.5f + vPos.y);
             }
         }
+
         bSnapX = !snapPosX;
         bSnapY = !snapPosY;
     }
@@ -858,6 +929,7 @@ void ERFont::DoDrawAlign(ERC* prc,
         bSnapY = false;
         bSnapX = false;
     }
+
     EVec3 vUsePos;
     switch (xAlign)
     {
@@ -871,6 +943,7 @@ void ERFont::DoDrawAlign(ERC* prc,
             vUsePos.x = vPos.x - vSize.x;
             break;
     }
+
     switch (yAlign)
     {
         case E_FAY_TOP:
@@ -883,6 +956,7 @@ void ERFont::DoDrawAlign(ERC* prc,
             vUsePos.y = vPos.y - vSize.y;
             break;
     }
+
     if (posNormalized)
     {
         DoDrawNormalize(szString, doubleByte, bSnapX, bSnapY, vUsePos, prc, pvBotRightPosOut, NULL, mat, &vPos, matType,
@@ -905,37 +979,40 @@ void ERFont::Draw(ERC* prc,
                   fontFXcommand* fxData,
                   bool posNormalized)
 {
-    if (*szString)
+    if (!*szString)
     {
-        unsigned short wideStr[4096] = { 0 };
-        unsigned char* pSrc = (unsigned char*)szString;
-        unsigned short* pDst = wideStr;
-        while (*pSrc)
-        {
-            if (*pSrc <= 0x7f)
-            {
-                *pDst = *pSrc;
-                pDst++;
-                pSrc++;
-            }
-            else if ((*pSrc & 0xe0) == 0xc0)
-            {
-                *pDst++ = ((*pSrc & 0x1f) << 6) | (pSrc[1] & 0x3f);
-                pSrc += 2;
-            }
-            else if ((*pSrc & 0xf0) == 0xe0)
-            {
-                *pDst++ = ((*pSrc & 0xf) << 12) | ((pSrc[1] & 0x3f) << 6) | (pSrc[2] & 0x3f);
-                pSrc += 3;
-            }
-            else
-            {
-                pSrc++;
-            }
-        }
-        *pDst = 0;
-        DoDrawAlign(prc, wideStr, true, vPos, xAlign, yAlign, pvBotRightPosOut, mat, matType, fxData, posNormalized);
+        return;
     }
+
+    unsigned short wideStr[4096] = { 0 };
+    unsigned char* pSrc = (unsigned char*)szString;
+    unsigned short* pDst = wideStr;
+    while (*pSrc)
+    {
+        if (*pSrc <= 0x7f)
+        {
+            *pDst = *pSrc;
+            pDst++;
+            pSrc++;
+        }
+        else if ((*pSrc & 0xe0) == 0xc0)
+        {
+            *pDst++ = ((*pSrc & 0x1f) << 6) | (pSrc[1] & 0x3f);
+            pSrc += 2;
+        }
+        else if ((*pSrc & 0xf0) == 0xe0)
+        {
+            *pDst++ = ((*pSrc & 0xf) << 12) | ((pSrc[1] & 0x3f) << 6) | (pSrc[2] & 0x3f);
+            pSrc += 3;
+        }
+        else
+        {
+            pSrc++;
+        }
+    }
+    *pDst = 0;
+
+    DoDrawAlign(prc, wideStr, true, vPos, xAlign, yAlign, pvBotRightPosOut, mat, matType, fxData, posNormalized);
 }
 
 void ERFont::DrawDs(ERC* prc,
@@ -951,9 +1028,11 @@ void ERFont::DrawDs(ERC* prc,
     fDropShadowSize = (fDropShadowSize < 1.0f) ? 1.0f : (int)fDropShadowSize;
     EVec2 v = fDropShadowSize * EVec2(1.0f / _pGfx->GetScreenXSize(), 1.0f / _pGfx->GetScreenYSize());
     v += vPos;
+
     EVec4 c = m_vColor;
     m_vColor = EVec4(0.0f, 0.0f, 0.0f, fDropShadowAlpha);
     DoDrawAlign(prc, (void*)szString, true, v, xAlign, yAlign, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, posNormalized);
+
     m_vColor = c;
     DoDrawAlign(prc, (void*)szString, true, vPos, xAlign, yAlign, &v, NULL, E_MATTYPE_APPLYCHAR, NULL, posNormalized);
     if (pvBotRightPosOut)
@@ -992,6 +1071,7 @@ float ERFont::GetLineSpacing(EWindow* pWin, bool normalized)
     {
         DoDraw((void*)"", false, false, false, EVec2(0.0f), NULL, &vSize, pWin, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL);
     }
+
     float height = 1.0f;
     if (m_fd.m_verticalSpacing > 0.0f)
     {
@@ -1017,36 +1097,43 @@ void ERFont::ProcessFontFX(fontFXcommand* fxData, EMat4* transMat, int charPos)
         case FONTFX_RUMBLE:
             rumbleAmt = 0.0000390625f * fxData->rumbleEffect.intensity;
             srand((fxData->rumbleEffect.randomSeed ^ 0xA6) << 16 | fxData->rumbleEffect.randomSeed);
+
             tmpf = rand() / 32767.0f;
             transMat->d[3][0] += tmpf * rumbleAmt - rumbleAmt / 2.0f;
             tmpf = rand() / 32767.0f;
             transMat->d[3][1] += tmpf * rumbleAmt - rumbleAmt / 2.0f;
+
             tmpf = 2.0f * (rand() / 32767.0f) - 1.0f;
             transMat->PreRotateZ((PI / 32.0f) * tmpf);
+
             tmpf = rand() / 32767.0f;
             if (tmpf < 0.1f)
             {
                 transMat->PreScale(1.3f, 1.3f, 1.3f);
             }
+
             tmpf = rand() / 32767.0f;
             fxData->rumbleEffect.randomSeed = 255.0f * tmpf;
             break;
+
         case FONTFX_WAVE:
             transMat->d[3][1] += fxData->waveEffect.amplitude / 128.0f *
                                  (float)sin(DegToRad(1.40625f * (fxData->waveEffect.angle +
                                                                  0.234375f * fxData->waveEffect.frequency * charPos)));
             break;
+
         case FONTFX_BULGE:
             tmpPos = fxData->bulgeEffect.position - charPos;
             if (IAbs(tmpPos) <= fxData->bulgeEffect.spread)
             {
                 tmpPos = IAbs(tmpPos);
                 tmpf = (128.0f + (1.0f / (fxData->bulgeEffect.spread + 1)) *
-                                     ((fxData->bulgeEffect.size - 0x80) * (fxData->bulgeEffect.spread + 1 - tmpPos))) /
+                                     ((fxData->bulgeEffect.size - 128) * (fxData->bulgeEffect.spread + 1 - tmpPos))) /
                        128.0f;
                 transMat->PreScale(tmpf, tmpf, tmpf);
             }
             break;
+
         case FONTFX_TIPSY:
             tmpf = 360.0f * (fxData->tipsyEffect.seed / 256.0f);
             if (fxData->tipsyEffect.seed & 1)
@@ -1058,16 +1145,19 @@ void ERFont::ProcessFontFX(fontFXcommand* fxData, EMat4* transMat, int charPos)
                 tmpf -= 2.0f * (fxData->tipsyEffect.timeLo + 256.0f * fxData->tipsyEffect.timeHi);
             }
             tmpf = DegToRad((float)fmod(tmpf, 360.0));
+
             tmpVec = EVec3(1.0f, 0.0f, 0.0f);
             tmpMat.RotateZ(tmpf);
             tmpVec = tmpMat.VectorRotate(tmpVec);
             tmpMat.Rotate(tmpVec, PI / 4.0f);
             *transMat = tmpMat * *transMat;
+
             fxData->tipsyEffect.seed = (fxData->tipsyEffect.seed >> 6) | (fxData->tipsyEffect.seed << 2);
             fxData->tipsyEffect.seed ^= 0xA4;
             fxData->tipsyEffect.seed =
                 (unsigned char)((fxData->tipsyEffect.seed >> 7) | (fxData->tipsyEffect.seed << 1));
             break;
+
         case FONTFX_REVEAL:
             tmpPos = fxData->revealEffect.position - charPos;
             if (tmpPos - 1 < 0)
@@ -1077,12 +1167,13 @@ void ERFont::ProcessFontFX(fontFXcommand* fxData, EMat4* transMat, int charPos)
                 transMat->d[3][1] = -10.0f;
             }
             break;
+
         case FONTFX_OUTLINE:
             transMat->PreScale(1.4f);
             break;
         case FONTFX_LETTER_ROTATE:
         case FONTFX_WORD_ROTATE:
-            transMat->PreRotateZ((1.0f / 32767.0f) * (float)fxData->rotateEffect.angle);
+            transMat->PreRotateZ((1.0f / kFontFXAngleScale) * (float)fxData->rotateEffect.angle);
             break;
     }
 }

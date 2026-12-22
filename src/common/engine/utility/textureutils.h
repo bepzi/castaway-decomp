@@ -31,6 +31,7 @@ public:
         a[2] = (color >> 2) & 0x3C;
         a[3] = color & 0xF;
     }
+
     static void ColorToArray16(unsigned int color, unsigned char* a)
     {
         a[0] = (color >> 12) & 0xF;
@@ -38,17 +39,20 @@ public:
         a[2] = (color >> 4) & 0xF;
         a[3] = color & 0xF;
     }
+
     static unsigned char GetAlpha(unsigned int c) { return c & 0xFF; }
     static unsigned int SwapRedBlue(unsigned int c)
     {
         unsigned char alpha = GetAlpha(c);
         return (((c >> 8) & 0xFF) << 24) | (((c >> 16) & 0xFF) << 16) | ((c >> 24) << 8) | alpha;
     }
+
 #ifdef FORCE_WII_MATCH
     typedef volatile unsigned int SourcePixel;
 #else
     typedef unsigned int SourcePixel;
 #endif
+
     static unsigned int AveragePixels(SourcePixel* row1, SourcePixel* row2, int x)
     {
         unsigned int d;
@@ -64,9 +68,11 @@ public:
                (((((a >> 16) & 0xFF) + ((b >> 16) & 0xFF) + ((c >> 16) & 0xFF) + ((d >> 16) & 0xFF)) >> 2) << 16) |
                ((((a >> 24) + (b >> 24) + (c >> 24) + (d >> 24)) >> 2) << 24);
     }
+
     static unsigned int* GetRow(unsigned int* pixels, int y, unsigned int pitch) { return pixels + y * pitch; }
     static unsigned int* GetNextRow(unsigned int* pixels, int y, unsigned int pitch)
     { return pixels + (y + 1) * pitch; }
+
     static bool LoadTexture(unsigned int nResID, ETexture* pDest, float* pTintColor);
     static ETexture* CreateTexture8(char* name,
                                     unsigned short ysize,

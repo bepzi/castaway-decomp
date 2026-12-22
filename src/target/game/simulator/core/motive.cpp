@@ -24,6 +24,24 @@ public:
 
 float kAspirationPointToMeterRatio = 1.0f;
 float firstIslandDecayRate = 0.5f;
+
+enum DecayRateIndex
+{
+    kDecayRateHunger = 0,
+    kDecayRateComfort = 1,
+    kDecayRateBladder = 2,
+    kDecayRateEnergy = 3,
+    kDecayRateHygiene = 4,
+    kDecayRateSocial = 5,
+    kDecayRateFun = 6
+};
+
+static const int kMotiveTicksPerHour = 30;
+static const float kDaysPerMotiveTick = 1.0f / (24 * kMotiveTicksPerHour);
+
+static const float kMinMotive = -100.0f;
+static const float kMaxMotive = 100.0f;
+
 static bool sConstantsUpdated;
 static float totalEnergyShift;
 static int wakeHours;
@@ -87,10 +105,11 @@ void MotiveConstantsClient::UpdateConstants()
     aspirationMoodBonusRatio = mc->Get("aspiration mood bonus ratio", 0.1f, true);
     kAspirationPointToMeterRatio = mc->Get("aspiration points per meter point", 1.0f, true);
     firstIslandDecayRate = mc->Get("first island decay rate", 0.5f, true);
+
     bedTime = wakeTime + wakeHours;
     sleepHours = 24 - wakeHours;
-    wakeEnergyDelta = -(totalEnergyShift / wakeHours) / 30.0f;
-    sleepEnergyDelta = totalEnergyShift / sleepHours / 30.0f;
+    wakeEnergyDelta = -(totalEnergyShift / wakeHours) / kMotiveTicksPerHour;
+    sleepEnergyDelta = totalEnergyShift / sleepHours / kMotiveTicksPerHour;
     comfortDecBase = comfortDecLazy;
     sConstantsUpdated = true;
     comfortDecMultiplier = (comfortDecActive - comfortDecLazy) / 1000.0f;
@@ -120,6 +139,7 @@ void Motives::Sim()
 {
     int sleepOffset = 0;
     IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
+
     if (Motive[kMotiveSleepState] < 0.0f)
     {
         sleepOffset = kSleepOffset;
@@ -129,34 +149,39 @@ void Motives::Sim()
     {
         float decayRate = 0.0f;
     }
-    Motive[kMotiveEnergy] += 0.0013888889f * m_DecayRates[sleepOffset + 3];
-    if (m_Person->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum) == 1)
+
+    Motive[kMotiveEnergy] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateEnergy];
+    if (m_Person->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum) == kPlayerFamilyNumber)
     {
         if (Motive[kMotiveHunger] <= -90.0f)
         {
-            Motive[kMotiveHunger] = Motive[kMotiveHunger] + 0.1f * (0.0013888889f * m_DecayRates[sleepOffset]);
+            Motive[kMotiveHunger] =
+                Motive[kMotiveHunger] + 0.1f * (kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger]);
         }
         else
         {
-            Motive[kMotiveHunger] = Motive[kMotiveHunger] + 0.0013888889f * m_DecayRates[sleepOffset];
+            Motive[kMotiveHunger] =
+                Motive[kMotiveHunger] + kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
         }
     }
     else
     {
-        float weatherEffect = Motive[kMotiveHunger] + 0.0013888889f * m_DecayRates[sleepOffset];
+        float weatherEffect = Motive[kMotiveHunger] + kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
         Motive[kMotiveHunger] = weatherEffect;
         if (weatherEffect <= -75.0f)
         {
             Motive[kMotiveHunger] = -75.0f;
         }
     }
+
     float rainMod = 0.0f;
     float windMod = 0.0f;
-    Motive[kMotiveHygiene] += 0.0013888889f * m_DecayRates[sleepOffset + 4];
-    Motive[kMotiveBladder] += 0.0013888889f * m_DecayRates[sleepOffset + 2];
-    Motive[kMotiveSocial] += 0.0013888889f * m_DecayRates[sleepOffset + 5];
-    Motive[kMotiveFun] += 0.0013888889f * m_DecayRates[sleepOffset + 6];
-    float comfortDecay = 0.0013888889f * m_DecayRates[sleepOffset + 1];
+    Motive[kMotiveHygiene] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHygiene];
+    Motive[kMotiveBladder] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateBladder];
+    Motive[kMotiveSocial] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateSocial];
+    Motive[kMotiveFun] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateFun];
+    float comfortDecay = kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateComfort];
+
     if (GetWeatherManager()->IsRaining())
     {
         rainMod = GetWeatherManager()->GetRainLevel();
@@ -165,6 +190,7 @@ void Motives::Sim()
     {
         windMod = GetWeatherManager()->GetWindLevel();
     }
+
     if (windMod > 0.0f || rainMod > 0.0f)
     {
         unsigned short roomID = m_Person->GetRoom();
@@ -173,18 +199,19 @@ void Motives::Sim()
             Room* room = GetRoomManager()->GetRoom(roomID);
             if (room)
             {
-                if (room->m_LowestWallStyle > 0 && room->m_LowestRoofStyle > 0)
+                if (room->m_LowestWallStyle > kStyleNone && room->m_LowestRoofStyle > kStyleNone)
                 {
                     windMod = 0.0f;
                     rainMod = 0.0f;
                 }
-                else if (room->m_LowestWallStyle > 0)
+                else if (room->m_LowestWallStyle > kStyleNone)
                 {
                     windMod *= 0.5f;
                 }
             }
         }
     }
+
     if (rainMod > 0.0f)
     {
         CTilePt pt = m_Person->GetCTilePt();
@@ -193,30 +220,35 @@ void Motives::Sim()
             rainMod = 0.0f;
         }
     }
+
     if (rainMod > 0.0f)
     {
         int rainProtect = m_Person->GetRainCarry();
-        if (rainProtect == 1)
+        if (rainProtect == cXPerson::kRainItemBananaLeaf)
         {
             rainMod *= 0.75f;
         }
-        else if (rainProtect == 2)
+        else if (rainProtect == cXPerson::kRainItemUmbrella)
         {
             rainMod *= 0.5f;
         }
     }
+
     Motive[kMotiveRain] = rainMod;
     float clothingComfort = 0.0f;
     Motive[kMotiveComfort] += clothingComfort + (comfortDecay + comfortDecay * (rainMod + windMod));
+
     unsigned short currentRoom = m_Person->GetCurrentRoom();
     if (currentRoom != Room::kInvalidRoomID)
     {
         Motive[kMotiveRoom] = RoomManager::GetRoomManager()->GetRoomEnvironmentScore(currentRoom);
     }
+
     if (Motive[kMotiveAspiration] > -80.0f)
     {
-        Motive[kMotiveAspiration] = Motive[kMotiveAspiration] - (aspirationDec / 30.0f) / 5.0f;
+        Motive[kMotiveAspiration] = Motive[kMotiveAspiration] - (aspirationDec / kMotiveTicksPerHour) / 5.0f;
     }
+
     Cleanup();
 }
 
@@ -224,13 +256,13 @@ void Motives::Cleanup()
 {
     for (int z = 0; z < kMotiveCount; z++)
     {
-        if (Motive[z] > 100.0f)
+        if (Motive[z] > kMaxMotive)
         {
-            Motive[z] = 100.0f;
+            Motive[z] = kMaxMotive;
         }
-        if (Motive[z] < -100.0f)
+        if (Motive[z] < kMinMotive)
         {
-            Motive[z] = -100.0f;
+            Motive[z] = kMinMotive;
         }
         oldMotive[z] = Motive[z];
     }
@@ -267,39 +299,46 @@ const float Motives::sMotiveDecayNeatMod[kDecaySimTypeNum][kMotiveCount] = {
 
 void Motives::InitDecayRates()
 {
-    if (m_Person && m_Person->GetNeighbor())
+    if (!m_Person)
     {
-        int simType = kDecayAdult;
-        switch (m_Person->GetSimType())
-        {
-            case PersistentData::kAdult:
-            case PersistentData::kChimp:
-                simType = kDecayAdult;
-                break;
-            case PersistentData::kBoar:
-                simType = kDecayAdult;
-                break;
-            case PersistentData::kCat:
-                simType = kDecayCat;
-                break;
-            case PersistentData::kLargeDog:
-            case PersistentData::kSmallDog:
-                simType = kDecayDog;
-                break;
-        }
-        Neighbor* n = m_Person->GetNeighbor();
-        for (int motiveType = 0; motiveType < kMotiveCount; motiveType++)
-        {
-            m_DecayRates[motiveType] = sMotiveDecayBase[simType][motiveType];
-            m_DecayRates[motiveType] += sMotiveDecayActiveMod[simType][motiveType] *
-                                        n->GetNeighborPersonData(Neighbor::kNeighborDataActive) / 1000.0f;
-            m_DecayRates[motiveType] += sMotiveDecayPlayfulMod[simType][motiveType] *
-                                        n->GetNeighborPersonData(Neighbor::kNeighborDataPlayful) / 1000.0f;
-            m_DecayRates[motiveType] += sMotiveDecayOutgoingMod[simType][motiveType] *
-                                        n->GetNeighborPersonData(Neighbor::kNeighborDataOutgoing) / 1000.0f;
-            m_DecayRates[motiveType] += sMotiveDecayNeatMod[simType][motiveType] *
-                                        n->GetNeighborPersonData(Neighbor::kNeighborDataNeat) / 1000.0f;
-        }
+        return;
+    }
+    if (!m_Person->GetNeighbor())
+    {
+        return;
+    }
+
+    int simType = kDecayAdult;
+    switch (m_Person->GetSimType())
+    {
+        case PersistentData::kAdult:
+        case PersistentData::kChimp:
+            simType = kDecayAdult;
+            break;
+        case PersistentData::kBoar:
+            simType = kDecayAdult;
+            break;
+        case PersistentData::kCat:
+            simType = kDecayCat;
+            break;
+        case PersistentData::kLargeDog:
+        case PersistentData::kSmallDog:
+            simType = kDecayDog;
+            break;
+    }
+
+    Neighbor* n = m_Person->GetNeighbor();
+    for (int motiveType = 0; motiveType < kMotiveCount; motiveType++)
+    {
+        m_DecayRates[motiveType] = sMotiveDecayBase[simType][motiveType];
+        m_DecayRates[motiveType] += sMotiveDecayActiveMod[simType][motiveType] *
+                                    n->GetNeighborPersonData(Neighbor::kNeighborDataActive) / 1000.0f;
+        m_DecayRates[motiveType] += sMotiveDecayPlayfulMod[simType][motiveType] *
+                                    n->GetNeighborPersonData(Neighbor::kNeighborDataPlayful) / 1000.0f;
+        m_DecayRates[motiveType] += sMotiveDecayOutgoingMod[simType][motiveType] *
+                                    n->GetNeighborPersonData(Neighbor::kNeighborDataOutgoing) / 1000.0f;
+        m_DecayRates[motiveType] +=
+            sMotiveDecayNeatMod[simType][motiveType] * n->GetNeighborPersonData(Neighbor::kNeighborDataNeat) / 1000.0f;
     }
 }
 

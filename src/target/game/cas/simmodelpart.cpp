@@ -17,16 +17,19 @@ SimModelPart::~SimModelPart() { Reset(); }
 
 void SimModelPart::Init(SimModelTSC6* pSimModel, bool bRegister)
 {
-    if (pSimModel)
+    if (!pSimModel)
     {
-        m_pSimModel = pSimModel;
-        if (bRegister)
-        {
-            m_pSimModel->SetSimModelPart(GetType(), this);
-        }
-        m_nModelFlags.setFlag(kModelFlagInitialized, true);
-        Reset();
+        return;
     }
+
+    m_pSimModel = pSimModel;
+    if (bRegister)
+    {
+        m_pSimModel->SetSimModelPart(GetType(), this);
+    }
+
+    m_nModelFlags.setFlag(kModelFlagInitialized, true);
+    Reset();
 }
 
 void SimModelPart::Reset() { DeallocateModel(); }
@@ -68,10 +71,12 @@ bool SimModelPart::ChangeModel(unsigned int nModelID, bool bUpdateTexture, bool 
         }
         return false;
     }
+
     if (nModelID == GetCurrentModelID())
     {
         return false;
     }
+
     DeallocateModel();
     SetModelFlag(kModelFlagModelAllocated, true);
     m_pModel = new EIStaticModel();
@@ -79,6 +84,7 @@ bool SimModelPart::ChangeModel(unsigned int nModelID, bool bUpdateTexture, bool 
     {
         m_pModel->SetModel(nModelID, false, NULL, NULL);
         m_pModel->Init();
+
         if (m_pModel->GetModel() && m_pModel->GetModel()->IsManaged())
         {
             m_pModel->GetModel()->Detach();
@@ -88,8 +94,10 @@ bool SimModelPart::ChangeModel(unsigned int nModelID, bool bUpdateTexture, bool 
             m_pModel->GetModel()->AllocateMorphTargetArray(GetMaxNumMorphTargetsInAnyRegion(),
                                                            GetNumMorphTargetRegions());
         }
+
         SetModelFlag(kModelFlagModified, true);
     }
+
     if (bApplyMorph)
     {
         ApplyLatticeMorphing();
@@ -98,11 +106,13 @@ bool SimModelPart::ChangeModel(unsigned int nModelID, bool bUpdateTexture, bool 
             ApplyMorphTargets(false);
         }
     }
+
     ApplySkin();
     if (bUpdateTexture)
     {
         m_pSimModel->CompositeSkinPart(GetLayoutMapNumber());
     }
+
     return true;
 }
 
@@ -117,6 +127,7 @@ void SimModelPart::DeallocateModel()
         }
         SAFE_DELETE(m_pModel);
     }
+
     SetModelFlag(kModelFlagModified, false);
     SetModelFlag(kModelFlagMorphResourcesFreed, false);
     SetModelFlag(kModelFlagSkinApplied, false);
@@ -141,6 +152,7 @@ void SimModelPart::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
@@ -157,6 +169,7 @@ void SimModelPart::WeldSharedVertices(Character::eBodyPart bodyPart, bool bRebui
     {
         return;
     }
+
     m_pModel->GetModel()->WeldSharedVerts(pSimModelPart2->GetModel()->GetModel(), 0.0001f);
     if (bRebuild)
     {
@@ -176,34 +189,37 @@ void SimModelPart::ApplySkin()
     {
         return;
     }
+
+    unsigned int nAltShaderID = GetAltShaderID();
+    ERTexture* pAltTexture = NULL;
+    if (nAltShaderID)
     {
-        unsigned int nAltShaderID = GetAltShaderID();
-        ERTexture* pAltTexture = NULL;
-        if (nAltShaderID)
-        {
-            pAltTexture = GetQuadrantTexture(m_pSimModel->GetSimModelPart(GetAltBodyPart())->GetLayoutMapNumber());
-        }
-        m_pModel->ReplaceBaseTexture(GetQuadrantTexture(GetLayoutMapNumber()), nAltShaderID, pAltTexture,
-                                     EIStaticModel::kReplaceFirstPassTexture);
-        TransformModelUV();
-        SetModelFlag(kModelFlagSkinApplied, true);
+        pAltTexture = GetQuadrantTexture(m_pSimModel->GetSimModelPart(GetAltBodyPart())->GetLayoutMapNumber());
     }
+
+    m_pModel->ReplaceBaseTexture(GetQuadrantTexture(GetLayoutMapNumber()), nAltShaderID, pAltTexture,
+                                 EIStaticModel::kReplaceFirstPassTexture);
+    TransformModelUV();
+    SetModelFlag(kModelFlagSkinApplied, true);
 }
 
 void SimModelPart::ReapplySkin()
 {
-    if (m_pModel)
+    if (!m_pModel)
     {
-        unsigned int nAltShaderID = GetAltShaderID();
-        ERTexture* pAltTexture = NULL;
-        if (nAltShaderID)
-        {
-            pAltTexture = GetQuadrantTexture(m_pSimModel->GetSimModelPart(GetAltBodyPart())->GetLayoutMapNumber());
-        }
-        m_pModel->ReplaceBaseTexture(GetQuadrantTexture(GetLayoutMapNumber()), nAltShaderID, pAltTexture,
-                                     EIStaticModel::kReplaceFirstPassTexture);
-        SetModelFlag(kModelFlagSkinApplied, true);
+        return;
     }
+
+    unsigned int nAltShaderID = GetAltShaderID();
+    ERTexture* pAltTexture = NULL;
+    if (nAltShaderID)
+    {
+        pAltTexture = GetQuadrantTexture(m_pSimModel->GetSimModelPart(GetAltBodyPart())->GetLayoutMapNumber());
+    }
+
+    m_pModel->ReplaceBaseTexture(GetQuadrantTexture(GetLayoutMapNumber()), nAltShaderID, pAltTexture,
+                                 EIStaticModel::kReplaceFirstPassTexture);
+    SetModelFlag(kModelFlagSkinApplied, true);
 }
 
 void SimModelPart::TransformModelUV()
@@ -212,15 +228,14 @@ void SimModelPart::TransformModelUV()
     {
         return;
     }
-    {
-        EVec2 scale;
-        EVec2 translate;
-        EVec2 altScale;
-        EVec2 altTranslate;
-        unsigned int altShaderID = 0;
-        GetModelUVTransformParameters(scale, translate, altShaderID, altScale, altTranslate);
-        m_pModel->GetModel()->TransformModelUV(scale, translate, altShaderID, altScale, altTranslate, true);
-    }
+
+    EVec2 scale;
+    EVec2 translate;
+    EVec2 altScale;
+    EVec2 altTranslate;
+    unsigned int altShaderID = 0;
+    GetModelUVTransformParameters(scale, translate, altShaderID, altScale, altTranslate);
+    m_pModel->GetModel()->TransformModelUV(scale, translate, altShaderID, altScale, altTranslate, true);
 }
 
 void SimModelPart::GetModelUVTransformParameters(EVec2& scale,
@@ -230,8 +245,9 @@ void SimModelPart::GetModelUVTransformParameters(EVec2& scale,
                                                  EVec2& altTranslate)
 {
     TRect<unsigned short> bodyPartRect = GetLayoutMapRect();
-    scale.Set(bodyPartRect.Width() / 128.0f, bodyPartRect.Height() / 128.0f);
-    translate.Set(bodyPartRect.left / 128.0f, bodyPartRect.top / 128.0f);
+    scale.Set(bodyPartRect.Width() / (float)Sim::kLayoutMapSize, bodyPartRect.Height() / (float)Sim::kLayoutMapSize);
+    translate.Set(bodyPartRect.left / (float)Sim::kLayoutMapSize, bodyPartRect.top / (float)Sim::kLayoutMapSize);
+
     altShaderID = GetAltShaderID();
     if (altShaderID == 0)
     {
@@ -241,8 +257,10 @@ void SimModelPart::GetModelUVTransformParameters(EVec2& scale,
     else
     {
         TRect<unsigned short> altBodyPartRect = m_pSimModel->GetSimModelPart(GetAltBodyPart())->GetLayoutMapRect();
-        altScale.Set(altBodyPartRect.Width() / 128.0f, altBodyPartRect.Height() / 128.0f);
-        altTranslate.Set(altBodyPartRect.left / 128.0f, altBodyPartRect.top / 128.0f);
+        altScale.Set(altBodyPartRect.Width() / (float)Sim::kLayoutMapSize,
+                     altBodyPartRect.Height() / (float)Sim::kLayoutMapSize);
+        altTranslate.Set(altBodyPartRect.left / (float)Sim::kLayoutMapSize,
+                         altBodyPartRect.top / (float)Sim::kLayoutMapSize);
     }
 }
 
@@ -254,6 +272,7 @@ void SimModelPart::ApplyLatticeMorphing()
     {
         return;
     }
+
     bMorphHead = false;
     bool bMorphTorso = false;
     bool bMorphArms = false;
@@ -263,6 +282,7 @@ void SimModelPart::ApplyLatticeMorphing()
         bodyPartsToMorph[i] = NULL;
     }
     MorphUtilities morpher(bodyPartsToMorph, m_pSimModel->GetSimDescriptionRef().GetSpecies());
+
     switch (GetType())
     {
         case Character::kSIM_HEAD_TSC6:
@@ -285,6 +305,7 @@ void SimModelPart::ApplyLatticeMorphing()
                 GetModelPart(Character::kSIM_NECKLACE_EARRING_TSC6);
             bMorphHead = true;
             break;
+
         case Character::kSIM_TORSO_TSC6:
             bodyPartsToMorph[CasUtils::GetBodyPartIndex(Character::kSIM_HEAD_TSC6)] =
                 GetModelPart(Character::kSIM_HEAD_TSC6);
@@ -307,6 +328,7 @@ void SimModelPart::ApplyLatticeMorphing()
             bMorphHead = true;
             bMorphTorso = true;
             break;
+
         case Character::kSIM_BELT_TSC6:
             bodyPartsToMorph[CasUtils::GetBodyPartIndex(Character::kSIM_TORSO_TSC6)] =
                 GetModelPart(Character::kSIM_TORSO_TSC6);
@@ -314,6 +336,7 @@ void SimModelPart::ApplyLatticeMorphing()
                 GetModelPart(Character::kSIM_BELT_TSC6);
             bMorphTorso = true;
             break;
+
         case Character::kSIM_ARM_ACCESSORY_TSC6:
         case Character::kSIM_SLEEVES_TSC6:
             bodyPartsToMorph[CasUtils::GetBodyPartIndex(Character::kSIM_SLEEVES_TSC6)] =
@@ -322,6 +345,7 @@ void SimModelPart::ApplyLatticeMorphing()
                 GetModelPart(Character::kSIM_ARM_ACCESSORY_TSC6);
             bMorphArms = true;
             break;
+
         case Character::kSIM_LOWERBODY_TSC6:
             bodyPartsToMorph[CasUtils::GetBodyPartIndex(Character::kSIM_LOWERBODY_TSC6)] =
                 GetModelPart(Character::kSIM_LOWERBODY_TSC6);
@@ -337,23 +361,27 @@ void SimModelPart::ApplyLatticeMorphing()
             bMorphLegs = true;
             break;
     }
+
     for (int bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN; bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END;
          bodyPart++)
     {
         unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
-        if (bodyPartsToMorph[bodyPartIndex])
+        if (!bodyPartsToMorph[bodyPartIndex])
         {
-            SimModelPart* pSimModelPart = GetSimModelPart((Character::eBodyPart)bodyPart);
-            if (!pSimModelPart->GetModelFlag(kModelFlagMorphResourcesFreed))
-            {
-                pSimModelPart->SetModelFlag(kModelFlagModified, true);
-            }
-            else
-            {
-                bodyPartsToMorph[bodyPartIndex] = NULL;
-            }
+            continue;
+        }
+
+        SimModelPart* pSimModelPart = GetSimModelPart((Character::eBodyPart)bodyPart);
+        if (!pSimModelPart->GetModelFlag(kModelFlagMorphResourcesFreed))
+        {
+            pSimModelPart->SetModelFlag(kModelFlagModified, true);
+        }
+        else
+        {
+            bodyPartsToMorph[bodyPartIndex] = NULL;
         }
     }
+
     if (bMorphHead)
     {
         morpher.ApplyLattice(CasEventMorphCharacter::SIM_HEAD, m_pSimModel->GetSimDescriptionRef().GetLatticeMorphValue(
@@ -379,13 +407,11 @@ void SimModelPart::ApplyLatticeMorphing()
 
 void SimModelPart::DeallocateMorphResources()
 {
-    if (m_pModel && m_pModel->GetModel())
+    if (m_pModel && m_pModel->GetModel() &&
+        (m_pModel->GetModel()->GetNumLattices() || m_pModel->GetModel()->IsWeldable()))
     {
-        if (m_pModel->GetModel()->GetNumLattices() || m_pModel->GetModel()->IsWeldable())
-        {
-            SetModelFlag(kModelFlagMorphResourcesFreed, true);
-            m_pModel->GetModel()->FreeAllMorphTargetAndLatticeResource(true);
-        }
+        SetModelFlag(kModelFlagMorphResourcesFreed, true);
+        m_pModel->GetModel()->FreeAllMorphTargetAndLatticeResource(true);
     }
 }
 
@@ -483,11 +509,13 @@ void SimModelPartHead::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 3)
     {
         pBodyParts[0] = Character::kSIM_HAIR_TSC6;
@@ -509,43 +537,60 @@ bool SimModelPartHead::ClothingSetHasMorphTargets() const
     return true;
 }
 
-unsigned int SimModelPartHead::GetMaxNumMorphTargetsInAnyRegion() const { return 3; }
+unsigned int SimModelPartHead::GetMaxNumMorphTargetsInAnyRegion() const
+{ return Sim::kNUM_MORPH_TARGET_INDICES_MAX_IN_REGION_SIM; }
 
-unsigned int SimModelPartHead::GetNumMorphTargetsInRegion(Sim::eMorphTargetRegion) { return 3; }
+unsigned int SimModelPartHead::GetNumMorphTargetsInRegion(Sim::eMorphTargetRegion)
+{ return Sim::kNUM_MORPH_TARGET_INDICES_MAX_IN_REGION_SIM; }
 
-unsigned int SimModelPartHead::GetNumMorphTargetRegions() const { return 4; }
+unsigned int SimModelPartHead::GetNumMorphTargetRegions() const { return Sim::kNUM_MORPH_TARGET_REGIONS_SIM; }
+
+enum HeadModelCode
+{
+    kHeadModelCodeFace = 0,
+    kHeadModelCodeChin = 1,
+    kHeadModelCodeEyes = 2,
+    kHeadModelCodeLips = 3,
+    kHeadModelCodeNose = 4
+};
 
 void SimModelPartHead::GetMorphTargetResID(Sim::eMorphTargetRegion morphRegion,
                                            unsigned int* pMorphTargetResID,
                                            unsigned int morphTargetResIDSize)
 {
+    // POTENTIAL RETAIL BUG: clears only the first ID
     memset(pMorphTargetResID, 0, sizeof(*pMorphTargetResID));
+
     unsigned int nBeginIndex = 0;
     switch (morphRegion)
     {
         case Sim::kMORPH_TARGET_REGION_SIM_CHIN:
-            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(1, 0);
+            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(kHeadModelCodeChin, 0);
             break;
         case Sim::kMORPH_TARGET_REGION_SIM_EYES:
-            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(2, 0);
+            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(kHeadModelCodeEyes, 0);
             break;
         case Sim::kMORPH_TARGET_REGION_SIM_MOUTH:
-            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(3, 0);
+            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(kHeadModelCodeLips, 0);
             break;
         case Sim::kMORPH_TARGET_REGION_SIM_NOSE:
-            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(4, 0);
+            nBeginIndex = m_pBodyPart->CalculateModelIndexFromModelCodeIndexAndStyleIndex(kHeadModelCodeNose, 0);
             break;
     }
+
     if (!nBeginIndex)
     {
         return;
     }
+
     const Sim::BodyPartGeometryTSC6* pBodyPartClothingSetData = m_pBodyPart->GetClothingSetData();
+    // POTENTIAL RETAIL BUG: off by one
     if (!pBodyPartClothingSetData ||
         pBodyPartClothingSetData->models.size() < (int)(nBeginIndex + morphTargetResIDSize - 1))
     {
         return;
     }
+
     for (unsigned int i = 0; i < morphTargetResIDSize; i++)
     {
         *pMorphTargetResID = pBodyPartClothingSetData->models[nBeginIndex + i];
@@ -559,18 +604,21 @@ void SimModelPartHead::LoadCurrentBrowseMorphTargets(Sim::eMorphTargetRegion mor
     {
         return;
     }
-    if (morphRegion != Sim::kMORPH_TARGET_REGION_INVALID_REGION)
+    if (morphRegion == Sim::kMORPH_TARGET_REGION_INVALID_REGION)
     {
-        ERModel* pModel = m_pModel->GetModel();
-        unsigned int numMorphTargets = GetNumMorphTargetsInRegion(morphRegion);
-        unsigned int nMorphTargetResID[3];
-        GetMorphTargetResID(morphRegion, nMorphTargetResID, numMorphTargets);
-        for (unsigned int i = 0; i < numMorphTargets; i++)
+        return;
+    }
+
+    ERModel* pModel = m_pModel->GetModel();
+    unsigned int numMorphTargets = GetNumMorphTargetsInRegion(morphRegion);
+    unsigned int nMorphTargetResID[Sim::kNUM_MORPH_TARGET_INDICES_MAX_IN_REGION_SIM];
+    GetMorphTargetResID(morphRegion, nMorphTargetResID, numMorphTargets);
+
+    for (unsigned int i = 0; i < numMorphTargets; i++)
+    {
+        if (nMorphTargetResID[i])
         {
-            if (nMorphTargetResID[i])
-            {
-                pModel->RegisterCurrentBrowseMorphTarget(nMorphTargetResID[i], i);
-            }
+            pModel->RegisterCurrentBrowseMorphTarget(nMorphTargetResID[i], i);
         }
     }
 }
@@ -581,35 +629,37 @@ void SimModelPartHead::ApplyMorphTargets(bool bUnregisterMorphTargets)
     {
         return;
     }
-    if (!GetModelFlag(kModelFlagMorphResourcesFreed))
+    if (GetModelFlag(kModelFlagMorphResourcesFreed))
     {
-        ERModel* pHeadModel = m_pModel->GetModel();
-        SetModelFlag(kModelFlagModified, true);
-        pHeadModel->SetMorphDirtyFlag(true);
-        pHeadModel->ResetStripsMorph();
-        if (!ClothingSetHasMorphTargets())
+        return;
+    }
+
+    ERModel* pHeadModel = m_pModel->GetModel();
+    SetModelFlag(kModelFlagModified, true);
+    pHeadModel->SetMorphDirtyFlag(true);
+    pHeadModel->ResetStripsMorph();
+
+    if (!ClothingSetHasMorphTargets())
+    {
+        pHeadModel->ApplyLatticesToStripsMorph();
+        pHeadModel->ApplyMorphTargetsToStripsMorph();
+        pHeadModel->BuildDisplayListStripsMorph();
+        return;
+    }
+
+    CasSimDescription& simDesc = m_pSimModel->GetSimDescriptionRef();
+    Character::eSpecies species = simDesc.GetSpecies();
+    for (unsigned int i = Sim::kMORPH_TARGET_REGION_SIM_START; i <= Sim::kMORPH_TARGET_REGION_SIM_END; i++)
+    {
+        Sim::eMorphTargetRegion morphRegion = (Sim::eMorphTargetRegion)i;
+        if (simDesc.GetMorphTargetValue(morphRegion) !=
+            MorphTargetParam::Instance()->GetMorphValNormal(species, morphRegion))
         {
-            pHeadModel->ApplyLatticesToStripsMorph();
-            pHeadModel->ApplyMorphTargetsToStripsMorph();
-            pHeadModel->BuildDisplayListStripsMorph();
-        }
-        else
-        {
-            CasSimDescription& simDesc = m_pSimModel->GetSimDescriptionRef();
-            Character::eSpecies species = simDesc.GetSpecies();
-            for (unsigned int i = 0; i <= 3; i++)
-            {
-                Sim::eMorphTargetRegion morphRegion = (Sim::eMorphTargetRegion)i;
-                if (simDesc.GetMorphTargetValue(morphRegion) !=
-                    MorphTargetParam::Instance()->GetMorphValNormal(species, morphRegion))
-                {
-                    ApplyMorphTargetsToRegion(morphRegion, simDesc.GetMorphTargetValue(morphRegion),
-                                              bUnregisterMorphTargets);
-                }
-            }
-            pHeadModel->ApplyLatticesToStripsMorph();
+            ApplyMorphTargetsToRegion(morphRegion, simDesc.GetMorphTargetValue(morphRegion), bUnregisterMorphTargets);
         }
     }
+
+    pHeadModel->ApplyLatticesToStripsMorph();
 }
 
 void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRegion,
@@ -619,6 +669,7 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
     ERModel* pStaticModel = m_pModel->GetModel();
     CasSimDescription& simDesc = m_pSimModel->GetSimDescriptionRef();
     Character::eSpecies species = simDesc.GetSpecies();
+
     EIStaticModel* ppModelList[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN;
          bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END; bodyPart++)
@@ -627,12 +678,14 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
         ppModelList[bodyPartIndex] = GetModelPart((Character::eBodyPart)bodyPart);
     }
     MorphUtilities morpher(ppModelList, species);
+
     int morphTargetIndexPrimary = -1;
     int morphTargetIndexSecondary = -1;
     float morphTargetWeightPrimary = 0.0f;
     float morphTargetWeightSecondary = 0.0f;
     morpher.GetSimFacialMorphTargetIndicesAndWeights(fMorphValue, morphTargetWeightPrimary, morphTargetIndexPrimary,
                                                      morphTargetWeightSecondary, morphTargetIndexSecondary);
+
     if (morphTargetWeightPrimary == 0.0f)
     {
         morphTargetIndexPrimary = -1;
@@ -641,15 +694,18 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
     {
         morphTargetIndexSecondary = -1;
     }
+
     int numMorphTargets = MorphTargetParam::Instance()->GetNumTargetIndices(species, morphRegion);
     ERModel** pMorphTargets = (ERModel**)MainHeap()->MallocWrapper(numMorphTargets * sizeof(*pMorphTargets), 0);
     unsigned int* pMorphTargetResID = new unsigned int[numMorphTargets];
     GetMorphTargetResID(morphRegion, pMorphTargetResID, numMorphTargets);
+
     int i;
     for (i = 0; i < numMorphTargets; i++)
     {
         pMorphTargets[i] = NULL;
     }
+
     for (i = 0; i < numMorphTargets; i++)
     {
         if (pMorphTargetResID[i] && (i == morphTargetIndexPrimary || i == morphTargetIndexSecondary))
@@ -657,6 +713,7 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
             pMorphTargets[i] = pStaticModel->RegisterCurrentBrowseMorphTarget(pMorphTargetResID[i], i);
         }
     }
+
     float fMorphTargetWeightScaleFactor = simDesc.GetMorphTargetWeightScaleFactor();
     pStaticModel->ClearCurrentBrowseMorphTargetWeights();
     if (morphTargetIndexPrimary != -1)
@@ -669,6 +726,7 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
         pStaticModel->SetCurrentBrowseMorphTargetWeight(morphTargetIndexSecondary, morphTargetWeightSecondary,
                                                         fMorphTargetWeightScaleFactor);
     }
+
     if (bUnregisterMorphTargets)
     {
         pStaticModel->ApplyMorphTargetsToStripsMorph();
@@ -681,6 +739,7 @@ void SimModelPartHead::ApplyMorphTargetsToRegion(Sim::eMorphTargetRegion morphRe
         pStaticModel->PromoteCurrentBrowseMorphTarget(nMorphRegionIndex);
         pStaticModel->UnregisterCurrentBrowseMorphTargets();
     }
+
     MainHeap()->Free(pMorphTargets);
     delete[] pMorphTargetResID;
 }
@@ -691,10 +750,12 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
     {
         return;
     }
+
     int morphTargetIndexPrimary = -1;
     int morphTargetIndexSecondary = -1;
     float morphTargetWeightPrimary = 0.0f;
     float morphTargetWeightSecondary = 0.0f;
+
     switch (event.GetMorphRegion())
     {
         case CasEventMorphCharacter::SIM_CHIN:
@@ -706,10 +767,13 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
                 unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
                 ppModelList[bodyPartIndex] = GetModelPart((Character::eBodyPart)bodyPart);
             }
+
             MorphUtilities morpher(ppModelList, m_pSimModel->GetSimDescriptionRef().GetSpecies());
             float fMorphTargetWeightScaleFactor = m_pSimModel->GetSimDescriptionRef().GetMorphTargetWeightScaleFactor();
+
             ERModel* pHeadModel = m_pModel->GetModel();
             pHeadModel->ClearCurrentBrowseMorphTargetWeights();
+
             morpher.GetSimFacialMorphTargetIndicesAndWeights(event.GetMorphValue(), morphTargetWeightPrimary,
                                                              morphTargetIndexPrimary, morphTargetWeightSecondary,
                                                              morphTargetIndexSecondary);
@@ -725,6 +789,7 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
             }
         }
         break;
+
         case CasEventMorphCharacter::SIM_EYES:
         {
             EIStaticModel* ppModelList[Character::kSIM_NUM_BODY_PARTS_TSC6];
@@ -734,10 +799,13 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
                 unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
                 ppModelList[bodyPartIndex] = GetModelPart((Character::eBodyPart)bodyPart);
             }
+
             MorphUtilities morpher(ppModelList, m_pSimModel->GetSimDescriptionRef().GetSpecies());
             float fMorphTargetWeightScaleFactor = m_pSimModel->GetSimDescriptionRef().GetMorphTargetWeightScaleFactor();
+
             ERModel* pHeadModel = m_pModel->GetModel();
             pHeadModel->ClearCurrentBrowseMorphTargetWeights();
+
             morpher.GetSimFacialMorphTargetIndicesAndWeights(event.GetMorphValue(), morphTargetWeightPrimary,
                                                              morphTargetIndexPrimary, morphTargetWeightSecondary,
                                                              morphTargetIndexSecondary);
@@ -753,6 +821,7 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
             }
         }
         break;
+
         case CasEventMorphCharacter::SIM_LIPS:
         {
             EIStaticModel* ppModelList[Character::kSIM_NUM_BODY_PARTS_TSC6];
@@ -762,10 +831,13 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
                 unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
                 ppModelList[bodyPartIndex] = GetModelPart((Character::eBodyPart)bodyPart);
             }
+
             MorphUtilities morpher(ppModelList, m_pSimModel->GetSimDescriptionRef().GetSpecies());
             float fMorphTargetWeightScaleFactor = m_pSimModel->GetSimDescriptionRef().GetMorphTargetWeightScaleFactor();
+
             ERModel* pHeadModel = m_pModel->GetModel();
             pHeadModel->ClearCurrentBrowseMorphTargetWeights();
+
             morpher.GetSimFacialMorphTargetIndicesAndWeights(event.GetMorphValue(), morphTargetWeightPrimary,
                                                              morphTargetIndexPrimary, morphTargetWeightSecondary,
                                                              morphTargetIndexSecondary);
@@ -781,6 +853,7 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
             }
         }
         break;
+
         case CasEventMorphCharacter::SIM_NOSE:
         {
             EIStaticModel* ppModelList[Character::kSIM_NUM_BODY_PARTS_TSC6];
@@ -790,10 +863,13 @@ void SimModelPartHead::HandleMorphTargetEvent(const CasEventMorphCharacter& even
                 unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex((Character::eBodyPart)bodyPart);
                 ppModelList[bodyPartIndex] = GetModelPart((Character::eBodyPart)bodyPart);
             }
+
             MorphUtilities morpher(ppModelList, m_pSimModel->GetSimDescriptionRef().GetSpecies());
             float fMorphTargetWeightScaleFactor = m_pSimModel->GetSimDescriptionRef().GetMorphTargetWeightScaleFactor();
+
             ERModel* pHeadModel = m_pModel->GetModel();
             pHeadModel->ClearCurrentBrowseMorphTargetWeights();
+
             morpher.GetSimFacialMorphTargetIndicesAndWeights(event.GetMorphValue(), morphTargetWeightPrimary,
                                                              morphTargetIndexPrimary, morphTargetWeightSecondary,
                                                              morphTargetIndexSecondary);
@@ -854,11 +930,13 @@ void SimModelPartHair::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 2)
     {
         pBodyParts[0] = Character::kSIM_HEAD_TSC6;
@@ -878,11 +956,13 @@ void SimModelPartTorso::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 3)
     {
         pBodyParts[0] = Character::kSIM_LOWERBODY_TSC6;
@@ -904,11 +984,13 @@ void SimModelPartLowerBody::GetWeldableBodyPartConnections(unsigned int* pBodyPa
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 2)
     {
         pBodyParts[0] = Character::kSIM_TORSO_TSC6;
@@ -928,11 +1010,13 @@ void SimModelPartShoes::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 1)
     {
         pBodyParts[0] = Character::kSIM_LOWERBODY_TSC6;
@@ -957,11 +1041,13 @@ void SimModelPartHat::GetWeldableBodyPartConnections(unsigned int* pBodyParts,
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 2)
     {
         pBodyParts[0] = Character::kSIM_HAIR_TSC6;
@@ -996,11 +1082,13 @@ void SimModelPartSleeves::GetWeldableBodyPartConnections(unsigned int* pBodyPart
     {
         return;
     }
+
     for (unsigned int index = 0; index < nMax; index++)
     {
         pBodyParts[index] = Character::kINVALID_BODY_PART;
     }
     nCount = 0;
+
     if (nMax >= 1)
     {
         pBodyParts[0] = Character::kSIM_TORSO_TSC6;

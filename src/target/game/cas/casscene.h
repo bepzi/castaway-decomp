@@ -51,6 +51,7 @@ public:
                 *ppvObject = this;
                 return true;
         }
+
         return false;
     }
     virtual unsigned int AddRef() { return ++mRefCount; }
@@ -67,7 +68,7 @@ public:
     virtual void Draw(ERC* prc);
     virtual void ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting);
     virtual void Reload() = 0;
-    virtual unsigned char GetObjectPosition(unsigned int nObject, EVec3& pos, float& rotation);
+    virtual bool GetObjectPosition(unsigned int nObject, EVec3& pos, float& rotation);
     virtual eSlideShowPositions MapSimIndexToCrewPosition(unsigned int i) { return (eSlideShowPositions)i; }
     virtual void GetSimOrient(unsigned int, EMat4& m) { m.Id(); }
     virtual void PlayClosingSequence() {}

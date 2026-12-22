@@ -40,85 +40,134 @@
 #include "target/game/assets/animations.h"
 #include "target/game/assets/characters.h"
 
+enum CasSimAnim
+{
+    kCasSimAnimIdle = 0,
+    kCasSimAnimIdleFidget01 = 1,
+    kCasSimAnimIdleFidget02 = 2,
+    kCasSimAnimIdleToFidgetA = 3,
+    kCasSimAnimFidgetA = 4,
+    kCasSimAnimFidgetAToIdle = 5,
+    kCasSimAnimIdleToPantIdle = 6,
+    kCasSimAnimPantIdle = 7,
+    kCasSimAnimPantIdleToIdle = 8,
+    kCasSimAnimIdleToShirtIdle = 9,
+    kCasSimAnimShirtIdle = 10,
+    kCasSimAnimShirtIdleFidget01 = 11,
+    kCasSimAnimShirtIdleFidget02 = 12,
+    kCasSimAnimShirtIdleToIdle = 13,
+    kCasSimAnimIdleToShoeIdle = 14,
+    kCasSimAnimShoeIdle = 15,
+    kCasSimAnimShoeIdleToIdle = 16,
+    kCasSimAnimSitIdleFidgetA = 17,
+    kCasSimAnimSitIdleFidgetB = 18,
+    kCasSimAnimPantIdleReactA = 19,
+    kCasSimAnimPantIdleReactB = 20,
+    kCasSimAnimShirtIdleReactA = 21,
+    kCasSimAnimShoeIdleReactA = 22,
+    kCasSimAnimPersonalitySloppy = 23,
+    kCasSimAnimPersonalityNeat = 24,
+    kCasSimAnimPersonalityShy = 25,
+    kCasSimAnimPersonalityOutgoing = 26,
+    kCasSimAnimPersonalityLazy = 27,
+    kCasSimAnimPersonalityActive = 28,
+    kCasSimAnimPersonalitySerious = 29,
+    kCasSimAnimPersonalityPlayful = 30,
+    kCasSimAnimPersonalityMean = 31,
+    kCasSimAnimPersonalityNice = 32,
+    kCasSimAnimSitFrontComfy = 33,
+    kCasSimAnimSitLoop = 34,
+    kCasSimAnimSitLoopShort = 35,
+    kCasSimAnimIdleSit1 = 36,
+    kCasSimAnimIdleSit3 = 37,
+    kCasSimAnimStandFrontComfy = 38
+};
+
+static const int kNumCasSimAnims = 39;
+
 volatile CasSimRenderer* CasSimRenderer::s_changingSim;
-const unsigned int CasSimRenderer::s_nCasFemaleSimAnimations[39] = { kAnimation_af_cas_idle,
-                                                                     kAnimation_af_cas_idle_fidget01,
-                                                                     kAnimation_af_cas_idle_fidget02,
-                                                                     kAnimation_af_cas_idle_to_fidget_a,
-                                                                     kAnimation_af_cas_fidget_a,
-                                                                     kAnimation_af_cas_fidget_a_to_idle,
-                                                                     kAnimation_af_cas_idle_to_pantidle,
-                                                                     kAnimation_af_cas_pantidle,
-                                                                     kAnimation_af_cas_pantidle_to_idle,
-                                                                     kAnimation_af_cas_idle_to_shirtidle,
-                                                                     kAnimation_af_cas_shirtidle,
-                                                                     kAnimation_af_cas_shirtidle_fidget01,
-                                                                     kAnimation_af_cas_shirtidle_fidget02,
-                                                                     kAnimation_af_cas_shirtidle_to_idle,
-                                                                     kAnimation_af_cas_idle_to_shoeidle,
-                                                                     kAnimation_af_cas_shoeidle,
-                                                                     kAnimation_af_cas_shoeidle_to_idle,
-                                                                     kAnimation_af_cas_sit_idle_fidget_a,
-                                                                     kAnimation_af_cas_sit_idle_fidget_b,
-                                                                     kAnimation_af_cas_pantidle_react_a,
-                                                                     kAnimation_af_cas_pantidle_react_b,
-                                                                     kAnimation_af_cas_shirtidle_react_a,
-                                                                     kAnimation_af_cas_shoeidle_react_a,
-                                                                     kAnimation_af_cas_personality_04_sloppy,
-                                                                     kAnimation_af_cas_personality_04_neat,
-                                                                     kAnimation_af_cas_personality_02_shy,
-                                                                     kAnimation_af_cas_personality_02_outgoing,
-                                                                     kAnimation_af_cas_personality_03_lazy,
-                                                                     kAnimation_af_cas_personality_03_active,
-                                                                     kAnimation_af_cas_personality_05_serious,
-                                                                     kAnimation_af_cas_personality_05_playful,
-                                                                     kAnimation_af_cas_personality_01_mean,
-                                                                     kAnimation_af_cas_personality_01_nice,
-                                                                     kAnimation_a2o_sit_front_comfy,
-                                                                     kAnimation_a2o_sit_loop,
-                                                                     kAnimation_a2o_sit_loop_short,
-                                                                     kAnimation_a2o_idle_sit_1,
-                                                                     kAnimation_a2o_idle_sit_3,
-                                                                     kAnimation_a2o_stand_front_comfy };
-const unsigned int CasSimRenderer::s_nCasMaleSimAnimations[39] = { kAnimation_am_cas_idle,
-                                                                   kAnimation_am_cas_idle_fidget01,
-                                                                   kAnimation_am_cas_idle_fidget02,
-                                                                   kAnimation_am_cas_idle_to_fidget_a,
-                                                                   kAnimation_am_cas_fidget_a,
-                                                                   kAnimation_am_cas_fidget_a_to_idle,
-                                                                   kAnimation_am_cas_idle_to_pantidle,
-                                                                   kAnimation_am_cas_pantidle,
-                                                                   kAnimation_am_cas_pantidle_to_idle,
-                                                                   kAnimation_am_cas_idle_to_shirtidle,
-                                                                   kAnimation_am_cas_shirtidle,
-                                                                   kAnimation_am_cas_shirtidle_fidget01,
-                                                                   kAnimation_am_cas_shirtidle_fidget02,
-                                                                   kAnimation_am_cas_shirtidle_to_idle,
-                                                                   kAnimation_am_cas_idle_to_shoeidle,
-                                                                   kAnimation_am_cas_shoeidle,
-                                                                   kAnimation_am_cas_shoeidle_to_idle,
-                                                                   kAnimation_am_cas_sit_idle_fidget_a,
-                                                                   kAnimation_am_cas_sit_idle_fidget_b,
-                                                                   kAnimation_am_cas_pantidle_react_a,
-                                                                   kAnimation_am_cas_pantidle_react_b,
-                                                                   kAnimation_am_cas_shirtidle_react_a,
-                                                                   kAnimation_am_cas_shoeidle_react_a,
-                                                                   kAnimation_am_cas_personality_04_sloppy,
-                                                                   kAnimation_am_cas_personality_04_neat,
-                                                                   kAnimation_am_cas_personality_02_shy,
-                                                                   kAnimation_am_cas_personality_02_outgoing,
-                                                                   kAnimation_am_cas_personality_03_lazy,
-                                                                   kAnimation_am_cas_personality_03_active,
-                                                                   kAnimation_am_cas_personality_05_serious,
-                                                                   kAnimation_am_cas_personality_05_playful,
-                                                                   kAnimation_am_cas_personality_01_mean,
-                                                                   kAnimation_am_cas_personality_01_nice,
-                                                                   kAnimation_a2o_sit_front_comfy,
-                                                                   kAnimation_a2o_sit_loop,
-                                                                   kAnimation_a2o_sit_loop_short,
-                                                                   kAnimation_a2o_idle_sit_1,
-                                                                   kAnimation_a2o_idle_sit_3,
-                                                                   kAnimation_a2o_stand_front_comfy };
+const unsigned int CasSimRenderer::s_nCasFemaleSimAnimations[kNumCasSimAnims] = {
+    kAnimation_af_cas_idle,
+    kAnimation_af_cas_idle_fidget01,
+    kAnimation_af_cas_idle_fidget02,
+    kAnimation_af_cas_idle_to_fidget_a,
+    kAnimation_af_cas_fidget_a,
+    kAnimation_af_cas_fidget_a_to_idle,
+    kAnimation_af_cas_idle_to_pantidle,
+    kAnimation_af_cas_pantidle,
+    kAnimation_af_cas_pantidle_to_idle,
+    kAnimation_af_cas_idle_to_shirtidle,
+    kAnimation_af_cas_shirtidle,
+    kAnimation_af_cas_shirtidle_fidget01,
+    kAnimation_af_cas_shirtidle_fidget02,
+    kAnimation_af_cas_shirtidle_to_idle,
+    kAnimation_af_cas_idle_to_shoeidle,
+    kAnimation_af_cas_shoeidle,
+    kAnimation_af_cas_shoeidle_to_idle,
+    kAnimation_af_cas_sit_idle_fidget_a,
+    kAnimation_af_cas_sit_idle_fidget_b,
+    kAnimation_af_cas_pantidle_react_a,
+    kAnimation_af_cas_pantidle_react_b,
+    kAnimation_af_cas_shirtidle_react_a,
+    kAnimation_af_cas_shoeidle_react_a,
+    kAnimation_af_cas_personality_04_sloppy,
+    kAnimation_af_cas_personality_04_neat,
+    kAnimation_af_cas_personality_02_shy,
+    kAnimation_af_cas_personality_02_outgoing,
+    kAnimation_af_cas_personality_03_lazy,
+    kAnimation_af_cas_personality_03_active,
+    kAnimation_af_cas_personality_05_serious,
+    kAnimation_af_cas_personality_05_playful,
+    kAnimation_af_cas_personality_01_mean,
+    kAnimation_af_cas_personality_01_nice,
+    kAnimation_a2o_sit_front_comfy,
+    kAnimation_a2o_sit_loop,
+    kAnimation_a2o_sit_loop_short,
+    kAnimation_a2o_idle_sit_1,
+    kAnimation_a2o_idle_sit_3,
+    kAnimation_a2o_stand_front_comfy
+};
+const unsigned int CasSimRenderer::s_nCasMaleSimAnimations[kNumCasSimAnims] = {
+    kAnimation_am_cas_idle,
+    kAnimation_am_cas_idle_fidget01,
+    kAnimation_am_cas_idle_fidget02,
+    kAnimation_am_cas_idle_to_fidget_a,
+    kAnimation_am_cas_fidget_a,
+    kAnimation_am_cas_fidget_a_to_idle,
+    kAnimation_am_cas_idle_to_pantidle,
+    kAnimation_am_cas_pantidle,
+    kAnimation_am_cas_pantidle_to_idle,
+    kAnimation_am_cas_idle_to_shirtidle,
+    kAnimation_am_cas_shirtidle,
+    kAnimation_am_cas_shirtidle_fidget01,
+    kAnimation_am_cas_shirtidle_fidget02,
+    kAnimation_am_cas_shirtidle_to_idle,
+    kAnimation_am_cas_idle_to_shoeidle,
+    kAnimation_am_cas_shoeidle,
+    kAnimation_am_cas_shoeidle_to_idle,
+    kAnimation_am_cas_sit_idle_fidget_a,
+    kAnimation_am_cas_sit_idle_fidget_b,
+    kAnimation_am_cas_pantidle_react_a,
+    kAnimation_am_cas_pantidle_react_b,
+    kAnimation_am_cas_shirtidle_react_a,
+    kAnimation_am_cas_shoeidle_react_a,
+    kAnimation_am_cas_personality_04_sloppy,
+    kAnimation_am_cas_personality_04_neat,
+    kAnimation_am_cas_personality_02_shy,
+    kAnimation_am_cas_personality_02_outgoing,
+    kAnimation_am_cas_personality_03_lazy,
+    kAnimation_am_cas_personality_03_active,
+    kAnimation_am_cas_personality_05_serious,
+    kAnimation_am_cas_personality_05_playful,
+    kAnimation_am_cas_personality_01_mean,
+    kAnimation_am_cas_personality_01_nice,
+    kAnimation_a2o_sit_front_comfy,
+    kAnimation_a2o_sit_loop,
+    kAnimation_a2o_sit_loop_short,
+    kAnimation_a2o_idle_sit_1,
+    kAnimation_a2o_idle_sit_3,
+    kAnimation_a2o_stand_front_comfy
+};
 
 CasSimRenderer::CasSimRenderer(int charId, bool bInCAFMode)
     : m_pBaseOrient(NULL)
@@ -149,17 +198,20 @@ CasSimRenderer::CasSimRenderer(int charId, bool bInCAFMode)
     m_nFlags.setFlag(kFlagInCAFMode, bInCAFMode);
     m_nFlags.setFlag(kFlagUseFidgetAnimations, true);
     m_nFlags.setFlag(kFlagRenderCharacter, true);
-    m_pBaseOrient = (EMat4*)MainHeap()->MallocAlignedWrapper(sizeof(*m_pBaseOrient), 0x10, 0, 0);
+
+    m_pBaseOrient = (EMat4*)MainHeap()->MallocAlignedWrapper(sizeof(*m_pBaseOrient), 16, 0, 0);
     m_pSimModel = new SimModelTSC6;
     m_pSimModel->Reset();
+
     if (m_nFlags[kFlagInCAFMode])
     {
-        m_nextIdleId = m_casSimAnimations[34];
+        m_nextIdleId = m_casSimAnimations[kCasSimAnimSitLoop];
     }
     else
     {
-        m_nextIdleId = m_casSimAnimations[0];
+        m_nextIdleId = m_casSimAnimations[kCasSimAnimIdle];
     }
+
     GetSimulator()->SetSpeedForCASandCAP();
 }
 
@@ -169,9 +221,11 @@ CasSimRenderer::~CasSimRenderer()
     {
         _simsdataman.FlushCommands();
     }
+
     _pGfx->Flush();
     GetSimulator()->UpdateSpeed();
     MainHeap()->Free(m_pBaseOrient);
+
     if (m_pFaceImage)
     {
         GFX_SAFE_DESTROY(m_pFaceImage)
@@ -180,11 +234,13 @@ CasSimRenderer::~CasSimRenderer()
     {
         SAFE_DEL_REF(m_pLowResShadowModel);
     }
+
     if (m_pendingAnimation)
     {
         _animman.DelRefAsync(m_pendingAnimation, EResourceManager::ENABLE_CACHING);
         m_pendingAnimation = 0;
     }
+
     if (m_pSimModel && !m_nFlags[kFlagCharacterModelCached])
     {
         SAFE_DELETE(m_pSimModel);
@@ -211,6 +267,7 @@ void CasSimRenderer::Update(float fDeltaSeconds)
     unsigned int nSimPosition;
     int playerNum;
     int filterId;
+
     if (GetMediator() == NULL || GetMediator()->GetScene() == NULL)
     {
         return;
@@ -220,9 +277,11 @@ void CasSimRenderer::Update(float fDeltaSeconds)
     {
         return;
     }
+
     UpdateQueuedOperation();
     UpdateClothingChange();
     DoSoundEvents(fDeltaSeconds);
+
     if (GetMediator()->GetCAFTarget() == NULL)
     {
         CASTargetTSC6* pCASTarget = GetMediator()->GetNavTarget()->GetCASTarget();
@@ -248,6 +307,7 @@ void CasSimRenderer::Update(float fDeltaSeconds)
         nSimPosition = m_nPositionNum + 1;
         m_nFlags.setFlag(kFlagUsePositionNum, true);
     }
+
     if (!m_nFlags[kFlagUsePositionNum])
     {
         CasScene* pScene = GetMediator()->GetScene();
@@ -256,10 +316,12 @@ void CasSimRenderer::Update(float fDeltaSeconds)
             pScene->GetObjectPosition(nSimPosition, m_vPos, m_fBaseRotation);
         }
     }
+
     if (!m_nFlags[kFlagRotationDisabled])
     {
         playerNum = GetMediator()->GetPlayerNumber();
         filterId = GetMediator()->GetControllerFilterId(playerNum);
+
         EController* pCtrl = NULL;
         if (_pCtrlMan->GetPlayerMapped())
         {
@@ -273,6 +335,7 @@ void CasSimRenderer::Update(float fDeltaSeconds)
                 pCtrl = _pCtrlMan->GetController(id);
             }
         }
+
         float joystickPos = 0.0f;
         if (pCtrl)
         {
@@ -285,10 +348,12 @@ void CasSimRenderer::Update(float fDeltaSeconds)
                 joystickPos = -1.0f;
             }
         }
+
         if (joystickPos)
         {
             joystickPos = 45.0f * (2.0f * joystickPos) * _dt;
             joystickPos += ANGLE_RTOD(m_fCharRotation);
+
             if (joystickPos > 360.0f)
             {
                 joystickPos -= 360.0f;
@@ -297,13 +362,16 @@ void CasSimRenderer::Update(float fDeltaSeconds)
             {
                 joystickPos += 360.0f;
             }
+
             m_fCharRotation = ANGLE_DTOR(joystickPos);
         }
     }
+
     if (CheckPending())
     {
         return;
     }
+
     if (m_nFlags[kFlagUseFidgetAnimations] && m_ac.IsTrackAnimComplete(E_AC_MAIN_TRACK))
     {
         SelectNextStandingAnimation();
@@ -318,17 +386,17 @@ void CasSimRenderer::Draw(ERC* prc)
 {
     int nNodes;
     EMat4* pmNodes;
+
     if (GetMediator() == NULL || GetMediator()->GetScene() == NULL)
     {
         return;
     }
-    if (GetMediator()->GetCAFTarget() == NULL)
+    if (GetMediator()->GetCAFTarget() == NULL &&
+        (GetMediator()->GetNavTarget() == NULL || !GetMediator()->GetNavTarget()->HasCharacterInSlot(m_CharId)))
     {
-        if (GetMediator()->GetNavTarget() == NULL || !GetMediator()->GetNavTarget()->HasCharacterInSlot(m_CharId))
-        {
-            return;
-        }
+        return;
     }
+
     if (m_nFlags[kFlagUsePositionNum])
     {
         m_ac.Compute(*m_pBaseOrient);
@@ -341,29 +409,34 @@ void CasSimRenderer::Draw(ERC* prc)
         EAnimController::CalcOrientMatrix(m_vPos, mRot, m_vScale, mSimOrient);
         m_ac.Compute(mSimOrient);
     }
+
     nNodes = m_ac.GetNodeCount();
     pmNodes = m_ac.GetNodeMatrices();
     if (pmNodes == NULL || nNodes == 0)
     {
         return;
     }
+
     prc->ModelMatrixList(pmNodes, nNodes);
-    if (m_nFlags[kFlagRenderCharacter])
+    if (!m_nFlags[kFlagRenderCharacter])
     {
-        CasScene* pScene = GetMediator()->GetScene();
-        if (pScene)
-        {
-            pScene->ApplyLighting(prc, m_vPos, true);
-        }
-        SimRenderer::Render(prc, m_pSimModel, m_ac, NULL, pmNodes, nNodes, true, true, true);
-        if (m_pCurrentProp)
-        {
-            EMat4 mOrient;
-            mOrient.Id();
-            m_ac.CalcNodeOrient(m_iCurrentPropBone, mOrient);
-            m_pCurrentProp->SetDrawMatrix(mOrient);
-            m_pCurrentProp->Draw(prc);
-        }
+        return;
+    }
+
+    CasScene* pScene = GetMediator()->GetScene();
+    if (pScene)
+    {
+        pScene->ApplyLighting(prc, m_vPos, true);
+    }
+    SimRenderer::Render(prc, m_pSimModel, m_ac, NULL, pmNodes, nNodes, true, true, true);
+
+    if (m_pCurrentProp)
+    {
+        EMat4 mOrient;
+        mOrient.Id();
+        m_ac.CalcNodeOrient(m_iCurrentPropBone, mOrient);
+        m_pCurrentProp->SetDrawMatrix(mOrient);
+        m_pCurrentProp->Draw(prc);
     }
 }
 
@@ -374,11 +447,13 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
     int delay;
     const TArray<EAnimNote, TArrayERAnimAllocator>* notes = NULL;
     int modTime;
+
     if (pAnim)
     {
         size = pAnim->m_notes.GetSize();
         notes = &pAnim->m_notes;
     }
+
     for (int i = 0; i < size; i++)
     {
         delay = 0;
@@ -386,6 +461,7 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
         {
             delay = 400;
         }
+
         modTime = (*notes)[i].m_time - delay;
         int negTime = 0;
         if (modTime < 0)
@@ -393,6 +469,7 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
             negTime = modTime;
             modTime = 0;
         }
+
         if (modTime >= iStartTime && (interval < 0 || modTime < iStartTime + interval))
         {
             if ((*notes)[i].m_kind == anim::kSound)
@@ -412,6 +489,7 @@ void CasSimRenderer::DrawDebugInfo(void (*pPrint)(float, const char*))
         pPrint(0.2f, "No Sim description");
         return;
     }
+
     pPrint(0.05f, "Page %d/%d (%s: next screen)");
     for (unsigned int bodyPart = pModel->GetBodyPartStart(); bodyPart <= pModel->GetBodyPartEnd(); bodyPart++)
     {
@@ -421,9 +499,11 @@ void CasSimRenderer::DrawDebugInfo(void (*pPrint)(float, const char*))
     {
         pPrint(0.05f, "makeup: %s [%d : %08X]");
     }
+
     pPrint(0.05f, "Skin UL: %s");
     pPrint(0.05f, "Skin UR: %s");
     pPrint(0.05f, "Skin LR: %s");
+
     pPrint(0.05f, "torso morph: %1.3f");
     pPrint(0.05f, "arms morph: %1.3f");
     pPrint(0.05f, "legs morph: %1.3f");
@@ -443,14 +523,17 @@ void CasSimRenderer::DoSoundEvents(float fDeltaSeconds)
     {
         duration = pAnim->m_duration;
     }
+
     m_fAnimInterval += 1000.0f * fDeltaSeconds;
     int interval = m_fAnimInterval;
     m_fAnimInterval -= interval;
+
     if (interval)
     {
         processEvents(animId, m_iAnimDuration, interval);
         m_iAnimDuration += interval;
     }
+
     if (m_ac.ExecutingTrackIsLooping() && m_iAnimDuration > duration)
     {
         interval = m_iAnimDuration + interval - duration;
@@ -470,6 +553,7 @@ ETexture* CasSimRenderer::CreateImage(Sim::eImageModelSetType imageModelSetType,
     {
         return NULL;
     }
+
     Character::eSpecies species = m_pSimModel->GetSimDescription()->GetSpecies();
     SimImageMaker simImageMaker(m_pSimModel);
     simImageMaker.SetSpecies(species);
@@ -479,6 +563,7 @@ ETexture* CasSimRenderer::CreateImage(Sim::eImageModelSetType imageModelSetType,
     {
         simImageMaker.OverrideBackground(nBackgroundTextureID);
     }
+
     return simImageMaker.CreateImage(false);
 }
 
@@ -509,16 +594,18 @@ void CasSimRenderer::SetFaceImage(ETexture* pFaceImage)
 
 void CasSimRenderer::DrawFaceImage(ERC* prc)
 {
-    if (m_pFaceImage)
+    if (!m_pFaceImage)
     {
-        const CasSimDescription* pSimDesc = m_pSimModel->GetSimDescription();
-        if (pSimDesc)
-        {
-            prc->Texture(m_pFaceImage, 0);
-            prc->Rect(EVec2(0.8f, 0.0f), EVec2(1.0f, 0.2f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
-                      EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
-            prc->Texture(NULL, 0);
-        }
+        return;
+    }
+
+    const CasSimDescription* pSimDesc = m_pSimModel->GetSimDescription();
+    if (pSimDesc)
+    {
+        prc->Texture(m_pFaceImage, 0);
+        prc->Rect(EVec2(0.8f, 0.0f), EVec2(1.0f, 0.2f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                  EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+        prc->Texture(NULL, 0);
     }
 }
 
@@ -554,6 +641,7 @@ bool CasSimRenderer::CheckPending()
         {
             return true;
         }
+
         m_ac.RestartTrack(E_AC_IDLE_TRACK);
         m_iAnimDuration = 0;
         _animman.DelRef(m_pendingAnimation, EResourceManager::ENABLE_CACHING);
@@ -567,35 +655,35 @@ void CasSimRenderer::PlayPersonalityAnim(short personalityVal)
     m_nFlags.setFlag(kFlagPersonalityAnimPending, true);
     switch (personalityVal)
     {
-        case 0:
-            m_personalityAnimId = m_casSimAnimations[23];
+        case kPersonalityAnimSloppy:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalitySloppy];
             break;
-        case 1:
-            m_personalityAnimId = m_casSimAnimations[24];
+        case kPersonalityAnimNeat:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityNeat];
             break;
-        case 2:
-            m_personalityAnimId = m_casSimAnimations[25];
+        case kPersonalityAnimShy:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityShy];
             break;
-        case 3:
-            m_personalityAnimId = m_casSimAnimations[26];
+        case kPersonalityAnimOutgoing:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityOutgoing];
             break;
-        case 4:
-            m_personalityAnimId = m_casSimAnimations[27];
+        case kPersonalityAnimLazy:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityLazy];
             break;
-        case 5:
-            m_personalityAnimId = m_casSimAnimations[28];
+        case kPersonalityAnimActive:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityActive];
             break;
-        case 6:
-            m_personalityAnimId = m_casSimAnimations[29];
+        case kPersonalityAnimSerious:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalitySerious];
             break;
-        case 7:
-            m_personalityAnimId = m_casSimAnimations[30];
+        case kPersonalityAnimPlayful:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityPlayful];
             break;
-        case 8:
-            m_personalityAnimId = m_casSimAnimations[31];
+        case kPersonalityAnimGrouchy:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityMean];
             break;
-        case 9:
-            m_personalityAnimId = m_casSimAnimations[32];
+        case kPersonalityAnimNice:
+            m_personalityAnimId = m_casSimAnimations[kCasSimAnimPersonalityNice];
             break;
         default:
             m_nFlags.setFlag(kFlagPersonalityAnimPending, false);
@@ -609,43 +697,51 @@ void CasSimRenderer::SetupSimCommon(bool bResetAll)
 {
     CasSimDescription* pOldSimDesc = m_pSimModel->GetSimDescription();
     CasSimDescription* pSimDesc = GetMediator()->GetEditSimDescription();
-    if (pSimDesc)
+    if (!pSimDesc)
     {
-        unsigned int nGender = SimModelTSC6::ConvertSpeciesToGenderIndex(pSimDesc->GetSpecies());
-        if (!bResetAll && pOldSimDesc)
-        {
-            unsigned int nOldGender = SimModelTSC6::ConvertSpeciesToGenderIndex(pOldSimDesc->GetSpecies());
-            if (nGender != nOldGender)
-            {
-                bResetAll = true;
-            }
-        }
-        else
+        return;
+    }
+
+    unsigned int nGender = SimModelTSC6::ConvertSpeciesToGenderIndex(pSimDesc->GetSpecies());
+    if (!bResetAll && pOldSimDesc)
+    {
+        unsigned int nOldGender = SimModelTSC6::ConvertSpeciesToGenderIndex(pOldSimDesc->GetSpecies());
+        if (nGender != nOldGender)
         {
             bResetAll = true;
         }
-        UIDB::UIDBSetInt("CAS_gender", nGender);
-        if (bResetAll)
-        {
-            char firstName[32];
-            char lastName[32];
-            pSimDesc->GetFlag(kCharacterFlagMale);
-            m_ac.Shutdown();
-            m_ac.Init(kCharacter_female_adult, E_AC_CAS_TYPE, 0);
-            m_ac.SetModelScaler(1.0f / 4096.0f);
-            m_ac.SetGlobalSpeed(1.18f);
-            SetBoneTranslationOffsets(pSimDesc->GetFlag(kCharacterFlagMale));
-            pSimDesc->SetFlag(kCharacterFlagPrecompositedSkin, false);
-            m_pSimModel->Init(pSimDesc, !m_nFlags[kFlagInCAFMode]);
-            SetupSim();
-            EString strFullName;
-            CopyWStringToCharStr(pSimDesc->m_firstName, firstName, CasSimDescription::kMaxNameLength);
-            CopyWStringToCharStr(pSimDesc->m_lastName, lastName, CasSimDescription::kMaxNameLength);
-            strFullName.Format("%s_%s", firstName, lastName);
-            strFullName.MakeLegalSymbolName();
-            m_pSimModel->CreateSkin(strFullName.c_str());
-        }
     }
+    else
+    {
+        bResetAll = true;
+    }
+
+    UIDB::UIDBSetInt("CAS_gender", nGender);
+    if (!bResetAll)
+    {
+        return;
+    }
+
+    char firstName[CasSimDescription::kMaxNameLength];
+    char lastName[CasSimDescription::kMaxNameLength];
+    pSimDesc->GetFlag(kCharacterFlagMale);
+
+    m_ac.Shutdown();
+    m_ac.Init(kCharacter_female_adult, E_AC_CAS_TYPE, 0);
+    m_ac.SetModelScaler(kModelFixedToFloat);
+    m_ac.SetGlobalSpeed(1.18f);
+    SetBoneTranslationOffsets(pSimDesc->GetFlag(kCharacterFlagMale));
+
+    pSimDesc->SetFlag(kCharacterFlagPrecompositedSkin, false);
+    m_pSimModel->Init(pSimDesc, !m_nFlags[kFlagInCAFMode]);
+    SetupSim();
+
+    EString strFullName;
+    CopyWStringToCharStr(pSimDesc->m_firstName, firstName, CasSimDescription::kMaxNameLength);
+    CopyWStringToCharStr(pSimDesc->m_lastName, lastName, CasSimDescription::kMaxNameLength);
+    strFullName.Format("%s_%s", firstName, lastName);
+    strFullName.MakeLegalSymbolName();
+    m_pSimModel->CreateSkin(strFullName.c_str());
 }
 
 void CasSimRenderer::SetupSim()
@@ -661,43 +757,49 @@ void CasSimRenderer::SetupSim()
         sGender = "female";
         m_casSimAnimations = s_nCasFemaleSimAnimations;
     }
+
     if (m_nFlags[kFlagInCAFMode])
     {
-        m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_casSimAnimations[34], -1, -1.0f, NULL);
+        m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_casSimAnimations[kCasSimAnimSitLoop], E_AC_BLEND_DEFAULT, -1.0f, NULL);
     }
     else
     {
-        m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_casSimAnimations[0], -1, -1.0f, NULL);
+        m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_casSimAnimations[kCasSimAnimIdle], E_AC_BLEND_DEFAULT, -1.0f, NULL);
     }
+
     m_ac.RestartTrack(E_AC_IDLE_TRACK);
     m_iAnimDuration = 0;
 }
 
 void CasSimRenderer::HandleEventInitCharacter(const CasEventInitCharacter& event)
 {
-    if (m_CharId == event.getId())
+    if (m_CharId != event.getId())
     {
-        m_nFlags.setFlag(kFlagRenderCharacter, event.GetRenderCharacter());
-        m_nFlags.setFlag(kFlagClothingChangePending, true);
-        m_nFlags.setFlag(kFlagBlockOnLoad, event.GetBlockOnLoad());
-        if (!event.GetRenderCharacter())
-        {
-            m_nFlags.setFlag(kFlagResetAll, true);
-        }
+        return;
+    }
+
+    m_nFlags.setFlag(kFlagRenderCharacter, event.GetRenderCharacter());
+    m_nFlags.setFlag(kFlagClothingChangePending, true);
+    m_nFlags.setFlag(kFlagBlockOnLoad, event.GetBlockOnLoad());
+    if (!event.GetRenderCharacter())
+    {
+        m_nFlags.setFlag(kFlagResetAll, true);
     }
 }
 
 void CasSimRenderer::HandleEventResetCharacterDraw(const CasEventResetCharacterDraw& event)
 {
-    if (m_CharId == event.GetCharID())
+    if (m_CharId != event.GetCharID())
     {
-        m_nFlags.setFlag(kFlagRenderCharacter, event.GetRenderCharacter());
-        m_nFlags.setFlag(kFlagClothingChangePending, true);
-        m_nFlags.setFlag(kFlagBlockOnLoad, event.GetBlockOnLoad());
-        if (event.DidSpeciesChange())
-        {
-            m_nFlags.setFlag(kFlagResetAll, true);
-        }
+        return;
+    }
+
+    m_nFlags.setFlag(kFlagRenderCharacter, event.GetRenderCharacter());
+    m_nFlags.setFlag(kFlagClothingChangePending, true);
+    m_nFlags.setFlag(kFlagBlockOnLoad, event.GetBlockOnLoad());
+    if (event.DidSpeciesChange())
+    {
+        m_nFlags.setFlag(kFlagResetAll, true);
     }
 }
 
@@ -710,11 +812,13 @@ void CasSimRenderer::HandleEventChangeCharacter(const CasEventChangeCharacter& e
             return;
         default:
             return;
+
         case CasEventChangeCharacter::SET:
         case CasEventChangeCharacter::WEAR_CLOTHING_INSTANCE:
             m_nFlags.setFlag(kFlagRenderCharacter, true);
             m_nFlags.setFlag(kFlagClothingChangePending, true);
             m_nFlags.setFlag(kFlagBlockOnLoad, event.GetBlockOnLoad());
+
             switch (event.GetPart())
             {
                 case CasEventChangeCharacter::INNER_LAYER_TORSO:
@@ -729,29 +833,35 @@ void CasSimRenderer::HandleEventChangeCharacter(const CasEventChangeCharacter& e
                 case CasEventChangeCharacter::SHOES_DEGRADATION:
                     m_nFlags.setFlag(kFlagShoesChanged, true);
                     break;
+
                 case CasEventChangeCharacter::BODY_TYPE:
                 {
                     CasMediator* pMediator = GetMediator();
-                    if (pMediator)
+                    if (!pMediator)
                     {
-                        CasSimDescription* pSimDesc = pMediator->GetEditSimDescription();
-                        if (pSimDesc)
-                        {
-                            m_nFlags.setFlag(kFlagClothingChangePending, false);
-                            pSimDesc->SetBodyTypeMorphValues();
-                            pMediator->PostEvent(CasEventMorphCharacter(
-                                CasEventMorphCharacter::SIM_TORSO,
-                                pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO)));
-                            pMediator->PostEvent(CasEventMorphCharacter(
-                                CasEventMorphCharacter::SIM_ARMS,
-                                pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS)));
-                            pMediator->PostEvent(CasEventMorphCharacter(
-                                CasEventMorphCharacter::SIM_LEGS,
-                                pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS)));
-                        }
+                        break;
                     }
+
+                    CasSimDescription* pSimDesc = pMediator->GetEditSimDescription();
+                    if (!pSimDesc)
+                    {
+                        break;
+                    }
+
+                    m_nFlags.setFlag(kFlagClothingChangePending, false);
+                    pSimDesc->SetBodyTypeMorphValues();
+                    pMediator->PostEvent(
+                        CasEventMorphCharacter(CasEventMorphCharacter::SIM_TORSO,
+                                               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO)));
+                    pMediator->PostEvent(
+                        CasEventMorphCharacter(CasEventMorphCharacter::SIM_ARMS,
+                                               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS)));
+                    pMediator->PostEvent(
+                        CasEventMorphCharacter(CasEventMorphCharacter::SIM_LEGS,
+                                               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS)));
                     break;
                 }
+
                 default:
                     break;
             }
@@ -761,44 +871,42 @@ void CasSimRenderer::HandleEventChangeCharacter(const CasEventChangeCharacter& e
 
 void CasSimRenderer::HandleEventChangeFocus(const CasEventChangeFocus& event)
 {
-    if (event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
-        event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER)
+    if ((event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
+         event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER) &&
+        m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_UPPER &&
+        m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_LOWER)
     {
-        if (m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_UPPER &&
-            m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_LOWER)
-        {
-            m_fCharRotation = 3.141592f;
-        }
+        m_fCharRotation = 3.141592f;
     }
-    if (event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_UPPER ||
-        event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_LOWER)
+    if ((event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_UPPER ||
+         event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_LOWER) &&
+        (m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
+         m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER))
     {
-        if (m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
-            m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER)
-        {
-            m_fCharRotation = 0.0f;
-        }
+        m_fCharRotation = 0.0f;
     }
+
     m_currentFocus = event.GetNewFocus();
     switch (event.GetNewFocus())
     {
         case CasEventChangeFocus::SIM_UPPERBODY:
         case CasEventChangeFocus::SIM_UPPERBODY_DECAL:
-            m_nextIdleId = m_casSimAnimations[10];
+            m_nextIdleId = m_casSimAnimations[kCasSimAnimShirtIdle];
             break;
         case CasEventChangeFocus::SIM_LOWERBODY:
-            m_nextIdleId = m_casSimAnimations[7];
+            m_nextIdleId = m_casSimAnimations[kCasSimAnimPantIdle];
             break;
         case CasEventChangeFocus::SIM_SHOES:
-            m_nextIdleId = m_casSimAnimations[15];
+            m_nextIdleId = m_casSimAnimations[kCasSimAnimShoeIdle];
             break;
         case CasEventChangeFocus::CAR_ADDSIM:
-            m_nextIdleId = m_casSimAnimations[34];
+            m_nextIdleId = m_casSimAnimations[kCasSimAnimSitLoop];
             break;
         default:
-            m_nextIdleId = m_casSimAnimations[0];
+            m_nextIdleId = m_casSimAnimations[kCasSimAnimIdle];
             break;
     }
+
     switch (event.GetNewFocus())
     {
         case CasEventChangeFocus::CAR_ADDSIM:
@@ -811,6 +919,7 @@ void CasSimRenderer::HandleEventChangeFocus(const CasEventChangeFocus& event)
             m_nFlags.setFlag(kFlagRotationDisabled, false);
             break;
     }
+
     switch (event.GetNewFocus())
     {
         case CasEventChangeFocus::SIM_LIPRING:
@@ -862,6 +971,7 @@ void CasSimRenderer::HandleEventSetMorphRegion(const CasEventSetMorphRegion& eve
         case CasEventMorphCharacter::SIM_CHIN:
         case CasEventMorphCharacter::SIM_NONE:
             m_pSimModel->SetupPreMorphRegion(m_morphTargetRegion);
+
             switch (event.GetMorphRegion())
             {
                 case CasEventMorphCharacter::SIM_EYES:
@@ -882,32 +992,41 @@ void CasSimRenderer::HandleEventSetMorphRegion(const CasEventSetMorphRegion& eve
                 default:
                     break;
             }
+
             m_pSimModel->SetupPostMorphRegion(m_morphTargetRegion);
             break;
+
         default:
             break;
     }
 }
 
 bool CasSimRenderer::IsRegularIdleAnim(unsigned int id) const
-{ return id == m_casSimAnimations[0] || id == m_casSimAnimations[1] || id == m_casSimAnimations[2]; }
+{
+    return id == m_casSimAnimations[kCasSimAnimIdle] || id == m_casSimAnimations[kCasSimAnimIdleFidget01] ||
+           id == m_casSimAnimations[kCasSimAnimIdleFidget02];
+}
 
 bool CasSimRenderer::IsShirtIdleAnim(unsigned int id) const
 {
-    return id == m_casSimAnimations[10] || id == m_casSimAnimations[21] || id == m_casSimAnimations[11] ||
-           id == m_casSimAnimations[12];
+    return id == m_casSimAnimations[kCasSimAnimShirtIdle] || id == m_casSimAnimations[kCasSimAnimShirtIdleReactA] ||
+           id == m_casSimAnimations[kCasSimAnimShirtIdleFidget01] ||
+           id == m_casSimAnimations[kCasSimAnimShirtIdleFidget02];
 }
 
 bool CasSimRenderer::IsShoeIdleAnim(unsigned int id) const
-{ return id == m_casSimAnimations[15] || id == m_casSimAnimations[22]; }
+{ return id == m_casSimAnimations[kCasSimAnimShoeIdle] || id == m_casSimAnimations[kCasSimAnimShoeIdleReactA]; }
 
 bool CasSimRenderer::IsPantIdleAnim(unsigned int id) const
-{ return id == m_casSimAnimations[7] || id == m_casSimAnimations[19] || id == m_casSimAnimations[20]; }
+{
+    return id == m_casSimAnimations[kCasSimAnimPantIdle] || id == m_casSimAnimations[kCasSimAnimPantIdleReactA] ||
+           id == m_casSimAnimations[kCasSimAnimPantIdleReactB];
+}
 
 bool CasSimRenderer::IsSittingIdleAnim(unsigned int id) const
 {
-    return id == m_casSimAnimations[34] || id == m_casSimAnimations[35] || id == m_casSimAnimations[36] ||
-           id == m_casSimAnimations[37];
+    return id == m_casSimAnimations[kCasSimAnimSitLoop] || id == m_casSimAnimations[kCasSimAnimSitLoopShort] ||
+           id == m_casSimAnimations[kCasSimAnimIdleSit1] || id == m_casSimAnimations[kCasSimAnimIdleSit3];
 }
 
 unsigned int CasSimRenderer::SetNextRandomRegularIdle()
@@ -916,16 +1035,17 @@ unsigned int CasSimRenderer::SetNextRandomRegularIdle()
     unsigned int newIdleID;
     if (randIdle < CAS_IDLE_FIDGET_MAX_A)
     {
-        newIdleID = m_casSimAnimations[1];
+        newIdleID = m_casSimAnimations[kCasSimAnimIdleFidget01];
     }
     else if (randIdle >= CAS_IDLE_FIDGET_MAX_A && randIdle < CAS_IDLE_FIDGET_MAX_B)
     {
-        newIdleID = m_casSimAnimations[2];
+        newIdleID = m_casSimAnimations[kCasSimAnimIdleFidget02];
     }
     else
     {
-        newIdleID = m_casSimAnimations[0];
+        newIdleID = m_casSimAnimations[kCasSimAnimIdle];
     }
+
     SetNextAnimation(newIdleID);
     return newIdleID;
 }
@@ -936,16 +1056,17 @@ unsigned int CasSimRenderer::SetNextRandomShirtIdle()
     unsigned int newIdleID;
     if (randIdle < CAS_IDLE_FIDGET_MAX_A)
     {
-        newIdleID = m_casSimAnimations[11];
+        newIdleID = m_casSimAnimations[kCasSimAnimShirtIdleFidget01];
     }
     else if (randIdle >= CAS_IDLE_FIDGET_MAX_A && randIdle < CAS_IDLE_FIDGET_MAX_B)
     {
-        newIdleID = m_casSimAnimations[12];
+        newIdleID = m_casSimAnimations[kCasSimAnimShirtIdleFidget02];
     }
     else
     {
-        newIdleID = m_casSimAnimations[10];
+        newIdleID = m_casSimAnimations[kCasSimAnimShirtIdle];
     }
+
     SetNextAnimation(newIdleID);
     return newIdleID;
 }
@@ -957,10 +1078,10 @@ unsigned int CasSimRenderer::SetNextRandomSittingIdle()
     switch (nRand)
     {
         case 0:
-            animID = SetNextAnimation(m_casSimAnimations[36]);
+            animID = SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleSit1]);
             break;
         case 1:
-            animID = SetNextAnimation(m_casSimAnimations[37]);
+            animID = SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleSit3]);
             break;
         case 10:
         case 11:
@@ -972,12 +1093,13 @@ unsigned int CasSimRenderer::SetNextRandomSittingIdle()
         case 17:
         case 18:
         case 19:
-            animID = SetNextAnimation(m_casSimAnimations[35]);
+            animID = SetNextAnimation(m_casSimAnimations[kCasSimAnimSitLoopShort]);
             break;
         default:
-            animID = SetNextAnimation(m_casSimAnimations[34]);
+            animID = SetNextAnimation(m_casSimAnimations[kCasSimAnimSitLoop]);
             break;
     }
+
     return animID;
 }
 
@@ -985,13 +1107,14 @@ void CasSimRenderer::SelectNextStandingAnimation()
 {
     unsigned int prev = m_ac.GetTrackAnimId(E_AC_IDLE_TRACK);
     unsigned int next = m_nextIdleId;
+
     if (IsShirtIdleAnim(prev))
     {
         if (IsShirtIdleAnim(next))
         {
             if (m_nFlags[kFlagTorsoChanged] && rand() % 2 == 0)
             {
-                SetNextAnimation(m_casSimAnimations[21]);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimShirtIdleReactA]);
             }
             else
             {
@@ -1000,7 +1123,7 @@ void CasSimRenderer::SelectNextStandingAnimation()
         }
         else
         {
-            SetNextAnimation(m_casSimAnimations[13]);
+            SetNextAnimation(m_casSimAnimations[kCasSimAnimShirtIdleToIdle]);
         }
     }
     else if (IsPantIdleAnim(prev))
@@ -1009,16 +1132,17 @@ void CasSimRenderer::SelectNextStandingAnimation()
         {
             if (m_nFlags[kFlagLowerBodyChanged] && rand() % 2 == 0)
             {
-                SetNextAnimation(rand() % 2 == 0 ? m_casSimAnimations[19] : m_casSimAnimations[20]);
+                SetNextAnimation(rand() % 2 == 0 ? m_casSimAnimations[kCasSimAnimPantIdleReactA] :
+                                                   m_casSimAnimations[kCasSimAnimPantIdleReactB]);
             }
             else
             {
-                SetNextAnimation(m_casSimAnimations[7]);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimPantIdle]);
             }
         }
         else
         {
-            SetNextAnimation(m_casSimAnimations[8]);
+            SetNextAnimation(m_casSimAnimations[kCasSimAnimPantIdleToIdle]);
         }
     }
     else if (IsShoeIdleAnim(prev))
@@ -1027,16 +1151,16 @@ void CasSimRenderer::SelectNextStandingAnimation()
         {
             if (m_nFlags[kFlagShoesChanged] && rand() % 2 == 0)
             {
-                SetNextAnimation(m_casSimAnimations[22]);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimShoeIdleReactA]);
             }
             else
             {
-                SetNextAnimation(m_casSimAnimations[15]);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimShoeIdle]);
             }
         }
         else
         {
-            SetNextAnimation(m_casSimAnimations[16]);
+            SetNextAnimation(m_casSimAnimations[kCasSimAnimShoeIdleToIdle]);
         }
     }
     else if (IsSittingIdleAnim(prev))
@@ -1047,79 +1171,74 @@ void CasSimRenderer::SelectNextStandingAnimation()
         }
         else
         {
-            SetNextAnimation(m_casSimAnimations[38]);
+            SetNextAnimation(m_casSimAnimations[kCasSimAnimStandFrontComfy]);
         }
     }
-    else
+    else if (prev == m_casSimAnimations[kCasSimAnimShirtIdleToIdle] ||
+             prev == m_casSimAnimations[kCasSimAnimPantIdleToIdle] ||
+             prev == m_casSimAnimations[kCasSimAnimShoeIdleToIdle] ||
+             prev == m_casSimAnimations[kCasSimAnimFidgetAToIdle] ||
+             prev == m_casSimAnimations[kCasSimAnimStandFrontComfy] || IsRegularIdleAnim(prev))
     {
-        if (prev == m_casSimAnimations[13] || prev == m_casSimAnimations[8] || prev == m_casSimAnimations[16] ||
-            prev == m_casSimAnimations[5] || prev == m_casSimAnimations[38] || IsRegularIdleAnim(prev))
+        if (!IsRegularIdleAnim(next))
         {
-            if (!IsRegularIdleAnim(next))
+            if (IsShirtIdleAnim(next))
             {
-                if (IsShirtIdleAnim(next))
-                {
-                    SetNextAnimation(m_casSimAnimations[9]);
-                }
-                else if (IsSittingIdleAnim(next))
-                {
-                    SetNextAnimation(m_casSimAnimations[33]);
-                }
-                else
-                {
-                    if (next == m_casSimAnimations[7])
-                    {
-                        SetNextAnimation(m_casSimAnimations[6]);
-                    }
-                    else if (next == m_casSimAnimations[15])
-                    {
-                        SetNextAnimation(m_casSimAnimations[14]);
-                    }
-                }
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleToShirtIdle]);
             }
-            else if (m_nFlags[kFlagPersonalityAnimPending])
+            else if (IsSittingIdleAnim(next))
             {
-                SetNextAnimation(m_personalityAnimId);
-                m_nextIdleId = m_personalityAnimId;
-                m_nFlags.setFlag(kFlagPersonalityAnimPending, false);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimSitFrontComfy]);
             }
-            else if (m_nFlags[kFlagAllowRandomIdle] && (rand() % 20) == 0)
+            else if (next == m_casSimAnimations[kCasSimAnimPantIdle])
             {
-                SetNextAnimation(m_casSimAnimations[3]);
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleToPantIdle]);
             }
-            else
+            else if (next == m_casSimAnimations[kCasSimAnimShoeIdle])
             {
-                m_nextIdleId = SetNextRandomRegularIdle();
+                SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleToShoeIdle]);
             }
+        }
+        else if (m_nFlags[kFlagPersonalityAnimPending])
+        {
+            SetNextAnimation(m_personalityAnimId);
+            m_nextIdleId = m_personalityAnimId;
+            m_nFlags.setFlag(kFlagPersonalityAnimPending, false);
+        }
+        else if (m_nFlags[kFlagAllowRandomIdle] && (rand() % 20) == 0)
+        {
+            SetNextAnimation(m_casSimAnimations[kCasSimAnimIdleToFidgetA]);
         }
         else
         {
-            if (prev == m_casSimAnimations[3])
-            {
-                SetNextAnimation(m_casSimAnimations[4]);
-            }
-            else if (prev == m_casSimAnimations[9])
-            {
-                SetNextRandomShirtIdle();
-            }
-            else if (prev == m_casSimAnimations[6])
-            {
-                SetNextAnimation(m_casSimAnimations[7]);
-            }
-            else if (prev == m_casSimAnimations[14])
-            {
-                SetNextAnimation(m_casSimAnimations[15]);
-            }
-            else if (prev == m_casSimAnimations[4])
-            {
-                SetNextAnimation(m_casSimAnimations[5]);
-            }
-            else
-            {
-                m_nextIdleId = SetNextRandomRegularIdle();
-            }
+            m_nextIdleId = SetNextRandomRegularIdle();
         }
     }
+    else if (prev == m_casSimAnimations[kCasSimAnimIdleToFidgetA])
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimFidgetA]);
+    }
+    else if (prev == m_casSimAnimations[kCasSimAnimIdleToShirtIdle])
+    {
+        SetNextRandomShirtIdle();
+    }
+    else if (prev == m_casSimAnimations[kCasSimAnimIdleToPantIdle])
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimPantIdle]);
+    }
+    else if (prev == m_casSimAnimations[kCasSimAnimIdleToShoeIdle])
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimShoeIdle]);
+    }
+    else if (prev == m_casSimAnimations[kCasSimAnimFidgetA])
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimFidgetAToIdle]);
+    }
+    else
+    {
+        m_nextIdleId = SetNextRandomRegularIdle();
+    }
+
     m_nFlags.setFlag(kFlagTorsoChanged, false);
     m_nFlags.setFlag(kFlagLowerBodyChanged, false);
     m_nFlags.setFlag(kFlagShoesChanged, false);
@@ -1138,21 +1257,25 @@ void CasSimRenderer::UpdateClothingChange()
             UIObjectBase::AptViewer_CallFunction("showAnimatedLoadingClock", NULL, NULL, 0, NULL);
         }
     }
+
     if (m_SkinChangeStage == kSKINCHANGE_STATE_NONE)
     {
         return;
     }
+
     if (m_SkinChangeStage == kSKINCHANGE_STATE_BEGIN)
     {
         if (s_changingSim != NULL)
         {
             return;
         }
+
         _pGfx->Flush();
         s_changingSim = this;
         m_SkinChangeStage = kSKINCHANGE_STATE_WAIT;
         SetupSimCommon(m_nFlags[kFlagResetAll]);
         m_nFlags.setFlag(kFlagResetAll, false);
+
         unsigned int numAnimations = GetNumAnimationsPerGender();
         for (unsigned int i = 0; i < numAnimations; i++)
         {
@@ -1162,6 +1285,7 @@ void CasSimRenderer::UpdateClothingChange()
                 break;
             }
         }
+
         if (m_nFlags[kFlagBlockOnLoad])
         {
             m_pSimModel->ChangeClothing(true, false);
@@ -1172,11 +1296,13 @@ void CasSimRenderer::UpdateClothingChange()
             {
                 _simsdataman.FlushCommands();
             }
+
             m_nFlags.setFlag(kFlagQueuedOperation, true);
-            _simsdataman.QueueCASCommand(this, 2);
+            _simsdataman.QueueCASCommand(this, kCASCommandChangeClothing);
             return;
         }
     }
+
     if (m_SkinChangeStage == kSKINCHANGE_STATE_WAIT)
     {
         if (!m_nFlags[kFlagBlockOnLoad])
@@ -1187,6 +1313,7 @@ void CasSimRenderer::UpdateClothingChange()
             }
             m_pSimModel->UseChangingModels();
         }
+
         s_changingSim = NULL;
         m_SkinChangeStage = kSKINCHANGE_STATE_END;
         if (!m_nFlags[kFlagBlockOnLoad])
@@ -1194,16 +1321,20 @@ void CasSimRenderer::UpdateClothingChange()
             return;
         }
     }
+
     if (m_SkinChangeStage == kSKINCHANGE_STATE_END)
     {
         if (!m_nFlags[kFlagBlockOnLoad])
         {
             m_pSimModel->DeallocateChangingData();
         }
+
         m_SkinChangeStage = kSKINCHANGE_STATE_NONE;
         m_nFlags.setFlag(kFlagChangingClothes, false);
         m_nFlags.setFlag(kFlagRenderCharacter, true);
         m_nFlags.setFlag(kFlagBlockOnLoad, false);
+
+        // POTENTIAL RETAIL BUG: flag check always true
         if (!m_nFlags[kFlagBlockOnLoad] && GetMediator()->GetCAFTarget() == NULL &&
             GetMediator()->GetNavTarget() != NULL && GetMediator()->GetNavTarget()->HasCharacterInSlot(m_CharId))
         {
@@ -1241,6 +1372,7 @@ bool CasSimRenderer::StartClothingChange()
     {
         return false;
     }
+
     m_SkinChangeStage = kSKINCHANGE_STATE_BEGIN;
     m_nFlags.setFlag(kFlagChangingClothes, true);
     return true;
@@ -1261,4 +1393,4 @@ void CasSimRenderer::ChangeClothingOnOtherThread() { m_pSimModel->ChangeClothing
 
 void CasSimRenderer::FreezeSimAnimations() { m_bFreezeAnimations = true; }
 
-unsigned int CasSimRenderer::GetNumAnimationsPerGender() { return 39; }
+unsigned int CasSimRenderer::GetNumAnimationsPerGender() { return kNumCasSimAnims; }

@@ -24,7 +24,7 @@ public:
     virtual void ToggleDPD(bool) {}
     virtual bool IsDPDEnabled() { return false; }
     virtual void Flush();
-    int GetControllerCount() { return 4; }
+    int GetControllerCount() { return kMaxControllers; }
     bool GetCmdDownAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
     {
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnDownMask, &EController::GetBtnDownMask, false,

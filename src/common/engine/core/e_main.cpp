@@ -7,17 +7,21 @@
 EThread _idleThread;
 static void (*_pExitFunc)();
 
+static const int kIdleThreadPriority = 30;
+
 extern "C" int main(int argc, char** argv)
 {
     ENgcEngine::InitMemoryManager();
     ENgcEngine::InitConsole();
     EGlobalManager::Startup();
     _pApp->SetArgs(argc, argv);
+
     _idleThread.AttachToCallingThread();
     _idleThread.SetName("Idle");
     StartApplicationThread(_pApp);
-    _idleThread.SetPriority(30);
+    _idleThread.SetPriority(kIdleThreadPriority);
     _pEngine->Idle();
+
     EGlobalManager::Shutdown();
     if (_pExitFunc)
     {

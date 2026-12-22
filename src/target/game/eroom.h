@@ -181,7 +181,7 @@ class ERoomWall
 public:
     virtual ~ERoomWall();
     virtual void SafeDelete() { delete this; }
-    virtual unsigned char IsWallsOpaque(int player);
+    virtual bool IsWallsOpaque(int player);
     virtual bool CalWallsOpaque(int player);
     virtual float CalShortDistToCam(int player);
     static float GetWallMeterValue(int& totalRooms);
@@ -229,7 +229,7 @@ class EFenceWall : public ERoomWall
 {
 public:
     virtual void SafeDelete() { delete this; }
-    virtual unsigned char IsWallsOpaque(int) { return 0; }
+    virtual bool IsWallsOpaque(int) { return false; }
     virtual bool CalWallsOpaque(int p) { return m_isWallsOpaque[p]; }
     EFenceWall(TileWallsSegment& theSeg, CTilePt& thePt, WallStyle style);
 };
@@ -237,8 +237,22 @@ public:
 class ERoom
 {
 public:
+    enum WallListIndex
+    {
+        kWallListBottomLeft = 0,
+        kWallListBottomRight = 1,
+        kWallListTopRight = 2,
+        kWallListTopLeft = 3,
+        kWallListHorizDiagTop = 4,
+        kWallListHorizDiagBottom = 5,
+        kWallListVertDiagLeft = 6,
+        kWallListVertDiagRight = 7,
+        kWallListFences = 8
+    };
+
     static const int kNumWallDirections = 8;
     static const int kNumWallLists = kNumWallDirections + 1;
+    static const int kMaxInsideRooms = 20;
 
 public:
     ERoom();

@@ -4,6 +4,13 @@
 #include "common/base/core/e_vec2.h"
 #include "target/game/interactor/wallpainter_enums.h"
 
+enum TexGenMode
+{
+    kTexGenModeConstant = 0,
+    kTexGenModeAlongS = 1,
+    kTexGenModeAlongT = 2
+};
+
 namespace InteractorModule
 {
     enum IMSnapType

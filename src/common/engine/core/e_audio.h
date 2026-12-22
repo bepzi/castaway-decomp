@@ -56,6 +56,7 @@ public:
             vol = 0.0f;
             bClamped = true;
         }
+
         SetMusicVolume(vol);
         return bClamped;
     }

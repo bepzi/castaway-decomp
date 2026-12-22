@@ -11,6 +11,7 @@ struct MotionBlurSettings;
 struct BloomSettings
 {
     static const int kNumBloomFrames = 4;
+    static const int kNumBlendsPerFrame = 2;
 
     BloomSettings()
     {
@@ -27,7 +28,7 @@ struct BloomSettings
     float m_frameAmp;
     float m_bloomThreshold;
     float m_bloomAmp;
-    float m_bloomFrameBlends[kNumBloomFrames][2];
+    float m_bloomFrameBlends[kNumBloomFrames][kNumBlendsPerFrame];
 };
 
 class FrameEffect

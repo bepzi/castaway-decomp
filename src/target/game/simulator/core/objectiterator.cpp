@@ -21,6 +21,7 @@ ObjectIterator& ObjectIterator::operator++()
     {
         return *this;
     }
+
     int examineSlot = 0;
     do
     {
@@ -37,6 +38,7 @@ ObjectIterator& ObjectIterator::operator++()
                 }
             } while (examineSlot < slotCount);
         }
+
         if (fCurrent == NULL)
         {
             if (examineObj == fRoot)
@@ -48,5 +50,6 @@ ObjectIterator& ObjectIterator::operator++()
             examineSlot = hs.slotNum + 1;
         }
     } while (fCurrent == NULL);
+
     return *this;
 }

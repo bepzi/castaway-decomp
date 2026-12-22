@@ -71,16 +71,19 @@ MOTTarget::MOTTarget()
     m_className = "MOTTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(MOT_exists);
     InstallGetVariableCommand("MOT_bkg_sidePanelHeight");
     InstallGetVariableCommand("MOT_bkg_sidePanelWidth");
     InstallGetVariableCommand(MOT_icon_alarm);
+
     InstallSetVariableCommand(MOT_show_callback);
     InstallSetVariableCommand(MOT_hide_callback);
     InstallSetVariableCommand(MOT_text_show_callback);
     InstallSetVariableCommand(MOT_text_hide_callback);
     InstallSetVariableCommand(MOT_loaded);
     InstallGetLocalizableCommand(MOT_icon_text7);
+
     Install2DObject(MOT_textBG0, kShader_waf_popup_bg_white2, 0);
     Install2DObject(MOT_textBG1, kShader_waf_popup_bg_white2, 0);
     Install2DObject(MOT_textBG2, kShader_waf_popup_bg_white2, 0);
@@ -89,23 +92,27 @@ MOTTarget::MOTTarget()
     Install2DObject(MOT_textBG5, kShader_waf_popup_bg_white2, 0);
     Install2DObject(MOT_textBG6, kShader_waf_popup_bg_white2, 0);
     Install2DObject(MOT_textBG7, kShader_waf_popup_bg_white2, 0);
+
     m_textPanelVisible = false;
     m_textButtonPressed = false;
     m_textTweenActive = false;
     m_selectedPerson = NULL;
     m_selectedPersonChanged = true;
+
     for (int i = 0; i < kMotiveBarCount; i++)
     {
         m_simulatorSetting[i] = ReadMotiveBar(i);
         m_displaySetting[i] = m_simulatorSetting[i];
         m_animationCounter[i] = 0;
-        m_lastDisplayFrame[i] = 22;
+        m_lastDisplayFrame[i] = kFirstSteadyFrame;
         m_motiveState[i] = eMotiveState_None;
         m_previousMotiveValue[i] = 0;
     }
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Motives);
     m_numberUnlocked = CountUnlockedMotives();
     UpdateMotiveBars(true);
+
     if (_pGfx->GetWiiWideScreen())
     {
         m_reflow.OpenReflowBlock();
@@ -115,6 +122,7 @@ MOTTarget::MOTTarget()
         m_MotiveX -= (shift + _pGfx->GetWiiWideScreenXOffset());
         m_reflow.SubmitReflowBlock();
     }
+
     if (_gd.m_pH2DTarget)
     {
         _gd.m_pH2DTarget->RegisterMotivesForDPD(m_MotiveX, m_MotiveY, m_MotiveWidth, m_Height);
@@ -162,8 +170,9 @@ void MOTTarget::SetVariable(const char* szCommand, const char*)
 
 char* MOTTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     *retStr = 0;
+
     if (!strcmp(MOT_exists, szVar))
     {
         m_MOTLoaded = true;
@@ -180,14 +189,12 @@ char* MOTTarget::GetVariable(const char* szVar)
     else if (varcmp(MOT_icon_alarm, szVar))
     {
         strcpy(retStr, "0");
-        if (m_selectedPerson)
+        if (m_selectedPerson && m_displaySetting[kMotiveBarRoom] < kWarningBarLevel)
         {
-            if (m_displaySetting[7] < 2)
-            {
-                strcpy(retStr, "1");
-            }
+            strcpy(retStr, "1");
         }
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -197,6 +204,7 @@ unsigned short* MOTTarget::GetLocalizable(const char* szVar)
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     unsigned short* outString;
     *wideStr = 0;
+
     if (!strcmp(MOT_icon_text7, szVar))
     {
         if (_globals._pSelectedSim)
@@ -221,9 +229,11 @@ unsigned short* MOTTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, _globals.GetNewUIString("room", NULL));
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -240,51 +250,56 @@ void MOTTarget::SetAlpha(unsigned int value)
 
 void MOTTarget::Update()
 {
-    if (m_MOTLoaded && m_MOTFlashLoaded)
+    if (!m_MOTLoaded)
     {
-        if (!m_tweenActive)
+        return;
+    }
+    if (!m_MOTFlashLoaded)
+    {
+        return;
+    }
+
+    if (!m_tweenActive)
+    {
+        if (m_displayState && !m_MOTActive)
         {
-            if (m_displayState && !m_MOTActive)
-            {
-                m_reflow.OpenReflowBlock();
-                m_reflow.Reflow_Id("MOT");
-                m_reflow.Reflow_Visibility(true);
-                m_reflow.SubmitReflowBlock();
-                m_reflow.OpenTweenBlock("MOT", 250, 0, MOT_show_callback);
-                m_reflow.Tween_Alpha(255);
-                m_reflow.SubmitTweenBlock();
-                m_tweenActive = true;
-                m_MOTActive = true;
-            }
-            else if (!m_displayState && m_MOTActive)
-            {
-                m_reflow.OpenTweenBlock("MOT", 250, 0, MOT_hide_callback);
-                m_reflow.Tween_Alpha(0);
-                m_reflow.SubmitTweenBlock();
-                m_tweenActive = true;
-            }
+            m_reflow.OpenReflowBlock();
+            m_reflow.Reflow_Id("MOT");
+            m_reflow.Reflow_Visibility(true);
+            m_reflow.SubmitReflowBlock();
+
+            m_reflow.OpenTweenBlock("MOT", 250, 0, MOT_show_callback);
+            m_reflow.Tween_Alpha(255);
+            m_reflow.SubmitTweenBlock();
+            m_tweenActive = true;
+            m_MOTActive = true;
         }
-        if (m_textButtonPressed != m_textPanelVisible)
+        else if (!m_displayState && m_MOTActive)
         {
-            if (!m_textTweenActive)
-            {
-                if (m_textButtonPressed)
-                {
-                    m_reflow.ResetVisibility(MOT_short_text_container, true);
-                    m_reflow.ResetFontSizeOverride("MOT_PopUpText7", 14);
-                    m_reflow.OpenTweenBlock(MOT_short_text_container, 250, 0, MOT_text_show_callback);
-                    m_reflow.Tween_Alpha(255);
-                    m_reflow.SubmitTweenBlock();
-                }
-                else
-                {
-                    m_reflow.OpenTweenBlock(MOT_short_text_container, 250, 0, MOT_text_hide_callback);
-                    m_reflow.Tween_Alpha(0);
-                    m_reflow.SubmitTweenBlock();
-                }
-                m_textTweenActive = true;
-            }
+            m_reflow.OpenTweenBlock("MOT", 250, 0, MOT_hide_callback);
+            m_reflow.Tween_Alpha(0);
+            m_reflow.SubmitTweenBlock();
+            m_tweenActive = true;
         }
+    }
+
+    if (m_textButtonPressed != m_textPanelVisible && !m_textTweenActive)
+    {
+        if (m_textButtonPressed)
+        {
+            m_reflow.ResetVisibility(MOT_short_text_container, true);
+            m_reflow.ResetFontSizeOverride("MOT_PopUpText7", 14);
+            m_reflow.OpenTweenBlock(MOT_short_text_container, 250, 0, MOT_text_show_callback);
+            m_reflow.Tween_Alpha(255);
+            m_reflow.SubmitTweenBlock();
+        }
+        else
+        {
+            m_reflow.OpenTweenBlock(MOT_short_text_container, 250, 0, MOT_text_hide_callback);
+            m_reflow.Tween_Alpha(0);
+            m_reflow.SubmitTweenBlock();
+        }
+        m_textTweenActive = true;
     }
 }
 
@@ -293,28 +308,31 @@ void MOTTarget::ShowMotives()
     int i;
     char nameStr[256];
     m_displayState = true;
-    int yPosition = 0x120;
-    int bkgH = 0x48;
+    int yPosition = 288;
+    int bkgH = 72;
+
     for (i = 0; i < kMotiveBarCount; i++)
     {
         if (UISimulatorSupport::IsMotiveUnlocked(MapMotiveIDFromBar(i)))
         {
-            yPosition -= 0x24;
-            bkgH += 0x24;
+            yPosition -= 36;
+            bkgH += 36;
         }
     }
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("MOT_bkg");
     m_reflow.Reflow_H(bkgH);
     if (yPosition == 0)
     {
-        m_reflow.Reflow_Y(yPosition - 0x48);
+        m_reflow.Reflow_Y(yPosition - 72);
     }
     else
     {
-        m_reflow.Reflow_Y(yPosition - 0x24);
+        m_reflow.Reflow_Y(yPosition - 36);
     }
     m_reflow.SubmitReflowBlock();
+
     for (int i = 0; i < kMotiveBarCount; i++)
     {
         int motiveID = MapMotiveIDFromBar(i);
@@ -325,17 +343,19 @@ void MOTTarget::ShowMotives()
             m_reflow.Reflow_Id(nameStr);
             m_reflow.Reflow_Y(yPosition);
             m_reflow.Reflow_Visibility(true);
+
             Sprintf(nameStr, "MOT_bar%d", i);
             m_reflow.Reflow_Id(nameStr);
             m_reflow.Reflow_Y(yPosition - 15);
             m_reflow.Reflow_Visibility(true);
-            yPosition += 0x24;
+            yPosition += 36;
         }
         else
         {
             Sprintf(nameStr, "MOT_icon%d", i);
             m_reflow.Reflow_Id(nameStr);
             m_reflow.Reflow_Visibility(false);
+
             Sprintf(nameStr, "MOT_bar%d", i);
             m_reflow.Reflow_Id(nameStr);
             m_reflow.Reflow_Visibility(false);
@@ -359,132 +379,155 @@ void MOTTarget::UpdateMotiveBars(bool skip)
     {
         m_forceUpdatePending = skip;
     }
-    if (m_MOTLoaded && m_MOTActive && GetSimulator() && !GetSimulator()->IsPaused())
+
+    if (!m_MOTLoaded)
     {
-        cXPerson* person = _globals._pSelectedSim;
-        skipAnimation = false;
-        if (person)
+        return;
+    }
+    if (!m_MOTActive)
+    {
+        return;
+    }
+    if (!GetSimulator())
+    {
+        return;
+    }
+    if (GetSimulator()->IsPaused())
+    {
+        return;
+    }
+
+    cXPerson* person = _globals._pSelectedSim;
+    skipAnimation = false;
+    if (!person)
+    {
+        return;
+    }
+
+    if (person != m_selectedPerson || m_selectedPersonChanged || m_forceUpdatePending)
+    {
+        m_selectedPerson = person;
+        skipAnimation = true;
+        m_selectedPersonChanged = false;
+        for (int k = 0; k < kMotiveBarCount; k++)
         {
-            if (person != m_selectedPerson || m_selectedPersonChanged || m_forceUpdatePending)
+            m_animationCounter[k] = 0;
+        }
+        ResetRealMotiveValues();
+        m_reflow.ResetSwfFileName("MOT_icon7", "s2c_comp_room.swf");
+    }
+
+    for (int item = 0; item < kMotiveBarCount; item++)
+    {
+        int change;
+        char pBar[64];
+        char pAnim[64];
+
+        if (m_animationCounter[item] && !m_forceUpdatePending)
+        {
+            m_animationCounter[item]--;
+            continue;
+        }
+
+        m_animationCounter[item] = 4;
+        m_simulatorSetting[item] = ReadMotiveBar(item);
+        int base = kFirstIncreaseFrame;
+
+        if (m_simulatorSetting[item] == m_displaySetting[item])
+        {
+            change = 0;
+            base = kFirstSteadyFrame;
+            if (m_motiveState[item] == eMotiveState_None)
             {
-                m_selectedPerson = person;
-                skipAnimation = true;
-                m_selectedPersonChanged = false;
-                for (int k = 0; k < kMotiveBarCount; k++)
-                {
-                    m_animationCounter[k] = 0;
-                }
-                ResetRealMotiveValues();
-                m_reflow.ResetSwfFileName("MOT_icon7", "s2c_comp_room.swf");
+                m_animationCounter[item] = 0;
             }
-            for (int item = 0; item < kMotiveBarCount; item++)
+            else if (m_motiveState[item] == eMotiveState_Decrease)
             {
-                int change;
-                char pBar[64];
-                char pAnim[64];
-                if (m_animationCounter[item] && !m_forceUpdatePending)
-                {
-                    m_animationCounter[item]--;
-                    continue;
-                }
-                m_animationCounter[item] = 4;
-                m_simulatorSetting[item] = ReadMotiveBar(item);
-                int base = 0;
-                if (m_simulatorSetting[item] == m_displaySetting[item])
-                {
-                    change = 0;
-                    base = 22;
-                    if (m_motiveState[item] == 0)
-                    {
-                        m_animationCounter[item] = 0;
-                    }
-                    else if (m_motiveState[item] == 2)
-                    {
-                        base = 11;
-                    }
-                    else if (m_motiveState[item] == 1)
-                    {
-                        base = 0;
-                    }
-                }
-                else if (m_simulatorSetting[item] > m_displaySetting[item])
-                {
-                    change = 1;
-                }
-                else
-                {
-                    change = -1;
-                    base = 11;
-                }
-                if (skipAnimation || m_simulatorSetting[item] == 0 ||
-                    EABS(m_simulatorSetting[item] - m_displaySetting[item]) >= 4)
-                {
-                    m_animationCounter[item] = 0;
-                    base = 22;
-                    m_displaySetting[item] = m_simulatorSetting[item];
-                }
-                else
-                {
-                    m_displaySetting[item] += change;
-                }
-                int frame = base + m_displaySetting[item];
-                if (m_MOTActive)
-                {
-                    if (frame != m_lastDisplayFrame[item] || m_forceUpdatePending)
-                    {
-                        m_lastDisplayFrame[item] = frame;
-                        Sprintf(pBar, "MOT_bar%1d", item);
-                        Sprintf(pAnim, "a%d", frame);
-                        m_reflow.OpenReflowBlock();
-                        m_reflow.Reflow_Id(pBar);
-                        m_reflow.Reflow_SwfAnimation(pAnim);
-                        Sprintf(pBar, "MOT_icon%1d", item);
-                        m_reflow.Reflow_Id(pBar);
-                        if (m_displaySetting[item] < 2)
-                        {
-                            m_reflow.Reflow_SwfAnimation("a1");
-                        }
-                        else
-                        {
-                            m_reflow.Reflow_SwfAnimation("a0");
-                        }
-                        m_reflow.SubmitReflowBlock();
-                    }
-                }
+                base = kFirstDecreaseFrame;
             }
-            m_forceUpdatePending = false;
-            if (_gd.m_pH2DTarget)
+            else if (m_motiveState[item] == eMotiveState_Increase)
             {
-                int item;
-                int minMeter = 99;
-                int motiveBar = -1;
-                for (item = 0; item < kMotiveBarCount; item++)
-                {
-                    int motiveID = MapMotiveIDFromBar(item);
-                    if (UISimulatorSupport::IsMotiveUnlocked(motiveID))
-                    {
-                        if (m_simulatorSetting[item] < minMeter)
-                        {
-                            minMeter = m_simulatorSetting[item];
-                            motiveBar = item;
-                        }
-                    }
-                }
-                if (minMeter < 2)
-                {
-                    _gd.m_pH2DTarget->MOTInWarning(motiveBar);
-                }
-                else
-                {
-                    _gd.m_pH2DTarget->MOTInWarning(-1);
-                }
-            }
-            if (m_numberUnlocked != CountUnlockedMotives())
-            {
-                ShowMotives();
-                m_numberUnlocked = CountUnlockedMotives();
+                base = kFirstIncreaseFrame;
             }
         }
+        else if (m_simulatorSetting[item] > m_displaySetting[item])
+        {
+            change = 1;
+        }
+        else
+        {
+            change = -1;
+            base = kFirstDecreaseFrame;
+        }
+
+        if (skipAnimation || m_simulatorSetting[item] == 0 ||
+            EABS(m_simulatorSetting[item] - m_displaySetting[item]) >= 4)
+        {
+            m_animationCounter[item] = 0;
+            base = kFirstSteadyFrame;
+            m_displaySetting[item] = m_simulatorSetting[item];
+        }
+        else
+        {
+            m_displaySetting[item] += change;
+        }
+
+        int frame = base + m_displaySetting[item];
+        if (m_MOTActive && (frame != m_lastDisplayFrame[item] || m_forceUpdatePending))
+        {
+            m_lastDisplayFrame[item] = frame;
+            Sprintf(pBar, "MOT_bar%1d", item);
+            Sprintf(pAnim, "a%d", frame);
+
+            m_reflow.OpenReflowBlock();
+            m_reflow.Reflow_Id(pBar);
+            m_reflow.Reflow_SwfAnimation(pAnim);
+
+            Sprintf(pBar, "MOT_icon%1d", item);
+            m_reflow.Reflow_Id(pBar);
+            if (m_displaySetting[item] < kWarningBarLevel)
+            {
+                m_reflow.Reflow_SwfAnimation("a1");
+            }
+            else
+            {
+                m_reflow.Reflow_SwfAnimation("a0");
+            }
+            m_reflow.SubmitReflowBlock();
+        }
+    }
+
+    m_forceUpdatePending = false;
+    if (_gd.m_pH2DTarget)
+    {
+        int item;
+        int minMeter = 99;
+        int motiveBar = -1;
+
+        for (item = 0; item < kMotiveBarCount; item++)
+        {
+            int motiveID = MapMotiveIDFromBar(item);
+            if (UISimulatorSupport::IsMotiveUnlocked(motiveID) && m_simulatorSetting[item] < minMeter)
+            {
+                minMeter = m_simulatorSetting[item];
+                motiveBar = item;
+            }
+        }
+
+        if (minMeter < kWarningBarLevel)
+        {
+            _gd.m_pH2DTarget->MOTInWarning(motiveBar);
+        }
+        else
+        {
+            _gd.m_pH2DTarget->MOTInWarning(-1);
+        }
+    }
+
+    if (m_numberUnlocked != CountUnlockedMotives())
+    {
+        ShowMotives();
+        m_numberUnlocked = CountUnlockedMotives();
     }
 }
 
@@ -513,6 +556,7 @@ int MOTTarget::ReadMotiveBar(int barNumber)
         {
             m_motiveState[barNumber] = eMotiveState_None;
         }
+
         float scaleNumber = (100.0f + motiveValue) / 20.0f;
         float fraction = scaleNumber - floorf(scaleNumber);
         motiveValue = scaleNumber;
@@ -520,15 +564,17 @@ int MOTTarget::ReadMotiveBar(int barNumber)
         {
             motiveValue++;
         }
-        if (motiveValue > 10)
+
+        if (motiveValue > kMaxBarLevel)
         {
-            motiveValue = 10;
+            motiveValue = kMaxBarLevel;
         }
         if (motiveValue < 0)
         {
             motiveValue = 0;
         }
     }
+
     return motiveValue;
 }
 
@@ -536,15 +582,17 @@ void MOTTarget::ResetRealMotiveValues()
 {
     int barNumber;
     cXPerson* pPerson = m_selectedPerson;
-    if (pPerson)
+    if (!pPerson)
     {
-        for (barNumber = 0; barNumber < kMotiveBarCount; barNumber++)
-        {
-            int motiveNumber = MapMotiveIDFromBar(barNumber);
-            int motiveValue = pPerson->GetMotive(motiveNumber);
-            m_previousMotiveValue[barNumber] = motiveValue;
-            m_motiveState[barNumber] = eMotiveState_None;
-        }
+        return;
+    }
+
+    for (barNumber = 0; barNumber < kMotiveBarCount; barNumber++)
+    {
+        int motiveNumber = MapMotiveIDFromBar(barNumber);
+        int motiveValue = pPerson->GetMotive(motiveNumber);
+        m_previousMotiveValue[barNumber] = motiveValue;
+        m_motiveState[barNumber] = eMotiveState_None;
     }
 }
 
@@ -556,21 +604,21 @@ int MOTTarget::MapMotiveIDFromBar(int bar)
 {
     switch (bar)
     {
-        case 0:
+        case kMotiveBarSocial:
             return kMotiveSocial;
-        case 1:
+        case kMotiveBarBladder:
             return kMotiveBladder;
-        case 2:
+        case kMotiveBarHygiene:
             return kMotiveHygiene;
-        case 3:
+        case kMotiveBarHunger:
             return kMotiveHunger;
-        case 4:
+        case kMotiveBarFun:
             return kMotiveFun;
-        case 5:
+        case kMotiveBarEnergy:
             return kMotiveEnergy;
-        case 6:
+        case kMotiveBarComfort:
             return kMotiveComfort;
-        case 7:
+        case kMotiveBarRoom:
             return kMotiveRoom;
     }
     return 0;

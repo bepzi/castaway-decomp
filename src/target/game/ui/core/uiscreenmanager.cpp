@@ -96,10 +96,12 @@ UIScreenManager::UIScreenManager() : m_currentFocusNumber(0)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "UIScreenManager";
     UIObjectBaseInit();
+
     InstallSetVariableCommand("USM_screen_unloaded");
     Install2DObject("USM_maskAdd", kShader_ui_alpha_mask, 0);
     Install2DObject("USM_maskSub", kShader_ui_alpha_mask, 0);
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     for (int i = 0; i < kMaxActiveScreens; i++)
     {
         m_activeScreens[i].id = UIScreenID_None;
@@ -108,6 +110,7 @@ UIScreenManager::UIScreenManager() : m_currentFocusNumber(0)
         m_activeScreens[i].groupWeAreSuspendedIn = 0;
         m_activeScreens[i].weSuspendedThisGroup = 0;
     }
+
     for (int i = 0; i < kLoadQueueSize; i++)
     {
         m_loadQueue[i] = UIScreenID_None;
@@ -142,6 +145,7 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
         {
             return false;
         }
+
         if (pData->rule == UISuspensionRule_Own)
         {
             groupSuspended = SuspendAllActiveScreens();
@@ -203,10 +207,12 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
             UIScreenID screenlist[3] = { UIScreenID_BuildBuyHUD, UIScreenID_FireCodeMeter, UIScreenID_LAST };
             groupSuspended = SuspendScreenList(screenlist);
         }
+
         if (pData->rule != UISuspensionRule_Share)
         {
             m_currentFocusNumber++;
         }
+
         if (!pData->ppLayout)
         {
             _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 3, "LoadCustomScreen", pData->pFlashInterfaceName,
@@ -217,6 +223,7 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
             WidgetScreenFormat widgetScreen;
             widgetScreen.LaunchWidgetScreenLayout(pData->ppLayout);
         }
+
         SetHandlesInput(id, pData->handlesInput);
         AddScreen(id, groupSuspended);
         rc = true;
@@ -226,7 +233,7 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
         bool bDone = false;
         for (int i = 0; i < kLoadQueueSize && !bDone; i++)
         {
-            if (m_loadQueue[i] == 0)
+            if (m_loadQueue[i] == UIScreenID_None)
             {
                 m_loadQueue[i] = id;
                 bDone = true;
@@ -237,6 +244,7 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
             }
         }
     }
+
     return rc;
 }
 
@@ -247,50 +255,50 @@ bool UIScreenManager::UnloadUIScreen(UIScreenID id)
     {
         int i = FindRecordIndexByID(id);
         UIManagedScreenRecord* pRec = &m_activeScreens[i];
-        if (pRec)
+        if (pRec && pRec->active != UIScreenState_Unloading)
         {
-            if (pRec->active != UIScreenState_Unloading)
+            bUnloadFailed = false;
+            char pName[128];
+            GetScreenFlashName(pName, pRec->id);
+            _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "RemoveScreen", pName);
+            pRec->active = UIScreenState_Unloading;
+
+            if (pRec->weSuspendedThisGroup)
             {
-                bUnloadFailed = false;
-                char pName[128];
-                GetScreenFlashName(pName, pRec->id);
-                _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "RemoveScreen", pName);
-                pRec->active = UIScreenState_Unloading;
-                if (pRec->weSuspendedThisGroup)
+                for (i = 0; i < kMaxActiveScreens; i++)
                 {
-                    for (i = 0; i < kMaxActiveScreens; i++)
+                    UIManagedScreenRecord& rec = m_activeScreens[i];
+                    if (rec.groupWeAreSuspendedIn != pRec->weSuspendedThisGroup)
                     {
-                        UIManagedScreenRecord& rec = m_activeScreens[i];
-                        if (rec.groupWeAreSuspendedIn == pRec->weSuspendedThisGroup)
-                        {
-                            if (rec.active != UIScreenState_Unloading)
-                            {
-                                GetScreenFlashName(pName, rec.id);
-                                _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "RestoreScreen", pName);
-                                rec.active = UIScreenState_Active;
-                            }
-                            rec.groupWeAreSuspendedIn = 0;
-                        }
+                        continue;
                     }
-                    pRec->weSuspendedThisGroup = 0;
+
+                    if (rec.active != UIScreenState_Unloading)
+                    {
+                        GetScreenFlashName(pName, rec.id);
+                        _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "RestoreScreen", pName);
+                        rec.active = UIScreenState_Active;
+                    }
+                    rec.groupWeAreSuspendedIn = 0;
                 }
+                pRec->weSuspendedThisGroup = 0;
             }
         }
     }
+
     if (bUnloadFailed && !IsUIScreenMarkedForUnloading(id))
     {
         bool bFound = false;
-        int i = 0;
-        while (i < kLoadQueueSize && !bFound)
+        for (int i = 0; i < kLoadQueueSize && !bFound; i++)
         {
             if (id == m_loadQueue[i])
             {
                 bFound = true;
                 PopQueue(i);
             }
-            i++;
         }
     }
+
     return false;
 }
 
@@ -308,8 +316,7 @@ int UIScreenManager::SuspendAllActiveScreens()
 {
     m_groupNumber++;
     int rg = 0;
-    int i = 0;
-    do
+    for (int i = 0; i < kMaxActiveScreens; i++)
     {
         if (m_activeScreens[i].active == UIScreenState_Active)
         {
@@ -320,8 +327,8 @@ int UIScreenManager::SuspendAllActiveScreens()
             _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "SuspendScreen", pScreenName);
             rg = m_groupNumber;
         }
-        i++;
-    } while (i < kMaxActiveScreens);
+    }
+
     return rg;
 }
 
@@ -348,6 +355,7 @@ void UIScreenManager::FixCurrentFocusNumber()
             break;
         }
     }
+
     if (!screenFound && m_currentFocusNumber > 0)
     {
         m_currentFocusNumber--;
@@ -362,35 +370,38 @@ int UIScreenManager::SuspendScreenList(const UIScreenID* screenlist)
     int i = 0;
     do
     {
-        if (m_activeScreens[i].active == UIScreenState_Active)
+        if (m_activeScreens[i].active != UIScreenState_Active)
         {
-            const UIScreenID* p = screenlist;
-            bool found = false;
-            bool done = false;
-            do
-            {
-                if (*p >= UIScreenID_LAST)
-                {
-                    done = true;
-                }
-                if (*p == m_activeScreens[i].id)
-                {
-                    found = true;
-                }
-                p++;
-            } while (!found && !done);
-            if (found)
-            {
-                m_activeScreens[i].active = UIScreenState_Suspended;
-                m_activeScreens[i].groupWeAreSuspendedIn = m_groupNumber;
-                char pScreenName[32];
-                GetScreenFlashName(pScreenName, m_activeScreens[i].id);
-                _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "SuspendScreen", pScreenName);
-                rg = m_groupNumber;
-            }
+            continue;
         }
-        i++;
-    } while (i < kMaxActiveScreens);
+
+        const UIScreenID* p = screenlist;
+        bool found = false;
+        bool done = false;
+        do
+        {
+            if (*p >= UIScreenID_LAST)
+            {
+                done = true;
+            }
+            if (*p == m_activeScreens[i].id)
+            {
+                found = true;
+            }
+            p++;
+        } while (!found && !done);
+
+        if (found)
+        {
+            m_activeScreens[i].active = UIScreenState_Suspended;
+            m_activeScreens[i].groupWeAreSuspendedIn = m_groupNumber;
+            char pScreenName[32];
+            GetScreenFlashName(pScreenName, m_activeScreens[i].id);
+            _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "SuspendScreen", pScreenName);
+            rg = m_groupNumber;
+        }
+    } while (++i < kMaxActiveScreens);
+
     return rg;
 }
 
@@ -407,6 +418,7 @@ bool UIScreenManager::AddScreen(UIScreenID id, int group)
         }
         i++;
     } while (!pRec && i < kMaxActiveScreens);
+
     if (pRec)
     {
         pRec->id = id;
@@ -429,7 +441,8 @@ int UIScreenManager::FindRecordIndexByID(UIScreenID id) const
         {
             found = true;
         }
-    } while (!found && i < 23);
+    } while (!found && i < kMaxActiveScreens - 1);
+
     if (!found)
     {
         return -1;
@@ -437,7 +450,7 @@ int UIScreenManager::FindRecordIndexByID(UIScreenID id) const
     return i;
 }
 
-unsigned char UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
+bool UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
 {
     bool rc = false;
     UIScreenData* pData = FindDataByID(id);
@@ -475,6 +488,7 @@ unsigned char UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
             } while (!rc && !fail);
         }
     }
+
     return rc;
 }
 
@@ -515,44 +529,49 @@ bool UIScreenManager::SetHandlesInput(UIScreenID id, bool value)
 
 void UIScreenManager::SetVariable(const char* szVariable, const char* szParams)
 {
-    if (!strcmp("USM_screen_unloaded", szVariable))
+    if (strcmp("USM_screen_unloaded", szVariable))
     {
-        UIScreenData* pData;
-        bool found = false;
-        bool failure = false;
-        int i = 0;
-        do
+        return;
+    }
+
+    UIScreenData* pData;
+    bool found = false;
+    bool failure = false;
+    int i = 0;
+    do
+    {
+        pData = &UIScreenDataTable[i++];
+        if (pData->screenId == UIScreenID_LAST)
         {
-            pData = &UIScreenDataTable[i++];
-            if (pData->screenId == UIScreenID_LAST)
-            {
-                failure = true;
-            }
-            else
-            {
-                char pName[128];
-                GetScreenFlashName(pName, pData->screenId);
-                if (!strcmp(pName, szParams))
-                {
-                    found = true;
-                }
-            }
-        } while (!found && !failure);
-        if (found)
+            failure = true;
+        }
+        else
         {
-            int index = FindRecordIndexByID(pData->screenId);
-            if (index != -1)
+            char pName[128];
+            GetScreenFlashName(pName, pData->screenId);
+            if (!strcmp(pName, szParams))
             {
-                UIManagedScreenRecord* pRec = &m_activeScreens[index];
-                pRec->id = UIScreenID_None;
-                pRec->active = UIScreenState_None;
-                pRec->groupWeAreSuspendedIn = 0;
-                pRec->weSuspendedThisGroup = 0;
-                if (pRec->screenFocusNumber == m_currentFocusNumber)
-                {
-                    FixCurrentFocusNumber();
-                }
+                found = true;
             }
+        }
+    } while (!found && !failure);
+
+    if (!found)
+    {
+        return;
+    }
+
+    int index = FindRecordIndexByID(pData->screenId);
+    if (index != -1)
+    {
+        UIManagedScreenRecord* pRec = &m_activeScreens[index];
+        pRec->id = UIScreenID_None;
+        pRec->active = UIScreenState_None;
+        pRec->groupWeAreSuspendedIn = 0;
+        pRec->weSuspendedThisGroup = 0;
+        if (pRec->screenFocusNumber == m_currentFocusNumber)
+        {
+            FixCurrentFocusNumber();
         }
     }
 }
@@ -560,7 +579,8 @@ void UIScreenManager::SetVariable(const char* szVariable, const char* szParams)
 void UIScreenManager::Update()
 {
     int i = 0;
-    while (m_loadQueue[i] && i < kLoadQueueSize)
+    // POTENTIAL RETAIL BUG: reads before the bounds check
+    while (m_loadQueue[i] != UIScreenID_None && i < kLoadQueueSize)
     {
         if (!IsScreenManaged(m_loadQueue[i]))
         {

@@ -8,7 +8,7 @@ GetLocalizableCommandTable* GetLocalizableCommandTable::s_pInstance;
 GetVariableCommandTable::GetVariableCommandTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     GetVariableCommandTableRecord* prev = NULL;
-    for (int i = 0; i < 200; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         GetVariableCommandTableRecord* pRecord = new GetVariableCommandTableRecord;
         if (!m_freelist)
@@ -33,6 +33,7 @@ GetVariableCommandTable::~GetVariableCommandTable()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         GetVariableCommandTable::GetVariableCommandTableRecord* next = record->next;
@@ -49,6 +50,7 @@ void GetVariableCommandTable::AddRecord(const char* cmd, CBFunctor1wRet<const ch
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -63,6 +65,7 @@ void GetVariableCommandTable::AddRecord(const char* cmd, CBFunctor1wRet<const ch
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.cmd = cmd;
     record->entry.ftor = &ftor;
 }
@@ -86,6 +89,7 @@ void GetVariableCommandTable::RemoveRecord(GetVariableCommandTable::GetVariableC
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -96,6 +100,7 @@ void GetVariableCommandTable::RemoveRecord(GetVariableCommandTable::GetVariableC
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.cmd = NULL;
     m_freelist->entry.ftor = NULL;
 }
@@ -111,11 +116,13 @@ bool GetVariableCommandTable::InstallCommand(const char* command, CBFunctor1wRet
                 return false;
             }
         }
+
         AddRecord(command, ftor);
         return true;
     }
     return false;
 }
+
 bool GetVariableCommandTable::UnInstallAllCommands(CBFunctor1wRet<const char*, char*>& ftor)
 {
     bool rc = false;
@@ -130,36 +137,39 @@ bool GetVariableCommandTable::UnInstallAllCommands(CBFunctor1wRet<const char*, c
         }
         record = next;
     }
+
     return rc;
 }
 
 char* GetVariableCommandTable::ExecuteCommand(const char* command, const char* paramString)
 {
-    GetVariableCommandTableRecord* record = m_head;
-    while (record)
+    for (GetVariableCommandTableRecord* record = m_head; record; record = record->next)
     {
-        if (strcmp(record->entry.cmd, command) == 0)
+        if (strcmp(record->entry.cmd, command) != 0)
         {
-            if (record != m_head)
-            {
-                if (record == m_tail)
-                {
-                    m_tail = record->prev;
-                }
-                else
-                {
-                    record->next->prev = record->prev;
-                }
-                record->prev->next = record->next;
-                record->prev = NULL;
-                record->next = m_head;
-                m_head->prev = record;
-                m_head = record;
-            }
-            return (*record->entry.ftor)(paramString);
+            continue;
         }
-        record = record->next;
+
+        if (record != m_head)
+        {
+            if (record == m_tail)
+            {
+                m_tail = record->prev;
+            }
+            else
+            {
+                record->next->prev = record->prev;
+            }
+            record->prev->next = record->next;
+            record->prev = NULL;
+            record->next = m_head;
+            m_head->prev = record;
+            m_head = record;
+        }
+
+        return (*record->entry.ftor)(paramString);
     }
+
     if (strstr(command, "_exists")) {}
     return NULL;
 }
@@ -167,7 +177,7 @@ char* GetVariableCommandTable::ExecuteCommand(const char* command, const char* p
 SetVariableCommandTable::SetVariableCommandTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     SetVariableCommandTableRecord* prev = NULL;
-    for (int i = 0; i < 200; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         SetVariableCommandTableRecord* pRecord = new SetVariableCommandTableRecord;
         if (!m_freelist)
@@ -192,6 +202,7 @@ SetVariableCommandTable::~SetVariableCommandTable()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         SetVariableCommandTable::SetVariableCommandTableRecord* next = record->next;
@@ -208,6 +219,7 @@ void SetVariableCommandTable::AddRecord(const char* cmd, CBFunctor2<const char*,
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -222,6 +234,7 @@ void SetVariableCommandTable::AddRecord(const char* cmd, CBFunctor2<const char*,
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.cmd = cmd;
     record->entry.ftor = &ftor;
 }
@@ -245,6 +258,7 @@ void SetVariableCommandTable::RemoveRecord(SetVariableCommandTable::SetVariableC
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -255,6 +269,7 @@ void SetVariableCommandTable::RemoveRecord(SetVariableCommandTable::SetVariableC
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.cmd = NULL;
     m_freelist->entry.ftor = NULL;
 }
@@ -270,6 +285,7 @@ bool SetVariableCommandTable::InstallCommand(const char* command, CBFunctor2<con
                 return false;
             }
         }
+
         AddRecord(command, ftor);
         return true;
     }
@@ -305,43 +321,45 @@ bool SetVariableCommandTable::UnInstallAllCommands(CBFunctor2<const char*, const
         }
         record = next;
     }
+
     return rc;
 }
 
 void SetVariableCommandTable::ExecuteCommand(const char* command, const char* szCommand, const char* szParams)
 {
-    SetVariableCommandTableRecord* record = m_head;
-    while (record)
+    for (SetVariableCommandTableRecord* record = m_head; record; record = record->next)
     {
-        if (strcmp(record->entry.cmd, command) == 0)
+        if (strcmp(record->entry.cmd, command) != 0)
         {
-            if (record != m_head)
-            {
-                if (record == m_tail)
-                {
-                    m_tail = record->prev;
-                }
-                else
-                {
-                    record->next->prev = record->prev;
-                }
-                record->prev->next = record->next;
-                record->prev = NULL;
-                record->next = m_head;
-                m_head->prev = record;
-                m_head = record;
-            }
-            (*record->entry.ftor)(szCommand, szParams);
-            return;
+            continue;
         }
-        record = record->next;
+
+        if (record != m_head)
+        {
+            if (record == m_tail)
+            {
+                m_tail = record->prev;
+            }
+            else
+            {
+                record->next->prev = record->prev;
+            }
+            record->prev->next = record->next;
+            record->prev = NULL;
+            record->next = m_head;
+            m_head->prev = record;
+            m_head = record;
+        }
+
+        (*record->entry.ftor)(szCommand, szParams);
+        return;
     }
 }
 
 GetLocalizableCommandTable::GetLocalizableCommandTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     GetLocalizableCommandTableRecord* prev = NULL;
-    for (int i = 0; i < 300; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         GetLocalizableCommandTableRecord* pRecord = new GetLocalizableCommandTableRecord;
         if (!m_freelist)
@@ -366,6 +384,7 @@ GetLocalizableCommandTable::~GetLocalizableCommandTable()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         GetLocalizableCommandTable::GetLocalizableCommandTableRecord* next = record->next;
@@ -382,6 +401,7 @@ void GetLocalizableCommandTable::AddRecord(const char* cmd, CBFunctor1wRet<const
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -396,6 +416,7 @@ void GetLocalizableCommandTable::AddRecord(const char* cmd, CBFunctor1wRet<const
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.cmd = cmd;
     record->entry.ftor = &ftor;
 }
@@ -419,6 +440,7 @@ void GetLocalizableCommandTable::RemoveRecord(GetLocalizableCommandTable::GetLoc
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -429,6 +451,7 @@ void GetLocalizableCommandTable::RemoveRecord(GetLocalizableCommandTable::GetLoc
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.cmd = NULL;
     m_freelist->entry.ftor = NULL;
 }
@@ -444,11 +467,13 @@ bool GetLocalizableCommandTable::InstallCommand(const char* command, CBFunctor1w
                 return false;
             }
         }
+
         AddRecord(command, ftor);
         return true;
     }
     return false;
 }
+
 bool GetLocalizableCommandTable::UnInstallAllCommands(CBFunctor1wRet<const char*, unsigned short*>& ftor)
 {
     bool rc = false;
@@ -463,36 +488,39 @@ bool GetLocalizableCommandTable::UnInstallAllCommands(CBFunctor1wRet<const char*
         }
         record = next;
     }
+
     return rc;
 }
 
 unsigned short* GetLocalizableCommandTable::ExecuteCommand(const char* command, const char* paramString)
 {
-    GetLocalizableCommandTableRecord* record = m_head;
-    while (record)
+    for (GetLocalizableCommandTableRecord* record = m_head; record; record = record->next)
     {
-        if (strcmp(record->entry.cmd, command) == 0)
+        if (strcmp(record->entry.cmd, command) != 0)
         {
-            if (record != m_head)
-            {
-                if (record == m_tail)
-                {
-                    m_tail = record->prev;
-                }
-                else
-                {
-                    record->next->prev = record->prev;
-                }
-                record->prev->next = record->next;
-                record->prev = NULL;
-                record->next = m_head;
-                m_head->prev = record;
-                m_head = record;
-            }
-            return (*record->entry.ftor)(paramString);
+            continue;
         }
-        record = record->next;
+
+        if (record != m_head)
+        {
+            if (record == m_tail)
+            {
+                m_tail = record->prev;
+            }
+            else
+            {
+                record->next->prev = record->prev;
+            }
+            record->prev->next = record->next;
+            record->prev = NULL;
+            record->next = m_head;
+            m_head->prev = record;
+            m_head = record;
+        }
+
+        return (*record->entry.ftor)(paramString);
     }
+
     if (strstr(command, "_exists")) {}
     return NULL;
 }

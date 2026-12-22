@@ -15,6 +15,7 @@ extern "C" void LLRemoveNode(LL* pList, LLNode* pNode)
     {
         pList->pTail = pNode->pPrev;
     }
+
     if (pNode->pPrev)
     {
         pNode->pPrev->pNext = pNode->pNext;
@@ -23,11 +24,13 @@ extern "C" void LLRemoveNode(LL* pList, LLNode* pNode)
     {
         pNode->pNext->pPrev = pNode->pPrev;
     }
+
     pList->nNumElements--;
     if (pList->nNumElements < 0)
     {
         pList->nNumElements = 0;
     }
+
     pNode->pNext = NULL;
     pNode->pPrev = NULL;
 }

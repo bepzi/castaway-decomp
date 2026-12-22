@@ -19,7 +19,11 @@ public:
     ~ENodeList() { RemoveAll(); }
     static bool IsValid(NLIteratorPtrType* i);
     static NLIteratorPtrType* Last(NLIteratorPtrType* i)
-    { return (NLIteratorPtrType*)TLinkedList<ENodeListNode, 4, 8>::Last((ENodeListNode*)i); }
+    {
+        return (NLIteratorPtrType*)
+            TLinkedList<ENodeListNode, offsetof(ENodeListNode, pLast), offsetof(ENodeListNode, pNext)>::Last(
+                (ENodeListNode*)i);
+    }
     static unsigned int GetData(NLIteratorPtrType* i) { return ((ENodeListNode*)i)->data; }
     static NLIteratorPtrType* Next(NLIteratorPtrType* i);
     NLIteratorPtrType* Head() const { return (NLIteratorPtrType*)m_l.Head(); }
@@ -47,7 +51,7 @@ public:
     void MoveContents(ENodeList& source);
 
 protected:
-    TLinkedList<ENodeListNode, 4, 8> m_l;
+    TLinkedList<ENodeListNode, offsetof(ENodeListNode, pLast), offsetof(ENodeListNode, pNext)> m_l;
 };
 
 template <class T>
@@ -126,7 +130,10 @@ protected:
 };
 
 inline NLIteratorPtrType* ENodeList::Next(NLIteratorPtrType* i)
-{ return (NLIteratorPtrType*)TLinkedList<ENodeListNode, 4, 8>::Next(i); }
+{
+    return (NLIteratorPtrType*)
+        TLinkedList<ENodeListNode, offsetof(ENodeListNode, pLast), offsetof(ENodeListNode, pNext)>::Next(i);
+}
 inline bool ENodeList::IsValid(NLIteratorPtrType* i) { return i != NULL; }
 
 class EGameState;

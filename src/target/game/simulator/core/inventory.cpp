@@ -20,6 +20,7 @@
 #include "target/game/assets/samples.h"
 
 static const int kClothingLlamaKingsCrown = 144;
+static const int kBitsPerGatheredWord = 32;
 
 char* InventoryItems::ItemStatusArray[ItemStatusArraySize] = { "inventory_status_empty", "inventory_status_full",
                                                                "inventory_status_partially_full",
@@ -38,7 +39,8 @@ InventoryItems::InventoryItems() : mItems(eastl::allocator("EASTL vector"))
             maxTokenID = pInventoryTable->pData[i].ID;
         }
     }
-    gatheredListSize = (maxTokenID + 31) / 32;
+
+    gatheredListSize = (maxTokenID + kBitsPerGatheredWord - 1) / kBitsPerGatheredWord;
     gatheredList = new int[gatheredListSize];
     Clear();
 }
@@ -60,6 +62,7 @@ void InventoryItems::Clear()
         delete temp;
         *i = NULL;
     }
+
     mNonTokenCount = 0;
     mItems.clear();
     if (gatheredList)
@@ -84,12 +87,13 @@ InventoryItems* InventoryItems::GetInitialFamilyInventory()
     {
         return NULL;
     }
-    Family* pFamily = pNeighborhood->GetFamily(1);
-    if (pFamily)
+
+    Family* pFamily = pNeighborhood->GetFamily(kPlayerFamilyNumber);
+    if (!pFamily)
     {
-        return pFamily->GetInventory();
+        return NULL;
     }
-    return NULL;
+    return pFamily->GetInventory();
 }
 
 InventoryItems* InventoryItems::GetInventoryByNeighborID(short nNeighborID)
@@ -99,31 +103,35 @@ InventoryItems* InventoryItems::GetInventoryByNeighborID(short nNeighborID)
     {
         return NULL;
     }
+
     Neighbor* pNeighbor = pNeighborhood->FindNeighborByID(nNeighborID);
     if (!pNeighbor)
     {
         return NULL;
     }
+
     Family* pFamily = pNeighbor->GetFamily();
-    if (pFamily)
+    if (!pFamily)
     {
-        return pFamily->GetInventory();
+        return NULL;
     }
-    return NULL;
+    return pFamily->GetInventory();
 }
 
 const InventoryTokens* InventoryItems::GetTokenFromID(short tokenID)
 {
-    if (tokenID == 0)
+    if (tokenID == kTokenNone)
     {
         return NULL;
     }
+
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
     if (!pInventoryTable)
     {
         return NULL;
     }
+
     for (size_t i = 0; i < pInventoryTable->uNumRows; i++)
     {
         if (pInventoryTable->pData[i].ID == tokenID)
@@ -131,6 +139,7 @@ const InventoryTokens* InventoryItems::GetTokenFromID(short tokenID)
             return &pInventoryTable->pData[i];
         }
     }
+
     return NULL;
 }
 
@@ -138,14 +147,16 @@ signed short InventoryItems::GetTokenIDFromGUID(int guid)
 {
     if (guid == 0)
     {
-        return 0;
+        return kTokenNone;
     }
+
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
     if (!pInventoryTable)
     {
-        return 0;
+        return kTokenNone;
     }
+
     for (size_t i = 0; i < pInventoryTable->uNumRows; i++)
     {
         if (pInventoryTable->pData[i].GUID == guid)
@@ -153,7 +164,8 @@ signed short InventoryItems::GetTokenIDFromGUID(int guid)
             return pInventoryTable->pData[i].ID;
         }
     }
-    return 0;
+
+    return kTokenNone;
 }
 
 const ClothingItems* InventoryItems::GetClothingItemLookupFromID(short nID)
@@ -162,12 +174,14 @@ const ClothingItems* InventoryItems::GetClothingItemLookupFromID(short nID)
     {
         return NULL;
     }
+
     const ERQTable<ClothingItems>* pClothingItemsTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<ClothingItems>("ClothingItems", &pClothingItemsTable);
     if (!pClothingItemsTable)
     {
         return NULL;
     }
+
     for (size_t i = 0; i < pClothingItemsTable->uNumRows; i++)
     {
         if (pClothingItemsTable->pData[i].tokenID == nID)
@@ -175,6 +189,7 @@ const ClothingItems* InventoryItems::GetClothingItemLookupFromID(short nID)
             return &pClothingItemsTable->pData[i];
         }
     }
+
     return NULL;
 }
 
@@ -193,6 +208,7 @@ InventoryItem* InventoryItems::GetItemByInstanceID(short nInstanceID)
     {
         return NULL;
     }
+
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* pItem = *i;
@@ -201,6 +217,7 @@ InventoryItem* InventoryItems::GetItemByInstanceID(short nInstanceID)
             return pItem;
         }
     }
+
     return NULL;
 }
 
@@ -210,6 +227,7 @@ bool InventoryItems::AddItem(InventoryItem* item)
     {
         return false;
     }
+
     if (item->GetCategory() == InventoryItem::kCategoryToken)
     {
         int index = GetTokenItemIndex(item->GetID());
@@ -230,6 +248,7 @@ bool InventoryItems::AddItem(InventoryItem* item)
             return false;
         }
     }
+
     SetInstanceID(item);
     mItems.push_back(item);
     return true;
@@ -248,13 +267,16 @@ void InventoryItems::AddTokenItem(short tokenid, short count)
             return;
         }
     }
+
     TokenItem* newItem = new TokenItem(tokenid, count);
-    if (newItem)
+    if (!newItem)
     {
-        SetInstanceID(newItem);
-        mItems.push_back(newItem);
-        CheckForAddGoals(0, tokenid);
+        return;
     }
+
+    SetInstanceID(newItem);
+    mItems.push_back(newItem);
+    CheckForAddGoals(0, tokenid);
 }
 
 bool InventoryItems::AddObjectItem(int guid)
@@ -265,6 +287,7 @@ bool InventoryItems::AddObjectItem(int guid)
         AddTokenItem(tokenID, 1);
         return true;
     }
+
     if (CanHoldMoreNonTokens())
     {
         mNonTokenCount++;
@@ -274,6 +297,7 @@ bool InventoryItems::AddObjectItem(int guid)
         CheckForAddGoals(guid, kTokenNone);
         return true;
     }
+
     return false;
 }
 
@@ -285,6 +309,7 @@ bool InventoryItems::AddObjectItem(cXObject* obj)
         AddTokenItem(tokenID, 1);
         return true;
     }
+
     if (CanHoldMoreNonTokens())
     {
         mNonTokenCount++;
@@ -296,6 +321,7 @@ bool InventoryItems::AddObjectItem(cXObject* obj)
         CheckForAddGoals(guid, kTokenNone);
         return true;
     }
+
     return false;
 }
 
@@ -321,9 +347,10 @@ void InventoryItems::CheckForAddGoals(int guid, short tokenID)
         GetNeighborhood()->GetGoalAndUnlockData()->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial,
                                                                IGoalUnlock::kTutorialPrincessStatueCollected);
     }
+
     if (tokenID == kTokenHieroglyphPiece)
     {
-        if (GetTokenItemCount(kTokenHieroglyphPiece) >= 9)
+        if (GetTokenItemCount(kTokenHieroglyphPiece) >= kNumHieroglyphs)
         {
             GetNeighborhood()->GetGoalAndUnlockData()->GrantUnlock(IGoalUnlock::kUnlockTypeGoal,
                                                                    IGoalUnlock::kMiscCollectHieroglyphPieces);
@@ -333,9 +360,10 @@ void InventoryItems::CheckForAddGoals(int guid, short tokenID)
             UIAUDIO::Instance()->PlaySound(kSample_sting_map_piece);
         }
     }
+
     if (tokenID == kTokenTreasureMapPiece)
     {
-        if (GetTokenItemCount(kTokenTreasureMapPiece) >= 9)
+        if (GetTokenItemCount(kTokenTreasureMapPiece) >= kNumTreasureMapPieces)
         {
             GetNeighborhood()->GetGoalAndUnlockData()->GrantUnlock(IGoalUnlock::kUnlockTypeGoal,
                                                                    IGoalUnlock::kMiscCollectTreasureMapPieces);
@@ -377,29 +405,33 @@ bool InventoryItems::AddOwnableItem(cXObject* obj)
 void InventoryItems::AddClothingItem(short id)
 {
     const ClothingItems* pClothingItemLookup = GetClothingItemLookupFromID(id);
-    if (pClothingItemLookup)
+    if (!pClothingItemLookup)
     {
-        Character::eBodyPart bodyPart = CasUtils::GetBodyPartByName(pClothingItemLookup->bodyPart);
-        unsigned char nClothingSetIndex =
-            CasUtils::GetClothingSetIndexByName(true, bodyPart, pClothingItemLookup->clothingSetName);
-        if (nClothingSetIndex)
-        {
-            ClothingItem* newItem = new ClothingItem(id, true);
-            SetInstanceID(newItem);
-            mItems.push_back(newItem);
-        }
-        nClothingSetIndex = CasUtils::GetClothingSetIndexByName(false, bodyPart, pClothingItemLookup->clothingSetName);
-        if (nClothingSetIndex)
-        {
-            ClothingItem* newItem = new ClothingItem(id, false);
-            SetInstanceID(newItem);
-            mItems.push_back(newItem);
-        }
-        if (id == kClothingLlamaKingsCrown)
-        {
-            IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kGoalFindLlamaKingsCrown);
-        }
+        return;
+    }
+
+    Character::eBodyPart bodyPart = CasUtils::GetBodyPartByName(pClothingItemLookup->bodyPart);
+    unsigned char nClothingSetIndex =
+        CasUtils::GetClothingSetIndexByName(true, bodyPart, pClothingItemLookup->clothingSetName);
+    if (nClothingSetIndex)
+    {
+        ClothingItem* newItem = new ClothingItem(id, true);
+        SetInstanceID(newItem);
+        mItems.push_back(newItem);
+    }
+
+    nClothingSetIndex = CasUtils::GetClothingSetIndexByName(false, bodyPart, pClothingItemLookup->clothingSetName);
+    if (nClothingSetIndex)
+    {
+        ClothingItem* newItem = new ClothingItem(id, false);
+        SetInstanceID(newItem);
+        mItems.push_back(newItem);
+    }
+
+    if (id == kClothingLlamaKingsCrown)
+    {
+        IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kGoalFindLlamaKingsCrown);
     }
 }
 
@@ -450,7 +482,7 @@ int InventoryItems::GetTreasureMapPieceCount()
     IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
     if (unlocks && unlocks->IsCompleted(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialTreasureMapCrafted))
     {
-        return 9;
+        return kNumTreasureMapPieces;
     }
     return GetTokenItemCount(kTokenTreasureMapPiece);
 }
@@ -461,7 +493,7 @@ int InventoryItems::GetHieroglyphPieceCount()
     if (unlocks &&
         unlocks->IsCompleted(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialHeiroglyphicSteleCrafted))
     {
-        return 9;
+        return kNumHieroglyphs;
     }
     return GetTokenItemCount(kTokenHieroglyphPiece);
 }
@@ -512,16 +544,19 @@ int InventoryItems::GetOwnableItemIndex(short ownerID, int guid) const
     for (InventoryItem* const* i = mItems.begin(); i != mItems.end(); ++i, currentIndex++)
     {
         InventoryItem* current = *i;
-        if (guid == current->GetGuid())
+        if (guid != current->GetGuid())
         {
-            int ownPoints = current->GetOwnershipPoints(ownerID);
-            if (ownPoints > highestPoints)
-            {
-                highestPoints = ownPoints;
-                returnIndex = currentIndex;
-            }
+            continue;
+        }
+
+        int ownPoints = current->GetOwnershipPoints(ownerID);
+        if (ownPoints > highestPoints)
+        {
+            highestPoints = ownPoints;
+            returnIndex = currentIndex;
         }
     }
+
     return returnIndex;
 }
 
@@ -541,25 +576,28 @@ int InventoryItems::GetClothingItemIndex(short id) const
 
 void InventoryItems::RemoveItem(int index, short numToRemove)
 {
-    if (index < (int)mItems.size())
+    if (index >= (int)mItems.size())
     {
-        if (mItems[index]->GetCount() - numToRemove <= 0)
+        return;
+    }
+
+    if (mItems[index]->GetCount() - numToRemove <= 0)
+    {
+        InventoryItem** i = &mItems[index];
+        InventoryItem* temp = *i;
+        if (temp->GetCategory() != InventoryItem::kCategoryToken &&
+            temp->GetCategory() != InventoryItem::kCategoryClothing)
         {
-            InventoryItem** i = &mItems[index];
-            InventoryItem* temp = *i;
-            if (temp->GetCategory() != InventoryItem::kCategoryToken &&
-                temp->GetCategory() != InventoryItem::kCategoryClothing)
-            {
-                mNonTokenCount--;
-            }
-            delete temp;
-            *i = NULL;
-            mItems.erase(i);
+            mNonTokenCount--;
         }
-        else
-        {
-            mItems[index]->DecrementCount(numToRemove);
-        }
+
+        delete temp;
+        *i = NULL;
+        mItems.erase(i);
+    }
+    else
+    {
+        mItems[index]->DecrementCount(numToRemove);
     }
 }
 
@@ -616,6 +654,7 @@ bool InventoryItems::RemoveItemByInstanceID(short nInstanceID, short numToRemove
     {
         return false;
     }
+
     int nIndex = 0;
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
@@ -627,6 +666,7 @@ bool InventoryItems::RemoveItemByInstanceID(short nInstanceID, short numToRemove
         }
         nIndex++;
     }
+
     return false;
 }
 
@@ -649,6 +689,7 @@ void InventoryItems::MergeInventories(InventoryItems* toMerge)
         }
         oldIndex++;
     }
+
     while (!removedItems.empty())
     {
         int index = removedItems.top();
@@ -656,6 +697,7 @@ void InventoryItems::MergeInventories(InventoryItems* toMerge)
         toMerge->mItems.erase(i);
         removedItems.pop();
     }
+
     toMerge->PlaceAllItemsOnLot();
 }
 
@@ -666,52 +708,60 @@ void InventoryItems::PlaceAllItemsOnLot()
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i, j++)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() != InventoryItem::kCategoryToken &&
-            cur->GetCategory() != InventoryItem::kCategoryClothing)
+        if (cur->GetCategory() == InventoryItem::kCategoryToken ||
+            cur->GetCategory() == InventoryItem::kCategoryClothing)
         {
-            cXObject* obj = cur->MakeObject(mFamily, j);
-            FTilePt start(1, 1);
-            int level = 1;
-            if (mailbox)
+            continue;
+        }
+
+        cXObject* obj = cur->MakeObject(mFamily, j);
+        FTilePt start(1, 1);
+        int level = 1;
+        if (mailbox)
+        {
+            start = mailbox->GetLocation();
+            level = mailbox->GetLevel();
+        }
+
+        FindGoodLocationParams fglp;
+        fglp.SetStartLocation(start, level);
+        fglp.SetPreferEmptyTiles(true);
+        fglp.SetEditableTilesOnly(true);
+        fglp.SetStayInRoom(true);
+
+        signed short origPlacemenFlags = obj->GetData(cXObject::kObjDataPlacementFlags);
+        obj->SetData(cXObject::kObjDataPlacementFlags,
+                     origPlacemenFlags | kPlacementFlagAllowOnFloor | kPlacementFlagAllowOnGrass);
+
+        bool success = obj->FindGoodLocation(fglp, &start);
+        if (!success)
+        {
+            fglp.SetStayInRoom(false);
+            success = obj->FindGoodLocation(fglp, &start);
+        }
+
+        if (success)
+        {
+            if (obj->CanPlace(start, level, NULL, 0))
             {
-                start = mailbox->GetLocation();
-                level = mailbox->GetLevel();
+                obj->Place(start, level, NULL, 0);
+                obj->ForceLocation();
             }
-            FindGoodLocationParams fglp;
-            fglp.SetStartLocation(start, level);
-            fglp.SetPreferEmptyTiles(true);
-            fglp.SetEditableTilesOnly(true);
-            fglp.SetStayInRoom(true);
-            signed short origPlacemenFlags = obj->GetData(cXObject::kObjDataPlacementFlags);
-            obj->SetData(cXObject::kObjDataPlacementFlags,
-                         origPlacemenFlags | kPlacementFlagAllowOnFloor | kPlacementFlagAllowOnGrass);
-            bool success = obj->FindGoodLocation(fglp, &start);
-            if (!success)
+            else
             {
-                fglp.SetStayInRoom(false);
-                success = obj->FindGoodLocation(fglp, &start);
+                success = false;
             }
-            if (success)
-            {
-                if (obj->CanPlace(start, level, NULL, 0))
-                {
-                    obj->Place(start, level, NULL, 0);
-                    obj->ForceLocation();
-                }
-                else
-                {
-                    success = false;
-                }
-                obj->SetData(cXObject::kObjDataPlacementFlags, origPlacemenFlags);
-            }
-            if (!success)
-            {
-                signed short objPrice = obj->GetDef()->price;
-                GetSimulator()->SetFunds(objPrice + GetSimulator()->GetFunds());
-                GetObjectModule()->AddToKillQueue(obj->GetID(), true);
-            }
+            obj->SetData(cXObject::kObjDataPlacementFlags, origPlacemenFlags);
+        }
+
+        if (!success)
+        {
+            signed short objPrice = obj->GetDef()->price;
+            GetSimulator()->SetFunds(objPrice + GetSimulator()->GetFunds());
+            GetObjectModule()->AddToKillQueue(obj->GetID(), true);
         }
     }
+
     Clear();
 }
 
@@ -719,12 +769,14 @@ void InventoryItems::DoStream(ReconBuffer* rb, int version)
 {
     signed short length = mItems.size();
     rb->Recon16(&length, 1);
+
     if (version >= 105)
     {
         signed char temp = mNonTokenCount;
         rb->Recon8(&temp, 1);
         mNonTokenCount = temp;
     }
+
     for (int i = 0; i < length; i++)
     {
         if (rb->IsReading())
@@ -747,6 +799,7 @@ void InventoryItems::DoStream(ReconBuffer* rb, int version)
                     temp = new ClothingItem();
                     break;
             }
+
             if (temp)
             {
                 temp->DoStream(rb, version);
@@ -761,42 +814,45 @@ void InventoryItems::DoStream(ReconBuffer* rb, int version)
             mItems[i]->DoStream(rb, version);
         }
     }
+
     E_ASSERT(rb->IsReading());
-    if (version >= 122)
+    if (version < 122)
     {
-        if (rb->IsReading())
+        return;
+    }
+
+    if (rb->IsReading())
+    {
+        int newGatheredListSize;
+        rb->Recon32(&newGatheredListSize, 1);
+        if (gatheredListSize != newGatheredListSize)
         {
-            int newGatheredListSize;
-            rb->Recon32(&newGatheredListSize, 1);
-            if (gatheredListSize != newGatheredListSize)
-            {
-                memset(gatheredList, 0, gatheredListSize * sizeof(*gatheredList));
-                if (gatheredListSize < newGatheredListSize)
-                {
-                    rb->Recon32(gatheredList, gatheredListSize);
-                    for (int i = gatheredListSize; i < newGatheredListSize; i++)
-                    {
-                        int temp;
-                        rb->Recon32(&temp, 1);
-                    }
-                }
-                else if (newGatheredListSize > 0)
-                {
-                    rb->Recon32(gatheredList, newGatheredListSize);
-                }
-            }
-            else if (gatheredListSize != 0)
+            memset(gatheredList, 0, gatheredListSize * sizeof(*gatheredList));
+            if (gatheredListSize < newGatheredListSize)
             {
                 rb->Recon32(gatheredList, gatheredListSize);
+                for (int i = gatheredListSize; i < newGatheredListSize; i++)
+                {
+                    int temp;
+                    rb->Recon32(&temp, 1);
+                }
+            }
+            else if (newGatheredListSize > 0)
+            {
+                rb->Recon32(gatheredList, newGatheredListSize);
             }
         }
-        else
+        else if (gatheredListSize != 0)
         {
-            rb->Recon32(&gatheredListSize, 1);
-            if (gatheredListSize != 0)
-            {
-                rb->Recon32(gatheredList, gatheredListSize);
-            }
+            rb->Recon32(gatheredList, gatheredListSize);
+        }
+    }
+    else
+    {
+        rb->Recon32(&gatheredListSize, 1);
+        if (gatheredListSize != 0)
+        {
+            rb->Recon32(gatheredList, gatheredListSize);
         }
     }
 }
@@ -805,7 +861,7 @@ void InventoryItems::RunOnRemoveTree(Family* family, cXObject* obj, short index)
 {
     int memberGuid = family->GetIndexedMember(0)->GetGUID();
     short familyMember = GetNeighborhood()->FindNeighborByGUID(memberGuid)->GetID();
-    short valueArray[8];
+    short valueArray[cXObject::kNumTemps];
     valueArray[0] = index;
     obj->RunTree(kOEP_inventoryRemove, familyMember, valueArray);
 }
@@ -814,14 +870,14 @@ void InventoryItems::RunOnAddTree(Family* family, cXObject* obj, short index)
 {
     int memberGuid = family->GetIndexedMember(0)->GetGUID();
     short familyMember = GetNeighborhood()->FindNeighborByGUID(memberGuid)->GetID();
-    short valueArray[8];
+    short valueArray[cXObject::kNumTemps];
     valueArray[0] = index;
     obj->RunTree(kOEP_inventoryAdd, familyMember, valueArray);
 }
 
 int InventoryItems::GetIndexFromTable(int index)
 {
-    int table[12] = { 0, 15, 1, 3, 8, 7, 11, 10, 13, 9, 16, 6 };
+    int table[] = { 0, 15, 1, 3, 8, 7, 11, 10, 13, 9, 16, 6 };
     return table[index];
 }
 
@@ -829,16 +885,18 @@ bool InventoryItems::DoesSimHaveTool(short toolClass, short toolLevel, short& to
 {
     if (toolClass == kToolFamilyHand)
     {
-        toolToken = 0;
+        toolToken = kTokenNone;
         return true;
     }
-    short tokenID = 0;
+
+    short tokenID = kTokenNone;
     short tokenMaxID = kTokenNone;
     ResolveToolToToken(toolClass, toolLevel, tokenID, tokenMaxID);
-    if (tokenID == 0)
+    if (tokenID == kTokenNone)
     {
         return false;
     }
+
     bool retval = false;
     do
     {
@@ -848,6 +906,7 @@ bool InventoryItems::DoesSimHaveTool(short toolClass, short toolLevel, short& to
             toolToken = tokenID;
         }
     } while (++tokenID <= tokenMaxID);
+
     return retval;
 }
 
@@ -929,15 +988,19 @@ void InventoryItems::RepairClothingItem(short nNeighborID, Character::eBodyPart 
 {
     Neighborhood* pNeighborhood = GetNeighborhood();
     Neighbor* pNeighbor = pNeighborhood->FindNeighborByID(nNeighborID);
-    if (pNeighbor)
+    if (!pNeighbor)
     {
-        CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
-        if (pSimDesc)
-        {
-            BitFlags<unsigned int> nDegRepResult = pSimDesc->Repair(bodyPart);
-            pNeighbor->UpdateSimModel(nDegRepResult);
-        }
+        return;
     }
+
+    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+    if (!pSimDesc)
+    {
+        return;
+    }
+
+    BitFlags<unsigned int> nDegRepResult = pSimDesc->Repair(bodyPart);
+    pNeighbor->UpdateSimModel(nDegRepResult);
 }
 
 void InventoryItems::RepairAllClothingItemsToFull()
@@ -960,11 +1023,13 @@ bool InventoryItems::IsClothingDamaged(short nNeighborID, Character::eBodyPart b
     {
         return false;
     }
+
     CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
     if (!pSimDesc)
     {
         return false;
     }
+
     SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(bodyPart);
     return pSimBodyPart->GetIsDamaged();
 }
@@ -974,15 +1039,18 @@ ClothingItem* InventoryItems::GetClothingItem(short nNeighborID, Character::eBod
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() == InventoryItem::kCategoryClothing)
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing)
         {
-            ClothingItem* pClothingItem = (ClothingItem*)cur;
-            if (bodyPart == pClothingItem->GetBodyPart() && nNeighborID == pClothingItem->GetNeighborID())
-            {
-                return pClothingItem;
-            }
+            continue;
+        }
+
+        ClothingItem* pClothingItem = (ClothingItem*)cur;
+        if (bodyPart == pClothingItem->GetBodyPart() && nNeighborID == pClothingItem->GetNeighborID())
+        {
+            return pClothingItem;
         }
     }
+
     return NULL;
 }
 
@@ -995,17 +1063,21 @@ void InventoryItems::GetChooseableClothingItems(eastl::vector<ClothingItem*, eas
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() == InventoryItem::kCategoryClothing)
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing)
         {
-            ClothingItem* pClothingItem = (ClothingItem*)cur;
-            if (bodyPart == pClothingItem->GetBodyPart() && bMale == pClothingItem->IsMale())
-            {
-                short nTempNeighborID = pClothingItem->GetNeighborID();
-                if (nTempNeighborID == 0 || nTempNeighborID == nNeighborID)
-                {
-                    itemList.push_back(pClothingItem);
-                }
-            }
+            continue;
+        }
+
+        ClothingItem* pClothingItem = (ClothingItem*)cur;
+        if (bodyPart != pClothingItem->GetBodyPart() || bMale != pClothingItem->IsMale())
+        {
+            continue;
+        }
+
+        short nTempNeighborID = pClothingItem->GetNeighborID();
+        if (nTempNeighborID == 0 || nTempNeighborID == nNeighborID)
+        {
+            itemList.push_back(pClothingItem);
         }
     }
 }
@@ -1028,19 +1100,24 @@ ClothingItem* InventoryItems::GetChoosableClothingItemByID(short clothingID, sho
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() == InventoryItem::kCategoryClothing && clothingID == cur->GetID())
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing || clothingID != cur->GetID())
         {
-            ClothingItem* pClothingItem = (ClothingItem*)cur;
-            if (bMale == pClothingItem->IsMale())
-            {
-                short nTempNeighborID = pClothingItem->GetNeighborID();
-                if (nTempNeighborID == 0 || nTempNeighborID == neighborID)
-                {
-                    return pClothingItem;
-                }
-            }
+            continue;
+        }
+
+        ClothingItem* pClothingItem = (ClothingItem*)cur;
+        if (bMale != pClothingItem->IsMale())
+        {
+            continue;
+        }
+
+        short nTempNeighborID = pClothingItem->GetNeighborID();
+        if (nTempNeighborID == 0 || nTempNeighborID == neighborID)
+        {
+            return pClothingItem;
         }
     }
+
     return NULL;
 }
 
@@ -1050,24 +1127,29 @@ bool InventoryItems::PutOnClothingItem(short nNeighborID, ClothingItem* pClothin
     {
         return false;
     }
+
     Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(nNeighborID);
     if (!pNeighbor)
     {
         return false;
     }
+
     CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
     if (!pSimDesc)
     {
         return false;
     }
+
     if (pClothingItem->IsMale() != pSimDesc->GetFlag(kCharacterFlagMale))
     {
         return false;
     }
+
     if (pClothingItem->IsWorn() && nNeighborID != pClothingItem->GetNeighborID())
     {
         return false;
     }
+
     Character::eBodyPart bodyPart = pClothingItem->GetBodyPart();
     SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(bodyPart);
     ClothingItem* pCurrentClothingItem = pSimBodyPart->GetClothingItem();
@@ -1075,14 +1157,16 @@ bool InventoryItems::PutOnClothingItem(short nNeighborID, ClothingItem* pClothin
     {
         return true;
     }
+
     if (pCurrentClothingItem)
     {
         pCurrentClothingItem->SetNeighborID(0);
     }
+
     pSimBodyPart->CopyFromClothingItem(pClothingItem);
     pSimBodyPart->SetClothingItem(pClothingItem);
     pClothingItem->SetNeighborID(nNeighborID);
-    return pNeighbor->UpdateSimModel(BitFlags<unsigned int>(1));
+    return pNeighbor->UpdateSimModel(BitFlags<unsigned int>(1 << Sim::kDegRepResultStyleChanged));
 }
 
 signed short InventoryItems::GetClothingCount(short clothingID)
@@ -1103,17 +1187,17 @@ void InventoryItems::GimmeAllTools()
 {
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
-    if (pInventoryTable)
+    if (!pInventoryTable)
     {
-        for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+        return;
+    }
+
+    for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+    {
+        if ((pInventoryTable->pData[i].flags & InventoryTokens::kFlagsTool) &&
+            GetTokenItemCount(pInventoryTable->pData[i].ID) == 0)
         {
-            if (pInventoryTable->pData[i].flags & InventoryTokens::kFlagsTool)
-            {
-                if (GetTokenItemCount(pInventoryTable->pData[i].ID) == 0)
-                {
-                    AddTokenItem(pInventoryTable->pData[i].ID, 1);
-                }
-            }
+            AddTokenItem(pInventoryTable->pData[i].ID, 1);
         }
     }
 }
@@ -1122,14 +1206,16 @@ void InventoryItems::GimmeAllFood(short number)
 {
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
-    if (pInventoryTable)
+    if (!pInventoryTable)
     {
-        for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+        return;
+    }
+
+    for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+    {
+        if (pInventoryTable->pData[i].flags & InventoryTokens::kFlagsFood)
         {
-            if (pInventoryTable->pData[i].flags & InventoryTokens::kFlagsFood)
-            {
-                AddTokenItem(pInventoryTable->pData[i].ID, number);
-            }
+            AddTokenItem(pInventoryTable->pData[i].ID, number);
         }
     }
 }
@@ -1138,52 +1224,61 @@ void InventoryItems::GimmeAllResources(short number)
 {
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
-    if (pInventoryTable)
+    if (!pInventoryTable)
     {
-        for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+        return;
+    }
+
+    for (int i = 0; i < (int)pInventoryTable->uNumRows; i++)
+    {
+        if (!(pInventoryTable->pData[i].flags & InventoryTokens::kFlagsResource) ||
+            (pInventoryTable->pData[i].flags & InventoryTokens::kFlagsFood))
         {
-            if ((pInventoryTable->pData[i].flags & InventoryTokens::kFlagsResource) &&
-                !(pInventoryTable->pData[i].flags & InventoryTokens::kFlagsFood))
-            {
-                if (pInventoryTable->pData[i].ID != kTokenTreasureMapPiece &&
-                    pInventoryTable->pData[i].ID != kTokenHieroglyphPiece &&
-                    pInventoryTable->pData[i].ID != kTokenDeathDaisy &&
-                    pInventoryTable->pData[i].ID != kTokenDeathDaisyPotion)
-                {
-                    AddTokenItem(pInventoryTable->pData[i].ID, number);
-                }
-            }
+            continue;
+        }
+
+        if (pInventoryTable->pData[i].ID != kTokenTreasureMapPiece &&
+            pInventoryTable->pData[i].ID != kTokenHieroglyphPiece && pInventoryTable->pData[i].ID != kTokenDeathDaisy &&
+            pInventoryTable->pData[i].ID != kTokenDeathDaisyPotion)
+        {
+            AddTokenItem(pInventoryTable->pData[i].ID, number);
         }
     }
 }
 
 void InventoryItems::Replenish(short amount)
 {
-    if (amount > 999)
+    if (amount > TokenItem::kMaxCount)
     {
-        amount = 999;
+        amount = TokenItem::kMaxCount;
     }
+
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
-        if ((*i)->GetCategory() == InventoryItem::kCategoryToken)
+        if ((*i)->GetCategory() != InventoryItem::kCategoryToken)
         {
-            TokenItem* pTokenItem = (TokenItem*)*i;
-            if (pTokenItem->IsFood() || pTokenItem->IsResource())
-            {
-                short tokenAmount = pTokenItem->GetCount();
-                if (tokenAmount < amount)
-                {
-                    pTokenItem->IncrementCount(amount - tokenAmount);
-                }
-            }
+            continue;
+        }
+
+        TokenItem* pTokenItem = (TokenItem*)*i;
+        if (!pTokenItem->IsFood() && !pTokenItem->IsResource())
+        {
+            continue;
+        }
+
+        short tokenAmount = pTokenItem->GetCount();
+        if (tokenAmount < amount)
+        {
+            pTokenItem->IncrementCount(amount - tokenAmount);
         }
     }
 }
 
 void InventoryItems::MarkTokenAsBeingCollected(short tokenID)
 {
-    int longIndex = tokenID / 32;
-    int shortIndex = tokenID % 32;
+    int longIndex = tokenID / kBitsPerGatheredWord;
+    int shortIndex = tokenID % kBitsPerGatheredWord;
+    // POTENTIAL RETAIL BUG: should be >=
     if (longIndex > gatheredListSize)
         return;
     if (gatheredList)
@@ -1192,8 +1287,9 @@ void InventoryItems::MarkTokenAsBeingCollected(short tokenID)
 
 bool InventoryItems::HasTokenEverBeenCollected(short tokenID)
 {
-    int longIndex = tokenID / 32;
-    int shortIndex = tokenID % 32;
+    int longIndex = tokenID / kBitsPerGatheredWord;
+    int shortIndex = tokenID % kBitsPerGatheredWord;
+    // POTENTIAL RETAIL BUG: should be <
     if (longIndex <= gatheredListSize && gatheredList && (gatheredList[longIndex] & (1 << shortIndex)))
         return true;
     return false;
@@ -1201,17 +1297,21 @@ bool InventoryItems::HasTokenEverBeenCollected(short tokenID)
 
 void InventoryItems::GiveBasicItems()
 {
-    if (GetSimulator()->GetGlobal(cSimulator::kSimGlobalHouseNum) > 1)
+    if (GetSimulator()->GetGlobal(cSimulator::kSimGlobalHouseNum) <= kLotFirstBeach)
     {
-        InventoryItems* pInventory = GetTribeInventory();
-        if (pInventory)
-        {
-            if (pInventory->GetTokenItemCount(kTokenPocketKnife) == 0)
-                pInventory->AddTokenItem(kTokenPocketKnife, 1);
-            if (pInventory->GetTokenItemCount(kTokenSleepingMat) == 0)
-                pInventory->AddTokenItem(kTokenSleepingMat, 1);
-            if (pInventory->GetTokenItemCount(kTokenToiletPaper) == 0)
-                pInventory->AddTokenItem(kTokenToiletPaper, 1);
-        }
+        return;
     }
+
+    InventoryItems* pInventory = GetTribeInventory();
+    if (!pInventory)
+    {
+        return;
+    }
+
+    if (pInventory->GetTokenItemCount(kTokenPocketKnife) == 0)
+        pInventory->AddTokenItem(kTokenPocketKnife, 1);
+    if (pInventory->GetTokenItemCount(kTokenSleepingMat) == 0)
+        pInventory->AddTokenItem(kTokenSleepingMat, 1);
+    if (pInventory->GetTokenItemCount(kTokenToiletPaper) == 0)
+        pInventory->AddTokenItem(kTokenToiletPaper, 1);
 }

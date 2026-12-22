@@ -62,6 +62,7 @@ static char* BuildArgString(char* pzDest, char* pzArg, int bAddComma)
     {
         *pzDest++ = ',';
     }
+
     while (*pzArg)
     {
         if (*pzArg < 0)
@@ -74,6 +75,7 @@ static char* BuildArgString(char* pzDest, char* pzArg, int bAddComma)
             pzArg += nLen;
             continue;
         }
+
         const char* pzAdd = NULL;
         switch (*pzArg)
         {
@@ -146,6 +148,7 @@ static char* BuildArgString(char* pzDest, char* pzArg, int bAddComma)
                     }
                     *pzDest++ = ')';
                 }
+
                 *pzDest++ = '[';
                 if (*++pzArg == '.')
                 {
@@ -160,6 +163,7 @@ static char* BuildArgString(char* pzDest, char* pzArg, int bAddComma)
                 continue;
             }
         }
+
         if (pzAdd)
         {
             const char* pzAdd1 = NULL;
@@ -177,21 +181,25 @@ static char* BuildArgString(char* pzDest, char* pzArg, int bAddComma)
                     pzArg++;
                 }
             }
+
             if (pzAdd2)
             {
                 strcpy(pzDest, pzAdd2);
                 pzDest += strlen(pzDest);
             }
+
             if (pzAdd1)
             {
                 strcpy(pzDest, pzAdd1);
                 pzDest += strlen(pzDest);
             }
+
             strcpy(pzDest, pzAdd);
             pzDest += strlen(pzDest);
         }
         pzArg++;
     }
+
     if (pzDest[-1] == ' ')
     {
         pzDest--;

@@ -37,13 +37,15 @@ void LoadingScreenUpdateState::DrawTopmost(ERC* prc)
 {
     StateMachineState::DrawTopmost(prc);
     CLoadingScreen* loadingScreen = LoadingScreenStateMachine::GetSingleton()->GetLoadingScreen();
-    if (loadingScreen)
+    if (!loadingScreen)
     {
-        E_ASSERT(loadingScreen->GetMode());
-        float alpha = 1.0f;
-        LssDummyPrintf("  LoadingScreenUpdateState() alpha=%3.1f\n", alpha);
-        loadingScreen->DrawTopmost(prc, alpha);
+        return;
     }
+
+    E_ASSERT(loadingScreen->GetMode());
+    float alpha = 1.0f;
+    LssDummyPrintf("  LoadingScreenUpdateState() alpha=%3.1f\n", alpha);
+    loadingScreen->DrawTopmost(prc, alpha);
 }
 
 void LssDummyPrintf(const char*, ...) {}
@@ -172,6 +174,7 @@ void LoadingScreenStateMachine::StartLoad(CLoadingScreen::eLoadingScreenMode eMo
     m_mode = eMode;
     m_startLoad = true;
     m_finishLoad = false;
+
     if (GetCurStateId() != kStateWaitingForLoad)
     {
         if (IsIrisTransitionInProgress())
@@ -228,6 +231,7 @@ void IrisTransitionInState::Update(float fDeltaSeconds)
         OwnerSetNextState(LoadingScreenStateMachine::kStateUpdate, 0.0f);
         return;
     }
+
     if (LoadingScreenStateMachine::GetSingleton()->IsIrisLoaded() &&
         !LoadingScreenStateMachine::GetSingleton()->IsIrisTransitionInProgress())
     {
@@ -253,12 +257,14 @@ void IrisTransitionOutState::Update(float fDeltaSeconds)
         OwnerSetNextState(LoadingScreenStateMachine::kStateWaitingForLoad, 0.0f);
         return;
     }
+
     if (LoadingScreenStateMachine::GetSingleton()->IsIrisLoaded() &&
         !LoadingScreenStateMachine::GetSingleton()->IsIrisTransitionInProgress())
     {
         LoadingScreenStateMachine::GetSingleton()->IrisTransitionOut();
         return;
     }
+
     CLoadingScreen* loadingScreen = LoadingScreenStateMachine::GetSingleton()->GetLoadingScreen();
     if (loadingScreen)
     {
@@ -269,13 +275,15 @@ void IrisTransitionOutState::Update(float fDeltaSeconds)
 void IrisTransitionOutState::DrawTopmost(ERC* prc)
 {
     StateMachineState::DrawTopmost(prc);
-    if (!LoadingScreenStateMachine::GetSingleton()->IsIrisTransitionInProgress())
+    if (LoadingScreenStateMachine::GetSingleton()->IsIrisTransitionInProgress())
     {
-        CLoadingScreen* loadingScreen = LoadingScreenStateMachine::GetSingleton()->GetLoadingScreen();
-        if (loadingScreen)
-        {
-            loadingScreen->DrawTopmost(prc, 1.0f);
-        }
+        return;
+    }
+
+    CLoadingScreen* loadingScreen = LoadingScreenStateMachine::GetSingleton()->GetLoadingScreen();
+    if (loadingScreen)
+    {
+        loadingScreen->DrawTopmost(prc, 1.0f);
     }
 }
 

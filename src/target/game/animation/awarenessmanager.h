@@ -85,8 +85,8 @@ public:
     virtual void startAutoCarry();
     AwarenessManager::eAwarenessAction GetAwarenessAction() const { return m_awarenessAction; }
     cXObject* GetAwareOfObject() { return m_pAwareOfObject; }
-    bool IsMemoryAwarenessAnimPending() const { return (m_stateFlags >> 4) & 1; }
-    bool IsAutoCarryActive() const { return (m_stateFlags >> 9) & 1; }
+    bool IsMemoryAwarenessAnimPending() const { return (m_stateFlags & kStateFlagMemoryAwarenessAnimPending) != 0; }
+    bool IsAutoCarryActive() const { return (m_stateFlags & kStateFlagAutoCarryActive) != 0; }
     void SetTimeMultiplier(float timeMultiplier) { m_timeMultiplier = timeMultiplier; }
     AwarenessManager();
     void Reset();

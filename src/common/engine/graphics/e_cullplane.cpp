@@ -6,6 +6,7 @@ void ECullPlane::SetPlane(const EVec4& plane)
     m_plane = plane;
     EBound3 box;
     float* boxAddr = (float*)&box;
+
     for (int i = 0; i < 3; i++)
     {
         if (m_plane.d[i] > 0.0f)

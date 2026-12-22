@@ -34,22 +34,26 @@ protected:
 class EMemoryWriteStream : public EStream
 {
 public:
+    static const int kBlockSize = 4096;
+
+public:
     EMemoryWriteStream() { m_pos = 0; }
     unsigned char& operator[](unsigned int i)
     {
-        unsigned char* p = m_blocks[(int)i / 0x1000];
-        return p[i & 0xFFF];
+        unsigned char* p = m_blocks[(int)i / kBlockSize];
+        return p[i & (kBlockSize - 1)];
     }
     void WriteRange(EStream& s, int offset, int size) const
     {
         while (size)
         {
-            const unsigned char* p = m_blocks[offset / 0x1000] + (offset & 0xFFF);
-            int chunk = 0x1000 - (offset & 0xFFF);
+            const unsigned char* p = m_blocks[offset / kBlockSize] + (offset & (kBlockSize - 1));
+            int chunk = kBlockSize - (offset & (kBlockSize - 1));
             if (size < chunk)
             {
                 chunk = size;
             }
+
             s.Write(p, chunk);
             offset += chunk;
             size -= chunk;

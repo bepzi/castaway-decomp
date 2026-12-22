@@ -6,6 +6,8 @@
 class EVec2;
 class Intersection;
 
+static const float kIntersectTolerance = 0.001f;
+
 class Intersection
 {
 public:

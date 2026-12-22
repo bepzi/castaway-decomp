@@ -9,6 +9,9 @@ struct EPMDesc;
 struct EVoice;
 struct EVoiceDesc;
 
+static const int kMixSilence = -904;
+static const float kDspSampleRate = 32028.66f;
+
 class EAudio;
 extern EAudio* _pActualAudio;
 

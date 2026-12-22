@@ -18,6 +18,9 @@ enum eITBShowState
 class ITBTarget : public UIObjectBase
 {
 public:
+    static const int kTweenTime = 125;
+
+public:
     virtual ~ITBTarget();
     virtual void SetVariable(const char* szCommand, const char*);
     virtual char* GetVariable(const char* szVar);

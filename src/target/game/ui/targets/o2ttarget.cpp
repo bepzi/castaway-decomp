@@ -93,9 +93,11 @@ O2TTarget::O2TTarget(int)
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &O2TTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &O2TTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "O2TTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eLowPriority);
+
     InstallGetVariableCommand("O2T_exists");
     InstallGetVariableCommand(O2T_sfx_vol);
     InstallGetVariableCommand(O2T_sfx_step);
@@ -118,6 +120,7 @@ O2TTarget::O2TTarget(int)
     InstallGetVariableCommand("O2T_Invert_CC_Cam");
     InstallGetVariableCommand(O2T_Invert_DC_Cam);
     InstallGetVariableCommand(O2T_Time_Delay);
+
     InstallSetVariableCommand(O2T_Change_Main_State);
     InstallSetVariableCommand(O2T_Close_Screen);
     InstallSetVariableCommand(O2T_sfx_vol);
@@ -147,6 +150,7 @@ O2TTarget::O2TTarget(int)
     InstallSetVariableCommand(O2T_rgSizeX);
     InstallSetVariableCommand(O2T_rgSizeY);
     InstallSetVariableCommand(O2T_Set_Wii_DPD_Zones);
+
     InstallGetLocalizableCommand("O2T_TabName");
     InstallGetLocalizableCommand("O2T_Vibrate_Text");
     InstallGetLocalizableCommand("O2T_Music_Vol_Text");
@@ -157,9 +161,11 @@ O2TTarget::O2TTarget(int)
     InstallGetLocalizableCommand("O2T_Free_Will_Text");
     InstallGetLocalizableCommand("O2T_Classic_Free_Will_Text");
     InstallGetLocalizableCommand(O2T_TitleText);
+
     Install2DObject(O2T_titleIcon, kShader_main_game_hi, 0);
     Install2DObject("O2T_ScreenWizard", kShader_calib_bars_ngc_text, 0);
     Install2DObject("O2T_ScreenWizard2", kShader_calib_bright_ngc_text, 0);
+
     InstallAudio("O2T_UI_BROWSE_KBD_SAMPLE", kSample_ui_browse_kbd);
     InstallAudio("O2T_UI_LEVEL_ADJUST_SAMPLE", kSample_ui_level_adjust);
     InstallAudio("O2T_UI_CANCEL_SAMPLE", kSample_ui_cancel);
@@ -168,14 +174,17 @@ O2TTarget::O2TTarget(int)
     InstallAudio("O2T_SndTabChanged", kSample_ui_panel_scroll);
     InstallAudio("O2T_SndError", kSample_ui_cancel);
     InstallAudio("O2T_OpenPanel", kSample_ui_open_sub);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_O2ETarget);
     RememberAudioOptions();
     RememberGameOptions();
     m_ControllerFilterID = pushAptButtonFilterALL("O2TTarget");
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "O2TTarget::O2TTarget");
@@ -190,14 +199,17 @@ O2TTarget::~O2TTarget()
         popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     m_pSingletonPtr = NULL;
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_O2ETarget);
     UIObjectBaseClean();
     SAFE_DELETE(m_pMSSTarget);
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "O2TTarget::~O2TTarget");
@@ -207,14 +219,11 @@ O2TTarget::~O2TTarget()
 void O2TTarget::Update()
 {
 #if defined(EA_PLATFORM_REVOLUTION)
-    if (!_globals.Cheats.m_StopReadingDPD)
+    if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
-        if (ReadControllerCursorPosition(_pCtrlMan))
-        {
-            EVec2 dummy(0.0f);
-            m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
-            m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
-        }
+        EVec2 dummy(0.0f);
+        m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
+        m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
 #endif
 }
@@ -253,17 +262,17 @@ void O2TTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         int state = AtoI(szParams);
         m_PreviousTopLevelState = m_CurrentTopLevelState;
-        if (state == 0)
+        if (state == eStateO2TargetAudio)
         {
             m_CurrentTopLevelState = eStateO2TargetAudio;
             RememberAudioOptions();
         }
-        else if (state == 2)
+        else if (state == eStateO2TargetOptions)
         {
             m_CurrentTopLevelState = eStateO2TargetOptions;
             RememberGameOptions();
         }
-        else if (state == 1)
+        else if (state == eStateO2TargetMusicSelection)
         {
             m_CurrentTopLevelState = eStateO2TargetMusicSelection;
             if (m_pMSSTarget)
@@ -272,6 +281,7 @@ void O2TTarget::SetVariable(const char* szCommand, const char* szParams)
                 m_pMSSTarget->RememberMusicSelections();
             }
         }
+
         UpdateShaders(szCommand, szParams);
 #if defined(EA_PLATFORM_REVOLUTION)
         m_WiiMoteToGridInteractor.ResetSelectedRowCol();
@@ -417,8 +427,9 @@ void O2TTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* O2TTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     *retStr = 0;
+
     if (strcmp("O2T_exists", szVar) == 0)
     {
         m_O2TLoaded = true;
@@ -519,6 +530,7 @@ char* O2TTarget::GetVariable(const char* szVar)
             strcpy(retStr, "1");
         }
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -527,6 +539,7 @@ unsigned short* O2TTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     *wideStr = 0;
+
     if (strcmp("O2T_TabName", szVar) == 0)
     {
         if (m_CurrentTopLevelState == eStateO2TargetAudio)
@@ -582,9 +595,11 @@ unsigned short* O2TTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, pString);
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -614,52 +629,51 @@ void O2TTarget::OnStateChange()
     {
         return;
     }
+
+    if (m_CurrentTopLevelState == eStateO2TargetAudio)
     {
-        if (m_CurrentTopLevelState == eStateO2TargetAudio)
+        bool audio_modified = AudioOptionsModified();
+        if (audio_modified && !m_bDialogActive)
         {
-            bool audio_modified = AudioOptionsModified();
-            if (audio_modified && !m_bDialogActive)
-            {
-                SpawnSaveSettingsDialog();
-            }
-            else
-            {
-                AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
-            }
-        }
-        else if (m_CurrentTopLevelState == eStateO2TargetOptions)
-        {
-            bool options_modified = GameOptionsModified();
-            if (options_modified && !m_bDialogActive)
-            {
-                SpawnSaveSettingsDialog();
-            }
-            else
-            {
-                AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
-            }
-        }
-        else if (m_CurrentTopLevelState == eStateO2TargetMusicSelection)
-        {
-            if ((m_pMSSTarget ? m_pMSSTarget->MusicSelectionsModified() : false) && !m_bDialogActive)
-            {
-                cSoundPlayer* pSoundPlayer = GetSoundPlayer();
-                if (pSoundPlayer)
-                {
-                    pSoundPlayer->SetGameMode(snd::kLive);
-                    pSoundPlayer->SetGameMode(snd::kBuildBuy);
-                }
-                SpawnSaveSettingsDialog();
-            }
-            else
-            {
-                AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
-            }
+            SpawnSaveSettingsDialog();
         }
         else
         {
             AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
         }
+    }
+    else if (m_CurrentTopLevelState == eStateO2TargetOptions)
+    {
+        bool options_modified = GameOptionsModified();
+        if (options_modified && !m_bDialogActive)
+        {
+            SpawnSaveSettingsDialog();
+        }
+        else
+        {
+            AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
+        }
+    }
+    else if (m_CurrentTopLevelState == eStateO2TargetMusicSelection)
+    {
+        if ((m_pMSSTarget ? m_pMSSTarget->MusicSelectionsModified() : false) && !m_bDialogActive)
+        {
+            cSoundPlayer* pSoundPlayer = GetSoundPlayer();
+            if (pSoundPlayer)
+            {
+                pSoundPlayer->SetGameMode(snd::kLive);
+                pSoundPlayer->SetGameMode(snd::kBuildBuy);
+            }
+            SpawnSaveSettingsDialog();
+        }
+        else
+        {
+            AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
+        }
+    }
+    else
+    {
+        AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
     }
 }
 
@@ -699,11 +713,13 @@ void O2TTarget::SpawnSaveSettingsDialog()
     m_SaveSettingsDialog.body = _globals.GetNewUIString("option_save_prompt", NULL);
     m_SaveSettingsDialog.closeCallbackEnabled = 0;
     m_SaveSettingsDialog.timeoutEnabled = 0;
+
     m_SaveSettingsDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &O2TTarget::OnSaveSettingsDialogClose);
     m_SaveSettingsDialog.m_cbFtorZeroInputs =
         makeFunctor((CBFunctor0*)NULL, m_SaveSettingsDialog, &UIDialog::DialogClosedCallback);
     m_SaveSettingsDialog.m_cbFtorDialogClosed =
         makeFunctor((CBFunctor0*)NULL, m_SaveSettingsDialog, &UIDialog::DialogClosedCallback);
+
     m_SaveSettingsDialog.SpawnDialog();
 }
 
@@ -727,6 +743,7 @@ void O2TTarget::OnSaveSettingsDialogClose(int iSelection)
             RestoreGameOptions();
         }
     }
+
     AptViewer_CallFunction("O2T_SettingsSaveDone", NULL, NULL, 0, NULL);
     m_bDialogActive = false;
 }
@@ -775,47 +792,47 @@ void O2TTarget::RestoreGameOptions()
 float O2TTarget::GetScreenXLocal(signed char v)
 {
     if (v < 0)
-        return ((v + 25) / 25.0f) / 2.0f;
-    return 0.5f + (v / 25.0f) / 2.0f;
+        return ((v + OptionsRecon::kMaxScreenAdjust) / (float)OptionsRecon::kMaxScreenAdjust) / 2.0f;
+    return 0.5f + (v / (float)OptionsRecon::kMaxScreenAdjust) / 2.0f;
 }
 
 signed char O2TTarget::GetScreenXGlobal(float f)
 {
     if (f < 0.5f)
-        return -25.0f * (1.0f - 2.0f * f);
-    return 0.5f + 25.0f * (2.0f * (f - 0.5f));
+        return -OptionsRecon::kMaxScreenAdjust * (1.0f - 2.0f * f);
+    return 0.5f + OptionsRecon::kMaxScreenAdjust * (2.0f * (f - 0.5f));
 }
 
 float O2TTarget::GetScreenYLocal(signed char v)
 {
     if (v < 0)
-        return ((v + 25) / 25.0f) / 2.0f;
-    return 0.5f + (v / 25.0f) / 2.0f;
+        return ((v + OptionsRecon::kMaxScreenAdjust) / (float)OptionsRecon::kMaxScreenAdjust) / 2.0f;
+    return 0.5f + (v / (float)OptionsRecon::kMaxScreenAdjust) / 2.0f;
 }
 
 signed char O2TTarget::GetScreenYGlobal(float f)
 {
     if (f < 0.5f)
-        return -25.0f * (1.0f - 2.0f * f);
-    return 0.5f + 25.0f * (2.0f * (f - 0.5f));
+        return -OptionsRecon::kMaxScreenAdjust * (1.0f - 2.0f * f);
+    return 0.5f + OptionsRecon::kMaxScreenAdjust * (2.0f * (f - 0.5f));
 }
 
 void O2TTarget::UpdateShaders(const char*, const char* szParams)
 {
     int value = AtoI(szParams);
-    if (value == 0)
+    if (value == eStateO2TargetAudio)
     {
         Install2DObject(O2T_TabIcon0, kShader_game_options_audio_hi, 0);
         Install2DObject(O2T_TabIcon1, kShader_game_options_music, 0);
         Install2DObject(O2T_TabIcon2, kShader_game_options, 0);
     }
-    else if (value == 1)
+    else if (value == eStateO2TargetMusicSelection)
     {
         Install2DObject(O2T_TabIcon0, kShader_game_options_audio, 0);
         Install2DObject(O2T_TabIcon1, kShader_game_options_music_hi, 0);
         Install2DObject(O2T_TabIcon2, kShader_game_options, 0);
     }
-    else if (value == 2)
+    else if (value == eStateO2TargetOptions)
     {
         Install2DObject(O2T_TabIcon0, kShader_game_options_audio, 0);
         Install2DObject(O2T_TabIcon1, kShader_game_options_music, 0);

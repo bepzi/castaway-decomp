@@ -29,6 +29,7 @@ void ETypeInfo::Insert()
 {
     m_pListNext = m_pListHead;
     m_pListHead = this;
+
     ETypeInfo* pLast = NULL;
     ETypeInfo* pType = m_pTreeHead;
     while (pType)
@@ -37,6 +38,7 @@ void ETypeInfo::Insert()
         {
             return;
         }
+
         pLast = pType;
         if (m_key < pType->m_key)
         {
@@ -47,6 +49,7 @@ void ETypeInfo::Insert()
             pType = pType->m_pTreeRight;
         }
     }
+
     if (pLast)
     {
         if (m_key < pLast->m_key)
@@ -62,6 +65,7 @@ void ETypeInfo::Insert()
     {
         m_pTreeHead = this;
     }
+
     m_pTreeRight = NULL;
     m_pTreeLeft = NULL;
 }

@@ -1,15 +1,27 @@
 #ifndef COMMON_BASE_CORE_E_REDBLACKTREE_H
 #define COMMON_BASE_CORE_E_REDBLACKTREE_H
 
+#include <stddef.h>
 #include "common/base/core/e_linkedlist.h"
 
-struct ERedBlackTreeNode;
 class RBIteratorPtrType;
 
 enum RBNodeColor
 {
     RB_BLACK = 0,
     RB_RED = 1
+};
+
+struct ERedBlackTreeNode
+{
+    ERedBlackTreeNode* pLeft;
+    ERedBlackTreeNode* pRight;
+    ERedBlackTreeNode* pParent;
+    ERedBlackTreeNode* pLast;
+    ERedBlackTreeNode* pNext;
+    RBNodeColor color;
+    unsigned int key;
+    unsigned int value;
 };
 
 class ERedBlackTree
@@ -44,7 +56,7 @@ public:
     static ERedBlackTreeNode m_sentinel;
 
 protected:
-    TLinkedList<ERedBlackTreeNode, 12, 16> m_list;
+    TLinkedList<ERedBlackTreeNode, offsetof(ERedBlackTreeNode, pLast), offsetof(ERedBlackTreeNode, pNext)> m_list;
     ERedBlackTreeNode* m_pRoot;
 };
 
@@ -87,20 +99,11 @@ public:
     }
 };
 
-struct ERedBlackTreeNode
-{
-    ERedBlackTreeNode* pLeft;
-    ERedBlackTreeNode* pRight;
-    ERedBlackTreeNode* pParent;
-    ERedBlackTreeNode* pLast;
-    ERedBlackTreeNode* pNext;
-    RBNodeColor color;
-    unsigned int key;
-    unsigned int value;
-};
-
 inline RBIteratorPtrType* ERedBlackTree::Next(RBIteratorPtrType* i)
-{ return (RBIteratorPtrType*)TLinkedList<ERedBlackTreeNode, 12, 16>::Next(i); }
+{
+    return (RBIteratorPtrType*)
+        TLinkedList<ERedBlackTreeNode, offsetof(ERedBlackTreeNode, pLast), offsetof(ERedBlackTreeNode, pNext)>::Next(i);
+}
 inline unsigned int ERedBlackTree::GetValue(RBIteratorPtrType* i) { return ((ERedBlackTreeNode*)i)->value; }
 inline unsigned int ERedBlackTree::GetKey(RBIteratorPtrType* i) { return ((ERedBlackTreeNode*)i)->key; }
 

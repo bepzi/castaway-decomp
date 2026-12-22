@@ -101,9 +101,7 @@ EMat4& EMat4::Normalize()
     {
         EVec3 vCol;
         GetColumn(i, vCol);
-
         vCol.Normalize();
-
         SetColumn(i, vCol);
     }
 
@@ -119,6 +117,7 @@ EMat4& EMat4::Transpose(const EMat4& m)
             (*this)[y][x] = (m[x])[y];
         }
     }
+    // POTENTIAL RETAIL BUG: returns the source matrix
     return (EMat4&)m;
 }
 
@@ -324,6 +323,7 @@ EMat4& EMat4::PostRotateX(float angle)
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
     float nsinAngle = -sinAngle;
+
     float a = d[0][1];
     d[0][1] = a * cosAngle + d[0][2] * nsinAngle;
     d[0][2] = a * sinAngle + d[0][2] * cosAngle;
@@ -345,6 +345,7 @@ EMat4& EMat4::PostRotateY(float angle)
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
     float nsinAngle = -sinAngle;
+
     float a = d[0][0];
     d[0][0] = a * cosAngle + d[0][2] * sinAngle;
     d[0][2] = a * nsinAngle + d[0][2] * cosAngle;
@@ -366,6 +367,7 @@ EMat4& EMat4::PreRotateZ(float angle)
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
     float nsinAngle = -sinAngle;
+
     float a = d[0][0];
     d[0][0] = cosAngle * a + sinAngle * d[1][0];
     d[1][0] = nsinAngle * a + cosAngle * d[1][0];
@@ -384,6 +386,7 @@ EMat4& EMat4::PostRotateZ(float angle)
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
     float nsinAngle = -sinAngle;
+
     float a = d[0][0];
     d[0][0] = a * cosAngle + d[0][1] * nsinAngle;
     d[0][1] = a * sinAngle + d[0][1] * cosAngle;
@@ -487,12 +490,15 @@ EMat4& EMat4::LookAtPos(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp)
 {
     EVec3 zbody = vEye - vAt;
     zbody.Normalize();
+
     EVec3 xbody(vUp.y * zbody.z - vUp.z * zbody.y, vUp.z * zbody.x - vUp.x * zbody.z,
                 vUp.x * zbody.y - vUp.y * zbody.x);
     xbody.Normalize();
+
     EVec3 ybody(zbody.y * xbody.z - zbody.z * xbody.y, zbody.z * xbody.x - zbody.x * xbody.z,
                 zbody.x * xbody.y - zbody.y * xbody.x);
     ybody.Normalize();
+
     d[0][0] = xbody.x;
     d[0][1] = xbody.y;
     d[0][2] = xbody.z;
@@ -509,6 +515,7 @@ EMat4& EMat4::LookAtPos(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp)
     d[3][1] = vEye.y;
     d[3][2] = vEye.z;
     d[3][3] = 1.0f;
+
     return *this;
 }
 
@@ -518,11 +525,14 @@ EMat4& EMat4::LookAt(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp)
     EVec3 xbody;
     EVec3 zbody = vEye - vAt;
     zbody.Normalize();
+
     xbody.Set(vUp.y * zbody.z - vUp.z * zbody.y, vUp.z * zbody.x - vUp.x * zbody.z, vUp.x * zbody.y - vUp.y * zbody.x);
     xbody.Normalize();
+
     ybody.Set(zbody.y * xbody.z - zbody.z * xbody.y, zbody.z * xbody.x - zbody.x * xbody.z,
               zbody.x * xbody.y - zbody.y * xbody.x);
     ybody.Normalize();
+
     d[0][0] = xbody.x;
     d[0][1] = xbody.y;
     d[0][2] = xbody.z;
@@ -539,6 +549,7 @@ EMat4& EMat4::LookAt(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp)
     d[3][1] = vEye.y;
     d[3][2] = vEye.z;
     d[3][3] = 1.0f;
+
     EMat4 m;
     m = *this;
     Invert(m);
@@ -561,6 +572,7 @@ EMat4& EMat4::LookAtDirect(const EVec3& vOldUnitDir, const EVec3& vNewUnitDir, f
     {
         vAxis *= 1.0f / mag;
     }
+
     Rotate(vAxis, multiplier * angle);
     return *this;
 }
@@ -569,6 +581,7 @@ EMat4& EMat4::Projection(float fovYDegrees, float aspect, float nearPlane, float
 {
     float fovy = 0.5f * (PI / 180.0f * fovYDegrees);
     float cot = (float)cos(fovy) / (float)sin(fovy);
+
     Id();
     d[0][0] = cot / aspect;
     d[1][1] = cot;
@@ -605,6 +618,7 @@ static inline EQuat SlerpTarget(const EQuat* pqFrom, const EQuat& qTo)
         return EQuat();
     return qTo;
 }
+
 static inline void BlendQuatSlerp(EQuat& qOut, float u, const EQuat& qA, EQuat qB)
 { qOut.Slerp(u, qA, SlerpTarget(&qA, qB)); }
 static inline void BlendVec3(EVec3& vOut, const EVec3& vA, const EVec3& vB, float u) { vOut = vA + (vB - vA) * u; }
@@ -617,18 +631,23 @@ EMat4& EMat4::BlendQuat(float u, const EMat4& mA, const EMat4& mB)
     EVec3 vB;
     EQuat qBlended;
     EVec3 vBlended;
+
     qA.FromMat4(mA);
     qB.FromMat4(mB);
     vA = (const EVec3&)mA.d[3];
     vB = (const EVec3&)mB.d[3];
+
     BlendQuatSlerp(qBlended, u, qA, qB);
     qBlended.ToMat4(*this);
     BlendVec3(vBlended, vA, vB, u);
+
     d[3][0] = vBlended.x;
     d[3][1] = vBlended.y;
     d[3][2] = vBlended.z;
     return *this;
 }
+
+static const float kGimbalLockEpsilon = 1.9073486e-6f;
 
 EVec3 EMat4::ToEulerXYZ() const
 {
@@ -640,7 +659,7 @@ EVec3 EMat4::ToEulerXYZ() const
     m[2].Normalize();
 
     float cy = fastsqrtf(m[0][0] * m[0][0] + m[0][1] * m[0][1]);
-    if (cy > 1.9073486e-6f)
+    if (cy > kGimbalLockEpsilon)
     {
         ea.x = atan2f(m[1][2], m[2][2]);
         ea.y = atan2f(-m[0][2], cy);
@@ -652,6 +671,7 @@ EVec3 EMat4::ToEulerXYZ() const
         ea.y = atan2f(-m[0][2], cy);
         ea.z = 0.0f;
     }
+
     return ea;
 }
 #pragma pop

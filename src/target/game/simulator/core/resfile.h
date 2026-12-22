@@ -11,6 +11,29 @@ enum SCID
     SCID_QuickResFile = 0x11
 };
 
+enum ResFileError
+{
+    kResErrDeleteFailed = -39,
+    kResErrFileNotFound = -40,
+    kResErrCreateFailed = -42,
+    kResErrFileExists = -43,
+    kResErrNotWritable = -45,
+    kResErrBufferFull = -46,
+    kResErrAlreadyOpen = -47,
+    kResErrEndOfFile = -48,
+    kResErrNotOpen = -49,
+    kResErrFailed = -50,
+    kResErrLanguageNotSupported = -91,
+    kResErrTypeNotAllowed = -92,
+    kResErrBadFormat = -93,
+    kResErrNoWritableFile = -94,
+    kResErrNotSupported = -95,
+    kResErrResourceNotFound = -98,
+    kResErrHandleNotFound = -99,
+    kResErrTypeNotFound = -100,
+    kResErrOutOfMemory = -200
+};
+
 namespace Memory
 {
     struct HandleNode;

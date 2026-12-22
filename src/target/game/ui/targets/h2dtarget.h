@@ -48,6 +48,38 @@ public:
         eFastForwardState_very_fast = 2,
         eFastForwardState_pause = 3
     };
+    enum HudItem
+    {
+        kHudItemPauseMenu = 0,
+        kHudItemTools = 1,
+        kHudItemGoals = 2,
+        kHudItemRelationships = 3,
+        kHudItemSimSwitcher = 4,
+        kHudItemTime = 5,
+        kHudItemMotives = 6,
+        kHudItemNone = 7
+    };
+    enum DeferredLoadStep
+    {
+        kDeferredLoadSWS = 0,
+        kDeferredLoadMOT = 1,
+        kDeferredLoadRSP = 2,
+        kDeferredLoadUnused3 = 3,
+        kDeferredLoadMOD = 4,
+        kDeferredLoadMDI = 5,
+        kDeferredLoadFinish = 6
+    };
+    enum GameOverStage
+    {
+        kGameOverStageStart = 0,
+        kGameOverStageDelay = 1,
+        kGameOverStageLockControls = 2,
+        kGameOverStageShowMessage = 3,
+        kGameOverStageQuit = 4
+    };
+
+    static const int kNumHudItems = 7;
+    static const int kSpeedStatePaused = -4;
 
     static unsigned int m_nPauseRefCount;
     static const float m_fSuperHudFade_CursorMovtThreshold;

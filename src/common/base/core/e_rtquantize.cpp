@@ -5,7 +5,7 @@
 
 ERTQuantize::ERTQuantize()
 {
-    m_mode = 0;
+    m_mode = kModeUninitialized;
     m_nFreeNodeHead = 1;
     m_pNodes = NULL;
 }
@@ -31,6 +31,7 @@ bool ERTQuantize::Init(unsigned int maxColors,
     EVec3 vTrans;
     EVec3 vScale;
     Deallocate();
+
     if (pfnAlloc && pfnFree)
     {
         m_pfnAlloc = pfnAlloc;
@@ -41,13 +42,15 @@ bool ERTQuantize::Init(unsigned int maxColors,
         m_pfnAlloc = DefaultAlloc;
         m_pfnFree = DefaultFree;
     }
-    m_maxColors = maxColors < 256 ? maxColors : 256;
+
+    m_maxColors = maxColors < kMaxColors ? maxColors : kMaxColors;
     m_maxNodes = maxMemUsage / sizeof(ERTQNode) - 1;
     m_pNodes = (ERTQNode*)m_pfnAlloc(m_maxNodes * sizeof(*m_pNodes));
     if (!m_pNodes)
     {
         return false;
     }
+
     m_nFreeNodeHead = 1;
     for (unsigned short i = 1; i < m_maxNodes; i++)
     {
@@ -55,6 +58,7 @@ bool ERTQuantize::Init(unsigned int maxColors,
         *pNode = i < m_maxNodes - 1 ? i + 1 : 0;
     }
     m_nNodes = 0;
+
     m_mTrans.Id();
     vTrans.x = 0.0f;
     vTrans.y = 127.5f;
@@ -62,6 +66,7 @@ bool ERTQuantize::Init(unsigned int maxColors,
     vScale.x = 1.0f;
     vScale.y = 1.0f / 3.0f;
     vScale.z = 1.0f / 3.0f;
+
     m_mTrans[0][0] = 0.299f;
     m_mTrans[1][0] = 0.587f;
     m_mTrans[2][0] = 0.114f;
@@ -74,13 +79,15 @@ bool ERTQuantize::Init(unsigned int maxColors,
     m_mTrans.PostTranslate(vTrans);
     m_mTrans.PostScale(vScale);
     m_mInvTrans.Invert(m_mTrans);
+
     InitializeCube();
     for (int cc = 0; cc < kCacheSize; cc++)
     {
         m_cache[cc].data = 0;
     }
+
     m_YUVColorSpace = YUVColorSpace;
-    m_mode = 1;
+    m_mode = kModeAddPixels;
     return true;
 }
 
@@ -91,7 +98,7 @@ void ERTQuantize::DefaultFree(void* p) { MainHeap()->Free(p); }
 void ERTQuantize::InitializeCube()
 {
     ERTQNode* pRoot;
-    m_depth = 10;
+    m_depth = kMaxDepth;
     unsigned int number_pixels = -1;
     unsigned int max_shift = 40;
     while (number_pixels)
@@ -99,6 +106,7 @@ void ERTQuantize::InitializeCube()
         number_pixels >>= 1;
         max_shift--;
     }
+
     for (unsigned int level = 0; level <= m_depth; level++)
     {
         m_shift[level] = max_shift;
@@ -107,6 +115,7 @@ void ERTQuantize::InitializeCube()
             max_shift--;
         }
     }
+
     pRoot = InitializeNode(0, 0, NULL, EVec3(256.0f));
     m_root = NodeToIndex(pRoot);
     pRoot->parent = m_root;
@@ -119,14 +128,16 @@ ERTQNode* ERTQuantize::InitializeNode(unsigned char id, unsigned int level, ERTQ
     ERTQNode* node = IndexToNode(AllocNode());
     m_nNodes++;
     node->parent = NodeToIndex(parent);
-    for (int i = 0; i < kNumChildren; i++)
+    for (int i = 0; i < ERTQNode::kNumChildren; i++)
     {
         node->child[i] = 0;
     }
+
     node->id = id;
     node->level = level;
     node->children = 0;
     node->vMidColor = vMidColor;
+
     node->number_colors = 0;
     node->number_unique = 0;
     node->vTotalColor = EVec3(0.0f);
@@ -140,16 +151,15 @@ void ERTQuantize::AddPixel(unsigned char* pixel)
     if (cn.color == packedColor)
     {
         cn.data++;
+        return;
     }
-    else
+
+    if (cn.data)
     {
-        if (cn.data)
-        {
-            FlushAdd(cn);
-        }
-        cn.color = packedColor;
-        cn.data = 1;
+        FlushAdd(cn);
     }
+    cn.color = packedColor;
+    cn.data = 1;
 }
 
 void ERTQuantize::FlushAdd(ERTQCacheNode& cn)
@@ -202,11 +212,12 @@ void ERTQuantize::TransformFromYuv(const EVec3& vYuv, unsigned char* c)
 
 void ERTQuantize::Classify(const EVec3& vColor, int count)
 {
-    while (m_nNodes >= m_maxNodes - 10)
+    while (m_nNodes >= m_maxNodes - kMaxDepth)
     {
         PruneLevel(IndexToNode(m_root));
         m_depth--;
     }
+
     ERTQNode* node = IndexToNode(m_root);
     for (unsigned int level = 1; level <= m_depth; level++)
     {
@@ -221,19 +232,23 @@ void ERTQuantize::Classify(const EVec3& vColor, int count)
             {
                 vMidColor[m] = node->vMidColor[m] + ((id & (1 << m)) ? bisect : -bisect);
             }
+
             node->child[id] = NodeToIndex(InitializeNode(id, level, node, vMidColor));
             if (node->child[id] == 0)
             {
                 return;
             }
+
             if (level == m_depth)
             {
                 m_nColors++;
             }
         }
+
         node = IndexToNode(node->child[id]);
         node->number_colors += count << m_shift[level];
     }
+
     node->number_unique += count;
     node->vTotalColor += vColor * count;
 }
@@ -242,7 +257,7 @@ void ERTQuantize::PruneLevel(ERTQNode* node)
 {
     if (node->children)
     {
-        for (unsigned int id = 0; id < kNumChildren; id++)
+        for (unsigned int id = 0; id < ERTQNode::kNumChildren; id++)
         {
             if (node->children & (1 << id))
             {
@@ -250,6 +265,7 @@ void ERTQuantize::PruneLevel(ERTQNode* node)
             }
         }
     }
+
     if (node->level == m_depth)
     {
         PruneChild(node);
@@ -278,24 +294,27 @@ void ERTQuantize::Compute()
         }
         cn.data = -1;
     }
+
     Reduction();
     m_nColors = 0;
     MColormap(IndexToNode(m_root));
-    m_mode = 2;
+    m_mode = kModeComputed;
 }
 
 void ERTQuantize::Reduction()
 {
-    if (m_nColors > m_maxColors)
+    if (m_nColors <= m_maxColors)
     {
-        m_nextPruningThreshold = 1;
-        while (m_nColors > m_maxColors)
-        {
-            m_pruningThreshold = m_nextPruningThreshold;
-            m_nextPruningThreshold = -1;
-            m_nColors = 0;
-            Reduce(IndexToNode(m_root));
-        }
+        return;
+    }
+
+    m_nextPruningThreshold = 1;
+    while (m_nColors > m_maxColors)
+    {
+        m_pruningThreshold = m_nextPruningThreshold;
+        m_nextPruningThreshold = -1;
+        m_nColors = 0;
+        Reduce(IndexToNode(m_root));
     }
 }
 
@@ -303,7 +322,7 @@ void ERTQuantize::Reduce(ERTQNode* node)
 {
     if (node->children)
     {
-        for (unsigned int id = 0; id < kNumChildren; id++)
+        for (unsigned int id = 0; id < ERTQNode::kNumChildren; id++)
         {
             if (node->children & (1 << id))
             {
@@ -311,14 +330,17 @@ void ERTQuantize::Reduce(ERTQNode* node)
             }
         }
     }
+
     if (node->number_unique)
     {
         m_nColors++;
     }
+
     if (node->number_colors < m_nextPruningThreshold && node->number_colors > m_pruningThreshold)
     {
         m_nextPruningThreshold = node->number_colors;
     }
+
     if (node->number_colors <= m_pruningThreshold)
     {
         PruneChild(node);
@@ -329,7 +351,7 @@ void ERTQuantize::MColormap(ERTQNode* node)
 {
     if (node->children)
     {
-        for (unsigned int id = 0; id < kNumChildren; id++)
+        for (unsigned int id = 0; id < ERTQNode::kNumChildren; id++)
         {
             if (node->children & (1 << id))
             {
@@ -337,12 +359,15 @@ void ERTQuantize::MColormap(ERTQNode* node)
             }
         }
     }
-    if (node->number_unique)
+
+    if (!node->number_unique)
     {
-        float unique = node->number_unique;
-        m_colormap[m_nColors] = node->vTotalColor / unique;
-        node->color_number = m_nColors++;
+        return;
     }
+
+    float unique = node->number_unique;
+    m_colormap[m_nColors] = node->vTotalColor / unique;
+    node->color_number = m_nColors++;
 }
 
 int ERTQuantize::GetPaletteSize() { return m_nColors; }
@@ -372,6 +397,7 @@ int ERTQuantize::GetClosestColor(unsigned char* c)
     {
         EVec3 vColor;
         TransformToYuv(c, vColor);
+
         if (m_nColors <= 16)
         {
             float mindistance = (m_colormap[0] - vColor).MagSq();
@@ -401,13 +427,16 @@ int ERTQuantize::GetClosestColor(unsigned char* c)
                 }
                 node = IndexToNode(node->child[id]);
             }
+
             m_vColor = vColor;
             m_distance = FLT_MAX;
             ClosestColor(IndexToNode(node->parent));
         }
+
         cn.color = packedColor;
         cn.data = m_color_number;
     }
+
     return cn.data;
 }
 
@@ -415,7 +444,7 @@ void ERTQuantize::ClosestColor(ERTQNode* node)
 {
     if (node->children)
     {
-        for (unsigned int id = 0; id < kNumChildren; id++)
+        for (unsigned int id = 0; id < ERTQNode::kNumChildren; id++)
         {
             if (node->children & (1 << id))
             {
@@ -423,6 +452,7 @@ void ERTQuantize::ClosestColor(ERTQNode* node)
             }
         }
     }
+
     if (node->number_unique)
     {
         EVec3& vColor = m_colormap[node->color_number];

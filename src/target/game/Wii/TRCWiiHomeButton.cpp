@@ -13,6 +13,10 @@
 #include <revolution/SC/scapi.h>
 #include "target/game/Wii/hbm.h"
 
+static const int kHomeMenuDataAlign = 64;
+static const int kHomeMenuMemSize = 512 * 1024;
+static const int kHomeMenuSoundBufferSize = 640 * 1024;
+
 TRCWiiInit TRCHomeButton::msInitParams;
 TRCHomeButton* TRCHomeButton::m_pInstance;
 
@@ -44,6 +48,7 @@ TRCHomeButton::TRCHomeButton()
     memset(mWpad_Control, 0, sizeof(mWpad_Control));
     memset(&m_ConData, 0, sizeof(m_ConData));
     memset(mHomeMenuDirectory, 0, sizeof(mHomeMenuDirectory));
+
     m_pIconTpl = NULL;
     m_pHomeMenuSoundBuffer = NULL;
     m_FadeState = FADE_NONE;
@@ -93,6 +98,7 @@ bool TRCHomeButton::Init(const char* directory, TRCHomeButton::HomeInputType inp
 {
     strncpy(mHomeMenuDirectory, directory, sizeof(mHomeMenuDirectory));
     m_HomeMenu_InputType = inputType;
+
     m_bInitialized = InitInfo();
     if (m_bInitialized)
     {
@@ -106,7 +112,7 @@ bool TRCHomeButton::Init(const char* directory, TRCHomeButton::HomeInputType inp
                 {
                     m_ConData.wiiCon[i].pos.x = 0.0f;
                     m_ConData.wiiCon[i].pos.y = 0.0f;
-                    m_ConData.wiiCon[i].use_devtype = 0;
+                    m_ConData.wiiCon[i].use_devtype = WPAD_DEV_CORE;
                 }
                 m_bEnabled = true;
             }
@@ -117,20 +123,23 @@ bool TRCHomeButton::Init(const char* directory, TRCHomeButton::HomeInputType inp
 
 void TRCHomeButton::LoadBanIcon(const char* homeMenuRoot)
 {
-    if (!m_pIconTpl)
+    if (m_pIconTpl)
     {
-        char nameBuf[64] = { 0 };
-        strcpy(nameBuf, homeMenuRoot);
-        strcat(nameBuf, "/homeBtnIcon.tpl");
-        m_pIconTpl = (TPLPalette*)LoadData(nameBuf, "HomeBtn_Icon", 64, NULL);
-        if (m_pIconTpl)
-        {
-            TPLBind(m_pIconTpl);
-        }
-        strcpy(nameBuf, homeMenuRoot);
-        strcat(nameBuf, "/homeBtnIcon.dat");
-        m_pIconBmpData = LoadData(nameBuf, "HomeBtn_BmpIcon", 64, NULL);
+        return;
     }
+
+    char nameBuf[64] = { 0 };
+    strcpy(nameBuf, homeMenuRoot);
+    strcat(nameBuf, "/homeBtnIcon.tpl");
+    m_pIconTpl = (TPLPalette*)LoadData(nameBuf, "HomeBtn_Icon", kHomeMenuDataAlign, NULL);
+    if (m_pIconTpl)
+    {
+        TPLBind(m_pIconTpl);
+    }
+
+    strcpy(nameBuf, homeMenuRoot);
+    strcat(nameBuf, "/homeBtnIcon.dat");
+    m_pIconBmpData = LoadData(nameBuf, "HomeBtn_BmpIcon", kHomeMenuDataAlign, NULL);
 }
 
 void TRCHomeButton::Restore()
@@ -204,20 +213,24 @@ bool TRCHomeButton::InitInfo()
             strcat(nameBuf, "/homeBtn_NED.arc");
             break;
         default:
-            m_hbmInfo.region = 0;
+            m_hbmInfo.region = SC_LANG_JP;
             strcat(nameBuf, "/homeBtn.arc");
             break;
     }
-    m_hbmInfo.layoutBuf = LoadData(nameBuf, "HomeBtn_Layout", 0x40, NULL);
+    m_hbmInfo.layoutBuf = LoadData(nameBuf, "HomeBtn_Layout", kHomeMenuDataAlign, NULL);
+
     strcpy(nameBuf, mHomeMenuDirectory);
     strcat(nameBuf, "/SpeakerSe.arc");
-    m_hbmInfo.spkSeBuf = LoadData(nameBuf, "HomeBtn_Speaker", 0x40, NULL);
+    m_hbmInfo.spkSeBuf = LoadData(nameBuf, "HomeBtn_Speaker", kHomeMenuDataAlign, NULL);
+
     strcpy(nameBuf, mHomeMenuDirectory);
     strcat(nameBuf, "/home.csv");
-    m_hbmInfo.msgBuf = LoadData(nameBuf, "HomeBtn_MsgBuf", 0x40, NULL);
+    m_hbmInfo.msgBuf = LoadData(nameBuf, "HomeBtn_MsgBuf", kHomeMenuDataAlign, NULL);
+
     strcpy(nameBuf, mHomeMenuDirectory);
     strcat(nameBuf, "/config.txt");
-    m_hbmInfo.configBuf = LoadData(nameBuf, "HomeBtn_ConfigBuf", 0x40, &m_hbmInfo.configBufSize);
+    m_hbmInfo.configBuf = LoadData(nameBuf, "HomeBtn_ConfigBuf", kHomeMenuDataAlign, &m_hbmInfo.configBufSize);
+
     m_hbmInfo.sound_callback = SoundCallback;
     m_hbmInfo.backFlag = 0;
     m_hbmInfo.cursor = 0;
@@ -228,6 +241,7 @@ bool TRCHomeButton::InitInfo()
 #else
     m_hbmInfo.frameDelta = 1.2f;
 #endif
+
     LoadBanIcon(mHomeMenuDirectory);
     if (!m_pIconTpl || !m_hbmInfo.layoutBuf || !m_hbmInfo.spkSeBuf || !m_hbmInfo.msgBuf || !m_hbmInfo.configBuf)
     {
@@ -238,8 +252,8 @@ bool TRCHomeButton::InitInfo()
 
 bool TRCHomeButton::InitHBMLibrary()
 {
-    m_hbmInfo.mem = msInitParams.pAllocAlignFunc("HomeBtnInfo_Mem", 0x80000, 0x40);
-    m_hbmInfo.memSize = 0x80000;
+    m_hbmInfo.mem = msInitParams.pAllocAlignFunc("HomeBtnInfo_Mem", kHomeMenuMemSize, kHomeMenuDataAlign);
+    m_hbmInfo.memSize = kHomeMenuMemSize;
     m_hbmInfo.pAllocator = NULL;
     m_hbmInfo.messageFlag = 0;
     HBMCreate(&m_hbmInfo);
@@ -251,8 +265,9 @@ bool TRCHomeButton::InitSound()
     char nameBuf[64] = { 0 };
     strcpy(nameBuf, mHomeMenuDirectory);
     strcat(nameBuf, "/HomeButtonSe.brsar");
-    m_pHomeMenuSoundBuffer = msInitParams.pAllocAlignFunc("HomeMenu_SoundBuff", 0xA0000, 0x40);
-    HBMCreateDvdSound(nameBuf, m_pHomeMenuSoundBuffer, 0xA0000);
+    m_pHomeMenuSoundBuffer =
+        msInitParams.pAllocAlignFunc("HomeMenu_SoundBuff", kHomeMenuSoundBufferSize, kHomeMenuDataAlign);
+    HBMCreateDvdSound(nameBuf, m_pHomeMenuSoundBuffer, kHomeMenuSoundBufferSize);
     return true;
 }
 
@@ -293,6 +308,7 @@ void TRCHomeButton::StartUpHomeMenu(bool bWideScreen)
         TriggerHomeMenuBanIcon();
         return;
     }
+
     if (m_HomeBtnSwitch_State == OFF)
     {
         m_HomeBtnSwitch_State = ON;
@@ -345,13 +361,12 @@ void TRCHomeButton::UpdateControllersKPAD()
     for (unsigned int i = 0; i < EControllerManager::kMaxControllers; i++)
     {
         m_Wpad_Result[i] = WPADProbe(i, &m_Pad_Type[i]);
-        m_Kpad_Read[i] = KPADRead(i, m_Kpads[i], 16);
+        m_Kpad_Read[i] = KPADRead(i, m_Kpads[i], KPAD_MAX_READ_BUFS);
         switch (m_Wpad_Result[i])
         {
-            case -3:
-            case -2:
-            {
-                if (m_Wpad_Result[i] == -2)
+            case WPAD_ERR_TRANSFER:
+            case WPAD_ERR_BUSY:
+                if (m_Wpad_Result[i] == WPAD_ERR_BUSY)
                 {
                     unsigned long dev_type = m_Kpads[i][0].dev_type;
                     signed char wpad_err = m_Kpads[i][0].wpad_err;
@@ -359,8 +374,8 @@ void TRCHomeButton::UpdateControllersKPAD()
                     m_Kpads[i][0].dev_type = dev_type;
                     m_Kpads[i][0].wpad_err = wpad_err;
                 }
-            }
-            case 0:
+
+            case WPAD_ERR_NONE:
                 m_ConData.wiiCon[i].kpad = &m_Kpads[i][0];
                 if (m_Kpads[i][0].trig == KPAD_BUTTON_1)
                 {
@@ -373,16 +388,18 @@ void TRCHomeButton::UpdateControllersKPAD()
                 break;
         }
     }
+
     for (unsigned int i = 0; i < EControllerManager::kMaxControllers; i++)
     {
-        if (m_Pad_Type[i] == 2 && m_Wpad_Result[i] == 0 && m_ConData.wiiCon[i].kpad)
+        if (m_Pad_Type[i] == WPAD_DEV_CLASSIC && m_Wpad_Result[i] == WPAD_ERR_NONE && m_ConData.wiiCon[i].kpad)
         {
             memset(&m_ConData.wiiCon[i].kpad->ex_status, 0, sizeof(m_ConData.wiiCon[i].kpad->ex_status));
         }
-        if (m_Wpad_Result[i] == 0 && m_Kpad_Read[i] > 0 && m_ConData.wiiCon[i].kpad &&
-            m_ConData.wiiCon[i].use_devtype == 2 && m_Kpads[i][0].dev_type != 2)
+
+        if (m_Wpad_Result[i] == WPAD_ERR_NONE && m_Kpad_Read[i] > 0 && m_ConData.wiiCon[i].kpad &&
+            m_ConData.wiiCon[i].use_devtype == WPAD_DEV_CLASSIC && m_Kpads[i][0].dev_type != WPAD_DEV_CLASSIC)
         {
-            m_ConData.wiiCon[i].use_devtype = 0;
+            m_ConData.wiiCon[i].use_devtype = WPAD_DEV_CORE;
         }
     }
 }
@@ -398,21 +415,28 @@ void TRCHomeButton::ProcessController()
     HBMUpdateSound();
 }
 
+static const float kScreenHalfHeight = 228.0f;
+static const float kScreenHalfWidth = 304.0f;
+static const float kWideScreenHalfWidth = 416.0f;
+
 void TRCHomeButton::PreRender()
 {
     Mtx mv;
     PSMTXIdentity(mv);
     GXLoadPosMtxImm(mv, GX_PNMTX1);
     GXGetProjectionv(m_CurrentProjMtx);
+
     Mtx44 projMtx;
     if (m_bWideScreen)
     {
-        C_MTXOrtho(projMtx, 228.0f, -228.0f, -416.0f, 416.0f, 0.0f, 500.0f);
+        C_MTXOrtho(projMtx, kScreenHalfHeight, -kScreenHalfHeight, -kWideScreenHalfWidth, kWideScreenHalfWidth, 0.0f,
+                   500.0f);
     }
     else
     {
-        C_MTXOrtho(projMtx, 228.0f, -228.0f, -304.0f, 304.0f, 0.0f, 500.0f);
+        C_MTXOrtho(projMtx, kScreenHalfHeight, -kScreenHalfHeight, -kScreenHalfWidth, kScreenHalfWidth, 0.0f, 500.0f);
     }
+
     GXSetProjection(projMtx, GX_ORTHOGRAPHIC);
     GXSetCullMode(GX_CULL_NONE);
     GXGetVtxDescv(m_VertAttr_List);
@@ -420,6 +444,7 @@ void TRCHomeButton::PreRender()
     {
         GXGetVtxAttrFmtv((GXVtxFmt)i, m_VertexFmt_List[i]);
     }
+
     GXColor white = { 255, 255, 255, 255 };
     GXSetChanAmbColor(GX_COLOR0A0, white);
     GXSetChanMatColor(GX_COLOR0A0, white);
@@ -437,7 +462,7 @@ void TRCHomeButton::PostRender()
     GXSetProjectionv(m_CurrentProjMtx);
     GXSetNumChans(1);
     GXSetNumTexGens(1);
-    GXSetChanCtrl(GX_COLOR0A0, FALSE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    GXSetChanCtrl(GX_COLOR0A0, GX_FALSE, GX_SRC_REG, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
 }
 
 void TRCHomeButton::RenderHomeMenu()
@@ -458,30 +483,35 @@ void TRCHomeButton::TriggerHomeMenuBanIcon()
     }
 }
 
+static const float kBanIconFadeMsec = 250.0f;
+static const float kBanIconPauseMsec = 1000.0f;
+
 float TRCHomeButton::UpdateBanIconAlpha()
 {
     float elapse = OS_TICKS_TO_MSEC(OSGetTick() - m_BanIconTime);
     switch (m_BanIconMode_State)
     {
         case eAlphaInIcon:
-            m_BanIconAlpha = 255.9f * (elapse / 250.0f);
-            if (elapse >= 250.0f)
+            m_BanIconAlpha = 255.9f * (elapse / kBanIconFadeMsec);
+            if (elapse >= kBanIconFadeMsec)
             {
                 m_BanIconTime = OSGetTick();
                 m_BanIconMode_State = ePauseIcon;
                 m_BanIconAlpha = 255;
             }
             break;
+
         case ePauseIcon:
-            if (elapse >= 1000.0f)
+            if (elapse >= kBanIconPauseMsec)
             {
                 m_BanIconTime = OSGetTick();
                 m_BanIconMode_State = eAlphaOutIcon;
             }
             break;
+
         case eAlphaOutIcon:
-            m_BanIconAlpha = 255.9f * ((250.0f - elapse) / 250.0f);
-            if (elapse >= 250.0f)
+            m_BanIconAlpha = 255.9f * ((kBanIconFadeMsec - elapse) / kBanIconFadeMsec);
+            if (elapse >= kBanIconFadeMsec)
             {
                 m_BanIconAlpha = 0;
                 m_BanIconSwitch_State = OFF;
@@ -504,27 +534,33 @@ void TRCHomeButton::RenderBanIcon()
     GXTexObj texObj;
     PreRender();
     UpdateBanIconAlpha();
+
     GXClearVtxDesc();
     GXSetVtxAttrFmt(GX_VTXFMT5, GX_VA_POS, GX_POS_XY, GX_S16, 0);
     GXSetVtxAttrFmt(GX_VTXFMT5, GX_VA_TEX0, GX_TEX_ST, GX_S16, 0);
     GXSetVtxDesc(GX_VA_POS, GX_DIRECT);
     GXSetVtxDesc(GX_VA_TEX0, GX_DIRECT);
+
     GXSetNumChans(1);
-    GXSetChanCtrl(GX_COLOR0A0, false, GX_SRC_VTX, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
+    GXSetChanCtrl(GX_COLOR0A0, GX_FALSE, GX_SRC_VTX, GX_SRC_VTX, GX_LIGHT_NULL, GX_DF_NONE, GX_AF_NONE);
     GXSetNumTexGens(1);
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
+
     GXSetNumTevStages(1);
     GXSetTevColor(GX_TEVREG0, (GXColor){ 0xFF, 0xFF, 0xFF, m_BanIconAlpha });
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR_NULL);
     GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_TEXC);
-    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
-    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, true, GX_TEVPREV);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
+
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
-    GXSetZMode(false, GX_LEQUAL, false);
+    GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
     GXSetCurrentMtx(GX_PNMTX1);
+
     TPLGetGXTexObjFromPalette(m_pIconTpl, &texObj, 0);
     GXLoadTexObj(&texObj, GX_TEXMAP0);
+
     GXBegin(GX_QUADS, GX_VTXFMT5, 4);
     GXPosition2s16(m_BanOffsetX - 26, 7 - m_BanOffsetY);
     GXTexCoord2s16(0, 1);

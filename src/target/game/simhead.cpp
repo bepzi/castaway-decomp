@@ -63,8 +63,10 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     {
         return;
     }
+
     EWindow* pOldWin = EWindow::GetCurrentWindow();
     E3DWindow* pOld3DWin = EWindow::GetCurrent3DWindow();
+
     float x1 = params->TL->x + _pGfx->GetWiiWideScreenXOffset();
     float y1 = params->TL->y;
     float x2 = params->BR->x + _pGfx->GetWiiWideScreenXOffset();
@@ -74,18 +76,21 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
         x1 -= 20.0f;
         x2 -= 20.0f;
     }
+
     float w = x2 / SCREEN_WIDTH * _pGfx->GetWiiWideScreenXScale();
     float h = y2 / SCREEN_HEIGHT;
     m_pos.x = x1 / SCREEN_WIDTH;
     m_pos.y = 0.0f;
     m_pos.z = y1 / SCREEN_HEIGHT;
     m_win.SetViewport(TRect<float>(m_pos[0], m_pos[2], w, 0.006f + h));
+
     if (m_pESim->HasQueuedOperation())
     {
         m_win.Select(prc);
         prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
         prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
         prc->AlphaTest(true, E_ALPHATEST_GEQUAL, 0.5f, 0);
+
         if (pOld3DWin)
         {
             pOld3DWin->Select(prc);
@@ -94,12 +99,14 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
         {
             pOldWin->Select(prc);
         }
+
         m_pHeadBorder->Select(prc, 0);
         prc->Rect(EVec2(m_win.m_rClipIn.left - 0.005f, m_win.m_rClipIn.top),
                   EVec2(0.005f + m_win.m_rClipIn.right, m_win.m_rClipIn.bottom), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   _YELLOW, 0.0f);
         return;
     }
+
     EAnimController* AC = &m_pESim->m_AC;
     EMat4 mOrient;
     m_pESim->GetOrient(mOrient);
@@ -107,6 +114,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     int nNodes = AC->GetNodeCount();
     EMat4* pmNodes = AC->GetNodeMatrices();
     prc->ModelMatrixList(pmNodes, nNodes);
+
     EMat4 neckMat;
     float raiseCameraMultiplier = 0.185f;
     int headBone = kAdultNode_Bip01_Head;
@@ -140,6 +148,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
                 break;
         }
     }
+
     AC->CalcNodeOrient(neckBone, neckMat);
     EVec3 vTarget((EVec3&)neckMat[3]);
     EVec3 TempVec(0.0f);
@@ -149,6 +158,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     neckMat[1][3] = 0.0f;
     neckMat[2][3] = 0.0f;
     neckMat[3][3] = 1.0f;
+
     EMat4 headMat;
     AC->CalcNodeOrient(headBone, headMat);
     headMat[3] = TempVec;
@@ -157,8 +167,10 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     headMat[1][3] = 0.0f;
     headMat[2][3] = 0.0f;
     headMat[3][3] = 1.0f;
+
     EMat4 M2;
     M2.BlendQuat(0.5f, neckMat, headMat);
+
     EVec3 vEye;
     vEye = EVec3(0.0f, 1.25f, 0.0f);
     vEye *= M2;
@@ -166,15 +178,18 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     vUp = EVec3(1.0f, 0.0f, 0.0f);
     vUp *= M2;
     vTarget += raiseCameraMultiplier * vUp;
+
     EVec3 vRight;
     vRight = vUp / vEye;
     EVec3 vOut(vEye);
     vEye += vTarget;
+
     m_win.SetLookAt(vEye, vTarget, vUp);
     m_win.Select(prc);
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
     prc->AlphaTest(true, E_ALPHATEST_GEQUAL, 0.5f, 0);
+
     ELights pLights;
     pLights.numDir = 2;
     pLights.numPoint = 0;
@@ -190,6 +205,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     {
         pLights.amb.vColor = EVec3(0.4f, 0.4f, 0.4f);
     }
+
     pLights.dir[0].vColor = EVec3(0.35f, 0.35f, 0.5f);
     pLights.dir[1].vColor = EVec3(0.5f, 0.5f, 0.45f);
     pLights.dir[0].vDir = vRight * 10.0f + vUp * -3.0f + vOut * -10.0f;
@@ -197,12 +213,14 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     pLights.dir[0].vDir.Normalize();
     pLights.dir[1].vDir.Normalize();
     prc->Lights(&pLights);
+
     SimModelTSC6* pSimModel = m_pESim->GetSimModel();
     if (pSimModel && !m_pESim->m_bSimIsHidden)
     {
-        Character::eBodyPart bodyParts[15];
+        Character::eBodyPart bodyParts[Character::kSIM_NUM_BODY_PARTS_TSC6];
         unsigned int numParts = 0;
-        pSimModel->GetImageModels(Sim::kIMAGE_MODEL_SET_TYPE_SIMHEAD, bodyParts, 15, numParts);
+        pSimModel->GetImageModels(Sim::kIMAGE_MODEL_SET_TYPE_SIMHEAD, bodyParts, Character::kSIM_NUM_BODY_PARTS_TSC6,
+                                  numParts);
         for (unsigned int n = 0; n < numParts; n++)
         {
             EIStaticModel* pSM = pSimModel->GetModelPart(bodyParts[n]);
@@ -211,12 +229,14 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
                 pSM->GetModel()->Draw(prc);
             }
         }
+
         prc->ModelMatrixList(pmNodes, nNodes);
         if (pSimModel->GetModelPart(Character::kSIM_GLASSES_TSC6))
         {
             pSimModel->GetModelPart(Character::kSIM_GLASSES_TSC6)->GetModel()->Draw(prc);
         }
     }
+
     prc->ModelMatrixList(pmNodes, nNodes);
     if (pOld3DWin)
     {

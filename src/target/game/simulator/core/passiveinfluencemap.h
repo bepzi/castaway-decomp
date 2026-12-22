@@ -5,6 +5,7 @@
 #include <EASTL/vector.h>
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/tiles.h"
+#include "target/game/simulator/core/xprimitives.h"
 #include <EASTL/list.h>
 #include <EASTL/utility.h>
 
@@ -24,6 +25,15 @@ struct vert2;
 class PassiveInfluenceItem
 {
 public:
+    enum ItemType
+    {
+        kItemTypePerson = 0,
+        kItemTypeObject = 1,
+        kItemTypeTarget = 2,
+        kItemTypeMovable = 3,
+        kItemTypePortal = 4
+    };
+
     virtual cXObject* GetObject() = 0;
     virtual int GetType() = 0;
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() = 0;
@@ -34,7 +44,7 @@ class PassiveInfluenceMovable : public PassiveInfluenceItem
 {
 public:
     virtual cXObject* GetObject() { return m_pObj; }
-    virtual int GetType() { return 3; }
+    virtual int GetType() { return kItemTypeMovable; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
     virtual ~PassiveInfluenceMovable()
     {
@@ -87,7 +97,7 @@ class PassiveInfluencePerson : public PassiveInfluenceItem
 {
 public:
     virtual cXObject* GetObject() { return m_pObj; }
-    virtual int GetType() { return 0; }
+    virtual int GetType() { return kItemTypePerson; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
     virtual ~PassiveInfluencePerson()
     {
@@ -102,8 +112,8 @@ public:
     }
     signed char GetAnimation() { return m_animationOverlay; }
     const AnimRef* GetSkillName() { return m_skillName; }
-    bool NoEffectToHolder() { return m_flags & 1; }
-    bool NoEffectWhenHeld() { return (m_flags >> 1) & 1; }
+    bool NoEffectToHolder() { return (m_flags & PassiveInfluenceParam::kFlagNoEffectToHolder) != 0; }
+    bool NoEffectWhenHeld() { return (m_flags & PassiveInfluenceParam::kFlagNoEffectWhenHeld) != 0; }
 
     cXObject* m_pObj;
     eastl::vector<TilePt, eastl::allocator> m_TileVector;
@@ -119,7 +129,7 @@ class PassiveInfluenceObject : public PassiveInfluenceItem
 {
 public:
     virtual cXObject* GetObject() { return m_pObj; }
-    virtual int GetType() { return 1; }
+    virtual int GetType() { return kItemTypeObject; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
     virtual ~PassiveInfluenceObject()
     {
@@ -139,7 +149,7 @@ class PassiveInfluenceTarget : public PassiveInfluenceItem
 {
 public:
     virtual cXObject* GetObject() { return m_pObj; }
-    virtual int GetType() { return 2; }
+    virtual int GetType() { return kItemTypeTarget; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
     virtual ~PassiveInfluenceTarget()
     {
@@ -160,7 +170,7 @@ class PassiveInfluencePortal : public PassiveInfluenceItem
 {
 public:
     virtual cXObject* GetObject() { return m_pObj; }
-    virtual int GetType() { return 4; }
+    virtual int GetType() { return kItemTypePortal; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
     virtual ~PassiveInfluencePortal()
     {

@@ -12,6 +12,12 @@ class UIDialog;
 class MDITarget : public UIObjectBase
 {
 public:
+    static const int kBoxWidth = 398;
+    static const int kFontSize = 12;
+    static const int kFadeDurationMS = 250;
+    static const int kMinTextReadTimeMS = 3600;
+    static const int kMaxDisplayTimeMS = 14400;
+
     struct ModelessDialog;
     struct ModelessDialog
     {
@@ -27,6 +33,7 @@ public:
                 _shaderman.DelRefAsync(m_shaderId, EResourceManager::ENABLE_CACHING);
                 m_shaderId = 0;
             }
+
             if (m_pIconBackgroundShader)
             {
                 m_pIconBackgroundShader->DelRef();

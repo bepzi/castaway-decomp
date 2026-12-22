@@ -12,6 +12,8 @@ class EMat4;
 class EQuat;
 class EVec3;
 
+static const float kTargetReachedDistSq = 0.00001f;
+
 class IKData
 {
 public:
@@ -61,7 +63,7 @@ protected:
     EMat4 m_bindPose[kTotalBones];
     EMat4 m_bindPoseInv[kTotalBones];
     unsigned int m_boneIdx[kTotalBones];
-    float m_boneLength[2];
+    float m_boneLength[kTotalBones - 1];
     float m_originalBindPoseAngle;
     float m_targetAngle;
     EVec3 m_originalMidPosInRoot;

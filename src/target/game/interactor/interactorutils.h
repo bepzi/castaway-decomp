@@ -14,6 +14,8 @@ class ISimInstance;
 
 namespace InteractorModule
 {
+    static const int kPlacementRotationCount = 4;
+
     struct InvStock;
     struct FenceSellCount;
     struct PatternSellCount;

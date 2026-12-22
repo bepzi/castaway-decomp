@@ -28,9 +28,45 @@ enum EVisFlags
     E_VIS_NEARCLIP = 1 << 2
 };
 
+enum EFrustumType
+{
+    E_FRUSTUM_FULL = 1,
+    E_FRUSTUM_UPPER_RIGHT = 2,
+    E_FRUSTUM_LOWER_LEFT = 3
+};
+
+enum EClipPlane
+{
+    E_CLIP_LEFT = 0,
+    E_CLIP_RIGHT = 1,
+    E_CLIP_TOP = 2,
+    E_CLIP_BOTTOM = 3,
+    E_CLIP_NEAR = 4
+};
+
+enum EViewCorner
+{
+    E_VIEW_UPPER_LEFT = 0,
+    E_VIEW_UPPER_RIGHT = 1,
+    E_VIEW_LOWER_LEFT = 2,
+    E_VIEW_LOWER_RIGHT = 3
+};
+
+enum ETrapezoidIndex
+{
+    E_TRAP_TOP = 0,
+    E_TRAP_TOP_WIDTH = 1,
+    E_TRAP_BOTTOM = 2,
+    E_TRAP_BOTTOM_WIDTH = 3
+};
+
+static const int kNumTrapezoidValues = E_TRAP_BOTTOM_WIDTH + 1;
+
 class E3DWindow : public EWindow
 {
 public:
+    static const int kNumClipPlanes = 5;
+
     virtual void Select(ERC* prc);
     virtual void InputCoordinatesChanged();
     virtual void OutputCoordinatesChanged();
@@ -86,12 +122,12 @@ public:
     float m_fovY;
     EVec3 m_lookDir;
     float m_aspectRatio;
-    EVec4 m_clipPlanes[5];
+    EVec4 m_clipPlanes[kNumClipPlanes];
     float m_nearPlane;
     float m_fadePlane;
     float m_farPlane;
-    unsigned char m_nearOffsets[5][3];
-    unsigned char m_farOffsets[5][3];
+    unsigned char m_nearOffsets[kNumClipPlanes][3];
+    unsigned char m_farOffsets[kNumClipPlanes][3];
     unsigned char pad[2];
     int m_frustumType;
     EVec3 m_corners[4];

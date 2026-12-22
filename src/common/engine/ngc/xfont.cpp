@@ -34,6 +34,7 @@ void RGBtoYUV(unsigned char* rgb, unsigned long* yuv, int scale)
     float Y;
     float Cb;
     float Cr;
+
     switch (method)
     {
         case 0:
@@ -72,9 +73,11 @@ void RGBtoYUV(unsigned char* rgb, unsigned long* yuv, int scale)
             Cr = 128.0 + 0.439 * rgb[0] - 0.368 * rgb[1] - 0.071 * rgb[2];
             break;
     }
+
     yuv[y1] = (unsigned char)(int)Y;
     yuv[y2] = (unsigned char)(int)Cb;
     yuv[y3] = (unsigned char)(int)Cr;
+
     if (scale != 100)
     {
         yuv[0] = yuv[0] * scale / 100;

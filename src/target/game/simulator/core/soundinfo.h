@@ -15,10 +15,10 @@ class SoundInfo : public IObjectDataResource
 {
 public:
     virtual ObjectDataID GetDataID() const { return m_objDataID; }
-    virtual unsigned char GetResourceName(StringBuffer& name) const
+    virtual bool GetResourceName(StringBuffer& name) const
     {
         name.copy(soundEventName.c_str());
-        return 1;
+        return true;
     }
     virtual bool SetResourceName(const StringBuffer& name)
     {

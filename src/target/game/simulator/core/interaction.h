@@ -1,6 +1,7 @@
 #ifndef TARGET_GAME_SIMULATOR_CORE_INTERACTION_H
 #define TARGET_GAME_SIMULATOR_CORE_INTERACTION_H
 
+#include "target/game/simulator/objectdata/behaviornode.h"
 #include "target/game/simulator/utility/bstring2.h"
 
 class EActionIcon;
@@ -44,6 +45,13 @@ public:
         kNumColors = 4
     };
 
+    enum Priority
+    {
+        kPriorityLow = 2,
+        kPriorityMedium = 50,
+        kPriorityHigh = 100
+    };
+
 private:
     friend class InteractionList;
     friend class ObjTestSim;
@@ -54,7 +62,7 @@ private:
     cXObject* fStackObject;
     cXObject* fIconObject;
     int fTreeTabEntryIndex;
-    signed short fStackVars[4];
+    signed short fStackVars[kNumNodeParams];
     int fNumLocalVars;
     signed short* fLocalVars;
     int fPriority;

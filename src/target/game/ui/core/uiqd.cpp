@@ -7,6 +7,7 @@
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/global.h"
+#include "common/engine/utility/e_memorycard_enums.h"
 #include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
@@ -19,6 +20,7 @@ void UIQDTarget::AppendRectTags(char* pChar)
     strcat(pChar, "<w>");
     strcat(pChar, "<h>");
 }
+
 void UIQDTarget::MakeString(const char* p)
 {
     eastl::string s;
@@ -42,17 +44,21 @@ UIQDTarget::~UIQDTarget() { UIObjectBaseClean(); }
 
 char* UIQDTarget::GetVariable(const char* szVar)
 {
+    // POTENTIAL RETAIL BUG: null check after use
     int len = strlen(szVar);
-    if (len < 7 || !szVar)
+    if (len < kMinVariableLength || !szVar)
     {
         return NULL;
     }
+
     unsigned short* szString = (unsigned short*)SimsAptMalloc(4096 * sizeof(*szString));
     szString[0] = 0;
-    char table[128];
-    char row[128];
+
+    char table[kTableNameSize];
+    char row[kRowNameSize];
     table[0] = 0;
     row[0] = 0;
+
     int colons = 0;
     int t = 0;
     int r = 0;
@@ -62,22 +68,24 @@ char* UIQDTarget::GetVariable(const char* szVar)
         {
             colons++;
         }
-        else if (colons == 1)
+        else if (colons == kNamePartTable)
         {
             table[t++] = szVar[i];
             table[t] = 0;
         }
-        else if (colons == 2) {}
-        else if (colons == 3)
+        else if (colons == kNamePartUnknown2) {}
+        else if (colons == kNamePartRow)
         {
             row[r++] = szVar[i];
             row[r] = 0;
         }
     }
+
     t = strlen(table);
     t = strlen(table);
     r = strlen(row);
     r = strlen(row);
+
     const unsigned short* elocstring;
     if (strcmp("NewUIStrings", table) == 0)
     {
@@ -94,8 +102,9 @@ char* UIQDTarget::GetVariable(const char* szVar)
         elocstring = _globals.HouseNameText(row);
         ewcscpy(szString, elocstring);
     }
+
     UIQDSubstitutionStrings(szString);
-    char* outString = (char*)SimsAptMalloc(0x2000);
+    char* outString = (char*)SimsAptMalloc(8192);
     UCS2ToUTF8(szString, ewcslen(szString) + 1, outString);
     SimsAptFreeFunc(szString);
     len = strlen(outString);
@@ -104,15 +113,18 @@ char* UIQDTarget::GetVariable(const char* szVar)
 
 unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
 {
+    // POTENTIAL RETAIL BUG: null check after use
     int len = strlen(szVar);
-    if (len < 7 || !szVar)
+    if (len < kMinVariableLength || !szVar)
     {
         return NULL;
     }
-    char table[128];
-    char row[128];
+
+    char table[kTableNameSize];
+    char row[kRowNameSize];
     table[0] = 0;
     row[0] = 0;
+
     int colons = 0;
     int t = 0;
     int r = 0;
@@ -122,22 +134,24 @@ unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
         {
             colons++;
         }
-        else if (colons == 1)
+        else if (colons == kNamePartTable)
         {
             table[t++] = szVar[i];
             table[t] = 0;
         }
-        else if (colons == 2) {}
-        else if (colons == 3)
+        else if (colons == kNamePartUnknown2) {}
+        else if (colons == kNamePartRow)
         {
             row[r++] = szVar[i];
             row[r] = 0;
         }
     }
+
     t = strlen(table);
     t = strlen(table);
     r = strlen(row);
     r = strlen(row);
+
     const unsigned short* elocstring = NULL;
     if (strcmp("NewUIStrings", table) == 0)
     {
@@ -155,6 +169,7 @@ unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
     {
         elocstring = _globals.GetNewUIString(row, NULL);
     }
+
     return (unsigned short*)elocstring;
 }
 
@@ -164,8 +179,10 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
     int len = ewcslen(szString);
     if (ewcschr(szString, '<'))
     {
+        // POTENTIAL RETAIL BUG: can overflow tString
         unsigned short* tString = (unsigned short*)MainHeap()->MallocWrapper(2048 * sizeof(*tString), 0);
         tString[0] = 0;
+
         int t = 0;
         int i = 0;
         bool done = false;
@@ -229,7 +246,7 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                 {
                     i += 3;
                     int mc = UIDB::UIDBGetInt("SelectedSaveGame");
-                    if (mc == 0)
+                    if (mc == DEVICE_MEMCARD1)
                     {
                         ewcscat(tString, (const unsigned short*)L"A");
                     }
@@ -287,6 +304,7 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                     }
                     else
                     {
+                        // POTENTIAL RETAIL BUG: no such record, returns NULL
                         name = UIDB::UIDBGetString("Player2LastName");
                     }
                     ewcscat(tString, name);
@@ -399,6 +417,7 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                 }
                 else if (ewcsncmp(&szString[i], (const unsigned short*)L"<custom_subst_1>", 14) == 0)
                 {
+                    // POTENTIAL RETAIL BUG: should be 16
                     i += 14;
                     unsigned short* name = UIDB::UIDBGetString("Custom_Subst_1");
                     ewcscat(tString, name);
@@ -407,6 +426,7 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                 }
                 else if (ewcsncmp(&szString[i], (const unsigned short*)L"<custom_subst_2>", 14) == 0)
                 {
+                    // POTENTIAL RETAIL BUG: should be 16
                     i += 14;
                     unsigned short* name = UIDB::UIDBGetString("Custom_Subst_2");
                     ewcscat(tString, name);
@@ -430,11 +450,13 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                 tString[t] = 0;
             }
         } while (!done && i < len);
+
         if (rc)
         {
             ewcscpy(szString, tString);
             len = ewcslen(szString);
         }
+
         MainHeap()->Free(tString);
     }
     return rc;

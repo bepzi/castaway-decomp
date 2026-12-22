@@ -23,8 +23,36 @@
 #include "target/external/apt/include/apt/AptValue/AptString.inl"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
-static const int BUTTONACTIONCODE_TO_KEYCODE[20] = { -1, 37, 39, 36, 35, 45, 46, -1, 8, -1,
-                                                     -1, -1, -1, 13, 38, 40, 33, 34, 9, 27 };
+enum AptKeyCode
+{
+    AptKeyCode_None = -1,
+    AptKeyCode_Backspace = 8,
+    AptKeyCode_Tab = 9,
+    AptKeyCode_Enter = 13,
+    AptKeyCode_Shift = 16,
+    AptKeyCode_Control = 17,
+    AptKeyCode_CapsLock = 20,
+    AptKeyCode_Escape = 27,
+    AptKeyCode_Space = 32,
+    AptKeyCode_PgUp = 33,
+    AptKeyCode_PgDn = 34,
+    AptKeyCode_End = 35,
+    AptKeyCode_Home = 36,
+    AptKeyCode_Left = 37,
+    AptKeyCode_Up = 38,
+    AptKeyCode_Right = 39,
+    AptKeyCode_Down = 40,
+    AptKeyCode_Insert = 45,
+    AptKeyCode_Delete = 46
+};
+
+static const int kNumButtonActionCodes = AptInputType_Escape + 1;
+static const int BUTTONACTIONCODE_TO_KEYCODE[kNumButtonActionCodes] = {
+    AptKeyCode_None,   AptKeyCode_Left,   AptKeyCode_Right, AptKeyCode_Home,      AptKeyCode_End,
+    AptKeyCode_Insert, AptKeyCode_Delete, AptKeyCode_None,  AptKeyCode_Backspace, AptKeyCode_None,
+    AptKeyCode_None,   AptKeyCode_None,   AptKeyCode_None,  AptKeyCode_Enter,     AptKeyCode_Up,
+    AptKeyCode_Down,   AptKeyCode_PgUp,   AptKeyCode_PgDn,  AptKeyCode_Tab,       AptKeyCode_Escape
+};
 
 AptNativeFunction* AptMathObj::psMethod_sin;
 AptNativeFunction* AptMathObj::psMethod_cos;
@@ -341,41 +369,41 @@ AptValue* AptKey::objectMemberLookup(AptValue* const pContext, const AptNativeSt
         switch (pProp->nIndex)
         {
             case KeyMember_BACKSPACE:
-                return AptInteger::Create(8);
+                return AptInteger::Create(AptKeyCode_Backspace);
             case KeyMember_CAPSLOCK:
-                return AptInteger::Create(20);
+                return AptInteger::Create(AptKeyCode_CapsLock);
             case KeyMember_CONTROL:
-                return AptInteger::Create(17);
+                return AptInteger::Create(AptKeyCode_Control);
             case KeyMember_DELETEKEY:
-                return AptInteger::Create(46);
+                return AptInteger::Create(AptKeyCode_Delete);
             case KeyMember_DOWN:
-                return AptInteger::Create(40);
+                return AptInteger::Create(AptKeyCode_Down);
             case KeyMember_END:
-                return AptInteger::Create(35);
+                return AptInteger::Create(AptKeyCode_End);
             case KeyMember_ENTER:
-                return AptInteger::Create(13);
+                return AptInteger::Create(AptKeyCode_Enter);
             case KeyMember_ESCAPED:
-                return AptInteger::Create(27);
+                return AptInteger::Create(AptKeyCode_Escape);
             case KeyMember_HOME:
-                return AptInteger::Create(36);
+                return AptInteger::Create(AptKeyCode_Home);
             case KeyMember_INSERT:
-                return AptInteger::Create(45);
+                return AptInteger::Create(AptKeyCode_Insert);
             case KeyMember_LEFT:
-                return AptInteger::Create(37);
+                return AptInteger::Create(AptKeyCode_Left);
             case KeyMember_PGDN:
-                return AptInteger::Create(34);
+                return AptInteger::Create(AptKeyCode_PgDn);
             case KeyMember_PGUP:
-                return AptInteger::Create(33);
+                return AptInteger::Create(AptKeyCode_PgUp);
             case KeyMember_RIGHT:
-                return AptInteger::Create(39);
+                return AptInteger::Create(AptKeyCode_Right);
             case KeyMember_SHIFT:
-                return AptInteger::Create(16);
+                return AptInteger::Create(AptKeyCode_Shift);
             case KeyMember_SPACE:
-                return AptInteger::Create(32);
+                return AptInteger::Create(AptKeyCode_Space);
             case KeyMember_TAB:
-                return AptInteger::Create(9);
+                return AptInteger::Create(AptKeyCode_Tab);
             case KeyMember_UP:
-                return AptInteger::Create(38);
+                return AptInteger::Create(AptKeyCode_Up);
             case KeyMember_isDown:
                 APT_NATIVE_METHOD(psMethod_isDown, sMethod_isDown, SOURCE_LINE(534));
             case KeyMember_isToggled:
@@ -402,14 +430,14 @@ AptValue* AptKey::sMethod_isDown(AptValue*, int)
 {
     int nInt;
     AptValue* pValue = gAptActionInterpreter.stackAt(0);
-    if ((gAptActionInterpreter.input & 3) == 1)
+    if ((gAptActionInterpreter.input & kAptInputKindMask) == kAptInputKindButton)
     {
-        nInt = gAptActionInterpreter.input >> 17;
+        nInt = gAptActionInterpreter.input >> kAptInputTypeShift;
         if (nInt >= AptInputType_ASCII32 && nInt <= AptInputType_ASCII126)
         {
             nInt = toupper(nInt);
         }
-        else if (nInt < 0x14)
+        else if (nInt < kNumButtonActionCodes)
         {
             nInt = BUTTONACTIONCODE_TO_KEYCODE[nInt];
         }
@@ -425,12 +453,12 @@ AptValue* AptKey::sMethod_isToggled(AptValue*, int) { return AptBoolean::Create(
 
 AptValue* AptKey::sMethod_getCode(AptValue*, int)
 {
-    int nInt = gAptActionInterpreter.input >> 17;
+    int nInt = gAptActionInterpreter.input >> kAptInputTypeShift;
     if (nInt >= AptInputType_ASCII32 && nInt <= AptInputType_ASCII126)
     {
         nInt = toupper(nInt);
     }
-    else if (nInt < 0x14)
+    else if (nInt < kNumButtonActionCodes)
     {
         nInt = BUTTONACTIONCODE_TO_KEYCODE[nInt];
     }
@@ -439,14 +467,15 @@ AptValue* AptKey::sMethod_getCode(AptValue*, int)
 
 AptValue* AptKey::sMethod_getAscii(AptValue*, int)
 {
-    int nInt = gAptActionInterpreter.input >> 17;
-    AptInputController eController = (AptInputController)((gAptActionInterpreter.input >> 2) & 0xFF);
+    int nInt = gAptActionInterpreter.input >> kAptInputTypeShift;
+    AptInputController eController =
+        (AptInputController)((gAptActionInterpreter.input >> kAptInputControllerShift) & kAptInputControllerMask);
     if (eController == AptInputController_Keyboard)
     {
         return AptInteger::Create(nInt);
     }
 
-    if (nInt < 0x14)
+    if (nInt < kNumButtonActionCodes)
     {
         nInt = BUTTONACTIONCODE_TO_KEYCODE[nInt];
     }
@@ -454,7 +483,10 @@ AptValue* AptKey::sMethod_getAscii(AptValue*, int)
 }
 
 AptValue* AptKey::sMethod_getController(AptValue*, int)
-{ return AptInteger::Create(((gAptActionInterpreter.input >> 2) & 0xFF) - 2); }
+{
+    return AptInteger::Create(((gAptActionInterpreter.input >> kAptInputControllerShift) & kAptInputControllerMask) -
+                              AptInputController_Gamepad0);
+}
 
 AptValue* AptKey::sMethod_addListener(AptValue*, int nParams)
 {
@@ -502,12 +534,12 @@ AptValue* AptKey::sMethod_getAnalogStickInfo(AptValue*, int)
     AptInputType eType = AptInputType_NumInputs;
     if (gAptActionInterpreter.input)
     {
-        eType = (AptInputType)(gAptActionInterpreter.input >> 17);
-        nInt = (gAptActionInterpreter.input >> 2) & 0xFF;
+        eType = (AptInputType)(gAptActionInterpreter.input >> kAptInputTypeShift);
+        nInt = (gAptActionInterpreter.input >> kAptInputControllerShift) & kAptInputControllerMask;
     }
 
     AptObject* pObject = new AptObject(AptVFT_Object, 8);
-    AptInteger* pController = AptInteger::Create(nInt - 2);
+    AptInteger* pController = AptInteger::Create(nInt - AptInputController_Gamepad0);
     pObject->Set(StringPool::GetString(SC_controller), pController);
 
     EAStringC pTmpStr("fXAxisValue");

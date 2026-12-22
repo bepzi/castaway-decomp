@@ -17,7 +17,10 @@ class cXPerson;
 class ACTTarget : public UIObjectBase
 {
 public:
-    static const int kMaxItems = 18;
+    enum
+    {
+        kMaxItems = 18
+    };
 
     static const int kNumPositions = 9;
 

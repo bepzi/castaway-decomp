@@ -80,6 +80,7 @@ public:
         {
             Next(Prev(p)) = Next(p);
         }
+
         if (m_pTail == p)
         {
             m_pTail = Prev(p);

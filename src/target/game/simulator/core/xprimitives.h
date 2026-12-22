@@ -2,6 +2,8 @@
 #define TARGET_GAME_SIMULATOR_CORE_XPRIMITIVES_H
 
 #include "target/game/interactor/interactorinputmanager_enums.h"
+#include "target/game/simulator/core/expressionparam.h"
+#include "target/game/simulator/core/object.h"
 
 enum Primitive
 {
@@ -115,24 +117,41 @@ enum IdleAnimateBehavior
 class AnimateNewParam
 {
 public:
-    bool GetBackwards() const { return (flags >> 1) & 1; }
-    bool GetUsesStackVar() const { return (flags >> 2) & 1; }
-    bool GetUseLocalForEvents() const { return (flags >> 5) & 1; }
-    bool GetPreloadOnly() const { return (flags >> 7) & 1; }
-    bool GetMirrored() const { return (additionalBehaviors >> 7) & 1; }
+    enum Flag
+    {
+        kFlagBackground = 1 << 0,
+        kFlagBackwards = 1 << 1,
+        kFlagUsesStackVar = 1 << 2,
+        kFlagCarry = 1 << 4,
+        kFlagUseLocalForEvents = 1 << 5,
+        kFlagPreloadOnly = 1 << 7
+    };
+
+    enum AdditionalFlag
+    {
+        kAdditionalFlagMirrored = 1 << 7
+    };
+
+    static const int kAdditionalBehaviorMask = 0x7F;
+
+    bool GetBackwards() const { return (flags & kFlagBackwards) != 0; }
+    bool GetUsesStackVar() const { return (flags & kFlagUsesStackVar) != 0; }
+    bool GetUseLocalForEvents() const { return (flags & kFlagUseLocalForEvents) != 0; }
+    bool GetPreloadOnly() const { return (flags & kFlagPreloadOnly) != 0; }
+    bool GetMirrored() const { return (additionalBehaviors & kAdditionalFlagMirrored) != 0; }
     int GetBehavior() const
     {
         int beh = 0;
-        unsigned char additionalBeh = additionalBehaviors & 0x7f;
+        unsigned char additionalBeh = additionalBehaviors & kAdditionalBehaviorMask;
         if (additionalBeh != 0)
         {
             beh = additionalBeh + kAnimateBehaviorOverrideCarry;
         }
         else
         {
-            if (flags & 1)
+            if (flags & kFlagBackground)
                 beh |= kAnimateBehaviorBackground;
-            if (flags & 0x10)
+            if (flags & kFlagCarry)
                 beh |= kAnimateBehaviorCarry;
         }
         return beh;
@@ -150,12 +169,22 @@ public:
 class AnimateObjectParam
 {
 public:
-    bool GetUseStackObject() const { return flags & 1; }
-    bool GetIgnoreAnimTags() const { return (flags >> 1) & 1; }
-    bool GetPreloadOnly() const { return (flags >> 2) & 1; }
-    bool GetSyncObjectLocUsed() const { return (flags >> 3) & 1; }
-    bool GetObjAnimTableUsed() const { return (flags >> 4) & 1; }
-    bool GetRunImmediate() const { return (flags >> 5) & 1; }
+    enum Flag
+    {
+        kFlagUseStackObject = 1 << 0,
+        kFlagIgnoreAnimTags = 1 << 1,
+        kFlagPreloadOnly = 1 << 2,
+        kFlagSyncObjectLocUsed = 1 << 3,
+        kFlagObjAnimTableUsed = 1 << 4,
+        kFlagRunImmediate = 1 << 5
+    };
+
+    bool GetUseStackObject() const { return (flags & kFlagUseStackObject) != 0; }
+    bool GetIgnoreAnimTags() const { return (flags & kFlagIgnoreAnimTags) != 0; }
+    bool GetPreloadOnly() const { return (flags & kFlagPreloadOnly) != 0; }
+    bool GetSyncObjectLocUsed() const { return (flags & kFlagSyncObjectLocUsed) != 0; }
+    bool GetObjAnimTableUsed() const { return (flags & kFlagObjAnimTableUsed) != 0; }
+    bool GetRunImmediate() const { return (flags & kFlagRunImmediate) != 0; }
     unsigned char GetAnimTagTarget() const { return animTagTarget; }
     signed short GetGraphicStateOwner() const { return graphicStateOwner; }
     signed short GetGraphicStateData() const { return graphicStateData; }
@@ -189,8 +218,14 @@ enum BudgetType
 class BudgetParam
 {
 public:
-    bool GetJustTest() const { return flags & 1; }
-    bool GetSubtract() const { return !(flags & 2); }
+    enum Flag
+    {
+        kFlagJustTest = 1 << 0,
+        kFlagAdd = 1 << 1
+    };
+
+    bool GetJustTest() const { return (flags & kFlagJustTest) != 0; }
+    bool GetSubtract() const { return !(flags & kFlagAdd); }
 
     unsigned char budgetType;
     unsigned char amountOwner;
@@ -202,7 +237,12 @@ public:
 class BurnParam
 {
 public:
-    bool GetAllowBusyObjects() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagAllowBusyObjects = 1 << 0
+    };
+
+    bool GetAllowBusyObjects() const { return (flags & kFlagAllowBusyObjects) != 0; }
 
     unsigned char what;
     unsigned char flags;
@@ -233,7 +273,12 @@ enum ObjectFunction
 class CallFunctionalTreeParam
 {
 public:
-    bool GetChangeIcon() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagChangeIcon = 1 << 0
+    };
+
+    bool GetChangeIcon() const { return (flags & kFlagChangeIcon) != 0; }
 
     signed short whichFunction;
     signed short flags;
@@ -249,11 +294,18 @@ enum CallNamedTreeHow
 class CallNamedTreeParam
 {
 public:
-    bool GetNameGlobal() const { return flags == 1; }
+    enum NameScope
+    {
+        kNameGlobal = 1,
+        kNameSemiGlobal = 2,
+        kNamePrivate = 3
+    };
 
-    bool GetNameSemiGlobal() const { return flags == 2; }
+    bool GetNameGlobal() const { return flags == kNameGlobal; }
 
-    bool GetNamePrivate() const { return flags == 3; }
+    bool GetNameSemiGlobal() const { return flags == kNameSemiGlobal; }
+
+    bool GetNamePrivate() const { return flags == kNamePrivate; }
 
     signed short stringsID;
     signed short flags;
@@ -261,11 +313,24 @@ public:
     unsigned char how;
 };
 
+enum SuitLocation
+{
+    kSuitLocationGlobal = 0,
+    kSuitLocationPerson = 1,
+    kSuitLocationObject = 2
+};
+
 class ChangeSuitParam
 {
 public:
-    bool GetUndress() const { return flags & 1; }
-    bool GetPreloadOnly() const { return (flags >> 1) & 1; }
+    enum Flag
+    {
+        kFlagUndress = 1 << 0,
+        kFlagPreloadOnly = 1 << 1
+    };
+
+    bool GetUndress() const { return (flags & kFlagUndress) != 0; }
+    bool GetPreloadOnly() const { return (flags & kFlagPreloadOnly) != 0; }
 
     unsigned char suitIndex;
     unsigned char suitLocation;
@@ -282,6 +347,16 @@ public:
     unsigned short padding1;
 };
 
+enum CheckObjectChoice
+{
+    kCheckObjectPlayerControlled = 0,
+    kCheckObjectExists = 1,
+    kCheckObjectIsPerson = 2,
+    kCheckObjectNeighborExists = 3,
+    kCheckObjectCountRelationships = 4,
+    kCheckObjectSelectedWithoutInteractor = 5
+};
+
 class CheckObjectParam
 {
 public:
@@ -293,16 +368,27 @@ public:
 class CompleteGoalParam
 {
 public:
+    static const int kOldPrimMask = 0x3;
+
+    enum Flag
+    {
+        kFlagPutStatusInTemp0 = 1 << 2,
+        kFlagReturnTrueIfLocked = 1 << 3,
+        kFlagReturnTrueIfOpen = 1 << 4,
+        kFlagReturnTrueIfSatisfied = 1 << 5,
+        kFlagReturnTrueIfCompleted = 1 << 6
+    };
+
     unsigned char GetType() const { return type; }
     signed short GetGoalOwner() const { return goalOwner; }
     signed short GetGoalData() const { return goalData; }
     signed short GetOperation() const { return operation; }
-    bool GetPutStatusInTemp0() const { return (flags >> 2) & 1; }
-    bool GetReturnTrueIfLocked() const { return (flags >> 3) & 1; }
-    bool GetReturnTrueIfOpen() const { return (flags >> 4) & 1; }
-    bool GetReturnTrueIfSatisfied() const { return (flags >> 5) & 1; }
-    bool GetReturnTrueIfCompleted() const { return (flags >> 6) & 1; }
-    bool IsOldPrim() const { return (flags & 3) != 0; }
+    bool GetPutStatusInTemp0() const { return (flags & kFlagPutStatusInTemp0) != 0; }
+    bool GetReturnTrueIfLocked() const { return (flags & kFlagReturnTrueIfLocked) != 0; }
+    bool GetReturnTrueIfOpen() const { return (flags & kFlagReturnTrueIfOpen) != 0; }
+    bool GetReturnTrueIfSatisfied() const { return (flags & kFlagReturnTrueIfSatisfied) != 0; }
+    bool GetReturnTrueIfCompleted() const { return (flags & kFlagReturnTrueIfCompleted) != 0; }
+    bool IsOldPrim() const { return (flags & kOldPrimMask) != 0; }
 
 private:
     signed short operation;
@@ -330,13 +416,24 @@ enum CreateObjectWhere
 class CreateObjectParam
 {
 public:
-    bool GetNoDuplicate() const { return flags & 1; }
-    bool GetPassMyIDAndStackObjID() const { return (flags >> 1) & 1; }
-    bool GetCreateNeighborInStackObj() const { return (flags >> 2) & 1; }
-    bool GetEmptyTilesOnly() const { return (flags >> 3) & 1; }
-    bool GetPassTemp0() const { return (flags >> 4) & 1; }
-    bool GetUseDirectionOfStackObj() const { return (flags >> 5) & 1; }
-    bool GetUseGUID() const { return (flags >> 6) & 1; }
+    enum Flag
+    {
+        kFlagNoDuplicate = 1 << 0,
+        kFlagPassMyIDAndStackObjID = 1 << 1,
+        kFlagCreateNeighborInStackObj = 1 << 2,
+        kFlagEmptyTilesOnly = 1 << 3,
+        kFlagPassTemp0 = 1 << 4,
+        kFlagUseDirectionOfStackObj = 1 << 5,
+        kFlagUseGUID = 1 << 6
+    };
+
+    bool GetNoDuplicate() const { return (flags & kFlagNoDuplicate) != 0; }
+    bool GetPassMyIDAndStackObjID() const { return (flags & kFlagPassMyIDAndStackObjID) != 0; }
+    bool GetCreateNeighborInStackObj() const { return (flags & kFlagCreateNeighborInStackObj) != 0; }
+    bool GetEmptyTilesOnly() const { return (flags & kFlagEmptyTilesOnly) != 0; }
+    bool GetPassTemp0() const { return (flags & kFlagPassTemp0) != 0; }
+    bool GetUseDirectionOfStackObj() const { return (flags & kFlagUseDirectionOfStackObj) != 0; }
+    bool GetUseGUID() const { return (flags & kFlagUseGUID) != 0; }
 
     int guid;
     signed char where;
@@ -402,11 +499,21 @@ public:
         kStringFromTemp = 0xFF
     };
 
+    enum Flag
+    {
+        kFlagSemiGlobalStrings = 1 << 7
+    };
+
+    static const int kIconTypeShift = 1;
+    static const int kIconTypeMask = 0x7;
+    static const int kResultTempShift = 4;
+    static const int kResultTempMask = 0x7;
+
 public:
-    int GetResultTemp() const { return (flags >> 4) & 0x7; }
-    int GetIconType() const { return (flags >> 1) & 0x7; }
+    int GetResultTemp() const { return (flags >> kResultTempShift) & kResultTempMask; }
+    int GetIconType() const { return (flags >> kIconTypeShift) & kIconTypeMask; }
     unsigned char GetIconIndex() const { return iconIndex; }
-    bool IsUsingSemiGlobalStrings() const { return (flags >> 7) & 1; }
+    bool IsUsingSemiGlobalStrings() const { return (flags & kFlagSemiGlobalStrings) != 0; }
 
     unsigned char cancelStr;
     unsigned char iconIndex;
@@ -422,20 +529,25 @@ public:
 class DirectionToParam
 {
 public:
+    enum Flag
+    {
+        kFlagUseFrom = 1 << 0
+    };
+
     signed short GetFromOwner() const
     {
-        if ((flags & 1) == 0)
+        if ((flags & kFlagUseFrom) == 0)
         {
-            return 3;
+            return kOwnerMyData;
         }
         return fromOwner;
     }
 
     signed short GetFromData() const
     {
-        if ((flags & 1) == 0)
+        if ((flags & kFlagUseFrom) == 0)
         {
-            return 11;
+            return cXObject::kObjDataObjectID;
         }
         return fromData;
     }
@@ -450,25 +562,31 @@ public:
 class DistanceToParam
 {
 public:
+    enum Flag
+    {
+        kFlagUseFrom = 1 << 0,
+        kFlagReturnIn16thsOfTiles = 1 << 1
+    };
+
     signed short GetFromOwner() const
     {
-        if ((flags & 1) == 0)
+        if ((flags & kFlagUseFrom) == 0)
         {
-            return 3;
+            return kOwnerMyData;
         }
         return fromOwner;
     }
 
     signed short GetFromData() const
     {
-        if ((flags & 1) == 0)
+        if ((flags & kFlagUseFrom) == 0)
         {
-            return 11;
+            return cXObject::kObjDataObjectID;
         }
         return fromData;
     }
 
-    bool ReturnIn16thsOfTiles() const { return (flags >> 1) & 1; }
+    bool ReturnIn16thsOfTiles() const { return (flags & kFlagReturnIn16thsOfTiles) != 0; }
 
     signed short destTemp;
     unsigned char flags;
@@ -510,12 +628,21 @@ enum FamilyInventoryAction
 class FamilyInventoryParam
 {
 public:
-    signed char GetItemCategory() { return flags & 7; }
-    bool GetUseNeigborIDsInventory() { return (flags >> 6) & 1; }
+    static const int kItemCategoryMask = 0x7;
 
-    bool GetFromInstanceID() { return (flags >> 7) & 1; }
+    enum Flag
+    {
+        kFlagFromObjectID = 1 << 5,
+        kFlagUseNeigborIDsInventory = 1 << 6,
+        kFlagFromInstanceID = 1 << 7
+    };
 
-    bool GetFromObjectID() { return (flags >> 5) & 1; }
+    signed char GetItemCategory() { return flags & kItemCategoryMask; }
+    bool GetUseNeigborIDsInventory() { return (flags & kFlagUseNeigborIDsInventory) != 0; }
+
+    bool GetFromInstanceID() { return (flags & kFlagFromInstanceID) != 0; }
+
+    bool GetFromObjectID() { return (flags & kFlagFromObjectID) != 0; }
 
     signed char actionSelection;
     signed char flags;
@@ -535,6 +662,12 @@ class FindFunctionalObjectParam
 {
 public:
     signed short whichFunction;
+};
+
+enum PrimitiveWho
+{
+    kWhoMe = 0,
+    kWhoStackObj = 1
 };
 
 struct Find5WorstMotivesParam
@@ -561,11 +694,20 @@ enum FindGoodLocationCondition
 class FindGoodLocationParam
 {
 public:
-    bool GetStartAtRelObj() const { return flags & 1; }
-    bool GetPreferEmptyTiles() const { return (flags & 2) == 0; }
-    bool GetEditableTilesOnly() const { return (flags >> 2) & 1; }
-    bool GetOrientationInTemp0() const { return (flags >> 3) & 1; }
-    bool GetPreferUnderRoof() const { return (flags >> 4) & 1; }
+    enum Flag
+    {
+        kFlagStartAtRelObj = 1 << 0,
+        kFlagNoEmptyTilePreference = 1 << 1,
+        kFlagEditableTilesOnly = 1 << 2,
+        kFlagOrientationInTemp0 = 1 << 3,
+        kFlagPreferUnderRoof = 1 << 4
+    };
+
+    bool GetStartAtRelObj() const { return (flags & kFlagStartAtRelObj) != 0; }
+    bool GetPreferEmptyTiles() const { return (flags & kFlagNoEmptyTilePreference) == 0; }
+    bool GetEditableTilesOnly() const { return (flags & kFlagEditableTilesOnly) != 0; }
+    bool GetOrientationInTemp0() const { return (flags & kFlagOrientationInTemp0) != 0; }
+    bool GetPreferUnderRoof() const { return (flags & kFlagPreferUnderRoof) != 0; }
 
     unsigned char specialCondition;
     unsigned char relObjLocal;
@@ -575,7 +717,12 @@ public:
 class FollowSimsParam
 {
 public:
-    bool GetAllowFailureTrees() const { return (flags & 1) == 0; }
+    enum Flag
+    {
+        kFlagNoFailureTrees = 1 << 0
+    };
+
+    bool GetAllowFailureTrees() const { return (flags & kFlagNoFailureTrees) == 0; }
 
     signed short paramValue;
     signed short paramType;
@@ -674,9 +821,15 @@ enum GotoRelDirection
 class GotoRelativeParam
 {
 public:
-    bool GetAllowFailureTrees() const { return ((flags >> 1) & 1) == 0; }
+    enum Flag
+    {
+        kFlagNoFailureTrees = 1 << 1,
+        kFlagAllowDifferentAlts = 1 << 2
+    };
 
-    bool GetAllowDifferentAlts() const { return (flags >> 2) & 1; }
+    bool GetAllowFailureTrees() const { return (flags & kFlagNoFailureTrees) == 0; }
+
+    bool GetAllowDifferentAlts() const { return (flags & kFlagAllowDifferentAlts) != 0; }
 
     signed short oldTrapCount;
     signed char relLocation;
@@ -688,7 +841,12 @@ public:
 class GotoRoutingSlotParam
 {
 public:
-    bool GetAllowFailureTrees() const { return (flags & 1) == 0; }
+    enum Flag
+    {
+        kFlagNoFailureTrees = 1 << 0
+    };
+
+    bool GetAllowFailureTrees() const { return (flags & kFlagNoFailureTrees) == 0; }
 
     signed short paramValue;
     signed short paramType;
@@ -698,9 +856,16 @@ public:
 class GrabParam
 {
 public:
-    bool IsInitialized() const { return flags < 2; }
+    static const int kNumFlagValues = 2;
 
-    bool GetParentingPropBone() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagParentingPropBone = 1 << 0
+    };
+
+    bool IsInitialized() const { return flags < kNumFlagValues; }
+
+    bool GetParentingPropBone() const { return (flags & kFlagParentingPropBone) != 0; }
 
     unsigned char flags;
 };
@@ -766,6 +931,13 @@ private:
 class HUDManageParam
 {
 public:
+    enum Operation
+    {
+        kShowHUD = 0,
+        kHideHUD = 1,
+        kResetHUDMode = 2
+    };
+
     unsigned char GetHUDInstanceOwner() const { return hudInstanceOwner; }
 
     signed short GetHUDInstanceData() const { return hudInstanceData; }
@@ -787,19 +959,31 @@ private:
 class IdleAnimateParam
 {
 public:
+    static const int kAnimTableIndexShift = 5;
+    static const int kAnimTableIndexMask = 0x7;
+
+    enum Flag
+    {
+        kFlagBackwards = 1 << 0,
+        kFlagUsesStackVarForAnimID = 1 << 1,
+        kFlagUseAlgorithmicSelection = 1 << 2,
+        kFlagUseIdleOverlays = 1 << 3,
+        kFlagLoopsStoredInLiteralField = 1 << 4
+    };
+
     signed char GetDecParam() { return decAndSyncParam & 0xff; }
     signed char GetSyncObject() { return (decAndSyncParam >> 8) & 0xff; }
-    int GetBackwards() const { return flags & 1; }
-    bool GetUsesStackVarForAnimID() const { return (flags >> 1) & 1; }
-    bool GetUseAlgorithmicSelection() const { return (flags >> 2) & 1; }
-    bool GetUseIdleOverlays() const { return (flags >> 3) & 1; }
-    bool GetLoopsStoredInLiteralField() const { return (flags >> 4) & 1; }
+    int GetBackwards() const { return flags & kFlagBackwards; }
+    bool GetUsesStackVarForAnimID() const { return (flags & kFlagUsesStackVarForAnimID) != 0; }
+    bool GetUseAlgorithmicSelection() const { return (flags & kFlagUseAlgorithmicSelection) != 0; }
+    bool GetUseIdleOverlays() const { return (flags & kFlagUseIdleOverlays) != 0; }
+    bool GetLoopsStoredInLiteralField() const { return (flags & kFlagLoopsStoredInLiteralField) != 0; }
 
     unsigned char GetLiteralLoopCount() { return loops; }
 
     signed char GetBehavior() const { return behavior; }
 
-    signed char GetAnimTableIndex() const { return (flags >> 5) & 0x7; }
+    signed char GetAnimTableIndex() const { return (flags >> kAnimTableIndexShift) & kAnimTableIndexMask; }
 
     signed short animID;
     signed short decAndSyncParam;
@@ -848,38 +1032,60 @@ enum KillObjectWho
 class KillObjectParam
 {
 public:
-    bool GetReturnImmediately() const { return flags & 1; }
-    bool GetCleanupAll() const { return ((flags >> 1) & 1) == 0; }
+    enum Flag
+    {
+        kFlagReturnImmediately = 1 << 0,
+        kFlagNoCleanupAll = 1 << 1
+    };
+
+    bool GetReturnImmediately() const { return (flags & kFlagReturnImmediately) != 0; }
+    bool GetCleanupAll() const { return (flags & kFlagNoCleanupAll) == 0; }
 
     signed short who;
     unsigned char flags;
 };
 
+enum ListenInputIndex
+{
+    kListenInputSelect = 1,
+    kListenInputCancel = 2,
+    kListenInputUp = 3,
+    kListenInputDown = 4,
+    kListenInputLeft = 5,
+    kListenInputRight = 6
+};
+
 class ListenForInputParam
 {
 public:
+    enum Flag
+    {
+        kFlagTurnOffThisEvent = 1 << 0,
+        kFlagTurnOffAllEvents = 1 << 1
+    };
+
     unsigned char GetListenerOwner() const { return listenerOwner; }
     signed short GetListenerData() const { return listenerData; }
     unsigned char GetSimOwner() const { return simOwner; }
     signed short GetSimData() const { return simData; }
     unsigned char GetInputIndex() const { return inputIndex; }
-    bool GetFlagTurnOffThisEvent() const { return flags & 1; }
-    bool GetFlagTurnOffAllEvents() const { return (flags >> 1) & 1; }
+    bool GetFlagTurnOffThisEvent() const { return (flags & kFlagTurnOffThisEvent) != 0; }
+    bool GetFlagTurnOffAllEvents() const { return (flags & kFlagTurnOffAllEvents) != 0; }
     ECTRL_CMD GetCommand()
     {
         switch (inputIndex)
         {
-            case 1:
+            case kListenInputSelect:
                 return ECTRL_CMD_SELECT;
-            case 2:
+            case kListenInputCancel:
                 return ECTRL_CMD_CANCEL;
-            case 3:
+            case kListenInputUp:
                 return ECTRL_CMD_NAVIGATE_UP;
-            case 4:
+            case kListenInputDown:
                 return ECTRL_CMD_NAVIGATE_DOWN;
-            case 5:
+            case kListenInputLeft:
                 return ECTRL_CMD_NAVIGATE_LEFT;
-            case 6:
+            case kListenInputRight:
                 return ECTRL_CMD_NAVIGATE_RIGHT;
             default:
                 return ECTRL_CMD_NONE;
@@ -909,6 +1115,13 @@ public:
     signed short typeOfLook;
 };
 
+enum LotTransitionMode
+{
+    kLotTransitionModeMainMenu = 2,
+    kLotTransitionModeNeighborhood = 3,
+    kLotTransitionModeMoveIntoHouse = 5
+};
+
 class LotTransitionParam
 {
 public:
@@ -920,7 +1133,12 @@ public:
 class MakeActionStringParam
 {
 public:
-    bool GetUseOwnerCombo() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagUseOwnerCombo = 1 << 0
+    };
+
+    bool GetUseOwnerCombo() const { return (flags & kFlagUseOwnerCombo) != 0; }
 
     signed short stringsID;
     signed short flags;
@@ -998,8 +1216,14 @@ enum WhichRelationship
 class MemoryParam
 {
 public:
-    bool GetUseTempForMemID() const { return flags & 1; }
-    bool GetUseNeighbors() const { return (flags >> 1) & 1; }
+    enum Flag
+    {
+        kFlagUseTempForMemID = 1 << 0,
+        kFlagUseNeighbors = 1 << 1
+    };
+
+    bool GetUseTempForMemID() const { return (flags & kFlagUseTempForMemID) != 0; }
+    bool GetUseNeighbors() const { return (flags & kFlagUseNeighbors) != 0; }
 
     unsigned char command;
     unsigned char whichRel;
@@ -1013,9 +1237,14 @@ public:
 class NotifyPlansParam
 {
 public:
+    enum Flag
+    {
+        kFlagUseSimFromTemp = 1 << 0
+    };
+
     unsigned char GetLocationOwner() const { return rhsOwner; }
     signed short GetLocationData() const { return rhsData; }
-    bool GetUseSimFromTemp() const { return flags & 1; }
+    bool GetUseSimFromTemp() const { return (flags & kFlagUseSimFromTemp) != 0; }
 
     signed char notification;
     signed char rhsOwner;
@@ -1038,9 +1267,9 @@ enum PassiveInfluenceType
 
 enum PassiveInfluenceArea
 {
-    kPassiveInfluenceAreaUnknown0 = 0,
-    kPassiveInfluenceAreaUnknown1 = 1,
-    kPassiveInfluenceAreaUnknown2 = 2,
+    kPassiveInfluenceAreaArc60Degrees = 0,
+    kPassiveInfluenceAreaArc120Degrees = 1,
+    kPassiveInfluenceAreaArc180Degrees = 2,
     kPassiveInfluenceAreaCircle = 3,
     kPassiveInfluenceAreaFront = 4,
     kPassiveInfluenceAreaRemove = 5
@@ -1059,9 +1288,18 @@ static const int kPassiveInfluenceKindMask = 0xC;
 class PassiveInfluenceParam
 {
 public:
-    bool GetTriggerTreeFlag() const { return (flags >> 5) & 1; }
+    enum Flag
+    {
+        kFlagNoEffectToHolder = 1 << 0,
+        kFlagNoEffectWhenHeld = 1 << 1,
+        kFlagUseMFJHRules = 1 << 4,
+        kFlagTriggerTree = 1 << 5,
+        kFlagLockoutObject = 1 << 6
+    };
 
-    bool GetLockoutObjectFlag() const { return (flags >> 6) & 1; }
+    bool GetTriggerTreeFlag() const { return (flags & kFlagTriggerTree) != 0; }
+
+    bool GetLockoutObjectFlag() const { return (flags & kFlagLockoutObject) != 0; }
 
     signed short targetData;
     signed char targetOwner;
@@ -1080,9 +1318,16 @@ public:
 class PlaySoundParam
 {
 public:
-    unsigned char GetLooped() const { return flags & 1; }
-    bool GetUseStackObjAsSource() const { return (flags >> 1) & 1; }
-    bool GetUseSoundInTemp0() const { return (flags >> 7) & 1; }
+    enum Flag
+    {
+        kFlagLooped = 1 << 0,
+        kFlagUseStackObjAsSource = 1 << 1,
+        kFlagUseSoundInTemp0 = 1 << 7
+    };
+
+    unsigned char GetLooped() const { return (flags & kFlagLooped) != 0; }
+    bool GetUseStackObjAsSource() const { return (flags & kFlagUseStackObjAsSource) != 0; }
+    bool GetUseSoundInTemp0() const { return (flags & kFlagUseSoundInTemp0) != 0; }
 
     signed short soundID;
     unsigned short sampleRate;
@@ -1093,22 +1338,46 @@ public:
 class PreloadObjectParam
 {
 public:
-    bool GetUnload() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagUnload = 1 << 0
+    };
+
+    bool GetUnload() const { return (flags & kFlagUnload) != 0; }
 
     int guid;
     signed short flags;
 };
 
+enum PushPriority
+{
+    kPushPriorityInherit = 0,
+    kPushPriorityHigh = 1,
+    kPushPriorityLow = 2,
+    kPushPriorityMedium = 3
+};
+
 class PushActionParam
 {
 public:
-    bool GetUseSpecialIcon() const { return flags & 1; }
-    bool GetUseLocal() const { return (flags >> 1) & 1; }
-    bool GetContinue() const { return (flags >> 2) & 1; }
-    bool GetCarryNameOver() const { return (flags >> 3) & 1; }
-    bool GetPushToHead() const { return (flags >> 4) & 1; }
-    bool GetRunAsSub() const { return (flags >> 5) & 1; }
-    bool GetUseTemp() const { return (flags >> 6) & 1; }
+    enum Flag
+    {
+        kFlagUseSpecialIcon = 1 << 0,
+        kFlagUseLocal = 1 << 1,
+        kFlagContinue = 1 << 2,
+        kFlagCarryNameOver = 1 << 3,
+        kFlagPushToHead = 1 << 4,
+        kFlagRunAsSub = 1 << 5,
+        kFlagUseTemp = 1 << 6
+    };
+
+    bool GetUseSpecialIcon() const { return (flags & kFlagUseSpecialIcon) != 0; }
+    bool GetUseLocal() const { return (flags & kFlagUseLocal) != 0; }
+    bool GetContinue() const { return (flags & kFlagContinue) != 0; }
+    bool GetCarryNameOver() const { return (flags & kFlagCarryNameOver) != 0; }
+    bool GetPushToHead() const { return (flags & kFlagPushToHead) != 0; }
+    bool GetRunAsSub() const { return (flags & kFlagRunAsSub) != 0; }
+    bool GetUseTemp() const { return (flags & kFlagUseTemp) != 0; }
 
     unsigned char interactionIndex;
     unsigned char dataForInteractingObject;
@@ -1119,10 +1388,18 @@ public:
 
 struct Relationship2Param
 {
-    bool GetCreate() const { return !(flags2 & 1); }
-    bool GetUseNeighbors() const { return (flags2 >> 1) & 1; }
-    bool GetAssign() const { return (flags2 >> 2) & 1; }
-    bool GetPetOwnership() const { return (flags2 >> 3) & 1; }
+    enum Flag
+    {
+        kFlagNoCreate = 1 << 0,
+        kFlagUseNeighbors = 1 << 1,
+        kFlagAssign = 1 << 2,
+        kFlagPetOwnership = 1 << 3
+    };
+
+    bool GetCreate() const { return !(flags2 & kFlagNoCreate); }
+    bool GetUseNeighbors() const { return (flags2 & kFlagUseNeighbors) != 0; }
+    bool GetAssign() const { return (flags2 & kFlagAssign) != 0; }
+    bool GetPetOwnership() const { return (flags2 & kFlagPetOwnership) != 0; }
 
     unsigned char whichVar;
     unsigned char whichRel;
@@ -1144,8 +1421,14 @@ enum WhoseRelationship
 class RelationshipParam
 {
 public:
-    bool GetCreate() const { return !(flags & 1); }
-    bool GetUseNeighbors() const { return (flags >> 1) & 1; }
+    enum Flag
+    {
+        kFlagNoCreate = 1 << 0,
+        kFlagUseNeighbors = 1 << 1
+    };
+
+    bool GetCreate() const { return !(flags & kFlagNoCreate); }
+    bool GetUseNeighbors() const { return (flags & kFlagUseNeighbors) != 0; }
 
     signed char doSet;
     signed char index;
@@ -1186,11 +1469,17 @@ enum RoomEffect
 class RoomEffectParam
 {
 public:
+    enum Flag
+    {
+        kFlagNotRoom = 1 << 0,
+        kFlagUseTargetRoom = 1 << 1
+    };
+
     unsigned char GetRoomEffect() const { return m_roomEffect; }
 
-    bool GetFlagNotRoom() const { return m_flags & 1; }
+    bool GetFlagNotRoom() const { return (m_flags & kFlagNotRoom) != 0; }
 
-    bool GetFlagUseTargetRoom() const { return (m_flags >> 1) & 1; }
+    bool GetFlagUseTargetRoom() const { return (m_flags & kFlagUseTargetRoom) != 0; }
 
     signed char GetParm0Owner() const { return m_parm0Owner; }
 
@@ -1211,16 +1500,38 @@ public:
 class SetBalloonParam
 {
 public:
+    enum Flag
+    {
+        kFlagShowWhenInactive = 1 << 8,
+        kFlagShowNotSign = 1 << 9,
+        kFlagReverse = 1 << 10,
+        kFlagDurationIsInLoops = 1 << 11,
+        kFlagOffsetByTemp0 = 1 << 12,
+        kFlagBlinkOption = 1 << 13
+    };
+
+    enum Flag2
+    {
+        kFlag2OverStackObject = 1 << 0
+    };
+
+    enum ObjectIcon
+    {
+        kObjectIconStackObject = 0,
+        kObjectIconStackNeighbor = 1,
+        kObjectIconLocal = 2
+    };
+
     int GetIndex() const { return indexAndGroup & 0xff; }
     int GetGroup() const { return (indexAndGroup >> 8) & 0xff; }
     int GetType() const { return flagsAndType & 0xff; }
-    bool GetShowWhenInactive() const { return (flagsAndType >> 8) & 1; }
-    bool GetShowNotSign() const { return (flagsAndType >> 9) & 1; }
-    bool GetReverse() const { return (flagsAndType >> 10) & 1; }
-    bool GetDurationIsInLoops() const { return (flagsAndType >> 11) & 1; }
-    bool GetOffsetByTemp0() const { return (flagsAndType >> 12) & 1; }
-    bool GetBlinkOption() const { return (flagsAndType >> 13) & 1; }
-    bool GetOverStackObject() const { return flags2 & 1; }
+    bool GetShowWhenInactive() const { return (flagsAndType & kFlagShowWhenInactive) != 0; }
+    bool GetShowNotSign() const { return (flagsAndType & kFlagShowNotSign) != 0; }
+    bool GetReverse() const { return (flagsAndType & kFlagReverse) != 0; }
+    bool GetDurationIsInLoops() const { return (flagsAndType & kFlagDurationIsInLoops) != 0; }
+    bool GetOffsetByTemp0() const { return (flagsAndType & kFlagOffsetByTemp0) != 0; }
+    bool GetBlinkOption() const { return (flagsAndType & kFlagBlinkOption) != 0; }
+    bool GetOverStackObject() const { return (flags2 & kFlag2OverStackObject) != 0; }
 
     signed short GetLocalNum() const { return (flags2 >> 1) & 0x3f0; }
 
@@ -1233,15 +1544,25 @@ public:
 class SetMotiveDeltaParam
 {
 public:
-    bool GetClearAll() const { return flags & 1; }
-    bool IsInfluence() const { return (flags & 6) != 0; }
-    bool IsInfluenceOnMe() const { return (flags >> 1) & 1; }
+    static const int kAffectFlagsShift = 3;
+    static const int kAffectFlagsMask = 0xF << kAffectFlagsShift;
 
-    bool IsInfluenceOnStackObject() const { return (flags >> 2) & 1; }
+    enum Flag
+    {
+        kFlagClearAll = 1 << 0,
+        kFlagInfluenceOnMe = 1 << 1,
+        kFlagInfluenceOnStackObject = 1 << 2
+    };
+
+    bool GetClearAll() const { return (flags & kFlagClearAll) != 0; }
+    bool IsInfluence() const { return (flags & (kFlagInfluenceOnMe | kFlagInfluenceOnStackObject)) != 0; }
+    bool IsInfluenceOnMe() const { return (flags & kFlagInfluenceOnMe) != 0; }
+
+    bool IsInfluenceOnStackObject() const { return (flags & kFlagInfluenceOnStackObject) != 0; }
 
     signed char GetFlagsInTypedMotiveIncFormat()
     {
-        signed char retval = (flags & 0x78) / 8;
+        signed char retval = (flags & kAffectFlagsMask) / (1 << kAffectFlagsShift);
         return retval;
     }
 
@@ -1273,14 +1594,23 @@ enum SetToNextSearch
 class SetToNextParam
 {
 public:
-    int GetSearchType() const { return flags & 0xf; }
-    int GetTargetOwner() const { return (flags & 0x80) ? targOwner : 10; }
+    static const int kSearchTypeMask = 0xF;
 
-    int GetTargetData() const { return (flags & 0x80) ? targData : 0; }
+    enum Flag
+    {
+        kFlagGuidFromTemps = 1 << 5,
+        kFlagSkipNonLeads = 1 << 6,
+        kFlagUseTarget = 1 << 7
+    };
 
-    bool GetSkipNonLeads() const { return (flags >> 6) & 1; }
+    int GetSearchType() const { return flags & kSearchTypeMask; }
+    int GetTargetOwner() const { return (flags & kFlagUseTarget) ? targOwner : kOwnerStackObjID; }
 
-    bool GetGuidFromTemps() const { return (flags >> 5) & 1; }
+    int GetTargetData() const { return (flags & kFlagUseTarget) ? targData : 0; }
+
+    bool GetSkipNonLeads() const { return (flags & kFlagSkipNonLeads) != 0; }
+
+    bool GetGuidFromTemps() const { return (flags & kFlagGuidFromTemps) != 0; }
 
     int guid;
     unsigned char flags;
@@ -1308,12 +1638,26 @@ enum SnapType
     kSnapGlobalRoutingSlot = 4
 };
 
+enum SnapResult
+{
+    kSnapResultNone = 0,
+    kSnapResultPersonMoving = 1,
+    kSnapResultOutOfBounds = 2
+};
+
 class SnapParam
 {
 public:
-    bool GetOriginOnly() const { return flags & 1; }
-    bool GetAskPersonToMove() const { return (flags >> 1) & 1; }
-    bool GetUseFootprint() const { return (flags >> 2) & 1; }
+    enum Flag
+    {
+        kFlagOriginOnly = 1 << 0,
+        kFlagAskPersonToMove = 1 << 1,
+        kFlagUseFootprint = 1 << 2
+    };
+
+    bool GetOriginOnly() const { return (flags & kFlagOriginOnly) != 0; }
+    bool GetAskPersonToMove() const { return (flags & kFlagAskPersonToMove) != 0; }
+    bool GetUseFootprint() const { return (flags & kFlagUseFootprint) != 0; }
 
     signed short stackVarOfRoutingSlot;
     signed short howToSnap;
@@ -1339,7 +1683,12 @@ public:
 class SyncAudioParam
 {
 public:
-    bool GetUseSampleFromTemps() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagUseSampleFromTemps = 1 << 0
+    };
+
+    bool GetUseSampleFromTemps() const { return (flags & kFlagUseSampleFromTemps) != 0; }
 
     int sampleID;
     signed char command;
@@ -1366,6 +1715,12 @@ public:
     unsigned char flags;
 };
 
+enum TutorialAction
+{
+    kTutorialActionSetObject = 0,
+    kTutorialActionClearObject = 1
+};
+
 class TutorialParam
 {
 public:
@@ -1390,6 +1745,15 @@ public:
     unsigned char whichOwner;
     signed short whichData;
     unsigned char flags;
+};
+
+enum UpdateWhat
+{
+    kUpdateUnknown0 = 0,
+    kUpdateLighting = 1,
+    kUpdateRoomScore = 2,
+    kUpdateOrientation = 3,
+    kUpdateLotData = 4
 };
 
 class UpdateParam
@@ -1478,9 +1842,15 @@ public:
 class TreeBreakParam
 {
 public:
-    bool GetLogOnly() const { return flags & 1; }
+    enum Flag
+    {
+        kFlagLogOnly = 1 << 0,
+        kFlagBreakAll = 1 << 1
+    };
 
-    bool GetBreakAll() const { return (flags >> 1) & 1; }
+    bool GetLogOnly() const { return (flags & kFlagLogOnly) != 0; }
+
+    bool GetBreakAll() const { return (flags & kFlagBreakAll) != 0; }
 
     signed short checkData;
     signed short checkOwner;
@@ -1490,11 +1860,20 @@ public:
 class UserEventParam
 {
 public:
-    unsigned char GetTurnOn() const { return flags & 1; }
-    unsigned char GetLiveAction() const { return (flags >> 1) & 1; }
-    bool GetShowIfObjectVisible() const { return (flags >> 2) & 1; }
-    unsigned char GetJustCenter() const { return (flags >> 3) & 1; }
-    bool GetTimoutUsesLocal() const { return (flags >> 5) & 1; }
+    enum Flag
+    {
+        kFlagTurnOn = 1 << 0,
+        kFlagLiveAction = 1 << 1,
+        kFlagShowIfObjectVisible = 1 << 2,
+        kFlagJustCenter = 1 << 3,
+        kFlagTimoutUsesLocal = 1 << 5
+    };
+
+    unsigned char GetTurnOn() const { return (flags & kFlagTurnOn) != 0; }
+    unsigned char GetLiveAction() const { return (flags & kFlagLiveAction) != 0; }
+    bool GetShowIfObjectVisible() const { return (flags & kFlagShowIfObjectVisible) != 0; }
+    unsigned char GetJustCenter() const { return (flags & kFlagJustCenter) != 0; }
+    bool GetTimoutUsesLocal() const { return (flags & kFlagTimoutUsesLocal) != 0; }
 
     unsigned short timeout;
     unsigned char size;

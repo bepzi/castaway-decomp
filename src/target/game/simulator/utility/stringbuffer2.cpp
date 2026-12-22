@@ -18,34 +18,38 @@ void StringBuffer2::erase() { fMem[0] = 0; }
 
 void StringBuffer2::append(const unsigned short* str, int len)
 {
-    if (str)
+    if (!str)
     {
-        if (len < 0)
-        {
-            len = ewcslen(str);
-        }
-        else
-        {
-            int srcLen;
-            for (srcLen = 0; srcLen < len && str[srcLen] != 0; srcLen++) {}
-            if (len > srcLen)
-            {
-                len = srcLen;
-            }
-        }
-        int myLen = length();
-        if (len + myLen >= capacity())
-        {
-            len = capacity() - myLen - 1;
-        }
-        int i;
-        for (i = 0; i < len; i++)
-        {
-            fMem[myLen + i] = str[i];
-        }
-        capacity();
-        fMem[myLen + i] = 0;
+        return;
     }
+
+    if (len < 0)
+    {
+        len = ewcslen(str);
+    }
+    else
+    {
+        int srcLen;
+        for (srcLen = 0; srcLen < len && str[srcLen] != 0; srcLen++) {}
+        if (len > srcLen)
+        {
+            len = srcLen;
+        }
+    }
+
+    int myLen = length();
+    if (len + myLen >= capacity())
+    {
+        len = capacity() - myLen - 1;
+    }
+
+    int i;
+    for (i = 0; i < len; i++)
+    {
+        fMem[myLen + i] = str[i];
+    }
+    capacity();
+    fMem[myLen + i] = 0;
 }
 
 unsigned short* StringBuffer2::c_str() const { return fMem; }
@@ -84,12 +88,14 @@ unsigned short* StringBuffer2::AddrAt(int pos)
     return NULL;
 }
 
+static const int kMaxNumberLength = 32;
+
 void StringBuffer2::appendNum(int num)
 {
-    char numStr[32];
-    unsigned short numStr2[32];
+    char numStr[kMaxNumberLength];
+    unsigned short numStr2[kMaxNumberLength];
     Sprintf(numStr, "%d", num);
-    CopyCharStrToWString(numStr, numStr2, 32);
+    CopyCharStrToWString(numStr, numStr2, kMaxNumberLength);
     append(numStr2, -1);
 }
 
@@ -109,6 +115,7 @@ int StringBuffer2::find(const unsigned short* str, int startPos) const
                 break;
             }
         }
+
         if (found)
         {
             return i;

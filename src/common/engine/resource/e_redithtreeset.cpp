@@ -21,7 +21,7 @@ struct TreeSetHeader
 class ChunkHeader
 {
 public:
-    static const int headerSize = 0x4C;
+    static const int headerSize = 76;
 
 public:
     ChunkHeader(unsigned char* p)
@@ -32,7 +32,7 @@ public:
         type[3] = p[3];
         size = (p[4] << 24) | (p[5] << 16) | (p[6] << 8) | p[7];
         id = (p[8] << 8) | p[9];
-        name = (char*)(p + 0xC);
+        name = (char*)(p + 12);
         data = p + headerSize;
     }
 
@@ -77,11 +77,13 @@ void EREdithTreeSet::Write(EStream&) { EA_DEBUG_BREAK(); }
 
 void EREdithTreeSet::Read(EStream&) { EA_DEBUG_BREAK(); }
 
+static const int kTreeSetVersion = 3;
+
 void EREdithTreeSet::Load(EFile* pFile, unsigned int)
 {
     Deallocate();
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(*pFile, 'EDTH', 3, 3))
+    if (resourceHeader.Read(*pFile, 'EDTH', kTreeSetVersion, kTreeSetVersion))
     {
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
@@ -96,6 +98,7 @@ void EREdithTreeSet::Load(EFile* pFile, unsigned int)
         {
             unsigned char* buffer = (unsigned char*)MainHeap()->MallocWrapper(header.size, 0);
             pFile->Read(buffer, header.size);
+
             char* ptr = (char*)buffer;
             int nameLen = strlen(ptr) + 1;
             int size = header.size - nameLen;
@@ -107,33 +110,35 @@ void EREdithTreeSet::Load(EFile* pFile, unsigned int)
             MainHeap()->Free(buffer);
         }
     }
+
     unsigned char* nextByte = (unsigned char*)m_pData;
     int bytesLeft = resourceHeader.m_nSize;
     m_numTrees = 0;
-    nextByte += 0x40;
-    bytesLeft -= 0x40;
+    nextByte += kUniqueHeaderSize;
+    bytesLeft -= kUniqueHeaderSize;
     while (bytesLeft >= ChunkHeader::headerSize)
     {
         ChunkHeader header(nextByte);
-        if (strncmp(header.type, "BHAV", 4) == 0)
+        if (strncmp(header.type, "BHAV", sizeof(header.type)) == 0)
         {
             m_numTrees++;
         }
         nextByte += header.size;
         bytesLeft -= header.size;
     }
+
     if (m_numTrees)
     {
         m_trees = (IffMap*)_edithtreesetman.Alloc(m_numTrees * sizeof(IffMap), 8);
         int n = 0;
         nextByte = (unsigned char*)m_pData;
         bytesLeft = resourceHeader.m_nSize;
-        nextByte += 0x40;
-        bytesLeft -= 0x40;
+        nextByte += kUniqueHeaderSize;
+        bytesLeft -= kUniqueHeaderSize;
         while (bytesLeft >= ChunkHeader::headerSize)
         {
             ChunkHeader header(nextByte);
-            if (strncmp(header.type, "BHAV", 4) == 0)
+            if (strncmp(header.type, "BHAV", sizeof(header.type)) == 0)
             {
                 m_trees[n].id = header.id;
                 strlwr(header.name);
@@ -141,9 +146,11 @@ void EREdithTreeSet::Load(EFile* pFile, unsigned int)
                 m_trees[n].data = header.data;
                 n++;
             }
+
             nextByte += header.size;
             bytesLeft -= header.size;
         }
+
         qsort(m_trees, m_numTrees, sizeof(IffMap), IffMapCompare);
     }
 }
@@ -155,6 +162,7 @@ void* EREdithTreeSet::GetBehaviorTree(int id)
     {
         return NULL;
     }
+
     lowItem = 0;
     unsigned int highItem = m_numTrees - 1;
     while (lowItem <= highItem)
@@ -164,8 +172,10 @@ void* EREdithTreeSet::GetBehaviorTree(int id)
         {
             return m_trees[middleItem].data;
         }
+
         if (id < m_trees[middleItem].id)
         {
+            // POTENTIAL RETAIL BUG: wraps if middleItem is 0
             highItem = middleItem - 1;
         }
         if (id >= m_trees[middleItem].id)

@@ -9,20 +9,24 @@ ERSoundTrackData::ERSoundTrackData() {}
 
 ERSoundTrackData::~ERSoundTrackData() {}
 
+static const int kSoundTrackVersion = 1;
+
 void ERSoundTrackData::Load(EFile* s)
 {
     if (!s)
     {
         return;
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*s, 'STRD', 1, 1))
+    if (!resourceHeader.Read(*s, 'STRD', kSoundTrackVersion, kSoundTrackVersion))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
-    int progSize = resourceHeader.m_nSize >> 2;
+    int progSize = resourceHeader.m_nSize / sizeof(SndInstruction);
     m_prog.resize(progSize);
     s->Read(m_prog.begin(), resourceHeader.m_nSize);
 }

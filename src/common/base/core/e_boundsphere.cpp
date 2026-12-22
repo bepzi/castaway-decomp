@@ -9,6 +9,7 @@ EBoundSphere& EBoundSphere::Combine(const EBoundSphere& bs1, const EBoundSphere&
         EVec3 vUnitDir = vDir / magDir;
         EVec3 vExtent1 = bs1.vCenter - bs1.radius * vUnitDir;
         EVec3 vExtent2 = bs2.vCenter + bs2.radius * vUnitDir;
+
         vCenter = 0.5f * (vExtent1 + vExtent2);
         radius = (vExtent1 - vCenter).Mag();
         if (radius < bs1.radius)
@@ -27,5 +28,6 @@ EBoundSphere& EBoundSphere::Combine(const EBoundSphere& bs1, const EBoundSphere&
         vCenter = bs1.vCenter;
         radius = bs1.radius > bs2.radius ? bs1.radius : bs2.radius;
     }
+
     return *this;
 }

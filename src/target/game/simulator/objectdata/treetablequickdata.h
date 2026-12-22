@@ -10,6 +10,7 @@
 #include "target/game/simulator/core/objselector.h"
 #include "target/game/simulator/objectdata/objectdataid.h"
 #include "target/game/simulator/qdata/treetabdata.h"
+#include "target/game/simulator/core/resfile.h"
 
 class BString2;
 class ITreeTableAd;
@@ -151,7 +152,7 @@ public:
     virtual bool LoadFromDataID(const ObjectDataID& id);
     virtual bool LoadFromIndex(unsigned int, int) { return false; }
     virtual bool SaveDataByID(const ObjectDataID&);
-    virtual unsigned char GetResourceName(StringBuffer&) const { return 0; }
+    virtual bool GetResourceName(StringBuffer&) const { return false; }
     virtual bool SetResourceName(const StringBuffer&) { return false; }
     virtual tObjectDataType GetDataSourceType() const;
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }
@@ -169,9 +170,9 @@ public:
     virtual void SwapEntries(int, int) {}
     virtual void SetName(const StringBuffer&) {}
     virtual bool AreOrderIndicesValid() const { return true; }
-    virtual int Save(unsigned int fileID, short resID) { return -45; }
-    virtual int Save() { return -45; }
-    virtual unsigned char GetIsTuned() const { return 0; }
+    virtual int Save(unsigned int fileID, short resID) { return kResErrNotWritable; }
+    virtual int Save() { return kResErrNotWritable; }
+    virtual bool GetIsTuned() const { return false; }
     virtual void SetIsTuned(bool) {}
     virtual bool AddEntry(short, short) { return false; }
     virtual bool RemoveEntry(const ITreeTableEntry*) { return false; }

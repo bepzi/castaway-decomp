@@ -23,28 +23,30 @@ bool EThreadMutex::Acquire(unsigned int)
 {
     for (;;)
     {
-        m_sema.Acquire(-1);
+        m_sema.Acquire(kWaitForever);
         if (m_count == 0 || m_threadID == EThread::GetCurrentThreadId())
         {
             if (m_count == 0)
             {
-                m_waitMutex.Acquire(-1);
+                m_waitMutex.Acquire(kWaitForever);
                 m_threadID = EThread::GetCurrentThreadId();
             }
             m_count++;
             break;
         }
+
         m_sema.Release();
-        m_waitMutex.Acquire(-1);
+        m_waitMutex.Acquire(kWaitForever);
         m_waitMutex.Release();
     }
+
     m_sema.Release();
     return true;
 }
 
 bool EThreadMutex::Release()
 {
-    m_sema.Acquire(-1);
+    m_sema.Acquire(kWaitForever);
     if (m_count == 1)
     {
         m_waitMutex.Release();

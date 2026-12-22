@@ -33,15 +33,26 @@ static const char* const COL_empty_msg = "COL_empty_msg";
 static const char* const COL_titleIcon = "COL_titleIcon";
 static const char* const COL_tabIcon0 = "COL_tabIcon0";
 static const char* const COL_tabIcon1 = "COL_tabIcon1";
-int COLTarget::m_heiroglyphics_shaders[kNumHieroglyphs] = { kShader_hier_0, kShader_hier_1, kShader_hier_2,
-                                                            kShader_hier_3, kShader_hier_4, kShader_hier_5,
-                                                            kShader_hier_6, kShader_hier_7, kShader_hier_8 };
-int COLTarget::m_treasure_map_shaders[kNumTreasureMapPieces] = { kShader_tmap_0, kShader_tmap_1, kShader_tmap_2,
-                                                                 kShader_tmap_3, kShader_tmap_4, kShader_tmap_5,
-                                                                 kShader_tmap_6, kShader_tmap_7, kShader_tmap_8 };
+
+enum CollectiblesTab
+{
+    kCollectiblesTabHieroglyphics = 0,
+    kCollectiblesTabTreasureMap = 1
+};
+
+static const int kNumCollectiblesTabs = 2;
+
+int COLTarget::m_heiroglyphics_shaders[InventoryItems::kNumHieroglyphs] = {
+    kShader_hier_0, kShader_hier_1, kShader_hier_2, kShader_hier_3, kShader_hier_4,
+    kShader_hier_5, kShader_hier_6, kShader_hier_7, kShader_hier_8
+};
+int COLTarget::m_treasure_map_shaders[InventoryItems::kNumTreasureMapPieces] = {
+    kShader_tmap_0, kShader_tmap_1, kShader_tmap_2, kShader_tmap_3, kShader_tmap_4,
+    kShader_tmap_5, kShader_tmap_6, kShader_tmap_7, kShader_tmap_8
+};
 
 COLTarget::COLTarget()
-    : m_shaderNameTable("COL_shdr%s", 9, 1)
+    : m_shaderNameTable("COL_shdr%s", InventoryItems::kNumHieroglyphs, 1)
 #if defined(EA_PLATFORM_REVOLUTION)
     , m_WiiMoteToGridInteractor(4, "colSel", NULL, "colDeSelectAll")
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
@@ -52,14 +63,17 @@ COLTarget::COLTarget()
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &COLTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &COLTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "COLTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(COL_exists);
     InstallGetVariableCommand(COL_totalCount);
     InstallGetVariableCommand(COL_setCounts);
     InstallGetVariableCommand(COL_initialTab);
     InstallGetVariableCommand(COL_totalTabs);
+
     InstallSetVariableCommand(COL_tabChange);
     InstallSetVariableCommand(COL_cancel);
     InstallSetVariableCommand("COL_rgKey");
@@ -69,26 +83,32 @@ COLTarget::COLTarget()
     InstallSetVariableCommand("COL_rgSizeX");
     InstallSetVariableCommand("COL_rgSizeY");
     InstallSetVariableCommand("COL_HoverTab");
+
     InstallGetLocalizableCommand(COL_desc);
     InstallGetLocalizableCommand(COL_title);
     InstallGetLocalizableCommand(COL_tabTitle);
     InstallGetLocalizableCommand(COL_empty_msg);
+
     Install2DObject(COL_titleIcon, kShader_main_collectibles, 0);
     Install2DObject(COL_tabIcon0, kShader_cat_collect_hiero, 0);
     Install2DObject(COL_tabIcon1, kShader_cat_collect_map, 0);
+
     InstallAudio("COL_SND_ENTER", kSample_ui_sub_open);
     InstallAudio("COL_SND_BROWSE", kSample_ui_panel_scroll);
     InstallAudio("COL_SND_CANCEL", kSample_ui_cancel);
-    ChangeTab(0, true);
+    ChangeTab(kCollectiblesTabHieroglyphics, true);
+
     m_filterId = _globals._pAptViewer->PushAptButtonFilter(m_className);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_OPEN_XAM_REL);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SLOW_TIME);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SPEED_TIME);
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "COLTarget::COLTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Collectibles);
 }
 
@@ -154,8 +174,9 @@ void COLTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* COLTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (varcmp(COL_exists, szVar))
     {
         strcpy(retStr, "loaded");
@@ -177,8 +198,9 @@ char* COLTarget::GetVariable(const char* szVar)
     }
     else if (varcmp(szVar, COL_totalTabs))
     {
-        Sprintf(retStr, "%d", 2);
+        Sprintf(retStr, "%d", kNumCollectiblesTabs);
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -199,9 +221,10 @@ unsigned short* COLTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (varcmp(COL_desc, szVar))
     {
-        if (m_tab != 1)
+        if (m_tab != kCollectiblesTabTreasureMap)
         {
             ewcscpy(wideStr, _globals.GetPDAString("heiroglyphics_complete_msg"));
         }
@@ -216,7 +239,7 @@ unsigned short* COLTarget::GetLocalizable(const char* szVar)
     }
     else if (varcmp(COL_tabTitle, szVar))
     {
-        if (m_tab != 1)
+        if (m_tab != kCollectiblesTabTreasureMap)
         {
             ewcscpy(wideStr, _globals.GetPDAString("header_hieroglyphics"));
         }
@@ -227,7 +250,7 @@ unsigned short* COLTarget::GetLocalizable(const char* szVar)
     }
     else if (varcmp(COL_empty_msg, szVar))
     {
-        if (m_tab != 1)
+        if (m_tab != kCollectiblesTabTreasureMap)
         {
             ewcscpy(wideStr, _globals.GetPDAString("no_hieroglyphics_found"));
         }
@@ -236,9 +259,11 @@ unsigned short* COLTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, _globals.GetPDAString("no_treasure_maps_found"));
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -251,24 +276,25 @@ void COLTarget::ChangeTab(int tab, bool bChangePanels)
     switch (tab)
     {
         default:
-            m_tab = 0;
-        case 0:
+            m_tab = kCollectiblesTabHieroglyphics;
+        case kCollectiblesTabHieroglyphics:
             Install2DObject(COL_tabIcon0, kShader_cat_collect_hiero_hi, 0);
             Install2DObject(COL_tabIcon1, kShader_cat_collect_map, 0);
             if (bChangePanels)
             {
-                for (int i = 0; i < kNumHieroglyphs; i++)
+                for (int i = 0; i < InventoryItems::kNumHieroglyphs; i++)
                 {
                     Install2DObject(m_shaderNameTable[i], m_heiroglyphics_shaders[i], 0);
                 }
             }
             break;
-        case 1:
+
+        case kCollectiblesTabTreasureMap:
             Install2DObject(COL_tabIcon0, kShader_cat_collect_hiero, 0);
             Install2DObject(COL_tabIcon1, kShader_cat_collect_map_hi, 0);
             if (bChangePanels)
             {
-                for (int i = 0; i < kNumTreasureMapPieces; i++)
+                for (int i = 0; i < InventoryItems::kNumTreasureMapPieces; i++)
                 {
                     Install2DObject(m_shaderNameTable[i], m_treasure_map_shaders[i], 0);
                 }
@@ -281,11 +307,11 @@ int COLTarget::GetNumberOfPiecesThisTab()
 {
     switch (m_tab)
     {
-        case 0:
-            return 9;
-        case 1:
+        case kCollectiblesTabHieroglyphics:
+            return InventoryItems::kNumHieroglyphs;
+        case kCollectiblesTabTreasureMap:
         default:
-            return 9;
+            return InventoryItems::kNumTreasureMapPieces;
     }
 }
 
@@ -297,18 +323,20 @@ char* COLTarget::GetCountsString()
     {
         switch (m_tab)
         {
-            case 0:
+            case kCollectiblesTabHieroglyphics:
                 found = pInventory->GetHieroglyphPieceCount();
                 break;
-            case 1:
+            case kCollectiblesTabTreasureMap:
                 found = pInventory->GetTreasureMapPieceCount();
                 break;
         }
     }
+
     int count = GetNumberOfPiecesThisTab();
     int size = count * 3 + 1;
     char* retData = (char*)SimsAptMalloc(size);
     memset(retData, 0, size);
+
     char* retInsert = retData;
     for (int i = 1; i <= count; i++)
     {
@@ -322,5 +350,6 @@ char* COLTarget::GetCountsString()
         }
         retInsert += strlen(retInsert);
     }
+
     return retData;
 }

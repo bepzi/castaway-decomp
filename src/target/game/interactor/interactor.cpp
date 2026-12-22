@@ -41,8 +41,10 @@ InteractorModule::CursorMovementTracker::CursorMovementTracker(int left, int rig
 {
     m_ScreenLeftCursorCutoff -= GetWidescreenOffset();
     m_ScreenRightCursorCutoff += GetWidescreenOffset();
+
     m_MiddleScreenWidth = m_ScreenLeftCursorCutoff + 0.5f * (m_ScreenRightCursorCutoff - m_ScreenLeftCursorCutoff);
     m_MiddleScreenHeight = m_ScreenTopCursorCutoff + 0.5f * (m_ScreenBottomCursorCutoff - m_ScreenTopCursorCutoff);
+
     CURTarget::Instance()->SetPosition(m_CurrentPixelX, m_CurrentPixelY);
 }
 
@@ -69,6 +71,7 @@ float InteractorModule::CursorMovementTracker::GetTotalBorderInfluence(int xpos,
     float topInf = GetEdgeInfluence(m_ScreenTopCursorCutoff + m_FuzzyEdgeWidth, m_ScreenTopCursorCutoff, ypos);
     float bottomInf = GetEdgeInfluence(m_ScreenBottomCursorCutoff - m_FuzzyEdgeWidth, m_ScreenBottomCursorCutoff, ypos);
     float maxInfluence = eastl::max(eastl::max(leftInf, rightInf), eastl::max(topInf, bottomInf));
+
     if (outVec)
     {
         EVec2 leftVec(-leftInf, 0.0f);
@@ -78,6 +81,7 @@ float InteractorModule::CursorMovementTracker::GetTotalBorderInfluence(int xpos,
         *outVec = leftVec + rightVec + topVec + bottomVec;
         outVec->Normalize();
     }
+
     return maxInfluence;
 }
 
@@ -88,16 +92,20 @@ float InteractorModule::CursorMovementTracker::GetEdgeInfluence(int fuzzyStart, 
     return eastl::max(inf, 0.0f);
 }
 
+static const int kMaxCursorStep = 50; // in pixels per frame
+
 void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromJoystick()
 {
     if (m_ForcingEdge)
     {
         return;
     }
+
     float input_dx;
     float input_dy;
     float delta_t = _dt;
     float acceleration = 800.0f;
+
     if (m_CurrentCursorSpeed < 0.0f)
     {
         m_CurrentCursorSpeed = 0.0f;
@@ -106,21 +114,25 @@ void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromJoystick()
     {
         delta_t = 0.0f;
     }
+
     input_dx = m_StickInput.x;
     input_dy = m_StickInput.y;
     EVec2 input_buffer(m_StickInput);
     float stickInputMagnitude = input_buffer.Mag();
     float cursorSpeedFactor = eastl::min(stickInputMagnitude, 1.0f);
+
     float adjustedMaxCursorSpeed = m_MaxCursorSpeed * cursorSpeedFactor;
     float offset_factor = m_CurrentCursorSpeed + 0.5f * acceleration * delta_t;
     offset_factor = eastl::min(offset_factor, adjustedMaxCursorSpeed);
     m_CurrentCursorSpeed += acceleration * delta_t;
     m_CurrentCursorSpeed = eastl::min(m_CurrentCursorSpeed, adjustedMaxCursorSpeed);
-    int screen_dx = eastl::min((int)(input_dx * (offset_factor * delta_t)), 50);
-    int screen_dy = eastl::min((int)(input_dy * (offset_factor * delta_t)), 50);
+
+    int screen_dx = eastl::min((int)(input_dx * (offset_factor * delta_t)), (int)kMaxCursorStep);
+    int screen_dy = eastl::min((int)(input_dy * (offset_factor * delta_t)), (int)kMaxCursorStep);
     UpdateCurrentFuzzyEdgeInfluence(screen_dx, screen_dy);
     screen_dx = (int)(screen_dx * (1.0f - m_CurrentFuzzyEdgeInfluence));
     screen_dy = screen_dy * (1.0f - m_CurrentFuzzyEdgeInfluence);
+
     m_CurrentPixelX += screen_dx;
     m_CurrentPixelY -= screen_dy;
 }
@@ -138,12 +150,16 @@ void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromController
 {
     float newPixelX = m_MiddleScreenWidth + m_ControllerCursorPosition.x * m_MiddleScreenWidth;
     float newPixelY = m_MiddleScreenHeight + m_ControllerCursorPosition.y * m_MiddleScreenHeight;
-    int screen_dx = eastl::min((int)(newPixelX - m_CurrentPixelX), 50);
-    int screen_dy = eastl::min((int)(m_CurrentPixelY - newPixelY), 50);
+
+    int screen_dx = eastl::min((int)(newPixelX - m_CurrentPixelX), (int)kMaxCursorStep);
+    int screen_dy = eastl::min((int)(m_CurrentPixelY - newPixelY), (int)kMaxCursorStep);
     UpdateCurrentFuzzyEdgeInfluence(screen_dx, screen_dy);
+
     m_CurrentPixelX = (int)newPixelX;
     m_CurrentPixelY = newPixelY;
 }
+
+static const int kMaxCursorSameSpotCount = 30;
 
 bool InteractorModule::CursorMovementTracker::UseControllerCursorPosInsteadOfJoystick()
 {
@@ -151,9 +167,10 @@ bool InteractorModule::CursorMovementTracker::UseControllerCursorPosInsteadOfJoy
     {
         return false;
     }
+
     if (m_LastControllerCursorPosition == m_ControllerCursorPosition)
     {
-        if (m_ControllerCursorSameSpotCount > 30)
+        if (m_ControllerCursorSameSpotCount > kMaxCursorSameSpotCount)
         {
             return false;
         }
@@ -164,6 +181,7 @@ bool InteractorModule::CursorMovementTracker::UseControllerCursorPosInsteadOfJoy
         m_ControllerCursorSameSpotCount = 0;
         m_LastControllerCursorPosition = m_ControllerCursorPosition;
     }
+
     return m_ControllerCursorPosition != EVec2(0.0f);
 }
 
@@ -185,6 +203,9 @@ void InteractorModule::CursorMovementTracker::UpdateCursorAlpha()
     }
 }
 
+static const int kWidescreenCursorMargin = 120;
+static const int kMaxCursorY = 435;
+
 void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
                                                      EVec2& clearOutput,
                                                      EVec2& edgeOutput,
@@ -194,6 +215,7 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
     m_StickInput = stickInput;
     m_ForcingEdge = forceEdge;
     m_ControllerCursorPosition = controllerCursorPosition;
+
     if (UseControllerCursorPosInsteadOfJoystick())
     {
         UpdateCursorPositionFromControllerCursor();
@@ -202,14 +224,16 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
     {
         UpdateCursorPositionFromJoystick();
     }
+
     CURTarget::Instance()->SetPosition(m_CurrentPixelX, m_CurrentPixelY);
     clearOutput.x = m_CurrentPixelX;
     clearOutput.y = m_CurrentPixelY;
     UpdateCursorAlpha();
+
     if (_pGfx->GetWiiWideScreen())
     {
-        int x = m_CurrentPixelX < -120 ? -120 : m_CurrentPixelX;
-        clearOutput.x = x < 760 ? x : 760;
+        int x = m_CurrentPixelX < -kWidescreenCursorMargin ? -kWidescreenCursorMargin : m_CurrentPixelX;
+        clearOutput.x = x < SCREEN_WIDTH + kWidescreenCursorMargin ? x : SCREEN_WIDTH + kWidescreenCursorMargin;
     }
     else
     {
@@ -217,7 +241,8 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
         clearOutput.x = x < SCREEN_WIDTH ? x : SCREEN_WIDTH;
     }
     int y = m_CurrentPixelY < 0 ? 0 : m_CurrentPixelY;
-    clearOutput.y = y < 435 ? y : 435;
+    clearOutput.y = y < kMaxCursorY ? y : kMaxCursorY;
+
     bool bUseControllerCursorInsteadOfJoystick = UseControllerCursorPosInsteadOfJoystick();
     if (bUseControllerCursorInsteadOfJoystick)
     {
@@ -260,6 +285,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForNunchukDpadEmulation(ECo
     bool retVal = false;
     float nunchukTilt;
     pCtrl->GetNunchukTilt(&nunchukTilt);
+
     if (menuItemCount != 0)
     {
         float incrementPerMenuItem = 2.0f / menuItemCount;
@@ -285,6 +311,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForNunchukDpadEmulation(ECo
                                     0 :
                                     (int)((1.0f + nunchukTilt) / incrementPerMenuItem));
         }
+
         if (m_nWiiMoteMenuSelect != selectedItem)
         {
             m_nWiiMoteMenuSelect = selectedItem;
@@ -292,6 +319,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForNunchukDpadEmulation(ECo
             *outNewSelectedItem = selectedItem;
         }
     }
+
     return retVal;
 }
 
@@ -333,6 +361,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::IsCursorInScrollBar(EController*
             }
         }
     }
+
     return bRetVal;
 }
 
@@ -347,12 +376,15 @@ void InteractorModule::WiiMoteToMenuInteractor::SetBoundingBox_Int(InteractorMod
     int top;
     int bottom;
     pTracker->GetCutoffs(left, right, top, bottom);
+
     float fMidPointX = left + 0.5f * (right - left);
     float fMidPointY = top + 0.5f * (bottom - top);
+
     float cx1 = (x1 - fMidPointX) / fMidPointX;
     float cy1 = (y1 - fMidPointY) / fMidPointY;
     float cx2 = (x2 - fMidPointX) / fMidPointX;
     float cy2 = (y2 - fMidPointY) / fMidPointY;
+
     SetBoundingBox(cx1, cy1, cx2, cy2);
 }
 
@@ -363,8 +395,10 @@ void InteractorModule::WiiMoteToGridInteractor::SetMaxItems(int max)
         delete[] m_KeyPositions;
     }
     m_KeyPositions = NULL;
+
     m_MAX_NUM_ITEMS = max;
     m_KeyPositions = new MenuItemPosition[max];
+
     m_keyAddIndex = 0;
     m_selectedRow = 0;
     m_selectedColumn = 0;
@@ -382,8 +416,10 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
 {
     static float controllerPadding = 0.2f;
     bool retVal = false;
+
     EVec2 controllerCursorPosition;
     pCtrl->GetControllerCursorPosition(&controllerCursorPosition);
+
     if (menuItemCount != 0 && controllerCursorPosition != EVec2(0.0f) && !_globals.Cheats.m_StopReadingDPD)
     {
         unsigned int selectedItem;
@@ -416,19 +452,19 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
                                  (int)((controllerCursorPosition.y - m_vBoundingBox.y) / increment));
                 }
             }
+            else if (bAllowUnselected)
+            {
+                bool bChangeOccurred = false;
+                if (m_nWiiMoteMenuSelect != menuItemCount)
+                {
+                    m_nWiiMoteMenuSelect = menuItemCount;
+                    bChangeOccurred = true;
+                    *outNewSelectedItem = menuItemCount;
+                }
+                return bChangeOccurred;
+            }
             else
             {
-                if (bAllowUnselected)
-                {
-                    bool bChangeOccurred = false;
-                    if (m_nWiiMoteMenuSelect != menuItemCount)
-                    {
-                        m_nWiiMoteMenuSelect = menuItemCount;
-                        bChangeOccurred = true;
-                        *outNewSelectedItem = menuItemCount;
-                    }
-                    return bChangeOccurred;
-                }
                 return false;
             }
         }
@@ -443,6 +479,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
             {
                 m_BottomCursorLimit = currentYPosition - controllerPadding;
             }
+
             float increment = (m_BottomCursorLimit - m_TopCursorLimit) / menuItemCount;
             selectedItem = (menuItemCount - 1 < ((int)((currentYPosition - m_TopCursorLimit) / increment) < 0 ?
                                                      0 :
@@ -453,6 +490,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
                                     (int)((currentYPosition - m_TopCursorLimit) / increment));
             selectedItem = (menuItemCount - 1) - selectedItem;
         }
+
         if (m_nWiiMoteMenuSelect != selectedItem)
         {
             m_nWiiMoteMenuSelect = selectedItem;
@@ -460,6 +498,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
             *outNewSelectedItem = selectedItem;
         }
     }
+
     return retVal;
 }
 
@@ -470,6 +509,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::DoWiiMoteDpadEmulation(EControll
 {
     bool retVal = false;
     unsigned int selectedItem = currentSelectedItem;
+
     if (CheckForWiiMoteDpadEmulation(pCtrl, menuItemCount, &selectedItem, false, false))
     {
         if (selectedItem < currentSelectedItem)
@@ -480,6 +520,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::DoWiiMoteDpadEmulation(EControll
         {
             _gpAptViewer->AddDownToQue(controllerNum);
         }
+
         if (selectedItem != currentSelectedItem)
         {
             if (_globals.m_pOptionsRecon->m_bRumble)
@@ -489,6 +530,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::DoWiiMoteDpadEmulation(EControll
             retVal = true;
         }
     }
+
     return retVal;
 }
 
@@ -513,6 +555,7 @@ InteractorModule::WiiMoteToGridInteractor::WiiMoteToGridInteractor(
     m_AptFunctionName_Select = selectFunction;
     m_ResponseHandler = handler;
     m_AptFunctionName_DeSelectAll = deselectAllFunction;
+
     m_KeyPositions = new MenuItemPosition[maxItems];
     m_keyAddIndex = 0;
     m_selectedRow = 0;
@@ -543,6 +586,8 @@ void InteractorModule::WiiMoteToGridInteractor::ValidateRow(int row, bool bValid
     }
 }
 
+static const int kSelectFunctionParamCount = 2;
+
 void InteractorModule::WiiMoteToGridInteractor::FindKeyByCursorIntersection(EVec2& cursor)
 {
     MenuItemPosition* selectedKey = NULL;
@@ -567,6 +612,7 @@ void InteractorModule::WiiMoteToGridInteractor::FindKeyByCursorIntersection(EVec
                     bKeyFound = false;
                 }
             }
+
             if (bKeyFound &&
                 (!selectedKey || currentKey->row > selectedKey->row || currentKey->column > selectedKey->column))
             {
@@ -574,20 +620,24 @@ void InteractorModule::WiiMoteToGridInteractor::FindKeyByCursorIntersection(EVec
             }
         }
     }
+
     if (selectedKey)
     {
         if (selectedKey->bValid && (m_selectedRow != selectedKey->row || m_selectedColumn != selectedKey->column))
         {
             m_selectedRow = selectedKey->row;
             m_selectedColumn = selectedKey->column;
+
             if (m_AptFunctionName_Select)
             {
                 char param1[8];
                 char param2[8];
                 Sprintf(param1, "%d", m_selectedColumn);
                 Sprintf(param2, "%d", m_selectedRow);
-                char* const params[2] = { param1, param2 };
-                _globals._pAptViewer->NewCallFunction2(m_AptFunctionName_Select, NULL, NULL, 2, params);
+
+                char* const params[kSelectFunctionParamCount] = { param1, param2 };
+                _globals._pAptViewer->NewCallFunction2(m_AptFunctionName_Select, NULL, NULL, kSelectFunctionParamCount,
+                                                       params);
             }
             else if (m_ResponseHandler)
             {
@@ -609,6 +659,7 @@ void InteractorModule::WiiMoteToGridInteractor::AddKey(const char* keyData)
     {
         return;
     }
+
     char* pStr = (char*)keyData;
     int i;
     for (i = 0; pStr && i < MenuItemPosition::kNumKeyData; i++)
@@ -620,10 +671,12 @@ void InteractorModule::WiiMoteToGridInteractor::AddKey(const char* keyData)
             pStr++;
         }
     }
+
     for (int count = i; count < MenuItemPosition::kNumKeyData; count++)
     {
         m_KeyPositions[m_keyAddIndex].keyData[count] = 0;
     }
+
     m_KeyPositions[m_keyAddIndex].bValid = true;
     m_keyAddIndex++;
 }
@@ -647,8 +700,8 @@ InteractorModule::Interactor::Interactor()
     , m_BaseCursorState(CURTarget::kCursorState_Arrow)
     , m_CURRefID(0)
 {
-    m_StickInputValueRead[0] = m_StickInputValueRead[1] = EVec2(0.0f);
-    m_bStickCentered[0] = m_bStickCentered[1] = false;
+    m_StickInputValueRead[kMoveStick] = m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
+    m_bStickCentered[kMoveStick] = m_bStickCentered[kCameraStick] = false;
     m_ControllerCursorPosition = EVec2(0.0f);
 }
 
@@ -675,11 +728,12 @@ void InteractorModule::Interactor::OnCommandReleased(InteractorModule::Interacto
 {
     if (cmd == InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
     {
-        m_StickInputValueRead[0] = EVec2(0.0f);
+        m_StickInputValueRead[kMoveStick] = EVec2(0.0f);
     }
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1] = EVec2(0.0f);
+        // POTENTIAL RETAIL BUG: writes the camera stick
+        m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
     }
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
@@ -696,11 +750,12 @@ void InteractorModule::Interactor::OnCommandUpdate(InteractorModule::InteractorI
 {
     if (cmd == InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_X)
     {
-        m_StickInputValueRead[0] = EVec2(value);
+        m_StickInputValueRead[kMoveStick] = EVec2(value);
     }
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y)
     {
-        m_StickInputValueRead[1] = EVec2(value);
+        // POTENTIAL RETAIL BUG: writes the camera stick
+        m_StickInputValueRead[kCameraStick] = EVec2(value);
     }
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
@@ -714,9 +769,9 @@ void InteractorModule::Interactor::OnCommandUpdate(InteractorModule::InteractorI
 
 void InteractorModule::Interactor::ResetInputState()
 {
-    m_StickInputValueRead[0] = m_StickInputValueRead[1] = EVec2(0.0f);
-    m_bStickCentered[1] = true;
-    m_bStickCentered[0] = true;
+    m_StickInputValueRead[kMoveStick] = m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
+    m_bStickCentered[kCameraStick] = true;
+    m_bStickCentered[kMoveStick] = true;
 }
 
 float InteractorModule::Interactor::GetSelectionRadius()
@@ -743,7 +798,8 @@ void InteractorModule::Interactor::SnapToPos(const EVec3& pos)
     m_bSnapTo = true;
 }
 
-bool InteractorModule::Interactor::EitherStickCentered() const { return m_bStickCentered[0] || m_bStickCentered[1]; }
+bool InteractorModule::Interactor::EitherStickCentered() const
+{ return m_bStickCentered[kMoveStick] || m_bStickCentered[kCameraStick]; }
 
 int InteractorModule::Interactor::GetPlayerId() const { return m_playerId; }
 

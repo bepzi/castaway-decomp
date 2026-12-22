@@ -9,7 +9,7 @@ UIAUDIO* UIAUDIO::s_pInstance;
 UIAUDIO::UIAUDIO() : m_head(NULL), m_tail(NULL), m_freelist(NULL), m_nextVoice(0)
 {
     UIAUDIORecord* prev = NULL;
-    for (int i = 0; i < 70; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         UIAUDIORecord* pRec = new UIAUDIORecord;
         if (!m_freelist)
@@ -23,6 +23,7 @@ UIAUDIO::UIAUDIO() : m_head(NULL), m_tail(NULL), m_freelist(NULL), m_nextVoice(0
         }
         prev = pRec;
     }
+
     for (int i = 0; i < kNumVoices; i++)
     {
         m_voice[i] = NULL;
@@ -31,7 +32,7 @@ UIAUDIO::UIAUDIO() : m_head(NULL), m_tail(NULL), m_freelist(NULL), m_nextVoice(0
         m_voiceLastPlayedSample[i] = 0;
         m_voiceLeftVolume[i] = 0.0f;
         m_voiceRightVolume[i] = 0.0f;
-        m_voiceBind[i] = 0;
+        m_voiceBind[i] = false;
     }
 }
 
@@ -44,12 +45,14 @@ UIAUDIO::~UIAUDIO()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         UIAUDIO::UIAUDIORecord* next = record->next;
         delete record;
         record = next;
     } while (record);
+
     for (int i = 0; i < kNumVoices; i++)
     {
         if (m_voice[i])
@@ -69,6 +72,7 @@ void UIAUDIO::AddEntry(const char* flashName, unsigned int sampleId, const char*
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -83,6 +87,7 @@ void UIAUDIO::AddEntry(const char* flashName, unsigned int sampleId, const char*
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.flashName = flashName;
     record->entry.sampleId = sampleId;
     record->entry.className = className;
@@ -107,6 +112,7 @@ void UIAUDIO::RemoveEntry(UIAUDIO::UIAUDIORecord* record)
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -117,6 +123,7 @@ void UIAUDIO::RemoveEntry(UIAUDIO::UIAUDIORecord* record)
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.flashName = NULL;
     m_freelist->entry.sampleId = 0;
     m_freelist->entry.className = NULL;
@@ -137,6 +144,7 @@ bool UIAUDIO::InstallEntry(const char* flashName, unsigned int sampleId, const c
             }
             record = record->next;
         }
+
         AddEntry(flashName, sampleId, className);
         return true;
     }
@@ -170,57 +178,65 @@ bool UIAUDIO::UnInstallAllEntries(const char* className)
         }
         record = next;
     }
+
     return rc;
 }
 
 unsigned int UIAUDIO::GetSound(const char* flashName)
 {
-    UIAUDIORecord* record = m_head;
-    while (record)
+    for (UIAUDIORecord* record = m_head; record; record = record->next)
     {
-        if (!strcmp(record->entry.flashName, flashName))
+        if (strcmp(record->entry.flashName, flashName))
         {
-            if (record != m_head)
-            {
-                if (record == m_tail)
-                {
-                    m_tail = record->prev;
-                }
-                else
-                {
-                    record->next->prev = record->prev;
-                }
-                record->prev->next = record->next;
-                record->prev = NULL;
-                record->next = m_head;
-                m_head->prev = record;
-                m_head = record;
-            }
-            return record->entry.sampleId;
+            continue;
         }
-        record = record->next;
+
+        if (record != m_head)
+        {
+            if (record == m_tail)
+            {
+                m_tail = record->prev;
+            }
+            else
+            {
+                record->next->prev = record->prev;
+            }
+            record->prev->next = record->next;
+            record->prev = NULL;
+            record->next = m_head;
+            m_head->prev = record;
+            m_head = record;
+        }
+
+        return record->entry.sampleId;
     }
+
     return 0;
 }
 
 void UIAUDIO::PlaySound(unsigned int sampleId)
 {
-    if (_globals.Cheats.m_audioEnableSound)
+    if (!_globals.Cheats.m_audioEnableSound)
     {
-        if (m_voice[m_nextVoice])
-        {
-            if (m_voiceLastPlayedSample[m_nextVoice])
-            {
-                _pAudiosampleman->DelRefAsync(m_voiceLastPlayedSample[m_nextVoice], EResourceManager::ENABLE_CACHING);
-                m_voiceLastPlayedSampleRes[m_nextVoice] = NULL;
-            }
-            m_voiceLastPlayedSample[m_nextVoice] = sampleId;
-            _pAudiosampleman->AddRefAsync(m_voiceLastPlayedSample[m_nextVoice]);
-            UpdateAudioLoad(m_nextVoice);
-            m_nextVoice = (++m_nextVoice < kNumVoices) ? m_nextVoice : 0;
-            StopSound(m_nextVoice);
-        }
+        return;
     }
+    if (!m_voice[m_nextVoice])
+    {
+        return;
+    }
+
+    if (m_voiceLastPlayedSample[m_nextVoice])
+    {
+        _pAudiosampleman->DelRefAsync(m_voiceLastPlayedSample[m_nextVoice], EResourceManager::ENABLE_CACHING);
+        m_voiceLastPlayedSampleRes[m_nextVoice] = NULL;
+    }
+
+    m_voiceLastPlayedSample[m_nextVoice] = sampleId;
+    _pAudiosampleman->AddRefAsync(m_voiceLastPlayedSample[m_nextVoice]);
+    UpdateAudioLoad(m_nextVoice);
+
+    m_nextVoice = (++m_nextVoice < kNumVoices) ? m_nextVoice : 0;
+    StopSound(m_nextVoice);
 }
 
 void UIAUDIO::Update()
@@ -233,47 +249,57 @@ void UIAUDIO::Update()
 
 void UIAUDIO::UpdateAudioLoad(int index)
 {
-    if (m_voiceLastPlayedSample[index])
+    if (!m_voiceLastPlayedSample[index])
     {
-        if (!m_voiceLastPlayedSampleRes[index])
-        {
-            m_voiceLastPlayedSampleRes[index] = _pAudiosampleman->GetRef(m_voiceLastPlayedSample[index]);
-            if (m_voiceLastPlayedSampleRes[index])
-            {
-                if (!m_voiceBind[index])
-                {
-                    m_voiceLeftVolume[index] = 1.0f;
-                    m_voiceRightVolume[index] = 1.0f;
-                    m_voiceLeftVolume[index] *= _globals.m_pOptionsRecon->m_nSFXVolume / 10.0f;
-                    m_voiceRightVolume[index] *= _globals.m_pOptionsRecon->m_nSFXVolume / 10.0f;
-                    _pActualAudio->AudioBindVoice(m_voice[index], m_voiceLastPlayedSample[index]);
-                    m_voiceBind[index] = 1;
-                    EVoiceDesc desc;
-                    desc.SetPlaying(true);
-                    desc.SetLeftVolume(m_voiceLeftVolume[index]);
-                    desc.SetRightVolume(m_voiceRightVolume[index]);
-                    desc.SetPitch(1.0f);
-                    _pActualAudio->SetVoiceState(m_voice[index], desc);
-                }
-            }
-        }
+        return;
     }
+    if (m_voiceLastPlayedSampleRes[index])
+    {
+        return;
+    }
+
+    m_voiceLastPlayedSampleRes[index] = _pAudiosampleman->GetRef(m_voiceLastPlayedSample[index]);
+    if (!m_voiceLastPlayedSampleRes[index])
+    {
+        return;
+    }
+    if (m_voiceBind[index])
+    {
+        return;
+    }
+
+    m_voiceLeftVolume[index] = 1.0f;
+    m_voiceRightVolume[index] = 1.0f;
+    m_voiceLeftVolume[index] *= _globals.m_pOptionsRecon->m_nSFXVolume / (float)OptionsRecon::kMaxVolume;
+    m_voiceRightVolume[index] *= _globals.m_pOptionsRecon->m_nSFXVolume / (float)OptionsRecon::kMaxVolume;
+
+    _pActualAudio->AudioBindVoice(m_voice[index], m_voiceLastPlayedSample[index]);
+    m_voiceBind[index] = true;
+
+    EVoiceDesc desc;
+    desc.SetPlaying(true);
+    desc.SetLeftVolume(m_voiceLeftVolume[index]);
+    desc.SetRightVolume(m_voiceRightVolume[index]);
+    desc.SetPitch(1.0f);
+    _pActualAudio->SetVoiceState(m_voice[index], desc);
 }
 
 void UIAUDIO::StopSound(int voiceIndex)
 {
-    if (_globals.Cheats.m_audioEnableSound)
+    if (!_globals.Cheats.m_audioEnableSound)
     {
-        if (m_voice[voiceIndex] && m_voiceLastPlayedSample[voiceIndex])
+        return;
+    }
+
+    if (m_voice[voiceIndex] && m_voiceLastPlayedSample[voiceIndex])
+    {
+        _pAudiosampleman->DelRefAsync(m_voiceLastPlayedSample[voiceIndex], EResourceManager::ENABLE_CACHING);
+        m_voiceLastPlayedSample[voiceIndex] = 0;
+        m_voiceLastPlayedSampleRes[voiceIndex] = NULL;
+        if (m_voiceBind[voiceIndex])
         {
-            _pAudiosampleman->DelRefAsync(m_voiceLastPlayedSample[voiceIndex], EResourceManager::ENABLE_CACHING);
-            m_voiceLastPlayedSample[voiceIndex] = 0;
-            m_voiceLastPlayedSampleRes[voiceIndex] = NULL;
-            if (m_voiceBind[voiceIndex])
-            {
-                _pActualAudio->UnbindVoice(m_voice[voiceIndex]);
-                m_voiceBind[voiceIndex] = 0;
-            }
+            _pActualAudio->UnbindVoice(m_voice[voiceIndex]);
+            m_voiceBind[voiceIndex] = false;
         }
     }
 }

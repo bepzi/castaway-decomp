@@ -88,7 +88,7 @@ struct KFTRecord
     KFTRecord() : id(0), type(0), guid(0), shaderId(0), largeShaderId(0)
     {
         bNew = false;
-        for (int i = 0; i < kPlaceToolSkillCount; i++)
+        for (int i = 0; i < kMotiveBoxCount; i++)
         {
             motives[i] = -1;
         }
@@ -96,7 +96,7 @@ struct KFTRecord
         {
             resources[i] = NULL;
         }
-        for (int i = 0; i < kMotiveBoxCount; i++)
+        for (int i = 0; i < kPlaceToolSkillCount; i++)
         {
             PTSs[i] = NULL;
         }
@@ -130,6 +130,8 @@ class KFTTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
     static const int kNumHuts = 39;
+    static const int kNumGridCells = 20;
+    static const int kReturnStringSize = 1024;
 
     enum eKFTType
     {

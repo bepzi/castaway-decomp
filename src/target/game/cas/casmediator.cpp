@@ -17,10 +17,12 @@ CasMediator::CasMediator() : m_listeners(eastl::allocator("EASTL vector"))
     m_pMediatorScene = NULL;
     m_pNavTarget = NULL;
     m_pCAFTarget = NULL;
-    m_nCASMode = 0;
+    m_nCASMode = kCasModeNewGame;
     m_listeners.resize(0);
-    m_filterId[0] = 0;
-    m_filterId[1] = 0;
+    for (unsigned int i = 0; i < kNumControllerFilterIds; i++)
+    {
+        m_filterId[i] = 0;
+    }
 }
 
 CasMediator::~CasMediator()
@@ -35,37 +37,42 @@ CasMediator::~CasMediator()
 
 void CasMediator::AddListener(CasListener* listener)
 {
-    if (listener)
+    if (!listener)
     {
-        bool bAlreadyAdded = false;
-        for (CasListener** itor = m_listeners.begin(); itor != m_listeners.end(); ++itor)
+        return;
+    }
+
+    bool bAlreadyAdded = false;
+    for (CasListener** itor = m_listeners.begin(); itor != m_listeners.end(); ++itor)
+    {
+        if (*itor == listener)
         {
-            if (*itor == listener)
-            {
-                bAlreadyAdded = true;
-                break;
-            }
+            bAlreadyAdded = true;
+            break;
         }
-        if (!bAlreadyAdded)
-        {
-            listener->SetMediator(this);
-            m_listeners.push_back(listener);
-        }
+    }
+
+    if (!bAlreadyAdded)
+    {
+        listener->SetMediator(this);
+        m_listeners.push_back(listener);
     }
 }
 
 void CasMediator::RemoveListener(CasListener* listener)
 {
-    if (listener)
+    if (!listener)
     {
-        for (CasListener** itor = m_listeners.begin(); itor != m_listeners.end(); ++itor)
+        return;
+    }
+
+    for (CasListener** itor = m_listeners.begin(); itor != m_listeners.end(); ++itor)
+    {
+        if (*itor == listener)
         {
-            if (*itor == listener)
-            {
-                (*itor)->SetMediator(NULL);
-                m_listeners.erase(itor);
-                break;
-            }
+            (*itor)->SetMediator(NULL);
+            m_listeners.erase(itor);
+            break;
         }
     }
 }
@@ -113,7 +120,7 @@ void CasMediator::DrawSim(ERC* prc)
 
 void CasMediator::SetControllerFilterId(unsigned int id, unsigned int idx)
 {
-    if (idx <= 1)
+    if (idx <= kNumControllerFilterIds - 1)
     {
         m_filterId[idx] = id;
     }
@@ -121,7 +128,7 @@ void CasMediator::SetControllerFilterId(unsigned int id, unsigned int idx)
 
 unsigned int CasMediator::GetControllerFilterId(unsigned int idx) const
 {
-    if (idx > 1)
+    if (idx > kNumControllerFilterIds - 1)
     {
         return 0;
     }

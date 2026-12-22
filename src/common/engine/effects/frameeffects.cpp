@@ -43,6 +43,8 @@ void FrameEffect::UpdateEffectState()
     }
 }
 
+static const float kInterpolationEpsilon = 0.001f;
+
 namespace
 {
     template <class T>
@@ -80,15 +82,15 @@ namespace
     template <>
     float InterpolateLinear<float>(const float& a, const float& b, float lo, float hi, float x)
     {
-        if (fabsf(hi - lo) < 0.001f)
+        if (fabsf(hi - lo) < kInterpolationEpsilon)
         {
             return b;
         }
-        if (x > hi - 0.001f)
+        if (x > hi - kInterpolationEpsilon)
         {
             return b;
         }
-        if (x < lo + 0.001f)
+        if (x < lo + kInterpolationEpsilon)
         {
             return a;
         }
@@ -110,7 +112,7 @@ bool MotionBlur::EffectIsFinishedFadingOut(float elapsedTime) const { return ela
 
 static inline void CopyFrameBlend(float* pDst, const float* pSrc)
 {
-    for (int j = 0; j < 2; j++)
+    for (int j = 0; j < BloomSettings::kNumBlendsPerFrame; j++)
     {
         pDst[j] = pSrc[j];
     }
@@ -173,15 +175,15 @@ namespace
     template <>
     EVec3 InterpolateLinear<EVec3>(const EVec3& a, const EVec3& b, float lo, float hi, float x)
     {
-        if (fabsf(hi - lo) < 0.001f)
+        if (fabsf(hi - lo) < kInterpolationEpsilon)
         {
             return b;
         }
-        if (x > hi - 0.001f)
+        if (x > hi - kInterpolationEpsilon)
         {
             return b;
         }
-        if (x < lo + 0.001f)
+        if (x < lo + kInterpolationEpsilon)
         {
             return a;
         }

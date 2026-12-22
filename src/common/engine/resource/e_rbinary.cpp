@@ -21,16 +21,20 @@ void ERBinary::Deallocate()
     m_dataSize = 0;
 }
 
+static const int kBinaryVersion = 6;
+
 void ERBinary::Load(EFile* pFile, unsigned int)
 {
     _binaryman.Free(m_pData);
     m_pData = NULL;
     m_dataSize = 0;
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*pFile, 'BINR', 6, 6))
+    if (!resourceHeader.Read(*pFile, 'BINR', kBinaryVersion, kBinaryVersion))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
     m_pData = _binaryman.Alloc(resourceHeader.m_nSize, 8);

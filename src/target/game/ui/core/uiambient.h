@@ -9,6 +9,9 @@ class UIAMBIENT
 {
 public:
     static const int kNumVoices = 3;
+    static const int kNumFrontendSounds = 47;
+    static const int kNumCasSounds = 24;
+    static const int kStrobeFrames = 4;
 
     enum eUIAMBIENT_screen
     {
@@ -18,8 +21,8 @@ public:
         eUIAMBIENT_screen_cardinal
     };
 
-    static const unsigned int UIAMBIENT_frontend[47];
-    static const unsigned int UIAMBIENT_cas[24];
+    static const unsigned int UIAMBIENT_frontend[kNumFrontendSounds];
+    static const unsigned int UIAMBIENT_cas[kNumCasSounds];
 
 public:
     virtual ~UIAMBIENT();
@@ -56,7 +59,7 @@ private:
     unsigned int m_voiceLastPlayedSample[kNumVoices];
     float m_voiceLeftVolume[kNumVoices];
     float m_voiceRightVolume[kNumVoices];
-    unsigned char m_voiceBind[kNumVoices];
+    bool m_voiceBind[kNumVoices];
     bool m_active;
     float m_fDelayToNextSound;
     UIAMBIENT::eUIAMBIENT_screen m_store;

@@ -38,6 +38,7 @@ void DoPtrVectorStream(eastl::vector<T*, eastl::allocator>& cont, ReconBuffer* r
     size_t size = cont.size();
     T** i;
     r->Recon32((int*)&size, 1);
+
     if (cont.size() < size)
     {
         i = cont.end();
@@ -53,6 +54,7 @@ void DoPtrVectorStream(eastl::vector<T*, eastl::allocator>& cont, ReconBuffer* r
         }
         cont.erase(i, i + 1);
     }
+
     for (i = cont.begin(); i != cont.end(); i++)
     {
         int ptrSet = *i != 0;
@@ -66,6 +68,7 @@ void DoPtrVectorStream(eastl::vector<T*, eastl::allocator>& cont, ReconBuffer* r
             delete *i;
             *i = 0;
         }
+
         if (ptrSet)
         {
             (*i)->DoStream(r, version);
@@ -87,6 +90,7 @@ void DoContainerStream(C& cont, T*, ReconBuffer* r, int version)
     int size = cont.size();
     T* i;
     r->Recon32(&size, 1);
+
     int sizeDiff = cont.size() - size;
     if (sizeDiff < 0)
     {
@@ -96,6 +100,7 @@ void DoContainerStream(C& cont, T*, ReconBuffer* r, int version)
     {
         cont.erase(cont.end() - sizeDiff, cont.end());
     }
+
     for (i = cont.begin(); i != cont.end(); i++)
     {
         i->DoStream(r, version);

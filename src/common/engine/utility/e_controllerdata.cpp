@@ -1,9 +1,10 @@
 #include "common/base/core/e_vec2.h"
+#include "common/engine/utility/e_ctrl.h"
 
 class EControllerData
 {
 public:
-    static const size_t kNumSticks = 2;
+    static const size_t kNumSticks = EController::kNumSticks;
 
 public:
     EControllerData() { Clear(true); }
@@ -24,11 +25,11 @@ protected:
     unsigned int lastPressed;
     unsigned int released;
     unsigned int lastReleased;
-    float stick[kNumSticks][2];
-    float lastStick[kNumSticks][2];
-    float stickDelta[kNumSticks][2];
-    float lastStickDelta[kNumSticks][2];
-    bool bThroughZero[kNumSticks][2];
+    float stick[kNumSticks][EController::kNumStickAxes];
+    float lastStick[kNumSticks][EController::kNumStickAxes];
+    float stickDelta[kNumSticks][EController::kNumStickAxes];
+    float lastStickDelta[kNumSticks][EController::kNumStickAxes];
+    bool bThroughZero[kNumSticks][EController::kNumStickAxes];
     EVec2 cursorData;
     float tilt;
     bool bClearExclusive;
@@ -47,14 +48,16 @@ void EControllerData::Clear(bool bClearWasUp)
     lastReleased = 0;
     bClearExclusive = false;
     cursorData = EVec2(0.0f);
+
     for (int i = 0; i < kNumSticks; i++)
     {
         lastStick[i][0] = lastStick[i][1] = 0.0f;
         stick[i][0] = stick[i][1] = 0.0f;
         lastStickDelta[i][0] = lastStickDelta[i][1] = 0.0f;
         stickDelta[i][0] = stickDelta[i][1] = 0.0f;
-        bThroughZero[i][0] = bThroughZero[i][1] = 0;
+        bThroughZero[i][0] = bThroughZero[i][1] = false;
     }
+
     if (!bClearWasUp)
     {
         wasUp = lastWasUp = 0xFFFFFFFF;
@@ -63,12 +66,13 @@ void EControllerData::Clear(bool bClearWasUp)
     {
         wasUp = lastWasUp = 0;
     }
+
     buttons = 0;
     lastButtons = 0;
     wasDown = 0;
     pressed = 0;
     released = 0;
-    for (int i = 0; i < 32; i++)
+    for (int i = 0; i < EController::kNumButtonBits; i++)
     {
         bGotEvent &= ~(1 << i);
         bPressedFirst &= ~(1 << i);
@@ -85,16 +89,18 @@ void EControllerData::Reset(bool keepUp)
     released = 0;
     wasDown = 0;
     bClearExclusive = false;
+
     for (int j = 0; j < kNumSticks; j++)
     {
-        for (int k = 0; k < 2; k++)
+        for (int k = 0; k < EController::kNumStickAxes; k++)
         {
             lastStick[j][k] = stick[j][k];
             lastStickDelta[j][k] = stickDelta[j][k];
             stickDelta[j][k] = 0.0f;
-            bThroughZero[j][k] = 0;
+            bThroughZero[j][k] = false;
         }
     }
+
     cursorData = EVec2(0.0f);
     if (!keepUp)
     {
@@ -104,7 +110,8 @@ void EControllerData::Reset(bool keepUp)
     {
         wasUp = 0;
     }
-    for (int i = 0; i < 32; i++)
+
+    for (int i = 0; i < EController::kNumButtonBits; i++)
     {
         bGotEvent &= ~(1 << i);
         bPressedFirst &= ~(1 << i);
@@ -125,6 +132,7 @@ void EControllerData::operator=(const EControllerData& d)
     lastReleased = d.lastReleased;
     cursorData = d.cursorData;
     tilt = d.tilt;
+
     for (int i = 0; i < kNumSticks; i++)
     {
         stick[i][0] = d.stick[i][0];
@@ -138,7 +146,8 @@ void EControllerData::operator=(const EControllerData& d)
         bThroughZero[i][0] = d.bThroughZero[i][0];
         bThroughZero[i][1] = d.bThroughZero[i][1];
     }
-    for (int i1 = 0; i1 < 32; i1++)
+
+    for (int i1 = 0; i1 < EController::kNumButtonBits; i1++)
     {
         if (d.bGotEvent & (1 << i1))
         {

@@ -16,19 +16,21 @@
 #include "target/game/assets/animations.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/skilllookup.h"
+#include "target/game/esim.h"
 TreeReturnCode GetObjectAnimRefPassiveInfluence(cXObject* pObj, int idx, const AnimRef*& skillName);
 AnimTable* GetMiscSkillTableForType(PersistentData::tSimType type);
 
 class GlobalSkillTables
 {
 public:
-    static const int kNumMiscTables = 6;
+    static const int kNumMiscTables = PersistentData::kNumSimTypes;
+    static const int kNumSexes = 2;
 
 public:
     GlobalSkillTables();
 
     AUTOPTR<AnimTable> stdBaseline;
-    AUTOPTR<AnimTable> stdGender[2];
+    AUTOPTR<AnimTable> stdGender[kNumSexes];
     AUTOPTR<AnimTable> stdChimp;
     AUTOPTR<AnimTable> stdBoar;
     AUTOPTR<AnimTable> legacyPerson;
@@ -38,6 +40,8 @@ public:
 
 static GlobalSkillTables* sTables;
 static AnimRef sHackedAnimRef;
+
+static const int kSocialAnimSetStride = 8;
 
 static void ReportMissingAnimation(cXPerson* p, const char*, int)
 {
@@ -55,13 +59,15 @@ void InitSkillLookup()
 {
     unsigned int fileID = ObjectFolder::GetGlobNamespaceID();
     sTables = new GlobalSkillTables;
+
     sTables->stdBaseline->Load(fileID, kStdBaselineAnimTableID);
-    sTables->stdGender[0]->Load(fileID, kStdMaleAnimTableID);
-    sTables->stdGender[1]->Load(fileID, kStdFemaleAnimTableID);
+    sTables->stdGender[Sim::kMale]->Load(fileID, kStdMaleAnimTableID);
+    sTables->stdGender[Sim::kFemale]->Load(fileID, kStdFemaleAnimTableID);
     sTables->stdChimp->Load(fileID, kStdChimpAnimTableID);
     sTables->stdBoar->Load(fileID, kStdBoarAnimTableID);
     sTables->legacyPerson->Load(fileID, kLegacyPersonAnimTableID);
     sTables->legacyGlobal->Load(fileID, kLegacyGlobalAnimTableID);
+
     for (signed short i = 0; i < GlobalSkillTables::kNumMiscTables; i++)
     {
         sTables->misc[i]->Load(fileID, i + kMiscAnimTableBaseID);
@@ -71,12 +77,13 @@ void InitSkillLookup()
 inline GlobalSkillTables::GlobalSkillTables()
 {
     stdBaseline.CreateInstance();
-    stdGender[0].CreateInstance();
-    stdGender[1].CreateInstance();
+    stdGender[Sim::kMale].CreateInstance();
+    stdGender[Sim::kFemale].CreateInstance();
     stdChimp.CreateInstance();
     stdBoar.CreateInstance();
     legacyPerson.CreateInstance();
     legacyGlobal.CreateInstance();
+
     for (int i = 0; i < kNumMiscTables; i++)
     {
         misc[i].CreateInstance();
@@ -98,6 +105,7 @@ TreeReturnCode resolveSkillForPassiveInfluence(cXObject* pObj,
     {
         animID = elem->GetParams()[animID];
     }
+
     switch (param->source)
     {
         case kAnimSourceObject:
@@ -117,6 +125,7 @@ TreeReturnCode resolveSkillForPassiveInfluence(cXObject* pObj,
                 return kError;
             break;
     }
+
     return kTrueComplete;
 }
 
@@ -139,6 +148,7 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
 {
     scale = false;
     name = NULL;
+
     if (p->IsPet())
     {
         AnimTable* table = GetStdPetTable(p->GetSimType());
@@ -161,6 +171,7 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
             }
         }
     }
+
     if (p->IsChimp())
     {
         AnimTable* table = sTables->stdChimp;
@@ -170,6 +181,7 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
             if (name)
                 return kTrueComplete;
         }
+
         sHackedAnimRef.id = kAnimation_s_idle_loop1;
         name = &sHackedAnimRef;
         return kTrueComplete;
@@ -183,10 +195,12 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
             if (name)
                 return kTrueComplete;
         }
+
         sHackedAnimRef.id = kAnimation_h_idle_loop1;
         name = &sHackedAnimRef;
         return kTrueComplete;
     }
+
     if (name == NULL)
     {
         name = sTables->stdGender[p->IsFemale()]->GetEntry(idx);
@@ -195,17 +209,20 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
     {
         name = sTables->stdBaseline->GetEntry(idx);
     }
+
     return kTrueComplete;
 }
 
 TreeReturnCode GetMiscAnimRef(cXPerson* p, int idx, const AnimRef*& name, bool& scale)
 {
+    // POTENTIAL RETAIL BUG: p may be NULL
     AnimTable* tableToUse = GetMiscSkillTableForType(p->GetSimType());
     name = NULL;
     if (tableToUse)
     {
         name = tableToUse->GetEntry(idx);
     }
+
     if (name == NULL && p->IsPet())
     {
         switch (p->GetSimType())
@@ -226,11 +243,13 @@ TreeReturnCode GetMiscAnimRef(cXPerson* p, int idx, const AnimRef*& name, bool& 
                 break;
         }
     }
+
     if (p && name == NULL)
     {
         ReportMissingAnimation(p, "misc", idx);
         return kError;
     }
+
     return kTrueComplete;
 }
 
@@ -240,6 +259,7 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
     unsigned char index;
     AnimTable* tableToUse = NULL;
     scale = false;
+
     if (useSocial && p->GetCurrentAction().GetStackObject() == obj)
     {
         cXObject* animTarget = p->GetCurrentAction().GetIconObject();
@@ -259,7 +279,7 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
                         if (pSAS)
                         {
                             int size = pSAS->m_animSetIndex.size();
-                            index = p->GetSimType() * 8 + target->GetSimType();
+                            index = p->GetSimType() * kSocialAnimSetStride + target->GetSimType();
                             for (int i = 0; i < size; i++)
                             {
                                 if (index == pSAS->m_animSetIndex[i].m_index)
@@ -273,18 +293,21 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
                 }
             }
         }
+
         if (pSAS == NULL || name == NULL)
         {
             ReportMissingAnimation(obj, p, tableToUse, idx);
             return kError;
         }
     }
+
     table = obj->GetSelector()->GetAnimTableForSimType(p->GetSimType());
     name = NULL;
     if (table)
     {
         name = table->GetEntry(idx);
     }
+
     if (name == NULL)
     {
         switch (p->GetSimType())
@@ -304,6 +327,7 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
             default:
                 break;
         }
+
         AnimTable* semiTable = obj->GetSelector()->GetSemiAnimTableForSimType(p->GetSimType());
         if (semiTable)
         {
@@ -321,11 +345,13 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
             }
         }
     }
+
     if (name == NULL)
     {
         ReportMissingAnimation(obj, p, table, idx);
         return kError;
     }
+
     return kTrueComplete;
 }
 

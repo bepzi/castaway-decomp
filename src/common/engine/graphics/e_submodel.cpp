@@ -38,14 +38,16 @@ bool ESubModel::TryIncrementSubResources()
 {
     for (int c = 0; c < m_subModelShaders.GetSize(); c++)
     {
-        if (!m_subModelShaders[c].TryIncrementSubResources())
+        if (m_subModelShaders[c].TryIncrementSubResources())
         {
-            for (int undo = c - 1; undo >= 0; undo--)
-            {
-                m_subModelShaders[undo].DelRefSubResources();
-            }
-            return false;
+            continue;
         }
+
+        for (int undo = c - 1; undo >= 0; undo--)
+        {
+            m_subModelShaders[undo].DelRefSubResources();
+        }
+        return false;
     }
     return true;
 }
@@ -68,10 +70,12 @@ void ESubModel::Read(EFile* s, int modelVersion)
             m_quadTreeMap.ERedBlackTree::Insert(shaderId, (unsigned int)new EQuadTree(vMin, vMax), false);
         }
     }
+
     int count;
     s->Read(&count, sizeof(count));
     m_subModelShaders.SetSize(0, 0);
     m_subModelShaders.SetSize(count, 0);
+
     for (int i = 0; i < count; i++)
     {
         if (m_pParent && m_pParent->GetNumLattices())
@@ -264,36 +268,38 @@ bool ESubModel::RaycastIntersection(const EVec3& ray_pos_unModified,
                                     RaycastLastHit* lastHit)
 {
     bool bHit = false;
-    if (lastHit && lastHit->iSubModelShader != -1 && !bIgnoreLast)
+    if (lastHit && lastHit->iSubModelShader != -1 && !bIgnoreLast &&
+        m_subModelShaders[lastHit->iSubModelShader].RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst,
+                                                                        false, lastHit))
     {
-        if (m_subModelShaders[lastHit->iSubModelShader].RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst,
-                                                                            false, lastHit))
-        {
-            return true;
-        }
+        return true;
     }
+
     for (RBIteratorPtrType* iter = m_quadTreeMap.Head(); iter; iter = m_quadTreeMap.Next(iter))
     {
         EQuadTree* pTree = m_quadTreeMap.GetValue(iter);
         TArray<ESubModelShader*, TArrayDefaultAllocator> smsArray;
         pTree->GetSMSListForRayIntersection(ray_pos_unModified, smsArray);
+
         int numSMSPotentialHits = smsArray.GetSize();
         for (int i = 0; i < numSMSPotentialHits; i++)
         {
             ESubModelShader* pShader = smsArray[i];
-            if (pShader->RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst, true, lastHit))
+            if (!pShader->RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst, true, lastHit))
             {
-                bHit = true;
-                if (lastHit)
-                {
-                    lastHit->iSubModelShader = pShader->m_subModelShaderId;
-                }
-                if (bFirst)
-                {
-                    return true;
-                }
-                break;
+                continue;
             }
+
+            bHit = true;
+            if (lastHit)
+            {
+                lastHit->iSubModelShader = pShader->m_subModelShaderId;
+            }
+            if (bFirst)
+            {
+                return true;
+            }
+            break;
         }
     }
     return bHit;
@@ -313,6 +319,7 @@ void ESubModel::CreateQuadTrees()
             return;
         }
     }
+
     for (unsigned int i = 0; i < nSMS; i++)
     {
         ESubModelShader* pSMS = &m_subModelShaders[i];
@@ -321,6 +328,7 @@ void ESubModel::CreateQuadTrees()
         pTree->SetQuadTreeSMS(pSMS);
         pSMS->m_subModelShaderId = i;
     }
+
     for (RBIteratorPtrType* iter = m_quadTreeMap.Head(); iter; iter = m_quadTreeMap.Next(iter))
     {
         EQuadTree* pTree = m_quadTreeMap.GetValue(iter);

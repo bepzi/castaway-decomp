@@ -34,6 +34,9 @@ public:
         kSelection3 = 3
     };
 
+    static const int kNoTimeout = -1;
+    static const int kBoxFrameHeight = 40;
+
 public:
     virtual ~UIDialog();
     virtual void SelectionCallback(int) {}
@@ -41,12 +44,12 @@ public:
     virtual void DialogClosedCallback() {}
     UIDialog()
         : number_of_selections(0)
-        , preselected(0)
+        , preselected(kSelection0)
         , positioning(0)
         , continueType(0)
         , smallDialogFlag(0)
         , timeoutEnabled(1)
-        , m_timeoutMS(-1)
+        , m_timeoutMS(kNoTimeout)
         , backoutEnabled(0)
         , closeCallbackEnabled(0)
         , useSelectButton(0)
@@ -102,6 +105,7 @@ public:
 struct sReflowMemory
 {
     static const int kNumButtons = 3;
+    static const int kUnset = 2;
 
     int btnX[kNumButtons];
     int btnText[kNumButtons];
@@ -113,6 +117,9 @@ class G2DTarget : public UIObjectBase
 public:
     static const float G2D_DIALOG_TIMEOUT_AUTOTEST;
     static bool m_bInitComplete;
+    static const int kNoPlayerNumber = -1;
+    static const int kNumPlayers = 2;
+    static const int kMinFramesDrawn = 45;
 
 public:
     virtual ~G2DTarget();

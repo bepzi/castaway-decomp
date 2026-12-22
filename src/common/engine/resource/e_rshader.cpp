@@ -16,10 +16,20 @@
 #include "common/base/core/e_string.h"
 #include "common/base/e_standard_macros.h"
 
-unsigned int _shaderVersion = 25;
+static const unsigned int kShaderVersionMultiTexture = 20;
+static const unsigned int kShaderVersionMin = 22;
+static const unsigned int kShaderVersionShedData = 23;
+static const unsigned int kShaderVersionSortModes = 25;
+static const unsigned int kShaderVersionMax = 25;
+static const unsigned int kHeaderMultiShader = 1; // EDataHeader::m_reserved
+static const int kLocalizedStateIdx = 1;
+static const int kTimeStatesPerHour = 4;
+static const int kMinutesPerTimeState = 60 / kTimeStatesPerHour;
+
+unsigned int _shaderVersion = kShaderVersionMax;
 unsigned int* _localizationShaders;
 unsigned int _localizationShadersCount;
-TLinkedList<ERShaderUpdate, 0x4, 0x8> ERShader::s_updateList;
+TLinkedList<ERShaderUpdate, offsetof(ERShaderUpdate, pLast), offsetof(ERShaderUpdate, pNext)> ERShader::s_updateList;
 EMutex ERShader::s_updateListMutex;
 unsigned char ERShader::m_defaultShaderState;
 E_IMPLEMENT_TYPE(ERShader, 2);
@@ -76,6 +86,7 @@ inline void MultiShaderInfo::Allocate()
         _shaderman.Free(shaderIdList);
         shaderIdList = NULL;
     }
+
     if (shaderCount)
     {
         shaderStateIdxList = (unsigned char*)_shaderman.Alloc(shaderCount, 8);
@@ -112,6 +123,7 @@ inline ShaderInterpolationParams::ShaderInterpolationParams(EShader* pShader)
         blendFix[i] = pShader->GetShaderDef()->rp[i].blendFix;
         mipMapShift[i] = pShader->GetShaderDef()->rp[i].mipmapShift;
     }
+
     mat.vAmbientColor = pShader->GetMaterial()->vAmbientColor;
     mat.vDiffuseColor = pShader->GetMaterial()->vDiffuseColor;
 }
@@ -134,9 +146,11 @@ void ERShader::Deallocate()
             _shaderman.Free(sd->rp[0].ppTextureList);
             sd->rp[0].ppTextureList = NULL;
         }
+
         _pGfx->Destroy(m_pShader);
         m_pShader = NULL;
     }
+
     m_multiTextureCount = 0;
     m_timeSinceLastUpdate = 0.0f;
     _shaderman.Free(m_prtextureList);
@@ -151,6 +165,7 @@ void ERShader::DelRefSubResources()
 {
     RemoveFromUpdateList();
     DeallocateIncomingShader();
+
     if (m_shaderFlags & E_RSHADER_MULTISHADER)
     {
         SAFE_DEL_REF(m_pCurrentShader);
@@ -163,18 +178,17 @@ void ERShader::DelRefSubResources()
         }
         return;
     }
+
     for (int crp = 0; crp < m_rtextureList.GetSize(); crp++)
     {
-        if (m_rtextureList[crp] && (!m_pManager || m_rtextureIdList[crp]))
+        if (m_rtextureList[crp] && (!m_pManager || m_rtextureIdList[crp]) && m_rtextureList[crp]->GetNumRefs() != 0)
         {
-            if (m_rtextureList[crp]->GetNumRefs() != 0)
-            {
-                m_rtextureIdList[crp] = m_rtextureList[crp]->GetResId();
-                m_rtextureList[crp]->DelRef();
-                m_rtextureList[crp] = NULL;
-            }
+            m_rtextureIdList[crp] = m_rtextureList[crp]->GetResId();
+            m_rtextureList[crp]->DelRef();
+            m_rtextureList[crp] = NULL;
         }
     }
+
     for (unsigned char i = 0; i < m_multiTextureCount; i++)
     {
         if (m_prtextureList[i])
@@ -219,10 +233,11 @@ void ERShader::AddRefSubResources()
             }
             if (i != _localizationShadersCount)
             {
-                m_curStateIdx = 1;
+                m_curStateIdx = kLocalizedStateIdx;
                 shouldUseLoc = true;
             }
         }
+
         if (shouldUseLoc)
         {
             SetCurrentShaderForState(m_multisi.shaderStateIdxList[m_curStateIdx]);
@@ -235,39 +250,46 @@ void ERShader::AddRefSubResources()
         {
             SetCurrentShaderForState(m_multisi.shaderStateIdxList[0]);
         }
+
         AddToUpdateList();
         return;
     }
+
     EShader* pShader = GetShader();
     if (IsMultiTextureShader())
     {
         for (unsigned char i = 0; i < m_multiTextureCount; i++)
         {
-            if (pShader->m_sd.rp[0].ppTextureList[i])
+            if (!pShader->m_sd.rp[0].ppTextureList[i])
             {
-                m_prtextureList[i] = _textureman.AddRef(m_multiTextureIdList[i], NULL, 0);
-                if (m_prtextureList[i])
-                {
-                    GetShader()->SetMultiTexture(m_prtextureList[i]->m_pTexture, i);
-                }
+                continue;
+            }
+
+            m_prtextureList[i] = _textureman.AddRef(m_multiTextureIdList[i], NULL, 0);
+            if (m_prtextureList[i])
+            {
+                GetShader()->SetMultiTexture(m_prtextureList[i]->m_pTexture, i);
             }
         }
         return;
     }
+
     for (int crp = 0; crp < pShader->m_sd.nRenderPasses; crp++)
     {
-        if (pShader->m_sd.rp[crp].pTexture)
+        if (!pShader->m_sd.rp[crp].pTexture)
         {
-            m_rtextureList[crp] = _textureman.AddRef(m_rtextureIdList[crp], NULL, 0);
-            if (!m_rtextureList[crp])
-            {
-                EString str;
-                str.Format("Could not AddRef texture with id %d for pass %d!\n", m_rtextureIdList[crp], crp);
-            }
-            else
-            {
-                GetShader()->SetTexture(m_rtextureList[crp]->m_pTexture, crp);
-            }
+            continue;
+        }
+
+        m_rtextureList[crp] = _textureman.AddRef(m_rtextureIdList[crp], NULL, 0);
+        if (!m_rtextureList[crp])
+        {
+            EString str;
+            str.Format("Could not AddRef texture with id %d for pass %d!\n", m_rtextureIdList[crp], crp);
+        }
+        else
+        {
+            GetShader()->SetTexture(m_rtextureList[crp]->m_pTexture, crp);
         }
     }
 }
@@ -289,10 +311,11 @@ bool ERShader::TryIncrementSubResources()
             }
             if (i != _localizationShadersCount)
             {
-                m_curStateIdx = 1;
+                m_curStateIdx = kLocalizedStateIdx;
                 shouldUseLoc = true;
             }
         }
+
         unsigned int useState;
         if (shouldUseLoc)
         {
@@ -306,36 +329,42 @@ bool ERShader::TryIncrementSubResources()
         {
             useState = m_multisi.shaderStateIdxList[0];
         }
+
         unsigned int useShaderId = GetMultiShaderStateID(useState);
         EResource* pShader = NULL;
         if (!_shaderman.TryIncrementResource(useShaderId, &pShader))
         {
             return false;
         }
+
         SetCurrentShaderForState(useState);
         pShader->DelRef();
         AddToUpdateList();
         return true;
     }
+
     EShader* pShader = GetShader();
     if (IsMultiTextureShader())
     {
         for (unsigned char i = 0; i < m_multiTextureCount; i++)
         {
-            if (pShader->m_sd.rp[0].ppTextureList[i] &&
-                !_textureman.TryIncrementResource(m_multiTextureIdList[i], (EResource**)&m_prtextureList[i]))
+            if (!pShader->m_sd.rp[0].ppTextureList[i] ||
+                _textureman.TryIncrementResource(m_multiTextureIdList[i], (EResource**)&m_prtextureList[i]))
             {
-                for (int undo = i - 1; undo >= 0; undo--)
-                {
-                    if (pShader->m_sd.rp[0].ppTextureList[undo])
-                    {
-                        m_prtextureList[undo]->DelRef();
-                        m_prtextureList[undo] = NULL;
-                    }
-                }
-                return false;
+                continue;
             }
+
+            for (int undo = i - 1; undo >= 0; undo--)
+            {
+                if (pShader->m_sd.rp[0].ppTextureList[undo])
+                {
+                    m_prtextureList[undo]->DelRef();
+                    m_prtextureList[undo] = NULL;
+                }
+            }
+            return false;
         }
+
         for (unsigned char i = 0; i < m_multiTextureCount; i++)
         {
             if (pShader->m_sd.rp[0].ppTextureList[i])
@@ -348,20 +377,23 @@ bool ERShader::TryIncrementSubResources()
     {
         for (int crp = 0; crp < pShader->m_sd.nRenderPasses; crp++)
         {
-            if (pShader->m_sd.rp[crp].pTexture &&
-                !_textureman.TryIncrementResource(m_rtextureIdList[crp], (EResource**)&m_rtextureList[crp]))
+            if (!pShader->m_sd.rp[crp].pTexture ||
+                _textureman.TryIncrementResource(m_rtextureIdList[crp], (EResource**)&m_rtextureList[crp]))
             {
-                for (int undo = crp - 1; undo >= 0; undo--)
-                {
-                    if (pShader->m_sd.rp[undo].pTexture)
-                    {
-                        m_rtextureList[undo]->DelRef();
-                        m_rtextureList[undo] = NULL;
-                    }
-                }
-                return false;
+                continue;
             }
+
+            for (int undo = crp - 1; undo >= 0; undo--)
+            {
+                if (pShader->m_sd.rp[undo].pTexture)
+                {
+                    m_rtextureList[undo]->DelRef();
+                    m_rtextureList[undo] = NULL;
+                }
+            }
+            return false;
         }
+
         for (int crp = 0; crp < pShader->m_sd.nRenderPasses; crp++)
         {
             if (pShader->m_sd.rp[crp].pTexture)
@@ -370,12 +402,14 @@ bool ERShader::TryIncrementSubResources()
             }
         }
     }
+
     return true;
 }
 
 void ERShader::CreateEShaderForTexture(ETexture* pTexture)
 {
     static unsigned int nNextID = 1;
+
     if (m_rtextureList.GetSize())
     {
         if (m_rtextureList[0])
@@ -385,10 +419,12 @@ void ERShader::CreateEShaderForTexture(ETexture* pTexture)
         m_rtextureList[0] = NULL;
         m_rtextureIdList[0] = 0;
     }
+
     if (IsManaged())
     {
         Detach();
     }
+
     EShaderDef sd;
     sd.nRenderPasses = 1;
     sd.shaderFlags = E_SHADER_NOSHADOW | E_SHADER_UNKNOWN1;
@@ -397,13 +433,16 @@ void ERShader::CreateEShaderForTexture(ETexture* pTexture)
     sd.rp[0].blendSettings = E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
     sd.rp[0].passFlags = 0;
     sd.rp[0].rasterModes |= E_RASTER_ALPHABLEND;
+
     EShader* pCustomShdr = _pGfx->CreateShader(sd);
     m_pShader = pCustomShdr;
+
     if (!m_rtextureList.GetSize())
     {
         m_rtextureList.SetSize(1, 0);
         m_rtextureIdList.SetSize(1, 0);
     }
+
     m_rtextureList[0] = new ERTexture;
     m_rtextureList[0]->SetResId(nNextID++);
     if (pTexture)
@@ -429,14 +468,13 @@ void ERShader::Load(EFile& s)
     Deallocate();
     EShaderDef sd;
     DoLoad(s, sd);
-    if (sd.nRenderPasses > 1)
+
+    if (sd.nRenderPasses > 1 && sd.rp[1].textureGen == E_TEXGEN_REFLECTION)
     {
-        if (sd.rp[1].textureGen == E_TEXGEN_REFLECTION)
-        {
-            sd.rp.SetSize(1, 0);
-            sd.nRenderPasses = 1;
-        }
+        sd.rp.SetSize(1, 0);
+        sd.nRenderPasses = 1;
     }
+
     if (!(m_shaderFlags & E_RSHADER_MULTISHADER))
     {
         m_pShader = _pGfx->CreateShader(sd);
@@ -455,11 +493,13 @@ ERShader* ERShader::Clone(unsigned int newResId)
     {
         return NULL;
     }
+
     ERShader* pNew = CopyShader(this);
     if (!pNew)
     {
         return NULL;
     }
+
     pNew->SetResId(newResId);
     pNew->SetResSize(GetResSize());
     pNew->m_pShader = NULL;
@@ -479,6 +519,7 @@ ERShader* ERShader::Clone(unsigned int newResId)
     pNew->m_pInterpParams = NULL;
     pNew->m_prtextureList = NULL;
     pNew->m_multiTextureIdList = NULL;
+
     unsigned int i;
     if (pNew->IsMultiShader())
     {
@@ -488,13 +529,17 @@ ERShader* ERShader::Clone(unsigned int newResId)
         memcpy(pNew->m_multisi.shaderStateIdxList, m_multisi.shaderStateIdxList, m_multisi.shaderCount);
         memcpy(pNew->m_multisi.shaderIdList, m_multisi.shaderIdList,
                m_multisi.shaderCount * sizeof(*pNew->m_multisi.shaderIdList));
+
         if (m_pCurrentShader)
         {
+            // POTENTIAL RETAIL BUG: pNew->m_pCurrentShader stays NULL
             m_pCurrentShader->AddRef();
         }
+
         if (m_pInterpParams)
         {
             pNew->m_pInterpParams = new ShaderInterpolationParams(m_pInterpParams->blendFix.GetSize());
+            // POTENTIAL RETAIL BUG: leaks the new params
             pNew->m_pInterpParams = m_pInterpParams;
         }
     }
@@ -509,10 +554,12 @@ ERShader* ERShader::Clone(unsigned int newResId)
                     (unsigned int*)_shaderman.Alloc(pNew->m_multiTextureCount * sizeof(*pNew->m_multiTextureIdList), 8);
                 memcpy(pNew->m_multiTextureIdList, m_multiTextureIdList,
                        pNew->m_multiTextureCount * sizeof(*pNew->m_multiTextureIdList));
+
                 pNew->m_prtextureList =
                     (ERTexture**)_shaderman.Alloc(pNew->m_multiTextureCount * sizeof(*pNew->m_prtextureList), 8);
                 memcpy(pNew->m_prtextureList, m_prtextureList,
                        pNew->m_multiTextureCount * sizeof(*pNew->m_prtextureList));
+
                 EShaderRenderPassDef* rp = &pNew->GetShader()->m_sd.rp[0];
                 rp->ppTextureList = (ETexture**)_shaderman.Alloc(rp->textureCount * sizeof(*rp->ppTextureList), 8);
                 for (i = 0; i < pNew->m_multiTextureCount; i++)
@@ -520,6 +567,7 @@ ERShader* ERShader::Clone(unsigned int newResId)
                     pNew->m_prtextureList[i]->AddRef();
                     rp->ppTextureList[i] = pNew->m_prtextureList[i]->m_pTexture;
                 }
+
                 if (rp->sequenceCount)
                 {
                     rp->sequenceIdxList = (unsigned char*)_shaderman.Alloc(rp->sequenceCount, 8);
@@ -542,19 +590,23 @@ ERShader* ERShader::Clone(unsigned int newResId)
             for (i = 0; i < pShader->m_sd.nRenderPasses; i++)
             {
                 pNew->m_rtextureIdList[i] = m_rtextureIdList[i];
-                if (m_rtextureList[i])
+                if (!m_rtextureList[i])
                 {
-                    pNew->m_rtextureList[i] = m_rtextureList[i];
-                    pNew->m_rtextureList[i]->AddRef();
-                    pShader->m_sd.rp[i].pTexture = pNew->m_rtextureList[i]->m_pTexture;
+                    continue;
                 }
+
+                pNew->m_rtextureList[i] = m_rtextureList[i];
+                pNew->m_rtextureList[i]->AddRef();
+                pShader->m_sd.rp[i].pTexture = pNew->m_rtextureList[i]->m_pTexture;
             }
         }
     }
+
     if (pNew->IsMultiShader())
     {
         pNew->AddToUpdateList();
     }
+
     return pNew;
 }
 
@@ -564,6 +616,7 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
 {
     unsigned char mulShaderType;
     int i;
+
     m_shaderFlags |= E_RSHADER_MULTISHADER;
     memcpy(&mulShaderType, ptr, sizeof(mulShaderType));
     m_multisi.type = (TMultiShaderDef)mulShaderType;
@@ -579,10 +632,12 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
             m_shaderFlags |= E_RSHADER_OBJECTSPECIFIC;
             break;
     }
+
     memcpy(&m_multisi.blendInDuration, ptr + sizeof(mulShaderType), sizeof(m_multisi.blendInDuration));
     memcpy(&m_multisi.shaderCount, ptr + sizeof(mulShaderType) + sizeof(m_multisi.blendInDuration),
            sizeof(m_multisi.shaderCount));
     ptr += sizeof(mulShaderType) + sizeof(m_multisi.blendInDuration) + sizeof(m_multisi.shaderCount);
+
     m_multisi.Allocate();
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
@@ -594,24 +649,28 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
         memcpy(&m_multisi.shaderIdList[i], ptr, sizeof(m_multisi.shaderIdList[i]));
         ptr += sizeof(m_multisi.shaderIdList[i]);
     }
+
     if (m_multisi.shaderCount)
     {
         for (int i = 0; i < m_multisi.shaderCount - 1; i++)
         {
             for (int j = i + 1; j < m_multisi.shaderCount; j++)
             {
-                if (m_multisi.shaderStateIdxList[i] > m_multisi.shaderStateIdxList[j])
+                if (m_multisi.shaderStateIdxList[i] <= m_multisi.shaderStateIdxList[j])
                 {
-                    unsigned char tmpState = m_multisi.shaderStateIdxList[i];
-                    unsigned int tmpShaderId = m_multisi.shaderIdList[i];
-                    m_multisi.shaderStateIdxList[i] = m_multisi.shaderStateIdxList[j];
-                    m_multisi.shaderIdList[i] = m_multisi.shaderIdList[j];
-                    m_multisi.shaderStateIdxList[j] = tmpState;
-                    m_multisi.shaderIdList[j] = tmpShaderId;
+                    continue;
                 }
+
+                unsigned char tmpState = m_multisi.shaderStateIdxList[i];
+                unsigned int tmpShaderId = m_multisi.shaderIdList[i];
+                m_multisi.shaderStateIdxList[i] = m_multisi.shaderStateIdxList[j];
+                m_multisi.shaderIdList[i] = m_multisi.shaderIdList[j];
+                m_multisi.shaderStateIdxList[j] = tmpState;
+                m_multisi.shaderIdList[j] = tmpShaderId;
             }
         }
     }
+
     if (m_multisi.shaderCount)
     {
         if (_localizationShaders)
@@ -630,7 +689,7 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
             }
             else
             {
-                SetCurrentShaderForState(m_multisi.shaderStateIdxList[1]);
+                SetCurrentShaderForState(m_multisi.shaderStateIdxList[kLocalizedStateIdx]);
             }
         }
         else if (m_defaultShaderState < m_multisi.shaderCount)
@@ -641,8 +700,10 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
         {
             SetCurrentShaderForState(m_multisi.shaderStateIdxList[0]);
         }
+
         sd = *GetShader()->GetShaderDef();
     }
+
     AddToUpdateList();
 }
 
@@ -653,6 +714,7 @@ bool ERShader::SetCurrentShaderForState(unsigned char state)
     {
         return false;
     }
+
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
@@ -665,6 +727,7 @@ bool ERShader::SetCurrentShaderForState(unsigned char state)
     {
         return false;
     }
+
     DeallocateIncomingShader();
     m_curStateIdx = i;
     m_currentGraphicsState = m_multisi.shaderStateIdxList[i];
@@ -675,29 +738,33 @@ bool ERShader::SetCurrentShaderForState(unsigned char state)
 
 void ERShader::ChangeCurrentShader(ERShader* pRShader)
 {
-    if (pRShader)
+    if (!pRShader)
     {
-        if (m_pCurrentShader)
-        {
-            _shaderman.DelRef(m_pCurrentShader, EResourceManager::ENABLE_CACHING);
-            m_pCurrentShader = NULL;
-        }
-        m_pCurrentShader = pRShader;
-        m_pShader = NULL;
-        m_rtextureList.SetSize(GetShader()->m_sd.nRenderPasses, 0);
-        m_rtextureIdList.SetSize(GetShader()->m_sd.nRenderPasses, 0);
-        for (unsigned int crp = 0; crp < GetShader()->m_sd.nRenderPasses; crp++)
-        {
-            m_rtextureList[crp] = pRShader->m_rtextureList[crp];
-            if (m_rtextureList[crp])
-            {
-                m_rtextureIdList[crp] = m_rtextureList[crp]->GetResId();
-            }
-        }
-        m_multiTextureCount = pRShader->m_multiTextureCount;
-        m_prtextureList = pRShader->m_prtextureList;
-        m_multiTextureIdList = pRShader->m_multiTextureIdList;
+        return;
     }
+
+    if (m_pCurrentShader)
+    {
+        _shaderman.DelRef(m_pCurrentShader, EResourceManager::ENABLE_CACHING);
+        m_pCurrentShader = NULL;
+    }
+    m_pCurrentShader = pRShader;
+    m_pShader = NULL;
+
+    m_rtextureList.SetSize(GetShader()->m_sd.nRenderPasses, 0);
+    m_rtextureIdList.SetSize(GetShader()->m_sd.nRenderPasses, 0);
+    for (unsigned int crp = 0; crp < GetShader()->m_sd.nRenderPasses; crp++)
+    {
+        m_rtextureList[crp] = pRShader->m_rtextureList[crp];
+        if (m_rtextureList[crp])
+        {
+            m_rtextureIdList[crp] = m_rtextureList[crp]->GetResId();
+        }
+    }
+
+    m_multiTextureCount = pRShader->m_multiTextureCount;
+    m_prtextureList = pRShader->m_prtextureList;
+    m_multiTextureIdList = pRShader->m_multiTextureIdList;
 }
 
 unsigned int ERShader::GetMultiShaderStateID(int state)
@@ -706,6 +773,7 @@ unsigned int ERShader::GetMultiShaderStateID(int state)
     {
         return 0;
     }
+
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
@@ -718,6 +786,7 @@ unsigned int ERShader::GetMultiShaderStateID(int state)
     {
         return 0;
     }
+
     return m_multisi.shaderIdList[i];
 }
 
@@ -735,6 +804,7 @@ bool ERShader::SetShaderASyncForState(int state)
     {
         return false;
     }
+
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
@@ -747,6 +817,7 @@ bool ERShader::SetShaderASyncForState(int state)
     {
         return false;
     }
+
     DeallocateIncomingShader();
     m_lastStateIdx = m_curStateIdx;
     m_curStateIdx = i;
@@ -759,37 +830,39 @@ bool ERShader::SetShaderASyncForState(int state)
 void ERShader::DoLoad(EFile& s, EShaderDef& sd)
 {
     EDataHeader resourceHeader;
-    resourceHeader.Read(s, 'SHDR', 22, 25);
+    resourceHeader.Read(s, 'SHDR', kShaderVersionMin, kShaderVersionMax);
     bool isMultiShader = false;
     SetResSize(resourceHeader.m_nSize);
     E_ASSERT(resourceHeader.GetName());
-    if (resourceHeader.m_reserved)
+    if (resourceHeader.m_reserved && resourceHeader.m_reserved == kHeaderMultiShader)
     {
-        if (resourceHeader.m_reserved == 1)
-        {
-            isMultiShader = true;
-        }
+        isMultiShader = true;
     }
+
     if (resourceHeader.m_nVersion != _shaderVersion)
     {
         _shaderVersion = resourceHeader.m_nVersion;
     }
+
     char* buffer = (char*)MainHeap()->MallocWrapper(resourceHeader.m_nSize, 0);
     s.Read(buffer, resourceHeader.m_nSize);
     char* ptr = buffer;
     unsigned int textureId;
+
     if (isMultiShader)
     {
         DoLoadMultiShader(buffer, sd);
         MainHeap()->Free(buffer);
         return;
     }
+
     m_shaderFlags &= ~E_RSHADER_MULTISHADER;
-    if (resourceHeader.m_nVersion >= 23)
+    if (resourceHeader.m_nVersion >= kShaderVersionShedData)
     {
         ptr = CopyShedData(sd, buffer);
     }
-    if (_shaderVersion < 25)
+
+    if (_shaderVersion < kShaderVersionSortModes)
     {
         unsigned int sortMode =
             sd.shaderFlags & (E_SHADER_SORT_SKYDOME | E_SHADER_SORT_UNKNOWN10 | E_SHADER_SORT_FLOOR |
@@ -824,10 +897,12 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
             sd.shaderFlags |= E_SHADER_SORT_SKYDOME;
         }
     }
+
     if (!(sd.shaderFlags & E_SHADER_SORT_MASK))
     {
         sd.shaderFlags |= E_SHADER_SORT_DEFAULT;
     }
+
     m_rtextureList.SetSize(sd.nRenderPasses, 0);
     m_rtextureIdList.SetSize(sd.nRenderPasses, 0);
     for (int crp = 0; crp < sd.nRenderPasses; crp++)
@@ -835,6 +910,7 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
         m_rtextureList[crp] = NULL;
         m_rtextureIdList[crp] = 0;
     }
+
     for (int c = 0; c < sd.nRenderPasses; c++)
     {
         if (!(sd.rp[c].rasterModes & E_RASTER_ALPHABLEND))
@@ -847,7 +923,8 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
             sd.rp[c].blendFix = 0x7F;
         }
     }
-    if (resourceHeader.m_nVersion >= 20 && (sd.shaderFlags & E_SHADER_MULTITEXTURE))
+
+    if (resourceHeader.m_nVersion >= kShaderVersionMultiTexture && (sd.shaderFlags & E_SHADER_MULTITEXTURE))
     {
         int textureCount = sd.rp[0].textureCount;
         if (textureCount > 0)
@@ -855,12 +932,14 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
             sd.rp[0].ppTextureList = (ETexture**)_shaderman.Alloc(textureCount * sizeof(*sd.rp[0].ppTextureList), 8);
             memcpy(sd.rp[0].ppTextureList, ptr, textureCount * sizeof(*sd.rp[0].ppTextureList));
             ptr += textureCount * sizeof(*sd.rp[0].ppTextureList);
+
             m_prtextureList = (ERTexture**)_shaderman.Alloc(textureCount * sizeof(*m_prtextureList), 8);
             memset(m_prtextureList, 0, textureCount * sizeof(*m_prtextureList));
             m_multiTextureIdList = (unsigned int*)_shaderman.Alloc(textureCount * sizeof(*m_multiTextureIdList), 8);
             memset(m_multiTextureIdList, 0, textureCount * sizeof(*m_multiTextureIdList));
             m_multiTextureCount = textureCount;
         }
+
         EShaderRenderPassDef* rp0 = &sd.rp[0];
         for (int i = 0; i < textureCount; i++)
         {
@@ -875,6 +954,7 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
                 ((unsigned int*)rp0->ppTextureList)[i] = 0;
             }
         }
+
         if (sd.rp[0].sequenceCount)
         {
             sd.rp[0].sequenceIdxList = (unsigned char*)_shaderman.Alloc(sd.rp[0].sequenceCount, 8);
@@ -899,6 +979,7 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
         }
     }
     MainHeap()->Free(buffer);
+
     bool needTransform = false;
     for (int crp = 0; crp < sd.nRenderPasses; crp++)
     {
@@ -916,6 +997,7 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
                 rpd->textureGen = E_TEXGEN_UV1_TRANSFORMED;
             }
         }
+
         if (rpd->textureGen == E_TEXGEN_POSITION || rpd->textureGen == E_TEXGEN_UV0_TRANSFORMED ||
             rpd->textureGen == E_TEXGEN_UV1_TRANSFORMED)
         {
@@ -926,17 +1008,20 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
     {
         sd.shaderFlags |= E_SHADER_TEXTURETRANSFORM;
     }
+
     if (sd.shaderFlags & E_SHADER_MULTITEXTURE)
     {
         for (unsigned char i = 0; i < m_multiTextureCount; i++)
         {
-            if (sd.rp[0].ppTextureList[i])
+            if (!sd.rp[0].ppTextureList[i])
             {
-                m_prtextureList[i] = _textureman.AddRef(m_multiTextureIdList[i], NULL, 0);
-                if (m_prtextureList[i])
-                {
-                    sd.rp[0].ppTextureList[i] = m_prtextureList[i]->m_pTexture;
-                }
+                continue;
+            }
+
+            m_prtextureList[i] = _textureman.AddRef(m_multiTextureIdList[i], NULL, 0);
+            if (m_prtextureList[i])
+            {
+                sd.rp[0].ppTextureList[i] = m_prtextureList[i]->m_pTexture;
             }
         }
     }
@@ -944,20 +1029,23 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
     {
         for (int crp = 0; crp < sd.nRenderPasses; crp++)
         {
-            if (sd.rp[crp].pTexture)
+            if (!sd.rp[crp].pTexture)
             {
-                m_rtextureList[crp] = _textureman.AddRef(m_rtextureIdList[crp], NULL, 0);
-                if (m_rtextureList[crp])
-                {
-                    sd.rp[crp].pTexture = m_rtextureList[crp]->m_pTexture;
-                }
-                else
-                {
-                    sd.rp[crp].pTexture = NULL;
-                }
+                continue;
+            }
+
+            m_rtextureList[crp] = _textureman.AddRef(m_rtextureIdList[crp], NULL, 0);
+            if (m_rtextureList[crp])
+            {
+                sd.rp[crp].pTexture = m_rtextureList[crp]->m_pTexture;
+            }
+            else
+            {
+                sd.rp[crp].pTexture = NULL;
             }
         }
     }
+
     for (int i = 0; i < sd.nRenderPasses; i++)
     {
         sd.rp[i].blendFix = sd.rp[i].blendFix * 2 < 0xFF ? sd.rp[i].blendFix * 2 : 0xFF;
@@ -968,6 +1056,7 @@ char* ERShader::CopyShedData(EShaderDef& sd, char* ptr)
 {
     float unused2;
     char unused1[12];
+
     memcpy(&sd.nRenderPasses, ptr, sizeof(sd.nRenderPasses));
     ptr += sizeof(sd.nRenderPasses);
     memcpy(&sd.sortOffset, ptr, sizeof(sd.sortOffset));
@@ -984,6 +1073,7 @@ char* ERShader::CopyShedData(EShaderDef& sd, char* ptr)
     ptr += sizeof(unused1);
     memcpy(&unused2, ptr, sizeof(unused2));
     ptr += sizeof(unused2);
+
     sd.rp.SetSize(sd.nRenderPasses, 0);
     for (unsigned int i = 0; i < sd.nRenderPasses; i++)
     {
@@ -1004,77 +1094,89 @@ char* ERShader::CopyShedData(EShaderDef& sd, char* ptr)
         memcpy(&sd.rp[i].vUVScale, ptr + 32, sizeof(sd.rp[i].vUVScale));
         memcpy(&sd.rp[i].vUVOffset, ptr + 40, sizeof(sd.rp[i].vUVOffset));
         ptr += 48;
+
         sd.rp[i].ppTextureList = NULL;
         sd.rp[i].sequenceIdxList = NULL;
     }
+
     return ptr;
 }
 
 void ERShader::AddToUpdateList()
 {
-    if (!m_pUpdate)
+    if (m_pUpdate)
     {
-        m_pUpdate = new ERShaderUpdate;
-        m_pUpdate->pRShader = this;
-        UpdateListMutex()->Acquire(-1);
-        s_updateList.AddTail(m_pUpdate);
-        UpdateListMutex()->Release();
+        return;
     }
+
+    m_pUpdate = new ERShaderUpdate;
+    m_pUpdate->pRShader = this;
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateList.AddTail(m_pUpdate);
+    UpdateListMutex()->Release();
 }
 
 void ERShader::RemoveFromUpdateList()
 {
-    if (m_pUpdate)
+    if (!m_pUpdate)
     {
-        UpdateListMutex()->Acquire(-1);
-        s_updateList.Remove(m_pUpdate);
-        UpdateListMutex()->Release();
-        _shaderman.Free(m_pUpdate);
-        m_pUpdate = NULL;
+        return;
     }
+
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateList.Remove(m_pUpdate);
+    UpdateListMutex()->Release();
+    _shaderman.Free(m_pUpdate);
+    m_pUpdate = NULL;
 }
 
 void ERShader::Update(float deltaTime, int hr, int minute, int weather)
 {
-    if (IsMultiShader())
+    if (!IsMultiShader())
     {
-        m_hours = hr;
-        m_minutes = minute;
-        if (m_shaderFlags & E_RSHADER_STATECHANGEPENDING)
+        return;
+    }
+
+    m_hours = hr;
+    m_minutes = minute;
+
+    if (m_shaderFlags & E_RSHADER_STATECHANGEPENDING)
+    {
+        m_pIncomingResShader = (ERShader*)_shaderman.GetRef(m_incomingShaderId);
+        if (!m_pIncomingResShader)
         {
-            m_pIncomingResShader = (ERShader*)_shaderman.GetRef(m_incomingShaderId);
-            if (m_pIncomingResShader)
-            {
-                m_shaderFlags &= ~E_RSHADER_STATECHANGEPENDING;
-                m_incomingShaderId = 0;
-                m_currentGraphicsState = m_multisi.shaderStateIdxList[m_curStateIdx];
-                if (m_pIncomingResShader->IsMultiTextureShader() ||
-                    !HasCommonTexture(m_pIncomingResShader, m_pCurrentShader) || m_multisi.blendInDuration == 0.0f)
-                {
-                    ChangeCurrentShader(m_pIncomingResShader);
-                    m_pIncomingResShader = NULL;
-                }
-                else
-                {
-                    m_timeSinceLastUpdate = 0.0f;
-                    m_shaderFlags |= E_RSHADER_INTERPOLATING;
-                    m_pInterpParams = new ShaderInterpolationParams(GetShader());
-                    InterpolateShaders(0.0f);
-                }
-            }
+            return;
         }
-        else if (m_shaderFlags & E_RSHADER_INTERPOLATING)
+
+        m_shaderFlags &= ~E_RSHADER_STATECHANGEPENDING;
+        m_incomingShaderId = 0;
+        m_currentGraphicsState = m_multisi.shaderStateIdxList[m_curStateIdx];
+
+        if (m_pIncomingResShader->IsMultiTextureShader() || !HasCommonTexture(m_pIncomingResShader, m_pCurrentShader) ||
+            m_multisi.blendInDuration == 0.0f)
         {
-            InterpolateShaders(deltaTime);
+            ChangeCurrentShader(m_pIncomingResShader);
+            m_pIncomingResShader = NULL;
         }
-        else if (m_shaderFlags & E_RSHADER_TIMEOFDAY)
+        else
         {
-            UpdateTimeOfDayShader();
+            m_timeSinceLastUpdate = 0.0f;
+            m_shaderFlags |= E_RSHADER_INTERPOLATING;
+            m_pInterpParams = new ShaderInterpolationParams(GetShader());
+            InterpolateShaders(0.0f);
         }
-        else if (m_shaderFlags & E_RSHADER_WEATHER)
-        {
-            UpdateWeatherShader(weather);
-        }
+    }
+    else if (m_shaderFlags & E_RSHADER_INTERPOLATING)
+    {
+        InterpolateShaders(deltaTime);
+    }
+    else if (m_shaderFlags & E_RSHADER_TIMEOFDAY)
+    {
+        UpdateTimeOfDayShader();
+    }
+    else if (m_shaderFlags & E_RSHADER_WEATHER)
+    {
+        UpdateWeatherShader(weather);
     }
 }
 
@@ -1092,6 +1194,7 @@ bool ERShader::HasCommonTexture(ERShader* pA, ERShader* pB)
     {
         return false;
     }
+
     unsigned int numRP = pA->GetShader()->m_sd.nRenderPasses;
     for (unsigned int i = 0; i < numRP; i++)
     {
@@ -1100,31 +1203,35 @@ bool ERShader::HasCommonTexture(ERShader* pA, ERShader* pB)
             return false;
         }
     }
+
     return true;
 }
 
 void ERShader::UpdateWeatherShader(int state) { SetShaderASyncForState(state); }
 
-void ERShader::UpdateTimeOfDayShader() { SetShaderASyncForState((unsigned char)(m_hours * 4 + m_minutes / 15)); }
+void ERShader::UpdateTimeOfDayShader()
+{ SetShaderASyncForState((unsigned char)(m_hours * kTimeStatesPerHour + m_minutes / kMinutesPerTimeState)); }
 
 void ERShader::InterpolateShaders(float deltaTime)
 {
-    if (deltaTime != 0.0f)
+    if (deltaTime == 0.0f)
     {
-        m_timeSinceLastUpdate += deltaTime;
-        if (m_timeSinceLastUpdate >= m_multisi.blendInDuration)
-        {
-            BlendCurrentShader(0.0f);
-            ChangeCurrentShader(m_pIncomingResShader);
-            m_pIncomingResShader = NULL;
-            m_shaderFlags &= ~E_RSHADER_INTERPOLATING;
-            SAFE_DELETE(m_pInterpParams);
-        }
-        else
-        {
-            float ratio = m_timeSinceLastUpdate / m_multisi.blendInDuration;
-            BlendCurrentShader(ratio);
-        }
+        return;
+    }
+
+    m_timeSinceLastUpdate += deltaTime;
+    if (m_timeSinceLastUpdate >= m_multisi.blendInDuration)
+    {
+        BlendCurrentShader(0.0f);
+        ChangeCurrentShader(m_pIncomingResShader);
+        m_pIncomingResShader = NULL;
+        m_shaderFlags &= ~E_RSHADER_INTERPOLATING;
+        SAFE_DELETE(m_pInterpParams);
+    }
+    else
+    {
+        float ratio = m_timeSinceLastUpdate / m_multisi.blendInDuration;
+        BlendCurrentShader(ratio);
     }
 }
 
@@ -1138,6 +1245,7 @@ void ERShader::BlendCurrentShader(float ratio)
         m_pInterpParams->mat.vDiffuseColor +
         (incomingSD->mat.vDiffuseColor - m_pInterpParams->mat.vDiffuseColor) * ratio;
     GetShader()->UpdateMaterialCoefficients();
+
     for (int i = 0; i < incomingSD->nRenderPasses; i++)
     {
         GetShader()->SetAlphaTestThreshold(
@@ -1153,8 +1261,9 @@ void ERShader::BlendCurrentShader(float ratio)
 
 void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
 {
-    _shaderman.m_dataMutex.Acquire(-1);
-    UpdateListMutex()->Acquire(-1);
+    _shaderman.m_dataMutex.Acquire(ESyncObject::kWaitForever);
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+
     eastl::vector<ERShader*> shaderVector;
     shaderVector.reserve(s_updateList.GetSize());
     for (ERShaderUpdate* psu = s_updateList.Head(); psu; psu = psu->pNext)
@@ -1165,13 +1274,16 @@ void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
             shaderVector.push_back(psu->pRShader);
         }
     }
+
     UpdateListMutex()->Release();
     _shaderman.m_dataMutex.Release();
+
     ERShader** it;
     for (it = shaderVector.begin(); it != shaderVector.end(); it++)
     {
         (*it)->Update(deltaTime, hr, minute, weather);
     }
+
     for (it = shaderVector.begin(); it != shaderVector.end(); it++)
     {
         ERShader* pShader = *it;
@@ -1181,8 +1293,9 @@ void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
 
 void ERShader::InitDayNightShaders(int hr, int minute)
 {
-    _shaderman.m_dataMutex.Acquire(-1);
-    UpdateListMutex()->Acquire(-1);
+    _shaderman.m_dataMutex.Acquire(ESyncObject::kWaitForever);
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+
     eastl::vector<ERShader*> shaderVector;
     shaderVector.reserve(s_updateList.GetSize());
     for (ERShaderUpdate* psu = s_updateList.Head(); psu; psu = psu->pNext)
@@ -1190,8 +1303,10 @@ void ERShader::InitDayNightShaders(int hr, int minute)
         psu->pRShader->AddRef();
         shaderVector.push_back(psu->pRShader);
     }
+
     UpdateListMutex()->Release();
     _shaderman.m_dataMutex.Release();
+
     ERShader** it;
     for (it = shaderVector.begin(); it != shaderVector.end(); it++)
     {
@@ -1201,6 +1316,7 @@ void ERShader::InitDayNightShaders(int hr, int minute)
             pShader->SetDayNightShaderToClosestTime(hr, minute);
         }
     }
+
     for (it = shaderVector.begin(); it != shaderVector.end(); it++)
     {
         ERShader* pShader = *it;
@@ -1210,7 +1326,7 @@ void ERShader::InitDayNightShaders(int hr, int minute)
 
 void ERShader::SetDayNightShaderToClosestTime(int hr, int minute)
 {
-    unsigned char timeStateId = hr * 4 + minute / 15;
+    unsigned char timeStateId = hr * kTimeStatesPerHour + minute / kMinutesPerTimeState;
     int i;
     int idx = 0;
     for (i = 0; i < m_multisi.shaderCount; i++)
@@ -1221,6 +1337,8 @@ void ERShader::SetDayNightShaderToClosestTime(int hr, int minute)
         }
         idx = i;
     }
+
+    // POTENTIAL RETAIL BUG: never picks the last state
     if (i != m_multisi.shaderCount)
     {
         SetCurrentShaderForState(m_multisi.shaderStateIdxList[idx]);
@@ -1239,14 +1357,13 @@ void ERShader::ReplaceTexture(ERTexture* pT, int iRenderPass)
     {
         return;
     }
-    if (m_rtextureList[iRenderPass])
+
+    if (m_rtextureList[iRenderPass] && m_rtextureIdList[iRenderPass])
     {
-        if (m_rtextureIdList[iRenderPass])
-        {
-            m_rtextureList[iRenderPass]->DelRef();
-            m_rtextureList[iRenderPass] = NULL;
-        }
+        m_rtextureList[iRenderPass]->DelRef();
+        m_rtextureList[iRenderPass] = NULL;
     }
+
     m_rtextureList[iRenderPass] = pT;
     m_rtextureList[iRenderPass]->AddRef();
     m_rtextureIdList[iRenderPass] = m_rtextureList[iRenderPass]->GetResId();
@@ -1266,10 +1383,12 @@ void ERShader::SwapTexture(ERTexture* pT, int iRenderPass)
     {
         return;
     }
+
     if (m_rtextureList[iRenderPass])
     {
         m_rtextureList[iRenderPass]->DelRef();
     }
+
     m_rtextureList[iRenderPass] = pT;
     m_rtextureIdList[iRenderPass] = m_rtextureList[iRenderPass]->GetResId();
     GetShader()->SetTexture(pT->m_pTexture, iRenderPass);

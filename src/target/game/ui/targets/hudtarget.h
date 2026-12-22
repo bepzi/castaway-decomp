@@ -30,10 +30,18 @@ public:
         kHudTransitionUnknown3 = 3
     };
 
+    enum HudState
+    {
+        kHudStateHidden = 0,
+        kHudStateHiding = 1,
+        kHudStateShown = 2,
+        kHudStateUnknown3 = 3
+    };
+
 public:
     struct ModelessDialog
     {
-        unsigned char m_bDialogHasContinue;
+        bool m_bDialogHasContinue;
         BString2 m_DialogText;
         BString2 m_DialogTitle;
         BString2 m_DialogContinueText;

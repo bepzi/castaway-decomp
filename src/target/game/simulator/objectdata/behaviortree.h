@@ -2,6 +2,7 @@
 #define TARGET_GAME_SIMULATOR_OBJECTDATA_BEHAVIORTREE_H
 
 #include <stddef.h>
+#include "common/base/core/fastallocpool.h"
 #include "target/game/simulator/utility/stringbuffer.h"
 #include "target/game/simulator/core/namespaceselector.h"
 #include "target/game/simulator/objectdata/objectdataid.h"
@@ -20,7 +21,7 @@ class ObjectDataBehaviorTree : public IObjectDataResource
 {
 public:
     virtual ObjectDataID GetDataID() const { return m_objDataID; }
-    virtual unsigned char GetResourceName(StringBuffer& name) const;
+    virtual bool GetResourceName(StringBuffer& name) const;
     virtual bool SetResourceName(const StringBuffer& name);
     virtual ~ObjectDataBehaviorTree();
     virtual bool GetFromDataID(const ObjectDataID& id) = 0;
@@ -85,6 +86,9 @@ private:
     unsigned int mRefCount;
 };
 
+static const int kBehaviorTreePoolCount = 5;
+
 extern FastAllocPool g_poolResourceBehaviorTree;
+extern unsigned char g_rbTreePoolBuffer[kBehaviorTreePoolCount * sizeof(ResourceBehaviorTree) + kPoolBufferAlign];
 
 #endif

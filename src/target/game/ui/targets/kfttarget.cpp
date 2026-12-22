@@ -1,4 +1,5 @@
 #include "target/game/ui/targets/bbhtarget.h"
+#include "target/game/ui/targets/hutio.h"
 #include "target/game/ui/targets/kfttarget.h"
 #include "target/game/simulator/core/planmanager.h"
 #include "target/game/interactor/blueprintmode.h"
@@ -55,7 +56,7 @@ static const char* const KFT_SND_CANCEL = "KFT_SND_CANCEL";
 static const char* const KFT_SND_OPEN = "KFT_SND_OPEN";
 static const char* const KFT_SND_SEL_PLAN = "KFT_SND_SEL_PLAN";
 static const char* const KFTTargetName = "KFTTarget";
-static const int kTreeHutObjectForceCompletion = 0x1FC;
+
 HutData KFTTarget::HutDataTable[kNumHuts] = {
     { kPlanHutPlacement01, kBinary_hut_recipe_01_bin, kGUID_hut_placement_01, 40, 4, 4 },
     { kPlanHutPlacement02, kBinary_hut_recipe_02_bin, kGUID_hut_placement_02, 71, 11, 12 },
@@ -135,7 +136,7 @@ KFTTarget::KFTModeShader KFTTarget::ModeShaderTable[eKFTType_cardinal] = {
 };
 
 KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
-    : m_gridShaderTable("KFT_item%s", 20, 2)
+    : m_gridShaderTable("KFT_item%s", kNumGridCells, 2)
     , m_resourceIconTable("KFT_ResourceIcon%s", 6, 1)
     , m_ptsIconTable("KFT_PTSIcon%s", KFTRecord::kPlaceToolSkillCount, 1)
     , m_motiveIconTable("KFT_MotiveIcon%s", KFTRecord::kMotiveBoxCount, 1)
@@ -143,8 +144,8 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     , m_resourceValueTable("KFT_ResourceValue%s", KFTRecord::kResourceBoxCount, 1)
     , m_resourceColorTable("KFT_ResourceColor%s", KFTRecord::kResourceBoxCount, 1)
     , m_resourceNameTable("KFT_ResourceName%s", KFTRecord::kResourceBoxCount, 1)
-    , m_ptsColorTable("KFT_PTSColor%s", 3, 1)
-    , m_ptsNameTable("KFT_PTSName%s", 3, 1)
+    , m_ptsColorTable("KFT_PTSColor%s", KFTRecord::kPlaceToolSkillCount, 1)
+    , m_ptsNameTable("KFT_PTSName%s", KFTRecord::kPlaceToolSkillCount, 1)
     , m_filterId(0)
     , m_currentCell(0)
     , m_records(eastl::allocator("EASTL vector"))
@@ -156,15 +157,17 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
 #endif
 {
     m_parent = parent;
-    m_records.reserve(0x20);
+    m_records.reserve(32);
     m_mode = mode;
     m_object = PLNTarget::m_object;
     m_planCrafted = 0;
+
     if (m_lastMode == mode)
     {
         m_currentCell = m_lastIndex;
     }
     m_lastMode = mode;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &KFTTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &KFTTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &KFTTarget::GetLocalizable);
@@ -172,6 +175,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = KFTTargetName;
     UIObjectBaseInit();
+
     int i;
     for (i = 0; i < KFTRecord::kResourceBoxCount; i++)
     {
@@ -189,6 +193,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
         InstallGetLocalizableCommand(m_motiveValueTable[i]);
     }
     BlankAllGridItemShaders();
+
     InstallGetVariableCommand("KFT_exists");
     InstallGetVariableCommand(KFT_SelectedCell);
     InstallGetVariableCommand(KFT_ResourceBoxCount);
@@ -199,6 +204,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     InstallGetVariableCommand(KFT_UnavInv);
     InstallGetVariableCommand(KFT_Circle);
     InstallGetVariableCommand(KFT_Display3D);
+
     InstallSetVariableCommand(KFT_Accept);
     InstallSetVariableCommand(KFT_Cancel);
     InstallSetVariableCommand(KFT_Pause);
@@ -215,29 +221,34 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     InstallSetVariableCommand("KFT_rgSizeX");
     InstallSetVariableCommand("KFT_rgSizeY");
     InstallSetVariableCommand(KFT_Hover);
+
     InstallGetLocalizableCommand(KFT_ScreenTitle);
     InstallGetLocalizableCommand(KFT_PlanName);
     InstallGetLocalizableCommand(KFT_PlanDescription);
+
     Install2DObject(KFT_ObjDisp2D, get_blank_shader_id(), 0);
-    unsigned char found = 0;
+    bool found = false;
     for (int i = 0; i < eKFTType_cardinal && !found; i++)
     {
         if (m_mode == ModeShaderTable[i].mode || ModeShaderTable[i].mode == eKFTType_none)
         {
             Install2DObject(KFT_TitleIcon, ModeShaderTable[i].shader, 0);
-            found = 1;
+            found = true;
         }
     }
+
     InstallAudio(KFT_SND_BROWSE, kSample_ui_browse);
     InstallAudio(KFT_SND_ERR, kSample_ui_out_of_bounds);
     InstallAudio(KFT_SND_SEL, kSample_ui_select);
     InstallAudio(KFT_SND_CANCEL, kSample_ui_cancel);
     InstallAudio(KFT_SND_OPEN, kSample_ui_open);
     InstallAudio(KFT_SND_SEL_PLAN, kSample_ui_plan_select);
+
     m_filterId = pushAptButtonFilterALL(KFTTargetName);
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     PopulateRecordsForMode(mode);
-    for (int i = 0; i < 20; i++)
+    for (int i = 0; i < kNumGridCells; i++)
     {
         bool fail = true;
         if (i < (int)m_records.size())
@@ -254,9 +265,11 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
             Install2DObject(m_gridShaderTable[i], get_blank_shader_id(), 0);
         }
     }
+
     UpdatedSelectedItemInfo();
     SetupCraftingCamera();
     UIAUDIO::Instance()->PlaySound(kSample_ui_page_turn);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Crafting);
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -273,10 +286,12 @@ KFTTarget::~KFTTarget()
     _gd.SetBuildBuyMode(false);
     DeleteAllRecords();
     m_FireMarshall.EnforceFireCode();
+
     UIObjectBaseClean();
     RestoreCamera();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Crafting);
     UIObjectBase::popAptButtonFilter(m_filterId);
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KFTTarget::~KFTTarget");
@@ -304,8 +319,10 @@ void KFTTarget::DeleteAllRecords()
                 SAFE_DELETE(pRec->PTSs[i]);
             }
         }
+
         delete pRec;
     }
+
     m_records.clear();
 }
 
@@ -328,54 +345,59 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
     if (varcmp(KFT_Accept, szVar))
     {
         KFTRecord* pRec = GetCurrentItem();
-        if (pRec)
+        if (!pRec)
         {
-            bool playErrorSound = true;
-            if (IsCraftingRequirementsMet(pRec))
+            return;
+        }
+
+        bool playErrorSound = true;
+        if (IsCraftingRequirementsMet(pRec))
+        {
+            m_planCrafted = pRec->id;
+            playErrorSound = false;
+            if ((IsCraftingBenchType(m_object) || pRec->type != kPlanTypeObject) && pRec->type != kPlanTypeHut)
             {
-                m_planCrafted = pRec->id;
-                playErrorSound = false;
-                if ((IsCraftingBenchType(m_object) || pRec->type != kPlanTypeObject) && pRec->type != kPlanTypeHut)
+                PlanManager* pPlanManager = PlanManager::GetInstance();
+                const Plan* pPlan = pPlanManager->GetPlanByID(m_planCrafted);
+                pPlan->ChargeTheSimForThePlan();
+                UIAUDIO::Instance()->PlaySound(kSample_ui_plan_select);
+                end_dialog(true);
+            }
+            else if (pRec->type == kPlanTypeObject || pRec->type == kPlanTypeHut)
+            {
+                bool placementOk = true;
+                if (pRec->type == kPlanTypeHut)
                 {
-                    PlanManager* pPlanManager = PlanManager::GetInstance();
-                    const Plan* pPlan = pPlanManager->GetPlanByID(m_planCrafted);
-                    pPlan->ChargeTheSimForThePlan();
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_plan_select);
-                    end_dialog(true);
-                }
-                else if (pRec->type == kPlanTypeObject || pRec->type == kPlanTypeHut)
-                {
-                    bool placementOk = true;
-                    if (pRec->type == kPlanTypeHut)
+                    bool found = false;
+                    for (int i = 0; i < kNumHuts && !found; i++)
                     {
-                        bool found = false;
-                        for (int i = 0; i < kNumHuts && !found; i++)
+                        if (pRec->id == HutDataTable[i].planId)
                         {
-                            if (pRec->id == HutDataTable[i].planId)
-                            {
-                                placementOk = _gd.GetMemoryMeterWin()->TestPlacementCostOK(
-                                    HutDataTable[i].objectCount, HutDataTable[i].nodesCount, HutDataTable[i].RAMCount);
-                                found = true;
-                            }
+                            placementOk = _gd.GetMemoryMeterWin()->TestPlacementCostOK(
+                                HutDataTable[i].objectCount, HutDataTable[i].nodesCount, HutDataTable[i].RAMCount);
+                            found = true;
                         }
                     }
-                    if (m_FireMarshall.AllowPlacement() && placementOk)
-                    {
-                        VisibilityCallFunction(false);
-                    }
-                    else
-                    {
-                        playErrorSound = true;
-                    }
+                }
+
+                if (m_FireMarshall.AllowPlacement() && placementOk)
+                {
+                    VisibilityCallFunction(false);
+                }
+                else
+                {
+                    playErrorSound = true;
                 }
             }
-            if (playErrorSound)
-            {
-                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                return;
-            }
-            UIAUDIO::Instance()->PlaySound(kSample_ui_plan_select);
         }
+
+        if (playErrorSound)
+        {
+            UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+            return;
+        }
+
+        UIAUDIO::Instance()->PlaySound(kSample_ui_plan_select);
     }
     else if (varcmp(KFT_Cancel, szVar))
     {
@@ -394,6 +416,7 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
                 hutOrWallSegment = true;
             }
         }
+
         KFTInteractorManager::eKFTIMToolMode mode = KFTInteractorManager::eKFTIMToolMode_objects;
         if (hutOrWallSegment)
         {
@@ -429,7 +452,8 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
         {
             pRec = m_records[itemIndex];
         }
-        if (((const int&)gridShaderIndex) < 20)
+
+        if (((const int&)gridShaderIndex) < kNumGridCells)
         {
             if (itemIndex >= 0 && pRec && pRec->shaderId)
             {
@@ -465,12 +489,9 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
 #endif
     else if (strcmp("KFT_Rollover", szVar) == 0)
     {
-        if (!InToolMode())
+        if (!InToolMode() && _globals.m_pOptionsRecon->m_bRumble)
         {
-            if (_globals.m_pOptionsRecon->m_bRumble)
-            {
-                _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
-            }
+            _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
 }
@@ -478,13 +499,14 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
 char* KFTTarget::GetVariable(const char* szVar)
 {
     bool bTestSize = true;
-    char* pResultString = (char*)SimsAptMalloc(0x400);
-    memset(pResultString, 0, 0x400);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
+    memset(pResultString, 0, kReturnStringSize);
+
     if (varcmp(KFT_exists, szVar))
     {
         strcpy(pResultString, "loaded");
     }
-    else if (strncmp("KFT_ResourceColor", szVar, 0x11) == 0)
+    else if (strncmp("KFT_ResourceColor", szVar, 17) == 0)
     {
         int resNum = 0;
         Sscanf(szVar, "KFT_ResourceColor%d", &resNum);
@@ -499,7 +521,7 @@ char* KFTTarget::GetVariable(const char* szVar)
             strcpy(pResultString, "2");
         }
     }
-    else if (strncmp("KFT_PTSColor", szVar, 0xC) == 0)
+    else if (strncmp("KFT_PTSColor", szVar, 12) == 0)
     {
         int ptsNum = 0;
         Sscanf(szVar, "KFT_PTSColor%d", &ptsNum);
@@ -605,6 +627,7 @@ char* KFTTarget::GetVariable(const char* szVar)
     {
         strcpy(pResultString, "0");
     }
+
     if (bTestSize)
     {
         strlen(pResultString);
@@ -629,7 +652,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
                 found = true;
             }
             i++;
-        } while (!found && i < 15);
+        } while (!found && i < PLNTarget::kNumIcons);
     }
     else if (varcmp(KFT_PlanName, szVar))
     {
@@ -647,7 +670,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
             ewcscpy(widestring, pRec->description.c_str());
         }
     }
-    else if (strncmp("KFT_ResourceName", szVar, 0x10) == 0)
+    else if (strncmp("KFT_ResourceName", szVar, 16) == 0)
     {
         int resNum = 0;
         Sscanf(szVar, "KFT_ResourceName%d", &resNum);
@@ -657,7 +680,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
             ewcscpy(widestring, pRec->resources[resNum]->name.c_str());
         }
     }
-    else if (strncmp("KFT_ResourceValue", szVar, 0x11) == 0)
+    else if (strncmp("KFT_ResourceValue", szVar, 17) == 0)
     {
         int resNum = 0;
         Sscanf(szVar, "KFT_ResourceValue%d", &resNum);
@@ -668,6 +691,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
             int needCount = pRec->resources[resNum]->needCount;
             char numStr[32];
             BString2 numStr2;
+
             Sprintf(numStr, "%d", haveCount);
             numStr2.assignDebug(numStr);
             ewcscat(widestring, numStr2.c_str());
@@ -677,7 +701,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
             ewcscat(widestring, numStr2.c_str());
         }
     }
-    else if (strncmp("KFT_PTSName", szVar, 0xB) == 0)
+    else if (strncmp("KFT_PTSName", szVar, 11) == 0)
     {
         int resNum = 0;
         Sscanf(szVar, "KFT_PTSName%d", &resNum);
@@ -687,7 +711,7 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
             ewcscpy(widestring, pRec->PTSs[resNum]->name.c_str());
         }
     }
-    else if (strncmp("KFT_MotiveValue", szVar, 0xF) == 0)
+    else if (strncmp("KFT_MotiveValue", szVar, 15) == 0)
     {
         int resNum = 0;
         Sscanf(szVar, "KFT_MotiveValue%d", &resNum);
@@ -701,9 +725,11 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -725,9 +751,9 @@ void KFTTarget::Update()
 
 bool KFTTarget::end_dialog(bool bAccepted)
 {
-    if (_gd.m_CraftingMode == 3)
+    if (_gd.m_CraftingMode == GameData::kCraftingModeDirect)
     {
-        cXObject::SetOverrideDialogReturnCode((TreeReturnCode)(bAccepted != 0));
+        cXObject::SetOverrideDialogReturnCode(bAccepted ? kTrueComplete : kFalseComplete);
     }
     m_parent->SetVariable("KFTNotifyComplete", bAccepted ? "0" : "1");
     return true;
@@ -751,6 +777,7 @@ void KFTTarget::UpdatedSelectedItemInfo()
         {
             Install2DObject("KFT_ObjDisp2D", get_blank_shader_id(), 0);
         }
+
         for (i = 0; i < KFTRecord::kResourceBoxCount; i++)
         {
             unsigned int resid = get_blank_shader_id();
@@ -760,6 +787,7 @@ void KFTTarget::UpdatedSelectedItemInfo()
             }
             Install2DObject(m_resourceIconTable[i], resid, 0);
         }
+
         for (i = 0; i < KFTRecord::kPlaceToolSkillCount; i++)
         {
             unsigned int resid = get_blank_shader_id();
@@ -769,12 +797,13 @@ void KFTTarget::UpdatedSelectedItemInfo()
             }
             Install2DObject(m_ptsIconTable[i], resid, 0);
         }
+
         for (i = 0; i < KFTRecord::kMotiveBoxCount; i++)
         {
             unsigned int resid = get_blank_shader_id();
             if (pRec->motives[i] >= 0)
             {
-                resid = UISimulatorSupport::MotiveShaderIDs[pRec->motives[i] % 18];
+                resid = UISimulatorSupport::MotiveShaderIDs[pRec->motives[i] % kCatalogRatingCount];
             }
             Install2DObject(m_motiveIconTable[i], resid, 0);
         }
@@ -831,6 +860,7 @@ void KFTTarget::ExitBBHMode(bool bAccepted)
         DeleteAllRecords();
         PopulateRecordsForMode(m_mode);
     }
+
     VisibilityCallFunction(true);
     UISimulatorSupport::play_sound(kSample_ui_close);
 }
@@ -841,6 +871,7 @@ char* KFTTarget::GetUnavailableList()
     char* retData = (char*)SimsAptMalloc(size + 1);
     memset(retData, 0, size + 1);
     char* retInsert = retData;
+
     for (int i = 0; i < (int)m_records.size(); i++)
     {
         KFTRecord* pRec = m_records[i];
@@ -850,6 +881,7 @@ char* KFTTarget::GetUnavailableList()
             retInsert += strlen(retInsert);
         }
     }
+
     return retData;
 }
 
@@ -877,6 +909,7 @@ bool KFTTarget::IsCraftingRequirementsMet(KFTRecord* pRec)
             }
             i++;
         } while (satisfied && i < KFTRecord::kResourceBoxCount);
+
         i = 0;
         do
         {
@@ -888,6 +921,7 @@ bool KFTTarget::IsCraftingRequirementsMet(KFTRecord* pRec)
         } while (satisfied && i < KFTRecord::kPlaceToolSkillCount);
         return satisfied;
     }
+
     return false;
 }
 
@@ -900,6 +934,7 @@ void KFTTarget::PopulateRecordsForMode(KFTTarget::eKFTType type)
         m_object = type;
         type = eKFTType_none;
     }
+
     PlanManager* pPlanManager = PlanManager::GetInstance();
     pPlanData = pPlanManager->GetPlan(type, NULL, m_object);
     while (pPlanData)
@@ -917,44 +952,51 @@ bool KFTTarget::AddRecord(const Plan* pPlanData)
     BString2 temp;
     ELocString name;
     int i;
+
     KFTRecord* pRec = new KFTRecord();
     m_records.push_back(pRec);
     m_records.size();
+
     char str[1028];
     InventoryItems* pFamilyInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
     for (i = 0; i < pPlanData->GetNumberOfResources(); i++)
     {
         InventoryTokens* pResource = pPlanData->GetResource(i);
         int count = pPlanData->GetResourceCount(i);
-        if (count)
+        if (!count)
         {
-            KFTResourceRecord* r = new KFTResourceRecord();
-            if (pResource->GetName(name))
-            {
-                r->name.assign(name.c_str());
-            }
-            r->shaderId = pResource->GetSmallShaderSymbol(false);
+            continue;
+        }
+
+        KFTResourceRecord* r = new KFTResourceRecord();
+        if (pResource->GetName(name))
+        {
+            r->name.assign(name.c_str());
+        }
+
+        r->shaderId = pResource->GetSmallShaderSymbol(false);
+        if (r->shaderId == 0)
+        {
+            r->shaderId = pResource->GetLargeShaderSymbol(false);
             if (r->shaderId == 0)
             {
-                r->shaderId = pResource->GetLargeShaderSymbol(false);
-                if (r->shaderId == 0)
-                {
-                    r->shaderId = kShader_shd_____;
-                }
+                r->shaderId = kShader_shd_____;
             }
-            r->needCount = count;
-            r->haveCount = 0;
-            if (pFamilyInventory)
-            {
-                r->haveCount = pFamilyInventory->GetTokenItemCount(pResource->ID);
-            }
-            if (PlanManager::cheatIgnoreResources || _gd.IsAuthorMode())
-            {
-                r->haveCount = r->needCount;
-            }
-            pRec->resources[i] = r;
         }
+
+        r->needCount = count;
+        r->haveCount = 0;
+        if (pFamilyInventory)
+        {
+            r->haveCount = pFamilyInventory->GetTokenItemCount(pResource->ID);
+        }
+        if (PlanManager::cheatIgnoreResources || _gd.IsAuthorMode())
+        {
+            r->haveCount = r->needCount;
+        }
+        pRec->resources[i] = r;
     }
+
     for (i = 0; i < pPlanData->GetNumberOfRequirements(); i++)
     {
         int level = pPlanData->GetRequirementLevel(i);
@@ -974,10 +1016,12 @@ bool KFTTarget::AddRecord(const Plan* pPlanData)
         {
             p->name.assign((const unsigned short*)L"");
         }
+
         p->shaderId = pPlanData->GetRequirementShader(i);
         p->satisfied = pPlanData->DoesSimFillRequirement(i, m_object);
         pRec->PTSs[i] = p;
     }
+
     for (i = 0; i < KFTRecord::kMotiveBoxCount; i++)
     {
         int count = pPlanData->GetNumberOfMotivesForCatalog();
@@ -993,10 +1037,12 @@ bool KFTTarget::AddRecord(const Plan* pPlanData)
             pRec->motives[i] = -1;
         }
     }
+
     pRec->id = pPlanData->ID;
     pRec->type = pPlanData->type;
     pRec->guid = pPlanData->GetGUID();
     pRec->bNew = false;
+
     if (pPlanData->GetName(name))
     {
         pRec->name.assign(name.c_str());
@@ -1013,6 +1059,7 @@ bool KFTTarget::AddRecord(const Plan* pPlanData)
     {
         pRec->description.assign((const unsigned short*)L"");
     }
+
     pRec->shaderId = pPlanData->GetSmallShaderSymbol();
     pRec->largeShaderId = pPlanData->GetLargeShaderSymbol();
     return true;
@@ -1073,6 +1120,7 @@ void KFTInteractorManager::EnterToolMode(KFTTarget* pKFTTarget,
     m_Item = pRec;
     m_pBBHTarget->ShowBuildBuyHUD();
     m_pKFTTarget->EnterToolMode();
+
     if (mode == eKFTIMToolMode_huts)
     {
         EnterHutPlacementMode(pRec->id);
@@ -1098,6 +1146,7 @@ void KFTInteractorManager::Update()
     {
         m_pBBHTarget->UpdateBuildBuyHUD();
     }
+
     if (m_counterExitInteractionMode > 0.0f)
     {
         m_counterExitInteractionMode -= _dt;
@@ -1117,65 +1166,77 @@ void KFTInteractorManager::UpdateBBHState(BBHPriceInfo* info, unsigned int shade
 
 void KFTInteractorManager::EnterPlaceMode()
 {
-    if (m_Item)
+    if (!m_Item)
     {
-        if (m_Item->guid)
-        {
-            ObjSelector* pObjSelector = GetObjectFolder()->GetSelectorByGUID(m_Item->guid);
-            if (!pObjSelector)
-            {
-                m_Item->guid = kGUID_placeholder;
-            }
-            BBHPriceInfo priceInfo;
-            priceInfo.count = 1;
-            priceInfo.value = 0;
-            priceInfo.toolActive = true;
-            UpdateBBHState(&priceInfo, m_Item->shaderId, 0, false);
-            InteractorModule::PlaceManipulator::PlaceManipulatorParams params;
-            params.iPlayerID = 0;
-            params.fnNotificationCallBack =
-                (void (*)(InteractorModule::Interactor::CallbackData*))static_PlaceManipulatorCallback;
-            params.uiCallbackUserData = (int)this;
-            params.m_ObjectGUID = pObjSelector->GetGUID();
-            params.m_IsInventoryMode = true;
-            params.m_ColorIndex = 0;
-            InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
-        }
+        return;
     }
+    if (!m_Item->guid)
+    {
+        return;
+    }
+
+    ObjSelector* pObjSelector = GetObjectFolder()->GetSelectorByGUID(m_Item->guid);
+    if (!pObjSelector)
+    {
+        m_Item->guid = kGUID_placeholder;
+    }
+
+    BBHPriceInfo priceInfo;
+    priceInfo.count = 1;
+    priceInfo.value = 0;
+    priceInfo.toolActive = true;
+    UpdateBBHState(&priceInfo, m_Item->shaderId, BBHTarget::eBBHMode_Place, false);
+
+    InteractorModule::PlaceManipulator::PlaceManipulatorParams params;
+    params.iPlayerID = 0;
+    params.fnNotificationCallBack =
+        (void (*)(InteractorModule::Interactor::CallbackData*))static_PlaceManipulatorCallback;
+    params.uiCallbackUserData = (int)this;
+    params.m_ObjectGUID = pObjSelector->GetGUID(); // POTENTIAL RETAIL BUG: pObjSelector may be NULL
+    params.m_IsInventoryMode = true;
+    params.m_ColorIndex = 0;
+    InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
 }
 
 void KFTInteractorManager::EnterHutPlacementMode(int planId)
 {
-    if (m_Item)
+    if (!m_Item)
     {
-        BBHPriceInfo priceInfo;
-        priceInfo.count = 1;
-        priceInfo.value = 0;
-        priceInfo.toolActive = true;
-        UpdateBBHState(&priceInfo, m_Item->shaderId, 0, false);
-        InteractorModule::HutPlaceManipulator::HutPlaceManipulatorParams params;
-        params.iPlayerID = 0;
-        params.fnNotificationCallBack =
-            (void (*)(InteractorModule::Interactor::CallbackData*))static_HutPlaceManipulatorCallback;
-        params.uiCallbackUserData = (int)this;
-        params.m_binaryGUID = kBinary_hut_recipe_01_bin;
-        params.m_ObjectGUID = kGUID_placeholder;
-        for (int i = 0; i < KFTTarget::kNumHuts; i++)
-        {
-            if (planId == KFTTarget::HutDataTable[i].planId)
-            {
-                params.m_binaryGUID = KFTTarget::HutDataTable[i].binaryGuid;
-                params.m_ObjectGUID = KFTTarget::HutDataTable[i].placementObjectGuid;
-                if (_globals.Cheats.m_debugDisplayMotiveValues)
-                {
-                    params.m_ObjectGUID = kGUID_placeholder;
-                }
-                break;
-            }
-        }
-        params.m_ColorIndex = 0;
-        InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
+        return;
     }
+
+    BBHPriceInfo priceInfo;
+    priceInfo.count = 1;
+    priceInfo.value = 0;
+    priceInfo.toolActive = true;
+    UpdateBBHState(&priceInfo, m_Item->shaderId, BBHTarget::eBBHMode_Place, false);
+
+    InteractorModule::HutPlaceManipulator::HutPlaceManipulatorParams params;
+    params.iPlayerID = 0;
+    params.fnNotificationCallBack =
+        (void (*)(InteractorModule::Interactor::CallbackData*))static_HutPlaceManipulatorCallback;
+    params.uiCallbackUserData = (int)this;
+    params.m_binaryGUID = kBinary_hut_recipe_01_bin;
+    params.m_ObjectGUID = kGUID_placeholder;
+
+    for (int i = 0; i < KFTTarget::kNumHuts; i++)
+    {
+        if (planId != KFTTarget::HutDataTable[i].planId)
+        {
+            continue;
+        }
+
+        params.m_binaryGUID = KFTTarget::HutDataTable[i].binaryGuid;
+        params.m_ObjectGUID = KFTTarget::HutDataTable[i].placementObjectGuid;
+        if (_globals.Cheats.m_debugDisplayMotiveValues)
+        {
+            params.m_ObjectGUID = kGUID_placeholder;
+        }
+        break;
+    }
+
+    params.m_ColorIndex = 0;
+    InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
 }
 
 void KFTInteractorManager::static_PlaceManipulatorCallback(const InteractorModule::Interactor::CallbackData* pData)
@@ -1203,29 +1264,29 @@ bool KFTInteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
             ExitInteractionMode(false);
             return true;
+
         case InteractorModule::Interactor::CNS_OPERATION_STATE_SUCCESS:
         {
             const InteractorModule::PlaceManipulator::CallbackData* pPlaceData =
                 (const InteractorModule::PlaceManipulator::CallbackData*)pData;
-            if (_gd.IsAuthorMode())
+            if (_gd.IsAuthorMode() && pPlaceData->m_PlacedObject)
             {
-                if (pPlaceData->m_PlacedObject)
+                cXObject* pObject = pPlaceData->m_PlacedObject->GetInteractionLeader();
+                if (pObject && (pObject->IsHutObject() || pObject->IsDoor() || pObject->IsWindow() ||
+                                pObject->IsStructure() || pObject->IsRoof() || pObject->IsGate()))
                 {
-                    cXObject* pObject = pPlaceData->m_PlacedObject->GetInteractionLeader();
-                    if (pObject && (pObject->IsHutObject() || pObject->IsDoor() || pObject->IsWindow() ||
-                                    pObject->IsStructure() || pObject->IsRoof() || pObject->IsGate()))
-                    {
-                        Behavior* beh = pObject->GetBehavior();
-                        pObject->RunCheckTree(beh, pObject->GetID(), kTreeHutObjectForceCompletion, NULL);
-                    }
+                    Behavior* beh = pObject->GetBehavior();
+                    pObject->RunCheckTree(beh, pObject->GetID(), kTreeHutObjectForceCompletion, NULL);
                 }
             }
+
             PlanManager::GetInstance()->ObjectPlanPlaced(m_Item->guid);
             UIAUDIO::Instance()->PlaySound(kSample_ui_aspiration_wheel);
             m_pKFTTarget->UpdateFireCode();
             m_counterExitInteractionMode = 1.0f;
             return true;
         }
+
         case InteractorModule::Interactor::CNS_SHOW_CATALOG:
             if (_gd.m_pH2DTarget)
             {
@@ -1236,6 +1297,7 @@ bool KFTInteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
             ExitInteractionMode(false);
             return true;
     }
+
     return false;
 }
 
@@ -1261,58 +1323,66 @@ bool KFTInteractorManager::HutPlaceModeCallback(const InteractorModule::Interact
             ExitInteractionMode(false);
             return true;
     }
+
     return false;
 }
 
 void KFTTarget::SetupCraftingCamera()
 {
     ESimsCam* pSimsCam = _gd.GetPlayerCamera();
-    if (pSimsCam)
+    if (!pSimsCam)
     {
-        m_PrevCameraMode = pSimsCam->GetMode();
-        SimsCameraParameters* pParams = pSimsCam->m_params;
-        m_PrevZoom = pSimsCam->GetZoom();
-        m_PrevTilt = pSimsCam->GetTilt();
-        m_PrevMinZoom = pParams->m_minZoom;
-        m_PrevMaxZoom = pParams->m_maxZoom;
-        m_PrevMinTilt = pParams->m_minTilt;
-        m_PrevMaxTilt = pParams->m_maxTilt;
-        pParams->m_minZoom = 8.0f;
-        pParams->m_maxZoom = 20.0f;
-        pParams->m_minTilt = 20.0f;
-        pParams->m_maxTilt = 60.0f;
-        if (pSimsCam->GetZoom() < pParams->m_minZoom)
-        {
-            pSimsCam->SetZoom(pParams->m_minZoom);
-        }
-        else if (pSimsCam->GetZoom() > pParams->m_maxZoom)
-        {
-            pSimsCam->SetZoom(pParams->m_maxZoom);
-        }
-        if (pSimsCam->GetTilt() < pParams->m_minTilt)
-        {
-            pSimsCam->SetTilt(pParams->m_minTilt);
-        }
-        else if (pSimsCam->GetTilt() > pParams->m_maxTilt)
-        {
-            pSimsCam->SetTilt(pParams->m_maxTilt);
-        }
+        return;
+    }
+
+    m_PrevCameraMode = pSimsCam->GetMode();
+    SimsCameraParameters* pParams = pSimsCam->m_params;
+    m_PrevZoom = pSimsCam->GetZoom();
+    m_PrevTilt = pSimsCam->GetTilt();
+    m_PrevMinZoom = pParams->m_minZoom;
+    m_PrevMaxZoom = pParams->m_maxZoom;
+    m_PrevMinTilt = pParams->m_minTilt;
+    m_PrevMaxTilt = pParams->m_maxTilt;
+
+    pParams->m_minZoom = 8.0f;
+    pParams->m_maxZoom = 20.0f;
+    pParams->m_minTilt = 20.0f;
+    pParams->m_maxTilt = 60.0f;
+
+    if (pSimsCam->GetZoom() < pParams->m_minZoom)
+    {
+        pSimsCam->SetZoom(pParams->m_minZoom);
+    }
+    else if (pSimsCam->GetZoom() > pParams->m_maxZoom)
+    {
+        pSimsCam->SetZoom(pParams->m_maxZoom);
+    }
+    if (pSimsCam->GetTilt() < pParams->m_minTilt)
+    {
+        pSimsCam->SetTilt(pParams->m_minTilt);
+    }
+    else if (pSimsCam->GetTilt() > pParams->m_maxTilt)
+    {
+        pSimsCam->SetTilt(pParams->m_maxTilt);
     }
 }
 
 void KFTTarget::RestoreCamera()
 {
     ESimsCam* pSimsCam = _gd.GetPlayerCamera();
-    if (pSimsCam)
+    if (!pSimsCam)
     {
-        SimsCameraParameters* pParams = pSimsCam->m_params;
-        pParams->m_minZoom = m_PrevMinZoom;
-        pParams->m_maxZoom = m_PrevMaxZoom;
-        pParams->m_minTilt = m_PrevMinTilt;
-        pParams->m_maxTilt = m_PrevMaxTilt;
-        pSimsCam->SetMode((ESimsCam::CameraMode)m_PrevCameraMode);
-        pSimsCam->SetZoom(m_PrevZoom);
-        pSimsCam->SetTilt(m_PrevTilt);
-        pSimsCam->CenterOnSelectedSim();
+        return;
     }
+
+    SimsCameraParameters* pParams = pSimsCam->m_params;
+    pParams->m_minZoom = m_PrevMinZoom;
+    pParams->m_maxZoom = m_PrevMaxZoom;
+    pParams->m_minTilt = m_PrevMinTilt;
+    pParams->m_maxTilt = m_PrevMaxTilt;
+
+    pSimsCam->SetMode((ESimsCam::CameraMode)m_PrevCameraMode);
+    pSimsCam->SetZoom(m_PrevZoom);
+    pSimsCam->SetTilt(m_PrevTilt);
+    pSimsCam->CenterOnSelectedSim();
 }

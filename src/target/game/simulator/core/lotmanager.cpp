@@ -39,20 +39,24 @@ void LotManager::Reset()
 {
     memset(m_transitionData, 0, sizeof(m_transitionData));
     memset(m_lotData, 0, sizeof(m_lotData));
+
     ObjectFolder* objFolder = GetObjectFolder();
     ObjSelector* os = objFolder->GetSelectorByGUID(kGUID_portal_basic);
     unsigned int fileID = os->GetSemiNamespaceID();
     NamespaceSelector* ns = objFolder->GetNamespaceSelector(fileID);
+
     ConsoleAutoRefCount<ObjectDataBehaviorConstants> startingLockedTransitions(
         ns->GetBehaviorConstants(kTransitionDefaultLockedStateID));
     E_ASSERT(startingLockedTransitions != NULL);
-    LotEntered(1);
+
+    LotEntered(kLotFirstBeach);
     for (unsigned char transitionID = 1; transitionID < startingLockedTransitions->CountValues(); transitionID++)
     {
         if (startingLockedTransitions->GetValue(transitionID) == 0)
         {
             m_transitionData[transitionID - 1] |= kLotTransitionFlagOpen;
         }
+
         if (transitionID != kLotTransitionRaftForward && transitionID != kLotTransitionSecretPassageForward &&
             transitionID != kLotTransitionSecretPassageBackward && transitionID != kLotTransitionSkullRockForward &&
             transitionID != kLotTransitionSkullRockBackward && transitionID != kLotTransitionBasicPathLot12To16 &&
@@ -93,12 +97,14 @@ bool LotManager::IsTransitionOpen(int transitionID, bool checkLocked)
     {
         return false;
     }
+
     int index = transitionID - 1;
     if (checkLocked)
     {
         return (m_transitionData[index] & kLotTransitionFlagOpen) > 0 &&
                (m_transitionData[index] & kLotTransitionFlagUnlocked) > 0;
     }
+
     return (m_transitionData[index] & kLotTransitionFlagOpen) > 0;
 }
 
@@ -176,6 +182,7 @@ void LotManager::EventHappened(short event)
             m_transitionData[kLotTransitionBasicPathLot6To7 - 1] |= kLotTransitionFlagOpen;
             m_transitionData[kLotTransitionBasicPathLot26To27 - 1] |= kLotTransitionFlagOpen;
             m_transitionData[kLotTransitionBasicPathLot27To26 - 1] |= kLotTransitionFlagOpen;
+
             IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
             if (unlocks)
             {
@@ -230,29 +237,34 @@ void LotManager::LotEntered(short lotID)
     {
         return;
     }
+
     int index = lotID - 1;
-    if (!(m_lotData[index].flags & kLotFlagVisited))
+    if (m_lotData[index].flags & kLotFlagVisited)
     {
-        m_lotData[index].flags |= kLotFlagVisited;
-        GameTime lotNowTime;
-        lotNowTime.SetToCurrentTime();
-        m_lotData[index].epochSecondsAtLastExit = lotNowTime.GetSecondsSinceEpoch();
-        if (lotID > kLotFirstBeach)
-        {
-            IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialMotiveUnlockEnergy);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialMotiveUnlockHunger);
-        }
-        if (lotID > kLotWestBeach)
-        {
-            IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockSocialMotive);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockComfortMotive);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockHygieneMotive);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockFunMotive);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockRoomMotive);
-            unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockBladderMotive);
-        }
+        return;
+    }
+
+    m_lotData[index].flags |= kLotFlagVisited;
+    GameTime lotNowTime;
+    lotNowTime.SetToCurrentTime();
+    m_lotData[index].epochSecondsAtLastExit = lotNowTime.GetSecondsSinceEpoch();
+
+    if (lotID > kLotFirstBeach)
+    {
+        IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialMotiveUnlockEnergy);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeTutorial, IGoalUnlock::kTutorialMotiveUnlockHunger);
+    }
+
+    if (lotID > kLotWestBeach)
+    {
+        IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockSocialMotive);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockComfortMotive);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockHygieneMotive);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockFunMotive);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockRoomMotive);
+        unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kMiscUnlockBladderMotive);
     }
 }
 
@@ -272,28 +284,31 @@ void LotManager::SetTimeSinceLastLotExit()
     {
         return;
     }
+
+    if (!(m_lotData[index].flags & kLotFlagVisited))
     {
-        if (!(m_lotData[index].flags & kLotFlagVisited))
-        {
-            GameTime lotNowTime;
-            lotNowTime.SetToCurrentTime();
-            m_lotData[index].epochSecondsAtLastExit = lotNowTime.GetSecondsSinceEpoch();
-        }
         GameTime lotNowTime;
         lotNowTime.SetToCurrentTime();
-        int seconds = lotNowTime.GetSecondsSinceEpoch() - m_lotData[index].epochSecondsAtLastExit;
-        int minutes = seconds / 60;
-        int hours = minutes / 60;
-        if (minutes >= 0x8000)
-        {
-            minutes = -1;
-        }
-        if (hours >= 0x8000)
-        {
-            hours = -1;
-        }
-        GetSimulator()->SetTimeLotLastLoaded(minutes, hours);
+        m_lotData[index].epochSecondsAtLastExit = lotNowTime.GetSecondsSinceEpoch();
     }
+
+    GameTime lotNowTime;
+    lotNowTime.SetToCurrentTime();
+
+    int seconds = lotNowTime.GetSecondsSinceEpoch() - m_lotData[index].epochSecondsAtLastExit;
+    int minutes = seconds / 60;
+    int hours = minutes / 60;
+
+    if (minutes >= INT16_MAX + 1)
+    {
+        minutes = -1;
+    }
+    if (hours >= INT16_MAX + 1)
+    {
+        hours = -1;
+    }
+
+    GetSimulator()->SetTimeLotLastLoaded(minutes, hours);
 }
 
 int LotManager::GetEpochSecondsAtLastExit(short lotID)
@@ -302,6 +317,7 @@ int LotManager::GetEpochSecondsAtLastExit(short lotID)
     {
         return 0;
     }
+
     int index = lotID - 1;
     if (!(m_lotData[index].flags & kLotFlagVisited))
     {
@@ -309,6 +325,7 @@ int LotManager::GetEpochSecondsAtLastExit(short lotID)
         lotNowTime.SetToCurrentTime();
         m_lotData[index].epochSecondsAtLastExit = lotNowTime.GetSecondsSinceEpoch();
     }
+
     return m_lotData[index].epochSecondsAtLastExit;
 }
 
@@ -327,6 +344,7 @@ bool LotManager::CanSimGetToLot(short neighborID,
     {
         return false;
     }
+
     short hygieneCost = 0;
     return m_lotTransitions->BuildTransitionList(sourceLot, destLot, neighborID, energyCost, timeCost, hygieneCost,
                                                  pTransitions);
@@ -344,12 +362,14 @@ void LotManager::DoStream(ReconBuffer* rb, int)
         count = kNumLots;
         rb->Recon16(&count, 1);
     }
+
     for (int i = 0; i < count; i++)
     {
         rb->Recon16(&m_lotData[i].flags, 1);
         rb->Recon32(&m_lotData[i].epochSecondsAtLastExit, 1);
     }
     rb->Recon16(&m_homeTikiLot, 1);
+
     if (rb->IsReading())
     {
         rb->Recon16(&count, 1);
@@ -359,6 +379,7 @@ void LotManager::DoStream(ReconBuffer* rb, int)
         count = kNumLotTransitions;
         rb->Recon16(&count, 1);
     }
+
     rb->Recon8(m_transitionData, count);
 }
 
@@ -382,6 +403,7 @@ void LotManager::PerformLotToLotTransition(short nNeighborID,
     short nEnergyCost = 0;
     float timeCost = 0.0f;
     short nHygieneCost = 0;
+
     if (nTransitionID > 0)
     {
         m_lotTransitions->GetTransitionCost(nTransitionID, nNeighborID, nEnergyCost, timeCost, nHygieneCost);
@@ -391,11 +413,13 @@ void LotManager::PerformLotToLotTransition(short nNeighborID,
         m_lotTransitions->BuildTransitionList(nSourceLot, nDestLot, nNeighborID, nEnergyCost, timeCost, nHygieneCost,
                                               NULL);
     }
+
     if (timeCost > 0.0f)
     {
         short hours = timeCost;
         short minutes = (short)(int)(60.0f * timeCost) % 60;
         GameTime currentTime(GetSimulator()->GetCurrentGameTime());
+
         for (int i = 0; i < hours; i++)
         {
             currentTime.AddTime(0, 0, 0, 1, 0, 0);
@@ -406,11 +430,13 @@ void LotManager::PerformLotToLotTransition(short nNeighborID,
             currentTime.AddTime(0, 0, 0, 0, minutes, 0);
             GetWeatherManager()->AdvanceTime(currentTime);
         }
+
         currentTime = GetSimulator()->GetCurrentGameTime();
         currentTime.AddTime(0, 0, 0, hours, minutes, 0);
         GetSimulator()->SetGameTime(currentTime);
         GetWeatherManager()->SetCurrentTime(currentTime);
     }
+
     ApplyDamageOverTimeOnLotLoad(nDestLot);
     GetEORGlobals()->SetTransitionID(0);
 }
@@ -421,71 +447,78 @@ void LotManager::ApplyDamageOverTimeOnLotLoad(signed char nDestLot)
     {
         return;
     }
+
     GameTime lastLotTime(Instance()->GetEpochSecondsAtLastExit(nDestLot));
     WeatherManager* pWeatherManager = GetWeatherManager();
     if (!pWeatherManager)
     {
         return;
     }
+
     eastl::vector<Weather::DamageEvent, eastl::allocator> damageEvents;
     int nNumWeatherEvents = pWeatherManager->GetNumWeatherEvents();
     WeatherManager::WeatherEvent* pPreviousWeatherEvent = NULL;
     GameTime nWeatherEventEndTime(0);
     WeatherManager::WeatherEvent* pCurrentWeatherEvent;
-    for (int i = 0; i < nNumWeatherEvents; i++)
+    for (int i = 0; i < nNumWeatherEvents; pPreviousWeatherEvent = pCurrentWeatherEvent, i++)
     {
         pCurrentWeatherEvent = pWeatherManager->GetWeatherEvent(i);
-        if (pCurrentWeatherEvent)
+        if (!pCurrentWeatherEvent)
         {
-            if (pCurrentWeatherEvent->startTime >= lastLotTime)
+            continue;
+        }
+
+        if (pCurrentWeatherEvent->startTime >= lastLotTime)
+        {
+            if (pPreviousWeatherEvent && pPreviousWeatherEvent->startTime < lastLotTime)
             {
-                if (pPreviousWeatherEvent && pPreviousWeatherEvent->startTime < lastLotTime)
-                {
-                    pWeatherManager->GetDamageEvents(pPreviousWeatherEvent, GameTime(lastLotTime),
-                                                     GameTime(pCurrentWeatherEvent->startTime), nDestLot, damageEvents);
-                }
-                if (i < nNumWeatherEvents - 1)
-                {
-                    WeatherManager::WeatherEvent* pNextWeatherEvent = pWeatherManager->GetWeatherEvent(i + 1);
-                    if (!pNextWeatherEvent)
-                    {
-                        goto next;
-                    }
-                    pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(pCurrentWeatherEvent->startTime),
-                                                     GameTime(pNextWeatherEvent->startTime), nDestLot, damageEvents);
-                }
-                else
-                {
-                    pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(pCurrentWeatherEvent->startTime),
-                                                     GameTime(GetSimulator()->GetCurrentGameTime()), nDestLot,
-                                                     damageEvents);
-                }
+                pWeatherManager->GetDamageEvents(pPreviousWeatherEvent, GameTime(lastLotTime),
+                                                 GameTime(pCurrentWeatherEvent->startTime), nDestLot, damageEvents);
             }
-            else if (i == nNumWeatherEvents - 1)
+
+            if (i < nNumWeatherEvents - 1)
             {
-                pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(lastLotTime),
+                WeatherManager::WeatherEvent* pNextWeatherEvent = pWeatherManager->GetWeatherEvent(i + 1);
+                if (!pNextWeatherEvent)
+                {
+                    continue;
+                }
+
+                pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(pCurrentWeatherEvent->startTime),
+                                                 GameTime(pNextWeatherEvent->startTime), nDestLot, damageEvents);
+            }
+            else
+            {
+                pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(pCurrentWeatherEvent->startTime),
                                                  GameTime(GetSimulator()->GetCurrentGameTime()), nDestLot,
                                                  damageEvents);
             }
         }
-    next:
-        pPreviousWeatherEvent = pCurrentWeatherEvent;
+        else if (i == nNumWeatherEvents - 1)
+        {
+            pWeatherManager->GetDamageEvents(pCurrentWeatherEvent, GameTime(lastLotTime),
+                                             GameTime(GetSimulator()->GetCurrentGameTime()), nDestLot, damageEvents);
+        }
     }
+
     ObjectModule* pObjModule = GetObjectModule();
     if (!pObjModule)
     {
         return;
     }
+
     Weather::DamageEvent totalDamage;
     short nArmorMultiplier = 0;
+
     for (Weather::DamageEvent* iter = damageEvents.begin(); iter != damageEvents.end(); iter++)
     {
         nArmorMultiplier++;
-        totalDamage.nAmount[0] += iter->nAmount[0];
-        totalDamage.nAmount[1] += iter->nAmount[1];
-        totalDamage.nAmount[2] += iter->nAmount[2];
-        totalDamage.nAmount[3] += iter->nAmount[3];
+        totalDamage.nAmount[Weather::kDAMAGE_TYPE_CUTTING] += iter->nAmount[Weather::kDAMAGE_TYPE_CUTTING];
+        totalDamage.nAmount[Weather::kDAMAGE_TYPE_CORROSION] += iter->nAmount[Weather::kDAMAGE_TYPE_CORROSION];
+        totalDamage.nAmount[Weather::kDAMAGE_TYPE_TIME] += iter->nAmount[Weather::kDAMAGE_TYPE_TIME];
+        totalDamage.nAmount[Weather::kDAMAGE_TYPE_SUN] += iter->nAmount[Weather::kDAMAGE_TYPE_SUN];
     }
+
     if (pObjModule && nArmorMultiplier > 0)
     {
         int nNumObjects = pObjModule->GetNumObjects();

@@ -96,10 +96,10 @@ public:
     void ApplySimHeadLatticeToBodyPart(Character::eBodyPart bodyPart,
                                        LatticeParam::eMorphLattice lattice,
                                        float morphValue);
-    unsigned char ApplySimBodyLatticeToBodyPart(Character::eBodyPart bodyPart,
-                                                Sim::eLatticeMorphRegion morphRegion,
-                                                LatticeParam::eMorphLattice lattice,
-                                                float morphValue);
+    bool ApplySimBodyLatticeToBodyPart(Character::eBodyPart bodyPart,
+                                       Sim::eLatticeMorphRegion morphRegion,
+                                       LatticeParam::eMorphLattice lattice,
+                                       float morphValue);
     void GetSimFacialMorphTargetIndicesAndWeights(float morphValue,
                                                   float& morphTargetWeightPrimary,
                                                   int& morphTargetIndexPrimary,

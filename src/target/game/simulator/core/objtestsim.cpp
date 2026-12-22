@@ -64,142 +64,152 @@ void ObjTestSim::TestInteraction(Interaction* interaction,
     interaction->SetChecked(true);
     cXObject* stackObj = interaction->GetStackObject();
     const ITreeTableEntry* entry = interaction->GetEntry();
-    if (entry)
+    if (!entry)
     {
-        if (bRunPrefixTree && entry->GetIgnorePrefixTree())
-        {
-            bRunPrefixTree = false;
-        }
-        signed short stackLocals[4] = { 0, 0, 0, 0 };
-        if (autonomous)
-        {
-            stackLocals[0] = 1;
-        }
-        if (interaction->IsJoin())
-        {
-            stackLocals[1] = 1;
-        }
-        cXPerson* person = interaction->GetPerson();
-        person->SetData(cXObject::kObjDataCheckTreeResult, 0);
-        bool avail = true;
-        if (stackObj->IsBurning())
-        {
-            avail = false;
-        }
-        else if (autonomous && stackObj->GetData(cXObject::kObjDataLockoutCount) > 0)
-        {
-            avail = false;
-        }
-        switch (person->GetSimType())
-        {
-            case PersistentData::kAdult:
-                if (!entry->GetAvailableToAdults())
-                {
-                    avail = false;
-                }
-                break;
-            case PersistentData::kCat:
-                if (!entry->GetAvailableToCats())
-                {
-                    avail = false;
-                }
-                break;
-            case PersistentData::kLargeDog:
-                if (!entry->GetAvailableToLargeDogs())
-                {
-                    avail = false;
-                }
-                break;
-            case PersistentData::kSmallDog:
-                if (!entry->GetAvailableToSmallDogs())
-                {
-                    avail = false;
-                }
-                break;
-            case PersistentData::kChimp:
-                if (!entry->GetAvailableToChimps())
-                {
-                    avail = false;
-                }
-                break;
-            case PersistentData::kBoar:
-                if (!entry->GetAvailableToBoars())
-                {
-                    avail = false;
-                }
-                break;
-            default:
+        return;
+    }
+
+    if (bRunPrefixTree && entry->GetIgnorePrefixTree())
+    {
+        bRunPrefixTree = false;
+    }
+
+    signed short stackLocals[kNumNodeParams] = { 0, 0, 0, 0 };
+    if (autonomous)
+    {
+        stackLocals[0] = 1;
+    }
+    if (interaction->IsJoin())
+    {
+        stackLocals[1] = 1;
+    }
+
+    cXPerson* person = interaction->GetPerson();
+    person->SetData(cXObject::kObjDataCheckTreeResult, 0);
+
+    bool avail = true;
+    if (stackObj->IsBurning())
+    {
+        avail = false;
+    }
+    else if (autonomous && stackObj->GetData(cXObject::kObjDataLockoutCount) > 0)
+    {
+        avail = false;
+    }
+
+    switch (person->GetSimType())
+    {
+        case PersistentData::kAdult:
+            if (!entry->GetAvailableToAdults())
+            {
                 avail = false;
-                break;
-        }
-        if (avail)
+            }
+            break;
+        case PersistentData::kCat:
+            if (!entry->GetAvailableToCats())
+            {
+                avail = false;
+            }
+            break;
+        case PersistentData::kLargeDog:
+            if (!entry->GetAvailableToLargeDogs())
+            {
+                avail = false;
+            }
+            break;
+        case PersistentData::kSmallDog:
+            if (!entry->GetAvailableToSmallDogs())
+            {
+                avail = false;
+            }
+            break;
+        case PersistentData::kChimp:
+            if (!entry->GetAvailableToChimps())
+            {
+                avail = false;
+            }
+            break;
+        case PersistentData::kBoar:
+            if (!entry->GetAvailableToBoars())
+            {
+                avail = false;
+            }
+            break;
+        default:
+            avail = false;
+            break;
+    }
+
+    if (avail)
+    {
+        if (modifiedEntry)
         {
-            if (modifiedEntry)
+            (*modifiedEntry = sCheckTreeModEntry)->CopyFrom(entry);
+        }
+
+        signed short checkTreeID;
+        if (!bRunCheckTree)
+        {
+            checkTreeID = 0;
+        }
+        else
+        {
+            checkTreeID = entry->GetCheckTreeID();
+            if (!checkTreeID)
             {
-                (*modifiedEntry = sCheckTreeModEntry)->CopyFrom(entry);
+                bRunCheckTree = false;
             }
-            signed short checkTreeID;
-            if (!bRunCheckTree)
+        }
+
+        if (checkTreeID || bRunPrefixTree)
+        {
+            if (!fStashed)
             {
-                checkTreeID = 0;
-            }
-            else
-            {
-                checkTreeID = entry->GetCheckTreeID();
-                if (!checkTreeID)
+                fStashed = person;
+                for (int cnt = 0; cnt < cXObject::kNumTemps; cnt++)
                 {
-                    bRunCheckTree = false;
-                }
-            }
-            if (checkTreeID || bRunPrefixTree)
-            {
-                if (!fStashed)
-                {
-                    fStashed = person;
-                    for (int cnt = 0; cnt < cXObject::kNumTemps; cnt++)
-                    {
-                        fTempStash[cnt] = person->GetTemp(cnt);
-                    }
-                }
-                if (bRunPrefixTree)
-                {
-                    signed short prefixCheckTreeID = stackObj->GetTreeTab()->GetPrefixCheckTreeID();
-                    if (prefixCheckTreeID)
-                    {
-                        avail = person->RunCheckTree(stackObj->GetBehavior(), stackObj->GetID(), prefixCheckTreeID,
-                                                     stackLocals);
-                    }
-                }
-                if (avail && checkTreeID && bRunCheckTree)
-                {
-                    avail = person->RunCheckTree(stackObj->GetBehavior(), stackObj->GetID(), checkTreeID, stackLocals);
-                }
-                if (interaction->GetDebugOverride())
-                {
-                    avail = true;
-                    person->GetData(cXObject::kObjDataCheckTreeResult);
-                    person->SetData(cXObject::kObjDataCheckTreeResult, 0);
+                    fTempStash[cnt] = person->GetTemp(cnt);
                 }
             }
-            else
+
+            if (bRunPrefixTree)
+            {
+                signed short prefixCheckTreeID = stackObj->GetTreeTab()->GetPrefixCheckTreeID();
+                if (prefixCheckTreeID)
+                {
+                    avail = person->RunCheckTree(stackObj->GetBehavior(), stackObj->GetID(), prefixCheckTreeID,
+                                                 stackLocals);
+                }
+            }
+            if (avail && checkTreeID && bRunCheckTree)
+            {
+                avail = person->RunCheckTree(stackObj->GetBehavior(), stackObj->GetID(), checkTreeID, stackLocals);
+            }
+
+            if (interaction->GetDebugOverride())
             {
                 avail = true;
-            }
-            if (modifiedEntry)
-            {
-                if (stackObj->GetRoom() != person->GetRoom())
-                {
-                    ITreeTableAd* roomAd = (*modifiedEntry)->GetAd(kMotiveRoom);
-                    roomAd->SetMax(0);
-                }
+                person->GetData(cXObject::kObjDataCheckTreeResult);
+                person->SetData(cXObject::kObjDataCheckTreeResult, 0);
             }
         }
-        interaction->SetAvailable(avail);
-        if (bRunCheckTree)
+        else
         {
-            signed short checkTreeResult = person->GetData(cXObject::kObjDataCheckTreeResult);
-            SetupInteractionColors(interaction, checkTreeResult);
+            avail = true;
         }
+
+        if (modifiedEntry && stackObj->GetRoom() != person->GetRoom())
+        {
+            ITreeTableAd* roomAd = (*modifiedEntry)->GetAd(kMotiveRoom);
+            roomAd->SetMax(0);
+        }
+    }
+
+    interaction->SetAvailable(avail);
+    if (bRunCheckTree)
+    {
+        signed short checkTreeResult = person->GetData(cXObject::kObjDataCheckTreeResult);
+        SetupInteractionColors(interaction, checkTreeResult);
     }
 }
 
@@ -215,11 +225,13 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
     {
         return;
     }
+
     const ITreeTable* treeTab = fStackObject->GetTreeTab();
     if (!treeTab)
     {
         return;
     }
+
     signed short prefixTree = treeTab->GetPrefixCheckTreeID();
     bool bExcludeFunctions = false;
     if (prefixTree && fStackObject && fPerson)
@@ -227,8 +239,10 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
         bExcludeFunctions =
             !fPerson->RunCheckTree(fStackObject->GetBehavior(), fStackObject->GetID(), prefixTree, NULL);
     }
+
     sMenuBuilder = this;
     sMenu = &interactions;
+
     const ITreeTableEntry* entry = fPerson->GetCurrentAction().GetEntry();
     if (entry && entry->GetCanJoin())
     {
@@ -239,6 +253,7 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
             numToAdd -= RunMenuCheckTree(interactions, join);
         }
     }
+
     bool requireLocation = false;
     if (_globals._pSelectedSim == fPerson &&
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0,
@@ -247,6 +262,7 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
     {
         requireLocation = true;
     }
+
     int count = treeTab->CountEntries();
     for (int cnt = 0; cnt < count; cnt++)
     {
@@ -254,6 +270,7 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
         {
             break;
         }
+
         const ITreeTableEntry* entry = treeTab->GetNthOrderedEntry(cnt);
         if (bExcludeFunctions && !entry->GetIgnorePrefixTree())
         {
@@ -263,6 +280,7 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
         {
             continue;
         }
+
         if (requireLocation)
         {
             FTileRect activationArea;
@@ -272,10 +290,12 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
                 continue;
             }
         }
-        Interaction newInteraction(fPerson, fStackObject, entry->GetIndex(), 0x32);
+
+        Interaction newInteraction(fPerson, fStackObject, entry->GetIndex(), Interaction::kPriorityMedium);
         newInteraction.SetDebugOverride(entry->GetDebugOnly());
         numToAdd -= RunMenuCheckTree(interactions, newInteraction);
     }
+
     sMenuBuilder = NULL;
 }
 
@@ -284,12 +304,9 @@ int ObjTestSim::RunMenuCheckTree(InteractionList& interactions, Interaction& int
     sInteraction = &interaction;
     size_t size = interactions.size();
     TestInteraction(&interaction, false, false, true, NULL);
-    if (size == interactions.size())
+    if (size == interactions.size() && !interaction.GetHidden() && interaction.GetAvailable())
     {
-        if (!interaction.GetHidden() && interaction.GetAvailable())
-        {
-            interactions.push_back(interaction);
-        }
+        interactions.push_back(interaction);
     }
     return interactions.size() - size;
 }
@@ -301,22 +318,25 @@ void ObjTestSim::MakeNewMenuItem(const unsigned short* name,
                                  StackElem* elem,
                                  short interactionResult)
 {
-    if (IsMenuInProgress())
+    if (!IsMenuInProgress())
     {
-        Interaction newInteraction(*sInteraction);
-        SetupInteractionColors(&newInteraction, interactionResult);
-        newInteraction.fName = name;
-        newInteraction.fStackVars[0] = stackVars[0];
-        newInteraction.fStackVars[1] = stackVars[1];
-        newInteraction.fStackVars[2] = stackVars[2];
-        newInteraction.fStackVars[3] = stackVars[3];
-        newInteraction.SetChecked(true);
-        if (elem->fNumLocalVars)
-        {
-            newInteraction.SetLocalVars(elem->GetLocals(), elem->fNumLocalVars);
-        }
-        sMenu->push_back(newInteraction);
+        return;
     }
+
+    Interaction newInteraction(*sInteraction);
+    SetupInteractionColors(&newInteraction, interactionResult);
+    newInteraction.fName = name;
+    newInteraction.fStackVars[0] = stackVars[0];
+    newInteraction.fStackVars[1] = stackVars[1];
+    newInteraction.fStackVars[2] = stackVars[2];
+    newInteraction.fStackVars[3] = stackVars[3];
+    newInteraction.SetChecked(true);
+
+    if (elem->fNumLocalVars)
+    {
+        newInteraction.SetLocalVars(elem->GetLocals(), elem->fNumLocalVars);
+    }
+    sMenu->push_back(newInteraction);
 }
 
 void ObjTestSim::AppendInteractionsForAuto(InteractionList& intVector)
@@ -325,14 +345,17 @@ void ObjTestSim::AppendInteractionsForAuto(InteractionList& intVector)
     {
         return;
     }
+
     const ITreeTable* treeTab = fStackObject->GetTreeTab();
     if (!treeTab)
     {
         return;
     }
+
     int numEntries = treeTab->CountEntries();
     bool visitor = fPerson->IsVisitor();
     signed short autonomy = fPerson->GetPersonData(cXPerson::kPersonDataAutonomy);
+
     for (int i = numEntries - 1; i >= 0; i--)
     {
         const ITreeTableEntry* entry = treeTab->GetNthOrderedEntry(i);
@@ -340,6 +363,7 @@ void ObjTestSim::AppendInteractionsForAuto(InteractionList& intVector)
         {
             continue;
         }
+
         bool allowedForType;
         switch (fPerson->GetSimType())
         {
@@ -365,12 +389,14 @@ void ObjTestSim::AppendInteractionsForAuto(InteractionList& intVector)
                 allowedForType = false;
                 break;
         }
+
         if ((!visitor || entry->GetAvailableToVisitors()) && allowedForType && !entry->GetDebugOnly() &&
             autonomy >= entry->GetAutonomyThreshold())
         {
             intVector.push_back(fPerson, fStackObject, entry->GetIndex(), 0);
         }
     }
+
     if (fStackObject->GetType() == kObjTypePerson)
     {
         cXPerson* otherPerson = fStackObject->GetPerson();
@@ -438,23 +464,26 @@ void InteractionList::remove(const InteractionList::iterator& removeEntry)
         }
         return;
     }
+
     while (node && node->m_pNextItem != (Interaction*)removeEntry)
     {
         node = node->m_pNextItem;
     }
-    if (node)
+    if (!node)
     {
-        Interaction* newNext = node->m_pNextItem;
-        if (newNext)
-        {
-            newNext = newNext->m_pNextItem;
-        }
-        delete node->m_pNextItem;
-        node->m_pNextItem = newNext;
-        if (m_pLast == (Interaction*)removeEntry)
-        {
-            m_pLast = node;
-        }
+        return;
+    }
+
+    Interaction* newNext = node->m_pNextItem;
+    if (newNext)
+    {
+        newNext = newNext->m_pNextItem;
+    }
+    delete node->m_pNextItem;
+    node->m_pNextItem = newNext;
+    if (m_pLast == (Interaction*)removeEntry)
+    {
+        m_pLast = node;
     }
 }
 

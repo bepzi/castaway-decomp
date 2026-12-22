@@ -42,6 +42,7 @@ public:
             }
             return true;
         }
+
         if (ppTable)
         {
             *ppTable = 0;
@@ -86,6 +87,7 @@ public:
             }
             return true;
         }
+
         if (ppTable)
         {
             *ppTable = 0;

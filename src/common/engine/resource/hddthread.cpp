@@ -19,11 +19,14 @@ bool HDDThread::ArcIsCurrent(int i)
     return false;
 }
 
+static const int kPriorityHigh = 23;
+static const int kPriorityLow = 25;
+
 void HDDThread::SetPriorityHigh()
 {
     if (_eorFileSys.HDDInitialized() && _eorFileSys.HDDTmpInitialized())
     {
-        SetPriority(0x17);
+        SetPriority(kPriorityHigh);
     }
 }
 
@@ -31,6 +34,6 @@ void HDDThread::SetPriorityLow()
 {
     if (_eorFileSys.HDDInitialized() && _eorFileSys.HDDTmpInitialized())
     {
-        SetPriority(0x19);
+        SetPriority(kPriorityLow);
     }
 }

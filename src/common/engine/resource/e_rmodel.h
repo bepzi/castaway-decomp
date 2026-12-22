@@ -30,9 +30,22 @@ class ERC;
 class ETypeInfo;
 class EVec2;
 
+enum ERModelFlags
+{
+    E_RMODEL_HIERARCHICAL = 1 << 0,
+    E_RMODEL_WELDABLE = 1 << 1,
+    E_RMODEL_DONTFRONTPLANEFADE = 1 << 2,
+    E_RMODEL_MORPHTARGET = 1 << 4,
+    E_RMODEL_USELATTICE = 1 << 5,
+    E_RMODEL_DONTINTERESTFADE = 1 << 6,
+    E_RMODEL_DONTCULL = 1 << 7
+};
+
 class ERModel : public EResource
 {
 public:
+    static const int kMorphTargetsPerRegion = 2;
+
     void* operator new(size_t size) { return _modelman.Alloc(size, 8); }
     void operator delete(void* p);
     E_DECLARE_RESOURCE_TYPE(ERModel, EResource);

@@ -7,6 +7,9 @@ class StringBuffer;
 
 class MemFile
 {
+public:
+    static const int kBufferAlign = 64;
+
 private:
     StackString<kMaxPathLength> fFilename;
     bool fWritable;

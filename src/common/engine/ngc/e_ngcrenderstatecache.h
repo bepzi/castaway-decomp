@@ -27,6 +27,7 @@ enum ENgcRSModified
     E_NGCRS_MODIFIED_ANY = 1 << 31
 };
 
+static const unsigned int E_NGCRS_MODIFIED_ALL = 0xFFFFFFFF;
 static const unsigned int E_NGCRS_TEVMODIFIED_STAGE_MASK = 0xFFFF;
 static const unsigned int E_NGCRS_TEVMODIFIED_SWAPMODE = 1 << 16;
 
@@ -115,7 +116,9 @@ struct ENgcRSTevStage
 static const int E_NGCRS_NUM_TEV_STAGES = 9;
 static const int E_NGCRS_NUM_MODEL_MATRICES = 4;
 static const int E_NGCRS_MAX_RENDER_PASSES = 2;
+static const int E_NGCRS_NUM_TEXGENS = 6;
 static const int E_NGCRS_STATE_STACK_SIZE = 9;
+static const int E_NGCRS_VIEWPORT_STACK_SIZE = 5;
 
 struct ENgcRSTevState
 {
@@ -172,7 +175,7 @@ struct GXTexCoordGen
     unsigned char sideProjection;
 };
 
-extern unsigned int ENgcRSTevFlagMap[16];
+extern unsigned int ENgcRSTevFlagMap[GX_MAX_TEVSTAGE];
 extern unsigned int ENgcRSLightFlagMap[E_NGCRS_NUM_COLOR_CHANNELS];
 
 class ENgcRenderStateCache
@@ -182,7 +185,7 @@ private:
     friend class ENgcRenderer;
 
 public:
-    void Invalidate() { modified = 0xFFFFFFFF; }
+    void Invalidate() { modified = E_NGCRS_MODIFIED_ALL; }
     void SetTevOrder(_GXTevStageID stage, _GXTexCoordID coord, _GXTexMapID map, _GXChannelID color)
     {
         modified |= E_NGCRS_MODIFIED_ANY | E_NGCRS_MODIFIED_TEV;
@@ -473,8 +476,8 @@ public:
     unsigned int _rsPrev_rasterModes;
     unsigned char texGens;
     unsigned char _rsPrev_texGens;
-    GXTexCoordGen texGen[6];
-    GXTexCoordGen _rsPrev_texGen[6];
+    GXTexCoordGen texGen[E_NGCRS_NUM_TEXGENS];
+    GXTexCoordGen _rsPrev_texGen[E_NGCRS_NUM_TEXGENS];
     _GXCullMode cullMode;
     _GXCullMode _rsPrev_cullMode;
     float modelMatrix[E_NGCRS_NUM_MODEL_MATRICES][3][4];
@@ -495,7 +498,7 @@ public:
     static float screenOrthoMtx[4][4];
     static float projMtx[4][4];
     static ENgcRenderStateStack s_stateStack[E_NGCRS_STATE_STACK_SIZE];
-    static ENgcRSViewportStack s_viewportStack[5];
+    static ENgcRSViewportStack s_viewportStack[E_NGCRS_VIEWPORT_STACK_SIZE];
     static int s_stackPos;
     static int s_vpStackPos;
 };

@@ -16,6 +16,10 @@ enum eState
 class RMDTarget : public UIObjectBase
 {
 public:
+    static const int kNumRewardTypes = 6;
+    static const int kFadeDurationMS = 250;
+
+public:
     virtual ~RMDTarget();
     virtual void SetVariable(const char* szCommand, const char*);
     virtual char* GetVariable(const char* szVar);

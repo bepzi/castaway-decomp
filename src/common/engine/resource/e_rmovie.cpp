@@ -8,6 +8,7 @@ ERMovie::ERMovie(EFile* pFile, unsigned int start, unsigned int length, unsigned
     m_Length = length;
     m_movieId = id;
     m_pMovie = NULL;
+
     m_pMovie = _pGfx->CreateMovie();
     if (!m_pMovie->Load(pFile, start, length, id))
     {

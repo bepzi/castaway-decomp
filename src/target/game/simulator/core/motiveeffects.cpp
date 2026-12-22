@@ -17,22 +17,51 @@ struct PersonalityAdMap
     int persVar;
     int inverted;
 };
-static const PersonalityAdMap sAdMap[26] = {
-    { 0, -1, 0 },  { 1, 1, 0 },   { 2, 1, 1 },   { 3, 2, 0 },   { 4, 2, 1 },   { 5, 3, 0 },   { 6, 3, 1 },
-    { 7, 4, 0 },   { 8, 4, 1 },   { 9, 5, 0 },   { 10, 5, 1 },  { 11, 6, 0 },  { 12, 6, 1 },  { 13, 8, 0 },
-    { 14, 9, 0 },  { 15, 10, 0 }, { 16, 11, 0 }, { 17, 12, 0 }, { 18, 13, 0 }, { 19, 14, 0 }, { 20, 15, 0 },
-    { 21, 16, 0 }, { 22, 17, 0 }, { 0, 0, 0 },   { 0, 0, 0 },   { 0, 0, 0 },
+
+static const int kNumPersonalityAds = 26;
+static const int kMaxTraitValue = 1000;
+
+static const PersonalityAdMap sAdMap[kNumPersonalityAds] = {
+    { kPersonalityAdNone, -1, 0 },
+    { kPersonalityAdNice, Neighbor::kNeighborDataNice, 0 },
+    { kPersonalityAdGrouchy, Neighbor::kNeighborDataNice, 1 },
+    { kPersonalityAdActive, Neighbor::kNeighborDataActive, 0 },
+    { kPersonalityAdLazy, Neighbor::kNeighborDataActive, 1 },
+    { kPersonalityAdGenerous, Neighbor::kNeighborDataGenerous, 0 },
+    { kPersonalityAdNotGenerous, Neighbor::kNeighborDataGenerous, 1 },
+    { kPersonalityAdPlayful, Neighbor::kNeighborDataPlayful, 0 },
+    { kPersonalityAdSerious, Neighbor::kNeighborDataPlayful, 1 },
+    { kPersonalityAdOutgoing, Neighbor::kNeighborDataOutgoing, 0 },
+    { kPersonalityAdShy, Neighbor::kNeighborDataOutgoing, 1 },
+    { kPersonalityAdNeat, Neighbor::kNeighborDataNeat, 0 },
+    { kPersonalityAdSloppy, Neighbor::kNeighborDataNeat, 1 },
+    { kPersonalityAdCleaningSkill, Neighbor::kNeighborDataCleaningSkill, 0 },
+    { kPersonalityAdCookingSkill, Neighbor::kNeighborDataCookingSkill, 0 },
+    { kPersonalityAdSocialSkill, Neighbor::kNeighborDataSocialSkill, 0 },
+    { kPersonalityAdRepairSkill, Neighbor::kNeighborDataRepairSkill, 0 },
+    { kPersonalityAdGardeningSkill, Neighbor::kNeighborDataGardeningSkill, 0 },
+    { kPersonalityAdMusicSkill, Neighbor::kNeighborDataMusicSkill, 0 },
+    { kPersonalityAdCreativitySkill, Neighbor::kNeighborDataCreativitySkill, 0 },
+    { kPersonalityAdLiteracySkill, Neighbor::kNeighborDataLiteracySkill, 0 },
+    { kPersonalityAdPhysicalSkill, Neighbor::kNeighborDataPhysicalSkill, 0 },
+    { kPersonalityAdLogicSkill, Neighbor::kNeighborDataLogicSkill, 0 },
+    { 0, 0, 0 },
+    { 0, 0, 0 },
+    { 0, 0, 0 },
 };
+
 MotiveEffects::MotiveEffects(cXPerson* person)
 {
     fPerson = person;
     fMotives = person->GetMotives();
+
     PiecewisePt low;
     PiecewisePt high;
     low.fX = -100.0f;
     low.fY = -100.0f;
     high.fX = 100.0f;
     high.fY = 100.0f;
+
     for (int c = 0; c < size(); c++)
     {
         (*this)[c].SetMotive(sMotiveCurveMap[c]);
@@ -65,6 +94,7 @@ float MotiveEffects::GetInteractionScore(const ITreeTableEntry* pEntry, cXObject
         float baseValue = fMotives->Motive[motive];
         int personalityAd = ad->GetPersonalityAd();
         numAds++;
+
         if (!pGoals->IsMotiveUnlocked(motive) && fPerson->IsPerson())
         {
             score = 0.0f;
@@ -73,27 +103,29 @@ float MotiveEffects::GetInteractionScore(const ITreeTableEntry* pEntry, cXObject
         {
             score = 0.0f;
         }
-        else if (personalityAd >= 23 && personalityAd <= 25)
+        else if (personalityAd >= kPersonalityAdMaster && personalityAd <= kPersonalityAdPack)
         {
             score = CalcRelationshipModifier(pObject, ad, relationshipFlags);
         }
-        else if (personalityAd != 0)
+        else if (personalityAd != kPersonalityAdNone)
         {
             const PersonalityAdMap* map = &sAdMap[personalityAd];
             int persValue = fPerson->GetNeighbor()->GetNeighborPersonData(map->persVar);
             if (map->inverted)
             {
-                persValue = 1000 - persValue;
+                persValue = kMaxTraitValue - persValue;
             }
-            score = ad->GetMin() + (persValue * (float)ad->GetRange()) / 1000.0f;
+            score = ad->GetMin() + (persValue * (float)ad->GetRange()) / (float)kMaxTraitValue;
         }
         else
         {
             score = ad->GetMax();
         }
+
         score *= 0.001f;
         result += c->GetValue(baseValue + score);
     }
+
     if (numAds)
     {
         return result / numAds;
@@ -108,26 +140,28 @@ float MotiveEffects::CalcRelationshipModifier(cXObject*, const ITreeTableAd* ad,
     {
         return score;
     }
+
     switch (ad->GetPersonalityAd())
     {
-        case 23:
+        case kPersonalityAdMaster:
             if ((relationshipFlags & Neighbor::kMasterBit) && fPerson->IsDog())
             {
                 score = ad->GetMax();
             }
             break;
-        case 24:
+        case kPersonalityAdMine:
             if ((relationshipFlags & Neighbor::kMineBit) && fPerson->IsCat())
             {
                 score = ad->GetMax();
             }
             break;
-        case 25:
+        case kPersonalityAdPack:
             if ((relationshipFlags & Neighbor::kPackBit) && fPerson->IsDog())
             {
                 score = ad->GetMax();
             }
             break;
     }
+
     return score;
 }

@@ -3,6 +3,11 @@
 
 #include "target/game/simulator/core/simulator_enums.h"
 
+static const int kDawnHour = 6;
+static const int kDayHour = 7;
+static const int kDuskHour = 18;
+static const int kNightHour = 19;
+
 class GameTime
 {
 public:
@@ -72,19 +77,19 @@ public:
     operator int() const { return m_nSecondsSinceEpoch; }
     static TimeOfDay ComputeTimeOfDay(int hour)
     {
-        if (hour < 6)
+        if (hour < kDawnHour)
         {
             return kNight;
         }
-        if (hour < 7)
+        if (hour < kDayHour)
         {
             return kDawn;
         }
-        if (hour < 18)
+        if (hour < kDuskHour)
         {
             return kDay;
         }
-        if (hour < 19)
+        if (hour < kNightHour)
         {
             return kDusk;
         }

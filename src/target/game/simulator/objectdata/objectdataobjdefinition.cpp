@@ -50,17 +50,18 @@ void ObjectDataObjDefinition::SetOwnDefinition(ObjDefinition* from)
     mbOwnData = from != NULL;
     StackString<64> name("????");
     SetResourceName(&name);
+    // POTENTIAL RETAIL BUG: from may be NULL
     SetResID(from->resID);
 }
 
-unsigned char ObjectDataObjDefinition::GetResourceName(StringBuffer* name) const
+bool ObjectDataObjDefinition::GetResourceName(StringBuffer* name) const
 {
     if (m_resourceName.length() == 0)
     {
-        return 0;
+        return false;
     }
     name->copy(m_resourceName.c_str());
-    return 1;
+    return true;
 }
 
 unsigned int ObjectDataObjDefinition::GetResourceType() const { return 'OBJD'; }
@@ -85,14 +86,18 @@ bool ObjectDataObjDefinition::LoadFromIFFByID(unsigned int fileID, short id)
     {
         return false;
     }
+
     ObjDefinition* objDef = (ObjDefinition*)Memory::HLock(handle);
     *this = *objDef;
+
     StackString<64> tempName;
     file->GetName(handle, tempName);
     m_resourceName = tempName.c_str();
+
     signed short resID = 0;
     file->GetID(handle, &resID);
     SetResID(resID);
+
     Memory::HUnlock(handle);
     return true;
 }
@@ -105,8 +110,10 @@ bool ObjectDataObjDefinition::SaveToIFFFile(unsigned int fileID, short id, Strin
     {
         return false;
     }
+
     ObjDefinition* objDef = (ObjDefinition*)Memory::HLock(btHand);
     *objDef = *mpData;
+
     file->Add(btHand, 'OBJD', id, name, false);
     int err = file->GetError();
     if (err == 0)
@@ -115,6 +122,7 @@ bool ObjectDataObjDefinition::SaveToIFFFile(unsigned int fileID, short id, Strin
         err = file->GetError();
         file->Update();
     }
+
     Memory::HUnlock(btHand);
     return true;
 }
@@ -129,6 +137,7 @@ bool ObjectDataObjDefinition::QueryInterface(unsigned int riid, void** ppvObject
     {
         return false;
     }
+
     switch (riid)
     {
         case kIID_ObjectDataInterface:

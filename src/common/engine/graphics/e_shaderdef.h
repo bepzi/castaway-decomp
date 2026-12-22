@@ -17,6 +17,7 @@ struct EShaderRenderPassDef
         pTexture = NULL;
         ppTextureList = NULL;
         sequenceIdxList = NULL;
+
         rasterModes = E_RASTER_UNKNOWN3;
         passFlags = E_PASS_ZTEST | E_PASS_ZWRITE;
         blendSettings = E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
@@ -24,9 +25,11 @@ struct EShaderRenderPassDef
         combine = E_COMBINE_MODULATE;
         textureGen = E_TEXGEN_UV0;
         projection = 0;
+
         textureCount = 0;
         framesPerTexture = 0;
         sequenceCount = 0;
+
         alphaTestThreshold = 0.5f;
         mipmapShift = 0.0f;
         vScrollSpeed = EVec2(0.0f);
@@ -42,8 +45,8 @@ struct EShaderRenderPassDef
     bool IsAlphaPass() const
     {
         return (rasterModes & E_RASTER_ALPHABLEND) &&
-               ((blendSettings & 0x3) == E_BLEND_DST || ((blendSettings >> 2) & 0x3) == E_BLEND_DST ||
-                ((blendSettings >> 6) & 0x3) == E_BLEND_DST);
+               (E_BLEND_GET_A(blendSettings) == E_BLEND_DST || E_BLEND_GET_B(blendSettings) == E_BLEND_DST ||
+                E_BLEND_GET_D(blendSettings) == E_BLEND_DST);
     }
 
     ETexture* pTexture;

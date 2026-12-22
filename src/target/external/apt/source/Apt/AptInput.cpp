@@ -242,7 +242,10 @@ void AptAnimationPoolData::_doButtonActions(AptCIH* pInst, int nTransition)
             AptValue* pValue = pInst->getNativeHash()->Lookup(StringPool::GetString(_aInputFlags[i].eName));
             if (pValue)
             {
-                gpPool->addFunctionFront(pInst, pValue, 0, ((_aInputFlags[i].nInputState & 0x7F) << 10) | 5);
+                gpPool->addFunctionFront(pInst, pValue, 0,
+                                         ((_aInputFlags[i].nInputState & kAptInputStateMask) << kAptInputStateShift) |
+                                             (AptInputController_Mouse << kAptInputControllerShift) |
+                                             kAptInputKindButton);
             }
         }
     }
@@ -359,12 +362,13 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
         switch (eState)
         {
             case AptInputState_Pressed:
-                if (((input & 3) == 1 && (int)(input >> 17) == AptInputType_RightAnalogStick) ||
-                    (int)(input >> 17) == AptInputType_LeftAnalogStick)
+                if (((input & kAptInputKindMask) == kAptInputKindButton &&
+                     (int)(input >> kAptInputTypeShift) == AptInputType_RightAnalogStick) ||
+                    (int)(input >> kAptInputTypeShift) == AptInputType_LeftAnalogStick)
                 {
                     pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
                 }
-                else if ((input & 3) == 1)
+                else if ((input & kAptInputKindMask) == kAptInputKindButton)
                 {
                     pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
                     if (!bQueuedKeyPress)
@@ -375,7 +379,7 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
                 break;
 
             case AptInputState_Released:
-                if ((input & 3) == 1)
+                if ((input & kAptInputKindMask) == kAptInputKindButton)
                 {
                     pInst->queueClipEvents(AptEventFlag_KeyUp, input, 0);
                 }
@@ -415,7 +419,10 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
         for (int j = 0; j < pChar->button.nActionConditions; j++)
         {
             aConds = pChar->button.aActionConditions;
-            if ((aConds[j].nConditions & 0xFE00) && eType == ((aConds[j].nConditions >> 9) & 0x7F))
+            if ((aConds[j].nConditions &
+                 (AptActionConditionBlock::kKeyPressMask << AptActionConditionBlock::kKeyPressShift)) &&
+                eType == ((aConds[j].nConditions >> AptActionConditionBlock::kKeyPressShift) &
+                          AptActionConditionBlock::kKeyPressMask))
             {
                 addActionBack(&aConds[j].actions, pButton->pParent, gNullInput);
                 return;
@@ -655,9 +662,10 @@ void AptAnimationPoolData::HandleAutoNav(AptCIH* pNewButton, AptInputType eType,
 
 void AptAnimationPoolData::ProcessAptInput(unsigned int input, bool bFirst)
 {
-    AptInputType eType = (AptInputType)(int)(input >> 17);
-    AptInputState eState = (AptInputState)((input >> 10) & 0x7F);
-    AptInputController eController = (AptInputController)((input >> 2) & 0xFF);
+    AptInputType eType = (AptInputType)(int)(input >> kAptInputTypeShift);
+    AptInputState eState = (AptInputState)((input >> kAptInputStateShift) & kAptInputStateMask);
+    AptInputController eController =
+        (AptInputController)((input >> kAptInputControllerShift) & kAptInputControllerMask);
     AptCIH* pNewButton = NULL;
 
     ProcessInputSet(eType, eState, input, eController, bFirst);

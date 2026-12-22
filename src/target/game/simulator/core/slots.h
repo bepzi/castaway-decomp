@@ -7,6 +7,7 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "target/game/simulator/objectdata/behaviortree_enums.h"
+#include "target/game/simulator/core/objselector_enums.h"
 #include "common/base/core/e_vector.h"
 #include "target/game/simulator/core/tiles.h"
 
@@ -40,7 +41,7 @@ class ObjectDataSlotDescList : public IObjectDataResource
 {
 public:
     virtual ObjectDataID GetDataID() const { return m_objDataID; }
-    virtual unsigned char GetResourceName(StringBuffer& name) const;
+    virtual bool GetResourceName(StringBuffer& name) const;
     virtual bool SetResourceName(const StringBuffer& name);
     virtual ~ObjectDataSlotDescList();
     virtual bool AddSlot(SlotDescriptor&) = 0;
@@ -56,6 +57,15 @@ protected:
     ObjectDataID m_objDataID;
 };
 
+enum SlotType
+{
+    kSlotTypeObject = 0,
+    kSlotTypeSprite = 1,
+    kSlotTypeRouting = 3
+};
+
+static const int kMaxSlotMultipliers = 3;
+
 class SlotDescriptor
 {
 public:
@@ -69,7 +79,7 @@ public:
     int maximumSize;
     int flags;
     int height;
-    int multipliers[3];
+    int multipliers[kMaxSlotMultipliers];
     int rsFlags;
     int snapTargetSlot;
     int minProximity;
@@ -149,6 +159,12 @@ public:
 class ObjectSlot : public Slot
 {
 public:
+    enum Flag
+    {
+        kFlagFreePos = 1 << 1,
+        kFlagTS2ObjectSlot = 1 << 17
+    };
+
     virtual ~ObjectSlot() {}
     virtual void WriteSlot(SlotDescriptor* sd);
     StdHeight GetHeight() { return height; }
@@ -162,11 +178,11 @@ public:
     int GetFacingDirection() const { return facing; }
     signed short GetObjectID() const { return objectID; }
     void SetObjectID(short id) { objectID = id; }
-    bool IsFreePos() { return (flags >> 1) & 1; }
+    bool IsFreePos() { return (flags & kFlagFreePos) != 0; }
 
     static int GetHeightMask(StdHeight h) { return 1 << (h - 1); }
 
-    bool IsTS2ObjectSlot() const { return (flags >> 17) & 1; }
+    bool IsTS2ObjectSlot() const { return (flags & kFlagTS2ObjectSlot) != 0; }
 
 private:
     signed short objectID;
@@ -218,10 +234,12 @@ enum SpritePriority
 class SpriteSlot : public Slot
 {
 public:
+    static const int kTicksForever = -1;
+
     virtual ~SpriteSlot();
     virtual void WriteSlot(SlotDescriptor* sd);
     static int GetTicksPerFrame() { return 12; }
-    void ActivateForever() { ActivateForTicks(-1); }
+    void ActivateForever() { ActivateForTicks(kTicksForever); }
     void Deactivate() { ActivateForTicks(0); }
     bool IsActive() const { return m_ticksLeft != 0; }
     void UseBalloonSprite(int id) { m_balloonSpriteID = id; }
@@ -243,8 +261,8 @@ public:
     void SetPriority(int priority) { m_priority = priority; }
     int GetPriority() const { return m_priority; }
     int GetOptions() const { return m_options; }
-    bool IsSkillMeter() const { return (m_options >> 4) & 1; }
-    bool IsWantIcon() const { return (m_options >> 7) & 1; }
+    bool IsSkillMeter() const { return (m_options & kSpriteOptionSkillMeter) != 0; }
+    bool IsWantIcon() const { return (m_options & kSpriteOptionWantIcon) != 0; }
     void SetShowOverInactivePeople(bool show) { m_showWhenInactive = show; }
     SpriteSlot(cXObject* pOb);
     SpriteSlot(SlotDescriptor* sd, cXObject* pOb);
@@ -332,7 +350,14 @@ public:
         kVerticalPositionUnknown2 = 2
     };
 
-    static const float kStraightOffset[6];
+    enum Facing
+    {
+        kFacingAny = -3,
+        kFacingTowardsObject = -2,
+        kFacingAwayFromObject = -1
+    };
+
+    static const float kStraightOffset[PersistentData::kNumSimTypes];
 
 public:
     friend class SlotDescriptor;
@@ -342,15 +367,15 @@ public:
     bool IsOnTopOfObject() const { return (rsFlags & kRSFlagDirectionMask) == 0; }
     void SetIsOnTopOfObject() { rsFlags &= ~kRSFlagDirectionMask; }
     void AllowAnyRotation() { rsFlags |= kRSFlagAnyRotation; }
-    bool IsAnyFacingAllowed() const { return facing == -3; }
-    void AllowAnyFacing() { facing = -3; }
-    bool IsFacingTowardsObject() const { return facing == -2; }
-    void FaceTowardsObject() { facing = -2; }
-    bool IsFacingAwayFromObject() const { return facing == -1; }
+    bool IsAnyFacingAllowed() const { return facing == kFacingAny; }
+    void AllowAnyFacing() { facing = kFacingAny; }
+    bool IsFacingTowardsObject() const { return facing == kFacingTowardsObject; }
+    void FaceTowardsObject() { facing = kFacingTowardsObject; }
+    bool IsFacingAwayFromObject() const { return facing == kFacingAwayFromObject; }
     int GetFacingDirection() const { return facing; }
-    bool HasRandomScoring() const { return (rsFlags >> 13) & 1; }
-    bool GetAllowFailureTrees() const { return (rsFlags >> 14) & 1; }
-    bool GetUseAverageObjectLocation() const { return (rsFlags >> 16) & 1; }
+    bool HasRandomScoring() const { return (rsFlags & kRSFlagRandomScoring) != 0; }
+    bool GetAllowFailureTrees() const { return (rsFlags & kRSFlagAllowFailureTrees) != 0; }
+    bool GetUseAverageObjectLocation() const { return (rsFlags & kRSFlagUseAverageObjectLocation) != 0; }
     int GetMinDist() const { return minProximity; }
     int GetMaxDist() const { return maxProximity; }
     int GetOptimalDist() const { return optimalProximity; }
@@ -368,11 +393,11 @@ public:
     float GetXOffset(int index) const;
     float GetYOffset(int index) const;
     int GetSnapTargetSlot() const { return snapTargetSlot; }
-    bool Absolute() const { return (rsFlags >> 9) & 1; }
-    bool IsTS2RoutingSlot() const { return (rsFlags >> 17) & 1; }
+    bool Absolute() const { return (rsFlags & kRSFlagAbsolute) != 0; }
+    bool IsTS2RoutingSlot() const { return (rsFlags & kRSFlagTS2RoutingSlot) != 0; }
     bool IsDirectionAllowed(int dir) const { return (rsFlags & (1 << dir)) != 0; }
-    bool IsAnyRotationAllowed() const { return (rsFlags >> 8) & 1; }
-    bool GetIgnoreRooms() const { return (rsFlags >> 11) & 1; }
+    bool IsAnyRotationAllowed() const { return (rsFlags & kRSFlagAnyRotation) != 0; }
+    bool GetIgnoreRooms() const { return (rsFlags & kRSFlagIgnoreRooms) != 0; }
     void SetIgnoreRooms(bool b)
     {
         rsFlags &= ~kRSFlagIgnoreRooms;
@@ -381,7 +406,7 @@ public:
             rsFlags |= kRSFlagIgnoreRooms;
         }
     }
-    bool SnapsToDirection() const { return (rsFlags >> 12) & 1; }
+    bool SnapsToDirection() const { return (rsFlags & kRSFlagSnapsToDirection) != 0; }
 
     int GetSnapDirection() const
     {
@@ -393,7 +418,7 @@ public:
                 return i;
             }
         }
-        return 0;
+        return kTileDirectionNorth;
     }
 
     void SetHasRandomScoring(bool b)
@@ -423,13 +448,13 @@ public:
         }
     }
 
-    static float kCornerOffset[6];
+    static float kCornerOffset[PersistentData::kNumSimTypes];
 
 private:
     float xoffset;
     float yoffset;
     float altOffset;
-    int multipliers[3];
+    int multipliers[kMaxSlotMultipliers];
     int rsFlags;
     int snapTargetSlot;
     int minProximity;

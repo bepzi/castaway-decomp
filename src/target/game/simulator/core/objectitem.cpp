@@ -34,10 +34,12 @@ cXObject* ObjectItem::MakeObject(Family* fam, short index)
     ObjSelector* selector = GetObjectFolder()->GetSelectorByGUID(GetGuid());
     short newObjectID = GetObjectModule()->MakeNewOutOfWorldObject(selector, NULL);
     cXObject* retObj = GetObjectModule()->GetObjectFromID(newObjectID);
+
     retObj->SetData(cXObject::kObjDataCurrentValue, mCurrentValue);
     retObj->SetData(cXObject::kObjDataRepairState, mRepairState);
     retObj->SetData(cXObject::kObjDataDirtyLevel, mDirtyLevel);
     retObj->SetWasPlacedByPlayer(true);
+
     LoadItemInfo(retObj, fam, index);
     return retObj;
 }
@@ -56,8 +58,10 @@ void ObjectItem::DoStream(ReconBuffer* rb, int version)
     short length;
     short temp;
     bool dummy;
+
     rb->Recon32(&mGuid, 1);
     rb->Recon8(&mStatusText, 1);
+
     length = mAttrs.size();
     rb->Recon16(&length, 1);
     for (int i = 0; i < length; i++)
@@ -72,11 +76,13 @@ void ObjectItem::DoStream(ReconBuffer* rb, int version)
             rb->Recon16(&mAttrs[i], 1);
         }
     }
+
     if (version >= 109)
     {
         rb->Recon16(&mCurrentValue, 1);
         rb->Recon16(&mRepairState, 1);
     }
+
     if (version < 113)
     {
         rb->ReconBool(&dummy);
@@ -141,6 +147,7 @@ signed short OwnableItem::GetOwnershipPoints(short ownerID) const
 cXObject* OwnableItem::MakeObject(Family* fam, short index)
 {
     cXObject* retObj = ObjectItem::MakeObject(fam, index);
+    // POTENTIAL RETAIL BUG: removal tree runs twice
     LoadItemInfo(retObj, fam, index);
     return retObj;
 }

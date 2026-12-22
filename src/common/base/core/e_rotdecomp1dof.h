@@ -28,9 +28,9 @@ public:
     float GetAngle(int sel, int keyframe);
     float ReadAngle(int pos)
     {
-        if (m_nBitsAngle == 32)
+        if (m_nBitsAngle == kNumFloatBits)
         {
-            return BitsToFloat(m_pData->GetBits(pos, 32));
+            return BitsToFloat(m_pData->GetBits(pos, kNumFloatBits));
         }
         return m_angleOffset + m_angleScale * m_pData->GetBits(pos, m_nBitsAngle);
     }

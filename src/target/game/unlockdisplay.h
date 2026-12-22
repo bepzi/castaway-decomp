@@ -81,8 +81,8 @@ private:
     int m_nNumberOfSims;
     float nCamZoomFactor;
     EVec3 m_vCamPosVals;
-    bool m_bDirectLightIsRelative[4];
-    EVec3 m_vDirLightTransform[4];
+    bool m_bDirectLightIsRelative[ELights::kMaxDirLights];
+    EVec3 m_vDirLightTransform[ELights::kMaxDirLights];
 };
 
 #endif

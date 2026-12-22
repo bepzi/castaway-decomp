@@ -36,15 +36,18 @@ public:
     {
         m_xSize = xSize;
         m_ySize = ySize;
+
         m_xByteCount = (m_xSize + 7) >> 3;
         m_ByteCount = m_xByteCount * m_ySize;
-        if (m_ByteCount)
+        if (!m_ByteCount)
         {
-            m_Data = new unsigned char[m_ByteCount];
-            for (unsigned int i = 0; i < m_ByteCount; i++)
-            {
-                m_Data[i] = 0;
-            }
+            return;
+        }
+
+        m_Data = new unsigned char[m_ByteCount];
+        for (unsigned int i = 0; i < m_ByteCount; i++)
+        {
+            m_Data[i] = 0;
         }
     }
     void Deallocate()

@@ -1,4 +1,5 @@
 #include "target/game/ui/targets/cas_archetype_target.h"
+#include "target/game/ui/targets/castarget_tsc6.h"
 #include "target/game/ui/targets/tsupport.h"
 #include "common/base/stdio/ea_printf.h"
 #include <EASTL/memory.h>
@@ -18,7 +19,7 @@ const char* CASArchetypeTarget::GetTextVariableName(int n)
 
 CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
     : m_selectedArchetype(Sim::kCHARACTER_ARCHETYPE_RANGER)
-    , m_archetypeShaderTable("CHT_TypeIcon%s", 7, 1)
+    , m_archetypeShaderTable("CHT_TypeIcon%s", Sim::kCHARACTER_ARCHETYPE_END, 1)
     , m_buttonFilter(0)
     , m_storedSimDescription(false)
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -33,11 +34,14 @@ CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
         makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASArchetypeTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASArchetypeTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "CASArchetypeTarget";
     UIObjectBaseInit();
+
     InstallGetLocalizableCommand("CHT_Title");
     InstallGetLocalizableCommand("CHT_Name");
     InstallGetLocalizableCommand("CHT_Desc");
+
     InstallGetVariableCommand("CHT_InitCell");
     InstallSetVariableCommand("CHT_Cancel");
     InstallSetVariableCommand("CHT_CurrCell");
@@ -47,18 +51,21 @@ CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
     InstallSetVariableCommand("CHT_rgSizeX");
     InstallSetVariableCommand("CHT_rgSizeY");
     InstallSetVariableCommand("CHT_Rollover");
-    Install2DObject(m_archetypeShaderTable[0], kShader_arch_ranger, 0);
-    Install2DObject(m_archetypeShaderTable[1], kShader_arch_teacher, 0);
-    Install2DObject(m_archetypeShaderTable[2], kShader_arch_mechanic, 0);
-    Install2DObject(m_archetypeShaderTable[3], kShader_arch_executive, 0);
-    Install2DObject(m_archetypeShaderTable[4], kShader_arch_chef, 0);
-    Install2DObject(m_archetypeShaderTable[5], kShader_arch_musician, 0);
-    Install2DObject(m_archetypeShaderTable[6], kShader_arch_doctor, 0);
+
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_RANGER], kShader_arch_ranger, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_TEACHER], kShader_arch_teacher, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_MECHANIC], kShader_arch_mechanic, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_EXECUTIVE], kShader_arch_executive, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_CHEF], kShader_arch_chef, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_MUSICIAN], kShader_arch_musician, 0);
+    Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_DOCTOR], kShader_arch_doctor, 0);
     Install2DObject("CHT_TitleIcon", kShader_arch_title, 0);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_CAS_CHT);
     mediator.AddListener(this);
-    m_buttonFilter =
-        _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex())->AddFilter(0, "Cas_Archetype_Filter", 100);
+
+    m_buttonFilter = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex())
+                         ->AddFilter(0, "Cas_Archetype_Filter", EController::kDefaultFilterPriority);
     m_storedSimDescription.CopyFrom(*GetMediator()->GetSimState()->GetSimDescription());
 }
 
@@ -110,8 +117,9 @@ void CASArchetypeTarget::SetVariable(const char* szCommand, const char* szParams
 
 char* CASArchetypeTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(CASTargetTSC6::kCAS_UI_STRING_SIZE);
     retStr[0] = 0;
+
     if (UIObjectBase::varcmp("CHT_InitCell", szVar))
     {
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -122,10 +130,12 @@ char* CASArchetypeTarget::GetVariable(const char* szVar)
         {
             return retStr;
         }
+
         m_selectedArchetype = (Sim::eArchetype)pSimDesc->GetArchetype();
-        Snprintf(retStr, 0x20, "%d", m_selectedArchetype);
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", m_selectedArchetype);
     }
-    retStr[0x1f] = 0;
+
+    retStr[CASTargetTSC6::kCAS_UI_STRING_SIZE - 1] = 0;
     strlen(retStr);
     return retStr;
 }
@@ -135,10 +145,12 @@ unsigned short* CASArchetypeTarget::GetLocalizable(const char* szVar)
     unsigned short widestring[4096];
     unsigned short* pResultString;
     widestring[0] = 0;
+
     if (szVar[0] == '0' || szVar[0] == '1')
     {
         szVar++;
     }
+
     if (strncmp("CHT_Name", szVar, 8) == 0)
     {
         ParseNameText(m_selectedArchetype, widestring);
@@ -155,9 +167,11 @@ unsigned short* CASArchetypeTarget::GetLocalizable(const char* szVar)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;

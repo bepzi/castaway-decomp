@@ -77,13 +77,22 @@ public:
         PLUMB_BOB_MOTION_MAX
     };
 
+    enum PlumbBobFlag
+    {
+        kFlagVisible = 0,
+        kFlagUnknown1 = 1,
+        kFlagUnknown2 = 2,
+        kFlagUnknown3 = 3,
+        kFlagParticlesVisible = 4
+    };
+
 public:
     void SetTargetPos(const EVec3* p) { m_targetPos = *p; }
     float GetScale() const { return m_pModel->m_scale; }
     void SetScale(float s) { m_pModel->m_scale = s; }
     void SetBobbing(bool b) { m_pModel->m_bBob = b; }
     void SetRotating(bool b) { m_pModel->m_bRotate = b; }
-    bool GetParticleVisibility() const { return m_flags[4]; }
+    bool GetParticleVisibility() const { return m_flags[kFlagParticlesVisible]; }
     void ClearFrameUpdateCount() { m_frameUpdateCount = 0; }
     void GetExtents(EVec2& e) const { m_pModel->GetExtents(e); }
     static void PlumbBobOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);

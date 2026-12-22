@@ -53,6 +53,13 @@ enum eCASUIFocus
     CAS_UI_FOCUS_UNKNOWN51 = 51
 };
 
+enum eCAFUIFocus
+{
+    CAF_UI_FOCUS_CREW = 0,
+    CAF_UI_FOCUS_NEW_CHARACTER = 1,
+    CAF_UI_FOCUS_EDIT_CHARACTER = 2
+};
+
 class CasEventChangeFocus : public CasEvent
 {
 public:

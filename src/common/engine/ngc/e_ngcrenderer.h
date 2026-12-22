@@ -9,6 +9,7 @@
 #include "common/engine/graphics/e_material.h"
 #include "common/engine/ngc/e_ngcrenderstatecache.h"
 #include "common/engine/graphics/e_pointlight.h"
+#include "common/engine/graphics/e_rc_enums.h"
 #include "common/engine/graphics/e_renderer.h"
 #include "common/engine/graphics/e_shaderdef.h"
 #include "common/engine/ngc/e_ngcrendereraaimpl.h"
@@ -31,6 +32,9 @@ class EVec2;
 class EVec3;
 class EVec4;
 
+static const unsigned int kBlackYUYV = 0x10801080;
+static const unsigned int kNoOverrideColor = 0xFFFFFFFF;
+
 struct ENgcRendCommand
 {
     int type;
@@ -42,6 +46,9 @@ class ENgcRenderer : public ERenderer
 {
 public:
     static const int kNumFrameBuffers = 2;
+    static const int kNumDLCommands = E_DL_VERTEX_MORPH_END + 1;
+    static const int kCallStackSize = 10;
+    static const int kNumVertexMorphWeights = 24;
     static const GXTexFmt kFrameEffectsBufferFormat = GX_TF_RGB565;
 
 private:
@@ -288,7 +295,7 @@ private:
     int m_xFBPitch;
     void* m_FifoMem;
     unsigned int m_lastRetraceCount;
-    unsigned char m_clear;
+    bool m_clear;
     _GXRenderModeObj m_renderMode;
     unsigned int m_overrideColor;
     float m_fixedAlpha;
@@ -302,7 +309,7 @@ private:
     EMat4 m_mWindow;
     EDLEntry* m_pc;
     bool m_done;
-    EDLEntry* m_callStack[10];
+    EDLEntry* m_callStack[kCallStackSize];
     int m_callStackPos;
     bool m_isUsingShadowTexture;
     bool m_isInitialized;
@@ -319,7 +326,7 @@ private:
     EPointLight m_pointLight;
     unsigned char m_dirLights;
     unsigned char m_pointLights;
-    EMat4 m_modelMatrixList[248];
+    EMat4 m_modelMatrixList[E_MAX_MODEL_MATRICES];
     int m_modelMatrixCount;
     unsigned char m_activeTextures;
     ENgcTexture* m_pCurrentTextures[E_NGCRS_MAX_RENDER_PASSES];
@@ -335,7 +342,7 @@ private:
     void* m_particles;
     int m_numParticles;
     int m_particleType;
-    float m_vertexMorphWeightsArray[24];
+    float m_vertexMorphWeightsArray[kNumVertexMorphWeights];
 
 public:
     bool m_vertexMorphingOnOff;
@@ -355,7 +362,7 @@ public:
     static long s_missedVBlanks;
     static void* s_frameXfb;
     static EEvent* s_frameEvent;
-    static void (ENgcRenderer::* m_jumpTable[77])(EDLEntry*);
+    static void (ENgcRenderer::* m_jumpTable[kNumDLCommands])(EDLEntry*);
 };
 
 void CheckRenderFIFOError();

@@ -47,6 +47,15 @@
 #include "common/engine/wii/e_wiimemorycard.h"
 #include "common/base/core/e_typeinfo.h"
 
+static const int kMaxRetraces = 15;
+
+enum HeapInfoId
+{
+    kHeapInfoIdDMARing = 20,
+    kHeapInfoIdTextureRing = 21,
+    kHeapInfoIdSystem = 23
+};
+
 EClock _sysclock;
 EMat4 _mId;
 EMat4 _mShadowId;
@@ -79,7 +88,7 @@ EEngine::EEngine() : EGlobalManagerClient(5)
     m_initialized = false;
     m_frameRatePredictiveSmoothing = false;
     m_resetAllowed = true;
-    _retracetime = (_iVideoMode == 1) ? 0.02f : 1.0f / 60.0f;
+    _retracetime = (_iVideoMode == E_VIDEO_MODE_PAL) ? 0.02f : 1.0f / 60.0f;
     _mId.Id();
     _qId.Id();
     _vZero.Set(0.0f);
@@ -105,17 +114,21 @@ bool EEngine::Init()
     {
         return false;
     }
+
     _sysclock.Start();
     m_frameClock.Start();
     m_frameEvent.Signal();
     m_frameEvent.Signal();
+
     Effects::SetSeed2(GetClockCycles());
     Effects::PreComputeRand32Table();
+
     PrintBanner();
     PrintConfiguration();
     EThread::PrintAllThreads();
     PrintHeapInfo();
     PrintPoolInfo();
+
     m_initialized = true;
     _enable_trace_log = true;
     return true;
@@ -131,8 +144,10 @@ void EEngine::ShutdownThreads(bool bShutdownMainThread)
     {
         _pActualAudio->Shutdown();
     }
+
     Effects::ShutdownEffectsSystem();
     ShutdownResourceManagers();
+
     if (bShutdownMainThread)
     {
         SignalShutdown();
@@ -156,33 +171,37 @@ void EEngine::PreFrameUpdate()
 {
     static bool first = true;
     static float dtHist[2];
+
     m_frameEvent.Wait();
     _pClockMan->Update();
     _pClockMan->Start(&m_cpuClock);
     _evenodd = !_evenodd;
     _framecount++;
+
     float frameTime = _pClockMan->GetSec(&m_frameClock);
     _pClockMan->Start(&m_frameClock);
     _time += frameTime;
+
     if (m_frameRatePredictiveSmoothing)
     {
         float cpu = _cputime > _cputime_m1 ? _cputime : _cputime_m1;
         float rend = _rendtime > _rendtime_m1 ? _rendtime : _rendtime_m1;
         float t = cpu > rend ? cpu : rend;
         int n = 0.5 + t / _retracetime;
-        _d_retraces = n < 1 ? 1 : (n > 15 ? 15 : n);
+        _d_retraces = n < 1 ? 1 : (n > kMaxRetraces ? kMaxRetraces : n);
     }
     else
     {
         int n = 0.5 + frameTime / _retracetime;
-        _d_retraces = n < 1 ? 1 : (n > 15 ? 15 : n);
+        _d_retraces = n < 1 ? 1 : (n > kMaxRetraces ? kMaxRetraces : n);
     }
     _retracecount += _d_retraces;
+
     if (m_frameRatePredictiveSmoothing)
     {
         float smoothDt = frameTime < _retracetime ?
                              _retracetime :
-                             (frameTime > 15.0f * _retracetime ? 15.0f * _retracetime : frameTime);
+                             (frameTime > kMaxRetraces * _retracetime ? kMaxRetraces * _retracetime : frameTime);
         if (first)
         {
             first = false;
@@ -197,6 +216,7 @@ void EEngine::PreFrameUpdate()
     {
         _dt = _d_retraces * _retracetime;
     }
+
     if ((_dtlim30 = _dt) > 1.0f / 30.0f)
     {
         _dtlim30 = 1.0f / 30.0f;
@@ -210,6 +230,7 @@ void EEngine::PreFrameUpdate()
         _dtlim15 = 1.0f / 15.0f;
     }
     _invdt = (_dt == 0.0f) ? 0.0f : 1.0f / _dt;
+
     _frag.Update();
     _pCtrlMan->Update();
     _pGfx->BeginFrame();
@@ -247,11 +268,13 @@ bool EEngine::InitSubsystems()
     {
         return false;
     }
+
     _scratchBuffMan.Init();
     if (!InitResourceManagers())
     {
         return false;
     }
+
     Effects::InitializeEffectsSystem();
     if (!_pCtrlMan->Init())
     {
@@ -261,10 +284,12 @@ bool EEngine::InitSubsystems()
     {
         return false;
     }
+
     if (_pActualAudio)
     {
         _pActualAudio->InitAudio();
     }
+
     return true;
 }
 
@@ -353,7 +378,7 @@ void EEngine::Idle()
 void EEngine::GetDMARingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "DMA Ring";
-    pInfo->m_heapId = 20;
+    pInfo->m_heapId = kHeapInfoIdDMARing;
     pInfo->m_flag = 0;
     pInfo->m_use[0] = 0;
     pInfo->m_use[1] = 0;
@@ -366,13 +391,13 @@ void EEngine::GetDMARingHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "DMA Ring";
     pInfo->m_flag = 0;
-    pInfo->m_heapId = 20;
+    pInfo->m_heapId = kHeapInfoIdDMARing;
 }
 
 void EEngine::GetTextureRingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "Texture Ring";
-    pInfo->m_heapId = 21;
+    pInfo->m_heapId = kHeapInfoIdTextureRing;
     pInfo->m_flag = 0;
     pInfo->m_use[0] = 0;
     pInfo->m_use[1] = 0;
@@ -385,13 +410,13 @@ void EEngine::GetTextureRingHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "Texture Ring";
     pInfo->m_flag = 0;
-    pInfo->m_heapId = 21;
+    pInfo->m_heapId = kHeapInfoIdTextureRing;
 }
 
 void EEngine::GetMemoryUseSystemInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "System Heap";
-    pInfo->m_heapId = 23;
+    pInfo->m_heapId = kHeapInfoIdSystem;
     pInfo->m_flag = 1;
     pInfo->m_use[0] = 0;
     pInfo->m_use[1] = 0;
@@ -404,5 +429,5 @@ void EEngine::GetSystemHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "System Heap";
     pInfo->m_flag = 0;
-    pInfo->m_heapId = 23;
+    pInfo->m_heapId = kHeapInfoIdSystem;
 }

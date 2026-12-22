@@ -114,6 +114,14 @@ private:
 class Path
 {
 public:
+    enum PathStage
+    {
+        kPathStageNone = -1,
+        kPathStageComplete = 0,
+        kPathStageSearch = 1,
+        kPathStageSmooth = 2
+    };
+
     bool InitAST();
     bool OpenANode();
     bool DoOneSmooth();
@@ -125,9 +133,9 @@ public:
     void AdvancePath();
     int GetIterations() const { return fIterations; }
     int GetChosenGoal() const { return fChosenGoal; }
-    Path() : fParams(NULL), fPathStage(-1) {}
+    Path() : fParams(NULL), fPathStage(kPathStageNone) {}
 
-    bool PathComplete() const { return fPathStage == 0; }
+    bool PathComplete() const { return fPathStage == kPathStageComplete; }
 
     static SpacePartition fSpacePartition;
 
@@ -151,27 +159,27 @@ inline RoutingParams::RoutingParams() : goalList(NULL), partition1(NULL), partit
 
 inline void Path::AdvancePath()
 {
-    if (fPathStage == 1)
+    if (fPathStage == kPathStageSearch)
     {
         fIterations++;
         if (OpenANode())
         {
             if (fParams->smooth)
             {
-                fPathStage = 2;
+                fPathStage = kPathStageSmooth;
             }
             else
             {
-                fPathStage = 0;
+                fPathStage = kPathStageComplete;
             }
         }
     }
-    else if (fPathStage == 2)
+    else if (fPathStage == kPathStageSmooth)
     {
         fIterations++;
         if (DoOneSmooth())
         {
-            fPathStage = 0;
+            fPathStage = kPathStageComplete;
         }
     }
 }
@@ -182,7 +190,7 @@ inline void Path::ClearPath()
     fReverseNodePath.erase(fReverseNodePath.begin(), fReverseNodePath.end());
     fSpatialNodePath.erase(fSpatialNodePath.begin(), fSpatialNodePath.end());
     fFinalPath.erase(fFinalPath.begin(), fFinalPath.end());
-    fPathStage = -1;
+    fPathStage = kPathStageNone;
 }
 
 #endif

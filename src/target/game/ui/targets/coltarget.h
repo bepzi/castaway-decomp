@@ -23,11 +23,6 @@
 class COLTarget : public UIObjectBase
 {
 public:
-    static const int kNumTreasureMapPieces = 9;
-
-    static const int kNumHieroglyphs = 9;
-
-public:
     virtual ~COLTarget();
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
@@ -38,8 +33,8 @@ public:
     int GetNumberOfPiecesThisTab();
     char* GetCountsString();
 
-    static int m_heiroglyphics_shaders[kNumHieroglyphs];
-    static int m_treasure_map_shaders[kNumTreasureMapPieces];
+    static int m_heiroglyphics_shaders[InventoryItems::kNumHieroglyphs];
+    static int m_treasure_map_shaders[InventoryItems::kNumTreasureMapPieces];
 
 private:
     UIStringGenerator m_shaderNameTable;

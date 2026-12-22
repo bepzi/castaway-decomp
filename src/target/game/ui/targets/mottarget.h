@@ -16,6 +16,23 @@ class MOTTarget : public UIObjectBase
 {
 public:
     static const int kMotiveBarCount = 8;
+    static const int kMaxBarLevel = 10;
+    static const int kWarningBarLevel = 2;
+    static const int kFirstIncreaseFrame = 0;
+    static const int kFirstDecreaseFrame = 11;
+    static const int kFirstSteadyFrame = 22;
+
+    enum MotiveBar
+    {
+        kMotiveBarSocial = 0,
+        kMotiveBarBladder = 1,
+        kMotiveBarHygiene = 2,
+        kMotiveBarHunger = 3,
+        kMotiveBarFun = 4,
+        kMotiveBarEnergy = 5,
+        kMotiveBarComfort = 6,
+        kMotiveBarRoom = 7
+    };
 
 public:
     virtual ~MOTTarget();

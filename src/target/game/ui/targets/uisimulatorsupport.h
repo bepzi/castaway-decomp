@@ -147,12 +147,15 @@ namespace UISimulatorSupport
     class UICatalogItemBase
     {
     public:
+        static const int kNumMotives = 3;
+
+    public:
         virtual ~UICatalogItemBase() {}
         virtual void GetName(unsigned short* dest) const = 0;
         virtual void GetDesc(unsigned short* dest) const = 0;
         virtual int GetPrice() const = 0;
         virtual int GetUnlockLevel() const = 0;
-        virtual unsigned char GetMotives(int*, int*) const = 0;
+        virtual bool GetMotives(int*, int*) const = 0;
         virtual bool Get3DShader(ObjectDefinition*) { return false; }
         virtual bool GetBigShader(unsigned int*) { return false; }
         virtual ObjSelector* GetSelector() { return NULL; }
@@ -187,7 +190,7 @@ namespace UISimulatorSupport
         virtual void GetDesc(unsigned short* dest) const;
         virtual int GetPrice() const;
         virtual int GetUnlockLevel() const;
-        virtual unsigned char GetMotives(int* motiveValuesOut, int* b) const;
+        virtual bool GetMotives(int* motiveValuesOut, int* b) const;
         virtual bool Get3DShader(ObjectDefinition* info);
         virtual ObjSelector* GetSelector() { return m_pObjSelector; }
         virtual bool IsRecentlyUnlocked() const;
@@ -217,7 +220,7 @@ namespace UISimulatorSupport
         virtual void GetDesc(unsigned short* dest) const;
         virtual int GetPrice() const;
         virtual int GetUnlockLevel() const;
-        virtual unsigned char GetMotives(int* motiveValuesOut, int* motiveIDsOut) const;
+        virtual bool GetMotives(int* motiveValuesOut, int* motiveIDsOut) const;
         virtual bool GetBigShader(unsigned int* output);
         virtual IngredientToken* GetIngredient() { return (IngredientToken*)m_pIngredient; }
         virtual bool IsRecentlyUnlocked() const;
@@ -247,7 +250,7 @@ namespace UISimulatorSupport
         virtual void GetDesc(unsigned short* dest) const;
         virtual int GetPrice() const;
         virtual int GetUnlockLevel() const;
-        virtual unsigned char GetMotives(int* motiveValuesOut, int* motiveIDsOut) const;
+        virtual bool GetMotives(int* motiveValuesOut, int* motiveIDsOut) const;
         virtual bool GetBigShader(unsigned int* output);
         virtual bool IsRecentlyUnlocked() const;
         virtual bool IsEatFromInventory() const;
@@ -277,7 +280,7 @@ namespace UISimulatorSupport
         virtual void GetDesc(unsigned short* dest) const;
         virtual int GetPrice() const;
         virtual int GetUnlockLevel() const;
-        virtual unsigned char GetMotives(int*, int*) const;
+        virtual bool GetMotives(int*, int*) const;
         virtual bool GetBigShader(unsigned int* output);
         virtual bool IsRecentlyUnlocked() const;
         virtual bool IsEatFromInventory() const { return false; }
@@ -299,6 +302,11 @@ namespace UISimulatorSupport
     };
 } // namespace UISimulatorSupport
 
+namespace UISimulatorSupport
+{
+    static const int kNumCatalogGridCells = 25;
+    static const int kSkillCatalogRatingValue = 99;
+} // namespace UISimulatorSupport
 namespace UISimulatorSupport
 {
     void MakeCatalogMoneyString(unsigned short* pDst, int price, bool isRed);
@@ -397,7 +405,7 @@ namespace UISimulatorSupport
 }
 namespace UISimulatorSupport
 {
-    unsigned char get_motives(ObjSelector* pSel, unsigned int num_motives, int* motiveValuesOut, int* motiveIDsOut);
+    bool get_motives(ObjSelector* pSel, unsigned int num_motives, int* motiveValuesOut, int* motiveIDsOut);
 }
 namespace UISimulatorSupport
 {
@@ -445,8 +453,15 @@ namespace UISimulatorSupport
 }
 namespace UISimulatorSupport
 {
+    enum GoalState
+    {
+        kGoalStateUnused = -1,
+        kGoalStateNotCompleted = 0,
+        kGoalStateCompleted = 1
+    };
+
     int GetGoalState(int booknum, int pagenum, int goalnum);
-}
+} // namespace UISimulatorSupport
 namespace UISimulatorSupport
 {
     bool IsMotiveUnlocked(int motive);

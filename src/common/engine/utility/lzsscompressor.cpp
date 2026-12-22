@@ -28,6 +28,7 @@ static inline int GetByte()
         return -1;
     return *gInBuffer++;
 }
+
 static inline void PutByte(unsigned char c)
 {
     if (gOutBuffer == gOutBufferEnd)
@@ -52,6 +53,7 @@ static void InsertNode(int r)
     int p = N + 1 + key[0];
     rson[r] = lson[r] = NIL;
     match_length = 0;
+
     for (;;)
     {
         if (cmp >= 0)
@@ -80,6 +82,7 @@ static void InsertNode(int r)
                 return;
             }
         }
+
         for (i = 1; i < F; i++)
         {
             if ((cmp = key[i] - text_buf[p + i]) != 0)
@@ -92,6 +95,7 @@ static void InsertNode(int r)
                 break;
         }
     }
+
     dad[r] = dad[p];
     lson[r] = lson[p];
     rson[r] = rson[p];
@@ -113,6 +117,7 @@ static void DeleteNode(int p)
     int q;
     if (dad[p] == NIL)
         return;
+
     if (rson[p] == NIL)
     {
         q = lson[p];
@@ -138,6 +143,7 @@ static void DeleteNode(int p)
         rson[q] = rson[p];
         dad[rson[p]] = q;
     }
+
     dad[q] = dad[p];
     if (rson[dad[p]] == p)
     {
@@ -161,6 +167,7 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
     int code_buf_ptr;
     unsigned char code_buf[17];
     unsigned char mask;
+
     gInBuffer = inBuffer;
     gInBufferEnd = inBuffer + inSize;
     gOutBuffer = outBuffer;
@@ -168,24 +175,29 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
     gIsOutBufferFull = false;
     textsize = 0;
     codesize = 0;
+
     text_buf = (unsigned char*)MainHeap()->MallocWrapper(N + F - 1, 0);
     lson = (unsigned short*)MainHeap()->MallocWrapper((N + 1) * sizeof(*lson), 0);
     rson = (unsigned short*)MainHeap()->MallocWrapper((N + 257) * sizeof(*rson), 0);
     dad = (unsigned short*)MainHeap()->MallocWrapper((N + 1) * sizeof(*dad), 0);
     InitTree();
+
     code_buf[0] = 0;
     code_buf_ptr = mask = 1;
     s = 0;
     r = N - F;
     for (i = s; i < r; i++)
         text_buf[i] = 0;
+
     for (len = 0; len < F && (c = GetByte()) != -1; len++)
         text_buf[r + len] = c;
     if ((textsize = len) == 0)
-        return 0;
+        return 0; // POTENTIAL RETAIL BUG: leaks the buffers
+
     for (i = 1; i <= F; i++)
         InsertNode(r - i);
     InsertNode(r);
+
     do
     {
         if (match_length > len)
@@ -201,6 +213,7 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
             code_buf[code_buf_ptr++] = match_position;
             code_buf[code_buf_ptr++] = (((match_position >> 4) & 0xf0) | (match_length - (THRESHOLD + 1)));
         }
+
         if ((mask <<= 1) == 0)
         {
             for (i = 0; i < code_buf_ptr; i++)
@@ -209,6 +222,7 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
             code_buf[0] = 0;
             code_buf_ptr = mask = 1;
         }
+
         last_match_length = match_length;
         for (i = 0; i < last_match_length && (c = GetByte()) != -1; i++)
         {
@@ -220,6 +234,7 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
             r = (r + 1) & (N - 1);
             InsertNode(r);
         }
+
         while (i++ < last_match_length)
         {
             DeleteNode(s);
@@ -229,16 +244,19 @@ int LZSSCompressor::Encode(unsigned char* inBuffer, int inSize, unsigned char* o
                 InsertNode(r);
         }
     } while (len > 0);
+
     if (code_buf_ptr > 1)
     {
         for (i = 0; i < code_buf_ptr; i++)
             PutByte(code_buf[i]);
         codesize += code_buf_ptr;
     }
+
     MainHeap()->Free(text_buf);
     MainHeap()->Free(lson);
     MainHeap()->Free(rson);
     MainHeap()->Free(dad);
+
     if (gIsOutBufferFull)
         return -1;
     return codesize;
@@ -249,6 +267,7 @@ int LZSSCompressor::Decode(unsigned char* inBuffer, int inSize, unsigned char* o
     int i;
     int j;
     int c;
+
     gInBuffer = inBuffer;
     gInBufferEnd = inBuffer + inSize;
     gOutBuffer = outBuffer;
@@ -256,11 +275,13 @@ int LZSSCompressor::Decode(unsigned char* inBuffer, int inSize, unsigned char* o
     gIsOutBufferFull = false;
     textsize = 0;
     codesize = 0;
+
     text_buf = (unsigned char*)MainHeap()->MallocWrapper(N + F - 1, 0);
     for (i = 0; i < N - F; i++)
         text_buf[i] = 0;
     int r = N - F;
     unsigned int flags = 0;
+
     for (;;)
     {
         if (((flags >>= 1) & 256) == 0)
@@ -269,6 +290,7 @@ int LZSSCompressor::Decode(unsigned char* inBuffer, int inSize, unsigned char* o
                 break;
             flags = c | 0xff00;
         }
+
         if (flags & 1)
         {
             if ((c = GetByte()) == -1)
@@ -283,6 +305,7 @@ int LZSSCompressor::Decode(unsigned char* inBuffer, int inSize, unsigned char* o
                 break;
             if ((j = GetByte()) == -1)
                 break;
+
             i |= ((j & 0xf0) << 4);
             j = (j & 0x0f) + THRESHOLD;
             for (int k = 0; k <= j; k++)
@@ -294,6 +317,7 @@ int LZSSCompressor::Decode(unsigned char* inBuffer, int inSize, unsigned char* o
             }
         }
     }
+
     MainHeap()->Free(text_buf);
     if (gIsOutBufferFull)
         return -1;

@@ -3,6 +3,7 @@
 
 #include "common/engine/ngc/e_ngctexturebase_enums.h"
 #include "common/engine/graphics/e_texturedef.h"
+#include "common/engine/graphics/e_graphics_enums.h"
 #include "common/engine/manager/e_textureman.h"
 #include "common/base/stdio/ea_printf.h"
 

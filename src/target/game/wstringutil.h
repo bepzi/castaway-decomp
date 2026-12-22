@@ -6,9 +6,9 @@
 
 enum MoneyStringType
 {
-    kMoneyStringType0 = 0,
-    kMoneyStringType1 = 1,
-    kMoneyStringType2 = 2
+    kMoneyStringNoSymbol = 0,
+    kMoneyStringWithSymbol = 1,
+    kMoneyStringPetPoints = 2
 };
 
 void GetMoneyString(int amount, StackString2<256>& outStr, MoneyStringType type);
@@ -67,7 +67,8 @@ extern BString2 _sThe3TextNGC;
 extern BString2 _sButton1NGC;
 extern BString2 _sButton2NGC;
 extern BString2 _sButton3NGC;
-extern unsigned short __floatstrbuff[32];
+static const int kFloatStrBuffSize = 32;
+extern unsigned short __floatstrbuff[kFloatStrBuffSize];
 void GetTimeString(int hours, int mins, const unsigned short*, StackString2<256>& outStr);
 
 #endif

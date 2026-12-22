@@ -28,6 +28,10 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
+static const float kPiPMinObjectRadius = 2.0f;
+static const float kPiPMaxDuration = 120.0f;
+static const float kPiPDrawDelay = 0.25f;
+
 EPictureInPicture::EPictureInPicture()
 {
     resetPiP();
@@ -36,6 +40,7 @@ EPictureInPicture::EPictureInPicture()
     m_pFont->SetSize(36.0f, 1.0f, true);
     m_pFont->LoadFont();
     m_ObjectId = -1;
+
     m_pFrameShaderTL = _shaderman.AddRef(kShader_pip_tl, NULL, 0);
     m_pFrameShaderTR = _shaderman.AddRef(kShader_pip_tr, NULL, 0);
     m_pFrameShaderBL = _shaderman.AddRef(kShader_pip_bl, NULL, 0);
@@ -50,144 +55,165 @@ EPictureInPicture::~EPictureInPicture() { SAFE_DEL_REF(m_pFont); }
 
 void EPictureInPicture::Update()
 {
-    if (m_IsPiPActive)
+    if (!m_IsPiPActive)
     {
-        if (_gd.m_pH2DTarget->ShouldH2DBeVisible() != true || m_pLastObject == NULL)
+        return;
+    }
+
+    if (_gd.m_pH2DTarget->ShouldH2DBeVisible() != true || m_pLastObject == NULL)
+    {
+        resetPiP();
+    }
+    else if (m_Duration > 0.001f)
+    {
+        m_TimeAccumulator += _dt;
+        if (m_TimeAccumulator >= m_Duration || m_TimeAccumulator > kPiPMaxDuration)
         {
             resetPiP();
-        }
-        else if (m_Duration > 0.001f)
-        {
-            m_TimeAccumulator += _dt;
-            if (m_TimeAccumulator >= m_Duration || m_TimeAccumulator > 120.0f)
-            {
-                resetPiP();
-            }
         }
     }
 }
 
 void EPictureInPicture::Draw(ERC* prc)
 {
-    if (m_IsPiPActive)
+    if (!m_IsPiPActive)
     {
-        cXObject* ObjPtr = GetObjectModule()->GetObjectFromID(m_ObjectId);
-        if (ObjPtr == NULL || !ObjPtr->IsInWorld())
-        {
-            m_pLastObject = NULL;
-            return;
-        }
-        ISimInstance* ISim = ObjPtr->GetISimInstance();
-        EBoundSphere Sphere;
-        EVec3 Target;
-        if (ISim == NULL)
-        {
-            Target = ObjPtr->GetCTilePt().GetEVec3M();
-            Sphere.vCenter = ObjPtr->GetCTilePt().GetEVec3M();
-            Sphere.radius = 2.0f;
-        }
-        else
-        {
-            Target = ISim->GetObCenter();
-            ISim->GetBoundSphere(Sphere);
-        }
-        float Radius = Sphere.radius;
-        if (Radius < 2.0f)
-        {
-            Radius = 2.0f;
-        }
-        float Scale = Radius / 2.0f;
-        EVec3 Eye(Target);
-        Eye.x -= 7.5f * Scale;
-        Eye.y -= 15.0f * Scale;
-        Eye.z += 15.0f * Scale;
-        EVec3 Up;
-        Up.y = 0.0f;
-        Up.x = 0.0f;
-        Up.z = 1.0f;
-        m_Window.SetLookAt(Eye, Target, Up);
-        TRect<float> Rect = GetPIPRect();
-        Rect.left = ClampToPixelX(Rect.left);
-        Rect.right = ClampToPixelX(Rect.right);
-        Rect.top = ClampToPixelY(Rect.top);
-        Rect.bottom = ClampToPixelY(Rect.bottom);
-        m_Window.SetViewport(Rect);
-        if (m_TimeAccumulator < 0.25f)
-        {
-            return;
-        }
-        Rect.bottom -= 1.0f / SCREEN_HEIGHT;
-        Rect.right -= 1.0f / SCREEN_WIDTH;
-        EWindow* pOldWin = EWindow::GetCurrentWindow();
-        E3DWindow* pOld3DWin = EWindow::GetCurrent3DWindow();
-        m_Window.Select(prc);
-        prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
-        g_heightFade.SetCeilingForceInvisible(true);
-        _globals._pCurHouse->Draw(prc);
-        g_heightFade.SetCeilingForceInvisible(_globals._pCurHouse->GetWallUpDownState() == WallDown);
-        prc->ModelMatrixId();
-        if (pOld3DWin)
-        {
-            pOld3DWin->Select(prc);
-        }
-        else if (pOldWin)
-        {
-            pOldWin->Select(prc);
-        }
-        EVec2 UpperLeft;
-        EVec2 LowerRight;
-        if (m_pFrameShaderTL && m_pFrameShaderTR && m_pFrameShaderBL && m_pFrameShaderBR && m_pFrameShaderTop &&
-            m_pFrameShaderBottom && m_pFrameShaderLeft && m_pFrameShaderRight)
-        {
-            m_pFrameShaderTop->Select(prc, 0);
-            UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderBottom->Select(prc, 0);
-            UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderLeft->Select(prc, 0);
-            UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderRight->Select(prc, 0);
-            UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderTL->Select(prc, 0);
-            UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderTR->Select(prc, 0);
-            UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderBL->Select(prc, 0);
-            UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-            m_pFrameShaderBR->Select(prc, 0);
-            UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-            LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-            UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-            LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
-            prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
-        }
+        return;
+    }
+
+    cXObject* ObjPtr = GetObjectModule()->GetObjectFromID(m_ObjectId);
+    if (ObjPtr == NULL || !ObjPtr->IsInWorld())
+    {
+        m_pLastObject = NULL;
+        return;
+    }
+
+    ISimInstance* ISim = ObjPtr->GetISimInstance();
+    EBoundSphere Sphere;
+    EVec3 Target;
+    if (ISim == NULL)
+    {
+        Target = ObjPtr->GetCTilePt().GetEVec3M();
+        Sphere.vCenter = ObjPtr->GetCTilePt().GetEVec3M();
+        Sphere.radius = kPiPMinObjectRadius;
+    }
+    else
+    {
+        Target = ISim->GetObCenter();
+        ISim->GetBoundSphere(Sphere);
+    }
+
+    float Radius = Sphere.radius;
+    if (Radius < kPiPMinObjectRadius)
+    {
+        Radius = kPiPMinObjectRadius;
+    }
+    float Scale = Radius / kPiPMinObjectRadius;
+
+    EVec3 Eye(Target);
+    Eye.x -= 7.5f * Scale;
+    Eye.y -= 15.0f * Scale;
+    Eye.z += 15.0f * Scale;
+    EVec3 Up;
+    Up.y = 0.0f;
+    Up.x = 0.0f;
+    Up.z = 1.0f;
+    m_Window.SetLookAt(Eye, Target, Up);
+
+    TRect<float> Rect = GetPIPRect();
+    Rect.left = ClampToPixelX(Rect.left);
+    Rect.right = ClampToPixelX(Rect.right);
+    Rect.top = ClampToPixelY(Rect.top);
+    Rect.bottom = ClampToPixelY(Rect.bottom);
+    m_Window.SetViewport(Rect);
+
+    if (m_TimeAccumulator < kPiPDrawDelay)
+    {
+        return;
+    }
+
+    Rect.bottom -= 1.0f / SCREEN_HEIGHT;
+    Rect.right -= 1.0f / SCREEN_WIDTH;
+
+    EWindow* pOldWin = EWindow::GetCurrentWindow();
+    E3DWindow* pOld3DWin = EWindow::GetCurrent3DWindow();
+    m_Window.Select(prc);
+    prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+
+    g_heightFade.SetCeilingForceInvisible(true);
+    _globals._pCurHouse->Draw(prc);
+    g_heightFade.SetCeilingForceInvisible(_globals._pCurHouse->GetWallUpDownState() == WallDown);
+    prc->ModelMatrixId();
+
+    if (pOld3DWin)
+    {
+        pOld3DWin->Select(prc);
+    }
+    else if (pOldWin)
+    {
+        pOldWin->Select(prc);
+    }
+
+    EVec2 UpperLeft;
+    EVec2 LowerRight;
+    if (m_pFrameShaderTL && m_pFrameShaderTR && m_pFrameShaderBL && m_pFrameShaderBR && m_pFrameShaderTop &&
+        m_pFrameShaderBottom && m_pFrameShaderLeft && m_pFrameShaderRight)
+    {
+        m_pFrameShaderTop->Select(prc, 0);
+        UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderBottom->Select(prc, 0);
+        UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderLeft->Select(prc, 0);
+        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderRight->Select(prc, 0);
+        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderTL->Select(prc, 0);
+        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderTR->Select(prc, 0);
+        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderBL->Select(prc, 0);
+        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
+
+        m_pFrameShaderBR->Select(prc, 0);
+        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
     }
 }
 
@@ -216,6 +242,7 @@ float EPictureInPicture::ClampToPixelX(float cx)
     float halfpixel = 0.5f / SCREEN_WIDTH;
     cx += halfpixel;
     cx *= 320.0f;
+    // POTENTIAL RETAIL BUG: fabsf doesn't round
     cx = fabsf(cx);
     cx = cx / 320.0f + halfpixel;
     return cx;
@@ -226,6 +253,7 @@ float EPictureInPicture::ClampToPixelY(float cy)
     float halfpixel = 0.5f / SCREEN_HEIGHT;
     cy += halfpixel;
     cy *= SCREEN_HEIGHT;
+    // POTENTIAL RETAIL BUG: fabsf doesn't round
     cy = fabsf(cy);
     cy = cy / SCREEN_HEIGHT + halfpixel;
     return cy;
@@ -259,41 +287,48 @@ void EPictureInPicture::DoPictureInPicture(bool inTurnOn,
     {
         resetPiP();
     }
+
     if (!inTurnOn)
     {
         resetPiP();
         return;
     }
-    if (justCenter != true)
+    if (justCenter == true)
     {
-        if (m_IsPiPActive != true)
-        {
-            m_pLastObject = inObject;
-            m_IsPiPActive = true;
-            m_ObjectId = inObject->GetID();
-            m_Zoom = inZoom;
-            m_Size = inSize;
-            if (inText && ewcslen(inText))
-            {
-                ewcscpy(m_DisplayText, inText);
-                m_IsThereACaption = true;
-            }
-            else
-            {
-                m_IsThereACaption = false;
-            }
-            if (inMSTimeout > 0)
-            {
-                m_Duration = 0.001f * inMSTimeout;
-            }
-            else
-            {
-                m_Duration = -1.0f;
-            }
-            m_SlowDownGame = slowDownGame;
-            setupPortal();
-        }
+        return;
     }
+    if (m_IsPiPActive == true)
+    {
+        return;
+    }
+
+    m_pLastObject = inObject;
+    m_IsPiPActive = true;
+    m_ObjectId = inObject->GetID();
+    m_Zoom = inZoom;
+    m_Size = inSize;
+
+    if (inText && ewcslen(inText))
+    {
+        ewcscpy(m_DisplayText, inText);
+        m_IsThereACaption = true;
+    }
+    else
+    {
+        m_IsThereACaption = false;
+    }
+
+    if (inMSTimeout > 0)
+    {
+        m_Duration = 0.001f * inMSTimeout;
+    }
+    else
+    {
+        m_Duration = -1.0f;
+    }
+
+    m_SlowDownGame = slowDownGame;
+    setupPortal();
 }
 
 void EPictureInPicture::setupPortal()

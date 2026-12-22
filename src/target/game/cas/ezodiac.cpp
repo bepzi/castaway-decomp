@@ -14,20 +14,21 @@ bool InitZodiac()
 {
     if (!sInited)
     {
-        sLocalized[0] = _globals.GetPDAString("zodiac_aries");
-        sLocalized[1] = _globals.GetPDAString("zodiac_taurus");
-        sLocalized[2] = _globals.GetPDAString("zodiac_gemini");
-        sLocalized[3] = _globals.GetPDAString("zodiac_cancer");
-        sLocalized[4] = _globals.GetPDAString("zodiac_leo");
-        sLocalized[5] = _globals.GetPDAString("zodiac_virgo");
-        sLocalized[6] = _globals.GetPDAString("zodiac_libra");
-        sLocalized[7] = _globals.GetPDAString("zodiac_scorpio");
-        sLocalized[8] = _globals.GetPDAString("zodiac_sagittarius");
-        sLocalized[9] = _globals.GetPDAString("zodiac_capricorn");
-        sLocalized[10] = _globals.GetPDAString("zodiac_aquarius");
-        sLocalized[11] = _globals.GetPDAString("zodiac_pisces");
+        sLocalized[kZodiacSignAries - 1] = _globals.GetPDAString("zodiac_aries");
+        sLocalized[kZodiacSignTaurus - 1] = _globals.GetPDAString("zodiac_taurus");
+        sLocalized[kZodiacSignGemini - 1] = _globals.GetPDAString("zodiac_gemini");
+        sLocalized[kZodiacSignCancer - 1] = _globals.GetPDAString("zodiac_cancer");
+        sLocalized[kZodiacSignLeo - 1] = _globals.GetPDAString("zodiac_leo");
+        sLocalized[kZodiacSignVirgo - 1] = _globals.GetPDAString("zodiac_virgo");
+        sLocalized[kZodiacSignLibra - 1] = _globals.GetPDAString("zodiac_libra");
+        sLocalized[kZodiacSignScorpio - 1] = _globals.GetPDAString("zodiac_scorpio");
+        sLocalized[kZodiacSignSagittarius - 1] = _globals.GetPDAString("zodiac_sagittarius");
+        sLocalized[kZodiacSignCapricorn - 1] = _globals.GetPDAString("zodiac_capricorn");
+        sLocalized[kZodiacSignAquarius - 1] = _globals.GetPDAString("zodiac_aquarius");
+        sLocalized[kZodiacSignPisces - 1] = _globals.GetPDAString("zodiac_pisces");
         sInited = true;
     }
+
     return sInited;
 }
 
@@ -36,7 +37,7 @@ signed short ComputeZodiacSignAux(const float* location)
     int i;
     int best_sign = -1;
     float best_distance = 7736.0f;
-    for (i = 1; i <= kNumZodiacSigns; i++)
+    for (i = kZodiacSignAries; i <= kNumZodiacSigns; i++)
     {
         float distance = 0.0f;
         for (int j = 0; j < kNumPersonalityTraits; j++)
@@ -44,16 +45,19 @@ signed short ComputeZodiacSignAux(const float* location)
             float delta = location[j] - zodiacPersonalityValues[i - 1][j];
             distance += delta * delta;
         }
+
         if (distance < best_distance)
         {
             best_distance = distance;
             best_sign = i;
         }
     }
-    if (best_sign < 1 || best_sign > kNumZodiacSigns)
+
+    if (best_sign < kZodiacSignAries || best_sign > kNumZodiacSigns)
     {
-        best_sign = 1;
+        best_sign = kZodiacSignAries;
     }
+
     return best_sign;
 }
 
@@ -62,7 +66,7 @@ signed short ComputeZodiacSign(const short* personData)
     float location[kNumPersonalityTraits];
     for (int i = 0; i < kNumPersonalityTraits; i++)
     {
-        location[i] = 0.01f * personData[sLocalToPersonDataMap[i]];
+        location[i] = (1.0f / Neighbor::kPersonalityPointsPerLevel) * personData[sLocalToPersonDataMap[i]];
     }
     return ComputeZodiacSignAux(location);
 }
@@ -83,13 +87,15 @@ const unsigned short* GetZodiacName(short inZodiacSign)
     {
         InitZodiac();
     }
-    if (inZodiacSign < 1)
+
+    if (inZodiacSign < kZodiacSignAries)
     {
-        inZodiacSign = 1;
+        inZodiacSign = kZodiacSignAries;
     }
     else if (inZodiacSign > kNumZodiacSigns)
     {
         inZodiacSign = kNumZodiacSigns;
     }
+
     return sLocalized[inZodiacSign - 1];
 }

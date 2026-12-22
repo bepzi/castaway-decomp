@@ -147,6 +147,8 @@ enum PlanID
     kPlanLastBed = 19,
     kPlanCraftingWorkbenchBamboo = 21,
     kPlanCraftingWorkbenchWood = 22,
+    kPlanStoveSurvival = 27,
+    kPlanFirepitSurvival = 30,
     kPlanShowerHardwood = 50,
     kPlanChairDiningDurable = 56,
     kPlanChairLivingDurable = 60,
@@ -275,6 +277,12 @@ struct Plan
     VECTOR<unsigned short> unlockLevel;
     signed short skillToImprove;
     signed short skillBump;
+};
+
+enum PlanList
+{
+    kPlanListUnlocked = 0,
+    kPlanListLocked = 1
 };
 
 class PlanManager

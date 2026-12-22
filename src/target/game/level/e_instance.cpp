@@ -6,6 +6,7 @@
 #include "common/base/core/e_storable.h"
 #include "common/base/core/e_filecommonoperextract.h"
 #include "target/game/level/e_lightgrid.h"
+#include "target/game/simulator/core/rooms.h"
 
 E_IMPLEMENT_TYPE(EInstance, 1);
 
@@ -115,13 +116,15 @@ void EInstance::ShadowDirAtPoint(const EVec3& vTargetPos, EVec3& vTotalDir, int 
     vTotalDir = EVec3(0.0f);
     const ELightGrid::LightData* lights = m_pLevel->m_lightGrid.GetLights();
     const short* ids = m_pLevel->m_lightGrid.GetLightsAtLocation(vTargetPos, modelLocation);
-    for (int i = 0; i < 4; i++)
+
+    for (int i = 0; i < ELightGrid::VertexData::kMaxLightsPerRoom; i++)
     {
         int id = ids[i];
         if (id == -1)
         {
             break;
         }
+
         const ELightGrid::LightData& l = lights[id];
         if (l.m_position.z >= 0.0f)
         {
@@ -140,30 +143,33 @@ void EInstance::ShadowDirAtPoint(const EVec3& vTargetPos, EVec3& vTotalDir, int 
 
 void EInstance::CalcShadowLight(EVec3& vDir, short modelLocation)
 {
-    if (modelLocation >= 0)
+    if (modelLocation < 0)
     {
-        const ELightGrid::RoomData* rd = m_pLevel->m_lightGrid.GetRoomData(modelLocation);
-        int nIndexOfStrongestDirectional = rd->GetStrongestDirectionalLightIndex();
-        if (nIndexOfStrongestDirectional >= 0)
+        return;
+    }
+
+    const ELightGrid::RoomData* rd = m_pLevel->m_lightGrid.GetRoomData(modelLocation);
+    int nIndexOfStrongestDirectional = rd->GetStrongestDirectionalLightIndex();
+    if (nIndexOfStrongestDirectional >= 0)
+    {
+        vDir = rd->m_directional[nIndexOfStrongestDirectional].m_position *
+               rd->m_directional[nIndexOfStrongestDirectional].m_light->GetIntensity();
+    }
+    else
+    {
+        EVec3 vTargetPos = m_bPos.Center();
+        vTargetPos.z = 0.0f;
+        if (m_isShadowInterpolated)
         {
-            vDir = rd->m_directional[nIndexOfStrongestDirectional].m_position *
-                   rd->m_directional[nIndexOfStrongestDirectional].m_light->GetIntensity();
+            ShadowDirAtPointWeighted(vTargetPos, vDir, modelLocation);
         }
         else
         {
-            EVec3 vTargetPos = m_bPos.Center();
-            vTargetPos.z = 0.0f;
-            if (m_isShadowInterpolated)
-            {
-                ShadowDirAtPointWeighted(vTargetPos, vDir, modelLocation);
-            }
-            else
-            {
-                ShadowDirAtPoint(vTargetPos, vDir, modelLocation);
-            }
+            ShadowDirAtPoint(vTargetPos, vDir, modelLocation);
         }
-        TruncateLightDirection(vDir);
     }
+
+    TruncateLightDirection(vDir);
 }
 
 void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation)
@@ -172,6 +178,7 @@ void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalD
     const ELightGrid::LightData* lights = m_pLevel->m_lightGrid.GetLights();
     ELightGrid::LightWeight lw[ELightGrid::kMaxLightWeights];
     m_pLevel->m_lightGrid.GetLightWeightsAtLocation(vTargetPos, modelLocation, lw);
+
     for (int i = 0; i < ELightGrid::kMaxLightWeights; i++)
     {
         int id = lw[i].m_lightId;
@@ -179,6 +186,7 @@ void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalD
         {
             break;
         }
+
         const ELightGrid::LightData& l = lights[id];
         if (l.m_position.z >= 0.0f)
         {
@@ -197,7 +205,7 @@ void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalD
 
 void EInstance::CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bool)
 {
-    const ELightGrid::RoomData* rd = m_pLevel->m_lightGrid.GetRoomData(0);
+    const ELightGrid::RoomData* rd = m_pLevel->m_lightGrid.GetRoomData(Room::kOutsideRoomID);
     if (rd->m_ambient.m_light)
     {
         lightsOut.amb.vColor = rd->m_ambient.m_color;
@@ -206,6 +214,7 @@ void EInstance::CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bo
     {
         lightsOut.amb.vColor = EVec3(0.0f);
     }
+
     lightsOut.numDir = 0;
     for (int i = 0; i < rd->m_nNumDirectional; i++)
     {
@@ -215,7 +224,8 @@ void EInstance::CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bo
         d.vDir = l.m_position;
         lightsOut.numDir++;
     }
-    m_pLevel->GetLightsAtLocation(vTargetPos, 0, lightsOut);
+
+    m_pLevel->GetLightsAtLocation(vTargetPos, Room::kOutsideRoomID, lightsOut);
 }
 
 void EInstance::InsertInOrderTable(EOrderTableData& otd) { m_pLevel->InsertInOrderTable(otd); }

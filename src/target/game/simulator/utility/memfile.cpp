@@ -1,30 +1,34 @@
 #include "target/game/simulator/utility/memfile.h"
 #include "target/game/simulator/utility/ctgfile.h"
+#include "target/game/simulator/core/resfile.h"
+
+static const int kBufferGranularity = 4 * 1024;
 
 int MemFile::WriteBlock(const void* src_buffer, int* blockSize)
 {
     int result = 0;
     if (!ValidFile())
     {
-        result = -0x31;
+        result = kResErrNotOpen;
     }
     else if (!fWritable)
     {
-        result = -0x2d;
+        result = kResErrNotWritable;
     }
     else
     {
         unsigned int newFilePos = fFilePos + *blockSize;
         if (newFilePos > fBufferSize)
         {
-            newFilePos = (newFilePos + 0x1000) & ~0xFFF;
-            void* newBuffer = MainHeap()->MallocAlignedWrapper(newFilePos, 0x40, 0, 0);
+            newFilePos = (newFilePos + kBufferGranularity) & ~(kBufferGranularity - 1);
+            void* newBuffer = MainHeap()->MallocAlignedWrapper(newFilePos, kBufferAlign, 0, 0);
             if (newBuffer == NULL)
             {
+                // POTENTIAL RETAIL BUG: newFilePos is rounded up
                 *blockSize += fBufferSize - newFilePos;
                 if (*blockSize < 0)
                     *blockSize = 0;
-                result = -0x2e;
+                result = kResErrBufferFull;
             }
             else
             {
@@ -37,6 +41,7 @@ int MemFile::WriteBlock(const void* src_buffer, int* blockSize)
                 fBufferSize = newFilePos;
             }
         }
+
         memcpy(fBuffer + fFilePos, src_buffer, *blockSize);
         fFilePos += *blockSize;
         if (*blockSize != 0)
@@ -54,7 +59,7 @@ int MemFile::WriteBlock(const void* src_buffer, int* blockSize)
 int MemFile::GetFileSize(int* filesize)
 {
     if (!ValidFile())
-        return -0x31;
+        return kResErrNotOpen;
     *filesize = fEndOfFile;
     return 0;
 }
@@ -63,11 +68,11 @@ int MemFile::SetFileSize(int filesize)
 {
     int result = 0;
     if (!ValidFile())
-        result = -0x31;
+        result = kResErrNotOpen;
     else if (!fWritable)
-        result = -0x2d;
+        result = kResErrNotWritable;
     else if (filesize < 0)
-        result = -0x32;
+        result = kResErrFailed;
     else
     {
         fFilePos = filesize;
@@ -79,19 +84,19 @@ int MemFile::SetFileSize(int filesize)
 int MemFile::Create(const StringBuffer& name)
 {
     if (ValidFile())
-        return -0x2f;
+        return kResErrAlreadyOpen;
     if (GetCTGFileManager()->FileExists(name.c_str()))
-        return -0x2b;
-    return GetCTGFileManager()->CreateFile(name.c_str()) ? 0 : -0x2a;
+        return kResErrFileExists;
+    return GetCTGFileManager()->CreateFile(name.c_str()) ? 0 : kResErrCreateFailed;
 }
 
 int MemFile::Delete(const StringBuffer& name)
 {
     if (ValidFile())
-        return -0x2f;
+        return kResErrAlreadyOpen;
     if (!GetCTGFileManager()->FileExists(name.c_str()))
-        return -0x28;
-    return GetCTGFileManager()->DeleteFile(name.c_str()) ? 0 : -0x27;
+        return kResErrFileNotFound;
+    return GetCTGFileManager()->DeleteFile(name.c_str()) ? 0 : kResErrDeleteFailed;
 }
 
 MemFile::MemFile()
@@ -115,22 +120,25 @@ MemFile::~MemFile()
 int MemFile::Open(const StringBuffer& name)
 {
     if (ValidFile())
-        return -0x2f;
+        return kResErrAlreadyOpen;
+
     CTGFile* file = GetCTGFileManager()->OpenFile(name.c_str(), false);
     fWritable = true;
     fDirty = false;
     if (file == NULL)
-        return -0x32;
+        return kResErrFailed;
+
     fFilename = name;
     fFilePos = 0;
     fEndOfFile = file->GetSize();
-    fBufferSize = (fEndOfFile + 0x1000) & ~0xFFF;
-    fBuffer = (unsigned char*)MainHeap()->MallocAlignedWrapper(fBufferSize, 0x40, 0, 0);
+    fBufferSize = (fEndOfFile + kBufferGranularity) & ~(kBufferGranularity - 1);
+    fBuffer = (unsigned char*)MainHeap()->MallocAlignedWrapper(fBufferSize, kBufferAlign, 0, 0);
     if (fBuffer == NULL)
     {
         GetCTGFileManager()->ReleaseFile(file);
-        return -0x32;
+        return kResErrFailed;
     }
+
     file->Read(fBuffer, fEndOfFile);
     GetCTGFileManager()->ReleaseFile(file);
     return 0;
@@ -149,7 +157,7 @@ int MemFile::Close()
     }
     else
     {
-        result = -0x31;
+        result = kResErrNotOpen;
     }
     return result;
 }
@@ -158,11 +166,12 @@ int MemFile::ReadBlock(void* dest_buffer, int* blockSize)
 {
     int result = 0;
     if (!ValidFile())
-        return -0x31;
+        return kResErrNotOpen;
+
     int maxBytes = fEndOfFile - fFilePos;
     if (maxBytes < 0)
     {
-        result = -0x30;
+        result = kResErrEndOfFile;
         *blockSize = 0;
     }
     else
@@ -170,7 +179,7 @@ int MemFile::ReadBlock(void* dest_buffer, int* blockSize)
         if (*blockSize > maxBytes)
         {
             *blockSize = maxBytes;
-            result = -0x30;
+            result = kResErrEndOfFile;
         }
         memcpy(dest_buffer, fBuffer + fFilePos, *blockSize);
         fFilePos += *blockSize;
@@ -181,9 +190,9 @@ int MemFile::ReadBlock(void* dest_buffer, int* blockSize)
 int MemFile::SetPos(int fromStart)
 {
     if (!ValidFile())
-        return -0x31;
+        return kResErrNotOpen;
     if (fromStart < 0)
-        return -0x32;
+        return kResErrFailed;
     fFilePos = fromStart;
     return 0;
 }
@@ -193,17 +202,16 @@ bool MemFile::ValidFile() { return fBuffer != NULL; }
 int MemFile::Flush()
 {
     if (!ValidFile())
-        return -0x31;
+        return kResErrNotOpen;
+
     if (fWritable && fDirty)
     {
         CTGFile* file = GetCTGFileManager()->OpenFile(fFilename.c_str(), true);
-        if (file == NULL)
+        if (file == NULL && GetCTGFileManager()->CreateFile(fFilename.c_str()))
         {
-            if (GetCTGFileManager()->CreateFile(fFilename.c_str()))
-            {
-                file = GetCTGFileManager()->OpenFile(fFilename.c_str(), true);
-            }
+            file = GetCTGFileManager()->OpenFile(fFilename.c_str(), true);
         }
+
         if (file)
         {
             file->WriteBytes(fBuffer, fEndOfFile);
@@ -218,7 +226,7 @@ int MemFile::Flush()
 int MemFile::GetFileName(StringBuffer& name)
 {
     if (!ValidFile())
-        return -0x31;
+        return kResErrNotOpen;
     name.erase();
     name.append(fFilename, -1);
     return 0;

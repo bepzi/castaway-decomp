@@ -21,24 +21,30 @@ REffectsAttachment::REffectsAttachment() {}
 
 REffectsAttachment::~REffectsAttachment() {}
 
+static const int kAttachmentVersionV1 = 1;
+static const int kAttachmentVersion = 2;
+
 void REffectsAttachment::OldLoad(EFile* binaryFile)
 {
     if (!binaryFile)
     {
         return;
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*binaryFile, 'EATC', 1, 1))
+    if (!resourceHeader.Read(*binaryFile, 'EATC', kAttachmentVersionV1, kAttachmentVersionV1))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
     if (resourceHeader.m_nSize)
     {
         eastl::vector<AttachmentNodeV1> temp;
-        temp.resize(resourceHeader.m_nSize >> 5);
+        temp.resize(resourceHeader.m_nSize / sizeof(AttachmentNodeV1));
         binaryFile->Read(temp.begin(), resourceHeader.m_nSize);
+
         m_attachmentNodes.resize(temp.size());
         for (int i = 0; i < (int)temp.size(); i++)
         {
@@ -57,17 +63,19 @@ void REffectsAttachment::Load(EFile* binaryFile)
     {
         return;
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*binaryFile, 'EATC', 2, 2))
+    if (!resourceHeader.Read(*binaryFile, 'EATC', kAttachmentVersion, kAttachmentVersion))
     {
         OldLoad(binaryFile);
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
     if (resourceHeader.m_nSize)
     {
-        m_attachmentNodes.resize(resourceHeader.m_nSize >> 3);
+        m_attachmentNodes.resize(resourceHeader.m_nSize / sizeof(AttachmentNode));
         binaryFile->Read(m_attachmentNodes.begin(), resourceHeader.m_nSize);
     }
 }

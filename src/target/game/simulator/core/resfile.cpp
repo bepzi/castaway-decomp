@@ -56,12 +56,14 @@ int iResFile::Open(const StringBuffer& path, iResFile::OpenFlags openFlags)
     if (openFlags & kOverwrite)
     {
         err = Delete(path);
-        if (err != -0x28)
+        if (err != kResErrFileNotFound)
             return err;
+
         err = Create(path);
         if (err != 0)
             return err;
     }
+
     err = Open(path);
     if (err != 0 && (openFlags & kCreate))
     {
@@ -94,7 +96,7 @@ Memory::HandleNode* iResFile::GetByIDAndLanguage(int rType, short rID, char lang
 {
     if (lang != 0)
     {
-        SetError(-0x5B);
+        SetError(kResErrLanguageNotSupported);
         return NULL;
     }
     return GetByID(rType, rID, loader);

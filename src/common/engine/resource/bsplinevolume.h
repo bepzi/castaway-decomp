@@ -41,6 +41,7 @@ public:
         m_weightList = NULL;
         m_ctrlPntNodeList = NULL;
         m_aaakCtrlPointDeltas = NULL;
+
         float scale = 0.5f;
         float tension = 0.0f;
         float continuity = 2.0f - tension;

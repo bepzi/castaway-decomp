@@ -37,24 +37,17 @@ InteractorModule::FloorPainter::FloorPainterParams::FloorPainterParams()
 
 int InteractorModule::FloorPainter::CalculateAvailableItemCount(int priceperitem)
 {
-    int result;
     if (_globals.Cheats.m_cheatEnableFreeItems)
     {
-        result = UNLIMITED_STOCK;
+        return UNLIMITED_STOCK;
     }
-    else
+
+    int funds = GetSimulatorFunds();
+    if (priceperitem)
     {
-        int funds = GetSimulatorFunds();
-        if (priceperitem)
-        {
-            result = funds / priceperitem;
-        }
-        else
-        {
-            result = UNLIMITED_STOCK;
-        }
+        return funds / priceperitem;
     }
-    return result;
+    return UNLIMITED_STOCK;
 }
 
 InteractorModule::FloorPainter::FloorPainter()
@@ -89,6 +82,9 @@ void InteractorModule::FloorPainter::OnDestroy()
     SAFE_DELETE_ARR(m_removedTiles);
 }
 
+static const int kFloorPainterButtonCount = 12;
+static const int kFloorPainterStickCount = 4;
+
 void InteractorModule::FloorPainter::OnStart(const InteractorModule::Interactor::InteractorParams* pParams)
 {
     m_UndoRedoCommand.Erase();
@@ -97,7 +93,8 @@ void InteractorModule::FloorPainter::OnStart(const InteractorModule::Interactor:
     {
         m_params.pInvStockChanges = &m_InvStockList;
     }
-    InteractorInputManager::ButtonSemantic butSems[12] = {
+
+    InteractorInputManager::ButtonSemantic butSems[kFloorPainterButtonCount] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
         { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
         { ECTRL_CMD_UNDO, InteractorInputManager::EICMD_UNDO },
@@ -111,36 +108,49 @@ void InteractorModule::FloorPainter::OnStart(const InteractorModule::Interactor:
         { ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, InteractorInputManager::EICMD_CURSOR_NAV_LEFT },
         { ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, InteractorInputManager::EICMD_CURSOR_NAV_RIGHT }
     };
-    InteractorInputManager::StickSemantic stickSems[4] = { { 0, 0, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
-                                                           { 0, 1, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
-                                                           { 1, 0, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
-                                                           { 1, 1, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y } };
+
+    InteractorInputManager::StickSemantic stickSems[kFloorPainterStickCount] = {
+        { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
+        { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
+        { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
+        { E_STICK_RIGHT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y }
+    };
+
     m_playerId = m_params.iPlayerID;
-    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, 12, butSems, 4, stickSems, "FloorPainter", 100);
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, kFloorPainterButtonCount, butSems,
+                                                      kFloorPainterStickCount, stickSems, "FloorPainter",
+                                                      EController::kDefaultFilterPriority);
     SetCameraFilter(m_playerId);
+
     ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
     m_pos = pCamera->GetTarget();
     ClampPosToWorld(m_pos);
     pCamera->SetMode(ESimsCam::CAM_MODE_RAY_INTERACTOR);
-    m_StickInputValueRead[0] = EVec2(0.0f);
-    m_StickInputValueRead[1] = EVec2(0.0f);
+
+    m_StickInputValueRead[kMoveStick] = EVec2(0.0f);
+    m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
     m_pCamera = NULL;
+
     m_tilesAvailable = m_params.tileCount;
     InteractorResourceSet* pResourceSet =
         InteractorManager::GetSingleton()->GetVisualizer()->GetInteractorResourceSet(this);
-    if (pResourceSet)
+    if (!pResourceSet)
     {
-        pResourceSet->AddShader(m_params.floorData.floorTile->shaderID);
-        m_StateFlags = 0;
-        CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "FloorPainter::OnStart");
-        if (m_blueprintMode)
-        {
-            CheckAndReapplyBlueprintMode();
-        }
-        SetBaseCursorState(CURTarget::kCursorState_Floor);
-        _gd.m_pH2DTarget->TryCreateTutorialDialog(UISimulatorSupport::TutorialGUIManager::kTutorial_BuildBuyFloors,
-                                                  "intro_tool_floors_title", "intro_tool_floors", true, true, NULL);
+        return;
     }
+
+    pResourceSet->AddShader(m_params.floorData.floorTile->shaderID);
+    m_StateFlags = 0;
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "FloorPainter::OnStart");
+
+    if (m_blueprintMode)
+    {
+        CheckAndReapplyBlueprintMode();
+    }
+
+    SetBaseCursorState(CURTarget::kCursorState_Floor);
+    _gd.m_pH2DTarget->TryCreateTutorialDialog(UISimulatorSupport::TutorialGUIManager::kTutorial_BuildBuyFloors,
+                                              "intro_tool_floors_title", "intro_tool_floors", true, true, NULL);
 }
 
 void InteractorModule::FloorPainter::OnStop()
@@ -150,24 +160,29 @@ void InteractorModule::FloorPainter::OnStop()
     {
         world->DestroyFloorUndoBuffer();
     }
+
     if (m_blueprintMode)
     {
         SetBlueprintModeInteractorChanging();
     }
+
     ClearCameraFilter(m_playerId);
     InteractorManager::GetInputManager()->CloseSession(m_playerId);
+
     InteractorResourceSet* pResourceSet =
         InteractorManager::GetSingleton()->GetVisualizer()->GetInteractorResourceSet(this);
-    if (pResourceSet)
+    if (!pResourceSet)
     {
-        pResourceSet->RemoveShader(m_params.floorData.floorTile->shaderID);
-        CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "FloorPainter::OnStop");
+        return;
     }
+
+    pResourceSet->RemoveShader(m_params.floorData.floorTile->shaderID);
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "FloorPainter::OnStop");
 }
 
 void InteractorModule::FloorPainter::UpdateStickState()
 {
-    if (0.0f != m_StickInputValueRead[0].x || 0.0f != m_StickInputValueRead[0].y)
+    if (0.0f != m_StickInputValueRead[kMoveStick].x || 0.0f != m_StickInputValueRead[kMoveStick].y)
     {
         if (m_StateFlags & kStateFlagStickMoving)
         {
@@ -190,25 +205,29 @@ void InteractorModule::FloorPainter::Update(float delta)
     {
         Interactor::Update(delta);
         UpdateStickState();
+
         if (m_pCamera)
         {
-            if (fabsf(m_StickInputValueRead[0].x) == 20.0f)
+            if (fabsf(m_StickInputValueRead[kMoveStick].x) == kStickOneTile)
             {
-                m_StickInputValueRead[0].x = m_StickInputValueRead[0].x / 20.0f;
+                m_StickInputValueRead[kMoveStick].x = m_StickInputValueRead[kMoveStick].x / kStickOneTile;
             }
-            if (fabsf(m_StickInputValueRead[0].y) == 20.0f)
+            if (fabsf(m_StickInputValueRead[kMoveStick].y) == kStickOneTile)
             {
-                m_StickInputValueRead[0].y = m_StickInputValueRead[0].y / 20.0f;
+                m_StickInputValueRead[kMoveStick].y = m_StickInputValueRead[kMoveStick].y / kStickOneTile;
             }
+
             if (m_StateFlags & kStateFlagStickMoveStarted)
             {
-                MoveCursorOneTileAlongCameraTargetVector(m_pos, m_StickInputValueRead[0], m_pCamera, IM_SNAP_CENTER);
+                MoveCursorOneTileAlongCameraTargetVector(m_pos, m_StickInputValueRead[kMoveStick], m_pCamera,
+                                                         IM_SNAP_CENTER);
             }
             else
             {
-                MoveCursorAlongCameraTargetVector(m_pos, m_StickInputValueRead[0], m_pCamera,
+                MoveCursorAlongCameraTargetVector(m_pos, m_StickInputValueRead[kMoveStick], m_pCamera,
                                                   m_pCamera->GetCursorSpeed());
             }
+
             SetCameraRotationPoint(m_pos);
             ClampPosToWorld(m_pos);
             SnapPositionToTile(m_pos, m_snapPos, IM_SNAP_CENTER);
@@ -218,10 +237,12 @@ void InteractorModule::FloorPainter::Update(float delta)
     {
         m_StateFlags &= ~(kStateFlagStickMoving | kStateFlagStickMoveStarted);
         RayManipulator::Update(delta);
+
         m_IsAnchorDrawingOn = CurrentHitPointisValid();
         ClampPosToWorld(m_pos);
         SnapPositionToTile(m_pos, m_snapPos, IM_SNAP_CENTER);
     }
+
     if (m_blueprintMode != m_lastBlueprintMode)
     {
         if (m_blueprintMode)
@@ -234,11 +255,13 @@ void InteractorModule::FloorPainter::Update(float delta)
         }
         m_lastBlueprintMode = m_blueprintMode;
     }
+
     if (m_params.pInvStockChanges)
     {
         m_params.pInvStockChanges->clear();
     }
     CURTarget::Instance()->SetCursorHighlight(!IsInInvalidState());
+
     if (IsInRemoveMode())
     {
         cFixedWorld* pWorld = GetFixedWorld();
@@ -246,6 +269,7 @@ void InteractorModule::FloorPainter::Update(float delta)
         int floorsetsize = floorset.size();
         FloorPattern floorid;
         eastl::vector<int, eastl::allocator> floorpatterncounts;
+
         if (pWorld && IsInAnchorState())
         {
             floorpatterncounts.resize(floorset.size());
@@ -254,6 +278,7 @@ void InteractorModule::FloorPainter::Update(float delta)
             int endX = 0;
             int endY = 0;
             GetSelectedRectPoints(startX, startY, endX, endY);
+
             CTilePt ctpt;
             for (int x = startX; x <= endX; x++)
             {
@@ -274,10 +299,12 @@ void InteractorModule::FloorPainter::Update(float delta)
             int x = m_snapPos.y;
             int y = m_snapPos.x;
             CTilePt ctpt(x, y, 1);
+
             unsigned short roomID = GetFixedWorld()->GetRoom(ctpt);
             RoomManager* pRoomman = GetRoomManager();
             Room* pRoom = pRoomman ? pRoomman->GetRoom(roomID) : NULL;
-            if (pRoom && roomID)
+
+            if (pRoom && roomID != Room::kOutsideRoomID)
             {
                 const eastl::vector<CTilePt, eastl::allocator>& tiles = pRoom->GetTileList();
                 for (const CTilePt* it = tiles.begin(); it != tiles.end(); it++)
@@ -290,6 +317,7 @@ void InteractorModule::FloorPainter::Update(float delta)
                 }
             }
         }
+
         int totalcount = 0;
         floorsetsize = floorpatterncounts.size();
         for (size_t index = 0; index < floorsetsize; index++)
@@ -304,6 +332,7 @@ void InteractorModule::FloorPainter::Update(float delta)
                 m_InvStockList.push_back(invstock);
             }
         }
+
         SendBuildItemCountChangeEvent(totalcount);
     }
     else
@@ -317,6 +346,7 @@ void InteractorModule::FloorPainter::Update(float delta)
         {
             m_StateFlags |= kStateFlagInvalid;
         }
+
         SendBuildItemCountChangeEvent(tilesSelected);
     }
 }
@@ -359,22 +389,23 @@ void InteractorModule::FloorPainter::HandleActionCmdInRemoveMode()
         if (IsInInvalidState())
         {
             UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
+            return;
         }
-        else
+
+        m_StateFlags |= kStateFlagCommitting;
+        int floorPatternCount = _globals.GetFloorSet().size();
+        memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
+
+        if (m_params.pInvStockChanges)
         {
-            m_StateFlags |= kStateFlagCommitting;
-            int floorPatternCount = _globals.GetFloorSet().size();
-            memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
-            if (m_params.pInvStockChanges)
-            {
-                m_params.pInvStockChanges->clear();
-            }
-            if (RemoveFloor(m_removedTiles))
-            {
-                m_StateFlags = 0;
-                UpdateStockChanges(m_removedTiles, floorPatternCount);
-                SendSuccessEvent(0);
-            }
+            m_params.pInvStockChanges->clear();
+        }
+
+        if (RemoveFloor(m_removedTiles))
+        {
+            m_StateFlags = 0;
+            UpdateStockChanges(m_removedTiles, floorPatternCount);
+            SendSuccessEvent(0);
         }
     }
     else if (IsInFillState())
@@ -383,21 +414,22 @@ void InteractorModule::FloorPainter::HandleActionCmdInRemoveMode()
         {
             m_params.pInvStockChanges->clear();
         }
+
         if (IsInInvalidState())
         {
             UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
+            return;
         }
-        else
+
+        m_StateFlags |= kStateFlagCommitting;
+        int floorPatternCount = _globals.GetFloorSet().size();
+        memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
+
+        if (RemoveRoom(m_removedTiles))
         {
-            m_StateFlags |= kStateFlagCommitting;
-            int floorPatternCount = _globals.GetFloorSet().size();
-            memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
-            if (RemoveRoom(m_removedTiles))
-            {
-                m_StateFlags = 0;
-                UpdateStockChanges(m_removedTiles, floorPatternCount);
-                SendSuccessEvent(0);
-            }
+            m_StateFlags = 0;
+            UpdateStockChanges(m_removedTiles, floorPatternCount);
+            SendSuccessEvent(0);
         }
     }
 }
@@ -408,14 +440,16 @@ void InteractorModule::FloorPainter::UpdateStockChanges(int* floorList, int floo
     InvStock floorPack;
     for (int i = 0; i < floorPatternCount; i++)
     {
-        if (floorList[i] > 0)
+        if (floorList[i] <= 0)
         {
-            floorPack.guid = i;
-            floorPack.count = floorList[i];
-            if (m_params.pInvStockChanges)
-            {
-                m_params.pInvStockChanges->push_back(floorPack);
-            }
+            continue;
+        }
+
+        floorPack.guid = i;
+        floorPack.count = floorList[i];
+        if (m_params.pInvStockChanges)
+        {
+            m_params.pInvStockChanges->push_back(floorPack);
         }
     }
 }
@@ -434,42 +468,42 @@ void InteractorModule::FloorPainter::HandleActionCmdInPlaceMode()
         if (IsInInvalidState())
         {
             UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
+            return;
         }
-        else
+
+        m_StateFlags |= kStateFlagCommitting;
+        int floorPatternCount = _globals.GetFloorSet().size();
+        memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
+
+        int floorsPainted = PaintRoom(m_removedTiles);
+        if (floorsPainted > 0)
         {
-            m_StateFlags |= kStateFlagCommitting;
-            int floorPatternCount = _globals.GetFloorSet().size();
-            memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
-            int floorsPainted = PaintRoom(m_removedTiles);
-            if (floorsPainted > 0)
-            {
-                UpdateStockChanges(m_removedTiles, floorPatternCount);
-                SendSuccessEvent(floorsPainted);
-            }
-            m_tilesAvailable -= floorsPainted;
-            m_StateFlags = 0;
+            UpdateStockChanges(m_removedTiles, floorPatternCount);
+            SendSuccessEvent(floorsPainted);
         }
+        m_tilesAvailable -= floorsPainted;
+        m_StateFlags = 0;
     }
     else if (IsInAnchorState())
     {
         if (IsInInvalidState())
         {
             UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
+            return;
         }
-        else
+
+        m_StateFlags |= kStateFlagCommitting;
+        int floorPatternCount = _globals.GetFloorSet().size();
+        memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
+
+        int floorsPainted = PaintFloor(m_removedTiles);
+        if (floorsPainted > 0)
         {
-            m_StateFlags |= kStateFlagCommitting;
-            int floorPatternCount = _globals.GetFloorSet().size();
-            memset(m_removedTiles, 0, floorPatternCount * sizeof(*m_removedTiles));
-            int floorsPainted = PaintFloor(m_removedTiles);
-            if (floorsPainted > 0)
-            {
-                UpdateStockChanges(m_removedTiles, floorPatternCount);
-                SendSuccessEvent(floorsPainted);
-            }
-            m_tilesAvailable -= floorsPainted;
-            m_StateFlags = 0;
+            UpdateStockChanges(m_removedTiles, floorPatternCount);
+            SendSuccessEvent(floorsPainted);
         }
+        m_tilesAvailable -= floorsPainted;
+        m_StateFlags = 0;
     }
 }
 
@@ -489,6 +523,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
             IsInPlaceMode();
             HandleActionCmdInPlaceMode();
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_2:
             if (IsInRemoveMode() && IsInFreeState())
             {
@@ -496,6 +531,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 E_ASSERT(_globals.GetFloorSet());
                 stock.count = m_tilesAvailable - m_params.tileCount;
                 stock.guid = m_params.floorData.id;
+
                 if (m_params.pInvStockChanges)
                 {
                     m_params.pInvStockChanges->push_back(stock);
@@ -503,6 +539,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 SwapTools();
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_3:
             m_blueprintMode = !m_blueprintMode;
             UISimulatorSupport::play_sound(kSample_ui_mode_change);
@@ -510,27 +547,28 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_UP:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].y = 20.0f;
+                m_StickInputValueRead[kMoveStick].y = kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_DOWN:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].y = -20.0f;
+                m_StickInputValueRead[kMoveStick].y = -kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_LEFT:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].x = -20.0f;
+                m_StickInputValueRead[kMoveStick].x = -kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_RIGHT:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].x = 20.0f;
+                m_StickInputValueRead[kMoveStick].x = kStickOneTile;
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_4:
             if (IsInFreeState())
             {
@@ -540,6 +578,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 m_AnchorPos = m_snapPos;
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CANCEL:
             if (IsInFreeState())
             {
@@ -555,9 +594,11 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 }
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_UNDO:
             OnUndoButton();
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CLONE:
             if (!IsInAnchorState() && !IsInFillState())
             {
@@ -568,11 +609,13 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                     UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
                     return;
                 }
+
                 int floorpattern = GetFixedWorld()->GetFloor(ctpt);
                 if (floorpattern >= _globals.GetFloorSet().size())
                 {
                     return;
                 }
+
                 FloorTile* pFloorTile = _globals.GetFloorSet()[floorpattern];
                 if (!pFloorTile)
                 {
@@ -583,20 +626,24 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                     UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
                     return;
                 }
+
                 InteractorResourceSet* pResourceSet =
                     InteractorManager::GetSingleton()->GetVisualizer()->GetInteractorResourceSet(this);
                 pResourceSet->RemoveShader(m_params.floorData.floorTile->shaderID);
+
                 m_params.floorData.id = floorpattern;
                 m_params.floorData.floorTile = pFloorTile;
                 m_params.tileCount = CalculateAvailableItemCount(pFloorTile->cost);
                 m_params.bIsPlaceMode = true;
                 pResourceSet->AddShader(m_params.floorData.floorTile->shaderID);
                 UISimulatorSupport::play_sound(kSample_ui_clone);
+
                 CallbackData cbd;
                 cbd.m_pFloorData = &m_params.floorData;
                 NotifyClient(InteractorModule::Interactor::CNS_EVENT_EYEDROPPER_ACTIVATED, cbd, m_params);
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CW:
             if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_RIGHT))
             {
@@ -609,6 +656,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 OnUndoButton();
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_SHOW_CATALOG:
             if ((m_StateFlags & kStateFlagAnchor) || (m_StateFlags & kStateFlagFill) || IsInRemoveMode())
             {
@@ -620,6 +668,7 @@ void InteractorModule::FloorPainter::OnCommandPressed(InteractorModule::Interact
                 NotifyClient(InteractorModule::Interactor::CNS_SHOW_CATALOG, cbd, m_params);
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_EXIT_TOOL:
             if ((m_StateFlags & kStateFlagAnchor) || (m_StateFlags & kStateFlagFill))
             {
@@ -642,25 +691,25 @@ void InteractorModule::FloorPainter::OnCommandRepeated(InteractorModule::Interac
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_UP:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].y = 20.0f;
+                m_StickInputValueRead[kMoveStick].y = kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_DOWN:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].y = -20.0f;
+                m_StickInputValueRead[kMoveStick].y = -kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_LEFT:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].x = -20.0f;
+                m_StickInputValueRead[kMoveStick].x = -kStickOneTile;
             }
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_RIGHT:
             if (m_blueprintMode)
             {
-                m_StickInputValueRead[0].x = 20.0f;
+                m_StickInputValueRead[kMoveStick].x = kStickOneTile;
             }
             break;
     }
@@ -671,16 +720,16 @@ void InteractorModule::FloorPainter::OnCommandReleased(InteractorModule::Interac
     switch (cmd)
     {
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_X:
-            m_StickInputValueRead[0].x = 0.0f;
+            m_StickInputValueRead[kMoveStick].x = 0.0f;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y:
-            m_StickInputValueRead[0].y = 0.0f;
+            m_StickInputValueRead[kMoveStick].y = 0.0f;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_X:
-            m_StickInputValueRead[1].x = 0.0f;
+            m_StickInputValueRead[kCameraStick].x = 0.0f;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
-            m_StickInputValueRead[1].y = 0.0f;
+            m_StickInputValueRead[kCameraStick].y = 0.0f;
             break;
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_4:
             if (IsInFillState())
@@ -701,16 +750,16 @@ void InteractorModule::FloorPainter::OnCommandUpdate(InteractorModule::Interacto
     switch (cmd)
     {
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_X:
-            m_StickInputValueRead[0].x = value;
+            m_StickInputValueRead[kMoveStick].x = value;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y:
-            m_StickInputValueRead[0].y = value;
+            m_StickInputValueRead[kMoveStick].y = value;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_X:
-            m_StickInputValueRead[1].x = value;
+            m_StickInputValueRead[kCameraStick].x = value;
             break;
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
-            m_StickInputValueRead[1].y = value;
+            m_StickInputValueRead[kCameraStick].y = value;
             break;
     }
 }
@@ -724,17 +773,18 @@ void InteractorModule::FloorPainter::Draw(InteractorModule::InteractorVisualizer
 bool InteractorModule::FloorPainter::IsValidFloorPlacement(const CTilePt& point, FloorPattern floorpat)
 {
     unsigned char floorFlags = GetFixedWorld()->GetFlags(point);
-    unsigned char ok = (floorFlags & kTileFlagBuildable) == 1 && !(floorFlags & kTileFlagNotEditable);
+    unsigned char ok = (floorFlags & kTileFlagBuildable) == kTileFlagBuildable && !(floorFlags & kTileFlagNotEditable);
     if (!ok)
     {
         return false;
     }
+
     if (floorpat == kNoFloor)
     {
         return true;
     }
-    ObjectIterator i(point, ObjectIterator::kAll);
-    while (!i.finished())
+
+    for (ObjectIterator i(point, ObjectIterator::kAll); !i.finished(); ++i)
     {
         cXObject* thisobj = *i;
         int pflags = thisobj->GetData(cXObject::kObjDataPlacementFlags);
@@ -742,7 +792,6 @@ bool InteractorModule::FloorPainter::IsValidFloorPlacement(const CTilePt& point,
         {
             return false;
         }
-        ++i;
     }
     return true;
 }
@@ -783,6 +832,7 @@ bool InteractorModule::FloorPainter::SetFloorTile(CTilePt* pCTilePt,
                 A = kTop;
                 B = kBottom;
             }
+
             FloorPattern pat = wall.SetFloorValue(floorTileId, B);
             if (pat != floorTileId)
             {
@@ -792,6 +842,7 @@ bool InteractorModule::FloorPainter::SetFloorTile(CTilePt* pCTilePt,
                 }
                 tileWasReplaced = true;
             }
+
             pat = wall.SetFloorValue(floorTileId, A);
             if (pat != floorTileId)
             {
@@ -801,10 +852,12 @@ bool InteractorModule::FloorPainter::SetFloorTile(CTilePt* pCTilePt,
                 }
                 tileWasReplaced = true;
             }
+
             world.SetWall(*pCTilePt, wall);
             world.SetFloor(*pCTilePt, kDummyFloor);
         }
     }
+
     return tileWasReplaced;
 }
 
@@ -817,6 +870,7 @@ bool InteractorModule::FloorPainter::SetFloorTile(const CTilePt& cTilePt,
     {
         return false;
     }
+
     bool bTileWasReplaced = false;
     TileWalls walls = GetFixedWorld()->GetWall(cTilePt);
     if (!walls.HasDiagonal())
@@ -836,6 +890,7 @@ bool InteractorModule::FloorPainter::SetFloorTile(const CTilePt& cTilePt,
         DiagonalSideSelector A = kNotSpecified;
         DiagonalSideSelector B = kNotSpecified;
         CheckDiagForRoomContainment(pRoom, cTilePt, walls, A, B);
+
         if (A == kNotSpecified)
         {
             FloorPattern pat = walls.SetFloorValue(floorTileId, B);
@@ -871,6 +926,7 @@ bool InteractorModule::FloorPainter::SetFloorTile(const CTilePt& cTilePt,
                 }
                 bTileWasReplaced = true;
             }
+
             pat = walls.SetFloorValue(floorTileId, A);
             if (pat != floorTileId)
             {
@@ -881,65 +937,73 @@ bool InteractorModule::FloorPainter::SetFloorTile(const CTilePt& cTilePt,
                 bTileWasReplaced = true;
             }
         }
+
         GetFixedWorld()->SetWall(cTilePt, walls);
         GetFixedWorld()->SetFloor(cTilePt, kDummyFloor);
     }
+
     return bTileWasReplaced;
 }
 
 void InteractorModule::FloorPainter::RemoveFloorTile(CTilePt* pCTilePt, int* floorPatternCounts)
 {
-    if (IsValidFloorPlacement(*pCTilePt, kNoFloor))
+    if (!IsValidFloorPlacement(*pCTilePt, kNoFloor))
     {
-        cFixedWorld& world = *GetFixedWorld();
-        TileWalls wall = world.GetWall(*pCTilePt);
-        FloorPattern floorPat;
-        if (!wall.HasDiagonal())
+        return;
+    }
+
+    cFixedWorld& world = *GetFixedWorld();
+    TileWalls wall = world.GetWall(*pCTilePt);
+    FloorPattern floorPat;
+    if (!wall.HasDiagonal())
+    {
+        floorPat = world.GetFloor(*pCTilePt);
+        const FloorSet floorSet = _globals.GetFloorSet();
+        if (floorSet[floorPat]->displayInCatalog)
         {
-            floorPat = world.GetFloor(*pCTilePt);
-            const FloorSet floorSet = _globals.GetFloorSet();
-            if (floorSet[floorPat]->displayInCatalog)
-            {
-                floorPatternCounts[floorPat]++;
-                world.SetFloor(*pCTilePt, kNoFloor);
-            }
+            floorPatternCounts[floorPat]++;
+            world.SetFloor(*pCTilePt, kNoFloor);
+        }
+    }
+    else
+    {
+        DiagonalSideSelector A;
+        DiagonalSideSelector B;
+        if (wall.HasWall(kVertDiag))
+        {
+            A = kLeft;
+            B = kRight;
         }
         else
         {
-            DiagonalSideSelector A;
-            DiagonalSideSelector B;
-            if (wall.HasWall(kVertDiag))
-            {
-                A = kLeft;
-                B = kRight;
-            }
-            else
-            {
-                wall.HasWall(kHorizDiag);
-                A = kTop;
-                B = kBottom;
-            }
-            bool resetFloor = false;
-            const FloorSet floorSet = _globals.GetFloorSet();
-            floorPat = wall.GetFloorValue(B);
-            if (floorSet[floorPat]->displayInCatalog)
-            {
-                floorPatternCounts[floorPat]++;
-                wall.SetFloorValue(kNoFloor, B);
-                resetFloor = true;
-            }
-            floorPat = wall.GetFloorValue(A);
-            if (floorSet[floorPat]->displayInCatalog)
-            {
-                floorPatternCounts[floorPat]++;
-                wall.SetFloorValue(kNoFloor, A);
-                resetFloor = true;
-            }
-            if (resetFloor)
-            {
-                world.SetWall(*pCTilePt, wall);
-                world.SetFloor(*pCTilePt, kDummyFloor);
-            }
+            wall.HasWall(kHorizDiag);
+            A = kTop;
+            B = kBottom;
+        }
+
+        bool resetFloor = false;
+        const FloorSet floorSet = _globals.GetFloorSet();
+
+        floorPat = wall.GetFloorValue(B);
+        if (floorSet[floorPat]->displayInCatalog)
+        {
+            floorPatternCounts[floorPat]++;
+            wall.SetFloorValue(kNoFloor, B);
+            resetFloor = true;
+        }
+
+        floorPat = wall.GetFloorValue(A);
+        if (floorSet[floorPat]->displayInCatalog)
+        {
+            floorPatternCounts[floorPat]++;
+            wall.SetFloorValue(kNoFloor, A);
+            resetFloor = true;
+        }
+
+        if (resetFloor)
+        {
+            world.SetWall(*pCTilePt, wall);
+            world.SetFloor(*pCTilePt, kDummyFloor);
         }
     }
 }
@@ -958,9 +1022,11 @@ int InteractorModule::FloorPainter::PaintFloor(int* replacedFloorPatternCounts)
     m_UndoRedoCommand.Erase();
     GetFixedWorld()->PrepareFloorUndoBuffer();
     GetSelectedRectPoints(startX, startY, endX, endY);
+
     CTilePt ctpt;
     int tileCount = 0;
     FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
+
     for (int x = startX; x <= endX; x++)
     {
         for (int y = startY; y <= endY; y++)
@@ -972,6 +1038,7 @@ int InteractorModule::FloorPainter::PaintFloor(int* replacedFloorPatternCounts)
             }
         }
     }
+
     if (EIFloor::TestCreateFloors())
     {
         GetFixedWorld()->CommitFloorChanges();
@@ -980,6 +1047,7 @@ int InteractorModule::FloorPainter::PaintFloor(int* replacedFloorPatternCounts)
         {
             price = tileCount * m_params.floorData.floorTile->cost;
         }
+
         m_UndoRedoCommand.m_Price = price;
         m_UndoRedoCommand.m_CommandID = kUndoRedoPaintFloor;
     }
@@ -998,6 +1066,7 @@ bool InteractorModule::FloorPainter::RemoveFloor(int* floorPatternCounts)
     m_UndoRedoCommand.Erase();
     GetFixedWorld()->PrepareFloorUndoBuffer();
     GetSelectedRectPoints(startX, startY, endX, endY);
+
     CTilePt ctpt;
     for (int x = startX; x <= endX; x++)
     {
@@ -1007,9 +1076,10 @@ bool InteractorModule::FloorPainter::RemoveFloor(int* floorPatternCounts)
             RemoveFloorTile(&ctpt, floorPatternCounts);
         }
     }
+
     if (EIFloor::TestCreateFloors())
     {
-        if (m_params.floorData.id)
+        if (m_params.floorData.id != kNoFloor)
         {
             UISimulatorSupport::play_sound(kSample_ui_place_object);
         }
@@ -1017,6 +1087,7 @@ bool InteractorModule::FloorPainter::RemoveFloor(int* floorPatternCounts)
         {
             UISimulatorSupport::play_sound(kSample_ui_grab);
         }
+
         GetFixedWorld()->CommitFloorChanges();
         int price = 0;
         const FloorSet floorset = _globals.GetFloorSet();
@@ -1030,6 +1101,7 @@ bool InteractorModule::FloorPainter::RemoveFloor(int* floorPatternCounts)
                 price += pFloorTile->cost * floorPatternCounts[index];
             }
         }
+
         m_UndoRedoCommand.m_Price = price;
         m_UndoRedoCommand.m_CommandID = kUndoRedoRemoveFloor;
     }
@@ -1047,12 +1119,14 @@ int InteractorModule::FloorPainter::PaintRoom(int* pReplacedFloorPatternCounts)
     int x = m_snapPos.y;
     int y = m_snapPos.x;
     CTilePt ctpt(x, y, 1);
+
     unsigned short roomID = GetFixedWorld()->GetRoom(ctpt);
     RoomManager* pRoomman = GetRoomManager();
     Room* pRoom = pRoomman ? pRoomman->GetRoom(roomID) : NULL;
+
     int tileCount = 0;
     int tilesNotPlaced = 0;
-    if (pRoom && roomID)
+    if (pRoom && roomID != Room::kOutsideRoomID)
     {
         const eastl::vector<CTilePt, eastl::allocator>& tiles = pRoom->GetTileList();
         FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
@@ -1066,9 +1140,10 @@ int InteractorModule::FloorPainter::PaintRoom(int* pReplacedFloorPatternCounts)
                     tilesNotPlaced++;
                 }
             }
+
             if (EIFloor::TestCreateFloors())
             {
-                if (floorTileId)
+                if (floorTileId != kNoFloor)
                 {
                     UISimulatorSupport::play_sound(kSample_ui_place_object);
                 }
@@ -1076,13 +1151,16 @@ int InteractorModule::FloorPainter::PaintRoom(int* pReplacedFloorPatternCounts)
                 {
                     UISimulatorSupport::play_sound(kSample_ui_grab);
                 }
+
                 GetFixedWorld()->CommitFloorChanges();
                 tileCount = tiles.size();
+
                 int price = 0;
                 if (m_params.floorData.floorTile)
                 {
                     price = m_params.floorData.floorTile->cost * (tileCount - tilesNotPlaced);
                 }
+
                 m_UndoRedoCommand.m_CommandID = kUndoRedoPaintFloor;
                 m_UndoRedoCommand.m_Price = price;
             }
@@ -1093,6 +1171,8 @@ int InteractorModule::FloorPainter::PaintRoom(int* pReplacedFloorPatternCounts)
             }
         }
     }
+
+    // POTENTIAL RETAIL BUG: negative if TestCreateFloors failed
     return tileCount - tilesNotPlaced;
 }
 
@@ -1101,56 +1181,61 @@ bool InteractorModule::FloorPainter::RemoveRoom(int* replacedFloorPatternCounts)
     int x = m_snapPos.y;
     int y = m_snapPos.x;
     CTilePt ctpt(x, y, 1);
+
     unsigned short roomID = GetFixedWorld()->GetRoom(ctpt);
     RoomManager* pRoomman = GetRoomManager();
-    if (Room* pRoom = pRoomman ? pRoomman->GetRoom(roomID) : NULL)
-        if (roomID)
+    Room* pRoom = pRoomman ? pRoomman->GetRoom(roomID) : NULL;
+
+    if (pRoom && roomID != Room::kOutsideRoomID)
+    {
+        const eastl::vector<CTilePt, eastl::allocator>& tiles = pRoom->GetTileList();
+        FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
+        if (!tiles.empty())
         {
-            const eastl::vector<CTilePt, eastl::allocator>& tiles = pRoom->GetTileList();
-            FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
-            if (!tiles.empty())
+            GetFixedWorld()->PrepareFloorUndoBuffer();
+            CTilePt tile;
+            for (const CTilePt* it = tiles.begin(); it != tiles.end(); it++)
             {
-                GetFixedWorld()->PrepareFloorUndoBuffer();
-                CTilePt tile;
-                for (const CTilePt* it = tiles.begin(); it != tiles.end(); it++)
+                tile = *it;
+                RemoveFloorTile(&tile, replacedFloorPatternCounts);
+            }
+
+            if (EIFloor::TestCreateFloors())
+            {
+                if (floorTileId != kNoFloor)
                 {
-                    tile = *it;
-                    RemoveFloorTile(&tile, replacedFloorPatternCounts);
-                }
-                if (EIFloor::TestCreateFloors())
-                {
-                    if (floorTileId)
-                    {
-                        UISimulatorSupport::play_sound(kSample_ui_place_object);
-                    }
-                    else
-                    {
-                        UISimulatorSupport::play_sound(kSample_ui_grab);
-                    }
-                    GetFixedWorld()->CommitFloorChanges();
-                    int price = 0;
-                    const FloorSet floorset = _globals.GetFloorSet();
-                    int count = floorset.size();
-                    FloorTile* pFloorTile;
-                    for (int index = 0; index < count; index++)
-                    {
-                        pFloorTile = floorset[index];
-                        if (pFloorTile)
-                        {
-                            price += pFloorTile->cost * replacedFloorPatternCounts[index];
-                        }
-                    }
-                    m_UndoRedoCommand.m_Price = price;
-                    m_UndoRedoCommand.m_CommandID = kUndoRedoRemoveFloor;
+                    UISimulatorSupport::play_sound(kSample_ui_place_object);
                 }
                 else
                 {
-                    GetFixedWorld()->UndoFloorChanges();
-                    UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
-                    return false;
+                    UISimulatorSupport::play_sound(kSample_ui_grab);
                 }
+
+                GetFixedWorld()->CommitFloorChanges();
+                int price = 0;
+                const FloorSet floorset = _globals.GetFloorSet();
+                int count = floorset.size();
+                FloorTile* pFloorTile;
+                for (int index = 0; index < count; index++)
+                {
+                    pFloorTile = floorset[index];
+                    if (pFloorTile)
+                    {
+                        price += pFloorTile->cost * replacedFloorPatternCounts[index];
+                    }
+                }
+
+                m_UndoRedoCommand.m_Price = price;
+                m_UndoRedoCommand.m_CommandID = kUndoRedoRemoveFloor;
+            }
+            else
+            {
+                GetFixedWorld()->UndoFloorChanges();
+                UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
+                return false;
             }
         }
+    }
     return true;
 }
 
@@ -1162,31 +1247,35 @@ void InteractorModule::FloorPainter::CheckDiagForRoomContainment(Room* pRoom,
 {
     A = kNotSpecified;
     B = kNotSpecified;
-    if (walls.HasDiagonal())
+    if (!walls.HasDiagonal())
     {
-        bool leftIn = pRoom->IsTileInRoom(CTilePt(cTilePt.GetX() - 1, cTilePt.GetY(), 1));
-        bool rightIn = pRoom->IsTileInRoom(CTilePt(cTilePt.GetX() + 1, cTilePt.GetY(), 1));
-        if (leftIn)
+        return;
+    }
+
+    bool leftIn = pRoom->IsTileInRoom(CTilePt(cTilePt.GetX() - 1, cTilePt.GetY(), 1));
+    bool rightIn = pRoom->IsTileInRoom(CTilePt(cTilePt.GetX() + 1, cTilePt.GetY(), 1));
+
+    if (leftIn)
+    {
+        if (walls.HasWall(kHorizDiag))
         {
-            if (walls.HasWall(kHorizDiag))
-            {
-                A = kTop;
-            }
-            else
-            {
-                A = kLeft;
-            }
+            A = kTop;
         }
-        if (rightIn)
+        else
         {
-            if (walls.HasWall(kHorizDiag))
-            {
-                B = kBottom;
-            }
-            else
-            {
-                B = kRight;
-            }
+            A = kLeft;
+        }
+    }
+
+    if (rightIn)
+    {
+        if (walls.HasWall(kHorizDiag))
+        {
+            B = kBottom;
+        }
+        else
+        {
+            B = kRight;
         }
     }
 }
@@ -1207,11 +1296,13 @@ bool InteractorModule::FloorPainter::CurrentSelectionIsValid(int& tilesSelected)
     {
         int startX, startY, endX, endY;
         GetSelectedRectPoints(startX, startY, endX, endY);
+
         CTilePt ctpt;
         int tileCount = 0;
         FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
         cFixedWorld& world = *GetFixedWorld();
         FloorPattern pat;
+
         for (int x = startX; x <= endX; x++)
         {
             for (int y = startY; y <= endY; y++)
@@ -1224,17 +1315,20 @@ bool InteractorModule::FloorPainter::CurrentSelectionIsValid(int& tilesSelected)
                 }
             }
         }
+
         tilesSelected = tileCount;
         return IsInPlaceMode() ? tileCount <= m_tilesAvailable && tileCount != 0 : tileCount > 0;
     }
+
     if (IsInFillState())
     {
         CTilePt ctpt(m_snapPos.y, m_snapPos.x, 1);
         unsigned short roomID = GetFixedWorld()->GetRoom(ctpt);
         RoomManager* pRoomman = GetRoomManager();
         Room* pRoom = pRoomman ? pRoomman->GetRoom(roomID) : NULL;
+
         int tileCount = 0;
-        if (pRoom && roomID)
+        if (pRoom && roomID != Room::kOutsideRoomID)
         {
             const eastl::vector<CTilePt, eastl::allocator>& tiles = pRoom->GetTileList();
             FloorPattern floorTileId = (FloorPattern)m_params.floorData.id;
@@ -1245,6 +1339,7 @@ bool InteractorModule::FloorPainter::CurrentSelectionIsValid(int& tilesSelected)
                 for (const CTilePt* it = tiles.begin(); it != tiles.end(); it++)
                 {
                     pat = world.GetFloor(*it);
+                    // POTENTIAL RETAIL BUG: should check *it
                     if (IsValidFloorPlacement(ctpt, pat) && pat != floorTileId)
                     {
                         tileCount++;
@@ -1252,6 +1347,7 @@ bool InteractorModule::FloorPainter::CurrentSelectionIsValid(int& tilesSelected)
                 }
             }
         }
+
         tilesSelected = tileCount;
         return IsInPlaceMode() ? tileCount <= m_tilesAvailable : tileCount > 0;
     }
@@ -1266,8 +1362,10 @@ bool InteractorModule::FloorPainter::OnUndoButton()
     {
         return false;
     }
+
     UndoRedoCommand command = m_UndoRedoCommand;
     m_UndoRedoCommand.Erase();
+
     switch (command.m_CommandID)
     {
         case kUndoRedoPaintFloor:
@@ -1287,6 +1385,7 @@ bool InteractorModule::FloorPainter::OnUndoButton()
             UISimulatorSupport::play_sound(kSample_ui_place_floor);
             break;
     }
+
     UISimulatorSupport::play_sound(kSample_ui_cancel);
     CallbackData cbd;
     NotifyClient(InteractorModule::Interactor::CNS_EVENT_UNDO, cbd, m_params);

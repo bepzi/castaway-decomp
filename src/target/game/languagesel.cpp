@@ -190,7 +190,7 @@ void LanguageSel::Update()
     for (int controllerId = 0; controllerId < numControllers; controllerId++)
     {
         EController* ctrl = _pCtrlMan->GetController(controllerId);
-        button |= ctrl->GetBtnPressedMask(-1);
+        button |= ctrl->GetBtnPressedMask(EController::kIgnoreFilters);
     }
 
     int selValue = m_pMenuPane->GetSelectedMenuItemValue();

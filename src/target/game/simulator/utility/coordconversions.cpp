@@ -21,37 +21,43 @@ float AltToIso(const float& inAlt)
 
 float AltToWorld(const float& inAlt) { return 3.0f * AltToIso(inAlt); }
 
+static const float kWorldUnitsPerSubtile = 0.1875f;
+static const float kSubtilesPerWorldUnit = 5.3333335f;
+
 EVec3 IsoFracsToWorld(const float& x, const float& y, const float& z)
-{ return EVec3(0.1875f * y, AltToWorld(z), 0.1875f * x); }
+{ return EVec3(kWorldUnitsPerSubtile * y, AltToWorld(z), kWorldUnitsPerSubtile * x); }
 
 EVec3 IsoToWorld(const FTilePt& inLoc, const float& inAlt)
-{ return EVec3(0.1875f * inLoc.y.whole, AltToWorld(inAlt), 0.1875f * inLoc.x.whole); }
+{ return EVec3(kWorldUnitsPerSubtile * inLoc.y.whole, AltToWorld(inAlt), kWorldUnitsPerSubtile * inLoc.x.whole); }
 
 FTilePt WorldToIso(const EVec3& inLoc)
 {
     FTilePt aPt;
-    float x = 5.3333335f * inLoc.z;
+    float x = kSubtilesPerWorldUnit * inLoc.z;
     if (x < 0.0)
         x = ceilf(x - 0.5f);
     else
         x = floorf(0.5f + x);
-    float y = 5.3333335f * inLoc.x;
+
+    float y = kSubtilesPerWorldUnit * inLoc.x;
     if (y < 0.0)
         y = ceilf(y - 0.5f);
     else
         y = floorf(0.5f + y);
+
     aPt.x.whole = x;
     aPt.y.whole = y;
     return aPt;
 }
 
-EMat4 ObjectRotationTf(int dir) { return RotationTf(kYAxis, PI * (2.0f * ((float)dir / 8.0f))); }
+EMat4 ObjectRotationTf(int dir) { return RotationTf(kYAxis, PI * (2.0f * ((float)dir / (float)kTileDirectionCount))); }
 
 EMat4 RotationTf(RotationAxis inAxis, const float& inAngle)
 {
     float c = cosf(inAngle);
     float s = sinf(inAngle);
     EMat4 result;
+
     switch (inAxis)
     {
         case kXAxis:
@@ -83,48 +89,49 @@ signed short GetObjectDirectionFromWorldDirectionVector(const EVec3& v3Direction
 {
     float fX = ANGLE_RTOD(acosf(v3Direction.x));
     float fY = ANGLE_RTOD(asinf(v3Direction.y));
+
     if (fX < 22.5f)
-        return 6;
+        return kTileDirectionWest;
     if (fX < 67.5f)
     {
         if (fY < -22.5)
-            return 5;
-        return 7;
+            return kTileDirectionSouthWest;
+        return kTileDirectionNorthWest;
     }
     if (fX < 112.5f)
     {
         if (fY < 0.0f)
-            return 4;
-        return 0;
+            return kTileDirectionSouth;
+        return kTileDirectionNorth;
     }
     if (fX < 157.5f)
     {
         if (fY < -22.5)
-            return 3;
-        return 1;
+            return kTileDirectionSouthEast;
+        return kTileDirectionNorthEast;
     }
-    return 2;
+    return kTileDirectionEast;
 }
 
 EVec3 GetWorldDirectionVectorFromObjectDirection(short dir)
 {
     switch (dir)
     {
-        case 0:
+        case kTileDirectionNorth:
             return EVec3(0.0f, 1.0f, 0.0f);
-        case 1:
+        case kTileDirectionNorthEast:
             return EVec3(-0.7071f, 0.7071f, 0.0f);
-        case 2:
+        case kTileDirectionEast:
             return EVec3(-1.0f, 0.0f, 0.0f);
-        case 3:
+        case kTileDirectionSouthEast:
             return EVec3(-0.7071f, -0.7071f, 0.0f);
-        case 4:
+        case kTileDirectionSouth:
             return EVec3(0.0f, -1.0f, 0.0f);
-        case 5:
+        case kTileDirectionSouthWest:
             return EVec3(0.7071f, -0.7071f, 0.0f);
-        case 6:
+        case kTileDirectionWest:
             return EVec3(1.0f, 0.0f, 0.0f);
-        case 7:
+        case kTileDirectionNorthWest:
             return EVec3(0.7071f, 0.7071f, 0.0f);
     }
     return EVec3(0.0f, 0.0f, 0.0f);

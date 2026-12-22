@@ -28,6 +28,9 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
+static const int kDefaultIconSize = 64;
+static const int kThoughtBalloonTimeoutMS = 10000;
+
 EdithDialogPrimitive::EdithDialogPrimitive()
 {
     m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &EdithDialogPrimitive::SelectionCallback);
@@ -97,7 +100,7 @@ void EdithDialogPrimitive::ResetDialogParameters()
     SAFE_DEL_REF(m_pIconBackgroundShader);
     m_iconHeight = 0;
     m_iconWidth = 0;
-    m_timeoutMS = -1;
+    m_timeoutMS = kNoTimeout;
 }
 
 bool EdithDialogPrimitive::SetDialog(StackElem* elem,
@@ -116,30 +119,36 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
     {
         fileID = elem ? elem->fBehavior->GetNamespaceID() : -1;
     }
+
     ConsoleAutoRefCount<StringSet> dialogStrings(NULL);
     GetSmartDataFactory().CreateObject(kIID_StringSet, fileID, dialogStrings.AsPPVoidParam());
     dialogStrings->LoadLocRes(fileID, kDialogStringsID);
+
     ResetDialogParameters();
     AssignString(dialogStrings, body, param->messageStr, NULL, true);
     if (!body.empty())
     {
         pObject->ParseUIString(body, elem, NULL, &textSel, bParseUseDefaultReplace);
     }
+
     AssignString(dialogStrings, title, param->titleStr, NULL, true);
     if (!title.empty())
     {
         pObject->ParseUIString(title, elem, NULL, &textSel, bParseUseDefaultReplace);
     }
+
     if (param->GetIconType() != kDialogIconUnknown1 && param->GetIconType() != kDialogIconNone)
     {
         short iconIndex = param->GetIconIndex();
         ERShader* pIconShader = NULL;
-        short iconHeight = 64;
-        short iconWidth = 64;
+        short iconHeight = kDefaultIconSize;
+        short iconWidth = kDefaultIconSize;
+
         if (param->GetIconType() == kDialogIconTable)
         {
             const ERQTable<DialogIconTable>* pDialogIconTable;
             _globals.m_pUrbzUiData->GetTable<DialogIconTable>("DialogIconTable", &pDialogIconTable);
+            // POTENTIAL RETAIL BUG: off by one
             if (pDialogIconTable && iconIndex >= 0 && iconIndex <= pDialogIconTable->pData->icons.size())
             {
                 const DialogIcon& dialogIcon = pDialogIconTable->pData->icons[iconIndex];
@@ -158,6 +167,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
                 {
                     simulatorID = 1;
                 }
+
                 if (param->GetIconType() == kDialogIconNeighbor)
                 {
                     Neighbor* pIconNeighbor = GetNeighborhood()->FindNeighborByID(simulatorID);
@@ -176,11 +186,13 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
                     }
                 }
             }
+
             if (pSelector)
             {
                 pSelector->GetThumbnail(&pIconShader);
             }
         }
+
         if (pIconShader)
         {
             m_pIconShader = pIconShader;
@@ -188,6 +200,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             m_iconWidth = iconWidth;
         }
     }
+
     switch (param->type)
     {
         case kDialogTypeMessage:
@@ -196,6 +209,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
         {
             m_pPictureShader = m_pIconShader;
             m_pIconShader = NULL;
+
             if (param->type == kDialogTypeOK)
             {
                 number_of_selections = 1;
@@ -216,6 +230,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
                     }
                 }
             }
+
             const char* pKey0 = "yes";
             const char* pKey1 = "no";
             const char* pKey2 = "cancel";
@@ -223,8 +238,10 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             {
                 pKey0 = "ok";
             }
+
             AssignString(dialogStrings, selection0, param->yesStr, _globals.GetNewUIString(pKey0, NULL), true);
             pObject->ParseUIString(selection0, elem, NULL, &textSel, bParseUseDefaultReplace);
+
             if (number_of_selections >= 2)
             {
                 AssignString(dialogStrings, selection1, param->noStr, _globals.GetNewUIString(pKey1, NULL), true);
@@ -234,6 +251,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             {
                 selection1.erase();
             }
+
             if (number_of_selections >= 3)
             {
                 AssignString(dialogStrings, selection2, param->cancelStr, _globals.GetNewUIString(pKey2, NULL), true);
@@ -243,7 +261,8 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             {
                 selection2.erase();
             }
-            preselected = 0;
+
+            preselected = kSelection0;
             positioning = 0;
             continueType = (number_of_selections <= 0);
             smallDialogFlag = 0;
@@ -252,6 +271,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             bResult = true;
             break;
         }
+
         case kDialogTypeModeless:
         case kDialogTypeModelessNoTimeout:
             AssignString(dialogStrings, selection0, param->yesStr, NULL, true);
@@ -261,20 +281,23 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
                 pObject->ParseUIString(selection0, elem, NULL, &textSel, bParseUseDefaultReplace);
                 number_of_selections = 1;
             }
-            preselected = 0;
+
+            preselected = kSelection0;
             positioning = 0;
             continueType = (number_of_selections <= 0);
             smallDialogFlag = 0;
             if (param->type == kDialogTypeModelessNoTimeout)
             {
-                m_timeoutMS = -1;
+                m_timeoutMS = kNoTimeout;
             }
+
             if (_gd.m_pH2DTarget)
             {
                 _gd.m_pH2DTarget->SpawnModelessDialog(this);
             }
             bResult = true;
             break;
+
         case kDialogTypeThoughtBalloon:
             AssignString(dialogStrings, selection0, param->yesStr, NULL, true);
             number_of_selections = 0;
@@ -283,26 +306,30 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
                 pObject->ParseUIString(selection0, elem, NULL, &textSel, bParseUseDefaultReplace);
                 number_of_selections = 1;
             }
-            preselected = 0;
+
+            preselected = kSelection0;
             positioning = 0;
             continueType = (number_of_selections <= 0);
             smallDialogFlag = 0;
-            m_timeoutMS = 10000;
+            m_timeoutMS = kThoughtBalloonTimeoutMS;
+
             if (_gd.m_pH2DTarget)
             {
                 _gd.m_pH2DTarget->SpawnIntroThoughtBalloon(this);
             }
             bResult = true;
             break;
+
         default:
             number_of_selections = 0;
             title = (const unsigned short*)L"WARNING: DEPRECATED DIALOG";
             selection0 = (const unsigned short*)L"";
             selection1 = selection2 = selection0;
-            preselected = 0;
+            preselected = kSelection0;
             positioning = 0;
             continueType = 1;
             smallDialogFlag = 0;
+
             if (_gd.m_pH2DTarget)
             {
                 _gd.m_pH2DTarget->SpawnModelessDialog(this);
@@ -310,6 +337,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
             bResult = false;
             break;
     }
+
     ResetDialogParameters();
     return bResult;
 }
@@ -319,19 +347,21 @@ bool EdithDialogPrimitive::DoPlanThoughtBalloon(int shaderID, int timeoutMS)
     ResetDialogParameters();
     if (timeoutMS == -1)
     {
-        m_timeoutMS = 2000;
+        m_timeoutMS = kPlanBalloonTimeoutMS;
     }
     else
     {
         m_timeoutMS = timeoutMS;
     }
-    preselected = 0;
+
+    preselected = kSelection0;
     positioning = 0;
     continueType = (number_of_selections <= 0);
     smallDialogFlag = 0;
     m_iconShaderId = shaderID;
-    m_iconHeight = 0x40;
-    m_iconWidth = 0x40;
+    m_iconHeight = kDefaultIconSize;
+    m_iconWidth = kDefaultIconSize;
+
     if (_gd.m_pH2DTarget)
     {
         _gd.m_pH2DTarget->SpawnIntroThoughtBalloon(this);

@@ -24,6 +24,7 @@ ITBTarget::ITBTarget()
     m_tweenActive = false;
     m_displayState = false;
     m_userReadTime = 15.0f;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &ITBTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &ITBTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &ITBTarget::GetLocalizable);
@@ -32,6 +33,7 @@ ITBTarget::ITBTarget()
     m_className = "ITBTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand("ITB_exists");
     InstallSetVariableCommand("ITB_hide_callback");
     InstallSetVariableCommand("ITB_show_bubble_callback");
@@ -39,10 +41,12 @@ ITBTarget::ITBTarget()
     InstallSetVariableCommand("ITB_show_text_callback");
     InstallSetVariableCommand("ITB_finish_text_callback");
     InstallGetLocalizableCommand("ITB_text");
+
     Install2DObject("ITB_text_shdr", kShader_tht_bbl_text, 0);
     Install2DObject("ITB_bubble_shdr", kShader_tht_bbl_trail, 0);
     Install2DObject("ITB_bubble_shdr2", kShader_tht_bbl_trail, 0);
     Install2DObject(ITB_message_shdr, kShader_tht_bbl_trail, 0);
+
     m_text = new BString2;
     m_text->assign((const unsigned short*)L"text");
     m_showState = eITBShowState_None;
@@ -69,8 +73,8 @@ void ITBTarget::SetVariable(const char* szCommand, const char*)
     {
         m_showState = eITBShowState_FinishText;
         UIReflow reflow;
-        reflow.OpenTweenBlock("ITB_text", 0x7d, 0, "NO_CALLBACK");
-        reflow.Tween_Alpha(0xff);
+        reflow.OpenTweenBlock("ITB_text", kTweenTime, 0, "NO_CALLBACK");
+        reflow.Tween_Alpha(255);
         reflow.SubmitTweenBlock();
     }
     else if (strcmp("ITB_show_bubble_callback", szCommand) == 0)
@@ -90,7 +94,7 @@ void ITBTarget::SetVariable(const char* szCommand, const char*)
 
 char* ITBTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
     if (strcmp("ITB_exists", szVar) == 0)
     {
@@ -105,13 +109,16 @@ unsigned short* ITBTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (strcmp("ITB_text", szVar) == 0)
     {
         ewcscpy(wideStr, m_text->c_str());
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -120,91 +127,102 @@ unsigned short* ITBTarget::GetLocalizable(const char* szVar)
 
 void ITBTarget::Update()
 {
-    if (m_ITBLoaded)
+    if (!m_ITBLoaded)
     {
-        if (m_showState == eITBShowState_SmallBubble)
-        {
-            UIReflow reflow;
-            reflow.OpenReflowBlock();
-            reflow.Reflow_Id("ITB");
-            reflow.Reflow_Visibility(true);
-            reflow.Reflow_Alpha(0xff);
-            reflow.Reflow_Id("ITB_text_shdr");
-            reflow.Reflow_Alpha(0);
-            reflow.Reflow_Id("ITB_text");
-            reflow.Reflow_Alpha(0);
-            reflow.Reflow_W(0x14a);
-            reflow.Reflow_H(0x89);
-            reflow.Reflow_Id("ITB_bubble_shdr");
-            reflow.Reflow_Alpha(0);
-            reflow.Reflow_W(1);
-            reflow.Reflow_H(1);
-            reflow.Reflow_Id("ITB_bubble_shdr2");
-            reflow.Reflow_Alpha(0);
-            reflow.Reflow_W(1);
-            reflow.Reflow_H(1);
-            reflow.SubmitReflowBlock();
-            reflow.OpenTweenBlock("ITB_bubble_shdr2", 0x7d, 0, "ITB_show_bubble_callback");
-            reflow.Tween_Alpha(0xff);
-            reflow.Tween_W(0x24);
-            reflow.Tween_H(0x24);
-            reflow.SubmitTweenBlock();
-            m_showState = eITBShowState_None;
-        }
-        else if (m_showState == eITBShowState_BigBubble)
-        {
-            UIReflow reflow;
-            reflow.OpenTweenBlock("ITB_bubble_shdr2", 0x7d, 0, "NO_CALLBACK");
-            reflow.Tween_W(0x18);
-            reflow.Tween_H(0x18);
-            reflow.SubmitTweenBlock();
-            reflow.OpenTweenBlock("ITB_bubble_shdr", 0x7d, 0, "ITB_show_big_bubble_callback");
-            reflow.Tween_Alpha(0xff);
-            reflow.Tween_W(0x48);
-            reflow.Tween_H(0x48);
-            reflow.SubmitTweenBlock();
-            m_showState = eITBShowState_None;
-        }
-        else if (m_showState == eITBShowState_Text)
-        {
-            UIReflow reflow;
-            reflow.OpenTweenBlock("ITB_bubble_shdr", 0x7d, 0, "NO_CALLBACK");
-            reflow.Tween_W(0x30);
-            reflow.Tween_H(0x30);
-            reflow.SubmitTweenBlock();
-            reflow.OpenTweenBlock("ITB_text_shdr", 0x7d, 0, "ITB_show_text_callback");
-            reflow.Tween_Alpha(0xff);
-            reflow.Tween_W(0x1ef);
-            reflow.Tween_H(0xcd);
-            reflow.SubmitTweenBlock();
-            m_showState = eITBShowState_None;
-        }
-        else if (m_showState == eITBShowState_FinishText)
-        {
-            UIReflow reflow;
-            reflow.OpenTweenBlock("ITB_text_shdr", 0x7d, 0, "ITB_finish_text_callback");
-            reflow.Tween_W(0x17a);
-            reflow.Tween_H(0x89);
-            reflow.SubmitTweenBlock();
-            m_showState = eITBShowState_None;
-        }
-        if (!m_tweenActive)
-        {
-            if (m_displayState && !m_ITBActive)
-            {
-                m_showState = eITBShowState_SmallBubble;
-                m_tweenActive = true;
-                m_ITBActive = true;
-            }
-            else if (!m_displayState && m_ITBActive)
-            {
-                UIReflow reflow;
-                reflow.OpenTweenBlock("ITB", 0xfa, 0, "ITB_hide_callback");
-                reflow.Tween_Alpha(0);
-                reflow.SubmitTweenBlock();
-                m_tweenActive = true;
-            }
-        }
+        return;
+    }
+
+    if (m_showState == eITBShowState_SmallBubble)
+    {
+        UIReflow reflow;
+        reflow.OpenReflowBlock();
+        reflow.Reflow_Id("ITB");
+        reflow.Reflow_Visibility(true);
+        reflow.Reflow_Alpha(255);
+
+        reflow.Reflow_Id("ITB_text_shdr");
+        reflow.Reflow_Alpha(0);
+        reflow.Reflow_Id("ITB_text");
+        reflow.Reflow_Alpha(0);
+        reflow.Reflow_W(330);
+        reflow.Reflow_H(137);
+
+        reflow.Reflow_Id("ITB_bubble_shdr");
+        reflow.Reflow_Alpha(0);
+        reflow.Reflow_W(1);
+        reflow.Reflow_H(1);
+
+        reflow.Reflow_Id("ITB_bubble_shdr2");
+        reflow.Reflow_Alpha(0);
+        reflow.Reflow_W(1);
+        reflow.Reflow_H(1);
+        reflow.SubmitReflowBlock();
+
+        reflow.OpenTweenBlock("ITB_bubble_shdr2", kTweenTime, 0, "ITB_show_bubble_callback");
+        reflow.Tween_Alpha(255);
+        reflow.Tween_W(36);
+        reflow.Tween_H(36);
+        reflow.SubmitTweenBlock();
+        m_showState = eITBShowState_None;
+    }
+    else if (m_showState == eITBShowState_BigBubble)
+    {
+        UIReflow reflow;
+        reflow.OpenTweenBlock("ITB_bubble_shdr2", kTweenTime, 0, "NO_CALLBACK");
+        reflow.Tween_W(24);
+        reflow.Tween_H(24);
+        reflow.SubmitTweenBlock();
+
+        reflow.OpenTweenBlock("ITB_bubble_shdr", kTweenTime, 0, "ITB_show_big_bubble_callback");
+        reflow.Tween_Alpha(255);
+        reflow.Tween_W(72);
+        reflow.Tween_H(72);
+        reflow.SubmitTweenBlock();
+        m_showState = eITBShowState_None;
+    }
+    else if (m_showState == eITBShowState_Text)
+    {
+        UIReflow reflow;
+        reflow.OpenTweenBlock("ITB_bubble_shdr", kTweenTime, 0, "NO_CALLBACK");
+        reflow.Tween_W(48);
+        reflow.Tween_H(48);
+        reflow.SubmitTweenBlock();
+
+        reflow.OpenTweenBlock("ITB_text_shdr", kTweenTime, 0, "ITB_show_text_callback");
+        reflow.Tween_Alpha(255);
+        reflow.Tween_W(495);
+        reflow.Tween_H(205);
+        reflow.SubmitTweenBlock();
+        m_showState = eITBShowState_None;
+    }
+    else if (m_showState == eITBShowState_FinishText)
+    {
+        UIReflow reflow;
+        reflow.OpenTweenBlock("ITB_text_shdr", kTweenTime, 0, "ITB_finish_text_callback");
+        reflow.Tween_W(378);
+        reflow.Tween_H(137);
+        reflow.SubmitTweenBlock();
+        m_showState = eITBShowState_None;
+    }
+
+    if (m_tweenActive)
+    {
+        return;
+    }
+
+    if (m_displayState && !m_ITBActive)
+    {
+        m_showState = eITBShowState_SmallBubble;
+        m_tweenActive = true;
+        m_ITBActive = true;
+    }
+    else if (!m_displayState && m_ITBActive)
+    {
+        UIReflow reflow;
+        reflow.OpenTweenBlock("ITB", 250, 0, "ITB_hide_callback");
+        reflow.Tween_Alpha(0);
+        reflow.SubmitTweenBlock();
+        m_tweenActive = true;
     }
 }
 
@@ -237,6 +255,7 @@ void ITBTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
     {
         m_text->assign(pDialog->body);
         hasMessageShader = false;
+
         if (pDialog->m_pIconShader)
         {
             Install2DObject(ITB_message_shdr, pDialog->m_pIconShader, 0);
@@ -250,13 +269,15 @@ void ITBTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
         {
             Install2DObject(ITB_message_shdr, kShader_empty, 0);
         }
+
         UIReflow reflow;
-        reflow.ResetFontSizeOverride("ITB_text", 0xc);
+        reflow.ResetFontSizeOverride("ITB_text", 12);
         if (hasMessageShader)
         {
-            reflow.ResetPosition("ITB_text", 0x68, 0x18);
-            reflow.ResetSize("ITB_text", 0xaa, 0x18);
+            reflow.ResetPosition("ITB_text", 104, 24);
+            reflow.ResetSize("ITB_text", 170, 24);
         }
+
         m_userReadTime = 4.0f + 0.025f * m_text->length();
         ShowIntroThoughtBalloon();
     }

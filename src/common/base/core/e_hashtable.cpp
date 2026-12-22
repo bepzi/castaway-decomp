@@ -39,6 +39,7 @@ HTIteratorPtrType* EHashTable::InsertNew(unsigned int hash, unsigned int key, un
     EHashTableNode* pNode = (EHashTableNode*)MainHeap()->MallocWrapper(sizeof(*pNode), 0);
     if (!pNode)
         return NULL;
+
     pNode->key = key;
     pNode->value = value;
     EHashTableNode*& pHead = m_table[hash];
@@ -63,6 +64,7 @@ void EHashTable::Remove(unsigned int index, HTIteratorPtrType* i)
         ppNode = &pNode->pEntryNext;
         pNode = pNode->pEntryNext;
     }
+
     *ppNode = pNode->pEntryNext;
     m_list.Remove(pNode);
     MainHeap()->Free(pNode);
@@ -141,18 +143,21 @@ void EHashTable::AutoSizeTable()
 
 void EHashTable::SetTableSize(int tableSize)
 {
-    if (m_tableSize != tableSize)
+    if (m_tableSize == tableSize)
     {
-        MainHeap()->Free(m_table);
-        m_table = NULL;
-        InitTable(tableSize);
-        EHashTableNode* pNode = m_list.Head();
-        while (pNode)
-        {
-            EHashTableNode*& pHead = m_table[pNode->key % m_tableSize];
-            pNode->pEntryNext = pHead;
-            pHead = pNode;
-            pNode = pNode->pListNext;
-        }
+        return;
+    }
+
+    MainHeap()->Free(m_table);
+    m_table = NULL;
+    InitTable(tableSize);
+
+    EHashTableNode* pNode = m_list.Head();
+    while (pNode)
+    {
+        EHashTableNode*& pHead = m_table[pNode->key % m_tableSize];
+        pNode->pEntryNext = pHead;
+        pHead = pNode;
+        pNode = pNode->pListNext;
     }
 }

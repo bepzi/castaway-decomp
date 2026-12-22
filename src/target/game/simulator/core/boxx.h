@@ -22,6 +22,10 @@ class cTrack;
 class cSoundModeManager
 {
 public:
+    static const int kModeChangeFadeDelta = 60;
+    static const int kLoadFadeDelta = 48;
+    static const int kStateChangeFadeDelta = 32;
+
     cSoundModeManager();
     void Pause();
     void Unpause();
@@ -141,7 +145,7 @@ public:
     void KillSource(int lSourceId);
     void UpdateSndobVolPan(ERSoundEvent* sndEvent);
     void UpdateSndobVolPan(const InstanceMap::iterator& itBegin, const InstanceMap::iterator& itEnd);
-    unsigned char GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int& rVol, int& fVol, int& bVol);
+    bool GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int& rVol, int& fVol, int& bVol);
     void Pause();
     void Unpause();
     void PauseSFX();

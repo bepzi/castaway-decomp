@@ -7,6 +7,8 @@
 
 struct AllocBlock;
 
+static const int kPoolBufferAlign = 64;
+
 class FastAllocPool
 {
 public:

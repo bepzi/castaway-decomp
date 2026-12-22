@@ -16,11 +16,13 @@ GoalUnlock::GoalUnlock() : Tuning_210_MoodLevel(0) { ClearGoalsAndUnlocks(); }
 
 GoalUnlock::~GoalUnlock() {}
 
+static const int kNumOldUnlockVariables = 78;
+
 void GoalUnlock::DoStream(ReconBuffer* rb, int version)
 {
     if (version <= 16)
     {
-        rb->Recon8(m_goalAndUnlockVars, 0x4e);
+        rb->Recon8(m_goalAndUnlockVars, kNumOldUnlockVariables);
         ClearGoalsAndUnlocks();
     }
     else if (version <= 122)
@@ -53,6 +55,7 @@ void GoalUnlock::ClearGoalsAndUnlocks()
     {
         m_goalAndUnlockVars[i] = kUnlockStatusOpen;
     }
+
     SetStatus(kUnlockTypePage, kPageFindYourCrew, kUnlockStatusUnused);
     SetStatus(kUnlockTypeGoal, kGoalUnused134, kUnlockStatusUnused);
     SetStatus(kUnlockTypeGoal, kGoalUnused213, kUnlockStatusUnused);
@@ -117,6 +120,7 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
                 return -1;
             }
             return ID - 1;
+
         case kUnlockTypePage:
         {
             int bookID = ID / 10;
@@ -129,14 +133,17 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
             {
                 return -1;
             }
+
             return (bookID - 1) * kNumPagesPerBook + pageID + (kPageVars - 1);
         }
+
         case kUnlockTypeGoal:
         {
             if (ID >= kFirstMiscGoalID)
             {
                 return ID - (kFirstMiscGoalID - kMiscGoalVars);
             }
+
             int bookID = ID / 100;
             int pageID = (ID % 100) / 10;
             long goalID = ID % 10;
@@ -152,9 +159,11 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
             {
                 return -1;
             }
+
             return (pageID - 1) * kNumGoalsPerPage + (bookID - 1) * (kNumPagesPerBook * kNumGoalsPerPage) +
                    (kGoalVars - 1) + goalID;
         }
+
         case kUnlockTypeTutorial:
             return ID / 8 + kTutorialVars;
     }
@@ -175,6 +184,7 @@ int GoalUnlock::GetUnlockIndex(int book, int page, int goal)
     {
         return -1;
     }
+
     if (goal == -1)
     {
         if (page == -1)
@@ -183,6 +193,7 @@ int GoalUnlock::GetUnlockIndex(int book, int page, int goal)
         }
         return book * kNumPagesPerBook + page + kPageVars;
     }
+
     return book * (kNumPagesPerBook * kNumGoalsPerPage) + page * kNumGoalsPerPage + kGoalVars + goal;
 }
 
@@ -294,37 +305,38 @@ void GoalUnlock::SetStatus(IGoalUnlock::UnlockType type, short ID, short status)
         {
             GrantUnlock(type, ID);
         }
+        return;
     }
-    else
+
+    int index = GetUnlockIndex(type, ID);
+    if (index != -1)
     {
-        int index = GetUnlockIndex(type, ID);
-        if (index != -1)
-        {
-            m_goalAndUnlockVars[index] = status;
-        }
+        m_goalAndUnlockVars[index] = status;
     }
 }
 
 void GoalUnlock::GrantUnlock(IGoalUnlock::UnlockType type, short ID)
 {
     int index = GetUnlockIndex(type, ID);
-    if (index != -1)
+    if (index == -1)
     {
-        if (type == kUnlockTypeTutorial)
+        return;
+    }
+
+    if (type == kUnlockTypeTutorial)
+    {
+        m_goalAndUnlockVars[index] |= (short)(1 << (ID % 8));
+    }
+    else if (type == kUnlockTypeGoal)
+    {
+        if (m_goalAndUnlockVars[index] == kUnlockStatusOpen)
         {
-            m_goalAndUnlockVars[index] |= (short)(1 << (ID % 8));
+            m_goalAndUnlockVars[index] = kUnlockStatusSatisfied;
         }
-        else if (type == kUnlockTypeGoal)
-        {
-            if (m_goalAndUnlockVars[index] == kUnlockStatusOpen)
-            {
-                m_goalAndUnlockVars[index] = kUnlockStatusSatisfied;
-            }
-        }
-        else if (m_goalAndUnlockVars[index] == kUnlockStatusLocked)
-        {
-            m_goalAndUnlockVars[index] = kUnlockStatusOpen;
-        }
+    }
+    else if (m_goalAndUnlockVars[index] == kUnlockStatusLocked)
+    {
+        m_goalAndUnlockVars[index] = kUnlockStatusOpen;
     }
 }
 
@@ -356,6 +368,7 @@ bool GoalUnlock::IsMotiveUnlocked(int motive)
                                             kTutorialMotiveUnlockRoom,
                                             kTutorialMotiveUnlockSocial,
                                             kTutorialMotiveUnlockFun };
+
     if (motive < 0 || motive >= kMotiveCount)
     {
         return false;
@@ -364,6 +377,7 @@ bool GoalUnlock::IsMotiveUnlocked(int motive)
     {
         return false;
     }
+
     return IsUnlocked(kUnlockTypeTutorial, motiveID[motive]);
 }
 
@@ -373,10 +387,12 @@ signed short GoalUnlock::TryEvaluateGoals(short book)
     {
         return kDialogNone;
     }
+
     if (book == IGoalUnlock::kBookNone)
     {
         return CheckMiscGoals();
     }
+
     int bookIndex = GetUnlockIndex(kUnlockTypeBook, book);
     if (bookIndex == -1)
     {
@@ -390,6 +406,7 @@ signed short GoalUnlock::TryEvaluateGoals(short book)
     {
         return kDialogNone;
     }
+
     switch (book)
     {
         case kBookSurvival:
@@ -405,6 +422,7 @@ signed short GoalUnlock::TryEvaluateGoals(short book)
         case kBookPirateRetirement:
             return CheckBook6();
     }
+
     return kDialogNone;
 }
 
@@ -446,36 +464,39 @@ void GoalUnlock::PlanMade(short planID)
     }
     else
     {
-        if (planID == kPlanChairDiningDurable || planID == kPlanChairLivingDurable ||
-            planID == kPlanSofaLoveseatDurable || planID == kPlanSofaFullDurable)
+        if ((planID == kPlanChairDiningDurable || planID == kPlanChairLivingDurable ||
+             planID == kPlanSofaLoveseatDurable || planID == kPlanSofaFullDurable) &&
+            !IsCompleted(kUnlockTypeGoal, kGoalBuildTwoCabinChairs))
         {
-            if (!IsCompleted(kUnlockTypeGoal, kGoalBuildTwoCabinChairs))
+            if (IsCompleted(kUnlockTypeTutorial, kTutorialUnlockGoal612))
             {
-                if (IsCompleted(kUnlockTypeTutorial, kTutorialUnlockGoal612))
-                {
-                    GrantUnlock(kUnlockTypeGoal, kGoalBuildTwoCabinChairs);
-                }
-                else
-                {
-                    GrantUnlock(kUnlockTypeTutorial, kTutorialUnlockGoal612);
-                }
+                GrantUnlock(kUnlockTypeGoal, kGoalBuildTwoCabinChairs);
+            }
+            else
+            {
+                GrantUnlock(kUnlockTypeTutorial, kTutorialUnlockGoal612);
             }
         }
+
         if (planID >= kPlanFirstClothing && planID <= kPlanLastClothing)
         {
             const Plan* plan = PlanManager::GetInstance()->GetPlanByID(planID);
-            if (plan)
+            if (!plan)
             {
-                signed short tokenID = plan->GetTokenID();
-                const ClothingItems* pClothingItemLookup = InventoryItems::GetClothingItemLookupFromID(tokenID);
-                if (pClothingItemLookup)
-                {
-                    Character::eBodyPart bodyPart = CasUtils::GetBodyPartByName(pClothingItemLookup->bodyPart);
-                    if (bodyPart == Character::kSIM_TORSO_TSC6)
-                    {
-                        GrantUnlock(kUnlockTypeGoal, kGoalCraftShirt);
-                    }
-                }
+                return;
+            }
+
+            signed short tokenID = plan->GetTokenID();
+            const ClothingItems* pClothingItemLookup = InventoryItems::GetClothingItemLookupFromID(tokenID);
+            if (!pClothingItemLookup)
+            {
+                return;
+            }
+
+            Character::eBodyPart bodyPart = CasUtils::GetBodyPartByName(pClothingItemLookup->bodyPart);
+            if (bodyPart == Character::kSIM_TORSO_TSC6)
+            {
+                GrantUnlock(kUnlockTypeGoal, kGoalCraftShirt);
             }
         }
     }

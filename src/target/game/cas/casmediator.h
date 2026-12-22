@@ -33,6 +33,8 @@ public:
         kCasModeUnknown11 = 11
     };
 
+    static const unsigned int kNumControllerFilterIds = 2;
+
 public:
     virtual ~CasMediator();
     CasMediator();
@@ -69,7 +71,7 @@ protected:
     CasScene* m_pMediatorScene;
     CASTargetTSC6* m_pNavTarget;
     CAFTarget* m_pCAFTarget;
-    unsigned int m_filterId[2];
+    unsigned int m_filterId[kNumControllerFilterIds];
     int m_nCASMode;
 };
 

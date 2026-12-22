@@ -17,6 +17,8 @@ class EStream;
 class ETypeInfo;
 class TArrayDefaultAllocator;
 
+static const int kFontHashTableSize = 237;
+
 class EFontCharacter : public EStorable
 {
 public:
@@ -59,7 +61,7 @@ class EFontSize : public EStorable
 {
 public:
     E_DECLARE_TYPE(EFontSize, EStorable);
-    EFontSize() : m_characters(0xed)
+    EFontSize() : m_characters(kFontHashTableSize)
     {
         m_lineSize = 0;
         m_size = 0;

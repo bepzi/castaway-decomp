@@ -28,13 +28,11 @@ void TreeManager::Update()
     {
         return;
     }
-    if (!GetWeatherManager()->IsForceRain())
+    if (!GetWeatherManager()->IsForceRain() && (GetSimulator()->IsPausedAtAll() || GetSimulator()->IsStopped()))
     {
-        if (GetSimulator()->IsPausedAtAll() || GetSimulator()->IsStopped())
-        {
-            return;
-        }
+        return;
     }
+
     for (int i = 0; i < NUM_TREE_TRUNKS; i++)
     {
         m_pTreeTrunk[i]->Update(_dt);
@@ -55,6 +53,7 @@ void TreeManager::Init()
     m_windForceMultiplier = DEFAULT_WIND_FORCE_MULTIPLICATION_FACTOR;
     m_maxTrunkPosition = DEFAULT_MAX_TRUNK_POSITION;
     m_maxTrunkVelocity = DEFAULT_MAX_TRUNK_VELOCITY;
+
     m_pTreeTrunk[WindTree::kPalmTree] = new LinearSpring2D(13.0f, 4.0f, 500.0f);
     m_pTreeTrunk[WindTree::kDateTree] = new LinearSpring2D(15.0f, 4.0f, 600.0f);
     m_pTreeTrunk[WindTree::kBananaTree] = new LinearSpring2D(10.0f, 4.0f, 800.0f);
@@ -67,10 +66,12 @@ void TreeManager::AnimateTree(unsigned int userData, EACTrack* pTrack, const EMa
     {
         return;
     }
+
     TreeInstance* pTree = (TreeInstance*)userData;
     LinearSpring2D* pTrunk = GetManager()->GetTreeTrunkSpring(pTree->GetTreeType());
     unsigned int nNodes = pTree->GetAnimController().GetNodeCount();
     float mulfac = 1.0f / 3.0f;
+
     for (unsigned int i = 2; i < nNodes; i++)
     {
         EACNodeState newNodeState;
@@ -92,10 +93,12 @@ void TreeManager::AnimateEdithTree(unsigned int userData,
     {
         return;
     }
+
     ISimInstance* pTree = (ISimInstance*)userData;
     LinearSpring2D* pTrunk = GetManager()->GetTreeTrunkSpring(pTree->GetTreeType());
     unsigned int nNodes = pTree->GetAnimController()->GetNodeCount();
     float mulfac = 1.0f / 3.0f;
+
     for (unsigned int i = 2; i < nNodes; i++)
     {
         EACNodeState newNodeState;

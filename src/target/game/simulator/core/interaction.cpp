@@ -23,6 +23,7 @@ Interaction& Interaction::operator=(const Interaction& interaction)
     fStackVars[1] = interaction.fStackVars[1];
     fStackVars[2] = interaction.fStackVars[2];
     fStackVars[3] = interaction.fStackVars[3];
+
     if (interaction.fNumLocalVars)
     {
         SetLocalVars(interaction.fLocalVars, interaction.fNumLocalVars);
@@ -32,11 +33,13 @@ Interaction& Interaction::operator=(const Interaction& interaction)
         fLocalVars = NULL;
         fNumLocalVars = 0;
     }
+
     fPriority = interaction.fPriority;
     fAttenuation = interaction.fAttenuation;
     fID = interaction.fID;
     fFlags = interaction.fFlags;
     fTreeID = interaction.fTreeID;
+
     return *this;
 }
 
@@ -79,6 +82,7 @@ Interaction::Interaction(const Interaction& other)
     fStackVars[1] = other.fStackVars[1];
     fStackVars[2] = other.fStackVars[2];
     fStackVars[3] = other.fStackVars[3];
+
     if (other.fNumLocalVars)
     {
         SetLocalVars(other.fLocalVars, other.fNumLocalVars);
@@ -91,7 +95,7 @@ Interaction::Interaction(cXPerson* person, cXPerson* personToJoin)
     , fStackObject(NULL)
     , fNumLocalVars(0)
     , fLocalVars(NULL)
-    , fPriority(50)
+    , fPriority(kPriorityMedium)
     , fAttenuation(0.0f)
     , fID(0)
     , fTreeID(0)
@@ -104,8 +108,10 @@ Interaction::Interaction(cXPerson* person, cXPerson* personToJoin)
     fStackVars[1] = 0;
     fStackVars[2] = 0;
     fStackVars[3] = 0;
+
     SetJoin(true);
     fFlags &= ~(kInteractionFlagAutoFirstSelect | kInteractionFlagContinuation | kInteractionFlagChecked);
+
     if (join.fStackObject)
     {
         const ITreeTable* joinTreeTable = join.fStackObject->GetTreeTab();
@@ -125,6 +131,7 @@ Interaction::Interaction(cXPerson* person, cXPerson* personToJoin)
             }
         }
     }
+
     if (fStackObject == NULL)
     {
         fName = (const unsigned short*)L"???";
@@ -149,10 +156,12 @@ Interaction::Interaction(cXPerson* person, cXObject* obj, int treeTabEntryIndex,
     {
         fTreeTabEntryIndex = treeTabEntryIndex;
     }
+
     fStackVars[0] = 0;
     fStackVars[1] = 0;
     fStackVars[2] = 0;
     fStackVars[3] = 0;
+
     const ITreeTableEntry* entry = GetEntry();
     if (entry)
     {
@@ -183,14 +192,13 @@ void Interaction::SetLocalVars(short* localVars, int numLocalVars)
     {
         delete[] fLocalVars;
     }
+
     fNumLocalVars = numLocalVars;
     fLocalVars = new short[(numLocalVars + 3) & ~3];
-    int i = 0;
-    while (i < fNumLocalVars)
+    for (int i = 0; i < fNumLocalVars; i++)
     {
         fLocalVars[i] = *localVars;
         localVars++;
-        i++;
     }
 }
 
@@ -221,6 +229,7 @@ const BString2& Interaction::GetName() const
             name += entry->GetName();
         }
     }
+
     const_cast<Interaction*>(this)->SetNameChanged(false);
     return name;
 }
@@ -235,6 +244,7 @@ void Interaction::DoStream(ReconBuffer* r, int version)
 {
     ObjectModule* om = GetObjectModule();
     bool isJoin = false;
+
     if (version < 116)
     {
         int type = IsJoin();
@@ -244,20 +254,23 @@ void Interaction::DoStream(ReconBuffer* r, int version)
             isJoin = true;
         }
     }
+
     r->Recon32(&fID, 1);
     om->DoReconPerson(r, &fPerson);
     om->DoReconObject(r, &fStackObject);
     om->DoReconObject(r, &fIconObject);
     r->ReconInt(&fTreeTabEntryIndex, 1);
-    r->Recon16(fStackVars, 4);
+    r->Recon16(fStackVars, kNumNodeParams);
     r->ReconInt(&fPriority, 1);
     r->Recon16(&fTreeID, 1);
     r->ReconFloat(&fAttenuation, 1);
     r->ReconInt(&fFlags, 1);
+
     if (version < 116)
     {
         SetJoin(isJoin);
     }
+
     if (fID > sLastUniqueID)
     {
         sLastUniqueID = fID;
@@ -278,4 +291,8 @@ CTilePt* Interaction::GetCTilePt() const
     return &stat;
 }
 
-Interaction::tColor Interaction::GetTextColor() const { return (Interaction::tColor)((fFlags >> 12) & 0x7); }
+static const int kTextColorShift = 12;
+static const int kTextColorMask = 7;
+
+Interaction::tColor Interaction::GetTextColor() const
+{ return (Interaction::tColor)((fFlags >> kTextColorShift) & kTextColorMask); }

@@ -19,26 +19,41 @@ void (*XObjLang::GetSwizzler())(void*, int) { return NULL; }
 
 XObjLang::XObjLang(ObjSelector* selector) { fLangSelector = selector; }
 
+enum ConstantsScope
+{
+    kConstantsScopePrivate = 0,
+    kConstantsScopeSemiGlobal = 1,
+    kConstantsScopeGlobal = 2
+};
+
+static const int kConstantsScopeShift = 13;
+static const int kConstantsScopeMask = 0x7;
+static const int kConstantsTableShift = 7;
+static const int kConstantsTableMask = 0x3F;
+static const int kConstantsIndexMask = 0x7F;
+
 bool XObjLang::GetConstantsID(short id, short* constid, int* constidx)
 {
-    switch ((id >> 13) & 0x7)
+    switch ((id >> kConstantsScopeShift) & kConstantsScopeMask)
     {
-        case 0:
+        case kConstantsScopePrivate:
             *constid = kPrivateBaseID;
             break;
-        case 1:
+        case kConstantsScopeSemiGlobal:
             *constid = kSemiGlobalBaseID;
             break;
-        case 2:
+        case kConstantsScopeGlobal:
             *constid = kGlobalBaseID;
             break;
         default:
             return false;
     }
-    *constid += (id >> 7) & 0x3f;
-    *constidx = id & 0x7f;
+
+    *constid += (id >> kConstantsTableShift) & kConstantsTableMask;
+    *constidx = id & kConstantsIndexMask;
     return true;
 }
+
 int FindDialogIcon(unsigned int shaderID)
 {
     const ERQTable<DialogIconTable>* pDialogIconTable;

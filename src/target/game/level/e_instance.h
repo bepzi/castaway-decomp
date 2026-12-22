@@ -6,6 +6,7 @@
 #include "common/base/core/e_bound3.h"
 #include "common/base/core/e_storable.h"
 #include "common/base/core/e_typeinfo.h"
+#include "common/engine/graphics/e_3dwindow.h"
 #include <new>
 
 enum EInstanceFlags
@@ -58,6 +59,13 @@ enum EPortalType
     ePortalFullLength = 3
 };
 
+enum EFrontPlaneFade
+{
+    eFrontPlaneFadeNone = 0,
+    eFrontPlaneFadeSmooth = 1,
+    eFrontPlaneFadeInstant = 2
+};
+
 class EBaseInstance
 {
 public:
@@ -69,7 +77,11 @@ public:
     virtual unsigned int GetInstanceFlags() { return 0; }
     virtual InstanceData* GetInstanceData() { return NULL; }
     EBaseInstance()
-        : m_instanceAlpha(0.0f), m_visFlags(0), m_shouldFrontPlaneFade(1), m_shouldInterestFade(1), m_shouldCull(1)
+        : m_instanceAlpha(0.0f)
+        , m_visFlags(0)
+        , m_shouldFrontPlaneFade(eFrontPlaneFadeSmooth)
+        , m_shouldInterestFade(1)
+        , m_shouldCull(1)
     {
     }
     void SetInstAlpha(float a)
@@ -118,7 +130,7 @@ public:
     virtual void Update() {}
     virtual void DoAnimation() {}
     virtual void DoLightingCalculation() {}
-    virtual unsigned int VisibilityTest(E3DWindow& win) { return 1; }
+    virtual unsigned int VisibilityTest(E3DWindow& win) { return E_VIS_CULLED; }
     virtual void Draw(ELevelDrawData&) {}
     virtual void DrawShadow(ELevelDrawData&) {}
     virtual void DrawWireFrame(ERC*) {}
@@ -160,23 +172,24 @@ public:
         short locationId;
         if (m_thisSideFn)
         {
-            m_thisSideFn(m_thisSideData, 1, locationId, lightLocationId);
+            m_thisSideFn(m_thisSideData, true, locationId, lightLocationId);
         }
         else
         {
             lightLocationId = 0;
             locationId = 0;
         }
+
         if (m_otherSideFn)
         {
-            m_otherSideFn(m_otherSideData, 1, locationId, lightLocationId);
+            m_otherSideFn(m_otherSideData, true, locationId, lightLocationId);
         }
     }
     void GetLocationId(short& loc, short& lightLoc)
     {
         if (m_thisSideFn)
         {
-            m_thisSideFn(m_thisSideData, 0, loc, lightLoc);
+            m_thisSideFn(m_thisSideData, false, loc, lightLoc);
         }
         else
         {
@@ -188,7 +201,7 @@ public:
     {
         if (m_otherSideFn)
         {
-            m_otherSideFn(m_otherSideData, 0, a, b);
+            m_otherSideFn(m_otherSideData, false, a, b);
         }
         else
         {
@@ -201,21 +214,19 @@ public:
     void RegisterOtherSideFn(unsigned int data, void (*fn)(unsigned int, bool, short&, short&))
     {
         m_otherSideData = data;
-        m_otherSideFn = (void (*)(unsigned int, unsigned char, short&, short&))fn;
+        m_otherSideFn = fn;
     }
 
-    void (*GetThisSideFn())(unsigned int, bool, short&, short&)
-    { return (void (*)(unsigned int, bool, short&, short&))m_thisSideFn; }
+    void (*GetThisSideFn())(unsigned int, bool, short&, short&) { return m_thisSideFn; }
 
     unsigned int GetThisSideData() { return m_thisSideData; }
-    void (*GetOtherSideFn())(unsigned int, bool, short&, short&)
-    { return (void (*)(unsigned int, bool, short&, short&))m_otherSideFn; }
+    void (*GetOtherSideFn())(unsigned int, bool, short&, short&) { return m_otherSideFn; }
 
     unsigned int GetOtherSideData() { return m_otherSideData; }
     void RegisterThisSideFn(unsigned int data, void (*fn)(unsigned int, bool, short&, short&))
     {
         m_thisSideData = data;
-        m_thisSideFn = (void (*)(unsigned int, unsigned char, short&, short&))fn;
+        m_thisSideFn = fn;
     }
     EInstance();
     void SetBounds(const EBound3& b);
@@ -257,8 +268,8 @@ protected:
     bool m_isWall;
     EPortalType m_portalType;
     EInstance* m_shadowOwner;
-    void (*m_thisSideFn)(unsigned int, unsigned char, short&, short&);
-    void (*m_otherSideFn)(unsigned int, unsigned char, short&, short&);
+    void (*m_thisSideFn)(unsigned int, bool, short&, short&);
+    void (*m_otherSideFn)(unsigned int, bool, short&, short&);
     unsigned int m_otherSideData;
     unsigned int m_thisSideData;
     unsigned int m_hiddenData;

@@ -18,10 +18,12 @@ bool InteractorModule::InteractorResourceSet::AddModel(unsigned int modelId)
     eastl::pair<unsigned int, ERModel*>* iter = m_ModelResourceMap.find(modelId);
     if (iter != m_ModelResourceMap.end())
         return false;
+
     ERModel* pModel = (ERModel*)_modelman.AddRefAsync(modelId);
     m_ModelLoadRequestSet.push_back(modelId);
     if (pModel == NULL)
         return false;
+
     eastl::pair<eastl::pair<unsigned int, ERModel*>*, bool> insertResult;
     insertResult = m_ModelResourceMap.insert(eastl::make_pair(modelId, pModel));
     return insertResult.second;
@@ -52,6 +54,7 @@ ERModel* InteractorModule::InteractorResourceSet::GetModel(unsigned int modelId)
         }
         return NULL;
     }
+
     return iter->second;
 }
 
@@ -60,10 +63,12 @@ bool InteractorModule::InteractorResourceSet::AddShader(unsigned int shaderId)
     eastl::pair<unsigned int, ERShader*>* iter = m_ShaderResourceMap.find(shaderId);
     if (iter != m_ShaderResourceMap.end())
         return false;
+
     ERShader* pShader = (ERShader*)_shaderman.AddRefAsync(shaderId);
     m_ShaderLoadRequestSet.push_back(shaderId);
     if (pShader == NULL)
         return false;
+
     eastl::pair<eastl::pair<unsigned int, ERShader*>*, bool> insertResult;
     insertResult = m_ShaderResourceMap.insert(eastl::make_pair(shaderId, pShader));
     return insertResult.second;
@@ -94,6 +99,7 @@ ERShader* InteractorModule::InteractorResourceSet::GetShader(unsigned int shader
         }
         return NULL;
     }
+
     return iter->second;
 }
 
@@ -102,10 +108,12 @@ bool InteractorModule::InteractorResourceSet::AddTexture(unsigned int textureId)
     eastl::pair<unsigned int, ERTexture*>* iter = m_TextureResourceMap.find(textureId);
     if (iter != m_TextureResourceMap.end())
         return false;
+
     ERTexture* pTexture = (ERTexture*)_textureman.AddRefAsync(textureId);
     m_TextureLoadRequestSet.push_back(textureId);
     if (pTexture == NULL)
         return false;
+
     eastl::pair<eastl::pair<unsigned int, ERTexture*>*, bool> insertResult;
     insertResult = m_TextureResourceMap.insert(eastl::make_pair(textureId, pTexture));
     return insertResult.second;
@@ -136,6 +144,7 @@ ERTexture* InteractorModule::InteractorResourceSet::GetTexture(unsigned int text
         }
         return NULL;
     }
+
     return iter->second;
 }
 
@@ -147,18 +156,21 @@ void InteractorModule::InteractorResourceSet::ClearSet()
     }
     m_ModelResourceMap.clear();
     m_ModelLoadRequestSet.clear();
+
     for (unsigned int* iter = m_ShaderLoadRequestSet.begin(); iter != m_ShaderLoadRequestSet.end(); iter++)
     {
         _shaderman.DelRefAsync(*iter, EResourceManager::ENABLE_CACHING);
     }
     m_ShaderResourceMap.clear();
     m_ShaderLoadRequestSet.clear();
+
     for (unsigned int* iter = m_TextureLoadRequestSet.begin(); iter != m_TextureLoadRequestSet.end(); iter++)
     {
         _textureman.DelRefAsync(*iter, EResourceManager::ENABLE_CACHING);
     }
     m_TextureResourceMap.clear();
     m_TextureLoadRequestSet.clear();
+
     m_DrawOrderTableDataSet.clear();
 }
 

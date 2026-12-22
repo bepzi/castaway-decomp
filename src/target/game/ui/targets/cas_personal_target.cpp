@@ -1,4 +1,5 @@
 #include "target/game/ui/targets/cas_personal_target.h"
+#include "target/game/ui/targets/castarget_tsc6.h"
 #include "target/game/cas/casmediator.h"
 #include "target/game/cas/cassimrenderer.h"
 #include "target/game/cas/cassimdescription.h"
@@ -11,6 +12,7 @@
 #include "target/game/aptviewer.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/shaders.h"
+#include "target/game/cas/ezodiac.h"
 
 CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonality)
     : m_bLoadPersonality(bLoadPersonality)
@@ -25,12 +27,15 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
         makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASPersonalTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASPersonalTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &CASPersonalTarget::Draw);
+
     m_className = "CASPersonalTarget";
     UIObjectBaseInit();
+
     InstallSetVariableCommand("CAS_subnav");
     InstallGetLocalizableCommand("CAS_ScreenTitle");
     InstallGetLocalizableCommand("CAS_SubselectName");
     InstallGetLocalizableCommand("CAS_done");
+
     InstallGetVariableCommand("CAS_cpr_neatVal");
     InstallGetVariableCommand("CAS_cpr_outgoingVal");
     InstallGetVariableCommand("CAS_cpr_activeVal");
@@ -38,6 +43,7 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
     InstallGetVariableCommand("CAS_cpr_niceVal");
     InstallGetVariableCommand("CAS_cap_aspVal");
     InstallGetVariableCommand("CAS_cpr_exportDone");
+
     InstallSetVariableCommand("CAS_cpr_neatVal");
     InstallSetVariableCommand("CAS_cpr_outgoingVal");
     InstallSetVariableCommand("CAS_cpr_activeVal");
@@ -52,6 +58,7 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
     InstallSetVariableCommand("CAS_cpr_rgSizeX");
     InstallSetVariableCommand("CAS_cpr_rgSizeY");
     InstallSetVariableCommand("CAS_cpr_Rollover");
+
     InstallGetLocalizableCommand("CAS_cpr_signName0");
     InstallGetLocalizableCommand("CAS_cpr_signName1");
     InstallGetLocalizableCommand("CAS_cpr_signName2");
@@ -80,6 +87,7 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
     InstallGetLocalizableCommand("CAS_cap_description2");
     InstallGetLocalizableCommand("CAS_cap_description3");
     InstallGetLocalizableCommand("CAS_cap_description4");
+
     Install2DObject("CAS_cap_itemShader0", kShader_empty, 0);
     Install2DObject("CAS_cap_itemShader1", kShader_empty, 0);
     Install2DObject("CAS_cap_itemShader2", kShader_empty, 0);
@@ -99,6 +107,7 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
         Install2DObject("ASP_titleIcon", kShader_aspiration, 0);
         pUISM->LoadUIScreen(UIScreenID_CAS_CAP);
     }
+
     mediator.AddListener(this);
 }
 
@@ -114,6 +123,7 @@ CASPersonalTarget::~CASPersonalTarget()
     {
         pUISM->UnloadUIScreen(UIScreenID_CAS_CAP);
     }
+
     UIObjectBaseClean();
 }
 
@@ -122,23 +132,23 @@ void CASPersonalTarget::SetVariable(const char* szCommand, const char* szParams)
     signed char curVal = AtoI(szParams);
     if (varcmp("CAS_cpr_neatVal", szCommand))
     {
-        m_nSavedPersVal[3] = curVal;
+        m_nSavedPersVal[kPersonalityNeat] = curVal;
     }
     else if (varcmp("CAS_cpr_outgoingVal", szCommand))
     {
-        m_nSavedPersVal[0] = curVal;
+        m_nSavedPersVal[kPersonalityOutgoing] = curVal;
     }
     else if (varcmp("CAS_cpr_activeVal", szCommand))
     {
-        m_nSavedPersVal[4] = curVal;
+        m_nSavedPersVal[kPersonalityActive] = curVal;
     }
     else if (varcmp("CAS_cpr_playfulVal", szCommand))
     {
-        m_nSavedPersVal[2] = curVal;
+        m_nSavedPersVal[kPersonalityPlayful] = curVal;
     }
     else if (varcmp("CAS_cpr_niceVal", szCommand))
     {
-        m_nSavedPersVal[1] = curVal;
+        m_nSavedPersVal[kPersonalityNice] = curVal;
     }
     else if (varcmp("CAS_cpr_animate", szCommand))
     {
@@ -148,56 +158,55 @@ void CASPersonalTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         unsigned int nZodiacSign = ComputeZodiacSignFromSimDesc(m_nSavedPersVal);
         char szZodiacSignNum[3];
-        Snprintf(szZodiacSignNum, 3, "%d", nZodiacSign);
-        szZodiacSignNum[2] = 0;
+        Snprintf(szZodiacSignNum, sizeof(szZodiacSignNum), "%d", nZodiacSign);
+        szZodiacSignNum[sizeof(szZodiacSignNum) - 1] = 0;
         char* const szParams[1] = { szZodiacSignNum };
         AptViewer_CallFunction("cprSetSign", NULL, NULL, 1, szParams);
     }
-    else if (!varcmp("CAS_cap_aspVal", szCommand))
+    else if (varcmp("CAS_cap_aspVal", szCommand)) {}
+    else if (varcmp("CAS_subnav", szCommand))
     {
-        if (varcmp("CAS_subnav", szCommand))
+        if (!m_bLoadPersonality)
         {
-            if (!m_bLoadPersonality)
-            {
-                char itemNumStr[3];
-                char directionStr[3];
-                strncpy(itemNumStr, szParams, 2);
-                strncpy(directionStr, szParams + 2, 2);
-                itemNumStr[2] = 0;
-                directionStr[2] = 0;
-                int itemNum = AtoI(itemNumStr);
-                int direction = AtoI(directionStr);
-                SetVariableSubnav(UIScreenID_CAS_CAP, itemNum, direction);
-            }
+            char itemNumStr[kSubnavFieldLength + 1];
+            char directionStr[kSubnavFieldLength + 1];
+            strncpy(itemNumStr, szParams, kSubnavFieldLength);
+            strncpy(directionStr, szParams + kSubnavFieldLength, kSubnavFieldLength);
+            itemNumStr[kSubnavFieldLength] = 0;
+            directionStr[kSubnavFieldLength] = 0;
+
+            int itemNum = AtoI(itemNumStr);
+            int direction = AtoI(directionStr);
+            SetVariableSubnav(UIScreenID_CAS_CAP, itemNum, direction);
         }
+    }
 #if defined(EA_PLATFORM_REVOLUTION)
-        else if (strcmp("CAS_cpr_rgKey", szCommand) == 0)
-        {
-            m_WiiMoteToGridInteractor.AddKey(szParams);
-        }
-        else if (strcmp("CAS_cpr_rgOffSetX", szCommand) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetXOffset(AtoI(szParams));
-        }
-        else if (strcmp("CAS_cpr_rgOffSetY", szCommand) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetYOffset(AtoI(szParams));
-        }
-        else if (strcmp("CAS_cpr_rgSizeX", szCommand) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetSizeX(AtoI(szParams));
-        }
-        else if (strcmp("CAS_cpr_rgSizeY", szCommand) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
-        }
+    else if (strcmp("CAS_cpr_rgKey", szCommand) == 0)
+    {
+        m_WiiMoteToGridInteractor.AddKey(szParams);
+    }
+    else if (strcmp("CAS_cpr_rgOffSetX", szCommand) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetXOffset(AtoI(szParams));
+    }
+    else if (strcmp("CAS_cpr_rgOffSetY", szCommand) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetYOffset(AtoI(szParams));
+    }
+    else if (strcmp("CAS_cpr_rgSizeX", szCommand) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetSizeX(AtoI(szParams));
+    }
+    else if (strcmp("CAS_cpr_rgSizeY", szCommand) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
+    }
 #endif
-        else if (strcmp("CAS_cpr_Rollover", szCommand) == 0)
+    else if (strcmp("CAS_cpr_Rollover", szCommand) == 0)
+    {
+        if (_globals.m_pOptionsRecon->m_bRumble)
         {
-            if (_globals.m_pOptionsRecon->m_bRumble)
-            {
-                _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
-            }
+            _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
 }
@@ -226,71 +235,74 @@ void CASPersonalTarget::HandlePersonalityAnimation(const char* szParams)
 signed short CASPersonalTarget::ConvertFromPersonalityTextToEnum(const char* personalityStr)
 {
     if (varcmp("Sloppy", personalityStr))
-        return 0;
+        return CasSimRenderer::kPersonalityAnimSloppy;
     if (varcmp("Neat", personalityStr))
-        return 1;
+        return CasSimRenderer::kPersonalityAnimNeat;
     if (varcmp("Shy", personalityStr))
-        return 2;
+        return CasSimRenderer::kPersonalityAnimShy;
     if (varcmp("Outgoing", personalityStr))
-        return 3;
+        return CasSimRenderer::kPersonalityAnimOutgoing;
     if (varcmp("Lazy", personalityStr))
-        return 4;
+        return CasSimRenderer::kPersonalityAnimLazy;
     if (varcmp("Active", personalityStr))
-        return 5;
+        return CasSimRenderer::kPersonalityAnimActive;
     if (varcmp("Serious", personalityStr))
-        return 6;
+        return CasSimRenderer::kPersonalityAnimSerious;
     if (varcmp("Playful", personalityStr))
-        return 7;
+        return CasSimRenderer::kPersonalityAnimPlayful;
     if (varcmp("Grouchy", personalityStr))
-        return 8;
+        return CasSimRenderer::kPersonalityAnimGrouchy;
     if (varcmp("Nice", personalityStr))
-        return 9;
-    return 5;
+        return CasSimRenderer::kPersonalityAnimNice;
+    return CasSimRenderer::kPersonalityAnimActive;
 }
 
 char* CASPersonalTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(CASTargetTSC6::kCAS_UI_STRING_SIZE);
     retStr[0] = 0;
+
     CasSimDescription* pSimDesc = GetMediator()->GetEditSimDescription();
     if (!pSimDesc)
     {
         return retStr;
     }
+
     if (varcmp("CAS_cpr_neatVal", szVar))
     {
-        Snprintf(retStr, 0x20, "%d", pSimDesc->GetPersonalityValue(kPersonalityNeat));
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", pSimDesc->GetPersonalityValue(kPersonalityNeat));
     }
     else if (varcmp("CAS_cpr_outgoingVal", szVar))
     {
-        Snprintf(retStr, 0x20, "%d", pSimDesc->GetPersonalityValue(kPersonalityOutgoing));
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", pSimDesc->GetPersonalityValue(kPersonalityOutgoing));
     }
     else if (varcmp("CAS_cpr_activeVal", szVar))
     {
-        Snprintf(retStr, 0x20, "%d", pSimDesc->GetPersonalityValue(kPersonalityActive));
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", pSimDesc->GetPersonalityValue(kPersonalityActive));
     }
     else if (varcmp("CAS_cpr_playfulVal", szVar))
     {
-        Snprintf(retStr, 0x20, "%d", pSimDesc->GetPersonalityValue(kPersonalityPlayful));
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", pSimDesc->GetPersonalityValue(kPersonalityPlayful));
     }
     else if (varcmp("CAS_cpr_niceVal", szVar))
     {
-        Snprintf(retStr, 0x20, "%d", pSimDesc->GetPersonalityValue(kPersonalityNice));
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "%d", pSimDesc->GetPersonalityValue(kPersonalityNice));
     }
     else if (varcmp("CAS_cpr_exportDone", szVar))
     {
         unsigned int nZodiacSign = ComputeZodiacSignFromSimDesc(pSimDesc->GetPersonalityArray());
         char szZodiacSignNum[3];
-        Snprintf(szZodiacSignNum, 3, "%d", nZodiacSign);
-        szZodiacSignNum[2] = 0;
+        Snprintf(szZodiacSignNum, sizeof(szZodiacSignNum), "%d", nZodiacSign);
+        szZodiacSignNum[sizeof(szZodiacSignNum) - 1] = 0;
         char* const szParams[1] = { szZodiacSignNum };
         AptViewer_CallFunction("cprSetSign", NULL, NULL, 1, szParams);
     }
     else if (varcmp("CAS_cap_aspVal", szVar))
     {
-        Snprintf(retStr, 0x20, "0");
+        Snprintf(retStr, CASTargetTSC6::kCAS_UI_STRING_SIZE, "0");
     }
-    retStr[0x1f] = 0;
+
+    retStr[CASTargetTSC6::kCAS_UI_STRING_SIZE - 1] = 0;
     strlen(retStr);
     return retStr;
 }
@@ -299,22 +311,24 @@ unsigned short* CASPersonalTarget::GetLocalizable(const char* szVar)
 {
     unsigned short widestring[4096];
     widestring[0] = 0;
+
     if (*szVar == '0' || *szVar == '1')
     {
         szVar++;
     }
-    if (strncmp("CAS_cpr_signName", szVar, 0x10) == 0)
+
+    if (strncmp("CAS_cpr_signName", szVar, 16) == 0)
     {
-        short signNum = AtoI(szVar + 0x10);
+        short signNum = AtoI(szVar + 16);
         ParseSignText(signNum, widestring);
     }
-    else if (strncmp("CAS_cpr_text", szVar, 0xc) == 0)
+    else if (strncmp("CAS_cpr_text", szVar, 12) == 0)
     {
         ParsePersonalityText(szVar, widestring);
     }
-    else if (strncmp("CAS_cap_description", szVar, 0x13) == 0)
+    else if (strncmp("CAS_cap_description", szVar, 19) == 0)
     {
-        short aspNum = AtoI(szVar + 0x13);
+        short aspNum = AtoI(szVar + 19);
         ParseDescriptionText(aspNum, widestring);
     }
     else if (varcmp("CAS_cap_highScore", szVar))
@@ -334,7 +348,7 @@ unsigned short* CASPersonalTarget::GetLocalizable(const char* szVar)
     }
     else if (varcmp("CAS_SubselectName", szVar))
     {
-        int itemNum = AtoI(szVar + 0x11);
+        int itemNum = AtoI(szVar + 17);
         GetLocalizableSubnav(UIScreenID_CAS_CAP, itemNum, widestring);
     }
     else if (varcmp("CAS_done", szVar))
@@ -345,10 +359,12 @@ unsigned short* CASPersonalTarget::GetLocalizable(const char* szVar)
     {
         return NULL;
     }
+
     unsigned short* pResultString;
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -358,40 +374,40 @@ void CASPersonalTarget::ParseSignText(short signNum, unsigned short* outStr)
 {
     switch (signNum)
     {
-        case 0:
+        case kZodiacSignAries - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_aries"));
             break;
-        case 1:
+        case kZodiacSignTaurus - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_taurus"));
             break;
-        case 2:
+        case kZodiacSignGemini - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_gemini"));
             break;
-        case 3:
+        case kZodiacSignCancer - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_cancer"));
             break;
-        case 4:
+        case kZodiacSignLeo - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_leo"));
             break;
-        case 5:
+        case kZodiacSignVirgo - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_virgo"));
             break;
-        case 6:
+        case kZodiacSignLibra - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_libra"));
             break;
-        case 7:
+        case kZodiacSignScorpio - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_scorpio"));
             break;
-        case 8:
+        case kZodiacSignSagittarius - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_sagittarius"));
             break;
-        case 9:
+        case kZodiacSignCapricorn - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_capricorn"));
             break;
-        case 10:
+        case kZodiacSignAquarius - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_aquarius"));
             break;
-        case 11:
+        case kZodiacSignPisces - 1:
             ewcscpy(outStr, _globals.GetPDAString("zodiac_pisces"));
             break;
         default:

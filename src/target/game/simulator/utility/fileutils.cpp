@@ -4,27 +4,26 @@
 void SplitPath(const StringBuffer& fullPath, StringBuffer& directory, StringBuffer& fileName, StringBuffer& extension)
 {
     int lastSepIndex = -1;
-    int count = fullPath.length() - 1;
-    while (count >= 0)
+    int count;
+    for (count = fullPath.length() - 1; count >= 0; count--)
     {
         if (fullPath.charAt(count) == '\\' || fullPath.charAt(count) == '/')
         {
             lastSepIndex = count;
             break;
         }
-        count--;
     }
+
     int lastDot = fullPath.length();
-    count = lastDot - 1;
-    while (count > lastSepIndex)
+    for (count = lastDot - 1; count > lastSepIndex; count--)
     {
         if (fullPath.charAt(count) == '.')
         {
             lastDot = count;
             break;
         }
-        count--;
     }
+
     directory.erase();
     directory.append(fullPath, lastSepIndex + 1);
     fileName.erase();

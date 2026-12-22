@@ -78,6 +78,7 @@ EFile& operator>>(EFile& s, THashTable<K, V>& table)
     int tableSize;
     s >> tableSize;
     table.SetTableSize(tableSize);
+
     int count;
     s >> count;
     while (count--)

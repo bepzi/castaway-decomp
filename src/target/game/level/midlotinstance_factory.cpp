@@ -42,6 +42,7 @@ EMidLotInstance* MidLotInstanceFactory::CreateMidLotInstance(EMidLotInstance::eM
             pLot = new TreeInstance(WindTree::kPapayaTree, pLotData);
             break;
     }
+
     pLot->Init();
     return pLot;
 }

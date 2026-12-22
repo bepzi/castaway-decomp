@@ -48,6 +48,7 @@ void EISpotLight::Setup()
         b.vMin = EVec3(-FLT_MAX);
         b.vMax = EVec3(FLT_MAX);
     }
+
     float ninety = ANGLE_DTOR(90.0f);
     for (int d = 0; d < 3; d++)
     {
@@ -58,18 +59,18 @@ void EISpotLight::Setup()
         if (angle >= 0.5f * m_falloffEndAngle + ninety)
         {
             b.vMax[d] = m_vPos[d];
+            continue;
         }
-        else
+
+        vAxis[d] = -1.0f;
+        float ndot = vAxis * m_vDir;
+        float nangle = acosf(ndot);
+        if (nangle >= 0.5f * m_falloffEndAngle + ninety)
         {
-            vAxis[d] = -1.0f;
-            float ndot = vAxis * m_vDir;
-            float nangle = acosf(ndot);
-            if (nangle >= 0.5f * m_falloffEndAngle + ninety)
-            {
-                b.vMin[d] = m_vPos[d];
-            }
+            b.vMin[d] = m_vPos[d];
         }
     }
+
     SetBounds(b);
     m_cosFalloffStartAngle = cosf(0.5f * m_falloffStartAngle);
     m_cosFalloffEndAngle = cosf(0.5f * m_falloffEndAngle);

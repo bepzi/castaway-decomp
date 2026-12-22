@@ -3,8 +3,25 @@
 
 #include <stddef.h>
 
+enum ZodiacSign
+{
+    kZodiacSignAries = 1,
+    kZodiacSignTaurus = 2,
+    kZodiacSignGemini = 3,
+    kZodiacSignCancer = 4,
+    kZodiacSignLeo = 5,
+    kZodiacSignVirgo = 6,
+    kZodiacSignLibra = 7,
+    kZodiacSignScorpio = 8,
+    kZodiacSignSagittarius = 9,
+    kZodiacSignCapricorn = 10,
+    kZodiacSignAquarius = 11,
+    kZodiacSignPisces = 12
+};
+
 static const int kNumZodiacSigns = 12;
 static const int kNumPersonalityTraits = 5;
+static const int kMaxPersonalityValue = 10;
 
 static const signed char zodiacPersonalityValues[kNumZodiacSigns][kNumPersonalityTraits] = {
     { 8, 3, 3, 5, 6 }, { 5, 4, 8, 5, 3 }, { 7, 3, 3, 4, 8 }, { 3, 6, 4, 6, 6 }, { 10, 3, 4, 4, 4 }, { 2, 5, 3, 9, 6 },

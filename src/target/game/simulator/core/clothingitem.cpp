@@ -14,6 +14,7 @@ ClothingItem::ClothingItem(short nID, bool bMale)
     m_nDegradationState = 0;
     m_bMale = bMale;
     m_bIsDamaged = false;
+
     const ClothingItems* pClothingItemLookup = InventoryItems::GetClothingItemLookupFromID(nID);
     if (pClothingItemLookup)
     {
@@ -23,6 +24,7 @@ ClothingItem::ClothingItem(short nID, bool bMale)
         m_nStyleIndex = 0;
         m_nTextureIndex = 0;
         m_nDegradationState = 0;
+
         const Sim::BodyPartGeometryTSC6* pBodyPartData = GetClothingSetData();
         if (pBodyPartData)
         {
@@ -103,16 +105,19 @@ bool ClothingItem::IsDyable()
     {
         return false;
     }
+
     // RETAIL BUG: the dyeable bit is in the clothing set's flags; no type info has it (retail-bugs.md 31)
     if (!(pBodyPartTypeInfo->flags & Sim::kBodyPartFlagDyeable))
     {
         return false;
     }
+
     const Sim::BodyPartGeometryTSC6* pClothingSetData = GetClothingSetData();
     if (pClothingSetData == NULL)
     {
         return false;
     }
+
     return pClothingSetData->textureVariations.size() > 1;
 }
 
@@ -134,6 +139,7 @@ unsigned int ClothingItem::GetSmallIconID()
             nIconTextureID = pCatalogToken->m_SmallIconID;
         }
     }
+
     return nIconTextureID;
 }
 
@@ -142,35 +148,43 @@ void ClothingItem::RepairToFull()
     if (IsWorn())
     {
         Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(m_nNeighborID);
-        if (pNeighbor)
+        if (!pNeighbor)
         {
-            cXPerson* pPerson = pNeighbor->GetPerson();
-            if (pPerson)
+            return;
+        }
+
+        cXPerson* pPerson = pNeighbor->GetPerson();
+        if (!pPerson)
+        {
+            return;
+        }
+
+        CasSimDescription* pSimDesc = pPerson->GetSimDescription();
+        if (!pSimDesc)
+        {
+            return;
+        }
+
+        bool bChanged;
+        bool bNeedToUpdateSimModel = false;
+        do
+        {
+            bChanged = false;
+            BitFlags<unsigned int> nDegRepResult = pSimDesc->Repair(m_bodyPart);
+            if (nDegRepResult[Sim::kDegRepResultDegradationStateChanged] ||
+                nDegRepResult[Sim::kDegRepResultStyleChanged])
             {
-                CasSimDescription* pSimDesc = pPerson->GetSimDescription();
-                if (pSimDesc)
-                {
-                    bool bChanged;
-                    bool bNeedToUpdateSimModel = false;
-                    do
-                    {
-                        bChanged = false;
-                        BitFlags<unsigned int> nDegRepResult = pSimDesc->Repair(m_bodyPart);
-                        if (nDegRepResult[1] || nDegRepResult[0])
-                        {
-                            bNeedToUpdateSimModel = true;
-                            bChanged = true;
-                        }
-                    } while (bChanged);
-                    if (bNeedToUpdateSimModel)
-                    {
-                        ESim* pESim = pPerson->GetESimPerson();
-                        if (pESim)
-                        {
-                            pESim->UpdateSimModel();
-                        }
-                    }
-                }
+                bNeedToUpdateSimModel = true;
+                bChanged = true;
+            }
+        } while (bChanged);
+
+        if (bNeedToUpdateSimModel)
+        {
+            ESim* pESim = pPerson->GetESimPerson();
+            if (pESim)
+            {
+                pESim->UpdateSimModel();
             }
         }
     }
@@ -179,6 +193,7 @@ void ClothingItem::RepairToFull()
         SimBodyPart* pSimBodyPart = SimBodyPart::CreateInstance(m_bodyPart, m_bMale);
         pSimBodyPart->CopyFromClothingItem(this);
         pSimBodyPart->SetClothingItem(this);
+
         bool bChanged;
         do
         {
@@ -187,14 +202,18 @@ void ClothingItem::RepairToFull()
             CopyFromSimBodyPart(pSimBodyPart);
             SetCurrentHitPoints(pSimBodyPart->GetHitPointsPerDegradationState());
             SetIsDamaged(false);
-            if (nDegRepResult[1] || nDegRepResult[0])
+            if (nDegRepResult[Sim::kDegRepResultDegradationStateChanged] ||
+                nDegRepResult[Sim::kDegRepResultStyleChanged])
             {
                 bChanged = true;
             }
         } while (bChanged);
+
         delete pSimBodyPart;
     }
 }
+
+static const int kMaxClothingNameLength = 100;
 
 signed short ClothingItem::FindClothingItemID(const char* szBodyPartName, const char* szClothingSetName)
 {
@@ -204,10 +223,11 @@ signed short ClothingItem::FindClothingItemID(const char* szBodyPartName, const 
     {
         return 0;
     }
+
     for (size_t i = 0; i < pClothingItemsTable->uNumRows; i++)
     {
-        if (strncmp(szBodyPartName, pClothingItemsTable->pData[i].bodyPart, 100) == 0 &&
-            strncmp(szClothingSetName, pClothingItemsTable->pData[i].clothingSetName, 100) == 0)
+        if (strncmp(szBodyPartName, pClothingItemsTable->pData[i].bodyPart, kMaxClothingNameLength) == 0 &&
+            strncmp(szClothingSetName, pClothingItemsTable->pData[i].clothingSetName, kMaxClothingNameLength) == 0)
         {
             return pClothingItemsTable->pData[i].tokenID;
         }

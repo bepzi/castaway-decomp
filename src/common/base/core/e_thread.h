@@ -1,12 +1,16 @@
 #ifndef COMMON_BASE_CORE_E_THREAD_H
 #define COMMON_BASE_CORE_E_THREAD_H
 
+#include <stddef.h>
 #include <revolution/OS/OSThread.h>
 #include "common/base/core/e_linkedlist.h"
 #include <revolution/OS.h>
 
 class EThread
 {
+public:
+    static const unsigned int kStackFillPattern = 0xDBDBDBDB;
+
 public:
     virtual ~EThread();
     virtual void Main() {}
@@ -41,6 +45,6 @@ protected:
     bool m_stackFilledWithDebugVal;
     const char* m_szName;
 };
-extern TLinkedList<EThread, 4, 8> _threadList;
+extern TLinkedList<EThread, offsetof(EThread, m_pLastThread), offsetof(EThread, m_pNextThread)> _threadList;
 
 #endif

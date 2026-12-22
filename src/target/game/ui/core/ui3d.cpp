@@ -10,7 +10,7 @@ UI3D* UI3D::s_pInstance;
 UI3D::UI3D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     UI3DRecord* prev = NULL;
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         UI3DRecord* pRecord = new UI3DRecord;
         if (!m_freelist)
@@ -24,6 +24,7 @@ UI3D::UI3D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
         }
         prev = pRecord;
     }
+
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UI3D::Update3D);
     UIUpdateTable::Instance()->InstallEntry(UIUpdateTable::eDefaultPriority, m_updateFtor, "__3D_UPDATE_");
 }
@@ -37,12 +38,14 @@ UI3D::~UI3D()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         UI3D::UI3DRecord* next = record->next;
         delete record;
         record = next;
     } while (record);
+
     UIUpdateTable::Instance()->UnInstallEntry(m_updateFtor);
 }
 
@@ -59,6 +62,7 @@ void UI3D::AddEntry(const char* flashName,
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -73,27 +77,32 @@ void UI3D::AddEntry(const char* flashName,
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.flashName = flashName;
     record->entry.characterID = characterID;
     record->entry.modelID = modelID;
     record->entry.animationID = animationID;
     record->entry.colorIndex = colorIndex;
     record->entry.className = className;
-    if (!record->entry.pDisplay)
+
+    if (record->entry.pDisplay)
     {
-        record->entry.pDisplay = new CUnlockDisplay();
-        ObjectDefinition objDef;
-        objDef.characterID = characterID;
-        objDef.modelID = modelID;
-        objDef.animationID = animationID;
-        objDef.next = NULL;
-        record->entry.pDisplay->SetupForObject(&objDef, EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-                                               EVec3(0.0f, 0.0f, -(PI / 60.0f)));
-        record->entry.pDisplay->SetDisplayBox(0.4f, 0.4f, 0.6f, 0.6f);
-        record->entry.pDisplay->SetDirectLight(0.95f, 0.99f, 0.99f, 0);
-        record->entry.pDisplay->SetAmbientLight(0.25f, 0.25f, 0.25f);
-        record->entry.pDisplay->SetMultiColorNumber(record->entry.colorIndex);
+        return;
     }
+
+    record->entry.pDisplay = new CUnlockDisplay();
+    ObjectDefinition objDef;
+    objDef.characterID = characterID;
+    objDef.modelID = modelID;
+    objDef.animationID = animationID;
+    objDef.next = NULL;
+    record->entry.pDisplay->SetupForObject(&objDef, EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+                                           EVec3(0.0f, 0.0f, -(PI / 60.0f)));
+
+    record->entry.pDisplay->SetDisplayBox(0.4f, 0.4f, 0.6f, 0.6f);
+    record->entry.pDisplay->SetDirectLight(0.95f, 0.99f, 0.99f, 0);
+    record->entry.pDisplay->SetAmbientLight(0.25f, 0.25f, 0.25f);
+    record->entry.pDisplay->SetMultiColorNumber(record->entry.colorIndex);
 }
 
 void UI3D::RemoveEntry(UI3D::UI3DRecord* record)
@@ -115,6 +124,7 @@ void UI3D::RemoveEntry(UI3D::UI3DRecord* record)
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -125,6 +135,7 @@ void UI3D::RemoveEntry(UI3D::UI3DRecord* record)
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     if (m_freelist->entry.pDisplay)
     {
         SAFE_DELETE(m_freelist->entry.pDisplay);
@@ -154,8 +165,10 @@ bool UI3D::InstallEntry(const char* flashName,
                 record->entry.pDisplay->SetMultiColorNumber(colorIndex);
                 return true;
             }
+
             RemoveEntry(record);
         }
+
         AddEntry(flashName, characterID, modelID, animationID, colorIndex, className);
         return true;
     }
@@ -172,6 +185,7 @@ UI3D::UI3DRecord* UI3D::FindEntry(const char* flashName)
             break;
         }
     }
+
     if (record && record != m_head)
     {
         if (record == m_tail)
@@ -188,6 +202,7 @@ UI3D::UI3DRecord* UI3D::FindEntry(const char* flashName)
         m_head->prev = record;
         m_head = record;
     }
+
     return record;
 }
 
@@ -216,6 +231,7 @@ bool UI3D::UnInstallAllEntries(const char* className)
         }
         record = next;
     }
+
     return rc;
 }
 

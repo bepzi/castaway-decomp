@@ -17,6 +17,20 @@ enum EAnimDefFlags
     E_ANIMDEF_SNAP_BLEND = 1 << 10
 };
 
+enum EAnimDefEndAction
+{
+    E_ANIMDEF_END_LOOP = 0,
+    E_ANIMDEF_END_HOLD = 1,
+    E_ANIMDEF_END_DESTROY = 2
+};
+
+enum EAnimDefBlendType
+{
+    E_ANIMDEF_BLEND_NONE = 0,
+    E_ANIMDEF_BLEND_HERMITE = 1,
+    E_ANIMDEF_BLEND_SMOOTH = 2
+};
+
 struct EAnimDef
 {
     EAnimDef()
@@ -26,8 +40,8 @@ struct EAnimDef
         flags = E_ANIMDEF_ACCUM_TRANS_X | E_ANIMDEF_ACCUM_TRANS_Y | E_ANIMDEF_UNKNOWN3 | E_ANIMDEF_UNKNOWN4 |
                 E_ANIMDEF_UNKNOWN5 | E_ANIMDEF_UNKNOWN6 | E_ANIMDEF_UNKNOWN7;
         rotAccum = 3;
-        endAction = 0;
-        blendType = 1;
+        endAction = E_ANIMDEF_END_LOOP;
+        blendType = E_ANIMDEF_BLEND_HERMITE;
         blendM1 = 0.0f;
         blendM2 = 0.0f;
         blendSpeed = 0.08f;

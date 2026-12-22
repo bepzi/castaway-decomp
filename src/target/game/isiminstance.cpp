@@ -34,11 +34,13 @@ ISimInstance::~ISimInstance()
     {
         m_pXOb = NULL;
     }
+
     if (m_pPortalLight[0])
     {
         m_pPortalLight[0]->GetLevel()->RemoveLight(m_pPortalLight[0]);
     }
     SAFE_DELETE(m_pPortalLight[0]);
+
     if (m_pPortalLight[1])
     {
         m_pPortalLight[1]->GetLevel()->RemoveLight(m_pPortalLight[1]);
@@ -92,10 +94,12 @@ bool ISimInstance::HasInteractions()
         {
             CollectInteractionsForObject(pXObj, mInteractions, 1);
         }
+
         hasInteractions = mInteractions.size() != 0;
         m_cachedInterationPresent = hasInteractions;
         m_cachedInteractionExpires = _framecount + (rand() & 0xf) + 10;
     }
+
     return hasInteractions;
 }
 

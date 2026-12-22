@@ -11,6 +11,7 @@ struct EShaderUpdate;
 #include "common/engine/resource/e_resource.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/graphics/e_shader.h"
+#include "common/engine/resource/ershaderupdate.h"
 
 class EFile;
 class EMutex;
@@ -99,7 +100,7 @@ public:
     }
     bool SupportsMultiShaderStates() { return m_multisi.type == kObjectSpecific; }
     unsigned char GetCurrentGraphicsState() { return m_currentGraphicsState; }
-    bool IsStateChangePending() { return (m_shaderFlags >> 2) & 1; }
+    bool IsStateChangePending() { return (m_shaderFlags & E_RSHADER_STATECHANGEPENDING) != 0; }
     bool IsMultiShader() const { return (m_shaderFlags & E_RSHADER_MULTISHADER) != 0; }
     bool IsMultiTextureShader()
     {
@@ -141,7 +142,7 @@ public:
     void ReplaceTexture(ERTexture* pT, int iRenderPass);
     void SwapTexture(ERTexture* pT, int iRenderPass);
 
-    static TLinkedList<ERShaderUpdate, 0x4, 0x8> s_updateList;
+    static TLinkedList<ERShaderUpdate, offsetof(ERShaderUpdate, pLast), offsetof(ERShaderUpdate, pNext)> s_updateList;
     static EMutex s_updateListMutex;
     static unsigned char m_defaultShaderState;
 

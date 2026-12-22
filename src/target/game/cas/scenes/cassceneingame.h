@@ -3,6 +3,7 @@
 
 #include "target/game/cas/scenes/cassceneingame_enums.h"
 #include "target/game/cas/casscene.h"
+#include "common/engine/graphics/e_mirrorportal.h"
 #include "target/game/assets/models.h"
 #include "target/game/assets/shaders.h"
 
@@ -39,7 +40,7 @@ public:
     CasSceneInGame();
     void SetMirrorProjectionParams(float fov, float nearPlane, float farPlane);
 
-    static EVec3 kMirrorClothingCorners[4];
+    static EVec3 kMirrorClothingCorners[EMirrorPortal::kMaxCorners];
 
 private:
     ERModel* m_pMirrorModel;

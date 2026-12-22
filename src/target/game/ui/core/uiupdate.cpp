@@ -5,7 +5,7 @@ UIUpdateTable* UIUpdateTable::s_pInstance;
 UIUpdateTable::UIUpdateTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     UpdateTableRecord* prev = NULL;
-    for (int i = 0; i < 64; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         UpdateTableRecord* pRecord = new UpdateTableRecord;
         if (!m_freelist)
@@ -30,6 +30,7 @@ UIUpdateTable::~UIUpdateTable()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         UIUpdateTable::UpdateTableRecord* next = record->next;
@@ -46,9 +47,11 @@ void UIUpdateTable::AddRecord(UIUpdateTable::UpdateTablePriority priority, CBFun
     {
         m_freelist->prev = NULL;
     }
+
     newRecord->entry.priority = priority;
     newRecord->entry.ftor = &ftor;
     newRecord->entry.name = name;
+
     UpdateTableRecord* record = m_head;
     if (!record)
     {
@@ -58,6 +61,7 @@ void UIUpdateTable::AddRecord(UIUpdateTable::UpdateTablePriority priority, CBFun
         newRecord->next = NULL;
         return;
     }
+
     bool done = false;
     do
     {
@@ -108,6 +112,7 @@ void UIUpdateTable::RemoveRecord(UIUpdateTable::UpdateTableRecord* record)
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -118,6 +123,7 @@ void UIUpdateTable::RemoveRecord(UIUpdateTable::UpdateTableRecord* record)
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     m_freelist->entry.priority = eDefaultPriority;
     m_freelist->entry.ftor = NULL;
     m_freelist->entry.name = NULL;
@@ -134,6 +140,7 @@ bool UIUpdateTable::InstallEntry(UIUpdateTable::UpdateTablePriority priority, CB
                 return false;
             }
         }
+
         AddRecord(priority, ftor, name);
         return true;
     }
@@ -162,12 +169,9 @@ void UIUpdateTable::ExecuteUpdatesPreFlash()
     while (record)
     {
         UpdateTableRecord* next = record->next;
-        if (record->entry.priority > eFlashPriority_Reserved)
+        if (record->entry.priority > eFlashPriority_Reserved && record->entry.ftor)
         {
-            if (record->entry.ftor)
-            {
-                (*record->entry.ftor)();
-            }
+            (*record->entry.ftor)();
         }
         record = next;
     }

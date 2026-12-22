@@ -5,17 +5,17 @@
 #include "common/engine/graphics/eshaderupdate.h"
 
 DepthFade g_depthFade;
-TLinkedList<EShaderUpdate, 0x1C, 0x20> EShader::m_updateList;
+TLinkedList<EShaderUpdate, offsetof(EShaderUpdate, pLast), offsetof(EShaderUpdate, pNext)> EShader::m_updateList;
 EMutex EShader::m_updateListMutex;
 EShader* EShader::m_gLastShaderSet;
 
 EShader::EShader() : m_pUpdate(NULL), m_textureIdx(0), m_textureSeqIdx(0), m_framesElapsedSinceLastTextureChange(0)
-{ m_validsig = 0x900DBEEF; }
+{ m_validsig = kLiveObjectSig; }
 
 EShader::~EShader()
 {
     RemoveFromUpdateList();
-    m_validsig = 0xDEADBEEF;
+    m_validsig = kDeadObjectSig;
 }
 
 bool EShader::Create(EShaderDef& sd)
@@ -46,32 +46,38 @@ static inline EMutex* UpdateListMutex() { return &EShader::m_updateListMutex; }
 
 void EShader::AddToUpdateList()
 {
-    if (!m_pUpdate)
+    if (m_pUpdate)
     {
-        EShaderUpdate* pUpdate = ::new (_shaderman.Alloc(sizeof(EShaderUpdate), 8)) EShaderUpdate;
-        m_pUpdate = pUpdate;
-        pUpdate->pShader = this;
-        UpdateListMutex()->Acquire(-1);
-        m_updateList.AddTail(m_pUpdate);
-        UpdateListMutex()->Release();
+        return;
     }
+
+    EShaderUpdate* pUpdate = ::new (_shaderman.Alloc(sizeof(EShaderUpdate), 8)) EShaderUpdate;
+    m_pUpdate = pUpdate;
+    pUpdate->pShader = this;
+
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    m_updateList.AddTail(m_pUpdate);
+    UpdateListMutex()->Release();
 }
 
 void EShader::RemoveFromUpdateList()
 {
-    if (m_pUpdate)
+    if (!m_pUpdate)
     {
-        UpdateListMutex()->Acquire(-1);
-        m_updateList.Remove(m_pUpdate);
-        UpdateListMutex()->Release();
-        _shaderman.Free(m_pUpdate);
-        m_pUpdate = NULL;
+        return;
     }
+
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    m_updateList.Remove(m_pUpdate);
+    UpdateListMutex()->Release();
+
+    _shaderman.Free(m_pUpdate);
+    m_pUpdate = NULL;
 }
 
 void EShader::UpdateAll(float deltaTime)
 {
-    UpdateListMutex()->Acquire(-1);
+    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
     EShaderUpdate* psu = m_updateList.Head();
     while (psu)
     {
@@ -103,30 +109,33 @@ void EShader::Update(float deltaTime)
             }
         }
     }
+
     if (m_sd.shaderFlags & E_SHADER_SCROLL)
     {
         for (int d = 0; d < m_sd.nRenderPasses; d++)
         {
             EShaderRenderPassDef& rp = m_sd.rp[d];
-            if (rp.passFlags & E_PASS_SCROLL)
+            if (!(rp.passFlags & E_PASS_SCROLL))
             {
-                m_pUpdate->vScrollPos[d] += deltaTime * rp.vScrollSpeed;
-                while (m_pUpdate->vScrollPos[d].x > 1.0f)
-                {
-                    m_pUpdate->vScrollPos[d].x -= 1.0f;
-                }
-                while (m_pUpdate->vScrollPos[d].x < -1.0f)
-                {
-                    m_pUpdate->vScrollPos[d].x += 1.0f;
-                }
-                while (m_pUpdate->vScrollPos[d].y > 1.0f)
-                {
-                    m_pUpdate->vScrollPos[d].y -= 1.0f;
-                }
-                while (m_pUpdate->vScrollPos[d].y < -1.0f)
-                {
-                    m_pUpdate->vScrollPos[d].y += 1.0f;
-                }
+                continue;
+            }
+
+            m_pUpdate->vScrollPos[d] += deltaTime * rp.vScrollSpeed;
+            while (m_pUpdate->vScrollPos[d].x > 1.0f)
+            {
+                m_pUpdate->vScrollPos[d].x -= 1.0f;
+            }
+            while (m_pUpdate->vScrollPos[d].x < -1.0f)
+            {
+                m_pUpdate->vScrollPos[d].x += 1.0f;
+            }
+            while (m_pUpdate->vScrollPos[d].y > 1.0f)
+            {
+                m_pUpdate->vScrollPos[d].y -= 1.0f;
+            }
+            while (m_pUpdate->vScrollPos[d].y < -1.0f)
+            {
+                m_pUpdate->vScrollPos[d].y += 1.0f;
             }
         }
     }
@@ -159,14 +168,16 @@ void EShader::Validate()
     if (m_sd.shaderFlags & E_SHADER_MULTITEXTURE)
     {
         int textureCount = m_sd.rp[0].textureCount;
-        if (textureCount > 0)
+        if (textureCount <= 0)
         {
-            for (int i = 0; i < textureCount; i++)
+            return;
+        }
+
+        for (int i = 0; i < textureCount; i++)
+        {
+            if (m_sd.rp[0].ppTextureList[i])
             {
-                if (m_sd.rp[0].ppTextureList[i])
-                {
-                    m_sd.rp[0].ppTextureList[i]->Validate();
-                }
+                m_sd.rp[0].ppTextureList[i]->Validate();
             }
         }
     }

@@ -759,6 +759,8 @@ static void _drawCharacterInstOpti(AptRenderingContext* pRenderingContext,
 class SortedArrayMask
 {
 public:
+    static const int kMaxMasks = 32;
+
     ~SortedArrayMask();
     SortedArrayMask();
     void insert(AptCIH* pMask);
@@ -767,7 +769,7 @@ public:
     int getNumElements();
 
 private:
-    AptCIH* aMasks[32];
+    AptCIH* aMasks[kMaxMasks];
     int nElements;
 };
 
@@ -1091,7 +1093,7 @@ void AptDisplayListState::GetMovieclipInfo(AptMovieclipInformation* pMCInfo)
 
 AptDisplayListState::AptDisplayListState()
 {
-    pHead = new AptCIH(AptVFT_DisplayListHead, (AptCharacterInst*)0xBAADF00D);
+    pHead = new AptCIH(AptVFT_DisplayListHead, (AptCharacterInst*)kAptListHeadData);
     pHead->setIsDefined(false);
     pHead->setGCRoot(1);
     pHead->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2182));

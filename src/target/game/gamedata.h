@@ -58,6 +58,13 @@ public:
         kCopyrightFlagFadedIn = 1 << 2,
         kCopyrightFlagFadedOut = 1 << 3,
     };
+    enum CraftingMode
+    {
+        kCraftingModeNone = 0,
+        kCraftingModePlans = 1,
+        kCraftingModeClothingPlans = 2,
+        kCraftingModeDirect = 3
+    };
 
     static const int kCopyrightFadingMask = kCopyrightFlagFadeIn | kCopyrightFlagFadeOut;
 
@@ -85,15 +92,15 @@ public:
             (m_copyrightFlags & ~(kCopyrightFlagFadeOut | kCopyrightFlagFadedIn | kCopyrightFlagFadedOut)) |
             kCopyrightFlagFadeIn;
     }
-    bool CopyrightIsFadedIn() const { return (m_copyrightFlags >> 2) & 1; }
+    bool CopyrightIsFadedIn() const { return (m_copyrightFlags & kCopyrightFlagFadedIn) != 0; }
     void CopyrightFadeOut()
     {
         m_copyrightFlags =
             (m_copyrightFlags & ~(kCopyrightFlagFadeIn | kCopyrightFlagFadedIn | kCopyrightFlagFadedOut)) |
             kCopyrightFlagFadeOut;
     }
-    bool CopyrightIsFadeOut() const { return (m_copyrightFlags >> 1) & 1; }
-    bool CopyrightIsFadedOut() const { return (m_copyrightFlags >> 3) & 1; }
+    bool CopyrightIsFadeOut() const { return (m_copyrightFlags & kCopyrightFlagFadeOut) != 0; }
+    bool CopyrightIsFadedOut() const { return (m_copyrightFlags & kCopyrightFlagFadedOut) != 0; }
     bool CopyrightUpLongEnough() { return m_copyrightTimer.Time() > 5.0f; }
     GameData();
     ~GameData();

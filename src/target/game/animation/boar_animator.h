@@ -16,7 +16,7 @@ class cXPerson;
 class BoarAnimator : public SAnimator2
 {
 public:
-    static const unsigned int s_lRequiredAnimations[12];
+    static const unsigned int s_lRequiredAnimations[];
     static const unsigned int s_nNumRequiredAnimations;
 
 public:

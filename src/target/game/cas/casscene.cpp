@@ -29,12 +29,25 @@
 #include "target/game/level/e_rleveltuning.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/cas/casmediator.h"
+#include "target/game/simulator/core/rooms.h"
+
+enum CameraAngleIndex
+{
+    kCameraAngleDefault = 0,
+    kCameraAngleBody = 1,
+    kCameraAngleTorso = 2,
+    kCameraAngleLegs = 3,
+    kCameraAngleHead = 4,
+    kCameraAngleShoes = 5,
+    kCameraAngleWaist = 6,
+    kCameraAngleJewelry = 7,
+    kCameraAngleCrew = 8
+};
 
 namespace
 {
-    static const float kRotationSimCAR[6] = {
-        -PI / 4.0f, -PI / 4.0f, -PI / 4.0f, -1.0053097f, -PI / 16.0f, -1.3194689f
-    };
+    static const float kRotationSimCAR[CAS_TOTAL_POSITIONS] = { -PI / 4.0f,  -PI / 4.0f,  -PI / 4.0f,
+                                                                -0.32f * PI, -PI / 16.0f, -0.42f * PI };
 }
 namespace
 {
@@ -42,7 +55,7 @@ namespace
 }
 namespace
 {
-    static EVec3 kPosSimCAR[6] = {
+    static EVec3 kPosSimCAR[CAS_TOTAL_POSITIONS] = {
         EVec3(-4.593f, -5.875f, 0.0f), EVec3(-4.93f, -5.371f, 0.0f), EVec3(-4.258f, -6.391f, 0.0f),
         EVec3(-5.285f, -4.911f, 0.0f), EVec3(-3.502f, -7.22f, 0.0f), EVec3(-5.678f, -4.021f, 0.0f),
     };
@@ -78,8 +91,8 @@ CasScene::CasScene()
     , m_cameraBlend(1.0f)
     , m_cameraMoveDelay(0.0f)
     , m_altCameraBlend(0.0f)
-    , m_currentAngle(1)
-    , m_oldAngle(1)
+    , m_currentAngle(kCameraAngleBody)
+    , m_oldAngle(kCameraAngleBody)
     , m_fov(45.0f)
     , m_pAmbientPlayer(NULL)
     , m_nSecondsToAdvancePerFrame(1)
@@ -117,7 +130,7 @@ void CasScene::Init()
 {
     SetProjectionParams(m_fov, m_clipNear, m_clipFar);
     Reload();
-    InitCamera(0);
+    InitCamera(kCameraAngleDefault);
     m_pAmbientPlayer = new AmbientScorePlayer;
     m_pAmbientPlayer->SetListenerCount(1);
     m_pAmbientPlayer->Load(GetAmbientScoreName());
@@ -132,23 +145,29 @@ void CasScene::Update(float dt)
 {
     UpdateCamera(dt);
     m_pAmbientPlayer->Update();
-    if (m_pRoomClothing)
+
+    if (!m_pRoomClothing)
     {
-        if (!m_bFirstUpdate)
-        {
-            m_bFirstUpdate = true;
-            DoFirstUpdate();
-        }
-        if (m_bAdvanceWeatherTime)
-        {
-            m_nCurrentGameTime += m_nSecondsToAdvancePerFrame;
-        }
-        GetWeatherManager()->SetShaderDT(_dt);
-        GetWeatherManager()->Update(m_nCurrentGameTime);
-        Level::CreatedLightingEntry lighting;
-        m_pRoomClothing->OutsideLightsUpdate(m_nCurrentGameTime.GetTimeInHours(), lighting.lightingEntry, true);
-        m_pRoomClothing->Update();
+        return;
     }
+
+    if (!m_bFirstUpdate)
+    {
+        m_bFirstUpdate = true;
+        DoFirstUpdate();
+    }
+
+    if (m_bAdvanceWeatherTime)
+    {
+        m_nCurrentGameTime += m_nSecondsToAdvancePerFrame;
+    }
+
+    GetWeatherManager()->SetShaderDT(_dt);
+    GetWeatherManager()->Update(m_nCurrentGameTime);
+
+    Level::CreatedLightingEntry lighting;
+    m_pRoomClothing->OutsideLightsUpdate(m_nCurrentGameTime.GetTimeInHours(), lighting.lightingEntry, true);
+    m_pRoomClothing->Update();
 }
 
 void CasScene::Draw(ERC* prc)
@@ -163,71 +182,79 @@ void CasScene::Draw(ERC* prc)
 void CasScene::ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting)
 {
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
-    if (pLevel)
+    if (!pLevel)
     {
-        ELights lights;
-        const ELightGrid::RoomData* rd = pLevel->m_lightGrid.GetRoomData(0);
-        if (rd->m_ambient.m_light)
-        {
-            lights.amb.vColor = rd->m_ambient.m_color;
-        }
-        else
-        {
-            lights.amb.vColor = EVec3(0.0f);
-        }
-        lights.numDir = 0;
-        for (int i = 0; i < rd->m_nNumDirectional; i++)
-        {
-            const ELightGrid::LightData& ld = rd->m_directional[i];
-            EDirLight& dl = lights.dir[i];
-            dl.vColor = ld.m_color;
-            dl.vDir = ld.m_position;
-            lights.numDir++;
-        }
-        pLevel->GetLightsAtLocation(pos, 0, lights);
-        if (bApplySimLighting)
-        {
-            EVec3 ambColor(lights.amb.vColor);
-            ambColor *= g_simLightingTuning.m_simBrightness;
-            float ambMinimum = g_simLightingTuning.m_simAmbientMinimum;
-            float x = CalcColorIntensity(ambColor);
-            if (x < ambMinimum)
-            {
-                if (x < 0.000001f)
-                {
-                    ambColor = EVec3(ambMinimum);
-                }
-                else
-                {
-                    ambColor *= ambMinimum / x;
-                }
-            }
-            lights.amb.vColor = ambColor;
-            float contrast = g_simLightingTuning.m_simContrast;
-            int i;
-            for (i = 0; i < lights.numDir; i++)
-            {
-                lights.dir[i].vColor *= contrast;
-            }
-            for (i = 0; i < lights.numPoint; i++)
-            {
-                lights.point[i].vColor *= contrast;
-            }
-            EVec3 fillDir(0.0f, 0.0f, -1.0f);
-            EMat4 fillOrientation;
-            fillOrientation.RotateY(-HALF_PI);
-            fillDir = fillDir * fillOrientation;
-            EVec3 vDir = m_pWin->m_mLookAtPos.VectorRotate(fillDir);
-            if (lights.numDir == 4)
-            {
-                lights.numDir--;
-            }
-            lights.dir[lights.numDir].vDir = vDir;
-            lights.dir[lights.numDir].vColor = EVec3(g_simLightingTuning.m_simEdgeLightIntensity);
-            lights.numDir++;
-        }
-        prc->Lights(&lights);
+        return;
     }
+
+    ELights lights;
+    const ELightGrid::RoomData* rd = pLevel->m_lightGrid.GetRoomData(Room::kOutsideRoomID);
+    if (rd->m_ambient.m_light)
+    {
+        lights.amb.vColor = rd->m_ambient.m_color;
+    }
+    else
+    {
+        lights.amb.vColor = EVec3(0.0f);
+    }
+
+    lights.numDir = 0;
+    for (int i = 0; i < rd->m_nNumDirectional; i++)
+    {
+        const ELightGrid::LightData& ld = rd->m_directional[i];
+        EDirLight& dl = lights.dir[i];
+        dl.vColor = ld.m_color;
+        dl.vDir = ld.m_position;
+        lights.numDir++;
+    }
+
+    pLevel->GetLightsAtLocation(pos, Room::kOutsideRoomID, lights);
+    if (bApplySimLighting)
+    {
+        EVec3 ambColor(lights.amb.vColor);
+        ambColor *= g_simLightingTuning.m_simBrightness;
+        float ambMinimum = g_simLightingTuning.m_simAmbientMinimum;
+        float x = CalcColorIntensity(ambColor);
+        if (x < ambMinimum)
+        {
+            if (x < 0.000001f)
+            {
+                ambColor = EVec3(ambMinimum);
+            }
+            else
+            {
+                ambColor *= ambMinimum / x;
+            }
+        }
+        lights.amb.vColor = ambColor;
+
+        float contrast = g_simLightingTuning.m_simContrast;
+        int i;
+        for (i = 0; i < lights.numDir; i++)
+        {
+            lights.dir[i].vColor *= contrast;
+        }
+        for (i = 0; i < lights.numPoint; i++)
+        {
+            lights.point[i].vColor *= contrast;
+        }
+
+        EVec3 fillDir(0.0f, 0.0f, -1.0f);
+        EMat4 fillOrientation;
+        fillOrientation.RotateY(-HALF_PI);
+        fillDir = fillDir * fillOrientation;
+        EVec3 vDir = m_pWin->m_mLookAtPos.VectorRotate(fillDir);
+
+        if (lights.numDir == ELights::kMaxDirLights)
+        {
+            lights.numDir--;
+        }
+        lights.dir[lights.numDir].vDir = vDir;
+        lights.dir[lights.numDir].vColor = EVec3(g_simLightingTuning.m_simEdgeLightIntensity);
+        lights.numDir++;
+    }
+
+    prc->Lights(&lights);
 }
 
 void CasScene::SetProjectionParams(float fov, float clipNear, float clipFar)
@@ -239,64 +266,73 @@ void CasScene::SetProjectionParams(float fov, float clipNear, float clipFar)
 
 void CasScene::RepositionCamera(unsigned int newAngleIndex, float duration, float delay)
 {
-    if ((int)newAngleIndex < NUM_CAMERA_ANGLES)
+    if ((int)newAngleIndex >= NUM_CAMERA_ANGLES)
     {
-        if (!IsCameraMoving())
+        return;
+    }
+
+    if (!IsCameraMoving())
+    {
+        m_cameraMoveDelay = delay;
+    }
+
+    m_oldAngle = m_currentAngle;
+    m_currentAngle = newAngleIndex;
+
+    CameraAngle newAngle = m_cameraAngles[newAngleIndex];
+    CameraAngle newAltAngle = m_altCameraAngles[newAngleIndex];
+    EVec3 newPosition(newAngle.position[0], newAngle.position[1], newAngle.position[2]);
+    EVec3 newTarget(newAngle.target[0], newAngle.target[1], newAngle.target[2]);
+    EVec3 newAltPosition(newAltAngle.position[0], newAltAngle.position[1], newAltAngle.position[2]);
+    EVec3 newAltTarget(newAltAngle.target[0], newAltAngle.target[1], newAltAngle.target[2]);
+    _gCasTweakTool.SetCamera(newPosition, newTarget);
+
+    if (duration == NO_CAMERA_DURATION)
+    {
+        m_cameraPos = m_cameraPosNew = newPosition;
+        m_altCameraPosNew = newAltPosition;
+        m_altCameraTargetNew = newAltTarget;
+        m_cameraTarget = m_cameraTargetNew = newTarget;
+        m_cameraBlend = 0.0f;
+    }
+    else
+    {
+        if (IsCameraMoving())
         {
-            m_cameraMoveDelay = delay;
-        }
-        m_oldAngle = m_currentAngle;
-        m_currentAngle = newAngleIndex;
-        CameraAngle newAngle = m_cameraAngles[newAngleIndex];
-        CameraAngle newAltAngle = m_altCameraAngles[newAngleIndex];
-        EVec3 newPosition(newAngle.position[0], newAngle.position[1], newAngle.position[2]);
-        EVec3 newTarget(newAngle.target[0], newAngle.target[1], newAngle.target[2]);
-        EVec3 newAltPosition(newAltAngle.position[0], newAltAngle.position[1], newAltAngle.position[2]);
-        EVec3 newAltTarget(newAltAngle.target[0], newAltAngle.target[1], newAltAngle.target[2]);
-        _gCasTweakTool.SetCamera(newPosition, newTarget);
-        if (duration == NO_CAMERA_DURATION)
-        {
-            m_cameraPos = m_cameraPosNew = newPosition;
-            m_altCameraPosNew = newAltPosition;
-            m_altCameraTargetNew = newAltTarget;
-            m_cameraTarget = m_cameraTargetNew = newTarget;
-            m_cameraBlend = 0.0f;
+            m_cameraBlend = m_cameraBlend > 0.5f ? 1.0f - m_cameraBlend : m_cameraBlend;
         }
         else
         {
-            if (IsCameraMoving())
-            {
-                m_cameraBlend = m_cameraBlend > 0.5f ? 1.0f - m_cameraBlend : m_cameraBlend;
-            }
-            else
-            {
-                m_cameraBlend = 0.0f;
-            }
-            m_cameraPosOld = m_cameraPos;
-            m_cameraTargetOld = m_cameraTarget;
-            m_cameraPosNew = newPosition;
-            m_altCameraPosNew = newAltPosition;
-            m_altCameraTargetNew = newAltTarget;
-            m_cameraTargetNew = newTarget;
-            m_blendDuration = duration;
-            m_altCameraBlend = 0.0f;
+            m_cameraBlend = 0.0f;
         }
+
+        m_cameraPosOld = m_cameraPos;
+        m_cameraTargetOld = m_cameraTarget;
+        m_cameraPosNew = newPosition;
+        m_altCameraPosNew = newAltPosition;
+        m_altCameraTargetNew = newAltTarget;
+        m_cameraTargetNew = newTarget;
+        m_blendDuration = duration;
+        m_altCameraBlend = 0.0f;
     }
 }
 
 void CasScene::InitCamera(unsigned int idx)
 {
-    if ((int)idx < NUM_CAMERA_ANGLES)
+    if ((int)idx >= NUM_CAMERA_ANGLES)
     {
-        m_currentAngle = idx;
-        CameraAngle newAngle = m_cameraAngles[idx];
-        EVec3 newPosition(newAngle.position[0], newAngle.position[1], newAngle.position[2]);
-        EVec3 newTarget(newAngle.target[0], newAngle.target[1], newAngle.target[2]);
-        _gCasTweakTool.SetCamera(newPosition, newTarget);
-        m_cameraPos = m_cameraPosNew = newPosition;
-        m_cameraTarget = m_cameraTargetNew = newTarget;
-        m_cameraBlend = 1.0f;
+        return;
     }
+
+    m_currentAngle = idx;
+    CameraAngle newAngle = m_cameraAngles[idx];
+    EVec3 newPosition(newAngle.position[0], newAngle.position[1], newAngle.position[2]);
+    EVec3 newTarget(newAngle.target[0], newAngle.target[1], newAngle.target[2]);
+    _gCasTweakTool.SetCamera(newPosition, newTarget);
+
+    m_cameraPos = m_cameraPosNew = newPosition;
+    m_cameraTarget = m_cameraTargetNew = newTarget;
+    m_cameraBlend = 1.0f;
 }
 
 void CasScene::UpdateCamera(float dt)
@@ -310,11 +346,13 @@ void CasScene::UpdateCamera(float dt)
         }
         m_cameraMoveDelay = 0.0f;
     }
+
     if (m_cameraBlend >= 1.0f)
     {
         m_oldAngle = m_currentAngle;
         int playerNum = GetMediator()->GetPlayerNumber();
         int filterId = GetMediator()->GetControllerFilterId(playerNum);
+
         EController* pCtrl = NULL;
         if (_pCtrlMan->GetPlayerMapped())
         {
@@ -328,6 +366,7 @@ void CasScene::UpdateCamera(float dt)
                 pCtrl = _pCtrlMan->GetController(id);
             }
         }
+
         float joystickPos = 0.0f;
         if (pCtrl)
         {
@@ -340,6 +379,7 @@ void CasScene::UpdateCamera(float dt)
                 joystickPos = -1.0f;
             }
         }
+
         if (joystickPos)
         {
             m_altCameraBlend += 2.0f * -joystickPos * _dt;
@@ -361,9 +401,11 @@ void CasScene::UpdateCamera(float dt)
         {
             m_cameraBlend = 1.0f;
         }
+
         float herm = HermiteBlend(m_cameraBlend, 0.0f, 0.0f);
         m_cameraPos = m_cameraPosOld + herm * (m_cameraPosNew - m_cameraPosOld);
         m_cameraTarget = m_cameraTargetOld + herm * (m_cameraTargetNew - m_cameraTargetOld);
+
         if (m_cameraBlend >= 1.0f)
         {
             m_cameraPosOld = m_cameraPos;
@@ -389,88 +431,87 @@ void CasScene::HandleEventChangeFocus(const CasEventChangeFocus& event)
     {
         switch (event.GetCurUIFocus())
         {
-            case 0:
-                RepositionCamera(8, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kPosSimCAR[1], kListenerDir);
+            case CAF_UI_FOCUS_CREW:
+                RepositionCamera(kCameraAngleCrew, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
+                m_pAmbientPlayer->UpdateListener(0, kPosSimCAR[CAS_POSITION1], kListenerDir);
                 break;
-            case 1:
-            case 2:
-                RepositionCamera(0, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
+            case CAF_UI_FOCUS_NEW_CHARACTER:
+            case CAF_UI_FOCUS_EDIT_CHARACTER:
+                RepositionCamera(kCameraAngleDefault, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
                 m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
                 break;
             default:
-                RepositionCamera(0, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
+                RepositionCamera(kCameraAngleDefault, DEFAULT_CAMERA_DURATION, NO_CAMERA_DELAY);
                 m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
                 break;
         }
+        return;
     }
-    else
+
+    switch (event.GetCurUIFocus())
     {
-        switch (event.GetCurUIFocus())
-        {
-            case CAS_UI_FOCUS_MAIN_BODY:
-            case CAS_UI_FOCUS_MAIN_FASHION:
-            case CAS_UI_FOCUS_MAIN_ASPIRATION:
-            case CAS_UI_FOCUS_MAIN_PERSONALITY:
-            case CAS_UI_FOCUS_MAIN_NAME:
-            case CAS_UI_FOCUS_MAIN_DONE:
-            case CAS_UI_FOCUS_BODY_SKINTONE:
-            case CAS_UI_FOCUS_BODY_BODYTYPE:
-            case CAS_UI_FOCUS_BODY_MORPHBODY:
-            case CAS_UI_FOCUS_BODY_MORPHHEAD:
-            case CAS_UI_FOCUS_FASHION_HEAD:
-            case CAS_UI_FOCUS_FASHION_TOPS:
-            case CAS_UI_FOCUS_FASHION_BOTTOMS_SHOES:
-            case CAS_UI_FOCUS_FASHION_ACCESSORIES:
-            case CAS_UI_FOCUS_FASHION_DONE:
-                RepositionCamera(1, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_BODY_HAIR:
-            case CAS_UI_FOCUS_MORPHHEAD_HEAD:
-            case CAS_UI_FOCUS_MORPHHEAD_EYES:
-            case CAS_UI_FOCUS_MORPHHEAD_MOUTH:
-            case CAS_UI_FOCUS_MORPHHEAD_NOSE:
-            case CAS_UI_FOCUS_MORPHHEAD_JAW:
-            case CAS_UI_FOCUS_FASHION_HEAD_HAIR:
-            case CAS_UI_FOCUS_FASHION_HEAD_HATS:
-            case CAS_UI_FOCUS_FASHION_HEAD_GLASSES:
-            case CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE:
-            case CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO:
-                RepositionCamera(4, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_MORPHBODY_TORSO:
-            case CAS_UI_FOCUS_MORPHBODY_ARMS:
-            case CAS_UI_FOCUS_FASHION_TOP_UNDERSHIRTS:
-            case CAS_UI_FOCUS_FASHION_ACCESSORIES_ARM:
-                RepositionCamera(2, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_MORPHBODY_LEGS:
-            case CAS_UI_FOCUS_FASHION_BOTTOM_PANTS_SKIRTS:
-                RepositionCamera(3, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_FASHION_BOTTOM_SHOES:
-                RepositionCamera(5, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_FASHION_ACCESSORIES_WAIST:
-                RepositionCamera(6, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_FASHION_ACCESSORIES_JEWELRY:
-                RepositionCamera(7, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
-                m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
-                break;
-            case CAS_UI_FOCUS_UNKNOWN51:
-                break;
-        }
+        case CAS_UI_FOCUS_MAIN_BODY:
+        case CAS_UI_FOCUS_MAIN_FASHION:
+        case CAS_UI_FOCUS_MAIN_ASPIRATION:
+        case CAS_UI_FOCUS_MAIN_PERSONALITY:
+        case CAS_UI_FOCUS_MAIN_NAME:
+        case CAS_UI_FOCUS_MAIN_DONE:
+        case CAS_UI_FOCUS_BODY_SKINTONE:
+        case CAS_UI_FOCUS_BODY_BODYTYPE:
+        case CAS_UI_FOCUS_BODY_MORPHBODY:
+        case CAS_UI_FOCUS_BODY_MORPHHEAD:
+        case CAS_UI_FOCUS_FASHION_HEAD:
+        case CAS_UI_FOCUS_FASHION_TOPS:
+        case CAS_UI_FOCUS_FASHION_BOTTOMS_SHOES:
+        case CAS_UI_FOCUS_FASHION_ACCESSORIES:
+        case CAS_UI_FOCUS_FASHION_DONE:
+            RepositionCamera(kCameraAngleBody, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_BODY_HAIR:
+        case CAS_UI_FOCUS_MORPHHEAD_HEAD:
+        case CAS_UI_FOCUS_MORPHHEAD_EYES:
+        case CAS_UI_FOCUS_MORPHHEAD_MOUTH:
+        case CAS_UI_FOCUS_MORPHHEAD_NOSE:
+        case CAS_UI_FOCUS_MORPHHEAD_JAW:
+        case CAS_UI_FOCUS_FASHION_HEAD_HAIR:
+        case CAS_UI_FOCUS_FASHION_HEAD_HATS:
+        case CAS_UI_FOCUS_FASHION_HEAD_GLASSES:
+        case CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE:
+        case CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO:
+            RepositionCamera(kCameraAngleHead, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_MORPHBODY_TORSO:
+        case CAS_UI_FOCUS_MORPHBODY_ARMS:
+        case CAS_UI_FOCUS_FASHION_TOP_UNDERSHIRTS:
+        case CAS_UI_FOCUS_FASHION_ACCESSORIES_ARM:
+            RepositionCamera(kCameraAngleTorso, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_MORPHBODY_LEGS:
+        case CAS_UI_FOCUS_FASHION_BOTTOM_PANTS_SKIRTS:
+            RepositionCamera(kCameraAngleLegs, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_FASHION_BOTTOM_SHOES:
+            RepositionCamera(kCameraAngleShoes, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_FASHION_ACCESSORIES_WAIST:
+            RepositionCamera(kCameraAngleWaist, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_FASHION_ACCESSORIES_JEWELRY:
+            RepositionCamera(kCameraAngleJewelry, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
+            m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
+            break;
+        case CAS_UI_FOCUS_UNKNOWN51:
+            break;
     }
 }
 
-unsigned char CasScene::GetObjectPosition(unsigned int nObject, EVec3& pos, float& rotation)
+bool CasScene::GetObjectPosition(unsigned int nObject, EVec3& pos, float& rotation)
 {
     switch (nObject)
     {
@@ -488,7 +529,8 @@ unsigned char CasScene::GetObjectPosition(unsigned int nObject, EVec3& pos, floa
             rotation = kRotationSimCAR[nObject - 1];
             break;
         default:
-            return 0;
+            return false;
     }
-    return 1;
+
+    return true;
 }

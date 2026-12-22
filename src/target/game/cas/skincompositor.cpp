@@ -23,7 +23,7 @@ SkinCompositor::SkinCompositor()
     m_pReflectionMask = NULL;
     m_pFinalTexture = NULL;
     m_nSkinTextureID = 0;
-    m_destSize = 0x100;
+    m_destSize = 256;
     m_quadrant = 0;
     m_isDestPalettized = false;
     m_bInGame = false;
@@ -39,7 +39,9 @@ void SkinCompositor::Reset(unsigned short nDestSize)
     {
         GFX_SAFE_DESTROY(m_pBaseTexture)
     }
-    if (m_pReflectionMask && (nDestSize == 0 || (unsigned int)(nDestSize * nDestSize) != 4))
+    if (m_pReflectionMask &&
+        (nDestSize == 0 ||
+         nDestSize * nDestSize != sizeof(m_pReflectionMask))) // POTENTIAL RETAIL BUG: size of the pointer
     {
         SAFE_DELETE_ARR(m_pReflectionMask);
     }
@@ -65,11 +67,13 @@ bool SkinCompositor::CreateSkinQuadrantPrecomposited(ERTexture* pSimPartsTexture
     {
         return true;
     }
+
     ERTexture* pRTexture = _textureman.AddRef(nResID, NULL, 0);
     if (!pRTexture || !pRTexture->m_pTexture)
     {
-        return false;
+        return false; // POTENTIAL RETAIL BUG: missing DelRef
     }
+
     ETextureDef td;
     SimTexturePart::GetSkinTextureDef(td, bHighRes);
     if (td.xsize != pRTexture->m_pTexture->GetXSize() || td.ysize != pRTexture->m_pTexture->GetYSize())
@@ -77,6 +81,7 @@ bool SkinCompositor::CreateSkinQuadrantPrecomposited(ERTexture* pSimPartsTexture
         pRTexture->DelRef();
         return false;
     }
+
     bool bRet = TextureUtils::LoadTexture(nResID, pSimPartsTexture->m_pTexture, NULL);
     pRTexture->DelRef();
     return bRet;
@@ -91,7 +96,7 @@ void SkinCompositor::CreateSkin(ERTexture* pSimPartsTexture,
     m_pFinalTexture = pSimPartsTexture;
     m_quadrant = nQuadrant;
     unsigned short mult = bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS;
-    InitScratchpadTextures(mult << 7);
+    InitScratchpadTextures(mult * Sim::kLayoutMapSize);
     InitSkinTexture();
     LoadAllTextureLayers(simDesc);
     FinalizeSkinTexture();
@@ -105,8 +110,9 @@ void SkinCompositor::InitScratchpadTextures(unsigned short destSize)
     td.ysize = destSize;
     td.xsize = destSize;
     td.flags |= E_TEXDEF_SWIZZLED;
-    td.bitsPerImagePixel = 0x20;
+    td.bitsPerImagePixel = 32;
     td.imageFormat = E_TEX_IMAGE_RGBA;
+
     if (m_pBaseTexture == NULL)
     {
         m_pBaseTexture = _pGfx->CreateTexture(td);
@@ -119,14 +125,15 @@ void SkinCompositor::InitScratchpadTextures(unsigned short destSize)
 
 void SkinCompositor::InitSkinTexture()
 {
-    m_destSize = (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) << 7;
+    m_destSize = (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) * Sim::kLayoutMapSize;
     ETexture* skinTexture = m_pFinalTexture->m_pTexture;
     if (m_destSize == skinTexture->GetXSize())
     {
         E_ASSERT(skinTexture->GetYSize());
     }
+
     m_isDestPalettized = false;
-    if (skinTexture->GetPaletteFormat() != 0)
+    if (skinTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
     {
         m_isDestPalettized = true;
     }
@@ -162,11 +169,13 @@ void SkinCompositor::LoadAllTextureLayers(const CasSimDescription& simDesc)
     {
         TextureUtils::LoadTexture(m_nSkinTextureID, m_pBaseTexture, NULL);
     }
+
     bool bBaseTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(m_pBaseTexture);
     m_pBaseTexture->UpdateBegin(E_TEXUPDATE_READWRITE);
     m_pBaseTexturePixels = (unsigned int*)m_pBaseTexture->UpdateMipLevel(0, pitchX, pitchY);
     memset(m_pReflectionMask, TextureUtils::s_fullAlphaValue, m_destSize * m_destSize);
-    TextureBlendInfo textureBlendInfo[16];
+
+    TextureBlendInfo textureBlendInfo[Character::kSIM_NUM_MAX_BODY_PARTS_IN_QUADRANT];
     unsigned int nNumTattoos =
         simDesc.GetTattooTextureInfo((Sim::eSimPartsMapLocation)m_quadrant, textureBlendInfo, m_bInGame);
     for (unsigned int i = 0; i < nNumTattoos; i++)
@@ -176,6 +185,7 @@ void SkinCompositor::LoadAllTextureLayers(const CasSimDescription& simDesc)
             BlendTexture(textureBlendInfo[i]);
         }
     }
+
     unsigned int numParts =
         simDesc.GetClothingTextureInfo((Sim::eSimPartsMapLocation)m_quadrant, textureBlendInfo, m_bInGame);
     for (unsigned int i = 0; i < numParts; i++)
@@ -186,6 +196,7 @@ void SkinCompositor::LoadAllTextureLayers(const CasSimDescription& simDesc)
             BlendTexture(textureBlendInfo[i]);
         }
     }
+
     GetFinalReflectionMask();
     m_pBaseTexture->UpdateEnd();
     TextureUtils::PostUpdateEnd(m_pBaseTexture, bBaseTextureSwizzled);
@@ -221,6 +232,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         quadrantRect.top * (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS);
     quadrantRect.bottom =
         quadrantRect.bottom * (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS);
+
     reflectionMaskTexture = NULL;
     reflectionMaskNewPixels = NULL;
     reflectionMaskPalette = NULL;
@@ -234,22 +246,25 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
     blendHeight = 0;
     unsigned int reflectionWidth = 0;
     unsigned int reflectionHeight = 0;
+
     blendTexture = _textureman.AddRef(textureBlendInfo.nTextureID, NULL, 0);
     if (!blendTexture || !blendTexture->m_pTexture)
     {
-        return;
+        return; // POTENTIAL RETAIL BUG: missing DelRef
     }
-    if (blendTexture->m_pTexture->GetPaletteFormat() != 0)
+
+    if (blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
     {
         bBlendMapIsPalettized = true;
     }
-    if (blendTexture->m_pTexture->GetPaletteFormat() != 0)
+    if (blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
     {
-        if (blendTexture->m_pTexture->GetPaletteFormat() != 0)
+        if (blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
         {
             E_ASSERT(blendTexture->m_pTexture->GetBitsPerImagePixel());
         }
     }
+
     blendWidth = blendTexture->m_pTexture->GetXSize();
     blendHeight = blendTexture->m_pTexture->GetYSize();
     if (copyWidth != blendWidth || copyHeight != blendHeight)
@@ -257,25 +272,28 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         copyWidth = eastl::min<unsigned int>(quadrantRect.Width(), blendWidth);
         copyHeight = eastl::min<unsigned int>(quadrantRect.Height(), blendHeight);
     }
+
     if (textureBlendInfo.nReflectionMaskID != 0)
     {
         reflectionMaskTexture = _textureman.AddRef(textureBlendInfo.nReflectionMaskID, NULL, 0);
         if (!reflectionMaskTexture || !reflectionMaskTexture->m_pTexture)
         {
             blendTexture->DelRef();
-            return;
+            return; // POTENTIAL RETAIL BUG: missing DelRef
         }
-        if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != 0)
+
+        if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
         {
             bReflectionMaskIsPalettized = true;
         }
-        if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != 0)
+        if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
         {
-            if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != 0)
+            if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
             {
                 E_ASSERT(reflectionMaskTexture->m_pTexture->GetBitsPerImagePixel());
             }
         }
+
         reflectionWidth = reflectionMaskTexture->m_pTexture->GetXSize();
         reflectionHeight = reflectionMaskTexture->m_pTexture->GetYSize();
         if (reflectionWidth != blendWidth || reflectionHeight != blendHeight)
@@ -284,11 +302,13 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
             reflectionMaskTexture->DelRef();
             return;
         }
+
         if (copyWidth != reflectionWidth || copyHeight != reflectionHeight)
         {
             copyWidth = eastl::min<unsigned int>(copyWidth, reflectionWidth);
             copyHeight = eastl::min<unsigned int>(copyHeight, reflectionHeight);
         }
+
         bReflectionMaskTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(reflectionMaskTexture->m_pTexture);
         reflectionMaskTexture->m_pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
         reflectionMaskNewPixels = (unsigned char*)reflectionMaskTexture->m_pTexture->UpdateMipLevel(0, pitchX, pitchY);
@@ -306,9 +326,11 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         reflectionWidth = eastl::min<unsigned int>(blendWidth, m_destSize);
         reflectionHeight = eastl::min<unsigned int>(blendHeight, m_destSize);
     }
+
     bool bBlendTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(blendTexture->m_pTexture);
     blendTexture->m_pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
     void* blendPixels = blendTexture->m_pTexture->UpdateMipLevel(0, pitchX, pitchY);
+
     unsigned int* blendPalette = NULL;
     if (bBlendMapIsPalettized)
     {
@@ -321,6 +343,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
             blendPalette = (unsigned int*)blendTexture->m_pTexture->UpdatePalette();
         }
     }
+
     for (unsigned int y = 0; y < copyHeight; y++)
     {
         baseOffset = quadrantRect.left + (y + quadrantRect.top) * baseWidth;
@@ -340,6 +363,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
                 basePixelValue = m_pBaseTexturePixels[baseOffset + x];
                 pixelAlphaValue = TextureUtils::GetAlpha(blendPixelValue);
             }
+
             if (pixelAlphaValue != 0)
             {
                 if (m_nSkinTextureID == 0)
@@ -352,6 +376,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
                         TextureUtils::BlendPixels32(basePixelValue, blendPixelValue, false);
                 }
             }
+
             if (textureBlendInfo.nReflectionMaskID != 0)
             {
                 m_pReflectionMask[baseOffset + x] =
@@ -369,16 +394,20 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
             }
         }
     }
+
     if (textureBlendInfo.nReflectionMaskID != 0)
     {
         reflectionMaskTexture->m_pTexture->UpdateEnd();
         TextureUtils::PostUpdateEnd(reflectionMaskTexture->m_pTexture, bReflectionMaskTextureSwizzled);
         reflectionMaskTexture->DelRef();
     }
+
     blendTexture->m_pTexture->UpdateEnd();
     TextureUtils::PostUpdateEnd(blendTexture->m_pTexture, bBlendTextureSwizzled);
     blendTexture->DelRef();
 }
+
+static const unsigned char kReflectionAlphaMask = 0xE0;
 
 void SkinCompositor::GetFinalReflectionMask()
 {
@@ -390,7 +419,7 @@ void SkinCompositor::GetFinalReflectionMask()
         for (x = 0; x < m_destSize; x++)
         {
             TextureUtils::ColorToArray32(m_pBaseTexturePixels[offset + x], colorArray);
-            colorArray[3] = m_pReflectionMask[offset + x] & 0xE0;
+            colorArray[3] = m_pReflectionMask[offset + x] & kReflectionAlphaMask;
             TextureUtils::ArrayToColor32(colorArray, &m_pBaseTexturePixels[offset + x]);
         }
     }

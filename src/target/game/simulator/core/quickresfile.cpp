@@ -10,9 +10,9 @@ QuickResFile::QuickResFile() {}
 
 QuickResFile::~QuickResFile() { GetObjectFolder()->DeletingResFile(this); }
 
-int QuickResFile::Create(const StringBuffer&) { return -95; }
+int QuickResFile::Create(const StringBuffer&) { return kResErrNotSupported; }
 
-int QuickResFile::Delete(const StringBuffer&) { return -95; }
+int QuickResFile::Delete(const StringBuffer&) { return kResErrNotSupported; }
 
 int QuickResFile::Open(const StringBuffer&)
 {
@@ -33,17 +33,21 @@ bool QuickResFile::Writable() { return false; }
 void QuickResFile::GetFileName(StringBuffer& name)
 {
     name.erase();
-    if (mpResFileData)
+    if (!mpResFileData)
     {
-        ERQuickdata* db = GetObjectFolder()->GetObjectsDatabase();
-        if (db)
-        {
-            const char* rowName = db->GetRowName<ResFile>(mpResFileData);
-            if (rowName)
-            {
-                name.copy(rowName);
-            }
-        }
+        return;
+    }
+
+    ERQuickdata* db = GetObjectFolder()->GetObjectsDatabase();
+    if (!db)
+    {
+        return;
+    }
+
+    const char* rowName = db->GetRowName<ResFile>(mpResFileData);
+    if (rowName)
+    {
+        name.copy(rowName);
     }
 }
 
@@ -98,19 +102,29 @@ void QuickResFile::SetInfo(Memory::HandleNode*, short, const StringBuffer&, char
 void QuickResFile::GetString(StringBuffer& str, short resID, short index)
 {
     str.erase();
-    if (mpResFileData)
+    if (!mpResFileData)
     {
-        const AStringSet* pStringSet = FindRes(mpResFileData->stringSet.begin(), mpResFileData->stringSet.end(), resID);
-        if (pStringSet)
-        {
-            if (index >= 1 && index <= pStringSet->size())
-            {
-                const char* ptr = (*pStringSet)[index - 1];
-                if (ptr)
-                {
-                    str.append(ptr, -1);
-                }
-            }
-        }
+        return;
+    }
+
+    const AStringSet* pStringSet = FindRes(mpResFileData->stringSet.begin(), mpResFileData->stringSet.end(), resID);
+    if (!pStringSet)
+    {
+        return;
+    }
+
+    if (index < 1)
+    {
+        return;
+    }
+    if (index > pStringSet->size())
+    {
+        return;
+    }
+
+    const char* ptr = (*pStringSet)[index - 1];
+    if (ptr)
+    {
+        str.append(ptr, -1);
     }
 }

@@ -1,6 +1,7 @@
 #ifndef COMMON_BASE_CORE_SCALARDECOMP_H
 #define COMMON_BASE_CORE_SCALARDECOMP_H
 #include <stddef.h>
+#include "common/base/core/e_bitarray.h"
 
 class EBitArray;
 struct ScalarKeyframe;

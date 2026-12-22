@@ -10,22 +10,30 @@
 #include "target/game/statemachine/statemachineflow.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/cas/ezodiac.h"
 
-static const unsigned int CSP_TabIconIds[3] = { kShader_cat_career, kShader_cat_skills, kShader_cat_personality };
-static const unsigned int CSP_TabSelectedIconIds[3] = { kShader_cat_career_hi, kShader_cat_skills_hi,
-                                                        kShader_cat_personality_hi };
-static const unsigned int CSP_ZodiacIconIds[13] = {
+static const unsigned int CSP_TabIconIds[CSPTarget::kNumTabs] = { kShader_cat_career, kShader_cat_skills,
+                                                                  kShader_cat_personality };
+
+static const unsigned int CSP_TabSelectedIconIds[CSPTarget::kNumTabs] = { kShader_cat_career_hi, kShader_cat_skills_hi,
+                                                                          kShader_cat_personality_hi };
+
+static const unsigned int CSP_ZodiacIconIds[CSPTarget::kNumZodiacIcons] = {
     kShader_empty,           kShader_cas_cba_aries,       kShader_cas_cba_taurus,    kShader_cas_cba_gemini,
     kShader_cas_cba_cancer,  kShader_cas_cba_leo,         kShader_cas_cba_virgo,     kShader_cas_cba_libra,
     kShader_cas_cba_scorpio, kShader_cas_cba_sagittarius, kShader_cas_cba_capricorn, kShader_cas_cba_aquarius,
     kShader_cas_cba_pisces
 };
-static const unsigned int CSP_JobIconIds[4] = { kShader_cat_job_collecting, kShader_cat_job_cooking,
-                                                kShader_cat_job_fishing, kShader_cat_job_gathering };
-static const unsigned int CSP_SkillIconIds[6] = { kShader_cat_skill_cooking,  kShader_cat_skill_mech,
-                                                  kShader_cat_skill_charisma, kShader_cat_skill_body,
-                                                  kShader_cat_skill_logic,    kShader_cat_skill_creativity };
+
+static const unsigned int CSP_JobIconIds[CSPTarget::kNumJobs] = { kShader_cat_job_collecting, kShader_cat_job_cooking,
+                                                                  kShader_cat_job_fishing, kShader_cat_job_gathering };
+
+static const unsigned int CSP_SkillIconIds[CSPTarget::kNumSkillIcons] = {
+    kShader_cat_skill_cooking, kShader_cat_skill_mech,  kShader_cat_skill_charisma,
+    kShader_cat_skill_body,    kShader_cat_skill_logic, kShader_cat_skill_creativity
+};
+
 static const char* const CSP_Cancel = "CSP_Cancel";
 static const char* const CSP_CurrTab = "CSP_CurrTab";
 static const char* const CSP_ShowHelp = "CSP_ShowHelp";
@@ -82,6 +90,7 @@ static bool make_number_string(int number, unsigned short* pDst)
     {
         return false;
     }
+
     char tempbuff[32] = { 0 };
     int len = Sprintf(tempbuff, "%d", number);
     UTF8ToUCS2(tempbuff, len + 1, pDst);
@@ -95,9 +104,11 @@ CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CSPTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "CSPTarget";
     UIObjectBaseInit();
     m_ControllerFilterID = pushAptButtonFilterALL("CSPTarget");
+
     InstallGetVariableCommand(CSP_exists);
     InstallGetVariableCommand(CSP_CancelEnabled);
     InstallGetVariableCommand(CSP_HasJob);
@@ -114,9 +125,11 @@ CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded
     InstallGetVariableCommand(CSP_TraitVal2);
     InstallGetVariableCommand(CSP_TraitVal3);
     InstallGetVariableCommand(CSP_TraitVal4);
+
     InstallSetVariableCommand(CSP_Cancel);
     InstallSetVariableCommand(CSP_CurrTab);
     InstallSetVariableCommand(CSP_ShowHelp);
+
     InstallGetLocalizableCommand(CSP_JobName);
     InstallGetLocalizableCommand(CSP_JobTime);
     InstallGetLocalizableCommand(CSP_JobDescription);
@@ -136,26 +149,30 @@ CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded
     InstallGetLocalizableCommand(CSP_SkillValueText6);
     InstallGetLocalizableCommand(CSP_ZodiacSignName);
     InstallGetLocalizableCommand(CSP_GenCode);
+
     if (UISimulatorSupport::SelectedSimIsPet())
     {
         Install2DObject(CSP_TabIcon0, kShader_cat_personality_pet, 0);
     }
     else
     {
-        Install2DObject(CSP_TabIcon0, CSP_TabIconIds[0], 0);
-        Install2DObject(CSP_TabIcon1, CSP_TabIconIds[1], 0);
-        Install2DObject(CSP_TabIcon2, CSP_TabIconIds[2], 0);
+        Install2DObject(CSP_TabIcon0, CSP_TabIconIds[eTabs_Career], 0);
+        Install2DObject(CSP_TabIcon1, CSP_TabIconIds[eTabs_Skills], 0);
+        Install2DObject(CSP_TabIcon2, CSP_TabIconIds[eTabs_Personality], 0);
     }
+
     Install2DObject(CSP_SkillIcon0, CSP_SkillIconIds[eSkills_Cooking], 0);
     Install2DObject(CSP_SkillIcon1, CSP_SkillIconIds[eSkills_Mechanical], 0);
     Install2DObject(CSP_SkillIcon2, CSP_SkillIconIds[eSkills_Charisma], 0);
     Install2DObject(CSP_SkillIcon3, CSP_SkillIconIds[eSkills_Body], 0);
     Install2DObject(CSP_SkillIcon4, CSP_SkillIconIds[eSkills_Logic], 0);
     Install2DObject(CSP_SkillIcon5, CSP_SkillIconIds[eSkills_Creativity], 0);
+
     InstallAudio("CSP_SndTabChanged", kSample_ui_panel_scroll);
     InstallAudio("CSP_SndCancel", kSample_ui_close);
     InstallAudio("CSP_Browse", kSample_ui_browse);
-    m_selectedTab = (eTabs)-1;
+
+    m_selectedTab = eTabs_None;
     cXPerson* person = _globals._pSelectedSim;
     Neighbor* n = person ? person->GetNeighbor() : NULL;
     if (n)
@@ -164,10 +181,12 @@ CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded
         SetupJob(n);
         SetupPersonality(n);
     }
+
     if (load_flash)
     {
         _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_PDACareerSkillsPersonality);
     }
+
     ChangeSelectedTab(currentTab, false);
 }
 
@@ -189,12 +208,9 @@ void CSPTarget::SetVariable(const char* szCommand, const char* szParams)
 {
     if (varcmp(CSP_Cancel, szCommand))
     {
-        if (!m_helpDialog.m_enabled)
+        if (!m_helpDialog.m_enabled && _globals.m_pRouter)
         {
-            if (_globals.m_pRouter)
-            {
-                StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
-            }
+            StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
         }
     }
     else if (varcmp(CSP_ShowHelp, szCommand)) {}
@@ -207,11 +223,12 @@ void CSPTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* CSPTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     *retStr = 0;
+
     if (varcmp(CSP_HasJob, szVar))
     {
-        if (m_jobID == kJobFisherman)
+        if (m_jobID == eJobs_None)
         {
             Sprintf(retStr, "0");
         }
@@ -225,9 +242,9 @@ char* CSPTarget::GetVariable(const char* szVar)
         int skillId = -1;
         Sscanf(szVar, "CSP_SkillValue%i", &skillId);
         int val = m_skillValues[skillId];
-        if (val > 10)
+        if (val > Neighbor::kMaxSkillLevel)
         {
-            val = 10;
+            val = Neighbor::kMaxSkillLevel;
         }
         Sprintf(retStr, "%i", val);
     }
@@ -239,9 +256,9 @@ char* CSPTarget::GetVariable(const char* szVar)
         {
             int val = m_zodiacValues[id];
             strcpy(retStr, "0");
-            if (val >= 0 && val <= 10)
+            if (val >= 0 && val <= kMaxPersonalityValue)
             {
-                int paws[11] = { 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2 };
+                int paws[kMaxPersonalityValue + 1] = { 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2 };
                 Sprintf(retStr, "%i", paws[val]);
             }
         }
@@ -264,6 +281,7 @@ char* CSPTarget::GetVariable(const char* szVar)
         m_CSPLoaded = true;
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -272,11 +290,12 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     *wideStr = 0;
+
     if (varcmp(CSP_JobName, szVar))
     {
         switch (m_jobID)
         {
-            case kJobCook:
+            case eJobs_Fisherman:
                 if (m_isMale)
                 {
                     ewcscpy(wideStr, _globals.GetPDAString("job_fisherman_m"));
@@ -286,7 +305,8 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
                     ewcscpy(wideStr, _globals.GetPDAString("job_fisherman_f"));
                 }
                 break;
-            case kJobNone:
+
+            case eJobs_Collector:
                 if (m_isMale)
                 {
                     ewcscpy(wideStr, _globals.GetPDAString("job_collector_m"));
@@ -296,7 +316,8 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
                     ewcscpy(wideStr, _globals.GetPDAString("job_collector_f"));
                 }
                 break;
-            case kJobFarmer:
+
+            case eJobs_Gatherer:
                 if (m_isMale)
                 {
                     ewcscpy(wideStr, _globals.GetPDAString("job_gatherer_m"));
@@ -306,7 +327,8 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
                     ewcscpy(wideStr, _globals.GetPDAString("job_gatherer_f"));
                 }
                 break;
-            case kJobCollector:
+
+            case eJobs_Cook:
                 if (m_isMale)
                 {
                     ewcscpy(wideStr, _globals.GetPDAString("job_cook_m"));
@@ -316,6 +338,7 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
                     ewcscpy(wideStr, _globals.GetPDAString("job_cook_f"));
                 }
                 break;
+
             default:
                 ewcscpy(wideStr, _globals.GetPDAString("job_none"));
                 break;
@@ -325,16 +348,16 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
     {
         switch (m_jobID)
         {
-            case kJobCook:
+            case eJobs_Fisherman:
                 ewcscpy(wideStr, _globals.GetPDAString("job_time_once"));
                 break;
-            case kJobNone:
+            case eJobs_Collector:
                 ewcscpy(wideStr, _globals.GetPDAString("job_time_once"));
                 break;
-            case kJobFarmer:
+            case eJobs_Gatherer:
                 ewcscpy(wideStr, _globals.GetPDAString("job_time_once"));
                 break;
-            case kJobCollector:
+            case eJobs_Cook:
                 ewcscpy(wideStr, _globals.GetPDAString("job_time_twice"));
                 break;
             default:
@@ -346,16 +369,16 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
     {
         switch (m_jobID)
         {
-            case kJobCook:
+            case eJobs_Fisherman:
                 ewcscpy(wideStr, _globals.GetPDAString("job_desc_fisherman"));
                 break;
-            case kJobNone:
+            case eJobs_Collector:
                 ewcscpy(wideStr, _globals.GetPDAString("job_desc_collector"));
                 break;
-            case kJobFarmer:
+            case eJobs_Gatherer:
                 ewcscpy(wideStr, _globals.GetPDAString("job_desc_gatherer"));
                 break;
-            case kJobCollector:
+            case eJobs_Cook:
                 ewcscpy(wideStr, _globals.GetPDAString("job_desc_cook"));
                 break;
             default:
@@ -397,9 +420,9 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
         int skillId = -1;
         Sscanf(szVar, "CSP_SkillValueText%i", &skillId);
         int val = m_skillValues[skillId];
-        if (val > 10)
+        if (val > Neighbor::kMaxSkillLevel)
         {
-            val = 10;
+            val = Neighbor::kMaxSkillLevel;
         }
         make_number_string(val, wideStr);
     }
@@ -408,9 +431,11 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
         m_zodiacSignStr.length();
         ewcscpy(wideStr, m_zodiacSignStr.c_str());
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -431,6 +456,7 @@ void CSPTarget::ChangeSelectedTab(CSPTarget::eTabs newTab, bool bHI)
                 Install2DObject(CSP_TabIcon0, kShader_cat_career, 0);
             }
             break;
+
         case eTabs_Skills:
             if (bHI)
             {
@@ -441,6 +467,7 @@ void CSPTarget::ChangeSelectedTab(CSPTarget::eTabs newTab, bool bHI)
                 Install2DObject(CSP_TabIcon1, kShader_cat_skills, 0);
             }
             break;
+
         case eTabs_Personality:
             if (UISimulatorSupport::SelectedSimIsPet())
             {
@@ -463,6 +490,7 @@ void CSPTarget::ChangeSelectedTab(CSPTarget::eTabs newTab, bool bHI)
             }
             break;
     }
+
     m_selectedTab = newTab;
 }
 
@@ -472,51 +500,54 @@ void CSPTarget::SetupJob(Neighbor* n)
     switch (m_jobID)
     {
         case kJobCollector:
-            m_jobID = kJobNone;
+            m_jobID = eJobs_Collector;
             break;
         case kJobCook:
-            m_jobID = kJobCollector;
+            m_jobID = eJobs_Cook;
             break;
         case kJobFisherman:
-            m_jobID = kJobCook;
+            m_jobID = eJobs_Fisherman;
             break;
         case kJobGatherer:
-            m_jobID = kJobFarmer;
+            m_jobID = eJobs_Gatherer;
             break;
         default:
-            m_jobID = kJobFisherman;
+            m_jobID = eJobs_None;
             break;
     }
-    if (m_jobID != kJobFisherman)
+
+    if (m_jobID != eJobs_None)
     {
         Install2DObject(CSP_JobIcon, CSP_JobIconIds[m_jobID], 0);
     }
+
     m_isMale = n->GetPerson()->IsMale();
 }
 
 void CSPTarget::SetupSkills(const Neighbor* n)
 {
     int skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill);
-    m_skillValues[eSkills_Body] = skillNum / 100;
+    m_skillValues[eSkills_Body] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill);
-    m_skillValues[eSkills_Charisma] = skillNum / 100;
+    m_skillValues[eSkills_Charisma] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill);
-    m_skillValues[eSkills_Cooking] = skillNum / 100;
+    m_skillValues[eSkills_Cooking] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill);
-    m_skillValues[eSkills_Cleaning] = skillNum / 100;
+    m_skillValues[eSkills_Cleaning] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
-    m_skillValues[eSkills_Creativity] = skillNum / 100;
+    m_skillValues[eSkills_Creativity] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill);
-    m_skillValues[eSkills_Logic] = skillNum / 100;
+    m_skillValues[eSkills_Logic] = skillNum / Neighbor::kSkillPointsPerLevel;
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill);
-    m_skillValues[eSkills_Mechanical] = skillNum / 100;
+    m_skillValues[eSkills_Mechanical] = skillNum / Neighbor::kSkillPointsPerLevel;
 }
 
 void CSPTarget::SetupPersonality(Neighbor* n)
 {
     m_zodiacSign = ComputeZodiacSign(n->GetNeighborPersonDataArray());
     m_zodiacSignStr = GetZodiacName(m_zodiacSign);
-    if (m_zodiacSign >= 0 && m_zodiacSign < 13)
+
+    if (m_zodiacSign >= 0 && m_zodiacSign < kNumZodiacIcons)
     {
         Install2DObject(CSP_ZodiacIcon, CSP_ZodiacIconIds[m_zodiacSign], 0);
     }
@@ -524,16 +555,18 @@ void CSPTarget::SetupPersonality(Neighbor* n)
     {
         Install2DObject(CSP_ZodiacIcon, get_blank_shader_id(), 0);
     }
-    m_zodiacValues[0] = n->GetNeighborPersonData(Neighbor::kNeighborDataOutgoing);
-    m_zodiacValues[1] = n->GetNeighborPersonData(Neighbor::kNeighborDataNice);
-    m_zodiacValues[2] = n->GetNeighborPersonData(Neighbor::kNeighborDataPlayful);
-    m_zodiacValues[3] = n->GetNeighborPersonData(Neighbor::kNeighborDataNeat);
-    m_zodiacValues[4] = n->GetNeighborPersonData(Neighbor::kNeighborDataActive);
-    m_zodiacValues[0] /= 100;
-    m_zodiacValues[1] /= 100;
-    m_zodiacValues[2] /= 100;
-    m_zodiacValues[3] /= 100;
-    m_zodiacValues[4] /= 100;
+
+    m_zodiacValues[kPersonalityOutgoing] = n->GetNeighborPersonData(Neighbor::kNeighborDataOutgoing);
+    m_zodiacValues[kPersonalityNice] = n->GetNeighborPersonData(Neighbor::kNeighborDataNice);
+    m_zodiacValues[kPersonalityPlayful] = n->GetNeighborPersonData(Neighbor::kNeighborDataPlayful);
+    m_zodiacValues[kPersonalityNeat] = n->GetNeighborPersonData(Neighbor::kNeighborDataNeat);
+    m_zodiacValues[kPersonalityActive] = n->GetNeighborPersonData(Neighbor::kNeighborDataActive);
+
+    m_zodiacValues[kPersonalityOutgoing] /= Neighbor::kPersonalityPointsPerLevel;
+    m_zodiacValues[kPersonalityNice] /= Neighbor::kPersonalityPointsPerLevel;
+    m_zodiacValues[kPersonalityPlayful] /= Neighbor::kPersonalityPointsPerLevel;
+    m_zodiacValues[kPersonalityNeat] /= Neighbor::kPersonalityPointsPerLevel;
+    m_zodiacValues[kPersonalityActive] /= Neighbor::kPersonalityPointsPerLevel;
 }
 
 void CSPTarget::onHelpDialogSelection(int) {}

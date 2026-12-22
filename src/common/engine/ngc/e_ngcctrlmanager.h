@@ -11,6 +11,8 @@ class ENgcController;
 
 extern bool s_bShuttingDown;
 
+static const unsigned int kNumPads = 4;
+
 class ENgcControllerManager : public EControllerManager
 {
 public:
@@ -20,7 +22,7 @@ public:
     virtual void Shutdown();
 
 protected:
-    PADStatus m_Pads[4];
+    PADStatus m_Pads[kNumPads];
 };
 
 extern ENgcController** _ngcCtrlPads;

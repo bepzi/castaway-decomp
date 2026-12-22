@@ -6,12 +6,24 @@
 #include "common/engine/resource/e_resloader.h"
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"
+#include "target/game/simulator/core/gamesound.h"
 #include "target/game/simulator/core/simulator.h"
 #include <EASTL/vector.h>
 
 static cGZSndSys* _gzSndSys;
 cIGZSndSys* g_pSndSys;
 cGZSnd* cGZSndSys::g_soundThatIsLoading;
+
+static const float kMillisecondsPerTick = 33.0f;
+static const int kMinFadeMilliseconds = 50;
+// POTENTIAL RETAIL BUG: larger than the volume range
+static const float kMusicFadeOutStep = 1.32f;
+static const float kMusicFadeInStep = 0.66f;
+
+static const int kMinFootStepVolume = 10;
+static const int kLoudSoundVolume = 300;
+static const int kLongSoundMilliseconds = 1500;
+static const int kShortSoundMilliseconds = 600;
 
 cIGZSndSys* cIGZSndSys::CreateInstance() { return _gzSndSys = new cGZSndSys; }
 
@@ -79,6 +91,7 @@ void cGZSndSys::removeFromList(const cGZSnd* pSnd)
         pPrev = pNode;
         pNode = pNode->m_pNext;
     }
+
     if (pPrev)
     {
         pPrev->m_pNext = pSnd->m_pNext;
@@ -104,6 +117,7 @@ void cGZSndSys::removeFromList(const cGZMusic* pMusic)
         pPrev = pNode;
         pNode = pNode->m_pNext;
     }
+
     if (pPrev)
     {
         pPrev->m_pNext = pMusic->m_pNext;
@@ -112,6 +126,7 @@ void cGZSndSys::removeFromList(const cGZMusic* pMusic)
     {
         m_pMusicList = pMusic->m_pNext;
     }
+
     if (m_pCurrentMusic == pMusic)
     {
         m_pCurrentMusic = NULL;
@@ -138,6 +153,7 @@ void cGZSndSys::killDeadSounds()
         }
         pNode = pNode->m_pNext;
     }
+
     if (deadList.size())
     {
         cGZSnd** last = deadList.end();
@@ -159,52 +175,61 @@ void cGZSndSys::StartLoadingNextSound()
     int curCullPirority = 9999999;
     int queuedUnachedCount = 0;
     float curTime = _sysclock.GetSec();
-    for (cGZSnd* pNode = m_pSndList; pNode;)
+
+    for (cGZSnd *pNode = m_pSndList, *pNext; pNode; pNode = pNext)
     {
-        cGZSnd* pNext = pNode->m_pNext;
-        if (pNode->m_bWaitingToStart)
+        pNext = pNode->m_pNext;
+        if (!pNode->m_bWaitingToStart)
         {
-            ERSampledata* pSample = (ERSampledata*)_pAudiosampleman->GetRef(pNode->m_uResID);
-            if (!pSample)
+            continue;
+        }
+
+        ERSampledata* pSample = (ERSampledata*)_pAudiosampleman->GetRef(pNode->m_uResID);
+        if (pSample)
+        {
+            continue;
+        }
+
+        int lengthInMS = _pAudiosampleman->EstimateSampleLength(pNode->m_uResID);
+        if (!pNode->m_IsFootStep)
+        {
+            queuedUnachedCount++;
+        }
+
+        if (pNode->m_IsFootStep && pNode != g_soundThatIsLoading &&
+            (pNode->m_timeToPlayAt < curTime - 0.2 || pNode->m_volume < kMinFootStepVolume))
+        {
+            pNode->m_bWaitingToStart = false;
+            pNode->m_bPlayRequested = false;
+        }
+        else if (pNode != g_soundThatIsLoading && pNode->m_volume <= 1 &&
+                 (unsigned int)lengthInMS < kShortSoundMilliseconds)
+        {
+            pNode->m_bWaitingToStart = false;
+            pNode->m_bPlayRequested = false;
+        }
+        else
+        {
+            int priority =
+                GZ_MAX((lengthInMS > kLongSoundMilliseconds ? 1 : 0), (pNode->m_volume > kLoudSoundVolume ? 1 : 0));
+            if (pNode->m_IsFootStep)
             {
-                int lengthInMS = _pAudiosampleman->EstimateSampleLength(pNode->m_uResID);
-                if (!pNode->m_IsFootStep)
-                {
-                    queuedUnachedCount++;
-                }
-                if (pNode->m_IsFootStep && pNode != g_soundThatIsLoading &&
-                    (pNode->m_timeToPlayAt < curTime - 0.2 || pNode->m_volume < 10))
-                {
-                    pNode->m_bWaitingToStart = false;
-                    pNode->m_bPlayRequested = false;
-                }
-                else if (pNode != g_soundThatIsLoading && pNode->m_volume <= 1 && (unsigned int)lengthInMS < 600)
-                {
-                    pNode->m_bWaitingToStart = false;
-                    pNode->m_bPlayRequested = false;
-                }
-                else
-                {
-                    int priority = GZ_MAX((lengthInMS > 1500 ? 1 : 0), (pNode->m_volume > 300 ? 1 : 0));
-                    if (pNode->m_IsFootStep)
-                    {
-                        priority = 0;
-                    }
-                    if (curCullPirority > priority)
-                    {
-                        pCullCandidate = pNode;
-                        curCullPirority = priority;
-                    }
-                    if (!pCandidate || curPriority < priority)
-                    {
-                        pCandidate = pNode;
-                        curPriority = priority;
-                    }
-                }
+                priority = 0;
+            }
+
+            if (curCullPirority > priority)
+            {
+                pCullCandidate = pNode;
+                curCullPirority = priority;
+            }
+            if (!pCandidate || curPriority < priority)
+            {
+                pCandidate = pNode;
+                curPriority = priority;
             }
         }
-        pNode = pNext;
     }
+
     if (pCullCandidate)
     {
         float tooLateDif;
@@ -220,6 +245,7 @@ void cGZSndSys::StartLoadingNextSound()
         {
             tooLateDif = 0.2f;
         }
+
         float tooLate = curTime - tooLateDif;
         if (pCullCandidate->m_timeToPlayAt < tooLate && pCullCandidate != g_soundThatIsLoading)
         {
@@ -227,6 +253,7 @@ void cGZSndSys::StartLoadingNextSound()
             pCullCandidate->m_bPlayRequested = false;
         }
     }
+
     if (pCandidate)
     {
         g_soundThatIsLoading = pCandidate;
@@ -253,6 +280,7 @@ void cGZSndSys::Update()
     {
         StartLoadingNextSound();
     }
+
     float curTime = _sysclock.GetSec();
     {
         cGZSnd* pNode = m_pSndList;
@@ -260,8 +288,9 @@ void cGZSndSys::Update()
         signed char old_speed = m_simSpeed;
         m_simSpeed = GetSimulator()->GetSpeed();
         // RETAIL BUG: only a change of the speed setting re-applies the pitch, not a change of the multiplier alone
-        unsigned char update_all = m_simSpeed != old_speed;
-        while (pNode)
+        bool update_all = m_simSpeed != old_speed;
+
+        for (; pNode; pNode = pNode->m_pNext)
         {
             if (pNode->m_bWaitingToStart && pNode->m_bPlayRequested && pNode->m_timeToPlayAt <= curTime)
             {
@@ -271,69 +300,74 @@ void cGZSndSys::Update()
                     pNode->Play();
                 }
             }
-            if (pNode->m_voice)
+
+            if (!pNode->m_voice)
             {
-                if (!pNode->m_iFadeTicks && !pNode->m_uRefCount)
+                continue;
+            }
+
+            if (!pNode->m_iFadeTicks && !pNode->m_uRefCount)
+            {
+                deadList.push_back(pNode);
+            }
+            else if (pNode->m_iFadeTicks)
+            {
+                pNode->m_iFadeTicks--;
+                if (pNode->m_iFadeTicks <= 0)
                 {
-                    deadList.push_back(pNode);
+                    pNode->m_iFadeTicks = 0;
+                    pNode->setVolume(pNode->m_volume);
+                    if (!pNode->m_uRefCount)
+                    {
+                        deadList.push_back(pNode);
+                    }
                 }
-                else if (pNode->m_iFadeTicks)
+                else
                 {
-                    pNode->m_iFadeTicks--;
-                    if (pNode->m_iFadeTicks <= 0)
+                    int incVol = pNode->m_volume - pNode->m_iVolumeLastSet;
+                    if (incVol == 0)
                     {
                         pNode->m_iFadeTicks = 0;
                         pNode->setVolume(pNode->m_volume);
-                        if (!pNode->m_uRefCount)
-                        {
-                            deadList.push_back(pNode);
-                        }
                     }
                     else
                     {
-                        int incVol = pNode->m_volume - pNode->m_iVolumeLastSet;
-                        if (incVol == 0)
+                        if (incVol < 0)
                         {
-                            pNode->m_iFadeTicks = 0;
-                            pNode->setVolume(pNode->m_volume);
+                            incVol -= pNode->m_iFadeTicks - 1;
                         }
                         else
                         {
-                            if (incVol < 0)
-                            {
-                                incVol -= pNode->m_iFadeTicks - 1;
-                            }
-                            else
-                            {
-                                incVol += pNode->m_iFadeTicks - 1;
-                            }
-                            incVol /= pNode->m_iFadeTicks;
-                            pNode->m_iVolumeLastSet += incVol;
-                            EVoiceDesc desc;
-                            float lVol;
-                            float rVol;
-                            pNode->getLRVolume(pNode->m_iVolumeLastSet, lVol, rVol);
-                            desc.SetLeftVolume(lVol);
-                            desc.SetRightVolume(rVol);
-                            pNode->SyncPitchWithSimulate(desc);
-                            _pActualAudio->SetVoiceState(pNode->m_voice, desc);
+                            incVol += pNode->m_iFadeTicks - 1;
                         }
+                        incVol /= pNode->m_iFadeTicks;
+                        pNode->m_iVolumeLastSet += incVol;
+
+                        EVoiceDesc desc;
+                        float lVol;
+                        float rVol;
+                        pNode->getLRVolume(pNode->m_iVolumeLastSet, lVol, rVol);
+                        desc.SetLeftVolume(lVol);
+                        desc.SetRightVolume(rVol);
+                        pNode->SyncPitchWithSimulate(desc);
+                        _pActualAudio->SetVoiceState(pNode->m_voice, desc);
                     }
                 }
-                if (update_all)
-                {
-                    EVoiceDesc desc;
-                    float lVol;
-                    float rVol;
-                    pNode->getLRVolume(pNode->m_iVolumeLastSet, lVol, rVol);
-                    desc.SetLeftVolume(lVol);
-                    desc.SetRightVolume(rVol);
-                    pNode->SyncPitchWithSimulate(desc);
-                    _pActualAudio->SetVoiceState(pNode->m_voice, desc);
-                }
             }
-            pNode = pNode->m_pNext;
+
+            if (update_all)
+            {
+                EVoiceDesc desc;
+                float lVol;
+                float rVol;
+                pNode->getLRVolume(pNode->m_iVolumeLastSet, lVol, rVol);
+                desc.SetLeftVolume(lVol);
+                desc.SetRightVolume(rVol);
+                pNode->SyncPitchWithSimulate(desc);
+                _pActualAudio->SetVoiceState(pNode->m_voice, desc);
+            }
         }
+
         if (deadList.size())
         {
             cGZSnd** last = deadList.end();
@@ -344,6 +378,7 @@ void cGZSndSys::Update()
             }
         }
     }
+
     if (m_iFadeTicks && (m_bStopLoadLoopRequested || m_pMusicList))
     {
         if (--m_iFadeTicks <= 0)
@@ -354,59 +389,66 @@ void cGZSndSys::Update()
             m_iFadeTicks = 0;
             if (m_pCurrentMusic)
             {
-                m_pCurrentMusic->FadeVolume(0, m_pCurrentMusic->m_volume, 50);
+                m_pCurrentMusic->FadeVolume(0, m_pCurrentMusic->m_volume, kMinFadeMilliseconds);
                 m_pCurrentMusic->Play();
             }
         }
         else
         {
-            float volume = _pActualAudio->GetMusicVolume() - 1.32f;
+            float volume = _pActualAudio->GetMusicVolume() - kMusicFadeOutStep;
             if (volume < 0.0f)
             {
                 volume = 0.0f;
             }
             _pActualAudio->SetMusicVolume(volume);
         }
+
         return;
     }
+
     for (cGZMusic* pNode = m_pMusicList; pNode; pNode = pNode->m_pNext)
     {
-        if (pNode->m_iFadeTicks)
+        if (!pNode->m_iFadeTicks)
         {
-            if (--pNode->m_iFadeTicks <= 0)
+            continue;
+        }
+
+        if (--pNode->m_iFadeTicks <= 0)
+        {
+            pNode->m_iFadeTicks = 0;
+            pNode->setVolume(pNode->m_volume);
+        }
+        else if (pNode == m_pCurrentMusic)
+        {
+            float volume = _pActualAudio->GetMusicVolume();
+            float nodeVolume = (1.0f / kFullVolume) * pNode->m_volume;
+            if (volume > nodeVolume)
             {
-                pNode->m_iFadeTicks = 0;
-                pNode->setVolume(pNode->m_volume);
+                volume -= kMusicFadeOutStep;
+                if (volume < nodeVolume)
+                {
+                    volume = nodeVolume;
+                }
             }
-            else if (pNode == m_pCurrentMusic)
+            else
             {
-                float volume = _pActualAudio->GetMusicVolume();
-                float nodeVolume = (1.0f / 1024.0f) * pNode->m_volume;
+                volume += kMusicFadeInStep;
                 if (volume > nodeVolume)
                 {
-                    volume -= 1.32f;
-                    if (volume < nodeVolume)
-                    {
-                        volume = nodeVolume;
-                    }
+                    volume = nodeVolume;
                 }
-                else
-                {
-                    volume += 0.66f;
-                    if (volume > nodeVolume)
-                    {
-                        volume = nodeVolume;
-                    }
-                }
-                _pActualAudio->SetMusicVolume(volume);
             }
+
+            _pActualAudio->SetMusicVolume(volume);
         }
     }
+
     if (m_pCurrentMusic && !m_bMusicPaused && !_pActualAudio->IsPlayingMusic())
     {
         m_pCurrentMusic->m_bPlaying = false;
         m_pCurrentMusic = NULL;
     }
+
     if (!m_pCurrentMusic)
     {
         for (cGZMusic* pNode = m_pMusicList; pNode; pNode = pNode->m_pNext)
@@ -429,9 +471,9 @@ cGZSnd::cGZSnd()
 {
     m_uRefCount = 1;
     m_timeToPlayAt = 0.0f;
-    m_volume = 1024;
-    m_pan = 512;
-    m_iVolumeLastSet = 1024;
+    m_volume = kFullVolume;
+    m_pan = kCenterPan;
+    m_iVolumeLastSet = kFullVolume;
     _gzSndSys->addToList(this);
     m_lvol = 1.0f;
     m_rvol = 1.0f;
@@ -465,6 +507,7 @@ unsigned int cGZSnd::Release()
                 return --m_uRefCount;
             }
         }
+
         delete this;
         return 0;
     }
@@ -477,6 +520,7 @@ bool cGZSnd::Play()
 {
     m_bPlayRequested = true;
     m_bWaitingToStart = false;
+
     ERSampledata* pSample = (ERSampledata*)_pAudiosampleman->GetRef(m_uResID);
     if (!pSample)
     {
@@ -488,6 +532,7 @@ bool cGZSnd::Play()
         m_bWaitingToStart = true;
         return true;
     }
+
     if (!m_voice)
     {
         m_voice = _pActualAudio->AudioAllocVoice();
@@ -496,6 +541,7 @@ bool cGZSnd::Play()
             _pActualAudio->AudioBindVoice(m_voice, m_uResID);
         }
     }
+
     if (m_voice)
     {
         EVoiceDesc desc;
@@ -512,6 +558,7 @@ bool cGZSnd::Play()
         }
         _pActualAudio->SetVoiceState(m_voice, desc);
     }
+
     return true;
 }
 
@@ -588,43 +635,42 @@ bool cGZSnd::setVolume(int lNewVolume)
     {
         m_volume = 0;
     }
-    else if (lNewVolume > 1024)
+    else if (lNewVolume > kFullVolume)
     {
-        m_volume = 1024;
+        m_volume = kFullVolume;
     }
     else
     {
         m_volume = lNewVolume;
     }
-    if (m_iVolumeLastSet != lNewVolume)
+
+    if (m_iVolumeLastSet != lNewVolume && !m_iFadeTicks)
     {
-        if (!m_iFadeTicks)
+        if (m_voice)
         {
-            if (m_voice)
-            {
-                EVoiceDesc desc;
-                float lVol;
-                float rVol;
-                getLRVolume(m_volume, lVol, rVol);
-                desc.SetLeftVolume(lVol);
-                desc.SetRightVolume(rVol);
-                SyncPitchWithSimulate(desc);
-                _pActualAudio->SetVoiceState(m_voice, desc);
-            }
-            m_iVolumeLastSet = m_volume;
+            EVoiceDesc desc;
+            float lVol;
+            float rVol;
+            getLRVolume(m_volume, lVol, rVol);
+            desc.SetLeftVolume(lVol);
+            desc.SetRightVolume(rVol);
+            SyncPitchWithSimulate(desc);
+            _pActualAudio->SetVoiceState(m_voice, desc);
         }
+        m_iVolumeLastSet = m_volume;
     }
+
     return true;
 }
 
 bool cGZSnd::FadeVolume(int lStartingVolume, int lEndingVolume, unsigned int lMilliseconds)
 {
-    unsigned int ms = 50;
-    if (lMilliseconds > 50)
+    unsigned int ms = kMinFadeMilliseconds;
+    if (lMilliseconds > kMinFadeMilliseconds)
     {
         ms = lMilliseconds;
     }
-    m_iFadeTicks = ms / 33.0f;
+    m_iFadeTicks = ms / kMillisecondsPerTick;
     setVolume(lEndingVolume);
     return true;
 }
@@ -676,7 +722,8 @@ void cGZSnd::getLRVolume(int volume, float& lVol, float& rVol)
     bool surround = false;
     rVol = 1.0f;
     lVol = 1.0f;
-    float pan = (m_pan - 512) / 512.0f;
+
+    float pan = (m_pan - kCenterPan) / (float)kCenterPan;
     if (pan < -1.0f)
     {
         pan = -2.0f - pan;
@@ -687,6 +734,7 @@ void cGZSnd::getLRVolume(int volume, float& lVol, float& rVol)
         pan = 2.0f - pan;
         surround = true;
     }
+
     if (pan >= 0.0f)
     {
         lVol -= pan;
@@ -695,6 +743,7 @@ void cGZSnd::getLRVolume(int volume, float& lVol, float& rVol)
     {
         rVol += pan;
     }
+
     float signLeft = m_lvol < 0.0f ? -1.0f : 1.0f;
     float signRight = m_rvol < 0.0f ? -1.0f : 1.0f;
     if (surround != (signLeft * signRight < 0.0f))
@@ -708,9 +757,11 @@ void cGZSnd::getLRVolume(int volume, float& lVol, float& rVol)
             signRight *= -1.0f;
         }
     }
+
     lVol *= signLeft;
     rVol *= signRight;
-    float scale = volume / 1024.0f;
+
+    float scale = volume / (float)kFullVolume;
     m_lvol = lVol;
     m_rvol = rVol;
     lVol *= scale;
@@ -720,9 +771,9 @@ void cGZSnd::getLRVolume(int volume, float& lVol, float& rVol)
 cGZMusic::cGZMusic()
 {
     m_uRefCount = 1;
-    m_volume = 1024;
+    m_volume = kFullVolume;
     m_timeToPlayAt = 0.0f;
-    m_pan = 512;
+    m_pan = kCenterPan;
     m_bPlaying = false;
     m_iFadeTicks = 1;
     _gzSndSys->addToList(this);
@@ -756,19 +807,18 @@ bool cGZMusic::Play()
     {
         _gzSndSys->m_pCurrentMusic->Stop();
     }
-    if (!_gzSndSys->m_pCurrentMusic && _globals.m_pOptionsRecon->m_nMusicVolume)
+
+    if (!_gzSndSys->m_pCurrentMusic && _globals.m_pOptionsRecon->m_nMusicVolume && !_gzSndSys->m_iFadeTicks)
     {
-        if (!_gzSndSys->m_iFadeTicks)
-        {
-            _gzSndSys->m_pCurrentMusic = this;
-            EPMDesc desc(m_uResID, false);
-            _pActualAudio->StopMusic();
-            desc.bLooping = m_loop;
-            _pActualAudio->SetMusicVolume(0.0f);
-            _pActualAudio->PlayMusic(desc);
-            m_iFadeTicks = 1;
-        }
+        _gzSndSys->m_pCurrentMusic = this;
+        EPMDesc desc(m_uResID, false);
+        _pActualAudio->StopMusic();
+        desc.bLooping = m_loop;
+        _pActualAudio->SetMusicVolume(0.0f);
+        _pActualAudio->PlayMusic(desc);
+        m_iFadeTicks = 1;
     }
+
     return true;
 }
 
@@ -827,26 +877,29 @@ bool cGZMusic::SetVolume(int lNewVolume)
 
 bool cGZMusic::setVolume(int lNewVolume)
 {
+    // POTENTIAL RETAIL BUG: compares 0-1024 with 0-1
     if (lNewVolume != _pActualAudio->GetMusicVolume())
     {
         if (lNewVolume < 0)
         {
             m_volume = 0;
         }
-        else if (lNewVolume > 1024)
+        else if (lNewVolume > kFullVolume)
         {
-            m_volume = 1024;
+            m_volume = kFullVolume;
         }
         else
         {
             m_volume = lNewVolume;
         }
+
         if (_gzSndSys->m_pCurrentMusic == this && !_gzSndSys->m_iFadeTicks && !m_iFadeTicks)
         {
             _pActualAudio->SetMusicVolume(getLRVolume());
             _pActualAudio->SetMusicPan(getPanSetting());
         }
     }
+
     return true;
 }
 
@@ -854,23 +907,25 @@ bool cGZMusic::FadeVolume(int lStartingVolume, int lEndingVolume, unsigned int l
 {
     m_iFadeTicks = 0;
     setVolume(lStartingVolume);
+
     if (lEndingVolume < 0)
     {
         m_volume = 0;
     }
-    else if (lEndingVolume > 1024)
+    else if (lEndingVolume > kFullVolume)
     {
-        m_volume = 1024;
+        m_volume = kFullVolume;
     }
     else
     {
         m_volume = lEndingVolume;
     }
-    m_iFadeTicks = lMilliseconds / 33.0f;
+
+    m_iFadeTicks = lMilliseconds / kMillisecondsPerTick;
     return true;
 }
 
-int cGZMusic::GetPan() { return 512; }
+int cGZMusic::GetPan() { return kCenterPan; }
 
 bool cGZMusic::SetPan(int lNewPan)
 {
@@ -900,6 +955,6 @@ void cGZMusic::reset()
     }
 }
 
-float cGZMusic::getLRVolume() { return m_volume / 1024.0f; }
+float cGZMusic::getLRVolume() { return m_volume / (float)kFullVolume; }
 
-float cGZMusic::getPanSetting() { return (m_pan - 512) / 512.0f; }
+float cGZMusic::getPanSetting() { return (m_pan - kCenterPan) / (float)kCenterPan; }

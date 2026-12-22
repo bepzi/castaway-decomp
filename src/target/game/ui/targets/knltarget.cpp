@@ -37,12 +37,14 @@ KNLTarget::KNLTarget()
     m_className = "KNLTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand("KNL_exists");
     InstallGetVariableCommand("KNL_swf_boxWidth");
     InstallGetVariableCommand("KNL_swf_Type");
     InstallGetVariableCommand("KNL_swf_boxHeight1");
     InstallGetVariableCommand("KNL_swf_boxHeight2");
     InstallGetVariableCommand("KNL_swf_boxHeight3");
+
     InstallSetVariableCommand("KNL_ready");
     InstallSetVariableCommand("KNL_loaded");
     InstallSetVariableCommand("show_callback_KNL");
@@ -53,18 +55,22 @@ KNLTarget::KNLTarget()
     InstallSetVariableCommand("KNL_DPAD_LEFT");
     InstallSetVariableCommand("KNL_X");
     InstallSetVariableCommand("KNL_CANCEL");
+
     InstallGetLocalizableCommand("KNL_DitchDays");
     InstallGetLocalizableCommand("KNL_Simoleons");
+
     Install2DObject("KNL_Icon", kShader_store_kennel, 0);
     Install2DObject("KNL_SimoleonsIcon", kShader_pet_points, 0);
     Install2DObject("KNL_DitchDaysIcon", kShader_icon_date, 0);
+
     InstallAudio("KNL_SELECT_SOUND", kSample_ui_select);
     InstallAudio("KNL_DOWN_SOUND", kSample_ui_open);
     InstallAudio("KNL_UP_SOUND", kSample_ui_browse);
     InstallAudio("KNL_ERROR_SOUND", kSample_ui_error);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_PetKennelDialog);
     ShowKNLMenu();
-    UpdateSelectionState(0);
+    UpdateSelectionState(KNL_ADJUSTING);
     m_sUserEnteredDays = 0;
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "Pet Kennel Init (KNLTarget::KNLTarget)");
 }
@@ -133,8 +139,9 @@ void KNLTarget::SetVariable(const char* szCommand, const char*)
 
 char* KNLTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (strcmp("KNL_exists", szVar) == 0)
     {
         strcpy(retStr, "loaded");
@@ -145,20 +152,21 @@ char* KNLTarget::GetVariable(const char* szVar)
     }
     else if (UIObjectBase::varcmp("KNL_swf_boxWidth", szVar))
     {
-        Sprintf(retStr, "%i", 0x1C0);
+        Sprintf(retStr, "%i", 448);
     }
     else if (UIObjectBase::varcmp("KNL_swf_boxHeight1", szVar))
     {
-        Sprintf(retStr, "%i", 0x180);
+        Sprintf(retStr, "%i", 384);
     }
     else if (UIObjectBase::varcmp("KNL_swf_boxHeight2", szVar))
     {
-        Sprintf(retStr, "%i", 0x28);
+        Sprintf(retStr, "%i", 40);
     }
     else if (UIObjectBase::varcmp("KNL_swf_boxHeight3", szVar))
     {
-        Sprintf(retStr, "%i", 0x80);
+        Sprintf(retStr, "%i", 128);
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -167,6 +175,7 @@ unsigned short* KNLTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (UIObjectBase::varcmp("KNL_Simoleons", szVar))
     {
         UIObjectBase::makeMoneyString(PetPointsToSpend(), wideStr, false);
@@ -175,9 +184,11 @@ unsigned short* KNLTarget::GetLocalizable(const char* szVar)
     {
         UIObjectBase::makeMoneyString(m_DaysToDitchPet, wideStr, false);
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -197,6 +208,7 @@ void KNLTarget::Update()
             HideKNLMenu_Begin();
         }
     }
+
     m_InputSpinner.Update(m_ControllerFilterID);
     if (m_SelectionState == KNL_ADJUSTING && m_InputSpinner.GetFramesPressed() == 0)
     {
@@ -210,6 +222,7 @@ bool KNLTarget::OnDpadUp()
     {
         return false;
     }
+
     if (m_SelectionState > KNL_ADJUSTING)
     {
         UpdateSelectionState(m_SelectionState - 1);
@@ -223,6 +236,7 @@ bool KNLTarget::OnDpadDown()
     {
         return false;
     }
+
     if (m_SelectionState < KNL_DONE)
     {
         UpdateSelectionState(m_SelectionState + 1);
@@ -236,6 +250,7 @@ bool KNLTarget::OnDpadLeft()
     {
         return false;
     }
+
     if (m_SelectionState == KNL_ADJUSTING)
     {
         UpdateSwfArrowState(KNL_ARROW_HIT, KNL_ARROW_READY, true);
@@ -257,6 +272,7 @@ bool KNLTarget::OnDpadRight()
     {
         return false;
     }
+
     if (m_SelectionState == KNL_ADJUSTING)
     {
         UpdateSwfArrowState(KNL_ARROW_READY, KNL_ARROW_HIT, true);
@@ -271,13 +287,14 @@ bool KNLTarget::OnDpadRight()
 void KNLTarget::RefreshLocalizables()
 {
     StackString2<256> strMoney;
-    GetMoneyString(GetSimPetPoints(), strMoney, kMoneyStringType1);
+    GetMoneyString(GetSimPetPoints(), strMoney, kMoneyStringWithSymbol);
     UIDB::UIDBSetString("simoleons", strMoney.c_str());
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("KNL_Simoleons");
-    m_reflow.Reflow_FontSizeOverride(12);
+    m_reflow.Reflow_FontSizeOverride(kFontSize);
     m_reflow.Reflow_Id("KNL_DitchDaysResultText");
-    m_reflow.Reflow_FontSizeOverride(12);
+    m_reflow.Reflow_FontSizeOverride(kFontSize);
     m_reflow.SubmitReflowBlock();
 }
 
@@ -313,6 +330,7 @@ bool KNLTarget::OnSelect()
     {
         return false;
     }
+
     switch (m_SelectionState)
     {
         case KNL_ADJUSTING:
@@ -344,14 +362,17 @@ void KNLTarget::ShowKNLMenu_Begin()
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_warning_dialog);
     m_ControllerFilterID = pushAptButtonFilterALL("KNLTarget");
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("KNL");
     m_reflow.Reflow_Visibility(true);
     m_reflow.Reflow_Alpha(0);
     m_reflow.SubmitReflowBlock();
-    m_reflow.OpenTweenBlock("KNL", 250, 0, "show_callback_KNL");
+
+    m_reflow.OpenTweenBlock("KNL", kFadeDurationMS, 0, "show_callback_KNL");
     m_reflow.Tween_Alpha(255);
     m_reflow.SubmitTweenBlock();
+
     m_tweenActive = true;
     m_KNLActive = true;
 }
@@ -365,13 +386,16 @@ void KNLTarget::HideKNLMenu_Begin()
         popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("KNL");
     m_reflow.Reflow_Alpha(255);
     m_reflow.SubmitReflowBlock();
-    m_reflow.OpenTweenBlock("KNL", 250, 0, "hide_callback_KNL");
+
+    m_reflow.OpenTweenBlock("KNL", kFadeDurationMS, 0, "hide_callback_KNL");
     m_reflow.Tween_Alpha(0);
     m_reflow.SubmitTweenBlock();
+
     m_tweenActive = true;
     m_KNLActive = false;
 }
@@ -380,6 +404,7 @@ void KNLTarget::UpdateSelectionState(int newState)
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_browse);
     m_SelectionState = (KNLSelectionState)newState;
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("KNL_SimoleonsSelection");
     m_reflow.Reflow_Visibility(m_SelectionState == KNL_ADJUSTING);
@@ -387,6 +412,7 @@ void KNLTarget::UpdateSelectionState(int newState)
     m_reflow.Reflow_Action(m_SelectionState == KNL_BOARD ? "Select" : "Unselect");
     m_reflow.Reflow_Id("KNL_button_Cancel");
     m_reflow.Reflow_Action(m_SelectionState == KNL_DONE ? "Select" : "Unselect");
+
     if (m_SelectionState == KNL_ADJUSTING)
     {
         UpdateSwfArrowState(KNL_ARROW_READY, KNL_ARROW_READY, false);
@@ -406,6 +432,7 @@ void KNLTarget::UpdateSwfArrowState(KNLTarget::KNLArrowState leftState,
     {
         m_reflow.OpenReflowBlock();
     }
+
     m_reflow.Reflow_Id("KNL_Minus");
     switch (leftState)
     {
@@ -419,6 +446,7 @@ void KNLTarget::UpdateSwfArrowState(KNLTarget::KNLArrowState leftState,
             m_reflow.Reflow_SwfAnimation("down");
             break;
     }
+
     m_reflow.Reflow_Id("KNL_Plus");
     switch (rightState)
     {
@@ -432,6 +460,7 @@ void KNLTarget::UpdateSwfArrowState(KNLTarget::KNLArrowState leftState,
             m_reflow.Reflow_SwfAnimation("down");
             break;
     }
+
     if (openReflow)
     {
         m_reflow.SubmitReflowBlock();

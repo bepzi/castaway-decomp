@@ -72,9 +72,16 @@ struct AptAction_DefineFunction2
 
 struct AptAction_TryCatchFinallyBlock
 {
-    bool hasCatchBlock() const { return uFlags & 1; }
-    bool hasFinallyBlock() const { return (uFlags >> 1) & 1; }
-    bool putCaughtObjectInRegister() const { return (uFlags >> 2) & 1; }
+    enum Flag
+    {
+        kFlagCatchBlock = 1 << 0,
+        kFlagFinallyBlock = 1 << 1,
+        kFlagCatchInRegister = 1 << 2
+    };
+
+    bool hasCatchBlock() const { return (uFlags & kFlagCatchBlock) != 0; }
+    bool hasFinallyBlock() const { return (uFlags & kFlagFinallyBlock) != 0; }
+    bool putCaughtObjectInRegister() const { return (uFlags & kFlagCatchInRegister) != 0; }
     const unsigned char* getTryBlockBase() const { return (const unsigned char*)(this + 1); }
     const unsigned char* getCatchBlockBase() const { return (const unsigned char*)(this + 1) + uTryCodeSize; }
     const unsigned char* getFinallyBlockBase() const

@@ -42,6 +42,29 @@ class LSMTarget : public UIObjectBase
 public:
     static const int kNumIslands = 3;
     static const int kNumAnimFrames = 4;
+    static const int kFirstIslandLastLot = kLotCrystalIsland - 1;
+    static const int kSecondIslandLastLot = kLotHiddenLagoon - 1;
+    static const int kLotCursorInset = 10;
+    static const int kInfoFontSize = 12;
+    static const int kInfoGadgetPadding = 96;
+    static const int kInfoGadgetBkgPadding = 108;
+    static const int kInfoGadgetOpenMS = 100;
+    static const int kInfoGadgetCloseMS = 125;
+    static const int kInfoGadgetCloseDelay = 6;
+
+    enum Island
+    {
+        kFirstIsland = 0,
+        kSecondIsland = 1,
+        kThirdIsland = 2
+    };
+
+    enum Direction
+    {
+        kDirectionLeft = -1,
+        kDirectionNone = 0,
+        kDirectionRight = 1
+    };
 
 public:
     struct LotRecord;
@@ -136,7 +159,5 @@ private:
     float m_StickDeflectionThreshold;
     int m_lastFireFrame;
 };
-
-extern char* TRC_buttonN_Table[3];
 
 #endif

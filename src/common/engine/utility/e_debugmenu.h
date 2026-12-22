@@ -1,6 +1,7 @@
 #ifndef COMMON_ENGINE_UTILITY_E_DEBUGMENU_H
 #define COMMON_ENGINE_UTILITY_E_DEBUGMENU_H
 
+#include <stddef.h>
 #include "target/game/cheats_enums.h"
 #include "common/base/core/e_linkedlist.h"
 
@@ -39,10 +40,10 @@ public:
     }
 
 protected:
-    unsigned char m_enable;
+    bool m_enable;
     float m_maxWidth;
-    unsigned char m_maxWidthNeedsComputing;
-    TLinkedList<EDebugMenuItem, 4, 8> m_itemList;
+    bool m_maxWidthNeedsComputing;
+    TLinkedList<EDebugMenuItem, offsetof(EDebugMenuItem, m_pLast), offsetof(EDebugMenuItem, m_pNext)> m_itemList;
     int m_cSel;
     int m_count;
 };

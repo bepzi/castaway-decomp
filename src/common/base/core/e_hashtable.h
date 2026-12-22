@@ -32,7 +32,7 @@ public:
     static unsigned int GetValue(HTIteratorPtrType* i) { return ((EHashTableNode*)i)->value; }
 
 protected:
-    TLinkedList<EHashTableNode, 0, 4> m_list;
+    TLinkedList<EHashTableNode, offsetof(EHashTableNode, pListLast), offsetof(EHashTableNode, pListNext)> m_list;
     EHashTableNode** m_table;
     unsigned int m_tableSize;
 };

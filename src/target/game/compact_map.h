@@ -44,6 +44,7 @@ namespace simstd
         {
             if (_M_t.empty())
                 return eastl::pair<iterator, bool>(_M_insert(_M_t.begin(), __v), true);
+
             iterator __insertIter = _M_lower_bound(__v);
             if (__insertIter != end())
             {
@@ -52,6 +53,7 @@ namespace simstd
                 __insertIter->second = __v.second;
                 return eastl::pair<iterator, bool>(__insertIter, false);
             }
+
             return eastl::pair<iterator, bool>(_M_insert(_M_t.end(), __v), true);
         }
 
@@ -78,6 +80,7 @@ namespace simstd
             ptrdiff_t __len = eastl::distance(__first, _M_t.end());
             ptrdiff_t __half;
             iterator __middle;
+
             while (__len > 0)
             {
                 __half = __len >> 1;
@@ -94,6 +97,7 @@ namespace simstd
                     __len = __half;
                 }
             }
+
             return __first;
         }
 
@@ -103,6 +107,7 @@ namespace simstd
             ptrdiff_t __len = eastl::distance(__first, _M_t.end());
             ptrdiff_t __half;
             const_iterator __middle;
+
             while (__len > 0)
             {
                 __half = __len >> 1;
@@ -119,6 +124,7 @@ namespace simstd
                     __len = __len - __half - 1;
                 }
             }
+
             if (__first != _M_t.end() && _M_key_compare(__key, __first->first))
                 __first = _M_t.end();
             return __first;

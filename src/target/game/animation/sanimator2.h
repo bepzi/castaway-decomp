@@ -98,6 +98,8 @@ enum eFollowState
     kErrorFollowingListState = 3
 };
 
+static const float kNoDesiredFacing = -10000.0f;
+
 class SAnimator2 : public SAnimator
 {
 public:
@@ -233,6 +235,14 @@ public:
 
     static const int kNumShuffleDirs = 11;
     static const int kMotionTurnDurationShift = 8;
+
+    enum TurnType
+    {
+        kTurnStationary = 0,
+        kTurnMoving = 1
+    };
+
+    static const int kNumTurnTypes = 2;
 
     enum eWalkRunStyle
     {
@@ -578,6 +588,7 @@ public:
         int Dir = m_pPerson->GetData(cXObject::kObjDataDirection);
         float TempDir = Dir - 2.0f;
         TempDir *= -PI / 4.0f;
+
         if (TempDir < -PI)
         {
             TempDir += TWO_PI;
@@ -586,6 +597,7 @@ public:
         {
             TempDir -= TWO_PI;
         }
+
         return TempDir;
     }
 
@@ -593,7 +605,7 @@ public:
     {
         if (m_autoRunSet == true)
         {
-            m_pPerson->SetData(cXObject::kObjDataWalkRunStyle, 0);
+            m_pPerson->SetData(cXObject::kObjDataWalkRunStyle, kWalkingStyle);
             m_autoRunSet = false;
             return true;
         }
@@ -624,7 +636,7 @@ public:
 
     void SetDesiredFacing(float fDesiredFacing)
     {
-        if (m_fDesiredFacing != -10000.0f)
+        if (m_fDesiredFacing != kNoDesiredFacing)
         {
             float fAngle = fDesiredFacing - m_fDesiredFacing;
             while (fAngle > PI)
@@ -635,9 +647,11 @@ public:
             {
                 fAngle += TWO_PI;
             }
+
             if (fabsf(fAngle) > PI / 8.0f)
-                m_lastRotation = -10000.0f;
+                m_lastRotation = kNoDesiredFacing;
         }
+
         m_fDesiredFacing = fDesiredFacing;
     }
 
@@ -663,7 +677,7 @@ protected:
     float m_RenderPosY;
     float m_RenderPosZ;
     unsigned int m_MotionFlags;
-    float m_TurnDurations[2][kNumShuffleDirs];
+    float m_TurnDurations[kNumTurnTypes][kNumShuffleDirs];
     float m_RoutingTurnRate;
     float m_RoutingWalkVelocity;
     float m_RoutingRunVelocity;

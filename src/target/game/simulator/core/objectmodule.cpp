@@ -11,6 +11,20 @@
 #include "target/game/influencemap.h"
 #include "target/game/e_simsdataman.h"
 
+static const int kGlobalRoutingSlotsID = 100;
+
+static const int kRelationshipUpdateTicks = 40;
+static const int kMinSelectionSwitchTicks = 20;
+
+static const int kErrorBufferSize = 256;
+
+static const int kFirstObjectID = 1;
+static const int kFirstClientObjectID = 1025;
+static const int kFirstHighPileID = 16384;
+
+static const int kIdleStatusMask = 0xFFFF;
+static const int kSimFlagShift = 16;
+
 ObjectModule::ObjectModule()
     : fInited(false)
     , fPersonRelationshipsChanged(false)
@@ -27,23 +41,28 @@ int ObjectModule::Save(iResFile* pFile)
     GetObjectFolder()->PrepareForModuleSave(pFile);
     int currentLot = _globals._pCurHouse->GetLotNum();
     GetNeighborhood()->ResetFlagsForLot(currentLot);
+
     for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
     {
         obj->PreSave();
         ObjSelector* pSel = obj->GetSelector();
         ObjDefinition* pDef = pSel->GetDefinition();
-        if (pDef->pResData)
+        if (!pDef->pResData)
         {
-            eastl::vector<unsigned int, eastl::allocator> resList;
-            resList.reserve(1);
-            collectResInfoForSel(pSel, resList);
-            unsigned int datasetID = resList[0];
-            GetNeighborhood()->FlagDatasetForLot(datasetID, currentLot, true);
+            continue;
         }
+
+        eastl::vector<unsigned int, eastl::allocator> resList;
+        resList.reserve(1);
+        collectResInfoForSel(pSel, resList);
+        unsigned int datasetID = resList[0];
+        GetNeighborhood()->FlagDatasetForLot(datasetID, currentLot, true);
     }
+
     ResetRelMatrixStats();
     int err = ReconSaveObject(this, pFile, 'ObjM', 1, version);
     LogRelMatrixStats();
+
     StackString<64> dummy;
     pFile->Add(NULL, 'DUMP', 1, dummy, false);
     return err;
@@ -56,6 +75,7 @@ int ObjectModule::Load(iResFile* pFile)
     pFolder->FreeUnusedData();
     pFolder->PrepareForModuleLoad(pFile);
     KillAllObjects();
+
     ResetRelMatrixStats();
     int err = ReconLoadObject(this, pFile, 'ObjM', 1, &version);
     LogRelMatrixStats();
@@ -66,15 +86,13 @@ int ObjectModule::Load(iResFile* pFile)
         CTilePt objLoc = srch->GetCTilePt();
         unsigned int x = objLoc.GetX();
         unsigned int y = objLoc.GetY();
-        if (x < kObjectMapSize && y < kObjectMapSize)
+        if (x < kObjectMapSize && y < kObjectMapSize && srch->GetData(cXObject::kObjDataHierContainerID) == 0)
         {
-            if (srch->GetData(cXObject::kObjDataHierContainerID) == 0)
-            {
-                short parentID = srch->GetID();
-                SetTileObjectID(objLoc, parentID);
-            }
+            short parentID = srch->GetID();
+            SetTileObjectID(objLoc, parentID);
         }
     }
+
     if (err == 0)
     {
         UpdateSimObjects();
@@ -106,6 +124,7 @@ void ObjectModule::killDemolishedObjects(iResFile* pFile)
         }
         Memory::HUnlock(handle);
     }
+
     int iNumObjects = killList.size();
     for (int i = 0; i < iNumObjects; i++)
     {
@@ -182,6 +201,7 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
         {
             r->EnableCompression();
         }
+
         ObjSelector* placeHolder = GetObjectFolder()->GetPlaceholder();
         if (!r->IsReading())
         {
@@ -213,6 +233,7 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
             }
         }
         r->ReconMark();
+
         for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
         {
             ObjSelector* sel = obj->GetSelector();
@@ -227,26 +248,30 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
             {
                 obj->ReconStream(r, version, bIsPlaceHolder);
             }
+
             if (version >= 54)
             {
                 r->ReconInt(&fIdleMap[obj->GetID() - 1], 1);
                 if (version < 57)
                 {
-                    fIdleMap[obj->GetID() - 1] &= 0xFFFF;
-                    fIdleMap[obj->GetID() - 1] |= 0x10000;
+                    fIdleMap[obj->GetID() - 1] &= kIdleStatusMask;
+                    fIdleMap[obj->GetID() - 1] |= kSF_Enabled << kSimFlagShift;
                 }
             }
+
             if (r->IsReading())
             {
                 r->ReadToNextMark();
             }
             r->ReconMark();
         }
+
         for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
         {
             GetEORGlobals()->AllocInstance(obj);
         }
     }
+
     DoReconObject(r, &fTutorialObject);
     if (version >= 52)
     {
@@ -257,6 +282,7 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
         {
             DoReconObject(r, &fDisablers[i]);
         }
+
         if (version < 64)
         {
             BString tmp;
@@ -267,6 +293,7 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
             r->ReconString(cXObject::sLastUserTypedName);
         }
     }
+
     for (cXObject* obj = fFirst; obj;)
     {
         ObjSelector* sel = obj->GetSelector();
@@ -281,73 +308,80 @@ void ObjectModule::DoStream(ReconBuffer* r, int version)
             obj = obj->GetNext();
         }
     }
+
     PassiveInfluenceSystem* piSystem = GetSimulator()->GetPassiveInfluenceSystem();
-    if (piSystem)
+    if (!piSystem)
     {
-        for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
+        return;
+    }
+
+    for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
+    {
+        if (obj->IsInWorld())
         {
-            if (obj->IsInWorld())
-            {
-                piSystem->MoveObjectInWorld(obj);
-            }
+            piSystem->MoveObjectInWorld(obj);
         }
     }
 }
 
 void ObjectModule::Init()
 {
-    if (!fInited)
+    if (fInited)
     {
-        fObjectTable.clear();
-        memset(highPile, 0, sizeof(highPile));
-        fIdleMap.clear();
-        fInited = true;
-        LoadGlobalRoutingSlots();
+        return;
     }
+    fObjectTable.clear();
+    memset(highPile, 0, sizeof(highPile));
+    fIdleMap.clear();
+    fInited = true;
+    LoadGlobalRoutingSlots();
 }
 
 void ObjectModule::LoadGlobalRoutingSlots()
 {
     fGlobalRoutingSlots.clear();
     SlotLoader sl(ObjectFolder::GetGlobNamespaceID());
-    sl.Load(100, NULL, &fGlobalRoutingSlots, NULL, NULL);
+    sl.Load(kGlobalRoutingSlotsID, NULL, &fGlobalRoutingSlots, NULL, NULL);
 }
 
 void ObjectModule::Destroy()
 {
     cXObject** i;
     cXObject* o;
-    if (fInited)
+    if (!fInited)
     {
-        for (i = fObjectTable.begin(); i != fObjectTable.end(); ++i)
-        {
-            o = *i;
-            if (o)
-            {
-                RemoveObject(o);
-                delete o;
-            }
-        }
-        for (int i = 0; i < kMaxHighPile; i++)
-        {
-            o = highPile[i];
-            if (o)
-            {
-                RemoveObject(o);
-                delete o;
-            }
-        }
-        {
-            eastl::vector<cXObject*, eastl::allocator> temp;
-            temp.swap(fObjectTable);
-        }
-        memset(highPile, 0, sizeof(highPile));
-        {
-            eastl::vector<int, eastl::allocator> temp;
-            temp.swap(fIdleMap);
-        }
-        fInited = false;
+        return;
     }
+
+    for (i = fObjectTable.begin(); i != fObjectTable.end(); ++i)
+    {
+        o = *i;
+        if (o)
+        {
+            RemoveObject(o);
+            delete o;
+        }
+    }
+    for (int i = 0; i < kMaxHighPile; i++)
+    {
+        o = highPile[i];
+        if (o)
+        {
+            RemoveObject(o);
+            delete o;
+        }
+    }
+
+    {
+        eastl::vector<cXObject*, eastl::allocator> temp;
+        temp.swap(fObjectTable);
+    }
+    memset(highPile, 0, sizeof(highPile));
+    {
+        eastl::vector<int, eastl::allocator> temp;
+        temp.swap(fIdleMap);
+    }
+    fInited = false;
 }
 
 cXObject* ObjectModule::GetObjectByGUID(int inGUID)
@@ -359,22 +393,17 @@ cXObject* ObjectModule::GetObjectByGUID(int inGUID)
     {
         if (!i)
             break;
-        if (*i)
+        if (*i && (*i)->GetSelector() == sel)
         {
-            if ((*i)->GetSelector() == sel)
-            {
-                return *i;
-            }
+            return *i;
         }
     }
+
     for (int j = 0; j < kMaxHighPile; j++)
     {
-        if (highPile[j])
+        if (highPile[j] && highPile[j]->GetSelector() == sel)
         {
-            if (highPile[j]->GetSelector() == sel)
-            {
-                return highPile[j];
-            }
+            return highPile[j];
         }
     }
     return NULL;
@@ -415,15 +444,13 @@ cXObject* ObjectModule::ConstructObject(ObjSelector* sel, cXMTObject* mtLead)
                 return new cXPerson(sel, this);
         }
     }
-    else
+
+    switch (sel->GetDefinition()->type)
     {
-        switch (sel->GetDefinition()->type)
-        {
-            case kObjTypePortal:
-                return new cXPortal(sel, mtLead, this);
-            default:
-                return new cXMTObject(sel, mtLead, this);
-        }
+        case kObjTypePortal:
+            return new cXPortal(sel, mtLead, this);
+        default:
+            return new cXMTObject(sel, mtLead, this);
     }
 }
 
@@ -437,6 +464,7 @@ signed short ObjectModule::MakeNewOutOfWorldObject(ObjSelector* objSel, short* p
         idToUse = *pIDToUse;
         pIDToUse++;
     }
+
     const ObjDefinition* header = objSel->GetDefinition();
     if (!header->IsSingleTile())
     {
@@ -447,43 +475,44 @@ signed short ObjectModule::MakeNewOutOfWorldObject(ObjSelector* objSel, short* p
             cXMTObject* newObj = NULL;
             ObjSelector* subSel = GetObjectFolder()->GetLeadSelector(objSel);
             int n = 0;
-            while (subSel)
+            for (; subSel; subSel = GetObjectFolder()->GetNthSubSelector(objSel, n++))
             {
                 E_ASSERT(subSel->GetDefinition());
-                if (leadObj == NULL || leadObj->GetSelector() != subSel)
+                if (leadObj != NULL && leadObj->GetSelector() == subSel)
                 {
-                    newObj = ConstructObject(subSel, leadObj)->GetMTObject();
-                    if (newObj == NULL || AddObject(newObj, idToUse) == 0)
+                    continue;
+                }
+
+                newObj = ConstructObject(subSel, leadObj)->GetMTObject();
+                if (newObj == NULL || AddObject(newObj, idToUse) == 0)
+                {
+                    delete newObj;
+                    failed = true;
+                }
+                else
+                {
+                    newObj->Initialize();
+                    GetEORGlobals()->AllocInstance(newObj);
+                    newObj->JustBorn();
+                    if (leadObj == NULL)
                     {
-                        delete newObj;
-                        failed = true;
-                    }
-                    else
-                    {
-                        newObj->Initialize();
-                        GetEORGlobals()->AllocInstance(newObj);
-                        newObj->JustBorn();
-                        if (leadObj == NULL)
-                        {
-                            leadObj = newObj;
-                        }
-                    }
-                    static bool bAsserted;
-                    if (!bAsserted && pIDToUse != NULL && idToUse == 0)
-                    {
-                        bAsserted = true;
-                    }
-                    if (idToUse != 0)
-                    {
-                        if (pIDToUse != NULL)
-                        {
-                            idToUse = *pIDToUse;
-                            pIDToUse++;
-                        }
+                        leadObj = newObj;
                     }
                 }
-                subSel = GetObjectFolder()->GetNthSubSelector(objSel, n++);
+
+                static bool bAsserted;
+                if (!bAsserted && pIDToUse != NULL && idToUse == 0)
+                {
+                    bAsserted = true;
+                }
+
+                if (idToUse != 0 && pIDToUse != NULL)
+                {
+                    idToUse = *pIDToUse;
+                    pIDToUse++;
+                }
             }
+
             if (failed || leadObj == NULL)
             {
                 if (leadObj)
@@ -511,6 +540,7 @@ signed short ObjectModule::MakeNewOutOfWorldObject(ObjSelector* objSel, short* p
         {
             return 0;
         }
+
         newID = AddObject(newObj, idToUse);
         if (newID != 0)
         {
@@ -527,6 +557,7 @@ signed short ObjectModule::MakeNewOutOfWorldObject(ObjSelector* objSel, short* p
             delete newObj;
         }
     }
+
     if (newID != 0)
     {
         GlobalDispatch(kCommandObjectCreated, newID);
@@ -537,134 +568,141 @@ signed short ObjectModule::MakeNewOutOfWorldObject(ObjSelector* objSel, short* p
 void ObjectModule::KillOutOfWorldObject(short id, bool multiPart)
 {
     cXObject* obj = GetObjectFromID(id);
-    if (obj)
+    if (!obj)
     {
-        if (obj->GetDef()->hasAmbientSound != 0)
+        return;
+    }
+
+    if (obj->GetDef()->hasAmbientSound != 0)
+    {
+        ISimInstance* pInstance = obj->GetISimInstance();
+        TreeBranchManager::GetManager()->RemoveEdithObjectInstance(pInstance);
+    }
+    ClearAwarenessOfObject(obj);
+
+    ObjDefinition* def = obj->GetDef();
+    cXMTObject* mobj = obj->GetMTObject();
+    if (!multiPart && mobj)
+    {
+        E_ASSERT(def->IsMasterObject());
+        if (mobj->fLeadObject)
         {
-            ISimInstance* pInstance = obj->GetISimInstance();
-            TreeBranchManager::GetManager()->RemoveEdithObjectInstance(pInstance);
-        }
-        ClearAwarenessOfObject(obj);
-        ObjDefinition* def = obj->GetDef();
-        cXMTObject* mobj = obj->GetMTObject();
-        if (!multiPart && mobj)
-        {
-            E_ASSERT(def->IsMasterObject());
-            if (mobj->fLeadObject)
-            {
-                KillOutOfWorldObject(mobj->fLeadObject->GetID(), false);
-                return;
-            }
-            cXMTObject* nextObj;
-            for (nextObj = mobj; nextObj; nextObj = nextObj->GetNextMultiTileObject())
-            {
-                nextObj->SetMiscFlag(cXObject::kMF_Dead, true);
-            }
-            while (mobj)
-            {
-                nextObj = mobj->fMultiNext;
-                KillOutOfWorldObject(mobj->GetID(), true);
-                mobj = nextObj;
-            }
+            KillOutOfWorldObject(mobj->fLeadObject->GetID(), false);
             return;
         }
-        GlobalDispatch(kCommandKillingObject, id);
-        obj->SetMiscFlag(cXObject::kMF_Dead, true);
-        if (obj == fTutorialObject)
+
+        cXMTObject* nextObj;
+        for (nextObj = mobj; nextObj; nextObj = nextObj->GetNextMultiTileObject())
         {
-            SetTutorialObject(NULL);
+            nextObj->SetMiscFlag(cXObject::kMF_Dead, true);
         }
+        while (mobj)
+        {
+            nextObj = mobj->fMultiNext;
+            KillOutOfWorldObject(mobj->GetID(), true);
+            mobj = nextObj;
+        }
+        return;
+    }
+
+    GlobalDispatch(kCommandKillingObject, id);
+    obj->SetMiscFlag(cXObject::kMF_Dead, true);
+
+    if (obj == fTutorialObject)
+    {
+        SetTutorialObject(NULL);
+    }
+    if (obj == (cXObject*)GetSelectedPerson())
+    {
+        AdvanceSelectedPerson();
         if (obj == (cXObject*)GetSelectedPerson())
         {
-            AdvanceSelectedPerson();
-            if (obj == (cXObject*)GetSelectedPerson())
-            {
-                GetEORGlobals()->SetSelectedPerson(NULL);
-            }
+            GetEORGlobals()->SetSelectedPerson(NULL);
         }
-        CleanupPeople(obj);
-        obj->Cleanup(NULL);
-        E_ASSERT(obj->IsInWorld());
-        int n = obj->CountObjectSlots();
-        for (int i = 0; i < n; i++)
-        {
-            short contID = obj->GetObjectSlot(i)->GetObjectID();
-            if (contID != 0)
-            {
-                KillObject(contID);
-            }
-        }
-        E_ASSERT(obj->GetContainer());
-        obj->HierSever();
-        RemoveObject(obj);
-        if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu &&
-            _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject() &&
-            _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject() == obj)
-        {
-            _gd.m_pH2DTarget->m_pActionMenu->SetSelectedObject(NULL);
-        }
-        delete obj;
-        if (_gd.m_pLiveMode && !_gd.m_pLiveMode->m_bSettingUp)
-        {
-            _gd.GetMemoryMeterWin()->PollMemoryLevels();
-        }
-        for (cXObject* srch = fFirst; srch; srch = srch->GetNext())
-        {
-            srch->GetRelMatrix().RemoveArray(id);
-        }
-        GlobalDispatch(kCommandObjectKilled, id);
     }
+    CleanupPeople(obj);
+    obj->Cleanup(NULL);
+
+    E_ASSERT(obj->IsInWorld());
+    int n = obj->CountObjectSlots();
+    for (int i = 0; i < n; i++)
+    {
+        short contID = obj->GetObjectSlot(i)->GetObjectID();
+        if (contID != 0)
+        {
+            KillObject(contID);
+        }
+    }
+
+    E_ASSERT(obj->GetContainer());
+    obj->HierSever();
+    RemoveObject(obj);
+    if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject() &&
+        _gd.m_pH2DTarget->m_pActionMenu->GetSelectedObject() == obj)
+    {
+        _gd.m_pH2DTarget->m_pActionMenu->SetSelectedObject(NULL);
+    }
+    delete obj;
+
+    if (_gd.m_pLiveMode && !_gd.m_pLiveMode->m_bSettingUp)
+    {
+        _gd.GetMemoryMeterWin()->PollMemoryLevels();
+    }
+    for (cXObject* srch = fFirst; srch; srch = srch->GetNext())
+    {
+        srch->GetRelMatrix().RemoveArray(id);
+    }
+    GlobalDispatch(kCommandObjectKilled, id);
 }
 
 void ObjectModule::KillObject(short id)
 {
     cXObject* obj = GetObjectFromID(id);
-    if (obj)
+    if (!obj)
     {
-        obj->SetBeingKilled(true);
-        bool hasRoomImpact = obj->GetData(cXObject::kObjDataRoomImpact) != 0;
-        short room = obj->GetRoom();
-        if (obj->IsMultiTile())
+        return;
+    }
+
+    obj->SetBeingKilled(true);
+    bool hasRoomImpact = obj->GetData(cXObject::kObjDataRoomImpact) != 0;
+    short room = obj->GetRoom();
+
+    if (obj->IsMultiTile())
+    {
+        cXMTObject* nextTile = obj->GetMTObject();
+        nextTile = nextTile->GetFirstMultiTileObject();
+        do
         {
-            cXMTObject* nextTile = obj->GetMTObject();
-            nextTile = nextTile->GetFirstMultiTileObject();
-            do
-            {
-                nextTile->SetBeingKilled(true);
-                nextTile->ExtractContainedSims();
-                nextTile = nextTile->GetNextMultiTileObject();
-            } while (nextTile);
-        }
-        else
+            nextTile->SetBeingKilled(true);
+            nextTile->ExtractContainedSims();
+            nextTile = nextTile->GetNextMultiTileObject();
+        } while (nextTile);
+    }
+    else
+    {
+        obj->ExtractContainedSims();
+    }
+    obj->Pickup();
+
+    if (!m_clearingWorld && (obj->GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask) && _globals._pCurHouse)
+    {
+        _globals._pCurHouse->ReCalcHouse();
+    }
+    if (!IsKillingAllObjects() && _globals._pCurHouse)
+    {
+        int nObjectType = obj->GetType();
+        if (nObjectType == kObjTypePortal || nObjectType == kObjTypeRoofs || nObjectType == kObjTypeStructure)
         {
-            obj->ExtractContainedSims();
+            GetFixedWorld()->UpdateRoomStyles();
+            ERLevel* pLevel = _globals._pCurHouse->GetRLevel();
+            pLevel->UpdateWallPosts(obj);
         }
-        obj->Pickup();
-        if (!m_clearingWorld)
-        {
-            if (obj->GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask)
-            {
-                if (_globals._pCurHouse)
-                {
-                    _globals._pCurHouse->ReCalcHouse();
-                }
-            }
-        }
-        if (!IsKillingAllObjects() && _globals._pCurHouse)
-        {
-            int nObjectType = obj->GetType();
-            if (nObjectType == kObjTypePortal || nObjectType == kObjTypeRoofs || nObjectType == kObjTypeStructure)
-            {
-                GetFixedWorld()->UpdateRoomStyles();
-                ERLevel* pLevel = _globals._pCurHouse->GetRLevel();
-                pLevel->UpdateWallPosts(obj);
-            }
-        }
-        KillOutOfWorldObject(id, false);
-        if (hasRoomImpact && !m_clearingWorld)
-        {
-            GlobalDispatch(kCommandRoomScoreChanged, room);
-        }
+    }
+
+    KillOutOfWorldObject(id, false);
+    if (hasRoomImpact && !m_clearingWorld)
+    {
+        GlobalDispatch(kCommandRoomScoreChanged, room);
     }
 }
 
@@ -675,18 +713,20 @@ void ObjectModule::KillQueueFlush()
         short killID = fKillQueue[0];
         fKillQueue.erase(fKillQueue.begin());
         cXObject* obj = GetObjectFromID(killID);
-        if (obj)
+        if (!obj)
         {
-            if (obj->IsMultiTile())
-            {
-                cXMTObject* mtObj = obj->GetMTObject();
-                if (mtObj && mtObj->IsDynamic())
-                {
-                    mtObj->RemoveFromDynamic();
-                }
-            }
-            KillObject(killID);
+            continue;
         }
+
+        if (obj->IsMultiTile())
+        {
+            cXMTObject* mtObj = obj->GetMTObject();
+            if (mtObj && mtObj->IsDynamic())
+            {
+                mtObj->RemoveFromDynamic();
+            }
+        }
+        KillObject(killID);
     }
 }
 
@@ -695,15 +735,13 @@ bool ObjectModule::PostSim(bool skipFlush)
     if (!skipFlush)
     {
         KillQueueFlush();
-        if (fPersonRelationshipsChanged)
+        if (fPersonRelationshipsChanged && GetSimulator()->GetTicks() % kRelationshipUpdateTicks == 0)
         {
-            if (GetSimulator()->GetTicks() % 40 == 0)
-            {
-                GetNeighborhood()->PostSim();
-                fPersonRelationshipsChanged = false;
-            }
+            GetNeighborhood()->PostSim();
+            fPersonRelationshipsChanged = false;
         }
     }
+
     cXPerson* selected = GetSelectedPerson();
     if (!selected)
     {
@@ -728,19 +766,23 @@ void ObjectModule::UpdateRooms(int inLevel)
         {
             obj->SetLevel(1);
         }
-        if (inLevel == 0 || inLevel == obj->GetLevel())
+
+        if (inLevel != 0 && inLevel != obj->GetLevel())
         {
-            obj->SetData(cXObject::kObjDataRoom, GetFixedWorld()->ResolveRoomID(obj->GetLocation(), obj->GetLevel()));
-            if (obj->GetType() == kObjTypePerson)
+            continue;
+        }
+
+        obj->SetData(cXObject::kObjDataRoom, GetFixedWorld()->ResolveRoomID(obj->GetLocation(), obj->GetLevel()));
+        if (obj->GetType() == kObjTypePerson)
+        {
+            cXPerson* p = obj->GetPerson();
+            if (p)
             {
-                cXPerson* p = obj->GetPerson();
-                if (p)
-                {
-                    p->UpdateCurrentRoom();
-                }
+                p->UpdateCurrentRoom();
             }
         }
     }
+
     for (cXObject* obj = GetFirst(); obj; obj = obj->GetNext())
     {
         if (inLevel == 0 || inLevel == obj->GetLevel())
@@ -771,16 +813,19 @@ int ObjectModule::KillAllObjects()
         _animman.DelRefAsync(cXObject::sCameraAnimPending, EResourceManager::ENABLE_CACHING);
         cXObject::sCameraAnimPending = 0;
     }
+
     for (cXObject* pObj = GetFirst(); pObj; pObj = pObj->GetNext())
     {
         pObj->RunTree(kOEP_lotShutdown, 0, NULL);
     }
+
     m_clearingWorld = true;
     while (GetFirst())
     {
         KillObject(GetFirst()->GetID());
     }
     m_clearingWorld = false;
+
     {
         eastl::vector<cXObject*, eastl::allocator> temp(eastl::allocator("EASTL vector"));
         temp.swap(fObjectTable);
@@ -790,6 +835,7 @@ int ObjectModule::KillAllObjects()
         eastl::vector<int, eastl::allocator> temp(eastl::allocator("EASTL vector"));
         temp.swap(fIdleMap);
     }
+
     if (_globals.m_pSpriteMan)
     {
         _globals.m_pSpriteMan->RemoveMarkedSprites();
@@ -799,6 +845,7 @@ int ObjectModule::KillAllObjects()
     {
         piSys->FlushSystem();
     }
+
     m_KillingAllObjects = false;
     return 0;
 }
@@ -810,7 +857,7 @@ int ObjectModule::KillObjectsOutsideBounds(int minX, int minY, int maxX, int max
     {
         CTilePt where = cur_obj->GetCTilePt();
         cXObject* next_obj = cur_obj->GetNext();
-        if (!(where.mX == -1 && where.mY == -1))
+        if (where.mX != -1 || where.mY != -1)
         {
             bool outside = (where.mX < minX + 1 || where.mX >= maxX - 1 || where.mY < minY + 1 || where.mY >= maxY - 1);
             if (outside)
@@ -845,34 +892,41 @@ void ObjectModule::UpdateSimObjects()
         }
         srch = srch->GetNext();
     }
+
     ObjSelector* sel = NULL;
     while ((sel = GetObjectFolder()->GetNextSelector(sel)) != NULL)
     {
-        if (sel->GetDefinition()->type == kObjTypeSimType)
+        if (sel->GetDefinition()->type != kObjTypeSimType)
         {
-            const ObjDefinition* def = sel->GetDefinition();
-        again:
-            if (def->globalSimulationObject != 0)
+            continue;
+        }
+
+        const ObjDefinition* def = sel->GetDefinition();
+    again:
+        if (def->globalSimulationObject == 0)
+        {
+            continue;
+        }
+
+        short foundID = 0;
+        for (cXObject** i = simObjects.begin(); i != simObjects.end(); ++i)
+        {
+            if ((*i)->GetSelector() != sel)
             {
-                short foundID = 0;
-                for (cXObject** i = simObjects.begin(); i != simObjects.end(); ++i)
-                {
-                    if ((*i)->GetSelector() == sel)
-                    {
-                        if (foundID != 0)
-                        {
-                            KillObject((*i)->GetID());
-                            simObjects.erase(i);
-                            goto again;
-                        }
-                        foundID = (*i)->GetID();
-                    }
-                }
-                if (foundID == 0)
-                {
-                    MakeNewOutOfWorldObject(sel, NULL);
-                }
+                continue;
             }
+
+            if (foundID != 0)
+            {
+                KillObject((*i)->GetID());
+                simObjects.erase(i);
+                goto again;
+            }
+            foundID = (*i)->GetID();
+        }
+        if (foundID == 0)
+        {
+            MakeNewOutOfWorldObject(sel, NULL);
         }
     }
 }
@@ -880,57 +934,59 @@ void ObjectModule::UpdateSimObjects()
 void ObjectModule::AddToKillQueue(short id, bool cleanup)
 {
     cXObject* obj = GetObjectFromID(id);
-    if (obj)
+    if (!obj)
     {
-        if (obj->IsMultiTile())
+        return;
+    }
+
+    if (obj->IsMultiTile())
+    {
+        cXMTObject* mtObj = obj->GetMTObject();
+        if (!mtObj)
         {
-            cXMTObject* mtObj = obj->GetMTObject();
-            if (!mtObj)
-            {
-                return;
-            }
-            if (!mtObj->IsDynamic())
-            {
-                cXMTObject* lead = mtObj->GetFirstMultiTileObject();
-                obj = lead;
-                id = obj->GetID();
-            }
+            return;
         }
-        cXObject* rootSrch = obj;
-        while (rootSrch->GetContainer())
+
+        if (!mtObj->IsDynamic())
         {
-            rootSrch = rootSrch->GetContainer();
-            for (int i = fKillQueue.size() - 1; i >= 0; i--)
-            {
-                if (fKillQueue[i] == rootSrch->GetID())
-                {
-                    return;
-                }
-            }
+            cXMTObject* lead = mtObj->GetFirstMultiTileObject();
+            obj = lead;
+            id = obj->GetID();
         }
+    }
+
+    cXObject* rootSrch = obj;
+    while (rootSrch->GetContainer())
+    {
+        rootSrch = rootSrch->GetContainer();
         for (int i = fKillQueue.size() - 1; i >= 0; i--)
         {
-            if (id == fKillQueue[i])
+            if (fKillQueue[i] == rootSrch->GetID())
             {
                 return;
             }
         }
-        obj->Pickup();
-        obj->SetMiscFlag(cXObject::kMF_KillNoCleanup, !cleanup);
-        fKillQueue.push_back(id);
     }
+    for (int i = fKillQueue.size() - 1; i >= 0; i--)
+    {
+        if (id == fKillQueue[i])
+        {
+            return;
+        }
+    }
+
+    obj->Pickup();
+    obj->SetMiscFlag(cXObject::kMF_KillNoCleanup, !cleanup);
+    fKillQueue.push_back(id);
 }
 
 bool ObjectModule::IsFamilyMemberAwakeAndVisible()
 {
     for (cXPerson** i = fPeople.begin(); i != fPeople.end(); ++i)
     {
-        if (!(*i)->IsSleeping() && (*i)->IsInWorld() && !(*i)->IsPet())
+        if (!(*i)->IsSleeping() && (*i)->IsInWorld() && !(*i)->IsPet() && (*i)->IsSelectableByPlayer())
         {
-            if ((*i)->IsSelectableByPlayer())
-            {
-                return true;
-            }
+            return true;
         }
     }
     return false;
@@ -944,7 +1000,7 @@ bool ObjectModule::DoCommand(short cmd, int info)
         {
             fGlobalRoutingSlots.clear();
             SlotLoader sl(ObjectFolder::GetGlobNamespaceID());
-            sl.Load(100, NULL, &fGlobalRoutingSlots, NULL, NULL);
+            sl.Load(kGlobalRoutingSlotsID, NULL, &fGlobalRoutingSlots, NULL, NULL);
             break;
         }
         case kCommandLotSizeChanged:
@@ -953,12 +1009,9 @@ bool ObjectModule::DoCommand(short cmd, int info)
         case kCommandObjectLightingChanged:
         {
             cXObject* obj = GetObjectFromID(info);
-            if (obj)
+            if (obj && obj->GetRoom() != Room::kInvalidRoomID)
             {
-                if (obj->GetRoom() != Room::kInvalidRoomID)
-                {
-                    GetRoomManager()->RoomLightingChanged(obj->GetRoom());
-                }
+                GetRoomManager()->RoomLightingChanged(obj->GetRoom());
             }
             break;
         }
@@ -973,18 +1026,19 @@ bool ObjectModule::DoCommand(short cmd, int info)
 
 signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
 {
-    char errorBuffer[256];
+    char errorBuffer[kErrorBufferSize];
     cXPerson* person;
     cXPortal* portal;
+
     if (newID == 0)
     {
         switch (_pApp->GetGameState())
         {
             case GAME_STATE_CLIENT:
-                newID = 0x401;
+                newID = kFirstClientObjectID;
                 break;
             default:
-                newID = 1;
+                newID = kFirstObjectID;
                 break;
         }
         while ((unsigned short)newID <= fObjectTable.size())
@@ -996,16 +1050,18 @@ signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
             newID++;
         }
     }
-    if (newID < 1)
+    if (newID < kFirstObjectID)
     {
         return 0;
     }
-    if (newID == 0x3FFF && newID < 0x400F)
+
+    if (newID == kFirstHighPileID - 1 && newID < kFirstHighPileID + kMaxHighPile - 1)
     {
         newID += 1;
-        for (; newID < 0x400F; newID++)
+        // POTENTIAL RETAIL BUG: last slot may be taken
+        for (; newID < kFirstHighPileID + kMaxHighPile - 1; newID++)
         {
-            if (highPile[newID - 0x4000] == NULL)
+            if (highPile[newID - kFirstHighPileID] == NULL)
             {
                 break;
             }
@@ -1018,30 +1074,33 @@ signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
             fObjectTable.push_back((cXObject*)NULL);
             fIdleMap.push_back(0);
         }
+
         if (fObjectTable[newID - 1] != NULL)
         {
             fObjectTable[newID - 1]->GetID();
 
             Sprintf(errorBuffer, "overwriting object [id %d] %s with object %s.\n", newID,
                     fObjectTable[newID - 1]->GetSelector()->GetName(), obj->GetSelector()->GetName());
-            errorBuffer[255] = 0;
+            errorBuffer[kErrorBufferSize - 1] = 0;
             return 0;
         }
     }
+
     if (obj->GetID() != 0)
     {
         E_ASSERT(obj->GetID());
     }
-    if (newID >= 0x4000 && newID < 0x4010)
+    if (newID >= kFirstHighPileID && newID < kFirstHighPileID + kMaxHighPile)
     {
-        highPile[newID - 0x4000] = obj;
+        highPile[newID - kFirstHighPileID] = obj;
     }
     else
     {
         fObjectTable[newID - 1] = obj;
-        fIdleMap[newID - 1] = 0xFFFF;
+        fIdleMap[newID - 1] = kIdleStatusMask;
     }
     obj->SetID(newID);
+
     if (eol)
     {
         if (fLast == NULL)
@@ -1065,6 +1124,7 @@ signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
             fLast = obj;
         }
     }
+
     person = obj->GetPerson();
     if (person)
     {
@@ -1075,6 +1135,7 @@ signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
     {
         fPortals.push_back(portal);
     }
+
     if (_gd.m_pLiveMode && !_gd.m_pLiveMode->m_bSettingUp)
     {
         _gd.GetMemoryMeterWin()->PollMemoryLevels();
@@ -1087,81 +1148,87 @@ const char* ObjectModule::GetSituationInfoLabel() { return "show situation info"
 void ObjectModule::RemoveObject(cXObject* obj)
 {
     short id = obj->GetID();
-    if (fObjectTable[id - 1] == obj)
+    if (fObjectTable[id - 1] != obj) // POTENTIAL RETAIL BUG: ignores highPile objects
     {
-        fObjectTable[id - 1] = NULL;
-        cXObject* last = NULL;
-        for (cXObject* i = fFirst; i; i = i->GetNext())
+        return;
+    }
+
+    fObjectTable[id - 1] = NULL;
+    cXObject* last = NULL;
+    for (cXObject* i = fFirst; i; i = i->GetNext())
+    {
+        if (i == obj)
         {
-            if (i == obj)
+            if (last)
             {
-                if (last)
-                {
-                    last->SetNext(i->GetNext());
-                }
-                if (obj == fFirst)
-                {
-                    fFirst = obj->GetNext();
-                }
-                if (obj == fLast)
-                {
-                    fLast = last;
-                }
+                last->SetNext(i->GetNext());
+            }
+            if (obj == fFirst)
+            {
+                fFirst = obj->GetNext();
+            }
+            if (obj == fLast)
+            {
+                fLast = last;
+            }
+            break;
+        }
+        last = i;
+    }
+
+    short* it = fKillQueue.begin();
+    while (it != fKillQueue.end())
+    {
+        if (*it == id)
+        {
+            it = fKillQueue.erase(it);
+        }
+        else
+        {
+            it += 1;
+        }
+    }
+
+    cXPerson* person = obj->GetPerson();
+    if (person)
+    {
+        for (cXPerson** i = fPeople.begin(); i != fPeople.end(); ++i)
+        {
+            if (*i == person)
+            {
+                fPeople.erase(i);
                 break;
             }
-            last = i;
         }
-        short* it = fKillQueue.begin();
-        while (it != fKillQueue.end())
-        {
-            if (*it == id)
-            {
-                it = fKillQueue.erase(it);
-            }
-            else
-            {
-                it += 1;
-            }
-        }
-        cXPerson* person = obj->GetPerson();
-        if (person)
-        {
-            for (cXPerson** i = fPeople.begin(); i != fPeople.end(); ++i)
-            {
-                if (*i == person)
-                {
-                    fPeople.erase(i);
-                    break;
-                }
-            }
-        }
-        cXPortal* portal = obj->GetPortal();
-        if (portal)
-        {
-            for (cXPortal** i = fPortals.begin(); i != fPortals.end(); ++i)
-            {
-                if (*i == portal)
-                {
-                    fPortals.erase(i);
-                    break;
-                }
-            }
-        }
-        bool found;
-        do
-        {
-            found = false;
-            for (cXObject** i = fDisablers.begin(); i != fDisablers.end(); ++i)
-            {
-                if (*i == obj)
-                {
-                    EnableBuyAndBuild(obj);
-                    found = true;
-                    break;
-                }
-            }
-        } while (found);
     }
+
+    cXPortal* portal = obj->GetPortal();
+    if (portal)
+    {
+        for (cXPortal** i = fPortals.begin(); i != fPortals.end(); ++i)
+        {
+            if (*i == portal)
+            {
+                fPortals.erase(i);
+                break;
+            }
+        }
+    }
+
+    bool found;
+    do
+    {
+        found = false;
+        for (cXObject** i = fDisablers.begin(); i != fDisablers.end(); ++i)
+        {
+            if (*i == obj)
+            {
+                EnableBuyAndBuild(obj);
+                found = true;
+                break;
+            }
+        }
+    } while (found);
 }
 
 void ObjectModule::DisableBuyAndBuild(cXObject* disabler) { fDisablers.push_back(disabler); }
@@ -1183,6 +1250,7 @@ bool ObjectModule::CheckIntegrity()
     cFixedWorld* world = GetFixedWorld();
     E_ASSERT(world->GetXSize());
     E_ASSERT(world->GetYSize());
+
     for (cXObject* obj = fFirst; obj; obj = obj->GetNext())
     {
         CTilePt objLoc = obj->GetCTilePt();
@@ -1191,6 +1259,7 @@ bool ObjectModule::CheckIntegrity()
         {
             root = root->HierGetParent();
         }
+
         if (root != obj)
         {
             CTilePt rootLoc = root->GetCTilePt();
@@ -1230,11 +1299,12 @@ void ObjectModule::CleanupPeople(cXObject* respect)
 
 void ObjectModule::BroadcastMessage(const char* message, int param)
 {
-    short stackVars[4];
+    short stackVars[kNumNodeParams];
     stackVars[0] = param;
     stackVars[1] = 0;
     stackVars[2] = 0;
     stackVars[3] = 0;
+
     for (cXObject* srch = fFirst; srch; srch = srch->GetNext())
     {
         Behavior* b = srch->GetBehavior();
@@ -1293,6 +1363,7 @@ void ObjectModule::OffsetObjectMap(const CTilePt& inOffset)
             {
                 outOfRange = true;
             }
+
             if (outOfRange)
             {
                 v = 0;
@@ -1304,6 +1375,7 @@ void ObjectModule::OffsetObjectMap(const CTilePt& inOffset)
             tempObjectMap[y][x] = v;
         }
     }
+
     memcpy(fObjectMap, tempObjectMap, sizeof(fObjectMap));
 }
 
@@ -1318,8 +1390,10 @@ void ObjectModule::OffsetWorld(const CTilePt& inOffset)
     minY = minY < 0 ? 0 : minY;
     maxX = maxX > GetFixedWorld()->GetXSize() ? GetFixedWorld()->GetXSize() : maxX;
     maxY = maxY > GetFixedWorld()->GetYSize() ? GetFixedWorld()->GetYSize() : maxY;
+
     KillObjectsOutsideBounds(minX, minY, maxX, maxY);
     OffsetObjectMap(inOffset);
+
     cXObject* anObject = fFirst;
     while (anObject)
     {
@@ -1334,6 +1408,7 @@ void ObjectModule::OffsetWorld(const CTilePt& inOffset)
             {
                 next_obj = next_obj->GetNext();
             }
+
             while (anObject && anObject != next_obj)
             {
                 FTilePt loc(anObject->GetLocation());
@@ -1350,25 +1425,24 @@ void ObjectModule::OffsetWorld(const CTilePt& inOffset)
                 anObject = anObject->GetNext();
             }
             anObject = next_obj;
+            continue;
         }
-        else
+
+        FTilePt loc(anObject->GetLocation());
+        loc += FTilePt(inOffset.GetX(), inOffset.GetY());
+        cXObject* next = anObject->GetNext();
+        if (bInWorld)
         {
-            FTilePt loc(anObject->GetLocation());
-            loc += FTilePt(inOffset.GetX(), inOffset.GetY());
-            cXObject* next = anObject->GetNext();
-            if (bInWorld)
+            if (GetFixedWorld()->OutOfBounds(CTilePt(loc, 0)))
             {
-                if (GetFixedWorld()->OutOfBounds(CTilePt(loc, 0)))
-                {
-                    KillObject(anObject->GetID());
-                }
-                else
-                {
-                    anObject->SetLocation(loc, anObject->GetLevel());
-                }
+                KillObject(anObject->GetID());
             }
-            anObject = next;
+            else
+            {
+                anObject->SetLocation(loc, anObject->GetLevel());
+            }
         }
+        anObject = next;
     }
 }
 
@@ -1399,6 +1473,7 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
     *outHasPhone = false;
     *outHasBaby = false;
     *hasUserPlacedObjects = false;
+
     for (cXObject* srch = GetFirst(); srch; srch = next)
     {
         next = srch->GetNext();
@@ -1411,6 +1486,7 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
                 *outHasBaby = true;
                 break;
         }
+
         if (srch->GetType() == kObjTypeSimType)
         {
             continue;
@@ -1423,11 +1499,13 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
                 continue;
             }
         }
+
         if (*hasUserPlacedObjects != true && srch->IsInWorld() && srch->IsFromCatalog() &&
             !(GetFixedWorld()->GetFlags(srch->GetCTilePt()) & kTileFlagNotEditable))
         {
             *hasUserPlacedObjects = true;
         }
+
         if (srch->IsDeletedByEvict())
         {
             *familyObjectsValue += srch->GetCurrentValue();
@@ -1457,7 +1535,7 @@ bool ObjectModule::IsSelectionSwitchingAllowed()
     {
         return true;
     }
-    if (!GetSimulator() || GetSimulator()->GetTicks() < 20)
+    if (!GetSimulator() || GetSimulator()->GetTicks() < kMinSelectionSwitchTicks)
     {
         return false;
     }
@@ -1490,25 +1568,23 @@ void ObjectModule::ClearIdleStatus(int id)
         {
             BehaviorNode node;
             bool nodeExists = objElem->fBehavior->GetNode(objElem->GetTreeID(), objElem->fNodeNum, &node);
-            if (nodeExists)
+            if (nodeExists && node.GetPrimCode() == kIdle)
             {
-                if (node.GetPrimCode() == kIdle)
+                short idleStatus = GetIdleStatus(id);
+                if (idleStatus >= 0)
                 {
-                    short idleStatus = GetIdleStatus(id);
-                    if (idleStatus >= 0)
-                    {
-                        objElem->GetParams()[0] = idleStatus;
-                    }
+                    objElem->GetParams()[0] = idleStatus;
                 }
             }
         }
     }
-    SetIdleStatus(id, -2);
+
+    SetIdleStatus(id, kIdleStatusCleared);
 }
 
 void ObjectModule::SetSimFlag(int id, ObjectModule::SimFlag simFlag, bool on)
 {
-    int flag = simFlag << 16;
+    int flag = simFlag << kSimFlagShift;
     fIdleMap[id - 1] &= ~flag;
     if (on)
     {
@@ -1516,19 +1592,20 @@ void ObjectModule::SetSimFlag(int id, ObjectModule::SimFlag simFlag, bool on)
     }
 }
 
-bool ObjectModule::GetSimFlag(int id, ObjectModule::SimFlag flag) { return (fIdleMap[id - 1] & (flag << 16)) != 0; }
+bool ObjectModule::GetSimFlag(int id, ObjectModule::SimFlag flag)
+{ return (fIdleMap[id - 1] & (flag << kSimFlagShift)) != 0; }
 
-int ObjectModule::GetIdleStatus(int id) { return (short)(fIdleMap[id - 1] & 0xFFFF); }
+int ObjectModule::GetIdleStatus(int id) { return (short)(fIdleMap[id - 1] & kIdleStatusMask); }
 
 void ObjectModule::SetIdleStatus(int id, int ticks)
 {
-    fIdleMap[id - 1] &= 0xFFFF0000;
-    fIdleMap[id - 1] |= (ticks & 0xFFFF);
+    fIdleMap[id - 1] &= ~kIdleStatusMask;
+    fIdleMap[id - 1] |= (ticks & kIdleStatusMask);
 }
 
 cXObject* ObjectModule::GetObjectFromID(int id)
 {
-    if (id < 1 || id > (int)fObjectTable.size())
+    if (id < kFirstObjectID || id > (int)fObjectTable.size())
         return NULL;
     return fObjectTable[id - 1];
 }
@@ -1565,9 +1642,9 @@ cXPerson* ObjectModule::CreateNeighbor(Neighbor* n)
 
 cXObject* ObjectModule::GetObject(int id)
 {
-    if (id >= 0x4000 && id < 0x4010)
+    if (id >= kFirstHighPileID && id < kFirstHighPileID + kMaxHighPile)
     {
-        return highPile[id - 0x4000];
+        return highPile[id - kFirstHighPileID];
     }
     return fObjectTable[id];
 }
@@ -1596,6 +1673,7 @@ cXPerson* ObjectModule::GetNextPerson(unsigned short personID)
     {
         return fPeople[0];
     }
+
     for (cXPerson** i = fPeople.begin(); i != fPeople.end(); i++)
     {
         if (personID == (*i)->GetID())

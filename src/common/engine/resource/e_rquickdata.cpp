@@ -27,6 +27,7 @@ void ERQuickdata::reset()
 
 void ERQuickdata::UnlockImage() {}
 
+// POTENTIAL RETAIL BUG: m_pImage dangles on failure
 void ERQuickdata::Reload(EFile* pFile)
 { ReloadXImage(pFile, m_pImage, m_uImageSize, _quickdataman.GetCurrentLanguage()); }
 
@@ -55,6 +56,7 @@ int ERQuickdata::getTableIndex(int iMinIndex, int iMaxIndex, const char* pName)
                 return iMinIndex;
             return -1;
         }
+
         int iMiddle = iMinIndex + (iMaxIndex - iMinIndex) / 2;
         int iCmp = strcmp(pName, m_pImage->table[iMiddle].pName);
         if (iCmp == 0)
@@ -91,6 +93,7 @@ int ERQuickdata::getRowIndex(int iMinIndex, int iMaxIndex, const char* pName, co
                 return iMinIndex;
             return -1;
         }
+
         int iMiddle = iMinIndex + (iMaxIndex - iMinIndex) / 2;
         int iCmp = strcmp(pName, ppRowNames[iMiddle]);
         if (iCmp == 0)
@@ -150,7 +153,6 @@ inline unsigned int ERQuickdata::getTableStart(int i)
 int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
 {
     int iCmp = iMaxIndex - iMinIndex;
-
     if (iCmp < 0)
     {
         return -1;
@@ -170,6 +172,7 @@ int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
         }
         return -1;
     }
+
     int iMiddle = iMinIndex + iCmp / 2;
     unsigned int uStart = getTableStart(iMiddle);
     if ((unsigned int)pData < uStart)
@@ -187,7 +190,6 @@ void* ERQuickdata::findRow(const void* pData, unsigned int* pIndex)
 {
     int i = findTableIndex(0, m_pImage->uNumTables - 1, pData);
     void* result = NULL;
-
     if (i >= 0)
     {
         const unsigned int uRowSize = getRowSize(i);
@@ -210,15 +212,16 @@ public:
         unsigned int value = 0;
         if (m_uBufferIndex >= m_uBufferEntries)
         {
-            unsigned int n = m_uFileEntries < 16 ? m_uFileEntries : 16;
+            unsigned int n = m_uFileEntries < kBufferEntries ? m_uFileEntries : kBufferEntries;
             if (n)
             {
-                unsigned int uRead = m_pFile->Read(m_uBuffer, n << 2) >> 2;
+                unsigned int uRead = m_pFile->Read(m_uBuffer, n * sizeof(*m_uBuffer)) / sizeof(*m_uBuffer);
                 m_uBufferIndex = 0;
                 m_uBufferEntries = uRead;
                 m_uFileEntries -= uRead;
             }
         }
+
         if (m_uBufferIndex < m_uBufferEntries)
         {
             value = m_uBuffer[m_uBufferIndex++];
@@ -227,16 +230,30 @@ public:
         {
             m_bEOFReached = true;
         }
+
         return value;
     }
 
-    unsigned int m_uBuffer[16];
+    static const unsigned int kBufferEntries = 16;
+
+    unsigned int m_uBuffer[kBufferEntries];
     unsigned int m_uBufferIndex;
     unsigned int m_uBufferEntries;
     unsigned int m_uFileEntries;
     EFile* m_pFile;
     bool m_bEOFReached;
 };
+
+enum EFixupType
+{
+    kFixupOnePointer = 0,
+    kFixupPointerArray = 1,
+    kFixupTwoPointers = 2,
+    kFixupThreePointers = 3
+};
+
+static const int kFixupTypeBits = 2;
+static const int kFixupTypeMask = 3;
 
 static bool applyFixups(void* pImage,
                         unsigned int uDiff,
@@ -250,19 +267,19 @@ static bool applyFixups(void* pImage,
     if (pFile->Seek(uBaseOffs + directory.uOffsFixup, EFile::ST_SET) == uBaseOffs + directory.uOffsFixup)
     {
         reader.m_pFile = pFile;
-        reader.m_uFileEntries = directory.uFixupSize >> 2;
+        reader.m_uFileEntries = directory.uFixupSize / sizeof(unsigned int);
         unsigned int offs = reader.Read();
         while (!reader.m_bEOFReached)
         {
             unsigned int* pPtr = (unsigned int*)((char*)pImage + offs);
-            switch (offs & 3)
+            switch (offs & kFixupTypeMask)
             {
-                case 0:
+                case kFixupOnePointer:
                     *pPtr += uDiff;
                     break;
-                case 1:
+                case kFixupPointerArray:
                 {
-                    unsigned int counter = offs >> 2;
+                    unsigned int counter = offs >> kFixupTypeBits;
                     pPtr = (unsigned int*)((char*)pImage + reader.Read()) + counter;
                     while (pPtr--, counter--)
                     {
@@ -270,18 +287,19 @@ static bool applyFixups(void* pImage,
                     }
                     break;
                 }
-                case 2:
-                    pPtr = (unsigned int*)((unsigned long)pPtr & ~3);
+                case kFixupTwoPointers:
+                    pPtr = (unsigned int*)((unsigned long)pPtr & ~kFixupTypeMask);
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;
                     break;
-                case 3:
-                    pPtr = (unsigned int*)((unsigned long)pPtr & ~3);
+                case kFixupThreePointers:
+                    pPtr = (unsigned int*)((unsigned long)pPtr & ~kFixupTypeMask);
                     pPtr[2] += uDiff;
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;
                     break;
             }
+
             offs = reader.Read();
         }
         result = true;
@@ -298,106 +316,116 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
     int iExtraImagesInFile;
     unsigned int uBaseOffs = pFile->Tell();
     unsigned int uExImageSize = 0;
-    if (pFile->Read(&dir, sizeof(dir)) == sizeof(dir))
+
+    if (pFile->Read(&dir, sizeof(dir)) != sizeof(dir))
     {
-        if (dir.uDirSize == sizeof(dir))
+        goto done;
+    }
+    if (dir.uDirSize != sizeof(dir))
+    {
+        goto done;
+    }
+
+    edir.uOffsImage = 0;
+    edir.uImageSize = 0;
+    iExtraImagesInFile = (dir.uOffsImage - sizeof(dir)) / sizeof(dir);
+    if (iExtraImage >= iExtraImagesInFile)
+    {
+        iExtraImage = iExtraImagesInFile ? 0 : -1;
+    }
+
+    uAllocSize = dir.uImageSize;
+    if (iExtraImage >= 0)
+    {
+        int i = 0;
+        do
         {
-            edir.uOffsImage = 0;
-            edir.uImageSize = 0;
-            iExtraImagesInFile = (dir.uOffsImage - sizeof(dir)) / sizeof(dir);
-            if (iExtraImage >= iExtraImagesInFile)
+            EXPORT_DIRECTORY xdir;
+            if (pFile->Read(&xdir, sizeof(xdir)) != sizeof(xdir))
             {
-                iExtraImage = iExtraImagesInFile ? 0 : -1;
+                goto done;
             }
-            uAllocSize = dir.uImageSize;
-            if (iExtraImage >= 0)
+            if (xdir.uDirSize != sizeof(xdir))
             {
-                int i = 0;
-                do
-                {
-                    EXPORT_DIRECTORY xdir;
-                    if (pFile->Read(&xdir, sizeof(xdir)) != sizeof(xdir))
-                    {
-                        goto done;
-                    }
-                    if (xdir.uDirSize != sizeof(xdir))
-                    {
-                        goto done;
-                    }
-                    uExImageSize = uExImageSize > xdir.uImageSize ? uExImageSize : xdir.uImageSize;
-                    if (i == iExtraImage)
-                    {
-                        edir = xdir;
-                    }
-                    i++;
-                } while (i < iExtraImagesInFile);
-                uAllocSize = ((uAllocSize + 3) & ~3) + uExImageSize;
+                goto done;
             }
-            else
+
+            uExImageSize = uExImageSize > xdir.uImageSize ? uExImageSize : xdir.uImageSize;
+            if (i == iExtraImage)
             {
-                edir.uOffsImage = 0;
-                edir.uImageSize = 0;
+                edir = xdir;
             }
-            if (pFile->Seek(uBaseOffs + dir.uOffsImage, EFile::ST_SET) == uBaseOffs + dir.uOffsImage)
-            {
-                if (pOrig && uOrigSize)
-                {
-                    if (uAllocSize != uOrigSize)
-                    {
-                        goto done;
-                    }
-                    result = pOrig;
-                }
-                else
-                {
-                    result = _quickdataman.Alloc(uAllocSize, 8);
-                }
-                if (result)
-                {
-                    uOrigSize = uAllocSize;
-                    if (pFile->Read(result, dir.uImageSize) != dir.uImageSize)
-                    {
-                        _quickdataman.Free(result);
-                        result = NULL;
-                    }
-                    else
-                    {
-                        unsigned int uDiff = (unsigned int)result - dir.uDefLoadAddr;
-                        if (uDiff && !applyFixups(result, uDiff, pFile, uBaseOffs, dir))
-                        {
-                            _quickdataman.Free(result);
-                            result = NULL;
-                        }
-                        else if (iExtraImage >= 0)
-                        {
-                            if (pFile->Seek(uBaseOffs + edir.uOffsImage, EFile::ST_SET) != uBaseOffs + edir.uOffsImage)
-                            {
-                                _quickdataman.Free(result);
-                                result = NULL;
-                            }
-                            else
-                            {
-                                if (pFile->Read((char*)result + (uAllocSize - uExImageSize), edir.uImageSize) !=
-                                    edir.uImageSize)
-                                {
-                                    _quickdataman.Free(result);
-                                    result = NULL;
-                                }
-                                else
-                                {
-                                    unsigned int uDiff = (unsigned int)result - dir.uDefLoadAddr;
-                                    if (uDiff && !applyFixups((char*)result + (uAllocSize - uExImageSize), uDiff, pFile,
-                                                              uBaseOffs, edir))
-                                    {
-                                        _quickdataman.Free(result);
-                                        result = NULL;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            i++;
+        } while (i < iExtraImagesInFile);
+        uAllocSize = ((uAllocSize + 3) & ~3) + uExImageSize;
+    }
+    else
+    {
+        edir.uOffsImage = 0;
+        edir.uImageSize = 0;
+    }
+
+    if (pFile->Seek(uBaseOffs + dir.uOffsImage, EFile::ST_SET) != uBaseOffs + dir.uOffsImage)
+    {
+        goto done;
+    }
+
+    if (pOrig && uOrigSize)
+    {
+        if (uAllocSize != uOrigSize)
+        {
+            goto done;
+        }
+        result = pOrig;
+    }
+    else
+    {
+        result = _quickdataman.Alloc(uAllocSize, 8);
+    }
+    if (!result)
+    {
+        goto done;
+    }
+
+    uOrigSize = uAllocSize;
+    if (pFile->Read(result, dir.uImageSize) != dir.uImageSize)
+    {
+        _quickdataman.Free(result);
+        result = NULL;
+        goto done;
+    }
+
+    unsigned int uDiff = (unsigned int)result - dir.uDefLoadAddr;
+    if (uDiff && !applyFixups(result, uDiff, pFile, uBaseOffs, dir))
+    {
+        _quickdataman.Free(result);
+        result = NULL;
+        goto done;
+    }
+
+    if (iExtraImage < 0)
+    {
+        goto done;
+    }
+
+    if (pFile->Seek(uBaseOffs + edir.uOffsImage, EFile::ST_SET) != uBaseOffs + edir.uOffsImage)
+    {
+        _quickdataman.Free(result);
+        result = NULL;
+        goto done;
+    }
+    if (pFile->Read((char*)result + (uAllocSize - uExImageSize), edir.uImageSize) != edir.uImageSize)
+    {
+        _quickdataman.Free(result);
+        result = NULL;
+    }
+    else
+    {
+        unsigned int uDiff = (unsigned int)result - dir.uDefLoadAddr;
+        if (uDiff && !applyFixups((char*)result + (uAllocSize - uExImageSize), uDiff, pFile, uBaseOffs, edir))
+        {
+            _quickdataman.Free(result);
+            result = NULL;
         }
     }
 done:

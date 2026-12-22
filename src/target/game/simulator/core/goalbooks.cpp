@@ -30,12 +30,14 @@ signed short GoalUnlock::CheckBook1()
             m_goalAndUnlockVars[pageIndex + 1] = kUnlockStatusOpen;
         }
         m_goalAndUnlockVars[pageIndex + 2] = kUnlockStatusOpen;
+
         if (_globals._pCurHouse->GetLotNum() <= kLotFirstBeach)
         {
             UIAUDIO::Instance()->PlaySound(kSample_sting_book_open);
             return kDialogBeGoalOriented;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         pageCompleted = true;
@@ -55,6 +57,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -71,14 +74,12 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pCurHouse->GetLotNum() == kLotDeepJungle)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotDeepJungle)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -89,6 +90,8 @@ signed short GoalUnlock::CheckBook1()
             m_goalAndUnlockVars[goalIndex] = kUnlockStatusCompleted;
             return kDialogExploreJungleDone;
         }
+        // POTENTIAL RETAIL BUG: completion not checked
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -105,6 +108,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -115,6 +119,7 @@ signed short GoalUnlock::CheckBook1()
             return kDialogBasicSurvivalDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -122,18 +127,16 @@ signed short GoalUnlock::CheckBook1()
     {
         goalID = kGoalGreetCrewmate;
         goalIndex = GetUnlockIndex(kUnlockTypeGoal, goalID);
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
         {
-            if (_globals._pSelectedSim)
+            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+            int simFriends = n->CountRelationshipsOfType(Rel_All, true);
+            if (simFriends > 0)
             {
-                Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-                int simFriends = n->CountRelationshipsOfType(Rel_All, true);
-                if (simFriends > 0)
-                {
-                    m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                }
+                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -148,20 +151,19 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
         {
-            if (_globals._pSelectedSim)
+            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+            int simFriends = n->CountRelationshipsOfType(Rel_Friend, true);
+            if (simFriends > 0)
             {
-                Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-                int simFriends = n->CountRelationshipsOfType(Rel_Friend, true);
-                if (simFriends > 0)
-                {
-                    m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                }
+                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -176,19 +178,18 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
         {
-            if (_globals._pSelectedSim)
+            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+            if (n->GetFamily()->CountMembers() > 1)
             {
-                Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-                if (n->GetFamily()->CountMembers() > 1)
-                {
-                    m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                }
+                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -203,20 +204,19 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
         {
-            if (_globals._pSelectedSim)
+            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+            int simFriends = n->CountRelationshipsOfType(Rel_All, true);
+            if (simFriends == GetNeighborhood()->GetNumberOfPeopleOnIslands() - 1)
             {
-                Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-                int simFriends = n->CountRelationshipsOfType(Rel_All, true);
-                if (simFriends == GetNeighborhood()->GetNumberOfPeopleOnIslands() - 1)
-                {
-                    m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                }
+                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -231,6 +231,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -241,6 +242,7 @@ signed short GoalUnlock::CheckBook1()
             return kDialogFindYourCrewDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -262,6 +264,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -278,6 +281,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -294,6 +298,7 @@ signed short GoalUnlock::CheckBook1()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -304,6 +309,7 @@ signed short GoalUnlock::CheckBook1()
             return kDialogFindAWayHomeDone;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookSurvival);
@@ -329,24 +335,23 @@ signed short GoalUnlock::CheckBook2()
             return kDialogNewBookShipwrecked;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         pageCompleted = true;
         goalID = kGoalBefriendChimp;
         goalIndex = GetUnlockIndex(kUnlockTypeGoal, goalID);
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
         {
-            if (_globals._pSelectedSim)
+            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+            int friends = n->CountRelationshipsOfType(Rel_Friend, false);
+            int simFriends = n->CountRelationshipsOfType(Rel_Friend, true);
+            if (friends - simFriends > 0)
             {
-                Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-                int friends = n->CountRelationshipsOfType(Rel_Friend, false);
-                int simFriends = n->CountRelationshipsOfType(Rel_Friend, true);
-                if (friends - simFriends > 0)
-                {
-                    m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                }
+                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -361,6 +366,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -377,6 +383,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -384,6 +391,7 @@ signed short GoalUnlock::CheckBook2()
                 UIAUDIO::Instance()->PlaySound(kSample_sting_goal_complete);
             }
             m_goalAndUnlockVars[pageIndex] = kUnlockStatusCompleted;
+
             int homeLifePageIndex = GetUnlockIndex(kUnlockTypePage, kPageFindYourCrew);
             if (m_goalAndUnlockVars[homeLifePageIndex] == kUnlockStatusUnused)
             {
@@ -393,9 +401,11 @@ signed short GoalUnlock::CheckBook2()
                 PlanManager::GetInstance()->UnlockGroupPlan(kGoalFindAllCrewmates, false);
                 PlanManager::GetInstance()->UnlockGroupPlan(kPageFindYourCrew, false);
             }
+
             return kDialogChimpsAreOutToGetMeDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -411,6 +421,7 @@ signed short GoalUnlock::CheckBook2()
         pageCompleted = false;
         bookCompleted = false;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalLightHomeTorch;
@@ -429,6 +440,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -445,6 +457,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -461,6 +474,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -477,6 +491,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -487,6 +502,7 @@ signed short GoalUnlock::CheckBook2()
             return kDialogHomeLifeDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -501,6 +517,7 @@ signed short GoalUnlock::CheckBook2()
         pageCompleted = false;
         bookCompleted = false;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalBuildRaft;
@@ -519,14 +536,12 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pCurHouse->GetLotNum() == kLotWestBeach)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotWestBeach)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -538,6 +553,7 @@ signed short GoalUnlock::CheckBook2()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -548,6 +564,7 @@ signed short GoalUnlock::CheckBook2()
             return kDialogReachOtherIslandDone;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookShipwrecked);
@@ -572,16 +589,15 @@ signed short GoalUnlock::CheckBook3()
             return kDialogNewBookBeardBeardLog;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalFindJungle;
         goalIndex = GetUnlockIndex(kUnlockTypeGoal, goalID);
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotAirplaneJungle)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotAirplaneJungle)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -597,14 +613,12 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pCurHouse->GetLotNum() == kLotDarkCave)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotDarkCave)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -620,20 +634,19 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotWestRiverPlains)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotWestRiverPlains)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             bool status = PlanManager::GetInstance()->UnlockGroupPlan(goalID, false);
-            status &= PlanManager::GetInstance()->UnlockPlan(30, false, false);
-            status &= PlanManager::GetInstance()->UnlockPlan(27, false, false);
+            status &= PlanManager::GetInstance()->UnlockPlan(kPlanFirepitSurvival, false, false);
+            status &= PlanManager::GetInstance()->UnlockPlan(kPlanStoveSurvival, false, false);
             if (!status)
             {
                 UIAUDIO::Instance()->PlaySound(kSample_sting_goal_complete);
@@ -646,14 +659,12 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pCurHouse->GetLotNum() == kLotEastBeach)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotEastBeach)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -669,6 +680,7 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(kPageExploreNewIsland, false))
@@ -679,12 +691,14 @@ signed short GoalUnlock::CheckBook3()
             return kDialogExploreNewIslandDone;
         }
     }
+
     pageIndex++;
     pageCompleted = true;
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusLocked)
     {
         m_goalAndUnlockVars[pageIndex] = kUnlockStatusOpen;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalCatchChicken;
@@ -703,6 +717,7 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -719,6 +734,7 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -735,6 +751,7 @@ signed short GoalUnlock::CheckBook3()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(kPageLiveOffTheLand, false))
@@ -745,6 +762,7 @@ signed short GoalUnlock::CheckBook3()
             return kDialogLiveOffTheLandDone;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookBeardBeardLog);
@@ -769,6 +787,7 @@ signed short GoalUnlock::CheckBook4()
             return kDialogNewBookSurvival2;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalPlantCrop;
@@ -787,6 +806,7 @@ signed short GoalUnlock::CheckBook4()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -803,6 +823,7 @@ signed short GoalUnlock::CheckBook4()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -819,6 +840,7 @@ signed short GoalUnlock::CheckBook4()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             m_goalAndUnlockVars[pageIndex] = kUnlockStatusCompleted;
@@ -829,6 +851,7 @@ signed short GoalUnlock::CheckBook4()
             return kDialogFarmDone;
         }
     }
+
     pageIndex++;
     pageCompleted = true;
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusLocked)
@@ -839,8 +862,10 @@ signed short GoalUnlock::CheckBook4()
             m_goalAndUnlockVars[pageIndex] = kUnlockStatusOpen;
             return kDialogNewGoalsReachLastIsland;
         }
+        // POTENTIAL RETAIL BUG: bookCompleted stays true
         pageCompleted = false;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalBuildCanoe;
@@ -859,14 +884,13 @@ signed short GoalUnlock::CheckBook4()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotSouthVolcanoBeach)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotSouthVolcanoBeach)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -882,6 +906,7 @@ signed short GoalUnlock::CheckBook4()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(kPageReachLastIsland, false))
@@ -892,6 +917,7 @@ signed short GoalUnlock::CheckBook4()
             return kDialogReachLastIslandDone;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookSurvival2);
@@ -917,6 +943,7 @@ signed short GoalUnlock::CheckBook5()
             return kDialogNewBookBiscuitIsles;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalFindHotSpring;
@@ -935,14 +962,13 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotTempleExterior)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotTempleExterior)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -958,14 +984,13 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotVolcanoSummit)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotVolcanoSummit)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -981,14 +1006,13 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotNorthVolcanoBeach)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotNorthVolcanoBeach)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -1004,6 +1028,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1014,40 +1039,37 @@ signed short GoalUnlock::CheckBook5()
             return kDialogExploreThirdIslandDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
-    if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusLocked && _globals._pSelectedSim)
     {
-        if (_globals._pSelectedSim)
+        if (_globals._pCurHouse->GetLotNum() == kLotVolcanoSummit ||
+            _globals._pCurHouse->GetLotNum() == kLotAncientTheater ||
+            IsCompleted(kUnlockTypeTutorial, kTutorialKingStatueCollected) ||
+            IsCompleted(kUnlockTypeTutorial, kTutorialQueenStatueCollected) ||
+            IsCompleted(kUnlockTypeTutorial, kTutorialPrinceStatueCollected) ||
+            IsCompleted(kUnlockTypeTutorial, kTutorialPrincessStatueCollected))
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotVolcanoSummit ||
-                _globals._pCurHouse->GetLotNum() == kLotAncientTheater ||
-                IsCompleted(kUnlockTypeTutorial, kTutorialKingStatueCollected) ||
-                IsCompleted(kUnlockTypeTutorial, kTutorialQueenStatueCollected) ||
-                IsCompleted(kUnlockTypeTutorial, kTutorialPrinceStatueCollected) ||
-                IsCompleted(kUnlockTypeTutorial, kTutorialPrincessStatueCollected))
-            {
-                m_goalAndUnlockVars[pageIndex] = kUnlockStatusOpen;
-                return kDialogNewGoalsStudyLlamaPeople;
-            }
-            pageCompleted = false;
-            bookCompleted = false;
+            m_goalAndUnlockVars[pageIndex] = kUnlockStatusOpen;
+            return kDialogNewGoalsStudyLlamaPeople;
         }
+        pageCompleted = false;
+        bookCompleted = false;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalFindAllRoyalStatues;
         goalIndex = GetUnlockIndex(kUnlockTypeGoal, goalID);
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            IsCompleted(kUnlockTypeTutorial, kTutorialKingStatueCollected) &&
+            IsCompleted(kUnlockTypeTutorial, kTutorialQueenStatueCollected) &&
+            IsCompleted(kUnlockTypeTutorial, kTutorialPrinceStatueCollected) &&
+            IsCompleted(kUnlockTypeTutorial, kTutorialPrincessStatueCollected))
         {
-            if (IsCompleted(kUnlockTypeTutorial, kTutorialKingStatueCollected) &&
-                IsCompleted(kUnlockTypeTutorial, kTutorialQueenStatueCollected) &&
-                IsCompleted(kUnlockTypeTutorial, kTutorialPrinceStatueCollected) &&
-                IsCompleted(kUnlockTypeTutorial, kTutorialPrincessStatueCollected))
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -1063,6 +1085,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1080,6 +1103,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1096,6 +1120,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1112,6 +1137,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1122,6 +1148,7 @@ signed short GoalUnlock::CheckBook5()
             return kDialogStudyLlamaPeopleDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -1139,22 +1166,16 @@ signed short GoalUnlock::CheckBook5()
         pageCompleted = false;
         bookCompleted = false;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalEnjoyPalace;
         goalIndex = GetUnlockIndex(kUnlockTypeGoal, goalID);
-        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+        if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen &&
+            _globals._pCurHouse->GetLotNum() == kLotHiddenLagoon && _globals._pSelectedSim &&
+            _globals._pSelectedSim->GetMotive(kMotiveFun) >= 75.0f)
         {
-            if (_globals._pCurHouse->GetLotNum() == kLotHiddenLagoon)
-            {
-                if (_globals._pSelectedSim)
-                {
-                    if (_globals._pSelectedSim->GetMotive(kMotiveFun) >= 75.0f)
-                    {
-                        m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-                    }
-                }
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
@@ -1170,6 +1191,7 @@ signed short GoalUnlock::CheckBook5()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1180,6 +1202,7 @@ signed short GoalUnlock::CheckBook5()
             return kDialogEnjoyPleasurePalaceDone;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookBiscuitIsles);
@@ -1202,6 +1225,7 @@ signed short GoalUnlock::CheckBook6()
         UIAUDIO::Instance()->PlaySound(kSample_sting_book_open);
         return kDialogNewBookPirateRetirement;
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalBuildCabin;
@@ -1221,6 +1245,7 @@ signed short GoalUnlock::CheckBook6()
                 }
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -1235,6 +1260,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1251,6 +1277,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1261,6 +1288,7 @@ signed short GoalUnlock::CheckBook6()
             return kDialogBuildDurableHomeDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -1278,6 +1306,7 @@ signed short GoalUnlock::CheckBook6()
             bookCompleted = false;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalBuildBungalow;
@@ -1297,6 +1326,7 @@ signed short GoalUnlock::CheckBook6()
                 }
             }
         }
+
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(goalID, false))
@@ -1311,6 +1341,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1327,6 +1358,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1343,6 +1375,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         goalID++;
         goalIndex++;
         if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1359,6 +1392,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1369,6 +1403,7 @@ signed short GoalUnlock::CheckBook6()
             return kDialogCreateResortDone;
         }
     }
+
     pageID++;
     pageIndex++;
     pageCompleted = true;
@@ -1386,6 +1421,7 @@ signed short GoalUnlock::CheckBook6()
             bookCompleted = false;
         }
     }
+
     if (m_goalAndUnlockVars[pageIndex] == kUnlockStatusOpen)
     {
         goalID = kGoalFindBeardBeardsChest;
@@ -1404,6 +1440,7 @@ signed short GoalUnlock::CheckBook6()
             pageCompleted = false;
             bookCompleted = false;
         }
+
         if (pageCompleted)
         {
             if (!PlanManager::GetInstance()->UnlockGroupPlan(pageID, false))
@@ -1413,6 +1450,7 @@ signed short GoalUnlock::CheckBook6()
             m_goalAndUnlockVars[pageIndex] = kUnlockStatusCompleted;
         }
     }
+
     if (bookCompleted)
     {
         int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookPirateRetirement);
@@ -1424,59 +1462,43 @@ signed short GoalUnlock::CheckBook6()
 signed short GoalUnlock::CheckMiscGoals()
 {
     int bookIndex = GetUnlockIndex(kUnlockTypeBook, kBookSurvival);
-    if (m_goalAndUnlockVars[bookIndex] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex] == kUnlockStatusLocked && _globals._pCurHouse->GetLotNum() > kLotFirstBeach)
     {
-        if (_globals._pCurHouse->GetLotNum() > kLotFirstBeach)
-        {
-            m_goalAndUnlockVars[bookIndex] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex] = kUnlockStatusOpen;
     }
-    if (m_goalAndUnlockVars[bookIndex + 1] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex + 1] == kUnlockStatusLocked &&
+        _globals._pCurHouse->GetLotNum() >= kLotShipwreckLagoon)
     {
-        if (_globals._pCurHouse->GetLotNum() >= kLotShipwreckLagoon)
-        {
-            m_goalAndUnlockVars[bookIndex + 1] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex + 1] = kUnlockStatusOpen;
     }
-    if (m_goalAndUnlockVars[bookIndex + 2] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex + 2] == kUnlockStatusLocked && _globals._pCurHouse->GetLotNum() >= kLotWestBeach)
     {
-        if (_globals._pCurHouse->GetLotNum() >= kLotWestBeach)
-        {
-            m_goalAndUnlockVars[bookIndex + 2] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex + 2] = kUnlockStatusOpen;
     }
-    if (m_goalAndUnlockVars[bookIndex + 3] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex + 3] == kUnlockStatusLocked &&
+        _globals._pCurHouse->GetLotNum() >= kLotWestRiverPlains)
     {
-        if (_globals._pCurHouse->GetLotNum() >= kLotWestRiverPlains)
-        {
-            m_goalAndUnlockVars[bookIndex + 3] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex + 3] = kUnlockStatusOpen;
     }
-    if (m_goalAndUnlockVars[bookIndex + 4] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex + 4] == kUnlockStatusLocked &&
+        _globals._pCurHouse->GetLotNum() >= kLotSouthVolcanoBeach)
     {
-        if (_globals._pCurHouse->GetLotNum() >= kLotSouthVolcanoBeach)
-        {
-            m_goalAndUnlockVars[bookIndex + 4] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex + 4] = kUnlockStatusOpen;
     }
-    if (m_goalAndUnlockVars[bookIndex + 5] == kUnlockStatusLocked)
+    if (m_goalAndUnlockVars[bookIndex + 5] == kUnlockStatusLocked &&
+        _globals._pCurHouse->GetLotNum() == kLotVolcanoJungle)
     {
-        if (_globals._pCurHouse->GetLotNum() == kLotVolcanoJungle)
-        {
-            m_goalAndUnlockVars[bookIndex + 5] = kUnlockStatusOpen;
-        }
+        m_goalAndUnlockVars[bookIndex + 5] = kUnlockStatusOpen;
     }
+
     int goalIndex = GetUnlockIndex(kUnlockTypeGoal, kMiscUnlockSocialMotive);
-    if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen)
+    if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusOpen && _globals._pSelectedSim)
     {
-        if (_globals._pSelectedSim)
+        Neighbor* n = _globals._pSelectedSim->GetNeighbor();
+        int simFriends = n->CountRelationshipsOfType(Rel_All, false);
+        if (simFriends > 0)
         {
-            Neighbor* n = _globals._pSelectedSim->GetNeighbor();
-            int simFriends = n->CountRelationshipsOfType(Rel_All, false);
-            if (simFriends > 0)
-            {
-                m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
-            }
+            m_goalAndUnlockVars[goalIndex] = kUnlockStatusSatisfied;
         }
     }
     if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
@@ -1489,6 +1511,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogSocialMotiveUnlocked;
         }
     }
+
     if (m_goalAndUnlockVars[goalIndex + 1] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscUnlockComfortMotive, false);
@@ -1499,6 +1522,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogComfortMotiveUnlocked;
         }
     }
+
     if (m_goalAndUnlockVars[goalIndex + 2] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscUnlockHygieneMotive, false);
@@ -1509,6 +1533,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogHygieneMotiveUnlocked;
         }
     }
+
     if (m_goalAndUnlockVars[goalIndex + 3] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscUnlockFunMotive, false);
@@ -1519,6 +1544,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogFunMotiveUnlocked;
         }
     }
+
     if (m_goalAndUnlockVars[goalIndex + 4] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscUnlockRoomMotive, false);
@@ -1529,6 +1555,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogRoomMotiveUnlocked;
         }
     }
+
     if (m_goalAndUnlockVars[goalIndex + 5] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscUnlockBladderMotive, false);
@@ -1539,6 +1566,7 @@ signed short GoalUnlock::CheckMiscGoals()
             return kDialogBladderMotiveUnlocked;
         }
     }
+
     goalIndex = GetUnlockIndex(kUnlockTypeGoal, kMiscHarvestTiLeaves);
     if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
     {
@@ -1546,36 +1574,42 @@ signed short GoalUnlock::CheckMiscGoals()
         m_goalAndUnlockVars[goalIndex] = kUnlockStatusCompleted;
         return kDialogNewPlansTiLeafClothing;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 1] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscHarvestSandalwood, false);
         m_goalAndUnlockVars[goalIndex + 1] = kUnlockStatusCompleted;
         return kDialogNewPlansBungalowMaterials;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 2] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscHarvestRattan, false);
         m_goalAndUnlockVars[goalIndex + 2] = kUnlockStatusCompleted;
         return kDialogNewPlansRattanClothing;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 3] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscHarvestChickenFeathers, false);
         m_goalAndUnlockVars[goalIndex + 3] = kUnlockStatusCompleted;
         return kDialogNewPlansFeatherClothing;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 4] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscHarvestHardwood, false);
         m_goalAndUnlockVars[goalIndex + 4] = kUnlockStatusCompleted;
         return kDialogNewPlanHardwoodCraftingBench;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 5] == kUnlockStatusSatisfied)
     {
         PlanManager::GetInstance()->UnlockGroupPlan(kMiscBuildWoodWorkbench, false);
         m_goalAndUnlockVars[goalIndex + 5] = kUnlockStatusCompleted;
         return kDialogNewPlansStylishClothingAndArt;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 6] == kUnlockStatusSatisfied)
     {
         UIAUDIO::Instance()->PlaySound(kSample_sting_map_complete);
@@ -1583,6 +1617,7 @@ signed short GoalUnlock::CheckMiscGoals()
         m_goalAndUnlockVars[goalIndex + 6] = kUnlockStatusCompleted;
         return kDialogNewPlanHieroglyphicStele;
     }
+
     if (m_goalAndUnlockVars[goalIndex + 7] == kUnlockStatusSatisfied)
     {
         UIAUDIO::Instance()->PlaySound(kSample_sting_map_complete);
@@ -1590,6 +1625,7 @@ signed short GoalUnlock::CheckMiscGoals()
         m_goalAndUnlockVars[goalIndex + 7] = kUnlockStatusCompleted;
         return kDialogNewPlanTreasureMapWallArt;
     }
+
     goalIndex = GetUnlockIndex(kUnlockTypeGoal, kMiscRepairCeremonialForge);
     if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
     {
@@ -1598,6 +1634,7 @@ signed short GoalUnlock::CheckMiscGoals()
         m_goalAndUnlockVars[goalIndex] = kUnlockStatusCompleted;
         return kDialogNewPlansGlassSet;
     }
+
     goalIndex = GetUnlockIndex(kUnlockTypeGoal, kMiscSimDied);
     if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
     {
@@ -1605,6 +1642,7 @@ signed short GoalUnlock::CheckMiscGoals()
         m_goalAndUnlockVars[goalIndex] = kUnlockStatusCompleted;
         return kDialogSimDied;
     }
+
     goalIndex = GetUnlockIndex(kUnlockTypeGoal, kMiscSkillIncreased);
     if (m_goalAndUnlockVars[goalIndex] == kUnlockStatusSatisfied)
     {

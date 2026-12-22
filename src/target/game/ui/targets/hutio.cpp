@@ -14,6 +14,7 @@
 #include "target/game/simulator/core/objselector.h"
 #include "target/game/simulator/qdata/objdefinition.h"
 #include "target/game/simulator/core/object.h"
+#include "target/game/simulator/core/slots.h"
 #include "target/game/simulator/core/tiles.h"
 #include "target/game/global.h"
 #include "target/game/gamedata.h"
@@ -30,14 +31,17 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
     {
         return false;
     }
+
     int* pData = (int*)pBinaryHutData->GetData();
     int dataSize = pBinaryHutData->GetDataSize();
     int* pDataEnd = (int*)((char*)pData + (dataSize & ~3));
     int* pD = pData;
+
     TNodeList<HRFloorRecord*> floorList(true);
     TNodeList<HRWallRecord*> wallList(true);
     TNodeList<HRObjectRecord*> objectList(true);
     TNodeList<HRObjectFloorRecord*> objectFloorList(true);
+
     do
     {
         int record = *pD;
@@ -45,6 +49,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
         int record_marker = record >> 24;
         int record_size = record & 0xff;
         CTilePt cTilePt;
+
         switch (record_marker)
         {
             case 'd':
@@ -67,6 +72,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
                 objectList.AddTail(new HRObjectRecord(cTilePt, rot, guid));
                 break;
             }
+
             case 'f':
             {
                 int x = pD[1];
@@ -78,12 +84,15 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
                 break;
             }
         }
+
         pD += record_size + 1;
     } while (pD < pDataEnd);
+
     _binaryman.DelRef(hutFileResId, EResourceManager::ENABLE_CACHING);
     eastl::vector<CTilePt, eastl::allocator> allTiles;
     int allTilesCount = floorList.GetCount() + wallList.GetCount() + objectFloorList.GetCount();
     allTiles.reserve(allTilesCount);
+
     if (floorList.GetCount() > 0)
     {
         for (NLIteratorPtrType* fit = floorList.Head(); fit != NULL; fit = ENodeList::Next(fit))
@@ -108,10 +117,11 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
             allTiles.push_back(rec->cTilePt);
         }
     }
+
     pHutRecipe->m_footprintList.reserve(allTiles.size());
-    int minx = 0x80;
+    int minx = 128;
     int maxx = 0;
-    int miny = 0x80;
+    int miny = 128;
     int maxy = 0;
     const CTilePt* ait;
     for (ait = allTiles.begin(); ait != allTiles.end(); ++ait)
@@ -126,8 +136,10 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
         if (t.GetY() > maxy)
             maxy = t.GetY();
     }
+
     pHutRecipe->m_sizeX = maxx - minx + 1;
     pHutRecipe->m_sizeY = maxy - miny + 1;
+
     int fCount = 0;
     for (ait = allTiles.begin(); ait != allTiles.end(); ++ait)
     {
@@ -143,6 +155,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
     }
     pHutRecipe->m_footprintList.resize(fCount);
     allTiles.clear();
+
     if (floorList.GetCount() > 0)
     {
         for (NLIteratorPtrType* fit = floorList.Head(); fit != NULL; fit = ENodeList::Next(fit))
@@ -173,39 +186,43 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
             pHutRecipe->m_objectList.AddTail(rec);
         }
     }
+
     pHutRecipe->m_initialized = true;
     return true;
 }
 
 bool HUTIO::RotatePoint(CTilePt& in_cTilePt, CTilePt& out_cTilePt, int sizeX, int sizeY, unsigned int direction)
 {
-    if ((direction & 6) == 0)
+    if ((direction & kRightAngleDirectionMask) == 0)
     {
         out_cTilePt.SetX(in_cTilePt.GetX());
         out_cTilePt.SetY(in_cTilePt.GetY());
         return true;
     }
+
     int cX = sizeX / 2;
     int cY = sizeY / 2;
     int ix = in_cTilePt.GetX() - cX;
     int iy = in_cTilePt.GetY() - cY;
+
     int x = 0;
     int y = 0;
     switch (direction)
     {
-        case 6:
+        case kTileDirectionWest:
             x = iy;
             y = -ix;
             break;
-        case 4:
+        case kTileDirectionSouth:
             x = -ix;
             y = -iy;
             break;
-        case 2:
+        case kTileDirectionEast:
             x = -iy;
             y = ix;
             break;
     }
+
     out_cTilePt.SetX(x + cX);
     out_cTilePt.SetY(y + cY);
     return true;
@@ -221,19 +238,24 @@ bool HUTIO::PlaceHut(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt, int dir
         cOffsetPt.mLevel = 0;
         _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(true);
         pHutRecipe->m_objectList.Head();
+
         for (NLIteratorPtrType* oit = pHutRecipe->m_objectList.Head(); oit != NULL; oit = ENodeList::Next(oit))
         {
             HRObjectRecord* rec = TNodeList<HRObjectRecord*>::GetData(oit);
-            if (rec->guid != 0)
+            if (rec->guid == 0)
             {
-                RotatePoint(rec->cTilePt, cRotPt, pHutRecipe->m_sizeX, pHutRecipe->m_sizeY, direction);
-                cTempPt = cRotPt + cOffsetPt;
-                AddObject(cTempPt, rec->rotation + direction, rec->guid);
+                continue;
             }
+
+            RotatePoint(rec->cTilePt, cRotPt, pHutRecipe->m_sizeX, pHutRecipe->m_sizeY, direction);
+            cTempPt = cRotPt + cOffsetPt;
+            AddObject(cTempPt, rec->rotation + direction, rec->guid);
         }
+
         _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(false);
         GetFixedWorld()->CommitWallChanges();
         GetFixedWorld()->ComputeRooms(0);
+
         if (_globals._pCurHouse->m_pObjectMan)
         {
             _globals._pCurHouse->m_pObjectMan->ReOrientHouse(false);
@@ -262,9 +284,10 @@ bool HUTIO::AddObject(const CTilePt& cTilePt, int direction, int guid)
         {
             pObject = pMTObject->GetInteractionLeader();
             Behavior* beh = pObject->GetBehavior();
-            pObject->RunCheckTree(beh, pObject->GetID(), 0x1fc, NULL);
+            pObject->RunCheckTree(beh, pObject->GetID(), kTreeHutObjectForceCompletion, NULL);
         }
     }
+
     return true;
 }
 
@@ -274,6 +297,7 @@ bool HUTIO::MakeHutPlacementObject(HutRecipe* pHutRecipe)
     {
         return false;
     }
+
     bool rc = true;
     ObjectModule* pObjectModule = GetObjectModule();
     ObjSelector* pGridSelector = GetObjectFolder()->GetSelectorByGUID(kGUID_cursor_tile);
@@ -281,6 +305,7 @@ bool HUTIO::MakeHutPlacementObject(HutRecipe* pHutRecipe)
     int cY = pHutRecipe->m_sizeY / 2;
     _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(true);
     m_placementObject = NULL;
+
     for (const CTilePt* it = pHutRecipe->m_footprintList.begin(); it != pHutRecipe->m_footprintList.end(); ++it)
     {
         cXMTObject* pMTObject = new cXMTObject(pGridSelector, m_placementObject, pObjectModule);
@@ -289,20 +314,24 @@ bool HUTIO::MakeHutPlacementObject(HutRecipe* pHutRecipe)
             rc = false;
             continue;
         }
+
         if (!m_placementObject)
         {
             m_placementObject = pMTObject;
         }
+
         pObjectModule->AddObject(pMTObject, 0);
         pMTObject->Initialize();
         GetEORGlobals()->AllocInstance(pMTObject);
         pMTObject->fNormXOff = it->GetX() - cX;
         pMTObject->fNormYOff = it->GetY() - cY;
         pMTObject->fNormLevelOff = 0;
+
         pMTObject->SetData(cXObject::kObjDataDirection, 0);
         pMTObject->SetData(cXObject::kObjDataPlacementFlags, kPlacementFlagAllowOnGrass);
-        pMTObject->SetData(cXObject::kObjDataAllowedHeightFlags, 1);
+        pMTObject->SetData(cXObject::kObjDataAllowedHeightFlags, 1 << (kHeightGround - 1));
     }
+
     _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(false);
     if (m_placementObject)
     {
@@ -321,27 +350,32 @@ bool HUTIO::IsValidFinalHutLocation(HutRecipe* pHutRecipe, const CTilePt& in_cTi
     {
         return false;
     }
-    int direction = in_direction & 6;
+
+    int direction = in_direction & kRightAngleDirectionMask;
     m_placementObject->Pickup();
     bool bIsMultiWall = true;
     for (NLIteratorPtrType* oit = pHutRecipe->m_objectList.Head(); oit != NULL; oit = ENodeList::Next(oit))
     {
         HRObjectRecord* rec = TNodeList<HRObjectRecord*>::GetData(oit);
-        if (rec && rec->guid)
+        if (!rec || !rec->guid)
         {
-            ObjSelector* pSelector = GetObjectFolder()->GetSelectorByGUID(rec->guid);
-            if (pSelector && pSelector->GetDefinition()->type == kObjTypeRoofs)
-            {
-                bIsMultiWall = false;
-            }
+            continue;
+        }
+
+        ObjSelector* pSelector = GetObjectFolder()->GetSelectorByGUID(rec->guid);
+        if (pSelector && pSelector->GetDefinition()->type == kObjTypeRoofs)
+        {
+            bIsMultiWall = false;
         }
     }
+
     cXMTObject* pMTObject;
     for (pMTObject = m_placementObject; pMTObject != NULL; pMTObject = pMTObject->GetNextMultiTileObject())
     {
         pMTObject->SetData(cXObject::kObjDataDirection, direction);
     }
     m_placementObject->AssignOffsets();
+
     CTilePt cPlacePt;
     cPlacePt.SetX(pHutRecipe->m_sizeX / 2 + m_placementObject->fNormXOff);
     cPlacePt.SetY(pHutRecipe->m_sizeY / 2 + m_placementObject->fNormYOff);
@@ -349,9 +383,11 @@ bool HUTIO::IsValidFinalHutLocation(HutRecipe* pHutRecipe, const CTilePt& in_cTi
     cPlacePt.SetX(cPlacePt.GetX() + in_cTilePt.GetX());
     cPlacePt.SetY(cPlacePt.GetY() + in_cTilePt.GetY());
     FTilePt fTilePt = cPlacePt.ToFTilePt();
+
     bool bPlaceOk = true;
     int wallCollisionCount = 0;
     cFixedWorld* world = GetFixedWorld();
+
     for (pMTObject = m_placementObject; pMTObject != NULL && bPlaceOk; pMTObject = pMTObject->GetNextMultiTileObject())
     {
         CTilePt offsetPt(pMTObject->fXOff, pMTObject->fYOff, 0);
@@ -364,6 +400,7 @@ bool HUTIO::IsValidFinalHutLocation(HutRecipe* pHutRecipe, const CTilePt& in_cTi
         {
             bPlaceOk = false;
         }
+
         short objectID = GetObjectModule()->GetTileObjectID(testPt);
         if (objectID != 0)
         {
@@ -389,10 +426,12 @@ bool HUTIO::IsValidFinalHutLocation(HutRecipe* pHutRecipe, const CTilePt& in_cTi
             }
         }
     }
+
     if (wallCollisionCount > 1)
     {
         bPlaceOk = false;
     }
+
     SetColor(cPlacePt, m_placementObject, bPlaceOk);
     return bPlaceOk;
 }
@@ -403,8 +442,9 @@ bool HUTIO::IsHutPlacementObjectInBounds(HutRecipe* pHutRecipe, const CTilePt& i
     {
         return false;
     }
+
     bool rc = true;
-    int direction = in_direction & 6;
+    int direction = in_direction & kRightAngleDirectionMask;
     for (const CTilePt* it = pHutRecipe->m_footprintList.begin(); it != pHutRecipe->m_footprintList.end() && rc; ++it)
     {
         CTilePt cPlacePt(*it);
@@ -425,14 +465,16 @@ bool HUTIO::PlaceHutPlacementObject(HutRecipe* pHutRecipe, const CTilePt& in_cTi
     {
         return false;
     }
+
     bool bGoodPlace = IsValidFinalHutLocation(pHutRecipe, in_cTilePt, in_direction);
     CTilePt cPlacePt;
     cPlacePt.SetX(pHutRecipe->m_sizeX / 2 + m_placementObject->fNormXOff);
     cPlacePt.SetY(pHutRecipe->m_sizeY / 2 + m_placementObject->fNormYOff);
-    RotatePoint(cPlacePt, cPlacePt, pHutRecipe->m_sizeX, pHutRecipe->m_sizeY, in_direction & 6);
+    RotatePoint(cPlacePt, cPlacePt, pHutRecipe->m_sizeX, pHutRecipe->m_sizeY, in_direction & kRightAngleDirectionMask);
     cPlacePt.SetX(cPlacePt.GetX() + in_cTilePt.GetX());
     cPlacePt.SetY(cPlacePt.GetY() + in_cTilePt.GetY());
     FTilePt fTilePt = cPlacePt.ToFTilePt();
+
     _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(true);
     m_placementObject->Place(fTilePt, 1, NULL, 0);
     _gd.GetMemoryMeterWin()->SkipPollMemoryLevels(false);
@@ -456,6 +498,7 @@ void HUTIO::SetColor(const CTilePt& cPlacePt, cXMTObject* pMTObjectLead, bool bC
     {
         InteractorModule::ShadeModelToShowValidState(m_objInHand, bCanPlace);
     }
+
     cFixedWorld* world = GetFixedWorld();
     for (cXMTObject* pMTObject = pMTObjectLead->GetFirstMultiTileObject(); pMTObject != NULL;
          pMTObject = pMTObject->GetNextMultiTileObject())
@@ -469,6 +512,7 @@ void HUTIO::SetColor(const CTilePt& cPlacePt, cXMTObject* pMTObjectLead, bool bC
                 bIsValid = true;
             }
         }
+
         ISimInstance* pInstance = pMTObject->GetISimInstance();
         pInstance->SetHighlight(kCursFlagPlacementValid, bIsValid);
         pInstance->SetHighlight(kCursFlagPlacementError, !bIsValid);

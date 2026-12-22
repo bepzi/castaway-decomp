@@ -21,6 +21,10 @@ namespace snd
     };
 } // namespace snd
 
+static const int kFullVolume = 1024;
+static const int kCenterPan = 512;
+static const int kPanRange = 1024;
+
 struct SoundEventInfo
 {
     SoundEventInfo()
@@ -42,6 +46,9 @@ struct SoundEventInfo
 class cSoundPlayer
 {
 public:
+    static const int kPreLoadTimeMS = 400;
+    static const int kSilentSourceID = -2;
+
     bool IsPaused() { return m_SoundPaused; }
     cSoundPlayer();
     ~cSoundPlayer();

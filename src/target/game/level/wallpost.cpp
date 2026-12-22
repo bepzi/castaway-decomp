@@ -8,28 +8,32 @@
 #include "target/game/eorhouse.h"
 #include "common/base/core/e_bound3.h"
 #include "target/game/assets/models.h"
+#include "target/game/simulator/core/world.h"
 
 void WallPostCollection::Initialize()
 {
-    if (!m_Initialized)
+    if (m_Initialized)
     {
-        m_Initialized = true;
-        m_WallPostResId[0][0] = kModel_postmakeshiftfence;
-        m_WallPostResId[0][1] = kModel_postsurvivalfence;
-        m_WallPostResId[0][2] = kModel_postdurablefence;
-        m_WallPostResId[0][3] = kModel_poststylishfence;
-        m_WallPostResId[1][0] = kModel_postmakeshiftwall;
-        m_WallPostResId[1][1] = kModel_postsurvivalwall;
-        m_WallPostResId[1][2] = kModel_postdurablewall;
-        m_WallPostResId[1][3] = kModel_poststylishwall;
-        m_WallPostResId[2][0] = kModel_postmakeshiftroof;
-        m_WallPostResId[2][1] = kModel_postsurvivalroof;
-        m_WallPostResId[2][2] = kModel_postdurableroof;
-        m_WallPostResId[2][3] = kModel_poststylishroof;
-        if (!m_Data)
-        {
-            Allocate();
-        }
+        return;
+    }
+
+    m_Initialized = true;
+    m_WallPostResId[kPostFence][kPostMakeshift] = kModel_postmakeshiftfence;
+    m_WallPostResId[kPostFence][kPostSurvival] = kModel_postsurvivalfence;
+    m_WallPostResId[kPostFence][kPostDurable] = kModel_postdurablefence;
+    m_WallPostResId[kPostFence][kPostStylish] = kModel_poststylishfence;
+    m_WallPostResId[kPostWall][kPostMakeshift] = kModel_postmakeshiftwall;
+    m_WallPostResId[kPostWall][kPostSurvival] = kModel_postsurvivalwall;
+    m_WallPostResId[kPostWall][kPostDurable] = kModel_postdurablewall;
+    m_WallPostResId[kPostWall][kPostStylish] = kModel_poststylishwall;
+    m_WallPostResId[kPostRoof][kPostMakeshift] = kModel_postmakeshiftroof;
+    m_WallPostResId[kPostRoof][kPostSurvival] = kModel_postsurvivalroof;
+    m_WallPostResId[kPostRoof][kPostDurable] = kModel_postdurableroof;
+    m_WallPostResId[kPostRoof][kPostStylish] = kModel_poststylishroof;
+
+    if (!m_Data)
+    {
+        Allocate();
     }
 }
 
@@ -86,11 +90,13 @@ void WallPostCollection::SetPost(const EVec3& pos,
         {
             requestedHeight = pWpi->GetHeight();
         }
+
         if (requestedHeight == pWpi->GetHeight() && requestedStyle == pWpi->GetStyle())
         {
             pWpi->m_pObject = obj;
             return;
         }
+
         pWpi->SafeDelete();
         pWpi = new WallPostInstance(requestedHeight, requestedStyle, m_pLevel);
         Set(x, y, pWpi);
@@ -102,6 +108,7 @@ void WallPostCollection::SetPost(const EVec3& pos,
         pWpi->m_MidLotData.fTransform = pos;
         pWpi->m_MidLotData.charID = 0;
     }
+
     pWpi->m_MidLotData.modelID = m_WallPostResId[requestedHeight][requestedStyle];
     pWpi->Init();
 }
@@ -111,14 +118,16 @@ void WallPostCollection::FindRoofBounds(cXObject* obj, EBound3& bounds)
     E_ASSERT(obj->IsRoof());
     bounds.vMax.x = 0.0f;
     bounds.vMax.y = 0.0f;
-    bounds.vMin.x = 64.0f;
-    bounds.vMin.y = 64.0f;
+    bounds.vMin.x = cFixedWorld::kMaxWorldSize;
+    bounds.vMin.y = cFixedWorld::kMaxWorldSize;
+
     cXMTObject* pMTObj = obj->GetMTObject()->GetFirstMultiTileObject();
     while (pMTObj)
     {
         FTilePt ftilept = pMTObj->GetLocation();
         float fx = ftilept.x.ToFloat();
         float fy = ftilept.y.ToFloat();
+
         if (fx > bounds.vMax.y)
             bounds.vMax.y = fx;
         if (fx < bounds.vMin.y)
@@ -127,8 +136,10 @@ void WallPostCollection::FindRoofBounds(cXObject* obj, EBound3& bounds)
             bounds.vMax.x = fy;
         if (fy < bounds.vMin.x)
             bounds.vMin.x = fy;
+
         pMTObj = pMTObj->GetNextMultiTileObject();
     }
+
     bounds.vMin.x = (float)(int)(bounds.vMin.x - 0.5f);
     bounds.vMin.y = (float)(int)(bounds.vMin.y - 0.5f);
     bounds.vMax.x = (float)(int)(0.5f + bounds.vMax.x);
@@ -148,42 +159,49 @@ void WallPostCollection::FindWallBounds(cXObject* obj, EBound3& bounds)
     {
         E_ASSERT(obj->IsWindow());
     }
+
     signed short dir = obj->GetData(cXObject::kObjDataDirection);
     float posX = obj->GetLocation().y.ToFloat();
     float posY = obj->GetLocation().x.ToFloat();
+
     switch (dir)
     {
-        case 0:
+        case kTileDirectionNorth:
             bounds.vMin.x = (int)posX;
             bounds.vMin.y = (int)(posY - 0.5f);
             bounds.vMax.x = (int)posX;
             bounds.vMax.y = (int)(0.5f + posY);
             break;
-        case 2:
+
+        case kTileDirectionEast:
             bounds.vMin.x = (int)(posX - 0.5f);
             bounds.vMin.y = (int)(1.0f + posY);
             bounds.vMax.x = (int)(0.5f + posX);
             bounds.vMax.y = (int)(1.0f + posY);
             break;
-        case 4:
+
+        case kTileDirectionSouth:
             bounds.vMin.x = (int)(1.0f + posX);
             bounds.vMin.y = (int)(posY - 0.5f);
             bounds.vMax.x = (int)(1.0f + posX);
             bounds.vMax.y = (int)(0.5f + posY);
             break;
-        case 6:
+
+        case kTileDirectionWest:
             bounds.vMin.x = (int)(posX - 0.5f);
             bounds.vMin.y = (int)posY;
             bounds.vMax.x = (int)(0.5f + posX);
             bounds.vMax.y = (int)posY;
             break;
-        case 1:
-        case 3:
-        case 5:
-        case 7:
+
+        case kTileDirectionNorthEast:
+        case kTileDirectionSouthEast:
+        case kTileDirectionSouthWest:
+        case kTileDirectionNorthWest:
         default:
             break;
     }
+
     bounds.vMin.z = 0.0f;
     bounds.vMax.z = 0.0f;
 }
@@ -194,6 +212,7 @@ void WallPostCollection::UpdateWallPosts(cXObject* pDeletedObject)
     EIObjectMan* pObjMan = _globals._pCurHouse->m_pObjectMan;
     TNodeList<ISimInstance*> allObjects(true);
     pObjMan->GetObjects(allObjects);
+
     for (int i = 0; i < m_DataSize; i++)
     {
         if (m_Data[i])
@@ -202,60 +221,71 @@ void WallPostCollection::UpdateWallPosts(cXObject* pDeletedObject)
             m_Data[i]->SetStyle(kPostMakeshift);
         }
     }
+
     for (NLIteratorPtrType* i = allObjects.Head(); i; i = ENodeList::Next(i))
     {
         ISimInstance* instance = TNodeList<ISimInstance*>::GetData(i);
         cXObject* obj = instance->GetXOb();
-        if (obj->IsMultiTile() && obj->IsInWorld() && obj != pDeletedObject && !obj->IsBeingKilled())
+        if (!obj->IsMultiTile() || !obj->IsInWorld() || obj == pDeletedObject || obj->IsBeingKilled())
         {
-            PostStyle style = kPostMakeshift;
-            switch (obj->GetStyle())
+            continue;
+        }
+
+        PostStyle style = kPostMakeshift;
+        switch (obj->GetStyle())
+        {
+            case kStyleMakeshift:
+                break;
+            case kStyleSurvival:
+                style = kPostSurvival;
+                break;
+            case kStyleDurable:
+                style = kPostDurable;
+                break;
+            case kStyleStylish:
+                style = kPostStylish;
+                break;
+        }
+
+        if (obj->IsRoof())
+        {
+            EBound3 bounds;
+            FindRoofBounds(obj, bounds);
+
+            EVec3 pos;
+            pos.z = 0.0f;
+
+            pos.x = bounds.vMin.x;
+            pos.y = bounds.vMin.y;
+            SetPost(pos, kPostRoof, style, obj);
+
+            pos.x = bounds.vMin.x;
+            pos.y = bounds.vMax.y;
+            SetPost(pos, kPostRoof, style, obj);
+
+            pos.x = bounds.vMax.x;
+            pos.y = bounds.vMin.y;
+            SetPost(pos, kPostRoof, style, obj);
+
+            pos.x = bounds.vMax.x;
+            pos.y = bounds.vMax.y;
+            SetPost(pos, kPostRoof, style, obj);
+        }
+        else if (obj->IsStructure() || obj->IsWindow() || obj->IsDoor() || obj->IsGate())
+        {
+            PostHeight height = kPostWall;
+            if (obj->GetHeight() == kObjHeightFence)
             {
-                case 1:
-                    break;
-                case 2:
-                    style = kPostSurvival;
-                    break;
-                case 3:
-                    style = kPostDurable;
-                    break;
-                case 4:
-                    style = kPostStylish;
-                    break;
+                height = kPostFence;
             }
-            if (obj->IsRoof())
-            {
-                EBound3 bounds;
-                FindRoofBounds(obj, bounds);
-                EVec3 pos;
-                pos.z = 0.0f;
-                pos.x = bounds.vMin.x;
-                pos.y = bounds.vMin.y;
-                SetPost(pos, kPostRoof, style, obj);
-                pos.x = bounds.vMin.x;
-                pos.y = bounds.vMax.y;
-                SetPost(pos, kPostRoof, style, obj);
-                pos.x = bounds.vMax.x;
-                pos.y = bounds.vMin.y;
-                SetPost(pos, kPostRoof, style, obj);
-                pos.x = bounds.vMax.x;
-                pos.y = bounds.vMax.y;
-                SetPost(pos, kPostRoof, style, obj);
-            }
-            else if (obj->IsStructure() || obj->IsWindow() || obj->IsDoor() || obj->IsGate())
-            {
-                PostHeight height = kPostWall;
-                if (obj->GetHeight() == 1)
-                {
-                    height = kPostFence;
-                }
-                EBound3 bounds;
-                FindWallBounds(obj, bounds);
-                SetPost(bounds.vMin, height, style, obj);
-                SetPost(bounds.vMax, height, style, obj);
-            }
+
+            EBound3 bounds;
+            FindWallBounds(obj, bounds);
+            SetPost(bounds.vMin, height, style, obj);
+            SetPost(bounds.vMax, height, style, obj);
         }
     }
+
     for (int i = 0; i < m_DataSize; i++)
     {
         WallPostInstance* pWpi = m_Data[i];
@@ -274,9 +304,11 @@ unsigned int WallPostInstance::VisibilityTest(E3DWindow& win)
     float k_z = InteractorModule::InteractorVisualizer::s_gridDrawOffset[lotId - 1];
     bPos.vMin.z += k_z;
     bPos.vMax.z += k_z;
+
     if (m_visMidFlags == E_VIS_CULLED)
     {
         return E_VIS_CULLED;
     }
+
     return win.Test(bPos);
 }

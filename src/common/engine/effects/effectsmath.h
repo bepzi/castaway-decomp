@@ -46,6 +46,8 @@ namespace Effects
 {
     static const int kRandTable2Size = 20;
     static const int kRandTable2Lag = 3;
+    static const unsigned int kFloatMantissaMask = 0x7FFFFF;
+    static const unsigned int kFloatOneBits = 0x3F800000;
     extern unsigned int gRandTable2[kRandTable2Size];
 } // namespace Effects
 namespace Effects

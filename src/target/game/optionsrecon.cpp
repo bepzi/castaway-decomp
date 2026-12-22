@@ -11,11 +11,20 @@
 #include "target/game/assets/soundevents.h"
 #include "target/game/ui/targets/msstarget.h"
 
+static const int kMaxLastLot = 10;
+static const int kMaxDelayInitiateFreeWill = 10;
+
+static const int kConfigReconVersion = 13;
+
+static const int kConfigBuildLetter = 'B';
+static const int kConfigBuildMajor = 8;
+static const int kConfigBuildMinor = 9;
+
 struct EChecksummedConfigBuffer
 {
     unsigned int Checksum;
     unsigned int Version;
-    char Buffer[0x1ff8];
+    char Buffer[MemoryCardCache::s_configCacheSize - 2 * sizeof(unsigned int)];
 };
 
 OptionsRecon::OptionsRecon() { ResetToDefaults(); }
@@ -39,15 +48,16 @@ void OptionsRecon::ResetToDefaults()
     m_nScreenAdjustX = 0;
     m_nScreenAdjustY = 0;
     m_nLanguageIndex = -1;
-    m_nLastLot = 10;
+    m_nLastLot = kMaxLastLot;
     m_bSeenNGHDialog = false;
-    m_nDelayInitiateFreeWill = 10;
+    m_nDelayInitiateFreeWill = kMaxDelayInitiateFreeWill;
     m_nGbaId = 0;
     m_bVisitingGba = false;
     m_bGbaUnlocked = false;
     m_blCameraAutoDriftZoomOn = true;
     m_blCameraInvertRotation = false;
     m_blCameraInvertRotationDC = false;
+
     memset(m_MusicEnabled, 0, sizeof(m_MusicEnabled));
     for (int genreindex = 0; genreindex < kNumMusicGenres; genreindex++)
     {
@@ -67,6 +77,7 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
     r->ReconBool(&m_bAutoCenter);
     r->ReconBool(&m_bFreeplayUnlocked);
     r->ReconBool(&m_bFastForwardToggle);
+
     r->Recon8(&m_nSFXVolume, 1);
     if (r->IsReading())
     {
@@ -75,6 +86,7 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         if (m_nSFXVolume > kMaxVolume)
             m_nSFXVolume = kMaxVolume;
     }
+
     r->Recon8(&m_nMusicVolume, 1);
     if (r->IsReading())
     {
@@ -83,6 +95,7 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         if (m_nMusicVolume > kMaxVolume)
             m_nMusicVolume = kMaxVolume;
     }
+
     r->Recon8(&m_nHeadsetVolume, 1);
     if (r->IsReading())
     {
@@ -91,8 +104,10 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         if (m_nHeadsetVolume > kMaxVolume)
             m_nHeadsetVolume = kMaxVolume;
     }
+
     r->Recon8(&m_nScreenAdjustX, 1);
     r->Recon8(&m_nScreenAdjustY, 1);
+
     if (r->IsReading())
     {
         r->Recon8(&DummyNum, 1);
@@ -101,11 +116,13 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
     {
         r->Recon8(&m_nLanguageIndex, 1);
     }
+
     r->Recon32(&m_nGbaId, 1);
     r->ReconBool(&m_bVisitingGba);
     r->ReconBool(&m_bGbaUnlocked);
     r->ReconBool(&m_blCameraAutoDriftZoomOn);
     r->ReconBool(&m_blCameraInvertRotation);
+
     r->Recon8(&m_nVOXVolume, 1);
     if (r->IsReading())
     {
@@ -114,6 +131,7 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         if (m_nVOXVolume > kMaxVolume)
             m_nVOXVolume = kMaxVolume;
     }
+
     r->Recon8(&m_nAmbientVolume, 1);
     if (r->IsReading())
     {
@@ -122,11 +140,13 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         if (m_nAmbientVolume > kMaxVolume)
             m_nAmbientVolume = kMaxVolume;
     }
+
     r->ReconBool(&m_blCameraInvertRotationDC);
     if (version >= 10)
     {
         r->Recon32((int*)m_MusicEnabled, kNumMusicGenres);
     }
+
     if (version >= 11)
     {
         r->Recon8(&m_nLastLot, 1);
@@ -134,16 +154,17 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         {
             if (m_nLastLot < 1)
                 m_nLastLot = 1;
-            if (m_nLastLot > 10)
-                m_nLastLot = 10;
+            if (m_nLastLot > kMaxLastLot)
+                m_nLastLot = kMaxLastLot;
         }
         r->ReconBool(&m_bSeenNGHDialog);
     }
     else
     {
-        m_nLastLot = 10;
+        m_nLastLot = kMaxLastLot;
         m_bSeenNGHDialog = false;
     }
+
     if (version >= 12)
     {
         r->Recon8(&m_nDelayInitiateFreeWill, 1);
@@ -151,14 +172,15 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
         {
             if (m_nDelayInitiateFreeWill < 1)
                 m_nDelayInitiateFreeWill = 1;
-            if (m_nDelayInitiateFreeWill > 10)
-                m_nDelayInitiateFreeWill = 10;
+            if (m_nDelayInitiateFreeWill > kMaxDelayInitiateFreeWill)
+                m_nDelayInitiateFreeWill = kMaxDelayInitiateFreeWill;
         }
     }
     else
     {
-        m_nDelayInitiateFreeWill = 10;
+        m_nDelayInitiateFreeWill = kMaxDelayInitiateFreeWill;
     }
+
     if (version >= 13)
     {
         r->ReconBool(&m_bFreeWillClassic);
@@ -172,12 +194,14 @@ EMC_OpStatus OptionsRecon::WriteOut()
         (EChecksummedConfigBuffer*)ResourceHeap()->MallocAlignedWrapper(sizeof(*cb), 0x20, 0, 0);
 
     memset(cb->Buffer, 0, sizeof(cb->Buffer));
-    Memory::HandleNode* handle = ReconSaveObject<OptionsRecon>(this, 0, 13);
+    Memory::HandleNode* handle = ReconSaveObject<OptionsRecon>(this, 0, kConfigReconVersion);
     memcpy(cb->Buffer, Memory::HLock(handle), Memory::HGetSize(handle));
     Memory::HUnlock(handle);
     Memory::HFree(handle);
+
     cb->Checksum = EChecksum::Compute(cb->Buffer, sizeof(cb->Buffer));
-    cb->Version = MemoryCardCache::GetCurrentBuildVerNum(0x42, 8, 9, 0);
+    cb->Version = MemoryCardCache::GetCurrentBuildVerNum(kConfigBuildLetter, kConfigBuildMajor, kConfigBuildMinor, 0);
+
     ErrReturn = GetNghResFile()->GetMemoryCardCache()->PutConfig((const char*)cb, sizeof(*cb));
     _pCtrlMan->Flush();
     ResourceHeap()->Free(cb);
@@ -198,12 +222,13 @@ EMC_OpStatus OptionsRecon::ReadIn(const MemoryDevicePort_t& port)
     if (ErrReturn == EMC_SUCCESS)
     {
         csumOk = EChecksum::Compute(cb->Buffer, sizeof(cb->Buffer)) == cb->Checksum;
-        bool verOk = MemoryCardCache::GetCurrentBuildVerNum(0x42, 8, 9, 0) == cb->Version;
+        bool verOk = MemoryCardCache::GetCurrentBuildVerNum(kConfigBuildLetter, kConfigBuildMajor, kConfigBuildMinor,
+                                                            0) == cb->Version;
         if (csumOk && (verOk || _globals.Cheats.m_debugDontCheckSavegameVersion))
         {
             handle.ptr = cb->Buffer;
             handle.owned = false;
-            handle.allocSize = 0x2000;
+            handle.allocSize = MemoryCardCache::s_configCacheSize;
             ReconLoadObject<OptionsRecon>(this, &handle, 0, &version);
         }
         else
@@ -211,6 +236,7 @@ EMC_OpStatus OptionsRecon::ReadIn(const MemoryDevicePort_t& port)
             ErrReturn = EMC_DATACORRUPTED;
         }
     }
+
     ResourceHeap()->Free(cb);
     _pCtrlMan->Flush();
     return ErrReturn;
@@ -219,33 +245,33 @@ EMC_OpStatus OptionsRecon::ReadIn(const MemoryDevicePort_t& port)
 int OptionsRecon::GetMusicGenreIndex(unsigned int id) const
 {
     if (id == kSoundEvent_music_stereo_pop)
-        return 1;
+        return kMusicGenrePop;
     if (id == kSoundEvent_music_stereo_reggae)
-        return 2;
+        return kMusicGenreReggae;
     if (id == kSoundEvent_music_stereo_surf)
-        return 3;
+        return kMusicGenreSurf;
     if (id == kSoundEvent_music_stereo_world)
-        return 4;
+        return kMusicGenreWorld;
     if (id == kSoundEvent_music_stereo_bigband)
-        return 5;
-    return 0;
+        return kMusicGenreBigBand;
+    return kMusicGenreNone;
 }
 
 int OptionsRecon::GetMusicGenreSongCount(int genre) const
 {
     switch (genre)
     {
-        case 0:
+        case kMusicGenreNone:
             return 0;
-        case 1:
+        case kMusicGenrePop:
             return 5;
-        case 2:
+        case kMusicGenreReggae:
             return 6;
-        case 3:
+        case kMusicGenreSurf:
             return 5;
-        case 4:
+        case kMusicGenreWorld:
             return 6;
-        case 5:
+        case kMusicGenreBigBand:
             return 4;
     }
     return 0;
@@ -272,6 +298,7 @@ bool OptionsRecon::SetIsSongEnabled(int genre, int song, bool enabled)
     {
         return false;
     }
+
     if (enabled)
     {
         m_MusicEnabled[genre] |= 1 << song;
@@ -280,6 +307,7 @@ bool OptionsRecon::SetIsSongEnabled(int genre, int song, bool enabled)
     {
         m_MusicEnabled[genre] &= ~(1 << song);
     }
+
     return true;
 }
 
@@ -298,6 +326,7 @@ bool OptionsRecon::GetIsSongEnabledByResourceID(int genre, unsigned int id) cons
         return false;
     if (genre >= kNumMusicGenres)
         return false;
+
     for (size_t songindex = 0; songindex < kMaxSongsPerGenre; songindex++)
     {
         if (id == gMSSMusicIDs[genre][songindex])

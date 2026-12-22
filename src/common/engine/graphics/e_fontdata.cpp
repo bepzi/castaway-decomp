@@ -111,7 +111,7 @@ void EFontSize::Load(EFile& s)
     }
 }
 
-EFontData::EFontData() : m_kerningPairs(237)
+EFontData::EFontData() : m_kerningPairs(kFontHashTableSize)
 {
     m_baseline = 0;
     m_topline = 0;
@@ -147,6 +147,7 @@ void EFontData::Write(EStream& s)
     sourceImageSize = m_sourceImageSize;
     topline = m_topline;
     baseline = m_baseline;
+
     EStream& f = s << m_sizeList;
     f.Write(&baseline, sizeof(baseline));
     f.Write(&topline, sizeof(topline));
@@ -193,6 +194,7 @@ void EFontData::Load(EFile& s)
                 s >> pSize;
                 m_sizeList.AddTail((EFontSize*)pSize);
             }
+
             s >> m_baseline;
             s >> m_topline;
             s >> m_sourceImageSize;

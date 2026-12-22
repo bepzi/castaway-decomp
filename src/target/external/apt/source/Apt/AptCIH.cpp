@@ -78,7 +78,7 @@ void AptCIH::Remove()
 
 void AptCIH::PreDestroy()
 {
-    if (pData && (unsigned int)pData != 0xBAADF00D)
+    if (pData && (unsigned int)pData != kAptListHeadData)
     {
         pData->PreDestroy();
     }
@@ -87,7 +87,7 @@ void AptCIH::PreDestroy()
 
 void AptCIH::DestroyGCPointers()
 {
-    if (pData && (unsigned int)pData != 0xBAADF00D)
+    if (pData && (unsigned int)pData != kAptListHeadData)
     {
         pData->DestroyGCPointers();
     }
@@ -184,7 +184,7 @@ AptNativeHash* AptCIH::getNativeHash() const
         return NULL;
     if (pData)
     {
-        if ((unsigned int)pData != 0xBAADF00D)
+        if ((unsigned int)pData != kAptListHeadData)
             return pData->GetNativeHash();
         return NULL;
     }
@@ -1010,7 +1010,7 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
                     break;
                 case AptEventFlag_KeyPress:
                 {
-                    AptInputType eType = (AptInputType)(input >> 17);
+                    AptInputType eType = (AptInputType)(input >> kAptInputTypeShift);
                     if (eType == pSprInstBase->pClipActions->aEventActions[i].nKeyCode)
                     {
                         gpPool->addActionFront(&pSprInstBase->pClipActions->aEventActions[i].actions, this, input);

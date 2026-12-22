@@ -35,4 +35,16 @@ enum ObjectFlag2
     kObjFlag2CanContributeLight = 1 << 10
 };
 
+enum PlacementFlag
+{
+    kPlacementFlagAllowOnFloor = 1 << 0,
+    kPlacementFlagAllowOnGrass = 1 << 1,
+    kPlacementFlagAllowOnWater = 1 << 2,
+    kPlacementFlagWaterSurface = 1 << 7,
+    kPlacementFlagAllowIntersectWall = 1 << 10,
+    kPlacementFlagAllowInWater = 1 << 11,
+    kPlacementFlagRequireWater = 1 << 12,
+    kPlacementFlagAllowOnUnbuildable = 1 << 13
+};
+
 #endif

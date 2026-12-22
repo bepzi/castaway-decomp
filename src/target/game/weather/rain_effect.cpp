@@ -11,6 +11,7 @@
 #include "target/game/eorhouse.h"
 #include "target/game/cameramanager.h"
 #include "target/game/simulator/core/globs.h"
+#include "target/game/simulator/core/rooms.h"
 #include "target/game/simulator/core/world.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "target/game/level/midlotinstance_factory.h"
@@ -46,6 +47,7 @@ RainEffect::RainEffect(unsigned int nModelID, unsigned int nCharacterID, unsigne
     m_midLotObjectData.charID = nCharacterID;
     m_midLotObjectData.modelID = nModelID;
     m_midLotObjectData.animID = nAnimID;
+
     float offset_x = 0.0f;
     float offset_y = offset_x;
     if (_globals._pCurHouse && _globals._pCurHouse->IsBuilt())
@@ -54,6 +56,7 @@ RainEffect::RainEffect(unsigned int nModelID, unsigned int nCharacterID, unsigne
         offset_y = _globals._pCurHouse->GetHouseOff()[1];
     }
     m_vHouseOffset.Set(offset_x, offset_y);
+
     m_pCharacter = (ERCharacter*)_characterman.AddRefAsync(m_midLotObjectData.charID);
     m_pModel = (ERModel*)_modelman.AddRefAsync(m_midLotObjectData.modelID);
     m_pAnim = (ERAnim*)_animman.AddRefAsync(m_midLotObjectData.animID);
@@ -68,11 +71,13 @@ RainEffect::~RainEffect()
     SAFE_DEL_REF(m_pAnim);
     SAFE_DEL_REF(m_pModel);
     SAFE_DEL_REF(m_pCharacter);
+
     if (m_pMidLotInstance)
     {
         m_pMidLotInstance->SafeDelete();
         m_pMidLotInstance = NULL;
     }
+
     if (m_pBlendAnim)
     {
         SAFE_DEL_REF(m_pBlendAnim);
@@ -93,8 +98,8 @@ bool RainEffect::UpdateAssetLoad()
             m_pBlendAnim = (ERAnim*)_animman.GetRef(m_nBlendAnimID);
             if (m_pBlendAnim)
             {
-                m_pMidLotInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, m_nBlendAnimID, 2,
-                                                                    m_fBlendDuration, NULL);
+                m_pMidLotInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, m_nBlendAnimID,
+                                                                    E_ANIMDEF_BLEND_SMOOTH, m_fBlendDuration, NULL);
                 SAFE_DEL_REF(m_pAnim);
                 m_pAnim = m_pBlendAnim;
                 m_pBlendAnim = NULL;
@@ -107,6 +112,7 @@ bool RainEffect::UpdateAssetLoad()
         }
         return true;
     }
+
     if (!m_pCharacter)
     {
         m_pCharacter = (ERCharacter*)_characterman.GetRef(m_midLotObjectData.charID);
@@ -123,6 +129,7 @@ bool RainEffect::UpdateAssetLoad()
     {
         return false;
     }
+
     return CreateRainInstance();
 }
 
@@ -134,32 +141,38 @@ bool RainEffect::CreateRainInstance()
     {
         return false;
     }
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (!pLevel)
     {
         return false;
     }
+
     m_pMidLotInstance->SetLevel(pLevel);
     EMat4 mIdent;
     mIdent.Id();
     EBoundSphere rainSphere;
     m_pModel->CalcOrientedBoundSphere(mIdent, rainSphere);
     m_fRainModelRadius = rainSphere.radius * m_pModel->m_scaler;
-    m_pMidLotInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, m_midLotObjectData.animID, 2, 2.0f, NULL);
+
+    m_pMidLotInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, m_midLotObjectData.animID,
+                                                        E_ANIMDEF_BLEND_SMOOTH, kRainBlendDuration, NULL);
     SetRainShaderState();
     return true;
 }
 
 void RainEffect::SetRainShaderState()
 {
-    if (m_pMidLotInstance)
+    if (!m_pMidLotInstance)
     {
-        InstanceData* pInstanceData = m_pMidLotInstance->GetInstanceData();
-        if (pInstanceData && pInstanceData->m_nDigest > 0 && pInstanceData->m_pDigest &&
-            pInstanceData->m_pDigest->m_pShader)
-        {
-            pInstanceData->m_pDigest->m_pShader->SetShaderASyncForState(GetWeatherManager()->GetRainLevel());
-        }
+        return;
+    }
+
+    InstanceData* pInstanceData = m_pMidLotInstance->GetInstanceData();
+    if (pInstanceData && pInstanceData->m_nDigest > 0 && pInstanceData->m_pDigest &&
+        pInstanceData->m_pDigest->m_pShader)
+    {
+        pInstanceData->m_pDigest->m_pShader->SetShaderASyncForState(GetWeatherManager()->GetRainLevel());
     }
 }
 
@@ -179,97 +192,111 @@ void RainEffect::DoAnimation()
     }
 }
 
+static const float kMaxWindowDist = 15.0f;
+static const float kWindowDistStep = 2.0f;
+
 void RainEffect::Draw(ERC* prc)
 {
-    if (UpdateAssetLoad())
+    if (!UpdateAssetLoad())
     {
-        E3DWindow* pWin = EWindow::GetCurrent3DWindow();
-        if (pWin)
+        return;
+    }
+
+    E3DWindow* pWin = EWindow::GetCurrent3DWindow();
+    if (!pWin)
+    {
+        return;
+    }
+
+    bool bForceRain = GetWeatherManager()->IsForceRain();
+    bool bCameraInHouse = false;
+    bool bCameraFacingWindow = false;
+    EVec2 vOffsetToWindow(0.0f);
+    if (!bForceRain)
+    {
+        EVec2 vCamPos = GetPositionInFrontOfCamera(0.0f);
+        CTilePt cameraTile(vCamPos.y, vCamPos.x, 0);
+        cFixedWorld* pWorld = GetFixedWorld();
+        unsigned short nCamPosRoomID = pWorld->GetRoom(cameraTile);
+        if (nCamPosRoomID != Room::kOutsideRoomID && pWorld->HasRoof(cameraTile))
         {
-            bool bForceRain = GetWeatherManager()->IsForceRain();
-            bool bCameraInHouse = false;
-            bool bCameraFacingWindow = false;
-            EVec2 vOffsetToWindow(0.0f);
-            if (!bForceRain)
+            float fGroundHeight = 0.0f;
+            ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
+            if (pCam)
             {
-                EVec2 vCamPos = GetPositionInFrontOfCamera(0.0f);
-                CTilePt cameraTile(vCamPos.y, vCamPos.x, 0);
-                cFixedWorld* pWorld = GetFixedWorld();
-                unsigned short nCamPosRoomID = pWorld->GetRoom(cameraTile);
-                if (nCamPosRoomID && pWorld->HasRoof(cameraTile))
-                {
-                    float fGroundHeight = 0.0f;
-                    ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
-                    if (pCam)
-                    {
-                        fGroundHeight = pCam->GetCameraTerrainOffset();
-                    }
-                    float fRealRoofHeight = 3.0f + fGroundHeight;
-                    if (pWin->m_lookPos.z < fRealRoofHeight)
-                    {
-                        bCameraInHouse = true;
-                    }
-                    if (bCameraInHouse)
-                    {
-                        EVec2 vCamPosFront = GetPositionInFrontOfCamera(15.0f);
-                        CTilePt camFrontTile(vCamPosFront.y, vCamPosFront.x, 0);
-                        unsigned short nCameraFrontRoomID = pWorld->GetRoom(camFrontTile);
-                        if (!nCameraFrontRoomID)
-                        {
-                            bCameraFacingWindow = true;
-                            bool bMinDistFound = false;
-                            vOffsetToWindow.Set(vCamPosFront.x - vCamPos.x, vCamPosFront.y - vCamPos.y);
-                            float fWindowDist = 13.0f;
-                            do
-                            {
-                                EVec2 vCamPosFrontTemp = GetPositionInFrontOfCamera(fWindowDist);
-                                CTilePt camFrontTileTemp(vCamPosFrontTemp.y, vCamPosFrontTemp.x, 0);
-                                unsigned short nCameraFrontTempRoomID = pWorld->GetRoom(camFrontTileTemp);
-                                if (!nCameraFrontTempRoomID)
-                                {
-                                    vOffsetToWindow.Set(vCamPosFrontTemp.x - vCamPos.x, vCamPosFrontTemp.y - vCamPos.y);
-                                }
-                                else
-                                {
-                                    bMinDistFound = true;
-                                }
-                                fWindowDist -= 2.0f;
-                            } while (!bMinDistFound && fWindowDist > 0.0f);
-                        }
-                    }
-                }
+                fGroundHeight = pCam->GetCameraTerrainOffset();
             }
-            EVec2 pos(pWin->m_lookPos.x, pWin->m_lookPos.y);
-            EVec2 dir(pWin->m_lookDir.x, pWin->m_lookDir.y);
-            dir.Normalize();
-            EMat4 cam_matrix(pWin->m_mLookAtPos);
-            EVec2 vEffectPos = pos + dir * m_fRainModelRadius;
-            EVec4 vRealPos(vEffectPos.x, vEffectPos.y, pWin->m_lookPos.z, 1.0f);
+
+            float fRealRoofHeight = 3.0f + fGroundHeight;
+            if (pWin->m_lookPos.z < fRealRoofHeight)
+            {
+                bCameraInHouse = true;
+            }
+
             if (bCameraInHouse)
             {
-                if (bCameraFacingWindow)
+                EVec2 vCamPosFront = GetPositionInFrontOfCamera(kMaxWindowDist);
+                CTilePt camFrontTile(vCamPosFront.y, vCamPosFront.x, 0);
+                unsigned short nCameraFrontRoomID = pWorld->GetRoom(camFrontTile);
+                if (nCameraFrontRoomID == Room::kOutsideRoomID)
                 {
-                    vRealPos.x = vEffectPos.x + vOffsetToWindow.x;
-                    vRealPos.y = vEffectPos.y + vOffsetToWindow.y;
-                }
-                else
-                {
-                    vRealPos.z = INVISIBLE_RAIN_OFFSET;
+                    bCameraFacingWindow = true;
+                    bool bMinDistFound = false;
+                    vOffsetToWindow.Set(vCamPosFront.x - vCamPos.x, vCamPosFront.y - vCamPos.y);
+
+                    float fWindowDist = kMaxWindowDist - kWindowDistStep;
+                    do
+                    {
+                        EVec2 vCamPosFrontTemp = GetPositionInFrontOfCamera(fWindowDist);
+                        CTilePt camFrontTileTemp(vCamPosFrontTemp.y, vCamPosFrontTemp.x, 0);
+                        unsigned short nCameraFrontTempRoomID = pWorld->GetRoom(camFrontTileTemp);
+                        if (nCameraFrontTempRoomID == Room::kOutsideRoomID)
+                        {
+                            vOffsetToWindow.Set(vCamPosFrontTemp.x - vCamPos.x, vCamPosFrontTemp.y - vCamPos.y);
+                        }
+                        else
+                        {
+                            bMinDistFound = true;
+                        }
+                        fWindowDist -= kWindowDistStep;
+                    } while (!bMinDistFound && fWindowDist > 0.0f);
                 }
             }
-            cam_matrix[3] = vRealPos;
-            EMat4* m = m_pMidLotInstance->GetDrawMatrix();
-            if (m)
-            {
-                (*m)[0] = m_windRotMatrix[0];
-                (*m)[1] = m_windRotMatrix[1];
-                (*m)[2] = m_windRotMatrix[2];
-                (*m)[3] = cam_matrix[3];
-                m_pMidLotInstance->SetDrawMatrix(*m);
-            }
-            m_pMidLotInstance->Draw(prc);
         }
     }
+
+    EVec2 pos(pWin->m_lookPos.x, pWin->m_lookPos.y);
+    EVec2 dir(pWin->m_lookDir.x, pWin->m_lookDir.y);
+    dir.Normalize();
+
+    EMat4 cam_matrix(pWin->m_mLookAtPos);
+    EVec2 vEffectPos = pos + dir * m_fRainModelRadius;
+    EVec4 vRealPos(vEffectPos.x, vEffectPos.y, pWin->m_lookPos.z, 1.0f);
+    if (bCameraInHouse)
+    {
+        if (bCameraFacingWindow)
+        {
+            vRealPos.x = vEffectPos.x + vOffsetToWindow.x;
+            vRealPos.y = vEffectPos.y + vOffsetToWindow.y;
+        }
+        else
+        {
+            vRealPos.z = INVISIBLE_RAIN_OFFSET;
+        }
+    }
+    cam_matrix[3] = vRealPos;
+
+    EMat4* m = m_pMidLotInstance->GetDrawMatrix();
+    if (m)
+    {
+        (*m)[0] = m_windRotMatrix[0];
+        (*m)[1] = m_windRotMatrix[1];
+        (*m)[2] = m_windRotMatrix[2];
+        (*m)[3] = cam_matrix[3];
+        m_pMidLotInstance->SetDrawMatrix(*m);
+    }
+
+    m_pMidLotInstance->Draw(prc);
 }
 
 void RainEffect::SetRainRate(unsigned int nAnimID, float fBlendDuration)
@@ -289,6 +316,7 @@ void RainEffect::SetWindAcceleration()
     EVec3 v3WindDirection = -1.0f * GetWeatherManager()->GetWindDirection();
     EVec3 v3TempWindDirection(v3WindDirection.x * fWindSpeed, v3WindDirection.y * fWindSpeed, -100.0f + fWindSpeed);
     v3TempWindDirection.Normalize();
+
     EMat4 mat;
     mat.LookAtDirect(_Z_AXIS, v3TempWindDirection, 1.0f);
     mat[0].Normalize();

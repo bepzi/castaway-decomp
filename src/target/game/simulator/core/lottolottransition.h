@@ -2,6 +2,7 @@
 #define TARGET_GAME_SIMULATOR_CORE_LOTTOLOTTRANSITION_H
 
 #include "target/game/simulator/core/intrusive_list_node.h"
+#include "target/game/eorhouse.h"
 
 class Neighbor;
 
@@ -9,6 +10,8 @@ class LotToLotTransition
 {
 public:
     static const int kNumTransitions = 72;
+    static const int kNumLots = kLotCount - 1;
+    static const int kMaxTransitionsPerLot = 5;
 
 public:
     struct LotNode;
@@ -29,7 +32,7 @@ public:
         unsigned char m_SourceLotID;
         unsigned char m_Status;
         unsigned char m_TransitionIndexCount;
-        unsigned char m_TransitionIndex[5];
+        unsigned char m_TransitionIndex[kMaxTransitionsPerLot];
     };
     class Transition
     {
@@ -67,7 +70,7 @@ public:
     static LotToLotTransition::LotNode* FindLotNode(LotToLotTransition::LotNode* nodes, unsigned char id)
     {
         int first = 0;
-        int last = 26;
+        int last = kNumLots - 1;
         while (first <= last)
         {
             int mid = (first + last) / 2;
@@ -84,6 +87,7 @@ public:
                 return &nodes[mid];
             }
         }
+
         return NULL;
     }
 

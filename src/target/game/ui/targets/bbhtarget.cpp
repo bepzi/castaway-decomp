@@ -51,34 +51,38 @@ static const char* const BBH_wii_x = "BBH_wii_x";
 static const char* const BBH_wii_trash = "BBH_wii_trash";
 static const char* const BBH_wii_floorplan = "BBH_wii_floorplan";
 static const char* const BBH_exit_text = "BBH_exit_text";
-char* IconStateNames[26] = { "blueprint",
-                             "delete",
-                             "grab",
-                             "rotate",
-                             "undo",
-                             "place",
-                             "copy",
-                             "paste",
-                             "start_drawing_wall",
-                             "stop_drawing_wall",
-                             "start_removing_wall",
-                             "stop_removing_wall",
-                             "start_applying_paper",
-                             "stop_applying_paper",
-                             "start_removing_paper",
-                             "stop_removing_paper",
-                             "start_applying_floor",
-                             "stop_removing_floor",
-                             "start_removing_floor",
-                             "stop_removing_floor",
-                             "preview",
-                             "cancel",
-                             "redo",
-                             "catalog",
-                             "blank",
-                             "x" };
-char* SwfNameTable[5] = { "BBH_swficon_0", "BBH_swficon_1", "BBH_swficon_2", "BBH_swficon_3", "BBH_swficon_4" };
-const int ToolStates[2][10][5] = {
+char* IconStateNames[kNumBBHIconStates] = {
+    "blueprint",
+    "delete",
+    "grab",
+    "rotate",
+    "undo",
+    "place",
+    "copy",
+    "paste",
+    "start_drawing_wall",
+    "stop_drawing_wall",
+    "start_removing_wall",
+    "stop_removing_wall",
+    "start_applying_paper",
+    "stop_applying_paper",
+    "start_removing_paper",
+    "stop_removing_paper",
+    "start_applying_floor",
+    "stop_removing_floor", // POTENTIAL RETAIL BUG: should be stop_applying_floor
+    "start_removing_floor",
+    "stop_removing_floor",
+    "preview",
+    "cancel",
+    "redo",
+    "catalog",
+    "blank",
+    "x"
+};
+char* SwfNameTable[BBHTarget::kNumSwfIcons] = { "BBH_swficon_0", "BBH_swficon_1", "BBH_swficon_2", "BBH_swficon_3",
+                                                "BBH_swficon_4" };
+// POTENTIAL RETAIL BUG: no row for eBBHMode_Wall
+const int ToolStates[2][BBHTarget::eBBHMode_COUNT][BBHTarget::kNumSwfIcons] = {
     {
         { eBBHIcon_Undo, eBBHIcon_Delete, eBBHIcon_Blueprint, eBBHIcon_Place, eBBHIcon_Rotate },
         { eBBHIcon_Undo, eBBHIcon_X, eBBHIcon_Blueprint, eBBHIcon_Grab, eBBHIcon_Blank },
@@ -124,6 +128,7 @@ BBHTarget::BBHTarget(bool inventory)
     m_className = "BBH";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(BBH_exists);
     InstallSetVariableCommand(BBH_show_callback);
     InstallSetVariableCommand(BBH_hide_callback);
@@ -134,16 +139,19 @@ BBHTarget::BBHTarget(bool inventory)
     InstallSetVariableCommand("BBH_icon_closed_3");
     InstallSetVariableCommand("BBH_icon_closed_4");
     InstallSetVariableCommand("BBT_Highlight");
+
     InstallGetLocalizableCommand(BBH_price);
     InstallGetLocalizableCommand(BBH_money);
     InstallGetLocalizableCommand(BBH_mode);
     InstallGetLocalizableCommand(BBH_callout_undo);
+
     Install2DObject(BBH_item, kShader_empty, 0);
     Install2DObject("BBH_icon_tool", kShader_icon_info, 0);
     Install2DObject(BBH_icon_backdrop, kShader_bbh_icon_backdrop, 0);
     Install2DObject(BBH_item_backdrop, kShader_bbh_item_backdrop, 0);
     Install2DObject(BBH_puck, kShader_bbh_puck, 0);
     InstallGetLocalizableCommand(BBH_exit_text);
+
     Install2DObject(BBH_wii_button_1, kShader_button_wii_1, 0);
     Install2DObject(BBH_wii_button_2, kShader_button_wii_2, 0);
     Install2DObject(BBH_wii_button_A, kShader_button_wii_a, 0);
@@ -153,6 +161,7 @@ BBHTarget::BBHTarget(bool inventory)
     Install2DObject(BBH_wii_button_Z, kShader_button_wii_z, 0);
     Install2DObject(BBH_wii_button_plus, kShader_button_wii_plus, 0);
     Install2DObject(BBH_wii_button_minus, kShader_button_wii_minus, 0);
+
     Install2DObject(BBH_wii_move, kShader_bbhud_wii_x_icon_blue, 0);
     Install2DObject(BBH_wii_grid, kShader_bbhud_wii_blueprint, 0);
     Install2DObject(BBH_wii_rotate, kShader_bbhud_wii_rotate, 0);
@@ -161,8 +170,10 @@ BBHTarget::BBHTarget(bool inventory)
     Install2DObject(BBH_wii_x, kShader_bbhud_wii_cancel, 0);
     Install2DObject(BBH_wii_trash, kShader_bbhud_wii_sell_delete, 0);
     Install2DObject(BBH_wii_floorplan, kShader_bbhud_wii_room, 0);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_BuildBuyHUD);
     m_pFCMTarget = new FCMTarget();
+
     m_sellMode = false;
     m_mode = eBBHMode_Place;
     m_next_mode = eBBHMode_Place;
@@ -225,7 +236,7 @@ void BBHTarget::SetVariable(const char* szCommand, const char*)
 
 char* BBHTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
     if (strcmp(BBH_exists, szVar) == 0)
     {
@@ -257,9 +268,11 @@ unsigned short* BBHTarget::GetLocalizable(const char* szVar)
         }
         ewcscpy(wideStr, pString);
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     return outString;
@@ -267,46 +280,52 @@ unsigned short* BBHTarget::GetLocalizable(const char* szVar)
 
 void BBHTarget::Update()
 {
-    if (m_BBHLoaded)
+    if (!m_BBHLoaded)
     {
-        if (!m_tweenActive)
+        return;
+    }
+    if (m_tweenActive)
+    {
+        return;
+    }
+
+    if ((m_displayState && !m_BBHActive) || m_mode != m_next_mode)
+    {
+        reflow.OpenReflowBlock();
+        reflow.Reflow_Id("BBH");
+        reflow.Reflow_Visibility(true);
+        reflow.Reflow_Id("BBH_price");
+        reflow.Reflow_FontSizeOverride(kMoneyFontSize);
+
+        if (m_mode == eBBHMode_Grab)
         {
-            if ((m_displayState && !m_BBHActive) || m_mode != m_next_mode)
-            {
-                reflow.OpenReflowBlock();
-                reflow.Reflow_Id("BBH");
-                reflow.Reflow_Visibility(true);
-                reflow.Reflow_Id("BBH_price");
-                reflow.Reflow_FontSizeOverride(12);
-                if (m_mode == eBBHMode_Grab)
-                {
-                    reflow.Reflow_Id("BBH_callout_undo");
-                    reflow.Reflow_Visibility(true);
-                }
-                else
-                {
-                    reflow.Reflow_Id("BBH_callout_undo");
-                    reflow.Reflow_Visibility(false);
-                }
-                reflow.SubmitReflowBlock();
-                reflow.OpenTweenBlock("BBH", 100, 0, "BBH_show_callback");
-                reflow.Tween_Alpha(255);
-                reflow.SubmitTweenBlock();
-                m_sellMode = false;
-                m_tweenActive = true;
-                m_pFCMTarget->ShowFireCodeMeter();
-                ReflowIconsOpen();
-                ReflowPriceWidgets();
-            }
-            else if (!m_displayState && m_BBHActive)
-            {
-                reflow.OpenTweenBlock("BBH", 100, 0, "BBH_hide_callback");
-                reflow.Tween_Alpha(0);
-                reflow.SubmitTweenBlock();
-                m_tweenActive = true;
-                m_pFCMTarget->HideFireCodeMeter();
-            }
+            reflow.Reflow_Id("BBH_callout_undo");
+            reflow.Reflow_Visibility(true);
         }
+        else
+        {
+            reflow.Reflow_Id("BBH_callout_undo");
+            reflow.Reflow_Visibility(false);
+        }
+        reflow.SubmitReflowBlock();
+
+        reflow.OpenTweenBlock("BBH", kFadeDurationMS, 0, "BBH_show_callback");
+        reflow.Tween_Alpha(255);
+        reflow.SubmitTweenBlock();
+
+        m_sellMode = false;
+        m_tweenActive = true;
+        m_pFCMTarget->ShowFireCodeMeter();
+        ReflowIconsOpen();
+        ReflowPriceWidgets();
+    }
+    else if (!m_displayState && m_BBHActive)
+    {
+        reflow.OpenTweenBlock("BBH", kFadeDurationMS, 0, "BBH_hide_callback");
+        reflow.Tween_Alpha(0);
+        reflow.SubmitTweenBlock();
+        m_tweenActive = true;
+        m_pFCMTarget->HideFireCodeMeter();
     }
 }
 
@@ -329,6 +348,7 @@ void BBHTarget::SetCurrentPriceAndShaderID(BBHPriceInfo* priceInfo, unsigned int
     {
         SetCurrentPrice(0, 0, -1);
     }
+
     if (m_toolActive != toolActiveNext)
     {
         bool isRemovable = m_toolActive == 0;
@@ -339,6 +359,7 @@ void BBHTarget::SetCurrentPriceAndShaderID(BBHPriceInfo* priceInfo, unsigned int
         }
         m_toolActive = toolActiveNext;
     }
+
     SetCurrentShader(shaderID);
     ReflowPriceWidgets();
 }
@@ -349,6 +370,7 @@ void BBHTarget::SetCurrentPrice(int price, int count, int unitPrice)
     {
         return;
     }
+
     if (m_currentPrice != price || m_currentCount != count || m_currentUnitPrice != unitPrice)
     {
         m_currentPrice = price;
@@ -369,6 +391,7 @@ void BBHTarget::ReflowWiiWidgets(bool isGrabMode, bool isRemovable, bool isSwitc
     {
         reflow.Reflow_Visibility(false);
     }
+
     reflow.Reflow_Id("BBH_wii_select_callout");
     if (isGrabMode && isSwitch)
     {
@@ -386,6 +409,7 @@ void BBHTarget::ReflowWiiWidgets(bool isGrabMode, bool isRemovable, bool isSwitc
     {
         reflow.Reflow_SwfAnimation("opened_place");
     }
+
     reflow.SubmitReflowBlock();
 }
 
@@ -393,22 +417,24 @@ void BBHTarget::ReflowPriceWidgets()
 {
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("BBH_price");
-    reflow.Reflow_FontSizeOverride(12);
+    reflow.Reflow_FontSizeOverride(kMoneyFontSize);
+
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
     MakeBBHPriceInfoString(wideStr);
     EVec2 priceBox = GetOptionTextSize(wideStr, EVec2(0, 0), EVec2(SCREEN_WIDTH, 488), 14.0f);
     int priceTextHalf = (int)(priceBox.x / 2.0) + 8;
     SimsAptFreeFunc(wideStr);
+
     reflow.Reflow_Id("BBH_pricebg_center");
     reflow.Reflow_Rotation(0.0f);
-    reflow.Reflow_X(priceTextHalf + 0x5e);
+    reflow.Reflow_X(priceTextHalf + 94);
     reflow.Reflow_H(priceTextHalf * 2);
     reflow.Reflow_Rotation(90.0f);
     reflow.Reflow_Id("BBH_pricebg_endcap");
-    reflow.Reflow_X(priceTextHalf * 2 + 0x66);
+    reflow.Reflow_X(priceTextHalf * 2 + 102);
     reflow.Reflow_Id("BBH_PlayerMoney_Text");
-    reflow.Reflow_FontSizeOverride(12);
+    reflow.Reflow_FontSizeOverride(kMoneyFontSize);
     reflow.SubmitReflowBlock();
 }
 
@@ -418,7 +444,7 @@ void BBHTarget::ReflowToolNameGadget(unsigned short* text)
     int toolTextLength = textBox.x;
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("BBH_toolname_background2");
-    reflow.Reflow_W(toolTextLength + 0x30);
+    reflow.Reflow_W(toolTextLength + 48);
     reflow.SubmitReflowBlock();
 }
 
@@ -462,15 +488,17 @@ void BBHTarget::UpdateBuildBuyHUD()
     if (recordOfDollars != dollars)
     {
         StackString2<256> strMoney;
-        GetMoneyString(dollars, strMoney, kMoneyStringType0);
+        GetMoneyString(dollars, strMoney, kMoneyStringNoSymbol);
         UIDB::UIDBSetString("simoleons", strMoney.c_str());
     }
+
     if (dollars != recordOfDollars)
     {
         recordOfDollars = dollars;
-        reflow.ResetFontSizeOverride("BBH_money", 12);
-        reflow.ResetFontSizeOverride("BBH_PlayerMoney_Text", 12);
+        reflow.ResetFontSizeOverride("BBH_money", kMoneyFontSize);
+        reflow.ResetFontSizeOverride("BBH_PlayerMoney_Text", kMoneyFontSize);
     }
+
     if (m_BBHLoaded && m_displayState)
     {
         m_pFCMTarget->UpdateFireCodeMeter();
@@ -488,7 +516,7 @@ void BBHTarget::SetSellingPig(bool b)
 
 void BBHTarget::SetBBHMode(BBHTarget::eBBHMode mode)
 {
-    if (mode >= 0 && mode < eBBHMode_COUNT)
+    if (mode >= eBBHMode_Place && mode < eBBHMode_COUNT)
     {
         m_next_mode = mode;
     }
@@ -498,10 +526,11 @@ void BBHTarget::ReflowIconsOpen()
 {
     if (m_mode != m_next_mode)
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < kNumSwfIcons; i++)
         {
             ReflowIconAnimation(i, m_mode, "close");
         }
+
         m_mode = m_next_mode;
         reflow.ResetFontSizeOverride("BBH_mode", 16);
         reflow.ResetVisibility("BBH_callout_R2", ShowCloneToolCallout());
@@ -516,11 +545,12 @@ void BBHTarget::ReflowIconsOpen()
     }
     else
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < kNumSwfIcons; i++)
         {
             ReflowIconAnimation(i, m_mode, "opened");
         }
     }
+
     UpdateCornerIcon();
 }
 
@@ -530,6 +560,7 @@ void BBHTarget::ReflowIconAnimation(int swfNum, int currentToolState, char* stat
     strcpy(animBuffer, state);
     strcat(animBuffer, "_");
     strcat(animBuffer, IconStateNames[ToolStates[m_toolActive][currentToolState][swfNum]]);
+
     reflow.OpenReflowBlock();
     reflow.Reflow_Id(SwfNameTable[swfNum]);
     reflow.Reflow_SwfAnimation(animBuffer);
@@ -567,6 +598,7 @@ void BBHTarget::MakeBBHPriceInfoString(unsigned short* wideStr)
         case eBBHMode_Wallpaper_Remove:
             makeMoneyString(m_currentPrice, wideStr, true);
             break;
+
         case eBBHMode_Wall:
         case eBBHMode_Floor:
         case eBBHMode_Wallpaper:
@@ -581,6 +613,7 @@ void BBHTarget::MakeBBHPriceInfoString(unsigned short* wideStr)
             {
                 average = m_currentPrice / m_currentCount;
             }
+
             makeMoneyString(average, scratchSpace, true);
             ewcscpy(wideStr, scratchSpace);
             ewcscat(wideStr, (const unsigned short*)L" x ");
@@ -620,6 +653,7 @@ ELocString BBHTarget::GetCurrentToolName()
         case eBBHMode_Clone:
             return _globals.GetPDAString("cat_tool_object_clone");
     }
+
     ELocString name; // RETAIL BUG: returned uninitialised for an unknown mode
     return name;
 }
@@ -659,6 +693,7 @@ void BBHTarget::UpdateCornerIcon()
             Install2DObject("BBH_icon_tool", kShader_ico_clone_tool, 0);
             break;
     }
+
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("BBH_item");
     if (m_mode == eBBHMode_Wallpaper || m_mode == eBBHMode_Wallpaper_Remove)

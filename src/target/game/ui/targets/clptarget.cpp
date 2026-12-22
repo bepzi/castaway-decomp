@@ -97,7 +97,7 @@ const CLPTarget::PLNIconData CLPTarget::CLPIconDataTable[kNumIcons] = {
 CLPTarget::CLPTarget()
     : m_filterId(0)
     , m_pKFTTarget(NULL)
-    , m_notifyCompleted(0)
+    , m_notifyCompleted(PLNTarget::kNotifyNone)
 #if defined(EA_PLATFORM_REVOLUTION)
     , m_WiiMoteToGridInteractor(kNumIcons, "bbsSel", NULL, NULL)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
@@ -111,8 +111,10 @@ CLPTarget::CLPTarget()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "CLPTarget";
     UIObjectBaseInit();
+
     InstallGetVariableCommand("CLP_ItemCount");
     InstallGetVariableCommand("CLP_SelectedCell");
+
     InstallSetVariableCommand(tsc5_catalog_sections_ready);
     InstallSetVariableCommand(BBS_Hilite);
     InstallSetVariableCommand(BBS_Hit);
@@ -121,26 +123,32 @@ CLPTarget::CLPTarget()
     InstallSetVariableCommand("BBS_rgOffSetX");
     InstallSetVariableCommand("BBS_rgOffSetY");
     InstallSetVariableCommand("BBS_Rollover");
+
     InstallGetVariableCommand(BBS_exists);
     InstallGetVariableCommand(BBS_iniSelect);
     InstallGetVariableCommand(BBS_config);
     InstallGetVariableCommand(BBS_horiz);
     InstallGetVariableCommand(BBS_noTitle);
+
     InstallGetLocalizableCommand(BBS_title);
     InstallGetLocalizableCommand(BBS_section0);
     InstallGetLocalizableCommand(BBS_item);
+
     Install2DObject("BBS_titleIcn", kShader_cat_career_fashion, 0);
     InstallAudio("BBS_SndShow", kSample_ui_sub_open);
     InstallAudio("BBS_SndHide", kSample_ui_close_sub);
     InstallAudio("BBS_SndBrowse", kSample_ui_browse);
     InstallAudio("BBS_SndHit", kSample_ui_select);
     InstallAudio("BBS_SndCancel", kSample_ui_cancel);
+
     InstallUpdate(UIUpdateTable::eHighPriority);
     m_filterId = pushAptButtonFilterALL("CLPTarget");
+
     for (int i = 0; i < kNumIcons; i++)
     {
         Install2DObject(CLPIconDataTable[i].interfaceShaderName, CLPIconDataTable[i].shaderId, 0);
     }
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_BuildBuySections);
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
@@ -151,6 +159,7 @@ CLPTarget::CLPTarget()
 #elif defined(EA_PLATFORM_PS2)
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CLPTarget::CLPTarget");
 #endif
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
@@ -172,43 +181,45 @@ void CLPTarget::SetVariable(const char* szVar, const char* zValue)
 {
     if (varcmp("BBS_Hit", szVar))
     {
-        if (!m_pKFTTarget)
+        if (m_pKFTTarget)
         {
-            CLPLastIndex = m_currentCell;
-            m_notifyCompleted = 0;
-            switch (CLPIconDataTable[m_currentCell].launch)
-            {
-                case eCLPLaunch_hats:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_hats, this);
-                    break;
-                case eCLPLaunch_shirts:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_shirts, this);
-                    break;
-                case eCLPLaunch_pants:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_pants, this);
-                    break;
-                case eCLPLaunch_shoes:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_shoes, this);
-                    break;
-                case eCLPLaunch_arm:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_arm, this);
-                    break;
-                case eCLPLaunch_waist:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_waist, this);
-                    break;
-                case eCLPLaunch_jewelry:
-                    m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_jewelry, this);
-                    break;
-                case eCLPLaunch_cardinal:
-                default:
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                    break;
-            }
+            return;
+        }
+
+        CLPLastIndex = m_currentCell;
+        m_notifyCompleted = PLNTarget::kNotifyNone;
+        switch (CLPIconDataTable[m_currentCell].launch)
+        {
+            case eCLPLaunch_hats:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_hats, this);
+                break;
+            case eCLPLaunch_shirts:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_shirts, this);
+                break;
+            case eCLPLaunch_pants:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_pants, this);
+                break;
+            case eCLPLaunch_shoes:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_shoes, this);
+                break;
+            case eCLPLaunch_arm:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_arm, this);
+                break;
+            case eCLPLaunch_waist:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_waist, this);
+                break;
+            case eCLPLaunch_jewelry:
+                m_pKFTTarget = new KFTTarget(KFTTarget::eKFTType_jewelry, this);
+                break;
+            case eCLPLaunch_cardinal:
+            default:
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+                break;
         }
     }
     else if (varcmp("BBS_Cancel", szVar))
     {
-        if ((unsigned int)_gd.m_CraftingMode <= 1)
+        if (_gd.m_CraftingMode == GameData::kCraftingModeNone || _gd.m_CraftingMode == GameData::kCraftingModePlans)
         {
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU_PLANS);
         }
@@ -260,15 +271,16 @@ void CLPTarget::SetVariable(const char* szVar, const char* zValue)
 
 char* CLPTarget::GetVariable(const char* szVar)
 {
-    char* pResultString = (char*)SimsAptMalloc(0x80);
-    memset(pResultString, 0, 0x80);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
+    memset(pResultString, 0, kReturnStringSize);
+
     if (varcmp(BBS_exists, szVar))
     {
         strcpy(pResultString, "loaded");
     }
     else if (varcmp(BBS_config, szVar))
     {
-        Sprintf(pResultString, "%d", 7);
+        Sprintf(pResultString, "%d", kNumIcons);
     }
     else if (varcmp(BBS_iniSelect, szVar))
     {
@@ -289,6 +301,7 @@ char* CLPTarget::GetVariable(const char* szVar)
     {
         strcpy(pResultString, "0");
     }
+
     strlen(pResultString);
     return pResultString;
 }
@@ -297,6 +310,7 @@ unsigned short* CLPTarget::GetLocalizable(const char* szVar)
 {
     unsigned short widestring[4096] = { 0 };
     unsigned short* pResultString;
+
     if (varcmp("BBS_title", szVar))
     {
         ewcscpy(widestring, _globals.GetPDAString("header_clothing_plan"));
@@ -313,9 +327,11 @@ unsigned short* CLPTarget::GetLocalizable(const char* szVar)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -331,20 +347,22 @@ void CLPTarget::Update()
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
 #endif
-    if (m_notifyCompleted)
+
+    if (m_notifyCompleted == PLNTarget::kNotifyNone)
     {
-        SAFE_DELETE(m_pKFTTarget);
-        if (_gd.m_CraftingMode == 1 || _gd.m_CraftingMode == 2)
-        {
-            if (m_notifyCompleted == 1)
-            {
-                cXObject::SetOverrideDialogReturnCode(kTrueComplete);
-                H2DTarget::ReleasePause(false);
-                StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
-            }
-        }
-        m_notifyCompleted = 0;
+        return;
     }
+
+    SAFE_DELETE(m_pKFTTarget);
+    if ((_gd.m_CraftingMode == GameData::kCraftingModePlans ||
+         _gd.m_CraftingMode == GameData::kCraftingModeClothingPlans) &&
+        m_notifyCompleted == PLNTarget::kNotifyAccepted)
+    {
+        cXObject::SetOverrideDialogReturnCode(kTrueComplete);
+        H2DTarget::ReleasePause(false);
+        StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
+    }
+    m_notifyCompleted = PLNTarget::kNotifyNone;
 }
 
 bool CLPTarget::FlashScreenReady()

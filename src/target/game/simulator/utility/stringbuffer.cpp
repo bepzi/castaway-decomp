@@ -17,34 +17,38 @@ void StringBuffer::erase() { *fMem = 0; }
 
 void StringBuffer::append(const char* str, int len)
 {
-    if (str)
+    if (!str)
     {
-        if (len < 0)
-        {
-            len = strlen(str);
-        }
-        else
-        {
-            int srcLen;
-            for (srcLen = 0; srcLen < len && str[srcLen] != 0; srcLen++) {}
-            if (len > srcLen)
-            {
-                len = srcLen;
-            }
-        }
-        int myLen = length();
-        if (len + myLen >= capacity())
-        {
-            len = capacity() - myLen - 1;
-        }
-        int i;
-        for (i = 0; i < len; i++)
-        {
-            fMem[myLen + i] = str[i];
-        }
-        capacity();
-        fMem[myLen + i] = 0;
+        return;
     }
+
+    if (len < 0)
+    {
+        len = strlen(str);
+    }
+    else
+    {
+        int srcLen;
+        for (srcLen = 0; srcLen < len && str[srcLen] != 0; srcLen++) {}
+        if (len > srcLen)
+        {
+            len = srcLen;
+        }
+    }
+
+    int myLen = length();
+    if (len + myLen >= capacity())
+    {
+        len = capacity() - myLen - 1;
+    }
+
+    int i;
+    for (i = 0; i < len; i++)
+    {
+        fMem[myLen + i] = str[i];
+    }
+    capacity();
+    fMem[myLen + i] = 0;
 }
 
 char* StringBuffer::c_str() const { return fMem; }
@@ -87,11 +91,13 @@ int StringBuffer::compareNoCase(const char* s2, int s2_len) const
         {
             c2 += 'a' - 'A';
         }
+
         int diff = c1 - c2;
         if (diff)
         {
             return diff;
         }
+
         s2++;
         s1++;
     }

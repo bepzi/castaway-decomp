@@ -10,12 +10,14 @@ ENgcTextureBase::~ENgcTextureBase()
     int bytes = ComputeMipLevelOffset(m_textureDef.mipMapLevels > 1 ? m_textureDef.mipMapLevels : 1, dummyX, dummyY);
     _ngcTexCount--;
     _ngcTexMem -= bytes;
+
     if (m_pCopyData)
     {
         MainHeap()->Free(m_pCopyData);
     }
     _textureman.Free(m_pImage);
     _textureman.Free(m_pPalette);
+
     m_pCopyData = NULL;
     m_pImage = NULL;
     m_pPalette = NULL;
@@ -55,17 +57,20 @@ bool ENgcTextureBase::Create(const ETextureDef& td)
     {
         return false;
     }
+
     int dummyX;
     int dummyY;
     int bytes = ComputeMipLevelOffset(m_textureDef.mipMapLevels > 1 ? m_textureDef.mipMapLevels : 1, dummyX, dummyY);
     _ngcTexCount++;
     _ngcTexMem += bytes;
+
     m_pImage = (unsigned char*)_textureman.Alloc(bytes, 32);
     if (~m_textureDef.flags & E_TEXDEF_SWIZZLED)
     {
         m_pCopyData = (unsigned char*)MainHeap()->MallocAlignedWrapper(bytes, 32, 0, 0);
     }
-    if (m_texFormat - 8 <= 2)
+
+    if (m_texFormat - GX_TF_C4 <= GX_TF_C14X2 - GX_TF_C4)
     {
         m_pPalette = (unsigned char*)_textureman.Alloc(
             (m_textureDef.paletteSize * m_textureDef.bitsPerPaletteEntry + 7) / 8, 32);
@@ -78,7 +83,7 @@ static _GXTlut NgcNextTlut()
 {
     static _GXTlut sTlut;
     _GXTlut tlut = sTlut;
-    sTlut = (_GXTlut)((tlut + 1) % 16);
+    sTlut = (_GXTlut)((tlut + 1) % GX_BIGTLUT0);
     return tlut;
 }
 
@@ -99,6 +104,7 @@ void ENgcTextureBase::Select(int, int texturecount)
             GXInitTexObj(&m_texObj, m_pImage, m_textureDef.xsize, m_textureDef.ysize, (GXTexFmt)m_texFormat, m_sWrap,
                          m_tWrap, m_textureDef.flags & E_TEXDEF_MIPMAP);
         }
+
         if (m_textureDef.flags & E_TEXDEF_MIPMAP)
         {
             static float lodBias;
@@ -108,26 +114,28 @@ void ENgcTextureBase::Select(int, int texturecount)
                 filter = GX_LIN_MIP_NEAR;
             }
             int maxLod = m_textureDef.mipMapLevels - 1;
-            GXInitTexObjLOD(&m_texObj, filter, GX_LINEAR, 0.0f, maxLod > 0 ? maxLod : 0, lodBias, false, true,
+            GXInitTexObjLOD(&m_texObj, filter, GX_LINEAR, 0.0f, maxLod > 0 ? maxLod : 0, lodBias, GX_FALSE, GX_TRUE,
                             GX_ANISO_4);
         }
         else
         {
-            GXInitTexObjLOD(&m_texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+            GXInitTexObjLOD(&m_texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
         }
     }
+
     if (m_pPalette)
     {
         m_tlutName = NgcNextTlut();
         GXInitTexObjTlut(&m_texObj, m_tlutName);
         GXLoadTlut(&m_tlutObj, m_tlutName);
     }
+
     GXLoadTexObj(&m_texObj, (GXTexMapID)texturecount);
 }
 
 bool ENgcTextureBase::UpdateBegin(ETextureUpdateType type)
 {
-    m_Mutex.Acquire(-1);
+    m_Mutex.Acquire(ESyncObject::kWaitForever);
     m_updateType = type;
     return true;
 }
@@ -143,7 +151,7 @@ void* ENgcTextureBase::UpdateMipLevel(int mipLevel, int& pitchX, int& pitchY)
     {
         src = m_pCopyData;
     }
-    else if (m_updateType)
+    else if (m_updateType != E_TEXUPDATE_READWRITE)
     {
         int dummyX;
         int dummyY;
@@ -156,6 +164,7 @@ void* ENgcTextureBase::UpdateMipLevel(int mipLevel, int& pitchX, int& pitchY)
     {
         src = m_pImage;
     }
+
     void* offset = src + ComputeMipLevelOffset(mipLevel, pitchX, pitchY);
     pitchX = (pitchX * m_textureDef.bitsPerImagePixel + 7) / 8;
     return offset;
@@ -169,6 +178,7 @@ void ENgcTextureBase::UpdateEnd()
     int dummyY;
     int paddedWidth;
     int paddedHeight;
+
     if (m_updateType != E_TEXUPDATE_PALETTE)
     {
         if (m_textureDef.flags & E_TEXDEF_TILE_S)
@@ -179,6 +189,7 @@ void ENgcTextureBase::UpdateEnd()
         {
             m_sWrap = GX_CLAMP;
         }
+
         if (m_textureDef.flags & E_TEXDEF_TILE_T)
         {
             m_tWrap = GX_REPEAT;
@@ -187,6 +198,7 @@ void ENgcTextureBase::UpdateEnd()
         {
             m_tWrap = GX_CLAMP;
         }
+
         if (!(m_textureDef.flags & E_TEXDEF_SWIZZLED))
         {
             if (m_updateType != E_TEXUPDATE_READONLY)
@@ -197,15 +209,18 @@ void ENgcTextureBase::UpdateEnd()
                     SwizzleImage(m_pCopyData, paddedWidth, paddedHeight, m_pImage);
                 }
             }
+
             if (!(m_textureDef.flags & E_TEXDEF_KEEP_COPY) && m_pCopyData)
             {
                 MainHeap()->Free(m_pCopyData);
-                m_pCopyData = 0;
+                m_pCopyData = NULL;
             }
         }
+
         DCFlushRange(m_pImage, ComputeMipLevelOffset(m_textureDef.mipMapLevels > 1 ? m_textureDef.mipMapLevels : 1,
                                                      dummyX, dummyY));
     }
+
     if (m_pPalette)
     {
         DCFlushRange(m_pPalette, (m_textureDef.paletteSize * m_textureDef.bitsPerPaletteEntry + 7) / 8);
@@ -221,18 +236,16 @@ int ENgcTextureBase::ComputeMipLevelOffset(int mipLevel, int& pitchX, int& pitch
 
     pitchX = (xsize + (m_pixelsPerTileRow - 1)) & ~(m_pixelsPerTileRow - 1);
     pitchY = (ysize + (m_pixelsPerTileCol - 1)) & ~(m_pixelsPerTileCol - 1);
-
     offset = 0;
 
     int bpp = m_textureDef.bitsPerImagePixel;
-
     if (bpp == 24)
         bpp = 32;
 
     for (int i = 0; i < mipLevel; i++)
     {
         int bytes = (pitchX * pitchY * bpp + 7) / 8;
-        bytes = (bytes + 31) & ~31;
+        bytes = ROUND_UP(bytes, 32);
         offset += bytes;
         xsize >>= 1;
         ysize >>= 1;
@@ -257,6 +270,7 @@ void ENgcTextureBase::ClearSwizzleFlag()
         {
             m_pCopyData = (unsigned char*)MainHeap()->MallocAlignedWrapper(imageBytes, 32, 0, 0);
         }
+
         UpdateBegin(E_TEXUPDATE_DISCARD);
         int paddedWidth;
         int paddedHeight;
@@ -267,6 +281,7 @@ void ENgcTextureBase::ClearSwizzleFlag()
         }
         UpdateEnd();
     }
+
     m_textureDef.flags &= ~E_TEXDEF_SWIZZLED;
 }
 

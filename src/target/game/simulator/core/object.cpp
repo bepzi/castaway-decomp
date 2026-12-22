@@ -24,6 +24,8 @@
 #include "objfntable.h"
 #include "treesim.h"
 #include "target/game/simulator/qdata/weatherdata.h"
+#include "target/game/simulator/core/objectitem.h"
+#include "target/game/cas/simbodypart.h"
 #include "target/game/simulator/objectdata/resourceids.h"
 #include "target/game/simulator/utility/coordconversions.h"
 #include "common/base/core/e_debug.h"
@@ -47,7 +49,7 @@ int cXObject::gPersonWidth = 6;
 bool cXObject::sFreeWill = true;
 bool cXObject::sFreeWillClassic = true;
 BString2 cXObject::sLastUserTypedName;
-simstd::byte_key_map<18, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >
+simstd::byte_key_map<EdithVariableSet::kMaxCategories, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >
     EdithVariableSet::s_CategoryVariableMapSet;
 unsigned int cXObject::sCameraAnimPending;
 int gPlacementError;
@@ -293,7 +295,7 @@ void cXObject::Reset(bool simonce)
     SetData(kObjDataSlotNum, ps.slotNum);
 
     UpdateAge();
-    SetIdleStatus(-1);
+    SetIdleStatus(ObjectModule::kIdleStatusNone);
 
     GetSimulator()->GetPassiveInfluenceSystem()->RemoveObjectFromMap(this);
     GetSimulator()->RemoveAllForListener(fID);
@@ -321,7 +323,7 @@ void cXObject::JustBorn()
 
 void cXObject::PostLoad(int, Globs::TransitionType transitionType)
 {
-    signed short loadParams[4];
+    signed short loadParams[kNumNodeParams];
 
     if (fLevel == 0)
         SetLevel(1);
@@ -413,7 +415,7 @@ void cXObject::Cleanup(cXObject* other)
         }
     }
 
-    fModule->SetIdleStatus(GetID(), -1);
+    fModule->SetIdleStatus(GetID(), ObjectModule::kIdleStatusNone);
     cSoundPlayer* sndPlayer = GetSoundPlayer();
     if (sndPlayer)
     {
@@ -1055,16 +1057,16 @@ bool cXObject::TestPlace(PlacementSpec* ps)
     }
 
     signed short rmplValue = fData[kObjDataRoomPlacement];
-    if (rmplValue != 0)
+    if (rmplValue != kRoomPlacementAnywhere)
     {
         CTilePt pt(ps->location, ps->level);
         int isOutside = world->IsOutside(pt);
-        if (rmplValue == 1 && !isOutside)
+        if (rmplValue == kRoomPlacementOutside && !isOutside)
         {
             gPlacementError = kPlacementErrorMustBeOutside;
             return false;
         }
-        if (rmplValue == 2 && isOutside)
+        if (rmplValue == kRoomPlacementInside && isOutside)
         {
             gPlacementError = kPlacementErrorMustBeInside;
             return false;
@@ -1327,7 +1329,7 @@ void cXObject::UpdateChairFacing()
     for (ObjectIterator i(this, ObjectIterator::kAll); !i.finished(); ++i)
     {
         cXObject* aboveObj = *i;
-        unsigned char wasBitSet = (aboveObj->fData[kObjDataFlags] >> 8) & 1;
+        bool wasBitSet = (aboveObj->fData[kObjDataFlags] & kObjFlagChairFacing) != 0;
         signed short val = aboveObj->GetData(kObjDataFlags);
         if (facingChairFound)
         {
@@ -1483,6 +1485,10 @@ bool cXObject::IsPartOfMe(cXObject* obj) { return obj == this; }
 
 void cXObject::ForceLocation() {}
 
+static const int kNumSides = 4;
+static const int kInsetBits = 4;
+static const int kInsetMask = 0xF;
+
 void cXObject::ComputeRect(const FTilePt& inCenter, FTileRect* _outRect)
 {
     GetTileWidth();
@@ -1506,27 +1512,27 @@ void cXObject::ComputeRect(const FTilePt& inCenter, FTileRect* _outRect)
         return;
     }
 
-    int insets[4];
-    insets[0] = footprintInsets & 0xf;
-    insets[1] = (footprintInsets >> 4) & 0xf;
-    insets[2] = (footprintInsets >> 8) & 0xf;
-    insets[3] = (footprintInsets >> 12) & 0xf;
+    int insets[kNumSides];
+    insets[0] = footprintInsets & kInsetMask;
+    insets[1] = (footprintInsets >> kInsetBits) & kInsetMask;
+    insets[2] = (footprintInsets >> (2 * kInsetBits)) & kInsetMask;
+    insets[3] = (footprintInsets >> (3 * kInsetBits)) & kInsetMask;
 
     if (footprintExtensions != 0)
     {
-        insets[0] -= footprintExtensions & 0xf;
-        insets[1] -= (footprintExtensions >> 4) & 0xf;
-        insets[2] -= (footprintExtensions >> 8) & 0xf;
-        insets[3] -= (footprintExtensions >> 12) & 0xf;
+        insets[0] -= footprintExtensions & kInsetMask;
+        insets[1] -= (footprintExtensions >> kInsetBits) & kInsetMask;
+        insets[2] -= (footprintExtensions >> (2 * kInsetBits)) & kInsetMask;
+        insets[3] -= (footprintExtensions >> (3 * kInsetBits)) & kInsetMask;
     }
 
     E_ASSERT(fData[kObjDataDirection] >= 0);
     E_ASSERT(fData[kObjDataDirection] < kTileDirectionCount);
     int dir = (kTileDirectionCount - fData[kObjDataDirection] % kTileDirectionCount) / 2;
-    _outRect->top.whole += insets[dir % 4];
-    _outRect->right.whole -= insets[(dir + 1) % 4];
-    _outRect->bottom.whole -= insets[(dir + 2) % 4];
-    _outRect->left.whole += insets[(dir + 3) % 4];
+    _outRect->top.whole += insets[dir % kNumSides];
+    _outRect->right.whole -= insets[(dir + 1) % kNumSides];
+    _outRect->bottom.whole -= insets[(dir + 2) % kNumSides];
+    _outRect->left.whole += insets[(dir + 3) % kNumSides];
 }
 
 void cXObject::SetLocation(const FTilePt& loc, int inLevel)
@@ -1634,7 +1640,7 @@ static float ApproxSqrt(float x)
 
 float cXObject::CalcShortDistance(cXObject* to) const
 {
-    float fracIncs = 16.0f;
+    float fracIncs = kFracsPerTile;
     float rsfracIncs = 1.0f / (fracIncs * fracIncs);
     float sdist = rsfracIncs * to->fLocation.SquareDist(fLocation);
     sdist = ApproxSqrt(sdist);
@@ -1649,14 +1655,14 @@ float cXObject::CalcShortDistanceIn16thsOfTiles(cXObject* to)
     {
         if (container1->GetType() != kObjTypePerson)
         {
-            location1.x.whole += 8;
-            location1.y.whole += 8;
+            location1.x.whole += kHalfTileFracs;
+            location1.y.whole += kHalfTileFracs;
         }
     }
     else if (GetType() != kObjTypePerson)
     {
-        location1.x.whole += 8;
-        location1.y.whole += 8;
+        location1.x.whole += kHalfTileFracs;
+        location1.y.whole += kHalfTileFracs;
     }
 
     FTilePt location2 = to->GetLocation();
@@ -1665,14 +1671,14 @@ float cXObject::CalcShortDistanceIn16thsOfTiles(cXObject* to)
     {
         if (container2->GetType() != kObjTypePerson)
         {
-            location2.x.whole += 8;
-            location2.y.whole += 8;
+            location2.x.whole += kHalfTileFracs;
+            location2.y.whole += kHalfTileFracs;
         }
     }
     else if (to->GetType() != kObjTypePerson)
     {
-        location2.x.whole += 8;
-        location2.y.whole += 8;
+        location2.x.whole += kHalfTileFracs;
+        location2.y.whole += kHalfTileFracs;
     }
 
     float sdist = location2.SquareDist(location1);
@@ -1722,7 +1728,7 @@ float cXObject::CalcDistanceWithPentalties(cXObject* to) const
     bool done = false;
     do
     {
-        CTilePt test((int)testX >> 4, (int)testY >> 4, 1);
+        CTilePt test((int)testX >> kTileFracBits, (int)testY >> kTileFracBits, 1);
         if (fixedWorld->GetFlags(test) & kTileFlagNotRoutable)
         {
             penalty += sImpassiblePenalty;
@@ -1797,7 +1803,7 @@ void cXObject::ReconStream(ReconBuffer* r, int version, bool placeHolder)
     if (version < 1)
     {
         r->Recon16(fAttrs, 8);
-        r->Recon16(fTemp, 0x20);
+        r->Recon16(fTemp, 32); // POTENTIAL RETAIL BUG: fTemp only has 8 elements
     }
 
     signed short numAttrs = fNumAttr;
@@ -2157,25 +2163,25 @@ void cXObject::UpdateWallAdjacency()
     CTilePt myLoc = GetCTilePt();
     if (!world->OutOfBounds(myLoc))
     {
-        int rot = (-fData[kObjDataDirection] / 2) & 3;
+        int rot = (-fData[kObjDataDirection] / 2) & (TileWalls::kNumRotations - 1);
         TileWalls tw = world->GetWall(myLoc);
         tw.Rotate(rot);
 
         if (tw.HasWall(kTopLeft))
         {
-            newWallAdj |= 1;
+            newWallAdj |= kWallAdjacencyFlagTopLeft;
         }
         if (tw.HasWall(kTopRight))
         {
-            newWallAdj |= 4;
+            newWallAdj |= kWallAdjacencyFlagTopRight;
         }
         if (tw.HasWall(kBottomRight))
         {
-            newWallAdj |= 2;
+            newWallAdj |= kWallAdjacencyFlagBottomRight;
         }
         if (tw.HasWall(kBottomLeft))
         {
-            newWallAdj |= 8;
+            newWallAdj |= kWallAdjacencyFlagBottomLeft;
         }
     }
 
@@ -2201,7 +2207,7 @@ int cXObject::GetTileWidth()
 
     if (fDef->tileWidth == 0)
     {
-        return 16;
+        return kFracsPerTile;
     }
 
     return fDef->tileWidth;
@@ -2349,7 +2355,7 @@ bool cXObject::UserCanPlace(const FTilePt& newLoc, int inLevel, cXObject* ontop,
     {
         return false;
     }
-    if (newLoc.x.Frac() != 8 || newLoc.y.Frac() != 8)
+    if (newLoc.x.Frac() != kHalfTileFracs || newLoc.y.Frac() != kHalfTileFracs)
     {
         return false;
     }
@@ -2803,7 +2809,7 @@ EdithVariableSet::EdithVariableSet(const EdithVariableSet& edithVarSet)
 void EdithVariableSet::Initialize(cXObject* pObject)
 {
     s_serializing = true;
-    s_CategoryVariableMapSet.reserve(18);
+    s_CategoryVariableMapSet.reserve(kMaxCategories);
     m_Category = pObject->GetType();
 
     simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap = GetCategoryVariableMap(m_Category);
@@ -3107,6 +3113,8 @@ void EdithVariableSet::ShrinkToExactSize(simstd::byte_key_map<EdithVariableSet::
     }
 }
 
+static const int kNumBitSetWords = eastl::bitset<EdithVariableSet::kNumVariables>::kNW;
+
 int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
                                      simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator it)
 {
@@ -3116,9 +3124,9 @@ int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
 
     if (r->IsWriting() || r->IsCounting())
     {
-        while (curWord < 3)
+        while (curWord < kNumBitSetWords)
         {
-            if (curWord + 1 == 3)
+            if (curWord + 1 == kNumBitSetWords)
             {
                 r->Recon8(pFirstByte + 3, 1);
             }
@@ -3134,9 +3142,9 @@ int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
     else
     {
         pBitSet->reset();
-        while (curWord < 3)
+        while (curWord < kNumBitSetWords)
         {
-            if (curWord + 1 == 3)
+            if (curWord + 1 == kNumBitSetWords)
             {
                 r->Recon8(pFirstByte + 3, 1);
             }
@@ -3178,7 +3186,8 @@ bool EdithVariableSet::Contains(int index)
 simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::GetCategoryVariableMap(
     unsigned short categoryIndex)
 {
-    simstd::byte_key_map<18, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
+    simstd::byte_key_map<EdithVariableSet::kMaxCategories,
+                         simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
     iter = s_CategoryVariableMapSet.find(categoryIndex);
     if (iter != s_CategoryVariableMapSet.end())
     {
@@ -3190,7 +3199,8 @@ simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::
 simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::CreateCategoryVariableMap(
     unsigned short categoryIndex)
 {
-    simstd::byte_key_map<18, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
+    simstd::byte_key_map<EdithVariableSet::kMaxCategories,
+                         simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
     iter = s_CategoryVariableMapSet.find(categoryIndex);
     if (iter != s_CategoryVariableMapSet.end())
     {
@@ -3245,7 +3255,7 @@ bool cXObject::IsOwnedBy(Neighbor* n)
     for (int i = 0; i < fInstMatrix->CountKeys(); i++)
     {
         int key = fInstMatrix->GetNthKey(i);
-        int value = fInstMatrix->GetValue(key, 0);
+        int value = fInstMatrix->GetValue(key, OwnableItem::kPetOwnershipMatrixIndex);
         if (value > maxValue)
         {
             maxValue = value;
@@ -3262,7 +3272,7 @@ CatalogResource* cXObject::GetObjectCatalogResource()
 {
     signed short catalogID = GetData(kObjDataCatalogID);
     ObjSelector* master = GetSelector()->GetMasterSelector();
-    if (catalogID >= 2000 && catalogID <= 2063)
+    if (catalogID >= CatalogResource::kFirstObjectCatalogID && catalogID <= CatalogResource::kLastObjectCatalogID)
     {
         CatalogResource* cr = CatalogResource::CreateInstance();
         cr->Load(master, catalogID, master->GetIsPerson());
@@ -3308,11 +3318,11 @@ void cXObject::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMulti
     Weather::Armor armor;
     CalcArmorAgainstDamage(damage, armor);
 
-    signed short params[8];
+    signed short params[kNumTemps];
     memset(params, 0, sizeof(params));
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES_NORMAL; i++)
     {
-        if (armor.nAmount[i] < nArmorMultiplier * 255)
+        if (armor.nAmount[i] < nArmorMultiplier * SimBodyPart::kMaxArmorValue)
         {
             int v = params[0] + damage.nAmount[i] - armor.nAmount[i];
             params[0] = v < 0 ? 0 : v;
@@ -3356,25 +3366,25 @@ void cXObject::CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weathe
         }
     }
 
-    armor.nAmount[0] = 0;
-    armor.nAmount[1] = 0;
-    armor.nAmount[2] = 0;
-    armor.nAmount[3] = 0;
+    armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = 0;
+    armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = 0;
+    armor.nAmount[Weather::kDAMAGE_TYPE_TIME] = 0;
+    armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = 0;
 
     if (roomWall > 0 && roomRoof > 0)
     {
-        armor.nAmount[0] = damage.nAmount[0];
-        armor.nAmount[1] = damage.nAmount[1];
-        armor.nAmount[3] = damage.nAmount[3];
+        armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = damage.nAmount[Weather::kDAMAGE_TYPE_CUTTING];
+        armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION];
+        armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = damage.nAmount[Weather::kDAMAGE_TYPE_SUN];
     }
     else if (roomWall > 0)
     {
-        armor.nAmount[0] = damage.nAmount[0] / 2;
+        armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = damage.nAmount[Weather::kDAMAGE_TYPE_CUTTING] / 2;
     }
     else if (roomRoof > 0)
     {
-        armor.nAmount[1] = damage.nAmount[1];
-        armor.nAmount[3] = damage.nAmount[3];
+        armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION];
+        armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = damage.nAmount[Weather::kDAMAGE_TYPE_SUN];
     }
 }
 

@@ -1,5 +1,6 @@
 #include "common/engine/graphics/edlentry.h"
 #include "common/engine/graphics/e_rc.h"
+#include "common/engine/graphics/e_3dwindow.h"
 #include "common/engine/graphics/e_dl.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_lights.h"
@@ -7,14 +8,19 @@
 #include "common/engine/graphics/egepackedparticle.h"
 #include "common/base/core/e_vec2.h"
 
+static const int kDLDataAlign = 32;
+static const int kNumBoxStripVerts = 10;
+
 ERC::ERC()
 {
     m_nSegs = 0;
     m_nOpen = 0;
-    m_matrixIndices[0] = 0xFF;
-    m_matrixIndices[1] = 0xFF;
-    m_matrixIndices[2] = 0xFF;
-    m_matrixIndices[3] = 0xFF;
+
+    m_matrixIndices[0] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[1] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[2] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[3] = E_MODELMATRIX_UNSET;
+
     m_matrixIndicesChanged = false;
     m_matrixList = NULL;
     m_matrixListCount = 0;
@@ -30,11 +36,13 @@ void ERC::Init(RCMode mode)
     m_mode = mode;
     SetVertexMorphingOnOrOff(true);
     m_pdl = _pGfx->AllocDL(mode);
-    void* pNewSeg = AllocFlushable(0x1000, 32);
+
+    void* pNewSeg = AllocFlushable(kDLSegmentSize, kDLDataAlign);
     m_nSegs++;
     m_pdl->m_pStart = (EDLEntry*)pNewSeg;
-    m_nEntriesLeftInSeg = 0x200;
+    m_nEntriesLeftInSeg = kDLSegmentEntries;
     m_pEntry = (EDLEntry*)pNewSeg;
+
     m_anyCommands = false;
     m_closed = false;
     m_nOpen = 0;
@@ -66,14 +74,17 @@ void ERC::Send()
     {
         return;
     }
+
     Terminate();
-    EAllocGroup tag(0x1000);
+    EAllocGroup tag(kDLSegmentSize);
     tag.MoveContents(m_pdl->m_allocGroup);
+
     _pGfx->Execute(m_pdl, true);
     m_pdl = NULL;
     Init(RC_IMMEDIATE);
     m_pdl->m_allocGroup.MoveContents(tag);
-    void* pNewSeg = AllocFlushable(0x1000, 32);
+
+    void* pNewSeg = AllocFlushable(kDLSegmentSize, kDLDataAlign);
     m_pdl->m_pStart = (EDLEntry*)pNewSeg;
     m_pEntry = (EDLEntry*)pNewSeg;
 }
@@ -89,13 +100,13 @@ EDLEntry* ERC::NewEntry(int count)
     }
     else
     {
-        void* pNewSeg = AllocFlushable(512 * sizeof(EDLEntry), 32);
+        void* pNewSeg = AllocFlushable(kDLSegmentSize, kDLDataAlign);
         if (pNewSeg)
         {
             m_nSegs++;
             Connect(m_pEntry, (EDLEntry*)pNewSeg);
             m_pEntry = (EDLEntry*)pNewSeg + count;
-            m_nEntriesLeftInSeg = 0x200 - count;
+            m_nEntriesLeftInSeg = kDLSegmentEntries - count;
             pNewEntry = (EDLEntry*)pNewSeg;
         }
         else
@@ -104,6 +115,7 @@ EDLEntry* ERC::NewEntry(int count)
             return NULL;
         }
     }
+
     return pNewEntry;
 }
 
@@ -116,17 +128,19 @@ void ERC::Connect(EDLEntry* pFrom, EDLEntry* pTo)
 
 void ERC::TriStrip(const EGEVert* pVerts, int nVerts)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        EGEVert* vertsCopy = (EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*vertsCopy));
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
-        p->command = E_DL_TRI_STRIP;
-        p->dn[0] = nVerts;
-        p->dw[0] = (unsigned int)vertsCopy;
-        EndCommand();
+        return;
     }
+
+    EGEVert* vertsCopy = (EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*vertsCopy));
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
+    p->command = E_DL_TRI_STRIP;
+    p->dn[0] = nVerts;
+    p->dw[0] = (unsigned int)vertsCopy;
+    EndCommand();
 }
 
 void ERC::TriStrip(int nVerts,
@@ -138,26 +152,30 @@ void ERC::TriStrip(int nVerts,
                    short** pCallDL,
                    bool dualTexcoords)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        xyzs = (const float*)AllocAndCopy(xyzs, nVerts * 16);
-        texcoords = (const float*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 4));
-        colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
-        normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
-        weights = (const unsigned char*)AllocAndCopy(weights, nVerts * 4);
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_TRI_STRIP_PACKED;
-        pCommand->dw[0] = nVerts;
-        unsigned int* p32 = &pCommand->dw[1];
-        p32[0] = (unsigned int)xyzs;
-        p32[1] = (unsigned int)texcoords;
-        p32[2] = (unsigned int)colors;
-        p32[3] = (unsigned int)normals;
-        p32[4] = (unsigned int)weights;
-        EndCommand();
+        return;
     }
+
+    xyzs = (const float*)AllocAndCopy(xyzs, nVerts * (kFloatsPerPosition * sizeof(float)));
+    texcoords = (const float*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 4));
+    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
+    normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
+    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
+
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_TRI_STRIP_PACKED;
+    pCommand->dw[0] = nVerts;
+
+    unsigned int* p32 = &pCommand->dw[1];
+    p32[0] = (unsigned int)xyzs;
+    p32[1] = (unsigned int)texcoords;
+    p32[2] = (unsigned int)colors;
+    p32[3] = (unsigned int)normals;
+    p32[4] = (unsigned int)weights;
+    EndCommand();
 }
 
 void ERC::TriStripRef(int nVerts,
@@ -179,27 +197,31 @@ void ERC::TriStrip(int nVerts,
                    short** pCallDL,
                    bool dualTexcoords)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        xyzs = (const short*)AllocAndCopy(xyzs, nVerts * 8);
-        texcoords = (const short*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 2));
-        colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
-        normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
-        weights = (const unsigned char*)AllocAndCopy(weights, nVerts * 4);
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_TRI_STRIP_PACKED_INT;
-        pCommand->dw[0] = nVerts;
-        unsigned int* p32 = &pCommand->dw[1];
-        p32[0] = (unsigned int)xyzs;
-        p32[1] = (unsigned int)texcoords;
-        p32[2] = (unsigned int)colors;
-        p32[3] = (unsigned int)normals;
-        p32[4] = (unsigned int)weights;
-        p32[5] = 0;
-        EndCommand();
+        return;
     }
+
+    xyzs = (const short*)AllocAndCopy(xyzs, nVerts * 8);
+    texcoords = (const short*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 2));
+    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
+    normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
+    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
+
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 1);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_TRI_STRIP_PACKED_INT;
+    pCommand->dw[0] = nVerts;
+
+    unsigned int* p32 = &pCommand->dw[1];
+    p32[0] = (unsigned int)xyzs;
+    p32[1] = (unsigned int)texcoords;
+    p32[2] = (unsigned int)colors;
+    p32[3] = (unsigned int)normals;
+    p32[4] = (unsigned int)weights;
+    p32[5] = 0;
+    EndCommand();
 }
 
 void ERC::TriStripRef(int nVerts,
@@ -224,32 +246,36 @@ void ERC::QuadList(int, const float*, const float*, const unsigned char*, const 
 
 void ERC::LineList(const EGEVert* pVerts, int nVerts)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 5);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
-        p->command = E_DL_LINE_LIST;
-        p->dn[0] = nVerts;
-        p->dw[0] = (unsigned int)pVerts;
-        EndCommand();
+        return;
     }
+
+    pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 5);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
+    p->command = E_DL_LINE_LIST;
+    p->dn[0] = nVerts;
+    p->dw[0] = (unsigned int)pVerts;
+    EndCommand();
 }
 
 void ERC::LineStrip(const EGEVert* pVerts, int nVerts)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 4);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
-        p->command = E_DL_LINE_STRIP;
-        p->dn[0] = nVerts;
-        p->dw[0] = (unsigned int)pVerts;
-        EndCommand();
+        return;
     }
+
+    pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 4);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
+    p->command = E_DL_LINE_STRIP;
+    p->dn[0] = nVerts;
+    p->dw[0] = (unsigned int)pVerts;
+    EndCommand();
 }
 
 void ERC::PointList(const EGEVert*, int) {}
@@ -261,41 +287,47 @@ void ERC::PointList(int nVerts,
                     const signed char* normals,
                     const unsigned char* weights)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        xyzs = (const float*)AllocAndCopy(xyzs, nVerts * 16);
-        texcoords = (const float*)AllocAndCopy(texcoords, nVerts * 8);
-        colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
-        normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
-        weights = (const unsigned char*)AllocAndCopy(weights, nVerts * 4);
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 7);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_POINT_LIST_PACKED;
-        pCommand->dw[0] = nVerts;
-        unsigned int* p32 = &pCommand->dw[1];
-        p32[0] = (unsigned int)xyzs;
-        p32[1] = (unsigned int)texcoords;
-        p32[2] = (unsigned int)colors;
-        p32[3] = (unsigned int)normals;
-        p32[4] = (unsigned int)weights;
-        EndCommand();
+        return;
     }
+
+    xyzs = (const float*)AllocAndCopy(xyzs, nVerts * (kFloatsPerPosition * sizeof(float)));
+    texcoords = (const float*)AllocAndCopy(texcoords, nVerts * (kFloatsPerTexCoord * sizeof(float)));
+    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
+    normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
+    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
+
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 7);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_POINT_LIST_PACKED;
+    pCommand->dw[0] = nVerts;
+
+    unsigned int* p32 = &pCommand->dw[1];
+    p32[0] = (unsigned int)xyzs;
+    p32[1] = (unsigned int)texcoords;
+    p32[2] = (unsigned int)colors;
+    p32[3] = (unsigned int)normals;
+    p32[4] = (unsigned int)weights;
+    EndCommand();
 }
 
 void ERC::SpriteList(const EGEVert* pVerts, int nVerts)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 6);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
-        p->command = E_DL_SPRITE_LIST;
-        p->dn[0] = nVerts;
-        p->dw[0] = (unsigned int)pVerts;
-        EndCommand();
+        return;
     }
+
+    pVerts = (const EGEVert*)AllocAndCopy(pVerts, nVerts * sizeof(*pVerts));
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 6);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* p = (EDLEntryCommandU16andU32*)NewEntry(1);
+    p->command = E_DL_SPRITE_LIST;
+    p->dn[0] = nVerts;
+    p->dw[0] = (unsigned int)pVerts;
+    EndCommand();
 }
 
 void ERC::SpriteList(int nVerts,
@@ -305,26 +337,30 @@ void ERC::SpriteList(int nVerts,
                      const signed char* normals,
                      const unsigned char* weights)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        xyzs = (const float*)AllocAndCopy(xyzs, nVerts * 16);
-        texcoords = (const float*)AllocAndCopy(texcoords, nVerts * 8);
-        colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
-        normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
-        weights = (const unsigned char*)AllocAndCopy(weights, nVerts * 4);
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 6);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_SPRITE_LIST_PACKED;
-        pCommand->dw[0] = nVerts;
-        unsigned int* p32 = &pCommand->dw[1];
-        p32[0] = (unsigned int)xyzs;
-        p32[1] = (unsigned int)texcoords;
-        p32[2] = (unsigned int)colors;
-        p32[3] = (unsigned int)normals;
-        p32[4] = (unsigned int)weights;
-        EndCommand();
+        return;
     }
+
+    xyzs = (const float*)AllocAndCopy(xyzs, nVerts * (kFloatsPerPosition * sizeof(float)));
+    texcoords = (const float*)AllocAndCopy(texcoords, nVerts * (kFloatsPerTexCoord * sizeof(float)));
+    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
+    normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
+    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
+
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 6);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_SPRITE_LIST_PACKED;
+    pCommand->dw[0] = nVerts;
+
+    unsigned int* p32 = &pCommand->dw[1];
+    p32[0] = (unsigned int)xyzs;
+    p32[1] = (unsigned int)texcoords;
+    p32[2] = (unsigned int)colors;
+    p32[3] = (unsigned int)normals;
+    p32[4] = (unsigned int)weights;
+    EndCommand();
 }
 
 void ERC::ParticleListInfo(EGEParticleListInfo*) {}
@@ -335,49 +371,56 @@ void ERC::ParticleListEnd(unsigned int) {}
 
 void ERC::ParticleList(int nParticles, const EGEPackedParticle* pParticles)
 {
-    if (nParticles)
+    if (nParticles == 0)
     {
-        pParticles = (const EGEPackedParticle*)AllocAndCopy(pParticles, nParticles * sizeof(EGEPackedParticle));
-        BeginCommand(E_COMMANDCLASS_DEFAULT, 0xC);
-        m_pdl->m_nVerts += nParticles * 2;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
-        pCommand->command = E_DL_PARTICLE_LIST;
-        pCommand->dn[0] = nParticles;
-        pCommand->dw[0] = (unsigned int)pParticles;
-        EndCommand();
+        return;
     }
+
+    pParticles = (const EGEPackedParticle*)AllocAndCopy(pParticles, nParticles * sizeof(EGEPackedParticle));
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0xC);
+    m_pdl->m_nVerts += nParticles * 2;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
+    pCommand->command = E_DL_PARTICLE_LIST;
+    pCommand->dn[0] = nParticles;
+    pCommand->dw[0] = (unsigned int)pParticles;
+    EndCommand();
 }
 
 void ERC::LineStreakList(int nStreaks, const EVec4& vStartColor, const EVec4& vEndColor, EGELineStreak* pStreaks)
 {
-    if (nStreaks)
+    if (nStreaks == 0)
     {
-        pStreaks = (EGELineStreak*)AllocAndCopy(pStreaks, nStreaks * 32);
-        BeginCommand(E_COMMANDCLASS_DEFAULT, 0xD);
-        m_pdl->m_nVerts += nStreaks * 2;
-        EDLEntryCommandU32* pCommand1 = (EDLEntryCommandU32*)NewEntry(5);
-        pCommand1->command = E_DL_LINE_STREAK_LIST;
-        pCommand1->dw[0] = nStreaks;
-        EVec4* pvColors = (EVec4*)(pCommand1 + 1);
-        pvColors[0] = vStartColor;
-        pvColors[1] = vEndColor;
-        EndCommand();
+        return;
     }
+
+    pStreaks = (EGELineStreak*)AllocAndCopy(pStreaks, nStreaks * 32);
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0xD);
+    m_pdl->m_nVerts += nStreaks * 2;
+    EDLEntryCommandU32* pCommand1 = (EDLEntryCommandU32*)NewEntry(5);
+    pCommand1->command = E_DL_LINE_STREAK_LIST;
+    pCommand1->dw[0] = nStreaks;
+
+    EVec4* pvColors = (EVec4*)(pCommand1 + 1);
+    pvColors[0] = vStartColor;
+    pvColors[1] = vEndColor;
+    EndCommand();
 }
 
 void ERC::ParticleListRot(int nParticles, const EGEPackedParticle* pParticles)
 {
-    if (nParticles)
+    if (nParticles == 0)
     {
-        pParticles = (const EGEPackedParticle*)AllocAndCopy(pParticles, nParticles * sizeof(EGEPackedParticle));
-        BeginCommand(E_COMMANDCLASS_DEFAULT, 0xC);
-        m_pdl->m_nVerts += nParticles * 2;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
-        pCommand->command = E_DL_PARTICLE_LIST_ROT;
-        pCommand->dn[0] = nParticles;
-        pCommand->dw[0] = (unsigned int)pParticles;
-        EndCommand();
+        return;
     }
+
+    pParticles = (const EGEPackedParticle*)AllocAndCopy(pParticles, nParticles * sizeof(EGEPackedParticle));
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0xC);
+    m_pdl->m_nVerts += nParticles * 2;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
+    pCommand->command = E_DL_PARTICLE_LIST_ROT;
+    pCommand->dn[0] = nParticles;
+    pCommand->dw[0] = (unsigned int)pParticles;
+    EndCommand();
 }
 
 void ERC::AddDisplayListReference(EDL* pDL)
@@ -388,22 +431,26 @@ void ERC::AddDisplayListReference(EDL* pDL)
 
 void ERC::DisplayList(EDL* pDL)
 {
-    if (pDL)
+    if (!pDL)
     {
-        if (pDL->m_matricesUsed <= m_matrixListCount)
-        {
-            BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
-            m_pdl->m_nVerts += pDL->m_nVerts;
-            EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
-            p->command = E_DL_DISPLAY_LIST;
-            p->dw[0] = (unsigned int)pDL;
-            if (!pDL->m_textureRefs.IsEmpty() || !pDL->m_dlRefs.IsEmpty())
-            {
-                AddDisplayListReference(pDL);
-            }
-            EndCommand();
-        }
+        return;
     }
+    if (pDL->m_matricesUsed > m_matrixListCount)
+    {
+        return;
+    }
+
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
+    m_pdl->m_nVerts += pDL->m_nVerts;
+    EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
+    p->command = E_DL_DISPLAY_LIST;
+    p->dw[0] = (unsigned int)pDL;
+
+    if (!pDL->m_textureRefs.IsEmpty() || !pDL->m_dlRefs.IsEmpty())
+    {
+        AddDisplayListReference(pDL);
+    }
+    EndCommand();
 }
 
 void ERC::Terminate()
@@ -411,24 +458,23 @@ void ERC::Terminate()
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
     p->command = E_DL_END;
+
     m_closed = true;
     m_pdl->m_terminated = true;
     m_pdl->m_matricesUsed = m_highestReferencedMatrixIndex + 1;
-    if (m_mode == RC_RETAINED)
+
+    if (m_mode == RC_RETAINED && m_nSegs == 1 && m_nEntriesLeftInSeg)
     {
-        if (m_nSegs == 1 && m_nEntriesLeftInSeg)
+        void* pNew;
+        int size = (char*)m_pEntry - (char*)m_pdl->m_pStart;
+        pNew = m_pdl->m_allocGroup.m_allocHeap->MallocWrapper(size, 0);
+        if (pNew)
         {
-            void* pNew;
-            int size = (char*)m_pEntry - (char*)m_pdl->m_pStart;
-            pNew = m_pdl->m_allocGroup.m_allocHeap->MallocWrapper(size, 0);
-            if (pNew)
-            {
-                memcpy(pNew, m_pdl->m_pStart, size);
-                m_pdl->m_flushableAllocGroup.RemoveAllocExternal(m_pdl->m_pStart);
-                m_pdl->m_allocGroup.m_allocHeap->Free(m_pdl->m_pStart);
-                m_pdl->m_pStart = (EDLEntry*)pNew;
-                AllocFlushableExternal(pNew, size);
-            }
+            memcpy(pNew, m_pdl->m_pStart, size);
+            m_pdl->m_flushableAllocGroup.RemoveAllocExternal(m_pdl->m_pStart);
+            m_pdl->m_allocGroup.m_allocHeap->Free(m_pdl->m_pStart);
+            m_pdl->m_pStart = (EDLEntry*)pNew;
+            AllocFlushableExternal(pNew, size);
         }
     }
     EndCommand();
@@ -436,7 +482,7 @@ void ERC::Terminate()
 
 void ERC::Viewport(EViewport* pViewport)
 {
-    pViewport = (EViewport*)AllocAndCopy(pViewport, 0x20);
+    pViewport = (EViewport*)AllocAndCopy(pViewport, sizeof(*pViewport));
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
     p->command = E_DL_VIEWPORT;
@@ -459,7 +505,7 @@ void ERC::ClipRect(const TRect<float>& rect)
 
 void ERC::Scissor(TRect<float>* pRect)
 {
-    pRect = (TRect<float>*)AllocAndCopy(pRect, 0x10);
+    pRect = (TRect<float>*)AllocAndCopy(pRect, sizeof(*pRect));
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
     p->command = E_DL_SCISSOR;
@@ -470,25 +516,22 @@ void ERC::Scissor(TRect<float>* pRect)
 void ERC::ModelMatrixList(const EMat4* matrixList, int matrixCount)
 {
     BeginCommand(E_COMMANDCLASS_MATRIX, 0);
-    m_matrixList = (EMat4*)Alloc(matrixCount * sizeof(*m_matrixList), 32);
+    m_matrixList = (EMat4*)Alloc(matrixCount * sizeof(*m_matrixList), kDLDataAlign);
     m_matrixListCount = matrixCount;
     memcpy(m_matrixList, matrixList, matrixCount * sizeof(*m_matrixList));
-    m_matrixIndices[0] = 0xFF;
-    m_matrixIndices[1] = 0xFF;
-    m_matrixIndices[2] = 0xFF;
-    m_matrixIndices[3] = 0xFF;
+    m_matrixIndices[0] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[1] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[2] = E_MODELMATRIX_UNSET;
+    m_matrixIndices[3] = E_MODELMATRIX_UNSET;
     m_matrixListChanged = true;
     m_matrixIndicesChanged = true;
 }
 
 void ERC::ModelMatrixIndex(int matrixNum, int listIndex)
 {
-    if (listIndex >= 0 && listIndex < 0xF8)
+    if (listIndex >= 0 && listIndex < E_MAX_MODEL_MATRICES && listIndex > m_highestReferencedMatrixIndex)
     {
-        if (listIndex > m_highestReferencedMatrixIndex)
-        {
-            m_highestReferencedMatrixIndex = listIndex;
-        }
+        m_highestReferencedMatrixIndex = listIndex;
     }
     BeginCommand(E_COMMANDCLASS_MATRIX, 0);
     m_matrixIndices[matrixNum] = listIndex;
@@ -498,15 +541,17 @@ void ERC::ModelMatrixIndex(int matrixNum, int listIndex)
 void ERC::ModelMatrices(const EMat4* matrixList, int matrixCount)
 {
     ModelMatrixList(matrixList, matrixCount);
-    int maxNum = 4;
-    if (matrixCount < 4)
+    int maxNum = kNumMatrixIndices;
+    if (matrixCount < kNumMatrixIndices)
     {
         maxNum = matrixCount;
     }
+
     for (int i = 0; i < maxNum; i++)
     {
         m_matrixIndices[i] = i;
     }
+
     if (matrixCount - 1 > m_highestReferencedMatrixIndex)
     {
         m_highestReferencedMatrixIndex = matrixCount - 1;
@@ -514,7 +559,7 @@ void ERC::ModelMatrices(const EMat4* matrixList, int matrixCount)
     m_matrixIndicesChanged = true;
 }
 
-void ERC::ModelMatrixId() { ModelMatrixIndex(0, 0xFE); }
+void ERC::ModelMatrixId() { ModelMatrixIndex(0, E_MODELMATRIX_IDENTITY); }
 
 void ERC::FlushQueuedMatrices()
 {
@@ -530,6 +575,7 @@ void ERC::FlushQueuedMatrices()
             p->dw[0] = (unsigned int)m_matrixList;
         }
     }
+
     if (m_matrixIndicesChanged)
     {
         m_matrixIndicesChanged = false;
@@ -666,6 +712,7 @@ void ERC::Lights(ELights* pLights)
     pLights = (ELights*)AllocAndCopy(pLights, sizeof(*pLights));
     int numDir = pLights ? pLights->numDir : 0;
     int numPoint = pLights ? pLights->numPoint : 0;
+
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
     p->command = E_DL_LIGHTS;
@@ -678,7 +725,7 @@ void ERC::Lights(ELights* pLights)
 
 void ERC::Material(EMaterial* pMaterial)
 {
-    pMaterial = (EMaterial*)AllocAndCopy(pMaterial, 0x20);
+    pMaterial = (EMaterial*)AllocAndCopy(pMaterial, sizeof(*pMaterial));
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(1);
     p->command = E_DL_MATERIAL;
@@ -711,6 +758,7 @@ void ERC::Callback(void (*pfnCallback)(unsigned int, unsigned short, unsigned ch
     p1->dw[0] = param32;
     p1->dn[0] = param16;
     p1->db[0] = param8;
+
     EDLEntryCommandU32* p2 = (EDLEntryCommandU32*)NewEntry(1);
     p2->command = E_DL_CALLBACK;
     p2->dw[0] = (unsigned int)pfnCallback;
@@ -719,43 +767,49 @@ void ERC::Callback(void (*pfnCallback)(unsigned int, unsigned short, unsigned ch
 
 void ERC::RectList(int nRects, float* pRects, const EVec4& vColor, float depth)
 {
-    if (nRects)
+    if (nRects == 0)
     {
-        pRects = (float*)AllocAndCopy(pRects, nRects * 32);
-        BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_RECT_LIST;
-        pCommand->db[0] = 0;
-        pCommand->dn[0] = nRects;
-        pCommand->dw[0] = (unsigned int)pRects;
-        float* pf = (float*)&pCommand->dw[1];
-        pf[0] = vColor.x;
-        pf[1] = vColor.y;
-        pf[2] = vColor.z;
-        pf[3] = vColor.w;
-        pf[4] = depth;
-        EndCommand();
+        return;
     }
+
+    pRects = (float*)AllocAndCopy(pRects, nRects * 32);
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_RECT_LIST;
+    pCommand->db[0] = 0;
+    pCommand->dn[0] = nRects;
+    pCommand->dw[0] = (unsigned int)pRects;
+
+    float* pf = (float*)&pCommand->dw[1];
+    pf[0] = vColor.x;
+    pf[1] = vColor.y;
+    pf[2] = vColor.z;
+    pf[3] = vColor.w;
+    pf[4] = depth;
+    EndCommand();
 }
 
 void ERC::RectListRot(int nRects, float* pRects, const EVec4& vColor, float depth)
 {
-    if (nRects)
+    if (nRects == 0)
     {
-        pRects = (float*)AllocAndCopy(pRects, nRects * 64);
-        BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_RECT_LIST_ROT;
-        pCommand->dn[0] = nRects;
-        pCommand->dw[0] = (unsigned int)pRects;
-        float* pf = (float*)&pCommand->dw[1];
-        pf[0] = vColor.x;
-        pf[1] = vColor.y;
-        pf[2] = vColor.z;
-        pf[3] = vColor.w;
-        pf[4] = depth;
-        EndCommand();
+        return;
     }
+
+    pRects = (float*)AllocAndCopy(pRects, nRects * 64);
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_RECT_LIST_ROT;
+    pCommand->dn[0] = nRects;
+    pCommand->dw[0] = (unsigned int)pRects;
+
+    float* pf = (float*)&pCommand->dw[1];
+    pf[0] = vColor.x;
+    pf[1] = vColor.y;
+    pf[2] = vColor.z;
+    pf[3] = vColor.w;
+    pf[4] = depth;
+    EndCommand();
 }
 
 void ERC::Rect(const EVec2& vUpperLeft,
@@ -768,6 +822,7 @@ void ERC::Rect(const EVec2& vUpperLeft,
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(8);
     pCommand->command = E_DL_RECT;
+
     float* pf = (float*)&pCommand->dw[1];
     pf[0] = vUpperLeft.x;
     pf[1] = vUpperLeft.y;
@@ -795,6 +850,7 @@ void ERC::Rect(const EVec2& vUpperLeft,
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(8);
     pCommand->command = E_DL_RECT;
+
     float* pf = (float*)&pCommand->dw[1];
     pf[0] = vUpperLeft.x;
     pf[1] = vUpperLeft.y;
@@ -817,6 +873,7 @@ void ERC::DirectRect(const EVec2& vPos, const EVec2& vScale, const EVec4& vColor
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(6);
     pCommand->command = E_DL_DIRECT_RECT;
+
     float* pf = (float*)&pCommand->dw[1];
     pf[0] = vPos.x;
     pf[1] = vPos.y;
@@ -856,6 +913,7 @@ void ERC::TextureMatrix(const EMat4* pmTexture,
         p->command = E_DL_TEXTURE_MATRIX;
         p->dw[0] = (unsigned int)pmTexture;
         p->db[0] = source;
+
         unsigned int flags = renderPass == 1 ? E_GEOMETRY_TEXTUREMATRIX1 : E_GEOMETRY_TEXTUREMATRIX0;
         if (useLookAt)
         {
@@ -865,6 +923,7 @@ void ERC::TextureMatrix(const EMat4* pmTexture,
         {
             flags |= E_GEOMETRY_TEXTUREPERSPECTIVE;
         }
+
         p->db[1] = flags >> 7;
         EndCommand();
     }
@@ -948,7 +1007,7 @@ void ERC::SetBlendMode(int a, int b, int c, int d, float alpha, int pass)
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
     pCommand->command = E_DL_SET_BLEND_MODE;
     pCommand->dn[0] = pass;
-    pCommand->dw[0] = E_BLEND_SETTINGS(a, b, c, d) | (k << 8);
+    pCommand->dw[0] = E_BLEND_SETTINGS(a, b, c, d) | (k << E_BLEND_FIX_SHIFT);
     EndCommand();
 }
 
@@ -993,22 +1052,25 @@ void ERC::Vertex(int nVerts,
                  const signed char* normals,
                  const unsigned char* weights)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
-        m_pdl->m_nVerts += nVerts;
-        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-        pCommand->command = E_DL_VERTEX;
-        pCommand->dw[0] = nVerts;
-        unsigned int* p32 = &pCommand->dw[1];
-        p32[0] = (unsigned int)xyzs;
-        p32[1] = (unsigned int)texcoords;
-        p32[2] = (unsigned int)colors;
-        p32[3] = (unsigned int)normals;
-        p32[4] = (unsigned int)weights;
-        p32[5] = pos;
-        EndCommand();
+        return;
     }
+
+    BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
+    m_pdl->m_nVerts += nVerts;
+    EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+    pCommand->command = E_DL_VERTEX;
+    pCommand->dw[0] = nVerts;
+
+    unsigned int* p32 = &pCommand->dw[1];
+    p32[0] = (unsigned int)xyzs;
+    p32[1] = (unsigned int)texcoords;
+    p32[2] = (unsigned int)colors;
+    p32[3] = (unsigned int)normals;
+    p32[4] = (unsigned int)weights;
+    p32[5] = pos;
+    EndCommand();
 }
 
 void ERC::TriIndexed(int nTris, const unsigned char* ids)
@@ -1026,7 +1088,8 @@ void ERC::DrawBox(const EVec3& minPt, const EVec3& maxPt)
     Texture(NULL, 0);
     SetAlpha(0.25f);
     ZTest(true, E_ZTEST_LEQUAL, 1, 0);
-    EGEVert* v = (EGEVert*)Alloc(10 * sizeof(*v), 32);
+
+    EGEVert* v = (EGEVert*)Alloc(kNumBoxStripVerts * sizeof(*v), kDLDataAlign);
     v[0].color[0] = 0x80;
     v[0].color[1] = 0x80;
     v[0].color[2] = 0x80;
@@ -1037,6 +1100,7 @@ void ERC::DrawBox(const EVec3& minPt, const EVec3& maxPt)
     v[0].normal[3] = 0;
     v[0].tc = EVec2(1.0f, 1.0f);
     v[0].vModel.Set(maxPt.x, maxPt.y, maxPt.z, 1.0f);
+
     v[1] = v[0];
     v[1].vModel.Set(minPt.x, maxPt.y, maxPt.z, 1.0f);
     v[2] = v[0];
@@ -1053,7 +1117,8 @@ void ERC::DrawBox(const EVec3& minPt, const EVec3& maxPt)
     v[7].vModel.Set(minPt.x, maxPt.y, minPt.z, 1.0f);
     v[8] = v[0];
     v[9] = v[1];
-    TriStrip(v, 10);
+    TriStrip(v, kNumBoxStripVerts);
+
     v[0].vModel.Set(maxPt.x, maxPt.y, maxPt.z, 1.0f);
     v[1] = v[0];
     v[1].vModel.Set(maxPt.x, minPt.y, maxPt.z, 1.0f);
@@ -1062,6 +1127,7 @@ void ERC::DrawBox(const EVec3& minPt, const EVec3& maxPt)
     v[3] = v[0];
     v[3].vModel.Set(maxPt.x, minPt.y, minPt.z, 1.0f);
     TriStrip(v, 4);
+
     v[0].vModel.Set(minPt.x, minPt.y, maxPt.z, 1.0f);
     v[1] = v[0];
     v[1].vModel.Set(minPt.x, maxPt.y, maxPt.z, 1.0f);
@@ -1070,6 +1136,7 @@ void ERC::DrawBox(const EVec3& minPt, const EVec3& maxPt)
     v[3] = v[0];
     v[3].vModel.Set(minPt.x, maxPt.y, minPt.z, 1.0f);
     TriStrip(v, 4);
+
     ZTest(true, E_ZTEST_LEQUAL, 0, 0);
     SetAlpha(1.0f);
 }
@@ -1139,6 +1206,7 @@ void ERC::CopyScreenToTexture(ETexture* pTexture, const EVec4& rect, const EVec2
     EDLEntryCommandU32* pCommand = (EDLEntryCommandU32*)NewEntry(4);
     pCommand->command = E_DL_COPY_SCREEN_TO_TEXTURE;
     pCommand->dw[0] = (unsigned int)pTexture;
+
     unsigned int* p32 = &pCommand->dw[1];
     float left = rect.x;
     float top = rect.y;
@@ -1165,7 +1233,7 @@ void* ERC::AllocAndCopy(const void* data, int bytes)
     {
         return NULL;
     }
-    void* pNew = m_pdl->m_allocGroup.Alloc(bytes, 32);
+    void* pNew = m_pdl->m_allocGroup.Alloc(bytes, kDLDataAlign);
     memcpy(pNew, data, bytes);
     return pNew;
 }

@@ -19,6 +19,10 @@ public:
     static const int kMaxRooms = 40;
     static const int kGridSize = 63;
 
+    static const int kMaxPortalLights = 256;
+    static const int kFirstPointLight = kMaxPortalLights;
+    static const int kMaxLights = 512;
+
 public:
     struct LightData;
     struct LightWeight;
@@ -134,8 +138,8 @@ private:
     int m_portalLightsEnd;
     int m_pointLightsBegin;
     int m_pointLightsEnd;
-    LightData m_lights[512];
-    PortalData m_portalData[256];
+    LightData m_lights[kMaxLights];
+    PortalData m_portalData[kMaxPortalLights];
     int m_roomDataCount;
     RoomData m_roomData[kMaxRooms];
     VertexData m_vertices[kGridSize][kGridSize];

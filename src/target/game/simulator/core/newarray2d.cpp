@@ -16,6 +16,10 @@ void (*_c2DArray::m_pfnFree)(void*) = (void (*)(void*))_Default2dArrayFree;
 _c2DArray* _c2DArray::sArrayList;
 static void (*sCurEntrySwizzle)(void*, int);
 
+static const int kMinRepeatRun = 8;
+static const int kRunLengthMask = 0x7FFF;
+static const int kRepeatRunFlag = 0x8000;
+
 void* _Default2dArrayAlloc(unsigned int size) { return MainHeap()->MallocWrapper(size, 0); }
 
 void _Default2dArrayFree(void* p) { MainHeap()->Free(p); }
@@ -25,15 +29,18 @@ int _c2DArray::ReadFromDisk(iResFile* pFile, int rType, short id, void (*swizzle
     int size;
     Memory::HandleNode* tmphandle;
     unsigned char* data;
+
     sCurEntrySwizzle = swizzle;
     tmphandle = pFile->GetByID(rType, id, Swizzle);
     if (tmphandle == NULL)
     {
         return pFile->GetError();
     }
+
     data = Memory::HLock(tmphandle);
     signed short* header = (signed short*)data;
     size = header[0];
+
     if (size != 0)
     {
         signed short xsize = header[1];
@@ -43,15 +50,18 @@ int _c2DArray::ReadFromDisk(iResFile* pFile, int rType, short id, void (*swizzle
         {
             return -1;
         }
+
         void* dataStart = data + xsize * 4 + 8;
         unsigned int dataSize = size * xsize * ysize;
         if (dataSize)
         {
             memcpy(*(void**)fData, dataStart, dataSize);
         }
+
         pFile->Release(tmphandle);
         return 0;
     }
+
     ReconBuffer rb(data, Memory::HGetSize(tmphandle), ReconBuffer::kReading, false);
     DoStream(&rb, false);
     return 0;
@@ -77,6 +87,7 @@ _c2DArray::~_c2DArray()
     {
         GetFreeFn()(fData);
     }
+
     RemoveArray(this);
     fData = NULL;
     fEntrySize = 0;
@@ -104,20 +115,23 @@ void _c2DArray::RemoveArray(const _c2DArray* arr)
 
 int _c2DArray::WriteToDisk(iResFile* pFile, int rType, short id, bool enableCompression)
 {
-    int size = fEntrySize * (fxSize * fySize) + 0x40;
+    int size = fEntrySize * (fxSize * fySize) + 64;
     Memory::HandleNode* h = Memory::HAlloc_nodbg(size);
     if (h == NULL)
     {
-        return -200;
+        return kResErrOutOfMemory;
     }
+
     unsigned char* data = Memory::HLock(h);
     ReconBuffer rb2(data, size, ReconBuffer::kWriting, false);
     DoStream(&rb2, enableCompression);
     Memory::HUnlock(h);
     Memory::HSetSize_nodbg(h, rb2.GetPosition());
+
     StackString<64> resName;
     resName.copy(fName.c_str());
     pFile->Add(h, rType, id, resName, false);
+
     int err = pFile->GetError();
     if (err != 0)
     {
@@ -128,6 +142,7 @@ int _c2DArray::WriteToDisk(iResFile* pFile, int rType, short id, bool enableComp
         pFile->Write(h);
         err = pFile->GetError();
     }
+
     return err;
 }
 
@@ -146,10 +161,12 @@ bool _c2DArray::SetSize(int newxSize, int newySize)
     {
         return true;
     }
+
     if (fData)
     {
         GetFreeFn()(fData);
     }
+
     fySize = newySize;
     fxSize = newxSize;
     if (newxSize <= 0 || newySize <= 0)
@@ -157,6 +174,7 @@ bool _c2DArray::SetSize(int newxSize, int newySize)
         fData = NULL;
         return true;
     }
+
     int dataSize = newxSize * 4 + fEntrySize * (newxSize * newySize);
     fData = GetAllocFn()(dataSize);
     if (fData)
@@ -167,6 +185,7 @@ bool _c2DArray::SetSize(int newxSize, int newySize)
             ((char**)fData)[count] = ((char**)fData)[count - 1] + fySize * fEntrySize;
         }
     }
+
     return fData != NULL;
 }
 
@@ -174,10 +193,12 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
 {
     int xSize;
     E_ASSERT(r->IsCounting());
+
     signed short placeHolder = 0;
     r->Recon16(&placeHolder, 1);
     signed short version = 0;
     r->Recon16(&version, 1);
+
     xSize = fxSize;
     int ySize = fySize;
     r->ReconInt(&xSize, 1);
@@ -185,20 +206,20 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
     r->ReconInt(&fEntrySize, 1);
     int compressed = compressionEnabledForWriting;
     r->ReconInt(&compressed, 1);
-    if (r->IsReading())
+    if (r->IsReading() && !SetSize(xSize, ySize))
     {
-        if (!SetSize(xSize, ySize))
-        {
-            return;
-        }
+        return;
     }
+
     signed char* current = *(signed char**)fData;
     signed char* end = ((signed char**)fData)[fxSize - 1] + fySize * fEntrySize;
+
     if (compressed == 0)
     {
         r->Recon8(current, end - current);
         return;
     }
+
     if (r->IsWriting())
     {
         while (current < end)
@@ -206,15 +227,18 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
             signed char* test = current;
             int size = 0;
             bool isRepeatRun;
+
             while (test < end)
             {
                 for (size = 1; test + size < end && test[0] == test[size]; size++) {}
-                if (size >= 8)
+                if (size >= kMinRepeatRun)
                 {
                     break;
                 }
+
                 test += size;
             }
+
             if (test == current)
             {
                 isRepeatRun = true;
@@ -224,11 +248,13 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
                 size = test - current;
                 isRepeatRun = false;
             }
-            if (size > 0x7FFF)
+
+            if (size > kRunLengthMask)
             {
-                size = 0x7FFF;
+                size = kRunLengthMask;
             }
-            signed short token = size | (isRepeatRun ? 0x8000 : 0);
+
+            signed short token = size | (isRepeatRun ? kRepeatRunFlag : 0);
             r->Recon16(&token, 1);
             if (isRepeatRun)
             {
@@ -238,9 +264,10 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
             {
                 r->Recon8(current, size);
             }
+
             if (r->GetPosition() & 1)
             {
-                signed char dummy = false;
+                signed char dummy = 0;
                 r->Recon8(&dummy, 1);
             }
             current += size;
@@ -252,8 +279,9 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
         {
             signed short token;
             r->Recon16(&token, 1);
-            unsigned short size = token & 0x7FFF;
-            if (token & 0x8000)
+
+            unsigned short size = token & kRunLengthMask;
+            if (token & kRepeatRunFlag)
             {
                 r->Recon8(current, 1);
                 for (int i = 1; i < size; i++)
@@ -265,6 +293,7 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
             {
                 r->Recon8(current, size);
             }
+
             if (r->GetPosition() & 1)
             {
                 signed char dummy;
@@ -281,6 +310,7 @@ void _c2DArray::CopyFrom(const _c2DArray* src)
     {
         return;
     }
+
     int howmuch = fxSize * fySize * fEntrySize;
     if (howmuch > 0)
     {
@@ -305,8 +335,10 @@ void _c2DArray::SetName(const BString& name)
     int cnt;
     bool found;
     char appendedName[512];
+
     RemoveArray(this);
     fName = name;
+
     cnt = 0;
     do
     {
@@ -322,6 +354,7 @@ void _c2DArray::SetName(const BString& name)
         {
             found = false;
         }
+
         if (found)
         {
             Sprintf(appendedName, "%s%d", name.c_str(), cnt);
@@ -329,5 +362,6 @@ void _c2DArray::SetName(const BString& name)
             cnt++;
         }
     } while (found);
+
     AddArray(this);
 }

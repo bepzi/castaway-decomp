@@ -63,7 +63,7 @@ MMUTarget::MMUTarget()
     , m_pK2YTarget(NULL)
     , m_pMMSTarget(NULL)
 #if defined(EA_PLATFORM_REVOLUTION)
-    , m_WiiMoteToGridInteractor(3, "mmuSel", NULL, NULL)
+    , m_WiiMoteToGridInteractor(kNumIcons, "mmuSel", NULL, NULL)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
@@ -81,9 +81,11 @@ MMUTarget::MMUTarget()
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallDraw(UIDrawTable::eLowPriority);
+
     InstallGetVariableCommand("MMU_exists");
     InstallGetVariableCommand("MMU_Is_Dev_Menu_Enabled");
     InstallGetVariableCommand("MMU_Shorten_Lot_List");
+
     InstallSetVariableCommand(MMU_CANCEL_BUTTON);
     InstallSetVariableCommand("MMU_SQUARE_BUTTON");
     InstallSetVariableCommand("MMU_RefreshCallback");
@@ -91,6 +93,7 @@ MMUTarget::MMUTarget()
     InstallSetVariableCommand("MMU_rgOffSetX");
     InstallSetVariableCommand("MMU_rgOffSetY");
     InstallSetVariableCommand("MMU_Rollover");
+
     InstallGetLocalizableCommand("MMU_Author_Mode");
     InstallGetLocalizableCommand("MMU_List_0");
     InstallGetLocalizableCommand("MMU_List_1");
@@ -120,24 +123,30 @@ MMUTarget::MMUTarget()
     InstallGetLocalizableCommand("MMU_List_25");
     InstallGetLocalizableCommand("MMU_List_26");
     InstallGetLocalizableCommand("MMU_List_27");
+
     InstallSetVariableCommand("K2Y_done");
     InstallSetVariableCommand(MMU_SET_DEVMENU_STATE);
     InstallSetVariableCommand(MMU_NGH_INDEX);
     InstallSetVariableCommand(MMU_LOT_INDEX);
+
     InstallGetLocalizableCommand("MMU_button_00");
     InstallGetLocalizableCommand("MMU_button_01");
     InstallGetLocalizableCommand("MMU_button_02");
     InstallGetLocalizableCommand("MMU_button_03");
+
     InstallSetVariableCommand("MMU_Choice");
     InstallSetVariableCommand("MMU_Highlight");
+
     InstallGetVariableCommand("MMU_init_choices");
     InstallGetVariableCommand("MMU_widescreen_offset");
+
     Install2DObject("MMU_simsLogo", _gd.GetLocalizedSims2Logo(), 0);
     for (size_t index = 0; index < kNumIcons; index++)
     {
         m_UseAlternateIcon[index] = rand() & 1;
     }
     update_icons();
+
     InstallAudio("MMU_SndShow", kSample_ui_high);
     InstallAudio("MMU_SndHide", kSample_ui_close_sub);
     InstallAudio("MMU_SndBoxEnter", kSample_ui_shimmer);
@@ -148,10 +157,12 @@ MMUTarget::MMUTarget()
     InstallAudio("EEE_gnomeStep", kSample_gnome_step);
     InstallAudio("EEE_gnomeGiggle", kSample_gnome_giggle);
     InstallAudio("EEE_gnomeBlink", kSample_gnome_blink);
+
     if (GetSoundPlayer())
     {
         GetSoundPlayer()->ResumeSounds();
     }
+
     if (!_globals.m_bKeepCurrentNGHLoaded)
     {
         _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_MMUTarget);
@@ -160,13 +171,16 @@ MMUTarget::MMUTarget()
     {
         _app.SetNghName("DEFAULT.NGH");
     }
+
     _gd.SetGameState(GameData::kGameState_FreePlay);
     _globals.m_bStoryModeStart = false;
     _app.m_bOkayToMapController1 = true;
+
     _pCtrlMan->UnmapPlayer();
     _globals._pAptViewer->SetUnmappedControllerRead(0);
     _globals._pAptViewer->SetUseButtonFilters(false);
     _gpAptViewer->AllowControllerReading(true);
+
     if (_fontman.IsValid(_globals.GetGameFontID()))
     {
         m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
@@ -175,8 +189,10 @@ MMUTarget::MMUTarget()
     {
         m_pFont = NULL;
     }
+
     m_pMMSTarget = new MMSTarget;
     UIAMBIENT::Instance()->InitAmbientSounds(UIAMBIENT::eUIAMBIENT_screen_frontend);
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "MMUTarget::ShowCursor");
@@ -191,13 +207,16 @@ MMUTarget::~MMUTarget()
         m_pCRDTarget->HideCredits();
         SAFE_DELETE(m_pCRDTarget);
     }
+
     SAFE_DELETE(m_pMMSTarget);
     SAFE_DELETE(m_pK2YTarget);
+
     if (!_globals.m_bKeepCurrentNGHLoaded)
     {
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_MMUTarget);
     }
     UIObjectBaseClean();
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "MMUTarget::~MMUTarget");
@@ -266,8 +285,9 @@ void MMUTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* MMUTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (!strcmp("MMU_exists", szVar))
     {
         m_bInitialized = true;
@@ -296,6 +316,7 @@ char* MMUTarget::GetVariable(const char* szVar)
     {
         Sprintf(retStr, "%d", -GetWidescreenOffset());
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -304,6 +325,7 @@ unsigned short* MMUTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (!strcmp("MMU_Development_Menu", szVar))
     {
         ewcscpy(wideStr, (const unsigned short*)L"");
@@ -331,9 +353,11 @@ unsigned short* MMUTarget::GetLocalizable(const char* szVar)
     {
         ewcscpy(wideStr, _globals.GetNewUIString("front_credits", NULL));
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -360,6 +384,7 @@ void MMUTarget::OnButtonSelect(const char* szParams)
             m_pCRDTarget = new CRDTarget(this);
             m_pCRDTarget->ShowCredits();
             break;
+
         case MMU_CONTINUE_EXISTING_NEIGHBORHOOD:
             m_pMMSTarget->PauseSlideshow();
             AptViewer_CallFunction("mmuHide", NULL, NULL, 0, NULL);
@@ -368,6 +393,7 @@ void MMUTarget::OnButtonSelect(const char* szParams)
             UIDB::UIDBSetInt("MEM_source", M2MTarget::kMemSourceMainMenu);
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MEMORY_TARGET);
             break;
+
         case MMU_CREATE_NEW_NEIGHBORHOOD:
             m_pMMSTarget->PauseSlideshow();
             CreateNewGameDialog();
@@ -390,6 +416,7 @@ void MMUTarget::Update()
     {
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_NEIGHBORHOOD);
     }
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (_globals.m_pUIScreenManager->ScreenHasFocus(UIScreenID_MMUTarget) && !_globals.Cheats.m_StopReadingDPD &&
         ReadControllerCursorPosition(_pCtrlMan))
@@ -429,6 +456,7 @@ void MMUTarget::LaunchNewGame()
     {
         _gd.m_bLoadDefaultNeighborhood = false;
     }
+
     m_CurrentTopLevelChoice = MMU_CREATE_NEW_NEIGHBORHOOD;
     UIDB::UIDBSetInt("MEM_source", M2MTarget::kMemSourceMainMenu);
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MEMORY_TARGET);
@@ -467,6 +495,7 @@ unsigned short* MMUTarget::GetNGHListItemName(const char* szVar) const
     Sscanf(szVar, "MMU_List_%d", &index);
     char item_name[255];
     strcpy(item_name, NghFileNames[index]);
+
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     UTF8ToUCS2(item_name, strlen(item_name) + 1, wideStr);
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
@@ -482,6 +511,7 @@ unsigned short* MMUTarget::GetLotListItemName(const char* szVar) const
     {
         index = AtoI(szVar + 9);
     }
+
     if (index < NghResFile::GetNumHouses())
     {
         char* houseName = GetHouseNameText(index + 1);
@@ -490,12 +520,10 @@ unsigned short* MMUTarget::GetLotListItemName(const char* szVar) const
         ewcscpy(outString, item_name);
         return outString;
     }
-    else
-    {
-        unsigned short* outString = (unsigned short*)SimsAptMalloc(sizeof(*outString));
-        outString[0] = 0;
-        return outString;
-    }
+
+    unsigned short* outString = (unsigned short*)SimsAptMalloc(sizeof(*outString));
+    outString[0] = 0;
+    return outString;
 }
 
 const unsigned short* MMUTarget::GetNeighborhoodName(bool bFree)
@@ -527,6 +555,7 @@ void MMUTarget::CreateNewGameDialog()
         m_Dialog.backoutEnabled = 1;
         m_Dialog.closeCallbackEnabled = 0;
         m_Dialog.timeoutEnabled = 0;
+
         m_Dialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &MMUTarget::OnNewGameDialogClose);
         m_Dialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_Dialog, &UIDialog::DialogClosedCallback);
         m_Dialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_Dialog, &UIDialog::DialogClosedCallback);
@@ -554,7 +583,7 @@ bool MMUTarget::ShouldShowNewGameDialog() { return true; }
 
 bool MMUTarget::update_icons()
 {
-    if (m_CurrentTopLevelChoice < 0)
+    if (m_CurrentTopLevelChoice < MMU_CONTINUE_EXISTING_NEIGHBORHOOD)
     {
         return false;
     }

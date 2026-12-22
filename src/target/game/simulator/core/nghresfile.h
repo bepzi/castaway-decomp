@@ -311,6 +311,9 @@ public:
         kLayoutUnknown7 = 7
     };
 
+    static const int kVersion10 = 10;
+    static const int kVersion11 = 11;
+
 public:
     ~NghLayout() { m_section = NULL; }
     unsigned int GetVersion() const { return m_version; }
@@ -367,19 +370,21 @@ public:
 
 struct ThumbNailImageFormat
 {
+    static const int kImageSize = 32;
+    static const int kNumImageWords = kImageSize * kImageSize / 4;
     static const int kNumPaletteEntries = 256;
 
     unsigned int header[3];
-    unsigned int image[0x100];
+    unsigned int image[kNumImageWords];
     unsigned int paletteEntry[kNumPaletteEntries];
 };
 
 struct ThumbNailCompressedImageFormat
 {
     unsigned int header[3];
-    unsigned int image[0x100];
+    unsigned int image[ThumbNailImageFormat::kNumImageWords];
     unsigned char paletteEntry[ThumbNailImageFormat::kNumPaletteEntries][3];
-    unsigned char alphaMap[0x20];
+    unsigned char alphaMap[ThumbNailImageFormat::kNumPaletteEntries / 8];
 };
 
 class NghSubSectionIterator
@@ -450,19 +455,23 @@ inline NghLayout::NghLayout(unsigned int version,
     unsigned int size = 0;
     unsigned int ssCnt;
     NghSection* pSection = section;
+
     while ((ssCnt = pSection->m_subSectionCnt) != 0)
     {
         if (maxSize < pSection->m_subSectionSize)
         {
             maxSize = pSection->m_subSectionSize;
         }
+
         pSection->m_sectionOffset = size;
         subSectionCnt += ssCnt;
         sectionCnt++;
+
         pSection->m_sectionSize = pSection->m_subSectionSize * ssCnt;
         size += pSection->m_sectionSize;
         pSection++;
     }
+
     m_sectionMaxSize = maxSize;
     m_sectionCnt = sectionCnt;
     m_subSectionCnt = subSectionCnt;

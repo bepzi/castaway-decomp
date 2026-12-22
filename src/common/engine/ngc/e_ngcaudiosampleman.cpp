@@ -18,6 +18,8 @@ public:
     virtual bool CanCache(EResource* pRes);
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
 
+    static const unsigned int kZeroBufferSize = 256;
+
     static unsigned int m_pZeroBuffer;
 };
 
@@ -25,6 +27,7 @@ ENgcAudioSampleManager _ngcAudioSampleMan;
 EAudioSampleManager* _pAudiosampleman;
 unsigned int ENgcAudioSampleManager::m_pZeroBuffer;
 static unsigned int AramHeapBegin;
+static const int kSampleAllocAlign = 8192;
 
 EAudioSampleManager::~EAudioSampleManager() {}
 
@@ -34,9 +37,9 @@ void ENgcAudioSampleManager::Init(const char* szDataType)
 {
     if (!m_pZeroBuffer)
     {
-        void* mem = MainHeap()->MallocAlignedWrapper(0x100, 32, 0, 0);
-        memset(mem, 0, 0x100);
-        DCFlushRange(mem, 0x100);
+        void* mem = MainHeap()->MallocAlignedWrapper(kZeroBufferSize, 32, 0, 0);
+        memset(mem, 0, kZeroBufferSize);
+        DCFlushRange(mem, kZeroBufferSize);
         m_pZeroBuffer = (unsigned int)mem;
     }
     EAudioSampleManager::Init(szDataType);
@@ -45,11 +48,13 @@ void ENgcAudioSampleManager::Init(const char* szDataType)
 void ENgcAudioSampleManager::Shutdown()
 {
     EResourceManager::Shutdown();
-    if (m_pZeroBuffer)
+    if (!m_pZeroBuffer)
     {
-        AudioHeap()->Free((void*)m_pZeroBuffer);
-        m_pZeroBuffer = 0;
+        return;
     }
+
+    AudioHeap()->Free((void*)m_pZeroBuffer);
+    m_pZeroBuffer = 0;
 }
 
 bool ENgcAudioSampleManager::CanCache(EResource* pRes)
@@ -66,7 +71,8 @@ EResource* ENgcAudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
     void* aram;
     ERSampledata* result;
     unsigned int tell = pFile->Tell();
-    unsigned int allocLength = (uLength - sizeof(sDSPADPCM) + 0x1FFF) & ~0x1FFF;
+    unsigned int allocLength = ROUND_UP(uLength - sizeof(sDSPADPCM), kSampleAllocAlign);
+
     do
     {
         aram = Alloc(allocLength, 32);
@@ -81,6 +87,7 @@ EResource* ENgcAudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
         result->aram_location = (unsigned int)aram;
         result->bLooping = result->m_pHeader->pad[0] != 0;
         readStream(pFile, result->m_pHeader->num_adpcm_nibbles >> 1, (unsigned int)aram);
+
         unsigned int length = result->m_pHeader->num_adpcm_nibbles >> 1;
         if ((int)(length + sizeof(sDSPADPCM) - (uLength - 1)) >= (int)length)
         {
@@ -94,6 +101,7 @@ EResource* ENgcAudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
             result->m_pHeader2 = NULL;
             result->aram_location2 = 0;
         }
+
         pFile->Seek(tell + uLength, EFile::ST_SET);
     }
     else
@@ -105,6 +113,7 @@ EResource* ENgcAudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
         memset(result->m_pHeader, 0, sizeof(sDSPADPCM));
         pFile->Seek(uLength, EFile::ST_CURRENT);
     }
+
     result->SetResId(id);
     return result;
 }

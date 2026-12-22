@@ -9,6 +9,7 @@ void MotiveCurveSet::LoadFromFile(unsigned int fileID, short id)
     newPoints->LoadRes(fileID, id);
     size();
     newPoints->Count(-1);
+
     for (int strCnt = 1; strCnt <= size(); strCnt++)
     {
         MotiveCurve& curve = fCurves[strCnt - 1];

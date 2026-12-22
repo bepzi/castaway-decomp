@@ -21,10 +21,12 @@ SVQTarget::SVQTarget(SVQTarget::SVQMode mode)
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &SVQTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &SVQTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "SVQTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallGetVariableCommand("SVQ_exists");
+
     m_ControllerFilterID = pushAptButtonFilterALL("SVQTarget");
     SpawnDialogsBegin();
 }
@@ -48,11 +50,14 @@ unsigned short* SVQTarget::GetLocalizable(const char* szVar)
     unsigned short* outString;
     strncpy(text_item, szVar, 8);
     text_item[8] = 0;
+
     wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -61,7 +66,7 @@ unsigned short* SVQTarget::GetLocalizable(const char* szVar)
 
 char* SVQTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
     if (strcmp("SVQ_exists", szVar) == 0)
     {
@@ -100,6 +105,7 @@ void SVQTarget::SpawnSaveQuitDialogBox(SVQTarget::SQVDialogState state)
     m_QuitDialog.m_iconShaderId = m_DialogIconID;
     m_QuitDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &SVQTarget::OnCancelDialog);
     m_QuitDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_QuitDialog, &UIDialog::DialogClosedCallback);
+
     switch (state)
     {
         case SVQState_NonPlazaRoot:
@@ -113,6 +119,7 @@ void SVQTarget::SpawnSaveQuitDialogBox(SVQTarget::SQVDialogState state)
                 Setup_MainMenuStandardLotDialog();
             }
             break;
+
         case SVQState_PlazaRoot:
             Setup_MainMenuPetPlazaDialog();
             break;
@@ -123,6 +130,7 @@ void SVQTarget::SpawnSaveQuitDialogBox(SVQTarget::SQVDialogState state)
             Setup_QuitConfirmDialog();
             break;
     }
+
     m_QuitDialog.SpawnDialog();
     AptViewer_CallFunction("O2T_GameSaveStart", NULL, NULL, 0, NULL);
 }

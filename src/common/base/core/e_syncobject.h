@@ -4,6 +4,9 @@
 class ESyncObject
 {
 public:
+    static const unsigned int kWaitForever = 0xFFFFFFFF;
+
+public:
     virtual ~ESyncObject();
     virtual bool Acquire(unsigned int) = 0;
     virtual bool Release() = 0;

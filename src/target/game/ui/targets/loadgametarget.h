@@ -46,6 +46,12 @@ public:
         kLoadFlagLoadCacheIfMissing = 1 << 1,
         kLoadFlagReportCancel = 1 << 2,
     };
+    enum LoadGamePass
+    {
+        kLoadGamePassStart = 0,
+        kLoadGamePassWait = 1,
+        kLoadGamePassFinish = 2
+    };
 
 public:
     static void SetupCreateASim(int lot, int neighborId);

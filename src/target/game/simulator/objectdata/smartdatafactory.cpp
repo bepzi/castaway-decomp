@@ -47,6 +47,7 @@ bool SmartDataFactory::QueryInterface(unsigned int riid, void** ppvObject)
     {
         return false;
     }
+
     switch (riid)
     {
         case kIID_ISmartDataFactory:
@@ -113,6 +114,7 @@ bool SmartDataFactory::CreateObject(unsigned int riid, const ObjectDataID& dataI
     {
         return false;
     }
+
     ISmartDataFactory::tDataProvider dataProvider = GetDataProvider(riid, dataID);
     if (dataProvider == kDefaultDataProvider)
     {
@@ -160,6 +162,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                 }
             }
             break;
+
         case kIID_FloatConstants:
             switch (dataProvider)
             {
@@ -183,6 +186,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                 }
             }
             break;
+
         case kIID_ObjFnTable:
             switch (dataProvider)
             {
@@ -206,6 +210,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                 }
             }
             break;
+
         case kIID_ITreeTable:
             switch (dataProvider)
             {
@@ -229,6 +234,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                 }
             }
             break;
+
         case kIID_ObjectDataBehaviorConstants:
             switch (dataProvider)
             {
@@ -240,6 +246,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                     break;
             }
             break;
+
         case kIID_Behavior:
             switch (dataProvider)
             {
@@ -253,6 +260,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                     break;
             }
             break;
+
         case kIID_ObjectDataBehaviorTree:
             switch (dataProvider)
             {
@@ -266,6 +274,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                     break;
             }
             break;
+
         case kIID_ObjectDataInterface:
             pNewObject = new ObjectDataObjDefinition;
             break;
@@ -277,6 +286,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                     break;
             }
             break;
+
         case kIID_ObjectDataSlotDescList:
             switch (dataProvider)
             {
@@ -289,6 +299,7 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
             }
             break;
     }
+
     if (!(IConsoleUnknown*)pNewObject)
     {
         return false;

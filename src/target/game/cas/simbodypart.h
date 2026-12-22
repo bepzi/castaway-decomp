@@ -98,8 +98,8 @@ namespace Sim
     };
     struct SimPartsTSC6
     {
-        VECTOR<BodyPartGeometryTSC6> bodyparts[13];
-        VECTOR<BodyPartTextureTSC6> tattoos[4];
+        VECTOR<BodyPartGeometryTSC6> bodyparts[Character::kSIM_NUM_BODY_PARTS_TSC6_DB];
+        VECTOR<BodyPartTextureTSC6> tattoos[kNUM_TATTOO_LOCATIONS_TSC6];
         VECTOR<BodyPartSkinTSC6> skin;
     };
 } // namespace Sim
@@ -117,6 +117,8 @@ namespace Weather
 class SimBodyPart
 {
 public:
+    static const unsigned char kMaxArmorValue = 255;
+
     virtual ~SimBodyPart();
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
@@ -247,13 +249,15 @@ public:
     virtual ~SimBodyPartHead() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HEAD_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 0; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_HEAD_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
     virtual bool IsLayered() const { return true; }
     virtual bool IsRequiredBodyPart() const { return true; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 0; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_HEAD_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_FACE; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_UL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 0x40, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 64, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_HEAD; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
@@ -272,11 +276,14 @@ public:
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
     virtual Character::eBodyPart GetType() const { return Character::kSIM_FACIALFEATURE_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 1; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 1; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_FACIALFEATURE_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_FACIALFEATURE_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0x40, 0x80, 0x60); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 64, Sim::kLayoutMapSize, 96); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_FACIALFEATURE; }
     virtual EString GetTextureName(bool bLowRes) const;
     virtual unsigned int GetReflectionMaskID(bool) const { return 0; }
@@ -305,17 +312,22 @@ private:
 class SimBodyPartHair : public SimBodyPart
 {
 public:
+    static const int kHairBottomModelCodeIndex = 1;
+
     virtual ~SimBodyPartHair() {}
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAIR_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 2; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_HAIR_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
     virtual bool IsRequiredBodyPart() const { return true; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 2; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_HAIR_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0, 0x80, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 0, Sim::kLayoutMapSize, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_HAIR; }
     virtual const char* GetModelCode() const;
     virtual EString GetTextureName(bool bLowRes) const;
@@ -354,11 +366,13 @@ class SimBodyPartGlasses : public SimBodyPart
 public:
     virtual ~SimBodyPartGlasses() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_GLASSES_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 3; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 3; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_GLASSES_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_GLASSES_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0x20, 0x20, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 32, 32, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_GLASSES; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
@@ -371,13 +385,16 @@ public:
     virtual ~SimBodyPartTorso() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_TORSO_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 4; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 4; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_TORSO; }
     virtual bool IsLayered() const { return true; }
     virtual bool IsRequiredBodyPart() const { return true; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_UR; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 0x80, 0x80); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(0, 0, Sim::kLayoutMapSize, Sim::kLayoutMapSize); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_TORSO; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
@@ -393,13 +410,16 @@ class SimBodyPartLowerBody : public SimBodyPart
 public:
     virtual ~SimBodyPartLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_LOWERBODY_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 5; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 5; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_LOWERBODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_LOWERBODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_LOWER_BODY; }
     virtual bool IsLayered() const { return true; }
     virtual bool IsRequiredBodyPart() const { return true; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LR; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 128, 128); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(0, 0, Sim::kLayoutMapSize, Sim::kLayoutMapSize); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_LOWERBODY; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
@@ -412,13 +432,16 @@ class SimBodyPartShoes : public SimBodyPart
 public:
     virtual ~SimBodyPartShoes() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SHOES_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 6; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 6; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_SHOES_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_SHOES_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual bool IsLayered() const { return true; }
     virtual bool IsRequiredBodyPart() const { return true; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_UL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0, 0x80, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 0, Sim::kLayoutMapSize, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_SHOES; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
@@ -432,12 +455,15 @@ public:
     virtual ~SimBodyPartHat() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAT_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 7; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 7; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_HAT_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_HAT_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual bool UseStyleCodeInTextureName() const { return false; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0x40, 0x40, 0x80); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(0, 64, 64, Sim::kLayoutMapSize); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_HAT; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char,
                                                                              unsigned char nStyleIndex) const;
@@ -453,11 +479,13 @@ class SimBodyPartNecklaceEarring : public SimBodyPart
 public:
     virtual ~SimBodyPartNecklaceEarring() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_NECKLACE_EARRING_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 8; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 8; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_NECKLACE_EARRING_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_NECKLACE_EARRING_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x20, 0x20, 0x40, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(32, 32, 64, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_NECKLACE_EARRING; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
@@ -469,12 +497,14 @@ class SimBodyPartArmAccessory : public SimBodyPart
 public:
     virtual ~SimBodyPartArmAccessory() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ARM_ACCESSORY_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 9; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 9; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_ARM_ACCESSORY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_ARM_ACCESSORY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_ARM; }
     virtual bool UseStyleCodeInTextureName() const { return false; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 0x20, 0x20); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0, 32, 32); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_ARM_ACCESSORY; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char,
                                                                              unsigned char nStyleIndex) const;
@@ -489,11 +519,13 @@ class SimBodyPartBelt : public SimBodyPart
 public:
     virtual ~SimBodyPartBelt() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_BELT_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 10; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 10; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_BELT_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_BELT_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x20, 0, 0x40, 0x20); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(32, 0, 64, 32); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_BELT; }
     virtual unsigned int GetModelID() const;
     virtual bool GetIsDamaged() { return false; }
@@ -506,11 +538,14 @@ class SimBodyPartAddonUpperBody : public SimBodyPart
 public:
     virtual ~SimBodyPartAddonUpperBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_UPPER_BODY_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 11; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 11; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_ADDON_UPPER_BODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_ADDON_UPPER_BODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0x60, 0x80, 0x80); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 96, Sim::kLayoutMapSize, Sim::kLayoutMapSize); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_ADDON_UPPER_BODY; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
@@ -522,11 +557,14 @@ class SimBodyPartAddonLowerBody : public SimBodyPart
 public:
     virtual ~SimBodyPartAddonLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_LOWER_BODY_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 12; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 12; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_ADDON_LOWER_BODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_ADDON_LOWER_BODY_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_LL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0x40, 0x80, 0x60); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 64, Sim::kLayoutMapSize, 96); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_ADDON_LOWER_BODY; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
@@ -536,16 +574,21 @@ public:
 class SimBodyPartSleeves : public SimBodyPart
 {
 public:
+    static const int kDefaultModelIndexOffset = 2;
+
     virtual ~SimBodyPartSleeves() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SLEEVES_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 13; }
-    virtual unsigned char GetBodyPartDBIndex() const { return 4; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_SLEEVES_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
+    virtual unsigned char GetBodyPartDBIndex() const
+    { return Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_ARM; }
     virtual bool IsLayered() const { return true; }
     virtual bool IsRequiredBodyPart() const { return true; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_UL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0, 0x40, 0x80, 0x80); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(0, 64, Sim::kLayoutMapSize, Sim::kLayoutMapSize); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_TORSO; }
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char,
                                                                              unsigned char nStyleIndex) const;
@@ -555,7 +598,7 @@ public:
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
     virtual BitFlags<unsigned int> Degrade() { return BitFlags<unsigned int>(0); }
     virtual BitFlags<unsigned int> Repair() { return BitFlags<unsigned int>(0); }
-    SimBodyPartSleeves() { m_nModelIndexOffset = 2; }
+    SimBodyPartSleeves() { m_nModelIndexOffset = kDefaultModelIndexOffset; }
     void CalculateModelOffset();
     void SwitchToMatchTorsoSettings();
 
@@ -577,11 +620,13 @@ public:
     virtual void Validate() {}
     virtual void SetClothingSetIndex(unsigned char) {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_UNUSED_BODY_PART_TSC6; }
-    virtual unsigned char GetBodyPartIndex() const { return 14; }
+    virtual unsigned char GetBodyPartIndex() const
+    { return Character::kSIM_UNUSED_BODY_PART_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
     virtual unsigned char GetBodyPartDBIndex() const { return Character::kINVALID_BODY_PART; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }
     virtual Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return Sim::kSIMPARTS_MAP_UL; }
-    virtual TRect<unsigned short> GetLayoutMapRect() const { return TRect<unsigned short>(0x40, 0, 0x80, 0x40); }
+    virtual TRect<unsigned short> GetLayoutMapRect() const
+    { return TRect<unsigned short>(64, 0, Sim::kLayoutMapSize, 64); }
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_SHOES; }
     virtual unsigned char GetNumPossibleClothingSets() const { return 0; }
     virtual unsigned char GetNumPossibleModelCodes() const { return 0; }
@@ -616,7 +661,7 @@ public:
     virtual void SwitchToFirstAvailableStyle() {}
     virtual void AdjustToLegalStyle() {}
     virtual void UpdateRelatedData() {}
-    virtual unsigned char GetArmorValue(Weather::eDamageType armorType) { return 255; }
+    virtual unsigned char GetArmorValue(Weather::eDamageType armorType) { return kMaxArmorValue; }
     virtual unsigned int GetHitPointsPerDegradationState() { return 1000; }
     virtual bool GetIsDamaged() { return false; }
     virtual int GetCurrentHitPoints() { return 0; }

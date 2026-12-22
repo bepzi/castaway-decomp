@@ -5,9 +5,19 @@
 
 class EVec3;
 
+enum EQuadCorner
+{
+    E_QUAD_UPPER_RIGHT = 0,
+    E_QUAD_UPPER_LEFT = 1,
+    E_QUAD_LOWER_LEFT = 2,
+    E_QUAD_LOWER_RIGHT = 3
+};
+
 class Quad
 {
 public:
+    static const int kNumCorners = 4;
+
     Quad() {}
     ~Quad() {}
     EVec3& GetCorner(int i) { return m_corner[i]; }
@@ -16,7 +26,7 @@ public:
     bool PinToQuad(EVec3* pos) const;
 
 private:
-    EVec3 m_corner[4];
+    EVec3 m_corner[kNumCorners];
 };
 
 #endif

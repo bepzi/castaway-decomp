@@ -47,12 +47,12 @@ void NGCRendererFogImpl::UpdateFogValues()
     {
         _GXColor color = m_color;
         GXSetFog(m_type, color, m_startZ, m_endZ, m_projNearPlane, m_projFarPlane);
-        GXSetFogRangeAdj(false, 0, 0);
+        GXSetFogRangeAdj(GX_FALSE, 0, 0);
     }
     else
     {
         _GXColor color = { 128, 128, 128, 255 };
         GXSetFog(GX_FOG_NONE, color, 25.0f, 200.0f, 1.0f, 1000.0f);
-        GXSetFogRangeAdj(false, 0, 0);
+        GXSetFogRangeAdj(GX_FALSE, 0, 0);
     }
 }

@@ -2,7 +2,7 @@
 #include "common/engine/ngc/e_ngctextureutil.h"
 #include "common/engine/ngc/e_ngctexturebase.h"
 
-ENgcTextureC4::ENgcTextureC4() : ENgcTextureBase(8, kPixelsPerTileRow, kPixelsPerTileCol) {}
+ENgcTextureC4::ENgcTextureC4() : ENgcTextureBase(GX_TF_C4, kPixelsPerTileRow, kPixelsPerTileCol) {}
 
 ENgcTextureC4::~ENgcTextureC4() {}
 

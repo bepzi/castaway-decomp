@@ -36,6 +36,8 @@ bool PlanManager::cheatShowAllPlans;
 bool PlanManager::cheatIgnoreRequirements;
 bool PlanManager::cheatIgnoreResources;
 
+static const int kUnlockingTimerStepMS = 42;
+
 PlanManager* PlanManager::GetInstance()
 {
     if (!_pPlanManager)
@@ -52,6 +54,7 @@ bool Plan::GetName(ELocString& name) const
         name = catalogRef->m_Name;
         return true;
     }
+
     if (type == kPlanTypeObject || type == kPlanTypeTokenObject)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -59,9 +62,11 @@ bool Plan::GetName(ELocString& name) const
         {
             return false;
         }
+
         name = sel->GetSelectorCatalogName();
         return true;
     }
+
     if (type == kPlanTypeClothing)
     {
         name.SetPtr(&tempClothingName);
@@ -76,6 +81,7 @@ bool Plan::GetDescription(ELocString& desc) const
         desc = catalogRef->m_Desc;
         return true;
     }
+
     if (type == kPlanTypeObject || type == kPlanTypeTokenObject)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -83,9 +89,11 @@ bool Plan::GetDescription(ELocString& desc) const
         {
             return false;
         }
+
         desc = sel->GetSelectorCatalogDescription();
         return true;
     }
+
     if (type == kPlanTypeClothing)
     {
         desc.SetPtr(&tempClothingDesc);
@@ -99,6 +107,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
     {
         return catalogRef->m_LargeIconID;
     }
+
     if (type == kPlanTypeTokenObject)
     {
         InventoryItems* pInventory = InventoryItems::GetTribeInventory();
@@ -110,11 +119,13 @@ unsigned int Plan::GetLargeShaderSymbol() const
                 return token->GetLargeShaderSymbol(false);
             }
         }
+
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
         if (!sel)
         {
             return kShader_rel_friend;
         }
+
         ObjDefinition* pObjDefinition = sel->GetDefinition();
         if (pObjDefinition)
         {
@@ -133,6 +144,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
         {
             return kShader_rel_friend;
         }
+
         ObjDefinition* pObjDefinition = sel->GetDefinition();
         if (pObjDefinition)
         {
@@ -157,6 +169,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
         }
         return kShader_rel_friend;
     }
+
     return kShader_rel_friend;
 }
 
@@ -166,6 +179,7 @@ unsigned int Plan::GetSmallShaderSymbol() const
     {
         return catalogRef->m_SmallIconID;
     }
+
     if (type == kPlanTypeTokenObject)
     {
         InventoryItems* pInventory = InventoryItems::GetTribeInventory();
@@ -177,11 +191,13 @@ unsigned int Plan::GetSmallShaderSymbol() const
                 return token->GetSmallShaderSymbol(false);
             }
         }
+
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
         if (!sel)
         {
             return kShader_rel_friend;
         }
+
         ObjDefinition* pObjDefinition = sel->GetDefinition();
         if (pObjDefinition)
         {
@@ -200,6 +216,7 @@ unsigned int Plan::GetSmallShaderSymbol() const
         {
             return kShader_rel_friend;
         }
+
         ObjDefinition* pObjDefinition = sel->GetDefinition();
         if (pObjDefinition)
         {
@@ -224,6 +241,7 @@ unsigned int Plan::GetSmallShaderSymbol() const
         }
         return kShader_rel_friend;
     }
+
     return kShader_rel_friend;
 }
 
@@ -233,6 +251,7 @@ InventoryTokens* Plan::GetResource(int index) const
     {
         return NULL;
     }
+
     InventoryTokens* token = NULL;
     switch (index)
     {
@@ -252,6 +271,7 @@ InventoryTokens* Plan::GetResource(int index) const
             token = resource_4;
             break;
     }
+
     return token;
 }
 
@@ -272,10 +292,12 @@ bool Plan::ChargeTheSimForThePlan() const
     {
         return false;
     }
+
     if (PlanManager::GetInstance()->IgnoringRequirements())
     {
         return true;
     }
+
     for (i = 0; i < resourceCount.size(); i++)
     {
         InventoryTokens* resource = GetResource(i);
@@ -284,12 +306,14 @@ bool Plan::ChargeTheSimForThePlan() const
             return false;
         }
     }
+
     for (i = 0; i < resourceCount.size(); i++)
     {
         InventoryTokens* resource = GetResource(i);
         int index = inventory->GetTokenItemIndex(resource->ID);
         inventory->RemoveItem(index, resourceCount[i]);
     }
+
     return true;
 }
 
@@ -325,6 +349,7 @@ bool Plan::DoesSimFillRequirement(int index, int crafting_object) const
     {
         return true;
     }
+
     switch (requirementsCategory[index])
     {
         case kPlanRequirementTool:
@@ -334,18 +359,20 @@ bool Plan::DoesSimFillRequirement(int index, int crafting_object) const
             {
                 return false;
             }
+
             short tokenID = 0;
             return pInventory->DoesSimHaveTool(requirementsType[index], requirementsLevel[index], tokenID);
         }
         case kPlanRequirementSkill:
         {
-            int skillLevel =
-                _globals._pSelectedSim->GetNeighbor()->GetNeighborPersonData(GetRequirementType(index)) / 100;
+            int skillLevel = _globals._pSelectedSim->GetNeighbor()->GetNeighborPersonData(GetRequirementType(index)) /
+                             Neighbor::kSkillPointsPerLevel;
             return skillLevel >= requirementsLevel[index];
         }
         case kPlanRequirementCraftingObject:
             return IsMadeAtObject(crafting_object);
     }
+
     return false;
 }
 
@@ -355,6 +382,7 @@ unsigned int Plan::GetRequirementShader(int index) const
     {
         return kShader_shd_____;
     }
+
     switch (requirementsCategory[index])
     {
         case kPlanRequirementTool:
@@ -375,6 +403,7 @@ unsigned int Plan::GetRequirementShader(int index) const
                 default:
                     return kShader_shd_____;
             }
+
         case kPlanRequirementSkill:
             switch (GetRequirementType(index))
             {
@@ -393,6 +422,7 @@ unsigned int Plan::GetRequirementShader(int index) const
                 default:
                     return kShader_shd_____;
             }
+
         case kPlanRequirementCraftingObject:
             switch (requirementsType[index])
             {
@@ -426,6 +456,7 @@ unsigned int Plan::GetRequirementShader(int index) const
             }
             break;
     }
+
     return kShader_shd_____;
 }
 
@@ -435,6 +466,7 @@ bool Plan::GetRequirementName(int index, ELocString& name) const
     {
         return false;
     }
+
     switch (requirementsCategory[index])
     {
         case kPlanRequirementTool:
@@ -462,6 +494,7 @@ bool Plan::GetRequirementName(int index, ELocString& name) const
                     name = _globals.GetPDAString("header_tools");
                     return true;
             }
+
         case kPlanRequirementSkill:
             switch (GetRequirementType(index))
             {
@@ -487,6 +520,7 @@ bool Plan::GetRequirementName(int index, ELocString& name) const
                     name = _globals.GetPDAString("skill_skills");
                     return true;
             }
+
         case kPlanRequirementCraftingObject:
             switch (requirementsType[index])
             {
@@ -543,6 +577,7 @@ bool Plan::GetRequirementName(int index, ELocString& name) const
                     return true;
             }
     }
+
     return false;
 }
 
@@ -624,20 +659,20 @@ bool Plan::PutItemInHand() const
         {
             return true;
         }
+
         InventoryItems* pInventory = InventoryItems::GetTribeInventory();
         if (!pInventory)
         {
             return false;
         }
+
         const InventoryTokens* token = InventoryItems::GetTokenFromID(tokenID);
-        if (token)
+        if (token && (token->flags & InventoryTokens::kFlagsFastTool))
         {
-            if (token->flags & InventoryTokens::kFlagsFastTool)
-            {
-                return true;
-            }
+            return true;
         }
     }
+
     return false;
 }
 
@@ -663,10 +698,12 @@ bool Plan::PutItemInInventory() const
         }
         return true;
     }
+
     if (type == kPlanTypeClothing)
     {
         return true;
     }
+
     return !PutItemOnGround();
 }
 
@@ -718,6 +755,7 @@ signed short Plan::GetToolUsed() const
     {
         return kToolPropMortar;
     }
+
     if (type == kPlanTypeToken)
     {
         if (tokenID == kTokenDeathDaisyPotion)
@@ -729,53 +767,55 @@ signed short Plan::GetToolUsed() const
             return kToolPropMortar;
         }
     }
+
     if (ClayOrSandRequired())
     {
         return kToolPropBag;
     }
+
     for (int i = 0; i < requirementsCategory.size(); i++)
     {
-        if (requirementsCategory[i] == kPlanRequirementTool)
+        if (requirementsCategory[i] != kPlanRequirementTool)
         {
-            switch (requirementsType[i])
-            {
-                case kToolFamilyKnife:
-                case kToolFamilySword:
-                    if (propTool < kToolPropKnife)
-                    {
-                        propTool = kToolPropKnife;
-                    }
-                    break;
-                case kToolFamilyAxe:
-                    break;
-                case kToolFamilyHammer:
-                    if (propTool < kToolPropHammer)
-                    {
-                        propTool = kToolPropHammer;
-                    }
-                    break;
-                case kToolFamilyChisel:
-                    if (propTool < kToolPropChisel)
-                    {
-                        propTool = kToolPropChisel;
-                    }
-                    break;
-                // RETAIL BUG (possibly): 16 is the chicken trap's family, taken here for the sewing kit
-                case kToolFamilyChickenTrap:
-                    if (propTool < kToolPropSewingKit)
-                    {
-                        propTool = kToolPropSewingKit;
-                    }
-                    break;
-            }
+            continue;
+        }
+
+        switch (requirementsType[i])
+        {
+            case kToolFamilyKnife:
+            case kToolFamilySword:
+                if (propTool < kToolPropKnife)
+                {
+                    propTool = kToolPropKnife;
+                }
+                break;
+            case kToolFamilyAxe:
+                break;
+            case kToolFamilyHammer:
+                if (propTool < kToolPropHammer)
+                {
+                    propTool = kToolPropHammer;
+                }
+                break;
+            case kToolFamilyChisel:
+                if (propTool < kToolPropChisel)
+                {
+                    propTool = kToolPropChisel;
+                }
+                break;
+            // RETAIL BUG (possibly): 16 is the chicken trap's family, taken here for the sewing kit
+            case kToolFamilyChickenTrap:
+                if (propTool < kToolPropSewingKit)
+                {
+                    propTool = kToolPropSewingKit;
+                }
+                break;
         }
     }
-    if (!propTool)
+
+    if (propTool == kToolPropHand && type == kPlanTypeClothing)
     {
-        if (type == kPlanTypeClothing)
-        {
-            return kToolPropSewingKit;
-        }
+        return kToolPropSewingKit;
     }
     return propTool;
 }
@@ -787,6 +827,7 @@ signed short Plan::ResolveToolEnumToExistingToken(short toolEnum) const
     {
         return kTokenNone;
     }
+
     switch (toolEnum)
     {
         case kToolPropSewingKit:
@@ -822,6 +863,7 @@ signed short Plan::ResolveToolEnumToExistingToken(short toolEnum) const
         case kToolPropMortar:
             break;
     }
+
     return kTokenNone;
 }
 
@@ -860,6 +902,7 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
     {
         return false;
     }
+
     int percentChance = unlockPercent[index];
     for (i = 0; i < unlockCount; i++)
     {
@@ -867,9 +910,12 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
         {
             continue;
         }
+
+        // POTENTIAL RETAIL BUG: tests index, not i
         if (unlockRule[index] == kPlanUnlockSkillRequired)
         {
-            int skillLevel = person->GetNeighbor()->GetNeighborPersonData(value) / 100;
+            // POTENTIAL RETAIL BUG: should be unlockValue[i]
+            int skillLevel = person->GetNeighbor()->GetNeighborPersonData(value) / Neighbor::kSkillPointsPerLevel;
             if (skillLevel < unlockLevel[i])
             {
                 return false;
@@ -883,6 +929,8 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
             {
                 return false;
             }
+
+            // POTENTIAL RETAIL BUG: should be unlockValue[i]
             if (!pInventory->DoesSimHaveTool(value, unlockLevel[i], tokenID))
             {
                 return false;
@@ -890,15 +938,18 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
         }
         else if (unlockRule[i] == kPlanUnlockSkillBonus) {}
     }
+
     for (i = 0; i < unlockCount; i++)
     {
         if (i == index)
         {
             continue;
         }
+
         if (unlockRule[i] == kPlanUnlockSkillBonus)
         {
-            int skillLevel = person->GetNeighbor()->GetNeighborPersonData(value) / 100;
+            // POTENTIAL RETAIL BUG: should be unlockValue[i]
+            int skillLevel = person->GetNeighbor()->GetNeighborPersonData(value) / Neighbor::kSkillPointsPerLevel;
             skillLevel -= unlockLevel[i];
             if (skillLevel > 0)
             {
@@ -907,6 +958,7 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
         }
         else if (unlockRule[i] == kPlanUnlockSkillRequired) {}
     }
+
     int diceRoll = SRand(100);
     return diceRoll <= percentChance;
 }
@@ -944,17 +996,13 @@ bool Plan::IsMadeAtObject(int craftObject) const
             object = kPlanCraftingObjectRopeBridge;
             break;
     }
+
     for (int i = 0; i < GetNumberOfRequirements(); i++)
     {
-        if (requirementsCategory[i] == kPlanRequirementCraftingObject)
+        if (requirementsCategory[i] == kPlanRequirementCraftingObject && object == requirementsType[i] &&
+            requirementsLevel[i] <= level)
         {
-            if (object == requirementsType[i])
-            {
-                if (requirementsLevel[i] <= level)
-                {
-                    return true;
-                }
-            }
+            return true;
         }
     }
     return false;
@@ -967,24 +1015,28 @@ void PlanManager::LoadPlans()
 {
     const ERQTable<Plan>* pPlanData;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<Plan>("Plans", &pPlanData);
-    if (pPlanData)
+    if (!pPlanData)
     {
-        for (size_t i = 0; i < pPlanData->uNumRows; i++)
+        return;
+    }
+
+    for (size_t i = 0; i < pPlanData->uNumRows; i++)
+    {
+        const Plan* plan = &pPlanData->pData[i];
+        if (plan->ID == kPlanNone || (plan->GUID == 0 && plan->tokenID == kTokenNone))
         {
-            const Plan* plan = &pPlanData->pData[i];
-            if (plan->ID != kPlanNone && (plan->GUID != 0 || plan->tokenID != kTokenNone))
-            {
-                if (plan->UnlockedToStart())
-                {
-                    statusMap[plan->ID] = true;
-                    unlockedPlans.push_back(plan);
-                }
-                else
-                {
-                    statusMap[plan->ID] = false;
-                    lockedPlans.push_back(plan);
-                }
-            }
+            continue;
+        }
+
+        if (plan->UnlockedToStart())
+        {
+            statusMap[plan->ID] = true;
+            unlockedPlans.push_back(plan);
+        }
+        else
+        {
+            statusMap[plan->ID] = false;
+            lockedPlans.push_back(plan);
         }
     }
 }
@@ -1018,10 +1070,12 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
     {
         return GetAnyPlan(filter, lastPlan, crafting_object);
     }
+
     eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr;
     planItr = unlockedPlans.begin();
     if (lastPlan)
     {
+        // POTENTIAL RETAIL BUG: dereferences end()
         while (*planItr != lastPlan && planItr != unlockedPlans.end())
         {
             planItr++;
@@ -1031,6 +1085,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
     {
         planItr++;
     }
+
     while (planItr != unlockedPlans.end())
     {
         if (planItr == unlockedPlans.end())
@@ -1043,6 +1098,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
         }
         planItr++;
     }
+
     return NULL;
 }
 
@@ -1051,13 +1107,15 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
     eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr;
     if (!lastPlan)
     {
-        currentList = 0;
+        currentList = kPlanListUnlocked;
     }
-    if (currentList == 0)
+
+    if (currentList == kPlanListUnlocked)
     {
         planItr = unlockedPlans.begin();
         if (lastPlan)
         {
+            // POTENTIAL RETAIL BUG: dereferences end()
             while (*planItr != lastPlan && planItr != unlockedPlans.end())
             {
                 planItr++;
@@ -1067,13 +1125,14 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
         {
             planItr++;
         }
+
         while (planItr != unlockedPlans.end())
         {
             if (planItr == unlockedPlans.end())
             {
                 planItr = eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator(NULL);
                 lastPlan = NULL;
-                currentList = 1;
+                currentList = kPlanListLocked;
                 break;
             }
             if (DoesPlanBelongInFilter(filter, *planItr, crafting_object))
@@ -1082,18 +1141,21 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
             }
             planItr++;
         }
+
         if (planItr == unlockedPlans.end())
         {
             planItr = eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator(NULL);
             lastPlan = NULL;
-            currentList = 1;
+            currentList = kPlanListLocked;
         }
     }
-    if (currentList == 1)
+
+    if (currentList == kPlanListLocked)
     {
         planItr = lockedPlans.begin();
         if (lastPlan)
         {
+            // POTENTIAL RETAIL BUG: dereferences end()
             while (*planItr != lastPlan && planItr != lockedPlans.end())
             {
                 planItr++;
@@ -1103,11 +1165,12 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
         {
             planItr++;
         }
+
         while (planItr != lockedPlans.end())
         {
             if (planItr == lockedPlans.end())
             {
-                currentList = 0;
+                currentList = kPlanListUnlocked;
                 return NULL;
             }
             if (DoesPlanBelongInFilter(filter, *planItr, crafting_object))
@@ -1117,6 +1180,7 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
             planItr++;
         }
     }
+
     return NULL;
 }
 
@@ -1125,13 +1189,12 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
     signed short unlockEvent = kPlanUnlockNone;
     int unlockValue = data;
     bool unlockedAnything = false;
-    if (!person->IsSelected())
+
+    if (!person->IsSelected() && notification != kPlanNotifyPlanMade && notification != kPlanNotifyEvent)
     {
-        if (notification != kPlanNotifyPlanMade && notification != kPlanNotifyEvent)
-        {
-            return;
-        }
+        return;
     }
+
     switch (notification)
     {
         case kPlanNotifyUnlockPlan:
@@ -1140,26 +1203,27 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
         case kPlanNotifyMotive:
             unlockEvent = kPlanUnlockMotive;
             break;
+
         case kPlanNotifyPlanMade:
         {
             unlockEvent = kPlanUnlockPlanMade;
             GetFixedWorld()->UpdateRoomStyles();
             GetNeighborhood()->GetGoalAndUnlockData()->PlanMade(data);
+
             const Plan* plan = GetPlanByID(data);
-            if (plan && plan->catalogRef)
+            if (plan && plan->catalogRef && plan->catalogRef->m_Sort == kCatalogSortTools &&
+                plan->ID != kPlanToolTorch && plan->ID != kPlanToolChickenTrap && plan->ID != kPlanToolFishTrap)
             {
-                if (plan->catalogRef->m_Sort == kCatalogSortTools && plan->ID != kPlanToolTorch &&
-                    plan->ID != kPlanToolChickenTrap && plan->ID != kPlanToolFishTrap)
-                {
-                    RelockPlan(data);
-                }
+                RelockPlan(data);
             }
             break;
         }
+
         case kPlanNotifyResourceHarvested:
             unlockEvent = kPlanUnlockResourceHarvested;
             GetNeighborhood()->GetGoalAndUnlockData()->ResourceHarvested(data);
             break;
+
         case kPlanNotifyObjectUsed:
         {
             unlockEvent = kPlanUnlockObjectUsed;
@@ -1168,12 +1232,15 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
             {
                 return;
             }
+
             unlockValue = object->GetSelector()->GetMasterSelector()->GetGUID();
             break;
         }
+
         case kPlanNotifyEvent:
             unlockEvent = kPlanUnlockEvent;
             LotManager::Instance()->EventHappened(data);
+
             if (data == kPlanEventHomeTikiLit)
             {
                 IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
@@ -1200,6 +1267,7 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
                 unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kGoalBuildSeaWorthyBoat);
             }
             break;
+
         case kPlanNotifyLotEntered:
             unlockEvent = kPlanUnlockLotEntered;
             LotManager::Instance()->LotEntered(data);
@@ -1207,6 +1275,7 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
         case kPlanNotifyTransitionUsed:
             LotManager::Instance()->TransitionUsed(data);
             break;
+
         case kPlanNotifyUnknown8:
         {
             unlockEvent = kPlanUnlockUnknown8;
@@ -1215,13 +1284,16 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
             {
                 return;
             }
+
             unlockValue = object->GetSelector()->GetGUID();
             break;
         }
+
         case kPlanNotifyUnlockGroupPlan:
             UnlockGroupPlan(data, true);
             return;
     }
+
     eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr = lockedPlans.begin();
     while (planItr != lockedPlans.end())
     {
@@ -1239,6 +1311,7 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
             planItr++;
         }
     }
+
     if (unlockedAnything)
     {
         UIAUDIO::Instance()->PlaySound(kSample_sting_plan_unlock);
@@ -1278,6 +1351,7 @@ const Plan* PlanManager::GetPlanByID(short planID)
             }
         }
     }
+
     return NULL;
 }
 
@@ -1291,6 +1365,7 @@ const Plan* PlanManager::GetPlanByGUID(int guid)
             return *itr;
         }
     }
+
     for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
         if (guid == (*itr)->GUID)
@@ -1298,6 +1373,7 @@ const Plan* PlanManager::GetPlanByGUID(int guid)
             return *itr;
         }
     }
+
     return NULL;
 }
 
@@ -1311,6 +1387,7 @@ const Plan* PlanManager::GetPlanByTokenID(short tokenID)
             return *itr;
         }
     }
+
     for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
         if ((*itr)->type == kPlanTypeToken && tokenID == (*itr)->tokenID)
@@ -1318,6 +1395,7 @@ const Plan* PlanManager::GetPlanByTokenID(short tokenID)
             return *itr;
         }
     }
+
     return NULL;
 }
 
@@ -1325,10 +1403,12 @@ void PlanManager::DoStream(ReconBuffer* rb, int)
 {
     signed short i;
     signed short unlockedPlanCount;
+
     if (rb->IsReading())
     {
         LockEverything();
         rb->Recon16(&unlockedPlanCount, 1);
+
         if (unlockedPlanCount > 0)
         {
             signed short* unlockedPlanIds = new signed short[unlockedPlanCount];
@@ -1344,6 +1424,7 @@ void PlanManager::DoStream(ReconBuffer* rb, int)
     {
         unlockedPlanCount = unlockedPlans.size();
         rb->Recon16(&unlockedPlanCount, 1);
+
         eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = unlockedPlans.begin();
         for (i = 0; i < unlockedPlanCount; i++)
         {
@@ -1377,21 +1458,25 @@ bool PlanManager::UnlockPlan(short id, bool, bool silent)
     {
         return false;
     }
+
     for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = lockedPlans.begin();
          itr != lockedPlans.end(); itr++)
     {
-        if (id == (*itr)->ID)
+        if (id != (*itr)->ID)
         {
-            unlockedPlans.push_back(*itr);
-            lockedPlans.erase(itr);
-            statusMap[id] = true;
-            if (!silent)
-            {
-                UIAUDIO::Instance()->PlaySound(kSample_sting_plan_unlock);
-            }
-            return true;
+            continue;
         }
+
+        unlockedPlans.push_back(*itr);
+        lockedPlans.erase(itr);
+        statusMap[id] = true;
+        if (!silent)
+        {
+            UIAUDIO::Instance()->PlaySound(kSample_sting_plan_unlock);
+        }
+        return true;
     }
+
     return false;
 }
 
@@ -1413,6 +1498,7 @@ bool PlanManager::UnlockGroupPlan(short groupID, bool silent)
             itr++;
         }
     }
+
     if (unlockedSomething)
     {
         if (!silent)
@@ -1429,13 +1515,15 @@ void PlanManager::RelockPlan(short planID)
     for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = unlockedPlans.begin();
          itr != unlockedPlans.end(); itr++)
     {
-        if (planID == (*itr)->ID)
+        if (planID != (*itr)->ID)
         {
-            statusMap[(*itr)->ID] = false;
-            lockedPlans.push_back(*itr);
-            unlockedPlans.erase(itr);
-            return;
+            continue;
         }
+
+        statusMap[(*itr)->ID] = false;
+        lockedPlans.push_back(*itr);
+        unlockedPlans.erase(itr);
+        return;
     }
 }
 
@@ -1443,7 +1531,7 @@ void PlanManager::Update()
 {
     if (displayedUnlockShader)
     {
-        if ((unlockingTimer -= 42) <= 0)
+        if ((unlockingTimer -= kUnlockingTimerStepMS) <= 0)
         {
             displayedUnlockShader = 0;
             unlockingTimer = 0;
@@ -1453,16 +1541,14 @@ void PlanManager::Update()
             return;
         }
     }
-    if (!displayedUnlockShader)
+
+    if (!displayedUnlockShader && unlockingShaders.size() != 0)
     {
-        if (unlockingShaders.size() != 0)
-        {
-            int shaderID = *unlockingShaders.begin();
-            _globals.m_pEdithDialogPrim->DoPlanThoughtBalloon(shaderID, 2000);
-            unlockingTimer = 2000;
-            displayedUnlockShader = shaderID;
-            unlockingShaders.pop_front();
-        }
+        int shaderID = *unlockingShaders.begin();
+        _globals.m_pEdithDialogPrim->DoPlanThoughtBalloon(shaderID, EdithDialogPrimitive::kPlanBalloonTimeoutMS);
+        unlockingTimer = EdithDialogPrimitive::kPlanBalloonTimeoutMS;
+        displayedUnlockShader = shaderID;
+        unlockingShaders.pop_front();
     }
 }
 
@@ -1472,17 +1558,15 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
     {
         return false;
     }
-    if (crafting_object)
+    if (crafting_object && !IsPlanMadeAtObject(plan, crafting_object))
     {
-        if (!IsPlanMadeAtObject(plan, crafting_object))
-        {
-            return false;
-        }
+        return false;
     }
     if (filter == KFTTarget::eKFTType_none)
     {
         return true;
     }
+
     if (plan->catalogRef && plan->catalogRef->m_Sort > kCatalogSortNone)
     {
         int sort = plan->catalogRef->m_Sort;
@@ -1543,7 +1627,7 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
                 }
                 break;
             case KFTTarget::eKFTType_otherPlans:
-                if ((unsigned int)(sort - kCatalogSortResources) <= 1)
+                if (sort == kCatalogSortResources || sort == kCatalogSortOtherPlans)
                 {
                     return true;
                 }
@@ -1639,14 +1723,17 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
                 }
                 break;
         }
+
         return false;
     }
+
     if (filter == KFTTarget::eKFTType_shelter)
     {
         if (plan->type == kPlanTypeHut)
         {
             return true;
         }
+
         if (plan->type == kPlanTypeObject)
         {
             ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(plan->GUID);
@@ -1654,6 +1741,7 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
             {
                 return false;
             }
+
             int buildModeType = sel->GetDefinition()->buildModeType;
             if (buildModeType != kBuildModeTypeNone && buildModeType != kBuildModeTypeDecor)
             {
@@ -1662,71 +1750,77 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
             return false;
         }
     }
+
     if (filter == KFTTarget::eKFTType_clothingGroup)
     {
         return plan->type == kPlanTypeClothing;
     }
+
     if (filter == KFTTarget::eKFTType_tools)
     {
         if (plan->type != kPlanTypeToken && plan->type != kPlanTypeTokenObject)
         {
             return false;
         }
+
         const InventoryTokens* token = InventoryItems::GetTokenFromID(plan->tokenID);
         if (!token)
         {
             return false;
         }
+
         if (token->flags & InventoryTokens::kFlagsTool)
         {
             return true;
         }
     }
-    if (filter >= KFTTarget::eKFTType_first_objects && filter <= KFTTarget::eKFTType_last_objects)
+
+    if (filter >= KFTTarget::eKFTType_first_objects && filter <= KFTTarget::eKFTType_last_objects &&
+        plan->type == kPlanTypeObject)
     {
-        if (plan->type == kPlanTypeObject)
+        ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(plan->GUID);
+        if (!sel)
         {
-            ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(plan->GUID);
-            if (!sel)
+            return false;
+        }
+
+        if (sel->GetDefinition()->buildModeType == kBuildModeTypeNone)
+        {
+            int functionFlags = sel->GetDefinition()->functionFlags;
+            switch (filter)
             {
-                return false;
-            }
-            if (sel->GetDefinition()->buildModeType == kBuildModeTypeNone)
-            {
-                int functionFlags = sel->GetDefinition()->functionFlags;
-                switch (filter)
-                {
-                    case KFTTarget::eKFTType_seating:
-                        return (functionFlags & kObjFunctionFlagSeating) > 0;
-                    case KFTTarget::eKFTType_beds:
-                        return (functionFlags & kObjFunctionFlagBeds) > 0;
-                    case KFTTarget::eKFTType_surface:
-                        return (functionFlags & kObjFunctionFlagSurfaces) > 0;
-                    case KFTTarget::eKFTType_plumbing:
-                        return (functionFlags & kObjFunctionFlagPlumbing) > 0;
-                    case KFTTarget::eKFTType_leisure:
-                        return (functionFlags & kObjFunctionFlagElectronics) > 0;
-                    case KFTTarget::eKFTType_otherPlans:
-                        return (functionFlags & kObjFunctionFlagMisc) > 0;
-                }
-                return false;
-            }
-            if (sel->GetDefinition()->buildModeType == kBuildModeTypeDecor)
-            {
-                int functionFlags = sel->GetDefinition()->functionFlags;
-                switch (filter)
-                {
-                    case KFTTarget::eKFTType_lighting:
-                        return (functionFlags & (kDecorFunctionFlagLighting | kDecorFunctionFlagLightingOutdoor)) > 0;
-                    case KFTTarget::eKFTType_leisure:
-                        return (functionFlags & (kDecorFunctionFlagDecorative | kDecorFunctionFlagDecorativeOutdoor)) >
-                               0;
-                }
-                return false;
+                case KFTTarget::eKFTType_seating:
+                    return (functionFlags & kObjFunctionFlagSeating) > 0;
+                case KFTTarget::eKFTType_beds:
+                    return (functionFlags & kObjFunctionFlagBeds) > 0;
+                case KFTTarget::eKFTType_surface:
+                    return (functionFlags & kObjFunctionFlagSurfaces) > 0;
+                case KFTTarget::eKFTType_plumbing:
+                    return (functionFlags & kObjFunctionFlagPlumbing) > 0;
+                case KFTTarget::eKFTType_leisure:
+                    return (functionFlags & kObjFunctionFlagElectronics) > 0;
+                case KFTTarget::eKFTType_otherPlans:
+                    return (functionFlags & kObjFunctionFlagMisc) > 0;
             }
             return false;
         }
+
+        if (sel->GetDefinition()->buildModeType == kBuildModeTypeDecor)
+        {
+            int functionFlags = sel->GetDefinition()->functionFlags;
+            switch (filter)
+            {
+                case KFTTarget::eKFTType_lighting:
+                    return (functionFlags & (kDecorFunctionFlagLighting | kDecorFunctionFlagLightingOutdoor)) > 0;
+                case KFTTarget::eKFTType_leisure:
+                    return (functionFlags & (kDecorFunctionFlagDecorative | kDecorFunctionFlagDecorativeOutdoor)) > 0;
+            }
+            return false;
+        }
+
+        return false;
     }
+
     return false;
 }
 
@@ -1736,10 +1830,7 @@ bool PlanManager::IsPlanMadeAtObject(const Plan* plan, int crafting_object)
     {
         return false;
     }
-    else
-    {
-        return plan->IsMadeAtObject(crafting_object);
-    }
+    return plan->IsMadeAtObject(crafting_object);
 }
 
 void PlanManager::ToggleAllPlansInUI() { cheatShowAllPlans = !cheatShowAllPlans; }
@@ -1762,17 +1853,20 @@ void PlanManager::ForceAllPlansToUnlock()
 void PlanManager::ObjectPlanPlaced(int guid)
 {
     ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(guid);
-    if (sel)
+    if (!sel)
     {
-        signed short type = sel->GetDefinition()->type;
-        if (type == kObjTypeRoofs || type == kObjTypePortal || type == kObjTypeStructure)
-        {
-            return;
-        }
-        const Plan* plan = GetPlanByGUID(guid);
-        if (plan)
-        {
-            GetNeighborhood()->GetGoalAndUnlockData()->PlanMade(plan->ID);
-        }
+        return;
+    }
+
+    signed short type = sel->GetDefinition()->type;
+    if (type == kObjTypeRoofs || type == kObjTypePortal || type == kObjTypeStructure)
+    {
+        return;
+    }
+
+    const Plan* plan = GetPlanByGUID(guid);
+    if (plan)
+    {
+        GetNeighborhood()->GetGoalAndUnlockData()->PlanMade(plan->ID);
     }
 }

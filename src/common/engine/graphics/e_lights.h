@@ -18,11 +18,14 @@ struct EDirLight
 
 struct ELights
 {
+    static const int kMaxDirLights = 4;
+    static const int kMaxPointLights = 4;
+
     ELights() : numDir(0), numPoint(0) {}
 
     EAmbLight amb;
-    EDirLight dir[4];
-    EPointLight point[4];
+    EDirLight dir[kMaxDirLights];
+    EPointLight point[kMaxPointLights];
     int numDir;
     int numPoint;
 };

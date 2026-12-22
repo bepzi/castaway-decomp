@@ -22,8 +22,10 @@ bool HelpDialog::SpawnHelpDialog(const char* titleid,
     {
         return false;
     }
+
     m_callBack = callBack;
     m_enabled = true;
+
     if (m_useWarningIcon)
     {
         m_iconWidth = 64;
@@ -34,6 +36,7 @@ bool HelpDialog::SpawnHelpDialog(const char* titleid,
     {
         m_iconHeight = m_iconWidth = 0;
     }
+
     if (useNewUIStrings)
     {
         title = (const unsigned short*)_globals.GetNewUIString(titleid, NULL);
@@ -50,6 +53,7 @@ bool HelpDialog::SpawnHelpDialog(const char* titleid,
     {
         body = (const unsigned short*)_globals.GetPDAString(bodyid);
     }
+
     if (!button_string_id)
     {
         selection0 = (const unsigned short*)_globals.GetNewUIString("close_help", NULL);
@@ -60,18 +64,21 @@ bool HelpDialog::SpawnHelpDialog(const char* titleid,
         selection0 = (const unsigned short*)_globals.GetNewUIString(button_string_id, NULL);
         useSelectButton = 0;
     }
+
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     number_of_selections = 1;
-    preselected = 0;
+    preselected = kSelection0;
     smallDialogFlag = 1;
     continueType = 0;
     positioning = 3;
     timeoutEnabled = 1;
+
     m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &HelpDialog::SelectionCallback);
     m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::ZeroInputCallback);
     m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
     m_dialogName = "Help Dialog";
+
     SpawnDialog();
     ResetConfigVariables();
     return true;
@@ -104,13 +111,16 @@ bool SimpleOkDialog::SpawnSimpleOkDialog(const unsigned short* titleText, const 
     {
         return false;
     }
+
     m_enabled = true;
     title = titleText;
     body = bodyText;
+
     m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &SimpleOkDialog::SelectionCallback);
     m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::ZeroInputCallback);
     m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
     m_dialogName = "Simple Ok Dialog";
+
     SpawnDialog();
     return true;
 }

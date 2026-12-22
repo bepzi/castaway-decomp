@@ -34,14 +34,17 @@ void House::Destroy()
 {
     RoomManager::DestroyInstance(GetRoomManager());
     Globs::pRoomManager = NULL;
+
     if (GetObjectModule())
     {
         GetObjectModule()->Destroy();
         delete Globs::pObjectModule;
         Globs::pObjectModule = NULL;
     }
+
     delete Globs::pSimulator;
     Globs::pSimulator = NULL;
+
     fFamily = NULL;
     cFixedWorld::DestroyTheWorld();
 }
@@ -57,14 +60,15 @@ void House::RefreshHouse()
 
 void House::SetLotSize(int xSize, int ySize)
 {
-    if (xSize != GetFixedWorld()->GetXSize() || ySize != GetFixedWorld()->GetYSize())
+    if (xSize == GetFixedWorld()->GetXSize() && ySize == GetFixedWorld()->GetYSize())
     {
-        GetObjectModule()->KillObjectsOutsideBounds(0, 0, xSize, ySize);
-        if (GetFixedWorld()->SetSize(xSize, ySize, true))
-        {
-            RefreshHouse();
-            GlobalDispatch(kCommandLotSizeChanged, 0);
-        }
+        return;
+    }
+    GetObjectModule()->KillObjectsOutsideBounds(0, 0, xSize, ySize);
+    if (GetFixedWorld()->SetSize(xSize, ySize, true))
+    {
+        RefreshHouse();
+        GlobalDispatch(kCommandLotSizeChanged, 0);
     }
 }
 
@@ -81,20 +85,26 @@ int House::LoadFile(iResFile* file, int* pVersion)
         version = 0;
     }
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalGameEdition, gameEdition);
+
     fHouseDesc = "";
     ReconLoadObject(this, file, 'HOUS', kHouseResourceID, &houseVersion);
+
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalFamilyNum, 0);
     fFamily = GetNeighborhood()->GetFamily(0);
+
     GetObjectModule()->KillAllObjects();
     GetFixedWorld()->Load(file, version);
     GetObjectModule()->Load(file);
+
     GlobalDispatch(kCommandComputeRooms, 0);
     GlobalDispatch(kCommandAllRoomsLightingChanged, 0);
     GetRoomManager()->UpdateRooms();
+
     if (pVersion)
     {
         *pVersion = version;
     }
+
     return 0;
 }
 
@@ -106,13 +116,16 @@ void House::ComputeAndStoreLotData()
     bool hasUserPlacedObjects;
     int familyObjectsValue;
     int lotObjectsValue;
+
     GetObjectModule()->ComputeStats(&familyObjectsValue, &lotObjectsValue, &hasPhone, &hasBaby, &hasUserPlacedObjects);
     int archValue = GetFixedWorld()->ComputeArchValue(&hasHouse);
+
     if (fFamily)
     {
         fFamily->SetHasPhone(hasPhone);
         fFamily->SetHasBaby(hasBaby);
     }
+
     GetSimulator()->SetObjectsValue(familyObjectsValue);
     GetSimulator()->SetArchValue(archValue + lotObjectsValue);
 }
@@ -134,6 +147,7 @@ bool House::DoCommand(short command, int info)
     {
         fFamily->MyDoCommand(command, info);
     }
+
     switch (command)
     {
         case kCommandUpdateRooms:
@@ -153,7 +167,7 @@ bool House::DoCommand(short command, int info)
             GetRoomManager()->AllRoomsLightingChanged();
             break;
         case kCommandSetLotSize:
-            SetLotSize(info >> 16, info & Room::kUnassignedRoomID);
+            SetLotSize(info >> 16, info & 0xFFFF);
             break;
         case kCommandObjectCreated:
         {
@@ -167,6 +181,7 @@ bool House::DoCommand(short command, int info)
         default:
             return false;
     }
+
     return true;
 }
 
@@ -211,6 +226,7 @@ void House::DoStream(ReconBuffer* r, int version)
 {
     int junkValue;
     r->ReconString(fHouseDesc);
+
     if (version < 90)
     {
         for (int i = 0; i < 5; i++)

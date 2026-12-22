@@ -21,20 +21,18 @@ void SerializeUIGameData::Load(NghResFile::SectionID section, const NghResFile::
     {
         character = 2;
     }
+    else if (section == NghResFile::UIxxSection4ID)
+    {
+        character = 3;
+    }
     else
     {
-        if (section == NghResFile::UIxxSection4ID)
-        {
-            character = 3;
-        }
-        if (section != NghResFile::UIxxSection4ID)
-        {
-            bValid = false;
-        }
+        bValid = false;
     }
+
     if (bValid)
     {
-        memcpy(m_pLoadBuffers[character], saveRec.ptr, saveRec.size < 0x400 ? saveRec.size : 0x400);
+        memcpy(m_pLoadBuffers[character], saveRec.ptr, saveRec.size < kLoadBufferSize ? saveRec.size : kLoadBufferSize);
     }
 }
 
@@ -47,9 +45,10 @@ void SerializeUIGameData::AllocateLoadBuffers()
             MainHeap()->Free(m_pLoadBuffers[i]);
             m_pLoadBuffers[i] = NULL;
         }
+
         if (!m_pLoadBuffers[i])
         {
-            m_pLoadBuffers[i] = (unsigned int*)MainHeap()->MallocWrapper(256 * sizeof(*m_pLoadBuffers[i]), 0);
+            m_pLoadBuffers[i] = (unsigned int*)MainHeap()->MallocWrapper(kLoadBufferSize, 0);
         }
     }
 }

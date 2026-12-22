@@ -23,6 +23,8 @@ struct DialogIconTable
 class EdithDialogPrimitive : public UIDialog
 {
 public:
+    static const int kPlanBalloonTimeoutMS = 2000;
+
     virtual ~EdithDialogPrimitive();
     virtual void SelectionCallback(int sel);
     EdithDialogPrimitive();

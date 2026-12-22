@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "common/base/core/e_nodelist.h"
 #include "common/base/core/e_allocgroup.h"
+#include "common/base/core/fastallocpool.h"
 
 struct EDLEntry;
 class ETexture;
@@ -41,7 +42,9 @@ public:
     int m_matricesUsed;
 };
 
-extern unsigned char g_dlPoolBuffer[67664];
+static const int kNumPoolDLs = 650;
+
+extern unsigned char g_dlPoolBuffer[kNumPoolDLs * sizeof(EDL) + kPoolBufferAlign];
 extern ProtectedAllocPool g_poolDL;
 
 #endif

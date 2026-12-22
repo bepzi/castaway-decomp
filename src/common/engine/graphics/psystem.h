@@ -27,11 +27,13 @@ static inline void* PoolAlloc(pool* p)
     {
         return NULL;
     }
+
     poolnodeheader* pNode = p->pHead;
     if (!pNode)
     {
         return NULL;
     }
+
     p->pHead = pNode->pNext;
     pNode->pPrev = NULL;
     pNode->pNext = p->pUsed;
@@ -47,25 +49,28 @@ static inline void* PoolAlloc(pool* p)
 static inline void PoolFree(pool* p, void* pData)
 {
     poolnodeheader* pNode = (poolnodeheader*)pData - 1;
-    if (p->nUsed)
+    if (!p->nUsed)
     {
-        if (pNode == p->pUsed)
-        {
-            p->pUsed = p->pUsed->pNext;
-        }
-        if (pNode->pPrev)
-        {
-            pNode->pPrev->pNext = pNode->pNext;
-        }
-        if (pNode->pNext)
-        {
-            pNode->pNext->pPrev = pNode->pPrev;
-        }
-        pNode->pPrev = NULL;
-        pNode->pNext = p->pHead;
-        p->pHead = pNode;
-        p->nUsed--;
+        return;
     }
+
+    if (pNode == p->pUsed)
+    {
+        p->pUsed = p->pUsed->pNext;
+    }
+    if (pNode->pPrev)
+    {
+        pNode->pPrev->pNext = pNode->pNext;
+    }
+    if (pNode->pNext)
+    {
+        pNode->pNext->pPrev = pNode->pPrev;
+    }
+
+    pNode->pPrev = NULL;
+    pNode->pNext = p->pHead;
+    p->pHead = pNode;
+    p->nUsed--;
 }
 
 static inline void LLInit(LL* pLL, const char* sName, void (*pFreeCB)(void*))

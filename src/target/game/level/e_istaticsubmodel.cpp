@@ -62,6 +62,7 @@ void EIStaticSubModel::Read(EStream& s)
         default:
             break;
     }
+
     SetupModel();
 }
 
@@ -77,6 +78,7 @@ void EIStaticSubModel::Load(EFile& s)
         default:
             break;
     }
+
     SetupModel();
 }
 
@@ -110,6 +112,7 @@ void EIStaticSubModel::BuildDigests()
         (DigestGeomShaderPtr*)MainHeap()->MallocWrapper(m_instanceData.m_nDigest * sizeof(*pDigest), 0);
     m_instanceData.m_pDigest = pDigest;
     m_instanceData.m_materialColorOverride = 0;
+
     for (int cShader = 0; cShader < m_instanceData.m_nDigest; cShader++, pDigest++)
     {
         ESubModelShader* pSubModelShader = &pSubModel->m_subModelShaders[cShader];
@@ -119,9 +122,10 @@ void EIStaticSubModel::BuildDigests()
         pDigest->m_pShader = _shaderman.AddRef(pSubModelShader->m_shaderId, NULL, 0);
         pDigest->UpdateShaderFlags(m_isLitFromBothSides);
     }
+
     if (m_instanceData.m_pModel->DontFrontPlaneFade())
     {
-        m_shouldFrontPlaneFade = 0;
+        m_shouldFrontPlaneFade = eFrontPlaneFadeNone;
     }
     if (m_instanceData.m_pModel->DontInterestFade())
     {
@@ -140,34 +144,38 @@ void EIStaticSubModel::DrawWithShadow(ELevelDrawData& renderParam,
                                       E3DWindow* pShadowWin,
                                       float shadowAlpha)
 {
-    if (m_instanceData.m_pModel)
+    if (!m_instanceData.m_pModel)
     {
-        renderParam.Lights(m_pLevel->m_lightGrid.GetOuterLotLights());
-        renderParam.ModelMatrix(m_instanceData.m_pModel->GetScaleMatrix());
-        EShader::SetShadowAlpha(shadowAlpha);
-        renderParam.prc->Texture(_pGfx->GetShadowMapTexture(), 0);
-        renderParam.prc->TextureMatrix(&shadowMatrix, E_TCSRC_POSITION, false, false, 0);
-        bool bIsSubModelLevel = IsLevel();
-        if (bIsSubModelLevel)
+        return;
+    }
+
+    renderParam.Lights(m_pLevel->m_lightGrid.GetOuterLotLights());
+    renderParam.ModelMatrix(m_instanceData.m_pModel->GetScaleMatrix());
+    EShader::SetShadowAlpha(shadowAlpha);
+    renderParam.prc->Texture(_pGfx->GetShadowMapTexture(), 0);
+    renderParam.prc->TextureMatrix(&shadowMatrix, E_TCSRC_POSITION, false, false, 0);
+
+    bool bIsSubModelLevel = IsLevel();
+    if (bIsSubModelLevel)
+    {
+        TArray<unsigned int, TArrayDefaultAllocator> smsIdArr;
+        TArray<EVec3, TArrayDefaultAllocator> smsCenters;
+        GetSubModelShaderIndexList(smsIdArr, m_levelSmsVisArray, pShadowWin, smsCenters);
+
+        unsigned int numVisibleDigests = smsIdArr.GetSize();
+        for (unsigned int i = 0; i < numVisibleDigests; i++)
         {
-            TArray<unsigned int, TArrayDefaultAllocator> smsIdArr;
-            TArray<EVec3, TArrayDefaultAllocator> smsCenters;
-            GetSubModelShaderIndexList(smsIdArr, m_levelSmsVisArray, pShadowWin, smsCenters);
-            unsigned int numVisibleDigests = smsIdArr.GetSize();
-            for (unsigned int i = 0; i < numVisibleDigests; i++)
-            {
-                const DigestGeomShaderPtr* pDigest = &m_instanceData.m_pDigest[smsIdArr[i]];
-                renderParam.prc->DisplayList(pDigest->m_pDL);
-            }
+            const DigestGeomShaderPtr* pDigest = &m_instanceData.m_pDigest[smsIdArr[i]];
+            renderParam.prc->DisplayList(pDigest->m_pDL);
         }
-        else
+    }
+    else
+    {
+        const DigestGeomShaderPtr* pDigest = m_instanceData.m_pDigest;
+        int nDigest = m_instanceData.m_nDigest;
+        for (; nDigest != 0; nDigest--, pDigest++)
         {
-            const DigestGeomShaderPtr* pDigest = m_instanceData.m_pDigest;
-            int nDigest = m_instanceData.m_nDigest;
-            for (; nDigest != 0; nDigest--, pDigest++)
-            {
-                renderParam.prc->DisplayList(pDigest->m_pDL);
-            }
+            renderParam.prc->DisplayList(pDigest->m_pDL);
         }
     }
 }
@@ -179,6 +187,7 @@ void EIStaticSubModel::Draw(ELevelDrawData& renderParam)
     {
         isAlphaFadeOn = true;
     }
+
     EOrderTableData otd;
     otd.SetDefaults();
     otd.pInstance = this;
@@ -187,6 +196,7 @@ void EIStaticSubModel::Draw(ELevelDrawData& renderParam)
     otd.pmOrient = m_instanceData.m_pModel->GetScaleMatrix();
     otd.pfnCallback = OrderTableCallback;
     renderParam.Lights(otd.pLights);
+
     const DigestGeomShaderPtr* pDigest = m_instanceData.m_pDigest;
     int nDigest = m_instanceData.m_nDigest;
     bool bIsSubModelLevel = IsLevel();
@@ -195,6 +205,7 @@ void EIStaticSubModel::Draw(ELevelDrawData& renderParam)
         GetSubModelShaderIndexList(m_levelSmsVisArray, renderParam.pWin);
     }
     unsigned int numVisibleDigests = m_levelSmsVisArray.GetSize();
+
     if (pDigest->m_nShaderFlags & E_SHADER_SORT_SKYDOME)
     {
         otd.pLights = &m_pLevel->m_skydomeLights;
@@ -202,6 +213,7 @@ void EIStaticSubModel::Draw(ELevelDrawData& renderParam)
         otd.pfnCallback = SkyOrderTableCallback;
         otd.pmOrient = (const EMat4*)&renderParam;
         otd.pvPos = &s_vDistantPointToForceSkySortOrder;
+
         if (bIsSubModelLevel)
         {
             for (unsigned int i = 0; i < numVisibleDigests; i++)
@@ -239,22 +251,19 @@ void EIStaticSubModel::Draw(ELevelDrawData& renderParam)
             }
         }
     }
+    else if (bIsSubModelLevel)
+    {
+        for (unsigned int i = 0; i < numVisibleDigests; i++)
+        {
+            const DigestGeomShaderPtr* pDigest = &m_instanceData.m_pDigest[m_levelSmsVisArray[i]];
+            DrawNormal(renderParam, otd, pDigest, isAlphaFadeOn);
+        }
+    }
     else
     {
-        if (bIsSubModelLevel)
+        for (; nDigest != 0; nDigest--, pDigest++)
         {
-            for (unsigned int i = 0; i < numVisibleDigests; i++)
-            {
-                const DigestGeomShaderPtr* pDigest = &m_instanceData.m_pDigest[m_levelSmsVisArray[i]];
-                DrawNormal(renderParam, otd, pDigest, isAlphaFadeOn);
-            }
-        }
-        else
-        {
-            for (; nDigest != 0; nDigest--, pDigest++)
-            {
-                DrawNormal(renderParam, otd, pDigest, isAlphaFadeOn);
-            }
+            DrawNormal(renderParam, otd, pDigest, isAlphaFadeOn);
         }
     }
 }
@@ -278,19 +287,23 @@ void EIStaticSubModel::FaceOrderTableCallback(ELevelDrawData& renderParam, EOrde
     EIStaticSubModel* pThis = (EIStaticSubModel*)otd->pInstance;
     ERShader* pShader = (ERShader*)otd->callbackParam3;
     ERC* prc = renderParam.prc;
+
     EMat4 matrix(*pThis->m_instanceData.m_pModel->GetScaleMatrix());
     EVec3 pos(*otd->pvPos);
     matrix.PostTranslate(-pos);
+
     EMat4 v2wRot;
     v2wRot.Transpose(renderParam.pWin->m_mLookAt);
     float zero = 0.0f;
     v2wRot[2][3] = zero;
     v2wRot[1][3] = zero;
     v2wRot[0][3] = zero;
+
     matrix = matrix * v2wRot;
     matrix.PostTranslate(pos);
     renderParam.ForceModelMatrix(&matrix);
     renderParam.DirtyModelMatrix();
+
     EDL* pDL = (EDL*)otd->callbackParam1;
     renderParam.ChangeShader(pShader, pThis->GetModifiableColor());
     prc->DisplayList(pDL);
@@ -321,6 +334,8 @@ void EIStaticSubModel::RebuildShaders()
     m_instanceData.m_nDigest = 0;
     MainHeap()->Free(m_instanceData.m_pDigest);
     m_instanceData.m_pDigest = NULL;
+
+    // POTENTIAL RETAIL BUG: should be <
     if (m_instanceData.m_pModel && (int)m_subModelId <= m_instanceData.m_pModel->m_subModels.GetSize())
     {
         BuildDigests();
@@ -336,6 +351,7 @@ bool EIStaticSubModel::IsLevel()
     {
         return false;
     }
+
     unsigned int iSubModel = GetSubModelId();
     ESubModel* pSubModel = &pInstanceData->m_pModel->m_subModels[iSubModel];
     return pSubModel->m_quadTreeMap.GetSize() > 0;
@@ -411,11 +427,13 @@ void EIStaticSubModel::DrawNormal(ELevelDrawData& renderParam,
 {
     otd.callbackParam1 = (unsigned int)pDigest->m_pDL;
     otd.callbackParam2 = 0;
+
     ERShader* pShader = pDigest->m_pShader;
     if (pShader->GetCurrentShader())
     {
         pShader = pShader->GetCurrentShader();
     }
+
     otd.callbackParam3 = (unsigned int)pShader;
     otd.sortMode = pDigest->m_nShaderFlags;
     if (pDigest->m_nShaderFlags & (E_SHADER_UNKNOWN2 | E_SHADER_UNKNOWN3))
@@ -426,6 +444,7 @@ void EIStaticSubModel::DrawNormal(ELevelDrawData& renderParam,
     {
         otd.pfnCallback = OrderTableCallback;
     }
+
     bool bSort = false;
     if (isAlphaFadeOn || (pDigest->m_nShaderFlags & E_SHADER_SORTALPHA))
     {
@@ -435,6 +454,7 @@ void EIStaticSubModel::DrawNormal(ELevelDrawData& renderParam,
             bSort = false;
         }
     }
+
     if (!bSort)
     {
         renderParam.ModelMatrix(otd.pmOrient);

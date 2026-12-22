@@ -67,6 +67,8 @@ static const char* const IMU_title = "IMU_title";
 static const char* const IMU_MoreText = "IMU_MoreText";
 static const char* const IMU_count = "IMU_count";
 
+static const int kIMUItemNameSize = 8;
+
 ActionMenu::ActionMenu()
     : m_nMenuItemCount(0)
     , m_nMenuSelect(0)
@@ -89,7 +91,7 @@ ActionMenu::ActionMenu()
     , m_bRightArrow_LastSentToApt(false)
     , m_bLeftArrow_LastSentToApt(false)
     , m_bDPDOverMenu(false)
-    , m_inAnInteraction(0)
+    , m_inAnInteraction(false)
     , m_refreshToZero(false)
     , m_harvestCount(0)
     , m_lastHarvestCount(0)
@@ -106,26 +108,31 @@ ActionMenu::ActionMenu()
     m_className = "ActionMenu";
     UIObjectBaseInit();
     InitMenuStack();
+
     InstallGetVariableCommand(IMU_exists);
     InstallGetVariableCommand(IMU_DirectControl);
     InstallGetVariableCommand(IMU_draw_one);
     InstallGetVariableCommand(IMU_show_arrow_right);
     InstallGetVariableCommand(IMU_show_arrow_left);
     InstallGetVariableCommand(IMU_IsWideScreen);
+
     InstallSetVariableCommand(IMU_Choice);
     InstallSetVariableCommand(IMU_Highlight);
     InstallSetVariableCommand(IMU_ShowCallback);
     InstallSetVariableCommand(IMU_RefreshCallback);
     InstallSetVariableCommand(IMU_HideCallback);
     InstallSetVariableCommand(IMU_Scroll);
+
     InstallGetLocalizableCommand(IMU_title);
     InstallGetLocalizableCommand(IMU_MoreText);
     InstallGetLocalizableCommand(IMU_count);
+
     for (int i = 0; i < kNumIMUItems; i++)
     {
-        m_IMUItemsTable[i] = (char*)SimsAptMalloc(8);
+        m_IMUItemsTable[i] = (char*)SimsAptMalloc(kIMUItemNameSize);
     }
     InstallGetLocalizationItems();
+
     Install2DObject(IMU_icon, kShader_empty, 0);
     InstallAudio("IMU_SndOpen", kSample_ui_open);
     InstallAudio("IMU_SndClose", kSample_ui_close);
@@ -135,6 +142,7 @@ ActionMenu::ActionMenu()
     InstallAudio("IMU_SndCancel", kSample_ui_cancel);
     InstallAudio("IMU_SndRefresh", kSample_ui_select);
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     if (_pGfx->GetWiiWideScreen())
     {
         m_ActionMenuPosition_BottomX = 1.2f;
@@ -149,6 +157,7 @@ ActionMenu::~ActionMenu()
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_InteractionMenu);
     PopControllerButtonFilter();
     UIObjectBaseClean();
+
     for (int i = 0; i < kNumIMUItems; i++)
     {
         if (m_IMUItemsTable[i])
@@ -168,6 +177,7 @@ void ActionMenu::UpdateIcon()
     int iconIndex = GetSelectedItemIndex();
     MenuItem* pIconItem = GetCurrentSubMenu()->GetNthItem(iconIndex);
     m_pSelectedObject = pIconItem->m_pObj;
+
     if (pIconItem->m_shaderID)
     {
         Install2DObject(IMU_icon, pIconItem->m_shaderID, 0);
@@ -192,11 +202,13 @@ bool ActionMenu::FillInMenu()
     {
         return false;
     }
+
     m_nMenuItemCount = currentMenu->GetMenuItemCount();
     if (m_nMenuItemCount == 0)
     {
         return false;
     }
+
     int selectedItem = GetSelectedItemIndex();
     MenuItem* pSelectedMenuItem = currentMenu->GetNthItem(selectedItem);
     currentMenu = pSelectedMenuItem;
@@ -210,11 +222,13 @@ bool ActionMenu::FillInMenu()
             terminateFlag = false;
         }
     }
+
     if (terminateFlag)
     {
         TerminateMenu(false);
         return false;
     }
+
     return true;
 }
 
@@ -228,12 +242,14 @@ void ActionMenu::AddMenu(cXObject* pObj, const BString2& strLabel, unsigned int 
             break;
         }
     }
+
     if (!newMenu)
     {
         newMenu = new MenuItem();
         newMenu->Setup(pObj, NULL, strLabel, shaderID, pShader, false);
         m_pMenuStack[m_nMenuDepth]->AddSubItem(newMenu);
     }
+
     m_nMenuDepth++;
     m_pMenuStack[m_nMenuDepth] = newMenu;
 }
@@ -258,6 +274,7 @@ bool ActionMenu::ShowMenu(bool dcObjectChange)
     {
         return false;
     }
+
     m_nMenuItemCount = GetCurrentSubMenu()->GetMenuItemCount();
     m_nMenuSelect = 0;
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -265,20 +282,25 @@ bool ActionMenu::ShowMenu(bool dcObjectChange)
     m_WiiMoteToMenuInteractor.SetBoundingBox(
         m_ActionMenuPosition_BottomX - m_ActionMenuPosition_ItemWidth,
         m_ActionMenuPosition_BottomY -
-            m_ActionMenuPosition_ItemHeight * (m_2LineMore ? 2 : (m_nMenuItemCount < 6 ? (int)m_nMenuItemCount : 6)),
+            m_ActionMenuPosition_ItemHeight *
+                (m_2LineMore ? kNum2LineMoreItems :
+                               (m_nMenuItemCount < kMaxVisibleItems ? (int)m_nMenuItemCount : kMaxVisibleItems)),
         m_ActionMenuPosition_BottomX, m_ActionMenuPosition_BottomY);
 #endif
     m_iScrollOffset = 0;
     m_ScrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
     m_ObjectButtonEnable = OBJECT_ENABLE_NEITHER;
+
     SortSelectedSimToBottom(&m_menu, NULL);
     if (!FillInMenu())
     {
         return false;
     }
-    int launchX = 0x140;
-    int launchY = 0xfe;
+
+    int launchX = 320;
+    int launchY = 254;
     bool usingClassicMode = false;
+
     InteractorModule::InteractorManager* interactorManager = InteractorModule::InteractorManager::GetSingleton();
     bool interactorInitialized = interactorManager->IsInitialized();
     m_inDirectControl = false;
@@ -297,6 +319,7 @@ bool ActionMenu::ShowMenu(bool dcObjectChange)
             m_inDirectControl = true;
         }
     }
+
     VisibilityCallfunction(true, m_nMenuItemCount, launchX, launchY, dcObjectChange);
     m_IMUVisible = true;
     m_IMUUsable = false;
@@ -310,11 +333,13 @@ void ActionMenu::VisibilityCallfunction(bool show, int menuItemCount, int launch
     char countStr[8];
     char xStr[8];
     char yStr[8];
+
     if (show)
     {
         Sprintf(countStr, "%d", menuItemCount);
         Sprintf(xStr, "%d", launchX);
         Sprintf(yStr, "%d", launchY);
+
         if (dcObjectChange)
         {
             _gpAptViewer->NewCallFunction("imuRefresh", NULL, NULL, 3, countStr, "0", "0");
@@ -335,133 +360,154 @@ void ActionMenu::VisibilityCallfunction(bool show, int menuItemCount, int launch
     {
         _gpAptViewer->NewCallFunction("imuHide", NULL, NULL, 0);
     }
+
     SetBackdrop(false);
 }
 
 void ActionMenu::BackOutMenu()
 {
-    if (GetCurrentSubMenu())
+    if (!GetCurrentSubMenu())
     {
-        m_nMenuItemCount = GetCurrentSubMenu()->GetMenuItemCount();
-        if (m_nMenuDepth == 0)
+        return;
+    }
+
+    m_nMenuItemCount = GetCurrentSubMenu()->GetMenuItemCount();
+    if (m_nMenuDepth == 0)
+    {
+        FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+        if (pPiMenu)
         {
-            FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-            if (pPiMenu)
-            {
-                pPiMenu->BackedOutOfMenu();
-            }
-            m_nMenuSelect = 0;
-#if defined(EA_PLATFORM_REVOLUTION)
-            m_WiiMoteToMenuInteractor.SetSelectedItem(0);
-#endif
-            TerminateMenu(false);
-            GetSimulator()->NotifySimOfCancel();
+            pPiMenu->BackedOutOfMenu();
         }
-        else
-        {
-            m_nMenuDepth--;
-            m_nMenuSelect = 0;
-            FillInMenu();
-            DoRefresh(m_nMenuSelect, 0);
-            UpdateGetLocalizationItems(m_nMenuSelect);
-            UpdateIcon();
+
+        m_nMenuSelect = 0;
 #if defined(EA_PLATFORM_REVOLUTION)
-            m_WiiMoteToMenuInteractor.SetSelectedItem(0);
-            m_WiiMoteToMenuInteractor.SetBoundingBox(
-                m_ActionMenuPosition_BottomX - m_ActionMenuPosition_ItemWidth,
-                m_ActionMenuPosition_BottomY -
-                    m_ActionMenuPosition_ItemHeight *
-                        (m_2LineMore ? 2 : (m_nMenuItemCount < 6 ? (int)m_nMenuItemCount : 6)),
-                m_ActionMenuPosition_BottomX, m_ActionMenuPosition_BottomY);
+        m_WiiMoteToMenuInteractor.SetSelectedItem(0);
 #endif
-            m_iScrollOffset = 0;
-            m_ScrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
-            m_ObjectButtonEnable = OBJECT_ENABLE_NEITHER;
-        }
+        TerminateMenu(false);
+        GetSimulator()->NotifySimOfCancel();
+    }
+    else
+    {
+        m_nMenuDepth--;
+        m_nMenuSelect = 0;
+        FillInMenu();
+        DoRefresh(m_nMenuSelect, 0);
+        UpdateGetLocalizationItems(m_nMenuSelect);
+        UpdateIcon();
+
+#if defined(EA_PLATFORM_REVOLUTION)
+        m_WiiMoteToMenuInteractor.SetSelectedItem(0);
+        m_WiiMoteToMenuInteractor.SetBoundingBox(
+            m_ActionMenuPosition_BottomX - m_ActionMenuPosition_ItemWidth,
+            m_ActionMenuPosition_BottomY -
+                m_ActionMenuPosition_ItemHeight *
+                    (m_2LineMore ? kNum2LineMoreItems :
+                                   (m_nMenuItemCount < kMaxVisibleItems ? (int)m_nMenuItemCount : kMaxVisibleItems)),
+            m_ActionMenuPosition_BottomX, m_ActionMenuPosition_BottomY);
+#endif
+        m_iScrollOffset = 0;
+        m_ScrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
+        m_ObjectButtonEnable = OBJECT_ENABLE_NEITHER;
     }
 }
 
 void ActionMenu::AcceptMenu()
 {
     MenuItem* currentSubMenu = GetCurrentSubMenu();
-    if (currentSubMenu)
+    if (!currentSubMenu)
     {
-        int selectedItem = GetSelectedItemIndex();
-        MenuItem* currentMenu = currentSubMenu->GetNthItem(selectedItem);
-        if (currentMenu && !currentMenu->IsDisabled())
+        return;
+    }
+
+    int selectedItem = GetSelectedItemIndex();
+    MenuItem* currentMenu = currentSubMenu->GetNthItem(selectedItem);
+    if (!currentMenu)
+    {
+        return;
+    }
+    if (currentMenu->IsDisabled())
+    {
+        return;
+    }
+
+    if (!currentMenu->m_pSubmenu)
+    {
+        InteractorModule::GrabManipulator* pInteractor =
+            (InteractorModule::GrabManipulator*)InteractorModule::InteractorManager::GetSingleton()
+                ->GetPlayerInteractor(0, InteractorModule::GRAB_MANIPULATOR);
+        if (pInteractor)
         {
-            if (!currentMenu->m_pSubmenu)
+            pInteractor->TryGrabbingWorldObjectFromId(currentMenu->m_pObj->GetID());
+        }
+        else
+        {
+            FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+            if (pPiMenu)
             {
-                InteractorModule::GrabManipulator* pInteractor =
-                    (InteractorModule::GrabManipulator*)InteractorModule::InteractorManager::GetSingleton()
-                        ->GetPlayerInteractor(0, InteractorModule::GRAB_MANIPULATOR);
-                if (pInteractor)
-                {
-                    pInteractor->TryGrabbingWorldObjectFromId(currentMenu->m_pObj->GetID());
-                }
-                else
-                {
-                    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                    if (pPiMenu)
-                    {
-                        pPiMenu->ChooseAction(currentMenu->m_pObj, &currentMenu->m_action, true);
-                    }
-                }
-                _gpAptViewer->NewCallFunction("imuRefresh", NULL, NULL, 3, "1", "0", "0");
-                TerminateMenu(false);
-            }
-            else
-            {
-                m_nMenuDepth++;
-                m_pMenuStack[m_nMenuDepth] = currentMenu;
-                m_nMenuSelectStack[m_nMenuDepth] = m_nMenuSelect;
-                m_nMenuFramingStack[m_nMenuDepth] = m_framingIndex;
-                m_nMenuItemCount = GetCurrentSubMenu()->GetMenuItemCount();
-                m_nMenuSelect = 0;
-#if defined(EA_PLATFORM_REVOLUTION)
-                m_WiiMoteToMenuInteractor.SetSelectedItem(0);
-                m_WiiMoteToMenuInteractor.SetBoundingBox(
-                    m_ActionMenuPosition_BottomX - m_ActionMenuPosition_ItemWidth,
-                    m_ActionMenuPosition_BottomY -
-                        m_ActionMenuPosition_ItemHeight *
-                            (m_2LineMore ? 2 : (m_nMenuItemCount < 6 ? (int)m_nMenuItemCount : 6)),
-                    m_ActionMenuPosition_BottomX, m_ActionMenuPosition_BottomY);
-#endif
-                m_iScrollOffset = 0;
-                m_ScrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
-                m_ObjectButtonEnable = OBJECT_ENABLE_NEITHER;
-                FillInMenu();
-                DoRefresh(0, 0);
-                UpdateGetLocalizationItems(m_nMenuSelect);
-                UpdateIcon();
+                pPiMenu->ChooseAction(currentMenu->m_pObj, &currentMenu->m_action, true);
             }
         }
+
+        _gpAptViewer->NewCallFunction("imuRefresh", NULL, NULL, 3, "1", "0", "0");
+        TerminateMenu(false);
+    }
+    else
+    {
+        m_nMenuDepth++;
+        m_pMenuStack[m_nMenuDepth] = currentMenu;
+        m_nMenuSelectStack[m_nMenuDepth] = m_nMenuSelect;
+        m_nMenuFramingStack[m_nMenuDepth] = m_framingIndex;
+        m_nMenuItemCount = GetCurrentSubMenu()->GetMenuItemCount();
+        m_nMenuSelect = 0;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+        m_WiiMoteToMenuInteractor.SetSelectedItem(0);
+        m_WiiMoteToMenuInteractor.SetBoundingBox(
+            m_ActionMenuPosition_BottomX - m_ActionMenuPosition_ItemWidth,
+            m_ActionMenuPosition_BottomY -
+                m_ActionMenuPosition_ItemHeight *
+                    (m_2LineMore ? kNum2LineMoreItems :
+                                   (m_nMenuItemCount < kMaxVisibleItems ? (int)m_nMenuItemCount : kMaxVisibleItems)),
+            m_ActionMenuPosition_BottomX, m_ActionMenuPosition_BottomY);
+#endif
+        m_iScrollOffset = 0;
+        m_ScrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
+        m_ObjectButtonEnable = OBJECT_ENABLE_NEITHER;
+
+        FillInMenu();
+        DoRefresh(0, 0);
+        UpdateGetLocalizationItems(m_nMenuSelect);
+        UpdateIcon();
     }
 }
 
 void ActionMenu::CloseMenu(bool dcObjectChange)
 {
-    if (m_IMUVisible || m_ghostFlag)
+    if (!m_IMUVisible && !m_ghostFlag)
     {
-        if (m_IMUUsable)
+        return;
+    }
+
+    if (m_IMUUsable)
+    {
+        TerminateMenu(dcObjectChange);
+    }
+    else
+    {
+        m_markForClose = true;
+    }
+
+    InteractorModule::InteractorManager* interactorManager = InteractorModule::InteractorManager::GetSingleton();
+    bool interactorInitialized = interactorManager->IsInitialized();
+    if (interactorInitialized)
+    {
+        InteractorModule::DirectInteractor* dc_interactor =
+            (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
+                0, InteractorModule::DIRECT_INTERACTOR);
+        if (dc_interactor)
         {
-            TerminateMenu(dcObjectChange);
-        }
-        else
-        {
-            m_markForClose = true;
-        }
-        InteractorModule::InteractorManager* interactorManager = InteractorModule::InteractorManager::GetSingleton();
-        bool interactorInitialized = interactorManager->IsInitialized();
-        if (interactorInitialized)
-        {
-            InteractorModule::DirectInteractor* dc_interactor =
-                (InteractorModule::DirectInteractor*)interactorManager->GetPlayerInteractor(
-                    0, InteractorModule::DIRECT_INTERACTOR);
-            if (dc_interactor)
-            {
-                dc_interactor->ClearUsingEdithMenu();
-            }
+            dc_interactor->ClearUsingEdithMenu();
         }
     }
 }
@@ -471,6 +517,7 @@ bool ActionMenu::CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevio
     bool bRetVal = false;
     EVec2 controllerCursorPosition;
     pCtrl->GetControllerCursorPosition(&controllerCursorPosition);
+
     if (bPrevious)
     {
         if (controllerCursorPosition.x >= m_ActionMenuPreviousObjectIcon_X &&
@@ -481,16 +528,14 @@ bool ActionMenu::CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevio
             bRetVal = true;
         }
     }
-    else
+    else if (controllerCursorPosition.x >= m_ActionMenuNextObjectIcon_X &&
+             controllerCursorPosition.x <= m_ActionMenuPNObjectIcon_Width + m_ActionMenuNextObjectIcon_X &&
+             controllerCursorPosition.y >= m_ActionMenuPNObjectIcon_Y &&
+             controllerCursorPosition.y <= m_ActionMenuPNObjectIcon_Y + m_ActionMenuPNObjectIcon_Height)
     {
-        if (controllerCursorPosition.x >= m_ActionMenuNextObjectIcon_X &&
-            controllerCursorPosition.x <= m_ActionMenuPNObjectIcon_Width + m_ActionMenuNextObjectIcon_X &&
-            controllerCursorPosition.y >= m_ActionMenuPNObjectIcon_Y &&
-            controllerCursorPosition.y <= m_ActionMenuPNObjectIcon_Y + m_ActionMenuPNObjectIcon_Height)
-        {
-            bRetVal = true;
-        }
+        bRetVal = true;
     }
+
     return bRetVal;
 }
 
@@ -498,242 +543,250 @@ void ActionMenu::Update()
 {
     static bool bLastChangeByWiimote;
     static float fLastNunchukChange_TiltPosition;
+
     m_bDPDOverMenu = false;
-    if (!_globals.m_pG2DTarget->IsG2DSpawned())
+    if (_globals.m_pG2DTarget->IsG2DSpawned())
     {
-        if (m_markForClose)
+        return;
+    }
+
+    if (m_markForClose)
+    {
+        if (!m_IMUVisible)
         {
-            if (!m_IMUVisible)
-            {
-                m_markForClose = false;
-            }
-            else if (m_IMUUsable)
-            {
-                TerminateMenu(false);
-                m_markForClose = false;
-            }
+            m_markForClose = false;
         }
-        if (m_IMUUsable)
+        else if (m_IMUUsable)
         {
-            EController* pCtrl = _gpAptViewer->GetPlayersController();
-            if (pCtrl)
+            TerminateMenu(false);
+            m_markForClose = false;
+        }
+    }
+
+    if (m_IMUUsable)
+    {
+        EController* pCtrl = _gpAptViewer->GetPlayersController();
+        if (pCtrl)
+        {
+            unsigned int selectedItem;
+            bool bChangeHighlight = false;
+            bool bCursorInBoundingBox = false;
+            bool bUpScroll = false;
+            ScrollArrowEnableSetting scrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
+            ObjectArrowEnableSetting objectButtonEnable = OBJECT_ENABLE_NEITHER;
+            float fCurrentNunchukTilt;
+            char scrollString[8];
+            char objectString[8];
+            int i;
+
+            if (m_2LineMore)
             {
-                unsigned int selectedItem;
-                bool bChangeHighlight = false;
-                bool bCursorInBoundingBox = false;
-                bool bUpScroll = false;
-                ScrollArrowEnableSetting scrollButtonEnable = SCROLL_ARROW_ENABLE_NEITHER;
-                ObjectArrowEnableSetting objectButtonEnable = OBJECT_ENABLE_NEITHER;
-                float fCurrentNunchukTilt;
-                char scrollString[8];
-                char objectString[8];
-                int i;
-                if (m_2LineMore)
-                {
-                    i = 2;
-                }
-                else
-                {
-                    i = 6;
-                    if (m_nMenuItemCount < 6)
-                        i = m_nMenuItemCount;
-                }
+                i = kNum2LineMoreItems;
+            }
+            else
+            {
+                i = kMaxVisibleItems;
+                if (m_nMenuItemCount < kMaxVisibleItems)
+                    i = m_nMenuItemCount;
+            }
+
 #if defined(EA_PLATFORM_REVOLUTION)
-                if (m_WiiMoteToMenuInteractor.IsCursorInBoundingBox(pCtrl))
+            if (m_WiiMoteToMenuInteractor.IsCursorInBoundingBox(pCtrl))
+            {
+                bCursorInBoundingBox = true;
+                m_bDPDOverMenu = true;
+                if (m_WiiMoteToMenuInteractor.CheckForWiiMoteDpadEmulation(pCtrl, i, &selectedItem, true, false))
                 {
-                    bCursorInBoundingBox = true;
-                    m_bDPDOverMenu = true;
-                    if (m_WiiMoteToMenuInteractor.CheckForWiiMoteDpadEmulation(pCtrl, i, &selectedItem, true, false))
-                    {
-                        bChangeHighlight = true;
-                        bLastChangeByWiimote = true;
-                    }
+                    bChangeHighlight = true;
+                    bLastChangeByWiimote = true;
                 }
-                else if (m_nMenuItemCount > 6 &&
-                         m_WiiMoteToMenuInteractor.IsCursorInScrollBar(pCtrl, m_ActionMenuScroll_Width,
-                                                                       m_ActionMenuScroll_Fraction, bUpScroll))
+            }
+            else if (m_nMenuItemCount > kMaxVisibleItems &&
+                     m_WiiMoteToMenuInteractor.IsCursorInScrollBar(pCtrl, m_ActionMenuScroll_Width,
+                                                                   m_ActionMenuScroll_Fraction, bUpScroll))
+            {
+                m_bDPDOverMenu = true;
+                if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId))
                 {
-                    m_bDPDOverMenu = true;
-                    if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId))
+                    if (bUpScroll)
                     {
-                        if (bUpScroll)
-                        {
-                            _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "up");
-                            scrollButtonEnable = SCROLL_ARROW_ENABLE_TOP;
-                        }
-                        else
-                        {
-                            _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "down");
-                            scrollButtonEnable = SCROLL_ARROW_ENABLE_BOTTOM;
-                        }
-                    }
-                    else if (bUpScroll)
-                    {
+                        _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "up");
                         scrollButtonEnable = SCROLL_ARROW_ENABLE_TOP;
                     }
                     else
                     {
+                        _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "down");
                         scrollButtonEnable = SCROLL_ARROW_ENABLE_BOTTOM;
                     }
                 }
-                else if (m_bLeftArrow_LastSentToApt && CheckCursorOnNextPreviousIcons(pCtrl, true))
+                else if (bUpScroll)
                 {
-                    m_bDPDOverMenu = true;
-                    objectButtonEnable = OBJECT_ENABLE_PREVIOUS;
-                    if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId) && m_inDirectControl)
-                    {
-                        FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                        pPiMenu->SwitchToPreviousObject();
-                        m_2LineMore = false;
-                    }
-                }
-                else if (m_bRightArrow_LastSentToApt && CheckCursorOnNextPreviousIcons(pCtrl, false))
-                {
-                    m_bDPDOverMenu = true;
-                    objectButtonEnable = OBJECT_ENABLE_NEXT;
-                    if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId) && m_inDirectControl)
-                    {
-                        FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                        pPiMenu->SwitchToNextObject();
-                        m_2LineMore = false;
-                    }
+                    scrollButtonEnable = SCROLL_ARROW_ENABLE_TOP;
                 }
                 else
                 {
-                    pCtrl->GetNunchukTilt(&fCurrentNunchukTilt);
-                    if (bLastChangeByWiimote)
+                    scrollButtonEnable = SCROLL_ARROW_ENABLE_BOTTOM;
+                }
+            }
+            else if (m_bLeftArrow_LastSentToApt && CheckCursorOnNextPreviousIcons(pCtrl, true))
+            {
+                m_bDPDOverMenu = true;
+                objectButtonEnable = OBJECT_ENABLE_PREVIOUS;
+                if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId) && m_inDirectControl)
+                {
+                    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+                    pPiMenu->SwitchToPreviousObject();
+                    m_2LineMore = false;
+                }
+            }
+            else if (m_bRightArrow_LastSentToApt && CheckCursorOnNextPreviousIcons(pCtrl, false))
+            {
+                m_bDPDOverMenu = true;
+                objectButtonEnable = OBJECT_ENABLE_NEXT;
+                if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId) && m_inDirectControl)
+                {
+                    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+                    pPiMenu->SwitchToNextObject();
+                    m_2LineMore = false;
+                }
+            }
+            else
+            {
+                pCtrl->GetNunchukTilt(&fCurrentNunchukTilt);
+                if (bLastChangeByWiimote)
+                {
+                    float fTiltDelta = fabsf(fCurrentNunchukTilt - fLastNunchukChange_TiltPosition);
+                    if (fTiltDelta > m_sfTiltChangeThreshold &&
+                        m_WiiMoteToMenuInteractor.CheckForNunchukDpadEmulation(pCtrl, i, &selectedItem, true))
                     {
-                        float fTiltDelta = fabsf(fCurrentNunchukTilt - fLastNunchukChange_TiltPosition);
-                        if (fTiltDelta > m_sfTiltChangeThreshold)
-                        {
-                            if (m_WiiMoteToMenuInteractor.CheckForNunchukDpadEmulation(pCtrl, i, &selectedItem, true))
-                            {
-                                bLastChangeByWiimote = false;
-                                bChangeHighlight = true;
-                                fLastNunchukChange_TiltPosition = fCurrentNunchukTilt;
-                            }
-                        }
-                    }
-                    else if (m_WiiMoteToMenuInteractor.CheckForNunchukDpadEmulation(pCtrl, i, &selectedItem, true))
-                    {
+                        bLastChangeByWiimote = false;
                         bChangeHighlight = true;
                         fLastNunchukChange_TiltPosition = fCurrentNunchukTilt;
                     }
                 }
-                if (scrollButtonEnable != m_ScrollButtonEnable)
+                else if (m_WiiMoteToMenuInteractor.CheckForNunchukDpadEmulation(pCtrl, i, &selectedItem, true))
                 {
-                    m_ScrollButtonEnable = scrollButtonEnable;
-                    Sprintf(scrollString, "%d", scrollButtonEnable);
-                    _gpAptViewer->NewCallFunction("imuScrollArrowEnable", NULL, NULL, 1, scrollString);
+                    bChangeHighlight = true;
+                    fLastNunchukChange_TiltPosition = fCurrentNunchukTilt;
                 }
-                if (objectButtonEnable != m_ObjectButtonEnable)
-                {
-                    m_ObjectButtonEnable = objectButtonEnable;
-                    Sprintf(objectString, "%d", objectButtonEnable);
-                    _gpAptViewer->NewCallFunction("imuObjectButtonEnable", NULL, NULL, 1, objectString);
-                }
+            }
+
+            if (scrollButtonEnable != m_ScrollButtonEnable)
+            {
+                m_ScrollButtonEnable = scrollButtonEnable;
+                Sprintf(scrollString, "%d", scrollButtonEnable);
+                _gpAptViewer->NewCallFunction("imuScrollArrowEnable", NULL, NULL, 1, scrollString);
+            }
+            if (objectButtonEnable != m_ObjectButtonEnable)
+            {
+                m_ObjectButtonEnable = objectButtonEnable;
+                Sprintf(objectString, "%d", objectButtonEnable);
+                _gpAptViewer->NewCallFunction("imuObjectButtonEnable", NULL, NULL, 1, objectString);
+            }
 #endif
-                if (bChangeHighlight)
+
+            if (bChangeHighlight)
+            {
+                selectedItem += m_iScrollOffset;
+                if (selectedItem < m_nMenuSelect)
                 {
-                    selectedItem += m_iScrollOffset;
-                    if (selectedItem < m_nMenuSelect)
+                    for (int i = m_nMenuSelect - selectedItem; i > 0; i--)
                     {
-                        for (int i = m_nMenuSelect - selectedItem; i > 0; i--)
-                        {
-                            _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "down");
-                        }
-                    }
-                    else if (selectedItem > m_nMenuSelect)
-                    {
-                        if (m_2LineMore && m_inDirectControl)
-                        {
-                            FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                            pPiMenu->SwitchToExpandedMenu();
-                            m_2LineMore = false;
-                        }
-                        else
-                        {
-                            for (int i = selectedItem - m_nMenuSelect; i > 0; i--)
-                            {
-                                _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "up");
-                            }
-                        }
+                        _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "down");
                     }
                 }
-                else if (pCtrl->GetCmdRepeat(ECTRL_CMD_ACTIONMENU_PREVIOUS_OBJECT, m_filterId))
+                else if (selectedItem > m_nMenuSelect)
                 {
-                    if (m_inDirectControl)
+                    if (m_2LineMore && m_inDirectControl)
                     {
                         FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                        pPiMenu->SwitchToPreviousObject();
+                        pPiMenu->SwitchToExpandedMenu();
                         m_2LineMore = false;
                     }
-                }
-                else if (pCtrl->GetCmdRepeat(ECTRL_CMD_ACTIONMENU_NEXT_OBJECT, m_filterId))
-                {
-                    if (m_inDirectControl)
+                    else
                     {
-                        FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
-                        pPiMenu->SwitchToNextObject();
-                        m_2LineMore = false;
-                    }
-                }
-                if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT_ACTION, m_filterId) ||
-                    (bCursorInBoundingBox && pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId)))
-                {
-                    _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "select");
-                }
-                else if (pCtrl->GetCmdPressed(ECTRL_CMD_CANCEL, m_filterId))
-                {
-                    _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "cancel");
-                }
-            }
-        }
-        if (m_inDirectControl && _globals._pSelectedSim)
-        {
-            bool m_inAnInteraction = _globals._pSelectedSim->CountActions(true) > 0;
-            bool bCarryFlag = false;
-            cXPerson* pPlayer = _globals._pSelectedSim;
-            if ((pPlayer && pPlayer->IsCarrying()) || pPlayer->IsCarryingDCObject())
-            {
-                signed short m_carryObjectID = pPlayer->GetObjectSlot(0)->GetObjectID();
-                if (m_carryObjectID)
-                {
-                    cXObject* pObj = GetObjectModule()->GetObjectFromID(m_carryObjectID);
-                    ISimInstance* instance = pObj->GetISimInstance();
-                    if (instance)
-                    {
-                        if (instance->HasInteractions())
+                        for (int i = selectedItem - m_nMenuSelect; i > 0; i--)
                         {
-                            bCarryFlag = true;
+                            _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "up");
                         }
                     }
                 }
             }
-            if (m_refreshToZero && !m_inAnInteraction && !bCarryFlag)
+            else if (pCtrl->GetCmdRepeat(ECTRL_CMD_ACTIONMENU_PREVIOUS_OBJECT, m_filterId))
             {
-                _gpAptViewer->NewCallFunction("imuBlank", NULL, NULL, 0);
-                Install2DObject(IMU_icon, kShader_empty, 0);
-                m_refreshToZero = false;
+                if (m_inDirectControl)
+                {
+                    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+                    pPiMenu->SwitchToPreviousObject();
+                    m_2LineMore = false;
+                }
+            }
+            else if (pCtrl->GetCmdRepeat(ECTRL_CMD_ACTIONMENU_NEXT_OBJECT, m_filterId))
+            {
+                if (m_inDirectControl)
+                {
+                    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+                    pPiMenu->SwitchToNextObject();
+                    m_2LineMore = false;
+                }
+            }
+
+            if (pCtrl->GetCmdPressed(ECTRL_CMD_SELECT_ACTION, m_filterId) ||
+                (bCursorInBoundingBox && pCtrl->GetCmdPressed(ECTRL_CMD_SELECT, m_filterId)))
+            {
+                _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "select");
+            }
+            else if (pCtrl->GetCmdPressed(ECTRL_CMD_CANCEL, m_filterId))
+            {
+                _gpAptViewer->NewCallFunction("imuInput", NULL, NULL, 1, "cancel");
             }
         }
-        if (m_harvestCount != 0 && m_harvestCount != m_lastHarvestCount)
+    }
+
+    if (m_inDirectControl && _globals._pSelectedSim)
+    {
+        bool m_inAnInteraction = _globals._pSelectedSim->CountActions(true) > 0;
+        bool bCarryFlag = false;
+        cXPerson* pPlayer = _globals._pSelectedSim;
+        if ((pPlayer && pPlayer->IsCarrying()) || pPlayer->IsCarryingDCObject())
         {
-            _gpAptViewer->NewCallFunction("imuShowCount", NULL, NULL, 0);
-            m_harvestCountTimer = 4.0f;
-            m_lastHarvestCount = m_harvestCount;
-            UIAUDIO::Instance()->PlaySound(kSample_ui_harvest_increment);
-        }
-        if (m_harvestCountTimer > 0.0f)
-        {
-            m_harvestCountTimer -= _dt;
-            if (m_harvestCountTimer <= 0.0f || (m_harvestCountTimer > 0.0f && !m_IMUUsable && !m_IMUVisible))
+            signed short m_carryObjectID = pPlayer->GetObjectSlot(0)->GetObjectID();
+            if (m_carryObjectID)
             {
-                _gpAptViewer->NewCallFunction("imuHideCount", NULL, NULL, 0);
-                m_lastHarvestCount = 0;
-                m_harvestCount = 0;
-                m_harvestCountTimer = 0.0f;
+                cXObject* pObj = GetObjectModule()->GetObjectFromID(m_carryObjectID);
+                ISimInstance* instance = pObj->GetISimInstance();
+                if (instance && instance->HasInteractions())
+                {
+                    bCarryFlag = true;
+                }
             }
+        }
+
+        if (m_refreshToZero && !m_inAnInteraction && !bCarryFlag)
+        {
+            _gpAptViewer->NewCallFunction("imuBlank", NULL, NULL, 0);
+            Install2DObject(IMU_icon, kShader_empty, 0);
+            m_refreshToZero = false;
+        }
+    }
+
+    if (m_harvestCount != 0 && m_harvestCount != m_lastHarvestCount)
+    {
+        _gpAptViewer->NewCallFunction("imuShowCount", NULL, NULL, 0);
+        m_harvestCountTimer = 4.0f;
+        m_lastHarvestCount = m_harvestCount;
+        UIAUDIO::Instance()->PlaySound(kSample_ui_harvest_increment);
+    }
+
+    if (m_harvestCountTimer > 0.0f)
+    {
+        m_harvestCountTimer -= _dt;
+        if (m_harvestCountTimer <= 0.0f || (m_harvestCountTimer > 0.0f && !m_IMUUsable && !m_IMUVisible))
+        {
+            _gpAptViewer->NewCallFunction("imuHideCount", NULL, NULL, 0);
+            m_lastHarvestCount = 0;
+            m_harvestCount = 0;
+            m_harvestCountTimer = 0.0f;
         }
     }
 }
@@ -755,9 +808,11 @@ void ActionMenu::TerminateMenu(bool dcObjectChange)
             }
         }
     }
+
     m_menu.ClearMenu();
     InitMenuStack();
     m_ghostFlag = false;
+
     if (dcObjectChange)
     {
         m_2LineMore = false;
@@ -792,6 +847,7 @@ void ActionMenu::InitMenuStack()
         m_pMenuStack[i + 1] = NULL;
     }
     m_nMenuSelectStack[kMenuStackSize - 1] = 0;
+
     m_nMenuDepth = 0;
     m_nMenuItemCount = 0;
     m_nMenuSelect = 0;
@@ -804,9 +860,10 @@ void ActionMenu::InitMenuStack()
 
 char* ActionMenu::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     char wsString[8];
     retStr[0] = 0;
+
     if (strcmp(IMU_DirectControl, szVar) == 0)
     {
         strcpy(retStr, m_inDirectControl ? "1" : "0");
@@ -834,6 +891,7 @@ char* ActionMenu::GetVariable(const char* szVar)
     {
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -842,58 +900,78 @@ void ActionMenu::SetVariable(const char* szCommand, const char* szParams)
 {
     if (strcmp(IMU_Choice, szCommand) == 0)
     {
-        if (!_globals.m_pG2DTarget->IsG2DSpawned() && m_IMUUsable)
+        if (_globals.m_pG2DTarget->IsG2DSpawned())
         {
-            int parm = AtoI(szParams);
-            if (parm < 0)
+            return;
+        }
+        if (!m_IMUUsable)
+        {
+            return;
+        }
+
+        int parm = AtoI(szParams);
+        if (parm < 0)
+        {
+            BackOutMenu();
+            return;
+        }
+
+        m_framingIndex = parm;
+        if (m_nMenuItemCount == 0)
+        {
+            return;
+        }
+
+        if (parm >= m_nMenuItemCount)
+        {
+            m_framingIndex = 0;
+        }
+
+        MenuItem* pMenu = GetCurrentSubMenu();
+        if (pMenu)
+        {
+            unsigned int itemCount = pMenu->GetMenuItemCount();
+            if (m_nMenuSelect < itemCount)
             {
-                BackOutMenu();
-                return;
-            }
-            m_framingIndex = parm;
-            if (m_nMenuItemCount != 0)
-            {
-                if (parm >= m_nMenuItemCount)
-                {
-                    m_framingIndex = 0;
-                }
-                MenuItem* pMenu = GetCurrentSubMenu();
-                if (pMenu)
-                {
-                    unsigned int itemCount = pMenu->GetMenuItemCount();
-                    if (m_nMenuSelect < itemCount)
-                    {
-                        m_lastSelectionName = pMenu->GetNthItem(m_nMenuSelect)->m_strLabel;
-                    }
-                }
-                AcceptMenu();
+                m_lastSelectionName = pMenu->GetNthItem(m_nMenuSelect)->m_strLabel;
             }
         }
+
+        AcceptMenu();
     }
     else if (strcmp(IMU_Highlight, szCommand) == 0)
     {
-        if (!_globals.m_pG2DTarget->IsG2DSpawned() && m_IMUUsable)
+        if (_globals.m_pG2DTarget->IsG2DSpawned())
         {
-            unsigned int parm = AtoI(szParams);
-            if (parm < m_nMenuItemCount)
+            return;
+        }
+        if (!m_IMUUsable)
+        {
+            return;
+        }
+
+        unsigned int parm = AtoI(szParams);
+        if (parm >= m_nMenuItemCount)
+        {
+            return;
+        }
+
+        m_nMenuSelect = parm;
+        MenuItem* pMenu = GetCurrentSubMenu();
+        if (pMenu)
+        {
+            unsigned int itemCount = pMenu->GetMenuItemCount();
+            if (m_nMenuSelect < itemCount)
             {
-                m_nMenuSelect = parm;
-                MenuItem* pMenu = GetCurrentSubMenu();
-                if (pMenu)
-                {
-                    unsigned int itemCount = pMenu->GetMenuItemCount();
-                    if (m_nMenuSelect < itemCount)
-                    {
-                        m_lastSelectionName = pMenu->GetNthItem(m_nMenuSelect)->m_strLabel;
-                    }
-                }
-                UpdateGetLocalizationItems(m_nMenuSelect);
-                UpdateIcon();
-                if (_globals.m_pOptionsRecon->m_bRumble)
-                {
-                    _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
-                }
+                m_lastSelectionName = pMenu->GetNthItem(m_nMenuSelect)->m_strLabel;
             }
+        }
+
+        UpdateGetLocalizationItems(m_nMenuSelect);
+        UpdateIcon();
+        if (_globals.m_pOptionsRecon->m_bRumble)
+        {
+            _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
     else if (strcmp(IMU_Scroll, szCommand) == 0)
@@ -928,7 +1006,7 @@ void ActionMenu::SetVariable(const char* szCommand, const char* szParams)
 void ActionMenu::InstallGetLocalizationItems()
 {
     int firstItem = 0;
-    char temp[8];
+    char temp[kIMUItemNameSize];
     char numStr[8];
     for (int i = 0; i < kNumIMUItems; i++)
     {
@@ -944,7 +1022,7 @@ void ActionMenu::UpdateGetLocalizationItems(int selected)
 {
     selected -= 6;
     int firstItem = selected < 0 ? 0 : selected;
-    char temp[8];
+    char temp[kIMUItemNameSize];
     char numStr[8];
     for (int i = 0; i < kNumIMUItems; i++)
     {
@@ -959,6 +1037,7 @@ unsigned short* ActionMenu::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (strcmp(IMU_title, szVar) == 0)
     {
         BString2 objName;
@@ -993,6 +1072,7 @@ unsigned short* ActionMenu::GetLocalizable(const char* szVar)
         {
             objName = m_lastSelectionName;
         }
+
         ewcscpy(wideStr, objName.c_str());
         m_lastSelectionName = objName;
     }
@@ -1024,9 +1104,11 @@ unsigned short* ActionMenu::GetLocalizable(const char* szVar)
             }
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -1047,13 +1129,14 @@ void ActionMenu::DoRefresh(int selectedIndex, int framingIndex)
 
 void ActionMenu::DoHide()
 {
-    if (m_IMUVisible)
+    if (!m_IMUVisible)
     {
-        VisibilityCallfunction(false, 1, 0, 0, false);
-        m_IMUUsable = false;
-        PopControllerButtonFilter();
-        Install2DObject(IMU_icon, kShader_empty, 0);
+        return;
     }
+    VisibilityCallfunction(false, 1, 0, 0, false);
+    m_IMUUsable = false;
+    PopControllerButtonFilter();
+    Install2DObject(IMU_icon, kShader_empty, 0);
 }
 
 ActionMenu::MenuItem::MenuItem()
@@ -1081,6 +1164,7 @@ void ActionMenu::MenuItem::Setup(cXObject* pObj,
     {
         m_action = *pAction;
     }
+
     m_strLabel = strLabel;
     int length = m_strLabel.length();
     m_strLabelUTF8 = (char*)SimsAptMalloc((length + 1) * 4);
@@ -1090,6 +1174,7 @@ void ActionMenu::MenuItem::Setup(cXObject* pObj,
     {
         m_strLabel.assign(pSlash + 1);
     }
+
     m_shaderID = shaderID;
     if (pShader)
         pShader->AddRef();
@@ -1179,82 +1264,97 @@ unsigned int ActionMenu::MenuItem::GetMenuItemCount()
 
 void ActionMenu::PushControllerButtonFilter(bool usingClassicMode)
 {
-    if (m_filterId == 0)
+    if (m_filterId != 0)
     {
-        EController* pCtrl = _gpAptViewer->GetPlayersController();
-        if (pCtrl)
-        {
-            m_filterId = pCtrl->AddFilter(0, "ActionMenu", 100);
-            pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_CANCEL);
-            pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_SELECT_ACTION);
-            pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_SWITCH_SIM_RIGHT);
-            if (usingClassicMode)
-                pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_RIGHT_STICK);
-        }
+        return;
     }
+
+    EController* pCtrl = _gpAptViewer->GetPlayersController();
+    if (!pCtrl)
+    {
+        return;
+    }
+
+    m_filterId = pCtrl->AddFilter(0, "ActionMenu", EController::kDefaultFilterPriority);
+    pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_CANCEL);
+    pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_SELECT_ACTION);
+    pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_SWITCH_SIM_RIGHT);
+    if (usingClassicMode)
+        pCtrl->AddCmdToFilter(m_filterId, ECTRL_CMD_RIGHT_STICK);
 }
 
 void ActionMenu::PopControllerButtonFilter()
 {
-    if (m_filterId != 0)
+    if (m_filterId == 0)
     {
-        EController* pCtrl = _gpAptViewer->GetPlayersController();
-        if (pCtrl)
-        {
-            pCtrl->RemoveFilter(m_filterId);
-            m_filterId = 0;
-        }
+        return;
+    }
+    EController* pCtrl = _gpAptViewer->GetPlayersController();
+    if (pCtrl)
+    {
+        pCtrl->RemoveFilter(m_filterId);
+        m_filterId = 0;
     }
 }
 
 void ActionMenu::SortSelectedSimToBottom(ActionMenu::MenuItem* in_menu, ActionMenu::MenuItem* parent_menu)
 {
-    if (_globals._pSelectedSim)
+    if (!_globals._pSelectedSim)
     {
-        cXObject* ourSim = _globals._pSelectedSim->GetObject();
-        MenuItem* submenu = in_menu->GetSubMenu();
-        if (submenu)
+        return;
+    }
+
+    cXObject* ourSim = _globals._pSelectedSim->GetObject();
+    MenuItem* submenu = in_menu->GetSubMenu();
+    if (submenu)
+    {
+        SortSelectedSimToBottom(in_menu->GetSubMenu(), in_menu);
+    }
+
+    MenuItem* current = in_menu;
+    bool found = false;
+    MenuItem* prev = NULL;
+    while (current->GetNext() && !found)
+    {
+        if (current->m_pObj == ourSim)
         {
-            SortSelectedSimToBottom(in_menu->GetSubMenu(), in_menu);
+            found = true;
         }
-        MenuItem* current = in_menu;
-        bool found = false;
-        MenuItem* prev = NULL;
-        while (current->GetNext() && !found)
+        else
         {
-            if (current->m_pObj == ourSim)
-            {
-                found = true;
-            }
-            else
-            {
-                prev = current;
-                current = current->GetNext();
-            }
-        }
-        if (found && current->GetNext())
-        {
-            if (prev)
-            {
-                prev->m_pNext = current->GetNext();
-            }
-            else if (parent_menu->GetSubMenu() == current)
-            {
-                parent_menu->m_pSubmenu = current->GetNext();
-            }
-            else if (parent_menu->GetNext() == current)
-            {
-                parent_menu->m_pNext = current->GetNext();
-            }
-            MenuItem* temp = current;
-            while (temp->GetNext())
-            {
-                temp = temp->GetNext();
-            }
-            temp->m_pNext = current;
-            current->m_pNext = NULL;
+            prev = current;
+            current = current->GetNext();
         }
     }
+    if (!found)
+    {
+        return;
+    }
+    if (!current->GetNext())
+    {
+        return;
+    }
+
+    if (prev)
+    {
+        prev->m_pNext = current->GetNext();
+    }
+    else if (parent_menu->GetSubMenu() == current)
+    {
+        parent_menu->m_pSubmenu = current->GetNext();
+    }
+    else if (parent_menu->GetNext() == current)
+    {
+        parent_menu->m_pNext = current->GetNext();
+    }
+
+    MenuItem* temp = current;
+    while (temp->GetNext())
+    {
+        temp = temp->GetNext();
+    }
+    temp->m_pNext = current;
+    current->m_pNext = NULL;
 }
 
 void ActionMenu::SetBackdrop(bool bRed)

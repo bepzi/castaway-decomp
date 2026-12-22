@@ -31,6 +31,7 @@ public:
         m_pBuffHead = NULL;
         m_loadProgress = 0.0f;
         m_loading = false;
+
         if (_scratchBuffMan.IsCurrentOwner(this))
         {
             _scratchBuffMan.ReleaseBuffer(this);

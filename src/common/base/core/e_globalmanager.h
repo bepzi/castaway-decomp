@@ -12,13 +12,16 @@ struct EGMClientData
 class EGlobalManager
 {
 public:
+    static const int kMaxClients = 32;
+
+public:
     static void Register(EGlobalManagerClient* pClient, int priority);
     static bool Startup();
     static void Shutdown();
 
     static bool m_startupComplete;
     static bool m_shutdownComplete;
-    static EGMClientData m_clients[32];
+    static EGMClientData m_clients[kMaxClients];
     static int m_nClients;
     static int m_nStartedUpClients;
 };

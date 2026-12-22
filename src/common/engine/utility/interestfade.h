@@ -36,6 +36,8 @@ public:
         kInterestFade_AllObjects = 2
     };
 
+    static const int kMidLotInstance = -1;
+
 public:
     void SetExcludeFromFadeHeight(float f) { m_excludeFromFadeHeight = f; }
     float GetExcludeFromFadeHeight() const { return m_excludeFromFadeHeight; }
@@ -112,6 +114,18 @@ private:
 class TrapezoidFade
 {
 public:
+    enum TrapWall
+    {
+        kTrapWallLeft = 0,
+        kTrapWallFar = 1,
+        kTrapWallRight = 2,
+        kTrapWallUnknown3 = 3,
+        kTrapWallUnknown4 = 4
+    };
+
+    static const int kMaxTrapWalls = 5;
+
+public:
     TrapezoidFade()
         : m_eye(0.0f)
         , m_up(0.0f)
@@ -181,7 +195,7 @@ private:
     int m_planeCount;
     bool m_bEnabled;
     bool m_parmsChanged;
-    EVec4 m_trapWall[5];
+    EVec4 m_trapWall[kMaxTrapWalls];
 };
 
 #endif

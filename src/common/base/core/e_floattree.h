@@ -1,6 +1,7 @@
 #ifndef COMMON_BASE_CORE_E_FLOATTREE_H
 #define COMMON_BASE_CORE_E_FLOATTREE_H
 
+#include <stddef.h>
 #include "common/base/core/e_linkedlist.h"
 
 class FTIteratorPtrType;
@@ -56,7 +57,7 @@ public:
     static EFloatTreeSentinel m_sentinel;
 
 protected:
-    TLinkedList<EFloatTreeNode, 12, 16> m_list;
+    TLinkedList<EFloatTreeNode, offsetof(EFloatTreeNode, pLast), offsetof(EFloatTreeNode, pNext)> m_list;
     EFloatTreeNode* m_pRoot;
 };
 

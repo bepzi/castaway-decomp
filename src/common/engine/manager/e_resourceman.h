@@ -73,7 +73,7 @@ public:
         kManagerTypeLevels = 21,
         kManagerTypeSocialAnimationSets = 22,
         kManagerTypeSoundEvents = 23,
-        kManagerTypeUnknown24 = 24
+        kManagerTypeSimDatas = 24
     };
 
     enum DelRefMode

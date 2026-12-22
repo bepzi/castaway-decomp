@@ -20,9 +20,11 @@ void SimRenderer::Render(ERC* prc,
     {
         pShader->Select(prc, 0);
     }
+
     MorphParts(pSimModel, morphHead);
     prc->ModelMatrixList(animNodes, numAnimNodes);
     animController.SetVertexMorphWeights(prc);
+
     for (unsigned int index = 0; index < pSimModel->GetNumRenderableBodyParts(); index++)
     {
         Character::eBodyPart renderBodyPart = pSimModel->GetBodyPartInRenderOrder(index);
@@ -47,9 +49,11 @@ void SimRenderer::Render(ERC* prc,
     {
         pShader->Select(prc, 0);
     }
+
     MorphParts(pSimModel, true);
     prc->ModelMatrixList(animNodes, numAnimNodes);
     animController.SetVertexMorphWeights(prc);
+
     for (unsigned int index = 0; index < pSimModel->GetNumRenderableBodyParts(); index++)
     {
         renderBodyPart = pSimModel->GetBodyPartInRenderOrder(index);
@@ -75,9 +79,11 @@ void SimRenderer::RenderNoShader(ERC* prc,
     {
         pShader->Select(prc, 0);
     }
+
     MorphParts(pSimModel, morphHead);
     prc->ModelMatrixList(animNodes, numAnimNodes);
     animController.SetVertexMorphWeights(prc);
+
     for (unsigned int index = 0; index < pSimModel->GetNumRenderableBodyParts(); index++)
     {
         renderBodyPart = pSimModel->GetBodyPartInRenderOrder(index);
@@ -93,18 +99,17 @@ void SimRenderer::MorphParts(SimModelTSC6* pSimModel, bool morphHead)
     for (unsigned int bodyPart = pSimModel->GetBodyPartStart(); bodyPart < pSimModel->GetBodyPartEnd(); bodyPart++)
     {
         Character::eBodyPart bp = (Character::eBodyPart)bodyPart;
-        if (pSimModel->GetModelPart(bp))
+        if (!pSimModel->GetModelPart(bp) || !pSimModel->GetModelPart(bp)->GetModel())
         {
-            if (pSimModel->GetModelPart(bp)->GetModel())
-            {
-                if (!pSimModel->BodyPartCanBeMorphedByMorphTargets(bp) || morphHead)
-                {
-                    pSimModel->GetModelPart(bp)->GetModel()->ResetStripsMorph();
-                    pSimModel->GetModelPart(bp)->GetModel()->ApplyLatticesToStripsMorph();
-                    pSimModel->GetModelPart(bp)->GetModel()->ApplyMorphTargetsToStripsMorph();
-                    pSimModel->GetModelPart(bp)->GetModel()->BuildDisplayListStripsMorph();
-                }
-            }
+            continue;
+        }
+
+        if (!pSimModel->BodyPartCanBeMorphedByMorphTargets(bp) || morphHead)
+        {
+            pSimModel->GetModelPart(bp)->GetModel()->ResetStripsMorph();
+            pSimModel->GetModelPart(bp)->GetModel()->ApplyLatticesToStripsMorph();
+            pSimModel->GetModelPart(bp)->GetModel()->ApplyMorphTargetsToStripsMorph();
+            pSimModel->GetModelPart(bp)->GetModel()->BuildDisplayListStripsMorph();
         }
     }
 }

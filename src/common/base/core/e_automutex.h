@@ -8,7 +8,7 @@ class EMutex;
 class EAutoMutex
 {
 public:
-    EAutoMutex(EMutex& mutex) : m_mutex(mutex) { m_mutex.Acquire(-1); }
+    EAutoMutex(EMutex& mutex) : m_mutex(mutex) { m_mutex.Acquire(ESyncObject::kWaitForever); }
 
     ~EAutoMutex() { m_mutex.Release(); }
 

@@ -8,29 +8,37 @@
 #include "common/base/core/e_memorystream.h"
 #include "common/base/core/e_boundsphere.h"
 
+static const unsigned char kObjectEndMarker = 0xB7;
+
 int EStream::WriteStructure(EStorable& Root)
 {
     m_streamingStructure = true;
     int startPos = GetPos();
+
     TNodeList<EStorable*> objectsToStore;
     m_pObjectsToStore = &objectsToStore;
     TRedBlackTree<EStorable*, int> storedObjectsToIndices;
     m_pStoredObjectsToIndices = &storedObjectsToIndices;
+
     objectsToStore.AddTail(&Root);
     storedObjectsToIndices[&Root] = -1;
     int nStored = 0;
+
     TRedBlackTree<ETypeInfo*, TNodeList<int>*> typesToListsOfIndices;
     TNodeList<int> pointerOffsets;
     m_pPointerOffsets = &pointerOffsets;
+
     EMemoryWriteStream tempStream;
     tempStream.m_streamingStructure = true;
     tempStream.m_pPointerOffsets = m_pPointerOffsets;
     tempStream.m_pObjectsToStore = m_pObjectsToStore;
     tempStream.m_pStoredObjectsToIndices = m_pStoredObjectsToIndices;
+
     TArray<int, TArrayDefaultAllocator> offsetsToObjects, sizesOfObjects;
     ETypeInfo* pType;
     TNodeList<int>* pIndices;
     bool newType;
+
     while (objectsToStore.Head())
     {
         EStorable* pObject = objectsToStore.RemoveHead();
@@ -46,6 +54,7 @@ int EStream::WriteStructure(EStorable& Root)
         {
             newType = false;
         }
+
         pIndices->AddTail(nStored);
         storedObjectsToIndices[pObject] = nStored;
         int oldPos = tempStream.m_pos;
@@ -53,25 +62,30 @@ int EStream::WriteStructure(EStorable& Root)
         pObject->Write(tempStream);
         offsetsToObjects.Add(oldPos);
         sizesOfObjects.Add(tempStream.m_pos - oldPos);
-        if (newType)
+
+        if (!newType)
         {
-            pType = pType->m_pBaseClass;
-            while (pType)
+            continue;
+        }
+
+        pType = pType->m_pBaseClass;
+        while (pType)
+        {
+            if (typesToListsOfIndices.Find(pType, NULL))
             {
-                if (typesToListsOfIndices.Find(pType, NULL))
-                {
-                    break;
-                }
-                pIndices = new TNodeList<int>;
-                typesToListsOfIndices[pType] = pIndices;
-                pType = pType->m_pBaseClass;
+                break;
             }
+            pIndices = new TNodeList<int>;
+            typesToListsOfIndices[pType] = pIndices;
+            pType = pType->m_pBaseClass;
         }
     }
+
     *this << nStored;
     unsigned int* oldIndices = new unsigned int[nStored];
     unsigned int* newIndices = new unsigned int[nStored];
     int cStore = 0;
+
     for (int pass = 0; pass < 2; pass++)
     {
         RBIteratorPtrType* rbi = typesToListsOfIndices.Head();
@@ -90,39 +104,48 @@ int EStream::WriteStructure(EStorable& Root)
                 pType = typesToListsOfIndices.GetKey(rbi);
                 *this << pType->m_key << pType->m_version << count;
             }
+
             if (pass)
             {
                 delete pList;
             }
+
             rbi = typesToListsOfIndices.Next(rbi);
         }
     }
+
     for (cStore = 0; cStore < nStored; cStore++)
     {
         oldIndices[newIndices[cStore]] = cStore;
     }
+
     NLIteratorPtrType* poi = pointerOffsets.Head();
     while (poi)
     {
         int pointerOffset = pointerOffsets.GetData(poi);
         unsigned int pointerValue1 = 0;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < (int)sizeof(pointerValue1); i++)
             ((unsigned char*)&pointerValue1)[i] = tempStream[pointerOffset + i];
+
         unsigned int pointerValue2 = pointerValue1;
         pointerValue2 = storedObjectsToIndices[(EStorable*)pointerValue2];
         unsigned int pointerValue3 = oldIndices[pointerValue2] + 1;
-        for (int i = 0; i < 4; i++)
+
+        for (int i = 0; i < (int)sizeof(pointerValue3); i++)
             tempStream[pointerOffset + i] = ((unsigned char*)&pointerValue3)[i];
         poi = pointerOffsets.Next(poi);
     }
+
     for (cStore = 0; cStore < nStored; cStore++)
     {
         tempStream.WriteRange(*this, offsetsToObjects[newIndices[cStore]], sizesOfObjects[newIndices[cStore]]);
-        *this << (unsigned char)0xB7;
+        *this << kObjectEndMarker;
     }
+
     *this << oldIndices[0];
     delete[] oldIndices;
     delete[] newIndices;
+
     m_streamingStructure = false;
     tempStream.m_streamingStructure = false;
     return GetPos() - startPos;
@@ -132,15 +155,18 @@ EStorable* EStream::ReadStructure(unsigned int FirstWord)
 {
     m_streamingStructure = true;
     m_pObjectsToLoad = new EStorable*[FirstWord];
+
     int pos = 0;
     while (pos < (int)FirstWord)
     {
         unsigned int key;
         Read(&key, sizeof(key));
         ETypeInfo* pType = ETypeInfo::Find(key);
+
         unsigned short typeVersion;
         Read(&typeVersion, sizeof(typeVersion));
         pType->m_readVersion = typeVersion;
+
         int nCount;
         Read(&nCount, sizeof(nCount));
         while (nCount--)
@@ -148,15 +174,18 @@ EStorable* EStream::ReadStructure(unsigned int FirstWord)
             m_pObjectsToLoad[pos++] = pType->m_pfnNew();
         }
     }
+
     for (int cObject = 0; cObject < (int)FirstWord; cObject++)
     {
         m_pObjectsToLoad[cObject]->Read(*this);
         unsigned char validate;
         Read(&validate, 1);
     }
+
     int root;
     Read(&root, sizeof(root));
     EStorable* pRoot = m_pObjectsToLoad[root];
+
     delete[] m_pObjectsToLoad;
     m_streamingStructure = false;
     return pRoot;
@@ -238,6 +267,7 @@ int EStream::ReadString(char* szBuffer, int bufferSize)
             szBuffer[pos] = c;
         pos++;
     } while (c != 0);
+
     if (pos > bufferSize)
         szBuffer[(bufferSize < 80 ? bufferSize : 80) - 1] = 0;
     return pos;

@@ -29,6 +29,7 @@ public:
 
     enum SimMemory
     {
+        kSimMemoryNone = -1,
         kSimMemoryFear = 0,
         kSimMemoryHate = 1,
         kSimMemoryJealousy = 2,
@@ -47,6 +48,12 @@ public:
         kSF_Independent = 1 << 1,
         kSF_HasError = 1 << 2,
         kSF_HasAutonomous = 1 << 3
+    };
+
+    enum IdleStatus
+    {
+        kIdleStatusNone = -1,
+        kIdleStatusCleared = -2
     };
 
 public:

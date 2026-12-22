@@ -48,6 +48,8 @@ struct PadControl
 class TRCHomeButton
 {
 public:
+    static const int kBmpHeaderSize = 54;
+
     enum HomeInputType
     {
         INPUT_KPAD = 0,
@@ -71,7 +73,7 @@ public:
     {
         if (m_pIconBmpData)
         {
-            return (unsigned char*)m_pIconBmpData + 54;
+            return (unsigned char*)m_pIconBmpData + kBmpHeaderSize;
         }
         return NULL;
     }
@@ -135,7 +137,7 @@ private:
     _GXVtxDescList m_VertAttr_List[GX_VA_MAX_ATTR + 1];
     _GXVtxAttrFmtList m_VertexFmt_List[GX_MAX_VTXFMT][GX_VA_MAX_ATTR + 1];
     float m_CurrentProjMtx[7];
-    KPADStatus m_Kpads[EControllerManager::kMaxControllers][16];
+    KPADStatus m_Kpads[EControllerManager::kMaxControllers][KPAD_MAX_READ_BUFS];
     int m_Wpad_Result[EControllerManager::kMaxControllers];
     unsigned long m_Pad_Type[EControllerManager::kMaxControllers];
     int m_Kpad_Read[EControllerManager::kMaxControllers];

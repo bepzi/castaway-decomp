@@ -8,12 +8,15 @@
 #include "common/base/core/e_boundsphere.h"
 #include "common/engine/utility/quad.h"
 
+static const float kMaxFadePlane = 3.2f;
+static const float kMinRaySlope = 0.1736f;
+
 E3DWindow::E3DWindow()
 {
     m_mProjection.Id();
     m_mLookAt.Id();
     m_mLookAtDotProjection.Id();
-    m_frustumType = 1;
+    m_frustumType = E_FRUSTUM_FULL;
     m_rViewportIn = m_rIn;
     m_rViewportOut = m_rOut;
     m_fovY = 0.0f;
@@ -24,15 +27,17 @@ void E3DWindow::SetProjection(float fovYDegrees, float aspect, float nearPlane, 
 {
     EMat4 mProj;
     mProj.Projection(fovYDegrees, aspect, nearPlane, farPlane);
+
     m_fovY = fovYDegrees;
     m_aspectRatio = aspect;
     m_nearPlane = nearPlane;
-    m_fadePlane = 3.2f;
-    if (nearPlane < 3.2f)
+    m_fadePlane = kMaxFadePlane;
+    if (nearPlane < kMaxFadePlane)
     {
         m_fadePlane = nearPlane;
     }
     m_farPlane = farPlane;
+
     m_mProjection = mProj;
     ProjectionMatrixChanged();
 }
@@ -60,17 +65,21 @@ void E3DWindow::SetOrthoProjectionForUIHD(float left,
     EMat4 mat;
     EMat4 mat2;
     mProj.Ortho(left, right, bottom, top, nearPlane, farPlane);
+
     mat = mat2.Scale(EVec3(scale_x, scale_y, scale_z));
     mProj = MatMult(mat, mProj);
     mat = mat2.Scale(EVec3(scale_x_correction, scale_y_correction, 1.0f));
     mProj = MatMult(mProj, mat);
+
     m_fovY = 0.0f;
     m_aspectRatio = (right - left) / (bottom - top);
     m_nearPlane = nearPlane;
     m_fadePlane = nearPlane;
     m_farPlane = farPlane;
+
     m_mProjection = mProj;
     ProjectionMatrixChanged();
+
     m_mProjectionNormalized = m_mProjection;
     m_mProjectionNormalized._00 *= 0.5f;
     m_mProjectionNormalized._01 *= 0.5f;
@@ -90,13 +99,16 @@ void E3DWindow::SetOrthoProjection(float left, float right, float bottom, float 
 {
     EMat4 mProj;
     mProj.Ortho(left, right, bottom, top, nearPlane, farPlane);
+
     m_nearPlane = nearPlane;
     m_fovY = 0.0f;
     m_fadePlane = nearPlane;
     m_farPlane = farPlane;
     m_aspectRatio = (right - left) / (bottom - top);
+
     m_mProjection = mProj;
     ProjectionMatrixChanged();
+
     m_mProjectionNormalized = m_mProjection;
     m_mProjectionNormalized._00 *= 0.5f;
     m_mProjectionNormalized._01 *= 0.5f;
@@ -170,78 +182,79 @@ void E3DWindow::CalcViewportStructures()
     float d;
 
     vcam = EVec4(scale.x * (m_rClipIn.left - off.x), scale.y * (m_rClipIn.top - off.y), scale.z * (z - off.z), 1.0f);
-    m_corners[0] = vcam * m_mProjectionInv;
+    m_corners[E_VIEW_UPPER_LEFT] = vcam * m_mProjectionInv;
     vcam = EVec4(scale.x * (m_rClipIn.right - off.x), scale.y * (m_rClipIn.top - off.y), scale.z * (z - off.z), 1.0f);
-    m_corners[1] = vcam * m_mProjectionInv;
+    m_corners[E_VIEW_UPPER_RIGHT] = vcam * m_mProjectionInv;
     vcam = EVec4(scale.x * (m_rClipIn.left - off.x), scale.y * (m_rClipIn.bottom - off.y), scale.z * (z - off.z), 1.0f);
-    m_corners[2] = vcam * m_mProjectionInv;
+    m_corners[E_VIEW_LOWER_LEFT] = vcam * m_mProjectionInv;
     vcam =
         EVec4(scale.x * (m_rClipIn.right - off.x), scale.y * (m_rClipIn.bottom - off.y), scale.z * (z - off.z), 1.0f);
-    m_corners[3] = vcam * m_mProjectionInv;
+    m_corners[E_VIEW_LOWER_RIGHT] = vcam * m_mProjectionInv;
 
-    if (m_frustumType != 2)
+    if (m_frustumType != E_FRUSTUM_UPPER_RIGHT)
     {
-        v = m_corners[0] / m_corners[2];
+        v = m_corners[E_VIEW_UPPER_LEFT] / m_corners[E_VIEW_LOWER_LEFT];
         v = v.Normalize();
         v = m_mLookAtPos.VectorRotate(v);
         d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-        m_clipPlanes[0] = EVec4(v, -d);
-        CalcBoxOffsets(v, m_nearOffsets[0], m_farOffsets[0]);
+        m_clipPlanes[E_CLIP_LEFT] = EVec4(v, -d);
+        CalcBoxOffsets(v, m_nearOffsets[E_CLIP_LEFT], m_farOffsets[E_CLIP_LEFT]);
 
-        v = m_corners[2] / m_corners[3];
+        v = m_corners[E_VIEW_LOWER_LEFT] / m_corners[E_VIEW_LOWER_RIGHT];
         v = v.Normalize();
         v = m_mLookAtPos.VectorRotate(v);
         d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-        m_clipPlanes[3] = EVec4(v, -d);
-        CalcBoxOffsets(v, m_nearOffsets[3], m_farOffsets[3]);
+        m_clipPlanes[E_CLIP_BOTTOM] = EVec4(v, -d);
+        CalcBoxOffsets(v, m_nearOffsets[E_CLIP_BOTTOM], m_farOffsets[E_CLIP_BOTTOM]);
     }
-    if (m_frustumType != 3)
-    {
-        v = m_corners[3] / m_corners[1];
-        v = v.Normalize();
-        v = m_mLookAtPos.VectorRotate(v);
-        d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-        m_clipPlanes[1] = EVec4(v, -d);
-        CalcBoxOffsets(v, m_nearOffsets[1], m_farOffsets[1]);
 
-        v = m_corners[1] / m_corners[0];
+    if (m_frustumType != E_FRUSTUM_LOWER_LEFT)
+    {
+        v = m_corners[E_VIEW_LOWER_RIGHT] / m_corners[E_VIEW_UPPER_RIGHT];
         v = v.Normalize();
         v = m_mLookAtPos.VectorRotate(v);
         d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-        m_clipPlanes[2] = EVec4(v, -d);
-        CalcBoxOffsets(v, m_nearOffsets[2], m_farOffsets[2]);
+        m_clipPlanes[E_CLIP_RIGHT] = EVec4(v, -d);
+        CalcBoxOffsets(v, m_nearOffsets[E_CLIP_RIGHT], m_farOffsets[E_CLIP_RIGHT]);
+
+        v = m_corners[E_VIEW_UPPER_RIGHT] / m_corners[E_VIEW_UPPER_LEFT];
+        v = v.Normalize();
+        v = m_mLookAtPos.VectorRotate(v);
+        d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
+        m_clipPlanes[E_CLIP_TOP] = EVec4(v, -d);
+        CalcBoxOffsets(v, m_nearOffsets[E_CLIP_TOP], m_farOffsets[E_CLIP_TOP]);
     }
 
     v = m_mLookAtPos.VectorRotate(EVec3(0.0f, 0.0f, -1.0f));
     d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-    m_clipPlanes[4] = EVec4(v, -d);
-    CalcBoxOffsets(v, m_nearOffsets[4], m_farOffsets[4]);
+    m_clipPlanes[E_CLIP_NEAR] = EVec4(v, -d);
+    CalcBoxOffsets(v, m_nearOffsets[E_CLIP_NEAR], m_farOffsets[E_CLIP_NEAR]);
 
     switch (m_frustumType)
     {
-        case 1:
+        case E_FRUSTUM_FULL:
             break;
-        case 2:
-            v = m_corners[0] / m_corners[3];
+        case E_FRUSTUM_UPPER_RIGHT:
+            v = m_corners[E_VIEW_UPPER_LEFT] / m_corners[E_VIEW_LOWER_RIGHT];
             v.Normalize();
             v = m_mLookAtPos.VectorRotate(v);
             d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-            m_clipPlanes[0] = EVec4(v, -d);
-            CalcBoxOffsets(v, m_nearOffsets[0], m_farOffsets[0]);
+            m_clipPlanes[E_CLIP_LEFT] = EVec4(v, -d);
+            CalcBoxOffsets(v, m_nearOffsets[E_CLIP_LEFT], m_farOffsets[E_CLIP_LEFT]);
 
-            m_clipPlanes[3] = EVec4(v, -d);
-            CalcBoxOffsets(v, m_nearOffsets[3], m_farOffsets[3]);
+            m_clipPlanes[E_CLIP_BOTTOM] = EVec4(v, -d);
+            CalcBoxOffsets(v, m_nearOffsets[E_CLIP_BOTTOM], m_farOffsets[E_CLIP_BOTTOM]);
             break;
-        case 3:
-            v = m_corners[3] / m_corners[0];
+        case E_FRUSTUM_LOWER_LEFT:
+            v = m_corners[E_VIEW_LOWER_RIGHT] / m_corners[E_VIEW_UPPER_LEFT];
             v.Normalize();
             v = m_mLookAtPos.VectorRotate(v);
             d = v.x * m_lookPos.x + v.y * m_lookPos.y + v.z * m_lookPos.z;
-            m_clipPlanes[1] = EVec4(v, -d);
-            CalcBoxOffsets(v, m_nearOffsets[1], m_farOffsets[1]);
+            m_clipPlanes[E_CLIP_RIGHT] = EVec4(v, -d);
+            CalcBoxOffsets(v, m_nearOffsets[E_CLIP_RIGHT], m_farOffsets[E_CLIP_RIGHT]);
 
-            m_clipPlanes[2] = EVec4(v, -d);
-            CalcBoxOffsets(v, m_nearOffsets[2], m_farOffsets[2]);
+            m_clipPlanes[E_CLIP_TOP] = EVec4(v, -d);
+            CalcBoxOffsets(v, m_nearOffsets[E_CLIP_TOP], m_farOffsets[E_CLIP_TOP]);
             break;
     }
 }
@@ -252,101 +265,128 @@ int E3DWindow::Test(const EBoundSphere& bs)
     float y = bs.vCenter.y;
     float z = bs.vCenter.z;
     float rad = bs.radius;
-    float d = x * m_clipPlanes[0].x + y * m_clipPlanes[0].y + z * m_clipPlanes[0].z + m_clipPlanes[0].w;
+
+    float d = x * m_clipPlanes[E_CLIP_LEFT].x + y * m_clipPlanes[E_CLIP_LEFT].y + z * m_clipPlanes[E_CLIP_LEFT].z +
+              m_clipPlanes[E_CLIP_LEFT].w;
     if (d > rad)
     {
         return E_VIS_CULLED;
     }
-    d = x * m_clipPlanes[1].x + y * m_clipPlanes[1].y + z * m_clipPlanes[1].z + m_clipPlanes[1].w;
+
+    d = x * m_clipPlanes[E_CLIP_RIGHT].x + y * m_clipPlanes[E_CLIP_RIGHT].y + z * m_clipPlanes[E_CLIP_RIGHT].z +
+        m_clipPlanes[E_CLIP_RIGHT].w;
     if (d > rad)
     {
         return E_VIS_CULLED;
     }
-    float dScreen = x * m_clipPlanes[4].x + y * m_clipPlanes[4].y + z * m_clipPlanes[4].z + m_clipPlanes[4].w;
+
+    float dScreen = x * m_clipPlanes[E_CLIP_NEAR].x + y * m_clipPlanes[E_CLIP_NEAR].y +
+                    z * m_clipPlanes[E_CLIP_NEAR].z + m_clipPlanes[E_CLIP_NEAR].w;
     if (dScreen < m_nearPlane - rad)
     {
         return E_VIS_CULLED;
     }
-    d = x * m_clipPlanes[3].x + y * m_clipPlanes[3].y + z * m_clipPlanes[3].z + m_clipPlanes[3].w;
+
+    d = x * m_clipPlanes[E_CLIP_BOTTOM].x + y * m_clipPlanes[E_CLIP_BOTTOM].y + z * m_clipPlanes[E_CLIP_BOTTOM].z +
+        m_clipPlanes[E_CLIP_BOTTOM].w;
     if (d > rad)
     {
         return E_VIS_CULLED;
     }
-    d = x * m_clipPlanes[2].x + y * m_clipPlanes[2].y + z * m_clipPlanes[2].z + m_clipPlanes[2].w;
+
+    d = x * m_clipPlanes[E_CLIP_TOP].x + y * m_clipPlanes[E_CLIP_TOP].y + z * m_clipPlanes[E_CLIP_TOP].z +
+        m_clipPlanes[E_CLIP_TOP].w;
     if (d > rad)
     {
         return E_VIS_CULLED;
     }
+
     return dScreen > m_farPlane + rad;
 }
 
 int E3DWindow::Test(const EBound3& box)
 {
     unsigned char* boxPtr = (unsigned char*)&box;
-    float x = *(float*)(boxPtr + m_nearOffsets[0][0]);
-    float y = *(float*)(boxPtr + m_nearOffsets[0][1]);
-    float z = *(float*)(boxPtr + m_nearOffsets[0][2]);
-    float dNear = x * m_clipPlanes[0].x + y * m_clipPlanes[0].y + z * m_clipPlanes[0].z + m_clipPlanes[0].w;
-    x = *(float*)(boxPtr + m_farOffsets[0][0]);
-    y = *(float*)(boxPtr + m_farOffsets[0][1]);
-    z = *(float*)(boxPtr + m_farOffsets[0][2]);
-    float dFar = x * m_clipPlanes[0].x + y * m_clipPlanes[0].y + z * m_clipPlanes[0].z + m_clipPlanes[0].w;
+    float x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_LEFT][0]);
+    float y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_LEFT][1]);
+    float z = *(float*)(boxPtr + m_nearOffsets[E_CLIP_LEFT][2]);
+    float dNear = x * m_clipPlanes[E_CLIP_LEFT].x + y * m_clipPlanes[E_CLIP_LEFT].y + z * m_clipPlanes[E_CLIP_LEFT].z +
+                  m_clipPlanes[E_CLIP_LEFT].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_LEFT][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_LEFT][1]);
+    z = *(float*)(boxPtr + m_farOffsets[E_CLIP_LEFT][2]);
+    float dFar = x * m_clipPlanes[E_CLIP_LEFT].x + y * m_clipPlanes[E_CLIP_LEFT].y + z * m_clipPlanes[E_CLIP_LEFT].z +
+                 m_clipPlanes[E_CLIP_LEFT].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
         return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[1][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[1][1]);
-    z = *(float*)(boxPtr + m_nearOffsets[1][2]);
-    dNear = x * m_clipPlanes[1].x + y * m_clipPlanes[1].y + z * m_clipPlanes[1].z + m_clipPlanes[1].w;
-    x = *(float*)(boxPtr + m_farOffsets[1][0]);
-    y = *(float*)(boxPtr + m_farOffsets[1][1]);
-    z = *(float*)(boxPtr + m_farOffsets[1][2]);
-    dFar = x * m_clipPlanes[1].x + y * m_clipPlanes[1].y + z * m_clipPlanes[1].z + m_clipPlanes[1].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_RIGHT][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_RIGHT][1]);
+    z = *(float*)(boxPtr + m_nearOffsets[E_CLIP_RIGHT][2]);
+    dNear = x * m_clipPlanes[E_CLIP_RIGHT].x + y * m_clipPlanes[E_CLIP_RIGHT].y + z * m_clipPlanes[E_CLIP_RIGHT].z +
+            m_clipPlanes[E_CLIP_RIGHT].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_RIGHT][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_RIGHT][1]);
+    z = *(float*)(boxPtr + m_farOffsets[E_CLIP_RIGHT][2]);
+    dFar = x * m_clipPlanes[E_CLIP_RIGHT].x + y * m_clipPlanes[E_CLIP_RIGHT].y + z * m_clipPlanes[E_CLIP_RIGHT].z +
+           m_clipPlanes[E_CLIP_RIGHT].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
         return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[4][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[4][1]);
-    z = *(float*)(boxPtr + m_nearOffsets[4][2]);
-    float dScreenNear = x * m_clipPlanes[4].x + y * m_clipPlanes[4].y + z * m_clipPlanes[4].z + m_clipPlanes[4].w;
-    x = *(float*)(boxPtr + m_farOffsets[4][0]);
-    y = *(float*)(boxPtr + m_farOffsets[4][1]);
-    z = *(float*)(boxPtr + m_farOffsets[4][2]);
-    float dScreenFar = x * m_clipPlanes[4].x + y * m_clipPlanes[4].y + z * m_clipPlanes[4].z + m_clipPlanes[4].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_NEAR][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_NEAR][1]);
+    z = *(float*)(boxPtr + m_nearOffsets[E_CLIP_NEAR][2]);
+    float dScreenNear = x * m_clipPlanes[E_CLIP_NEAR].x + y * m_clipPlanes[E_CLIP_NEAR].y +
+                        z * m_clipPlanes[E_CLIP_NEAR].z + m_clipPlanes[E_CLIP_NEAR].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_NEAR][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_NEAR][1]);
+    z = *(float*)(boxPtr + m_farOffsets[E_CLIP_NEAR][2]);
+    float dScreenFar = x * m_clipPlanes[E_CLIP_NEAR].x + y * m_clipPlanes[E_CLIP_NEAR].y +
+                       z * m_clipPlanes[E_CLIP_NEAR].z + m_clipPlanes[E_CLIP_NEAR].w;
     if (dScreenNear < m_nearPlane && dScreenFar < m_nearPlane)
     {
         return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[3][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[3][1]);
-    z = *(float*)(boxPtr + m_nearOffsets[3][2]);
-    dNear = x * m_clipPlanes[3].x + y * m_clipPlanes[3].y + z * m_clipPlanes[3].z + m_clipPlanes[3].w;
-    x = *(float*)(boxPtr + m_farOffsets[3][0]);
-    y = *(float*)(boxPtr + m_farOffsets[3][1]);
-    z = *(float*)(boxPtr + m_farOffsets[3][2]);
-    dFar = x * m_clipPlanes[3].x + y * m_clipPlanes[3].y + z * m_clipPlanes[3].z + m_clipPlanes[3].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_BOTTOM][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_BOTTOM][1]);
+    z = *(float*)(boxPtr + m_nearOffsets[E_CLIP_BOTTOM][2]);
+    dNear = x * m_clipPlanes[E_CLIP_BOTTOM].x + y * m_clipPlanes[E_CLIP_BOTTOM].y + z * m_clipPlanes[E_CLIP_BOTTOM].z +
+            m_clipPlanes[E_CLIP_BOTTOM].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_BOTTOM][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_BOTTOM][1]);
+    z = *(float*)(boxPtr + m_farOffsets[E_CLIP_BOTTOM][2]);
+    dFar = x * m_clipPlanes[E_CLIP_BOTTOM].x + y * m_clipPlanes[E_CLIP_BOTTOM].y + z * m_clipPlanes[E_CLIP_BOTTOM].z +
+           m_clipPlanes[E_CLIP_BOTTOM].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
         return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[2][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[2][1]);
-    z = *(float*)(boxPtr + m_nearOffsets[2][2]);
-    dNear = x * m_clipPlanes[2].x + y * m_clipPlanes[2].y + z * m_clipPlanes[2].z + m_clipPlanes[2].w;
-    x = *(float*)(boxPtr + m_farOffsets[2][0]);
-    y = *(float*)(boxPtr + m_farOffsets[2][1]);
-    z = *(float*)(boxPtr + m_farOffsets[2][2]);
-    dFar = x * m_clipPlanes[2].x + y * m_clipPlanes[2].y + z * m_clipPlanes[2].z + m_clipPlanes[2].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_TOP][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_TOP][1]);
+    z = *(float*)(boxPtr + m_nearOffsets[E_CLIP_TOP][2]);
+    dNear = x * m_clipPlanes[E_CLIP_TOP].x + y * m_clipPlanes[E_CLIP_TOP].y + z * m_clipPlanes[E_CLIP_TOP].z +
+            m_clipPlanes[E_CLIP_TOP].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_TOP][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_TOP][1]);
+    z = *(float*)(boxPtr + m_farOffsets[E_CLIP_TOP][2]);
+    dFar = x * m_clipPlanes[E_CLIP_TOP].x + y * m_clipPlanes[E_CLIP_TOP].y + z * m_clipPlanes[E_CLIP_TOP].z +
+           m_clipPlanes[E_CLIP_TOP].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
         return E_VIS_CULLED;
     }
+
     if (dScreenNear > m_farPlane && dScreenFar > m_farPlane)
     {
         return E_VIS_CULLED;
     }
+
     int flags = 0;
     if (dScreenNear <= 0.0f || dScreenFar <= 0.0f)
     {
@@ -362,45 +402,48 @@ int E3DWindow::Test(const EBound3& box)
 int E3DWindow::TestAsRect(const EBound3& box)
 {
     unsigned char* boxPtr = (unsigned char*)&box;
-    float x = *(float*)(boxPtr + m_nearOffsets[0][0]);
-    float y = *(float*)(boxPtr + m_nearOffsets[0][1]);
-    float dNear = x * m_clipPlanes[0].x + y * m_clipPlanes[0].y + m_clipPlanes[0].w;
-    x = *(float*)(boxPtr + m_farOffsets[0][0]);
-    y = *(float*)(boxPtr + m_farOffsets[0][1]);
-    float dFar = x * m_clipPlanes[0].x + y * m_clipPlanes[0].y + m_clipPlanes[0].w;
+    float x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_LEFT][0]);
+    float y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_LEFT][1]);
+    float dNear = x * m_clipPlanes[E_CLIP_LEFT].x + y * m_clipPlanes[E_CLIP_LEFT].y + m_clipPlanes[E_CLIP_LEFT].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_LEFT][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_LEFT][1]);
+    float dFar = x * m_clipPlanes[E_CLIP_LEFT].x + y * m_clipPlanes[E_CLIP_LEFT].y + m_clipPlanes[E_CLIP_LEFT].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
-        return 1;
+        return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[1][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[1][1]);
-    dNear = x * m_clipPlanes[1].x + y * m_clipPlanes[1].y + m_clipPlanes[1].w;
-    x = *(float*)(boxPtr + m_farOffsets[1][0]);
-    y = *(float*)(boxPtr + m_farOffsets[1][1]);
-    dFar = x * m_clipPlanes[1].x + y * m_clipPlanes[1].y + m_clipPlanes[1].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_RIGHT][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_RIGHT][1]);
+    dNear = x * m_clipPlanes[E_CLIP_RIGHT].x + y * m_clipPlanes[E_CLIP_RIGHT].y + m_clipPlanes[E_CLIP_RIGHT].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_RIGHT][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_RIGHT][1]);
+    dFar = x * m_clipPlanes[E_CLIP_RIGHT].x + y * m_clipPlanes[E_CLIP_RIGHT].y + m_clipPlanes[E_CLIP_RIGHT].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
-        return 1;
+        return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[3][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[3][1]);
-    dNear = x * m_clipPlanes[3].x + y * m_clipPlanes[3].y + m_clipPlanes[3].w;
-    x = *(float*)(boxPtr + m_farOffsets[3][0]);
-    y = *(float*)(boxPtr + m_farOffsets[3][1]);
-    dFar = x * m_clipPlanes[3].x + y * m_clipPlanes[3].y + m_clipPlanes[3].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_BOTTOM][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_BOTTOM][1]);
+    dNear = x * m_clipPlanes[E_CLIP_BOTTOM].x + y * m_clipPlanes[E_CLIP_BOTTOM].y + m_clipPlanes[E_CLIP_BOTTOM].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_BOTTOM][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_BOTTOM][1]);
+    dFar = x * m_clipPlanes[E_CLIP_BOTTOM].x + y * m_clipPlanes[E_CLIP_BOTTOM].y + m_clipPlanes[E_CLIP_BOTTOM].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
-        return 1;
+        return E_VIS_CULLED;
     }
-    x = *(float*)(boxPtr + m_nearOffsets[2][0]);
-    y = *(float*)(boxPtr + m_nearOffsets[2][1]);
-    dNear = x * m_clipPlanes[2].x + y * m_clipPlanes[2].y + m_clipPlanes[2].w;
-    x = *(float*)(boxPtr + m_farOffsets[2][0]);
-    y = *(float*)(boxPtr + m_farOffsets[2][1]);
-    dFar = x * m_clipPlanes[2].x + y * m_clipPlanes[2].y + m_clipPlanes[2].w;
+
+    x = *(float*)(boxPtr + m_nearOffsets[E_CLIP_TOP][0]);
+    y = *(float*)(boxPtr + m_nearOffsets[E_CLIP_TOP][1]);
+    dNear = x * m_clipPlanes[E_CLIP_TOP].x + y * m_clipPlanes[E_CLIP_TOP].y + m_clipPlanes[E_CLIP_TOP].w;
+    x = *(float*)(boxPtr + m_farOffsets[E_CLIP_TOP][0]);
+    y = *(float*)(boxPtr + m_farOffsets[E_CLIP_TOP][1]);
+    dFar = x * m_clipPlanes[E_CLIP_TOP].x + y * m_clipPlanes[E_CLIP_TOP].y + m_clipPlanes[E_CLIP_TOP].w;
     if (dNear > 0.0f && dFar > 0.0f)
     {
-        return 1;
+        return E_VIS_CULLED;
     }
     return 0;
 }
@@ -492,6 +535,7 @@ bool E3DWindow::TransformToWorld(const EVec2& vScreen, EVec3& vWorldOut)
     EVec2 vView;
     vView.x = (vScreen[0] - m_vpIn.vOffset[0]) / m_vpIn.vScale[0];
     vView.y = (vScreen[1] - m_vpIn.vOffset[1]) / m_vpIn.vScale[1];
+
     if (vView.x < -1.0 || vView.x > 1.0f)
     {
         return false;
@@ -500,6 +544,7 @@ bool E3DWindow::TransformToWorld(const EVec2& vScreen, EVec3& vWorldOut)
     {
         return false;
     }
+
     float right;
     float bottom;
     GetFOVLengths(&right, &bottom);
@@ -516,11 +561,12 @@ void E3DWindow::GetFOVLengths(float* right, float* bottom)
 
 void E3DWindow::SetFrustumType(int type)
 {
-    if (m_frustumType != type)
+    if (m_frustumType == type)
     {
-        m_frustumType = type;
-        CalcViewportStructures();
+        return;
     }
+    m_frustumType = type;
+    CalcViewportStructures();
 }
 
 void dummyTrace(const char*, ...) {}
@@ -540,7 +586,8 @@ static inline void CornerAtZ(EVec3& out, EVec3& eye, const EVec3& pos, float z)
     EVec3 dir;
     dir = eye - pos;
     dir.Normalize();
-    if (dir.z < 0.1736f)
+
+    if (dir.z < kMinRaySlope)
     {
         dir.z = 0.0f;
         dir.Normalize();
@@ -563,25 +610,25 @@ void E3DWindow::Get3DQuadFromScreenAtZ(float z, Quad* quad)
     corner += m_lookPos;
     CornerAtZ(temp, m_lookPos, corner, z);
     dummyTrace("UR=");
-    quad->SetCorner(0, temp);
+    quad->SetCorner(E_QUAD_UPPER_RIGHT, temp);
 
     TransformToWorld(EVec2(0.0f, 0.0f), corner);
     corner += m_lookPos;
     CornerAtZ(temp, m_lookPos, corner, z);
     dummyTrace("UL=");
-    quad->SetCorner(1, temp);
+    quad->SetCorner(E_QUAD_UPPER_LEFT, temp);
 
     TransformToWorld(EVec2(0.0f, 1.0f), corner);
     corner += m_lookPos;
     CornerAtZ(temp, m_lookPos, corner, z);
     dummyTrace("LL=");
-    quad->SetCorner(2, temp);
+    quad->SetCorner(E_QUAD_LOWER_LEFT, temp);
 
     TransformToWorld(EVec2(1.0f, 1.0f), corner);
     corner += m_lookPos;
     CornerAtZ(temp, m_lookPos, corner, z);
     dummyTrace("LR=");
-    quad->SetCorner(3, temp);
+    quad->SetCorner(E_QUAD_LOWER_RIGHT, temp);
 
     dummyTrace("quad=");
 }
@@ -594,15 +641,15 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
 
     dummyTrace("Cam=");
 
-    float width = 0.5f * trap[1];
+    float width = 0.5f * trap[E_TRAP_TOP_WIDTH];
     screenPos.x = 0.5f + width;
-    screenPos.y = trap[0];
+    screenPos.y = trap[E_TRAP_TOP];
     TransformToWorld(screenPos, corner);
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("UR=");
     FlatCorner(temp, m_lookPos, corner, z);
-    quad->SetCorner(0, temp);
+    quad->SetCorner(E_QUAD_UPPER_RIGHT, temp);
 
     screenPos.x = 0.5f - width;
     TransformToWorld(screenPos, corner);
@@ -610,17 +657,17 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     corner += m_lookPos;
     dummyTrace("UL=");
     FlatCorner(temp, m_lookPos, corner, z);
-    quad->SetCorner(1, temp);
+    quad->SetCorner(E_QUAD_UPPER_LEFT, temp);
 
-    width = 0.5f * trap[3];
+    width = 0.5f * trap[E_TRAP_BOTTOM_WIDTH];
     screenPos.x = 0.5f - width;
-    screenPos.y = trap[2];
+    screenPos.y = trap[E_TRAP_BOTTOM];
     TransformToWorld(screenPos, corner);
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("LL=");
     CornerAtZ(temp, m_lookPos, corner, z);
-    quad->SetCorner(2, temp);
+    quad->SetCorner(E_QUAD_LOWER_LEFT, temp);
 
     screenPos.x = 0.5f + width;
     TransformToWorld(screenPos, corner);
@@ -628,7 +675,7 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     corner += m_lookPos;
     dummyTrace("LR=");
     CornerAtZ(temp, m_lookPos, corner, z);
-    quad->SetCorner(3, temp);
+    quad->SetCorner(E_QUAD_LOWER_RIGHT, temp);
 
     dummyTrace("quad=");
 }

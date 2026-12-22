@@ -17,6 +17,32 @@ public:
 
     static const size_t kNumPatterns = 8;
 
+    static const int kNumDiagonalSelectors = 5;
+
+    static const int kPlacementBits = 2;
+
+    enum StyleIndex
+    {
+        kStyleIndexTopLeft = 0,
+        kStyleIndexTopRight = 1,
+        kStyleIndexBottomRight = 2,
+        kStyleIndexBottomLeft = 3,
+        kStyleIndexHorizDiag = 4,
+        kStyleIndexVertDiag = 5
+    };
+
+    enum PatternIndex
+    {
+        kPatternIndexTopLeft = 0,
+        kPatternIndexTopRight = 1,
+        kPatternIndexBottomRight = 2,
+        kPatternIndexBottomLeft = 3,
+        kPatternIndexHorizDiagTop = 4,
+        kPatternIndexHorizDiagBottom = 5,
+        kPatternIndexVertDiagLeft = 6,
+        kPatternIndexVertDiagRight = 7
+    };
+
     enum SheerPlacement
     {
         kUpper = 1,
@@ -71,7 +97,7 @@ public:
     static DiagonalSideSelector RotateDiagonal(DiagonalSideSelector inSel, int inRot);
 
     static TileWallsSegment sRotateSegmentLookup[kNumRotations][1 << kNumTileWallsSegments];
-    static DiagonalSideSelector sRotateDiagonalLookup[kNumRotations][5];
+    static DiagonalSideSelector sRotateDiagonalLookup[kNumRotations][kNumDiagonalSelectors];
 
 private:
     TileWallsSegment mSegments;
@@ -79,10 +105,10 @@ private:
     unsigned short mStyles[kNumTileWallsSegments];
     unsigned short mPatterns[kNumPatterns];
     int mRotation;
-    unsigned char mBelowLeftHasDiagonal;
-    unsigned char mBelowRightHasDiagonal;
-    unsigned char mAboveLeftHasDiagonal;
-    unsigned char mAboveRightHasDiagonal;
+    bool mBelowLeftHasDiagonal;
+    bool mBelowRightHasDiagonal;
+    bool mAboveLeftHasDiagonal;
+    bool mAboveRightHasDiagonal;
 };
 
 #endif

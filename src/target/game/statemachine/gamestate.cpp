@@ -40,7 +40,7 @@ void EGameStateMan::KillState()
 {
     if (m_nliCurGame)
     {
-        SetState(EGameStateId(2));
+        SetState(EGameStateId(EGameStateId::kDummyMode));
     }
 }
 
@@ -48,7 +48,7 @@ void EGameStateMan::DeleteAllStates()
 {
     if (m_nliCurGame)
     {
-        TNodeList<EGameState*>::GetData(m_nliCurGame)->Reset(0);
+        TNodeList<EGameState*>::GetData(m_nliCurGame)->Reset(EGameStateId::kNone);
     }
     m_nliCurGame = NULL;
     m_gameStateList.DeleteAll();

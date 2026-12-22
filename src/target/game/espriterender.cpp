@@ -38,8 +38,6 @@
 const float ESpriteRender::SKILLMETER_TRANSITION_TIME = 0.3f;
 const float ESpriteRender::SKILLMETER_POP_MAXSIZE = 1.5f;
 
-static const float kPopGrowPortion = 0.7f;
-static const float kPopSettlePortion = 0.3f;
 static const float kSpriteDepthOffset = 0.125f;
 
 // IconGroup::kGroupSkillLevel's sprite IDs, drawn as a two digit number
@@ -507,10 +505,6 @@ void ESpriteRender::SetSprite()
 }
 
 static const int kSpriteCorners = 2;
-static const int kFloatsPerPosition = 4;
-static const int kFloatsPerTexCoord = 2; // u, v
-static const int kBytesPerColor = 4;     // r, g, b, a
-static const int kVertexDataAlign = 32;  // one cache line
 
 bool ESpriteRender::SetUpRect(ERC* prc,
                               const EVec3& vPos,

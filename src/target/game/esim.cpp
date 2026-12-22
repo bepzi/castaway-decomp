@@ -76,6 +76,7 @@ ESim::ESim(cXPerson* person)
         s_nNumInitializingSims++;
         SyncPerEntity(true);
     }
+
     m_otd.SetDefaults();
     m_otd.pvPos = (EVec3*)&m_mOrient[3];
     m_otd.pInstance = this;
@@ -84,6 +85,7 @@ ESim::ESim(cXPerson* person)
     m_otd.sortOffset = 0;
     m_otd.pmOrient = NULL;
     m_otd.pfnCallback = person->GetServiceNPC() ? ServiceNpcOrderTableCallback : SimOrderTableCallback;
+
     m_otdFurCards.SetDefaults();
     m_otdFurCards.pvPos = (EVec3*)&m_mOrient[3];
     m_otdFurCards.pInstance = this;
@@ -93,6 +95,7 @@ ESim::ESim(cXPerson* person)
     m_otdFurCards.pmOrient = NULL;
     m_otdFurCards.m_flags |= E_OTD_FUR_CARDS;
     m_otdFurCards.pfnCallback = person->GetServiceNPC() ? ServiceNpcOrderTableCallback : SimOrderTableCallback;
+
     m_otdCensorRect.SetDefaults();
     m_otdCensorRect.pvPos = &bigPosVal;
     m_otdCensorRect.pInstance = this;
@@ -101,6 +104,7 @@ ESim::ESim(cXPerson* person)
     m_otdCensorRect.sortOffset = -1;
     m_otdCensorRect.pmOrient = NULL;
     m_otdCensorRect.pfnCallback = CensorOrderTableCallback;
+
     m_otdProps.SetDefaults();
     m_otdProps.pvPos = (EVec3*)&m_mOrient[3];
     m_otdProps.pInstance = this;
@@ -109,6 +113,7 @@ ESim::ESim(cXPerson* person)
     m_otdProps.sortOffset = 0;
     m_otdProps.pmOrient = NULL;
     m_otdProps.pfnCallback = PropOrderTableCallback;
+
     m_otdSkillMeter.SetDefaults();
     m_otdSkillMeter.pmOrient = NULL;
     m_otdSkillMeter.pLights = NULL;
@@ -119,6 +124,7 @@ ESim::ESim(cXPerson* person)
     m_otdSkillMeter.pfnCallback = SkillMeterOrderTableCallback;
     m_otdSkillMeter.sortMode = E_SHADER_SORT_DEFAULT;
     m_otdSkillMeter.sortOffset = 0;
+
     m_pPerson = person;
     m_pXOb = (cXObject*)person;
     m_pPlumbBob = NULL;
@@ -129,7 +135,7 @@ ESim::ESim(cXPerson* person)
     m_ring_S1 = 1;
     m_skillmeterValue = 0.0f;
     m_plumbBobState = kHeadMarkerPlumbBob;
-    m_shouldFrontPlaneFade = 0;
+    m_shouldFrontPlaneFade = eFrontPlaneFadeNone;
     m_shouldInterestFade = 0;
     m_iQueueCount = 0;
     m_queuedOperationInProgress = false;
@@ -137,7 +143,7 @@ ESim::ESim(cXPerson* person)
     m_pSimModel = NULL;
     m_pSimHead = NULL;
     m_instanceFlags = (m_instanceFlags | E_INSTANCE_ALWAYSUPDATE) & ~E_INSTANCE_UNKNOWN9;
-    m_AC.SetModelScaler(1.0f / 4096.0f);
+    m_AC.SetModelScaler(kModelFixedToFloat);
     m_curtainModel = NULL;
     m_curtainIsVisible = false;
     m_curtainShouldBeVisible = false;
@@ -149,8 +155,9 @@ ESim::ESim(cXPerson* person)
     m_bIsModelLoaded = false;
     m_bCheckThumbnail = false;
     m_prevFrameCensorState = 0;
+
     m_pShadow = new ESimShadow(m_pPerson);
-    _simsdataman.QueueCommand(this, 0);
+    _simsdataman.QueueCommand(this, kESimCommandInitModel);
     m_pSkillMeterRenderer = NULL;
 }
 
@@ -160,6 +167,7 @@ ESim::~ESim()
     {
         _simsdataman.FlushCommands();
     }
+
     _pGfx->Flush();
     SAFE_DELETE(m_pSimHead);
     TryCacheModel(true);
@@ -168,6 +176,7 @@ ESim::~ESim()
     DestroyShadow();
     UnloadRequiredAnimations();
     SAFE_DEL_REF(m_pTrackBase);
+
     if (s_changingSim == this)
     {
         s_changingSim = NULL;
@@ -181,8 +190,10 @@ void ESim::InitModel()
         ESleep sleeper;
         sleeper.Sleep(10);
     }
+
     InitShadow();
     InitAnimation();
+
     const Sim::NPC* pServiceNPC = m_pPerson->GetServiceNPC();
     if (pServiceNPC)
     {
@@ -194,13 +205,16 @@ void ESim::InitModel()
         m_pPlumbBob = _modelman.AddRef(kModel_diamond, NULL, 0);
         TryCacheModel(false);
     }
+
     SAFE_DEL_REF(m_pTrackBase);
     m_pTrackBase = _modelman.AddRef(kModel_tracking_cursor, NULL, 0);
     m_curtainModel = _modelman.AddRef(kModel_shower_curtain, NULL, 0);
+
     m_bSimIsHidden = false;
     m_SkinChangeStage = ESim::kSIM_SKINCHANGE_STATE_NONE;
     m_bCurrentlyChangingOutfit = false;
     m_bSkipDrawNextFrame = true;
+
     if (_gd.IsAuthorMode())
     {
         DrawSim(true);
@@ -209,47 +223,58 @@ void ESim::InitModel()
     {
         DrawSim(false);
     }
+
     m_bCheckThumbnail = true;
     m_bIsModelLoaded = true;
 }
 
 void ESim::InitShadow()
 {
-    if (m_pShadow && !m_pShadow->GetModel())
+    if (!m_pShadow)
     {
-        EMat4 mShadow;
-        GetOrient(mShadow);
-        mShadow.PostTranslate(0.0f, 0.0f, 0.1f);
-        unsigned int modelId = 0;
-        if (m_pPerson->GetSimDescription())
-        {
-            modelId = kModel_shadow_adult;
-        }
-        else if (IsChimp())
-        {
-            modelId = kModel_mchimp;
-        }
-        else if (IsBoar())
-        {
-            modelId = kModel_hboar;
-        }
-        m_pShadow->SetModel(modelId, false, this, &m_AC);
-        m_pShadow->SetOrient(mShadow);
-        m_pShadow->SetShadowInterpolated(true);
-        m_pShadow->Init();
+        return;
     }
+    if (m_pShadow->GetModel())
+    {
+        return;
+    }
+
+    EMat4 mShadow;
+    GetOrient(mShadow);
+    mShadow.PostTranslate(0.0f, 0.0f, 0.1f);
+
+    unsigned int modelId = 0;
+    if (m_pPerson->GetSimDescription())
+    {
+        modelId = kModel_shadow_adult;
+    }
+    else if (IsChimp())
+    {
+        modelId = kModel_mchimp;
+    }
+    else if (IsBoar())
+    {
+        modelId = kModel_hboar;
+    }
+
+    m_pShadow->SetModel(modelId, false, this, &m_AC);
+    m_pShadow->SetOrient(mShadow);
+    m_pShadow->SetShadowInterpolated(true);
+    m_pShadow->Init();
 }
 
 void ESim::DestroyShadow()
 {
-    if (m_pShadow)
+    if (!m_pShadow)
     {
-        if (m_pShadow->GetLevel())
-        {
-            m_pShadow->GetLevel()->RemoveInstance(m_pShadow);
-        }
-        SAFE_DELETE(m_pShadow);
+        return;
     }
+
+    if (m_pShadow->GetLevel())
+    {
+        m_pShadow->GetLevel()->RemoveInstance(m_pShadow);
+    }
+    SAFE_DELETE(m_pShadow);
 }
 
 void ESim::InitAnimation()
@@ -257,7 +282,7 @@ void ESim::InitAnimation()
     if (IsChimp())
     {
         m_AC.Init(kCharacter_mchimp, E_AC_SIM_TYPE, 0);
-        m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_s_idle_loop1, -1, -1.0f, NULL);
+        m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_s_idle_loop1, E_AC_BLEND_DEFAULT, -1.0f, NULL);
         for (unsigned int i = 0; i < ChimpAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(ChimpAnimator::s_lRequiredAnimations[i], NULL, 0);
@@ -266,7 +291,7 @@ void ESim::InitAnimation()
     else if (IsBoar())
     {
         m_AC.Init(kCharacter_hboar, E_AC_SIM_TYPE, 0);
-        m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_h_idle_loop1, -1, -1.0f, NULL);
+        m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_h_idle_loop1, E_AC_BLEND_DEFAULT, -1.0f, NULL);
         for (unsigned int i = 0; i < BoarAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(BoarAnimator::s_lRequiredAnimations[i], NULL, 0);
@@ -276,13 +301,14 @@ void ESim::InitAnimation()
     {
         if (IsMale()) {}
         m_AC.Init(kCharacter_female_adult, E_AC_SIM_TYPE, 0);
-        EACTrack* pTrack = m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_a_idle_wr, -1, -1.0f, NULL);
+        EACTrack* pTrack = m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_a_idle_wr, E_AC_BLEND_DEFAULT, -1.0f, NULL);
         m_AC.SetTrackPos(pTrack, 0.95f, true);
         for (unsigned int i = 0; i < AdultSimAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(AdultSimAnimator::s_lRequiredAnimations[i], NULL, 0);
         }
     }
+
     m_AC.SetGlobalSpeed(1.0f);
 }
 
@@ -317,22 +343,25 @@ void ESim::UnloadRequiredAnimations()
 
 void ESim::InitServiceNPC(const Sim::NPC* pServiceNPC)
 {
-    if (pServiceNPC->body)
+    if (!pServiceNPC->body)
     {
-        char guidStr[32];
-        Sprintf(guidStr, "sim_%08X", GetPerson()->GetSelector()->GetGUID());
-        unsigned int nPredefinedSimDatasetID = EResourceManager::CalcId(guidStr, true);
-        if (_datasetman.IsValid(nPredefinedSimDatasetID))
-        {
-            ERDataset* pRes = _datasetman.AddRef(nPredefinedSimDatasetID, NULL, 0);
-            if (pRes)
-            {
-                _datasetman.DelRef(pRes, EResourceManager::DISABLE_CACHING);
-            }
-        }
-        SAFE_DEL_REF(m_instanceData.m_pModel);
-        m_instanceData.m_pModel = _modelman.AddRef(pServiceNPC->body, NULL, 0);
+        return;
     }
+
+    char guidStr[32];
+    Sprintf(guidStr, "sim_%08X", GetPerson()->GetSelector()->GetGUID());
+    unsigned int nPredefinedSimDatasetID = EResourceManager::CalcId(guidStr, true);
+    if (_datasetman.IsValid(nPredefinedSimDatasetID))
+    {
+        ERDataset* pRes = _datasetman.AddRef(nPredefinedSimDatasetID, NULL, 0);
+        if (pRes)
+        {
+            _datasetman.DelRef(pRes, EResourceManager::DISABLE_CACHING);
+        }
+    }
+
+    SAFE_DEL_REF(m_instanceData.m_pModel);
+    m_instanceData.m_pModel = _modelman.AddRef(pServiceNPC->body, NULL, 0);
 }
 
 void ESim::InitNormalSim()
@@ -340,16 +369,20 @@ void ESim::InitNormalSim()
     QTimer timer;
     timer.SetLastTime();
     timer.SetLastTime();
+
     m_removeMorphResource = true;
     m_bCurrentlyChangingOutfit = false;
+
     if (!ReadModelFromCache())
     {
         m_pSimModel = new SimModelTSC6;
         m_pSimModel->Init(m_pPerson->GetSimDescription(), false);
+
         EString strFullName;
         m_pPerson->GetSelector()->GetSkinName(strFullName, false);
         m_pSimModel->CreateSkin(strFullName.c_str());
         m_pSimModel->ChangeClothing(true, false);
+
         if (m_pPerson->GetSimDescription())
         {
             m_pPerson->GetSimDescription()->SetAllClothingItemsFromInventory(m_pPerson->GetNeighborID());
@@ -365,6 +398,7 @@ void ESim::InitNormalSim()
         }
         UpdateSimModel();
     }
+
     m_pSimHead = new ESims3DHead(this);
 }
 
@@ -374,16 +408,18 @@ bool ESim::ReadModelFromCache()
     {
         return false;
     }
-    if (m_pPerson && m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit))
+    if (m_pPerson && m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit) != SAnimator::kOutfitNormal)
     {
         return false;
     }
+
     unsigned int guid = GetPerson()->GetSelector()->GetGUID();
     SimModelTSC6* pSimModel = GetNeighborhood()->GetSimCache().GetModelFromCacheByGUID(guid);
     if (!pSimModel)
     {
         return false;
     }
+
     if (m_pSimModel != pSimModel)
     {
         delete m_pSimModel;
@@ -399,31 +435,32 @@ bool ESim::TryCacheModel(bool bDeleteModel)
     {
         return false;
     }
-    if ((m_pPerson && m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit)) || m_bCurrentlyChangingOutfit ||
-        m_SkinChangeStage != kSIM_SKINCHANGE_STATE_NONE)
+
+    if ((m_pPerson && m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit) != SAnimator::kOutfitNormal) ||
+        m_bCurrentlyChangingOutfit || m_SkinChangeStage != kSIM_SKINCHANGE_STATE_NONE)
     {
         if (bDeleteModel && m_pSimModel)
         {
             SimModelTSC6* pCachedSimModel =
                 GetNeighborhood()->GetSimCache().GetModelFromCacheByGUID(m_pPerson->GetSelector()->GetGUID());
-            if (pCachedSimModel)
+            if (pCachedSimModel && pCachedSimModel == m_pSimModel)
             {
-                if (pCachedSimModel == m_pSimModel)
-                {
-                    GetNeighborhood()->GetSimCache().ClearOneSimFromCache(m_pPerson->GetSelector()->GetGUID());
-                    m_pSimModel = NULL;
-                }
+                GetNeighborhood()->GetSimCache().ClearOneSimFromCache(m_pPerson->GetSelector()->GetGUID());
+                m_pSimModel = NULL;
             }
+
             SAFE_DELETE(m_pSimModel);
         }
         return false;
     }
+
     bool retval = false;
     if (m_pPerson)
     {
         GetNeighborhood()->GetSimCache().TransferModelToCache(m_pPerson->GetSelector()->GetGUID(), m_pSimModel);
         retval = true;
     }
+
     if (bDeleteModel && !retval)
     {
         SAFE_DELETE(m_pSimModel);
@@ -432,6 +469,7 @@ bool ESim::TryCacheModel(bool bDeleteModel)
     {
         m_pSimModel = NULL;
     }
+
     return retval;
 }
 
@@ -451,11 +489,13 @@ void ESim::DrawPlumbBob(ERC*)
     {
         return;
     }
+
     PlumbBob* pPlumbBob = GetPlumbBob();
     if (!pPlumbBob)
     {
         return;
     }
+
     float scaleFactor;
     switch (m_plumbBobState)
     {
@@ -470,10 +510,11 @@ void ESim::DrawPlumbBob(ERC*)
                 m_plumbBobTransitionTime = 0.0f;
             }
             break;
+
         case kHeadMarkerPlumbBobIn:
-            if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * 0.7f)
+            if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * kPopGrowPortion)
             {
-                scaleFactor = m_plumbBobTransitionTime / (PLUMBOB_TRANSITION_TIME * 0.7f);
+                scaleFactor = m_plumbBobTransitionTime / (PLUMBOB_TRANSITION_TIME * kPopGrowPortion);
             }
             else if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME)
             {
@@ -493,6 +534,7 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
     {
         SkillMeterParams::UpdateBobAndRotation();
     }
+
     float scaleFactor = 1.0f;
     switch (m_plumbBobState)
     {
@@ -508,16 +550,18 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
                 m_plumbBobTransitionTime = scaleFactor;
             }
             break;
+
         case kHeadMarkerSkillIn:
-            if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * 0.7f)
+            if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME * kPopGrowPortion)
             {
-                scaleFactor = (PLUMBOB_POP_MAXSIZE * m_plumbBobTransitionTime) / (PLUMBOB_TRANSITION_TIME * 0.7f);
+                scaleFactor =
+                    (PLUMBOB_POP_MAXSIZE * m_plumbBobTransitionTime) / (PLUMBOB_TRANSITION_TIME * kPopGrowPortion);
             }
             else if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME)
             {
                 scaleFactor += (PLUMBOB_POP_MAXSIZE - 1.0f) *
-                               (scaleFactor - (m_plumbBobTransitionTime - PLUMBOB_TRANSITION_TIME * 0.7f) /
-                                                  (PLUMBOB_TRANSITION_TIME * 0.3f));
+                               (scaleFactor - (m_plumbBobTransitionTime - PLUMBOB_TRANSITION_TIME * kPopGrowPortion) /
+                                                  (PLUMBOB_TRANSITION_TIME * kPopSettlePortion));
             }
             else
             {
@@ -525,6 +569,7 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             break;
     }
+
     if (m_plumbBobState == kHeadMarkerSkill || m_plumbBobState == kHeadMarkerSkillOut ||
         m_plumbBobState == kHeadMarkerSkillIn)
     {
@@ -567,6 +612,7 @@ void ESim::SetPlumbBobState(unsigned int plumbBobState)
                 m_plumbBobTransitionTime = 0.0f;
             }
             break;
+
         case kHeadMarkerSkill:
             if (m_plumbBobState == kHeadMarkerPlumbBob)
             {
@@ -580,6 +626,7 @@ void ESim::SetPlumbBobState(unsigned int plumbBobState)
                 m_plumbBobTransitionTime = 0.0f;
             }
             break;
+
         case kHeadMarkerIcon:
             m_plumbBobState = plumbBobState;
             break;
@@ -597,10 +644,12 @@ void ESim::PropOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* 
         {
             return;
         }
+
         ERC* prc = renderParam.prc;
         prc->ModelMatrixList(pmNodes, nNodes);
         pThis->m_pPerson->GetSAnimator()->DrawProps(prc, false, NULL);
     }
+
     renderParam.DirtyModelMatrix();
     renderParam.DirtyShader();
     renderParam.DirtyLights();
@@ -616,6 +665,7 @@ void ESim::SimOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* p
     {
         int nNodes = pThis->m_AC.GetNodeCount();
         EMat4* pmNodes = pThis->m_AC.GetNodeMatrices();
+
         float scale = 1.0f;
         if (scale != 1.0f)
         {
@@ -630,10 +680,12 @@ void ESim::SimOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* p
                 pmNodes[c].PostScale(scale);
             }
         }
+
         if (!pmNodes || !nNodes)
         {
             return;
         }
+
         if (!pThis->m_bSimIsHidden)
         {
             cXPerson* plumbbobPerson = _globals._pSelectedSim;
@@ -644,12 +696,14 @@ void ESim::SimOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* p
             }
             prc->SetVertexMorphingOnOrOff(true);
         }
+
         if (pThis->m_removeMorphResource)
         {
             pThis->m_removeMorphResource = false;
             pThis->m_pSimModel->DeallocateMorphResources();
         }
     }
+
     pThis->DrawSimAndNpcCommonItems(prc);
     renderParam.DirtyModelMatrix();
     renderParam.DirtyShader();
@@ -666,6 +720,7 @@ void ESim::CensorOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData
         pThis->m_pPerson->GetSAnimator()->DrawCensor(prc);
         prc->SetAlpha(pThis->GetInstAlpha());
     }
+
     renderParam.DirtyModelMatrix();
     renderParam.DirtyShader();
 }
@@ -675,21 +730,24 @@ void ESim::DrawCharacterModel(ERC* prc, EMat4* pmNodes, unsigned int nNodes)
 
 void ESim::ServiceNpcOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* pData)
 {
-    if (!(pData->m_flags & E_OTD_FUR_CARDS))
+    if (pData->m_flags & E_OTD_FUR_CARDS)
     {
-        ESim* pThis = (ESim*)pData->pInstance;
-        ERC* prc = renderParam.prc;
-        if (pThis->m_drawSimThisFrame)
-        {
-            EMat4 mOrient;
-            pThis->GetOrient(mOrient);
-            pThis->m_AC.Draw(prc, pThis->m_instanceData.m_pModel, mOrient);
-            pThis->m_pPerson->GetSAnimator()->DrawProps(prc, false, NULL);
-        }
-        pThis->DrawSimAndNpcCommonItems(prc);
-        renderParam.DirtyModelMatrix();
-        renderParam.DirtyShader();
+        return;
     }
+
+    ESim* pThis = (ESim*)pData->pInstance;
+    ERC* prc = renderParam.prc;
+    if (pThis->m_drawSimThisFrame)
+    {
+        EMat4 mOrient;
+        pThis->GetOrient(mOrient);
+        pThis->m_AC.Draw(prc, pThis->m_instanceData.m_pModel, mOrient);
+        pThis->m_pPerson->GetSAnimator()->DrawProps(prc, false, NULL);
+    }
+
+    pThis->DrawSimAndNpcCommonItems(prc);
+    renderParam.DirtyModelMatrix();
+    renderParam.DirtyShader();
 }
 
 void ESim::DrawSimAndNpcCommonItems(ERC* prc)
@@ -704,17 +762,24 @@ void ESim::DrawSimAndNpcCommonItems(ERC* prc)
         prc->ModelMatrix(&mat);
         m_curtainModel->Draw(prc);
     }
-    if (!_globals.m_renderPass && !_globals.m_pCameraDirector->IsInSocialModePlayerControlledCameraMode())
+
+    if (_globals.m_renderPass)
     {
-        bool bDoAnimate = false;
-        if (m_cursFlags & (kCursFlagHighlightPlayer1 | kCursFlagHighlightPlayer2))
+        return;
+    }
+    if (_globals.m_pCameraDirector->IsInSocialModePlayerControlledCameraMode())
+    {
+        return;
+    }
+
+    bool bDoAnimate = false;
+    if (m_cursFlags & (kCursFlagHighlightPlayer1 | kCursFlagHighlightPlayer2))
+    {
+        if (m_cursFlags & kCursFlagHighlightPlayer1)
         {
-            if (m_cursFlags & kCursFlagHighlightPlayer1)
-            {
-                bDoAnimate = true;
-            }
-            DrawCursorHighLight(prc, bDoAnimate);
+            bDoAnimate = true;
         }
+        DrawCursorHighLight(prc, bDoAnimate);
     }
 }
 
@@ -734,61 +799,73 @@ void ESim::SkillMeterOrderTableCallback(ELevelDrawData& renderParam, EOrderTable
             pThis->DrawSkillMeter(renderParam.prc);
             break;
     }
+
     renderParam.DirtyShader();
     renderParam.DirtyModelMatrix();
     renderParam.DirtyViewMatrix();
     renderParam.DirtyLights();
 }
 
+static const float kTrackCursorPulseTime = 0.4f;
+
 void ESim::DrawCursorHighLight(ERC* prc, bool bDoAnimation)
 {
-    if (!_globals.Cheats.m_debugDisableObjectHighlighting)
+    if (_globals.Cheats.m_debugDisableObjectHighlighting)
     {
-        if (_globals._pSelectedSim != m_pPerson)
-        {
-            if (!HasQueuedOperation())
-            {
-                EVec3 playerColor = PlumbBob::s_plumbBobParms.m_playerColor;
-                EMat4 mOrient;
-                GetOrient(mOrient);
-                EVec3& m_vPos = mOrient[3];
-                m_scaletime += _dt;
-                if (!bDoAnimation)
-                {
-                    m_scaletime = 0.0f;
-                    playerColor = EVec3(0.0f, 1.0f, 1.0f);
-                }
-                float _range[2] = { 1.1f, 1.6f };
-                if (m_scaletime > 0.4f)
-                {
-                    m_scaletime = 0.0f;
-                    int tmp = m_ring_S0;
-                    m_ring_S0 = m_ring_S1;
-                    m_ring_S1 = tmp;
-                }
-                float mu = HermiteBlend(m_scaletime / 0.4f, 0.0f, 0.0f);
-                float wmu = BlendFloat(mu, _range[m_ring_S0], _range[m_ring_S1]);
-                float xyscale = wmu;
-                float zscale = 1.0f;
-                if (m_pTrackBase->IsIntVerts())
-                {
-                    xyscale *= m_pTrackBase->m_scaler;
-                    zscale *= m_pTrackBase->m_scaler;
-                }
-                EMat4 mStatic;
-                mStatic.Id();
-                mStatic.Scale(xyscale, xyscale, zscale);
-                mStatic.PostTranslate(m_vPos.x, m_vPos.y, 0.1f + m_vPos.z);
-                prc->ModelMatrix(&mStatic);
-                ELights _deflight;
-                _deflight.numDir = 0;
-                _deflight.numPoint = 0;
-                _deflight.amb.vColor = playerColor;
-                prc->Lights(&_deflight);
-                m_pTrackBase->Draw(prc);
-            }
-        }
+        return;
     }
+    if (_globals._pSelectedSim == m_pPerson)
+    {
+        return;
+    }
+    if (HasQueuedOperation())
+    {
+        return;
+    }
+
+    EVec3 playerColor = PlumbBob::s_plumbBobParms.m_playerColor;
+    EMat4 mOrient;
+    GetOrient(mOrient);
+    EVec3& m_vPos = mOrient[3];
+    m_scaletime += _dt;
+    if (!bDoAnimation)
+    {
+        m_scaletime = 0.0f;
+        playerColor = EVec3(0.0f, 1.0f, 1.0f);
+    }
+
+    float _range[2] = { 1.1f, 1.6f };
+    if (m_scaletime > kTrackCursorPulseTime)
+    {
+        m_scaletime = 0.0f;
+        int tmp = m_ring_S0;
+        m_ring_S0 = m_ring_S1;
+        m_ring_S1 = tmp;
+    }
+
+    float mu = HermiteBlend(m_scaletime / kTrackCursorPulseTime, 0.0f, 0.0f);
+    float wmu = BlendFloat(mu, _range[m_ring_S0], _range[m_ring_S1]);
+
+    float xyscale = wmu;
+    float zscale = 1.0f;
+    if (m_pTrackBase->IsIntVerts())
+    {
+        xyscale *= m_pTrackBase->m_scaler;
+        zscale *= m_pTrackBase->m_scaler;
+    }
+
+    EMat4 mStatic;
+    mStatic.Id();
+    mStatic.Scale(xyscale, xyscale, zscale);
+    mStatic.PostTranslate(m_vPos.x, m_vPos.y, 0.1f + m_vPos.z);
+    prc->ModelMatrix(&mStatic);
+
+    ELights _deflight;
+    _deflight.numDir = 0;
+    _deflight.numPoint = 0;
+    _deflight.amb.vColor = playerColor;
+    prc->Lights(&_deflight);
+    m_pTrackBase->Draw(prc);
 }
 
 void ESim::DoAnimation()
@@ -810,6 +887,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
     {
         return;
     }
+
     if (m_nFramesToSyncEntityOnSimInitWiiHack > 0)
     {
         m_nFramesToSyncEntityOnSimInitWiiHack--;
@@ -822,10 +900,12 @@ void ESim::Draw(ELevelDrawData& renderParam)
             }
         }
     }
+
     if (m_pPerson->GetData(cXObject::kObjDataHidden) != 0)
     {
         return;
     }
+
     if (m_pPerson->IsGreen())
     {
         _ESim_GreenLight.amb.vColor = _vGhostGreen;
@@ -839,6 +919,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
         pLights = &m_instanceData.m_lights;
         CalcLights(m_instanceData.m_boundSphere.vCenter, *pLights, false, false);
         m_propLights = *pLights;
+
         EVec3 ambColor = pLights->amb.vColor;
         ambColor *= g_simLightingTuning.m_simBrightness;
         float ambMinimum = g_simLightingTuning.m_simAmbientMinimum;
@@ -856,6 +937,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
             }
         }
         pLights->amb.vColor = ambColor;
+
         float contrast = g_simLightingTuning.m_simContrast;
         for (int i = 0; i < pLights->numDir; i++)
         {
@@ -865,12 +947,14 @@ void ESim::Draw(ELevelDrawData& renderParam)
         {
             pLights->point[i].vColor *= contrast;
         }
+
         EVec3 fillDir(0.0f, 0.0f, -1.0f);
         EMat4 fillOrientation;
         fillOrientation.RotateY(-HALF_PI);
         fillDir = fillDir * fillOrientation;
         EVec3 vDir = renderParam.pWin->m_mLookAtPos.VectorRotate(fillDir);
-        if (pLights->numDir == 4)
+
+        if (pLights->numDir == ELights::kMaxDirLights)
         {
             pLights->numDir--;
         }
@@ -878,17 +962,20 @@ void ESim::Draw(ELevelDrawData& renderParam)
         pLights->dir[pLights->numDir].vColor = EVec3(g_simLightingTuning.m_simEdgeLightIntensity);
         pLights->numDir++;
     }
+
     m_drawSimThisFrame = true;
     if (m_bSkipDrawNextFrame == true || !m_bDrawSim || (HasQueuedOperation() && !m_bCurrentlyChangingOutfit))
     {
         m_bSkipDrawNextFrame = false;
         m_drawSimThisFrame = false;
     }
+
     EVec3 vEye;
     EVec3 vPos;
     vEye = _globals._pCurCam->GetEye();
     m_pPerson->GetSAnimator()->GetBonePos(SAnimator::kPelvisBoneID, vPos);
     vPos.z = 2.0f;
+
     if (m_pPerson->GetPersonData(cXPerson::kPersonDataCensorship))
     {
         float curAlpha = GetInstAlpha();
@@ -897,72 +984,86 @@ void ESim::Draw(ELevelDrawData& renderParam)
             SetInstAlpha(0.0f);
         }
     }
+
     m_otd.pLights = pLights;
     m_otdFurCards.pLights = pLights;
     m_otdCensorRect.pLights = pLights;
     m_otdProps.pLights = &m_propLights;
+
     float fAlpha = GetInstAlpha();
-    if (fAlpha != 0.0f)
+    if (fAlpha == 0.0f)
     {
-        if (fAlpha < 1.0f)
+        return;
+    }
+
+    if (fAlpha < 1.0f)
+    {
+        InsertInOrderTable(m_otd);
+        InsertInOrderTable(m_otdProps);
+    }
+    else
+    {
+        renderParam.Lights(m_otd.pLights);
+        m_otd.pfnCallback(renderParam, &m_otd);
+        renderParam.DirtyViewMatrix();
+
+        if (!m_pPerson->GetSAnimator()->PropsHaveAlpha())
         {
-            InsertInOrderTable(m_otd);
-            InsertInOrderTable(m_otdProps);
+            renderParam.Lights(m_otdProps.pLights);
+            m_otdProps.pfnCallback(renderParam, &m_otdProps);
+            renderParam.DirtyViewMatrix();
         }
         else
         {
-            renderParam.Lights(m_otd.pLights);
-            m_otd.pfnCallback(renderParam, &m_otd);
-            renderParam.DirtyViewMatrix();
-            if (!m_pPerson->GetSAnimator()->PropsHaveAlpha())
-            {
-                renderParam.Lights(m_otdProps.pLights);
-                m_otdProps.pfnCallback(renderParam, &m_otdProps);
-                renderParam.DirtyViewMatrix();
-            }
-            else
-            {
-                InsertInOrderTable(m_otdProps);
-            }
-            InsertInOrderTable(m_otdCensorRect);
+            InsertInOrderTable(m_otdProps);
         }
-        InsertInOrderTable(m_otdSkillMeter);
+
+        InsertInOrderTable(m_otdCensorRect);
     }
+
+    InsertInOrderTable(m_otdSkillMeter);
 }
 
 void ESim::Update()
 {
-    if (m_bIsModelLoaded)
+    if (!m_bIsModelLoaded)
     {
-        if (_pApp->IsCallingThread())
+        return;
+    }
+    if (!_pApp->IsCallingThread())
+    {
+        return;
+    }
+
+    UpdateQueuedOperation();
+    UpdateSkinChange();
+    UpdateShowerCurtain();
+
+    if (HasQueuedOperation() || !m_pPerson->IsInWorld())
+    {
+        return;
+    }
+
+    m_pPerson->GetSAnimator()->Update();
+    int currCensorState = m_pPerson->GetPersonData(cXPerson::kPersonDataCensorship);
+    if (currCensorState == 0 && m_prevFrameCensorState)
+    {
+        m_instanceAlpha = 1.0f;
+    }
+    m_prevFrameCensorState = currCensorState;
+
+    UpdatePlumbBob();
+    UpdateShadow();
+
+    if (m_drawSimThisFrame == true && m_bCheckThumbnail == true && m_pPerson && !m_pPerson->GetServiceNPC())
+    {
+        ERShader* pShader = NULL;
+        GetPerson()->GetSelector()->GetThumbnail(&pShader);
+        if (pShader)
         {
-            UpdateQueuedOperation();
-            UpdateSkinChange();
-            UpdateShowerCurtain();
-            if (HasQueuedOperation() || !m_pPerson->IsInWorld())
-            {
-                return;
-            }
-            m_pPerson->GetSAnimator()->Update();
-            int currCensorState = m_pPerson->GetPersonData(cXPerson::kPersonDataCensorship);
-            if (currCensorState == 0 && m_prevFrameCensorState)
-            {
-                m_instanceAlpha = 1.0f;
-            }
-            m_prevFrameCensorState = currCensorState;
-            UpdatePlumbBob();
-            UpdateShadow();
-            if (m_drawSimThisFrame == true && m_bCheckThumbnail == true && m_pPerson && !m_pPerson->GetServiceNPC())
-            {
-                ERShader* pShader = NULL;
-                GetPerson()->GetSelector()->GetThumbnail(&pShader);
-                if (pShader)
-                {
-                    pShader->DelRef();
-                }
-                m_bCheckThumbnail = false;
-            }
+            pShader->DelRef();
         }
+        m_bCheckThumbnail = false;
     }
 }
 
@@ -972,6 +1073,7 @@ unsigned int ESim::VisibilityTest(E3DWindow& win)
     {
         return 0;
     }
+
     if (m_AC.GetNodeMatrices())
     {
         EMat4 mOrient;
@@ -995,6 +1097,7 @@ void ESim::UpdateShowerCurtain()
     {
         m_curtainShouldBeVisible = false;
     }
+
     if (m_curtainShouldBeVisible)
     {
         if (!m_curtainIsVisible)
@@ -1011,79 +1114,79 @@ void ESim::UpdateShowerCurtain()
             }
         }
     }
-    else if (m_curtainIsVisible)
+    else if (m_curtainIsVisible &&
+             (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_END || m_SkinChangeStage == kSIM_SKINCHANGE_STATE_NONE))
     {
-        if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_END || m_SkinChangeStage == kSIM_SKINCHANGE_STATE_NONE)
+        m_curtainCurrentHeight -= 2.0f * (_dt * GetSimulator()->GetSpeedMultiplier());
+        if (m_curtainCurrentHeight <= 0.0f)
         {
-            m_curtainCurrentHeight -= 2.0f * (_dt * GetSimulator()->GetSpeedMultiplier());
-            if (m_curtainCurrentHeight <= 0.0f)
-            {
-                m_curtainCurrentHeight = 0.0f;
-                m_curtainIsVisible = false;
-            }
+            m_curtainCurrentHeight = 0.0f;
+            m_curtainIsVisible = false;
         }
     }
 }
 
 void ESim::UpdateSkinChange()
 {
-    if (m_bUpdateSimModel && !m_bCurrentlyChangingOutfit)
+    if (m_bUpdateSimModel && !m_bCurrentlyChangingOutfit && CreateSkinAsync())
     {
-        if (CreateSkinAsync())
+        m_bUpdateSimModel = false;
+    }
+    if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_NONE)
+    {
+        return;
+    }
+
+    if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_BEGIN)
+    {
+        if (s_changingSim != NULL)
         {
-            m_bUpdateSimModel = false;
+            return;
+        }
+
+        const Sim::NPC* pServiceNPC = m_pPerson->GetServiceNPC();
+        if (pServiceNPC)
+        {
+            m_SkinChangeStage = kSIM_SKINCHANGE_STATE_NONE;
+            m_bDontDrawCurtainWhenChangingSkin = false;
+            m_bCurrentlyChangingOutfit = false;
+        }
+        else if ((m_curtainIsVisible && m_curtainCurrentHeight >= 1.0f) || m_bDontDrawCurtainWhenChangingSkin ||
+                 !m_curtainShouldBeVisible)
+        {
+            _pGfx->Flush();
+            s_changingSim = this;
+            m_SkinChangeStage = kSIM_SKINCHANGE_STATE_WAIT;
+
+            if (HasQueuedOperation())
+            {
+                _simsdataman.FlushCommands();
+            }
+            m_queuedOperationInProgress = true;
+            _simsdataman.QueueCommand(this, kESimCommandChangeClothing);
         }
     }
-    if (m_SkinChangeStage != kSIM_SKINCHANGE_STATE_NONE)
+    else if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_WAIT)
     {
-        if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_BEGIN)
+        if (!HasQueuedOperation())
         {
-            if (s_changingSim == NULL)
-            {
-                const Sim::NPC* pServiceNPC = m_pPerson->GetServiceNPC();
-                if (pServiceNPC)
-                {
-                    m_SkinChangeStage = kSIM_SKINCHANGE_STATE_NONE;
-                    m_bDontDrawCurtainWhenChangingSkin = false;
-                    m_bCurrentlyChangingOutfit = false;
-                }
-                else if ((m_curtainIsVisible && m_curtainCurrentHeight >= 1.0f) || m_bDontDrawCurtainWhenChangingSkin ||
-                         !m_curtainShouldBeVisible)
-                {
-                    _pGfx->Flush();
-                    s_changingSim = this;
-                    m_SkinChangeStage = kSIM_SKINCHANGE_STATE_WAIT;
-                    if (HasQueuedOperation())
-                    {
-                        _simsdataman.FlushCommands();
-                    }
-                    m_queuedOperationInProgress = true;
-                    _simsdataman.QueueCommand(this, 1);
-                }
-            }
+            m_pSimModel->UseChangingModels();
+            m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
+            s_nNumInitializingSims++;
+            SyncPerEntity(true);
+            m_removeMorphResource = true;
+            s_changingSim = NULL;
+            m_SkinChangeStage = kSIM_SKINCHANGE_STATE_END;
         }
-        else if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_WAIT)
+    }
+    else if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_END)
+    {
+        m_pSimModel->DeallocateChangingData();
+        if (!m_curtainIsVisible || m_bDontDrawCurtainWhenChangingSkin || m_curtainShouldBeVisible)
         {
-            if (!HasQueuedOperation())
-            {
-                m_pSimModel->UseChangingModels();
-                m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
-                s_nNumInitializingSims++;
-                SyncPerEntity(true);
-                m_removeMorphResource = true;
-                s_changingSim = NULL;
-                m_SkinChangeStage = kSIM_SKINCHANGE_STATE_END;
-            }
-        }
-        else if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_END)
-        {
-            m_pSimModel->DeallocateChangingData();
-            if (!m_curtainIsVisible || m_bDontDrawCurtainWhenChangingSkin || m_curtainShouldBeVisible)
-            {
-                m_SkinChangeStage = kSIM_SKINCHANGE_STATE_NONE;
-                m_bDontDrawCurtainWhenChangingSkin = false;
-                m_bCurrentlyChangingOutfit = false;
-            }
+            m_SkinChangeStage = kSIM_SKINCHANGE_STATE_NONE;
+            m_bDontDrawCurtainWhenChangingSkin = false;
+            m_bCurrentlyChangingOutfit = false;
         }
     }
 }
@@ -1098,6 +1201,7 @@ bool ESim::CreateSkinAsync()
     {
         return false;
     }
+
     m_SkinChangeStage = kSIM_SKINCHANGE_STATE_BEGIN;
     m_bCurrentlyChangingOutfit = true;
     return true;
@@ -1107,16 +1211,13 @@ void ESim::CreateThumbnail()
 {
     QTimer timer;
     timer.SetLastTime();
-    if (m_bIsModelLoaded)
+    if (m_bIsModelLoaded && m_pSimModel)
     {
-        if (m_pSimModel)
-        {
-            SimImageMaker sim(m_pSimModel);
-            sim.SetSpecies(m_pSimModel->GetSimDescription()->GetSpecies());
-            sim.SetImageModels(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT);
-            ETexture* pFaceImage = sim.CreateImage(false);
-            GetPerson()->GetSelector()->SetThumbnail(pFaceImage);
-        }
+        SimImageMaker sim(m_pSimModel);
+        sim.SetSpecies(m_pSimModel->GetSimDescription()->GetSpecies());
+        sim.SetImageModels(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT);
+        ETexture* pFaceImage = sim.CreateImage(false);
+        GetPerson()->GetSelector()->SetThumbnail(pFaceImage);
     }
 }
 
@@ -1146,12 +1247,9 @@ bool ESim::HasQueuedOperation() const
 void ESim::UpdateQueuedOperation()
 {
     E_ASSERT(_pApp->IsCallingThread());
-    if (m_queuedOperationInProgress)
+    if (m_queuedOperationInProgress && m_iQueueCount <= 0)
     {
-        if (m_iQueueCount <= 0)
-        {
-            m_queuedOperationInProgress = false;
-        }
+        m_queuedOperationInProgress = false;
     }
 }
 
@@ -1164,6 +1262,7 @@ EVec3 ESim::GetObCenter()
     EBound3 mBound;
     mBound.vMax.Set(vPelvis.x + 0.5f, vPelvis.y + 0.5f, 1.8f);
     mBound.vMin.Set(vPelvis.x - 0.5f, vPelvis.y - 0.5f, 0.0f);
+
     EBoundSphere sphere;
     mBound.CalcBoundSphere(sphere);
     return sphere.vCenter;
@@ -1190,25 +1289,28 @@ void ESim::UpdatePlumbBob()
 
 void ESim::UpdateShadow()
 {
-    if (m_pShadow)
+    if (!m_pShadow)
     {
-        bool drawShadow = true;
-        if (m_pPerson->GetData(cXObject::kObjDataHidden))
-        {
-            drawShadow = false;
-        }
-        else if (m_bSkipDrawNextFrame == true || !m_bDrawSim || HasQueuedOperation())
-        {
-            drawShadow = false;
-        }
-        if (drawShadow)
-        {
-            m_pShadow->m_instanceFlags &= ~E_INSTANCE_SHADOWHIDDEN;
-        }
-        else
-        {
-            m_pShadow->m_instanceFlags |= E_INSTANCE_SHADOWHIDDEN;
-        }
+        return;
+    }
+
+    bool drawShadow = true;
+    if (m_pPerson->GetData(cXObject::kObjDataHidden))
+    {
+        drawShadow = false;
+    }
+    else if (m_bSkipDrawNextFrame == true || !m_bDrawSim || HasQueuedOperation())
+    {
+        drawShadow = false;
+    }
+
+    if (drawShadow)
+    {
+        m_pShadow->m_instanceFlags &= ~E_INSTANCE_SHADOWHIDDEN;
+    }
+    else
+    {
+        m_pShadow->m_instanceFlags |= E_INSTANCE_SHADOWHIDDEN;
     }
 }
 
@@ -1241,8 +1343,10 @@ void SkillMeterParams::UpdateBobAndRotation()
         pbobS0 = pbobS1;
         pbobS1 = tmp;
     }
+
     float mu = 0.5f * fpbobtime / fBobDur;
     fBobHeight = BlendFloat(mu, bobrange[pbobS0], bobrange[pbobS1]);
+
     fRotateZ += 3.0f * _gamedt;
     fRotateZ = fRotateZ < 0.0f ? TWO_PI : (fRotateZ > TWO_PI ? 0.0f : fRotateZ);
 }

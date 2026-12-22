@@ -109,6 +109,7 @@ basic_string_ref::basic_string_ref(const char* s, size_t n)
 {
     if (n == -1)
         throwlength();
+
     len = n;
     res = n;
     if (n)
@@ -135,6 +136,7 @@ basic_string_ref::basic_string_ref(const char* s)
     {
         res = len = 0;
     }
+
     if (res)
     {
         res += 1;
@@ -157,6 +159,7 @@ void BString::assign_str(const char* s, size_t slen)
 {
     if (slen == -1)
         basic_string_ref::throwlength();
+
     if (ref_count() > 1 || (slen && reserve() < slen + 1))
     {
         void* ptr = simple_allocator<basic_string_ref>::allocate();

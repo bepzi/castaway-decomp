@@ -4,6 +4,7 @@
 #include "target/game/cas/scenes/casscenedefault_enums.h"
 #include "target/game/cas/scenes/cassceneingame_enums.h"
 #include "target/game/cas/casscene.h"
+#include "common/engine/graphics/e_mirrorportal.h"
 #include "target/game/fader.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/models.h"
@@ -33,6 +34,7 @@ public:
         CAS_SCENE_TOTAL_SLIDES
     };
 
+    static const int kNumSimRestCups = 3;
     static const unsigned int CAS_DEFAULT_ROOM_ID;
     static const unsigned int kMirrorModelID = kModel_cas_default_clothing_mirror;
     static const unsigned int kMirrorPortalShaderID = kShader_mirror;
@@ -88,7 +90,7 @@ public:
     void AdvanceClosingSnapshot();
 
 private:
-    static EVec3 kMirrorClothingCorners[4];
+    static EVec3 kMirrorClothingCorners[EMirrorPortal::kMaxCorners];
 
 private:
     ERModel* m_pMirrorModel;
@@ -99,7 +101,7 @@ private:
     EMidLotInstance* m_pSim0Cup;
     EMidLotInstance* m_pSim3Cup;
     EMidLotInstance* m_pSim5Cup;
-    EMidLotInstance* m_pSimRestCups[3];
+    EMidLotInstance* m_pSimRestCups[kNumSimRestCups];
     bool m_bLeftCupsLoaded;
     EMidLotInstance* m_pSim2Pole;
     EMidLotInstance* m_pSim4Pole;

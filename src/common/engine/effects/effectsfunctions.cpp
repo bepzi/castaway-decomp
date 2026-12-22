@@ -15,6 +15,7 @@ namespace Effects
         {
             j -= kRandTable2Size;
         }
+
         gRandIndexk2 = k;
         return gRandTable2[k] += gRandTable2[j];
     }
@@ -31,10 +32,12 @@ namespace Effects
 
 namespace Effects
 {
+    static const int kMinStdRandMultiplier = 16807;
+
     static inline int MinStdRand(int seed)
     {
-        unsigned int lo = (seed & 0xFFFF) * 16807;
-        unsigned int hi = ((unsigned int)seed >> 16) * 16807;
+        unsigned int lo = (seed & 0xFFFF) * kMinStdRandMultiplier;
+        unsigned int hi = ((unsigned int)seed >> 16) * kMinStdRandMultiplier;
         hi = (hi >> 15) + ((hi << 16) & 0x7FFF0000);
         seed = lo;
         seed += hi;

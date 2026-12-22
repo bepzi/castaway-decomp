@@ -3,11 +3,13 @@
 
 #include "target/game/simulator/core/motivecurvemap.h"
 
+static const int kNumAttrLimit = 32000;
+
 ObjectTypeAttrBlock::ObjectTypeAttrBlock(int guid, int numAttr)
 {
     fGUID = guid;
     fNumAttr = numAttr;
-    if (numAttr >= 0 && numAttr < 32000)
+    if (numAttr >= 0 && numAttr < kNumAttrLimit)
     {
         fAttr = new signed short[numAttr];
     }

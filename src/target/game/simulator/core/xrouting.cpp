@@ -13,6 +13,7 @@
 #include <EASTL/vector.h>
 #include "target/game/simulator/utility/coordconversions.h"
 #include "target/game/simulator/core/house.h"
+#include "target/game/animation/sanimator2.h"
 #include <limits.h>
 
 namespace
@@ -23,6 +24,31 @@ namespace
     void ConvertToFTileRect(PenaltyRect& r);
 }
 
+static const int kTerrainPenalty = 3;
+static const int kObjectPenalty = 10;
+static const int kBlockingPersonPenalty = 1000;
+static const int kBlockingObjectPenalty = 10000;
+
+static const int kDefaultMaxGoals = 48;
+static const int kLargeRoomArea = 250;
+static const int kMaxGoalsInLargeRoom = 8;
+
+static const int kSmallRoomArea = 100;
+static const float kCrowdedRoomDensity = 0.2f;
+static const int kMaxFreeRectSize = 128;
+static const int kReachTestRoomArea = 256;
+static const int kBasePathIterations = 50;
+
+static const int kMaxGoalDistance = 512;
+static const int kBaseGoalScore = 100;
+static const int kScorePerMultiplier = 10;
+static const int kRandomScoreRange = 20;
+static const int kClearOfWallScore = 25;
+static const int kStartPointScore = 20;
+
+static const int kStandGoalFirst = -1;
+static const int kStandGoalLast = kTileDirectionCount;
+
 eastl::vector<PenaltyRect, eastl::allocator> XRoute::s_objPartition;
 
 namespace
@@ -32,26 +58,22 @@ namespace
         int tem;
         switch (dir)
         {
-            case 0:
+            case kTileDirectionNorth:
                 break;
-            case 2:
-            {
+            case kTileDirectionEast:
                 tem = tileX;
                 tileX = -tileY;
                 tileY = tem;
                 break;
-            }
-            case 4:
+            case kTileDirectionSouth:
                 tileX = -tileX;
                 tileY = -tileY;
                 break;
-            case 6:
-            {
+            case kTileDirectionWest:
                 tem = tileX;
                 tileX = tileY;
                 tileY = -tem;
                 break;
-            }
             default:
             {
                 EMat4 tr = ObjectRotationTf(dir);
@@ -63,6 +85,7 @@ namespace
                 break;
             }
         }
+
         tileX += baseLocation->x.whole;
         tileY += baseLocation->y.whole;
         worldPoint->x.whole = tileX;
@@ -81,6 +104,7 @@ namespace
         {
             return false;
         }
+
         unsigned short tileRoom = inWorld->GetRoom(pt);
         bool roomOK = false;
         if (tileRoom == room)
@@ -96,19 +120,19 @@ namespace
             CTilePt tmpTile(x, y, level);
             for (ObjectIterator i(tmpTile, ObjectIterator::kAll); !i.finished(); ++i)
             {
-                if ((*i)->GetType() == kObjTypePortal && (*i)->GetTreeID(kOEP_portal) != 0)
+                if ((*i)->GetType() != kObjTypePortal || (*i)->GetTreeID(kOEP_portal) == 0)
                 {
-                    cXPortal* portal = (*i)->GetPortal();
-                    if (portal)
-                    {
-                        if (room == portal->GetOtherSide()->GetRoom())
-                        {
-                            roomOK = true;
-                        }
-                    }
+                    continue;
+                }
+
+                cXPortal* portal = (*i)->GetPortal();
+                if (portal && room == portal->GetOtherSide()->GetRoom())
+                {
+                    roomOK = true;
                 }
             }
         }
+
         return roomOK;
     }
 } // namespace
@@ -122,38 +146,42 @@ namespace
         int end = partition.size();
         bool bCombine;
         int pass;
+
         for (pass = 0; pass < 2; pass++)
         {
             for (i = 0; i < end - 1; i++)
             {
-                if (partition[i].penalty == 10000)
+                if (partition[i].penalty == kBlockingObjectPenalty)
                 {
                     continue;
                 }
-                for (j = i + 1; end > j;)
+
+                for (j = i + 1; j < end;)
                 {
                     bCombine = false;
-                    if (partition[j].penalty == 10000)
+                    if (partition[j].penalty == kBlockingObjectPenalty)
                     {
                         j++;
                         continue;
                     }
+
                     if (partition[i].bounds.top == partition[j].bounds.top &&
                         partition[i].bounds.bottom == partition[j].bounds.bottom)
                     {
                         if (partition[i].bounds.right >= partition[j].bounds.left &&
-                            !(partition[i].bounds.right > partition[j].bounds.right))
+                            partition[i].bounds.right <= partition[j].bounds.right)
                         {
                             partition[i].bounds.right = partition[j].bounds.right;
                             bCombine = true;
                         }
                         else if (partition[i].bounds.left >= partition[j].bounds.left &&
-                                 !(partition[i].bounds.left > partition[j].bounds.right))
+                                 partition[i].bounds.left <= partition[j].bounds.right)
                         {
                             partition[i].bounds.left = partition[j].bounds.left;
                             bCombine = true;
                         }
                     }
+
                     if (bCombine)
                     {
                         end--;
@@ -167,38 +195,42 @@ namespace
                 }
             }
         }
+
         for (pass = 0; pass < 2; pass++)
         {
             for (i = 0; i < end - 1; i++)
             {
-                if (partition[i].penalty == 10000)
+                if (partition[i].penalty == kBlockingObjectPenalty)
                 {
                     continue;
                 }
-                for (j = i + 1; end > j;)
+
+                for (j = i + 1; j < end;)
                 {
                     bCombine = false;
-                    if (partition[j].penalty == 10000)
+                    if (partition[j].penalty == kBlockingObjectPenalty)
                     {
                         j++;
                         continue;
                     }
+
                     if (partition[i].bounds.left == partition[j].bounds.left &&
                         partition[i].bounds.right == partition[j].bounds.right)
                     {
                         if (partition[i].bounds.bottom >= partition[j].bounds.top &&
-                            !(partition[i].bounds.bottom > partition[j].bounds.bottom))
+                            partition[i].bounds.bottom <= partition[j].bounds.bottom)
                         {
                             partition[i].bounds.bottom = partition[j].bounds.bottom;
                             bCombine = true;
                         }
                         else if (partition[i].bounds.top >= partition[j].bounds.top &&
-                                 !(partition[i].bounds.top > partition[j].bounds.bottom))
+                                 partition[i].bounds.top <= partition[j].bounds.bottom)
                         {
                             partition[i].bounds.top = partition[j].bounds.top;
                             bCombine = true;
                         }
                     }
+
                     if (bCombine)
                     {
                         end--;
@@ -221,6 +253,7 @@ EvalTile XRoute::EvalTileForGoal(FTilePt& loc, int facingDirection)
     {
         return kEvalTileOutOfBounds;
     }
+
     RoutingSlot* rs = GetRoutingSlot();
     if (!rs->GetIgnoreRooms())
     {
@@ -229,6 +262,7 @@ EvalTile XRoute::EvalTileForGoal(FTilePt& loc, int facingDirection)
         {
             return kEvalTileRoom;
         }
+
         if (facingDirection != -1)
         {
             int blockFlags = cXObject::GetWallBlockFlagsAtTile(pt, (facingDirection + 4) & TILE_DIRECTION_MASK);
@@ -236,15 +270,14 @@ EvalTile XRoute::EvalTileForGoal(FTilePt& loc, int facingDirection)
             {
                 return kEvalTileWallInFront;
             }
-            if (facingDirection & 1)
+            if ((facingDirection & 1) &&
+                ((blockFlags & (1 << kTileDirectionNorthEast)) || (blockFlags & (1 << kTileDirectionNorthWest))))
             {
-                if ((blockFlags & (1 << kTileDirectionNorthEast)) || (blockFlags & (1 << kTileDirectionNorthWest)))
-                {
-                    return kEvalTileWallInFront;
-                }
+                return kEvalTileWallInFront;
             }
         }
     }
+
     gPlacementConflict = NULL;
     if (!fStart->CanPlace(loc, fStart->GetLevel(), NULL, 0))
     {
@@ -253,17 +286,14 @@ EvalTile XRoute::EvalTileForGoal(FTilePt& loc, int facingDirection)
             case kPlacementErrorWallInTheWay:
                 return kEvalTileWallInFront;
             case kPlacementErrorObjectInTheWay:
-                if (gPlacementConflict)
+                if (gPlacementConflict && gPlacementConflict != fIgnore)
                 {
-                    if (gPlacementConflict != fIgnore)
+                    fBlockingObjectID = gPlacementConflict->GetID();
+                    if (gPlacementConflict->GetType() == kObjTypePerson)
                     {
-                        fBlockingObjectID = gPlacementConflict->GetID();
-                        if (gPlacementConflict->GetType() == kObjTypePerson)
-                        {
-                            return kEvalTilePersonObstacle;
-                        }
-                        return kEvalTileObstacle;
+                        return kEvalTilePersonObstacle;
                     }
+                    return kEvalTileObstacle;
                 }
                 break;
             case kPlacementErrorOutOfBounds:
@@ -272,6 +302,7 @@ EvalTile XRoute::EvalTileForGoal(FTilePt& loc, int facingDirection)
                 return kEvalTileOutOfBounds;
         }
     }
+
     return kEvalTileAllClear;
 }
 
@@ -289,6 +320,7 @@ void XRoute::Construct(cXObject* start, cXObject* dest, const RoutingSlot* slot)
     {
         fSlot = *slot;
     }
+
     fCurGoal = -1;
     fMaxScore = -1;
     fTrapCount = 0;
@@ -297,6 +329,7 @@ void XRoute::Construct(cXObject* start, cXObject* dest, const RoutingSlot* slot)
     {
         fStart->GetLocation(&fLastLocation);
     }
+
     fCurPortal = NULL;
     fValid = true;
     fMoveSuccess = false;
@@ -304,6 +337,7 @@ void XRoute::Construct(cXObject* start, cXObject* dest, const RoutingSlot* slot)
     fBlockingObjectID = 0;
     fIgnoreAllPeople = false;
     fFootprintMask = 0;
+
     if (fStart)
     {
         cXPerson* person = fStart->GetPerson();
@@ -313,7 +347,8 @@ void XRoute::Construct(cXObject* start, cXObject* dest, const RoutingSlot* slot)
             person->ClearIgnoringObject();
         }
     }
-    fMaxGoalCount = 0x30;
+
+    fMaxGoalCount = kDefaultMaxGoals;
 }
 
 bool XRoute::HasCurrentGoal() { return fCurGoal != -1; }
@@ -330,16 +365,18 @@ void XRoute::SetCurrentGoal(int goal)
 
 void XRoute::ClearCurrentGoal()
 {
-    if (fCurGoal != -1)
+    if (fCurGoal == -1)
     {
-        E_ASSERT(fCurGoal < 0 || fCurGoal < size());
-        if (fCurGoal >= 0 && fCurGoal < size())
-        {
-            (*this)[fCurGoal].score = 0;
-        }
-        fCurGoal = -1;
-        fMaxScore = -1;
+        return;
     }
+
+    E_ASSERT(fCurGoal < 0 || fCurGoal < size());
+    if (fCurGoal >= 0 && fCurGoal < size())
+    {
+        (*this)[fCurGoal].score = 0;
+    }
+    fCurGoal = -1;
+    fMaxScore = -1;
 }
 
 RoutingSlot* XRoute::GetRoutingSlot() { return &fSlot; }
@@ -374,13 +411,15 @@ bool XRoute::IsPersonSittingOnChairGoal(cXPerson* person)
     for (RouteGoal* i = begin(); i != end(); ++i)
     {
         short chairID = i->chairID;
-        if (chairID != 0)
+        if (chairID == 0)
         {
-            cXObject* obj = fDest->GetObjectFromID(chairID);
-            if (obj && obj->IsChair() && person->GetContainer() == obj)
-            {
-                return true;
-            }
+            continue;
+        }
+
+        cXObject* obj = fDest->GetObjectFromID(chairID);
+        if (obj && obj->IsChair() && person->GetContainer() == obj)
+        {
+            return true;
         }
     }
     return false;
@@ -396,6 +435,7 @@ bool XRoute::ShouldIgnore(cXObject* obj)
             return true;
         }
     }
+
     if (obj->GetContainer())
     {
         return true;
@@ -408,6 +448,7 @@ bool XRoute::ShouldIgnore(cXObject* obj)
     {
         return true;
     }
+
     cXPerson* pers = obj->GetPerson();
     if (pers)
     {
@@ -421,6 +462,7 @@ bool XRoute::ShouldIgnore(cXObject* obj)
             return true;
         }
     }
+
     return false;
 }
 
@@ -446,6 +488,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
     int gridXLim = world->GetXSize() - 1;
     int gridYLim = world->GetYSize() - 1;
     outPartition->size();
+
     x = 1;
     y = 1;
     done = false;
@@ -458,6 +501,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
             t = b = y;
             done = true;
         }
+
         if (++x >= gridXLim)
         {
             x = 1;
@@ -467,6 +511,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
             }
         }
     }
+
     done = false;
     while (!done)
     {
@@ -490,6 +535,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
                 b = y;
             }
         }
+
         if (++x >= gridXLim)
         {
             x = 1;
@@ -499,6 +545,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
             }
         }
     }
+
     if (l > 1)
     {
         l--;
@@ -515,18 +562,21 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
     {
         b++;
     }
+
     {
         PenaltyRect left(l - 1, t - 1, l, b + 2, INT_MAX);
         ConvertToFTileRect(left);
         outPartition->push_back(left);
-        left.bounds.Offset((r - l + 2) * 16, 0);
+        left.bounds.Offset((r - l + 2) * kFracsPerTile, 0);
         outPartition->push_back(left);
+
         PenaltyRect top(l - 1, t - 1, r + 2, t, INT_MAX);
         ConvertToFTileRect(top);
         outPartition->push_back(top);
-        top.bounds.Offset(0, (b - t + 2) * 16);
+        top.bounds.Offset(0, (b - t + 2) * kFracsPerTile);
         outPartition->push_back(top);
     }
+
     x = l;
     for (done = false; !done; done = ++x > r && (x = l, ++t > b))
     {
@@ -537,7 +587,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
             int sectNum = FindIntersectingRect(&rect.bounds, outPartition);
             if (sectNum != -1)
             {
-                int right = (*outPartition)[sectNum].bounds.right / 16;
+                int right = (*outPartition)[sectNum].bounds.right / kFracsPerTile;
                 if (x != right)
                 {
                     x = right - 1;
@@ -550,6 +600,7 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
                 {
                     x2++;
                 }
+
                 int y2 = t + 1;
                 int right;
                 bool rowclear = true;
@@ -563,86 +614,91 @@ void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl:
                             break;
                         }
                     }
-                    if (!(rowclear && y2 <= b))
+                    if (!rowclear || y2 > b)
                     {
                         break;
                     }
                     y2++;
                 }
-                rect.bounds.bottom = y2 * 16;
-                rect.bounds.right = x2 * 16;
+
+                rect.bounds.bottom = y2 * kFracsPerTile;
+                rect.bounds.right = x2 * kFracsPerTile;
+                outPartition->push_back(rect);
+            }
+
+            continue;
+        }
+
+        CTilePt pt(x, t, 1);
+        TileWalls tw = world->GetWall(pt);
+        if (tw.HasWall(kBottomLeft))
+        {
+            bool canWalkThrough = false;
+            if (IsDoorlikeStyle(tw.GetStyle(kBottomLeft)))
+            {
+                canWalkThrough = true;
+            }
+            else if (!TILEROUTABLE(x, t + 1, 1, inRoom, house))
+            {
+                canWalkThrough = true;
+            }
+            if (!canWalkThrough)
+            {
+                PenaltyRect rect(x, t + 1, x + 1, t + 1, INT_MAX);
+                ConvertToFTileRect(rect);
                 outPartition->push_back(rect);
             }
         }
-        else
+
+        if (tw.HasWall(kBottomRight))
         {
-            CTilePt pt(x, t, 1);
-            TileWalls tw = world->GetWall(pt);
-            if (tw.HasWall(kBottomLeft))
+            bool canWalkThrough = false;
+            if (IsDoorlikeStyle(tw.GetStyle(kBottomRight)))
             {
-                bool canWalkThrough = false;
-                if (IsDoorlikeStyle(tw.GetStyle(kBottomLeft)))
-                {
-                    canWalkThrough = true;
-                }
-                else if (!TILEROUTABLE(x, t + 1, 1, inRoom, house))
-                {
-                    canWalkThrough = true;
-                }
-                if (!canWalkThrough)
-                {
-                    PenaltyRect rect(x, t + 1, x + 1, t + 1, INT_MAX);
-                    ConvertToFTileRect(rect);
-                    outPartition->push_back(rect);
-                }
+                canWalkThrough = true;
             }
-            if (tw.HasWall(kBottomRight))
+            else if (!TILEROUTABLE(x + 1, t, 1, inRoom, house))
             {
-                bool canWalkThrough = false;
-                if (IsDoorlikeStyle(tw.GetStyle(kBottomRight)))
-                {
-                    canWalkThrough = true;
-                }
-                else if (!TILEROUTABLE(x + 1, t, 1, inRoom, house))
-                {
-                    canWalkThrough = true;
-                }
-                if (!canWalkThrough)
-                {
-                    PenaltyRect rect(x + 1, t, x + 1, t + 1, INT_MAX);
-                    ConvertToFTileRect(rect);
-                    outPartition->push_back(rect);
-                }
+                canWalkThrough = true;
             }
-            if (tw.HasDiagonal())
+            if (!canWalkThrough)
             {
-                PenaltyRect rect1(x, t, x + 1, t + 1, INT_MAX);
-                ConvertToFTileRect(rect1);
-                PenaltyRect rect2(rect1);
-                PenaltyRect rect3(rect1);
-                if (tw.HasWall(kHorizDiag))
-                {
-                    tw.HasWall(kVertDiag);
-                    rect1.bounds.right -= 14;
-                    rect1.bounds.top += 14;
-                    rect2.bounds.left += 14;
-                    rect2.bounds.bottom -= 14;
-                }
-                else
-                {
-                    tw.HasWall(kVertDiag);
-                    rect1.bounds.bottom -= 14;
-                    rect1.bounds.right -= 14;
-                    rect2.bounds.left += 14;
-                    rect2.bounds.top += 14;
-                }
-                rect3.bounds.Inflate(-7, -7);
-                outPartition->push_back(rect1);
-                outPartition->push_back(rect2);
-                outPartition->push_back(rect3);
+                PenaltyRect rect(x + 1, t, x + 1, t + 1, INT_MAX);
+                ConvertToFTileRect(rect);
+                outPartition->push_back(rect);
             }
         }
+
+        if (tw.HasDiagonal())
+        {
+            PenaltyRect rect1(x, t, x + 1, t + 1, INT_MAX);
+            ConvertToFTileRect(rect1);
+            PenaltyRect rect2(rect1);
+            PenaltyRect rect3(rect1);
+            if (tw.HasWall(kHorizDiag))
+            {
+                tw.HasWall(kVertDiag);
+                rect1.bounds.right -= 14;
+                rect1.bounds.top += 14;
+                rect2.bounds.left += 14;
+                rect2.bounds.bottom -= 14;
+            }
+            else
+            {
+                tw.HasWall(kVertDiag);
+                rect1.bounds.bottom -= 14;
+                rect1.bounds.right -= 14;
+                rect2.bounds.left += 14;
+                rect2.bounds.top += 14;
+            }
+
+            rect3.bounds.Inflate(-7, -7);
+            outPartition->push_back(rect1);
+            outPartition->push_back(rect2);
+            outPartition->push_back(rect3);
+        }
     }
+
     int roomStop = outPartition->size();
     PenaltyRect* i;
     int cnt;
@@ -656,10 +712,10 @@ namespace
 {
     inline void ConvertToFTileRect(PenaltyRect& r)
     {
-        r.bounds.left <<= 4;
-        r.bounds.top <<= 4;
-        r.bounds.right <<= 4;
-        r.bounds.bottom <<= 4;
+        r.bounds.left <<= kTileFracBits;
+        r.bounds.top <<= kTileFracBits;
+        r.bounds.right <<= kTileFracBits;
+        r.bounds.bottom <<= kTileFracBits;
     }
 } // namespace
 
@@ -673,14 +729,12 @@ void XRoute::BuildGoalList()
     if (person)
     {
         Room* rm = RoomManager::GetRoomManager()->GetRoom(person->GetRoom());
-        if (rm)
+        if (rm && rm->GetArea() > kLargeRoomArea)
         {
-            if (rm->GetArea() > 250)
-            {
-                fMaxGoalCount = 8;
-            }
+            fMaxGoalCount = kMaxGoalsInLargeRoom;
         }
     }
+
     short dir = fStart->GetData(cXObject::kObjDataDirection);
     if (person)
     {
@@ -705,10 +759,11 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         ignoreAllObjects = true;
         ignoreRooms = true;
     }
-    if (fStart->GetData(cXObject::kObjDataWalkRunStyle) != 0)
+    if (fStart->GetData(cXObject::kObjDataWalkRunStyle) != SAnimator2::kWalkingStyle)
     {
         enableTerrainPenalty = false;
     }
+
     if (size() == 0)
     {
         if (GetResult() == kRouteResultCantRoute)
@@ -717,6 +772,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         }
         return false;
     }
+
     ObjectModule* module = GetObjectModule();
     unsigned short roomID = fStart->GetRoom();
     if (!ignoreRooms && roomID != fDest->GetRoom())
@@ -724,119 +780,130 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         ClearCurrentGoal();
         return false;
     }
+
     Room* room = RoomManager::GetRoomManager()->GetRoom(roomID);
     if (room == NULL)
     {
         ClearCurrentGoal();
         return false;
     }
+
     bool outside = room->IsOutside();
     IPoint ptbegin;
     fStartPt.GetWholePoint(&ptbegin);
     IRect startRect;
     fStart->GetRect().GetWholeRect(&startRect);
+
     int defaultPenalty;
     if (enableTerrainPenalty && outside)
     {
-        defaultPenalty = 3;
+        defaultPenalty = kTerrainPenalty;
     }
     else
     {
         defaultPenalty = 0;
     }
+
     int inflateSize = cXObject::GetPersonWidth() / 2;
     int personInflateSize = cXObject::GetPersonWidth() / 2;
+
     s_objPartition.clear();
     if (!ignoreAllObjects)
     {
         for (cXObject* srch = module->GetFirst(); srch != NULL; srch = srch->GetNext())
         {
-            if (srch != fStart && srch->GetRoom() == roomID && !ShouldIgnore(srch))
+            if (srch == fStart || srch->GetRoom() != roomID || ShouldIgnore(srch))
             {
-                const FTileRect& srchRect = srch->GetRect();
-                int penalty = srch->GetData(cXObject::kObjDataRoutePenalty) != 0 ? 10 : INT_MAX;
-                PenaltyRect rect(srchRect.left.whole, srchRect.top.whole, srchRect.right.whole, srchRect.bottom.whole,
-                                 penalty);
-                if (srch->GetType() == kObjTypePortal)
+                continue;
+            }
+
+            const FTileRect& srchRect = srch->GetRect();
+            int penalty = srch->GetData(cXObject::kObjDataRoutePenalty) != 0 ? kObjectPenalty : INT_MAX;
+            PenaltyRect rect(srchRect.left.whole, srchRect.top.whole, srchRect.right.whole, srchRect.bottom.whole,
+                             penalty);
+
+            if (srch->GetType() == kObjTypePortal)
+            {
+                int flags = srch->GetWallBlockFlags();
+                if (flags & (1 << kTileDirectionNorth))
                 {
-                    int flags = srch->GetWallBlockFlags();
-                    if (flags & (1 << kTileDirectionNorth))
-                    {
-                        penalty = 10000;
-                        rect = PenaltyRect(srchRect.left.whole, srchRect.top.whole, srchRect.right.whole,
-                                           srchRect.top.whole + 1, 10000);
-                        rect.bounds.Inflate(personInflateSize, personInflateSize);
-                    }
-                    if (flags & (1 << kTileDirectionEast))
-                    {
-                        penalty = 10000;
-                        rect = PenaltyRect(srchRect.right.whole - 1, srchRect.top.whole, srchRect.right.whole,
-                                           srchRect.bottom.whole, 10000);
-                        rect.bounds.Inflate(personInflateSize, personInflateSize);
-                    }
-                    if (flags & (1 << kTileDirectionSouth))
-                    {
-                        penalty = 10000;
-                        rect = PenaltyRect(srchRect.left.whole, srchRect.bottom.whole - 1, srchRect.right.whole,
-                                           srchRect.bottom.whole, 10000);
-                        rect.bounds.Inflate(personInflateSize, personInflateSize);
-                    }
-                    if (flags & (1 << kTileDirectionWest))
-                    {
-                        penalty = 10000;
-                        rect = PenaltyRect(srchRect.left.whole, srchRect.top.whole, srchRect.left.whole + 1,
-                                           srchRect.bottom.whole, 10000);
-                        rect.bounds.Inflate(personInflateSize, personInflateSize);
-                    }
-                }
-                if (srch->GetType() == kObjTypePerson)
-                {
+                    penalty = kBlockingObjectPenalty;
+                    rect = PenaltyRect(srchRect.left.whole, srchRect.top.whole, srchRect.right.whole,
+                                       srchRect.top.whole + 1, kBlockingObjectPenalty);
                     rect.bounds.Inflate(personInflateSize, personInflateSize);
                 }
-                else if (penalty == INT_MAX)
+                if (flags & (1 << kTileDirectionEast))
                 {
-                    rect.bounds.Inflate(inflateSize, inflateSize);
+                    penalty = kBlockingObjectPenalty;
+                    rect = PenaltyRect(srchRect.right.whole - 1, srchRect.top.whole, srchRect.right.whole,
+                                       srchRect.bottom.whole, kBlockingObjectPenalty);
+                    rect.bounds.Inflate(personInflateSize, personInflateSize);
                 }
-                IRect tmp;
-                if (!rect.bounds.PointIn(IPoint(fStartPt.x.whole, fStartPt.y.whole)))
+                if (flags & (1 << kTileDirectionSouth))
+                {
+                    penalty = kBlockingObjectPenalty;
+                    rect = PenaltyRect(srchRect.left.whole, srchRect.bottom.whole - 1, srchRect.right.whole,
+                                       srchRect.bottom.whole, kBlockingObjectPenalty);
+                    rect.bounds.Inflate(personInflateSize, personInflateSize);
+                }
+                if (flags & (1 << kTileDirectionWest))
+                {
+                    penalty = kBlockingObjectPenalty;
+                    rect = PenaltyRect(srchRect.left.whole, srchRect.top.whole, srchRect.left.whole + 1,
+                                       srchRect.bottom.whole, kBlockingObjectPenalty);
+                    rect.bounds.Inflate(personInflateSize, personInflateSize);
+                }
+            }
+
+            if (srch->GetType() == kObjTypePerson)
+            {
+                rect.bounds.Inflate(personInflateSize, personInflateSize);
+            }
+            else if (penalty == INT_MAX)
+            {
+                rect.bounds.Inflate(inflateSize, inflateSize);
+            }
+
+            IRect tmp;
+            if (!rect.bounds.PointIn(IPoint(fStartPt.x.whole, fStartPt.y.whole)))
+            {
+                s_objPartition.push_back(rect);
+            }
+            else if (srch->GetPerson())
+            {
+                rect.bounds.Inflate(-personInflateSize, -personInflateSize);
+                if (!tmp.Intersect(&rect.bounds, &startRect))
+                {
+                    s_objPartition.push_back(rect);
+                    person->SetIgnoringObject(srch);
+                }
+                else
+                {
+                    rect.penalty = kBlockingPersonPenalty;
+                    s_objPartition.push_back(rect);
+                    rect.bounds.Inflate(personInflateSize, personInflateSize);
+                    person->SetIgnoringObject(srch);
+                }
+            }
+            else if (rect.penalty == INT_MAX)
+            {
+                rect.bounds.Inflate(-inflateSize, -inflateSize);
+                if (!tmp.Intersect(&rect.bounds, &startRect))
                 {
                     s_objPartition.push_back(rect);
                 }
-                else if (srch->GetPerson())
+                else
                 {
-                    rect.bounds.Inflate(-personInflateSize, -personInflateSize);
-                    if (!tmp.Intersect(&rect.bounds, &startRect))
-                    {
-                        s_objPartition.push_back(rect);
-                        person->SetIgnoringObject(srch);
-                    }
-                    else
-                    {
-                        rect.penalty = 1000;
-                        s_objPartition.push_back(rect);
-                        rect.bounds.Inflate(personInflateSize, personInflateSize);
-                        person->SetIgnoringObject(srch);
-                    }
-                }
-                else if (rect.penalty == INT_MAX)
-                {
-                    rect.bounds.Inflate(-inflateSize, -inflateSize);
-                    if (!tmp.Intersect(&rect.bounds, &startRect))
-                    {
-                        s_objPartition.push_back(rect);
-                    }
-                    else
-                    {
-                        rect.penalty = 10000;
-                        s_objPartition.push_back(rect);
-                        rect.bounds.Inflate(inflateSize, inflateSize);
-                        person->SetIgnoringObject(srch);
-                    }
+                    rect.penalty = kBlockingObjectPenalty;
+                    s_objPartition.push_back(rect);
+                    rect.bounds.Inflate(inflateSize, inflateSize);
+                    person->SetIgnoringObject(srch);
                 }
             }
         }
     }
     CollapsePenaltyRects(s_objPartition);
+
     RoutingParams prs;
     eastl::vector<PenaltyRect, eastl::allocator> overridePartition;
     prs.partition1 = &s_objPartition;
@@ -845,6 +912,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         prs.partition2 = room->GetPartition();
     }
     prs.defaultPenalty = defaultPenalty;
+
     eastl::vector<PenaltyRect, eastl::allocator> goalList;
     prs.goalList = &goalList;
     goalList.reserve(CountGoals());
@@ -853,34 +921,40 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     for (int i = 0; i < CountGoals(); i++)
     {
         const RouteGoal& rg = GetNthGoal(i);
-        if (rg.score > 0)
+        if (rg.score <= 0)
         {
-            int x = rg.loc.x.whole;
-            int y = rg.loc.y.whole;
-            PenaltyRect pr(x, y, x + 1, y + 1, (fMaxScore - rg.score) * 16);
-            goalList.push_back(pr);
-            goalMap.push_back(i);
+            continue;
         }
+
+        int x = rg.loc.x.whole;
+        int y = rg.loc.y.whole;
+        PenaltyRect pr(x, y, x + 1, y + 1, (fMaxScore - rg.score) * 16);
+        goalList.push_back(pr);
+        goalMap.push_back(i);
     }
-    if (!ignoreRooms && (room->GetObjectDensity() > 0.2f || room->GetArea() < 100))
+
+    if (!ignoreRooms && (room->GetObjectDensity() > kCrowdedRoomDensity || room->GetArea() < kSmallRoomArea))
     {
         prs.limitFreeRectSize = false;
     }
     else
     {
         prs.limitFreeRectSize = true;
-        prs.maxFreeRectSize = 128;
+        prs.maxFreeRectSize = kMaxFreeRectSize;
     }
+
     prs.begin = ptbegin;
     prs.limitFreeRectRatio = false;
     prs.useRealDistance = true;
     prs.smooth = true;
     prs.routeNearDest = false;
+
     Path thePath;
-    if ((int)(goalList.size() * room->GetArea()) + 50 < nMaxIterations)
+    if ((int)(goalList.size() * room->GetArea()) + kBasePathIterations < nMaxIterations)
     {
-        nMaxIterations = goalList.size() * room->GetArea() + 50;
+        nMaxIterations = goalList.size() * room->GetArea() + kBasePathIterations;
     }
+
     bool unreachable = false;
     m_CollisionGrid = cXPerson::GetStaticCollisionGrid();
     m_CollisionGrid->ClearAllBuckets();
@@ -893,7 +967,8 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     {
         m_CollisionGrid->AddRectsToBuckets(*prs.partition2);
     }
-    if (room->GetArea() > 256 && prs.limitFreeRectSize)
+
+    if (room->GetArea() > kReachTestRoomArea && prs.limitFreeRectSize)
     {
         prs.limitFreeRectSize = false;
         thePath.InitPath(&prs);
@@ -905,18 +980,22 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
             }
             thePath.AdvancePath();
         }
+
         if (thePath.GetFinalPath().size() == 0)
         {
             unreachable = true;
         }
+
         prs.limitFreeRectSize = true;
         thePath.ClearPath();
     }
+
     if (unreachable)
     {
         SetResult(kRouteResultPathNotFound);
         return false;
     }
+
     thePath.InitPath(&prs);
     while (!thePath.PathComplete())
     {
@@ -926,6 +1005,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         }
         thePath.AdvancePath();
     }
+
     if (thePath.GetChosenGoal() == -1)
     {
         ClearCurrentGoal();
@@ -934,6 +1014,7 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
     {
         SetCurrentGoal(goalMap[thePath.GetChosenGoal()]);
     }
+
     const eastl::vector<IPoint, eastl::allocator>& finalPath = thePath.GetFinalPath();
     int numPoints = finalPath.size();
     for (int ct = 0; ct < numPoints; ct++)
@@ -942,10 +1023,12 @@ bool XRoute::FindPath(TileList& outTileList, int nMaxIterations)
         fpt.SetWholePoint(finalPath[ct]);
         outTileList.push_back(fpt);
     }
+
     if (numPoints != 0)
     {
         return true;
     }
+
     SetResult(kRouteResultPathNotFound);
     return false;
 }
@@ -969,43 +1052,47 @@ void TileList::FindNearestPoint(FTilePt* inOutPt, int minCnt)
         maxCnt = minCnt - 1;
         cnt = maxCnt;
     }
+
     if (cnt < 0 || cnt > size() - 3 || maxCnt < 0 || maxCnt > size() - 3)
     {
         return;
     }
+
+    FTilePt p(*inOutPt);
+    FTilePt best((*this)[cnt]);
+    float bestDist = p.SquareDist(best);
+    for (; cnt <= maxCnt; cnt++)
     {
-        FTilePt p(*inOutPt);
-        FTilePt best((*this)[cnt]);
-        float bestDist = p.SquareDist(best);
-        for (; cnt <= maxCnt; cnt++)
+        FTilePt a((*this)[cnt]);
+        FTilePt b((*this)[cnt + 1]);
+
+        float xdelAB = a.x.whole - b.x.whole;
+        float ydelAB = a.y.whole - b.y.whole;
+        float xdelPB = p.x.whole - b.x.whole;
+        float ydelPB = p.y.whole - b.y.whole;
+        float sqDistAB = xdelAB * xdelAB + ydelAB * ydelAB;
+
+        // RETAIL BUG: a and b equal (a zero-length segment) makes this 0 / 0; the NaN point becomes "best"
+        float t = (xdelPB * xdelAB + ydelPB * ydelAB) / sqDistAB;
+        if (t < 0.0f)
         {
-            FTilePt a((*this)[cnt]);
-            FTilePt b((*this)[cnt + 1]);
-            float xdelAB = a.x.whole - b.x.whole;
-            float ydelAB = a.y.whole - b.y.whole;
-            float xdelPB = p.x.whole - b.x.whole;
-            float ydelPB = p.y.whole - b.y.whole;
-            float sqDistAB = xdelAB * xdelAB + ydelAB * ydelAB;
-            // RETAIL BUG: a and b equal (a zero-length segment) makes this 0 / 0; the NaN point becomes "best"
-            float t = (xdelPB * xdelAB + ydelPB * ydelAB) / sqDistAB;
-            if (t < 0.0f)
-            {
-                t = 0.0f;
-            }
-            else if (t > 1.0f)
-            {
-                t = 1.0f;
-            }
-            FTilePt closest(b, a, t);
-            float dist = p.SquareDist(closest);
-            if (dist < bestDist)
-            {
-                bestDist = dist;
-                best = closest;
-            }
+            t = 0.0f;
         }
-        *inOutPt = best;
+        else if (t > 1.0f)
+        {
+            t = 1.0f;
+        }
+
+        FTilePt closest(b, a, t);
+        float dist = p.SquareDist(closest);
+        if (dist < bestDist)
+        {
+            bestDist = dist;
+            best = closest;
+        }
     }
+
+    *inOutPt = best;
 }
 
 static void SetDirectionForGoalSearch(cXObject* router, short objDir, short scanDir, RoutingSlot* slot)
@@ -1032,6 +1119,7 @@ static void SetDirectionForGoalSearch(cXObject* router, short objDir, short scan
         E_ASSERT(slot->GetFacingDirection());
         return;
     }
+
     router->SetData(cXObject::kObjDataDirection, dir % kTileDirectionCount);
 }
 
@@ -1041,33 +1129,43 @@ void XRoute::ChooseStartingPoint()
     fStart->GetLocation(&startLoc);
     SetStartPt(startLoc);
     SetExitDirFlag(0);
+
     cXObject* container = fStart->GetContainer();
-    if (container && container->IsChair())
+    if (!container)
     {
-        short entryFlags = container->GetDef()->chairEntryFlags;
-        int bestDist = 0;
-        bool distFound = false;
-        FTilePt destLoc;
-        fDest->GetLocation(&destLoc);
-        for (int dir = 0; dir < kTileDirectionCount; dir++)
+        return;
+    }
+    if (!container->IsChair())
+    {
+        return;
+    }
+
+    short entryFlags = container->GetDef()->chairEntryFlags;
+    int bestDist = 0;
+    bool distFound = false;
+    FTilePt destLoc;
+    fDest->GetLocation(&destLoc);
+
+    for (int dir = 0; dir < kTileDirectionCount; dir++)
+    {
+        if (!(entryFlags & (1 << dir)))
         {
-            if (entryFlags & (1 << dir))
+            continue;
+        }
+
+        int checkDir = (dir + container->GetData(cXObject::kObjDataDirection)) % kTileDirectionCount;
+        FTilePt checkLoc(startLoc);
+        checkLoc += FTilePt(checkDir);
+        EvalTile tileResult = EvalTileForGoal(checkLoc, checkDir);
+        if (tileResult == kEvalTilePersonObstacle || tileResult == kEvalTileAllClear)
+        {
+            int dist = checkLoc.SquareDist(destLoc);
+            if (!distFound || dist < bestDist)
             {
-                int checkDir = (dir + container->GetData(cXObject::kObjDataDirection)) % kTileDirectionCount;
-                FTilePt checkLoc(startLoc);
-                checkLoc += FTilePt(checkDir);
-                EvalTile tileResult = EvalTileForGoal(checkLoc, checkDir);
-                if (tileResult == kEvalTilePersonObstacle || tileResult == kEvalTileAllClear)
-                {
-                    int dist = checkLoc.SquareDist(destLoc);
-                    if (!distFound || dist < bestDist)
-                    {
-                        SetStartPt(checkLoc);
-                        SetExitDirFlag(1 << dir);
-                        bestDist = dist;
-                        distFound = true;
-                    }
-                }
+                SetStartPt(checkLoc);
+                SetExitDirFlag(1 << dir);
+                bestDist = dist;
+                distFound = true;
             }
         }
     }
@@ -1138,310 +1236,327 @@ void XRoute::ConstructGoals()
     RoutingSlot* routingSlot = &fSlot;
     cXObject* dest = fDest;
     int simType = fStart->GetPerson()->GetSimType();
-    if (routingSlot && dest)
+    if (!routingSlot)
     {
-        int objDir = dest->GetData(cXObject::kObjDataDirection);
-        if (routingSlot->Absolute())
+        return;
+    }
+    if (!dest)
+    {
+        return;
+    }
+
+    int objDir = dest->GetData(cXObject::kObjDataDirection);
+    if (routingSlot->Absolute())
+    {
+        objDir = kTileDirectionNorth;
+    }
+
+    FTilePt objLoc;
+    fDest->GetLocation(&objLoc);
+    if (routingSlot->GetUseAverageObjectLocation())
+    {
+        if (dest->IsMultiTile() && dest->GetMTObject())
         {
-            objDir = 0;
+            objLoc = dest->GetMTObject()->GetAverageLocation();
         }
-        FTilePt objLoc;
-        fDest->GetLocation(&objLoc);
-        if (routingSlot->GetUseAverageObjectLocation())
+        else
         {
-            if (dest->IsMultiTile() && dest->GetMTObject())
-            {
-                objLoc = dest->GetMTObject()->GetAverageLocation();
-            }
-            else
-            {
-                objLoc = dest->GetAverageLocation();
-            }
+            objLoc = dest->GetAverageLocation();
         }
-        if (routingSlot->IsOnTopOfObject())
+    }
+
+    if (routingSlot->IsOnTopOfObject())
+    {
+        RouteGoal rg;
+        TransformToWorldCoords(&objLoc, routingSlot->GetXOffset(simType), routingSlot->GetYOffset(simType), objDir,
+                               &rg.loc);
+
+        int wallDir = -1;
+        if (objLoc != rg.loc && (objLoc.x.Integer() != rg.loc.x.Integer() || objLoc.y.Integer() != rg.loc.y.Integer()))
         {
-            RouteGoal rg;
-            TransformToWorldCoords(&objLoc, routingSlot->GetXOffset(simType), routingSlot->GetYOffset(simType), objDir,
-                                   &rg.loc);
-            int wallDir = -1;
-            if (objLoc != rg.loc)
-            {
-                if (objLoc.x.Integer() != rg.loc.x.Integer() || objLoc.y.Integer() != rg.loc.y.Integer())
-                {
-                    wallDir = objLoc.GetApproximateDirection(rg.loc);
-                }
-            }
-            SetDirectionForGoalSearch(fStart, objDir, 0, routingSlot);
-            RouteBlockers block(false);
-            EvalTile tileResult = EvalTileForGoal(rg.loc, wallDir);
-            block.ProcessTile(tileResult);
-            if (tileResult == kEvalTileAllClear)
-            {
-                rg.score = 100;
-                rg.chairID = 0;
-                AddGoal(rg);
-                return;
-            }
-            SetResult(block.ComputeRouteResult());
+            wallDir = objLoc.GetApproximateDirection(rg.loc);
+        }
+
+        SetDirectionForGoalSearch(fStart, objDir, 0, routingSlot);
+        RouteBlockers block(false);
+        EvalTile tileResult = EvalTileForGoal(rg.loc, wallDir);
+        block.ProcessTile(tileResult);
+        if (tileResult == kEvalTileAllClear)
+        {
+            rg.score = kBaseGoalScore;
+            rg.chairID = 0;
+            AddGoal(rg);
             return;
         }
-        int minTileDist = routingSlot->GetMinDist();
-        int maxTileDist = routingSlot->GetMaxDist();
-        int optimalDist = routingSlot->GetOptimalDist();
-        if (minTileDist < 0 || minTileDist > 512 || maxTileDist <= 0 || maxTileDist > 512 ||
-            maxTileDist < minTileDist || optimalDist < minTileDist || optimalDist > maxTileDist)
+
+        SetResult(block.ComputeRouteResult());
+        return;
+    }
+
+    int minTileDist = routingSlot->GetMinDist();
+    int maxTileDist = routingSlot->GetMaxDist();
+    int optimalDist = routingSlot->GetOptimalDist();
+    if (minTileDist < 0 || minTileDist > kMaxGoalDistance || maxTileDist <= 0 || maxTileDist > kMaxGoalDistance ||
+        maxTileDist < minTileDist || optimalDist < minTileDist || optimalDist > maxTileDist)
+    {
+        return;
+    }
+
+    int chairBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionSitting) * kScorePerMultiplier;
+    int standBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionStanding);
+    if (standBonus < routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionUnknown2))
+    {
+        standBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionUnknown2);
+    }
+
+    int maxSqDist = maxTileDist * maxTileDist;
+    int minSqDist = minTileDist * minTileDist;
+    standBonus *= kScorePerMultiplier;
+    RouteGoal rg;
+    rg.score = 0;
+    FTilePt& objectLocation = objLoc;
+
+    int wallBlockFlags = 0;
+    if (!routingSlot->GetIgnoreRooms())
+    {
+        wallBlockFlags = cXObject::GetWallBlockFlagsAtTile(dest->GetCTilePt(), objDir);
+    }
+
+    int wallDiminishFlags = 0;
+    if (wallBlockFlags != 0)
+    {
+        for (int i = 0; i < kTileDirectionCount; i++)
         {
-            return;
+            if (wallBlockFlags & (1 << i))
+            {
+                wallDiminishFlags |=
+                    (1 << i) | (1 << ((i + 1) & TILE_DIRECTION_MASK)) | (1 << ((i - 1) & TILE_DIRECTION_MASK));
+            }
         }
+    }
+
+    int resolution = routingSlot->GetResolution();
+    if (chairBonus != 0)
+    {
+        resolution = kFracsPerTile;
+    }
+    float coneMult = (float)kFracsPerTile / resolution;
+
+    RouteBlockers block(chairBonus > 0 && standBonus == 0);
+    for (int dirCount = 0; dirCount < kTileDirectionCount; dirCount++)
+    {
+        if (!routingSlot->IsDirectionAllowed(dirCount))
         {
-            int chairBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionSitting) * 10;
-            int standBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionStanding);
-            if (standBonus < routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionUnknown2))
+            continue;
+        }
+        if (wallBlockFlags & (1 << dirCount))
+        {
+            block.fWallInTheWay = true;
+            continue;
+        }
+
+        int curDirection = (objDir + dirCount) % kTileDirectionCount;
+        int chairDir = (curDirection + 4) % kTileDirectionCount;
+
+        int endY = (1.0f / kFracsPerTile) * (coneMult * -maxTileDist);
+        int startY = (1.0f / kFracsPerTile) * (coneMult * -minTileDist);
+        if (chairBonus > 0)
+        {
+            startY++;
+            endY--;
+            if (startY >= 0)
             {
-                standBonus = routingSlot->GetMultiplier(RoutingSlot::kVerticalPositionUnknown2);
+                startY = -1;
             }
-            int maxSqDist = maxTileDist * maxTileDist;
-            int minSqDist = minTileDist * minTileDist;
-            standBonus *= 10;
-            RouteGoal rg;
-            rg.score = 0;
-            FTilePt& objectLocation = objLoc;
-            int wallBlockFlags = 0;
-            if (!routingSlot->GetIgnoreRooms())
+        }
+
+        SetDirectionForGoalSearch(fStart, objDir, curDirection, routingSlot);
+        bool wallFound = false;
+        for (int y = startY; y >= endY && !wallFound; y--)
+        {
+            int maxX = -y;
+            for (int x = y; x <= maxX; x++)
             {
-                wallBlockFlags = cXObject::GetWallBlockFlagsAtTile(dest->GetCTilePt(), objDir);
-            }
-            int wallDiminishFlags = 0;
-            if (wallBlockFlags != 0)
-            {
-                for (int i = 0; i < kTileDirectionCount; i++)
+                FTilePt test;
+                TransformToWorldCoords(&objectLocation, (x * resolution) + routingSlot->GetXOffset(simType),
+                                       (y * resolution) + routingSlot->GetYOffset(simType), curDirection, &rg.loc);
+                cXObject* obstacle;
+                for (int entryDir = kStandGoalFirst; entryDir <= kStandGoalLast; entryDir++)
                 {
-                    if (wallBlockFlags & (1 << i))
+                    int bonus = 0;
+                    short chairID = 0;
+                    short entryDirFlag = 0;
+                    int finalX = (x * resolution) + routingSlot->GetXOffset(simType);
+                    int finalY = (y * resolution) + routingSlot->GetYOffset(simType);
+
+                    if (entryDir == kStandGoalFirst || entryDir == kStandGoalLast)
                     {
-                        wallDiminishFlags |=
-                            (1 << i) | (1 << ((i + 1) & TILE_DIRECTION_MASK)) | (1 << ((i - 1) & TILE_DIRECTION_MASK));
-                    }
-                }
-            }
-            int resolution = routingSlot->GetResolution();
-            if (chairBonus != 0)
-            {
-                resolution = 16;
-            }
-            float coneMult = 16.0f / resolution;
-            RouteBlockers block(chairBonus > 0 && standBonus == 0);
-            for (int dirCount = 0; dirCount < kTileDirectionCount; dirCount++)
-            {
-                if (routingSlot->IsDirectionAllowed(dirCount))
-                {
-                    if (wallBlockFlags & (1 << dirCount))
-                    {
-                        block.fWallInTheWay = true;
-                    }
-                    else
-                    {
-                        int curDirection = (objDir + dirCount) % kTileDirectionCount;
-                        int chairDir = (curDirection + 4) % kTileDirectionCount;
-                        int endY = 0.0625f * (coneMult * -maxTileDist);
-                        int startY = 0.0625f * (coneMult * -minTileDist);
-                        if (chairBonus > 0)
+                        bool award = false;
+                        if (standBonus < chairBonus)
                         {
-                            startY++;
-                            endY--;
-                            if (startY >= 0)
+                            if (entryDir == kStandGoalLast)
                             {
-                                startY = -1;
+                                award = true;
                             }
                         }
-                        SetDirectionForGoalSearch(fStart, objDir, curDirection, routingSlot);
-                        bool wallFound = false;
-                        for (int y = startY; y >= endY && !wallFound; y--)
+                        else if (entryDir == kStandGoalFirst)
                         {
-                            int maxX = -y;
-                            for (int x = y; x <= maxX; x++)
+                            award = true;
+                        }
+                        if (award)
+                        {
+                            bonus = standBonus;
+                        }
+                        entryDirFlag = 1 << dirCount;
+                    }
+                    else if (chairBonus != 0)
+                    {
+                        OffsetCoordsInDirection(entryDir, finalX, finalY, kFracsPerTile);
+                        int testX = finalX >> kTileFracBits;
+                        int testY = finalY >> kTileFracBits;
+
+                        bool inCone = true;
+                        if (testY == y)
+                        {
+                            inCone = testX >= y && testX <= maxX;
+                        }
+                        else if (testY > y)
+                        {
+                            inCone = testX > y && testX < maxX;
+                        }
+
+                        if (inCone)
+                        {
+                            TransformToWorldCoords(&objectLocation, finalX, finalY, curDirection, &test);
+                            if (!GetFixedWorld()->OutOfBounds(CTilePt(test, 0)))
                             {
-                                FTilePt test;
-                                TransformToWorldCoords(
-                                    &objectLocation, (x * resolution) + routingSlot->GetXOffset(simType),
-                                    (y * resolution) + routingSlot->GetYOffset(simType), curDirection, &rg.loc);
-                                cXObject* obstacle;
-                                for (int entryDir = -1; entryDir <= 8; entryDir++)
+                                obstacle = dest->GetObstacleAtLocation(test, dest->GetLevel(), false);
+                                if (obstacle && obstacle->IsChair() &&
+                                    chairDir == obstacle->GetData(cXObject::kObjDataDirection))
                                 {
-                                    int bonus = 0;
-                                    short chairID = 0;
-                                    short entryDirFlag = 0;
-                                    int finalX = (x * resolution) + routingSlot->GetXOffset(simType);
-                                    int finalY = (y * resolution) + routingSlot->GetYOffset(simType);
-                                    if (entryDir == -1 || entryDir == 8)
+                                    short chairEntryFlags = obstacle->GetDef()->chairEntryFlags;
+                                    entryDirFlag = 1 << entryDir;
+                                    if (chairEntryFlags & entryDirFlag)
                                     {
-                                        bool award = false;
-                                        if (standBonus < chairBonus)
+                                        cXObject* sitter = obstacle->GetContainedObject(0);
+                                        if (sitter == NULL || sitter == fStart)
                                         {
-                                            if (entryDir == 8)
-                                            {
-                                                award = true;
-                                            }
+                                            bonus = chairBonus;
+                                            chairID = obstacle->GetID();
                                         }
-                                        else if (entryDir == -1)
+                                        else
                                         {
-                                            award = true;
-                                        }
-                                        if (award)
-                                        {
-                                            bonus = standBonus;
-                                        }
-                                        entryDirFlag = 1 << dirCount;
-                                    }
-                                    else if (chairBonus != 0)
-                                    {
-                                        OffsetCoordsInDirection(entryDir, finalX, finalY, 16);
-                                        int testX = finalX >> 4;
-                                        int testY = finalY >> 4;
-                                        bool inCone = true;
-                                        if (testY == y)
-                                        {
-                                            inCone = false;
-                                            if (testX >= y && testX <= maxX)
-                                            {
-                                                inCone = true;
-                                            }
-                                        }
-                                        else if (testY > y)
-                                        {
-                                            inCone = false;
-                                            if (testX > y && testX < maxX)
-                                            {
-                                                inCone = true;
-                                            }
-                                        }
-                                        if (inCone)
-                                        {
-                                            TransformToWorldCoords(&objectLocation, finalX, finalY, curDirection,
-                                                                   &test);
-                                            if (!GetFixedWorld()->OutOfBounds(CTilePt(test, 0)))
-                                            {
-                                                obstacle = dest->GetObstacleAtLocation(test, dest->GetLevel(), false);
-                                                if (obstacle && obstacle->IsChair() &&
-                                                    chairDir == obstacle->GetData(cXObject::kObjDataDirection))
-                                                {
-                                                    short chairEntryFlags = obstacle->GetDef()->chairEntryFlags;
-                                                    entryDirFlag = 1 << entryDir;
-                                                    if (chairEntryFlags & entryDirFlag)
-                                                    {
-                                                        cXObject* sitter = obstacle->GetContainedObject(0);
-                                                        if (sitter == NULL || sitter == fStart)
-                                                        {
-                                                            bonus = chairBonus;
-                                                            chairID = obstacle->GetID();
-                                                        }
-                                                        else
-                                                        {
-                                                            block.fChairOccupied = true;
-                                                            fBlockingObjectID = sitter->GetID();
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            block.fChairOccupied = true;
+                                            fBlockingObjectID = sitter->GetID();
                                         }
                                     }
-                                    if (bonus == 0)
-                                    {
-                                        continue;
-                                    }
-                                    float sqDist = finalX * finalX + finalY * finalY;
-                                    if (sqDist > maxSqDist || sqDist < minSqDist)
-                                    {
-                                        continue;
-                                    }
-                                    int dist = fastsqrtf(sqDist);
-                                    dist -= optimalDist;
-                                    if (dist < 0)
-                                    {
-                                        dist = -dist;
-                                    }
-                                    rg.score = 100 - (int)((float)dist * routingSlot->GetGradient());
-                                    rg.score += bonus;
-                                    if (routingSlot->HasRandomScoring())
-                                    {
-                                        rg.score += SRand(20);
-                                        rg.score -= 10;
-                                    }
-                                    if ((wallDiminishFlags & (1 << dirCount)) == 0)
-                                    {
-                                        rg.score += 25;
-                                    }
-                                    TransformToWorldCoords(&objectLocation, (float)finalX, (float)finalY, curDirection,
-                                                           &test);
-                                    if (test == GetStartPt())
-                                    {
-                                        rg.score += 20;
-                                    }
-                                    EvalTile tileResult = EvalTileForGoal(rg.loc, curDirection);
-                                    block.ProcessTile(tileResult);
-                                    switch (tileResult)
-                                    {
-                                        case kEvalTilePersonObstacle:
-                                            continue;
-                                        case kEvalTileWallInFront:
-                                            wallFound = true;
-                                            continue;
-                                        case kEvalTileOutOfBounds:
-                                        case kEvalTileObstacle:
-                                        case kEvalTileRoom:
-                                            continue;
-                                        case kEvalTileAllClear:
-                                        default:
-                                            if (routingSlot->HasRandomScoring())
-                                            {
-                                                obstacle = dest->GetObstacleAtLocation(test, dest->GetLevel(), true);
-                                                if (obstacle && obstacle->IsDoor())
-                                                {
-                                                    continue;
-                                                }
-                                            }
-                                            break;
-                                    }
-                                    rg.chairID = chairID;
-                                    rg.entryDirFlag = entryDirFlag;
-                                    AddGoal(rg);
-                                    break;
                                 }
                             }
                         }
                     }
-                }
-            }
-            if (size() > fMaxGoalCount)
-            {
-                eastl::vector<RouteGoal, eastl::allocator> tempGoals(*this);
-                clear();
-                for (RouteGoal* it = tempGoals.begin(); it != tempGoals.end(); ++it)
-                {
-                    if (it->chairID != 0)
+
+                    if (bonus == 0)
                     {
-                        push_back(*it);
-                        it->score = 0;
+                        continue;
                     }
-                }
-                for (int i = size(); i < fMaxGoalCount; i++)
-                {
-                    RouteGoal* choice = tempGoals.begin() + SRand(tempGoals.size());
-                    for (; choice != tempGoals.end(); ++choice)
+
+                    float sqDist = finalX * finalX + finalY * finalY;
+                    if (sqDist > maxSqDist || sqDist < minSqDist)
                     {
-                        if (choice->score != 0)
-                        {
-                            push_back(*choice);
-                            choice->score = 0;
+                        continue;
+                    }
+
+                    int dist = fastsqrtf(sqDist);
+                    dist -= optimalDist;
+                    if (dist < 0)
+                    {
+                        dist = -dist;
+                    }
+
+                    rg.score = kBaseGoalScore - (int)((float)dist * routingSlot->GetGradient());
+                    rg.score += bonus;
+                    if (routingSlot->HasRandomScoring())
+                    {
+                        rg.score += SRand(kRandomScoreRange);
+                        rg.score -= kRandomScoreRange / 2;
+                    }
+                    if ((wallDiminishFlags & (1 << dirCount)) == 0)
+                    {
+                        rg.score += kClearOfWallScore;
+                    }
+
+                    TransformToWorldCoords(&objectLocation, (float)finalX, (float)finalY, curDirection, &test);
+                    if (test == GetStartPt())
+                    {
+                        rg.score += kStartPointScore;
+                    }
+
+                    EvalTile tileResult = EvalTileForGoal(rg.loc, curDirection);
+                    block.ProcessTile(tileResult);
+                    switch (tileResult)
+                    {
+                        case kEvalTilePersonObstacle:
+                            continue;
+                        case kEvalTileWallInFront:
+                            wallFound = true;
+                            continue;
+                        case kEvalTileOutOfBounds:
+                        case kEvalTileObstacle:
+                        case kEvalTileRoom:
+                            continue;
+                        case kEvalTileAllClear:
+                        default:
+                            if (routingSlot->HasRandomScoring())
+                            {
+                                obstacle = dest->GetObstacleAtLocation(test, dest->GetLevel(), true);
+                                if (obstacle && obstacle->IsDoor())
+                                {
+                                    continue;
+                                }
+                            }
                             break;
-                        }
                     }
+
+                    rg.chairID = chairID;
+                    rg.entryDirFlag = entryDirFlag;
+                    AddGoal(rg);
+                    break;
                 }
-            }
-            if (CountGoals() == 0)
-            {
-                SetResult(block.ComputeRouteResult());
             }
         }
+    }
+
+    if (size() > fMaxGoalCount)
+    {
+        eastl::vector<RouteGoal, eastl::allocator> tempGoals(*this);
+        clear();
+        for (RouteGoal* it = tempGoals.begin(); it != tempGoals.end(); ++it)
+        {
+            if (it->chairID != 0)
+            {
+                push_back(*it);
+                it->score = 0;
+            }
+        }
+
+        for (int i = size(); i < fMaxGoalCount; i++)
+        {
+            RouteGoal* choice = tempGoals.begin() + SRand(tempGoals.size());
+            for (; choice != tempGoals.end(); ++choice)
+            {
+                if (choice->score != 0)
+                {
+                    push_back(*choice);
+                    choice->score = 0;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (CountGoals() == 0)
+    {
+        SetResult(block.ComputeRouteResult());
     }
 }
 

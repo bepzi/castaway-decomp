@@ -17,6 +17,9 @@ class ERShader;
 class EVec3;
 class cXObject;
 
+static const float kPopGrowPortion = 0.7f;
+static const float kPopSettlePortion = 0.3f;
+
 class ESpriteRender
 {
 public:

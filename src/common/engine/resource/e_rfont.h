@@ -18,6 +18,9 @@ class ETypeInfo;
 class EVec2;
 class EVec4;
 class EWindow;
+
+static const float kFontFXAngleScale = 32767.0f;
+
 union fontFXcommand
 {
     unsigned char effect;

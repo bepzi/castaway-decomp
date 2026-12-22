@@ -21,7 +21,7 @@ public:
     virtual bool LoadFromDataID(const ObjectDataID& id);
     virtual bool LoadFromIndex(unsigned int, int) { return false; }
     virtual bool SaveDataByID(const ObjectDataID&);
-    virtual unsigned char GetResourceName(StringBuffer&) const { return 0; }
+    virtual bool GetResourceName(StringBuffer&) const { return false; }
     virtual bool SetResourceName(const StringBuffer&) { return false; }
     virtual tObjectDataType GetDataSourceType() const;
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }

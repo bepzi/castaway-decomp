@@ -63,6 +63,9 @@ struct AptCharacterButtonSound
 
 struct AptActionConditionBlock
 {
+    static const int kKeyPressShift = 9;
+    static const int kKeyPressMask = 0x7F;
+
     int nConditions;
     AptActionBlock actions;
 };

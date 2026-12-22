@@ -212,5 +212,6 @@ CasEventChangeCharacter::CharacterPart CasEventChangeCharacter::CalculateCharact
         default:
             break;
     }
+
     return INVALID_CHARACTER_PART;
 }

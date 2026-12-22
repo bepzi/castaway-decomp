@@ -51,6 +51,10 @@ public:
         eBBHMode_COUNT
     };
 
+    static const int kNumSwfIcons = 5;
+    static const int kFadeDurationMS = 100;
+    static const int kMoneyFontSize = 12;
+
 public:
     static void SetHouseNum(int houseNum);
     virtual ~BBHTarget();
@@ -97,7 +101,7 @@ private:
     UIReflow reflow;
 };
 
-extern const int ToolStates[2][10][5];
+extern const int ToolStates[2][BBHTarget::eBBHMode_COUNT][BBHTarget::kNumSwfIcons];
 enum eBBHIconState
 {
     eBBHIcon_Blueprint = 0,
@@ -128,7 +132,9 @@ enum eBBHIconState
     eBBHIcon_X = 25
 };
 
-extern char* IconStateNames[26];
-extern char* SwfNameTable[5];
+static const int kNumBBHIconStates = eBBHIcon_X + 1;
+
+extern char* IconStateNames[kNumBBHIconStates];
+extern char* SwfNameTable[BBHTarget::kNumSwfIcons];
 
 #endif

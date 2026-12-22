@@ -98,14 +98,16 @@ void SimCache::ClearOneSimFromCache(unsigned int guid)
     bool found = false;
     for (iter = m_SimsCache.begin(); !found && iter != m_SimsCache.end(); iter++)
     {
-        if (guid == iter->GetGUID())
+        if (guid != iter->GetGUID())
         {
-            SimModelTSC6* pCachedModel = iter->GetSimModel();
-            iter->SetSimModel(NULL);
-            delete pCachedModel;
-            m_SimsCache.erase(iter);
-            found = true;
+            continue;
         }
+
+        SimModelTSC6* pCachedModel = iter->GetSimModel();
+        iter->SetSimModel(NULL);
+        delete pCachedModel;
+        m_SimsCache.erase(iter);
+        found = true;
     }
 }
 
@@ -136,21 +138,22 @@ void SimCache::ForceFillSimCache()
     for (Neighbor** i = pNeighbours->begin(); i != pNeighbours->end(); i++)
     {
         Neighbor* pNeighbour = *i;
-        if (pNeighbour)
+        if (!pNeighbour || !pNeighbour->IsCharacter())
         {
-            if (pNeighbour->IsCharacter())
-            {
-                int famNum = pNeighbour->GetFamily()->GetNumber();
-                if (famNum >= 1 && famNum <= 7)
-                {
-                    if (!GetModelFromCacheByGUID(pNeighbour->GetGUID()))
-                    {
-                        SimModelTSC6* pModel = new SimModelTSC6();
-                        pModel->Init(pNeighbour->GetSelector()->GetSimDescription(), false);
-                        TransferModelToCache(pNeighbour->GetGUID(), pModel);
-                    }
-                }
-            }
+            continue;
+        }
+
+        int famNum = pNeighbour->GetFamily()->GetNumber();
+        if (famNum < Neighborhood::kFirstIslandFamily || famNum > Neighborhood::kLastIslandFamily)
+        {
+            continue;
+        }
+
+        if (!GetModelFromCacheByGUID(pNeighbour->GetGUID()))
+        {
+            SimModelTSC6* pModel = new SimModelTSC6();
+            pModel->Init(pNeighbour->GetSelector()->GetSimDescription(), false);
+            TransferModelToCache(pNeighbour->GetGUID(), pModel);
         }
     }
 }

@@ -24,5 +24,5 @@ ESleep::~ESleep() {}
 void ESleep::Sleep(unsigned int ms)
 {
     OSSetAlarm(&m_alarm, OS_MSEC_TO_TICKS(ms), _tCallback);
-    m_semaphore.Acquire(0xFFFFFFFF);
+    m_semaphore.Acquire(ESyncObject::kWaitForever);
 }

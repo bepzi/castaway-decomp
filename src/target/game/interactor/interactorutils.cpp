@@ -84,8 +84,9 @@ namespace InteractorModule
         params.m_ActivePlayerCount = 1;
         params.m_MaxPlayerCount = 2;
         InteractorManager::GetSingleton()->Initialize(params);
+
         Interactor::InteractorParams simparams;
-        if (_globals._playerInteractorType[0] == 1)
+        if (_globals._playerInteractorType[0] == RAY_INTERACTOR)
         {
             simparams.type = RAY_INTERACTOR;
         }
@@ -93,13 +94,15 @@ namespace InteractorModule
         {
             simparams.type = DIRECT_INTERACTOR;
         }
+
         simparams.iPlayerID = 0;
         simparams.fnNotificationCallBack = NULL;
         simparams.uiCallbackUserData = 0;
         InteractorManager::GetSingleton()->ChangeActiveInteractor(&simparams);
+
         if (params.m_ActivePlayerCount == 2)
         {
-            if (_globals._playerInteractorType[1] == 1)
+            if (_globals._playerInteractorType[1] == RAY_INTERACTOR)
             {
                 simparams.type = SIM_INTERACTOR;
             }
@@ -127,39 +130,43 @@ namespace InteractorModule
 {
     void GetPersonPosition(EVec3* pos, const cXPerson* person, bool bIn2d, bool bUseMaxZ)
     {
-        if (person)
+        if (!person)
         {
-            SAnimator2* anim = person->GetSAnimator();
-            if (anim)
+            return;
+        }
+
+        SAnimator2* anim = person->GetSAnimator();
+        if (anim)
+        {
+            anim->GetBonePos(SAnimator::kHeadBoneID, *pos);
+            if (bIn2d)
             {
-                anim->GetBonePos(SAnimator::kHeadBoneID, *pos);
-                if (bIn2d)
+                pos->z = 0.0f;
+            }
+            else
+            {
+                EVec3 pelvisPos;
+                anim->GetBonePos(SAnimator::kPelvisBoneID, pelvisPos);
+                if (bUseMaxZ && pelvisPos.z > pos->z)
                 {
-                    pos->z = 0.0f;
-                }
-                else
-                {
-                    EVec3 pelvisPos;
-                    anim->GetBonePos(SAnimator::kPelvisBoneID, pelvisPos);
-                    if (bUseMaxZ && pelvisPos.z > pos->z)
-                    {
-                        pos->z = pelvisPos.z;
-                    }
+                    pos->z = pelvisPos.z;
                 }
             }
-            if (!anim || pos->MagSq() < 0.5f)
+        }
+
+        if (!anim || pos->MagSq() < 0.5f)
+        {
+            *pos = person->GetCTilePt().GetEVec3M();
+            if (bIn2d)
             {
-                *pos = person->GetCTilePt().GetEVec3M();
-                if (bIn2d)
-                {
-                    pos->z = 0.0f;
-                }
-                else
-                {
-                    EVec3 headPos;
-                    anim->GetBonePos(SAnimator::kHeadBoneID, headPos);
-                    pos->z = headPos.z;
-                }
+                pos->z = 0.0f;
+            }
+            else
+            {
+                EVec3 headPos;
+                // POTENTIAL RETAIL BUG: anim may be NULL
+                anim->GetBonePos(SAnimator::kHeadBoneID, headPos);
+                pos->z = headPos.z;
             }
         }
     }
@@ -169,7 +176,7 @@ namespace InteractorModule
 {
     void SnapPositionToTile(const EVec3& inputPos, EVec3& outputPos, InteractorModule::IMSnapType TileSnapType)
     {
-        if (TileSnapType)
+        if (TileSnapType != IM_SNAP_NONE)
         {
             FTilePt testPos(inputPos.x, inputPos.y);
             switch (TileSnapType)
@@ -180,10 +187,10 @@ namespace InteractorModule
                     testPos.CenterOnTile();
                     break;
                 case IM_SNAP_X_EDGE:
-                    testPos.y.SetFrac(8);
+                    testPos.y.SetFrac(kHalfTileFracs);
                     break;
                 case IM_SNAP_Y_EDGE:
-                    testPos.x.SetFrac(8);
+                    testPos.x.SetFrac(kHalfTileFracs);
                     break;
                 case IM_SNAP_CORNER:
                     testPos.Set(0.5f + inputPos.x, 0.5f + inputPos.y);
@@ -208,16 +215,19 @@ namespace InteractorModule
         EVec3 vStick(stickValueRead[0], stickValueRead[1], 0.0f);
         EVec3 veye(pCamera->GetEye());
         EVec3 vtarget(pCamera->GetTarget());
+
         EVec3 vEyeToTarg = vtarget - veye;
         vEyeToTarg.z = 0.0f;
         vEyeToTarg.Normalize();
         float fCamTheta = atan2f(vEyeToTarg[1], vEyeToTarg[0]);
+
         vStick.Normalize();
         float fStickAngle = atan2f(-vStick[1], -vStick[0]);
         if (pfRawStickAngle)
         {
             *pfRawStickAngle = fStickAngle;
         }
+
         fStickAngle += fCamTheta;
         while (fStickAngle < -PI)
         {
@@ -235,115 +245,127 @@ namespace InteractorModule
 {
     void MoveCursorAlongCameraTargetVector(EVec3& posToUpdate, EVec2& stickValueRead, ESimsCam* pCamera, float velocity)
     {
-        if (pCamera)
+        if (!pCamera)
         {
-            bool blueprintMode = pCamera->GetMode() == ESimsCam::CAM_MODE_BLUEPRINT_MODE;
-            if (!blueprintMode)
-            {
-                stickValueRead[0] *= EFABS(stickValueRead[0]);
-                stickValueRead[1] *= EFABS(stickValueRead[1]);
-            }
-            float timePassed = _dt;
-            if (timePassed > 0.1f)
-            {
-                timePassed = 0.1f;
-            }
-            EVec3 vStick(timePassed * (velocity * stickValueRead[0]), timePassed * (velocity * stickValueRead[1]),
-                         0.0f);
-            float threshold =
-                pCamera->m_params->m_translateSpeed1Threshold * pCamera->m_params->m_translateSpeed1Threshold;
-            if (stickValueRead[0] > threshold || stickValueRead[0] < -threshold)
-            {
-                vStick.x *= pCamera->m_params->m_translateSpeed1;
-            }
-            if (stickValueRead[1] > threshold || stickValueRead[1] < -threshold)
-            {
-                vStick.y *= pCamera->m_params->m_translateSpeed1;
-            }
-            if (vStick.x != 0.0f || vStick.y != 0.0f)
-            {
-                EMat4 mRot;
-                float theta;
-                if (blueprintMode)
-                {
-                    theta = ANGLE_DTOR(pCamera->GetRotAng() - 90.0f);
-                    mRot.RotateZ(theta);
-                }
-                else
-                {
-                    EVec3 veye(pCamera->GetEye());
-                    EVec3 vtarget(pCamera->GetTarget());
-                    EVec3 vEyeToTarg(((vtarget - veye)).Normalize());
-                    theta = -atan2f(vEyeToTarg[0], vEyeToTarg[1]);
-                    mRot.RotateZ(theta);
-                }
-                vStick = vStick * mRot;
-                posToUpdate += vStick;
-            }
-            pCamera->ValidateCursorPosition(&posToUpdate);
+            return;
         }
+
+        bool blueprintMode = pCamera->GetMode() == ESimsCam::CAM_MODE_BLUEPRINT_MODE;
+        if (!blueprintMode)
+        {
+            stickValueRead[0] *= EFABS(stickValueRead[0]);
+            stickValueRead[1] *= EFABS(stickValueRead[1]);
+        }
+
+        float timePassed = _dt;
+        if (timePassed > 0.1f)
+        {
+            timePassed = 0.1f;
+        }
+        EVec3 vStick(timePassed * (velocity * stickValueRead[0]), timePassed * (velocity * stickValueRead[1]), 0.0f);
+
+        float threshold = pCamera->m_params->m_translateSpeed1Threshold * pCamera->m_params->m_translateSpeed1Threshold;
+        if (stickValueRead[0] > threshold || stickValueRead[0] < -threshold)
+        {
+            vStick.x *= pCamera->m_params->m_translateSpeed1;
+        }
+        if (stickValueRead[1] > threshold || stickValueRead[1] < -threshold)
+        {
+            vStick.y *= pCamera->m_params->m_translateSpeed1;
+        }
+
+        if (vStick.x != 0.0f || vStick.y != 0.0f)
+        {
+            EMat4 mRot;
+            float theta;
+            if (blueprintMode)
+            {
+                theta = ANGLE_DTOR(pCamera->GetRotAng() - 90.0f);
+                mRot.RotateZ(theta);
+            }
+            else
+            {
+                EVec3 veye(pCamera->GetEye());
+                EVec3 vtarget(pCamera->GetTarget());
+                EVec3 vEyeToTarg(((vtarget - veye)).Normalize());
+                theta = -atan2f(vEyeToTarg[0], vEyeToTarg[1]);
+                mRot.RotateZ(theta);
+            }
+
+            vStick = vStick * mRot;
+            posToUpdate += vStick;
+        }
+        pCamera->ValidateCursorPosition(&posToUpdate);
     }
 } // namespace InteractorModule
 
 namespace InteractorModule
 {
+    static const float kStickOctantThreshold = 0.3827f; // sin(22.5 degrees)
+
     void MoveCursorOneTileAlongCameraTargetVector(EVec3& posToUpdate,
                                                   EVec2& stickValueRead,
                                                   ESimsCam* pCamera,
                                                   InteractorModule::IMSnapType snapType)
     {
-        if (pCamera)
+        if (!pCamera)
         {
-            bool blueprintMode = pCamera->GetMode() == ESimsCam::CAM_MODE_BLUEPRINT_MODE;
-            EVec3 vStick(stickValueRead[0], stickValueRead[1], 0.0f);
-            SnapPositionToTile(posToUpdate, posToUpdate, snapType);
-            vStick.Normalize();
-            if (vStick.x != 0.0f || vStick.y != 0.0f)
+            return;
+        }
+
+        bool blueprintMode = pCamera->GetMode() == ESimsCam::CAM_MODE_BLUEPRINT_MODE;
+        EVec3 vStick(stickValueRead[0], stickValueRead[1], 0.0f);
+        SnapPositionToTile(posToUpdate, posToUpdate, snapType);
+        vStick.Normalize();
+
+        if (vStick.x != 0.0f || vStick.y != 0.0f)
+        {
+            EMat4 mRot;
+            float theta;
+            if (blueprintMode)
             {
-                EMat4 mRot;
-                float theta;
-                if (blueprintMode)
+                theta = ANGLE_DTOR(pCamera->GetRotAng() - 90.0f);
+                mRot.RotateZ(theta);
+            }
+            else
+            {
+                EVec3 veye(pCamera->GetEye());
+                EVec3 vtarget(pCamera->GetTarget());
+                EVec3 vEyeToTarg(((vtarget - veye)).Normalize());
+                theta = -atan2f(vEyeToTarg[0], vEyeToTarg[1]);
+                mRot.RotateZ(theta);
+            }
+
+            vStick = vStick * mRot;
+            if (snapType == IM_SNAP_CORNER)
+            {
+                if (vStick.x > kStickOctantThreshold)
                 {
-                    theta = ANGLE_DTOR(pCamera->GetRotAng() - 90.0f);
-                    mRot.RotateZ(theta);
+                    posToUpdate.x += 1.0f;
                 }
-                else
+                else if (vStick.x < -kStickOctantThreshold)
                 {
-                    EVec3 veye(pCamera->GetEye());
-                    EVec3 vtarget(pCamera->GetTarget());
-                    EVec3 vEyeToTarg(((vtarget - veye)).Normalize());
-                    theta = -atan2f(vEyeToTarg[0], vEyeToTarg[1]);
-                    mRot.RotateZ(theta);
+                    posToUpdate.x -= 1.0f;
                 }
-                vStick = vStick * mRot;
-                if (snapType == IM_SNAP_CORNER)
+
+                if (vStick.y > kStickOctantThreshold)
                 {
-                    if (vStick.x > 0.3827f)
-                    {
-                        posToUpdate.x += 1.0f;
-                    }
-                    else if (vStick.x < -0.3827f)
-                    {
-                        posToUpdate.x -= 1.0f;
-                    }
-                    if (vStick.y > 0.3827f)
-                    {
-                        posToUpdate.y += 1.0f;
-                    }
-                    else if (vStick.y < -0.3827f)
-                    {
-                        posToUpdate.y -= 1.0f;
-                    }
+                    posToUpdate.y += 1.0f;
                 }
-                else if (snapType == IM_SNAP_CENTER)
+                else if (vStick.y < -kStickOctantThreshold)
                 {
-                    vStick *= 1.42f;
-                    posToUpdate += vStick;
-                    SnapPositionToTile(posToUpdate, posToUpdate, IM_SNAP_CENTER);
+                    posToUpdate.y -= 1.0f;
                 }
             }
-            pCamera->ValidateCursorPosition(&posToUpdate);
+            else if (snapType == IM_SNAP_CENTER)
+            {
+                vStick *= 1.42f;
+                posToUpdate += vStick;
+                SnapPositionToTile(posToUpdate, posToUpdate, IM_SNAP_CENTER);
+            }
         }
+
+        pCamera->ValidateCursorPosition(&posToUpdate);
     }
 } // namespace InteractorModule
 
@@ -439,6 +461,7 @@ namespace InteractorModule
                 usingPlaceInteractor = true;
             }
         }
+
         if (CanObjectBeDestroyed(pObj) || usingPlaceInteractor)
         {
             GetObjectModule()->KillObject(pObj->GetID());
@@ -458,7 +481,7 @@ namespace InteractorModule
     bool CanObjectBeDestroyed(cXObject* pObject)
     {
         short movementFlags = pObject->GetData(cXObject::kObjDataMovementFlags);
-        bool bCanBeDeleted = (movementFlags >> 3) & 1;
+        bool bCanBeDeleted = (movementFlags & kMovementFlagUserCanDelete) != 0;
         if (bCanBeDeleted)
         {
             if (!pObject->IsMultiTile())
@@ -538,12 +561,9 @@ namespace InteractorModule
         {
             tileLoc.CenterOnTile();
             inLevel = pObj->GetLevel();
-            if (pObj->CanPlace(tileLoc, inLevel, NULL, 0))
+            if (pObj->CanPlace(tileLoc, inLevel, NULL, 0) && pObj->UserCanPlace(tileLoc, inLevel, NULL, 0))
             {
-                if (pObj->UserCanPlace(tileLoc, inLevel, NULL, 0))
-                {
-                    return true;
-                }
+                return true;
             }
         }
         return false;
@@ -574,9 +594,11 @@ namespace InteractorModule
         {
             return false;
         }
+
         int savePlacementError = gPlacementError;
         short allowedHeightFlags = pObject->GetData(cXObject::kObjDataAllowedHeightFlags);
         CTilePt tile(tileLoc, inLevel);
+
         ObjectIterator oi(tile, ObjectIterator::kAll);
         for (; !oi.finished(); ++oi)
         {
@@ -584,50 +606,52 @@ namespace InteractorModule
             for (int slotIter = 0; slotIter < slotCnt; slotIter++)
             {
                 ObjectSlot* slot = (*oi)->GetObjectSlot(slotIter);
-                if (slot)
+                if (!slot)
                 {
-                    short heightMask = ObjectSlot::GetHeightMask(slot->GetHeight());
-                    if (allowedHeightFlags & heightMask)
+                    continue;
+                }
+
+                short heightMask = ObjectSlot::GetHeightMask(slot->GetHeight());
+                if ((allowedHeightFlags & heightMask) && pObject->UserCanPlace(tileLoc, inLevel, *oi, slotIter))
+                {
+                    if (pPlaceDataResult)
                     {
-                        if (pObject->UserCanPlace(tileLoc, inLevel, *oi, slotIter))
+                        pPlaceDataResult->m_ContainerID = (*oi)->GetID();
+                        pPlaceDataResult->m_SlotNum = slotIter;
+                        pPlaceDataResult->m_bPlacedInSlot = true;
+                    }
+
+                    int desiredDirection = (*oi)->GetData(cXObject::kObjDataDirection);
+                    if ((*oi)->IsMultiTile())
+                    {
+                        int cnt = 0;
+                        do
                         {
-                            if (pPlaceDataResult)
+                            FTilePt testLoc((*oi)->GetLocation());
+                            testLoc += FTilePt(desiredDirection);
+                            if (!pObject->GetObstacleAtLocation(testLoc, inLevel, false))
                             {
-                                pPlaceDataResult->m_ContainerID = (*oi)->GetID();
-                                pPlaceDataResult->m_SlotNum = slotIter;
-                                pPlaceDataResult->m_bPlacedInSlot = true;
+                                break;
                             }
-                            int desiredDirection = (*oi)->GetData(cXObject::kObjDataDirection);
-                            if ((*oi)->IsMultiTile())
-                            {
-                                int cnt = 0;
-                                do
-                                {
-                                    FTilePt testLoc((*oi)->GetLocation());
-                                    testLoc += FTilePt(desiredDirection);
-                                    if (!pObject->GetObstacleAtLocation(testLoc, inLevel, false))
-                                    {
-                                        break;
-                                    }
-                                    cnt++;
-                                    desiredDirection += 2;
-                                } while (cnt < 4);
-                                if (cnt == 4)
-                                {
-                                    desiredDirection = pObject->GetData(cXObject::kObjDataDirection);
-                                }
-                            }
-                            int turn = desiredDirection - pObject->GetData(cXObject::kObjDataDirection);
-                            if (pPlaceDataResult && pPlaceDataResult->m_bOrientToContainer)
-                            {
-                                pObject->Turn(turn / pObject->GetData(cXObject::kObjDataTurnIncrement));
-                            }
-                            return true;
+                            cnt++;
+                            desiredDirection += 2;
+                        } while (cnt < kPlacementRotationCount);
+                        if (cnt == kPlacementRotationCount)
+                        {
+                            desiredDirection = pObject->GetData(cXObject::kObjDataDirection);
                         }
                     }
+
+                    int turn = desiredDirection - pObject->GetData(cXObject::kObjDataDirection);
+                    if (pPlaceDataResult && pPlaceDataResult->m_bOrientToContainer)
+                    {
+                        pObject->Turn(turn / pObject->GetData(cXObject::kObjDataTurnIncrement));
+                    }
+                    return true;
                 }
             }
         }
+
         gPlacementError = savePlacementError;
         if (allowedHeightFlags && !(allowedHeightFlags & ~ObjectSlot::GetHeightMask(kHeightCounter)))
         {
@@ -668,6 +692,7 @@ namespace InteractorModule
         {
             return false;
         }
+
         FTilePt oldLoc(pObject->GetLocation());
         bool bIsObjectInRange = IsObjectInRange(pObject);
         if (pObject->IsInWorld())
@@ -676,6 +701,7 @@ namespace InteractorModule
             pObject->Pickup();
             Globs::s_handlingPlacementObject = false;
         }
+
         FTilePt newLoc(oldLoc);
         newLoc.CenterOnTile();
         PlacementData psData;
@@ -684,6 +710,7 @@ namespace InteractorModule
         {
             placeData = *pPlaceDataResult;
         }
+
         bool bIsValidLocation = IsLegalToPlaceAtLocation(pObject, newLoc, &placeData);
         if (bIsValidLocation && bIsObjectInRange)
         {
@@ -713,6 +740,7 @@ namespace InteractorModule
         {
             house.m_pObjectMan->ReOrientHouse(false);
         }
+
         cXPortal* myPortal = pObject->GetPortal();
         if (myPortal || pObject->GetObjectLightSource() == kOLS_Lamp || _globals.CheckForZeroExtentOverride(pObject))
         {
@@ -730,25 +758,33 @@ namespace InteractorModule
 {
     void SetDirection(int dir, cXObject* pObject)
     {
-        if (pObject && dir != pObject->GetData(cXObject::kObjDataDirection))
+        if (!pObject)
         {
-            FTilePt loc(pObject->GetLocation());
-            if (pObject->IsInWorld())
+            return;
+        }
+        if (dir == pObject->GetData(cXObject::kObjDataDirection))
+        {
+            return;
+        }
+
+        FTilePt loc(pObject->GetLocation());
+        if (pObject->IsInWorld())
+        {
+            pObject->Pickup();
+        }
+
+        for (int rotCount = 0; rotCount < kTileDirectionCount; rotCount++)
+        {
+            if (dir == pObject->GetData(cXObject::kObjDataDirection))
             {
-                pObject->Pickup();
+                break;
             }
-            for (int rotCount = 0; rotCount < kTileDirectionCount; rotCount++)
-            {
-                if (dir == pObject->GetData(cXObject::kObjDataDirection))
-                {
-                    break;
-                }
-                pObject->Turn(1);
-            }
-            if (pObject->CanPlace(loc, pObject->GetLevel(), NULL, 0))
-            {
-                pObject->Place(loc, pObject->GetLevel(), NULL, 0);
-            }
+            pObject->Turn(1);
+        }
+
+        if (pObject->CanPlace(loc, pObject->GetLevel(), NULL, 0))
+        {
+            pObject->Place(loc, pObject->GetLevel(), NULL, 0);
         }
     }
 } // namespace InteractorModule
@@ -756,41 +792,41 @@ namespace InteractorModule
 void InteractorModule::GetObjectInstancesList(cXObject* pXObj, TNodeList<ISimInstance*>& instances)
 {
     instances.RemoveAll();
-    if (pXObj)
+    if (!pXObj)
     {
-        if (pXObj->IsMultiTile())
-        {
-            cXMTObject* mtobj = pXObj->GetMTObject();
-            if (mtobj->IsDynamic())
-            {
-                ISimInstance* pInstance = pXObj->GetISimInstance();
-                if (pInstance)
-                {
-                    instances.AddTail(pInstance);
-                }
-            }
-            else
-            {
-                mtobj = mtobj->GetFirstMultiTileObject();
-                while (mtobj)
-                {
-                    ISimInstance* pInstance = mtobj->GetISimInstance();
-                    NLIteratorPtrType* itrFound = instances.Search(pInstance);
-                    if (pInstance && !itrFound)
-                    {
-                        instances.AddTail(pInstance);
-                    }
-                    mtobj = mtobj->GetNextMultiTileObject();
-                }
-            }
-        }
-        else
+        return;
+    }
+
+    if (pXObj->IsMultiTile())
+    {
+        cXMTObject* mtobj = pXObj->GetMTObject();
+        if (mtobj->IsDynamic())
         {
             ISimInstance* pInstance = pXObj->GetISimInstance();
             if (pInstance)
             {
                 instances.AddTail(pInstance);
             }
+        }
+        else
+        {
+            for (mtobj = mtobj->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
+            {
+                ISimInstance* pInstance = mtobj->GetISimInstance();
+                NLIteratorPtrType* itrFound = instances.Search(pInstance);
+                if (pInstance && !itrFound)
+                {
+                    instances.AddTail(pInstance);
+                }
+            }
+        }
+    }
+    else
+    {
+        ISimInstance* pInstance = pXObj->GetISimInstance();
+        if (pInstance)
+        {
+            instances.AddTail(pInstance);
         }
     }
 }
@@ -863,6 +899,7 @@ namespace InteractorModule
         v0P.y = v0.y;
         v1P.x = v1.x;
         v1P.y = v1.y;
+
         if (v0P.x == v1P.x)
         {
             float minY = v0P.y < v1P.y ? v0P.y : v1P.y;
@@ -896,12 +933,15 @@ namespace InteractorModule
                 v1P = vt;
             }
         }
+
         EVec2 vdir = v1P - v0P;
         EVec2 vnorm(vdir[1], -vdir[0]);
         vnorm.Normalize();
+
         EVec2 eyedir((cam->GetEye() - cam->GetTarget()).Normalize());
         int side = (eyedir.x * vnorm.x + eyedir.y * vnorm.y) > 0.0f;
         vnorm *= -0.25f;
+
         if (vOut)
         {
             vOut->Set(vnorm[0], vnorm[1], 0.0f);
@@ -921,13 +961,16 @@ namespace InteractorModule
         v0.y = va.y;
         v1.x = vb.x;
         v1.y = vb.y;
+
         EVec2 vUL(v0[0] - 0.5f, 0.5f + v0[1]);
         v0 = vUL;
         vUL.Set(v1[0] - 0.5f, 0.5f + v1[1]);
         v1 = vUL;
+
         EVec2 v0v1((vb - va));
         int sx = v0v1[0] < 0.0f ? -1 : 1;
         int sy = v0v1[1] < 0.0f ? -1 : 1;
+
         if (v0v1[0] == 0.0f || v0v1[1] == 0.0f)
         {
             if (v0v1[0] == 0.0f)
@@ -971,6 +1014,7 @@ namespace InteractorModule
             v0[0] += 1.0f;
             v1[0] += 1.0f;
         }
+
         c0.Set(v0[1], v0[0], 0);
         c1.Set(v1[1], v1[0], 0);
     }
@@ -1024,8 +1068,9 @@ namespace InteractorModule
         RoomManager* room_mgr = GetRoomManager();
         if (!room_mgr)
         {
-            return 0;
+            return Room::kOutsideRoomID;
         }
+
         if (room == Room::kInvalidRoomID)
         {
             Room* r1;
@@ -1033,6 +1078,7 @@ namespace InteractorModule
             Room::Sides s1;
             Room::Sides s2;
             room_mgr->ResolveDiagonal(wherePt, &r1, &r2, &s1, &s2);
+
             TileWalls walls = gWorld->GetWall(wherePt);
             if (walls.HasWall(kVertDiag))
             {
@@ -1054,12 +1100,14 @@ namespace InteractorModule
     {
         CTilePt c0P(c0);
         CTilePt c1P(c1);
+
         if (c0P.mX == c1P.mX)
         {
             signed char lo = c0P.mY < c1P.mY ? c0P.mY : c1P.mY;
             signed char hi = c0P.mY > c1P.mY ? c0P.mY : c1P.mY;
             c0P.mY = lo;
             c1P.mY = hi;
+
             if (c0P != c0)
             {
                 c0P.mY += 1;
@@ -1072,6 +1120,7 @@ namespace InteractorModule
             signed char hi = c0P.mX > c1P.mX ? c0P.mX : c1P.mX;
             c0P.mX = lo;
             c1P.mX = hi;
+
             if (c0P != c0)
             {
                 c0P.mX += 1;
@@ -1089,6 +1138,7 @@ namespace InteractorModule
                     c0P = c1P;
                     c1P = vt;
                 }
+
                 if (c0P != c0)
                 {
                     c0P.mY += 1;
@@ -1105,6 +1155,7 @@ namespace InteractorModule
                     c0P = c1P;
                     c1P = vt;
                 }
+
                 if (c0P != c0)
                 {
                     c0P.mY += 1;
@@ -1114,6 +1165,7 @@ namespace InteractorModule
                 }
             }
         }
+
         c0 = c0P;
         c1 = c1P;
     }
@@ -1127,7 +1179,8 @@ namespace InteractorModule
                             CTilePt& out0,
                             CTilePt& out1)
     {
-        static const eCTilePtDir _PerpTilePointTab[9] = { kNW, kSE, kSW, kNE, kW, kE, kN, kS, kNone };
+        static const eCTilePtDir _PerpTilePointTab[kNone + 1] = { kNW, kSE, kSW, kNE, kW, kE, kN, kS, kNone };
+
         if (theSeg == kHorizDiag)
         {
             sel = whichSide != 0 ? kTop : kBottom;
@@ -1140,6 +1193,7 @@ namespace InteractorModule
         {
             eCTilePtDir tileDir = CTilePt::GetTileDirection(out0, out1);
             eCTilePtDir perpDir = _PerpTilePointTab[tileDir];
+
             if (theSeg == kTopLeft && whichSide == 0)
             {
                 theSeg = TileWalls::GetOppositeSegment(theSeg);
@@ -1178,11 +1232,13 @@ namespace InteractorModule
         {
             return false;
         }
+
         ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
         if (!pCamera)
         {
             return false;
         }
+
         pCamera->SetControllerFilterId(pInstanceData->GetControllerFilterId());
         return true;
     }
@@ -1198,11 +1254,13 @@ namespace InteractorModule
         {
             return false;
         }
+
         ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
         if (!pCamera)
         {
             return false;
         }
+
         pCamera->ClearControllerFilterId();
         return true;
     }
@@ -1222,6 +1280,7 @@ void InteractorModule::IncrementSellCountForPattern(
             break;
         }
     }
+
     if (!bFoundit)
     {
         InteractorModule::PatternSellCount patternSellCount;
@@ -1245,6 +1304,7 @@ void InteractorModule::IncrementSellCountForDoorWindow(
             break;
         }
     }
+
     if (!bFoundit)
     {
         InteractorModule::InvStock invStock;

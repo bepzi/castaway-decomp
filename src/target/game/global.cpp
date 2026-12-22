@@ -82,8 +82,10 @@
 #include "target/game/cas/casmediator.h"
 
 EGlobal _globals;
+
 EVec2 _defULTextureCoord(0.0f, 1.0f);
 EVec2 _defLRTextureCoord(1.0f, 0.0f);
+
 EVec4 _vBlueBack(0.015625f, 0.015625f, 0.332f, 0.33f);
 EVec4 _BLUEBLACK(0.171875f, 0.140625f, 0.390625f, 1.0f);
 EVec4 _WHITE(1.0f);
@@ -100,8 +102,12 @@ EVec4 _DK_GREAY(0.25f, 0.25f, 0.25f, 1.0f);
 EVec4 _ORANGE(0.992f, 0.773f, 0.259f, 1.0f);
 EVec4 _LT_BLUE(0.255f, 0.608f, 0.996f, 1.0f);
 EVec4 _PRESSED(0.46f, 0.66f, 0.46f, 1.0f);
+
 static ELocString _emptyString;
 static const unsigned short* const _pEmptyString = (const unsigned short*)L"";
+
+static const int kMaxDefaultStringLength = 1028;
+static const int kMaxNghFamilyNameLength = 64;
 
 EGlobal::~EGlobal() {}
 
@@ -110,10 +116,11 @@ EGlobal::EGlobal()
     _emptyString.SetPtr(&_pEmptyString);
     _pCurCam = NULL;
     _pSelectedSim = NULL;
-    _playerInteractorType[0] = 0;
-    _playerInteractorType[1] = 0;
+    _playerInteractorType[0] = InteractorModule::DIRECT_INTERACTOR;
+    _playerInteractorType[1] = InteractorModule::DIRECT_INTERACTOR;
     _pCurHouse = NULL;
     ngh_offset = 0;
+
     m_pUiData = NULL;
     m_pUrbzUiData = NULL;
     m_pTileData = NULL;
@@ -127,6 +134,7 @@ EGlobal::EGlobal()
     m_pCheats = NULL;
     m_pCameraDirector = NULL;
     m_pTwoPlayerRecord = NULL;
+
     m_fastForwardEnable = true;
     m_globPlayerCheats = 0;
     m_pOptionsRecon = NULL;
@@ -138,6 +146,7 @@ EGlobal::EGlobal()
     m_TransitionType = Globs::kTTUninitialized;
     m_PreviousLot = 0;
     m_drawTransparentObjects = eDrawTransparentObjects_none;
+
     memset(&Cheats, 0, sizeof(Cheats));
 #if defined(VERSION_NA)
     strcpy(Cheats.m_ps2SystemExeName, "cdrom0:\\SLUS_212.65;1");
@@ -146,12 +155,14 @@ EGlobal::EGlobal()
 #else
     strcpy(Cheats.m_ps2SystemExeName, "cdrom0:\\CUST_000.00;1");
 #endif
+
     strcpy(Cheats.m_ps2SystemGameVersion, "1.00");
     strcpy(Cheats.m_ps2SystemVideoStandard, "NTSC");
     strcpy(Cheats.m_ps2SystemHddPower, "NICHDD");
     strcpy(Cheats.m_debugCheatVersion, "1.05");
-    Cheats.m_debugOverrideNghTutorialStage = 0xFF;
-    Cheats.m_debugOverrideNghTutorialHouse = 0xFF;
+
+    Cheats.m_debugOverrideNghTutorialStage = ECheatVariables::kNoDebugOverride;
+    Cheats.m_debugOverrideNghTutorialHouse = ECheatVariables::kNoDebugOverride;
     Cheats.m_debugEnableDisplayAnimNames = false;
     Cheats.m_debugEnableAnimPreloadChecks = false;
     Cheats.m_debugDontCheckSavegameVersion = false;
@@ -175,7 +186,7 @@ EGlobal::EGlobal()
     Cheats.m_debugEnableFlashDebugMessages = false;
     Cheats.m_debugEnableAptDebugger = false;
     Cheats.m_debugEnableHDDSupport = true;
-    Cheats.m_debugSkipToLot = 0xFF;
+    Cheats.m_debugSkipToLot = ECheatVariables::kNoDebugOverride;
     Cheats.m_debugWantsAndFearsLogAutoCapture = false;
     Cheats.m_cheatEnableFreeItems = false;
     Cheats.m_cheatShowSelectorNames = false;
@@ -226,10 +237,11 @@ EGlobal::EGlobal()
     Cheats.m_UseNewShaderSystem = false;
     Cheats.m_UseCPUSmoothSkins = false;
     Cheats.m_UseWiiVertexIntensity = true;
+
     m_loadLuaRunScript = false;
     m_bGotoNeighborhoodMode = false;
     m_bGotoStartMode = false;
-    m_NeighborhoodHouseNum = 1;
+    m_NeighborhoodHouseNum = kLotFirstBeach;
     m_bStoryModeTransferHouses = false;
     m_StoryModeMoveIntoHouseNum = 0;
     m_TransitionID = 0;
@@ -241,6 +253,7 @@ EGlobal::EGlobal()
     m_bDisableSave = false;
     m_lastSaveSize = 0;
     m_LastSavePercent = 0;
+
     _pAptViewer = NULL;
     m_pUIQDTarget = NULL;
     m_pUIDBTarget = NULL;
@@ -249,6 +262,7 @@ EGlobal::EGlobal()
     m_pUIAnalog = NULL;
     m_pG2DTarget = NULL;
     m_pEdithDialogPrim = NULL;
+
     m_playerFamilyNumber = 0;
     m_casIntroCamType = CasMediator::kCasModeNewGame;
     m_bKeepCurrentNGHLoaded = false;
@@ -273,6 +287,7 @@ void EGlobal::LoadIntroRequirements()
     {
         m_pWhiteShader = _shaderman.AddRef(kShader_whiteline, NULL, 0);
     }
+
     if (!m_pFont)
     {
         m_pFont = _fontman.AddRef(GetGameFontID(), NULL, 0);
@@ -281,6 +296,7 @@ void EGlobal::LoadIntroRequirements()
             m_pFont->LoadFont();
         }
     }
+
     if (!m_pUiData)
     {
         m_pUiData = _quickdataman.AddRef(kQuickData_simsui, NULL, 0);
@@ -297,93 +313,103 @@ void EGlobal::LoadIntroRequirements()
     {
         m_pOptionsRecon = new OptionsRecon;
     }
+
     LoadPreGlobalRequirements();
+    if (_pAptViewer)
+    {
+        return;
+    }
+
+    _pAptViewer = CreateAptViewer();
     if (!_pAptViewer)
     {
-        _pAptViewer = CreateAptViewer();
-        if (_pAptViewer)
-        {
-            _pAptViewer->Init(NULL);
-            _globals._pAptViewer->SetUseButtonFilters(false);
-            GetVariableCommandTable::Instance();
-            SetVariableCommandTable::Instance();
-            GetLocalizableCommandTable::Instance();
-            UIUpdateTable::Instance();
-            UIDrawTable::Instance();
-            UI2D::Instance();
-            UI3D::Instance();
-            UIAUDIO::Instance();
-            UIAMBIENT::Instance();
-            SyncAudio::Instance();
-            UIUserDrawCBTable::Instance();
-            UIDB::UIDBInit();
-            if (!m_pRouter)
-            {
-                m_pRouter = new UIRouter;
-            }
-            if (!m_pUIQDTarget)
-            {
-                m_pUIQDTarget = new UIQDTarget;
-            }
-            if (!m_pUIDBTarget)
-            {
-                m_pUIDBTarget = new UIDBTarget;
-            }
-            if (!m_pUIAUDIOTarget)
-            {
-                m_pUIAUDIOTarget = new UIAUDIOTarget;
-            }
-            if (!m_pUIAnalog)
-            {
-                m_pUIAnalog = new UIAnalog;
-            }
-            if (!m_pUIScreenManager)
-            {
-                m_pUIScreenManager = new UIScreenManager;
-            }
-            if (!m_pG2DTarget)
-            {
-                m_pG2DTarget = new G2DTarget;
-            }
-            if (!m_pEdithDialogPrim)
-            {
-                m_pEdithDialogPrim = new EdithDialogPrimitive;
-            }
-            if (!m_pTRCTarget)
-            {
-                m_pTRCTarget = new TRCTarget;
-            }
-            UIButtonImages::Startup();
-            _pAptViewer->Load("s2c_root", true);
-            SetUIDrawEnable(false);
-            SetUIUpdateEnable(false);
-            UI2D* pUI2D = UI2D::Instance();
-            if (pUI2D)
-            {
-                const char* const kGlobalShaders = "GlobalShaders";
-                pUI2D->InstallEntry("tile_pane_decor_titleboxcap", kShader_tile_pane_decor_titleboxcap, kGlobalShaders,
-                                    0);
-                pUI2D->InstallEntry("tile_fx_tintsquare", kShader_tile_fx_tintsquare, kGlobalShaders, 0);
-                pUI2D->InstallEntry("ui-tab_back", kShader_ui_tab_back, kGlobalShaders, 0);
-                pUI2D->InstallEntry("ui-tab_front", kShader_ui_tab_front, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel00_corner", kShader_tile_pane_bevel00_corner, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel00_side", kShader_tile_pane_bevel00_side, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel00_fill", kShader_tile_pane_bevel00_fill, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel01_corner", kShader_tile_pane_bevel01_corner, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel01_side", kShader_tile_pane_bevel01_side, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel01_fill", kShader_tile_pane_bevel01_fill, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel02_corner", kShader_tile_pane_bevel02_corner, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel02_side", kShader_tile_pane_bevel02_side, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel02_fill", kShader_tile_pane_bevel02_fill, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel03_corner", kShader_tile_pane_bevel03_corner, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel03_side", kShader_tile_pane_bevel03_side, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel03_fill", kShader_tile_pane_bevel03_fill, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel04_corner", kShader_tile_pane_bevel04_corner, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel04_side", kShader_tile_pane_bevel04_side, kGlobalShaders, 0);
-                pUI2D->InstallEntry("tile_pane_bevel04_fill", kShader_tile_pane_bevel04_fill, kGlobalShaders, 0);
-            }
-        }
+        return;
     }
+
+    _pAptViewer->Init(NULL);
+    _globals._pAptViewer->SetUseButtonFilters(false);
+
+    GetVariableCommandTable::Instance();
+    SetVariableCommandTable::Instance();
+    GetLocalizableCommandTable::Instance();
+    UIUpdateTable::Instance();
+    UIDrawTable::Instance();
+    UI2D::Instance();
+    UI3D::Instance();
+    UIAUDIO::Instance();
+    UIAMBIENT::Instance();
+    SyncAudio::Instance();
+    UIUserDrawCBTable::Instance();
+    UIDB::UIDBInit();
+
+    if (!m_pRouter)
+    {
+        m_pRouter = new UIRouter;
+    }
+    if (!m_pUIQDTarget)
+    {
+        m_pUIQDTarget = new UIQDTarget;
+    }
+    if (!m_pUIDBTarget)
+    {
+        m_pUIDBTarget = new UIDBTarget;
+    }
+    if (!m_pUIAUDIOTarget)
+    {
+        m_pUIAUDIOTarget = new UIAUDIOTarget;
+    }
+    if (!m_pUIAnalog)
+    {
+        m_pUIAnalog = new UIAnalog;
+    }
+    if (!m_pUIScreenManager)
+    {
+        m_pUIScreenManager = new UIScreenManager;
+    }
+    if (!m_pG2DTarget)
+    {
+        m_pG2DTarget = new G2DTarget;
+    }
+    if (!m_pEdithDialogPrim)
+    {
+        m_pEdithDialogPrim = new EdithDialogPrimitive;
+    }
+    if (!m_pTRCTarget)
+    {
+        m_pTRCTarget = new TRCTarget;
+    }
+
+    UIButtonImages::Startup();
+    _pAptViewer->Load("s2c_root", true);
+    SetUIDrawEnable(false);
+    SetUIUpdateEnable(false);
+
+    UI2D* pUI2D = UI2D::Instance();
+    if (!pUI2D)
+    {
+        return;
+    }
+
+    const char* const kGlobalShaders = "GlobalShaders";
+    pUI2D->InstallEntry("tile_pane_decor_titleboxcap", kShader_tile_pane_decor_titleboxcap, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_fx_tintsquare", kShader_tile_fx_tintsquare, kGlobalShaders, 0);
+    pUI2D->InstallEntry("ui-tab_back", kShader_ui_tab_back, kGlobalShaders, 0);
+    pUI2D->InstallEntry("ui-tab_front", kShader_ui_tab_front, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel00_corner", kShader_tile_pane_bevel00_corner, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel00_side", kShader_tile_pane_bevel00_side, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel00_fill", kShader_tile_pane_bevel00_fill, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel01_corner", kShader_tile_pane_bevel01_corner, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel01_side", kShader_tile_pane_bevel01_side, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel01_fill", kShader_tile_pane_bevel01_fill, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel02_corner", kShader_tile_pane_bevel02_corner, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel02_side", kShader_tile_pane_bevel02_side, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel02_fill", kShader_tile_pane_bevel02_fill, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel03_corner", kShader_tile_pane_bevel03_corner, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel03_side", kShader_tile_pane_bevel03_side, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel03_fill", kShader_tile_pane_bevel03_fill, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel04_corner", kShader_tile_pane_bevel04_corner, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel04_side", kShader_tile_pane_bevel04_side, kGlobalShaders, 0);
+    pUI2D->InstallEntry("tile_pane_bevel04_fill", kShader_tile_pane_bevel04_fill, kGlobalShaders, 0);
 }
 
 void EGlobal::LoadPreGlobalRequirements()
@@ -398,8 +424,9 @@ void EGlobal::SetDefaults()
     const ERQTable<WallSet>* pWalTab;
     const ERQTable<FloorSet>* pFloorTab;
     const ERQTable<FenceSet>* pFenceTab;
+
     _pCurCam = NULL;
-    _curGameState = EGameStateId(0);
+    _curGameState = EGameStateId(EGameStateId::kNone);
     _pSelectedSim = NULL;
     _global_house_offx = 0.5f;
     _global_house_offy = 0.5f;
@@ -407,6 +434,7 @@ void EGlobal::SetDefaults()
     _pWallSet = NULL;
     _pFenceSet = NULL;
     _pCurHouse = NULL;
+
     if (!m_pTileData)
     {
         m_pTileData = _quickdataman.AddRef(kQuickData_simstiles, NULL, 0);
@@ -417,6 +445,7 @@ void EGlobal::SetDefaults()
         m_pTileData->GetTable("FenceSet", &pFenceTab);
         _pFenceSet = pFenceTab->pData;
     }
+
     if (!m_pSpriteIdToResId)
     {
         m_pSpriteIdToResId = _quickdataman.AddRef(kQuickData_simsobjects, NULL, 0);
@@ -442,6 +471,7 @@ void EGlobal::SetDefaults()
     {
         ISimsObjectModel::m_pWhiteShader = _shaderman.AddRef(kShader_whitelight, NULL, 0);
     }
+
     if (!m_pSpriteMan)
     {
         m_pSpriteMan = new ESpriteRenderMan;
@@ -454,22 +484,27 @@ void EGlobal::SetDefaults()
     {
         m_pCameraDirector = new CameraDirector;
     }
+
     m_pVibrate = new EVibrate;
     m_pVibrate->Enable();
     m_pVibrate->TurnOn(0);
     m_pVibrate->TurnOn(1);
+
     m_drawTransparentObjects = eDrawTransparentObjects_none;
     ESims3DHead::InitShaders();
     m_bGotoNeighborhoodMode = false;
     m_bGotoStartMode = false;
+
     globs->Startup();
     Globs::pEORGlobals = &_globals;
     SetupSubstitutionStrings();
     InitPlayerCheats();
+
     if (!_gd.m_pFamilyConstructData)
     {
         _gd.m_pFamilyConstructData = new EFamilyConstructData;
         _gd.m_pFamilyConstructData->m_pFamilyName = new StackString2<256>;
+
         if (Cheats.m_casEnableDefaultAsMale)
         {
             _gd.m_pFamilyConstructData->m_simCustomData[0].SetCustomSimDescription(new CasSimDescription(true));
@@ -487,6 +522,7 @@ void EGlobal::SetupSubstitutionStrings()
     _sAmount = (const unsigned short*)L"amount";
     _sName = (const unsigned short*)L"name";
     _sLiquidate = (const unsigned short*)L"liquidate";
+
     _sDlrSgn = (const unsigned short*)L"$";
     _s1000s = (const unsigned short*)L"1000s";
     _s100s = (const unsigned short*)L"100s";
@@ -496,6 +532,7 @@ void EGlobal::SetupSubstitutionStrings()
     _sRbrack = (const unsigned short*)L">";
     _sButtonSymbol = (const unsigned short*)L"b";
     _sNewLine = (const unsigned short*)L"\\n";
+
     _sAButtNGC = (const unsigned short*)L"X";
     _sBButtNGC = (const unsigned short*)L"Tri";
     _sXButtNGC = (const unsigned short*)L"O";
@@ -510,6 +547,7 @@ void EGlobal::SetupSubstitutionStrings()
     _sWallButtonButtNGC = (const unsigned short*)L"WallButton";
     _sCenterCursorButtonButtNGC = (const unsigned short*)L"CenterCursorButton";
     _sDpadButtNGC = (const unsigned short*)L"Dpad";
+
     _sHungerButtNGC = (const unsigned short*)L"Hunger";
     _sComfortButtNGC = (const unsigned short*)L"Comfort";
     _sHygieneButtNGC = (const unsigned short*)L"Hygiene";
@@ -518,15 +556,18 @@ void EGlobal::SetupSubstitutionStrings()
     _sFunButtNGC = (const unsigned short*)L"Fun";
     _sSocialButtNGC = (const unsigned short*)L"Social";
     _sRoomButtNGC = (const unsigned short*)L"Room";
+
     _sGButtNGC = (const unsigned short*)L"G";
     _sDButtNGC = (const unsigned short*)L"D";
     _sIButtNGC = (const unsigned short*)L"I";
     _ssxButtNGC = (const unsigned short*)L"sx";
     _sdxButtNGC = (const unsigned short*)L"dx";
+
     _sDpadUpButtNGC = (const unsigned short*)L"Dpad_UP";
     _sDpadDownButtNGC = (const unsigned short*)L"Dpad_DOWN";
     _sDpadLeftButtNGC = (const unsigned short*)L"Dpad_LEFT";
     _sDpadRightButtNGC = (const unsigned short*)L"Dpad_RIGHT";
+
     _sThe1TextNGC = (const unsigned short*)L"The1";
     _sThe2TextNGC = (const unsigned short*)L"The2";
     _sThe3TextNGC = (const unsigned short*)L"The3";
@@ -549,20 +590,24 @@ void EGlobal::Reset()
     SAFE_DEL_REF(m_pBlackShader);
     SAFE_DEL_REF(m_pFont);
     SAFE_DEL_REF(m_pFontShadowed);
+
     if (_datasetman.GetRef(kDataset_globals))
     {
         _datasetman.DelRef(kDataset_globals, EResourceManager::ENABLE_CACHING);
     }
+
     if (ISimsObjectModel::m_pWhiteShader)
     {
         ISimsObjectModel::m_pWhiteShader->DelRef();
         ISimsObjectModel::m_pWhiteShader = NULL;
     }
+
     if (m_pCheats)
     {
         m_pCheats->Reset();
         SAFE_DELETE(m_pCheats);
     }
+
     if (m_pVibrate)
     {
         if (m_pVibrate->IsControllerOn(0))
@@ -576,14 +621,17 @@ void EGlobal::Reset()
         m_pVibrate->Disable();
         SAFE_DELETE(m_pVibrate);
     }
+
     SAFE_DELETE(m_pPiP);
     SAFE_DELETE(_pCurHouse);
     SAFE_DELETE(m_pSpriteMan);
     SAFE_DELETE(m_pOptionsRecon);
     SAFE_DELETE(m_pCameraDirector);
+
     ESims3DHead::ResetShaders();
     m_bGotoNeighborhoodMode = false;
     m_bGotoStartMode = false;
+
     SAFE_DELETE(m_pEdithDialogPrim);
     SAFE_DELETE(m_pG2DTarget);
     SAFE_DELETE(m_pTRCTarget);
@@ -595,6 +643,7 @@ void EGlobal::Reset()
     SAFE_DELETE(_gd.m_pM2MTarget);
     SAFE_DELETE(_gd.m_pPAZTarget);
     SAFE_DELETE(_gd.m_pPDSTarget);
+
     CURTarget::Shutdown();
     UIButtonImages::Shutdown();
     UIDB::UIDBShutdown();
@@ -608,6 +657,7 @@ void EGlobal::Reset()
     UIUpdateTable::Shutdown();
     SetVariableCommandTable::Shutdown();
     GetVariableCommandTable::Shutdown();
+
     if (_pAptViewer)
     {
         SAFE_DELETE(_pAptViewer);
@@ -654,6 +704,7 @@ ELocString EGlobal::HouseNameText(const char* pRef)
     {
         return _emptyString;
     }
+
     const ERQTable<HouseData>* pTab;
     m_pUrbzUiData->GetTable("HouseData", &pTab);
     const HouseData* pData = NULL;
@@ -697,10 +748,12 @@ const Level::LightingSequence* EGlobal::GetHouseLightingSequence(int lotNum) con
 {
     const ERQTable<Level::WorldData>* pWorldDataTable = NULL;
     _globals.m_pWorldQuickdata->GetTable("WorldData", &pWorldDataTable);
+    // POTENTIAL RETAIL BUG: should be <=
     if (pWorldDataTable->uNumRows < 1 || pWorldDataTable->pData->levelData.size() < lotNum - 1)
     {
         return _globals.GetDefaultLightingSequence();
     }
+
     const Level::LevelData* pLevelData = &pWorldDataTable->pData->levelData[lotNum - 1];
     return pLevelData->lighting;
 }
@@ -722,6 +775,7 @@ const Level::LightingSequence* EGlobal::GetDefaultLightingSequence() const
     {
         return NULL;
     }
+
     const Level::LightingSequence* pLightingSequenceData = NULL;
     _globals.m_pWorldQuickdata->GetRow(pLevelLightingSequenceTable, "Default", &pLightingSequenceData);
     return pLightingSequenceData;
@@ -731,10 +785,12 @@ const Level::LevelData* EGlobal::GetLevelData(int lotNum) const
 {
     const ERQTable<Level::WorldData>* pWorldDataTable = NULL;
     _globals.m_pWorldQuickdata->GetTable("WorldData", &pWorldDataTable);
+    // POTENTIAL RETAIL BUG: should be <=
     if (pWorldDataTable->uNumRows < 1 || pWorldDataTable->pData->levelData.size() < lotNum - 1)
     {
         return NULL;
     }
+
     const Level::LevelData* pLevelData = &pWorldDataTable->pData->levelData[lotNum - 1];
     return pLevelData;
 }
@@ -768,6 +824,7 @@ struct WantItem
     ELocString string;
     unsigned int icon;
 };
+
 struct WantCategory
 {
     int categoryId;
@@ -782,24 +839,28 @@ ELocString EGlobal::GetNewUIString(const char* pRef, const char* pDefault)
         m_pUrbzUiData->GetTable("NewUIStrings", &pTab);
         const NewUIStrings* pData;
         _globals.m_pUrbzUiData->GetRow(pTab, pRef, &pData);
+
         if (!pData && !pDefault)
         {
             _globals.m_pUrbzUiData->GetRow(pTab, "deprecated_string_message", &pData);
         }
-        else if (pDefault && strlen(pDefault) < 1028)
+        // POTENTIAL RETAIL BUG: default wins over pData
+        else if (pDefault && strlen(pDefault) < kMaxDefaultStringLength)
         {
-            unsigned short msgBufW[1028];
+            unsigned short msgBufW[kMaxDefaultStringLength];
             const unsigned short* pMsg = msgBufW;
-            CopyCharStrToWString(pDefault, msgBufW, 2056);
+            CopyCharStrToWString(pDefault, msgBufW, sizeof(msgBufW));
             ELocString defaultStr;
             defaultStr.SetPtr(&pMsg);
             return defaultStr;
         }
+
         if (pData)
         {
             return pData->string;
         }
     }
+
     return _emptyString;
 }
 
@@ -809,28 +870,27 @@ ELocString EGlobal::GetGenderString(const char* pRef, bool bMale)
     const ERQTable<GenderStrings>* pTab;
     const GenderStrings* pData;
     ELocString msgNotFound = _globals.GetNewUIString("deprecated_string_message", NULL);
-    if (pRef)
+
+    if (pRef && !strncmp("GS", pRef, 2) && strlen(pRef) == 4 && isdigit(pRef[2]) && isdigit(pRef[3]))
     {
-        if (!strncmp("GS", pRef, 2) && strlen(pRef) == 4 && isdigit(pRef[2]) && isdigit(pRef[3]))
+        index = 0;
+        Sscanf(pRef + 2, "%d", &index);
+        if (index < 100)
         {
-            index = 0;
-            Sscanf(pRef + 2, "%d", &index);
-            if (index < 100)
+            m_pUrbzUiData->GetTable("GenderStrings", &pTab);
+            _globals.m_pUrbzUiData->GetRow(pTab, pRef, &pData);
+            if (!pData)
             {
-                m_pUrbzUiData->GetTable("GenderStrings", &pTab);
-                _globals.m_pUrbzUiData->GetRow(pTab, pRef, &pData);
-                if (!pData)
-                {
-                    return msgNotFound;
-                }
-                if (bMale)
-                {
-                    return pData->maleString;
-                }
-                return pData->femaleString;
+                return msgNotFound;
             }
+            if (bMale)
+            {
+                return pData->maleString;
+            }
+            return pData->femaleString;
         }
     }
+
     return msgNotFound;
 }
 
@@ -854,25 +914,29 @@ ELocString EGlobal::GetWantFearCategoryString(int categoryId, int itemId)
 {
     const ERQTable<WantCategory>* catTable;
     m_pUrbzUiData->GetTable("WantCategory", &catTable);
+
     if (catTable)
     {
         const WantCategory* pData = catTable->pData;
         for (int i = 0; i < (int)catTable->uNumRows; i++)
         {
-            if (categoryId == pData[i].categoryId)
+            if (categoryId != pData[i].categoryId)
             {
-                const VECTOR<WantItem>& items = pData[i].items;
-                for (int nextItem = 0; nextItem < items.size(); nextItem++)
-                {
-                    if (itemId == items[nextItem].id)
-                    {
-                        return items[nextItem].string;
-                    }
-                }
-                break;
+                continue;
             }
+
+            const VECTOR<WantItem>& items = pData[i].items;
+            for (int nextItem = 0; nextItem < items.size(); nextItem++)
+            {
+                if (itemId == items[nextItem].id)
+                {
+                    return items[nextItem].string;
+                }
+            }
+            break;
         }
     }
+
     return _emptyString;
 }
 
@@ -917,55 +981,71 @@ const char* EGlobal::GetShiftJISTableName() { return "Shift_JISMapping"; }
 
 void EGlobal::GetNghFamilyName(BString2& name) const
 {
-    if (name.length() && name[0] == '#')
+    if (!name.length())
     {
-        int i = 0;
-        const unsigned short* ptr = name.c_str() + 1;
-        unsigned short* newName = new unsigned short[name.length() + 1];
-        for (; i < 64; i++, ptr++)
-        {
-            newName[i] = *ptr;
-            if (!(char)*ptr)
-            {
-                break;
-            }
-        }
-        name = newName;
-        delete[] newName;
+        return;
     }
+    if (name[0] != '#')
+    {
+        return;
+    }
+
+    int i = 0;
+    const unsigned short* ptr = name.c_str() + 1;
+    unsigned short* newName = new unsigned short[name.length() + 1];
+    for (; i < kMaxNghFamilyNameLength; i++, ptr++)
+    {
+        newName[i] = *ptr;
+        if (!(char)*ptr)
+        {
+            break;
+        }
+    }
+
+    name = newName;
+    delete[] newName;
 }
 
 void EGlobal::GetNghHouseName(BString2& name)
 {
-    if (name.length() && name[0] == '#')
+    if (!name.length())
     {
-        const ERQTable<HouseData>* pTab;
-        const HouseData* pData;
-        static const size_t kBufferSize = 64;
-        char buffer[kBufferSize];
-        m_pUrbzUiData->GetTable("HouseData", &pTab);
-        int i = 0;
-        const unsigned short* ptr = name.c_str() + 1;
-        unsigned short* newName = new unsigned short[name.length() + 1];
-        for (; i < kBufferSize; i++, ptr++)
-        {
-            newName[i] = *ptr;
-            if (!(buffer[i] = *ptr))
-            {
-                break;
-            }
-        }
-        _globals.m_pUrbzUiData->GetRow(pTab, buffer, &pData);
-        if (pData)
-        {
-            name = pData->houseName;
-        }
-        else
-        {
-            name = newName;
-        }
-        delete[] newName;
+        return;
     }
+    if (name[0] != '#')
+    {
+        return;
+    }
+
+    const ERQTable<HouseData>* pTab;
+    const HouseData* pData;
+    static const size_t kBufferSize = 64;
+    char buffer[kBufferSize];
+    m_pUrbzUiData->GetTable("HouseData", &pTab);
+
+    int i = 0;
+    const unsigned short* ptr = name.c_str() + 1;
+    unsigned short* newName = new unsigned short[name.length() + 1];
+    for (; i < kBufferSize; i++, ptr++)
+    {
+        newName[i] = *ptr;
+        if (!(buffer[i] = *ptr))
+        {
+            break;
+        }
+    }
+
+    _globals.m_pUrbzUiData->GetRow(pTab, buffer, &pData);
+    if (pData)
+    {
+        name = pData->houseName;
+    }
+    else
+    {
+        name = newName;
+    }
+
+    delete[] newName;
 }
 
 int EGlobal::GetWallIndex(const WallTile* pTile) const
@@ -991,39 +1071,46 @@ void EGlobal::SetSelectedPerson(cXPerson* newSelection)
         _pSelectedSim = NULL;
         GetSimulator()->SetGlobal(cSimulator::kSimGlobalSelectedSimID, 0);
     }
-    cXPerson* cursel = _pSelectedSim;
-    if (cursel != newSelection)
+
+    cXPerson* cursel = _pSelectedSim; // POTENTIAL RETAIL BUG: already NULL when deselecting
+    if (cursel == newSelection)
     {
-        if (cursel)
-        {
-            cursel->SetHilite(cursel->GetHilite() & ~cXObject::kMF_HiliteSelected);
-            cursel->GetSAnimator()->SetPlayerControl(false);
-        }
-        if (newSelection)
-        {
-            _pSelectedSim = newSelection;
-            newSelection->SetHilite(newSelection->GetHilite() | cXObject::kMF_HiliteSelected);
-            newSelection->GetSAnimator()->SetPlayerControl(true);
-            newSelection->GetESimPerson()->GrabPlumbBob(newSelection->GetESimPerson());
-            newSelection->GetSAnimator()->ResetAwarenessManager();
-        }
-        if (_gd.m_pH2DTarget)
-        {
-            _gd.m_pH2DTarget->SelectedPersonChanged(newSelection);
-        }
-        signed short playerObjectId = 0;
-        if (_pSelectedSim)
-        {
-            playerObjectId = _pSelectedSim->GetID();
-        }
-        GetSimulator()->SetGlobal(cSimulator::kSimGlobalSelectedSimID, playerObjectId);
-        if (_pSelectedSim)
-        {
-            GetNeighborhood()->SetNeighborhoodVar(Neighborhood::kNeighborhoodVarPlayer1NeighborID,
-                                                  _pSelectedSim->GetNeighborID());
-        }
-        GetSimulator()->SetGlobal(cSimulator::kSimGlobalSelectedSimID, playerObjectId);
+        return;
     }
+
+    if (cursel)
+    {
+        cursel->SetHilite(cursel->GetHilite() & ~cXObject::kMF_HiliteSelected);
+        cursel->GetSAnimator()->SetPlayerControl(false);
+    }
+
+    if (newSelection)
+    {
+        _pSelectedSim = newSelection;
+        newSelection->SetHilite(newSelection->GetHilite() | cXObject::kMF_HiliteSelected);
+        newSelection->GetSAnimator()->SetPlayerControl(true);
+        newSelection->GetESimPerson()->GrabPlumbBob(newSelection->GetESimPerson());
+        newSelection->GetSAnimator()->ResetAwarenessManager();
+    }
+
+    if (_gd.m_pH2DTarget)
+    {
+        _gd.m_pH2DTarget->SelectedPersonChanged(newSelection);
+    }
+
+    signed short playerObjectId = 0;
+    if (_pSelectedSim)
+    {
+        playerObjectId = _pSelectedSim->GetID();
+    }
+    GetSimulator()->SetGlobal(cSimulator::kSimGlobalSelectedSimID, playerObjectId);
+
+    if (_pSelectedSim)
+    {
+        GetNeighborhood()->SetNeighborhoodVar(Neighborhood::kNeighborhoodVarPlayer1NeighborID,
+                                              _pSelectedSim->GetNeighborID());
+    }
+    GetSimulator()->SetGlobal(cSimulator::kSimGlobalSelectedSimID, playerObjectId);
 }
 
 bool EGlobal::IsPlayerInSocialMode(int) const
@@ -1038,6 +1125,7 @@ int EGlobal::GetFamilyIndexOfPerson(ObjectModule* pObjMod, Family* family, const
     {
         return -1;
     }
+
     int n = family->CountMembers();
     for (int i = 0; i < n; i++)
     {
@@ -1056,33 +1144,24 @@ cXPerson* EGlobal::FindNextInFamily(Family* family, int startIndex, cXPerson* se
     for (int j = startIndex + 1; j < n; j++)
     {
         cXPerson* newSel = pObjMod->GetPersonByGUID(family->GetIndexedMember(j)->GetGUID());
-        if (newSel)
+        if (!newSel || newSel->GetID() != newSel->GetData(cXObject::kObjDataObjectID) || newSel == sel ||
+            newSel->GetMiscFlag(cXObject::kMF_Dead))
         {
-            if (newSel->GetID() == newSel->GetData(cXObject::kObjDataObjectID))
+            continue;
+        }
+
+        if (!includeAtWork)
+        {
+            if (!newSel->IsSelectableByPlayer())
             {
-                if (newSel != sel)
-                {
-                    if (!newSel->GetMiscFlag(cXObject::kMF_Dead))
-                    {
-                        if (!includeAtWork)
-                        {
-                            if (!newSel->IsSelectableByPlayer())
-                            {
-                                continue;
-                            }
-                        }
-                        else if (!newSel->IsSelectableByPlayer())
-                        {
-                            if (newSel->IsInWorld() == true)
-                            {
-                                continue;
-                            }
-                        }
-                        return newSel;
-                    }
-                }
+                continue;
             }
         }
+        else if (!newSel->IsSelectableByPlayer() && newSel->IsInWorld() == true)
+        {
+            continue;
+        }
+        return newSel;
     }
     return NULL;
 }
@@ -1094,6 +1173,7 @@ void EGlobal::AdvanceSelectedPerson()
     {
         return;
     }
+
     cXPerson* sel = FindNextSelectablePerson(_globals._pSelectedSim, false);
     if (sel)
     {
@@ -1108,9 +1188,11 @@ cXPerson* EGlobal::FindNextSelectablePerson(cXPerson* sel, bool includeAtWork)
     {
         return NULL;
     }
+
     int numFamilies = GetNeighborhood()->GetNumFamilies();
     int curFamilyNum;
     int curFamilyIndex = -1;
+
     if (sel)
     {
         for (curFamilyNum = 0; curFamilyNum < numFamilies; curFamilyNum++)
@@ -1132,12 +1214,14 @@ cXPerson* EGlobal::FindNextSelectablePerson(cXPerson* sel, bool includeAtWork)
         curFamilyNum = 0;
         curFamilyIndex = -1;
     }
+
     cXPerson* ret =
         FindNextInFamily(GetNeighborhood()->GetFamilyByIndex(curFamilyNum), curFamilyIndex, sel, includeAtWork);
     if (ret)
     {
         return ret;
     }
+
     for (int i = 1; i < numFamilies + 1; i++)
     {
         Family* nextFamily = GetNeighborhood()->GetFamilyByIndex((curFamilyNum + i) % numFamilies);
@@ -1158,31 +1242,16 @@ bool EGlobal::SelectPrevInFamily(Family* family, int startIndex)
     {
         startIndex = n;
     }
+
     for (int j = startIndex - 1; j >= 0; j--)
     {
         cXPerson* newSel = pObjMod->GetPersonByGUID(family->GetIndexedMember(j)->GetGUID());
-        if (newSel)
+        if (newSel && newSel->GetID() == newSel->GetData(cXObject::kObjDataObjectID) && newSel != GetSelectedPerson() &&
+            !newSel->GetMiscFlag(cXObject::kMF_Dead) && newSel->IsInWorld() &&
+            !newSel->GetData(cXObject::kObjDataHidden) && newSel->IsSelectableByPlayer())
         {
-            if (newSel->GetID() == newSel->GetData(cXObject::kObjDataObjectID))
-            {
-                if (newSel != GetSelectedPerson())
-                {
-                    if (!newSel->GetMiscFlag(cXObject::kMF_Dead))
-                    {
-                        if (newSel->IsInWorld())
-                        {
-                            if (!newSel->GetData(cXObject::kObjDataHidden))
-                            {
-                                if (newSel->IsSelectableByPlayer())
-                                {
-                                    SetSelectedPerson(newSel);
-                                    return true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            SetSelectedPerson(newSel);
+            return true;
         }
     }
     return false;
@@ -1195,10 +1264,12 @@ void EGlobal::ReverseSelectedPerson()
     {
         return;
     }
+
     cXPerson* sel = _globals._pSelectedSim;
     int numFamilies = GetNeighborhood()->GetNumFamilies();
     int curFamilyNum;
     int curFamilyIndex = -1;
+
     for (curFamilyNum = 0; curFamilyNum < numFamilies; curFamilyNum++)
     {
         curFamilyIndex = GetFamilyIndexOfPerson(pObjMod, GetNeighborhood()->GetFamilyByIndex(curFamilyNum), sel);
@@ -1212,10 +1283,12 @@ void EGlobal::ReverseSelectedPerson()
         curFamilyNum = 0;
         curFamilyIndex = -1;
     }
+
     if (SelectPrevInFamily(GetNeighborhood()->GetFamilyByIndex(curFamilyNum), curFamilyIndex))
     {
         return;
     }
+
     for (int i = 1; i < numFamilies + 1; i++)
     {
         Family* nextFamily = GetNeighborhood()->GetFamilyByIndex((curFamilyNum - i + numFamilies) % numFamilies);
@@ -1224,6 +1297,7 @@ void EGlobal::ReverseSelectedPerson()
             return;
         }
     }
+
     SetSelectedPerson(sel);
 }
 
@@ -1236,10 +1310,13 @@ void EGlobal::GetCursorPosAsFtile(FTilePt& pOut) const
     {
         vcurspos = pInteractor->GetPos();
     }
+
     float fy = vcurspos[0] - _globals._global_house_offx;
     float fx = vcurspos[1] - _globals._global_house_offy;
+
     int xint = fx;
     int yint = fy;
+
     if (fx - (int)fx >= 0.5)
     {
         xint++;
@@ -1248,6 +1325,7 @@ void EGlobal::GetCursorPosAsFtile(FTilePt& pOut) const
     {
         yint++;
     }
+
     pOut.Set(xint, yint);
 }
 
@@ -1270,17 +1348,19 @@ void EGlobal::DestroyInstance(IBaseSimInstance** ppInstance)
 
 void EGlobal::AllocInstance(cXObject* pObject)
 {
-    if (!pObject->GetSelector()->GetIsPerson())
+    if (pObject->GetSelector()->GetIsPerson())
     {
-        if (!pObject->GetISimInstance())
-        {
-            ISimInstance* pInst = _pCurHouse->m_pObjectMan->AddObject(pObject, _pCurHouse->GetRLevel());
-            pObject->SetISimInstance(pInst);
-        }
-        else
-        {
-            pObject->GetISimInstance()->SetObjOrient();
-        }
+        return;
+    }
+
+    if (!pObject->GetISimInstance())
+    {
+        ISimInstance* pInst = _pCurHouse->m_pObjectMan->AddObject(pObject, _pCurHouse->GetRLevel());
+        pObject->SetISimInstance(pInst);
+    }
+    else
+    {
+        pObject->GetISimInstance()->SetObjOrient();
     }
 }
 
@@ -1290,25 +1370,30 @@ void EGlobal::AllocPersonInstance(cXPerson* pPerson) const
     {
         return;
     }
+
     ESim* pSim = new ESim(pPerson);
-    if (pSim)
+    if (!pSim)
     {
-        _globals._pCurHouse->m_pObjectMan->AttachObject(pSim);
-        _globals._pCurHouse->GetRLevel()->InsertInstance(pSim, NULL);
-        cXObject* pObj = pPerson->GetObject();
-        EIStaticModel* shadow = pSim->GetShadow();
-        if (shadow)
-        {
-            shadow->m_instanceFlags |= E_INSTANCE_SHADOW;
-            _globals._pCurHouse->GetRLevel()->InsertInstance(shadow, NULL);
-            shadow->RegisterThisSideFn((unsigned int)pObj, ThisSide);
-            shadow->RegisterHiddenFn((unsigned int)pObj, Hidden);
-        }
-        pSim->RegisterThisSideFn((unsigned int)pObj, ThisSide);
-        pSim->RegisterHiddenFn((unsigned int)pObj, Hidden);
-        pPerson->SetISimInstance(pSim);
-        pPerson->SetESimPerson(pSim);
+        return;
     }
+
+    _globals._pCurHouse->m_pObjectMan->AttachObject(pSim);
+    _globals._pCurHouse->GetRLevel()->InsertInstance(pSim, NULL);
+
+    cXObject* pObj = pPerson->GetObject();
+    EIStaticModel* shadow = pSim->GetShadow();
+    if (shadow)
+    {
+        shadow->m_instanceFlags |= E_INSTANCE_SHADOW;
+        _globals._pCurHouse->GetRLevel()->InsertInstance(shadow, NULL);
+        shadow->RegisterThisSideFn((unsigned int)pObj, ThisSide);
+        shadow->RegisterHiddenFn((unsigned int)pObj, Hidden);
+    }
+
+    pSim->RegisterThisSideFn((unsigned int)pObj, ThisSide);
+    pSim->RegisterHiddenFn((unsigned int)pObj, Hidden);
+    pPerson->SetISimInstance(pSim);
+    pPerson->SetESimPerson(pSim);
 }
 
 ESpriteRender* EGlobal::AllocSpriteRenderer(cXObject* pSprite) { return m_pSpriteMan->AddSprite(pSprite); }
@@ -1368,11 +1453,13 @@ void EGlobal::BeginSaveGame() const
         _pResLoader->FlushCommandQueue();
     }
     _pGfx->Flush();
+
     if (_globals._pCurHouse && _globals._curGameState == 1)
     {
         _globals._pCurHouse->DestroyWalls();
         EIFloor::DestroyFloors();
     }
+
     SAnimator2::SetWallArrayDirty();
 }
 
@@ -1400,6 +1487,7 @@ void CollectInteractionsForObject(cXObject* pXObj,
 {
     if (pXObj == NULL || pPerson == NULL)
         return;
+
     int originalSize = mInteractions.size();
     if (pXObj->IsMultiTile())
     {
@@ -1422,29 +1510,29 @@ void CollectInteractionsForObject(cXObject* pXObj,
             }
             return;
         }
+
         if (isInteractionGroupLead)
         {
             for (mtobj = mtobj->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
             {
                 ObjDefinition* pDef2 = mtobj->GetDef();
                 int groupId2 = pDef2->interactionGroup;
-                if (EABS(groupId2) == EABS(groupId))
+                if (EABS(groupId2) == EABS(groupId) && mtobj->GetDef()->interactionGroup < 0)
                 {
-                    if (mtobj->GetDef()->interactionGroup < 0)
-                    {
-                        ObjTestSim testSim1(pPerson, mtobj);
-                        testSim1.AppendInteractionsForMenu(mInteractions, maxToAdd, bSameTileOnlyInDC);
-                        if ((int)(mInteractions.size() - originalSize) >= maxToAdd)
-                            return;
-                    }
+                    ObjTestSim testSim1(pPerson, mtobj);
+                    testSim1.AppendInteractionsForMenu(mInteractions, maxToAdd, bSameTileOnlyInDC);
+                    if ((int)(mInteractions.size() - originalSize) >= maxToAdd)
+                        return;
                 }
             }
             return;
         }
+
         ObjTestSim testSim1(pPerson, pXObj);
         testSim1.AppendInteractionsForMenu(mInteractions, maxToAdd, bSameTileOnlyInDC);
         return;
     }
+
     ObjTestSim testSim1(pPerson, pXObj);
     testSim1.AppendInteractionsForMenu(mInteractions, maxToAdd, bSameTileOnlyInDC);
 }
@@ -1455,12 +1543,9 @@ bool EGlobal::CheckForZeroExtentOverride(const CTilePt& pt, const cXObject* pObj
     for (; !i.finished(); ++i)
     {
         cXObject* pTempOb = *i;
-        if (pTempOb != pObjToIgnore)
+        if (pTempOb != pObjToIgnore && (pTempOb->GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask))
         {
-            if (pTempOb->GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask)
-            {
-                return true;
-            }
+            return true;
         }
     }
     return false;
@@ -1481,32 +1566,35 @@ void EGlobal::UseOptionsScreenAdjustXY() const
 {
     bool bChanged = false;
     signed char nX = _globals.m_pOptionsRecon->m_nScreenAdjustX;
-    if (nX < -25)
+    if (nX < -OptionsRecon::kMaxScreenAdjust)
     {
-        nX = -25;
+        nX = -OptionsRecon::kMaxScreenAdjust;
         bChanged = true;
     }
-    else if (nX > 25)
+    else if (nX > OptionsRecon::kMaxScreenAdjust)
     {
-        nX = 25;
+        nX = OptionsRecon::kMaxScreenAdjust;
         bChanged = true;
     }
+
     signed char nY = _globals.m_pOptionsRecon->m_nScreenAdjustY;
-    if (nY < -25)
+    if (nY < -OptionsRecon::kMaxScreenAdjust)
     {
-        nY = -25;
+        nY = -OptionsRecon::kMaxScreenAdjust;
         bChanged = true;
     }
-    else if (nY > 25)
+    else if (nY > OptionsRecon::kMaxScreenAdjust)
     {
-        nY = 25;
+        nY = OptionsRecon::kMaxScreenAdjust;
         bChanged = true;
     }
+
     if (bChanged)
     {
         _globals.m_pOptionsRecon->m_nScreenAdjustX = nX;
         _globals.m_pOptionsRecon->m_nScreenAdjustY = nY;
     }
+
     _pGfx->SetScreenXOffset(nX);
     _pGfx->SetScreenYOffset(nY);
 }
@@ -1517,14 +1605,16 @@ bool EGlobal::IsPlayerCheatOn(int nCheat) const { return (m_globPlayerCheats & (
 
 void EGlobal::TogglePlayerCheat(int cheat)
 {
-    if (cheat == 23)
+    if (cheat == kPlayerCheatUnknown23)
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_aspiration_wheel);
         return;
     }
+
     m_globPlayerCheats ^= 1 << cheat;
     bool bCheatIsOn = IsPlayerCheatOn(cheat);
-    if (bCheatIsOn && (cheat == 5 || cheat == 6 || cheat == 7 || cheat == 8))
+    if (bCheatIsOn && (cheat == kPlayerCheatBonusBlouse1 || cheat == kPlayerCheatBonusBlouse2 ||
+                       cheat == kPlayerCheatBonusJumpsuit || cheat == kPlayerCheatTikiHead))
     {
         if (_gd.m_pCharacterTarget && !CasUtils::UseArchetype())
         {
@@ -1535,6 +1625,7 @@ void EGlobal::TogglePlayerCheat(int cheat)
             bCheatIsOn = false;
         }
     }
+
     if (Globs::pSound)
     {
         if (bCheatIsOn)
@@ -1550,90 +1641,104 @@ void EGlobal::TogglePlayerCheat(int cheat)
 
 void EGlobal::InitPlayerCheats()
 {
-    m_globCheatSequence[0][0] = E_BTN_Y;
-    m_globCheatSequence[0][1] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[0][2] = E_BTN_DPAD_UP;
-    m_globCheatSequence[0][3] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[0][4] = E_BTN_Y;
-    m_globCheatSequence[0][5] = 0;
-    m_globCheatSequence[1][0] = E_BTN_B;
-    m_globCheatSequence[1][1] = E_BTN_START;
-    m_globCheatSequence[1][2] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[1][3] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[1][4] = E_BTN_X;
-    m_globCheatSequence[1][5] = 0;
-    m_globCheatSequence[3][0] = E_BTN_SELECT;
-    m_globCheatSequence[3][1] = E_BTN_DPAD_UP;
-    m_globCheatSequence[3][2] = E_BTN_DPAD_RIGHT;
-    m_globCheatSequence[3][3] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[3][4] = E_BTN_DPAD_RIGHT;
-    m_globCheatSequence[3][5] = 0;
-    m_globCheatSequence[4][0] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[4][1] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[4][2] = E_BTN_SELECT;
-    m_globCheatSequence[4][3] = E_BTN_SELECT;
-    m_globCheatSequence[4][4] = E_BTN_DPAD_UP;
-    m_globCheatSequence[4][5] = 0;
-    m_globCheatSequence[5][0] = E_BTN_X;
-    m_globCheatSequence[5][1] = E_BTN_SELECT;
-    m_globCheatSequence[5][2] = E_BTN_NUNCHUK_C;
-    m_globCheatSequence[5][3] = E_BTN_Y;
-    m_globCheatSequence[5][4] = E_BTN_SELECT;
-    m_globCheatSequence[5][5] = 0;
-    m_globCheatSequence[6][0] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[6][1] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[6][2] = E_BTN_X;
-    m_globCheatSequence[6][3] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[6][4] = E_BTN_SELECT;
-    m_globCheatSequence[6][5] = 0;
-    m_globCheatSequence[7][0] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[7][1] = E_BTN_SELECT;
-    m_globCheatSequence[7][2] = E_BTN_DPAD_UP;
-    m_globCheatSequence[7][3] = E_BTN_SELECT;
-    m_globCheatSequence[7][4] = E_BTN_DPAD_LEFT;
-    m_globCheatSequence[7][5] = 0;
-    m_globCheatSequence[8][0] = E_BTN_NUNCHUK_C;
-    m_globCheatSequence[8][1] = E_BTN_SELECT;
-    m_globCheatSequence[8][2] = E_BTN_DPAD_RIGHT;
-    m_globCheatSequence[8][3] = E_BTN_Y;
-    m_globCheatSequence[8][4] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[8][5] = 0;
-    m_globCheatSequence[9][0] = E_BTN_START;
-    m_globCheatSequence[9][1] = E_BTN_START;
-    m_globCheatSequence[9][2] = E_BTN_B;
-    m_globCheatSequence[9][3] = E_BTN_B;
-    m_globCheatSequence[9][4] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[9][5] = 0;
-    m_globCheatSequence[10][0] = E_BTN_X;
-    m_globCheatSequence[10][1] = E_BTN_B;
-    m_globCheatSequence[10][2] = E_BTN_X;
-    m_globCheatSequence[10][3] = E_BTN_B;
-    m_globCheatSequence[10][4] = E_BTN_X;
-    m_globCheatSequence[10][5] = 0;
-    m_globCheatSequence[11][0] = E_BTN_NUNCHUK_C;
-    m_globCheatSequence[11][1] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[11][2] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[11][3] = E_BTN_DPAD_UP;
-    m_globCheatSequence[11][4] = E_BTN_START;
-    m_globCheatSequence[11][5] = 0;
-    m_globCheatSequence[12][0] = E_BTN_X;
-    m_globCheatSequence[12][1] = E_BTN_X;
-    m_globCheatSequence[12][2] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[12][3] = E_BTN_DPAD_DOWN;
-    m_globCheatSequence[12][4] = E_BTN_X;
-    m_globCheatSequence[12][5] = 0;
-    m_globCheatSequence[13][0] = E_BTN_DPAD_LEFT;
-    m_globCheatSequence[13][1] = E_BTN_DPAD_RIGHT;
-    m_globCheatSequence[13][2] = E_BTN_DPAD_LEFT;
-    m_globCheatSequence[13][3] = E_BTN_DPAD_RIGHT;
-    m_globCheatSequence[13][4] = E_BTN_X;
-    m_globCheatSequence[13][5] = 0;
-    m_globCheatSequence[17][0] = E_BTN_NUNCHUK_Z;
-    m_globCheatSequence[17][1] = E_BTN_START;
-    m_globCheatSequence[17][2] = E_BTN_X;
-    m_globCheatSequence[17][3] = E_BTN_Y;
-    m_globCheatSequence[17][4] = E_BTN_SELECT;
-    m_globCheatSequence[17][5] = 0;
+    m_globCheatSequence[kPlayerCheatGnome][0] = E_BTN_Y;
+    m_globCheatSequence[kPlayerCheatGnome][1] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatGnome][2] = E_BTN_DPAD_UP;
+    m_globCheatSequence[kPlayerCheatGnome][3] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatGnome][4] = E_BTN_Y;
+    m_globCheatSequence[kPlayerCheatGnome][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatMaxMotives][0] = E_BTN_B;
+    m_globCheatSequence[kPlayerCheatMaxMotives][1] = E_BTN_START;
+    m_globCheatSequence[kPlayerCheatMaxMotives][2] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatMaxMotives][3] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatMaxMotives][4] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatMaxMotives][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatChangeSkill][0] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatChangeSkill][1] = E_BTN_DPAD_UP;
+    m_globCheatSequence[kPlayerCheatChangeSkill][2] = E_BTN_DPAD_RIGHT;
+    m_globCheatSequence[kPlayerCheatChangeSkill][3] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatChangeSkill][4] = E_BTN_DPAD_RIGHT;
+    m_globCheatSequence[kPlayerCheatChangeSkill][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][0] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][1] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][2] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][3] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][4] = E_BTN_DPAD_UP;
+    m_globCheatSequence[kPlayerCheatCreditsPhoto][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][0] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][1] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][2] = E_BTN_NUNCHUK_C;
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][3] = E_BTN_Y;
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][4] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatBonusBlouse1][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][0] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][1] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][2] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][3] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][4] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatBonusBlouse2][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][0] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][1] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][2] = E_BTN_DPAD_UP;
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][3] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][4] = E_BTN_DPAD_LEFT;
+    m_globCheatSequence[kPlayerCheatBonusJumpsuit][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatTikiHead][0] = E_BTN_NUNCHUK_C;
+    m_globCheatSequence[kPlayerCheatTikiHead][1] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatTikiHead][2] = E_BTN_DPAD_RIGHT;
+    m_globCheatSequence[kPlayerCheatTikiHead][3] = E_BTN_Y;
+    m_globCheatSequence[kPlayerCheatTikiHead][4] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatTikiHead][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatAllPlans][0] = E_BTN_START;
+    m_globCheatSequence[kPlayerCheatAllPlans][1] = E_BTN_START;
+    m_globCheatSequence[kPlayerCheatAllPlans][2] = E_BTN_B;
+    m_globCheatSequence[kPlayerCheatAllPlans][3] = E_BTN_B;
+    m_globCheatSequence[kPlayerCheatAllPlans][4] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatAllPlans][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatAllTools][0] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatAllTools][1] = E_BTN_B;
+    m_globCheatSequence[kPlayerCheatAllTools][2] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatAllTools][3] = E_BTN_B;
+    m_globCheatSequence[kPlayerCheatAllTools][4] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatAllTools][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatFood][0] = E_BTN_NUNCHUK_C;
+    m_globCheatSequence[kPlayerCheatFood][1] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatFood][2] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatFood][3] = E_BTN_DPAD_UP;
+    m_globCheatSequence[kPlayerCheatFood][4] = E_BTN_START;
+    m_globCheatSequence[kPlayerCheatFood][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatResources][0] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatResources][1] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatResources][2] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatResources][3] = E_BTN_DPAD_DOWN;
+    m_globCheatSequence[kPlayerCheatResources][4] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatResources][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatMaxInventory][0] = E_BTN_DPAD_LEFT;
+    m_globCheatSequence[kPlayerCheatMaxInventory][1] = E_BTN_DPAD_RIGHT;
+    m_globCheatSequence[kPlayerCheatMaxInventory][2] = E_BTN_DPAD_LEFT;
+    m_globCheatSequence[kPlayerCheatMaxInventory][3] = E_BTN_DPAD_RIGHT;
+    m_globCheatSequence[kPlayerCheatMaxInventory][4] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatMaxInventory][5] = 0;
+
+    m_globCheatSequence[kPlayerCheatMaxRelationship][0] = E_BTN_NUNCHUK_Z;
+    m_globCheatSequence[kPlayerCheatMaxRelationship][1] = E_BTN_START;
+    m_globCheatSequence[kPlayerCheatMaxRelationship][2] = E_BTN_X;
+    m_globCheatSequence[kPlayerCheatMaxRelationship][3] = E_BTN_Y;
+    m_globCheatSequence[kPlayerCheatMaxRelationship][4] = E_BTN_SELECT;
+    m_globCheatSequence[kPlayerCheatMaxRelationship][5] = 0;
+
     unsigned short allMask = 0;
     for (int cheatNum = 0; cheatNum < kNumCheats; cheatNum++)
     {
@@ -1643,9 +1748,11 @@ void EGlobal::InitPlayerCheats()
         btnMask |= m_globCheatSequence[cheatNum][3];
         btnMask |= m_globCheatSequence[cheatNum][4];
         btnMask |= m_globCheatSequence[cheatNum][5];
+
         m_globCheatMask[cheatNum] = btnMask;
         allMask |= btnMask;
     }
+
     m_allCheatBtnMask = allMask;
 }
 
@@ -1655,21 +1762,25 @@ int EGlobal::TryAutoMapPlayer() const
     {
         return _pCtrlMan->GetPlayerMapped();
     }
+
     for (int i = 0; i < _pCtrlMan->GetControllerCount(); i++)
     {
         EController* control = _pCtrlMan->GetController(i);
-        if (control->GetCmdPressed(ECTRL_CMD_SELECT, -1))
+        if (!control->GetCmdPressed(ECTRL_CMD_SELECT, EController::kIgnoreFilters))
         {
-            bool bAlreadyMapped = false;
-            if (_pCtrlMan->GetPlayerMapped() && i == _pCtrlMan->GetPlayerControllerIndex())
-            {
-                bAlreadyMapped = true;
-            }
-            if (!bAlreadyMapped)
-            {
-                _pCtrlMan->MapPlayerToController(i);
-                return i;
-            }
+            continue;
+        }
+
+        bool bAlreadyMapped = false;
+        if (_pCtrlMan->GetPlayerMapped() && i == _pCtrlMan->GetPlayerControllerIndex())
+        {
+            bAlreadyMapped = true;
+        }
+
+        if (!bAlreadyMapped)
+        {
+            _pCtrlMan->MapPlayerToController(i);
+            return i;
         }
     }
     return -1;
@@ -1679,12 +1790,9 @@ bool EGlobal::IsSaveGameEnabled() const
 {
     bool bNotHUDMode = !_gd.m_pHUDTarget->GetHUDMode();
     bool bEnabled = false;
-    if (bNotHUDMode)
+    if (bNotHUDMode && (!_globals.m_pCameraDirector->IsLockedState() || !_globals.m_pCameraDirector->GetLetterBox()))
     {
-        if (!_globals.m_pCameraDirector->IsLockedState() || !_globals.m_pCameraDirector->GetLetterBox())
-        {
-            bEnabled = true;
-        }
+        bEnabled = true;
     }
     return bEnabled;
 }

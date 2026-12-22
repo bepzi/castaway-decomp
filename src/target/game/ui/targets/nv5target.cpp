@@ -2,7 +2,9 @@
 #include "common/base/core/e_debug.h"
 #include "target/game/ui/targets/nv5target.h"
 #include "target/game/ui/targets/h2dtarget.h"
+#include "target/game/ui/targets/pcttarget.h"
 #include "target/game/global.h"
+#include "target/game/animation/sanimator2.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/neighbor.h"
@@ -39,7 +41,7 @@ struct NV5TabInfo
     unsigned int defaultShader;
     unsigned int highlightShader;
 };
-static const NV5TabInfo NV5Tabs[12] = {
+static const NV5TabInfo NV5Tabs[NV5_Num_Tabs] = {
     { "header_other_objects", kShader_cat_inv_objects, kShader_cat_inv_objects_hi },
     { "header_tools", kShader_cat_inv_tools, kShader_cat_inv_tools_hi },
     { "header_resources", kShader_cat_inv_resources, kShader_cat_inv_resources_hi },
@@ -55,10 +57,11 @@ static const NV5TabInfo NV5Tabs[12] = {
 };
 static const int NV5NumTabs[NV5_Mode_Cardinal] = { 11, 1, 2, 2 };
 static const int NV5VisibilityTable[NV5_Mode_Cardinal][NV5_Num_Tabs] = {
-    { 2, 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, -1 },
-    { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-    { 4, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-    { 1, 4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+    { NV5_Resource_Tab, NV5_Other_Objects_Tab, NV5_Tool_Tab, NV5_Clothing_Tab, NV5_Fruit_Tab, NV5_VeggieNutsGrains_Tab,
+      NV5_SmallFish_Tab, NV5_MediumFish_Tab, NV5_LargeFish_Tab, NV5_Meat_Tab, NV5_Spice_Tab, -1 },
+    { NV5_Other_Objects_Tab, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+    { NV5_Food_Tab, NV5_Resource_Tab, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+    { NV5_Tool_Tab, NV5_Food_Tab, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
 };
 
 UIInventoryItem::UIInventoryItem()
@@ -72,29 +75,32 @@ UIInventoryItem::~UIInventoryItem() { SAFE_DELETE(m_pCatalogItem); }
 
 void UIInventoryItem::Initialize(InventoryItem* pItem, int index)
 {
-    if (pItem)
+    if (!pItem)
     {
-        if (pItem->IsClothing())
-        {
-            UISimulatorSupport::UICatalogItemClothing* c = new UISimulatorSupport::UICatalogItemClothing();
-            c->Initialize(pItem);
-            m_pCatalogItem = c;
-        }
-        else if (pItem->GetToken())
-        {
-            UISimulatorSupport::UICatalogItemInventoryToken* t = new UISimulatorSupport::UICatalogItemInventoryToken();
-            t->Initialize(pItem->GetToken());
-            m_pCatalogItem = t;
-        }
-        else if (pItem->GetGuid())
-        {
-            UISimulatorSupport::UICatalogItemObject* o = new UISimulatorSupport::UICatalogItemObject();
-            o->Initialize(pItem->GetGuid());
-            m_pCatalogItem = o;
-        }
-        m_index = index;
-        m_pItem = pItem;
+        return;
     }
+
+    if (pItem->IsClothing())
+    {
+        UISimulatorSupport::UICatalogItemClothing* c = new UISimulatorSupport::UICatalogItemClothing();
+        c->Initialize(pItem);
+        m_pCatalogItem = c;
+    }
+    else if (pItem->GetToken())
+    {
+        UISimulatorSupport::UICatalogItemInventoryToken* t = new UISimulatorSupport::UICatalogItemInventoryToken();
+        t->Initialize(pItem->GetToken());
+        m_pCatalogItem = t;
+    }
+    else if (pItem->GetGuid())
+    {
+        UISimulatorSupport::UICatalogItemObject* o = new UISimulatorSupport::UICatalogItemObject();
+        o->Initialize(pItem->GetGuid());
+        m_pCatalogItem = o;
+    }
+
+    m_index = index;
+    m_pItem = pItem;
 }
 
 int UIInventoryItem::GetSimulatorIndex() { return m_index; }
@@ -126,25 +132,21 @@ int UIInventoryItem::GetNumInfoLines()
 
 void UIInventoryItem::GetInfoLine(unsigned short* output, int line)
 {
-    if (output)
+    if (!output)
     {
-        if (line == 1)
+        return;
+    }
+
+    if (line == 1)
+    {
+        if (!GetOwnerInfo(output) && GetStatusInfo(output))
         {
-            if (!GetOwnerInfo(output))
-            {
-                if (GetStatusInfo(output))
-                {
-                    return;
-                }
-            }
+            return;
         }
-        else
-        {
-            if (GetStatusInfo(output))
-            {
-                return;
-            }
-        }
+    }
+    else if (GetStatusInfo(output))
+    {
+        return;
     }
 }
 
@@ -154,6 +156,7 @@ bool UIInventoryItem::GetOwnerInfo(unsigned short* output)
     {
         return false;
     }
+
     if (output)
     {
         ewcscpy(output, _globals.GetPDAString("info_owned_by"));
@@ -165,6 +168,7 @@ bool UIInventoryItem::GetOwnerInfo(unsigned short* output)
             ewcscat(output, fullname.c_str());
         }
     }
+
     return true;
 }
 
@@ -174,6 +178,7 @@ bool UIInventoryItem::GetStatusInfo(unsigned short* output)
     {
         return false;
     }
+
     if (output)
     {
         const char* data = InventoryItems::ItemStatusArray[m_pItem->GetStatusText()];
@@ -198,6 +203,7 @@ bool UIInventoryItem::IsItemFoodIngredient(InventoryItem* pItem)
             return true;
         }
     }
+
     return false;
 }
 
@@ -217,6 +223,7 @@ bool UIInventoryItem::IsItemFastFood(InventoryItem* pItem)
             return true;
         }
     }
+
     return false;
 }
 
@@ -281,6 +288,7 @@ bool UIInventoryItem::IsItemResource(InventoryItem* pItem)
             return true;
         }
     }
+
     return false;
 }
 
@@ -290,6 +298,7 @@ bool UIInventoryItem::IsItemObject(InventoryItem* pItem)
     {
         return false;
     }
+
     if (pItem->GetCategory() == InventoryItem::kCategoryObject ||
         pItem->GetCategory() == InventoryItem::kCategoryOwnable)
     {
@@ -317,28 +326,21 @@ bool UIInventoryItem::IsItemFruit(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type &&
+                (pIngredient->m_Type->m_ID == kIngredientTypeBerriesAndCitrus ||
+                 pIngredient->m_Type->m_ID == kIngredientTypeFruit))
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeBerriesAndCitrus ||
-                            pIngredient->m_Type->m_ID == kIngredientTypeFruit)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -346,28 +348,21 @@ bool UIInventoryItem::IsItemVeggieNutsGrains(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type &&
+                (pIngredient->m_Type->m_ID == kIngredientTypeVegetables ||
+                 pIngredient->m_Type->m_ID == kIngredientTypeGrainsAndNuts))
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeVegetables ||
-                            pIngredient->m_Type->m_ID == kIngredientTypeGrainsAndNuts)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -375,27 +370,20 @@ bool UIInventoryItem::IsItemSmallFish(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type &&
+                pIngredient->m_Type->m_ID == kIngredientTypeSmallFish)
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeSmallFish)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -403,27 +391,20 @@ bool UIInventoryItem::IsItemMediumFish(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type &&
+                pIngredient->m_Type->m_ID == kIngredientTypeMediumFish)
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeMediumFish)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -431,27 +412,20 @@ bool UIInventoryItem::IsItemLargeFish(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type &&
+                pIngredient->m_Type->m_ID == kIngredientTypeLargeFish)
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeLargeFish)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -459,27 +433,19 @@ bool UIInventoryItem::IsItemMeat(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type && pIngredient->m_Type->m_ID == kIngredientTypeMeat)
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeMeat)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -487,27 +453,19 @@ bool UIInventoryItem::IsItemSpice(InventoryItem* pItem)
 {
     bool rc = false;
     IngredientManager* pIngredientManager = GetIngredientManager();
-    if (pIngredientManager)
+    if (pIngredientManager && pItem->GetCategory() == InventoryItem::kCategoryToken)
     {
-        if (pItem->GetCategory() == InventoryItem::kCategoryToken)
+        const InventoryTokens* pToken = pItem->GetToken();
+        if (pToken && pToken->FCS_ID != 0)
         {
-            const InventoryTokens* pToken = pItem->GetToken();
-            if (pToken && pToken->FCS_ID != 0)
+            const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
+            if (pIngredient && pIngredient && pIngredient->m_Type && pIngredient->m_Type->m_ID == kIngredientTypeSpice)
             {
-                const IngredientToken* pIngredient = pIngredientManager->FindIngredientToken(pToken->FCS_ID);
-                if (pIngredient)
-                {
-                    if (pIngredient && pIngredient->m_Type)
-                    {
-                        if (pIngredient->m_Type->m_ID == kIngredientTypeSpice)
-                        {
-                            rc = true;
-                        }
-                    }
-                }
+                rc = true;
             }
         }
     }
+
     return rc;
 }
 
@@ -523,12 +481,14 @@ UIInventoryTab::~UIInventoryTab() { ClearArray(); }
 void UIInventoryTab::Initialize(InventoryItems* pFamilyInventory, bool (*filterFcn)(InventoryItem*))
 {
     E_ASSERT(_gd.IsAuthorMode());
-    if (pFamilyInventory)
+    if (!pFamilyInventory)
     {
-        m_pTabFamilyInventory = pFamilyInventory;
-        m_filterFunction = filterFcn;
-        Rebuild();
+        return;
     }
+
+    m_pTabFamilyInventory = pFamilyInventory;
+    m_filterFunction = filterFcn;
+    Rebuild();
 }
 
 int UIInventoryTab::GetCount() { return m_itemCount; }
@@ -546,30 +506,34 @@ void UIInventoryTab::Rebuild()
 {
     ClearArray();
     E_ASSERT(_gd.IsAuthorMode());
-    if (m_pTabFamilyInventory)
+    if (!m_pTabFamilyInventory)
     {
-        int numItems = m_pTabFamilyInventory->CountItems();
-        int i;
-        m_itemCount = 0;
-        for (i = 0; i < numItems; i++)
+        return;
+    }
+
+    int numItems = m_pTabFamilyInventory->CountItems();
+    int i;
+    m_itemCount = 0;
+    for (i = 0; i < numItems; i++)
+    {
+        if (m_filterFunction(m_pTabFamilyInventory->GetItem(i)))
         {
-            if (m_filterFunction(m_pTabFamilyInventory->GetItem(i)))
-            {
-                m_itemCount++;
-            }
+            m_itemCount++;
         }
-        if (m_itemCount != 0)
+    }
+    if (m_itemCount == 0)
+    {
+        return;
+    }
+
+    m_pItems = new UIInventoryItem[m_itemCount];
+    int idx = 0;
+    for (i = 0; i < numItems; i++)
+    {
+        if (m_filterFunction(m_pTabFamilyInventory->GetItem(i)))
         {
-            m_pItems = new UIInventoryItem[m_itemCount];
-            int idx = 0;
-            for (i = 0; i < numItems; i++)
-            {
-                if (m_filterFunction(m_pTabFamilyInventory->GetItem(i)))
-                {
-                    m_pItems[idx].Initialize(m_pTabFamilyInventory->GetItem(i), i);
-                    idx++;
-                }
-            }
+            m_pItems[idx].Initialize(m_pTabFamilyInventory->GetItem(i), i);
+            idx++;
         }
     }
 }
@@ -588,6 +552,7 @@ UIInventoryManager::UIInventoryManager(int mode)
     NV5Target::SetMode(mode);
     m_pFamilyInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
     E_ASSERT(_gd.IsAuthorMode());
+
     m_inventoryTabs[NV5_Other_Objects_Tab].Initialize(m_pFamilyInventory, UIInventoryItem::IsItemObject);
     if (NV5Target::GetMode() == NV5_Mode_FastTools_Menu)
     {
@@ -670,6 +635,7 @@ void NV5InteractorManager::EnterToolMode(NV5Target* target, NV5ToolMode mode, UI
     m_pNV5Target = target;
     m_pBBHTarget->ShowBuildBuyHUD();
     m_pNV5Target->EnterToolMode();
+
     if (mode != NV5Tool_Grab)
     {
         m_Item = item;
@@ -709,18 +675,19 @@ void NV5InteractorManager::EnterPlaceMode()
     BBHPriceInfo priceInfo;
     priceInfo.count = 1;
     priceInfo.value = m_Item->GetPrice();
+
     E_ASSERT(m_Item->GetItem());
     ObjSelector* pObjSelector = m_Item->GetItem()->GetSelector();
     ObjDefinition* pObjDefinition = pObjSelector->GetDefinition();
-    if (pObjDefinition)
+    if (pObjDefinition &&
+        UISimulatorSupport::IsPlazaShopObject(pObjDefinition->buildModeType, pObjDefinition->functionFlags))
     {
-        if (UISimulatorSupport::IsPlazaShopObject(pObjDefinition->buildModeType, pObjDefinition->functionFlags))
-        {
-            priceInfo.value = priceInfo.value * UISimulatorSupport::GetPlazaSellBackRate();
-        }
+        priceInfo.value = priceInfo.value * UISimulatorSupport::GetPlazaSellBackRate();
     }
+
     priceInfo.toolActive = true;
-    UpdateBBHState(&priceInfo, m_Item->GetItem()->GetSmallShader(), 0, false);
+    UpdateBBHState(&priceInfo, m_Item->GetItem()->GetSmallShader(), BBHTarget::eBBHMode_Place, false);
+
     InteractorModule::PlaceManipulator::PlaceManipulatorParams params;
     params.iPlayerID = 0;
     params.fnNotificationCallBack =
@@ -748,6 +715,7 @@ bool NV5InteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
         case InteractorModule::Interactor::CNS_SESSION_CANCEL:
             ExitInteractionMode();
             return true;
+
         case InteractorModule::Interactor::CNS_OPERATION_STATE_SUCCESS:
         {
             const InteractorModule::PlaceManipulator::CallbackData* pPlaceData =
@@ -756,6 +724,7 @@ bool NV5InteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
             UISimulatorSupport::GetInventoryFromCurrentFamily()->LoadItemInfo(m_Item->GetSimulatorIndex(),
                                                                               pPlaceData->m_PlacedObject);
             m_pNV5Target->RemoveItem(m_Item);
+
             if (GetObjectModule()->IsBuyAndBuildDisabled())
             {
                 ExitInteractionMode();
@@ -766,6 +735,7 @@ bool NV5InteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
             }
             return true;
         }
+
         case InteractorModule::Interactor::CNS_SHOW_CATALOG:
             if (_gd.m_pH2DTarget)
             {
@@ -776,6 +746,7 @@ bool NV5InteractorManager::PlaceModeCallback(const InteractorModule::Interactor:
             ExitInteractionMode();
             return true;
     }
+
     return false;
 }
 
@@ -788,6 +759,7 @@ void NV5InteractorManager::EnterGrabMode()
         (void (*)(InteractorModule::Interactor::CallbackData*))static_GrabManipulatorCallback;
     params.uiCallbackUserData = (int)this;
     params.m_IsInventoryMode = true;
+
     InteractorModule::Interactor* pInteractor =
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0,
                                                                                  InteractorModule::PLACE_MANIPULATOR);
@@ -796,6 +768,7 @@ void NV5InteractorManager::EnterGrabMode()
         params.m_UseStartPos = true;
         params.m_StartPos = pInteractor->GetPos();
     }
+
     InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
 }
 
@@ -828,6 +801,7 @@ bool NV5InteractorManager::GrabModeCallback(const InteractorModule::Interactor::
         case InteractorModule::Interactor::CNS_OPERATION_STATE_SUCCESS:
             UpdateBBHState(NULL, 0, -1, false);
             return true;
+
         case InteractorModule::Interactor::CNS_OPERATION_STATE_GRAB_PICKUP:
         {
             const InteractorModule::GrabManipulator::CallbackData* pGrabData =
@@ -840,6 +814,7 @@ bool NV5InteractorManager::GrabModeCallback(const InteractorModule::Interactor::
             UpdateBBHState(&priceInfo, shaderID, BBHTarget::eBBHMode_Grab, false);
             return true;
         }
+
         case InteractorModule::Interactor::CNS_OPERATION_STATE_GRAB_REMOVE_FROM_WORLD:
         {
             const InteractorModule::GrabManipulator::CallbackData* pGrabData =
@@ -847,6 +822,7 @@ bool NV5InteractorManager::GrabModeCallback(const InteractorModule::Interactor::
             CreateSellDialog(pGrabData->m_pCurrentObject);
             return true;
         }
+
         case InteractorModule::Interactor::CNS_SHOW_CATALOG:
             if (_gd.m_pH2DTarget)
             {
@@ -857,41 +833,46 @@ bool NV5InteractorManager::GrabModeCallback(const InteractorModule::Interactor::
             ExitInteractionMode();
             return true;
     }
+
     return false;
 }
 
 void NV5InteractorManager::CreateSellDialog(cXObject* pObj)
 {
-    if (pObj)
+    if (!pObj)
     {
-        E_ASSERT(pObj->GetWasPlacedByPlayer());
-        m_UIDialog.continueType = 1;
-        m_UIDialog.timeoutEnabled = 0;
-        m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::ZeroInputCallback);
-        m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
-        m_UIDialog.timeoutEnabled = 0;
-        m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
-        m_UIDialog.number_of_selections = 3;
-        m_UIDialog.preselected = 2;
-        m_UIDialog.title = _globals.GetPDAString("cat_sell_dialog_title");
-        m_UIDialog.body = _globals.GetPDAString("cat_sell_dialog_body");
-        m_UIDialog.selection1 = _globals.GetNewUIString("no", NULL);
-        if (pObj->IsHutObject() || pObj->IsRoof() || pObj->IsStructure() || pObj->IsGate() || pObj->IsWindow() ||
-            pObj->IsDoor())
-        {
-            m_UIDialog.number_of_selections = 2;
-            m_UIDialog.preselected = 1;
-        }
-        else
-        {
-            m_UIDialog.selection2 = _globals.GetNewUIString("dlg_add_to_inventory", NULL);
-        }
-        m_UIDialog.m_cbFtor =
-            makeFunctor((CBFunctor1<int>*)NULL, *this, &NV5InteractorManager::Sell_DialogSelectionCallback);
-        UISimulatorSupport::play_sound(kSample_ui_open);
-        m_bUIDialogExecuting = true;
-        m_UIDialog.SpawnDialog();
+        return;
     }
+
+    E_ASSERT(pObj->GetWasPlacedByPlayer());
+    m_UIDialog.continueType = 1;
+    m_UIDialog.timeoutEnabled = 0;
+    m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::ZeroInputCallback);
+    m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
+    m_UIDialog.timeoutEnabled = 0;
+    m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
+    m_UIDialog.number_of_selections = 3;
+    m_UIDialog.preselected = UIDialog::kSelection2;
+    m_UIDialog.title = _globals.GetPDAString("cat_sell_dialog_title");
+    m_UIDialog.body = _globals.GetPDAString("cat_sell_dialog_body");
+    m_UIDialog.selection1 = _globals.GetNewUIString("no", NULL);
+
+    if (pObj->IsHutObject() || pObj->IsRoof() || pObj->IsStructure() || pObj->IsGate() || pObj->IsWindow() ||
+        pObj->IsDoor())
+    {
+        m_UIDialog.number_of_selections = 2;
+        m_UIDialog.preselected = UIDialog::kSelection1;
+    }
+    else
+    {
+        m_UIDialog.selection2 = _globals.GetNewUIString("dlg_add_to_inventory", NULL);
+    }
+
+    m_UIDialog.m_cbFtor =
+        makeFunctor((CBFunctor1<int>*)NULL, *this, &NV5InteractorManager::Sell_DialogSelectionCallback);
+    UISimulatorSupport::play_sound(kSample_ui_open);
+    m_bUIDialogExecuting = true;
+    m_UIDialog.SpawnDialog();
 }
 
 void NV5InteractorManager::CreateInvErrorDialog()
@@ -907,31 +888,35 @@ void NV5InteractorManager::Sell_DialogSelectionCallback(int selection)
         case UIDialog::kSelection0:
             UISimulatorSupport::SellObjectInHand();
             break;
+
         case UIDialog::kSelection2:
         {
             InteractorModule::GrabManipulator* pGrabManipulator =
                 (InteractorModule::GrabManipulator*)InteractorModule::InteractorManager::GetSingleton()
                     ->GetPlayerInteractor(0, InteractorModule::GRAB_MANIPULATOR);
-            if (pGrabManipulator)
+            if (!pGrabManipulator)
             {
-                cXObject* sellingObj = pGrabManipulator->GetPlacementObject().GetObjectInHand();
-                if (m_pNV5Target && m_pNV5Target->AddObject(sellingObj))
-                {
-                    pGrabManipulator->DestroyObjectInHand(InteractorModule::GrabManipulator::kDOC_Inventory);
-                }
-                else
-                {
-                    CreateInvErrorDialog();
-                }
+                break;
+            }
+
+            cXObject* sellingObj = pGrabManipulator->GetPlacementObject().GetObjectInHand();
+            if (m_pNV5Target && m_pNV5Target->AddObject(sellingObj))
+            {
+                pGrabManipulator->DestroyObjectInHand(InteractorModule::GrabManipulator::kDOC_Inventory);
+            }
+            else
+            {
+                CreateInvErrorDialog();
             }
         }
     }
+
     UpdateBBHState(NULL, 0, -1, false);
 }
 
 NV5Target::NV5Target(NV5_InventoryMode mode)
-    : m_GridShaderTable("CAT_item%s", 0x19, 2)
-    , m_MotiveShaderTable("CAT_MotiveIcon%s", 4, 1)
+    : m_GridShaderTable("CAT_item%s", UISimulatorSupport::kNumCatalogGridCells, 2)
+    , m_MotiveShaderTable("CAT_MotiveIcon%s", PCTTarget::kNumMotiveRatings, 1)
     , m_TabShaderTable("CAT_TabIcon%s", kNumTabIcons, 1)
     , m_bInitialized(false)
     , m_ControllerFilterID0(0)
@@ -951,10 +936,13 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     if (_globals._pSelectedSim)
     {
         m_simMale = _globals._pSelectedSim->IsMale();
-        m_simOnWater = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataLocomotionState) != 0;
+        m_simOnWater = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataLocomotionState) !=
+                       SAnimator2::SANIMATOR2_LOCOMOTION_LAND;
     }
+
     m_Mode = mode;
     m_InventoryManager.RebuildAll();
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &NV5Target::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &NV5Target::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &NV5Target::GetLocalizable);
@@ -962,12 +950,14 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = NV5TargetName;
     UIObjectBaseInit();
+
     H2DTarget::IncPause(true);
     if (_gd.m_pH2DTarget->m_pActionMenu)
     {
         _gd.m_pH2DTarget->m_pActionMenu->CloseMenu(false);
     }
     SetCurrentTab(m_restoreVisualTab[m_Mode]);
+
     InstallGetVariableCommand("CAT_exists");
     InstallGetVariableCommand("CAT_InitVisible");
     InstallGetVariableCommand("CAT_GetTabCount");
@@ -993,6 +983,7 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallGetVariableCommand("CAT_NewInv");
     InstallGetVariableCommand("CAT_UnavInv");
     InstallGetVariableCommand("CAT_Count");
+
     InstallSetVariableCommand("CAT_TabsReady");
     InstallSetVariableCommand("CAT_CurrTab");
     InstallSetVariableCommand("CAT_Accept");
@@ -1009,6 +1000,7 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallSetVariableCommand("CAT_rgKey");
     InstallSetVariableCommand("CAT_Rollover");
     InstallSetVariableCommand("CAT_HoverTab");
+
     InstallGetLocalizableCommand("CAT_TabName");
     InstallGetLocalizableCommand("CAT_ScreenTitle");
     InstallGetLocalizableCommand("CAT_ObjName");
@@ -1021,27 +1013,32 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallGetLocalizableCommand("CAT_MotiveValue2");
     InstallGetLocalizableCommand("CAT_MotiveValue3");
     InstallGetLocalizableCommand(CAT_XCallout);
+
     InstallAudio("CAT_SND_TAB_CHNG", kSample_ui_panel_scroll);
     InstallAudio("CAT_SND_BROWSE", kSample_ui_browse);
     InstallAudio("CAT_SND_ERR", kSample_ui_out_of_bounds);
     InstallAudio("CAT_SND_SEL", kSample_ui_select);
     InstallAudio("CAT_SND_CANCEL", kSample_ui_cancel);
     InstallAudio("CAT_SND_EXIT", kSample_ui_close_sub);
+
     m_ControllerFilterID0 = UIObjectBase::pushAptButtonFilterALL(NV5TargetName);
     InstallUpdate(UIUpdateTable::eHighPriority);
     UpdatedSelectedItemInfo();
     Install2DObject("CAT_TitleIcon", kShader_main_inventory_hi, 0);
     InstallCurrentTabShaders();
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_InventoryScreen);
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::NV5Target");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+
     if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable || m_Mode == NV5_Mode_FastTools_Menu)
     {
         UIObjectBase::AptViewer_CallFunction("showBlackPoly", NULL, NULL, 0, NULL);
     }
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
@@ -1054,11 +1051,13 @@ NV5Target::~NV5Target()
     UIObjectBaseClean();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_InventoryScreen);
     UIObjectBase::popAptButtonFilter(m_ControllerFilterID0);
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::~NV5Target");
     }
     InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy();
+
     if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable || m_Mode == NV5_Mode_FastTools_Menu)
     {
         UIObjectBase::AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
@@ -1092,188 +1091,185 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
     int numCellsNeeded;
     int shaderIndex;
     int itemIndex;
-    if (!UIObjectBase::varcmp("CAT_TabsReady", zVarName))
+
+    if (UIObjectBase::varcmp("CAT_TabsReady", zVarName)) {}
+    else if (UIObjectBase::varcmp("CAT_CurrTab", zVarName))
     {
-        if (UIObjectBase::varcmp("CAT_CurrTab", zVarName))
+        visualTab = 0;
+        Sscanf(zValue, "%d", &visualTab);
+        SetCurrentTab(visualTab);
+        m_restoreVisualTab[m_Mode] = visualTab;
+        UpdatedSelectedItemInfo();
+        InstallCurrentTabShaders();
+    }
+    else if (UIObjectBase::varcmp("CAT_Accept", zVarName))
+    {
+        if (IsItemChoosable(GetCurrentItem()))
         {
-            visualTab = 0;
-            Sscanf(zValue, "%d", &visualTab);
-            SetCurrentTab(visualTab);
-            m_restoreVisualTab[m_Mode] = visualTab;
-            UpdatedSelectedItemInfo();
-            InstallCurrentTabShaders();
-        }
-        else if (UIObjectBase::varcmp("CAT_Accept", zVarName))
-        {
-            if (IsItemChoosable(GetCurrentItem()))
+            if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable)
             {
-                if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable)
-                {
-                    end_dialog(true, false);
-                }
-                else if (m_FireMarshall.AllowPlacement())
-                {
-                    m_ToolMode = NV5Tool_Place;
-                    NV5VisibilityCallFunction(false, true);
-                }
-                else
-                {
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                }
+                end_dialog(true, false);
+            }
+            else if (m_FireMarshall.AllowPlacement())
+            {
+                m_ToolMode = NV5Tool_Place;
+                NV5VisibilityCallFunction(false, true);
             }
             else
             {
-                pUIItem = GetCurrentItem();
-                if (pUIItem && pUIItem->GetItem()->IsEatFromInventory() && m_CurrentTab == NV5_Fruit_Tab)
-                {
-                    if (!m_simOnWater)
-                    {
-                        DoEatFromInventory(pUIItem);
-                    }
-                    end_dialog(true, true);
-                    m_InventoryManager.RebuildAll();
-                }
-                else if (m_Mode == NV5_Mode_Cultivatable)
-                {
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                }
-                else if (pUIItem && pUIItem->GetItem()->IsPutInHand())
-                {
-                    if (!m_simOnWater)
-                    {
-                        DoPutInHand(pUIItem);
-                    }
-                    end_dialog(true, true);
-                    m_InventoryManager.RebuildAll();
-                }
-                else if (pUIItem && pUIItem->GetItem()->IsEatFromInventory())
-                {
-                    if (!m_simOnWater)
-                    {
-                        DoEatFromInventory(pUIItem);
-                    }
-                    end_dialog(true, true);
-                    m_InventoryManager.RebuildAll();
-                }
-                else if (pUIItem && pUIItem->GetItem()->IsClothing())
-                {
-                    bool playErrorSound = true;
-                    ClothingItem* pClothingItem = pUIItem->GetItem()->GetClothingItem();
-                    if (pClothingItem)
-                    {
-                        bool gender = pClothingItem->IsMale();
-                        if (gender == m_simMale && DoWearFromInventory(pUIItem))
-                        {
-                            end_dialog(true, false);
-                            m_InventoryManager.RebuildAll();
-                            playErrorSound = false;
-                        }
-                    }
-                    if (playErrorSound)
-                    {
-                        UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                    }
-                }
-                else if (pUIItem)
-                {
-                    E_ASSERT(pUIItem->GetItem()->IsCultivatable());
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                }
-                else
-                {
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                }
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
             }
         }
-        else if (UIObjectBase::varcmp("CAT_Cancel", zVarName))
+        else
         {
-            end_dialog(false, false);
-        }
-        else if (UIObjectBase::varcmp("CAT_Grab", zVarName))
-        {
-            if (!GetObjectModule()->IsBuyAndBuildDisabled())
+            pUIItem = GetCurrentItem();
+            if (pUIItem && pUIItem->GetItem()->IsEatFromInventory() && m_CurrentTab == NV5_Fruit_Tab)
             {
-                m_ToolMode = NV5Tool_Grab;
-                NV5VisibilityCallFunction(false, true);
+                if (!m_simOnWater)
+                {
+                    DoEatFromInventory(pUIItem);
+                }
+                end_dialog(true, true);
+                m_InventoryManager.RebuildAll();
+            }
+            else if (m_Mode == NV5_Mode_Cultivatable)
+            {
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+            }
+            else if (pUIItem && pUIItem->GetItem()->IsPutInHand())
+            {
+                if (!m_simOnWater)
+                {
+                    DoPutInHand(pUIItem);
+                }
+                end_dialog(true, true);
+                m_InventoryManager.RebuildAll();
+            }
+            else if (pUIItem && pUIItem->GetItem()->IsEatFromInventory())
+            {
+                if (!m_simOnWater)
+                {
+                    DoEatFromInventory(pUIItem);
+                }
+                end_dialog(true, true);
+                m_InventoryManager.RebuildAll();
+            }
+            else if (pUIItem && pUIItem->GetItem()->IsClothing())
+            {
+                bool playErrorSound = true;
+                ClothingItem* pClothingItem = pUIItem->GetItem()->GetClothingItem();
+                if (pClothingItem)
+                {
+                    bool gender = pClothingItem->IsMale();
+                    if (gender == m_simMale && DoWearFromInventory(pUIItem))
+                    {
+                        end_dialog(true, false);
+                        m_InventoryManager.RebuildAll();
+                        playErrorSound = false;
+                    }
+                }
+
+                if (playErrorSound)
+                {
+                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+                }
+            }
+            else if (pUIItem)
+            {
+                E_ASSERT(pUIItem->GetItem()->IsCultivatable());
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+            }
+            else
+            {
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
             }
         }
-        else if (UIObjectBase::varcmp("CAT_ShowCallback", zVarName))
+    }
+    else if (UIObjectBase::varcmp("CAT_Cancel", zVarName))
+    {
+        end_dialog(false, false);
+    }
+    else if (UIObjectBase::varcmp("CAT_Grab", zVarName))
+    {
+        if (!GetObjectModule()->IsBuyAndBuildDisabled())
         {
+            m_ToolMode = NV5Tool_Grab;
+            NV5VisibilityCallFunction(false, true);
+        }
+    }
+    else if (UIObjectBase::varcmp("CAT_ShowCallback", zVarName))
+    {
 #if defined(EA_PLATFORM_REVOLUTION)
-            m_WiiMoteToGridInteractor.ResetSelectedRowCol();
+        m_WiiMoteToGridInteractor.ResetSelectedRowCol();
 #endif
-        }
-        else if (UIObjectBase::varcmp("CAT_HideCallback", zVarName))
+    }
+    else if (UIObjectBase::varcmp("CAT_HideCallback", zVarName))
+    {
+        _gd.SetBuildBuyMode(true);
+        m_InteractorManager.EnterToolMode(this, m_ToolMode, GetCurrentItem());
+    }
+    else if (UIObjectBase::varcmp("CAT_ShowHelp", zVarName))
+    {
+        m_HelpDialog.SpawnHelpDialog("fc_help_title", NULL, false, NULL);
+    }
+    else if (UIObjectBase::varcmp("CAT_Pause", zVarName)) {}
+    else if (UIObjectBase::varcmp("CAT_Hi", zVarName))
+    {
+        Sscanf(zValue, "%d", &m_CurrentCellIndex);
+        UpdatedSelectedItemInfo();
+    }
+    else if (UIObjectBase::varcmp("CAT_HoverTab", zVarName))
+    {
+        tabNum = 0;
+        Sscanf(zValue, "%d", &tabNum);
+        if (m_Mode >= 0 && m_Mode < NV5_Mode_Cardinal && tabNum >= 0 && tabNum < NV5_Num_Tabs)
         {
-            _gd.SetBuildBuyMode(true);
-            m_InteractorManager.EnterToolMode(this, m_ToolMode, GetCurrentItem());
+            HighlightTab((NV5_InventoryTabEnum)NV5VisibilityTable[m_Mode][tabNum]);
         }
-        else if (UIObjectBase::varcmp("CAT_ShowHelp", zVarName))
-        {
-            m_HelpDialog.SpawnHelpDialog("fc_help_title", NULL, false, NULL);
-        }
-        else if (!UIObjectBase::varcmp("CAT_Pause", zVarName))
-        {
-            if (UIObjectBase::varcmp("CAT_Hi", zVarName))
-            {
-                Sscanf(zValue, "%d", &m_CurrentCellIndex);
-                UpdatedSelectedItemInfo();
-            }
-            else if (UIObjectBase::varcmp("CAT_HoverTab", zVarName))
-            {
-                tabNum = 0;
-                Sscanf(zValue, "%d", &tabNum);
-                if (m_Mode >= 0 && m_Mode < NV5_Mode_Cardinal && tabNum >= 0 && tabNum < 12)
-                {
-                    HighlightTab((NV5_InventoryTabEnum)NV5VisibilityTable[m_Mode][tabNum]);
-                }
-            }
+    }
 #if defined(EA_PLATFORM_REVOLUTION)
-            else if (strcmp("CAT_rgKey", zVarName) == 0)
-            {
-                m_WiiMoteToGridInteractor.AddKey(zValue);
-            }
+    else if (strcmp("CAT_rgKey", zVarName) == 0)
+    {
+        m_WiiMoteToGridInteractor.AddKey(zValue);
+    }
 #endif
-            else if (strcmp("CAT_Rollover", zVarName) == 0)
+    else if (strcmp("CAT_Rollover", zVarName) == 0)
+    {
+        if (!InToolMode() && _globals.m_pOptionsRecon->m_bRumble)
+        {
+            _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
+        }
+    }
+    else if (UIObjectBase::varcmp("CAT_ScrollCB", zVarName)) {}
+    else if (UIObjectBase::varcmp("CAT_ShadMax", zVarName))
+    {
+        numCellsNeeded = 0;
+        Sscanf(zValue, "%d", &numCellsNeeded);
+    }
+    else if (UIObjectBase::varcmp("CAT_ShadToItem", zVarName))
+    {
+        Sscanf(zValue, "%d,%d", &shaderIndex, &itemIndex);
+        if (itemIndex >= 0)
+        {
+            int resID = 0;
+            UIInventoryItem* pUIInventoryItem = m_InventoryManager.GetItem(m_CurrentTab, itemIndex);
+            if (pUIInventoryItem)
             {
-                if (!InToolMode() && _globals.m_pOptionsRecon->m_bRumble)
-                {
-                    _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
-                }
+                resID = pUIInventoryItem->GetItem()->GetSmallShader();
             }
-            else if (!UIObjectBase::varcmp("CAT_ScrollCB", zVarName))
+
+            if (resID)
             {
-                if (UIObjectBase::varcmp("CAT_ShadMax", zVarName))
-                {
-                    numCellsNeeded = 0;
-                    Sscanf(zValue, "%d", &numCellsNeeded);
-                }
-                else if (UIObjectBase::varcmp("CAT_ShadToItem", zVarName))
-                {
-                    Sscanf(zValue, "%d,%d", &shaderIndex, &itemIndex);
-                    if (itemIndex >= 0)
-                    {
-                        int resID = 0;
-                        UIInventoryItem* pUIInventoryItem = m_InventoryManager.GetItem(m_CurrentTab, itemIndex);
-                        if (pUIInventoryItem)
-                        {
-                            resID = pUIInventoryItem->GetItem()->GetSmallShader();
-                        }
-                        if (resID)
-                        {
-                            Install2DObject(m_GridShaderTable[shaderIndex], resID, 0);
-                        }
-                        else
-                        {
-                            Install2DObject(m_GridShaderTable[shaderIndex], UIObjectBase::get_blank_shader_id(), 0);
-                        }
-                    }
-                    else
-                    {
-                        Install2DObject(m_GridShaderTable[shaderIndex], UIObjectBase::get_blank_shader_id(), 0);
-                    }
-                }
+                Install2DObject(m_GridShaderTable[shaderIndex], resID, 0);
             }
+            else
+            {
+                Install2DObject(m_GridShaderTable[shaderIndex], UIObjectBase::get_blank_shader_id(), 0);
+            }
+        }
+        else
+        {
+            Install2DObject(m_GridShaderTable[shaderIndex], UIObjectBase::get_blank_shader_id(), 0);
         }
     }
 }
@@ -1282,8 +1278,9 @@ char* NV5Target::GetVariable(const char* zVarName)
 {
     int count;
 
-    char* pResultString = (char*)SimsAptMalloc(0x80);
-    memset(pResultString, 0, 0x80);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
+    memset(pResultString, 0, kReturnStringSize);
+
     if (UIObjectBase::varcmp("CAT_exists", zVarName))
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_sub_open);
@@ -1350,7 +1347,7 @@ char* NV5Target::GetVariable(const char* zVarName)
     {
         strcpy(pResultString, (GetCurrentItem() && GetCurrentItem()->GetNumInfoLines() > 1) ? "1" : "0");
     }
-    else if (!strncmp("CAT_UseMotiveText", zVarName, 0x11))
+    else if (!strncmp("CAT_UseMotiveText", zVarName, 17))
     {
         unsigned int index = 0;
         int scanresult = Sscanf(zVarName, "CAT_UseMotiveText%d", &index);
@@ -1358,6 +1355,7 @@ char* NV5Target::GetVariable(const char* zVarName)
         {
             return NULL;
         }
+
         if (index >= kMotiveBoxCount || !m_MotiveValues[index])
         {
             strcpy(pResultString, "0");
@@ -1429,6 +1427,7 @@ char* NV5Target::GetVariable(const char* zVarName)
         }
         strcpy(pResultString, bFound ? "1" : "0");
     }
+
     strlen(pResultString);
     return pResultString;
 }
@@ -1477,7 +1476,7 @@ unsigned short* NV5Target::GetLocalizable(const char* zVarName)
             GetCurrentItem()->GetInfoLine(widestring, 2);
         }
     }
-    else if (!strncmp("CAT_MotiveValue", zVarName, 0xf))
+    else if (!strncmp("CAT_MotiveValue", zVarName, 15))
     {
         unsigned int index = 0;
         int scanresult = Sscanf(zVarName, "CAT_MotiveValue%d", &index);
@@ -1520,6 +1519,7 @@ unsigned short* NV5Target::GetLocalizable(const char* zVarName)
                 ewcscpy(widestring, _globals.GetPDAString("callout_wii_place"));
             }
         }
+
         if (m_Mode == NV5_Mode_Cultivatable && ewcslen(widestring))
         {
             ewcscpy(widestring, _globals.GetPDAString("callout_wii_plant"));
@@ -1529,9 +1529,11 @@ unsigned short* NV5Target::GetLocalizable(const char* zVarName)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -1541,14 +1543,11 @@ void NV5Target::Update()
 {
     m_InteractorManager.Update();
 #if defined(EA_PLATFORM_REVOLUTION)
-    if (!_globals.Cheats.m_StopReadingDPD)
+    if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
-        if (ReadControllerCursorPosition(_pCtrlMan))
-        {
-            EVec2 dummy(0.0f);
-            m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
-            m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
-        }
+        EVec2 dummy(0.0f);
+        m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
+        m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
 #endif
     m_FireMarshall.LaunchWarnings();
@@ -1559,6 +1558,7 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
     m_ReturnGUID = 0;
     m_ReturnInventoryIndex = 0;
     m_ReturnInventoryTokenId = 0;
+
     if (GetCurrentItem() && bAccepted && IsItemChoosable(GetCurrentItem()))
     {
         if (m_Mode == NV5_Mode_Cultivatable)
@@ -1571,10 +1571,12 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
             m_ReturnInventoryIndex = GetCurrentItem()->GetSimulatorIndex();
         }
     }
+
     if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsHudReturnPending())
     {
         _gd.m_pH2DTarget->SetHudReturnPending(false);
     }
+
     switch (m_Mode)
     {
         case NV5_Mode_Pause_Menu:
@@ -1589,6 +1591,7 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
             }
             break;
+
         case NV5_Mode_FastTools_Menu:
             AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
@@ -1600,6 +1603,7 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
             break;
     }
+
     return true;
 }
 
@@ -1612,6 +1616,7 @@ void NV5Target::UpdatedSelectedItemInfo()
     {
         pItem = GetCurrentItem()->GetItem();
     }
+
     m_Use3DShader = false;
     unsigned int resid = 0;
     if (pItem)
@@ -1621,12 +1626,12 @@ void NV5Target::UpdatedSelectedItemInfo()
             m_Use3DShader = true;
             Install3DObject("CAT_ObjDisp3D", info.characterID, info.modelID, info.animationID, 0);
         }
-        else if (pItem->GetBigShader(&resid)) {}
-        else
+        else if (!pItem->GetBigShader(&resid))
         {
             resid = pItem->GetSmallShader();
         }
     }
+
     if (resid == 0)
     {
         resid = get_blank_shader_id();
@@ -1634,12 +1639,12 @@ void NV5Target::UpdatedSelectedItemInfo()
     Install2DObject(CAT_ObjDisp2D, resid, 0);
 
     memset(m_MotiveValues, 0, sizeof(m_MotiveValues));
-
     memset(m_MotiveIDs, 0, sizeof(m_MotiveIDs));
     if (pItem)
     {
         pItem->GetMotives(m_MotiveValues, m_MotiveIDs);
     }
+
     for (int i = 0; i < kMotiveBoxCount; i++)
     {
         resid = 0;
@@ -1666,11 +1671,13 @@ void NV5Target::NV5VisibilityCallFunction(bool bShow, bool bFlowForward)
     {
         m_CurrentCellIndex = 0;
         UpdatedSelectedItemInfo();
+
         if (!_globals.Cheats.m_StopReadingDPD)
         {
             CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
             CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
         }
+
         AptViewer_CallFunction("catShow", NULL, NULL, 0, NULL);
     }
     else
@@ -1680,6 +1687,7 @@ void NV5Target::NV5VisibilityCallFunction(bool bShow, bool bFlowForward)
         {
             UnInstall3DObject("CAT_ObjDisp3D");
         }
+
         if (!_globals.Cheats.m_StopReadingDPD)
         {
             CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
@@ -1703,30 +1711,36 @@ char* NV5Target::GetUnavailableList()
     {
         return NULL;
     }
+
     int tabSize = m_InventoryManager.GetCount(m_CurrentTab);
     if (tabSize == 0)
     {
         return NULL;
     }
+
     retData = (char*)SimsAptMalloc(tabSize * 4 + 1);
     strcpy(retData, "");
     char* retInsert = retData;
+
     for (int i = 0; i < tabSize; i++)
     {
         UIInventoryItem* item = m_InventoryManager.GetItem(m_CurrentTab, i);
-        if (!IsItemChoosable(item))
+        if (IsItemChoosable(item))
         {
-            if (i < 10)
-            {
-                Sprintf(retInsert, "0%d,", i);
-            }
-            else
-            {
-                Sprintf(retInsert, "%d,", i);
-            }
-            retInsert += strlen(retInsert);
+            continue;
         }
+
+        if (i < 10)
+        {
+            Sprintf(retInsert, "0%d,", i);
+        }
+        else
+        {
+            Sprintf(retInsert, "%d,", i);
+        }
+        retInsert += strlen(retInsert);
     }
+
     return retData;
 }
 
@@ -1739,9 +1753,11 @@ char* NV5Target::GetCountList()
     {
         return NULL;
     }
+
     retData = (char*)SimsAptMalloc(tabSize * 5 + 1);
     strcpy(retData, "");
     char* retInsert = retData;
+
     for (int i = 0; i < tabSize; i++)
     {
         UIInventoryItem* item = m_InventoryManager.GetItem(m_CurrentTab, i);
@@ -1754,9 +1770,11 @@ char* NV5Target::GetCountList()
         {
             count = -1;
         }
+
         Sprintf(retInsert, "%d,", count);
         retInsert += strlen(retInsert);
     }
+
     return retData;
 }
 
@@ -1789,6 +1807,7 @@ bool NV5Target::IsItemChoosable(UIInventoryItem* item)
                 return item->GetItem()->IsCultivatable();
         }
     }
+
     return false;
 }
 
@@ -1858,26 +1877,46 @@ bool NV5Target::FlashScreenReady()
     return !pUISM->IsScreenManaged(UIScreenID_BuildBuyHUD);
 }
 
+static const int kTreePerformInventoryAction = 0x20A0;
+
+enum InventoryAction
+{
+    kInventoryActionPutInHand = 0,
+    kInventoryActionEat = 1
+};
+
 void NV5Target::DoEatFromInventory(UIInventoryItem* pUIInventoryItem)
 {
-    if (_globals._pSelectedSim && pUIInventoryItem)
+    if (!_globals._pSelectedSim)
     {
-        Behavior* beh = _globals._pSelectedSim->GetBehavior();
-        short params[4] = { 1, 0, 0, 0 };
-        params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
-        _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), 0x20a0, params);
+        return;
     }
+    if (!pUIInventoryItem)
+    {
+        return;
+    }
+
+    Behavior* beh = _globals._pSelectedSim->GetBehavior();
+    short params[kNumNodeParams] = { kInventoryActionEat, 0, 0, 0 };
+    params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
+    _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), kTreePerformInventoryAction, params);
 }
 
 void NV5Target::DoPutInHand(UIInventoryItem* pUIInventoryItem)
 {
-    if (_globals._pSelectedSim && pUIInventoryItem)
+    if (!_globals._pSelectedSim)
     {
-        Behavior* beh = _globals._pSelectedSim->GetBehavior();
-        short params[4] = { 0, 0, 0, 0 };
-        params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
-        _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), 0x20a0, params);
+        return;
     }
+    if (!pUIInventoryItem)
+    {
+        return;
+    }
+
+    Behavior* beh = _globals._pSelectedSim->GetBehavior();
+    short params[kNumNodeParams] = { kInventoryActionPutInHand, 0, 0, 0 };
+    params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
+    _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), kTreePerformInventoryAction, params);
 }
 
 bool NV5Target::DoWearFromInventory(UIInventoryItem* pUIInventoryItem)
@@ -1889,16 +1928,13 @@ bool NV5Target::DoWearFromInventory(UIInventoryItem* pUIInventoryItem)
         if (pClothingItem)
         {
             InventoryItems* pInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
-            if (pInventory)
+            if (pInventory && !pInventory->PutOnClothingItem(_globals._pSelectedSim->GetNeighborID(), pClothingItem))
             {
-                bool occured = pInventory->PutOnClothingItem(_globals._pSelectedSim->GetNeighborID(), pClothingItem);
-                if (!occured)
-                {
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                    rc = false;
-                }
+                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+                rc = false;
             }
         }
     }
+
     return rc;
 }

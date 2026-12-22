@@ -49,7 +49,7 @@ private:
     unsigned int m_prob : 7;
     unsigned int m_duck : 2;
     unsigned int m_pad : 1;
-    unsigned char m_superduck;
+    bool m_superduck;
     unsigned char m_minRange;
     unsigned char m_maxRange;
     TArray<TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>, TArrayERSoundEventAllocator> m_hitlists;

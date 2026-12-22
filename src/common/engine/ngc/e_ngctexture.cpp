@@ -84,6 +84,7 @@ bool ENgcTexture::Create(const ETextureDef& td)
             m_textureImp = new (_textureman.Alloc(sizeof(ENgcTextureRGBA8), 8)) ENgcTextureRGBA8;
             break;
     }
+
     if (m_textureImp)
     {
         return m_textureImp->Create(td);
@@ -122,7 +123,7 @@ void ENgcTexture::SetSwizzleFlag()
 void ENgcTexture::CopyFrameBufferIntoTexture()
 {
     GXSetTexCopySrc(0, 0, m_textureDef.xsize, m_textureDef.ysize);
-    GXSetTexCopyDst(m_textureDef.xsize, m_textureDef.ysize, (GXTexFmt)m_textureImp->m_texFormat, false);
-    GXCopyTex(m_textureImp->m_pImage, true);
+    GXSetTexCopyDst(m_textureDef.xsize, m_textureDef.ysize, (GXTexFmt)m_textureImp->m_texFormat, GX_FALSE);
+    GXCopyTex(m_textureImp->m_pImage, GX_TRUE);
     GXPixModeSync();
 }

@@ -85,7 +85,7 @@ CAFTarget::CAFTarget(bool bSkipUI)
     : m_pCharState(NULL)
     , m_pSimRenderer(NULL)
     , m_currentCharSlot(0)
-    , m_prevUIFocus(0)
+    , m_prevUIFocus(CAF_UI_FOCUS_CREW)
     , m_curPartUIFocus(0)
     , m_lastUnloadedScreen(UIScreenID_None)
     , m_shutdownStage(0)
@@ -107,6 +107,7 @@ CAFTarget::CAFTarget(bool bSkipUI)
     m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CAFTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CAFTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CAFTarget::GetLocalizable);
@@ -114,15 +115,19 @@ CAFTarget::CAFTarget(bool bSkipUI)
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &CAFTarget::Draw);
     m_className = "CAFTarget";
     UIObjectBaseInit();
+
     m_pCharState = new CasSimState*[NghResFile::GetNumSimsPerFamily()];
+    // POTENTIAL RETAIL BUG: memsets clear only the first entry
     memset(m_pCharState, 0, sizeof(*m_pCharState));
     m_pSimRenderer = new CasSimRenderer*[NghResFile::GetNumSimsPerFamily()];
     memset(m_pSimRenderer, 0, sizeof(*m_pSimRenderer));
+
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallGetVariableCommand("CAF_exists");
     InstallGetVariableCommand("CAF_FamState");
     InstallGetVariableCommand("CAF_ToHighlight");
     InstallGetVariableCommand("CAF_AllowInput");
+
     InstallSetVariableCommand("CAF_SQUARE_BUTTON");
     InstallSetVariableCommand("CAF_Cancel");
     InstallSetVariableCommand("CAF_Highlight");
@@ -138,16 +143,19 @@ CAFTarget::CAFTarget(bool bSkipUI)
     InstallSetVariableCommand("CAF_Rollover");
     InstallSetVariableCommand("KPK_CAF_done");
     InstallSetVariableCommand("CAF_SelectorModeLoaded");
+
     InstallGetLocalizableCommand("CAF_Selection");
     InstallAudio("CAF_SndCancel", kSample_ui_cancel);
     InstallAudio("CAF_SndTabChanged", kSample_ui_cas_open);
     InstallAudio("CAF_SndBrowse", kSample_ui_cas_browse);
     InstallAudio("CAF_SndError", kSample_ui_out_of_bounds);
     InstallAudio("CAF_SndHit", kSample_ui_cas_select);
+
     m_currentScreenState.screenName = CAF_MAIN_MENU;
-    m_currentScreenState.numButtons = 4;
-    m_currentScreenState.highlightedButton = 0;
+    m_currentScreenState.numButtons = NUM_CAF_MAIN_BUTTONS;
+    m_currentScreenState.highlightedButton = CAF_BUTTON_MAIN_BEGIN;
     m_currentScreenState.parentButtonPressed = CAF_BUTTON_NONE;
+
     m_pSelector = new PlumbBobModel();
     if (m_pSelector)
     {
@@ -159,16 +167,20 @@ CAFTarget::CAFTarget(bool bSkipUI)
 
         memset(&m_plumbBobLight, 0, sizeof(m_plumbBobLight));
     }
+
     Init(bSkipUI);
     unsigned int nClockCycleCount = GetClockCycleCount();
     srand(nClockCycleCount);
+
     UIDB::UIDBSetString("Player1FirstName", _globals.GetNewUIString("default_player1_first_name", NULL));
     UIDB::UIDBSetString("Player1LastName", _globals.GetNewUIString("default_player1_last_name", NULL));
     UIDB::UIDBSetString("FamilyName", _globals.GetNewUIString("default_player1_last_name", NULL));
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CAFTarget::ShowCursor");
@@ -180,43 +192,52 @@ CAFTarget::~CAFTarget()
 {
     GetSoundPlayer()->SetGameMode(snd::kFrontEnd);
     ShutdownMediator();
+
     if (m_nFlags[kFlagFamilySaved])
     {
         GetNeighborhood()->GetSimCache().ClearSimCache();
         for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
         {
-            if (m_pSimRenderer[i])
+            if (!m_pSimRenderer[i])
             {
-                SimModelTSC6* pSimModel = m_pSimRenderer[i]->GetSimModel();
-                int iGuid = _gd.m_pFamilyConstructData->m_simCustomData[i].GetGUID();
-                pSimModel->SetSimDescription(
-                    GetNeighborhood()->FindNeighborByGUID(iGuid)->GetSelector()->GetSimDescription());
-                GetNeighborhood()->GetSimCache().TransferModelToCache(iGuid, pSimModel);
-                m_pSimRenderer[i]->CharacterModelCached();
+                continue;
             }
+
+            SimModelTSC6* pSimModel = m_pSimRenderer[i]->GetSimModel();
+            int iGuid = _gd.m_pFamilyConstructData->m_simCustomData[i].GetGUID();
+            pSimModel->SetSimDescription(
+                GetNeighborhood()->FindNeighborByGUID(iGuid)->GetSelector()->GetSimDescription());
+            GetNeighborhood()->GetSimCache().TransferModelToCache(iGuid, pSimModel);
+            m_pSimRenderer[i]->CharacterModelCached();
         }
     }
+
     for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
     {
         SAFE_DELETE(m_pCharState[i]);
         SAFE_DELETE(m_pSimRenderer[i]);
         SetHasCharacterInSlot(i, false);
     }
+
     delete[] m_pSimRenderer;
     delete[] m_pCharState;
     SAFE_DELETE(m_pSelector);
+
     UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCreateAFamily);
     UIObjectBaseClean();
     GetSoundPlayer()->PauseMusic();
     UnLoadCAFUIScreen();
+
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CAFTarget::~CAFTarget");
     }
+
     CASTargetTSC6::UnloadGridIconShaders();
     CASTargetTSC6::UnloadIdleAnimations();
 }
@@ -227,12 +248,14 @@ void CAFTarget::Init(bool)
     CASTargetTSC6::PreloadIdleAnimations();
     GetSoundPlayer()->SetGameMode(snd::kCAS);
     StartupMediator();
+
     for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
     {
         m_pCharState[i] = NULL;
         m_pSimRenderer[i] = NULL;
         SetHasCharacterInSlot(i, false);
     }
+
     for (int i = 0; i < (int)NghResFile::GetNumSimsPerFamily(); i++)
     {
         SetHasCharacterInSlot(i, false);
@@ -241,66 +264,78 @@ void CAFTarget::Init(bool)
             AddFamilyMember(i);
         }
     }
+
     if (_gd.m_pFamilyConstructData->m_pFamilyName && _gd.m_pFamilyConstructData->m_pFamilyName->length() > 0)
     {
         m_strFamilyName = *_gd.m_pFamilyConstructData->m_pFamilyName;
     }
-    m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 0, m_prevUIFocus, m_curPartUIFocus));
+
+    m_mediator.PostEvent(
+        CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_CREW, m_prevUIFocus, m_curPartUIFocus));
     SetHandleInput(true);
 }
 
 void CAFTarget::StartupMediator()
 {
-    if (!m_nFlags[kFlagMediatorStarted])
+    if (m_nFlags[kFlagMediatorStarted])
     {
-        m_pScene = new CasSceneDefault();
-        m_pScene->AddRef();
-        m_pScene->Init();
-        if (m_pScene)
-        {
-            m_mediator.SetScene(m_pScene);
-            m_mediator.AddListener(m_pScene);
-        }
-        m_mediator.SetCAFTarget(this);
-        m_mediator.AddListener(this);
-        _globals.m_casIntroCamType = m_mediator.GetCasMode();
-        m_filterId = UIObjectBase::pushAptButtonFilterALL(m_className);
-        m_mediator.SetControllerFilterId(m_filterId, 0);
-        m_nFlags.setFlag(kFlagMediatorStarted);
+        return;
     }
+
+    m_pScene = new CasSceneDefault();
+    m_pScene->AddRef();
+    m_pScene->Init();
+    if (m_pScene)
+    {
+        m_mediator.SetScene(m_pScene);
+        m_mediator.AddListener(m_pScene);
+    }
+
+    m_mediator.SetCAFTarget(this);
+    m_mediator.AddListener(this);
+    _globals.m_casIntroCamType = m_mediator.GetCasMode();
+
+    m_filterId = UIObjectBase::pushAptButtonFilterALL(m_className);
+    m_mediator.SetControllerFilterId(m_filterId, 0);
+    m_nFlags.setFlag(kFlagMediatorStarted);
 }
 
 void CAFTarget::AddFamilyMember(int nCharNum)
 {
-    if (m_nFlags[kFlagMediatorStarted])
+    if (!m_nFlags[kFlagMediatorStarted])
     {
-        CasSimDescription& simDesc = _gd.m_pFamilyConstructData->m_simCustomData[nCharNum].GetCustomSimDescription();
-        if (!m_pCharState[nCharNum] && !m_pSimRenderer[nCharNum])
-        {
-            SaveNewCharacter(simDesc, nCharNum, false);
-        }
+        return;
+    }
+
+    CasSimDescription& simDesc = _gd.m_pFamilyConstructData->m_simCustomData[nCharNum].GetCustomSimDescription();
+    if (!m_pCharState[nCharNum] && !m_pSimRenderer[nCharNum])
+    {
+        SaveNewCharacter(simDesc, nCharNum, false);
     }
 }
 
 void CAFTarget::ShutdownMediator()
 {
-    if (m_nFlags[kFlagMediatorStarted])
+    if (!m_nFlags[kFlagMediatorStarted])
     {
-        SetHandleInput(false);
-        for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
-        {
-            if (m_pSimRenderer[i])
-            {
-                m_mediator.RemoveListener(m_pSimRenderer[i]);
-            }
-            if (m_pCharState[i])
-            {
-                m_mediator.RemoveListener(m_pCharState[i]);
-            }
-        }
-        m_nFlags.clearFlag(kFlagCharacterListening);
-        m_nFlags.clearFlag(kFlagMediatorStarted);
+        return;
     }
+
+    SetHandleInput(false);
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        if (m_pSimRenderer[i])
+        {
+            m_mediator.RemoveListener(m_pSimRenderer[i]);
+        }
+        if (m_pCharState[i])
+        {
+            m_mediator.RemoveListener(m_pCharState[i]);
+        }
+    }
+
+    m_nFlags.clearFlag(kFlagCharacterListening);
+    m_nFlags.clearFlag(kFlagMediatorStarted);
 }
 
 bool CAFTarget::IsShutdown()
@@ -318,6 +353,7 @@ bool CAFTarget::IsShutdown()
                 }
                 SAFE_DELETE(m_pCharacterTarget);
             }
+
             m_shutdownStage++;
             if (m_pScene)
             {
@@ -329,6 +365,7 @@ bool CAFTarget::IsShutdown()
                 m_pScene->Release();
                 m_pScene = NULL;
             }
+
             m_mediator.RemoveListener(this);
             m_mediator.SetCAFTarget(NULL);
             UnLoadCAFUIScreen();
@@ -343,29 +380,36 @@ bool CAFTarget::IsShutdown()
             }
         }
     }
+
     return rc;
 }
 
 void CAFTarget::Shutdown()
 {
-    if (m_nFlags[kFlagUILoaded])
+    if (!m_nFlags[kFlagUILoaded])
     {
-        if (!m_nFlags[kFlagShuttingDown])
-        {
-            if (m_pCharacterTarget)
-            {
-                m_pCharacterTarget->Shutdown();
-            }
-            m_nFlags.setFlag(kFlagShuttingDown, true);
-            m_shutdownStage = 0;
-            if (m_filterId)
-            {
-                UIObjectBase::popAptButtonFilter(m_filterId);
-                m_filterId = 0;
-            }
-            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_from_cas);
-        }
+        return;
     }
+    if (m_nFlags[kFlagShuttingDown])
+    {
+        return;
+    }
+
+    if (m_pCharacterTarget)
+    {
+        m_pCharacterTarget->Shutdown();
+    }
+
+    m_nFlags.setFlag(kFlagShuttingDown, true);
+    m_shutdownStage = 0;
+
+    if (m_filterId)
+    {
+        UIObjectBase::popAptButtonFilter(m_filterId);
+        m_filterId = 0;
+    }
+
+    LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_from_cas);
 }
 
 void CAFTarget::PlayClosingSequence()
@@ -403,22 +447,27 @@ void CAFTarget::UnpauseClosingSequence()
 
 void CAFTarget::UpdateSimAnimationTracksForNewSlide(CasSceneDefault::eSlideShowSequence slide)
 {
-    if (m_pScene)
+    if (!m_pScene)
     {
-        for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+        return;
+    }
+
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        if (!m_pSimRenderer[i])
         {
-            if (m_pSimRenderer[i])
-            {
-                unsigned int index = m_pScene->MapSimIndexToCrewPosition(i);
-                EACTrack* pTrack = m_pSimRenderer[i]->GetAnimController().SetTrackAnim(
-                    E_AC_IDLE_TRACK, CasSceneDefault::kSnapshotSimAnimations[slide][index], 0, 0.0f, NULL);
-                if (pTrack)
-                {
-                    pTrack->animDef.endAction = 1;
-                }
-                m_pSimRenderer[i]->GetAnimController().Update(NULL, NULL, EVec3(1.0f));
-            }
+            continue;
         }
+
+        unsigned int index = m_pScene->MapSimIndexToCrewPosition(i);
+        EACTrack* pTrack = m_pSimRenderer[i]->GetAnimController().SetTrackAnim(
+            E_AC_IDLE_TRACK, CasSceneDefault::kSnapshotSimAnimations[slide][index], E_ANIMDEF_BLEND_NONE, 0.0f, NULL);
+        if (pTrack)
+        {
+            pTrack->animDef.endAction = E_ANIMDEF_END_HOLD;
+        }
+
+        m_pSimRenderer[i]->GetAnimController().Update(NULL, NULL, EVec3(1.0f));
     }
 }
 
@@ -446,27 +495,32 @@ void CAFTarget::FreezeSimAnimations()
 
 void CAFTarget::SetupSimsForCAF()
 {
-    if (m_pScene)
+    if (!m_pScene)
     {
-        if (!m_pScene->IsClosingSequenceStarted())
+        return;
+    }
+    if (m_pScene->IsClosingSequenceStarted())
+    {
+        return;
+    }
+
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        if (!m_pSimRenderer[i])
         {
-            for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
-            {
-                if (m_pSimRenderer[i])
-                {
-                    unsigned int index = m_pScene->MapSimIndexToCrewPosition(i);
-                    EACTrack* pTrack = m_pSimRenderer[i]->GetAnimController().SetTrackAnim(
-                        E_AC_IDLE_TRACK,
-                        CasSceneDefault::kSnapshotSimAnimations[CasSceneDefault::CAS_SCENE_SLIDE_OPENING][index], -1,
-                        -1.0f, NULL);
-                    if (pTrack)
-                    {
-                        pTrack->animDef.endAction = 0;
-                    }
-                    m_pSimRenderer[i]->SetProp(m_pScene->GetPropForSim(i), m_pScene->GetPropBoneForSim(i));
-                }
-            }
+            continue;
         }
+
+        unsigned int index = m_pScene->MapSimIndexToCrewPosition(i);
+        EACTrack* pTrack = m_pSimRenderer[i]->GetAnimController().SetTrackAnim(
+            E_AC_IDLE_TRACK, CasSceneDefault::kSnapshotSimAnimations[CasSceneDefault::CAS_SCENE_SLIDE_OPENING][index],
+            E_AC_BLEND_DEFAULT, -1.0f, NULL);
+        if (pTrack)
+        {
+            pTrack->animDef.endAction = E_ANIMDEF_END_LOOP;
+        }
+
+        m_pSimRenderer[i]->SetProp(m_pScene->GetPropForSim(i), m_pScene->GetPropBoneForSim(i));
     }
 }
 
@@ -488,86 +542,87 @@ void CAFTarget::SetVariable(const char* szVar, const char* szValue)
     {
         SetHandleInput(true);
     }
-    else if (m_CAFMode == CAF_MAIN_MODE)
+    else if (m_CAFMode != CAF_MAIN_MODE)
     {
-        if (strcmp("CAF_Cancel", szVar) == 0)
+        return;
+    }
+    else if (strcmp("CAF_Cancel", szVar) == 0)
+    {
+        SpawnYesNoDialog(CAF_NAV_EXIT, _globals.GetNewUIString("car_exit_prompt", NULL), (const unsigned short*)L"",
+                         UIDialog::kSelection1);
+    }
+    else if (strcmp("CAF_Highlight", szVar) == 0)
+    {
+        if (strcmp("Add", szValue) == 0)
         {
-            SpawnYesNoDialog(CAF_NAV_EXIT, _globals.GetNewUIString("car_exit_prompt", NULL), (const unsigned short*)L"",
-                             1);
+            m_CAFUIState = CAF_ADD_FAMILY_MEMBER;
         }
-        else if (strcmp("CAF_Highlight", szVar) == 0)
+        else if (strcmp("Edit", szValue) == 0)
         {
-            if (strcmp("Add", szValue) == 0)
-            {
-                m_CAFUIState = CAF_ADD_FAMILY_MEMBER;
-            }
-            else if (strcmp("Edit", szValue) == 0)
-            {
-                m_CAFUIState = CAF_EDIT_FAMILY_MEMBER;
-            }
-            else if (strcmp("Delete", szValue) == 0)
-            {
-                m_CAFUIState = CAF_REMOVE_FAMILY_MEMBER;
-            }
-            else if (strcmp("Sim", szValue) == 0)
-            {
-                m_CAFUIState = CAF_ADD_SIM;
-            }
-            else if (strcmp("Done", szValue) == 0)
-            {
-                m_CAFUIState = CAF_DONE;
-                DeleteAllClothingItemsInInventoryForAllSims();
-            }
-            else if (strcmp("Cancel", szValue) == 0)
-            {
-                m_CAFUIState = CAF_CANCEL;
-            }
-            else
-            {
-                m_CAFUIState = CAF_INVALID_MSG;
-            }
+            m_CAFUIState = CAF_EDIT_FAMILY_MEMBER;
         }
-        else if (strcmp("CAF_Accept", szVar) == 0)
+        else if (strcmp("Delete", szValue) == 0)
         {
-            onButtonSelect();
+            m_CAFUIState = CAF_REMOVE_FAMILY_MEMBER;
         }
-        else if (strcmp("CAF_HideCallout", szVar) == 0)
+        else if (strcmp("Sim", szValue) == 0)
         {
-            if (m_CAFUIState != CAF_KEYBOARD)
-            {
-                SetCAFMode(CAF_SELECTOR_MODE);
-            }
+            m_CAFUIState = CAF_ADD_SIM;
         }
-        else if (strcmp("CAF_RefreshCallout", szVar) == 0) {}
-        else if (strcmp("CAF_ShowCallout", szVar) == 0) {}
+        else if (strcmp("Done", szValue) == 0)
+        {
+            m_CAFUIState = CAF_DONE;
+            DeleteAllClothingItemsInInventoryForAllSims();
+        }
+        else if (strcmp("Cancel", szValue) == 0)
+        {
+            m_CAFUIState = CAF_CANCEL;
+        }
+        else
+        {
+            m_CAFUIState = CAF_INVALID_MSG;
+        }
+    }
+    else if (strcmp("CAF_Accept", szVar) == 0)
+    {
+        onButtonSelect();
+    }
+    else if (strcmp("CAF_HideCallout", szVar) == 0)
+    {
+        if (m_CAFUIState != CAF_KEYBOARD)
+        {
+            SetCAFMode(CAF_SELECTOR_MODE);
+        }
+    }
+    else if (strcmp("CAF_RefreshCallout", szVar) == 0) {}
+    else if (strcmp("CAF_ShowCallout", szVar) == 0) {}
 #if defined(EA_PLATFORM_REVOLUTION)
-        else if (strcmp("CAF_rgKey", szVar) == 0)
-        {
-            m_WiiMoteToGridInteractor.AddKey(szValue);
-        }
-        else if (strcmp("CAF_rgOffSetX", szVar) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetXOffset(AtoI(szValue));
-        }
-        else if (strcmp("CAF_rgOffSetY", szVar) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetYOffset(AtoI(szValue));
-        }
-        else if (strcmp("CAF_rgSizeX", szVar) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetSizeX(AtoI(szValue));
-        }
-        else if (strcmp("CAF_rgSizeY", szVar) == 0)
-        {
-            m_WiiMoteToGridInteractor.SetSizeY(AtoI(szValue));
-        }
+    else if (strcmp("CAF_rgKey", szVar) == 0)
+    {
+        m_WiiMoteToGridInteractor.AddKey(szValue);
+    }
+    else if (strcmp("CAF_rgOffSetX", szVar) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetXOffset(AtoI(szValue));
+    }
+    else if (strcmp("CAF_rgOffSetY", szVar) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetYOffset(AtoI(szValue));
+    }
+    else if (strcmp("CAF_rgSizeX", szVar) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetSizeX(AtoI(szValue));
+    }
+    else if (strcmp("CAF_rgSizeY", szVar) == 0)
+    {
+        m_WiiMoteToGridInteractor.SetSizeY(AtoI(szValue));
+    }
 #endif
-        else if (strcmp("CAF_Rollover", szVar) == 0)
+    else if (strcmp("CAF_Rollover", szVar) == 0)
+    {
+        if (_globals.m_pOptionsRecon->m_bRumble)
         {
-            if (_globals.m_pOptionsRecon->m_bRumble)
-            {
-                _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
-            }
+            _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
 }
@@ -578,11 +633,13 @@ void CAFTarget::SaveNewCharacter(CasSimDescription& simDesc, int charSlot, bool 
     m_pCharState[charSlot]->SetMediator(&m_mediator);
     m_mediator.SetSimState(m_pCharState[charSlot]);
     m_mediator.AddListener(m_pCharState[charSlot]);
+
     m_pSimRenderer[charSlot] = new CasSimRenderer(charSlot, true);
     m_pSimRenderer[charSlot]->SetPositionNum(PickFreeSimPositionNum(m_pSimRenderer[charSlot]));
     m_pSimRenderer[charSlot]->SetMediator(&m_mediator);
     m_mediator.SetSimRenderer(m_pSimRenderer[charSlot]);
     m_mediator.AddListener(m_pSimRenderer[charSlot]);
+
     SetHasCharacterInSlot(charSlot, true);
     _gd.m_pFamilyConstructData->m_simCustomData[charSlot].SetNewSimInSlot(newSimInSlot);
     m_mediator.PostEvent(CasEventInitCharacter(*m_pCharState[charSlot]->GetSimDescription(), true, charSlot, false));
@@ -590,8 +647,9 @@ void CAFTarget::SaveNewCharacter(CasSimDescription& simDesc, int charSlot, bool 
 
 char* CAFTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (strcmp("CAF_exists", szVar) == 0)
     {
         strcpy(retStr, "loaded");
@@ -640,6 +698,7 @@ char* CAFTarget::GetVariable(const char* szVar)
                 break;
         }
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -649,6 +708,7 @@ unsigned short* CAFTarget::GetLocalizable(const char* szVar)
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     unsigned short* outString;
     wideStr[0] = 0;
+
     if (strcmp("CAF_Selection", szVar) == 0)
     {
         switch (m_CAFUIState)
@@ -674,9 +734,11 @@ unsigned short* CAFTarget::GetLocalizable(const char* szVar)
                 break;
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -699,6 +761,7 @@ void CAFTarget::Update()
         CURTarget::Instance()->SetCursorAlpha_Max();
     }
 #endif
+
     switch (m_CAFMode)
     {
         case CAF_MAIN_MODE:
@@ -716,6 +779,7 @@ void CAFTarget::Update()
 #endif
             UpdateRenderer();
             break;
+
         case CAF_SELECTOR_MODE:
             if (m_pScene)
             {
@@ -725,10 +789,12 @@ void CAFTarget::Update()
             UpdateRenderer();
             m_pSelector->Update();
             break;
+
         case CAF_CAS_MODE:
             HandleCAS();
             m_pSelector->Update();
             break;
+
         case CAF_DIALOG_MODE:
         case CAF_OFF_MODE:
             if (m_pScene)
@@ -741,87 +807,94 @@ void CAFTarget::Update()
 
 void CAFTarget::UpdateRenderer()
 {
-    if (m_pScene)
+    if (!m_pScene)
     {
-        for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+        return;
+    }
+
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        if (m_pSimRenderer[i])
         {
-            if (m_pSimRenderer[i])
-            {
-                m_pSimRenderer[i]->Update(_dt);
-            }
+            m_pSimRenderer[i]->Update(_dt);
         }
     }
 }
 
 void CAFTarget::UpdateSelectorMode()
 {
-    if (m_nFlags[kFlagHandleInput])
+    if (!m_nFlags[kFlagHandleInput])
     {
-        EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
-        if (pCtrl)
+        return;
+    }
+
+    EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+    if (!pCtrl)
+    {
+        return;
+    }
+
+    int lastMember = LastFilledFamilyMemberSlot();
+    int origCharSlot = m_currentCharSlot;
+
+    if (pCtrl->GetBtnPressed(E_BTN_DPAD_RIGHT, 0) || pCtrl->GetBtnPressed(E_BTN_LSTICK_RIGHT, 0))
+    {
+        do
         {
-            int lastMember = LastFilledFamilyMemberSlot();
-            int origCharSlot = m_currentCharSlot;
-            if (pCtrl->GetBtnPressed(E_BTN_DPAD_RIGHT, 0) || pCtrl->GetBtnPressed(E_BTN_LSTICK_RIGHT, 0))
+            m_currentCharSlot++;
+            if (m_currentCharSlot > lastMember)
             {
-                do
-                {
-                    m_currentCharSlot++;
-                    if (m_currentCharSlot > lastMember)
-                    {
-                        m_currentCharSlot = 0;
-                    }
-                } while (m_currentCharSlot != origCharSlot && !HasCharacterInSlot(m_currentCharSlot));
+                m_currentCharSlot = 0;
             }
-            else if (pCtrl->GetBtnPressed(E_BTN_DPAD_LEFT, 0) || pCtrl->GetBtnPressed(E_BTN_LSTICK_LEFT, 0))
+        } while (m_currentCharSlot != origCharSlot && !HasCharacterInSlot(m_currentCharSlot));
+    }
+    else if (pCtrl->GetBtnPressed(E_BTN_DPAD_LEFT, 0) || pCtrl->GetBtnPressed(E_BTN_LSTICK_LEFT, 0))
+    {
+        do
+        {
+            m_currentCharSlot--;
+            if (m_currentCharSlot < 0)
             {
-                do
-                {
-                    m_currentCharSlot--;
-                    if (m_currentCharSlot < 0)
-                    {
-                        m_currentCharSlot = lastMember;
-                    }
-                } while (m_currentCharSlot != origCharSlot && !HasCharacterInSlot(m_currentCharSlot));
+                m_currentCharSlot = lastMember;
             }
-            else if (pCtrl->GetBtnPressed(E_BTN_Y, 0))
-            {
-                if (m_CAFUIState == CAF_CHOOSE_INITIAL_SIM)
+        } while (m_currentCharSlot != origCharSlot && !HasCharacterInSlot(m_currentCharSlot));
+    }
+    else if (pCtrl->GetBtnPressed(E_BTN_Y, 0))
+    {
+        if (m_CAFUIState == CAF_CHOOSE_INITIAL_SIM)
+        {
+            m_CAFUIState = CAF_DONE;
+        }
+        ExitSimSelectorMode();
+    }
+    else if (pCtrl->GetBtnPressed(E_BTN_X, 0))
+    {
+        switch (m_CAFUIState)
+        {
+            case CAF_EDIT_FAMILY_MEMBER:
+                if (m_pCharState[m_currentCharSlot])
                 {
-                    m_CAFUIState = CAF_DONE;
+                    Character::eSpecies species = m_pCharState[m_currentCharSlot]->GetSimDescription()->GetSpecies();
+                    SetTargetState(species, ENTER_TARGET_EDIT_CHARACTER, CAF_START_TRANSITION, m_currentCharSlot);
+                    m_mediator.SetSimState(m_pCharState[m_currentCharSlot]);
+                    m_mediator.SetSimRenderer(m_pSimRenderer[m_currentCharSlot]);
+                    SetCAFMode(CAF_CAS_MODE);
                 }
-                ExitSimSelectorMode();
-            }
-            else if (pCtrl->GetBtnPressed(E_BTN_X, 0))
-            {
-                switch (m_CAFUIState)
-                {
-                    case CAF_EDIT_FAMILY_MEMBER:
-                        if (m_pCharState[m_currentCharSlot])
-                        {
-                            Character::eSpecies species =
-                                m_pCharState[m_currentCharSlot]->GetSimDescription()->GetSpecies();
-                            SetTargetState(species, ENTER_TARGET_EDIT_CHARACTER, CAF_START_TRANSITION,
-                                           m_currentCharSlot);
-                            m_mediator.SetSimState(m_pCharState[m_currentCharSlot]);
-                            m_mediator.SetSimRenderer(m_pSimRenderer[m_currentCharSlot]);
-                            SetCAFMode(CAF_CAS_MODE);
-                        }
-                        break;
-                    case CAF_REMOVE_FAMILY_MEMBER:
-                        SpawnYesNoDialog(CAF_NAV_DELETE_CHARACTER,
-                                         _globals.GetNewUIString("car_delete_sim_prompt", NULL),
-                                         (const unsigned short*)L"", 1);
-                        break;
-                    case CAF_CHOOSE_INITIAL_SIM:
-                        SpawnYesNoDialog(CAF_NAV_CHOOSE_INITIAL_SIM,
-                                         _globals.GetNewUIString("car_choose_initial_sim_prompt", NULL),
-                                         (const unsigned short*)L"", 1);
-                        break;
-                    default:
-                        break;
-                }
-            }
+                break;
+
+            case CAF_REMOVE_FAMILY_MEMBER:
+                SpawnYesNoDialog(CAF_NAV_DELETE_CHARACTER, _globals.GetNewUIString("car_delete_sim_prompt", NULL),
+                                 (const unsigned short*)L"", UIDialog::kSelection1);
+                break;
+
+            case CAF_CHOOSE_INITIAL_SIM:
+                SpawnYesNoDialog(CAF_NAV_CHOOSE_INITIAL_SIM,
+                                 _globals.GetNewUIString("car_choose_initial_sim_prompt", NULL),
+                                 (const unsigned short*)L"", UIDialog::kSelection1);
+                break;
+
+            default:
+                break;
         }
     }
 }
@@ -847,30 +920,36 @@ void CAFTarget::Draw(ERC* prc)
 
 void CAFTarget::DrawRenderer(ERC* prc)
 {
-    if (m_pScene)
+    if (!m_pScene)
     {
-        m_pScene->Draw(prc);
-        for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+        return;
+    }
+
+    m_pScene->Draw(prc);
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        if (!m_pSimRenderer[i])
         {
-            if (m_pSimRenderer[i])
-            {
-                EMat4 orient;
-                unsigned int nIndex = m_pScene->MapSimIndexToCrewPosition(m_pSimRenderer[i]->GetPositionNum());
-                m_pScene->GetSimOrient(nIndex, orient);
-                m_pSimRenderer[i]->SetBaseOrient(orient);
-                m_pSimRenderer[i]->Draw(prc);
-                if (!m_pSimRenderer[i]->AllMorphDataDeallocated())
-                {
-                    DeallocateMorphResources(i);
-                }
-            }
+            continue;
         }
-        _globals.m_pWhiteShader->Select(prc, 0);
-        if (m_pScene && m_pScene->IsClosingSequenceStarted())
+
+        EMat4 orient;
+        unsigned int nIndex = m_pScene->MapSimIndexToCrewPosition(m_pSimRenderer[i]->GetPositionNum());
+        m_pScene->GetSimOrient(nIndex, orient);
+        m_pSimRenderer[i]->SetBaseOrient(orient);
+        m_pSimRenderer[i]->Draw(prc);
+
+        if (!m_pSimRenderer[i]->AllMorphDataDeallocated())
         {
-            prc->Rect(EVec2(0, 0), EVec2(1, 1), EVec2(0, 1), EVec2(1, 0),
-                      EVec4(0.0f, 0.0f, 0.0f, m_pScene->GetSceneFade()), 0.0f);
+            DeallocateMorphResources(i);
         }
+    }
+
+    _globals.m_pWhiteShader->Select(prc, 0);
+    if (m_pScene && m_pScene->IsClosingSequenceStarted())
+    {
+        prc->Rect(EVec2(0, 0), EVec2(1, 1), EVec2(0, 1), EVec2(1, 0), EVec4(0.0f, 0.0f, 0.0f, m_pScene->GetSceneFade()),
+                  0.0f);
     }
 }
 
@@ -885,38 +964,42 @@ void CAFTarget::DrawTarget(ERC* prc)
         case CAF_TRANSITION_OUT:
         case CAF_TARGET_WAIT_FOR_SIM_CREATION:
         case CAF_TARGET_CLEANUP:
-            if (m_pScene)
+            if (!m_pScene)
             {
-                m_pScene->Draw(prc);
-                for (int i = 0; i < (int)NghResFile::GetNumSimsPerFamily(); i++)
+                break;
+            }
+
+            m_pScene->Draw(prc);
+            for (int i = 0; i < (int)NghResFile::GetNumSimsPerFamily(); i++)
+            {
+                if (!m_pSimRenderer[i])
                 {
-                    if (m_pSimRenderer[i])
+                    continue;
+                }
+
+                if (m_TargetState.targetMode == ENTER_TARGET_EDIT_CHARACTER)
+                {
+                    if (m_TargetState.charSlot != i)
                     {
-                        if (m_TargetState.targetMode == ENTER_TARGET_EDIT_CHARACTER)
-                        {
-                            if (m_TargetState.charSlot != i)
-                            {
-                                m_pSimRenderer[i]->Draw(prc);
-                            }
-                        }
-                        else
-                        {
-                            m_pSimRenderer[i]->Draw(prc);
-                        }
+                        m_pSimRenderer[i]->Draw(prc);
                     }
                 }
-                DrawPlumbBob(prc);
-            }
-            break;
-        case CAF_IN_TARGET_STATE:
-            if (m_pCharacterTarget)
-            {
-                if (m_pCharacterTarget->isTargetReady())
+                else
                 {
-                    m_pCharacterTarget->Draw(prc);
+                    m_pSimRenderer[i]->Draw(prc);
                 }
             }
+
+            DrawPlumbBob(prc);
             break;
+
+        case CAF_IN_TARGET_STATE:
+            if (m_pCharacterTarget && m_pCharacterTarget->isTargetReady())
+            {
+                m_pCharacterTarget->Draw(prc);
+            }
+            break;
+
         default:
             break;
     }
@@ -924,86 +1007,98 @@ void CAFTarget::DrawTarget(ERC* prc)
 
 void CAFTarget::DrawPlumbBob(ERC* prc)
 {
-    if (m_pSelector)
+    if (!m_pSelector)
     {
-        if (m_plumbBobLight.numDir == 0)
+        return;
+    }
+
+    if (m_plumbBobLight.numDir == 0)
+    {
+        m_plumbBobLight.numPoint = 0;
+        m_plumbBobLight.numDir = 1;
+        m_plumbBobLight.dir[0].vColor = PlumbBob::s_plumbBobParms.m_playerColor;
+        m_plumbBobLight.dir[0].vDir = CAFTargetPlumbBob::kCARPlumbBobLightDir;
+        m_plumbBobLight.amb.vColor = m_plumbBobLight.dir[0].vColor * PlumbBob::s_plumbBobParms.m_ambScale;
+    }
+
+    CasSimRenderer* pSimRenderer = m_pSimRenderer[m_currentCharSlot];
+    if (!pSimRenderer)
+    {
+        return;
+    }
+
+    EVec3 vHead(0.0f);
+    unsigned int nBoneNumber = 0;
+    if (pSimRenderer && pSimRenderer->GetSimModel() && pSimRenderer->GetSimModel()->GetSimDescription())
+    {
+        switch (pSimRenderer->GetSimModel()->GetSimDescription()->GetSpecies())
         {
-            m_plumbBobLight.numPoint = 0;
-            m_plumbBobLight.numDir = 1;
-            m_plumbBobLight.dir[0].vColor = PlumbBob::s_plumbBobParms.m_playerColor;
-            m_plumbBobLight.dir[0].vDir = CAFTargetPlumbBob::kCARPlumbBobLightDir;
-            m_plumbBobLight.amb.vColor = m_plumbBobLight.dir[0].vColor * PlumbBob::s_plumbBobParms.m_ambScale;
-        }
-        CasSimRenderer* pSimRenderer = m_pSimRenderer[m_currentCharSlot];
-        if (pSimRenderer)
-        {
-            EVec3 vHead(0.0f);
-            unsigned int nBoneNumber = 0;
-            if (pSimRenderer && pSimRenderer->GetSimModel() && pSimRenderer->GetSimModel()->GetSimDescription())
-            {
-                switch (pSimRenderer->GetSimModel()->GetSimDescription()->GetSpecies())
-                {
-                    case Character::kSimMale:
-                    case Character::kSimFemale:
-                        nBoneNumber = kAdultNode_Bip01_Head;
-                        break;
-                }
-            }
-            pSimRenderer->GetBonePos(nBoneNumber, vHead);
-            m_pSelector->m_position = vHead;
-            prc->Lights(&m_plumbBobLight);
-            m_pSelector->Draw(prc);
+            case Character::kSimMale:
+            case Character::kSimFemale:
+                nBoneNumber = kAdultNode_Bip01_Head;
+                break;
         }
     }
+
+    pSimRenderer->GetBonePos(nBoneNumber, vHead);
+    m_pSelector->m_position = vHead;
+    prc->Lights(&m_plumbBobLight);
+    m_pSelector->Draw(prc);
 }
 
 void CAFTarget::onButtonSelect()
 {
-    if (m_nFlags[kFlagHandleInput])
+    if (!m_nFlags[kFlagHandleInput])
     {
-        switch (m_CAFUIState)
-        {
-            case CAF_INVALID_MSG:
-            case CAF_ADD_FAMILY_MEMBER:
-            case CAF_KEYBOARD:
-            case CAF_CHOOSE_INITIAL_SIM:
-                break;
-            case CAF_EDIT_FAMILY_MEMBER:
-            case CAF_REMOVE_FAMILY_MEMBER:
-                if (CountFamilyMembers() > 0)
+        return;
+    }
+
+    switch (m_CAFUIState)
+    {
+        case CAF_INVALID_MSG:
+        case CAF_ADD_FAMILY_MEMBER:
+        case CAF_KEYBOARD:
+        case CAF_CHOOSE_INITIAL_SIM:
+            break;
+
+        case CAF_EDIT_FAMILY_MEMBER:
+        case CAF_REMOVE_FAMILY_MEMBER:
+            if (CountFamilyMembers() > 0)
+            {
+                SetHandleInput(false);
+                EnterSimSelectorMode();
+            }
+            break;
+
+        case CAF_ADD_SIM:
+            AptViewer_CallFunction("showAnimatedLoadingClock", NULL, NULL, 0, NULL);
+            SetTargetState(Character::kSimFemale, ENTER_TARGET_NEW_CHARACTER, CAF_START_TRANSITION, 0);
+            SetCAFMode(CAF_CAS_MODE);
+            break;
+
+        case CAF_CANCEL:
+        case CAF_DONE:
+            if (FamilyHasOneSim())
+            {
+                if (CountFamilyMembers() > 1)
                 {
+                    m_CAFUIState = CAF_CHOOSE_INITIAL_SIM;
                     SetHandleInput(false);
                     EnterSimSelectorMode();
                 }
-                break;
-            case CAF_ADD_SIM:
-                AptViewer_CallFunction("showAnimatedLoadingClock", NULL, NULL, 0, NULL);
-                SetTargetState(Character::kSimFemale, ENTER_TARGET_NEW_CHARACTER, CAF_START_TRANSITION, 0);
-                SetCAFMode(CAF_CAS_MODE);
-                break;
-            case CAF_CANCEL:
-            case CAF_DONE:
-                if (FamilyHasOneSim())
-                {
-                    if (CountFamilyMembers() > 1)
-                    {
-                        m_CAFUIState = CAF_CHOOSE_INITIAL_SIM;
-                        SetHandleInput(false);
-                        EnterSimSelectorMode();
-                    }
-                    else
-                    {
-                        GotoGame();
-                    }
-                }
                 else
                 {
-                    SpawnOKDialog(_globals.GetNewUIString("cap_msg_minimum_sims", NULL), (const unsigned short*)L"");
+                    GotoGame();
                 }
-                break;
-            default:
-                break;
-        }
+            }
+            else
+            {
+                SpawnOKDialog(_globals.GetNewUIString("cap_msg_minimum_sims", NULL), (const unsigned short*)L"");
+            }
+            break;
+
+        default:
+            break;
     }
 }
 
@@ -1078,6 +1173,7 @@ void CAFTarget::HandleCAS()
                 m_pScene->Update(_dt);
             }
             TRCStateMachine::Monitor(false, 0);
+
             if (m_TargetState.targetMode == ENTER_TARGET_NEW_CHARACTER)
             {
                 ERDataset* pRes = _datasetman.AddRef("af_ranger", NULL, 0);
@@ -1085,17 +1181,19 @@ void CAFTarget::HandleCAS()
                 {
                     _datasetman.DelRef(pRes, EResourceManager::DISABLE_CACHING);
                 }
-                m_mediator.PostEvent(
-                    CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 1, m_prevUIFocus, m_curPartUIFocus));
+                m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_NEW_CHARACTER,
+                                                         m_prevUIFocus, m_curPartUIFocus));
             }
             else if (m_TargetState.targetMode == ENTER_TARGET_EDIT_CHARACTER)
             {
-                m_mediator.PostEvent(
-                    CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 2, m_prevUIFocus, m_curPartUIFocus));
+                m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_EDIT_CHARACTER,
+                                                         m_prevUIFocus, m_curPartUIFocus));
             }
+
             HideFlashUIScreen();
             m_TargetState.transState = CAF_TRANSITION_TO;
             break;
+
         case CAF_TRANSITION_TO:
             if (m_pScene)
             {
@@ -1116,28 +1214,24 @@ void CAFTarget::HandleCAS()
                 }
             }
             break;
+
         case CAF_IN_TARGET_STATE:
             TRCStateMachine::Monitor(true, 0);
-            if (m_pCharacterTarget)
+            if (m_pCharacterTarget && m_pCharacterTarget->isTargetDone() && !m_pCharacterTarget->IsShuttingdown())
             {
-                if (m_pCharacterTarget->isTargetDone())
-                {
-                    if (!m_pCharacterTarget->IsShuttingdown())
-                    {
-                        UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCreateAFamily);
-                        m_TargetState.transState = CAF_FINISHED_TARGET;
-                        m_pCharacterTarget->Shutdown();
-                    }
-                }
+                UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCreateAFamily);
+                m_TargetState.transState = CAF_FINISHED_TARGET;
+                m_pCharacterTarget->Shutdown();
             }
             break;
+
         case CAF_FINISHED_TARGET:
-        {
             TRCStateMachine::Monitor(false, 0);
-            m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 0, 1, m_curPartUIFocus));
+            m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_CREW,
+                                                     CAF_UI_FOCUS_NEW_CHARACTER, m_curPartUIFocus));
             m_TargetState.transState = CAF_TRANSITION_OUT;
             break;
-        }
+
         case CAF_TRANSITION_OUT:
             if (m_pScene)
             {
@@ -1148,11 +1242,13 @@ void CAFTarget::HandleCAS()
                 m_TargetState.transState = CAF_TARGET_SHUTDOWN;
             }
             break;
+
         case CAF_TARGET_SHUTDOWN:
             if (m_pScene)
             {
                 m_pScene->Update(_dt);
             }
+
             TRCStateMachine::Monitor(true, 0);
             if (m_pCharacterTarget->IsShutdown())
             {
@@ -1163,12 +1259,13 @@ void CAFTarget::HandleCAS()
                     {
                         break;
                     }
+
                     int currCharSlot = m_TargetState.charSlot;
                     if (m_TargetState.targetMode == ENTER_TARGET_NEW_CHARACTER)
                     {
                         SaveNewCharacter(*pTempDesc, currCharSlot, true);
-                        m_mediator.PostEvent(
-                            CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 0, m_prevUIFocus, m_curPartUIFocus));
+                        m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_CREW,
+                                                                 m_prevUIFocus, m_curPartUIFocus));
                     }
                     else if (m_TargetState.targetMode == ENTER_TARGET_EDIT_CHARACTER)
                     {
@@ -1178,16 +1275,18 @@ void CAFTarget::HandleCAS()
                             pSimDesc->CopyFrom(*pTempDesc);
                         }
                         m_mediator.PostEvent(CasEventResetCharacterDraw(false, true, currCharSlot, false));
-                        m_mediator.PostEvent(
-                            CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, 0, m_prevUIFocus, m_curPartUIFocus));
+                        m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_CREW,
+                                                                 m_prevUIFocus, m_curPartUIFocus));
                     }
                 }
+
                 SAFE_DELETE(m_pCharacterTarget);
                 ResetCharacterRotations();
                 UpdateRenderer();
                 m_TargetState.transState = CAF_TARGET_WAIT_FOR_SIM_CREATION;
             }
             break;
+
         case CAF_TARGET_WAIT_FOR_SIM_CREATION:
         {
             if (m_pScene)
@@ -1196,6 +1295,7 @@ void CAFTarget::HandleCAS()
             }
             TRCStateMachine::Monitor(true, 0);
             UpdateRenderer();
+
             bool bSimsCreated = true;
             if (m_pScene)
             {
@@ -1207,12 +1307,14 @@ void CAFTarget::HandleCAS()
                     }
                 }
             }
+
             if (bSimsCreated)
             {
                 m_TargetState.transState = CAF_TARGET_CLEANUP;
             }
             break;
         }
+
         case CAF_TARGET_CLEANUP:
             SetCAFMode(CAF_MAIN_MODE);
             SetupSimsForCAF();
@@ -1224,32 +1326,30 @@ void CAFTarget::HandleCAS()
 
 void CAFTarget::EnterCAS()
 {
-    if (IsFreeFamilySlot())
+    if (!IsFreeFamilySlot())
     {
-        m_TargetState.charSlot = GetFirstFreeFamilySlot();
-        if (m_pCharacterTarget)
-        {
-            if (!m_pCharacterTarget->GetCASTarget())
-            {
-                SAFE_DELETE(m_pCharacterTarget);
-            }
-        }
-        UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCAFNewSim);
-        m_pCharacterTarget = new CASTargetTSC6(false);
-        m_pCharacterTarget->GotoInitialScreen();
-        SetCAFMode(CAF_CAS_MODE);
+        return;
     }
+
+    m_TargetState.charSlot = GetFirstFreeFamilySlot();
+    if (m_pCharacterTarget && !m_pCharacterTarget->GetCASTarget())
+    {
+        SAFE_DELETE(m_pCharacterTarget);
+    }
+
+    UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCAFNewSim);
+    m_pCharacterTarget = new CASTargetTSC6(false);
+    m_pCharacterTarget->GotoInitialScreen();
+    SetCAFMode(CAF_CAS_MODE);
 }
 
 void CAFTarget::EnterCASForEdit()
 {
-    if (m_pCharacterTarget)
+    if (m_pCharacterTarget && !m_pCharacterTarget->GetCASTarget())
     {
-        if (!m_pCharacterTarget->GetCASTarget())
-        {
-            SAFE_DELETE(m_pCharacterTarget);
-        }
+        SAFE_DELETE(m_pCharacterTarget);
     }
+
     UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCAFEditSim);
     m_pCharacterTarget = new CASTargetTSC6(false);
     m_pCharacterTarget->GetCASTarget()->EnterCASEditMode(m_pCharState[m_TargetState.charSlot]);
@@ -1321,6 +1421,7 @@ bool CAFTarget::SaveCASDataToNeighborhood()
                 _gd.m_pFamilyConstructData->m_simCustomData[i].SetSimInSlot(false);
             }
         }
+
         if (nFirstSim < (int)NghResFile::GetNumSimsPerFamily())
         {
             StackString2<256>* pFamilyName = _gd.m_pFamilyConstructData->m_pFamilyName;
@@ -1337,6 +1438,7 @@ bool CAFTarget::SaveCASDataToNeighborhood()
                     pFamilyName->copy(simDesc.m_lastName);
                 }
             }
+
             if (_gd.SaveCreateAFamily(true, m_currentCharSlot))
             {
                 m_nFlags.setFlag(kFlagFamilySaved, true);
@@ -1348,6 +1450,7 @@ bool CAFTarget::SaveCASDataToNeighborhood()
             bResult = false;
         }
     }
+
     return bResult;
 }
 
@@ -1359,19 +1462,23 @@ void CAFTarget::SaveCharToFamilySlot(int nCharNum)
     CasSimDescription* pNew = new CasSimDescription(true);
     pNew->CopyFrom(*pSimDesc);
     simCustomData.SetCustomSimDescription(pNew);
+
     simCustomData.SetNeighborData(Neighbor::kNeighborDataAspiration, 0);
-    simCustomData.SetNeighborData(Neighbor::kNeighborDataOutgoing,
-                                  pSimDesc->GetPersonalityValue(kPersonalityOutgoing) * 100);
-    simCustomData.SetNeighborData(Neighbor::kNeighborDataNice, pSimDesc->GetPersonalityValue(kPersonalityNice) * 100);
-    simCustomData.SetNeighborData(Neighbor::kNeighborDataPlayful,
-                                  pSimDesc->GetPersonalityValue(kPersonalityPlayful) * 100);
-    simCustomData.SetNeighborData(Neighbor::kNeighborDataNeat, pSimDesc->GetPersonalityValue(kPersonalityNeat) * 100);
-    simCustomData.SetNeighborData(Neighbor::kNeighborDataActive,
-                                  pSimDesc->GetPersonalityValue(kPersonalityActive) * 100);
+    simCustomData.SetNeighborData(Neighbor::kNeighborDataOutgoing, pSimDesc->GetPersonalityValue(kPersonalityOutgoing) *
+                                                                       Neighbor::kPersonalityPointsPerLevel);
+    simCustomData.SetNeighborData(Neighbor::kNeighborDataNice, pSimDesc->GetPersonalityValue(kPersonalityNice) *
+                                                                   Neighbor::kPersonalityPointsPerLevel);
+    simCustomData.SetNeighborData(Neighbor::kNeighborDataPlayful, pSimDesc->GetPersonalityValue(kPersonalityPlayful) *
+                                                                      Neighbor::kPersonalityPointsPerLevel);
+    simCustomData.SetNeighborData(Neighbor::kNeighborDataNeat, pSimDesc->GetPersonalityValue(kPersonalityNeat) *
+                                                                   Neighbor::kPersonalityPointsPerLevel);
+    simCustomData.SetNeighborData(Neighbor::kNeighborDataActive, pSimDesc->GetPersonalityValue(kPersonalityActive) *
+                                                                     Neighbor::kPersonalityPointsPerLevel);
     simCustomData.SetNeighborData(Neighbor::kNeighborDataArchetype, pSimDesc->GetArchetype());
+
     GetMediator()->SetSimState(m_pCharState[nCharNum]);
     simCustomData.SetThumbnailTexture(
-        m_pSimRenderer[nCharNum]->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, 0x20, 0x20, 8, 0));
+        m_pSimRenderer[nCharNum]->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, 32, 32, 8, 0));
 }
 
 void CAFTarget::GotoGame()
@@ -1436,31 +1543,39 @@ void CAFTarget::SetFidgetModeForAllSims(bool bFidgeting)
 void CAFTarget::DeleteAllClothingItemsInInventoryForAllSims()
 {
     InventoryItems* pInventory = InventoryItems::GetInitialFamilyInventory();
-    if (pInventory)
+    if (!pInventory)
     {
-        eastl::vector<ClothingItem*, eastl::allocator> itemList;
-        pInventory->GetAllClothingItems(itemList);
-        for (ClothingItem** iter = itemList.begin(); iter != itemList.end(); ++iter)
+        return;
+    }
+
+    eastl::vector<ClothingItem*, eastl::allocator> itemList;
+    pInventory->GetAllClothingItems(itemList);
+    for (ClothingItem** iter = itemList.begin(); iter != itemList.end(); ++iter)
+    {
+        ClothingItem* pClothingItem = *iter;
+        if (!pClothingItem || pClothingItem->GetNeighborID() == 0)
         {
-            ClothingItem* pClothingItem = *iter;
-            if (pClothingItem && pClothingItem->GetNeighborID() != 0)
-            {
-                Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(pClothingItem->GetNeighborID());
-                if (pNeighbor && pNeighbor->GetSelector())
-                {
-                    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
-                    if (pSimDesc)
-                    {
-                        SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(pClothingItem->GetBodyPart());
-                        ClothingItem* pSimClothingItem = pSimBodyPart->GetClothingItem();
-                        if (pSimClothingItem == pClothingItem)
-                        {
-                            pInventory->RemoveItemByInstanceID(pClothingItem->GetInstanceID(), 1);
-                            pSimBodyPart->SetClothingItem(NULL);
-                        }
-                    }
-                }
-            }
+            continue;
+        }
+
+        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(pClothingItem->GetNeighborID());
+        if (!pNeighbor || !pNeighbor->GetSelector())
+        {
+            continue;
+        }
+
+        CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+        if (!pSimDesc)
+        {
+            continue;
+        }
+
+        SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(pClothingItem->GetBodyPart());
+        ClothingItem* pSimClothingItem = pSimBodyPart->GetClothingItem();
+        if (pSimClothingItem == pClothingItem)
+        {
+            pInventory->RemoveItemByInstanceID(pClothingItem->GetInstanceID(), 1);
+            pSimBodyPart->SetClothingItem(NULL);
         }
     }
 }
@@ -1479,9 +1594,11 @@ void CAFTarget::SpawnYesNoDialog(CAFTarget::eCAFDialogNavOptions navOption,
     m_UIDialog.body = msg;
     m_UIDialog.title = title;
     m_UIDialog.closeCallbackEnabled = 0;
+
     m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &CAFTarget::DialogYesNoSelectionCallback);
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &CAFTarget::DialogNoSelectionCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
+
     m_UIDialog.backoutEnabled = 1;
     m_DialogNavOption = navOption;
     m_UIDialog.SpawnDialog();
@@ -1501,6 +1618,7 @@ void CAFTarget::DialogYesNoSelectionCallback(int selection)
                     HoodManager::EvictFamily(pFamily->GetHouseNumber(), true);
                     GetNeighborhood()->RemoveFamily(pFamily);
                 }
+
                 m_nFlags.setFlag(kFlagFamilySaved, false);
                 SetCAFMode(CAF_OFF_MODE);
                 StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_FREEPLAY_MANAGER);
@@ -1511,6 +1629,7 @@ void CAFTarget::DialogYesNoSelectionCallback(int selection)
                 RefreshFlashUIScreen();
             }
             break;
+
         case CAF_NAV_DELETE_CHARACTER:
             if (selection == UIDialog::kSelection0)
             {
@@ -1527,6 +1646,7 @@ void CAFTarget::DialogYesNoSelectionCallback(int selection)
             {
                 ExitSimSelectorMode();
             }
+
             if (CountFamilyMembers() == 0)
             {
                 m_CAFUIState = CAF_ADD_FAMILY_MEMBER;
@@ -1536,6 +1656,7 @@ void CAFTarget::DialogYesNoSelectionCallback(int selection)
                 m_CAFUIState = CAF_REMOVE_FAMILY_MEMBER;
             }
             break;
+
         case CAF_NAV_CHOOSE_INITIAL_SIM:
             if (selection == UIDialog::kSelection0)
             {
@@ -1547,6 +1668,7 @@ void CAFTarget::DialogYesNoSelectionCallback(int selection)
                 ExitSimSelectorMode();
             }
             break;
+
         default:
             SetCAFMode(CAF_MAIN_MODE);
             break;
@@ -1572,6 +1694,7 @@ void CAFTarget::DialogNoSelectionCallback()
                 m_CAFUIState = CAF_REMOVE_FAMILY_MEMBER;
             }
             break;
+
         case CAF_NAV_CHOOSE_INITIAL_SIM:
             m_CAFUIState = CAF_DONE;
             ExitSimSelectorMode();
@@ -1587,11 +1710,12 @@ void CAFTarget::SpawnOKDialog(const unsigned short* msg, const unsigned short* t
     SetCAFMode(CAF_DIALOG_MODE);
     m_UIDialog.continueType = 1;
     m_UIDialog.number_of_selections = 1;
-    m_UIDialog.preselected = 0;
+    m_UIDialog.preselected = UIDialog::kSelection0;
     m_UIDialog.selection0 = _globals.GetNewUIString("ok", NULL);
     m_UIDialog.body = msg;
     m_UIDialog.title = title;
     m_UIDialog.closeCallbackEnabled = 0;
+
     m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &CAFTarget::DialogOKSelectionCallback);
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &CAFTarget::DialogNoSelectionCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
@@ -1621,25 +1745,26 @@ unsigned int CAFTarget::PickFreeSimPositionNum(CasSimRenderer* pCurrCharRenderer
     {
         return 0;
     }
+
     for (unsigned int nPositionNum = 0; nPositionNum < NghResFile::GetNumSimsPerFamily(); nPositionNum++)
     {
         bool bPositionNumIsFree = true;
         for (unsigned int nCharSlot = 0; nCharSlot < NghResFile::GetNumSimsPerFamily(); nCharSlot++)
         {
-            if (m_pSimRenderer[nCharSlot] && m_pSimRenderer[nCharSlot] != pCurrCharRenderer)
+            if (m_pSimRenderer[nCharSlot] && m_pSimRenderer[nCharSlot] != pCurrCharRenderer &&
+                nPositionNum == m_pSimRenderer[nCharSlot]->GetPositionNum())
             {
-                if (nPositionNum == m_pSimRenderer[nCharSlot]->GetPositionNum())
-                {
-                    bPositionNumIsFree = false;
-                    break;
-                }
+                bPositionNumIsFree = false;
+                break;
             }
         }
+
         if (bPositionNumIsFree)
         {
             return nPositionNum;
         }
     }
+
     return 0;
 }
 
@@ -1647,12 +1772,10 @@ void CAFTarget::DeallocateMorphResources(int iSimSlot)
 {
     if (iSimSlot >= 0)
     {
-        if (iSimSlot < (int)NghResFile::GetNumSimsPerFamily())
+        if (iSimSlot < (int)NghResFile::GetNumSimsPerFamily() && m_pSimRenderer[iSimSlot] &&
+            m_pSimRenderer[iSimSlot]->GetSimModel())
         {
-            if (m_pSimRenderer[iSimSlot] && m_pSimRenderer[iSimSlot]->GetSimModel())
-            {
-                m_pSimRenderer[iSimSlot]->GetSimModel()->DeallocateMorphResources();
-            }
+            m_pSimRenderer[iSimSlot]->GetSimModel()->DeallocateMorphResources();
         }
     }
     else

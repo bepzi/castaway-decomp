@@ -81,8 +81,10 @@ SaveGameTarget::SaveGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port
         makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &SaveGameTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "SaveGameTarget";
     UIObjectBaseInit();
+
     m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &SaveGameTarget::SelectionCallback);
     m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &SaveGameTarget::ZeroInputCallback);
     m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
@@ -122,6 +124,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_FORMATCONFIRM:
             switch (selection)
             {
@@ -136,6 +139,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_FORMATCANCEL:
             switch (selection)
             {
@@ -158,6 +162,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_FORMATFAIL:
             switch (selection)
             {
@@ -182,9 +187,11 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_FORMATSUCCESS:
             m_state = STATE_STARTCHECKS;
             break;
+
         case STATE_OVERWRITE:
             switch (selection)
             {
@@ -207,6 +214,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_SAVECONFIRM:
             switch (selection)
             {
@@ -229,6 +237,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         case STATE_WRONGDEVICE:
         case STATE_CARDDAMAGED:
         case STATE_CARDCORRUPT:
@@ -242,6 +251,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                 m_state = STATE_RETURNFAILED;
             }
             break;
+
         case STATE_NOSPACE:
             switch (selection)
             {
@@ -266,6 +276,7 @@ void SaveGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+
         default:
             m_state = STATE_RETURNFAILED;
             break;
@@ -299,6 +310,7 @@ void SaveGameTarget::ZeroInputCallback()
                 m_bSelectionMade = true;
             }
             break;
+
         case STATE_STARTFORMAT:
             m_bAttemptedFormat = false;
             m_state = STATE_FORMATTING;
@@ -319,6 +331,7 @@ void SaveGameTarget::Update()
     {
         return;
     }
+
     if (m_state == STATE_MEMCARDREMOVED)
     {
         m_state = STATE_NOCARD;
@@ -326,6 +339,7 @@ void SaveGameTarget::Update()
         SpawnMemCardRemovedDialog();
         return;
     }
+
     if (m_state != STATE_NOCARD && m_state != STATE_STARTCHECKS && m_state != STATE_STARTSAVING &&
         m_state != STATE_STARTFORMAT && m_state != STATE_MEMCARDREMOVED && m_state != STATE_RETURNFAILED &&
         m_state != STATE_SAVINGFAILED && m_state != STATE_FORMATTING && m_state != STATE_SAVESUCCEEDED &&
@@ -346,6 +360,7 @@ void SaveGameTarget::Update()
                 m_saveResult = kResultCardOnOtherSlot;
                 return;
             }
+
             HideDialog();
             m_state = STATE_MEMCARDREMOVED;
             return;
@@ -356,132 +371,142 @@ void SaveGameTarget::Update()
             m_bOnOtherSlot = false;
         }
     }
-    if (m_bSelectionMade)
+
+    if (!m_bSelectionMade)
     {
-        m_bSelectionMade = false;
-        switch (m_state)
-        {
-            case STATE_STARTCHECKS:
-                SpawnCheckingDialog();
-                break;
-            case STATE_RETURNFAILED:
-                m_saveResult = kResultFailed;
-                break;
-            case STATE_RETURNFAILEDRETRY:
-                m_saveResult = kResultFailedRetry;
-                break;
-            case STATE_CHECKCARD:
-                if (PerformMemoryCardChecks())
-                {
-                    m_state = STATE_STARTSAVING;
-                    m_bSelectionMade = true;
-                }
-                break;
-            case STATE_FORMATDECIDE:
-                SpawnFormatDecideDialog();
-                break;
-            case STATE_FORMATCONFIRM:
-                SpawnFormatConfirmDialog();
-                break;
-            case STATE_STARTFORMAT:
-                SpawnFormattingDialog();
-                break;
-            case STATE_FORMATSUCCESS:
-                SpawnFormatSuccessDialog();
-                break;
-            case STATE_FORMATFAIL:
-                SpawnFormatFailDialog();
-                break;
-            case STATE_FORMATTING:
+        return;
+    }
+
+    m_bSelectionMade = false;
+    switch (m_state)
+    {
+        case STATE_STARTCHECKS:
+            SpawnCheckingDialog();
+            break;
+        case STATE_RETURNFAILED:
+            m_saveResult = kResultFailed;
+            break;
+        case STATE_RETURNFAILEDRETRY:
+            m_saveResult = kResultFailedRetry;
+            break;
+        case STATE_CHECKCARD:
+            if (PerformMemoryCardChecks())
             {
-                m_bFormatSucceeded = false;
-                EMC_OpStatus ops = SimsMemCardWrap::FormatCard(m_port.device);
-                m_bAttemptedFormat = true;
-                HideDialog();
-                _pEngine->SetResetAllowed(true);
-                RestoreMusic();
-                if (ops == EMC_SUCCESS)
-                {
-                    m_bFormatSucceeded = true;
-                    bool bIsFormatted;
-                    ops = SimsMemCardWrap::IsCardFormatted(m_port.device, bIsFormatted);
-                    if (ops == EMC_NOCARD)
-                    {
-                        m_state = STATE_MEMCARDREMOVED;
-                    }
-                    else if (bIsFormatted)
-                    {
-                        m_state = STATE_FORMATSUCCESS;
-                    }
-                    else
-                    {
-                        m_state = STATE_FORMATFAIL;
-                    }
-                    m_bSelectionMade = true;
-                }
-                else if (ops == EMC_NOCARD)
+                m_state = STATE_STARTSAVING;
+                m_bSelectionMade = true;
+            }
+            break;
+        case STATE_FORMATDECIDE:
+            SpawnFormatDecideDialog();
+            break;
+        case STATE_FORMATCONFIRM:
+            SpawnFormatConfirmDialog();
+            break;
+        case STATE_STARTFORMAT:
+            SpawnFormattingDialog();
+            break;
+        case STATE_FORMATSUCCESS:
+            SpawnFormatSuccessDialog();
+            break;
+        case STATE_FORMATFAIL:
+            SpawnFormatFailDialog();
+            break;
+
+        case STATE_FORMATTING:
+        {
+            m_bFormatSucceeded = false;
+            EMC_OpStatus ops = SimsMemCardWrap::FormatCard(m_port.device);
+            m_bAttemptedFormat = true;
+
+            HideDialog();
+            _pEngine->SetResetAllowed(true);
+            RestoreMusic();
+
+            if (ops == EMC_SUCCESS)
+            {
+                m_bFormatSucceeded = true;
+                bool bIsFormatted;
+                ops = SimsMemCardWrap::IsCardFormatted(m_port.device, bIsFormatted);
+                if (ops == EMC_NOCARD)
                 {
                     m_state = STATE_MEMCARDREMOVED;
                 }
+                else if (bIsFormatted)
+                {
+                    m_state = STATE_FORMATSUCCESS;
+                }
                 else
                 {
-                    m_bSelectionMade = true;
                     m_state = STATE_FORMATFAIL;
                 }
-                break;
+                m_bSelectionMade = true;
             }
-            case STATE_FORMATCANCEL:
-                SpawnFormatCancelDialog();
-                break;
-            case STATE_SAVINGFAILED:
-                SpawnSaveFailedDialog();
-                break;
-            case STATE_SAVECONFIRM:
-                SpawnSaveConfirmDialog();
-                break;
-            case STATE_STARTSAVING:
-                if (m_saveGameFlags & kSaveFlagSilent)
-                {
-                    HideDialog();
-                    m_saveResult = kResultSucceeded;
-                }
-                else
-                {
-                    HideDialogCursor(true);
-                    SpawnSavingDialog();
-                    m_bCardRemovedDuringSave = false;
-                    m_saveGamePass = eSTAGE_0_PRESAVE;
-                }
-                break;
-            case STATE_SAVING:
-                switch (m_saveGamePass)
-                {
-                    case eSTAGE_0_PRESAVE:
-                        m_bSelectionMade = true;
-                        m_saveTimer.SetLastTime();
-                        m_bSaveSucceeded = PerformSaveGame();
-                        m_saveGamePass = eSTAGE_BG_WAITBEFORESAVE;
-                        PerformSaveGame();
-                        break;
-                    case eSTAGE_BG_WAITBEFORESAVE:
-                    case eSTAGE_BG_WAITBEFORESAVE2:
-                    case eSTAGE_BG_WAITBEFORESAVE3:
-                        PerformSaveGame();
-                        break;
-                    case eSTAGE_BG_WAITONSAVE:
-                    case eSTAGE_BG_WAITONSAVE2:
-                    case eSTAGE_BG_WAITONSAVE3:
-                    case eSTAGE_POSTSAVE:
-                        PerformSaveGame();
-                        break;
-                    case eSTAGE_INACTIVE:
-                        break;
-                }
-                break;
-            case STATE_SAVESUCCEEDED:
-                SpawnSaveSucceededDialog();
-                break;
+            else if (ops == EMC_NOCARD)
+            {
+                m_state = STATE_MEMCARDREMOVED;
+            }
+            else
+            {
+                m_bSelectionMade = true;
+                m_state = STATE_FORMATFAIL;
+            }
+            break;
         }
+
+        case STATE_FORMATCANCEL:
+            SpawnFormatCancelDialog();
+            break;
+        case STATE_SAVINGFAILED:
+            SpawnSaveFailedDialog();
+            break;
+        case STATE_SAVECONFIRM:
+            SpawnSaveConfirmDialog();
+            break;
+
+        case STATE_STARTSAVING:
+            if (m_saveGameFlags & kSaveFlagSilent)
+            {
+                HideDialog();
+                m_saveResult = kResultSucceeded;
+            }
+            else
+            {
+                HideDialogCursor(true);
+                SpawnSavingDialog();
+                m_bCardRemovedDuringSave = false;
+                m_saveGamePass = eSTAGE_0_PRESAVE;
+            }
+            break;
+
+        case STATE_SAVING:
+            switch (m_saveGamePass)
+            {
+                case eSTAGE_0_PRESAVE:
+                    m_bSelectionMade = true;
+                    m_saveTimer.SetLastTime();
+                    m_bSaveSucceeded = PerformSaveGame();
+                    m_saveGamePass = eSTAGE_BG_WAITBEFORESAVE;
+                    PerformSaveGame();
+                    break;
+                case eSTAGE_BG_WAITBEFORESAVE:
+                case eSTAGE_BG_WAITBEFORESAVE2:
+                case eSTAGE_BG_WAITBEFORESAVE3:
+                    PerformSaveGame();
+                    break;
+                case eSTAGE_BG_WAITONSAVE:
+                case eSTAGE_BG_WAITONSAVE2:
+                case eSTAGE_BG_WAITONSAVE3:
+                case eSTAGE_POSTSAVE:
+                    PerformSaveGame();
+                    break;
+                case eSTAGE_INACTIVE:
+                    break;
+            }
+            break;
+
+        case STATE_SAVESUCCEEDED:
+            SpawnSaveSucceededDialog();
+            break;
     }
 }
 
@@ -514,6 +539,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
         }
         return false;
     }
+
     bool bCardDamaged = true;
     ops = SimsMemCardWrap::IsCardDamaged(m_port, bCardDamaged);
     if (ops == EMC_NOCARD)
@@ -537,6 +563,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
         }
         return false;
     }
+
     bool bCardCorrupt = true;
     ops = SimsMemCardWrap::IsCardCorrupted(m_port, bCardCorrupt);
     if (ops == EMC_NOCARD)
@@ -560,6 +587,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
         }
         return false;
     }
+
     bool bCardFormatted = false;
     ops = SimsMemCardWrap::IsCardFormatted(m_port.device, bCardFormatted);
     if (ops == EMC_NOCARD)
@@ -598,6 +626,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
         }
         return false;
     }
+
     bool bHasSavedGame = false;
     ops = SimsMemCardWrap::HasSavedGame(m_port, bHasSavedGame);
     if (ops == EMC_NOCARD)
@@ -606,6 +635,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
         m_state = STATE_MEMCARDREMOVED;
         return false;
     }
+
     if (bHasSavedGame)
     {
         if (!(m_saveGameFlags & kSaveFlagSilent))
@@ -642,14 +672,15 @@ bool SaveGameTarget::PerformMemoryCardChecks()
                 m_state = STATE_RETURNFAILED;
                 return false;
             }
+
             m_state = STATE_NOSPACE;
             switch (status)
             {
-                case 1:
+                case SimsMemCardWrap::kSpaceStatusNoFiles:
                     SpawnNoSpaceDialog(NOSPACE_FILES);
                     break;
-                case 2:
-                case 3:
+                case SimsMemCardWrap::kSpaceStatusNoSpace:
+                case SimsMemCardWrap::kSpaceStatusNoFiles | SimsMemCardWrap::kSpaceStatusNoSpace:
                 default:
                     SpawnNoSpaceDialog(NOSPACE);
                     break;
@@ -657,6 +688,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
             return false;
         }
     }
+
     return true;
 }
 
@@ -674,13 +706,15 @@ void SaveGameTarget::SpawnCheckingDialog()
             body = _globals.GetMemCardString("ngc_info_checkingdata_body");
             break;
     }
+
     selection0 = (const unsigned short*)L"";
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 0;
     number_of_selections = 0;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 1;
+
     SpawnDialog();
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
@@ -699,12 +733,13 @@ void SaveGameTarget::SpawnCardCorruptDialog()
             body = _globals.GetMemCardString("ngc_ok_corrupt_body");
             break;
     }
+
     selection0 = _globals.GetMemCardString("ok");
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     number_of_selections = 1;
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -719,12 +754,13 @@ void SaveGameTarget::SpawnWrongDeviceDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("ngc_continue");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -749,12 +785,13 @@ void SaveGameTarget::SpawnCardDamagedDialog()
             body = _globals.GetNewUIString("option_generic_no_save", NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("ngc_continue");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -769,12 +806,13 @@ void SaveGameTarget::SpawnFormatDecideDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("yes");
     selection1 = _globals.GetMemCardString("no");
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 2;
-    preselected = 1;
+    preselected = kSelection1;
     continueType = 0;
     SpawnDialog();
 }
@@ -788,12 +826,13 @@ void SaveGameTarget::SpawnFormatConfirmDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("yes");
     selection1 = _globals.GetMemCardString("no");
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 2;
-    preselected = 1;
+    preselected = kSelection1;
     continueType = 0;
     SpawnDialog();
 }
@@ -807,13 +846,15 @@ void SaveGameTarget::SpawnFormattingDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = (const unsigned short*)L"";
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 0;
     number_of_selections = 0;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 1;
+
     _pEngine->SetResetAllowed(false);
     PauseMusic();
     SpawnDialog();
@@ -828,12 +869,13 @@ void SaveGameTarget::SpawnFormatCancelDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("yes");
     selection1 = _globals.GetMemCardString("no");
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 2;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -847,12 +889,13 @@ void SaveGameTarget::SpawnFormatFailDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("ngc_continue");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -866,12 +909,13 @@ void SaveGameTarget::SpawnFormatSuccessDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("ok");
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -900,6 +944,7 @@ void SaveGameTarget::SpawnNoSpaceDialog(SaveGameTarget::NoSpaceType type)
             }
             break;
     }
+
     selection0 = _globals.GetMemCardString("ngc_continue");
     if (m_saveGameFlags & kSaveFlagOfferManageMemCard)
     {
@@ -912,9 +957,10 @@ void SaveGameTarget::SpawnNoSpaceDialog(SaveGameTarget::NoSpaceType type)
         number_of_selections = 1;
     }
     selection2 = (const unsigned short*)L"";
-    preselected = 0;
+    preselected = kSelection0;
     backoutEnabled = 1;
     continueType = 0;
+
     SpawnDialog();
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
@@ -933,13 +979,15 @@ void SaveGameTarget::SpawnOverwriteDialog()
             body = _globals.GetMemCardString("ngc_yesno_overwrite_body");
             break;
     }
+
     selection0 = _globals.GetMemCardString("yes");
     selection1 = _globals.GetMemCardString("no");
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 2;
-    preselected = 1;
+    preselected = kSelection1;
     continueType = 0;
+
     SpawnDialog();
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
@@ -958,12 +1006,13 @@ void SaveGameTarget::SpawnSaveConfirmDialog()
             body = _globals.GetMemCardString("ps2_yesno_savegame_confirm_hdd_body");
             break;
     }
+
     selection0 = _globals.GetMemCardString("yes");
     selection1 = _globals.GetMemCardString("no");
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 2;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
@@ -981,13 +1030,15 @@ void SaveGameTarget::SpawnSavingDialog()
             body = _globals.GetMemCardString("ngc_info_savingdata_body");
             break;
     }
+
     selection0 = (const unsigned short*)L"";
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 0;
     number_of_selections = 0;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 1;
+
     PauseMusic();
     SpawnDialog();
     TRCStateMachine::Monitor(false, 0);
@@ -1003,8 +1054,9 @@ void SaveGameTarget::SpawnSaveSucceededDialog()
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
     number_of_selections = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
+
     SpawnDialog();
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
@@ -1023,13 +1075,15 @@ void SaveGameTarget::SpawnSaveFailedDialog()
             body = _globals.GetMemCardString("ngc_ok_savefailed_body");
             break;
     }
+
     selection0 = _globals.GetMemCardString("ok");
     selection1 = (const unsigned short*)L"";
     number_of_selections = 1;
     selection2 = (const unsigned short*)L"";
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
+
     SpawnDialog();
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
@@ -1046,15 +1100,18 @@ void SaveGameTarget::SpawnMemCardRemovedDialog()
             body = _globals.GetMemCardString(NULL);
             break;
     }
+
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("cancel");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
     backoutEnabled = 1;
-    preselected = 0;
+    preselected = kSelection0;
     continueType = 0;
     SpawnDialog();
 }
+
+static const float kMinSavingDialogSeconds = 3.0f;
 
 bool SaveGameTarget::PerformSaveGame()
 {
@@ -1063,16 +1120,19 @@ bool SaveGameTarget::PerformSaveGame()
         case eSTAGE_0_PRESAVE:
             m_bUpdateWalls = _gd.m_bUpdateWalls;
             _gd.m_bUpdateWalls = false;
+
             m_bSimulatorPaused = false;
             if (!GetSimulator()->IsPaused())
             {
                 GetSimulator()->Pause();
                 m_bSimulatorPaused = true;
             }
+
             if (_globals.m_pVibrate)
             {
                 _globals.m_pVibrate->StopAllVibration();
             }
+
             if (!(m_saveGameFlags & kSaveFlagSkipHouse))
             {
                 GetHouse()->ComputeAndStoreLotData();
@@ -1080,14 +1140,17 @@ bool SaveGameTarget::PerformSaveGame()
                 GetNeighborhood()->SaveHouse(pFile);
             }
             break;
+
         case eSTAGE_BG_WAITBEFORESAVE:
             if (BGCall_IsComplete())
             {
                 m_saveGameOps = EMC_FAILURE;
                 _pResLoader->EnableReloads(false);
                 EController* pCtrl = _gpAptViewer->GetPlayersController();
-                m_filterId = pCtrl->AddFilter(-1, "BackGroundSaveGrabControl", 100);
+                m_filterId =
+                    pCtrl->AddFilter(E_BTN_ALL_MASK, "BackGroundSaveGrabControl", EController::kDefaultFilterPriority);
                 _pResLoader->FlushCommandQueue();
+
                 if (!m_M2MparentTarget->m_bInCreateASim)
                 {
                     EVec3 old_background_color;
@@ -1096,12 +1159,14 @@ bool SaveGameTarget::PerformSaveGame()
                     // RETAIL BUG: stops drawing the world but the EFB is still cleared each frame: the save shows the bare clear colour
                     _pGfx->SetBackgroundColor(old_background_color, old_background_alpha, false);
                 }
+
                 m_nNumFramesToWait = 5;
                 m_saveGamePass = eSTAGE_BG_WAITBEFORESAVE2;
                 PerformSaveGame();
             }
             m_bSelectionMade = true;
             break;
+
         case eSTAGE_BG_WAITBEFORESAVE2:
             if (m_nNumFramesToWait-- <= 0)
             {
@@ -1134,7 +1199,9 @@ bool SaveGameTarget::PerformSaveGame()
             }
             m_bSelectionMade = true;
             break;
+
         case eSTAGE_BG_WAITONSAVE3:
+        {
             if (!m_M2MparentTarget->m_bInCreateASim)
             {
                 EVec3 old_background_color;
@@ -1142,13 +1209,15 @@ bool SaveGameTarget::PerformSaveGame()
                 _pGfx->GetBackgroundColor(old_background_color, old_background_alpha);
                 _pGfx->SetBackgroundColor(old_background_color, old_background_alpha, true);
             }
-            {
-                EController* pCtrl = _gpAptViewer->GetPlayersController();
-                pCtrl->RemoveFilter(m_filterId);
-            }
+
+            EController* pCtrl = _gpAptViewer->GetPlayersController();
+            pCtrl->RemoveFilter(m_filterId);
+
             m_saveGamePass = eSTAGE_POSTSAVE;
             m_bSelectionMade = true;
             break;
+        }
+
         case eSTAGE_POSTSAVE:
         {
             if (m_bSimulatorPaused)
@@ -1156,21 +1225,25 @@ bool SaveGameTarget::PerformSaveGame()
                 GetSimulator()->Resume();
             }
             _gd.m_bUpdateWalls = m_bUpdateWalls;
+
             if (m_saveGameOps == EMC_SUCCESS)
             {
                 UIDB::UIDBSetInt("SelectedSaveGame", m_port.device);
                 m_bSaveSucceeded = true;
             }
-            float secsRemaining = 3.0f - m_saveTimer.LastTime();
+
+            float secsRemaining = kMinSavingDialogSeconds - m_saveTimer.LastTime();
             if (secsRemaining > 0.0f)
             {
                 ESleep sleeper;
                 sleeper.Sleep(1000.0f * secsRemaining);
             }
+
             HideDialog();
             _pEngine->SetResetAllowed(true);
             RestoreMusic();
             HideDialogCursor(false);
+
             if (m_bSaveSucceeded)
             {
                 m_saveResult = kResultSucceeded;
@@ -1185,15 +1258,18 @@ bool SaveGameTarget::PerformSaveGame()
                 m_state = STATE_CARDDAMAGED;
                 SpawnCardDamagedDialog();
             }
+
             m_saveGamePass = eSTAGE_INACTIVE;
             return m_bSaveSucceeded;
         }
+
         case eSTAGE_1_XBOX_SPAWNEXTRADIALOG:
         case eSTAGE_2_XBOX_FORCESELECTION:
         case eSTAGE_3_SAVENOW:
         case eSTAGE_INACTIVE:
             break;
     }
+
     return false;
 }
 

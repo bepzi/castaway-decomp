@@ -52,16 +52,20 @@ const ITreeTableAd* TreeTableEntryQuickData::GetAd(int motiveNum) const
     {
         return pTreeTableAd;
     }
+
     const TreeTableAd* pTreeTableAdQD = GetImplementation()->GetAdByID(motiveNum);
     if (!pTreeTableAdQD)
     {
         return NULL;
     }
-    if (pTreeTableAdQD->fMin == 0 && pTreeTableAdQD->fPersonalityAd == 0 && pTreeTableAdQD->fRange == 0)
+
+    if (pTreeTableAdQD->fMin == 0 && pTreeTableAdQD->fPersonalityAd == kPersonalityAdNone &&
+        pTreeTableAdQD->fRange == 0)
     {
         mTreeTableAds[motiveNum] = ZERO_AD_QD;
         return ZERO_AD_QD;
     }
+
     TreeTableAdQuickData* p = new TreeTableAdQuickData(pTreeTableAdQD);
     mTreeTableAds[motiveNum] = p;
     return p;
@@ -90,16 +94,19 @@ bool TreeTableQuickData::LoadFromDataID(const ObjectDataID& id)
     {
         return false;
     }
+
     const ResFile* pResFile = pFile->GetResFileData();
     if (!pResFile)
     {
         return false;
     }
+
     const TreeTable* pTreeTable = FindRes(pResFile->TTAB.begin(), pResFile->TTAB.end(), id.GetResourceID());
     if (!pTreeTable)
     {
         return false;
     }
+
     if (pTreeTable)
     {
         mpTreeTable = pTreeTable;
@@ -130,16 +137,19 @@ ITreeTableEntry* TreeTableQuickData::GetNthEntry(int num) const
     {
         return NULL;
     }
+
     const ITreeTableEntry* pTreeTableEntry = mTreeTableEntries[num];
     if (pTreeTableEntry)
     {
         return (ITreeTableEntry*)pTreeTableEntry;
     }
+
     const TreeTableEntry* pTreeTableEntryQD = GetImplementation()->GetNthEntry(num);
     if (!pTreeTableEntryQD)
     {
         return NULL;
     }
+
     TreeTableEntryQuickData* p = new TreeTableEntryQuickData(pTreeTableEntryQD);
     mTreeTableEntries[num] = p;
     return p;

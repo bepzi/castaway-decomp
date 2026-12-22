@@ -153,7 +153,7 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
                 theta = sinf(time * m_vRotVal[0]) * m_vRotVal[1];
                 s_restoreMatrix = *trans;
                 m_fontFXdata->effect = (m_RotMode == FMTROT_LETTER_ROCK) ? FONTFX_LETTER_ROTATE : FONTFX_WORD_ROTATE;
-                m_fontFXdata->rotateEffect.angle = 32767.0f * theta;
+                m_fontFXdata->rotateEffect.angle = kFontFXAngleScale * theta;
                 break;
 
             case FMTROT_LETTER_ROTATE:
@@ -172,7 +172,7 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
                         theta = TWO_PI - theta;
                     }
                     m_fontFXdata->effect = FONTFX_LETTER_ROTATE;
-                    m_fontFXdata->rotateEffect.angle = 32767.0f * theta;
+                    m_fontFXdata->rotateEffect.angle = kFontFXAngleScale * theta;
                 }
                 else
                 {

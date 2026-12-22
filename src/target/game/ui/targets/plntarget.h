@@ -33,6 +33,15 @@ class PLNTarget : public UIObjectBase
 {
 public:
     static const int kNumIcons = 15;
+    static const int kNumSection0Icons = 10;
+    static const int kNumSection1Icons = kNumIcons - kNumSection0Icons;
+
+    enum NotifyCompleted
+    {
+        kNotifyNone = 0,
+        kNotifyAccepted = 1,
+        kNotifyCancelled = 2
+    };
 
 public:
     virtual ~PLNTarget();

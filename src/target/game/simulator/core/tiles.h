@@ -26,31 +26,37 @@ enum TileDirection
 
 #define TILE_DIRECTION_MASK 7
 
+static const int kTileFracBits = 4;
+static const int kFracsPerTile = 1 << kTileFracBits;
+static const int kTileFracMask = kFracsPerTile - 1;
+static const int kHalfTileFracs = kFracsPerTile / 2;
+static const int kFracsPerTileSquared = kFracsPerTile * kFracsPerTile;
+
 struct FInt
 {
     FInt() {}
 
-    int Frac() const { return whole & 0xF; }
+    int Frac() const { return whole & kTileFracMask; }
 
-    int Integer() const { return whole >> 4; }
+    int Integer() const { return whole >> kTileFracBits; }
 
     void SetFrac(int frac)
     {
-        whole &= ~0xF;
-        whole |= frac & 0xF;
+        whole &= ~kTileFracMask;
+        whole |= frac & kTileFracMask;
     }
     void SetInteger(int i)
     {
-        whole &= 0xF;
-        whole |= i << 4;
+        whole &= kTileFracMask;
+        whole |= i << kTileFracBits;
     }
     float ToFloat() const
     {
         float f = whole;
-        f *= 0.0625f;
+        f *= 1.0f / kFracsPerTile;
         return f;
     }
-    void SetFromFloat(const float& f) { whole = 16.0f * f; }
+    void SetFromFloat(const float& f) { whole = kFracsPerTile * f; }
     bool operator==(const FInt& o) const { return whole == o.whole; }
 
     int whole;
@@ -128,8 +134,8 @@ public:
 
     void CenterOnTile()
     {
-        x.SetFrac(8);
-        y.SetFrac(8);
+        x.SetFrac(kHalfTileFracs);
+        y.SetFrac(kHalfTileFracs);
     }
 
     EVec2 ToWorldSpace2() const
@@ -170,6 +176,7 @@ public:
         {
             x = xinc;
         }
+
         int y;
         if (yinc < 0)
         {
@@ -179,6 +186,7 @@ public:
         {
             y = yinc;
         }
+
         if (y > x * 2)
         {
             dir = kTileDirectionSouth;
@@ -191,6 +199,7 @@ public:
         {
             dir = kTileDirectionSouthEast;
         }
+
         if (xinc < 0)
         {
             switch (dir)
@@ -203,6 +212,7 @@ public:
                     break;
             }
         }
+
         if (yinc < 0)
         {
             switch (dir)
@@ -218,6 +228,7 @@ public:
                     break;
             }
         }
+
         return dir;
     }
     int GetApproximateDirection() const
@@ -243,10 +254,10 @@ public:
     }
     void Set(int l, int t, int r, int b)
     {
-        left.whole = l << 4;
-        top.whole = t << 4;
-        right.whole = r << 4;
-        bottom.whole = b << 4;
+        left.whole = l << kTileFracBits;
+        top.whole = t << kTileFracBits;
+        right.whole = r << kTileFracBits;
+        bottom.whole = b << kTileFracBits;
     }
     bool Sect(const FTileRect& o) const
     {
@@ -278,7 +289,7 @@ public:
     {
         switch (dir)
         {
-            case 2:
+            case kTileDirectionEast:
             {
                 FInt oldLeft = left;
                 left.whole = -bottom.whole;
@@ -287,7 +298,8 @@ public:
                 top.whole = oldLeft.whole;
                 break;
             }
-            case 4:
+
+            case kTileDirectionSouth:
             {
                 FInt temp = left;
                 left.whole = -right.whole;
@@ -297,7 +309,8 @@ public:
                 top.whole = -temp.whole;
                 break;
             }
-            case 6:
+
+            case kTileDirectionWest:
             {
                 FInt oldLeft = left;
                 left.whole = top.whole;
@@ -306,7 +319,8 @@ public:
                 bottom.whole = -oldLeft.whole;
                 break;
             }
-            case 0:
+
+            case kTileDirectionNorth:
                 break;
         }
     }
@@ -363,6 +377,7 @@ inline void OffsetCoordsInDirection(int dir, int& x, int& y)
             break;
     }
 }
+
 inline void OffsetCoordsInDirection(int dir, int& x, int& y, int n)
 {
     switch (dir & TILE_DIRECTION_MASK)
@@ -397,6 +412,7 @@ void CardinalRotateCoords(int direction, T& xo, T& yo)
     T y0 = yo;
     yo = 0;
     xo = 0;
+
     switch (direction & TILE_DIRECTION_MASK)
     {
         case kTileDirectionNorth:
@@ -423,8 +439,8 @@ inline FTilePt::FTilePt(int direction)
     x.whole = 0;
     y.whole = 0;
     OffsetCoordsInDirection(direction, x.whole, y.whole);
-    x.whole <<= 4;
-    y.whole <<= 4;
+    x.whole <<= kTileFracBits;
+    y.whole <<= kTileFracBits;
 }
 
 #endif

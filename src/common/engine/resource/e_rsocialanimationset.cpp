@@ -9,19 +9,24 @@ ERSocialAnimationSet::ERSocialAnimationSet() {}
 
 ERSocialAnimationSet::~ERSocialAnimationSet() {}
 
+static const int kSocialAnimSetVersion = 2;
+
 void ERSocialAnimationSet::Load(EFile* pFile)
 {
     if (!pFile)
     {
         return;
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*pFile, 'SASS', 2, 2))
+    if (!resourceHeader.Read(*pFile, 'SASS', kSocialAnimSetVersion, kSocialAnimSetVersion))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
+
     int count = 0;
     pFile->Read(&count, sizeof(count));
     for (int i = 0; i < count; i++)

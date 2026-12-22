@@ -40,6 +40,7 @@ private:
     char* m_pOutput;
     const char* m_lastStartTag;
 };
+
 extern char* Widget_ActionQueue[];
 extern char* Widget_TutorialHide[];
 extern char* Widget_BuildBuyHUD[];

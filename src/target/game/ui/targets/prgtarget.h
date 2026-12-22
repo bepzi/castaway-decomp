@@ -8,6 +8,22 @@
 class PRGTarget : public UIObjectBase
 {
 public:
+    static const int kNumStats = 13;
+    static const int kNumSkills = 7;
+    static const int kNumCareers = 10;
+    static const int kFirstCareerStat = 11;
+    static const int kLastCareerStat = kFirstCareerStat + kNumCareers - 1;
+    static const int kMaxCareerPromotions = 9;
+    static const int kMaxTotalPromotions = kNumCareers * kMaxCareerPromotions;
+
+    enum Section
+    {
+        kSectionIndividual = 0,
+        kSectionFamily = 1,
+        kSectionTown = 2
+    };
+
+public:
     virtual ~PRGTarget();
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);

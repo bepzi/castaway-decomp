@@ -8,6 +8,10 @@
 #include <revolution/GX.h>
 #include "common/engine/ngc/gx_missing.h"
 
+static const int kCommandQueueSize = 10;
+static const int kSchedulerThreadPriority = 3;
+static const int kSchedulerStackSize = 16384;
+
 ENgcScheduler _ngcSched;
 EScheduler* _pSched;
 
@@ -17,15 +21,17 @@ ENgcScheduler::~ENgcScheduler() {}
 
 bool ENgcScheduler::Init()
 {
-    if (!m_commandQueue.Create(10))
+    if (!m_commandQueue.Create(kCommandQueueSize))
     {
         return false;
     }
+
     SetName("Scheduler");
-    if (!Create(3, 0x4000, NULL))
+    if (!Create(kSchedulerThreadPriority, kSchedulerStackSize, NULL))
     {
         return false;
     }
+
     Start();
     return true;
 }
@@ -41,6 +47,7 @@ void ENgcScheduler::QueueSetupFrameBuffer(int)
     _ngcStateChangesPerFrame = 0;
     _ngcRenderer.m_frameEffectsProcessed = 0;
     _pGfx->m_frameBufferClear = _pGfx->m_frameBufferClearRequest;
+
     if (_ngcPerfStatsEnabled)
     {
         GXDrawDone();
@@ -107,7 +114,7 @@ void ENgcScheduler::Main()
 
 void ENgcScheduler::FreeSchedCommand(ESchedCommand* p)
 {
-    m_commandPoolMutex.Acquire(0xFFFFFFFF);
+    m_commandPoolMutex.Acquire(ESyncObject::kWaitForever);
     if (p)
     {
         *(void**)p = m_commandPool.m_pFreeObjHead;

@@ -1,5 +1,7 @@
 #include "common/base/ngc/e_ngcfile.h"
 
+static const int kFileReadPriority = 2;
+
 ENgcFile::~ENgcFile() { ResourceHeap()->Free(m_readBuffer); }
 
 EFile* ENgcFile::Creator(EFile*,
@@ -13,11 +15,13 @@ EFile* ENgcFile::Creator(EFile*,
     pFile->m_readBufferOffset = 0;
     pFile->m_dirty = true;
     pFile->m_fileOffset = 0;
+
     if (!DVDOpen(fileName, &pFile->m_file))
     {
         delete pFile;
         return NULL;
     }
+
     pFile->m_eAccess = access;
     pFile->m_eDevice = device;
     pFile->m_eIOMode = EFile::IOM_UNSPECIFIED;
@@ -54,19 +58,23 @@ int ENgcFile::BufferReadRequest(unsigned char* pBuffer, int requestSize)
         int length = E_NGC_READBUFFER_SIZE;
         int fileReadOffset = m_fileOffset - m_readBufferOffset;
         int readSize = m_file.length - fileReadOffset;
+
         if ((unsigned int)readSize < E_NGC_READBUFFER_SIZE)
         {
             length = (readSize + (E_NGC_READ_ALIGNMENT - 1)) & ~(E_NGC_READ_ALIGNMENT - 1);
         }
+
         totalRead += length;
-        DVDReadPrio(&m_file, m_readBuffer, length, fileReadOffset, 2);
+        DVDReadPrio(&m_file, m_readBuffer, length, fileReadOffset, kFileReadPriority);
         m_dirty = false;
     }
+
     if (requestSize > (int)(E_NGC_READBUFFER_SIZE - m_readBufferOffset))
     {
         m_dirty = true;
         requestSize = E_NGC_READBUFFER_SIZE - m_readBufferOffset;
     }
+
     memcpy(pBuffer, m_readBuffer + m_readBufferOffset, requestSize);
     m_readBufferOffset += requestSize;
     m_fileOffset += requestSize;
@@ -91,10 +99,12 @@ size_t ENgcFile::Seek(int offset, EFile::SeekType type)
         m_fileOffset = m_file.length - offset;
     }
     m_readBufferOffset += m_fileOffset - oldOffset;
+
     if (m_readBufferOffset >= E_NGC_READBUFFER_SIZE)
     {
         m_dirty = true;
     }
+
     return m_fileOffset;
 }
 

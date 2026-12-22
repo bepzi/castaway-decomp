@@ -13,6 +13,19 @@ class StateMachineState;
 class StateMachineState
 {
 public:
+    enum ReturnVal
+    {
+        kReturnNone = 0,
+        kReturnFailed = 1,
+        kReturnSuccess = 2
+    };
+
+    enum StateFlag
+    {
+        kFlagValidateHeapCheck = 1 << 0,
+        kFlagAutoTestLog = 1 << 1
+    };
+
     virtual ~StateMachineState() {}
     virtual void Startup() {}
     virtual void Shutdown() {}
@@ -42,14 +55,14 @@ public:
     bool EnableValidateHeapCheck(bool bEnable)
     {
         if (bEnable)
-            return SetFlag(1) != 0;
-        return UnsetFlag(1) != 0;
+            return SetFlag(kFlagValidateHeapCheck) != 0;
+        return UnsetFlag(kFlagValidateHeapCheck) != 0;
     }
     bool EnableAutoTestLog(bool bEnable)
     {
         if (bEnable)
-            return SetFlag(2) != 0;
-        return UnsetFlag(2) != 0;
+            return SetFlag(kFlagAutoTestLog) != 0;
+        return UnsetFlag(kFlagAutoTestLog) != 0;
     }
     unsigned int SetFlag(unsigned int flag)
     {
@@ -160,15 +173,15 @@ public:
         , m_fDeltaSeconds(0.0f)
         , m_pPendingCall(NULL)
         , m_bPendingReturn(false)
-        , m_iPendingReturnVal(0)
-        , m_iReturnVal(0)
+        , m_iPendingReturnVal(kReturnNone)
+        , m_iReturnVal(kReturnNone)
         , m_bEnabled(true)
     {
     }
     int GetMachineId() const { return m_machineId; }
     float GetFrameDeltaTime() const { return m_fDeltaSeconds; }
     int GetReturnVal() const { return m_iReturnVal; }
-    void ResetReturnVal() { m_iReturnVal = 0; }
+    void ResetReturnVal() { m_iReturnVal = kReturnNone; }
     void Enable() { m_bEnabled = true; }
     void Disable() { m_bEnabled = false; }
     void PauseUpdate() { m_bPauseUpdate = true; }

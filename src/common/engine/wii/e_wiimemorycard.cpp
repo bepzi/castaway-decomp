@@ -7,12 +7,16 @@
 #include "common/engine/utility/e_memorycard.h"
 
 #include "common/engine/wii/e_wiimemorycard.h"
+#include "common/engine/core/e_language.h"
 #include "common/base/core/wcharutil.h"
+
+static const int kNandBlockSize = 16384;
+static const int kBannerBlocks = 4;
 
 EMemoryCard* _pMemoryCard;
 EWiiMemoryCard _wiiMemCard;
 static EA_ALIGNED(NANDBanner, _nandBanner, 32);
-static unsigned short _nandBannerComments[2][32];
+static unsigned short _nandBannerComments[2][NAND_BANNER_TITLE_MAX];
 static const char* BANNER_BIN_DUT_FILENAME = "/banner_DUT.bin";
 static const char* BANNER_BIN_ENG_FILENAME = "/banner_ENG.bin";
 static const char* BANNER_BIN_FRE_FILENAME = "/banner_FRE.bin";
@@ -104,7 +108,7 @@ public:
         do
         {
             result = NANDSeek(&m_info, offset, NAND_SEEK_BEG);
-            m_lastResult = result = result >= 0 ? 0 : result;
+            m_lastResult = result = result >= 0 ? NAND_RESULT_OK : result;
         } while (NandIsBusy(result));
     }
     void Read(void* pData, unsigned int size)
@@ -112,7 +116,7 @@ public:
         do
         {
             long result = NANDRead(&m_info, pData, size);
-            m_lastResult = result == (long)size ? 0 : result;
+            m_lastResult = result == (long)size ? NAND_RESULT_OK : result;
         } while (NandIsBusy(m_lastResult));
     }
     void Write(const void* pData, unsigned int size)
@@ -120,7 +124,7 @@ public:
         do
         {
             long result = NANDWrite(&m_info, pData, size);
-            m_lastResult = result == size ? 0 : result;
+            m_lastResult = result == size ? NAND_RESULT_OK : result;
         } while (NandIsBusy(m_lastResult));
     }
 
@@ -137,23 +141,23 @@ namespace
         const char* filename = BANNER_BIN_ENG_FILENAME;
         DVDFileInfo file;
 
-        if (lang == 2)
+        if (lang == kLanguageFrench)
         {
             filename = BANNER_BIN_FRE_FILENAME;
         }
-        else if (lang == 3)
+        else if (lang == kLanguageGerman)
         {
             filename = BANNER_BIN_GER_FILENAME;
         }
-        else if (lang == 4)
+        else if (lang == kLanguageItalian)
         {
             filename = BANNER_BIN_ITA_FILENAME;
         }
-        else if (lang == 5)
+        else if (lang == kLanguageSpanish)
         {
             filename = BANNER_BIN_SPA_FILENAME;
         }
-        else if (lang == 6)
+        else if (lang == kLanguageDutch)
         {
             filename = BANNER_BIN_DUT_FILENAME;
         }
@@ -175,14 +179,14 @@ namespace
 
             if (_nandBannerComments[0][0])
             {
-                ewcsncpy(_nandBanner.comment[0], _nandBannerComments[0], 0x20);
-                ewcsncpy(_nandBanner.comment[1], _nandBannerComments[1], 0x20);
+                ewcsncpy(_nandBanner.comment[0], _nandBannerComments[0], NAND_BANNER_TITLE_MAX);
+                ewcsncpy(_nandBanner.comment[1], _nandBannerComments[1], NAND_BANNER_TITLE_MAX);
             }
         }
     }
 } // namespace
 
-EWiiMemoryCard::EWiiMemoryCard() : m_nandOperationCount(0), m_language(0) { _pMemoryCard = this; }
+EWiiMemoryCard::EWiiMemoryCard() : m_nandOperationCount(0), m_language(kLanguageDefault) { _pMemoryCard = this; }
 
 EWiiMemoryCard::~EWiiMemoryCard() {}
 
@@ -270,6 +274,7 @@ EMC_OpStatus EWiiMemoryCard::CreateFileS(const char* pFileName, const MemoryDevi
     {
         return EMC_FAILURE;
     }
+
     EMC_OpStatus status;
     {
         NandFile file;
@@ -292,10 +297,12 @@ EMC_OpStatus EWiiMemoryCard::CreateFileS(const char* pFileName, const MemoryDevi
             size -= bytesToWrite;
         }
     }
+
     if (!_nandBannerSize)
     {
         LoadNandBanner(m_language);
     }
+
     if (_nandBannerSize)
     {
         result = NandCreateFile(BANNER_BIN_FILENAME);
@@ -325,6 +332,7 @@ EMC_OpStatus EWiiMemoryCard::DeleteDataS(const char* pFileName, const MemoryDevi
         m_nandOperationCount--;
         return status;
     }
+
     pFileName = BANNER_BIN_FILENAME;
     do
     {
@@ -343,11 +351,12 @@ EMC_OpStatus EWiiMemoryCard::IsSpaceAvailable(MemoryDevice_t, unsigned int size,
 {
     m_nandOperationCount++;
     unsigned long answer = 0;
-    unsigned long blocks = (size + 0x3FFF) >> 14;
+    unsigned long blocks = (size + kNandBlockSize - 1) / kNandBlockSize;
+
     int result;
     do
     {
-        result = NANDCheck(blocks + 4, 2, &answer);
+        result = NANDCheck(blocks + kBannerBlocks, 2, &answer);
     } while (NandIsBusy(result));
     EMC_OpStatus status = NandResultToStatus(result);
     if (status != EMC_SUCCESS)
@@ -356,6 +365,7 @@ EMC_OpStatus EWiiMemoryCard::IsSpaceAvailable(MemoryDevice_t, unsigned int size,
         m_nandOperationCount--;
         return status;
     }
+
     available = !((answer & NAND_CHECK_TOO_MANY_APP_BLOCKS) == NAND_CHECK_TOO_MANY_APP_BLOCKS ||
                   (answer & NAND_CHECK_TOO_MANY_USER_BLOCKS) == NAND_CHECK_TOO_MANY_USER_BLOCKS);
     m_nandOperationCount--;
@@ -367,10 +377,11 @@ EMC_OpStatus EWiiMemoryCard::IsEnoughFiles(MemoryDevice_t, unsigned int numFiles
     m_nandOperationCount++;
     unsigned long answer = 0;
     unsigned long inodes = numFiles + 1;
+
     int result;
     do
     {
-        result = NANDCheck(5, inodes, &answer);
+        result = NANDCheck(kBannerBlocks + 1, inodes, &answer);
     } while (NandIsBusy(result));
     EMC_OpStatus status = NandResultToStatus(result);
     if (status != EMC_SUCCESS)
@@ -379,6 +390,7 @@ EMC_OpStatus EWiiMemoryCard::IsEnoughFiles(MemoryDevice_t, unsigned int numFiles
         m_nandOperationCount--;
         return status;
     }
+
     available = !((answer & NAND_CHECK_TOO_MANY_APP_FILES) == NAND_CHECK_TOO_MANY_APP_FILES ||
                   (answer & NAND_CHECK_TOO_MANY_USER_FILES) == NAND_CHECK_TOO_MANY_USER_FILES);
     m_nandOperationCount--;
@@ -423,19 +435,17 @@ EMC_OpStatus EWiiMemoryCard::DoesFileExist(const char* pFileName, const MemoryDe
 
 EMC_OpStatus EWiiMemoryCard::GetSectorSize(unsigned int, unsigned int& size)
 {
-    size = 0x4000;
+    size = kNandBlockSize;
     return EMC_SUCCESS;
 }
 
 bool EWiiMemoryCard::ValidatePort(const MemoryDevicePort_t& port_)
 {
     bool bValid = false;
-    if (ValidateDevice(port_.device))
+    if (ValidateDevice(port_.device) &&
+        ((port_.savenum >= SAVENUM_1 && port_.savenum < SAVENUM_MAX) || port_.savenum == SAVENUM_EXCLUSIVE))
     {
-        if ((port_.savenum >= 0 && port_.savenum < SAVENUM_MAX) || port_.savenum == SAVENUM_EXCLUSIVE)
-        {
-            bValid = true;
-        }
+        bValid = true;
     }
     return bValid;
 }
@@ -448,12 +458,12 @@ void EWiiMemoryCard::SetComments(const unsigned short* title, const unsigned sho
 {
     if (_nandBannerSize == 0)
     {
-        ewcsncpy(_nandBannerComments[0], title, 32);
-        ewcsncpy(_nandBannerComments[1], comment2, 32);
+        ewcsncpy(_nandBannerComments[0], title, NAND_BANNER_TITLE_MAX);
+        ewcsncpy(_nandBannerComments[1], comment2, NAND_BANNER_TITLE_MAX);
     }
     else
     {
-        ewcsncpy(_nandBanner.comment[0], title, 32);
-        ewcsncpy(_nandBanner.comment[1], comment2, 32);
+        ewcsncpy(_nandBanner.comment[0], title, NAND_BANNER_TITLE_MAX);
+        ewcsncpy(_nandBanner.comment[1], comment2, NAND_BANNER_TITLE_MAX);
     }
 }

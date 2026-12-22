@@ -11,7 +11,7 @@ class ProtectedAllocPool;
 class EAHeap : public EA::Allocator::GeneralAllocator
 {
 public:
-    static const unsigned int s_poolBlocks[16];
+    static const unsigned int s_poolBlocks[];
 
 public:
     bool IsInitialized() { return mbInitialized; }

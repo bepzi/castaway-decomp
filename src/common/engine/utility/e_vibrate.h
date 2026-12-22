@@ -25,6 +25,9 @@ struct VibrateControl
 class EVibrate
 {
 public:
+    static const int kNumPorts = 2;
+
+public:
     EVibrate();
     ~EVibrate();
     void Enable();
@@ -42,7 +45,7 @@ public:
 protected:
     bool m_Initialized;
     bool m_Pause;
-    VibrateControl m_VControls[2];
+    VibrateControl m_VControls[kNumPorts];
 
     static unsigned char s_u8SysAlign[6];
 };

@@ -9,6 +9,9 @@ class AllocPoolManager
 {
 public:
     static const int kNumPools = 16;
+    static const int kBlockSizeStep = 8;
+    static const int kMaxBlockSize = kNumPools * kBlockSizeStep;
+    static const int kMaxAlignment = 64;
 
 public:
     AllocPoolManager() : m_heapPoolBuffer(NULL), m_heapPoolBufferEnd(NULL) {}
@@ -31,7 +34,7 @@ unsigned char* AllocPoolManager<T>::InitPoolByIndex(int index,
                                                     const unsigned int* poolBlockCounts,
                                                     unsigned char* address)
 {
-    m_pools[index].Init(address, (index + 1) * 8, poolBlockCounts[index]);
+    m_pools[index].Init(address, (index + 1) * kBlockSizeStep, poolBlockCounts[index]);
     return address + m_pools[index].m_blockSize * m_pools[index].m_poolBlocks;
 }
 
@@ -43,57 +46,67 @@ void AllocPoolManager<T>::InitAllocPools(const unsigned int* poolBlockCounts)
     unsigned char* poolCurrent;
     bool bInitialized[kNumPools];
     int i;
-    if (!m_heapPoolBuffer)
+
+    if (m_heapPoolBuffer)
     {
-        totalSize = 0;
-        for (pool = 1; pool <= kNumPools; pool++)
-        {
-            totalSize += poolBlockCounts[pool - 1] * (pool * 8);
-        }
-        m_heapPoolBuffer = poolCurrent = (unsigned char*)MainHeap()->MallocAlignedWrapper(totalSize, 64, 0, 0);
-        for (i = 0; i < kNumPools; i++)
-        {
-            bInitialized[i] = false;
-        }
-        unsigned int nCurrentIndex = 0;
-        int nAlign = 64;
-        while (nAlign >= 8)
-        {
-            for (int i = kNumPools - 1; i >= 0; i--)
-            {
-                int nSize = (i + 1) * 8;
-                if (nSize >= nAlign && nSize % nAlign == 0 && !bInitialized[i])
-                {
-                    poolCurrent = InitPoolByIndex(i, poolBlockCounts, poolCurrent);
-                    bInitialized[i] = true;
-                    m_poolSearchIndices[nCurrentIndex] = i;
-                    nCurrentIndex++;
-                }
-            }
-            nAlign /= 2;
-        }
-        m_heapPoolBufferEnd = poolCurrent;
+        return;
     }
+
+    totalSize = 0;
+    for (pool = 1; pool <= kNumPools; pool++)
+    {
+        totalSize += poolBlockCounts[pool - 1] * (pool * kBlockSizeStep);
+    }
+    m_heapPoolBuffer = poolCurrent = (unsigned char*)MainHeap()->MallocAlignedWrapper(totalSize, kMaxAlignment, 0, 0);
+
+    for (i = 0; i < kNumPools; i++)
+    {
+        bInitialized[i] = false;
+    }
+
+    unsigned int nCurrentIndex = 0;
+    int nAlign = kMaxAlignment;
+    while (nAlign >= kBlockSizeStep)
+    {
+        for (int i = kNumPools - 1; i >= 0; i--)
+        {
+            int nSize = (i + 1) * kBlockSizeStep;
+            if (nSize >= nAlign && nSize % nAlign == 0 && !bInitialized[i])
+            {
+                poolCurrent = InitPoolByIndex(i, poolBlockCounts, poolCurrent);
+                bInitialized[i] = true;
+                m_poolSearchIndices[nCurrentIndex] = i;
+                nCurrentIndex++;
+            }
+        }
+        nAlign /= 2;
+    }
+
+    m_heapPoolBufferEnd = poolCurrent;
 }
 
 template <class T>
 void* AllocPoolManager<T>::AttemptPoolAlloc(unsigned int size, unsigned int align)
 {
-    if (size > 128)
+    if (size > kMaxBlockSize)
     {
         return NULL;
     }
+
     for (int index = (size - 1) >> 3; index < kNumPools; index++)
     {
-        if (align <= m_pools[index].m_alignment)
+        if (align > m_pools[index].m_alignment)
         {
-            void* p = m_pools[index].Alloc();
-            if (p)
-            {
-                return p;
-            }
+            continue;
+        }
+
+        void* p = m_pools[index].Alloc();
+        if (p)
+        {
+            return p;
         }
     }
+
     return NULL;
 }
 
@@ -104,12 +117,14 @@ T* AllocPoolManager<T>::FindPoolForBlock(void* p)
     {
         return 0;
     }
+
     int nLeft = 0;
-    int nRight = 15;
+    int nRight = kNumPools - 1;
     while (nLeft <= nRight)
     {
         int nMid = nLeft + (nRight - nLeft) / 2;
         int index = m_poolSearchIndices[nMid];
+
         if (p > m_pools[index].m_end)
         {
             nLeft = nMid + 1;
@@ -123,6 +138,7 @@ T* AllocPoolManager<T>::FindPoolForBlock(void* p)
             return &m_pools[index];
         }
     }
+
     return 0;
 }
 

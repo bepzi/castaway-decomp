@@ -34,7 +34,7 @@ IconGroup::IconGroup(int group) : fStrings(NULL)
     }
     else
     {
-        fGroup = 0;
+        fGroup = kGroupOldStyle;
         fMap = NULL;
     }
 }
@@ -56,6 +56,7 @@ signed short IconGroup::GetSpriteID(int index)
             return base + (signed short)index;
         }
     }
+
     if (fGroup == kGroupOldStyle && index >= 0 && index < kNumOldStyleSprites)
     {
         return sOldStyleSpriteIDs[index];
@@ -70,14 +71,15 @@ signed short IconGroup::GetBalloonSpriteID(IconGroup::BalloonType type)
     switch (type)
     {
         case kBalloonThought:
-            balloonSpriteID = balloonIcons.GetSpriteID(0);
+            balloonSpriteID = balloonIcons.GetSpriteID(kBalloonThought);
             break;
         case kBalloonSpeak:
-            balloonSpriteID = balloonIcons.GetSpriteID(2);
+            balloonSpriteID = balloonIcons.GetSpriteID(kBalloonSpeak);
             break;
         case kBalloonScream:
-            balloonSpriteID = balloonIcons.GetSpriteID(1);
+            balloonSpriteID = balloonIcons.GetSpriteID(kBalloonScream);
             break;
     }
+
     return balloonSpriteID;
 }

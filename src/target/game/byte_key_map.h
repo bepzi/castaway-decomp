@@ -176,10 +176,11 @@ namespace simstd
             {
                 return N + 1;
             }
+
             typename keys_type::reference bitRef(_M_keys_t, __pos);
             if (bitRef)
             {
-                int wordCount = (__pos >> 5) + 1;
+                int wordCount = (__pos >> eastl::kBitsPerWordShift) + 1;
                 __result = 0;
                 int curWord = 0;
                 do
@@ -188,7 +189,8 @@ namespace simstd
                     {
                         unsigned int lastWord;
                         lastWord = ((const unsigned int*)&_M_keys_t)[curWord];
-                        lastWord &= (~0u >> (32 - ((__pos & 31) + 1)));
+                        lastWord &= (~0u >> (eastl::kBitsPerWord - ((__pos & eastl::kBitsPerWordMask) + 1)));
+
                         const unsigned char* __byte_ptr = (const unsigned char*)&lastWord + 3;
                         const unsigned char* __end_ptr = __byte_ptr - ((__pos >> 3) & 3);
                         for (; __byte_ptr >= __end_ptr; __byte_ptr--)
@@ -203,6 +205,7 @@ namespace simstd
                     curWord++;
                 } while (curWord < wordCount);
             }
+
             return __result;
         }
 
@@ -215,12 +218,14 @@ namespace simstd
             }
             return count;
         }
+
         eastl::pair<iterator, bool> insert_unique(const eastl::pair<size_t, T>& __v)
         {
             if (_M_data_t.empty())
             {
                 return eastl::pair<iterator, bool>(_M_insert(_M_data_t.begin(), __v), true);
             }
+
             size_t __keyIndex = _M_do_find_key_index(__v.first);
             size_t nextIndex = N;
             if (__keyIndex == N + 1)
@@ -231,6 +236,7 @@ namespace simstd
                     nextIndex = findNext;
                 }
             }
+
             if (__keyIndex != N + 1 || (__keyIndex == N + 1 && nextIndex != N))
             {
                 if (!_M_keys_t.test(__v.first))
@@ -238,11 +244,14 @@ namespace simstd
                     nextIndex = _M_do_find_key_index(nextIndex);
                     return eastl::pair<iterator, bool>(_M_insert(_M_data_t.begin() + nextIndex, __v), true);
                 }
+
                 _M_data_t[__keyIndex] = __v.second;
                 return eastl::pair<iterator, bool>(iterator(&_M_keys_t, &_M_data_t, __v.first, __keyIndex), false);
             }
+
             return eastl::pair<iterator, bool>(_M_insert(_M_data_t.end(), __v), true);
         }
+
         iterator _M_insert(T* __position, const eastl::pair<size_t, T>& __x)
         {
             size_t __n = __position - _M_data_t.begin();
@@ -252,12 +261,14 @@ namespace simstd
             _M_keys_t.set(__x.first, true);
             return iterator(&_M_keys_t, &_M_data_t, __x.first, __n);
         }
+
         iterator _M_find(const size_t& __key) const
         {
             if (_M_data_t.empty())
             {
                 return iterator(&_M_keys_t, &_M_data_t, N, _M_data_t.size());
             }
+
             size_t __keyIndex = _M_do_find_key_index(__key);
             if (__keyIndex != N + 1)
             {

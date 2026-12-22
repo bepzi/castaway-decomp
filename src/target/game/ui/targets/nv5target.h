@@ -122,6 +122,7 @@ class NV5Target : public UIObjectBase, public HelpDialogCallback
 public:
     static const int kMotiveBoxCount = 3;
     static const int kNumTabIcons = 11;
+    static const int kReturnStringSize = 128;
 
 public:
     virtual ~NV5Target();

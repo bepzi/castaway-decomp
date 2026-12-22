@@ -20,8 +20,10 @@ EndGameCreditsManager::EndGameCreditsManager() : m_pCRDTarget(NULL)
         makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = "EndGameCreditsManager";
     UIObjectBaseInit();
+
     if (_gd.m_pH2DTarget)
     {
         H2DTarget::IncPause(false);
@@ -39,27 +41,27 @@ EndGameCreditsManager::~EndGameCreditsManager()
 
 void EndGameCreditsManager::SetVariable(const char* szVar, const char*)
 {
-    if (varcmp("CRD_Completed", szVar))
+    if (varcmp("CRD_Completed", szVar) && m_pCRDTarget)
     {
-        if (m_pCRDTarget)
-        {
-            m_pCRDTarget->HideCredits();
-            SAFE_DELETE(m_pCRDTarget);
-            SequenceManager::GetSingleton()->EndCredits();
-        }
+        m_pCRDTarget->HideCredits();
+        SAFE_DELETE(m_pCRDTarget);
+        SequenceManager::GetSingleton()->EndCredits();
     }
 }
 
 void EndGameCreditsManager::StartCredits()
 {
-    if (!m_pCRDTarget)
+    if (m_pCRDTarget)
     {
-        if (_gd.m_pHUDTarget)
-        {
-            SAFE_DELETE(_gd.m_pHUDTarget);
-            GetSimulator()->Pause();
-        }
-        m_pCRDTarget = new CRDTarget(this);
-        m_pCRDTarget->ShowCredits();
+        return;
     }
+
+    if (_gd.m_pHUDTarget)
+    {
+        SAFE_DELETE(_gd.m_pHUDTarget);
+        GetSimulator()->Pause();
+    }
+
+    m_pCRDTarget = new CRDTarget(this);
+    m_pCRDTarget->ShowCredits();
 }

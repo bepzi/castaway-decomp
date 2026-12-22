@@ -1,7 +1,15 @@
 #ifndef COMMON_BASE_CORE_E_BITARRAY_H
 #define COMMON_BASE_CORE_E_BITARRAY_H
 
+static const int kNumFloatBits = 32;
+
 inline float BitsToFloat(unsigned int bits) { return *(float*)&bits; }
+
+enum ESplineControl
+{
+    E_SPLINE_CONTROL_A = 0,
+    E_SPLINE_CONTROL_B = 1
+};
 
 class EBitArray
 {
@@ -31,6 +39,7 @@ public:
             int end = pos + nBits;
             unsigned int lastWord = (unsigned int)(end - 1) >> 5;
             int word = pos >> 5;
+
             if (word == lastWord)
             {
                 unsigned int mask = (1 << nBits) - 1;
@@ -40,6 +49,7 @@ public:
                 }
                 return m_p[word];
             }
+
             unsigned int mask = (1 << (end & 31)) - 1;
             return ((mask & m_p[lastWord]) << (32 - bit)) | (m_p[word] >> bit);
         }

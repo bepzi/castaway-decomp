@@ -6,6 +6,7 @@ int StdResFile::Open(const StringBuffer& inName)
     int err = SeqResFile::Open(inName);
     if (err != 0)
         return err;
+
     iResFile* spiffFile = NULL;
     iResFile* iffFile = NULL;
     int count = CountFiles() - 1;
@@ -14,9 +15,11 @@ int StdResFile::Open(const StringBuffer& inName)
         StackString<kMaxPathLength> fileName;
         StackString<kMaxPathLength> bareName;
         StackString<kMaxPathLength> extension;
+
         iResFile* file = GetFile(count);
         file->GetFileName(fileName);
         ExtractExtension(fileName, bareName, extension);
+
         if (extension.compareNoCase(StackString<5>(".spf")) == 0)
         {
             spiffFile = file;
@@ -27,6 +30,7 @@ int StdResFile::Open(const StringBuffer& inName)
         }
         count--;
     }
+
     if (spiffFile && iffFile)
     {
         AddProhibitedType(iffFile, 'SPR#');
@@ -40,6 +44,7 @@ int StdResFile::Open(const StringBuffer& inName)
         AddExclusiveType(spiffFile, 'BMP_');
         AddExclusiveType(spiffFile, 'SPR2');
     }
+
     return 0;
 }
 

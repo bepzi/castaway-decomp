@@ -4,6 +4,7 @@
 #include "common/base/core/e_vector.h"
 #include "common/base/core/e_locstring.h"
 #include "target/game/simulator/core/itreetableentry.h"
+#include "target/game/simulator/core/motive_enums.h"
 
 class ELocString;
 class TreeTableAd;
@@ -70,6 +71,10 @@ public:
     static const int kAvailableToChimps = 1 << 18;
     static const int kAvailableToBoars = 1 << 19;
 
+    static const int kManualOnlyAutonomy = 100;
+    static const unsigned int kActivationSubtileMask = 0xF;
+    static const unsigned int kActivationExtentMask = 0x3F;
+
 public:
     float GetAttenuationValue(bool visitor) const;
     int GetOrderIndex() const { return fOrderIndex; }
@@ -91,7 +96,7 @@ public:
     bool GetDebugOnly() const
     {
         bool r = false;
-        if ((fFlags & kDebugOnly) || (int)*fName == 0x21)
+        if ((fFlags & kDebugOnly) || (int)*fName == '!')
             r = true;
         return r;
     }
@@ -101,8 +106,8 @@ public:
     bool GetMustRun() const { return (fFlags & kMustRun) != 0; }
     bool GetAllowDynamicAds() const { return (fFlags & kPermitDynamicAds) != 0; }
     bool GetUseCustomActivation() const { return (fFlags & kUseCustomActivation) != 0; }
-    bool GetManualOnly() const { return fMinAutonomy >= 100; }
-    int CountAds() const { return 0x10; }
+    bool GetManualOnly() const { return fMinAutonomy >= kManualOnlyAutonomy; }
+    int CountAds() const { return kMotiveCount; }
     const TreeTableAd* GetAdByID(int id) const
     {
         static TreeTableAd ZERO_AD;
@@ -125,14 +130,14 @@ public:
     int GetFlags() const { return fFlags; }
     void GetActivationSubtile(unsigned char& x, unsigned char& y) const
     {
-        x = activationInfo & 0xF;
-        y = (activationInfo >> 4) & 0xF;
+        x = activationInfo & kActivationSubtileMask;
+        y = (activationInfo >> 4) & kActivationSubtileMask;
     }
     void GetActivationExtents(unsigned char& a, unsigned char& b, unsigned char& c, unsigned char& d) const
     {
-        a = (activationInfo >> 8) & 0x3F;
-        b = (activationInfo >> 14) & 0x3F;
-        c = (activationInfo >> 20) & 0x3F;
+        a = (activationInfo >> 8) & kActivationExtentMask;
+        b = (activationInfo >> 14) & kActivationExtentMask;
+        c = (activationInfo >> 20) & kActivationExtentMask;
         d = activationInfo >> 26;
     }
 

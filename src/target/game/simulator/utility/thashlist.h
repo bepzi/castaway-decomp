@@ -21,9 +21,10 @@ struct HashIterator
                 i++;
             }
         }
+
         if (!node)
         {
-            while (i < N)
+            for (; i < N; i++)
             {
                 T* n = pList->table[i];
                 if (n)
@@ -31,7 +32,6 @@ struct HashIterator
                     node = n;
                     break;
                 }
-                i++;
             }
         }
         return &node;
@@ -53,15 +53,17 @@ struct HashList
     void resetHash(int i)
     {
         T* node = table[i];
-        if (node)
+        if (!node)
         {
-            table[i] = 0;
-            while (node)
-            {
-                T* tmp = node;
-                node = node->pNextHash;
-                tmp->destroy();
-            }
+            return;
+        }
+
+        table[i] = 0;
+        while (node)
+        {
+            T* tmp = node;
+            node = node->pNextHash;
+            tmp->destroy();
         }
     }
     int getSize(int i) const
@@ -137,6 +139,7 @@ struct HashList
                 }
                 break;
             }
+
             prev = node;
             node = node->pNextHash;
         }
@@ -150,11 +153,13 @@ struct HashList
         HashIterator<T, T2, N> result;
         result.pList = this;
         result.i = key;
+
         for (; node; node = node->pNextHash)
         {
             if (node->compare(cmp))
                 break;
         }
+
         if (node)
         {
             result.node = node;
@@ -172,7 +177,7 @@ struct HashList
         HashIterator<T, T2, N> result;
         result.pList = this;
         result.i = 0;
-        while (result.i < N)
+        for (; result.i < N; result.i++)
         {
             T* n = result.pList->table[result.i];
             if (n)
@@ -180,7 +185,6 @@ struct HashList
                 result.node = n;
                 break;
             }
-            result.i++;
         }
         return result;
     }

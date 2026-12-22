@@ -7,6 +7,18 @@
 #include "target/game/simulator/objectdata/behaviortree.h"
 #include "target/game/ibasesiminstance.h"
 #include "target/game/simulator/core/behaviorfinder.h"
+#include "target/game/simulator/objectdata/resourceids.h"
+
+enum NodeTransition
+{
+    kFirstReservedTransition = 251,
+    kTransitionError = 253,
+    kTransitionTrue = 254,
+    kTransitionFalse = 255
+};
+
+static const unsigned int kMinTreeStackSize = 512;
+static const int kTreeTypeParamIsFirstNode = 4;
 
 #define TREE_ERROR(n)  \
     g_bTreeAssert = 1; \
@@ -124,15 +136,17 @@ StackElem* TreeStack::MakeNewFrame(unsigned int newFrameSize)
     {
         return GetNewFrame();
     }
+
     unsigned int newMemSize = currentMemSize * 2;
     if (newMemSize == 0)
     {
-        newMemSize = 512;
-        if (newFrameSize * 2 > 512)
+        newMemSize = kMinTreeStackSize;
+        if (newFrameSize * 2 > kMinTreeStackSize)
         {
             newMemSize = newFrameSize * 2;
         }
     }
+
     newMemSize = (newMemSize + 7) & ~7;
     char* newStart = (char*)MainHeap()->MallocWrapper(newMemSize, 0);
     memcpy(newStart, fStart, currentMemSize);
@@ -140,11 +154,13 @@ StackElem* TreeStack::MakeNewFrame(unsigned int newFrameSize)
     {
         MainHeap()->Free(fStart);
     }
+
     fStart = newStart;
     fFinish = newStart + newMemSize;
     AssignFrames(fFrames.size());
     GetMemUsed();
     GetMemReserved();
+
     return GetNewFrame();
 }
 
@@ -154,9 +170,11 @@ void StackElem::ReconStream(ReconBuffer* r, int version, BehaviorFinder* bLoader
     {
         r->Recon16(&fObjectID, 1);
     }
+
     signed short treeID = GetTreeID();
     r->Recon16(&treeID, 1);
     SetTreeID(treeID);
+
     r->Recon16(&fNodeNum, 1);
     r->Recon8((signed char*)&fNumLocalVars, 1);
     r->Recon8((signed char*)&fNumParams, 1);
@@ -185,7 +203,7 @@ TreeSim::TreeSim()
     , fIterations(0)
     , fStack(*this)
 {
-    fLastTrans = 253;
+    fLastTrans = kTransitionError;
     fLastResult = false;
     fAutoStackArea = NULL;
     fError = kTreeErrorNone;
@@ -212,7 +230,7 @@ signed short TreeSim::GetCurrentPrimitive()
 
 void TreeSim::Reset(Behavior* startBehavior, short startTreeID)
 {
-    signed short temStack[4];
+    signed short temStack[kNumNodeParams];
     fStack.Reset();
     if (startTreeID)
     {
@@ -234,12 +252,14 @@ bool TreeSim::Gosub(Behavior* pTransfer, const short* inStack, short treeID)
     {
         return false;
     }
+
     StackElem newElem;
     ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
     if (!pTransfer->GetTree(treeID, tree.AsPPTypeParam(), false))
     {
         return false;
     }
+
     newElem.fPrimState = kPrimStateStart;
     newElem.fBehavior = pTransfer;
     newElem.SetTreeID(treeID);
@@ -248,7 +268,8 @@ bool TreeSim::Gosub(Behavior* pTransfer, const short* inStack, short treeID)
     {
         inStack = fAutoStackArea;
     }
-    if (tree->GetType() == 4)
+
+    if (tree->GetType() == kTreeTypeParamIsFirstNode)
     {
         newElem.fNodeNum = inStack[0];
         if (newElem.fNodeNum >= tree->GetNumNodes())
@@ -264,6 +285,7 @@ bool TreeSim::Gosub(Behavior* pTransfer, const short* inStack, short treeID)
     {
         return false;
     }
+
     newElem.fNumLocalVars = tree->GetNumLocals();
     newElem.fNumParams = tree->GetNumParams();
     fStack.Push(&newElem, inStack);
@@ -278,6 +300,7 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
     {
         return false;
     }
+
     newElem.fNodeNum = 0;
     newElem.fPrimState = kPrimStateInProgress;
     newElem.fBehavior = NULL;
@@ -286,6 +309,7 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
     newElem.fNumLocalVars = 0;
     newElem.fNumParams = 0;
     fStack.Push(&newElem, NULL);
+
     if (Gosub(beh, locals, treeID))
     {
         GetCurElem()->fObjectID = stackObjectID;
@@ -293,10 +317,12 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
         sInMainSim = false;
         int iterations = fIterations;
         float tickDuration = fTickDuration;
+
         if (m_pObject->GetError())
         {
             m_pObject->ClearError();
         }
+
         fIterations = 0;
         fTickDuration = 0.0f;
         while (true)
@@ -306,15 +332,13 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
             {
                 break;
             }
+
             NodeAction result = DoNodeAction(elem);
-            if (result == kNA_Continue)
+            if (result == kNA_Continue || result < 0 || result >= 3)
             {
                 continue;
             }
-            if (result < 0 || result >= 3)
-            {
-                continue;
-            }
+
             if (m_pObject->GetError() == kTreeErrorNone)
             {
                 TREE_ERROR(kTreeErrorUnknown1103) return false;
@@ -322,19 +346,23 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
             m_pObject->HandleError();
             return false;
         }
+
         E_ASSERT(elem->GetTreeID());
         fStack.Pop();
         StackJustPopped();
+
         bool last = GetLastTransition();
         fIterations = iterations;
         fTickDuration = tickDuration;
         sInMainSim = wasInMainSim;
         return last;
     }
+
     if (GetCurElem())
     {
         E_ASSERT(GetCurElem()->GetTreeID());
     }
+
     fStack.Pop();
     StackJustPopped();
     return false;
@@ -361,29 +389,35 @@ NodeAction TreeSim::DoNodeAction(StackElem* elem)
         }
         return kNA_TickFinished;
     }
+
     if (elem->fBehavior == NULL)
     {
         if (fStack.GetStackSize() < 2)
         {
             TREE_ERROR(kTreeErrorStackUnderflow) return kNA_StopSim;
         }
+
         fStack.Pop();
         StackJustPopped();
         return kNA_Continue;
     }
-    if (elem->fNodeNum >= 0 && elem->fNodeNum < 251)
+
+    if (elem->fNodeNum >= 0 && elem->fNodeNum < kFirstReservedTransition)
     {
         BehaviorNode* node = NULL;
         bool nodeExists = elem->fBehavior->GetNodeRef(elem->GetTreeID(), elem->fNodeNum, &node);
         TREE_STOP_IF(!nodeExists, kTreeErrorUnknown1102);
+
         fIterations++;
         TREE_STOP_IF(fIterations >= sMaxIterations, kTreeErrorTooManyIterations);
-        if (node->GetPrimCode() >= 256)
+
+        if (node->GetPrimCode() >= kGlobalBaseID)
         {
             return DoNodeActionNormal(elem, node);
         }
         return DoNodeActionPrimitive(elem, node);
     }
+
     return DoNodeActionTransition(elem);
 }
 
@@ -394,6 +428,7 @@ NodeAction TreeSim::DoNodeActionNormal(StackElem* elem, BehaviorNode* node)
     {
         stackPass = (const signed short*)&node->param;
     }
+
     if (!Gosub(NULL, stackPass, node->GetTreeID()))
     {
         ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
@@ -403,6 +438,7 @@ NodeAction TreeSim::DoNodeActionNormal(StackElem* elem, BehaviorNode* node)
         }
         TREE_ERROR(kTreeErrorUnknown1102) return kNA_StopSim;
     }
+
     return kNA_Continue;
 }
 
@@ -412,19 +448,21 @@ NodeAction TreeSim::DoNodeActionPrimitive(StackElem* elem, BehaviorNode* node)
     switch (result)
     {
         case kTrueComplete:
-            TREE_STOP_IF(node->trueTrans == 253, kTreeErrorBadTransition);
+            TREE_STOP_IF(node->trueTrans == kTransitionError, kTreeErrorBadTransition);
             elem->fNodeNum = node->trueTrans;
             fLastTrans = node->trueTrans;
             fLastResult = true;
             elem->fPrimState = kPrimStateStart;
             return kNA_Continue;
+
         case kFalseComplete:
-            TREE_STOP_IF(node->falseTrans == 253, kTreeErrorBadTransition);
+            TREE_STOP_IF(node->falseTrans == kTransitionError, kTreeErrorBadTransition);
             elem->fNodeNum = node->falseTrans;
             fLastTrans = node->falseTrans;
             fLastResult = false;
             elem->fPrimState = kPrimStateStart;
             return kNA_Continue;
+
         case kEngaged:
             return kNA_TickFinished;
         case kError:
@@ -444,19 +482,21 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
     BehaviorNode bn;
     switch (transition)
     {
-        case 253:
+        case kTransitionError:
             TREE_ERROR(kTreeErrorBadTransition) return kNA_StopSim;
-        case 254:
-        case 255:
+
+        case kTransitionTrue:
+        case kTransitionFalse:
         {
             if (fStack.GetStackSize() < 2)
             {
                 TREE_ERROR(kTreeErrorStackUnderflow) return kNA_StopSim;
             }
+
             fStack.Pop();
             StackJustPopped();
             elem = GetCurElem();
-            if (transition == 254)
+            if (transition == kTransitionTrue)
             {
                 fLastResult = true;
             }
@@ -464,10 +504,12 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
             {
                 fLastResult = false;
             }
+
             if (elem->fPrimState != kPrimStateStart)
             {
                 return kNA_Continue;
             }
+
             bool nodeExists = elem->fBehavior->GetNode(elem->GetTreeID(), elem->fNodeNum, &bn);
             const BehaviorNode* node = NULL;
             TREE_STOP_IF(!nodeExists, kTreeErrorUnknown1102);
@@ -475,26 +517,29 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
             {
                 node = &bn;
             }
-            if (transition == 254)
+
+            if (transition == kTransitionTrue)
             {
-                TREE_STOP_IF(node->trueTrans == 253, kTreeErrorBadTransition);
+                TREE_STOP_IF(node->trueTrans == kTransitionError, kTreeErrorBadTransition);
                 elem->fNodeNum = node->trueTrans;
                 fLastTrans = node->trueTrans;
             }
             else
             {
-                TREE_STOP_IF(node->falseTrans == 253, kTreeErrorBadTransition);
+                TREE_STOP_IF(node->falseTrans == kTransitionError, kTreeErrorBadTransition);
                 elem->fNodeNum = node->falseTrans;
                 fLastTrans = node->falseTrans;
             }
+
             return kNA_Continue;
         }
+
         default:
             TREE_ERROR(kTreeErrorBadTransition) return kNA_StopSim;
     }
 }
 
-bool TreeSim::GetLastTransition() { return fLastTrans == 254; }
+bool TreeSim::GetLastTransition() { return fLastTrans == kTransitionTrue; }
 
 bool TreeSim::Simulate(int)
 {
@@ -542,6 +587,7 @@ StackElem* TreeSim::GetMainSimElem()
             break;
         }
     }
+
     if (level == -1)
     {
         HasMainTreeSim();
@@ -556,65 +602,73 @@ signed short TreeSim::GetStackSize() { return fStack.GetStackSize(); }
 
 void TreeStack::ReconStream(ReconBuffer* r, int version, BehaviorFinder* bLoader)
 {
-    if (version > 10)
+    if (version <= 10)
     {
-        if (version < 25)
+        return;
+    }
+
+    if (version < 25)
+    {
+        signed short stackSize;
+        StackElem frame;
+        signed short numLocals;
+        signed short locals[kNumNodeParams];
+        signed short treeID;
+
+        E_ASSERT(r->IsReading());
+        r->Recon16(&stackSize, 1);
+        for (int cnt = 0; cnt < stackSize; cnt++)
         {
-            signed short stackSize;
-            StackElem frame;
-            signed short numLocals;
-            signed short locals[4];
-            signed short treeID;
-            E_ASSERT(r->IsReading());
-            r->Recon16(&stackSize, 1);
-            for (int cnt = 0; cnt < stackSize; cnt++)
-            {
-                r->Recon16(&treeID, 1);
-                frame.SetTreeID(treeID);
-                r->Recon16(&frame.fNodeNum, 1);
-                r->Recon16(&frame.fObjectID, 1);
-                r->Recon32(&frame.fPrimState, 1);
-                r->Recon16(&numLocals, 1);
-                r->Recon16(locals, 4);
-                bLoader->ReconBehavior(&frame.fBehavior, r, version);
-                frame.fNumLocalVars = 0;
-                frame.fNumParams = 4;
-                if (r->IsReading())
-                {
-                    Push(&frame, locals);
-                }
-            }
-        }
-        else
-        {
-            int stackSize;
-            int memSize;
-            stackSize = GetStackSize();
-            r->Recon32(&stackSize, 1);
-            if (!r->IsReading())
-            {
-                memSize = GetMemReserved();
-            }
-            r->Recon32(&memSize, 1);
+            r->Recon16(&treeID, 1);
+            frame.SetTreeID(treeID);
+            r->Recon16(&frame.fNodeNum, 1);
+            r->Recon16(&frame.fObjectID, 1);
+            r->Recon32(&frame.fPrimState, 1);
+            r->Recon16(&numLocals, 1);
+            r->Recon16(locals, kNumNodeParams);
+            bLoader->ReconBehavior(&frame.fBehavior, r, version);
+
+            frame.fNumLocalVars = 0;
+            frame.fNumParams = kNumNodeParams;
             if (r->IsReading())
             {
-                fStart = (char*)MainHeap()->MallocWrapper(memSize, 0);
-                fFinish = fStart + memSize;
-                fFrames.erase(fFrames.begin(), fFrames.end());
-            }
-            for (int i = 0; i < stackSize; i++)
-            {
-                if (r->IsReading())
-                {
-                    fFrames.push_back(GetNewFrame());
-                }
-                GetNthFrame(i)->ReconStream(r, version, bLoader);
-            }
-            if (GetStackSize() != 0)
-            {
-                GetNthFrame(GetStackSize() - 1)->NextFrame();
+                Push(&frame, locals);
             }
         }
+
+        return;
+    }
+
+    int stackSize;
+    int memSize;
+    stackSize = GetStackSize();
+    r->Recon32(&stackSize, 1);
+
+    if (!r->IsReading())
+    {
+        memSize = GetMemReserved();
+    }
+    r->Recon32(&memSize, 1);
+
+    if (r->IsReading())
+    {
+        fStart = (char*)MainHeap()->MallocWrapper(memSize, 0);
+        fFinish = fStart + memSize;
+        fFrames.erase(fFrames.begin(), fFrames.end());
+    }
+
+    for (int i = 0; i < stackSize; i++)
+    {
+        if (r->IsReading())
+        {
+            fFrames.push_back(GetNewFrame());
+        }
+        GetNthFrame(i)->ReconStream(r, version, bLoader);
+    }
+
+    if (GetStackSize() != 0)
+    {
+        GetNthFrame(GetStackSize() - 1)->NextFrame();
     }
 }
 
@@ -626,7 +680,7 @@ unsigned int StackElem::GetSize() const
 {
     unsigned int numVars = fNumLocalVars + fNumParams;
     numVars = (numVars + 3) & ~3u;
-    return 0x14 + numVars * 2;
+    return offsetof(StackElem, _vars) + numVars * sizeof(signed short);
 }
 
 StackElem* StackElem::NextFrame() const { return (StackElem*)((char*)this + GetSize()); }
@@ -639,6 +693,7 @@ void StackElem::Setup(const StackElem* other, const short* params)
     fNumLocalVars = other->fNumLocalVars;
     fNumParams = other->fNumParams;
     fPrimState = other->fPrimState;
+
     fBehavior = other->fBehavior;
     if (params)
     {

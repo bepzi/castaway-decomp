@@ -48,14 +48,17 @@ public:
             m_xSize++;
             m_ySize++;
         }
+
         m_DataSize = m_xSize * m_ySize;
-        if (m_DataSize)
+        if (!m_DataSize)
         {
-            m_Data = new WallPostInstance*[m_DataSize];
-            for (unsigned int i = 0; i < m_DataSize; i++)
-            {
-                m_Data[i] = NULL;
-            }
+            return;
+        }
+
+        m_Data = new WallPostInstance*[m_DataSize];
+        for (unsigned int i = 0; i < m_DataSize; i++)
+        {
+            m_Data[i] = NULL;
         }
     }
 
@@ -118,7 +121,7 @@ public:
     ERLevel* m_pLevel;
 
 private:
-    unsigned int m_WallPostResId[kPostHeightCount][4];
+    unsigned int m_WallPostResId[kPostHeightCount][kPostStyleCount];
     bool m_Initialized;
 };
 

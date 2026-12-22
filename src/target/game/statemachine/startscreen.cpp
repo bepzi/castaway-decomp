@@ -31,6 +31,14 @@ static EVec4 s_press_start_color(0.47f, 0.78431f, 0.35f, 1.0f);
 static EVec2 s_press_start_position(0.5f, 0.7f);
 static StartScreenVars* s_pVars;
 
+static const float kPromptFlashTime = 0.43f;
+static const float kPressStartDelay = 5.0f;
+
+enum StartScreenStateId
+{
+    kStartScreenStateStart = 0
+};
+
 void StartScreenVars::Startup()
 {
     m_pClipWin = new EWindow();
@@ -62,9 +70,9 @@ void StartScreenVars::Update(float fDeltaSeconds)
 {
     m_fStartDoneTime += fDeltaSeconds;
     m_fFlashTimer += fDeltaSeconds;
-    if (m_fFlashTimer >= 0.43f)
+    if (m_fFlashTimer >= kPromptFlashTime)
     {
-        m_fFlashTimer -= 0.43f;
+        m_fFlashTimer -= kPromptFlashTime;
         m_bDrawPrompt = !m_bDrawPrompt;
     }
 }
@@ -72,21 +80,23 @@ void StartScreenVars::Update(float fDeltaSeconds)
 void StartScreenVars::DrawPressStart(ERC* prc) const
 {
     ERFont* pFont = _globals.m_pFont;
-    if (m_bDrawPrompt)
+    if (!m_bDrawPrompt)
     {
-        pFont->SetSize(25.0f, 1.0f, true);
-        pFont->Select(prc);
-        pFont->SetColor(s_press_start_color);
-        pFont->DrawDs(prc, _globals.GetNewUIString("press_start_ngc", NULL), s_press_start_position, E_FAX_CENTER,
-                      E_FAY_TOP, NULL, 2.0f, 1.0f, true);
+        return;
     }
+
+    pFont->SetSize(25.0f, 1.0f, true);
+    pFont->Select(prc);
+    pFont->SetColor(s_press_start_color);
+    pFont->DrawDs(prc, _globals.GetNewUIString("press_start_ngc", NULL), s_press_start_position, E_FAX_CENTER,
+                  E_FAY_TOP, NULL, 2.0f, 1.0f, true);
 }
 
 void TheSimsStartScreenStateMachine::Startup()
 {
     StateMachine::Startup();
     s_pVars = new StartScreenVars();
-    AddState(new StartScreenStartState(0));
+    AddState(new StartScreenStartState(kStartScreenStateStart));
     _datasetman.PreloadResource("startscreen");
     LoadingScreenStateMachine::LoadFinishing();
 }
@@ -113,7 +123,7 @@ void TheSimsStartScreenStateMachine::Reset()
     StateMachine::Reset();
     _globals.SetListenFlag(true);
     _pCtrlMan->MapPlayerToController(0);
-    SetNextState(0, 0.0f);
+    SetNextState(kStartScreenStateStart, 0.0f);
 }
 
 void TheSimsStartScreenStateMachine::Update(float fDeltaSeconds)
@@ -127,14 +137,17 @@ inline void StartScreenStartState::Startup()
     StateMachineState::Startup();
     TRCStateMachine::Monitor(true, 0);
     g_hddThread.SetPriorityHigh();
+
     s_pVars->m_fStartDoneTime = 0.0f;
     s_pVars->m_bDrawPrompt = true;
     s_pVars->m_fFlashTimer = 0.0f;
     s_pVars->m_bDelayStart = true;
+
     if (s_pVars->m_pressStartDelayTimer == 0.0f)
     {
         _gd.CopyrightFadeIn();
     }
+
     m_pBg = (ERShader*)_shaderman.AddRefAsync(kShader_s2c_bg_gradient);
     m_pLogo = (ERShader*)_shaderman.AddRefAsync(_gd.GetLocalizedSims2Logo());
 }
@@ -159,6 +172,7 @@ inline void StartScreenStartState::Update(float fDeltaSeconds)
     {
         m_pLogo = (ERShader*)_shaderman.GetRef(_gd.GetLocalizedSims2Logo());
     }
+
     if (LoadingScreenStateMachine::LoadInProgress())
     {
         if (_gd.CopyrightIsFadedIn() && !_gd.CopyrightIsFadedOut() && !_gd.CopyrightIsFadeOut() &&
@@ -166,30 +180,29 @@ inline void StartScreenStartState::Update(float fDeltaSeconds)
         {
             _gd.CopyrightFadeOut();
         }
+
         if (LoadingScreenStateMachine::IsFadedIn())
         {
             GetStateMachine()->OwnerSetNextState(TheSimsStateMachine::kStateEnterMainMenu, 0.0f);
         }
+        return;
     }
-    else
+
+    s_pVars->m_pressStartDelayTimer += _dt;
+    if (_pCtrlMan->GetCmdPressedExclAllCtrl(ECTRL_CMD_JUST_START, NULL, 0) &&
+        s_pVars->m_pressStartDelayTimer >= kPressStartDelay)
     {
-        s_pVars->m_pressStartDelayTimer += _dt;
-        if (_pCtrlMan->GetCmdPressedExclAllCtrl(ECTRL_CMD_JUST_START, NULL, 0) &&
-            s_pVars->m_pressStartDelayTimer >= 5.0f)
-        {
-            StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MAINMENU);
-        }
-        if (StateMachineFlow::IsFlowRequestPending())
-        {
-            if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MAINMENU)
-            {
-                StateMachineFlow::AcceptFlowRequest();
-                UIAUDIO::Instance()->PlaySound(kSample_ui_select);
-                _pActualAudio->PlayMusic(EPMDesc("music_menu_theme_loop", true));
-                _pActualAudio->SetMusicVolume(_globals.m_pOptionsRecon->m_nMusicVolume / 10.0f);
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_main);
-            }
-        }
+        StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MAINMENU);
+    }
+
+    if (StateMachineFlow::IsFlowRequestPending() &&
+        StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MAINMENU)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+        _pActualAudio->PlayMusic(EPMDesc("music_menu_theme_loop", true));
+        _pActualAudio->SetMusicVolume(_globals.m_pOptionsRecon->m_nMusicVolume / (float)OptionsRecon::kMaxVolume);
+        LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_main);
     }
 }
 
@@ -197,6 +210,7 @@ inline void StartScreenStartState::Draw(ERC* prc)
 {
     StateMachineState::Draw(prc);
     SetOrthoProjectionMode(true);
+
     if (m_pBg != NULL)
     {
         m_pBg->Select(prc, 0);
@@ -204,16 +218,19 @@ inline void StartScreenStartState::Draw(ERC* prc)
                   EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
     }
+
     if (m_pLogo != NULL)
     {
         m_pLogo->Select(prc, 0);
         prc->Rect(EVec2(0.19999999f, 0.23571427f), EVec2(0.8f, 0.6642857f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
     }
-    if (s_pVars->m_pressStartDelayTimer >= 5.0f)
+
+    if (s_pVars->m_pressStartDelayTimer >= kPressStartDelay)
     {
-        s_pVars->m_pressStartDelayTimer = 5.0f;
+        s_pVars->m_pressStartDelayTimer = kPressStartDelay;
         s_pVars->DrawPressStart(prc);
     }
+
     SetOrthoProjectionMode(false);
 }

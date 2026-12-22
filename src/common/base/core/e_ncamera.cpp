@@ -23,6 +23,7 @@ void ENCamera::Write(EStream& s)
     s.Write(m_szName, sizeof(m_szName));
     s << m_nID;
     s << m_nKeys;
+
     for (int i = 0; i < m_nKeys; i++)
     {
         ENCameraPoint& cameraPoint = m_cameraPointsArray[i];
@@ -47,6 +48,7 @@ void ENCamera::Read(EStream& s)
             s.Read(m_szName, sizeof(m_szName));
             s >> m_nID;
             s >> m_nKeys;
+
             m_cameraPointsArray.SetSize(m_nKeys, 0);
             for (int i = 0; i < m_nKeys; i++)
             {
@@ -59,7 +61,8 @@ void ENCamera::Read(EStream& s)
                 s >> cp.m_fNearRange;
                 s >> cp.m_fFarRange;
             }
-            char copyName[64];
+
+            char copyName[sizeof(m_szName)];
             strcpy(copyName, m_szName);
             int j = 0;
             for (int i = 0; i < (int)strlen(copyName); i++)
@@ -86,6 +89,7 @@ void ENCamera::Read(EFile* s)
             s->Read(m_szName, sizeof(m_szName));
             s->Read(&m_nID, sizeof(m_nID));
             s->Read(&m_nKeys, sizeof(m_nKeys));
+
             m_cameraPointsArray.SetSize(m_nKeys, 0);
             for (int i = 0; i < m_nKeys; i++)
             {
@@ -98,7 +102,8 @@ void ENCamera::Read(EFile* s)
                 s->Read(&cp.m_fNearRange, sizeof(cp.m_fNearRange));
                 s->Read(&cp.m_fFarRange, sizeof(cp.m_fFarRange));
             }
-            char copyName[64];
+
+            char copyName[sizeof(m_szName)];
             strcpy(copyName, m_szName);
             int j = 0;
             for (int i = 0; i < (int)strlen(copyName); i++)
@@ -120,6 +125,7 @@ unsigned int ENCamera::Read(unsigned char* buff)
     int nVersion;
     memcpy(&nVersion, buff, sizeof(nVersion));
     buff += sizeof(nVersion);
+
     switch (nVersion)
     {
         case 0:
@@ -128,6 +134,7 @@ unsigned int ENCamera::Read(unsigned char* buff)
             memcpy(&m_nID, buff + sizeof(m_szName), sizeof(m_nID));
             memcpy(&m_nKeys, buff + sizeof(m_szName) + sizeof(m_nID), sizeof(m_nKeys));
             buff += sizeof(m_szName) + sizeof(m_nID) + sizeof(m_nKeys);
+
             m_cameraPointsArray.SetSize(m_nKeys, 0);
             for (int i = 0; i < m_nKeys; i++)
             {
@@ -142,7 +149,8 @@ unsigned int ENCamera::Read(unsigned char* buff)
                 memcpy(&cp->m_fFarRange, buff + offsetof(ENCameraPoint, m_fFarRange), sizeof(cp->m_fFarRange));
                 buff += sizeof(ENCameraPoint);
             }
-            char copyName[64];
+
+            char copyName[sizeof(m_szName)];
             strcpy(copyName, m_szName);
             int j = 0;
             for (int i = 0; i < (int)strlen(copyName); i++)
@@ -156,5 +164,6 @@ unsigned int ENCamera::Read(unsigned char* buff)
             break;
         }
     }
+
     return buff - start;
 }

@@ -33,6 +33,7 @@ void EIObjectMan::TurnOffAllHighlights(unsigned int flag)
             flags = kCursFlagHighlightPlayer2 | kCursFlagUnknown5;
             break;
     }
+
     RBIteratorPtrType* i = m_objects.Head();
     flags = ~flags;
     while (i != NULL)
@@ -49,43 +50,44 @@ void EIObjectMan::GetObjectsWithCursorHighlight(unsigned int flag, TNodeList<ISi
     for (cXObject* pObject = GetObjectModule()->GetFirst(); pObject; pObject = pObject->GetNext())
     {
         signed short wflags = pObject->GetData(cXObject::kObjDataWallPlacementFlags);
-        if (wflags != 0)
+        if (wflags != 0 && !pObject->IsStructure())
         {
-            if (!pObject->IsStructure())
-            {
-                FTilePt fTilePt(pObject->GetLocation());
-                paintingTileList.push_back(fTilePt);
-            }
+            FTilePt fTilePt(pObject->GetLocation());
+            paintingTileList.push_back(fTilePt);
         }
     }
+
     for (RBIteratorPtrType* i = m_objects.Head(); i; i = ERedBlackTree::Next(i))
     {
         ISimInstance* pData = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(i);
         cXObject* pObj = pData->GetXOb();
-        if (pData->m_cursFlags & flag)
+        if (!(pData->m_cursFlags & flag))
         {
-            bool restricted = false;
-            if (pObj->IsStructure())
+            continue;
+        }
+
+        bool restricted = false;
+        if (pObj->IsStructure())
+        {
+            cXMTObject* pMTObj = pObj->GetMTObject();
+            if (pMTObj)
             {
-                cXMTObject* pMTObj = pObj->GetMTObject();
-                if (pMTObj)
+                for (cXMTObject* pMTObject = pMTObj->GetFirstMultiTileObject(); pMTObject;
+                     pMTObject = pMTObject->GetNextMultiTileObject())
                 {
-                    for (cXMTObject* pMTObject = pMTObj->GetFirstMultiTileObject(); pMTObject;
-                         pMTObject = pMTObject->GetNextMultiTileObject())
+                    FTilePt fTilePt(pMTObject->GetLocation());
+                    const FTilePt* it = eastl::find(paintingTileList.begin(), paintingTileList.end(), fTilePt);
+                    if (it != paintingTileList.end())
                     {
-                        FTilePt fTilePt(pMTObject->GetLocation());
-                        const FTilePt* it = eastl::find(paintingTileList.begin(), paintingTileList.end(), fTilePt);
-                        if (it != paintingTileList.end())
-                        {
-                            restricted = true;
-                        }
+                        restricted = true;
                     }
                 }
             }
-            if (!restricted)
-            {
-                vList.AddTail(pData);
-            }
+        }
+
+        if (!restricted)
+        {
+            vList.AddTail(pData);
         }
     }
 }
@@ -123,6 +125,7 @@ ISimInstance* EIObjectMan::AddObject(cXObject* pXObject, ERLevel* pLevel)
             delete pModel;
             return NULL;
         }
+
         if (pLevel)
         {
             if (!pModel->IsSkydome())
@@ -134,27 +137,32 @@ ISimInstance* EIObjectMan::AddObject(cXObject* pXObject, ERLevel* pLevel)
                 pLevel->InsertSkydomeInstance(pModel);
             }
             pModel->InsertSubModelsInHouse(pLevel);
+
             if (!pModel->GetXOb()->IsVehicle())
             {
                 pModel->RegisterThisSideFn((unsigned int)pXObject, ThisSide);
                 pModel->RegisterOtherSideFn((unsigned int)pModel, OtherSide);
             }
             pModel->RegisterHiddenFn((unsigned int)pXObject, Hidden);
+
             if (pModel->GetXOb()->IsWindow())
             {
                 if (pModel->GetPortalType() == ePortalNone)
                 {
                     pModel->SetPortalType(ePortalStandardWindow);
                 }
+
                 pModel->m_pPortalLight[0] = new EIPortalPointLight;
                 pModel->m_pPortalLight[0]->SetPortal(pModel, false);
                 pLevel->InsertLight(pModel->m_pPortalLight[0]);
+
                 pModel->m_pPortalLight[1] = new EIPortalPointLight;
                 pModel->m_pPortalLight[1]->SetPortal(pModel, true);
                 pLevel->InsertLight(pModel->m_pPortalLight[1]);
             }
         }
     }
+
     return pModel;
 }
 
@@ -176,8 +184,9 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
     {
         return NULL;
     }
+
     CTilePt tile = pXOb->GetCTilePt();
-    if (pDef == NULL)
+    if (pDef == NULL) // POTENTIAL RETAIL BUG: pDef already used above
     {
         return NULL;
     }
@@ -185,11 +194,13 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
     {
         return NULL;
     }
+
     const VECTOR<ObjAnimDef>& vStates = pDef->pResData->objectStates;
     if (vStates[0].modelID == 0)
     {
         return NULL;
     }
+
     unsigned int eormodelId = vStates[0].modelID;
     ISimsObjectModel* pRetVal;
     if (pDef->IsSingleTile())
@@ -227,11 +238,13 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
             pRetVal = new ISimsMultiTileObjectModel;
         }
     }
+
     pRetVal->Create(pXOb, m_pHouse);
     if (!(pXOb->GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask))
     {
         pRetVal->CreateShadow();
     }
+
     return pRetVal;
 }
 
@@ -248,6 +261,8 @@ bool APlacementObject(unsigned int guid)
     }
     return false;
 }
+
+static const int kMaxSkippedObjects = 15;
 
 struct model_dat
 {
@@ -268,6 +283,7 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
     int skipCount = 0;
     modelRam = 0.0f;
     totalStructureObjects = 0.0f;
+
     eastl::map<ERModel*, model_dat> modelMap;
     for (RBIteratorPtrType* i = m_objects.Head(); i; i = ERedBlackTree::Next(i))
     {
@@ -276,23 +292,27 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
         {
             continue;
         }
-        if (skipCount < 15 && pInst->GetXOb() && pInst->GetXOb()->GetDef() &&
+
+        if (skipCount < kMaxSkippedObjects && pInst->GetXOb() && pInst->GetXOb()->GetDef() &&
             (pInst->GetXOb()->GetDef()->miscFlags & kObjDefMiscFlagSkipInObjectCount))
         {
             skipCount++;
             continue;
         }
+
         ObjSelector* sel = pInst->GetSelector();
         if (!sel || sel->GetGUID() == kGUID_cursor_tile || APlacementObject(sel->GetGUID()))
         {
             continue;
         }
+
         float cost = 1.0f;
         EAnimController* ac = pInst->GetAnimController();
         if (ac)
         {
             cost += ac->GetNodeCount() / 6.75f;
         }
+
         ERModel* model = pInst->GetModel();
         if (model)
         {
@@ -300,6 +320,7 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
             modelMap[model].count++;
             modelMap[model].cost = cost;
         }
+
         if (pInst->GetXOb()->IsStructure() || pInst->GetXOb()->IsPortal())
         {
             totalStructureObjects += 1.0f;
@@ -307,6 +328,7 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
         totalObjects += 1.0f;
         totalObjectsNodes += cost;
     }
+
     uniqueObjects = modelMap.size();
     eastl::map<ERModel*, model_dat>::iterator it;
     for (it = modelMap.begin(); it != modelMap.end(); ++it)

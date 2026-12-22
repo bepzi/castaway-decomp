@@ -21,6 +21,7 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
     {
         return 0;
     }
+
     unsigned char* pFirstAfterEnd = (unsigned char*)m_pStream + m_streamSize;
     if (m_pStreamPos + nSize >= pFirstAfterEnd)
     {
@@ -41,8 +42,10 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
                 m_diskPos++;
                 bytesRead++;
             }
+
             if (bytesFromDisk != 0)
             {
+                // POTENTIAL RETAIL BUG: overwrites pBuf, not dst
                 m_pResMan->ReadData(pBuf, m_diskPos, bytesFromDisk);
                 bytesRead += bytesFromDisk;
             }
@@ -60,6 +63,7 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
             bytesRead++;
         }
     }
+
     return bytesRead;
 }
 
@@ -75,10 +79,12 @@ size_t EResPrefetchFile::Tell() const { return m_diskPos; }
 
 size_t EResPrefetchFile::Seek(int offset, EFile::SeekType type)
 {
+    // POTENTIAL RETAIL BUG: ST_SET never seeks
     if (type == ST_SET)
     {
         return offset;
     }
+
     unsigned char* pOffsetPos = m_pStreamPos + offset;
     unsigned char* pFirstAfterEnd = (unsigned char*)m_pStream + m_streamSize;
     if (pOffsetPos >= pFirstAfterEnd)
@@ -98,5 +104,6 @@ size_t EResPrefetchFile::Seek(int offset, EFile::SeekType type)
         m_pStreamPos = pOffsetPos;
         m_diskPos += offset;
     }
+
     return m_diskPos;
 }

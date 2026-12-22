@@ -37,6 +37,9 @@ struct ParticleHeader
     int empty[3];
     int size;
 };
+
+static const int kParticleVersion = 14;
+
 RParticle::RParticle()
 {
     m_pData = NULL;
@@ -60,49 +63,55 @@ void RParticle::Deallocate()
 void RParticle::DelRefSubResources()
 {
     pemitterinfo* pInfo = (pemitterinfo*)m_pData;
-    if (pInfo)
+    if (!pInfo)
     {
-        for (int i = 0; i < m_iResource; i++)
+        return;
+    }
+
+    for (int i = 0; i < m_iResource; i++)
+    {
+        if (!m_pResource[i])
         {
-            if (m_pResource[i])
-            {
-                unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
-                EResource* pRes = (EResource*)*resId;
-                unsigned int id = pRes->GetResId();
-                pRes->DelRef();
-                m_pResource[i] = NULL;
-                *resId = id;
-            }
+            continue;
         }
+
+        unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
+        EResource* pRes = (EResource*)*resId;
+        unsigned int id = pRes->GetResId();
+        pRes->DelRef();
+        m_pResource[i] = NULL;
+        *resId = id;
     }
 }
 
 void RParticle::AddRefSubResources()
 {
     pemitterinfo* pInfo = (pemitterinfo*)m_pData;
-    if (m_pData)
+    if (!m_pData)
     {
-        if (pInfo->nFlags & PEMITTERINFO_FLAG_MODEL)
+        return;
+    }
+
+    if (pInfo->nFlags & PEMITTERINFO_FLAG_MODEL)
+    {
+        unsigned int* resId = (unsigned int*)pInfo->TableInfo[0].sName;
+        m_pResource[0] = _modelman.AddRef(*resId, NULL, 0);
+        *resId = (unsigned int)m_pResource[0];
+    }
+    else if (pInfo->nFlags & PEMITTERINFO_FLAG_MODELS)
+    {
+        for (int i = 0; i < m_iResource; i++)
         {
-            unsigned int* resId = (unsigned int*)pInfo->TableInfo[0].sName;
-            m_pResource[0] = _modelman.AddRef(*resId, NULL, 0);
-            *resId = (unsigned int)m_pResource[0];
+            unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
+            m_pResource[i] = _modelman.AddRef(*resId, NULL, 0);
+            *resId = (unsigned int)m_pResource[i];
         }
-        else if (pInfo->nFlags & PEMITTERINFO_FLAG_MODELS)
-        {
-            for (int i = 0; i < m_iResource; i++)
-            {
-                unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
-                m_pResource[i] = _modelman.AddRef(*resId, NULL, 0);
-                *resId = (unsigned int)m_pResource[i];
-            }
-        }
-        else
-        {
-            unsigned int* resId = (unsigned int*)pInfo->TableInfo[0].sName;
-            m_pResource[0] = _shaderman.AddRef(*resId, NULL, 0);
-            *resId = (unsigned int)m_pResource[0];
-        }
+    }
+    else
+    {
+        unsigned int* resId = (unsigned int*)pInfo->TableInfo[0].sName;
+        m_pResource[0] = _shaderman.AddRef(*resId, NULL, 0);
+        *resId = (unsigned int)m_pResource[0];
     }
 }
 
@@ -134,6 +143,7 @@ bool RParticle::TryIncrementSubResources()
                     return false;
                 }
             }
+
             for (int i = 0; i < m_iResource; i++)
             {
                 resId = (unsigned int*)pInfo->TableInfo[i].sName;
@@ -148,6 +158,7 @@ bool RParticle::TryIncrementSubResources()
             *resId = (unsigned int)m_pResource[0];
         }
     }
+
     return true;
 }
 
@@ -156,10 +167,11 @@ void RParticle::Load(EFile* pFile, unsigned int)
     DelRefSubResources();
     _particleman.Free(m_pData);
     m_pData = NULL;
-    m_pData = _particleman.Alloc(sizeof(pemitterinfo), 0x10);
+    m_pData = _particleman.Alloc(sizeof(pemitterinfo), 16);
     memset(m_pData, 0, sizeof(pemitterinfo));
+
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(*pFile, 'PART', 14, 14))
+    if (resourceHeader.Read(*pFile, 'PART', kParticleVersion, kParticleVersion))
     {
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
@@ -171,6 +183,7 @@ void RParticle::Load(EFile* pFile, unsigned int)
         pFile->Read(&header, sizeof(header));
         unsigned char* buffer = (unsigned char*)MainHeap()->MallocWrapper(header.size, 0);
         pFile->Read(buffer, header.size);
+
         unsigned char* ptr = buffer;
         int nameLen = strlen((char*)ptr) + 1;
         ptr += nameLen;
@@ -179,6 +192,7 @@ void RParticle::Load(EFile* pFile, unsigned int)
         memcpy(m_pData, ptr, size);
         MainHeap()->Free(buffer);
     }
+
     pemitterinfo* pInfo = (pemitterinfo*)m_pData;
     if (pInfo->nFlags & PEMITTERINFO_FLAG_MODEL)
     {
@@ -224,32 +238,36 @@ void RParticle::Load(EFile* pFile, unsigned int)
 
 void RParticle::Refresh(EFile* pFile)
 {
-    if (pFile)
+    if (!pFile)
     {
-        pemitterinfo* pInfo = (pemitterinfo*)m_pData;
-        EDataHeader resourceHeader;
-        if (resourceHeader.Read(*pFile, 'PART', 14, 14))
-        {
-            SetResSize(resourceHeader.m_nSize);
-            pFile->Read(m_pData, resourceHeader.m_nSize);
-        }
-        else
-        {
-            ParticleHeader header;
-            pFile->Read(&header, sizeof(header));
-            char* buffer = (char*)MainHeap()->MallocWrapper(header.size, 0);
-            pFile->Read(buffer, header.size);
-            int nameLen = strlen(buffer) + 1;
-            int size = header.size - nameLen;
-            SetResSize(size);
-            memcpy(m_pData, buffer + nameLen, size);
-            MainHeap()->Free(buffer);
-        }
-        unsigned int* p = (unsigned int*)pInfo->TableInfo[0].sName;
-        for (int i = 0; i < m_iResource; i++)
-        {
-            *p = (unsigned int)m_pResource[i];
-            p += 33;
-        }
+        return;
+    }
+
+    pemitterinfo* pInfo = (pemitterinfo*)m_pData;
+    EDataHeader resourceHeader;
+    if (resourceHeader.Read(*pFile, 'PART', kParticleVersion, kParticleVersion))
+    {
+        SetResSize(resourceHeader.m_nSize);
+        pFile->Read(m_pData, resourceHeader.m_nSize);
+    }
+    else
+    {
+        ParticleHeader header;
+        pFile->Read(&header, sizeof(header));
+        char* buffer = (char*)MainHeap()->MallocWrapper(header.size, 0);
+        pFile->Read(buffer, header.size);
+
+        int nameLen = strlen(buffer) + 1;
+        int size = header.size - nameLen;
+        SetResSize(size);
+        memcpy(m_pData, buffer + nameLen, size);
+        MainHeap()->Free(buffer);
+    }
+
+    unsigned int* p = (unsigned int*)pInfo->TableInfo[0].sName;
+    for (int i = 0; i < m_iResource; i++)
+    {
+        *p = (unsigned int)m_pResource[i];
+        p += sizeof(_ptableinfo) / sizeof(*p);
     }
 }

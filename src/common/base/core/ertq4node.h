@@ -3,11 +3,13 @@
 
 struct ERTQ4Node
 {
+    static const int kNumChildren = 16;
+
     float vTotalColor[4];
     unsigned int number_colors;
     unsigned int number_unique;
     unsigned short parent;
-    unsigned short child[16];
+    unsigned short child[kNumChildren];
     unsigned short children;
     unsigned short vMidColor[4];
     unsigned char level;

@@ -1,11 +1,13 @@
 #include "common/engine/utility/e_clock.h"
 
+static const float kCounterFrequency = 16141.872f;
+
 static EClock _clock;
 static bool _bInitialized;
 
 bool QueryPerformanceFrequency(long long* freq)
 {
-    *freq = 0x3f0d;
+    *freq = (long long)kCounterFrequency;
     return true;
 }
 
@@ -17,7 +19,7 @@ void QueryPerformanceCounter(long long* tempNow)
     }
     else
     {
-        *tempNow = (long long)(16141.872f * _clock.GetSec());
+        *tempNow = (long long)(kCounterFrequency * _clock.GetSec());
     }
 }
 
@@ -30,15 +32,22 @@ void InitPerformanceCounter()
     }
 }
 
+static const int kTimeDateYearShift = 26;
+static const int kTimeDateMonthShift = 22;
+static const int kTimeDateMonthMask = 0xF;
+static const int kTimeDateDayShift = 17;
+static const int kTimeDateDayMask = 0x1F;
+static const int kTimeDateSecondsMask = 0x1FFFF;
+
 unsigned int GetTimeDate()
 {
     OSCalendarTime td;
     long long time = OSGetTime();
     OSTicksToCalendarTime(time, &td);
-    unsigned int result = (td.year << 26);
-    result |= ((td.mon & 15) << 22);
-    result |= ((td.mday & 31) << 17);
-    result |= (td.sec + td.min * 60 + td.hour * 3600) & 0x1FFFF;
+    unsigned int result = (td.year << kTimeDateYearShift);
+    result |= ((td.mon & kTimeDateMonthMask) << kTimeDateMonthShift);
+    result |= ((td.mday & kTimeDateDayMask) << kTimeDateDayShift);
+    result |= (td.sec + td.min * 60 + td.hour * 3600) & kTimeDateSecondsMask;
     return result;
 }
 

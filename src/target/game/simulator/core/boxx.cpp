@@ -41,6 +41,17 @@ float g_cam_dist = 3.0f;
 bool g_bBoxXIsInitted;
 cBoxX* g_pBoxX;
 
+static const int kMaxPlayingTracks = 24;
+static const int kNumLoadMusicTracks = 10;
+
+enum FadeInDoneFlag
+{
+    kFadeInDoneSFX = 1 << 0,
+    kFadeInDoneVOX = 1 << 1,
+    kFadeInDoneAmbient = 1 << 2,
+    kFadeInDoneAll = kFadeInDoneSFX | kFadeInDoneVOX | kFadeInDoneAmbient
+};
+
 bool BoxxGlobalGetSourceParamValue(int lSourceId, int lField, int* plValue)
 {
     if (lField >= cAudioInfo::kAI_DataCount)
@@ -75,10 +86,12 @@ bool cBoxX::Init()
     g_pHitMan->Init();
     LoadQdataTables();
     g_pHitMan->RegisterSourceDataRequestHandler(BoxxGlobalGetSourceParamValue);
+
     m_pAmbientScorePlayer = new AmbientScorePlayer;
     m_pSystemTimer = new cHitTimer;
     m_pSystemTimer->Init();
     m_pSystemTimer->Start();
+
     m_bSoundEnabled = true;
     g_bBoxXIsInitted = true;
     return true;
@@ -104,39 +117,42 @@ bool cBoxX::Shutdown()
         m_pSystemTimer->Shutdown();
         SAFE_DELETE(m_pSystemTimer);
     }
+
     g_bBoxXIsInitted = false;
     return true;
 }
 
 void cBoxX::Update(unsigned int)
 {
-    if (g_bBoxXIsInitted)
+    if (!g_bBoxXIsInitted)
     {
-        m_pSystemTimer->Update();
-        g_pHitMan->TimerCallback();
-        if (GetSoundPlayer()->GetGameMode() == snd::kLive || GetSoundPlayer()->GetGameMode() == snd::kCAS)
-        {
-            if (m_pAmbientScorePlayer && _gd.m_pLiveMode && !_gd.m_pLiveMode->m_bSettingUp)
-            {
-                EVec3 listenPos;
-                EVec3 listenDir;
-                int count = 0;
-                ESimsCam* cam = _gd.GetPlayerCamera();
-                if (cam)
-                {
-                    GetListenerPosAndDir(cam, listenPos, listenDir);
-                    m_pAmbientScorePlayer->UpdateListener(0, listenPos, listenDir);
-                    count = 1;
-                }
-                m_pAmbientScorePlayer->SetListenerCount(count);
-                float time = GetSimulator()->GetGlobal(cSimulator::kSimGlobalHour);
-                m_pAmbientScorePlayer->SetTime(time +
-                                               0.016667f * GetSimulator()->GetGlobal(cSimulator::kSimGlobalMinute));
-                m_pAmbientScorePlayer->Update();
-            }
-        }
-        UpdateAllSndobVolPan();
+        return;
     }
+
+    m_pSystemTimer->Update();
+    g_pHitMan->TimerCallback();
+
+    if ((GetSoundPlayer()->GetGameMode() == snd::kLive || GetSoundPlayer()->GetGameMode() == snd::kCAS) &&
+        m_pAmbientScorePlayer && _gd.m_pLiveMode && !_gd.m_pLiveMode->m_bSettingUp)
+    {
+        EVec3 listenPos;
+        EVec3 listenDir;
+        int count = 0;
+        ESimsCam* cam = _gd.GetPlayerCamera();
+        if (cam)
+        {
+            GetListenerPosAndDir(cam, listenPos, listenDir);
+            m_pAmbientScorePlayer->UpdateListener(0, listenPos, listenDir);
+            count = 1;
+        }
+        m_pAmbientScorePlayer->SetListenerCount(count);
+
+        float time = GetSimulator()->GetGlobal(cSimulator::kSimGlobalHour);
+        m_pAmbientScorePlayer->SetTime(time + 0.016667f * GetSimulator()->GetGlobal(cSimulator::kSimGlobalMinute));
+        m_pAmbientScorePlayer->Update();
+    }
+
+    UpdateAllSndobVolPan();
 }
 
 void cBoxX::UpdateGameMode()
@@ -159,6 +175,7 @@ bool cBoxX::GetSurroundVol(const AmbientScorePlayer* asp,
     fVol = 0;
     bVol = 0;
     bool playSound = false;
+
     if (minRad < 1.0f)
     {
         minRad = 1.0f;
@@ -167,10 +184,12 @@ bool cBoxX::GetSurroundVol(const AmbientScorePlayer* asp,
     {
         maxRad = 1.0f + minRad;
     }
+
     const eastl::vector<AmbientScorePlayer::ListenerInfo, eastl::allocator>* listenerInfo = asp->GetListenerInfos();
     EVec3 listenPos((*listenerInfo)[0].m_pos);
     EVec3 listenDir((*listenerInfo)[0].m_dir);
     listenDir.Normalize();
+
     int L;
     int R;
     int F;
@@ -182,6 +201,7 @@ bool cBoxX::GetSurroundVol(const AmbientScorePlayer* asp,
         {
             myTargetID = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataSocialTargetID);
         }
+
         if (myTargetID)
         {
             lVol += (int)(L * g_social_duck);
@@ -198,14 +218,16 @@ bool cBoxX::GetSurroundVol(const AmbientScorePlayer* asp,
         }
         playSound = true;
     }
-    if (rVol > 1024)
+
+    if (rVol > kFullVolume)
     {
-        rVol = 1024;
+        rVol = kFullVolume;
     }
-    if (lVol > 1024)
+    if (lVol > kFullVolume)
     {
-        lVol = 1024;
+        lVol = kFullVolume;
     }
+
     return playSound;
 }
 
@@ -223,10 +245,12 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
     fVol = 0;
     bVol = 0;
     bool playSound = false;
+
     if (_gd.m_pLiveMode && _gd.m_pLiveMode->m_bSettingUp)
     {
         return false;
     }
+
     if (minRad < 2.0f)
     {
         minRad = 2.0f;
@@ -235,12 +259,14 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
     {
         maxRad = 2.0f + minRad;
     }
+
     ESimsCam* cam = _gd.GetPlayerCamera();
     if (cam)
     {
         EVec3 listenPos;
         EVec3 listenDir;
         GetListenerPosAndDir(cam, listenPos, listenDir);
+
         int L;
         int R;
         int F;
@@ -253,6 +279,7 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
             {
                 myTargetID = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataSocialTargetID);
             }
+
             if (myTargetID && myTargetID != objID && objID != _globals._pSelectedSim->GetID())
             {
                 lVol += (int)(L * g_social_duck);
@@ -269,14 +296,16 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
             }
         }
     }
-    if (rVol > 1024)
+
+    if (rVol > kFullVolume)
     {
-        rVol = 1024;
+        rVol = kFullVolume;
     }
-    if (lVol > 1024)
+    if (lVol > kFullVolume)
     {
-        lVol = 1024;
+        lVol = kFullVolume;
     }
+
     return playSound;
 }
 
@@ -299,8 +328,10 @@ bool cBoxX::CalculateSurroundVol(const EVec3& listenPos,
     {
         maxRad = 1.0f + minRad;
     }
+
     EVec3 dirVec = sndPos - listenPos;
     float distance = dirVec.Mag();
+
     float killRad = 2.0f * maxRad;
     if (12.0f + maxRad > killRad)
     {
@@ -314,13 +345,14 @@ bool cBoxX::CalculateSurroundVol(const EVec3& listenPos,
     {
         return false;
     }
+
     if (distance >= maxRad)
     {
         lVol = rVol = fVol = bVol = 0;
     }
     else if (distance <= 1.0f)
     {
-        lVol = rVol = fVol = bVol = 1024;
+        lVol = rVol = fVol = bVol = kFullVolume;
     }
     else
     {
@@ -329,12 +361,14 @@ bool cBoxX::CalculateSurroundVol(const EVec3& listenPos,
         {
             sndVol = 1.0f;
         }
+
         if (sndVol >= 0.001f)
         {
             EVec2 trans(eyeDir.x, eyeDir.y);
             trans.Normalize();
             EVec2 camSndDir(dirVec.x * trans.y - dirVec.y * trans.x, dirVec.x * trans.x + dirVec.y * trans.y);
             camSndDir.Normalize();
+
             float a = 1.0f + camSndDir.x;
             if (a < 0.0f)
             {
@@ -355,12 +389,14 @@ bool cBoxX::CalculateSurroundVol(const EVec3& listenPos,
             {
                 d = 0.0f;
             }
-            rVol += (int)(1024.0f * sndVol * fastsqrtf(0.5f * a));
-            lVol += (int)(1024.0f * sndVol * fastsqrtf(0.5f * b));
-            fVol += (int)(1024.0f * sndVol * fastsqrtf(0.5f * c));
-            bVol += (int)(1024.0f * sndVol * fastsqrtf(0.5f * d));
+
+            rVol += (int)(kFullVolume * sndVol * fastsqrtf(0.5f * a));
+            lVol += (int)(kFullVolume * sndVol * fastsqrtf(0.5f * b));
+            fVol += (int)(kFullVolume * sndVol * fastsqrtf(0.5f * c));
+            bVol += (int)(kFullVolume * sndVol * fastsqrtf(0.5f * d));
         }
     }
+
     return true;
 }
 
@@ -376,19 +412,22 @@ bool cBoxX::GetInstanceSurroundVol(int lInstId,
     irVol = 0;
     ifVol = 0;
     ibVol = 0;
+
     if (lInstId <= 0)
     {
-        ilVol = 1024;
-        irVol = 1024;
-        ifVol = 1024;
+        ilVol = kFullVolume;
+        irVol = kFullVolume;
+        ifVol = kFullVolume;
         return true;
     }
+
     cAudioWorldCoord acWorld;
     bool bOk = cAudioInfo::GetObjectPosition(lInstId, acWorld);
     if (!bOk)
     {
         return false;
     }
+
     EVec3 objPos(acWorld.mX, acWorld.mY, acWorld.mZ);
     float minRad = minRange / 4.0f;
     float maxRad = maxRange / 4.0f;
@@ -396,6 +435,7 @@ bool cBoxX::GetInstanceSurroundVol(int lInstId,
     {
         maxRad = 2.0f + minRad;
     }
+
     cXObject* object = GetObjectModule()->GetObjectFromID(lInstId);
     int social_id = 0;
     if (object->IsPerson())
@@ -406,6 +446,7 @@ bool cBoxX::GetInstanceSurroundVol(int lInstId,
             social_id = lInstId;
         }
     }
+
     bool rval = GetSurroundVol(objPos, minRad, maxRad, ilVol, irVol, ifVol, ibVol, social_id);
     return rval;
 }
@@ -418,19 +459,21 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
     lrVol = 0;
     if (lInstId <= 0)
     {
-        lrVol = 1024;
+        lrVol = kFullVolume;
         return false;
     }
     if (_gd.m_pLiveMode && _gd.m_pLiveMode->m_bSettingUp)
     {
         return false;
     }
+
     cAudioWorldCoord acWorld;
     bool bOk = cAudioInfo::GetObjectPosition(lInstId, acWorld);
     if (!bOk)
     {
         return false;
     }
+
     EVec3 objPos(acWorld.mX, acWorld.mY, 0.0f);
     float minRad = track->GetMinRange() / 4.0f;
     float maxRad = track->GetMaxRange() / 4.0f;
@@ -446,12 +489,14 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
     {
         maxRad = 2.0f + minRad;
     }
+
     ESimsCam* cam = _gd.GetPlayerCamera();
     if (cam)
     {
         EVec3 listenPos;
         EVec3 listenDir;
         GetListenerPosAndDir(cam, listenPos, listenDir);
+
         EVec3 dirVec = objPos - listenPos;
         float distance = dirVec.Mag();
         if (distance < 2.0f * maxRad)
@@ -465,6 +510,7 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
                 }
                 sndVol -= (distance - minRad) / (maxRad - minRad);
             }
+
             if (_globals._pSelectedSim)
             {
                 int myTargetID = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataSocialTargetID);
@@ -473,16 +519,19 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
                     sndVol = g_social_duck * (sndVol * g_social_duck);
                 }
             }
+
             if (sndVol >= 0.001f)
             {
-                lrVol += (int)(1024.0f * sndVol);
+                lrVol += (int)(kFullVolume * sndVol);
             }
         }
     }
-    if (lrVol > 1024)
+
+    if (lrVol > kFullVolume)
     {
-        lrVol = 1024;
+        lrVol = kFullVolume;
     }
+
     return true;
 }
 
@@ -491,31 +540,33 @@ void cBoxX::ConvertSurroundToVolPan(int lVol, int rVol, int fVol, int bVol, int&
     if (lVol + rVol == 0)
     {
         vol = 0;
-        pan = 512;
+        pan = kCenterPan;
         return;
     }
+
     if (lVol >= rVol)
     {
         vol = lVol;
-        pan = -(int)(1024.0f * (1.0f - (float)rVol / (float)lVol) / 2.0f);
+        pan = -(int)(kPanRange * (1.0f - (float)rVol / (float)lVol) / 2.0f);
         if (bVol > fVol)
         {
-            pan = -1024 - pan;
+            pan = -kPanRange - pan;
         }
     }
     else
     {
         vol = rVol;
-        pan = (int)(1024.0f * (1.0f - (float)lVol / (float)rVol) / 2.0f);
+        pan = (int)(kPanRange * (1.0f - (float)lVol / (float)rVol) / 2.0f);
         if (bVol > fVol)
         {
-            pan = 1024 - pan;
+            pan = kPanRange - pan;
         }
     }
-    pan += 512;
-    if (vol > 1024)
+
+    pan += kCenterPan;
+    if (vol > kFullVolume)
     {
-        vol = 1024;
+        vol = kFullVolume;
     }
     if (vol < 0)
     {
@@ -534,6 +585,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
     {
         timeToPlay = _sysclock.GetSec();
     }
+
     if (lEventNum == kNoEvent)
     {
         return true;
@@ -550,8 +602,10 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
     {
         return false;
     }
+
     g_pHitMan->GetSoundCache()->CleanupIdleTracks();
     g_pHitMan->GetSoundCache()->UpdateDuckingPriorities();
+
     if (lEventNum == kKillInstance)
     {
         if (!lSourceId)
@@ -561,6 +615,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
         KillSource(lSourceId);
         return true;
     }
+
     if (m_soundModeManager.Mode() != snd::kLoad)
     {
         int lNewSimSpeed = cAudioInfo::CurrentSimSpeed();
@@ -569,6 +624,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             lSimSpeed = lNewSimSpeed;
         }
     }
+
     switch (lEventNum)
     {
         case kTurnOnTv:
@@ -583,11 +639,13 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             {
                 return true;
             }
+
             cTrack* track = g_pHitMan->GetSoundCache()->GetTrackObject(sndEvent, true);
             if (!track)
             {
                 break;
             }
+
             if (track->GetControlGroup() == kGroupMusic)
             {
                 if (m_musicPauseCount)
@@ -603,10 +661,12 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
                 {
                     in_social_mode = true;
                 }
+
                 if (GetSimulator()->GetSpeed() && in_social_mode)
                 {
                     return true;
                 }
+
                 if (track->GetControlGroup() == kGroupSfx)
                 {
                     if (m_sfxPauseCount)
@@ -626,13 +686,15 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
                     break;
                 }
             }
+
             if (!track->IsPlaying())
             {
                 m_InstanceIdFromSndobId.erase(sndEvent);
             }
+
             if (track->GetArgsType() == kArgsNormal || !lSourceId)
             {
-                track->PlayPause(lSourceId, 1024, 512, timeToPlay);
+                track->PlayPause(lSourceId, kFullVolume, kCenterPan, timeToPlay);
                 track->Unpause();
             }
             else
@@ -646,6 +708,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
                 int bVol;
                 GetSndobSurroundVols(sndEvent, lVol, rVol, fVol, bVol);
                 ConvertSurroundToVolPan(lVol, rVol, fVol, bVol, vol, pan);
+
                 track->m_isFootStep = isFootStep;
                 track->PlayPause(lSourceId, vol, pan, timeToPlay);
                 track->SetVolume(vol);
@@ -654,6 +717,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             }
             break;
         }
+
         case kSndobCancelNote:
             _pActualAudio->StopMusic();
             break;
@@ -707,7 +771,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
         }
         case kSetOldFXVolume:
         {
-            int lVolume = iArg1 * 1024 / 10;
+            int lVolume = iArg1 * kFullVolume / OptionsRecon::kMaxVolume;
             g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(lVolume);
             if (m_pAmbientScorePlayer)
             {
@@ -716,36 +780,36 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             break;
         }
         case kSetMusicVolume:
-            g_pHitMan->ControlGroup(kGroupMusic)->SetVolume(iArg1 * 1024 / 10);
-            _pActualAudio->SetMusicVolume(iArg1 / 10.0f);
+            g_pHitMan->ControlGroup(kGroupMusic)->SetVolume(iArg1 * kFullVolume / OptionsRecon::kMaxVolume);
+            _pActualAudio->SetMusicVolume(iArg1 / (float)OptionsRecon::kMaxVolume);
             break;
         case kSetVOXVolume:
-            g_pHitMan->ControlGroup(kGroupVox)->SetVolume(iArg1 * 1024 / 10);
+            g_pHitMan->ControlGroup(kGroupVox)->SetVolume(iArg1 * kFullVolume / OptionsRecon::kMaxVolume);
             break;
         case kGetSFXVolume:
         {
             int* plReturnVal = (int*)iArg1;
-            *plReturnVal = g_pHitMan->ControlGroup(kGroupSfx)->Volume() * 10 / 1024;
+            *plReturnVal = g_pHitMan->ControlGroup(kGroupSfx)->Volume() * OptionsRecon::kMaxVolume / kFullVolume;
             break;
         }
         case kGetMusicVolume:
         {
             int* plReturnVal = (int*)iArg1;
-            *plReturnVal = g_pHitMan->ControlGroup(kGroupMusic)->Volume() * 10 / 1024;
+            *plReturnVal = g_pHitMan->ControlGroup(kGroupMusic)->Volume() * OptionsRecon::kMaxVolume / kFullVolume;
             break;
         }
         case kGetVOXVolume:
         {
             int* plReturnVal = (int*)iArg1;
-            *plReturnVal = g_pHitMan->ControlGroup(kGroupVox)->Volume() * 10 / 1024;
+            *plReturnVal = g_pHitMan->ControlGroup(kGroupVox)->Volume() * OptionsRecon::kMaxVolume / kFullVolume;
             break;
         }
         case kSetSFXVolume:
-            g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(iArg1 * 1024 / 10);
+            g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(iArg1 * kFullVolume / OptionsRecon::kMaxVolume);
             break;
         case kSetAmbientVolume:
         {
-            int lVolume = iArg1 * 1024 / 10;
+            int lVolume = iArg1 * kFullVolume / OptionsRecon::kMaxVolume;
             if (m_pAmbientScorePlayer)
             {
                 m_pAmbientScorePlayer->SetVolume(lVolume);
@@ -756,10 +820,11 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             if (m_pAmbientScorePlayer)
             {
                 int* plReturnVal = (int*)iArg1;
-                *plReturnVal = m_pAmbientScorePlayer->GetVolume() * 10 / 1024;
+                *plReturnVal = m_pAmbientScorePlayer->GetVolume() * OptionsRecon::kMaxVolume / kFullVolume;
             }
             break;
     }
+
     UpdateAllSndobVolPan();
     return true;
 }
@@ -770,6 +835,7 @@ void cBoxX::SetAmbientScore(int prevMode)
     {
         return;
     }
+
     switch (m_soundModeManager.Mode())
     {
         case snd::kLive:
@@ -777,16 +843,13 @@ void cBoxX::SetAmbientScore(int prevMode)
             {
                 UnpauseAmbient();
             }
-            else if (_globals._pCurHouse)
+            else if (_globals._pCurHouse && m_pAmbientScorePlayer)
             {
-                if (m_pAmbientScorePlayer)
-                {
-                    char buffer[32];
-                    Sprintf(buffer, "score%d", _globals._pCurHouse->GetLotNum());
-                    m_pAmbientScorePlayer->Load(buffer);
-                    m_pAmbientScorePlayer->Start();
-                    m_pAmbientScorePlayer->SetPause(m_ambientPauseCount != 0);
-                }
+                char buffer[32];
+                Sprintf(buffer, "score%d", _globals._pCurHouse->GetLotNum());
+                m_pAmbientScorePlayer->Load(buffer);
+                m_pAmbientScorePlayer->Start();
+                m_pAmbientScorePlayer->SetPause(m_ambientPauseCount != 0);
             }
             break;
         case snd::kDiskOpen:
@@ -857,11 +920,13 @@ void cBoxX::UpdateAllSndobVolPan()
         {
             return;
         }
+
         InstanceMap::iterator itBeginThisSndob = itBegin;
         InstanceMap::iterator itEndThisSndob = itBeginThisSndob;
         itEndThisSndob++;
         while (itBeginThisSndob != itEnd)
         {
+            // POTENTIAL RETAIL BUG: dereferences the end iterator
             while ((*itEndThisSndob).first == (*itBeginThisSndob).first && itEndThisSndob != itEnd)
             {
                 itEndThisSndob++;
@@ -870,39 +935,43 @@ void cBoxX::UpdateAllSndobVolPan()
             itBeginThisSndob = itEndThisSndob;
         }
     }
+
     CheckForTooManySounds();
 }
 
 void cBoxX::CheckForTooManySounds()
 {
     int lNumTracksPlaying = g_pHitMan->NumActiveTracks();
-    if (lNumTracksPlaying >= 24)
+    if (lNumTracksPlaying < kMaxPlayingTracks)
     {
-        eastl::list<cTrack*, eastl::allocator>& trackList = g_pHitMan->ActiveTrackList();
-        eastl::list<cTrack*, eastl::allocator>::iterator it;
-        eastl::list<cTrack*, eastl::allocator>::iterator itEnd = trackList.end();
-        cTrack* pMinVolTrack = NULL;
-        int lMinVol = 1024;
-        for (it = trackList.begin(); it != itEnd; ++it)
+        return;
+    }
+
+    eastl::list<cTrack*, eastl::allocator>& trackList = g_pHitMan->ActiveTrackList();
+    eastl::list<cTrack*, eastl::allocator>::iterator it;
+    eastl::list<cTrack*, eastl::allocator>::iterator itEnd = trackList.end();
+
+    cTrack* pMinVolTrack = NULL;
+    int lMinVol = kFullVolume;
+    for (it = trackList.begin(); it != itEnd; ++it)
+    {
+        cTrack* track = *it;
+        if (!g_pHitMan->GetSoundCache()->IsInMemory(track) || track->GetControlGroup() == kGroupMusic)
         {
-            cTrack* track = *it;
-            if (g_pHitMan->GetSoundCache()->IsInMemory(track))
-            {
-                if (track->GetControlGroup() != kGroupMusic)
-                {
-                    int lVol = track->CalculateCurrentVolume();
-                    if (lVol < lMinVol)
-                    {
-                        lMinVol = lVol;
-                        pMinVolTrack = track;
-                    }
-                }
-            }
+            continue;
         }
-        if (pMinVolTrack)
+
+        int lVol = track->CalculateCurrentVolume();
+        if (lVol < lMinVol)
         {
-            pMinVolTrack->Stop();
+            lMinVol = lVol;
+            pMinVolTrack = track;
         }
+    }
+
+    if (pMinVolTrack)
+    {
+        pMinVolTrack->Stop();
     }
 }
 
@@ -926,6 +995,7 @@ void cBoxX::KillSource(int lSourceId)
             it++;
         }
     }
+
     GetSoundPlayer()->KillSourceEvent(lSourceId);
 }
 
@@ -949,42 +1019,49 @@ void cBoxX::UpdateSndobVolPan(ERSoundEvent* sndEvent)
 
 void cBoxX::UpdateSndobVolPan(const InstanceMap::iterator& itBegin, const InstanceMap::iterator& itEnd)
 {
-    if (GetSoundPlayer()->GetGameMode() == snd::kLive)
+    if (GetSoundPlayer()->GetGameMode() != snd::kLive)
     {
-        ERSoundEvent* sndEvent = (*itBegin).first;
-        cTrack* track = g_pHitMan->GetSoundCache()->GetTrackObject(sndEvent, false);
-        if (track)
-        {
-            int vol;
-            int pan;
-            int lVol;
-            int rVol;
-            int fVol;
-            int bVol;
-            GetSndobSurroundVols(sndEvent, lVol, rVol, fVol, bVol);
-            ConvertSurroundToVolPan(lVol, rVol, fVol, bVol, vol, pan);
-            if (!m_soundModeManager.IsFadingMusic() || track->GetControlGroup() != kGroupMusic)
-            {
-                track->SetVolume(vol);
-                track->SetPan(pan);
-            }
-        }
+        return;
+    }
+
+    ERSoundEvent* sndEvent = (*itBegin).first;
+    cTrack* track = g_pHitMan->GetSoundCache()->GetTrackObject(sndEvent, false);
+    if (!track)
+    {
+        return;
+    }
+
+    int vol;
+    int pan;
+    int lVol;
+    int rVol;
+    int fVol;
+    int bVol;
+    GetSndobSurroundVols(sndEvent, lVol, rVol, fVol, bVol);
+    ConvertSurroundToVolPan(lVol, rVol, fVol, bVol, vol, pan);
+
+    if (!m_soundModeManager.IsFadingMusic() || track->GetControlGroup() != kGroupMusic)
+    {
+        track->SetVolume(vol);
+        track->SetPan(pan);
     }
 }
 
-unsigned char cBoxX::GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int& rVol, int& fVol, int& bVol)
+bool cBoxX::GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int& rVol, int& fVol, int& bVol)
 {
     lVol = 0;
     rVol = 0;
     fVol = 0;
     bVol = 0;
+
     InstanceMap::iterator itBegin = m_InstanceIdFromSndobId.lower_bound(sndEvent);
     InstanceMap::iterator itEnd = m_InstanceIdFromSndobId.upper_bound(sndEvent);
     cTrack* track = g_pHitMan->GetSoundCache()->GetTrackObject(sndEvent, false);
     if (!track)
     {
-        return 0;
+        return false;
     }
+
     for (InstanceMap::iterator it = itBegin; it != itEnd; it++)
     {
         int lInstId = (*it).second;
@@ -992,6 +1069,7 @@ unsigned char cBoxX::GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int
         int irVol = 0;
         int ifVol = 0;
         int ibVol = 0;
+
         if (track->GetControlGroup() == kGroupMusic)
         {
             GetInstanceVolNoPan(lInstId, track, ilVol);
@@ -1000,23 +1078,26 @@ unsigned char cBoxX::GetSndobSurroundVols(ERSoundEvent* sndEvent, int& lVol, int
                 ilVol = 1;
             }
             irVol = ilVol;
-            fVol = 1024;
+            fVol = kFullVolume;
             bVol = 0;
         }
         else
         {
             GetInstanceSurroundVol(lInstId, track, ilVol, irVol, ifVol, ibVol);
         }
+
         lVol += ilVol;
         rVol += irVol;
         fVol += ifVol;
         bVol += ibVol;
     }
+
     if (lVol + rVol + fVol + bVol == 0)
     {
         lVol = rVol = fVol = 1;
     }
-    return 1;
+
+    return true;
 }
 
 void cBoxX::Pause()
@@ -1065,12 +1146,9 @@ void cBoxX::UnpauseAmbient()
 {
     if (m_ambientPauseCount)
         m_ambientPauseCount--;
-    if (!m_ambientPauseCount)
+    if (!m_ambientPauseCount && m_pAmbientScorePlayer)
     {
-        if (m_pAmbientScorePlayer)
-        {
-            m_pAmbientScorePlayer->SetPause(false);
-        }
+        m_pAmbientScorePlayer->SetPause(false);
     }
 }
 
@@ -1166,6 +1244,7 @@ void cSoundModeManager::SetMode(int lMode)
     {
         return;
     }
+
     if (lMode == snd::kLoad)
     {
         sfx_vol = GetSoundPlayer()->GetSFXVolume();
@@ -1176,6 +1255,7 @@ void cSoundModeManager::SetMode(int lMode)
     {
         GetSoundPlayer()->SetSFXVolume(sfx_vol);
     }
+
     int oldMode = m_lMode;
     m_lMode = lMode;
     if (lMode == snd::kLoad || lMode == snd::kLive || lMode == snd::kDiskOpen)
@@ -1188,12 +1268,12 @@ void cSoundModeManager::SetMode(int lMode)
         }
         else if (oldMode == snd::kBuildBuy && lMode == snd::kLive)
         {
-            FadeOutMusic(60);
+            FadeOutMusic(kModeChangeFadeDelta);
         }
     }
     else
     {
-        FadeOutMusic(60);
+        FadeOutMusic(kModeChangeFadeDelta);
     }
 }
 
@@ -1203,6 +1283,7 @@ void cSoundModeManager::UpdateMusicVolume()
     {
         return;
     }
+
     if (m_fadeOutMusic)
     {
         float curVol = _pActualAudio->GetMusicVolume();
@@ -1210,7 +1291,8 @@ void cSoundModeManager::UpdateMusicVolume()
         {
             curVol = m_musicFadeVol;
         }
-        float delta = m_fadeMusicDelta / 1024.0f;
+
+        float delta = m_fadeMusicDelta / (float)kFullVolume;
         curVol -= delta;
         if (curVol <= 0.0f)
         {
@@ -1232,11 +1314,13 @@ void cSoundModeManager::UpdateMusicVolume()
         {
             curVol = m_musicFadeVol;
         }
-        float delta = m_fadeMusicDelta / 1024.0f;
+
+        float delta = m_fadeMusicDelta / (float)kFullVolume;
         curVol += delta;
-        if (curVol >= _globals.m_pOptionsRecon->m_nMusicVolume / 10.0f)
+        if (curVol >= _globals.m_pOptionsRecon->m_nMusicVolume / (float)OptionsRecon::kMaxVolume)
         {
-            float vol = (_globals.m_pOptionsRecon->m_nMusicVolume << 10) / 10.0f;
+            // POTENTIAL RETAIL BUG: missing / 1024
+            float vol = (_globals.m_pOptionsRecon->m_nMusicVolume * kFullVolume) / (float)OptionsRecon::kMaxVolume;
             m_musicFadeVol = 0.0f;
             m_fadeInMusic = false;
             _pActualAudio->SetMusicVolume(vol);
@@ -1249,23 +1333,25 @@ void cSoundModeManager::UpdateMusicVolume()
     }
     else
     {
-        int curVol = (_globals.m_pOptionsRecon->m_nMusicVolume << 10) / 10;
+        int curVol = (_globals.m_pOptionsRecon->m_nMusicVolume * kFullVolume) / OptionsRecon::kMaxVolume;
         int lastVol = g_pHitMan->ControlGroup(kGroupMusic)->Volume();
-        if (lastVol != curVol)
+        if (lastVol == curVol)
         {
-            g_pHitMan->ControlGroup(kGroupMusic)->SetVolume(curVol);
-            switch (m_lMode)
-            {
-                case snd::kFrontEnd:
-                    _pActualAudio->SetMusicVolume(FRONTEND_MUSIC_VOLUME_SCALE * (curVol / 1024.0f));
-                    break;
-                case snd::kCAS:
-                    _pActualAudio->SetMusicVolume(0.65f * (curVol / 1024.0f));
-                    break;
-                default:
-                    _pActualAudio->SetMusicVolume(curVol / 1024.0f);
-                    break;
-            }
+            return;
+        }
+
+        g_pHitMan->ControlGroup(kGroupMusic)->SetVolume(curVol);
+        switch (m_lMode)
+        {
+            case snd::kFrontEnd:
+                _pActualAudio->SetMusicVolume(FRONTEND_MUSIC_VOLUME_SCALE * (curVol / (float)kFullVolume));
+                break;
+            case snd::kCAS:
+                _pActualAudio->SetMusicVolume(0.65f * (curVol / (float)kFullVolume));
+                break;
+            default:
+                _pActualAudio->SetMusicVolume(curVol / (float)kFullVolume);
+                break;
         }
     }
 }
@@ -1276,6 +1362,7 @@ void cSoundModeManager::UpdateSFXVolume()
     int curVOXVol = g_pHitMan->ControlGroup(kGroupVox)->Volume();
     int curAmbVol = g_pBoxX->GetAmbientScoreVolume();
     bool setVol = false;
+
     if (m_fadeOutSFX)
     {
         curVol -= m_fadeSFXDelta;
@@ -1283,16 +1370,20 @@ void cSoundModeManager::UpdateSFXVolume()
         {
             curVol = 0;
         }
+
         curVOXVol -= m_fadeSFXDelta;
         if (curVOXVol <= 0)
         {
             curVOXVol = 0;
         }
+
         curAmbVol -= m_fadeSFXDelta;
         if (curAmbVol <= 0)
         {
             curAmbVol = 0;
         }
+
+        // POTENTIAL RETAIL BUG: curVol left out
         if (curVOXVol + curVOXVol + curAmbVol <= 0)
         {
             m_fadeOutSFX = false;
@@ -1305,24 +1396,27 @@ void cSoundModeManager::UpdateSFXVolume()
     {
         int done = 0;
         curVol += m_fadeSFXDelta;
-        if (curVol >= (_globals.m_pOptionsRecon->m_nSFXVolume << 10) / 10)
+        if (curVol >= (_globals.m_pOptionsRecon->m_nSFXVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curVol = (_globals.m_pOptionsRecon->m_nSFXVolume << 10) / 10;
-            done |= 1;
+            curVol = (_globals.m_pOptionsRecon->m_nSFXVolume * kFullVolume) / OptionsRecon::kMaxVolume;
+            done |= kFadeInDoneSFX;
         }
+
         curVOXVol += m_fadeSFXDelta;
-        if (curVOXVol >= (_globals.m_pOptionsRecon->m_nVOXVolume << 10) / 10)
+        if (curVOXVol >= (_globals.m_pOptionsRecon->m_nVOXVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curVOXVol = (_globals.m_pOptionsRecon->m_nVOXVolume << 10) / 10;
-            done |= 2;
+            curVOXVol = (_globals.m_pOptionsRecon->m_nVOXVolume * kFullVolume) / OptionsRecon::kMaxVolume;
+            done |= kFadeInDoneVOX;
         }
+
         curAmbVol += m_fadeSFXDelta;
-        if (curAmbVol >= (_globals.m_pOptionsRecon->m_nAmbientVolume << 10) / 10)
+        if (curAmbVol >= (_globals.m_pOptionsRecon->m_nAmbientVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curAmbVol = (_globals.m_pOptionsRecon->m_nAmbientVolume << 10) / 10;
-            done |= 4;
+            curAmbVol = (_globals.m_pOptionsRecon->m_nAmbientVolume * kFullVolume) / OptionsRecon::kMaxVolume;
+            done |= kFadeInDoneAmbient;
         }
-        if (done == 7)
+
+        if (done == kFadeInDoneAll)
         {
             m_fadeInSFX = false;
         }
@@ -1330,22 +1424,23 @@ void cSoundModeManager::UpdateSFXVolume()
     }
     else
     {
-        if (curVol != (_globals.m_pOptionsRecon->m_nSFXVolume << 10) / 10)
+        if (curVol != (_globals.m_pOptionsRecon->m_nSFXVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curVol = (_globals.m_pOptionsRecon->m_nSFXVolume << 10) / 10;
+            curVol = (_globals.m_pOptionsRecon->m_nSFXVolume * kFullVolume) / OptionsRecon::kMaxVolume;
             setVol = true;
         }
-        if (curVOXVol != (_globals.m_pOptionsRecon->m_nVOXVolume << 10) / 10)
+        if (curVOXVol != (_globals.m_pOptionsRecon->m_nVOXVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curVOXVol = (_globals.m_pOptionsRecon->m_nVOXVolume << 10) / 10;
+            curVOXVol = (_globals.m_pOptionsRecon->m_nVOXVolume * kFullVolume) / OptionsRecon::kMaxVolume;
             setVol = true;
         }
-        if (curAmbVol != (_globals.m_pOptionsRecon->m_nAmbientVolume << 10) / 10)
+        if (curAmbVol != (_globals.m_pOptionsRecon->m_nAmbientVolume * kFullVolume) / OptionsRecon::kMaxVolume)
         {
-            curAmbVol = (_globals.m_pOptionsRecon->m_nAmbientVolume << 10) / 10;
+            curAmbVol = (_globals.m_pOptionsRecon->m_nAmbientVolume * kFullVolume) / OptionsRecon::kMaxVolume;
             setVol = true;
         }
     }
+
     if (setVol)
     {
         g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(curVol);
@@ -1362,25 +1457,24 @@ void cSoundModeManager::UpdateLoadMusic()
         {
             if (_pActualAudio->IsPlayingMusic())
             {
-                FadeOutMusic(48);
-                FadeOutSFX(48);
+                FadeOutMusic(kLoadFadeDelta);
+                FadeOutSFX(kLoadFadeDelta);
             }
+
             m_loadSfxVoice = _pActualAudio->AudioAllocVoice();
-            if (m_loadSfxVoice)
+            if (m_loadSfxVoice && !m_loadSfxResId)
             {
-                if (!m_loadSfxResId)
+                if (_globals._pCurHouse)
                 {
-                    if (_globals._pCurHouse)
-                    {
-                        E_ASSERT(_globals._pCurHouse->GetLotNum());
-                    }
-                    char* sfxFileBase = "music_load_lottrans_loop";
-                    int trackNum = (rand() / 4) % 10 + 1;
-                    char sfxFile[64];
-                    Sprintf(sfxFile, "%s%d", sfxFileBase, trackNum);
-                    m_loadSfxResId = EResourceManager::CalcId(sfxFile, true);
-                    _pAudiosampleman->AddRef(m_loadSfxResId, NULL, 0);
+                    E_ASSERT(_globals._pCurHouse->GetLotNum());
                 }
+
+                char* sfxFileBase = "music_load_lottrans_loop";
+                int trackNum = (rand() / 4) % kNumLoadMusicTracks + 1;
+                char sfxFile[64];
+                Sprintf(sfxFile, "%s%d", sfxFileBase, trackNum);
+                m_loadSfxResId = EResourceManager::CalcId(sfxFile, true);
+                _pAudiosampleman->AddRef(m_loadSfxResId, NULL, 0);
             }
         }
         else if (!m_loadSfxRes)
@@ -1390,9 +1484,10 @@ void cSoundModeManager::UpdateLoadMusic()
             {
                 _pActualAudio->AudioBindVoice(m_loadSfxVoice, m_loadSfxResId);
                 m_loadSfxResId = 0;
+
                 EVoiceDesc desc;
-                desc.SetLeftVolume(g_pHitMan->ControlGroup(kGroupSfx)->Volume() / 1024.0f);
-                desc.SetRightVolume(g_pHitMan->ControlGroup(kGroupSfx)->Volume() / 1024.0f);
+                desc.SetLeftVolume(g_pHitMan->ControlGroup(kGroupSfx)->Volume() / (float)kFullVolume);
+                desc.SetRightVolume(g_pHitMan->ControlGroup(kGroupSfx)->Volume() / (float)kFullVolume);
                 desc.SetPlaying(true);
                 _pActualAudio->SetVoiceState(m_loadSfxVoice, desc);
             }
@@ -1419,9 +1514,17 @@ void cSoundModeManager::UpdateLoadMusic()
     }
 }
 
-static char* s_frontEndTracks[9] = { "music_menu_theme_loop", "music_menu_BB_loop1",  "music_menu_BB_loop2",
-                                     "music_menu_BB_loop3",   "music_menu_BB_loop4",  "music_menu_CAF_loop1",
-                                     "music_menu_CAF_loop2",  "music_menu_CAF_loop3", "music_menu_CAF_loop4" };
+static const int kNumFrontEndTracks = 9;
+static const int kFirstBuildBuyTrack = 1;
+static const int kLastBuildBuyTrack = 4;
+static const int kFirstCASTrack = 5;
+static const int kLastCASTrack = kNumFrontEndTracks - 1;
+
+static char* s_frontEndTracks[kNumFrontEndTracks] = { "music_menu_theme_loop", "music_menu_BB_loop1",
+                                                      "music_menu_BB_loop2",   "music_menu_BB_loop3",
+                                                      "music_menu_BB_loop4",   "music_menu_CAF_loop1",
+                                                      "music_menu_CAF_loop2",  "music_menu_CAF_loop3",
+                                                      "music_menu_CAF_loop4" };
 
 char* cSoundModeManager::GetFrontEndMusicTrack(bool bCurrent)
 {
@@ -1438,85 +1541,90 @@ void cSoundModeManager::StartMusicTrack(const char* trackName, float volumeScala
     _pActualAudio->PlayMusic(EPMDesc(trackName, false));
     if (!m_fadeInMusic)
     {
-        _pActualAudio->SetMusicVolume(volumeScalar * _globals.m_pOptionsRecon->m_nMusicVolume / 10.0f);
+        _pActualAudio->SetMusicVolume(volumeScalar * _globals.m_pOptionsRecon->m_nMusicVolume /
+                                      (float)OptionsRecon::kMaxVolume);
     }
 }
 
 void cSoundModeManager::StartBuildBuyMusic()
 {
-    if (m_curCASTrack < 1 || m_curCASTrack > 4)
+    if (m_curCASTrack < kFirstBuildBuyTrack || m_curCASTrack > kLastBuildBuyTrack)
     {
-        m_curCASTrack = (_framecount & 1) + 1;
+        m_curCASTrack = (_framecount & 1) + kFirstBuildBuyTrack;
     }
     else
     {
         m_curCASTrack++;
-        if (m_curCASTrack > 4)
+        if (m_curCASTrack > kLastBuildBuyTrack)
         {
-            m_curCASTrack = 1;
+            m_curCASTrack = kFirstBuildBuyTrack;
         }
     }
+
     StartMusicTrack(s_frontEndTracks[m_curCASTrack], 1.0f);
 }
 
 void cSoundModeManager::StartCASMusic()
 {
-    if (m_curCASTrack < 5 || m_curCASTrack > 8)
+    if (m_curCASTrack < kFirstCASTrack || m_curCASTrack > kLastCASTrack)
     {
-        m_curCASTrack = (_framecount & 1) + 5;
+        m_curCASTrack = (_framecount & 1) + kFirstCASTrack;
     }
     else
     {
         m_curCASTrack++;
-        if (m_curCASTrack > 8)
+        if (m_curCASTrack > kLastCASTrack)
         {
-            m_curCASTrack = 5;
+            m_curCASTrack = kFirstCASTrack;
         }
     }
+
     StartMusicTrack(s_frontEndTracks[m_curCASTrack], 1.0f);
 }
 
 void cSoundModeManager::Update()
 {
-    if (_gd.m_bPreDrawStatus)
+    if (!_gd.m_bPreDrawStatus)
     {
-        if (!GetSoundPlayer() || !GetSoundPlayer()->IsPaused() || m_lMode == snd::kBuildBuy)
+        return;
+    }
+    if (GetSoundPlayer() && GetSoundPlayer()->IsPaused() && m_lMode != snd::kBuildBuy)
+    {
+        return;
+    }
+
+    UpdateMusicVolume();
+    UpdateSFXVolume();
+    UpdateLoadMusic();
+
+    if (m_lMode == snd::kDiskOpen)
+    {
+        if (_pActualAudio->IsPlayingMusic())
         {
-            UpdateMusicVolume();
-            UpdateSFXVolume();
-            UpdateLoadMusic();
-            if (m_lMode == snd::kDiskOpen)
-            {
-                if (_pActualAudio->IsPlayingMusic())
-                {
-                    _pActualAudio->StopMusic();
-                }
-            }
-            else if (_globals.m_pOptionsRecon->m_nMusicVolume)
-            {
-                if (!_pActualAudio->IsPlayingMusic())
-                {
-                    m_fadeInMusic = false;
-                    m_fadeOutMusic = false;
-                    m_musicFadeVol = 0.0f;
-                    switch (m_lMode)
-                    {
-                        case snd::kFrontEnd:
-                            StartFrontEndMusic(false);
-                            break;
-                        case snd::kCAS:
-                            StartCASMusic();
-                            break;
-                        case snd::kBuildBuy:
-                            StartBuildBuyMusic();
-                            break;
-                        case snd::kLive:
-                        case snd::kLoad:
-                        case snd::kDiskOpen:
-                            break;
-                    }
-                }
-            }
+            _pActualAudio->StopMusic();
+        }
+    }
+    else if (_globals.m_pOptionsRecon->m_nMusicVolume && !_pActualAudio->IsPlayingMusic())
+    {
+        m_fadeInMusic = false;
+        m_fadeOutMusic = false;
+        m_musicFadeVol = 0.0f;
+
+        switch (m_lMode)
+        {
+            case snd::kFrontEnd:
+                StartFrontEndMusic(false);
+                break;
+            case snd::kCAS:
+                StartCASMusic();
+                break;
+            case snd::kBuildBuy:
+                StartBuildBuyMusic();
+                break;
+            case snd::kLive:
+            case snd::kLoad:
+            case snd::kDiskOpen:
+                break;
         }
     }
 }

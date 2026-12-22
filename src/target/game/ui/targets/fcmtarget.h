@@ -7,6 +7,9 @@
 class FCMTarget : public UIObjectBase
 {
 public:
+    static const int kFlameLevel = 96;
+
+public:
     virtual ~FCMTarget();
     virtual void SetVariable(const char* szCommand, const char*);
     virtual char* GetVariable(const char* szVar);

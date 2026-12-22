@@ -20,6 +20,11 @@
 #include "common/base/stdio/ea_printf.h"
 #include "common/base/e_standard_macros.h"
 
+static const int kDefaultLotValue = 8500;
+static const short kOldGameStartYear = 1997;
+static const float kMaxFrameMilliseconds = 66.67f;
+static const int kSimGlobalHighUnit = 10000;
+
 static bool bSkipATimeAdvance;
 const float cSimulator::SPEED_MULTIPLIER_REGULAR = 1.0f;
 const float cSimulator::REAL_TIME_MILLISECONDS_PER_TICK = 42.0f;
@@ -35,7 +40,7 @@ cSimulator::cSimulator()
     , m_fElapsedTime(0.0f)
     , m_fOrigDt(-1.0f)
     , m_passiveInfluenceSystem(NULL)
-    , m_nLotValue(8500)
+    , m_nLotValue(kDefaultLotValue)
     , m_nArchValue(0)
     , fObjectsValue(0)
     , m_Funds(0)
@@ -61,7 +66,8 @@ void cSimulator::Init()
     {
         m_nSimGlobals[cnt] = 0;
     }
-    m_nLotValue = 8500;
+
+    m_nLotValue = kDefaultLotValue;
     m_nArchValue = 0;
     fObjectsValue = 0;
     fStalled = false;
@@ -70,6 +76,7 @@ void cSimulator::Init()
     fCurObjectID = 0;
     m_fTicks = 0;
     m_Funds = 0;
+
     SetGameTime(GameTime::GameStartYear, GameTime::GameStartMonth, GameTime::GameStartDay, GameTime::GameStartHour,
                 GameTime::GameStartMinute, GameTime::GameStartSecond);
     m_nSimGlobals[kSimGlobalSavedSpeed] = -1;
@@ -77,18 +84,23 @@ void cSimulator::Init()
     m_nSimGlobals[kSimGlobalPaused] = kPauseFlagPaused;
     m_nSimGlobals[kSimGlobalFreeWillOverride] = -1;
     m_nSimGlobals[kSimGlobalGamePlatform] = kGamePlatformWii;
+
     fRandSeed = GetSRandSeed();
     SetSpeed(kSpeedMed);
     m_nSimGlobals[kSimGlobalGameEdition] = 3;
     m_passiveInfluenceSystem = new PassiveInfluenceSystem;
+
     bInListenerCallback = false;
     listenerSelectedSimID = 0;
     bListenerFilterActive = false;
     listenerActiveEventCount = 0;
     listenerFilterID = 0;
     bListenerFilterPaused = false;
+
     cXObject::overrideDialogReturnCode = kGlobalEngaged;
 }
+
+static const int kDummyBufSize = 8;
 
 void cSimulator::DoStream(ReconBuffer* r, int version)
 {
@@ -99,10 +111,11 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
     m_speedMultiplier = 0.0f;
     signed short freeWillOverride = m_nSimGlobals[kSimGlobalFreeWillOverride];
     signed short flags = m_nSimGlobals[kSimGlobalDebugFlags];
+
     r->Recon16(m_nSimGlobals, kSimGlobalCount);
     if (r->IsReading())
     {
-        if (m_nSimGlobals[kSimGlobalYear] == 1997)
+        if (m_nSimGlobals[kSimGlobalYear] == kOldGameStartYear)
         {
             m_nSimGlobals[kSimGlobalYear] = GameTime::GameStartYear;
             m_nSimGlobals[kSimGlobalMonth] = GameTime::GameStartMonth;
@@ -113,6 +126,7 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
         }
         m_currentGameTime = GameTime::Now();
     }
+
     if (r->IsReading())
     {
         m_nSimGlobals[kSimGlobalFreeWillOverride] = freeWillOverride;
@@ -121,14 +135,17 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
     m_nSimGlobals[kSimGlobalDebugFlags] = flags;
     m_nSimGlobals[kSimGlobalLanguage] = _quickdataman.GetCurrentLanguage();
     m_nSimGlobals[kSimGlobalGamePlatform] = kGamePlatformWii;
+
     r->Recon32(&m_fTicks, 1);
     if (r->IsReading())
     {
         m_fTicks = 1;
     }
+
     signed short objID = fCurObjectID;
     r->Recon16(&objID, 1);
     fCurObjectID = objID;
+
     SetFunds(m_Funds);
     r->Recon32(&m_Funds, 1);
     if (version >= 101)
@@ -136,34 +153,39 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
         dummyPetPoints = 0;
         r->Recon32(&dummyPetPoints, 1);
     }
+
     r->Recon32((int*)&fRandSeed, 1);
     unsigned int randSeed = GetSRandSeed();
     r->Recon32((int*)&randSeed, 1);
     SetSRandSeed(randSeed);
+
     if (version < 101)
     {
         int dummyWasPendingFunds = 0;
         r->Recon32(&dummyWasPendingFunds, 1);
     }
+
     r->ReconInt(&m_nLotValue, 1);
     r->ReconInt(&fObjectsValue, 1);
     r->ReconInt(&m_nArchValue, 1);
-    m_nSimGlobals[kSimGlobalArchValueLow] = m_nArchValue % 10000;
-    m_nSimGlobals[kSimGlobalArchValueHigh] = m_nArchValue / 10000;
-    m_nSimGlobals[kSimGlobalObjectsValueLow] = fObjectsValue % 10000;
-    m_nSimGlobals[kSimGlobalObjectsValueHigh] = fObjectsValue / 10000;
+    m_nSimGlobals[kSimGlobalArchValueLow] = m_nArchValue % kSimGlobalHighUnit;
+    m_nSimGlobals[kSimGlobalArchValueHigh] = m_nArchValue / kSimGlobalHighUnit;
+    m_nSimGlobals[kSimGlobalObjectsValueLow] = fObjectsValue % kSimGlobalHighUnit;
+    m_nSimGlobals[kSimGlobalObjectsValueHigh] = fObjectsValue / kSimGlobalHighUnit;
+
     if (version < 101)
     {
         int version = 1;
-        int dummyBuf[8];
+        int dummyBuf[kDummyBufSize];
         r->Recon32(&version, 1);
-        r->ReconInt(dummyBuf, 8);
+        r->ReconInt(dummyBuf, kDummyBufSize);
         for (int i = 0; i < 5; i++)
         {
             r->Recon32(&version, 1);
-            r->ReconInt(dummyBuf, 8);
+            r->ReconInt(dummyBuf, kDummyBufSize);
         }
     }
+
     if (r->IsReading())
     {
         if (version < 64 || !IsValidSpeed(m_nSimGlobals[kSimGlobalSavedSpeed]))
@@ -175,13 +197,12 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
         m_nSimGlobals[kSimGlobalDaysInMonth] = GameTime::DaysInAMonth;
         m_nSimGlobals[kSimGlobalFreeWill] = cXObject::GetFreeWill();
     }
-    if (version >= 92)
+
+    if (version >= 92 && m_passiveInfluenceSystem)
     {
-        if (m_passiveInfluenceSystem)
-        {
-            m_passiveInfluenceSystem->DoStream(r, version);
-        }
+        m_passiveInfluenceSystem->DoStream(r, version);
     }
+
     bIsLoading = false;
     UpdateSpeed();
 }
@@ -212,6 +233,7 @@ bool cSimulator::SimulateOneTick()
     bool incTicks = TickAllObjects();
     fRandSeed = GetSRandSeed();
     SetSRandSeed(stashSeed);
+
     bool hourChanged = false;
     bool dayChanged = false;
     if (incTicks)
@@ -219,12 +241,14 @@ bool cSimulator::SimulateOneTick()
         m_fTicks++;
         UpdateGameTime(GAME_TIME_SECONDS_PER_TICK, hourChanged, dayChanged);
     }
+
     GetSimulator()->GetPassiveInfluenceSystem()->CheckObjects(PASSIVE_INFLUENCE_TICKS_TO_ADVANCE);
     PlanManager::GetInstance()->Update();
     if (GetObjectModule()->PostSim(!incTicks))
     {
         m_fElapsedTime = 0.0f;
     }
+
     CheckForGameTimeChangeThresholds(hourChanged, dayChanged);
     return incTicks;
 }
@@ -234,8 +258,10 @@ void cSimulator::Simulate()
     fInsideSimulate = true;
     UpdateSpeed();
     ListenForInputs();
+
     float dt = 1000.0f * _dt;
-    dt = dt < 66.67f ? dt : 66.67f;
+    dt = dt < kMaxFrameMilliseconds ? dt : kMaxFrameMilliseconds;
+
     if (!IsPausedAtAll())
     {
         float multiplier = GetSpeedMultiplier();
@@ -247,8 +273,10 @@ void cSimulator::Simulate()
             dt -= overtime / multiplier;
         }
     }
+
     m_fOrigDt = _dt;
     _dt = 0.001f * dt;
+
     if (!IsPausedAtAll())
     {
         while (m_fElapsedTime >= REAL_TIME_MILLISECONDS_PER_TICK)
@@ -265,6 +293,7 @@ void cSimulator::Simulate()
     {
         SimulateOneTick();
     }
+
     fInsideSimulate = false;
     UpdateSpeed();
 }
@@ -281,6 +310,7 @@ bool cSimulator::TickAllObjects()
             stopped = false;
         }
     }
+
     if (_gd.IsBuildBuyMode() && !fInsideBuildMode)
     {
         fInsideBuildMode = true;
@@ -291,14 +321,17 @@ bool cSimulator::TickAllObjects()
         fInsideBuildMode = false;
         NotifyBuildModeObjects(0);
     }
+
     cXPerson::ResetNumRoutedThisFrame();
     cXPerson::ResetNumTrappedThisFrame();
+
     int maxID = GetObjectModule()->GetNumObjects();
     if (fCurObjectID == 0)
     {
         fCurObjectID = 1;
         m_speedMultiplier = 0.0f;
     }
+
     for (; fCurObjectID <= maxID; fCurObjectID++)
     {
         obj = GetObjectModule()->GetObjectFromID(fCurObjectID);
@@ -306,6 +339,7 @@ bool cSimulator::TickAllObjects()
         {
             continue;
         }
+
         if (obj->GetSelector()->GetGUID() == kGUID_transition_triggerplate)
         {
             int lot_tran = obj->GetAttr(0);
@@ -319,6 +353,7 @@ bool cSimulator::TickAllObjects()
                 }
             }
         }
+
         if (GetObjectModule()->GetSimFlag(fCurObjectID, ObjectModule::kSF_HasError))
         {
             if (obj->GetError())
@@ -328,30 +363,34 @@ bool cSimulator::TickAllObjects()
             }
             GetObjectModule()->SetSimFlag(fCurObjectID, ObjectModule::kSF_HasError, false);
         }
-        if (GetObjectModule()->GetSimFlag(fCurObjectID, ObjectModule::kSF_Enabled))
+
+        if (!GetObjectModule()->GetSimFlag(fCurObjectID, ObjectModule::kSF_Enabled))
         {
-            if (!stopped || GetObjectModule()->GetSimFlag(fCurObjectID, ObjectModule::kSF_Independent))
-            {
-                int idleStatus = GetObjectModule()->GetIdleStatus(fCurObjectID);
-                if (idleStatus > 0)
-                {
-                    GetObjectModule()->SetIdleStatus(fCurObjectID, idleStatus - 1);
-                }
-                else
-                {
-                    if (!obj->Simulate(m_fTicks))
-                    {
-                        return false;
-                    }
-                    if (obj->GetError())
-                    {
-                        obj->HandleError();
-                        return false;
-                    }
-                }
-            }
+            continue;
+        }
+        if (stopped && !GetObjectModule()->GetSimFlag(fCurObjectID, ObjectModule::kSF_Independent))
+        {
+            continue;
+        }
+
+        int idleStatus = GetObjectModule()->GetIdleStatus(fCurObjectID);
+        if (idleStatus > 0)
+        {
+            GetObjectModule()->SetIdleStatus(fCurObjectID, idleStatus - 1);
+            continue;
+        }
+
+        if (!obj->Simulate(m_fTicks))
+        {
+            return false;
+        }
+        if (obj->GetError())
+        {
+            obj->HandleError();
+            return false;
         }
     }
+
     fCurObjectID = 0;
     UpdateSpeed();
     return !stopped;
@@ -359,16 +398,19 @@ bool cSimulator::TickAllObjects()
 
 void cSimulator::Resume()
 {
-    if (!_globals.m_pTRCTarget->IsShowing())
+    if (_globals.m_pTRCTarget->IsShowing())
     {
-        if (IsPaused())
-        {
-            m_fElapsedTime = 0.0f;
-            ApplyInitalObjectDepreciation();
-        }
-        m_nSimGlobals[kSimGlobalPaused] &= ~kPauseFlagPaused;
-        UpdateSpeed();
+        return;
     }
+
+    if (IsPaused())
+    {
+        m_fElapsedTime = 0.0f;
+        ApplyInitalObjectDepreciation();
+    }
+
+    m_nSimGlobals[kSimGlobalPaused] &= ~kPauseFlagPaused;
+    UpdateSpeed();
 }
 
 void cSimulator::RestoreTrueDt()
@@ -387,6 +429,7 @@ void cSimulator::UpdateGameTime(short seconds, bool& hourChanged, bool& dayChang
     {
         bSkipATimeAdvance = false;
     }
+
     if (m_nSimGlobals[kSimGlobalSecond] >= GameTime::SecondsInAMinute)
     {
         m_nSimGlobals[kSimGlobalSecond] = m_nSimGlobals[kSimGlobalSecond] - GameTime::SecondsInAMinute;
@@ -417,6 +460,7 @@ void cSimulator::UpdateGameTime(short seconds, bool& hourChanged, bool& dayChang
             }
         }
     }
+
     m_currentGameTime.SetToCurrentTime();
 }
 
@@ -426,39 +470,48 @@ void cSimulator::CheckForGameTimeChangeThresholds(bool hourChanged, bool bRecomp
     {
         GetHouse()->ComputeAndStoreLotData();
     }
-    if (hourChanged)
+
+    if (!hourChanged)
     {
-        TimeOfDay lastTimeOfDay = GetTimeOfDay();
-        TimeOfDay newTimeOfDay = ComputeTimeOfDay();
-        if (newTimeOfDay != lastTimeOfDay)
-        {
-            m_nSimGlobals[kSimGlobalTimeOfDay] = newTimeOfDay;
-            GlobalDispatch(kCommandAllRoomsLightingChanged, 0);
-        }
+        return;
+    }
+
+    TimeOfDay lastTimeOfDay = GetTimeOfDay();
+    TimeOfDay newTimeOfDay = ComputeTimeOfDay();
+    if (newTimeOfDay != lastTimeOfDay)
+    {
+        m_nSimGlobals[kSimGlobalTimeOfDay] = newTimeOfDay;
+        GlobalDispatch(kCommandAllRoomsLightingChanged, 0);
     }
 }
 
 void cSimulator::ApplyInitalObjectDepreciation()
 {
     ObjectModule* objModule;
-    if (!GetGlobal(kSimGlobalDepreciationOff))
+    if (GetGlobal(kSimGlobalDepreciationOff))
     {
-        objModule = GetObjectModule();
-        if (objModule)
+        return;
+    }
+
+    objModule = GetObjectModule();
+    if (!objModule)
+    {
+        return;
+    }
+
+    for (int currId = 0; currId <= objModule->GetNumObjects(); currId++)
+    {
+        cXObject* obj = objModule->GetObjectFromID(currId);
+        if (!obj)
         {
-            for (int currId = 0; currId <= objModule->GetNumObjects(); currId++)
-            {
-                cXObject* obj = objModule->GetObjectFromID(currId);
-                if (obj)
-                {
-                    signed short value = obj->GetData(cXObject::kObjDataCurrentValue);
-                    const ObjDefinition* def = obj->GetDef();
-                    if (value >= def->price)
-                    {
-                        obj->ApplyDepreciation();
-                    }
-                }
-            }
+            continue;
+        }
+
+        signed short value = obj->GetData(cXObject::kObjDataCurrentValue);
+        const ObjDefinition* def = obj->GetDef();
+        if (value >= def->price)
+        {
+            obj->ApplyDepreciation();
         }
     }
 }
@@ -466,35 +519,44 @@ void cSimulator::ApplyInitalObjectDepreciation()
 void cSimulator::PreLoadLotDataset(int lot)
 {
     char housepredataset[64];
-    if (lot && lot != m_DatasetLoaded)
+    if (!lot)
     {
-        if (m_DatasetLoaded)
-        {
-            PostDelRefLotDataset();
-        }
-        m_DatasetLoaded = lot;
-        Sprintf(housepredataset, "housepre%02d", lot);
-        _datasetman.AddRefAsync(housepredataset);
-        Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
-        _datasetman.AddRefAsync(housepredataset);
-        Sprintf(housepredataset, "housepre%02dc", m_DatasetLoaded);
-        _datasetman.AddRefAsync(housepredataset);
+        return;
     }
+    if (lot == m_DatasetLoaded)
+    {
+        return;
+    }
+
+    if (m_DatasetLoaded)
+    {
+        PostDelRefLotDataset();
+    }
+
+    m_DatasetLoaded = lot;
+    Sprintf(housepredataset, "housepre%02d", lot);
+    _datasetman.AddRefAsync(housepredataset);
+    Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
+    _datasetman.AddRefAsync(housepredataset);
+    Sprintf(housepredataset, "housepre%02dc", m_DatasetLoaded);
+    _datasetman.AddRefAsync(housepredataset);
 }
 
 void cSimulator::PostDelRefLotDataset()
 {
     char housepredataset[64];
-    if (m_DatasetLoaded)
+    if (!m_DatasetLoaded)
     {
-        Sprintf(housepredataset, "housepre%02d", m_DatasetLoaded);
-        _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
-        Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
-        _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
-        Sprintf(housepredataset, "housepre%02dc", m_DatasetLoaded);
-        _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
-        m_DatasetLoaded = 0;
+        return;
     }
+
+    Sprintf(housepredataset, "housepre%02d", m_DatasetLoaded);
+    _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
+    Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
+    _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
+    Sprintf(housepredataset, "housepre%02dc", m_DatasetLoaded);
+    _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
+    m_DatasetLoaded = 0;
 }
 
 int cSimulator::GetPlayerCheatsValue()
@@ -561,13 +623,15 @@ void cSimulator::SetFunds(int funds)
     {
         return;
     }
+
     m_Funds = funds;
     if (funds > MAX_FUNDS)
     {
         m_Funds = MAX_FUNDS;
     }
-    m_nSimGlobals[kSimGlobalFundsLow] = m_Funds % 10000;
-    m_nSimGlobals[kSimGlobalFundsHigh] = m_Funds / 10000;
+
+    m_nSimGlobals[kSimGlobalFundsLow] = m_Funds % kSimGlobalHighUnit;
+    m_nSimGlobals[kSimGlobalFundsHigh] = m_Funds / kSimGlobalHighUnit;
 }
 
 bool cSimulator::AddListener(unsigned short listenerID,
@@ -584,19 +648,19 @@ bool cSimulator::AddListener(unsigned short listenerID,
             return true;
         }
     }
+
     newPacket.listenerID = listenerID;
     newPacket.simID = simID;
     newPacket.command = command;
     newPacket.callbackParam = callbackParam;
     newPacket.bActive = false;
     newPacket.bMarkedForDelete = false;
-    if (simID == listenerSelectedSimID)
+
+    if (simID == listenerSelectedSimID && !TurnOnEvent(newPacket))
     {
-        if (!TurnOnEvent(newPacket))
-        {
-            return false;
-        }
+        return false;
     }
+
     listenerEvents.push_back(newPacket);
     return true;
 }
@@ -623,6 +687,7 @@ void cSimulator::RemoveListener(unsigned short listenerID, unsigned short simID,
             break;
         }
     }
+
     if (listenerEvents.size() == 0)
     {
         StopListenerFilter();
@@ -634,23 +699,27 @@ void cSimulator::RemoveAllForListener(unsigned short listenerID)
 {
     for (unsigned int i = 0; i < listenerEvents.size(); i++)
     {
-        if (listenerID == listenerEvents[i].listenerID)
+        if (listenerID != listenerEvents[i].listenerID)
         {
-            if (listenerEvents[i].bActive == true)
-            {
-                TurnOffEvent(listenerEvents[i]);
-            }
-            if (bInListenerCallback)
-            {
-                listenerEvents[i].bMarkedForDelete = true;
-            }
-            else
-            {
-                listenerEvents.erase(&listenerEvents[i]);
-                i--;
-            }
+            continue;
+        }
+
+        if (listenerEvents[i].bActive == true)
+        {
+            TurnOffEvent(listenerEvents[i]);
+        }
+
+        if (bInListenerCallback)
+        {
+            listenerEvents[i].bMarkedForDelete = true;
+        }
+        else
+        {
+            listenerEvents.erase(&listenerEvents[i]);
+            i--;
         }
     }
+
     if (listenerEvents.size() == 0)
     {
         StopListenerFilter();
@@ -667,6 +736,7 @@ void cSimulator::RemoveAllListeners()
             TurnOffEvent(listenerEvents[i]);
         }
     }
+
     listenerEvents.clear();
     listenerSelectedSimID = 0;
     StopListenerFilter();
@@ -679,6 +749,7 @@ void cSimulator::ListenForInputs()
     {
         return;
     }
+
     unsigned short lastSelectedSimID = listenerSelectedSimID;
     if (!_globals._pSelectedSim)
     {
@@ -688,6 +759,7 @@ void cSimulator::ListenForInputs()
     {
         listenerSelectedSimID = _globals._pSelectedSim->GetID();
     }
+
     if (IsPausedAtAll())
     {
         StopListenerFilter();
@@ -706,6 +778,7 @@ void cSimulator::ListenForInputs()
         }
         bListenerFilterPaused = false;
     }
+
     if (lastSelectedSimID != listenerSelectedSimID)
     {
         if (lastSelectedSimID)
@@ -718,6 +791,7 @@ void cSimulator::ListenForInputs()
                 }
             }
         }
+
         if (listenerSelectedSimID)
         {
             for (i = 0; i < listenerEvents.size(); i++)
@@ -728,6 +802,7 @@ void cSimulator::ListenForInputs()
                 }
             }
         }
+
         if (!listenerActiveEventCount && bListenerFilterActive)
         {
             StopListenerFilter();
@@ -742,18 +817,22 @@ void cSimulator::ListenForInputs()
                 CheckForEvent(listenerEvents[i]);
             }
         }
+
         for (i = 0; i < listenerEvents.size(); i++)
         {
-            if (listenerEvents[i].bMarkedForDelete)
+            if (!listenerEvents[i].bMarkedForDelete)
             {
-                if (listenerEvents[i].bActive)
-                {
-                    TurnOffEvent(listenerEvents[i]);
-                }
-                listenerEvents.erase(&listenerEvents[i]);
-                i--;
+                continue;
             }
+
+            if (listenerEvents[i].bActive)
+            {
+                TurnOffEvent(listenerEvents[i]);
+            }
+            listenerEvents.erase(&listenerEvents[i]);
+            i--;
         }
+
         if (!listenerActiveEventCount)
         {
             StopListenerFilter();
@@ -767,15 +846,18 @@ bool cSimulator::TurnOnEvent(cSimulator::ListenPacket& packet)
     {
         return true;
     }
+
     EController* pCtrl = GetPlayersController();
     if (!pCtrl)
     {
         return false;
     }
+
     if (!bListenerFilterActive)
     {
         StartListenerFilter();
     }
+
     pCtrl->AddCmdToFilter(listenerFilterID, packet.command);
     packet.bActive = true;
     listenerActiveEventCount++;
@@ -788,11 +870,13 @@ bool cSimulator::TurnOffEvent(cSimulator::ListenPacket& packet)
     {
         return true;
     }
+
     EController* pCtrl = GetPlayersController();
     if (!pCtrl)
     {
         return false;
     }
+
     pCtrl->RemoveCmdFromFilter(listenerFilterID, packet.command);
     packet.bActive = false;
     listenerActiveEventCount--;
@@ -801,57 +885,71 @@ bool cSimulator::TurnOffEvent(cSimulator::ListenPacket& packet)
 
 void cSimulator::CheckForEvent(cSimulator::ListenPacket& packet)
 {
-    signed short valueArray[8];
-    if (packet.bActive)
+    signed short valueArray[cXObject::kNumTemps];
+    if (!packet.bActive)
     {
-        EController* pCtrl = GetPlayersController();
-        if (pCtrl && listenerFilterID)
-        {
-            if (pCtrl->GetCmdPressed(packet.command, listenerFilterID))
-            {
-                cXObject* obj = GetObjectModule()->GetObjectFromID(packet.listenerID);
-                if (!obj)
-                {
-                    packet.bMarkedForDelete = true;
-                }
-                else
-                {
-                    obj->GetFnTable()->GetTreeID(kOEP_listenForInput);
-                    valueArray[0] = packet.callbackParam;
-                    bInListenerCallback = true;
-                    obj->RunTree(kOEP_listenForInput, packet.simID, valueArray);
-                    bInListenerCallback = false;
-                }
-            }
-        }
+        return;
     }
+
+    EController* pCtrl = GetPlayersController();
+    if (!pCtrl)
+    {
+        return;
+    }
+
+    if (!listenerFilterID)
+    {
+        return;
+    }
+    if (!pCtrl->GetCmdPressed(packet.command, listenerFilterID))
+    {
+        return;
+    }
+
+    cXObject* obj = GetObjectModule()->GetObjectFromID(packet.listenerID);
+    if (!obj)
+    {
+        packet.bMarkedForDelete = true;
+        return;
+    }
+
+    obj->GetFnTable()->GetTreeID(kOEP_listenForInput);
+    valueArray[0] = packet.callbackParam;
+    bInListenerCallback = true;
+    obj->RunTree(kOEP_listenForInput, packet.simID, valueArray);
+    bInListenerCallback = false;
 }
 
 void cSimulator::StartListenerFilter()
 {
-    if (!listenerFilterID)
+    if (listenerFilterID)
     {
-        EController* pCtrl = GetPlayersController();
-        if (pCtrl)
-        {
-            listenerFilterID = pCtrl->AddFilter(0, "ListenForInput", 0x96);
-            bListenerFilterActive = true;
-        }
+        return;
+    }
+
+    EController* pCtrl = GetPlayersController();
+    if (pCtrl)
+    {
+        listenerFilterID = pCtrl->AddFilter(0, "ListenForInput", 150);
+        bListenerFilterActive = true;
     }
 }
 
 void cSimulator::StopListenerFilter()
 {
-    if (listenerFilterID)
+    if (!listenerFilterID)
     {
-        EController* pCtrl = GetPlayersController();
-        if (pCtrl && listenerFilterID)
-        {
-            pCtrl->RemoveFilter(listenerFilterID);
-        }
-        listenerFilterID = 0;
-        bListenerFilterActive = false;
+        return;
     }
+
+    EController* pCtrl = GetPlayersController();
+    if (pCtrl && listenerFilterID)
+    {
+        pCtrl->RemoveFilter(listenerFilterID);
+    }
+
+    listenerFilterID = 0;
+    bListenerFilterActive = false;
 }
 
 EController* cSimulator::GetPlayersController()
@@ -874,32 +972,39 @@ void cSimulator::NotifySimOfCancel()
 
 void cSimulator::ApplyGlobalDamage(const Weather::DamageEvent& damage)
 {
-    if (!_globals.Cheats.m_cheatIgnoreDamage)
+    if (_globals.Cheats.m_cheatIgnoreDamage)
     {
-        ObjectModule* pObjModule = GetObjectModule();
-        if (pObjModule)
-        {
-            for (cXObject* pObject = pObjModule->GetFirst(); pObject; pObject = pObject->GetNext())
-            {
-                pObject->ApplyDamage(damage, true);
-            }
-        }
+        return;
+    }
+
+    ObjectModule* pObjModule = GetObjectModule();
+    if (!pObjModule)
+    {
+        return;
+    }
+
+    for (cXObject* pObject = pObjModule->GetFirst(); pObject; pObject = pObject->GetNext())
+    {
+        pObject->ApplyDamage(damage, 1);
     }
 }
 
 void cSimulator::NotifyBuildModeObjects(int mode)
 {
-    signed short params[8];
+    signed short params[cXObject::kNumTemps];
     params[0] = mode;
+
     ObjectModule* pObjModule = GetObjectModule();
-    if (pObjModule)
+    if (!pObjModule)
     {
-        for (cXObject* pObject = pObjModule->GetFirst(); pObject; pObject = pObject->GetNext())
+        return;
+    }
+
+    for (cXObject* pObject = pObjModule->GetFirst(); pObject; pObject = pObject->GetNext())
+    {
+        if (pObject->GetTreeID(kOEP_buildModeNotify))
         {
-            if (pObject->GetTreeID(kOEP_buildModeNotify))
-            {
-                pObject->RunTree(kOEP_buildModeNotify, 0, params);
-            }
+            pObject->RunTree(kOEP_buildModeNotify, 0, params);
         }
     }
 }

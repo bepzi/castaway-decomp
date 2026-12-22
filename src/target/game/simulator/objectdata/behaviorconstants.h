@@ -1,6 +1,7 @@
 #ifndef TARGET_GAME_SIMULATOR_OBJECTDATA_BEHAVIORCONSTANTS_H
 #define TARGET_GAME_SIMULATOR_OBJECTDATA_BEHAVIORCONSTANTS_H
 
+#include "common/base/core/fastallocpool.h"
 #include "target/game/simulator/qdata/bhavdata.h"
 #include <stddef.h>
 #include "target/game/simulator/core/namespaceselector.h"
@@ -29,7 +30,7 @@ static const int kBehaviorConstantsCountMask = 0x7FFF;
 struct EdithBehaviorConstants
 {
     signed short CountValues() const { return flags & kBehaviorConstantsCountMask; }
-    bool IsTuning() const { return (flags >> 15) & 1; }
+    bool IsTuning() const { return (flags & kBehaviorConstantsTuning) != 0; }
     void SetValueCount(int count)
     { flags = (signed short)(flags & ~kBehaviorConstantsCountMask) | (count & kBehaviorConstantsCountMask); }
 
@@ -52,7 +53,7 @@ class ObjectDataBehaviorConstants : public IObjectDataResource
 {
 public:
     virtual ObjectDataID GetDataID() const { return m_objDataID; }
-    virtual unsigned char GetResourceName(StringBuffer& name) const;
+    virtual bool GetResourceName(StringBuffer& name) const;
     virtual bool SetResourceName(const StringBuffer&);
     virtual void SetValueCount(int count);
     virtual signed short GetValue(int index) const { return values[index]; }
@@ -109,7 +110,7 @@ public:
     virtual bool LoadFromDataID(const ObjectDataID& id);
     virtual bool LoadFromIndex(unsigned int fileID, int index);
     virtual bool SaveDataByID(const ObjectDataID& id);
-    virtual unsigned char GetResourceName(StringBuffer& name) const;
+    virtual bool GetResourceName(StringBuffer& name) const;
     virtual bool SetResourceName(const StringBuffer& name);
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeIFF; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int fileID, int index);
@@ -122,8 +123,9 @@ private:
     unsigned int mRefCount;
 };
 
+static const int kQdBconPoolCount = 50;
+
 extern FastAllocPool g_poolQdBcon;
-extern unsigned char g_qdBconPoolBuffer[1664];
-extern unsigned char g_rbTreePoolBuffer[564];
+extern unsigned char g_qdBconPoolBuffer[kQdBconPoolCount * sizeof(QuickDataBehaviorConstants) + kPoolBufferAlign];
 
 #endif

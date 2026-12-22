@@ -22,7 +22,8 @@ class SimModelTSC6
 {
 public:
     static const size_t kNumTextureParts = 4;
-    static const Character::eBodyPart s_simBodyPartRenderOrder[14];
+    static const size_t kNumRenderableBodyParts = 14;
+    static const Character::eBodyPart s_simBodyPartRenderOrder[kNumRenderableBodyParts];
 
 public:
     virtual ~SimModelTSC6();
@@ -43,13 +44,13 @@ public:
     virtual Character::eBodyPart GetBodyPartStart() { return Character::kSIM_HEAD_TSC6; }
     virtual Character::eBodyPart GetBodyPartEnd() { return Character::kSIM_UNUSED_BODY_PART_TSC6; }
     virtual unsigned int GetNumBodyParts() { return Character::kSIM_NUM_BODY_PARTS_TSC6; }
-    virtual unsigned int GetNumRenderableBodyParts() { return 14; }
+    virtual unsigned int GetNumRenderableBodyParts() { return kNumRenderableBodyParts; }
     virtual void HandleEventChangeCharacter(const CasEventChangeCharacter& event, CasMediator* pMediator);
     virtual void HandleEventMorphCharacter(const CasEventMorphCharacter& event);
     virtual void SetupPreMorphRegion(Sim::eMorphTargetRegion morphTargetRegion);
     virtual void SetupPostMorphRegion(Sim::eMorphTargetRegion morphTargetRegion);
     virtual void SetAllModels();
-    virtual unsigned char GetChangedModels(int* modelIDList);
+    virtual bool GetChangedModels(int* modelIDList);
     virtual bool VerifyRequiredModels();
     virtual void ApplyAllLatticeMorphs();
     virtual void ApplyAllMorphTargets(bool bUnregisterMorphTargets);

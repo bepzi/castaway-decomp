@@ -28,10 +28,12 @@ EQuadTree::EQuadTree(const EVec3& vMin, const EVec3& vMax)
     m_parent = NULL;
     m_depth = 0;
     m_quadrantId = 0;
+
     m_childQuadArr[0] = NULL;
     m_childQuadArr[1] = NULL;
     m_childQuadArr[2] = NULL;
     m_childQuadArr[3] = NULL;
+
     m_AABBox.vMin = vMin;
     m_AABBox.vMax = vMax;
     m_ActualAABBox.vMin = EVec3(FLT_MAX);
@@ -58,6 +60,7 @@ EBound3 EQuadTree::GetChildBoundingBox(EQuadTree::eQuadrants quadrant)
     EVec3 vMax;
     vMin = m_AABBox.vMin;
     vMax = m_AABBox.vMax;
+
     switch (quadrant)
     {
         case kQuadrantMinXMaxY:
@@ -77,14 +80,17 @@ EBound3 EQuadTree::GetChildBoundingBox(EQuadTree::eQuadrants quadrant)
             vMax[0] = 0.5f * (vMin[0] + vMax[0]);
             break;
     }
+
     return EBound3(vMin, vMax);
 }
+
 void EQuadTree::SetupBoundingBoxFromParent(EQuadTree::eQuadrants quadrant)
 {
     EVec3 vMin;
     EVec3 vMax;
     vMin = m_parent->m_AABBox.vMin;
     vMax = m_parent->m_AABBox.vMax;
+
     switch (quadrant)
     {
         case kQuadrantMinXMaxY:
@@ -104,6 +110,7 @@ void EQuadTree::SetupBoundingBoxFromParent(EQuadTree::eQuadrants quadrant)
             vMax[0] = 0.5f * (vMin[0] + vMax[0]);
             break;
     }
+
     m_AABBox.vMin = vMin;
     m_AABBox.vMax = vMax;
 }
@@ -114,6 +121,7 @@ void EQuadTree::SetQuadTreeSMS(ESubModelShader* pSMS)
     EVec3 vMin = pSMS->m_treeAABB.vMin;
     EVec3 vMax = pSMS->m_treeAABB.vMax;
     EBound3 smsBB(vMin, vMax);
+
     if (desiredDepth == 0)
     {
         m_pSMS = pSMS;
@@ -134,16 +142,20 @@ void EQuadTree::SetActualBoundingBoxFromSMS()
     EVec3 centerOrig = m_AABBox.Center();
     m_ActualAABBox.vMin = centerOrig;
     m_ActualAABBox.vMax = centerOrig;
+
     float xWidth = m_pSMS->m_xscale * (m_AABBox.vMax[0] - m_AABBox.vMin[0]);
     float yWidth = m_pSMS->m_yscale * (m_AABBox.vMax[1] - m_AABBox.vMin[1]);
+
     m_ActualAABBox.vMin[0] += m_pSMS->m_offset.x;
     m_ActualAABBox.vMax[0] += m_pSMS->m_offset.x;
     m_ActualAABBox.vMin[1] += m_pSMS->m_offset.y;
     m_ActualAABBox.vMax[1] += m_pSMS->m_offset.y;
+
     m_ActualAABBox.vMin[0] -= 0.5f * xWidth;
     m_ActualAABBox.vMin[1] -= 0.5f * yWidth;
     m_ActualAABBox.vMax[0] += 0.5f * xWidth;
     m_ActualAABBox.vMax[1] += 0.5f * yWidth;
+
     m_ActualAABBox.vMin[2] = -kActualBBZHeight;
     m_ActualAABBox.vMax[2] = kActualBBZHeight;
 }
@@ -158,43 +170,51 @@ EQuadTree* EQuadTree::ComputeParentForSMS(EBound3& smsBB, unsigned int depth)
         }
         return NULL;
     }
+
     if (m_depth < depth)
     {
         for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
         {
-            if (m_AABBox.Overlap2D(smsBB.Center()))
+            if (!m_AABBox.Overlap2D(smsBB.Center()))
             {
-                if (m_childQuadArr[i] == NULL)
+                continue;
+            }
+
+            if (m_childQuadArr[i] == NULL)
+            {
+                EBound3 childQuadBB = GetChildBoundingBox((EQuadTree::eQuadrants)i);
+                if (!childQuadBB.Overlap2D(smsBB.Center()))
                 {
-                    EBound3 childQuadBB = GetChildBoundingBox((EQuadTree::eQuadrants)i);
-                    if (!childQuadBB.Overlap2D(smsBB.Center()))
-                    {
-                        continue;
-                    }
-                    m_childQuadArr[i] = new EQuadTree(this, (EQuadTree::eQuadrants)i);
+                    continue;
                 }
-                EQuadTree* pTree = m_childQuadArr[i]->ComputeParentForSMS(smsBB, depth);
-                if (pTree)
-                {
-                    return pTree;
-                }
+
+                m_childQuadArr[i] = new EQuadTree(this, (EQuadTree::eQuadrants)i);
+            }
+
+            EQuadTree* pTree = m_childQuadArr[i]->ComputeParentForSMS(smsBB, depth);
+            if (pTree)
+            {
+                return pTree;
             }
         }
     }
     return NULL;
 }
+
 void EQuadTree::UpdateActualBoundingBox()
 {
-    if (m_pSMS == NULL)
+    if (m_pSMS != NULL)
     {
-        for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+        return;
+    }
+
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i])
         {
-            if (m_childQuadArr[i])
-            {
-                m_childQuadArr[i]->UpdateActualBoundingBox();
-                m_ActualAABBox.Add(&m_childQuadArr[i]->m_ActualAABBox.vMin, 1);
-                m_ActualAABBox.Add(&m_childQuadArr[i]->m_ActualAABBox.vMax, 1);
-            }
+            m_childQuadArr[i]->UpdateActualBoundingBox();
+            m_ActualAABBox.Add(&m_childQuadArr[i]->m_ActualAABBox.vMin, 1);
+            m_ActualAABBox.Add(&m_childQuadArr[i]->m_ActualAABBox.vMax, 1);
         }
     }
 }
@@ -207,15 +227,19 @@ void EQuadTree::GetSMSListForRayIntersection(EVec3 ray, TArray<ESubModelShader*,
         {
             smsArray.Add(m_pSMS);
         }
+        return;
     }
-    else if (m_ActualAABBox.Overlap2D(ray))
+
+    if (!m_ActualAABBox.Overlap2D(ray))
     {
-        for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+        return;
+    }
+
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i])
         {
-            if (m_childQuadArr[i])
-            {
-                m_childQuadArr[i]->GetSMSListForRayIntersection(ray, smsArray);
-            }
+            m_childQuadArr[i]->GetSMSListForRayIntersection(ray, smsArray);
         }
     }
 }
@@ -229,15 +253,19 @@ void EQuadTree::GetSMSListForFrustumVisibility(E3DWindow* pWin,
         {
             smsIdArray.Add(m_pSMS->m_subModelShaderId);
         }
+        return;
     }
-    else if (pWin->Test(m_ActualAABBox) != E_VIS_CULLED)
+
+    if (pWin->Test(m_ActualAABBox) == E_VIS_CULLED)
     {
-        for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+        return;
+    }
+
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i])
         {
-            if (m_childQuadArr[i])
-            {
-                m_childQuadArr[i]->GetSMSListForFrustumVisibility(pWin, smsIdArray);
-            }
+            m_childQuadArr[i]->GetSMSListForFrustumVisibility(pWin, smsIdArray);
         }
     }
 }

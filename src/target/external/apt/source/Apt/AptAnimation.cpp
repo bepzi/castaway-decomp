@@ -23,6 +23,8 @@
 #include "target/external/apt/source/Apt/aptsavedinputrecord.h"
 #include "target/external/apt/source/Apt/string/EAString.inl"
 
+static const unsigned int kUnresolvedParentAnim = 0x09876543;
+
 void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* pUserData)
 {
     int i;
@@ -345,7 +347,7 @@ void AptCharacterAnimation::Unresolve(void* pData)
             continue;
         }
 
-        apCharacters[i]->pParentAnim = (AptCharacter*)0x09876543;
+        apCharacters[i]->pParentAnim = (AptCharacter*)kUnresolvedParentAnim;
         if (apCharacters[i])
             apCharacters[i] = (AptCharacter*)((unsigned char*)apCharacters[i] - pBase);
     }
@@ -699,7 +701,11 @@ void AptAnimationPoolData::addInput(unsigned int input)
 }
 
 void AptAnimationPoolData::addInput(AptInputType eType, AptInputState eState, AptInputController eController)
-{ addInput((eType << 17) | 1 | ((eState << 10) & 0x1FC00) | ((eController << 2) & 0x3FC)); }
+{
+    addInput((eType << kAptInputTypeShift) | kAptInputKindButton |
+             ((eState << kAptInputStateShift) & (kAptInputStateMask << kAptInputStateShift)) |
+             ((eController << kAptInputControllerShift) & (kAptInputControllerMask << kAptInputControllerShift)));
+}
 
 void AptAnimationPoolData::removeTimerFunctions(AptCIH* pAnimCIH)
 {

@@ -1,6 +1,6 @@
 #include "target/game/simulator/core/ctilept.h"
 
-CTilePt CTilePt::sDirections[8] = {
+CTilePt CTilePt::sDirections[kMaxDir + 1] = {
     CTilePt(0, -1, 0),  CTilePt(0, 1, 0), CTilePt(-1, 0, 0), CTilePt(1, 0, 0),
     CTilePt(-1, -1, 0), CTilePt(1, 1, 0), CTilePt(1, -1, 0), CTilePt(-1, 1, 0),
 };
@@ -48,6 +48,7 @@ CTilePt::CTilePt(int x, int y, int level)
     {
         mY = 0;
     }
+
     mLevel = level;
 }
 
@@ -63,6 +64,7 @@ CTilePt::CTilePt(float x, float y, int level)
     {
         mY = 0;
     }
+
     mLevel = level;
 }
 
@@ -114,9 +116,9 @@ FTilePt CTilePt::ToFTilePt() const
 {
     FTilePt aPt;
     aPt.x.SetInteger(mX);
-    aPt.x.SetFrac(8);
+    aPt.x.SetFrac(kHalfTileFracs);
     aPt.y.SetInteger(mY);
-    aPt.y.SetFrac(8);
+    aPt.y.SetFrac(kHalfTileFracs);
     return aPt;
 }
 
@@ -163,6 +165,7 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
     eCTilePtDir dir;
     if (origin == end)
         return kNone;
+
     int o_x = origin.GetX();
     int o_y = origin.GetY();
     int e_x = end.GetX();
@@ -173,10 +176,12 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
     int end_column = end.GetColumn();
     int orig_row = origin.GetRow();
     int orig_column = origin.GetColumn();
+
     o_x = EABS(delta_x);
     o_y = EABS(delta_y);
     int diff_cols = EABS(end_column - orig_column) / 2;
     int diff_rows = EABS(end_row - orig_row) / 2;
+
     if (o_x < o_y && o_x <= diff_cols && o_x <= diff_rows)
     {
         if (delta_y < 0)
@@ -214,7 +219,8 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
     {
         dir = kE;
         if (end_column < orig_column)
-            dir = kMaxDir;
+            dir = kW;
     }
+
     return dir;
 }

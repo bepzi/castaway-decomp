@@ -794,7 +794,9 @@ char* Widget_ActionQueue[684] = { "<scr>",
                                   "</t>",
                                   "</c>",
                                   "</scr>" };
+
 char* Widget_TutorialHide[8] = { "<scr>", "<scid>", "TUH", "</scid>", "<v>", "1", "</v>", "</scr>" };
+
 char* Widget_BuildBuyHUD[464] = { "<scr>",
                                   "<scid>",
                                   "BBH",
@@ -1259,6 +1261,7 @@ char* Widget_BuildBuyHUD[464] = { "<scr>",
                                   "</s>",
                                   "</c>",
                                   "</scr>" };
+
 char* Widget_Credits[196] = { "<scr>",
                               "<scid>",
                               "CRD",
@@ -1455,6 +1458,7 @@ char* Widget_Credits[196] = { "<scr>",
                               "</s>",
                               "</c>",
                               "</scr>" };
+
 char* Widget_ChallengeSocial[34] = { "<scr>",  "<scid>",   "CSO",    "</scid>", "<x>",
                                      "30",     "</x>",     "<y>",    "30",      "</y>",
                                      "<w>",    "580",      "</w>",   "<h>",     "388",
@@ -1462,6 +1466,7 @@ char* Widget_ChallengeSocial[34] = { "<scr>",  "<scid>",   "CSO",    "</scid>", 
                                      "<tid>",  "CSO_Text", "</tid>", "<stv>",   "qd:NewUIStrings::ok",
                                      "</stv>", "<x>",      "20",     "</x>",    "<y>",
                                      "20",     "</y>",     "</t>",   "</scr>" };
+
 char* Widget_FAMTarget[2195] = { "<scr>",
                                  "<scid>",
                                  "FAM",
@@ -3657,6 +3662,7 @@ char* Widget_FAMTarget[2195] = { "<scr>",
                                  "</s>",
                                  "</c>",
                                  "</scr>" };
+
 char* Widget_FireCodeMeter[137] = { "<scr>",
                                     "<scid>",
                                     "FCM",
@@ -3794,6 +3800,7 @@ char* Widget_FireCodeMeter[137] = { "<scr>",
                                     "</s>",
                                     "</c>",
                                     "</scr>" };
+
 char* Widget_G2D[315] = { "<scr>",
                           "<scid>",
                           "G2D",
@@ -4109,6 +4116,7 @@ char* Widget_G2D[315] = { "<scr>",
                           "</sv>",
                           "</b>",
                           "</scr>" };
+
 char* Widget_H2D[88] = { "<scr>",
                          "<scid>",
                          "H2D",
@@ -4197,6 +4205,7 @@ char* Widget_H2D[88] = { "<scr>",
                          "</sf>",
                          "</sw>",
                          "</scr>" };
+
 char* Widget_IntroThoughtBalloon[123] = { "<scr>",
                                           "<scid>",
                                           "ITB",
@@ -4320,6 +4329,7 @@ char* Widget_IntroThoughtBalloon[123] = { "<scr>",
                                           "</fo>",
                                           "</t>",
                                           "</scr>" };
+
 char* Widget_LotSelectMap[1771] = { "<scr>",
                                     "<scid>",
                                     "LSM",
@@ -6091,6 +6101,7 @@ char* Widget_LotSelectMap[1771] = { "<scr>",
                                     "</sv>",
                                     "</b>",
                                     "</scr>" };
+
 char* Widget_M2M[356] = { "<scr>",
                           "<scid>",
                           "M2M",
@@ -6447,6 +6458,7 @@ char* Widget_M2M[356] = { "<scr>",
                           "</sv>",
                           "</b>",
                           "</scr>" };
+
 char* Widget_ModelessDialog[134] = { "<scr>",
                                      "<scid>",
                                      "MDI",
@@ -6581,6 +6593,7 @@ char* Widget_ModelessDialog[134] = { "<scr>",
                                      "</co>",
                                      "</t>",
                                      "</scr>" };
+
 char* Widget_Motives[274] = { "<scr>",
                               "<scid>",
                               "MOT",
@@ -6855,6 +6868,7 @@ char* Widget_Motives[274] = { "<scr>",
                               "</c>",
                               "</c>",
                               "</scr>" };
+
 char* Widget_Pause[323] = { "<scr>",
                             "<scid>",
                             "PAZ",
@@ -7178,6 +7192,7 @@ char* Widget_Pause[323] = { "<scr>",
                             "</sv>",
                             "</b>",
                             "</scr>" };
+
 char* Widget_PRGTarget[57] = { "<scr>",
                                "<scid>",
                                "PRG",
@@ -7235,6 +7250,7 @@ char* Widget_PRGTarget[57] = { "<scr>",
                                "</sv>",
                                "</b>",
                                "</scr>" };
+
 char* Widget_RewardMomentDialog[306] = { "<scr>",
                                          "<scid>",
                                          "RMD",
@@ -7541,6 +7557,7 @@ char* Widget_RewardMomentDialog[306] = { "<scr>",
                                          "</sv>",
                                          "</b>",
                                          "</scr>" };
+
 char* Widget_Skills[961] = { "<scr>",
                              "<scid>",
                              "SKL",
@@ -8502,7 +8519,9 @@ char* Widget_Skills[961] = { "<scr>",
                              "</c>",
                              "</c>",
                              "</scr>" };
+
 char* Widget_SimSwitcherHide[8] = { "<scr>", "<scid>", "SSH", "</scid>", "<v>", "1", "</v>", "</scr>" };
+
 char* Widget_TRC[315] = { "<scr>",
                           "<scid>",
                           "TRC",
@@ -8818,6 +8837,7 @@ char* Widget_TRC[315] = { "<scr>",
                           "</sv>",
                           "</b>",
                           "</scr>" };
+
 char* Widget_WantsAndFears[553] = { "<scr>",
                                     "<scid>",
                                     "WAF",
@@ -9371,6 +9391,7 @@ char* Widget_WantsAndFears[553] = { "<scr>",
                                     "</sf>",
                                     "</sw>",
                                     "</scr>" };
+
 char* Widget_PetPointsConversionDialog[463] = { "<scr>",
                                                 "<scid>",
                                                 "PPC",
@@ -9834,6 +9855,7 @@ char* Widget_PetPointsConversionDialog[463] = { "<scr>",
                                                 "</sv>",
                                                 "</b>",
                                                 "</scr>" };
+
 char* Widget_PetKennelDialog[440] = { "<scr>",
                                       "<scid>",
                                       "KNL",
@@ -10527,16 +10549,13 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             break;
         }
         case WidgetLayoutValidationType_StringVar:
-        {
             if (strncmp(m_data, "uidb:", 5) != 0 && strncmp(m_data, "qd:", 3) != 0 &&
                 strncmp(m_data, "getloc:", 7) != 0)
             {
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_ButtonName:
-        {
             if (strcmp(m_data, "ACCEPT") != 0 && strcmp(m_data, "CANCEL") != 0 && strcmp(m_data, "PAUSE") != 0 &&
                 strcmp(m_data, "OPEN_XAM_BASE") != 0 && strcmp(m_data, "OPEN_XAM_REL") != 0 &&
                 strcmp(m_data, "HELP") != 0 && strcmp(m_data, "SWITCH_SIM_LEFT") != 0 &&
@@ -10548,31 +10567,24 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_ShaderType:
-        {
             if (strncmp(m_data, "2D", 2) != 0 && strncmp(m_data, "3D", 2) != 0)
             {
                 strncmp(m_data, "CB", 2);
             }
             break;
-        }
         case WidgetLayoutValidationType_Color:
-        {
             if (strncmp(m_data, "0x", 2) != 0 || strlen(m_data) != 10)
             {
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_Alpha:
-        {
             if (strncmp(m_data, "0x", 2) != 0 || strlen(m_data) != 4)
             {
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_Font:
         {
             int iValue = AtoI(m_data);
@@ -10594,22 +10606,18 @@ bool WidgetScreenFormat::IsDataValid(const char* tag) const
             break;
         }
         case WidgetLayoutValidationType_TextAlign:
-        {
             if (strcmp(m_data, "left") != 0 && strcmp(m_data, "center") != 0 && strcmp(m_data, "right") != 0)
             {
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_TextStyle:
-        {
             if (strcmp(m_data, "title") != 0 && strcmp(m_data, "normal") != 0 && strcmp(m_data, "highlight") != 0 &&
                 strcmp(m_data, "custom") != 0)
             {
                 rc = false;
             }
             break;
-        }
         case WidgetLayoutValidationType_None:
         case WidgetLayoutValidationType_SetVarSupport:
         case WidgetLayoutValidationType_SwfFileSupport:

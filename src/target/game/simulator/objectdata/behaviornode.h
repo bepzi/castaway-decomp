@@ -1,8 +1,10 @@
 #ifndef TARGET_GAME_SIMULATOR_OBJECTDATA_BEHAVIORNODE_H
 #define TARGET_GAME_SIMULATOR_OBJECTDATA_BEHAVIORNODE_H
 
+static const int kNumNodeParams = 4;
+
 struct BehaviorNodeParam
-{ signed short params[4]; };
+{ signed short params[kNumNodeParams]; };
 
 struct BehaviorNode
 {

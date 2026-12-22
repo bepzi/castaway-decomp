@@ -201,14 +201,33 @@ public:
     static const float SUN_MOON_MAX_HEIGHT;
     static const int MAX_WINDY_PLANT_BUCKETS = 10;
 
+    enum Flag
+    {
+        kFlagTransitionDone = 0,
+        kFlagWeatherLocked = 1,
+        kFlagSuspended = 2,
+        kFlagSunActive = 3,
+        kFlagMoonActive = 4,
+        kFlagWindyPlantsCollected = 5,
+        kFlagWindyPlantAnimLoaded = 6,
+        kFlagForceRain = 7
+    };
+
 public:
     struct WeatherEvent;
     struct WindyPlantInfo;
     struct WeatherEvent
     {
+        enum EventType
+        {
+            kEventWindChange = 0,
+            kEventRainChange = 1,
+            kEventEarthquake = 2
+        };
+
         WeatherEvent()
         {
-            eventType = 0;
+            eventType = kEventWindChange;
             windLevel = Weather::WIND_LEVEL_CALM;
             rainLevel = Weather::RAIN_LEVEL_NONE;
         }
@@ -240,8 +259,8 @@ public:
     void SetWindSpeed(float f) { m_fWindSpeed = f; }
     Weather::RainLevel GetRainLevel() const { return m_rainLevel; }
     float GetRainBlend() const { return m_fRainBlend; }
-    bool IsForceRain() const { return m_nWeatherFlags[7]; }
-    void SetForceRain(bool b) { m_nWeatherFlags.setFlag(7, b); }
+    bool IsForceRain() const { return m_nWeatherFlags[kFlagForceRain]; }
+    void SetForceRain(bool b) { m_nWeatherFlags.setFlag(kFlagForceRain, b); }
     float GetLightningLevel() const { return m_fCurrentLightningLevel; }
     const EVec2& GetLightningPitchYaw() const { return m_v2LightningPitchYaw; }
     void SetLightningSpeedMultiplier(float f) { m_fLightningSpeedMultiplier = f; }
@@ -259,8 +278,8 @@ public:
     void SetSunMoonAdditionalOffset(const EVec3& v) { m_sunMoonAdditionalOffset = v; }
     EVec3 GetSunDirection() { return m_sunlightDir; }
     EVec3 GetMoonDirection() { return m_moonlightDir; }
-    bool GetWeatherCanChange() const { return !m_nWeatherFlags[1]; }
-    void SetWeatherCanChange(bool b) { m_nWeatherFlags.setFlag(1, !b); }
+    bool GetWeatherCanChange() const { return !m_nWeatherFlags[kFlagWeatherLocked]; }
+    void SetWeatherCanChange(bool b) { m_nWeatherFlags.setFlag(kFlagWeatherLocked, !b); }
     bool IsTreeTrunkAnimationDisabled() const
     { return IsSuspended() || m_nCurrentLevelFlags[Level::kLevelFlagTreeTrunkAnimationDisabled]; }
     bool IsTreeBranchAnimationDisabled() const
@@ -268,7 +287,7 @@ public:
     bool IsWindDisabled() const { return IsSuspended() || m_nCurrentLevelFlags[Level::kLevelFlagWindDisabled]; }
     float GetMaxOutsideGloomIntensity() const { return m_fMaxOutsideGloomIntensity; }
     float GetMaxSkylightGloomIntensity() const { return m_fMaxSkylightGloomIntensity; }
-    bool IsSuspended() const { return m_nWeatherFlags[2]; }
+    bool IsSuspended() const { return m_nWeatherFlags[kFlagSuspended]; }
     int GetNumWeatherEvents() const { return m_nNumWeatherEvents; }
     unsigned char GetWeather() const { return m_cloudLevel; }
     WeatherManager();

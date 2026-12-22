@@ -13,11 +13,13 @@ struct IngredientType;
 class IngredientManager
 {
 public:
+    static const int kTypesPerFoodResult = 4;
+
     IngredientManager();
-    unsigned char GetIngredientTypes(const IngredientType** dst, size_t count) const;
-    unsigned char GetIngredientTokens(const IngredientToken** dst, size_t count) const;
+    bool GetIngredientTypes(const IngredientType** dst, size_t count) const;
+    bool GetIngredientTokens(const IngredientToken** dst, size_t count) const;
     static int less_int16_t(const void* a, const void* b);
-    static unsigned char get_ingredient_type_array(const FoodResult* pFoodResult, short* types);
+    static bool get_ingredient_type_array(const FoodResult* pFoodResult, short* types);
     static bool make_ingredient_type_array(short a, short b, short c, short d, short* types);
     const IngredientToken* FindIngredientToken(short id) const;
     const FoodResult* FindFoodResult(short id) const;

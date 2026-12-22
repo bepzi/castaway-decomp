@@ -4,8 +4,10 @@
 #include "common/engine/ngc/e_ngcscheduler.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_dl.h"
+#include "common/engine/graphics/edlentry.h"
 #include "common/engine/graphics/e_window.h"
 #include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/ngc/e_ngcrenderstatecache.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/core/e_app.h"
 #include "common/engine/graphics/e_texture.h"
@@ -21,19 +23,23 @@ EGraphics::EGraphics() : EGlobalManagerClient(4)
     m_initialized = false;
     m_frameBufferClearRequest = true;
     m_frameBufferClear = true;
+
     m_backgroundColor = EVec3(0.0f);
     m_backgroundAlpha = 255;
     m_yScreen = -1;
     m_xScreen = -1;
     m_yOffset = 0;
     m_xOffset = 0;
+
     m_nShaders = 0;
     m_nTextures = 0;
     m_nRenderContexts = 0;
     m_nRenderSurfaces = 0;
+
     m_frameBufferFormat = -1;
     m_zBufferFormat = -1;
     m_coordSys = E_COORDSYS_XRIGHT_YFORWARD_ZUP;
+
     m_pFont = NULL;
     m_pRCImmediate = NULL;
     m_displayTiming = false;
@@ -56,12 +62,10 @@ bool EGraphics::Init()
 void EGraphics::DeselectTextures()
 {
     ERC* prc = Open(RC_IMMEDIATE);
-    int r = 0;
-    do
+    for (int r = 0; r < E_NGCRS_MAX_RENDER_PASSES; r++)
     {
         prc->Texture(NULL, r);
-        r++;
-    } while (r < 2);
+    }
     Close(prc);
     EShader::m_gLastShaderSet = NULL;
 }
@@ -87,17 +91,15 @@ void EGraphics::DoSetupFrameBuffer(int) {}
 
 void EGraphics::Flush()
 {
-    if (_pApp->IsCallingThread())
+    if (!_pApp->IsCallingThread())
     {
-        if (m_pRCImmediate)
-        {
-            if (m_pRCImmediate->m_nOpen == 0)
-            {
-                m_pRCImmediate->Send();
-            }
-        }
-        _pSched->Flush();
+        return;
     }
+    if (m_pRCImmediate && m_pRCImmediate->m_nOpen == 0)
+    {
+        m_pRCImmediate->Send();
+    }
+    _pSched->Flush();
 }
 
 void EGraphics::GetOutputRect(TRect<float>& rect, int)
@@ -116,7 +118,7 @@ void EGraphics::SetWiiWideScreen(bool bFullScreen)
         m_WiiWideScreenXScale = 8.0f / 9.0f;
         m_WiiWideScreenXOffset = 100.0f;
         m_WiiWideScreenXOffsetScaled = m_WiiWideScreenXOffset / _pGfx->m_xScreen;
-        SetScreenAspect(1.7777778f);
+        SetScreenAspect(16.0f / 9.0f);
     }
     else
     {
@@ -153,7 +155,7 @@ void EGraphics::GetBackgroundColor(EVec3& color, int& alpha)
     alpha = m_backgroundAlpha;
 }
 
-EDL* EGraphics::AllocDL(RCMode) { return new EDL(0x1000); }
+EDL* EGraphics::AllocDL(RCMode) { return new EDL(kDLSegmentSize); }
 
 void EGraphics::FreeDL(EDL* pDL, RCMode) { delete pDL; }
 
@@ -181,11 +183,13 @@ EDL* EGraphics::Close(ERC* pRC)
     {
         return NULL;
     }
+
     pRC->Terminate();
     pRC->m_pdl->Validate();
     EDL* pDL = pRC->m_pdl;
     RCMode mode = pRC->m_mode;
     FreeRC(pRC, mode);
+
     if (mode == RC_IMMEDIATE)
     {
         pRC->m_pdl = NULL;
@@ -232,7 +236,8 @@ void EGraphics::Destroy(ETexture* pTexture)
     {
         return;
     }
-    for (int p = 0; p < 2; p++)
+
+    for (int p = 0; p < E_NGCRS_MAX_RENDER_PASSES; p++)
     {
         if (_pRend->GetCurrentTexture(p) == pTexture)
         {
@@ -240,6 +245,7 @@ void EGraphics::Destroy(ETexture* pTexture)
             break;
         }
     }
+
     FreeTexture(pTexture);
     m_nTextures--;
 }
@@ -306,7 +312,7 @@ void EGraphics::Destroy(EMovie* pMovie) { FreeMovie(pMovie); }
 
 void* EGraphics::AllocVertexData(size_t size)
 {
-    void* p = ModelHeap()->MallocAlignedWrapper(size, 32, 0, 0);
+    void* p = ModelHeap()->MallocAlignedWrapper(size, kVertexDataAlign, 0, 0);
     if (p)
     {
         return p;
@@ -327,10 +333,12 @@ void EGraphics::ComputeViewport(EViewport& vp, const TRect<float>& rect)
     float halfWidth = 0.5f * (rect.right - rect.left);
     float halfHeight = 0.5f * (rect.bottom - rect.top);
     float halfDepth = 0.5f * (farZ - nearZ);
+
     vp.vScale.x = halfWidth;
     vp.vScale.y = -halfHeight;
     vp.vScale.z = halfDepth;
     vp.vScale.w = 1.0f;
+
     vp.vOffset.x = halfWidth + rect.left;
     vp.vOffset.y = halfHeight + rect.top;
     vp.vOffset.z = nearZ + halfDepth;
@@ -345,62 +353,68 @@ void EGraphics::SetUpNormalMapMatrix()
 
 void EGraphics::LoadSystemFont()
 {
-    if (m_pFont == NULL)
+    if (m_pFont != NULL)
     {
-        const char* szName = "systemfont";
-        unsigned int nFontID = EResourceManager::CalcId(szName, true);
-        bool bHas = _fontman.GetSize(nFontID) != 0;
-        if (bHas)
-        {
-            m_pFont = _fontman.AddRef(nFontID, NULL, 0);
-        }
+        return;
+    }
+
+    const char* szName = "systemfont";
+    unsigned int nFontID = EResourceManager::CalcId(szName, true);
+    bool bHas = _fontman.GetSize(nFontID) != 0;
+    if (bHas)
+    {
+        m_pFont = _fontman.AddRef(nFontID, NULL, 0);
     }
 }
 
 void EGraphics::DrawTiming()
 {
-    if (m_displayTiming)
+    if (!m_displayTiming)
     {
-        if (m_pFont)
-        {
-            ERC* prc = Open(RC_IMMEDIATE);
-            EWindow win;
-            win.Select(prc);
-            m_pFont->Select(prc);
-            char szBuffer[32];
-            int pos = 0;
-            float leftIndent = m_vLTInd.x;
-            float topIndent = m_vLTInd.y;
-            EVec2 vSize = m_pFont->DoGetStringSize((void*)"XXXX: ", false, true, NULL);
-            float numspace = vSize.x;
-            float yspace = 0.029166667f;
-            m_pFont->Draw(prc, "FPS:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
-                          E_MATTYPE_APPLYCHAR, NULL, true);
-            Sprintf(szBuffer, "%d", _fps);
-            m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT,
-                          E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
-            m_pFont->Draw(prc, "CPU:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
-                          E_MATTYPE_APPLYCHAR, NULL, true);
-            Sprintf(szBuffer, "%.2f", _cputime / _retracetime);
-            m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT,
-                          E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
-            Close(prc);
-        }
+        return;
     }
+    if (!m_pFont)
+    {
+        return;
+    }
+
+    ERC* prc = Open(RC_IMMEDIATE);
+    EWindow win;
+    win.Select(prc);
+    m_pFont->Select(prc);
+
+    char szBuffer[32];
+    int pos = 0;
+    float leftIndent = m_vLTInd.x;
+    float topIndent = m_vLTInd.y;
+    EVec2 vSize = m_pFont->DoGetStringSize((void*)"XXXX: ", false, true, NULL);
+    float numspace = vSize.x;
+    float yspace = 0.029166667f;
+
+    m_pFont->Draw(prc, "FPS:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
+                  E_MATTYPE_APPLYCHAR, NULL, true);
+    Sprintf(szBuffer, "%d", _fps);
+    m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT, E_FAY_TOP, NULL,
+                  NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+    m_pFont->Draw(prc, "CPU:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
+                  E_MATTYPE_APPLYCHAR, NULL, true);
+    Sprintf(szBuffer, "%.2f", _cputime / _retracetime);
+    m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT, E_FAY_TOP, NULL,
+                  NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+    Close(prc);
 }
 
 void EGraphics::DisplayTiming(bool enable, const EVec2& vPos)
 {
     m_vLTInd = vPos;
-    if (enable)
+    if (enable && !m_pFont)
     {
-        if (!m_pFont)
+        unsigned int id = EResourceManager::CalcId("systemfont", true);
+        if (_fontman.IsValid(id))
         {
-            unsigned int id = EResourceManager::CalcId("systemfont", true);
-            if (_fontman.IsValid(id))
-            {
-                m_pFont = _fontman.AddRef(id, NULL, 0);
-            }
+            m_pFont = _fontman.AddRef(id, NULL, 0);
         }
     }
     m_displayTiming = enable;
@@ -408,14 +422,15 @@ void EGraphics::DisplayTiming(bool enable, const EVec2& vPos)
 
 void EGraphics::SetCensorRect(const EVec3& ul, const EVec3& lr, bool brighten)
 {
-    if (m_currentCensor != 16)
+    if (m_currentCensor == kMaxCensorRects)
     {
-        m_rgCensorEnabled[m_currentCensor] = 1;
-        m_rgCensorUpperLeft[m_currentCensor] = ul;
-        m_rgCensorLowerRight[m_currentCensor] = lr;
-        m_rgBrighten[m_currentCensor] = brighten;
-        m_currentCensor++;
+        return;
     }
+    m_rgCensorEnabled[m_currentCensor] = true;
+    m_rgCensorUpperLeft[m_currentCensor] = ul;
+    m_rgCensorLowerRight[m_currentCensor] = lr;
+    m_rgBrighten[m_currentCensor] = brighten;
+    m_currentCensor++;
 }
 
 EVec2 EGraphics::GetFrameBufferTextureCoordinate(EVec2 v)

@@ -111,6 +111,7 @@ ACTTarget::ACTTarget()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "ACTTarget";
     UIObjectBaseInit();
+
     for (int i = 0; i < kNumPositions; i++)
     {
         m_pos[i].x = (float)i;
@@ -126,6 +127,7 @@ ACTTarget::~ACTTarget()
         m_list.erase(it);
         delete iqRec;
     }
+
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_ActionQueue);
     UIObjectBaseClean();
 }
@@ -162,7 +164,7 @@ void ACTTarget::SetVariable(const char* szCommand, const char*)
 
 char* ACTTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
     if (strcmp(AQU_exists, szVar) == 0)
     {
@@ -175,72 +177,74 @@ char* ACTTarget::GetVariable(const char* szVar)
 
 void ACTTarget::Update()
 {
-    if (m_ACTLoaded)
+    if (!m_ACTLoaded)
     {
-        if (InteractorModule::InteractorManager::GetSingleton()->IsInitialized())
+        return;
+    }
+
+    if (InteractorModule::InteractorManager::GetSingleton()->IsInitialized())
+    {
+        if (!m_ACTActive)
         {
-            if (!m_ACTActive)
-            {
-                ShowActionQueue();
-            }
+            ShowActionQueue();
         }
-        else
+    }
+    else
+    {
+        HideActionQueue();
+    }
+
+    if (m_displayState && _gd.m_pH2DTarget->ShouldH2DBeVisible() != true)
+    {
+        HideActionQueue();
+    }
+
+    if (!m_tweenActive)
+    {
+        if (m_displayState && !m_ACTActive)
         {
-            HideActionQueue();
+            UIReflow reflow;
+            const char* id = AQU;
+            reflow.ResetVisibility(id, true);
+            reflow.OpenTweenBlock(id, 275, 0, AQU_show_callback);
+            reflow.Tween_X(0);
+            reflow.Tween_Y(0);
+            reflow.Tween_Alpha(255);
+            reflow.SubmitTweenBlock();
+            m_ACTActive = true;
+            m_tweenActive = true;
         }
-        if (m_displayState)
+        else if (!m_displayState && m_ACTActive)
         {
-            if (_gd.m_pH2DTarget->ShouldH2DBeVisible() != true)
-            {
-                HideActionQueue();
-            }
+            UIReflow reflow;
+            reflow.OpenTweenBlock(AQU, 200, 0, AQU_hide_callback);
+            reflow.Tween_X(0);
+            reflow.Tween_Y(128);
+            reflow.Tween_Alpha(0);
+            reflow.SubmitTweenBlock();
+            m_tweenActive = true;
         }
-        if (!m_tweenActive)
+    }
+
+    if (m_list.size() != 0)
+    {
+        ACTRecord* rec;
+        do
         {
-            if (m_displayState && !m_ACTActive)
+            eastl::list<ACTTarget::iqRecord*, eastl::allocator>::iterator it = m_list.begin();
+            rec = GetRecord();
+            if (rec)
             {
-                UIReflow reflow;
-                const char* id = AQU;
-                reflow.ResetVisibility(id, true);
-                reflow.OpenTweenBlock(id, 0x113, 0, AQU_show_callback);
-                reflow.Tween_X(0);
-                reflow.Tween_Y(0);
-                reflow.Tween_Alpha(0xff);
-                reflow.SubmitTweenBlock();
-                m_ACTActive = true;
-                m_tweenActive = true;
-            }
-            else if (!m_displayState && m_ACTActive)
-            {
-                UIReflow reflow;
-                reflow.OpenTweenBlock(AQU, 200, 0, AQU_hide_callback);
-                reflow.Tween_X(0);
-                reflow.Tween_Y(0x80);
-                reflow.Tween_Alpha(0);
-                reflow.SubmitTweenBlock();
-                m_tweenActive = true;
-            }
-        }
-        if (m_list.size() != 0)
-        {
-            ACTRecord* rec;
-            do
-            {
-                eastl::list<ACTTarget::iqRecord*, eastl::allocator>::iterator it = m_list.begin();
-                rec = GetRecord();
-                if (rec)
+                iqRecord* iqRec = *it;
+                m_list.erase(it);
+                if (_globals._pSelectedSim == iqRec->person)
                 {
-                    iqRecord* iqRec = *it;
-                    m_list.erase(it);
-                    if (_globals._pSelectedSim == iqRec->person)
-                    {
-                        PlaceItem(rec, iqRec->pAction, iqRec->actionID, iqRec->person, iqRec->strName, iqRec->shaderID,
-                                  iqRec->pShader, iqRec->insertGUID);
-                    }
-                    delete iqRec;
+                    PlaceItem(rec, iqRec->pAction, iqRec->actionID, iqRec->person, iqRec->strName, iqRec->shaderID,
+                              iqRec->pShader, iqRec->insertGUID);
                 }
-            } while (m_list.size() != 0 && rec);
-        }
+                delete iqRec;
+            }
+        } while (m_list.size() != 0 && rec);
     }
 }
 
@@ -254,41 +258,45 @@ void ACTTarget::AddAction(const Interaction* pAction,
                           ERShader* pShader,
                           unsigned int insertGUID)
 {
-    if (pAction->HasID())
+    if (!pAction->HasID())
     {
-        if (_globals._pSelectedSim == pAction->GetPerson())
+        return;
+    }
+    if (_globals._pSelectedSim != pAction->GetPerson())
+    {
+        return;
+    }
+
+    bool found = false;
+    eastl::list<ACTTarget::iqRecord*, eastl::allocator>::iterator it = m_list.begin();
+    while (it != m_list.end() && !found)
+    {
+        iqRecord* iqRec = *it;
+        if (iqRec->actionID == pAction->GetID() && iqRec->person == pAction->GetPerson())
         {
-            bool found = false;
-            eastl::list<ACTTarget::iqRecord*, eastl::allocator>::iterator it = m_list.begin();
-            while (it != m_list.end() && !found)
-            {
-                iqRecord* iqRec = *it;
-                if (iqRec->actionID == pAction->GetID() && iqRec->person == pAction->GetPerson())
-                {
-                    found = true;
-                }
-                it++;
-            }
-            if (!found)
-            {
-                ACTRecord* recLoop = m_head;
-                while (recLoop != NULL)
-                {
-                    if (recLoop->actionID == pAction->GetID())
-                    {
-                        return;
-                    }
-                    recLoop = recLoop->next;
-                }
-                iqRecord* pqRec = new iqRecord(pAction, pAction->GetID(), pAction->GetPerson(), strName, shaderID,
-                                               pShader, insertGUID);
-                m_list.push_back(pqRec);
-                if (pShader)
-                {
-                    pShader->AddRef();
-                }
-            }
+            found = true;
         }
+        it++;
+    }
+    if (found)
+    {
+        return;
+    }
+
+    for (ACTRecord* recLoop = m_head; recLoop != NULL; recLoop = recLoop->next)
+    {
+        if (recLoop->actionID == pAction->GetID())
+        {
+            return;
+        }
+    }
+
+    iqRecord* pqRec =
+        new iqRecord(pAction, pAction->GetID(), pAction->GetPerson(), strName, shaderID, pShader, insertGUID);
+    m_list.push_back(pqRec);
+    if (pShader)
+    {
+        pShader->AddRef();
     }
 }
 
@@ -313,6 +321,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
         Install2DObject(rec->shaderName, shaderID, 0);
     }
     Install2DObject(rec->frameName, kShader_action_backdrop, 0);
+
     bool insertOccured = false;
     ACTRecord* irec = m_head;
     if (irec == NULL)
@@ -347,6 +356,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
             irec = irec->next;
         } while (irec != NULL && !insertOccured);
     }
+
     if (!insertOccured)
     {
         m_tail->next = rec;
@@ -355,15 +365,17 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
         rec->next = NULL;
         DebugListValidation();
     }
+
     rec->active = true;
     rec->exiting = false;
     rec->needsToExit = false;
     rec->post = -1;
     ReOrderActionQueue();
+
     UIReflow reflow;
     reflow.OpenReflowBlock();
     reflow.Reflow_Id(rec->containerName);
-    rec->tweenx = rec->x + 0x80;
+    rec->tweenx = rec->x + 128;
     rec->tweeny = rec->y;
     reflow.Reflow_X(rec->tweenx);
     reflow.Reflow_Y(rec->tweeny);
@@ -372,11 +384,13 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
     reflow.Reflow_Id(rec->frameName);
     reflow.Reflow_ColorOnlyOverride(0xffffff);
     reflow.SubmitReflowBlock();
-    reflow.OpenTweenBlock(rec->containerName, 0xfa, 0, rec->callbackName);
+
+    reflow.OpenTweenBlock(rec->containerName, 250, 0, rec->callbackName);
     reflow.Tween_X(rec->x);
     reflow.Tween_Y(rec->y);
-    reflow.Tween_Alpha(0xff);
+    reflow.Tween_Alpha(255);
     reflow.SubmitTweenBlock();
+
     rec->tweenActive = true;
     rec->tweenx = rec->x;
     rec->tweeny = rec->y;
@@ -397,71 +411,79 @@ void ACTTarget::RemoveAction(const Interaction* pAction)
                 m_list.erase(it);
                 delete iqRec;
             }
+            // POTENTIAL RETAIL BUG: increments erased iterator
         } while (++it != m_list.end() && !found);
         if (found)
         {
             return;
         }
     }
+
     bool done = false;
     ACTRecord* rec = m_head;
-    if (rec != NULL)
-        do
+    if (rec == NULL)
+    {
+        return;
+    }
+
+    do
+    {
+        if (rec->actionID == pAction->GetID() && rec->person == pAction->GetPerson())
         {
-            if (rec->actionID == pAction->GetID() && rec->person == pAction->GetPerson())
+            if (rec->prev == NULL)
             {
-                if (rec->prev == NULL)
+                m_head = rec->next;
+                if (m_head)
                 {
-                    m_head = rec->next;
-                    if (m_head)
-                    {
-                        m_head->prev = NULL;
-                    }
-                    else
-                    {
-                        m_tail = NULL;
-                    }
+                    m_head->prev = NULL;
                 }
                 else
                 {
-                    rec->prev->next = rec->next;
-                    if (rec->next)
-                    {
-                        rec->next->prev = rec->prev;
-                    }
-                    if (rec == m_tail)
-                    {
-                        m_tail = rec->prev;
-                    }
+                    m_tail = NULL;
                 }
-                done = true;
-                if (m_selectedCancelModeItem == rec)
-                {
-                    if (m_selectedCancelModeItem->next)
-                    {
-                        m_previousCancelModeItem = NULL;
-                        m_selectedCancelModeItem = m_selectedCancelModeItem->next;
-                        UpdateCancelModeWidgets();
-                    }
-                    else
-                    {
-                        ExitCancelMode();
-                    }
-                }
-                DebugListValidation();
-                rec->y = (int)m_pos[rec->post].y + 0x80;
-                rec->needsToExit = true;
-                if (rec->post == 0)
-                {
-                    Install2DObject(rec->frameName, kShader_action_backdrop, 0);
-                }
-                ReOrderActionQueue();
             }
             else
             {
-                rec = rec->next;
+                rec->prev->next = rec->next;
+                if (rec->next)
+                {
+                    rec->next->prev = rec->prev;
+                }
+                if (rec == m_tail)
+                {
+                    m_tail = rec->prev;
+                }
             }
-        } while (!done && rec != NULL);
+
+            done = true;
+            if (m_selectedCancelModeItem == rec)
+            {
+                if (m_selectedCancelModeItem->next)
+                {
+                    m_previousCancelModeItem = NULL;
+                    m_selectedCancelModeItem = m_selectedCancelModeItem->next;
+                    UpdateCancelModeWidgets();
+                }
+                else
+                {
+                    ExitCancelMode();
+                }
+            }
+
+            DebugListValidation();
+            rec->y = (int)m_pos[rec->post].y + 128;
+            rec->needsToExit = true;
+            if (rec->post == 0)
+            {
+                Install2DObject(rec->frameName, kShader_action_backdrop, 0);
+            }
+            ReOrderActionQueue();
+        }
+        else
+        {
+            rec = rec->next;
+        }
+    } while (!done && rec != NULL);
 }
 
 void ACTTarget::RemoveAllActions()
@@ -477,6 +499,7 @@ void ACTTarget::RemoveAllActions()
             }
         }
     }
+
     if (m_selectedCancelModeItem)
     {
         ExitCancelMode();
@@ -499,7 +522,8 @@ ACTTarget::ACTRecord* ACTTarget::GetRecord()
         {
             i++;
         }
-    } while ((i < 18) & !found);
+    } while ((i < kMaxItems) & !found);
+
     if (found)
     {
         return &m_items[i];
@@ -510,32 +534,33 @@ ACTTarget::ACTRecord* ACTTarget::GetRecord()
 void ACTTarget::ReOrderActionQueue()
 {
     int pos = 0;
-    ACTRecord* rec = m_head;
-    while (rec)
+    for (ACTRecord* rec = m_head; rec; rec = rec->next)
     {
-        if (!rec->exiting && !rec->needsToExit)
+        if (rec->exiting || rec->needsToExit)
         {
-            if (rec->post != pos)
-            {
-                if (pos == 0)
-                {
-                    Install2DObject(rec->frameName, kShader_action_backdrop_first, 0);
-                }
-                else if (rec->post == 0)
-                {
-                    Install2DObject(rec->frameName, kShader_action_backdrop, 0);
-                }
-                rec->post = pos;
-                rec->x = m_pos[pos].x;
-                rec->y = m_pos[pos].y;
-            }
-            pos++;
-            if (pos >= kNumPositions)
-            {
-                pos = kNumPositions - 1;
-            }
+            continue;
         }
-        rec = rec->next;
+
+        if (rec->post != pos)
+        {
+            if (pos == 0)
+            {
+                Install2DObject(rec->frameName, kShader_action_backdrop_first, 0);
+            }
+            else if (rec->post == 0)
+            {
+                Install2DObject(rec->frameName, kShader_action_backdrop, 0);
+            }
+            rec->post = pos;
+            rec->x = m_pos[pos].x;
+            rec->y = m_pos[pos].y;
+        }
+
+        pos++;
+        if (pos >= kNumPositions)
+        {
+            pos = kNumPositions - 1;
+        }
     }
 }
 
@@ -558,69 +583,82 @@ const Interaction* ACTTarget::GetInteractionFromID(int id) const
 
 void ACTTarget::CancelCurrentObject()
 {
-    if (m_selectedCancelModeItem)
+    if (!m_selectedCancelModeItem)
     {
-        if (!m_selectedCancelModeItem->exiting && !m_selectedCancelModeItem->needsToExit)
+        return;
+    }
+    if (m_selectedCancelModeItem->exiting)
+    {
+        return;
+    }
+    if (m_selectedCancelModeItem->needsToExit)
+    {
+        return;
+    }
+
+    m_selectedCancelModeItem->action = GetInteractionFromID(m_selectedCancelModeItem->actionID);
+    if (!m_selectedCancelModeItem->action)
+    {
+        return;
+    }
+
+    ACTRecord* rec;
+    cXPerson* pPerson = m_selectedCancelModeItem->action->GetPerson();
+    if (!m_selectedCancelModeItem->action->GetCancelled())
+    {
+        rec = m_selectedCancelModeItem;
+        pPerson->RemoveAction(rec->actionID);
+        UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+        if (!m_cancelModeEnabled)
         {
-            m_selectedCancelModeItem->action = GetInteractionFromID(m_selectedCancelModeItem->actionID);
-            if (m_selectedCancelModeItem->action)
-            {
-                ACTRecord* rec;
-                cXPerson* pPerson = m_selectedCancelModeItem->action->GetPerson();
-                if (!m_selectedCancelModeItem->action->GetCancelled())
-                {
-                    rec = m_selectedCancelModeItem;
-                    pPerson->RemoveAction(rec->actionID);
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_select);
-                    if (m_cancelModeEnabled)
-                    {
-                        if (rec && rec->next && rec->next->nth < kNumPositions)
-                        {
-                            m_previousCancelModeItem = NULL;
-                            m_selectedCancelModeItem = rec->next;
-                            UpdateCancelModeWidgets();
-                        }
-                        else if (rec && rec->prev)
-                        {
-                            m_previousCancelModeItem = NULL;
-                            m_selectedCancelModeItem = rec->prev;
-                            UpdateCancelModeWidgets();
-                        }
-                        else
-                        {
-                            ExitCancelMode();
-                        }
-                    }
-                }
-                else
-                {
-                    UIAUDIO::Instance()->PlaySound(kSample_ui_cancel);
-                }
-            }
+            return;
         }
+
+        if (rec && rec->next && rec->next->nth < kNumPositions)
+        {
+            m_previousCancelModeItem = NULL;
+            m_selectedCancelModeItem = rec->next;
+            UpdateCancelModeWidgets();
+        }
+        else if (rec && rec->prev)
+        {
+            m_previousCancelModeItem = NULL;
+            m_selectedCancelModeItem = rec->prev;
+            UpdateCancelModeWidgets();
+        }
+        else
+        {
+            ExitCancelMode();
+        }
+    }
+    else
+    {
+        UIAUDIO::Instance()->PlaySound(kSample_ui_cancel);
     }
 }
 
 void ACTTarget::UpdateCancelModeWidgets()
 {
-    if (m_selectedCancelModeItem || m_previousCancelModeItem)
+    if (!m_selectedCancelModeItem && !m_previousCancelModeItem)
     {
-        UIReflow reflow;
-        if (m_selectedCancelModeItem)
-        {
-            reflow.OpenReflowBlock();
-            reflow.Reflow_Id("AQU_SelectorIcon");
-            reflow.Reflow_Visibility(true);
-            reflow.Reflow_X(m_selectedCancelModeItem->x - 0x12);
-            reflow.Reflow_Y(m_selectedCancelModeItem->y - 0x2e);
-            reflow.SubmitReflowBlock();
+        return;
+    }
 
-            Install2DObject(m_selectedCancelModeItem->frameName, kShader_action_backdrop_delete, 0);
-        }
-        if (m_previousCancelModeItem)
-        {
-            Install2DObject(m_previousCancelModeItem->frameName, kShader_action_backdrop, 0);
-        }
+    UIReflow reflow;
+    if (m_selectedCancelModeItem)
+    {
+        reflow.OpenReflowBlock();
+        reflow.Reflow_Id("AQU_SelectorIcon");
+        reflow.Reflow_Visibility(true);
+        reflow.Reflow_X(m_selectedCancelModeItem->x - 18);
+        reflow.Reflow_Y(m_selectedCancelModeItem->y - 46);
+        reflow.SubmitReflowBlock();
+
+        Install2DObject(m_selectedCancelModeItem->frameName, kShader_action_backdrop_delete, 0);
+    }
+    if (m_previousCancelModeItem)
+    {
+        Install2DObject(m_previousCancelModeItem->frameName, kShader_action_backdrop, 0);
     }
 }
 

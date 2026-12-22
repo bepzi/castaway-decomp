@@ -68,26 +68,34 @@ bool isResInList(eastl::vector<unsigned int, eastl::allocator>& resList, unsigne
     }
     return result;
 }
+
 void collectResInfoForSel(ObjSelector* pSel, eastl::vector<unsigned int, eastl::allocator>& resList)
 {
     ERQuickdata* simsObjects = (ERQuickdata*)_quickdataman.GetRef(kQuickData_simsobjects);
-    if (simsObjects)
+    if (!simsObjects)
     {
-        ResFile* pResFile = pSel->GetResFileData();
-        if (pResFile)
-        {
-            const char* rowName = simsObjects->GetRowName(pResFile);
-            if (rowName)
-            {
-                unsigned int datasetID = EResourceManager::CalcId(rowName, true);
-                if (!isResInList(resList, datasetID))
-                {
-                    resList.push_back(datasetID);
-                }
-            }
-        }
+        return;
+    }
+
+    ResFile* pResFile = pSel->GetResFileData();
+    if (!pResFile)
+    {
+        return;
+    }
+
+    const char* rowName = simsObjects->GetRowName(pResFile);
+    if (!rowName)
+    {
+        return;
+    }
+
+    unsigned int datasetID = EResourceManager::CalcId(rowName, true);
+    if (!isResInList(resList, datasetID))
+    {
+        resList.push_back(datasetID);
     }
 }
+
 void collectResInfoForMultSel(ObjSelector* pSel,
                               eastl::vector<unsigned int, eastl::allocator>& resList,
                               eastl::vector<ObjSelector*, eastl::allocator>* pSelList)
@@ -109,6 +117,7 @@ void collectResInfoForMultSel(ObjSelector* pSel,
         }
         return;
     }
+
     collectResInfoForSel(pSel, resList);
     if (pSelList)
     {
@@ -130,19 +139,22 @@ bool ESimsDataManager::compareID(const unsigned int& id1, const unsigned int& id
 void addRefList(eastl::vector<unsigned int, eastl::allocator>& resList, unsigned int* pTotalCompleted)
 {
     int iSize = resList.size();
-    if (iSize)
+    if (!iSize)
     {
-        eastl::sort(resList.begin(), resList.end(), ESimsDataManager::compareID);
-        for (int i = 0; i < iSize; i++)
+        return;
+    }
+
+    eastl::sort(resList.begin(), resList.end(), ESimsDataManager::compareID);
+    for (int i = 0; i < iSize; i++)
+    {
+        _datasetman.AddRef(resList[i], NULL, 0);
+        if (pTotalCompleted)
         {
-            _datasetman.AddRef(resList[i], NULL, 0);
-            if (pTotalCompleted)
-            {
-                (*pTotalCompleted)++;
-            }
+            (*pTotalCompleted)++;
         }
     }
 }
+
 void delRefList(eastl::vector<unsigned int, eastl::allocator>& resList)
 {
     int iSize = resList.size();
@@ -160,6 +172,7 @@ void ObjectSaveTypeTable2::DoStream(ReconBuffer* r, int version)
     int guid;
     int initTreeVersion = 0;
     int mainTreeVersion = 0;
+
     ObjectFolder* const fFolder = GetObjectFolder();
     r->Recon32(&guid, 1);
     while (guid != 0)
@@ -169,6 +182,7 @@ void ObjectSaveTypeTable2::DoStream(ReconBuffer* r, int version)
             r->Recon32(&initTreeVersion, 1);
             r->Recon32(&mainTreeVersion, 1);
         }
+
         r->Recon16(&type, 1);
         if (version > 1)
         {
@@ -178,12 +192,14 @@ void ObjectSaveTypeTable2::DoStream(ReconBuffer* r, int version)
         {
             objectType = -1;
         }
+
         r->ReconString(tempStr);
         ObjSelector* sel = fFolder->GetSelectorByGUID(guid);
         if (sel)
         {
             collectResInfoForMultSel(sel, datasetList, NULL);
         }
+
         r->Recon32(&guid, 1);
     }
 }
@@ -198,7 +214,7 @@ ESimsDataManager::ESimsDataManager()
 {
     m_initialized = true;
     m_dataType = "simdatas";
-    m_nManagerType = 24;
+    m_nManagerType = kManagerTypeSimDatas;
 }
 
 ESimsDataManager::~ESimsDataManager() { m_initialized = false; }
@@ -224,6 +240,7 @@ EResource* ESimsDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int 
             preloadResources(*(EEvent*)uLength);
             m_mode = kPreloadModeNone;
             break;
+
         case KPreloadModeSelector:
             if (pFile->Tell() == 0)
             {
@@ -234,23 +251,25 @@ EResource* ESimsDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int 
                 }
                 m_pCurrentSelector = NULL;
             }
-            else if (uLength <= 1)
+            else if (uLength <= kESimCommandChangeClothing)
             {
                 ESim* pSim = (ESim*)pFile->Tell();
                 pSim->tProcessCommand(uLength);
                 EAutoMutex fmtx(m_dataMutex);
                 pSim->m_iQueueCount--;
             }
-            else if (uLength == 2)
+            else if (uLength == kCASCommandChangeClothing)
             {
                 CasSimRenderer* pSimRenderer = (CasSimRenderer*)pFile->Tell();
                 pSimRenderer->ProcessDataManagerCommand(uLength);
                 EAutoMutex fmtx(m_dataMutex);
                 pSimRenderer->m_iQueueCount--;
             }
+
             decWorkQueued();
             break;
     }
+
     return NULL;
 }
 
@@ -303,34 +322,39 @@ void ESimsDataManager::UnloadSelectorData(ObjSelector* sel, bool)
 
 void ESimsDataManager::undoPreload(ObjSelector* sel)
 {
-    if (sel->fActualPreloadState != kNotLoaded)
+    if (sel->fActualPreloadState == kNotLoaded)
     {
-        eastl::vector<unsigned int, eastl::allocator> resList;
-        collectResInfoForMultSel(sel, resList, NULL);
-        delRefList(resList);
-        sel->fActualPreloadState = kNotLoaded;
+        return;
     }
+
+    eastl::vector<unsigned int, eastl::allocator> resList;
+    collectResInfoForMultSel(sel, resList, NULL);
+    delRefList(resList);
+    sel->fActualPreloadState = kNotLoaded;
 }
 
 void ESimsDataManager::preload(ObjSelector* sel)
 {
-    if (sel->fActualPreloadState != kDataLoaded)
+    if (sel->fActualPreloadState == kDataLoaded)
     {
-        eastl::vector<unsigned int, eastl::allocator> resList;
-        collectResInfoForMultSel(sel, resList, NULL);
-        addRefList(resList, NULL);
-        sel->fActualPreloadState = kDataLoaded;
+        return;
     }
+
+    eastl::vector<unsigned int, eastl::allocator> resList;
+    collectResInfoForMultSel(sel, resList, NULL);
+    addRefList(resList, NULL);
+    sel->fActualPreloadState = kDataLoaded;
 }
 
 void ESimsDataManager::QueueCommand(ESim* pSim, unsigned int command)
 {
     incWorkQueued();
     m_mode = KPreloadModeSelector;
+
     switch (command)
     {
-        case 0:
-        case 1:
+        case kESimCommandInitModel:
+        case kESimCommandChangeClothing:
         {
             EAutoMutex fmtx(m_dataMutex);
             pSim->m_iQueueCount++;
@@ -344,9 +368,10 @@ void ESimsDataManager::QueueCASCommand(CasSimRenderer* pSimRenderer, unsigned in
 {
     incWorkQueued();
     m_mode = KPreloadModeSelector;
+
     switch (command)
     {
-        case 2:
+        case kCASCommandChangeClothing:
         {
             EAutoMutex fmtx(m_dataMutex);
             pSimRenderer->m_iQueueCount++;

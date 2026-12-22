@@ -1,7 +1,7 @@
 #include "common/base/core/e_globalmanager.h"
 #include "common/base/core/e_globalmanagerclient.h"
 
-EGMClientData EGlobalManager::m_clients[32];
+EGMClientData EGlobalManager::m_clients[kMaxClients];
 bool EGlobalManager::m_shutdownComplete = true;
 bool EGlobalManager::m_startupComplete;
 int EGlobalManager::m_nClients;
@@ -20,8 +20,10 @@ bool EGlobalManager::Startup()
     {
         return true;
     }
+
     m_startupComplete = true;
     m_shutdownComplete = false;
+
     for (int i = 0; i < m_nClients; i++)
     {
         for (int j = i + 1; j < m_nClients; j++)
@@ -36,6 +38,7 @@ bool EGlobalManager::Startup()
             }
         }
     }
+
     for (; m_nStartedUpClients < m_nClients; m_nStartedUpClients++)
     {
         if (!m_clients[m_nStartedUpClients].pClient->ManagedStartup())
@@ -44,19 +47,22 @@ bool EGlobalManager::Startup()
             return false;
         }
     }
+
     return true;
 }
 
 void EGlobalManager::Shutdown()
 {
-    if (!m_shutdownComplete)
+    if (m_shutdownComplete)
     {
-        m_shutdownComplete = true;
-        m_startupComplete = false;
-        while (m_nStartedUpClients > 0)
-        {
-            m_clients[m_nStartedUpClients - 1].pClient->ManagedShutdown();
-            m_nStartedUpClients--;
-        }
+        return;
+    }
+
+    m_shutdownComplete = true;
+    m_startupComplete = false;
+    while (m_nStartedUpClients > 0)
+    {
+        m_clients[m_nStartedUpClients - 1].pClient->ManagedShutdown();
+        m_nStartedUpClients--;
     }
 }

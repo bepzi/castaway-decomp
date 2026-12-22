@@ -159,158 +159,180 @@ namespace
 
 void HandleBloomEvent(const EAnimNote& event, FrameEffectsManager* feManager)
 {
-    if (feManager)
+    if (!feManager)
     {
-        ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
-        const ERQTable<FrameEffectsBloomDataElement>* pTable;
-        pObjectData->GetTable("FrameEffectsBloomDataElement", &pTable);
-        if (pTable)
+        return;
+    }
+
+    ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
+    const ERQTable<FrameEffectsBloomDataElement>* pTable;
+    pObjectData->GetTable("FrameEffectsBloomDataElement", &pTable);
+    if (!pTable)
+    {
+        return;
+    }
+
+    Bloom* bloomObj = feManager->BloomObject();
+    if (!bloomObj)
+    {
+        return;
+    }
+
+    if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
+    {
+        bloomObj->Enable(false);
+        return;
+    }
+
+    TArray<EString, TArrayDefaultAllocator> valTokens;
+    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
+    if (numTokens > 0)
+    {
+        const FrameEffectsBloomDataElement* pBloomRow;
+        pObjectData->GetRow(pTable, valTokens[0], &pBloomRow);
+        const FrameEffectsBloomDataElement* pBloom = pBloomRow;
+        if (pBloom)
         {
-            Bloom* bloomObj = feManager->BloomObject();
-            if (bloomObj)
+            FrameEffectsBloomDataElement overrideBloom;
+            if (numTokens > 1)
             {
-                if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
-                {
-                    bloomObj->Enable(false);
-                }
-                else
-                {
-                    TArray<EString, TArrayDefaultAllocator> valTokens;
-                    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
-                    if (numTokens > 0)
-                    {
-                        const FrameEffectsBloomDataElement* pBloomRow;
-                        pObjectData->GetRow(pTable, valTokens[0], &pBloomRow);
-                        const FrameEffectsBloomDataElement* pBloom = pBloomRow;
-                        if (pBloom)
-                        {
-                            FrameEffectsBloomDataElement overrideBloom;
-                            if (numTokens > 1)
-                            {
-                                overrideBloom = *pBloom;
-                                OverrideBloomSettingsFromTokens(&overrideBloom, &valTokens[1], numTokens - 1);
-                                pBloom = &overrideBloom;
-                            }
-                            bloomObj->SetFadeInTime(pBloom->fadeInTime);
-                            bloomObj->SetFadeOutTime(pBloom->fadeOutTime);
-                            BloomSettings bloomSettings;
-                            bloomSettings.m_bloomAmp = pBloom->bloomAmp;
-                            bloomSettings.m_bloomThreshold = pBloom->bloomThreshold;
-                            bloomSettings.m_frameAmp = pBloom->frameAmp;
-                            bloomSettings.m_bloomFrameBlends[0][0] = pBloom->bloomFrameBlends00;
-                            bloomSettings.m_bloomFrameBlends[0][1] = pBloom->bloomFrameBlends01;
-                            bloomSettings.m_bloomFrameBlends[1][0] = pBloom->bloomFrameBlends10;
-                            bloomSettings.m_bloomFrameBlends[1][1] = pBloom->bloomFrameBlends11;
-                            bloomSettings.m_bloomFrameBlends[2][0] = pBloom->bloomFrameBlends20;
-                            bloomSettings.m_bloomFrameBlends[2][1] = pBloom->bloomFrameBlends20;
-                            bloomSettings.m_bloomFrameBlends[3][0] = pBloom->bloomFrameBlends30;
-                            bloomSettings.m_bloomFrameBlends[3][1] = pBloom->bloomFrameBlends31;
-                            bloomObj->SetTargetSettings(bloomSettings);
-                            bloomObj->Enable(true);
-                        }
-                    }
-                }
+                overrideBloom = *pBloom;
+                OverrideBloomSettingsFromTokens(&overrideBloom, &valTokens[1], numTokens - 1);
+                pBloom = &overrideBloom;
             }
+
+            bloomObj->SetFadeInTime(pBloom->fadeInTime);
+            bloomObj->SetFadeOutTime(pBloom->fadeOutTime);
+
+            BloomSettings bloomSettings;
+            bloomSettings.m_bloomAmp = pBloom->bloomAmp;
+            bloomSettings.m_bloomThreshold = pBloom->bloomThreshold;
+            bloomSettings.m_frameAmp = pBloom->frameAmp;
+            bloomSettings.m_bloomFrameBlends[0][0] = pBloom->bloomFrameBlends00;
+            bloomSettings.m_bloomFrameBlends[0][1] = pBloom->bloomFrameBlends01;
+            bloomSettings.m_bloomFrameBlends[1][0] = pBloom->bloomFrameBlends10;
+            bloomSettings.m_bloomFrameBlends[1][1] = pBloom->bloomFrameBlends11;
+            bloomSettings.m_bloomFrameBlends[2][0] = pBloom->bloomFrameBlends20;
+            bloomSettings.m_bloomFrameBlends[2][1] = pBloom->bloomFrameBlends20; // POTENTIAL RETAIL BUG: should be 21
+            bloomSettings.m_bloomFrameBlends[3][0] = pBloom->bloomFrameBlends30;
+            bloomSettings.m_bloomFrameBlends[3][1] = pBloom->bloomFrameBlends31;
+
+            bloomObj->SetTargetSettings(bloomSettings);
+            bloomObj->Enable(true);
         }
     }
 }
 
 void HandleMotionBlurEvent(const EAnimNote& event, FrameEffectsManager* feManager)
 {
-    if (feManager)
+    if (!feManager)
     {
-        ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
-        const ERQTable<FrameEffectsMotionBlurDataElement>* pTable;
-        pObjectData->GetTable("FrameEffectsMotionBlurDataElement", &pTable);
-        if (pTable)
+        return;
+    }
+
+    ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
+    const ERQTable<FrameEffectsMotionBlurDataElement>* pTable;
+    pObjectData->GetTable("FrameEffectsMotionBlurDataElement", &pTable);
+    if (!pTable)
+    {
+        return;
+    }
+
+    MotionBlur* blurObj = feManager->MotionBlurObject();
+    if (!blurObj)
+    {
+        return;
+    }
+
+    if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
+    {
+        blurObj->Enable(false);
+        return;
+    }
+
+    TArray<EString, TArrayDefaultAllocator> valTokens;
+    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
+    if (numTokens > 0)
+    {
+        const FrameEffectsMotionBlurDataElement* pBlurRow;
+        pObjectData->GetRow(pTable, valTokens[0], &pBlurRow);
+        const FrameEffectsMotionBlurDataElement* pBlur = pBlurRow;
+        if (pBlur)
         {
-            MotionBlur* blurObj = feManager->MotionBlurObject();
-            if (blurObj)
+            FrameEffectsMotionBlurDataElement overrideBlur;
+            if (numTokens > 1)
             {
-                if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
-                {
-                    blurObj->Enable(false);
-                }
-                else
-                {
-                    TArray<EString, TArrayDefaultAllocator> valTokens;
-                    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
-                    if (numTokens > 0)
-                    {
-                        const FrameEffectsMotionBlurDataElement* pBlurRow;
-                        pObjectData->GetRow(pTable, valTokens[0], &pBlurRow);
-                        const FrameEffectsMotionBlurDataElement* pBlur = pBlurRow;
-                        if (pBlur)
-                        {
-                            FrameEffectsMotionBlurDataElement overrideBlur;
-                            if (numTokens > 1)
-                            {
-                                overrideBlur = *pBlur;
-                                OverrideMotionBlurSettingsFromTokens(&overrideBlur, &valTokens[1], numTokens - 1);
-                                pBlur = &overrideBlur;
-                            }
-                            blurObj->SetFadeInTime(pBlur->fadeInTime);
-                            blurObj->SetFadeOutTime(pBlur->fadeOutTime);
-                            MotionBlurSettings blurSettings;
-                            blurSettings.m_colorOffset = pBlur->colorOffset;
-                            blurSettings.m_downSampleLevel = pBlur->downSampleLevel;
-                            blurSettings.m_previousFrameBlendAmount = pBlur->previousFrameBlendAmount;
-                            blurObj->SetTargetSettings(blurSettings);
-                            blurObj->Enable(true);
-                        }
-                    }
-                }
+                overrideBlur = *pBlur;
+                OverrideMotionBlurSettingsFromTokens(&overrideBlur, &valTokens[1], numTokens - 1);
+                pBlur = &overrideBlur;
             }
+
+            blurObj->SetFadeInTime(pBlur->fadeInTime);
+            blurObj->SetFadeOutTime(pBlur->fadeOutTime);
+
+            MotionBlurSettings blurSettings;
+            blurSettings.m_colorOffset = pBlur->colorOffset;
+            blurSettings.m_downSampleLevel = pBlur->downSampleLevel;
+            blurSettings.m_previousFrameBlendAmount = pBlur->previousFrameBlendAmount;
+            blurObj->SetTargetSettings(blurSettings);
+            blurObj->Enable(true);
         }
     }
 }
 
 void HandleDepthOfFieldEvent(const EAnimNote& event, FrameEffectsManager* feManager)
 {
-    if (feManager)
+    if (!feManager)
     {
-        ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
-        const ERQTable<FrameEffectsDepthOfFieldDataElement>* pTable;
-        pObjectData->GetTable("FrameEffectsDepthOfFieldDataElement", &pTable);
-        if (pTable)
+        return;
+    }
+
+    ERQuickdata* pObjectData = GetObjectFolder()->GetObjectsDatabase();
+    const ERQTable<FrameEffectsDepthOfFieldDataElement>* pTable;
+    pObjectData->GetTable("FrameEffectsDepthOfFieldDataElement", &pTable);
+    if (!pTable)
+    {
+        return;
+    }
+
+    DepthOfField* dofObj = feManager->DepthOfFieldObject();
+    if (!dofObj)
+    {
+        return;
+    }
+
+    if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
+    {
+        dofObj->Enable(false);
+        return;
+    }
+
+    TArray<EString, TArrayDefaultAllocator> valTokens;
+    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
+    if (numTokens > 0)
+    {
+        const FrameEffectsDepthOfFieldDataElement* pDOFRow;
+        pObjectData->GetRow(pTable, valTokens[0], &pDOFRow);
+        const FrameEffectsDepthOfFieldDataElement* pDOF = pDOFRow;
+        if (pDOF)
         {
-            DepthOfField* dofObj = feManager->DepthOfFieldObject();
-            if (dofObj)
+            FrameEffectsDepthOfFieldDataElement overrideDOFObj;
+            if (numTokens > 1)
             {
-                if (event.m_value.CompareNoCase(kFrameEffectDisableStr) == 0)
-                {
-                    dofObj->Enable(false);
-                }
-                else
-                {
-                    TArray<EString, TArrayDefaultAllocator> valTokens;
-                    int numTokens = const_cast<EString&>(event.m_value).Tokenize(kNoteValueSeparator, valTokens);
-                    if (numTokens > 0)
-                    {
-                        const FrameEffectsDepthOfFieldDataElement* pDOFRow;
-                        pObjectData->GetRow(pTable, valTokens[0], &pDOFRow);
-                        const FrameEffectsDepthOfFieldDataElement* pDOF = pDOFRow;
-                        if (pDOF)
-                        {
-                            FrameEffectsDepthOfFieldDataElement overrideDOFObj;
-                            if (numTokens > 1)
-                            {
-                                overrideDOFObj = *pDOF;
-                                OverrideDOFSettingsFromTokens(&overrideDOFObj, &valTokens[1], numTokens - 1);
-                                pDOF = &overrideDOFObj;
-                            }
-                            dofObj->SetFadeInTime(pDOF->fadeInTime);
-                            dofObj->SetFadeOutTime(pDOF->fadeOutTime);
-                            DepthOfFieldSettings dofSettings;
-                            dofSettings.m_downSampleLevel = pDOF->downSampleLevel;
-                            dofSettings.m_tint = EVec3(pDOF->tintR, pDOF->tintG, pDOF->tintB);
-                            dofSettings.m_blurFactor = pDOF->blurFactor;
-                            dofObj->SetTargetSettings(dofSettings);
-                            dofObj->Enable(true);
-                        }
-                    }
-                }
+                overrideDOFObj = *pDOF;
+                OverrideDOFSettingsFromTokens(&overrideDOFObj, &valTokens[1], numTokens - 1);
+                pDOF = &overrideDOFObj;
             }
+
+            dofObj->SetFadeInTime(pDOF->fadeInTime);
+            dofObj->SetFadeOutTime(pDOF->fadeOutTime);
+
+            DepthOfFieldSettings dofSettings;
+            dofSettings.m_downSampleLevel = pDOF->downSampleLevel;
+            dofSettings.m_tint = EVec3(pDOF->tintR, pDOF->tintG, pDOF->tintB);
+            dofSettings.m_blurFactor = pDOF->blurFactor;
+            dofObj->SetTargetSettings(dofSettings);
+            dofObj->Enable(true);
         }
     }
 }

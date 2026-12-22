@@ -21,6 +21,9 @@ public:
 class UI2D
 {
 public:
+    static const int kNumRecords = 400;
+
+public:
     class UI2DRecord;
     class UI2DRecord
     {

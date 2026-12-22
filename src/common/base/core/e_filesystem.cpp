@@ -32,6 +32,7 @@ EFileSystem::FileCreator::FileCreator(
     m_device = eDevice;
     m_ioMode = eMode;
     m_accMode = eAccess;
+
     m_ext[0] = 0;
     m_ext[1] = 0;
     m_ext[2] = 0;
@@ -40,8 +41,8 @@ EFileSystem::FileCreator::FileCreator(
     {
         if (*pszExt == '.')
             pszExt++;
-        strncpy(m_ext, pszExt, 3);
-        m_ext[3] = 0;
+        strncpy(m_ext, pszExt, sizeof(m_ext) - 1);
+        m_ext[sizeof(m_ext) - 1] = 0;
     }
 }
 #pragma auto_inline reset
@@ -64,10 +65,12 @@ EFileSystem::CreatorFn EFileSystem::FindCreator(EFile::DeviceType eDevice,
             maxCreator = curCreator;
         }
     }
+
     if (maxCreator >= 0)
     {
         return m_creators[maxCreator].m_creatorCB;
     }
+
     EA_DEBUG_BREAK();
     return NULL;
 }
@@ -80,10 +83,12 @@ bool EFileSystem::Access(const char* pszFileName,
     bool bResult;
     CreatorFn pfnCreator;
     EFile::IOMode eMode;
+
     if (!m_initialized)
     {
         Init(EFile::DT_UNSPECIFIED);
     }
+
     bResult = false;
     if (ParseMode(pszMode, eMode))
     {
@@ -92,10 +97,12 @@ bool EFileSystem::Access(const char* pszFileName,
         {
             eDevice = m_eDefaultDeviceType;
         }
+
         eMode = (EFile::IOMode)(eMode & ~EFile::IOM_APPEND);
-        TString<260> filename(pszFileName);
+        TString<kMaxFileNameLength> filename(pszFileName);
         pfnCreator = FindCreator(eDevice, eMode, EFile::AM_CHECK_ACCESS, filename.ExtractExtension());
         pFile = NULL;
+
         if (pfnCreator)
         {
             pFile = pfnCreator(NULL, (char*)pszFileName, (char*)pszMode, eDevice, EFile::AM_CHECK_ACCESS, 0);
@@ -106,6 +113,7 @@ bool EFileSystem::Access(const char* pszFileName,
             }
         }
     }
+
     return bResult;
 }
 
@@ -118,10 +126,12 @@ bool EFileSystem::Create(EFile*& pFile,
 {
     CreatorFn pfnCreator;
     EFile::IOMode eMode;
+
     if (!m_initialized)
     {
         Init(EFile::DT_UNSPECIFIED);
     }
+
     bool bResult = false;
     if (ParseMode(pszMode, eMode))
     {
@@ -129,13 +139,16 @@ bool EFileSystem::Create(EFile*& pFile,
         {
             eDevice = m_eDefaultDeviceType;
         }
+
         eMode = (EFile::IOMode)(eMode & ~EFile::IOM_APPEND);
-        TString<260> filename(pszFileName);
+        TString<kMaxFileNameLength> filename(pszFileName);
         pfnCreator = FindCreator(eDevice, eMode, eAccess, filename.ExtractExtension());
         pFile = NULL;
+        // POTENTIAL RETAIL BUG: FindCreator can return NULL
         pFile = pfnCreator(NULL, (char*)pszFileName, (char*)pszMode, eDevice, eAccess, uiFileAttr);
         bResult = pFile != NULL;
     }
+
     return bResult;
 }
 
@@ -167,6 +180,7 @@ bool EFileSystem::HDDInitialized() { return m_hddStatus == HDD_STAT_READY; }
 bool EFileSystem::HDDTmpInitialized() { return m_hddTmpStatus == HDD_STAT_READY; }
 
 bool EFileSystem::HDDIsUnformatted() { return false; }
+
 bool EFileSystem::RegisterFileCreator(EFile::DeviceType eDevice,
                                       EFile::IOMode eMode,
                                       EFile::AccessMode eAccess,

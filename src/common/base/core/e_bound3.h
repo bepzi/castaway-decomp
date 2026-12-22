@@ -10,6 +10,9 @@ class EVec3;
 class EBound3
 {
 public:
+    static const int kNumCorners = 8;
+
+public:
     EBound3() { vMin = vMax = EVec3(0.0f); }
     EBound3(const EVec3& vPoint) { vMin = vMax = vPoint; }
 

@@ -54,17 +54,21 @@ void ERFlash::Deallocate()
     }
 }
 
+static const int kFlashVersion = 3;
+
 void ERFlash::Load(EFile* pFile, unsigned int)
 {
     if (m_bigFileData)
     {
         SAFE_DELETE(m_bigFileData);
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*pFile, 'FLSH', 3, 3))
+    if (!resourceHeader.Read(*pFile, 'FLSH', kFlashVersion, kFlashVersion))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
     m_bigFileData = new FlashBigFile;
@@ -101,6 +105,7 @@ FlashBigFile::~FlashBigFile()
         }
         m_files[curFile] = NULL;
     }
+
     _flashman.Free(m_files);
     m_files = NULL;
     _flashman.Free(m_header);
@@ -118,15 +123,18 @@ bool FlashBigFile::IsTexture(int index)
     return stricmp(&name[len - 4], ".tgq") == 0;
 }
 
+static const int kFirstEntryNameOffset = 24;
+
 void FlashBigFile::LoadFiles(EFile* file)
 {
-    char header[24];
+    char header[kFirstEntryNameOffset];
     int fileoffset = file->Tell();
     file->Read(header, sizeof(header));
     int headersize = BIG_sizeofheader(header);
     m_header = (unsigned char*)_flashman.Alloc(headersize, 8);
     memcpy(m_header, header, sizeof(header));
     file->Read(m_header + sizeof(header), headersize - sizeof(header));
+
     int offset;
     int size;
     int numFiles = BIG_count(m_header);
@@ -178,29 +186,36 @@ ERTexture* FlashBigFile::GetTexture(const char* name, int& width, int& height)
     return flashTex->m_texture;
 }
 
+static const int kPaletteBytes = 1024; // 256 colors
+
 FlashTexture* FlashBigFile::CreateTexture(int index)
 {
     unsigned char* texData = m_files[index];
     unsigned char* pData = texData + sizeof(unsigned int) + sizeof(ETextureDef);
     unsigned int* signature = (unsigned int*)texData;
     *signature = EA_FROM_LE32(*signature);
-    ETextureDef* td = (ETextureDef*)(texData + 4);
+
+    ETextureDef* td = (ETextureDef*)(texData + sizeof(*signature));
     td->paletteSize = EA_FROM_LE16(td->paletteSize);
     td->xsize = EA_FROM_LE16(td->xsize);
     td->ysize = EA_FROM_LE16(td->ysize);
     td->mipMapLevels = EA_FROM_LE16(td->mipMapLevels);
     pData += td->xsize * td->ysize;
     td->flags = EA_FROM_LE32(td->flags);
+
     int width = 0;
     int height = 0;
-    memcpy(&width, pData + 0x400, sizeof(width));
-    memcpy(&height, pData + 0x404, sizeof(height));
+    memcpy(&width, pData + kPaletteBytes, sizeof(width));
+    memcpy(&height, pData + kPaletteBytes + sizeof(width), sizeof(height));
     width = EA_FROM_LE32(width);
     height = EA_FROM_LE32(height);
+
     ERTexture* pTex = ::new (_textureman.Alloc(sizeof(ERTexture), 8)) ERTexture;
     char texNameBuf2[64];
     unsigned char* header = m_header;
-    Sprintf(texNameBuf2, "%.32s%.16s", header + 0x18, BIG_locateentry(header, NULL, &index, NULL, NULL));
+    Sprintf(texNameBuf2, "%.32s%.16s", header + kFirstEntryNameOffset,
+            BIG_locateentry(header, NULL, &index, NULL, NULL));
+
     pTex->Load(texData);
     FlashTexture* pFlashTex = new FlashTexture;
     pFlashTex->m_texture = pTex;

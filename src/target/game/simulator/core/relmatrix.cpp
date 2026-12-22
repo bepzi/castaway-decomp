@@ -22,11 +22,13 @@ void RelMatrixImpl::CopyTo(RelMatrix& dest)
     RelArray** i;
     int numValues;
     int index;
+
     for (i = m_pArray.begin(); i != m_pArray.end(); ++i)
     {
         RelArray* currentArray = *i;
         numValues = currentArray->size();
         dest.SetArraySize(currentArray->key, numValues);
+
         for (index = 0; index < numValues; index++)
         {
             dest.SetValue(currentArray->key, index, (*currentArray)[index].n);
@@ -65,20 +67,23 @@ void RelMatrixImpl::SetArraySize(int key, int numValues)
         CreateNewArray(key);
         array = FindArray(key);
     }
-    if (array != m_pArray.end())
+
+    if (array == m_pArray.end())
     {
-        RelArray* r = *array;
-        if (r->size() < numValues)
-        {
-            RelInt fillVal(0);
-            int index = numValues - r->size();
-            r->insert(r->end(), index, fillVal);
-        }
-        else if (r->size() > numValues)
-        {
-            int extraCount = r->size() - numValues;
-            r->erase(r->end() - extraCount, r->end());
-        }
+        return;
+    }
+
+    RelArray* r = *array;
+    if (r->size() < numValues)
+    {
+        RelInt fillVal(0);
+        int index = numValues - r->size();
+        r->insert(r->end(), index, fillVal);
+    }
+    else if (r->size() > numValues)
+    {
+        int extraCount = r->size() - numValues;
+        r->erase(r->end() - extraCount, r->end());
     }
 }
 
@@ -125,12 +130,10 @@ void RelMatrixImpl::SetValue(int key, int index, int value)
         m_pArray.end();
         (*array)->size();
     }
-    if (array && *array && (int)(*array)->size() > index)
+
+    if (array && *array && (int)(*array)->size() > index && value != (**array)[index].n)
     {
-        if (value != (**array)[index].n)
-        {
-            (**array)[index].n = value;
-        }
+        (**array)[index].n = value;
     }
 }
 
@@ -155,30 +158,27 @@ void RelMatrixImpl::DoStream(ReconBuffer* rb, int version)
     int mver;
     int writeHUID;
     int readHUID;
+
     numMatricies++;
     numKeys += CountKeys();
     for (int i = 0; i < CountKeys(); i++)
     {
         numEntries += GetArraySize(GetNthKey(i));
     }
+
     mver = -1;
     rb->Recon32(&mver, 1);
-    if (!rb->IsReading())
+    if (!rb->IsReading() && version < 84)
     {
-        if (version < 84)
-        {
-            writeHUID = 0;
-            rb->Recon32(&writeHUID, 1);
-        }
+        writeHUID = 0;
+        rb->Recon32(&writeHUID, 1);
     }
+
     if (mver < 0)
     {
-        if (rb->IsReading() && version > 78)
+        if (rb->IsReading() && version > 78 && version < 84)
         {
-            if (version < 84)
-            {
-                rb->Recon32(&readHUID, 1);
-            }
+            rb->Recon32(&readHUID, 1);
         }
         DoPtrVectorStream(m_pArray, rb, version);
     }

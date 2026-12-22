@@ -106,6 +106,8 @@ AptViewer::~AptViewer()
 
 void AptViewer::CallFunction(char*, char*, char*, int, ...) const {}
 
+static const int kMaxParams = 5;
+
 void AptViewer::NewCallFunction(const char* szName, char* szReturnValue, const char* szThisObject, int nNumParams, ...)
 {
     if (!m_bAnimLoaded)
@@ -113,11 +115,11 @@ void AptViewer::NewCallFunction(const char* szName, char* szReturnValue, const c
         return;
     }
 
-    char* pParams[5];
+    char* pParams[kMaxParams];
     va_list vaArgPtr;
     va_start(vaArgPtr, nNumParams);
     int i;
-    for (i = 0; i < nNumParams && i < 5; i++)
+    for (i = 0; i < nNumParams && i < kMaxParams; i++)
     {
         pParams[i] = va_arg(vaArgPtr, char*);
     }
@@ -175,7 +177,7 @@ void AptViewer::UpdateAll()
 
     repeatSeconds = s_qtimerOutside.LastTime();
     s_qtimerInside.SetLastTime();
-    m_mutex.Acquire(-1);
+    m_mutex.Acquire(ESyncObject::kWaitForever);
     UIUpdateTable::Instance()->ExecuteUpdatesPreFlash();
     updateFunc();
     UIUpdateTable::Instance()->ExecuteUpdatesPostFlash();
@@ -191,7 +193,7 @@ void AptViewer::Draw(ERC* rc)
     }
 
     ((ENgcRC*)rc)->TextureCacheInvalidate();
-    m_mutex.Acquire(-1);
+    m_mutex.Acquire(ESyncObject::kWaitForever);
     UIDrawTable::Instance()->ExecuteDrawsPreFlash(rc);
     AptAuxPCEorGL_SetRC(rc);
 
@@ -666,7 +668,7 @@ unsigned int AptViewer::PushAptButtonFilter(const char* targetName)
 
     unsigned int filterId = 0;
     int top = m_topOfAptFilterStack;
-    if (top < 10)
+    if (top < kMaxAptFilters)
     {
         EController* pCtrl = GetPlayersController();
         if (pCtrl)
@@ -677,7 +679,7 @@ unsigned int AptViewer::PushAptButtonFilter(const char* targetName)
                 top++;
             }
             m_topOfAptFilterStack = top;
-            filterId = pCtrl->AddFilter(0, targetName, 100);
+            filterId = pCtrl->AddFilter(0, targetName, EController::kDefaultFilterPriority);
             m_aptFilterStack[top].filterId = filterId;
             m_aptFilterStack[top].targetName = targetName;
         }
@@ -704,7 +706,7 @@ void AptViewer::PopAptButtonFilter(unsigned int in_filterId)
     {
         return;
     }
-    if (top >= 10)
+    if (top >= kMaxAptFilters)
     {
         return;
     }

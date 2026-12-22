@@ -17,6 +17,7 @@ EString::EString(const char* szSource1, const char* szSource2)
         if (pData)
         {
             memcpy(pData, szSource1, len1);
+            // POTENTIAL RETAIL BUG: szSource2 can be NULL
             memcpy(pData + len1, szSource2, len2 + 1);
             m_p = pData;
             return;
@@ -61,14 +62,17 @@ bool EString::GetNextTokenInString(const char* szDelimiters, unsigned int& nStar
         const char* szCurrentTokenPointer = m_p + nStartPos;
         while (IsDelimiter(*szCurrentTokenPointer, szDelimiters))
             szCurrentTokenPointer++;
+
         const char* szStartPtr = szCurrentTokenPointer;
         while (*szCurrentTokenPointer && !IsDelimiter(*szCurrentTokenPointer, szDelimiters))
             szCurrentTokenPointer++;
+
         if (szStartPtr == szCurrentTokenPointer)
         {
             nEndPos = nStartPos;
             return false;
         }
+
         nStartPos = szStartPtr - m_p;
         nEndPos = szCurrentTokenPointer - m_p;
         return true;
@@ -82,6 +86,7 @@ int EString::Tokenize(const char* szDelimiters, TArray<EString, TArrayDefaultAll
     {
         return 0;
     }
+
     unsigned int nStartPos = 0;
     unsigned int nEndPos = 0;
     while (GetNextTokenInString(szDelimiters, nStartPos, nEndPos))
@@ -195,7 +200,7 @@ EString& EString::Convert(int value)
 {
     char buffer[40];
     Snprintf(buffer, sizeof(buffer), "%d", value);
-    buffer[39] = 0;
+    buffer[sizeof(buffer) - 1] = 0;
     *this = buffer;
     return *this;
 }
@@ -220,6 +225,7 @@ static inline char* ExtractFilenameC(char* szBuffer, const char* szSource)
         strcpy(szBuffer, szSource);
     for (char* p = strchr(szBuffer, '\\'); p; p = strchr(p, '\\'))
         *p = '/';
+
     char* pSlash = strrchr(szBuffer, '/');
     if (!pSlash && !(pSlash = strrchr(szBuffer, ':')))
     {
@@ -230,7 +236,7 @@ static inline char* ExtractFilenameC(char* szBuffer, const char* szSource)
 
 EString EString::ExtractFilename() const
 {
-    char szBuffer[260];
+    char szBuffer[kMaxFileNameLength];
     return EString(ExtractFilenameC(szBuffer, m_p));
 }
 
@@ -255,19 +261,23 @@ inline void EString::Reserve(int nLength)
     if (nLength)
     {
         int nCurLength = GetLength();
-        if (nLength > nCurLength)
+        if (nLength <= nCurLength)
         {
-            char* p = AllocBuffer(nLength + 1);
-            if (p)
-            {
-                memcpy(p, m_p, nCurLength + 1);
-                if (m_p != m_null)
-                {
-                    FreeBuffer(m_p);
-                }
-                m_p = p;
-            }
+            return;
         }
+
+        char* p = AllocBuffer(nLength + 1);
+        if (!p)
+        {
+            return;
+        }
+
+        memcpy(p, m_p, nCurLength + 1);
+        if (m_p != m_null)
+        {
+            FreeBuffer(m_p);
+        }
+        m_p = p;
     }
     else
     {

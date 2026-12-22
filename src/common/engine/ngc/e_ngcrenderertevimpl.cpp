@@ -1,8 +1,14 @@
 #include "common/engine/ngc/e_ngcrenderertevimpl.h"
 #include "target/game/global.h"
 
-unsigned int ENgcRSTevFlagMap[16] = { 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768 };
-unsigned int ENgcRSLightFlagMap[E_NGCRS_NUM_COLOR_CHANNELS] = { 256, 512, 1024, 2048 };
+unsigned int ENgcRSTevFlagMap[GX_MAX_TEVSTAGE] = {
+    1 << 0, 1 << 1, 1 << 2,  1 << 3,  1 << 4,  1 << 5,  1 << 6,  1 << 7,
+    1 << 8, 1 << 9, 1 << 10, 1 << 11, 1 << 12, 1 << 13, 1 << 14, 1 << 15
+};
+unsigned int ENgcRSLightFlagMap[E_NGCRS_NUM_COLOR_CHANNELS] = { 1 << 8, 1 << 9, 1 << 10, 1 << 11 };
+
+static const int kBlendOpaque = 0;
+static const int kBlendAdditive = 0x100;
 
 static inline void CopyTexturePtMatrix(const EMat4& m, float (*dst)[4])
 {
@@ -107,6 +113,7 @@ void NGCRendererTevImpl::SetupTextureCoordinateGeneration(int passCount)
             renderStateCache.texGen[renderStateCache.texGens].postmtx = GX_PTIDENTITY;
             renderStateCache.texGen[renderStateCache.texGens].sideProjection = 0;
         }
+
         renderStateCache.texGens++;
     }
 }
@@ -115,6 +122,7 @@ void NGCRendererTevImpl::SetupTEVStageVertexIntensity(int& tevStageIdInt)
 {
     _GXTevStageID tevStageId = (_GXTevStageID)tevStageIdInt;
     renderStateCache.SetTevOrder(tevStageId, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
+
     if (_globals.Cheats.m_UseWiiVertexIntensity && m_usesVertexIntensity &&
         (renderStateCache.GetGeometryModes() & E_GEOMETRY_LIGHTING))
     {
@@ -131,6 +139,7 @@ void NGCRendererTevImpl::SetupTEVStageVertexIntensity(int& tevStageIdInt)
         renderStateCache.SetTevColorOp(tevStageId, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
         renderStateCache.SetTevAlphaOp(tevStageId, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
     }
+
     tevStageIdInt++;
 }
 
@@ -172,6 +181,7 @@ void NGCRendererTevImpl::Setup2TEVStageTexture(int pass,
                 GX_CC_KONST, GX_CC_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_TEVREG2, GX_TEV_SWAP1);
     tevStageId = (_GXTevStageID)++tevStageIdInt;
     texmap++;
+
     GXColor kColor2 = { 0x00, 0x00, 0xFF, 0xFF };
     GXSetTevKColor(GX_KCOLOR2, kColor2);
     GXSetTevKColorSel(tevStageId, GX_TEV_KCSEL_K2);
@@ -180,6 +190,7 @@ void NGCRendererTevImpl::Setup2TEVStageTexture(int pass,
                 GX_CC_KONST, GX_CC_C2, GX_CA_TEXA, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_TEVREG2, GX_TEV_SWAP2);
     tevStageId = (_GXTevStageID)++tevStageIdInt;
     texmap++;
+
     if (m_renderPassDefs[pass].combine == E_COMBINE_MODULATE)
     {
         SetTevStage(tevStageId, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0, GX_CC_ZERO, GX_CC_CPREV, GX_CC_C2,
@@ -190,6 +201,7 @@ void NGCRendererTevImpl::Setup2TEVStageTexture(int pass,
         SetTevStage(tevStageId, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO,
                     GX_CC_C2, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A2, outputRegister, GX_TEV_SWAP0);
     }
+
     tevStageIdInt++;
 }
 
@@ -217,9 +229,10 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_SRC):
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_SRC):
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_SRC):
-        case 0:
+        case kBlendOpaque:
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST):
             if (passCount > 1 && fixedAlpha == 1.0f)
             {
@@ -232,10 +245,12 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
             }
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_DST, E_BLEND_DST):
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_DSTALPHA, GX_BL_INVDSTALPHA, GX_LO_CLEAR);
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_FIX, E_BLEND_DST):
         {
             unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -248,10 +263,12 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
         }
-        case 0x100:
+
+        case kBlendAdditive:
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_ONE, GX_BL_ONE, GX_LO_CLEAR);
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_DST):
             if (passCount > 1 && fixedAlpha == 1.0f)
             {
@@ -264,10 +281,12 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
             }
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_DSTALPHA, GX_BL_ONE, GX_LO_CLEAR);
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
         {
             unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -280,6 +299,7 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
         }
+
         case E_BLEND_SETTINGS(E_BLEND_DST, E_BLEND_SRC, E_BLENDALPHA_SRC, E_BLEND_SRC):
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_INVSRCALPHA, GX_BL_SRCALPHA, GX_LO_CLEAR);
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
@@ -289,6 +309,7 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_ZERO, GX_BL_ONE, GX_LO_CLEAR);
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_DST, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_SRC):
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST):
             if (passCount > 1 && fixedAlpha == 1.0f)
@@ -302,6 +323,7 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
                 renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             }
             break;
+
         case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_SRC, E_BLENDALPHA_FIX, E_BLEND_DST):
         {
             unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -316,18 +338,17 @@ void NGCRendererTevImpl::SetupFinalBlendMode(int blendSettings, int& tevStageId,
             renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
             break;
         }
+
         case E_BLEND_SETTINGS(E_BLEND_DST, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
         default:
             renderStateCache.SetBlendMode(GX_BM_BLEND, GX_BL_ZERO, GX_BL_ONE, GX_LO_CLEAR);
             break;
     }
-    if (passCount > 1)
+
+    if (passCount > 1 && firstPassSrcAlphaAsTevStage)
     {
-        if (firstPassSrcAlphaAsTevStage)
-        {
-            SetupPremultiplyAlphaStage((_GXTevStageID)tevStageId);
-            tevStageId++;
-        }
+        SetupPremultiplyAlphaStage((_GXTevStageID)tevStageId);
+        tevStageId++;
     }
 }
 
@@ -356,8 +377,10 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
     int texCoord = 0;
     ENgcTexture* tex0 = m_pCurrentTextures[0];
     ENgcTexture* tex1 = m_pCurrentTextures[1];
+
     SetupTEVStageVertexIntensity(tevStageIdInt);
     unsigned char inShadowGeometryMode = (renderStateCache.GetGeometryModes() & E_GEOMETRY_SHADOW) != 0;
+
     if (useShadowTexture)
     {
         passCount = 1;
@@ -385,13 +408,14 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
         SetupColorStage((_GXTevStageID)tevStageIdInt);
         tevStageIdInt++;
     }
+
     int firstPassBlendMode = m_renderPassDefs[0].blendSettings;
     int secondPassBlendMode = m_renderPassDefs[1].blendSettings;
     if (!inShadowGeometryMode)
     {
         if (!(renderStateCache.rasterModes & E_RASTER_ALPHABLEND))
         {
-            firstPassBlendMode = 0;
+            firstPassBlendMode = kBlendOpaque;
         }
         else if (passCount > 1)
         {
@@ -404,39 +428,43 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_DST):
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
-                    if (!_globals.Cheats.m_UseNewShaderSystem)
+                    if (_globals.Cheats.m_UseNewShaderSystem)
                     {
-                        switch (secondPassBlendMode)
-                        {
-                            case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
-                            case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
-                                if (updateFirstPassMode)
-                                {
-                                    firstPassBlendMode = 0x100;
-                                }
-                                renderStateCache.SetTevColorIn((_GXTevStageID)(tevStageIdInt - 1), GX_CC_ZERO,
-                                                               GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
-                                break;
-                            case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_DST, E_BLEND_DST):
-                                if (updateFirstPassMode)
-                                {
-                                    firstPassBlendMode =
-                                        E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
-                                }
-                                renderStateCache.SetTevColorIn((_GXTevStageID)(tevStageIdInt - 1), GX_CC_ZERO,
-                                                               GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO);
-                                break;
-                        }
+                        break;
+                    }
+
+                    switch (secondPassBlendMode)
+                    {
+                        case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_DST):
+                        case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
+                            if (updateFirstPassMode)
+                            {
+                                firstPassBlendMode = kBlendAdditive;
+                            }
+                            renderStateCache.SetTevColorIn((_GXTevStageID)(tevStageIdInt - 1), GX_CC_ZERO, GX_CC_ZERO,
+                                                           GX_CC_ZERO, GX_CC_ZERO);
+                            break;
+
+                        case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_DST, E_BLEND_DST):
+                            if (updateFirstPassMode)
+                            {
+                                firstPassBlendMode =
+                                    E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
+                            }
+                            renderStateCache.SetTevColorIn((_GXTevStageID)(tevStageIdInt - 1), GX_CC_ZERO, GX_CC_ZERO,
+                                                           GX_CC_ZERO, GX_CC_ZERO);
+                            break;
                     }
                     break;
             }
         }
     }
+
     if (!inShadowGeometryMode && fixedAlpha < 1.0f)
     {
         switch (firstPassBlendMode)
         {
-            case 0:
+            case kBlendOpaque:
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_SRC):
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_SRC):
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_SRC):
@@ -445,6 +473,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                 break;
         }
     }
+
     if (passCount > 1 && !inShadowGeometryMode)
     {
         if (_globals.Cheats.m_UseNewShaderSystem)
@@ -493,6 +522,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                 SetupColorStage((_GXTevStageID)tevStageIdInt);
                 tevStageIdInt++;
             }
+
             renderStateCache.SetTevOrder((_GXTevStageID)tevStageIdInt, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR_NULL);
             renderStateCache.SetTevSwapMode((_GXTevStageID)tevStageIdInt, GX_TEV_SWAP0, GX_TEV_SWAP0);
             renderStateCache.SetTevColorOp((_GXTevStageID)tevStageIdInt, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1,
@@ -500,16 +530,17 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
             renderStateCache.SetTevAlphaOp((_GXTevStageID)tevStageIdInt, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1,
                                            GX_TEVPREV);
             renderStateCache.SetTevAlphaIn((_GXTevStageID)tevStageIdInt, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A1);
+
             if (!(m_renderPassDefs[1].rasterModes & E_RASTER_ALPHABLEND))
             {
-                secondPassBlendMode = 0;
+                secondPassBlendMode = kBlendOpaque;
             }
             switch (secondPassBlendMode)
             {
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_SRC):
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_SRC):
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_SRC):
-                case 0:
+                case kBlendOpaque:
                     renderStateCache.SetTevColorIn((_GXTevStageID)tevStageIdInt, GX_CC_ZERO, GX_CC_ONE, GX_CC_CPREV,
                                                    GX_CC_ZERO);
                     break;
@@ -521,6 +552,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                     renderStateCache.SetTevColorIn((_GXTevStageID)tevStageIdInt, GX_CC_C1, GX_CC_CPREV, GX_CC_A1,
                                                    GX_CC_ZERO);
                     break;
+
                 case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_FIX, E_BLEND_DST):
                 {
                     unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -531,6 +563,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                                                    GX_CC_ZERO);
                     break;
                 }
+
                 case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_DST):
                     renderStateCache.SetTevColorIn((_GXTevStageID)tevStageIdInt, GX_CC_ZERO, GX_CC_CPREV, GX_CC_APREV,
                                                    GX_CC_C1);
@@ -539,6 +572,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                     renderStateCache.SetTevColorIn((_GXTevStageID)tevStageIdInt, GX_CC_ZERO, GX_CC_CPREV, GX_CC_A1,
                                                    GX_CC_C1);
                     break;
+
                 case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
                 {
                     unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -549,6 +583,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                                                    GX_CC_C1);
                     break;
                 }
+
                 case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_SRC, E_BLENDALPHA_FIX, E_BLEND_DST):
                 {
                     unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -561,6 +596,7 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                                                    1, GX_TEVPREV);
                     break;
                 }
+
                 case E_BLEND_SETTINGS(E_BLEND_DST, E_BLEND_SRC, E_BLENDALPHA_FIX, E_BLEND_SRC):
                 {
                     unsigned char k0 = m_renderPassDefs[0].blendFix;
@@ -572,10 +608,12 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
                     break;
                 }
             }
+
             tevStageIdInt++;
         }
     }
-    if (fixedAlpha < 1.0f || overrideColor != 0xFFFFFFFF)
+
+    if (fixedAlpha < 1.0f || overrideColor != kNoOverrideColor)
     {
         unsigned char k = 255.0f * fixedAlpha;
         SetOverrideKColor(overrideColor, k);
@@ -584,9 +622,11 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
         SetupKonstModulateStage((_GXTevStageID)tevStageIdInt);
         tevStageIdInt++;
     }
+
     renderStateCache.SetNumTevStages(tevStageIdInt);
     m_hasReflection = false;
     m_shaderUses2ndUV = false;
+
     if (!inShadowGeometryMode)
     {
         if (useShadowTexture)
@@ -610,8 +650,9 @@ void NGCRendererTevImpl::UpdateTEVStages(int passCount,
     }
     else
     {
-        SetupFinalBlendMode(0, tevStageIdInt, 0, 0.0f, 0);
+        SetupFinalBlendMode(kBlendOpaque, tevStageIdInt, 0, 0.0f, 0);
     }
+
     renderStateCache.modified |= E_NGCRS_MODIFIED_ANY;
 }
 
@@ -629,9 +670,11 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
     {
         texMap = m_pCurrentTextures[i]->GetTEVStageCount();
     }
+
     ENgcTexture* tex0 = m_pCurrentTextures[iPass];
     SetupTEVStageVertexIntensity(tevStageIdInt);
     unsigned char inShadowGeometryMode = (renderStateCache.GetGeometryModes() & E_GEOMETRY_SHADOW) != 0;
+
     if (useShadowTexture)
     {
         nPasses = 1;
@@ -657,12 +700,13 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
         SetupColorStage((_GXTevStageID)tevStageIdInt);
         tevStageIdInt++;
     }
+
     int firstPassBlendMode = m_renderPassDefs[iPass].blendSettings;
     if (!inShadowGeometryMode)
     {
         if (!(renderStateCache.rasterModes & E_RASTER_ALPHABLEND))
         {
-            firstPassBlendMode = 0;
+            firstPassBlendMode = kBlendOpaque;
         }
         else if (nPasses > 1 && iPass + 1 < nPasses)
         {
@@ -682,11 +726,12 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
                         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST):
                             if (updateFirstPassMode)
                             {
-                                firstPassBlendMode = 0x100;
+                                firstPassBlendMode = kBlendAdditive;
                             }
                             renderStateCache.SetTevColorIn((_GXTevStageID)(tevStageIdInt - 1), GX_CC_ZERO, GX_CC_ZERO,
                                                            GX_CC_ZERO, GX_CC_ZERO);
                             break;
+
                         case E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_DST, E_BLEND_DST):
                             if (updateFirstPassMode)
                             {
@@ -701,11 +746,12 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
             }
         }
     }
+
     if (fixedAlpha < 1.0f)
     {
         switch (firstPassBlendMode)
         {
-            case 0:
+            case kBlendOpaque:
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_SRC, E_BLEND_SRC):
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_DST, E_BLEND_SRC):
             case E_BLEND_SETTINGS(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_SRC):
@@ -713,6 +759,7 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
                 renderStateCache.rasterModes |= E_RASTER_ALPHABLEND;
                 break;
         }
+
         unsigned char k = 255.0f * fixedAlpha;
         GXSetTevKColor(GX_KCOLOR3, MakeWhiteKColor(k));
         GXSetTevKColorSel((_GXTevStageID)tevStageIdInt, GX_TEV_KCSEL_K3);
@@ -720,6 +767,7 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
         SetupKonstModulateStage((_GXTevStageID)tevStageIdInt);
         tevStageIdInt++;
     }
+
     renderStateCache.SetNumTevStages(tevStageIdInt);
     if (!inShadowGeometryMode)
     {
@@ -749,9 +797,10 @@ void NGCRendererTevImpl::UpdateTEVStagesSimple(int nPasses, int iPass, float fix
     }
     else
     {
-        SetupFinalBlendMode(0, tevStageIdInt, 0, 0.0f, 0);
+        SetupFinalBlendMode(kBlendOpaque, tevStageIdInt, 0, 0.0f, 0);
         m_hasReflection = false;
         m_shaderUses2ndUV = false;
     }
+
     renderStateCache.modified |= E_NGCRS_MODIFIED_ANY;
 }

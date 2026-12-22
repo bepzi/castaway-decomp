@@ -7,40 +7,40 @@
 #include "target/game/assets/animations.h"
 #include "common/base/e_standard_macros.h"
 
-const unsigned int AdultSimAnimator::s_lRequiredAnimations[34] = { kAnimation_a_idle_to_walk_cw45,
-                                                                   kAnimation_a_idle_to_walk_cw90,
-                                                                   kAnimation_a_idle_to_walk_cw135,
-                                                                   kAnimation_a_idle_to_walk_cw180,
-                                                                   kAnimation_a_turn_cw22half,
-                                                                   kAnimation_a_turn_cw45,
-                                                                   kAnimation_a_turn_cw90,
-                                                                   kAnimation_a_turn_cw135,
-                                                                   kAnimation_a_turn_cw180,
-                                                                   kAnimation_af_walk_base,
-                                                                   kAnimation_am_walk_base,
-                                                                   kAnimation_af_run,
-                                                                   kAnimation_am_run,
-                                                                   kAnimation_a_run_stop_leftfootpass,
-                                                                   kAnimation_a_run_stop_rightfootpass,
-                                                                   kAnimation_a_idle_base,
-                                                                   kAnimation_a2o_standing_loop,
-                                                                   kAnimation_sadface,
-                                                                   kAnimation_happyface,
-                                                                   kAnimation_a2o_sit_loop_short,
-                                                                   kAnimation_a2o_standing_loop_short,
-                                                                   kAnimation_a2o_spearfish_carry_alert,
-                                                                   kAnimation_a_carry_rarm_can_large,
-                                                                   kAnimation_a_swim_tread,
-                                                                   kAnimation_a_swim_idle,
-                                                                   kAnimation_a_swim_turninplace_180,
-                                                                   kAnimation_a_swim_turninplace_135,
-                                                                   kAnimation_a_swim_turninplace_90,
-                                                                   kAnimation_a_swim_turninplace_45,
-                                                                   kAnimation_a_swim_turninplace_22half,
-                                                                   kAnimation_am_cas_idle,
-                                                                   kAnimation_af_cas_idle,
-                                                                   kAnimation_a_swim_freestyle,
-                                                                   kAnimation_a_swim_tread2idle };
+const unsigned int AdultSimAnimator::s_lRequiredAnimations[] = { kAnimation_a_idle_to_walk_cw45,
+                                                                 kAnimation_a_idle_to_walk_cw90,
+                                                                 kAnimation_a_idle_to_walk_cw135,
+                                                                 kAnimation_a_idle_to_walk_cw180,
+                                                                 kAnimation_a_turn_cw22half,
+                                                                 kAnimation_a_turn_cw45,
+                                                                 kAnimation_a_turn_cw90,
+                                                                 kAnimation_a_turn_cw135,
+                                                                 kAnimation_a_turn_cw180,
+                                                                 kAnimation_af_walk_base,
+                                                                 kAnimation_am_walk_base,
+                                                                 kAnimation_af_run,
+                                                                 kAnimation_am_run,
+                                                                 kAnimation_a_run_stop_leftfootpass,
+                                                                 kAnimation_a_run_stop_rightfootpass,
+                                                                 kAnimation_a_idle_base,
+                                                                 kAnimation_a2o_standing_loop,
+                                                                 kAnimation_sadface,
+                                                                 kAnimation_happyface,
+                                                                 kAnimation_a2o_sit_loop_short,
+                                                                 kAnimation_a2o_standing_loop_short,
+                                                                 kAnimation_a2o_spearfish_carry_alert,
+                                                                 kAnimation_a_carry_rarm_can_large,
+                                                                 kAnimation_a_swim_tread,
+                                                                 kAnimation_a_swim_idle,
+                                                                 kAnimation_a_swim_turninplace_180,
+                                                                 kAnimation_a_swim_turninplace_135,
+                                                                 kAnimation_a_swim_turninplace_90,
+                                                                 kAnimation_a_swim_turninplace_45,
+                                                                 kAnimation_a_swim_turninplace_22half,
+                                                                 kAnimation_am_cas_idle,
+                                                                 kAnimation_af_cas_idle,
+                                                                 kAnimation_a_swim_freestyle,
+                                                                 kAnimation_a_swim_tread2idle };
 float AdultSimAnimator::s_RightArmCarryIndexArray[kAdultNode_Count];
 float AdultSimAnimator::s_LeftArmCarryIndexArray[kAdultNode_Count];
 float AdultSimAnimator::s_DualArmCarryIndexArray[kAdultNode_Count];
@@ -48,7 +48,8 @@ float AdultSimAnimator::s_HeadIndexArray[kAdultNode_Count];
 float AdultSimAnimator::s_FXNodeIndexArray[kAdultNode_Count];
 float AdultSimAnimator::s_UpperBodyIndexArray[kAdultNode_Count];
 static EVec3 zAxis(0.0f, 0.0f, 1.0f);
-const unsigned int AdultSimAnimator::s_nNumRequiredAnimations = 34;
+const unsigned int AdultSimAnimator::s_nNumRequiredAnimations =
+    sizeof(s_lRequiredAnimations) / sizeof(s_lRequiredAnimations[0]);
 
 AdultSimAnimator::AdultSimAnimator() {}
 
@@ -62,6 +63,7 @@ AdultSimAnimator::~AdultSimAnimator()
         _animman.DelRefAsync(skill->id, EResourceManager::ENABLE_CACHING);
         m_PendingStateFlags &= ~kPendingStateFlagCarry;
     }
+
     for (unsigned int i = 0; i < SAnimator2::kTotalIKBones; i++)
     {
         if (m_pikData[i])
@@ -106,8 +108,10 @@ bool AdultSimAnimator::Initialize(cXPerson* person)
 {
     m_pAwarenessManager = new AwarenessManager();
     SAnimator2::Initialize(person);
+
     GetAnimController().SetRootTransBone(kAdultNode_Bip01);
     GetAnimController().SetRootRotBone(kAdultNode_Bip01);
+
     SetBoneIndex(kRightHandBoneID, kAdultNode_handprop1_R);
     SetBoneIndex(kLeftHandBoneID, kAdultNode_handprop1_L);
     SetBoneIndex(kHeadBoneID, kAdultNode_Bip01_Head);
@@ -115,14 +119,15 @@ bool AdultSimAnimator::Initialize(cXPerson* person)
     SetBoneIndex(kTorsoBoneID, kAdultNode_Bip01_Spine1);
     SetBoneIndex(kRightFootBoneID, kAdultNode_Bip01_R_Foot);
     SetBoneIndex(kLeftFootBoneID, kAdultNode_Bip01_L_Foot);
+
     for (unsigned int i = 0; i < SAnimator2::kTotalIKBones; i++)
     {
         m_pikData[i] = new IKData();
-        if (i == 0 || i == 2)
+        if (i == kIKLeftHandBone || i == kIKRightHandBone)
         {
             m_pikData[i]->SetIsArm(true);
         }
-        if (i <= 1)
+        if (i <= kIKLeftFootBone)
         {
             m_pikData[i]->SetIsLeft(true);
         }
@@ -131,6 +136,7 @@ bool AdultSimAnimator::Initialize(cXPerson* person)
             m_pikData[i]->SetIsLeft(false);
         }
     }
+
     unsigned int rootBoneIdx;
     unsigned int midBoneIdx;
     unsigned int endBoneIdx;
@@ -139,6 +145,7 @@ bool AdultSimAnimator::Initialize(cXPerson* person)
         GetAllIKBoneIndices((SAnimator2::eIKBones)i, rootBoneIdx, midBoneIdx, endBoneIdx);
         GetIKData((SAnimator2::eIKBones)i)->Init(rootBoneIdx, midBoneIdx, endBoneIdx);
     }
+
     GetAnimController().SetMirrorAxis(E_AC_X_AXIS);
     GetAnimController().AddMirrorBonePair(kAdultNode_Bip01, kAdultNode_Bip01);
     GetAnimController().AddMirrorBonePair(kAdultNode_Bip01_Pelvis, kAdultNode_Bip01_Pelvis);
@@ -157,143 +164,169 @@ bool AdultSimAnimator::Initialize(cXPerson* person)
     GetAnimController().AddMirrorBonePair(kAdultNode_Bip01_L_Forearm, kAdultNode_Bip01_R_Forearm);
     GetAnimController().AddMirrorBonePair(kAdultNode_Bip01_L_Hand, kAdultNode_Bip01_R_Hand);
     GetAnimController().AddMirrorBonePair(kAdultNode_Bip01_L_Finger0, kAdultNode_Bip01_R_Finger0);
+
     m_pAwarenessManager->Init(this, &GetAnimController());
     return true;
 }
 
 void AdultSimAnimator::DrawCensor(ERC* prc)
 {
-    if (!m_pSim->HasQueuedOperation() && m_DrawCensor)
+    if (m_pSim->HasQueuedOperation())
     {
-        E3DWindow* pWin = EWindow::GetCurrent3DWindow();
-        if (pWin)
+        return;
+    }
+    if (!m_DrawCensor)
+    {
+        return;
+    }
+
+    E3DWindow* pWin = EWindow::GetCurrent3DWindow();
+    if (!pWin)
+    {
+        return;
+    }
+
+    EMat4 mOrient;
+    GetAnimController().CalcNodeOrient(kAdultNode_Bip01_Spine3, mOrient);
+    EVec3 vChest;
+    EVec3 vChestWorld;
+    vChestWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
+    if (!pWin->TransformToScreen(vChestWorld, vChest, s_censor_rect_Z_offset))
+    {
+        return;
+    }
+
+    GetAnimController().CalcNodeOrient(kAdultNode_Bip01_Spine, mOrient);
+    EVec3 vPelvis;
+    EVec3 vPelvisWorld;
+    vPelvisWorld = EVec3(-0.1f, 0.05f, 0.0f) * mOrient;
+    if (!pWin->TransformToScreen(vPelvisWorld, vPelvis, s_censor_rect_Z_offset))
+    {
+        return;
+    }
+
+    GetAnimController().CalcNodeOrient(kAdultNode_Bip01_L_Finger0, mOrient);
+    EVec3 vLHand;
+    EVec3 vLHandWorld;
+    vLHandWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
+    if (!pWin->TransformToScreen(vLHandWorld, vLHand, s_censor_rect_Z_offset))
+    {
+        return;
+    }
+
+    GetAnimController().CalcNodeOrient(kAdultNode_Bip01_R_Finger0, mOrient);
+    EVec3 vRHand;
+    EVec3 vRHandWorld;
+    vRHandWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
+    if (!pWin->TransformToScreen(vRHandWorld, vRHand, s_censor_rect_Z_offset))
+    {
+        return;
+    }
+
+    EVec3 vMid = (vChestWorld + vPelvisWorld) * 0.5f;
+    EVec4 vMidEye = EVec4(vMid) * pWin->m_mLookAtDotProjection;
+    float q = 1.0f / vMidEye[3];
+    float length = 1.1f * q * pWin->m_vpIn.vScale[1];
+    if (length < 0.0f)
+    {
+        length = -length;
+    }
+
+    float z = vChest.z;
+    if (vPelvis.z < z)
+    {
+        z = vPelvis.z;
+    }
+
+    EVec3 vNaughty;
+    EVec3 vUL;
+    EVec3 vBR;
+    bool brighten = GetSimulator()->GetTimeOfDay() == kNight;
+    vUL.z = z;
+    vBR.z = z;
+
+    int censorship = m_pPerson->GetPersonData(cXPerson::kPersonDataCensorship);
+    if (m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit) == SAnimator::kOutfitNaked)
+    {
+        if (m_pPerson->IsFemale())
         {
-            EMat4 mOrient;
-            GetAnimController().CalcNodeOrient(kAdultNode_Bip01_Spine3, mOrient);
-            EVec3 vChest;
-            EVec3 vChestWorld;
-            vChestWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
-            if (pWin->TransformToScreen(vChestWorld, vChest, s_censor_rect_Z_offset))
-            {
-                GetAnimController().CalcNodeOrient(kAdultNode_Bip01_Spine, mOrient);
-                EVec3 vPelvis;
-                EVec3 vPelvisWorld;
-                vPelvisWorld = EVec3(-0.1f, 0.05f, 0.0f) * mOrient;
-                if (pWin->TransformToScreen(vPelvisWorld, vPelvis, s_censor_rect_Z_offset))
-                {
-                    GetAnimController().CalcNodeOrient(kAdultNode_Bip01_L_Finger0, mOrient);
-                    EVec3 vLHand;
-                    EVec3 vLHandWorld;
-                    vLHandWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
-                    if (pWin->TransformToScreen(vLHandWorld, vLHand, s_censor_rect_Z_offset))
-                    {
-                        GetAnimController().CalcNodeOrient(kAdultNode_Bip01_R_Finger0, mOrient);
-                        EVec3 vRHand;
-                        EVec3 vRHandWorld;
-                        vRHandWorld = EVec3(0.0f, 0.1f, 0.0f) * mOrient;
-                        if (pWin->TransformToScreen(vRHandWorld, vRHand, s_censor_rect_Z_offset))
-                        {
-                            EVec3 vMid = (vChestWorld + vPelvisWorld) * 0.5f;
-                            EVec4 vMidEye = EVec4(vMid) * pWin->m_mLookAtDotProjection;
-                            float q = 1.0f / vMidEye[3];
-                            float length = 1.1f * q * pWin->m_vpIn.vScale[1];
-                            if (length < 0.0f)
-                            {
-                                length = -length;
-                            }
-                            float z = vChest.z;
-                            if (vPelvis.z < z)
-                            {
-                                z = vPelvis.z;
-                            }
-                            EVec3 vNaughty;
-                            EVec3 vUL;
-                            EVec3 vBR;
-                            bool brighten = GetSimulator()->GetTimeOfDay() == kNight;
-                            vUL.z = z;
-                            vBR.z = z;
-                            int censorship = m_pPerson->GetPersonData(cXPerson::kPersonDataCensorship);
-                            if (m_pPerson->GetPersonData(cXPerson::kPersonDataOutfit) == 1)
-                            {
-                                if (m_pPerson->IsFemale())
-                                {
-                                    censorship |= cXPerson::kCensorFlagChest;
-                                }
-                                censorship |= cXPerson::kCensorFlagPelvis;
-                            }
-                            if ((censorship & cXPerson::kCensorBodyMask) && !m_pPerson->IsAdult())
-                            {
-                                vNaughty = 0.83f * vPelvis + 0.17000002f * vChest;
-                                vUL.x = vNaughty.x - 0.67f * length;
-                                vBR.x = vNaughty.x + 0.67f * length;
-                                vUL.y = vNaughty.y - 0.83f * length;
-                                vBR.y = vNaughty.y + 0.83f * length;
-                                _pGfx->SetCensorRect(vUL, vBR, brighten);
-                            }
-                            else
-                            {
-                                if (censorship & cXPerson::kCensorFlagPelvis)
-                                {
-                                    vNaughty = 0.95f * vPelvis + 0.050000012f * vChest;
-                                    vUL.x = vNaughty.x - 0.39f * length;
-                                    vBR.x = vNaughty.x + 0.39f * length;
-                                    vUL.y = vNaughty.y - 0.35999998f * length;
-                                    vBR.y = vNaughty.y + 0.35999998f * length;
-                                    _pGfx->SetCensorRect(vUL, vBR, brighten);
-                                }
-                                if (censorship & cXPerson::kCensorFlagChest)
-                                {
-                                    vNaughty = 0.2f * vPelvis + 0.8f * vChest;
-                                    vUL.x = vNaughty.x - 0.41f * length;
-                                    vBR.x = vNaughty.x + 0.41f * length;
-                                    vUL.y = vNaughty.y - 0.34f * length;
-                                    vBR.y = vNaughty.y + 0.34f * length;
-                                    _pGfx->SetCensorRect(vUL, vBR, brighten);
-                                }
-                                if (censorship & cXPerson::kCensorFlagLap)
-                                {
-                                    vNaughty = 1.2f * vPelvis + -0.20000005f * vChest;
-                                    vUL.x = vNaughty.x - 0.67f * length;
-                                    vBR.x = vNaughty.x + 0.67f * length;
-                                    vUL.y = vNaughty.y - 0.67f * length;
-                                    vBR.y = vNaughty.y + 0.67f * length;
-                                    _pGfx->SetCensorRect(vUL, vBR, brighten);
-                                }
-                                if (censorship & cXPerson::kCensorFlagRightHand)
-                                {
-                                    float x_offset = 0.37f;
-                                    float y_offset = 0.37f;
-                                    vNaughty = vRHand;
-                                    vUL.x = vNaughty.x - x_offset * length;
-                                    vBR.x = vNaughty.x + x_offset * length;
-                                    vUL.y = vNaughty.y - y_offset * length;
-                                    vBR.y = vNaughty.y + y_offset * length;
-                                    vBR.z = vNaughty.z;
-                                    vUL.z = vNaughty.z;
-                                    _pGfx->SetCensorRect(vUL, vBR, brighten);
-                                }
-                                if (censorship & cXPerson::kCensorFlagLeftHand)
-                                {
-                                    float x_offset = 0.37f;
-                                    float y_offset = 0.37f;
-                                    vNaughty = vLHand;
-                                    vUL.x = vNaughty.x - x_offset * length;
-                                    vBR.x = vNaughty.x + x_offset * length;
-                                    vUL.y = vNaughty.y - y_offset * length;
-                                    vBR.y = vNaughty.y + y_offset * length;
-                                    vBR.z = vNaughty.z;
-                                    vUL.z = vNaughty.z;
-                                    _pGfx->SetCensorRect(vUL, vBR, brighten);
-                                }
-                            }
-                            _pGfx->DrawCensorRects(prc);
-                            pWin->Select(prc);
-                        }
-                    }
-                }
-            }
+            censorship |= cXPerson::kCensorFlagChest;
+        }
+        censorship |= cXPerson::kCensorFlagPelvis;
+    }
+
+    if ((censorship & cXPerson::kCensorBodyMask) && !m_pPerson->IsAdult())
+    {
+        vNaughty = 0.83f * vPelvis + 0.17000002f * vChest;
+        vUL.x = vNaughty.x - 0.67f * length;
+        vBR.x = vNaughty.x + 0.67f * length;
+        vUL.y = vNaughty.y - 0.83f * length;
+        vBR.y = vNaughty.y + 0.83f * length;
+        _pGfx->SetCensorRect(vUL, vBR, brighten);
+    }
+    else
+    {
+        if (censorship & cXPerson::kCensorFlagPelvis)
+        {
+            vNaughty = 0.95f * vPelvis + 0.050000012f * vChest;
+            vUL.x = vNaughty.x - 0.39f * length;
+            vBR.x = vNaughty.x + 0.39f * length;
+            vUL.y = vNaughty.y - 0.35999998f * length;
+            vBR.y = vNaughty.y + 0.35999998f * length;
+            _pGfx->SetCensorRect(vUL, vBR, brighten);
+        }
+
+        if (censorship & cXPerson::kCensorFlagChest)
+        {
+            vNaughty = 0.2f * vPelvis + 0.8f * vChest;
+            vUL.x = vNaughty.x - 0.41f * length;
+            vBR.x = vNaughty.x + 0.41f * length;
+            vUL.y = vNaughty.y - 0.34f * length;
+            vBR.y = vNaughty.y + 0.34f * length;
+            _pGfx->SetCensorRect(vUL, vBR, brighten);
+        }
+
+        if (censorship & cXPerson::kCensorFlagLap)
+        {
+            vNaughty = 1.2f * vPelvis + -0.20000005f * vChest;
+            vUL.x = vNaughty.x - 0.67f * length;
+            vBR.x = vNaughty.x + 0.67f * length;
+            vUL.y = vNaughty.y - 0.67f * length;
+            vBR.y = vNaughty.y + 0.67f * length;
+            _pGfx->SetCensorRect(vUL, vBR, brighten);
+        }
+
+        if (censorship & cXPerson::kCensorFlagRightHand)
+        {
+            float x_offset = 0.37f;
+            float y_offset = 0.37f;
+            vNaughty = vRHand;
+            vUL.x = vNaughty.x - x_offset * length;
+            vBR.x = vNaughty.x + x_offset * length;
+            vUL.y = vNaughty.y - y_offset * length;
+            vBR.y = vNaughty.y + y_offset * length;
+            vBR.z = vNaughty.z;
+            vUL.z = vNaughty.z;
+            _pGfx->SetCensorRect(vUL, vBR, brighten);
+        }
+
+        if (censorship & cXPerson::kCensorFlagLeftHand)
+        {
+            float x_offset = 0.37f;
+            float y_offset = 0.37f;
+            vNaughty = vLHand;
+            vUL.x = vNaughty.x - x_offset * length;
+            vBR.x = vNaughty.x + x_offset * length;
+            vUL.y = vNaughty.y - y_offset * length;
+            vBR.y = vNaughty.y + y_offset * length;
+            vBR.z = vNaughty.z;
+            vUL.z = vNaughty.z;
+            _pGfx->SetCensorRect(vUL, vBR, brighten);
         }
     }
+
+    _pGfx->DrawCensorRects(prc);
+    pWin->Select(prc);
 }
 
 void AdultSimAnimator::InitStaticAnimationElements()
@@ -304,6 +337,7 @@ void AdultSimAnimator::InitStaticAnimationElements()
     memset(s_HeadIndexArray, 0, sizeof(s_HeadIndexArray));
     memset(s_FXNodeIndexArray, 0, sizeof(s_FXNodeIndexArray));
     memset(s_UpperBodyIndexArray, 0, sizeof(s_UpperBodyIndexArray));
+
     s_RightArmCarryIndexArray[kAdultNode_Bip01_R_Clavicle] = 1.0f;
     s_RightArmCarryIndexArray[kAdultNode_Bip01_R_UpperArm] = 1.0f;
     s_RightArmCarryIndexArray[kAdultNode_Bip01_R_Forearm] = 1.0f;
@@ -312,11 +346,13 @@ void AdultSimAnimator::InitStaticAnimationElements()
     s_RightArmCarryIndexArray[kAdultNode_Bip01_R_Thumb] = 1.0f;
     s_RightArmCarryIndexArray[kAdultNode_handprop1_R] = 1.0f;
     s_RightArmCarryIndexArray[kAdultNode_handprop2_R] = 1.0f;
+
     s_LeftArmCarryIndexArray[kAdultNode_Bip01_L_Clavicle] = 1.0f;
     s_LeftArmCarryIndexArray[kAdultNode_Bip01_L_UpperArm] = 1.0f;
     s_LeftArmCarryIndexArray[kAdultNode_Bip01_L_Forearm] = 1.0f;
     s_LeftArmCarryIndexArray[kAdultNode_Bip01_L_Hand] = 1.0f;
     s_LeftArmCarryIndexArray[kAdultNode_Bip01_L_Finger0] = 1.0f;
+
     s_DualArmCarryIndexArray[kAdultNode_Bip01_L_Clavicle] = 1.0f;
     s_DualArmCarryIndexArray[kAdultNode_Bip01_L_UpperArm] = 1.0f;
     s_DualArmCarryIndexArray[kAdultNode_Bip01_L_Forearm] = 1.0f;
@@ -327,8 +363,10 @@ void AdultSimAnimator::InitStaticAnimationElements()
     s_DualArmCarryIndexArray[kAdultNode_Bip01_R_Forearm] = 1.0f;
     s_DualArmCarryIndexArray[kAdultNode_Bip01_R_Hand] = 1.0f;
     s_DualArmCarryIndexArray[kAdultNode_Bip01_R_Finger0] = 1.0f;
+
     s_HeadIndexArray[kAdultNode_Bip01_Head] = 1.0f;
     s_FXNodeIndexArray[kAdultNode_propC] = 1.0f;
+
     s_UpperBodyIndexArray[kAdultNode_Bip01_Spine1] = 1.0f;
     s_UpperBodyIndexArray[kAdultNode_Bip01_Spine2] = 1.0f;
     s_UpperBodyIndexArray[kAdultNode_Bip01_Spine3] = 1.0f;
@@ -355,19 +393,22 @@ void AdultSimAnimator::handleMoodAnimations()
         Intensity = -Intensity;
         MoodId = kAnimation_sadface;
     }
+
     if (MoodId != m_LastHappySadAnimId)
     {
         m_LastHappySadAnimId = MoodId;
         GetAnimController().StopTrack(E_AC_HAPPY_SAD_TRACK);
         if (MoodId != 0)
         {
-            EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_HAPPY_SAD_TRACK, MoodId, -1, -1.0f, NULL);
+            EACTrack* pTrack =
+                GetAnimController().SetTrackAnim(E_AC_HAPPY_SAD_TRACK, MoodId, E_AC_BLEND_DEFAULT, -1.0f, NULL);
             GetAnimController().SetTrackPos(pTrack, 0.0f, true);
             GetAnimController().SetTrackSpeed(pTrack, 0.0f);
             E_ASSERT(GetAnimController().GetNodeCount());
             GetAnimController().SetTrackBlendFactors(pTrack, s_HeadIndexArray);
         }
     }
+
     if (GetAnimController().IsTrackValid(E_AC_HAPPY_SAD_TRACK))
     {
         GetAnimController().SetTrackIntensity(E_AC_HAPPY_SAD_TRACK, Intensity);
@@ -378,95 +419,120 @@ void AdultSimAnimator::selectIdleOverlay()
 {
     const AnimRef* SkillId;
     bool scale;
-    if (!(m_StateFlags & kStateFlagIdleOverlaysDisabled) && m_AnimState != SAnimator2::kAnimStateAWMiddle &&
-        !shouldUseLowMotiveIdle() && m_locomotion_state != SAnimator2::SANIMATOR2_LOCOMOTION_WATER &&
-        !(m_StateFlags & kStateFlagLongIdleStarted))
+    if (m_StateFlags & kStateFlagIdleOverlaysDisabled)
     {
-        if (m_PendingStateFlags & kPendingStateFlagIdleOverlay)
-        {
-            bool scale;
-            GetStdAnimRef(m_pPerson, (StdAnimIdx)m_pendingIdleOverlay, SkillId, scale);
-            if (!_animman.GetRef(SkillId->id))
-            {
-                return;
-            }
-            m_PendingStateFlags &= ~kPendingStateFlagIdleOverlay;
-            m_pendingIdleOverlay = kAnimBlank;
-        }
-        else if (!(m_StateFlags & kStateFlagIdleOverlayActive) && rand() % 100 < MiscTweakTool::kIdleOverlayChance)
-        {
-            int selectionIndex;
-            StdAnimIdx idleSelection = kAnimIdleOverlayFidget1;
-            static const size_t kNumIdleOverlays = 5;
-            int chances[kNumIdleOverlays];
-            m_StateFlags |= kStateFlagIdleOverlayActive;
-            chances[0] = MiscTweakTool::kIdleOverlayOneChance;
-            if (m_pPerson->IsCarrying() == true || (m_StateFlags & kStateFlagDefaultCarry) ||
-                m_pAwarenessManager->IsAutoCarryActive())
-            {
-                chances[1] = chances[0];
-            }
-            else
-            {
-                chances[1] = chances[0] + MiscTweakTool::kIdleOverlayTwoChance;
-            }
-            chances[2] = chances[1] + MiscTweakTool::kIdleOverlayThreeChance;
-            chances[3] = chances[2] + MiscTweakTool::kIdleOverlayFourChance;
-            chances[4] = chances[3] + MiscTweakTool::kIdleOverlayFiveChance;
-            int selectionValue = rand() % chances[4];
-            for (selectionIndex = 0; selectionIndex < kNumIdleOverlays; selectionIndex++)
-            {
-                if (selectionValue <= chances[selectionIndex])
-                {
-                    break;
-                }
-            }
-            switch (selectionIndex)
-            {
-                case 0:
-                    idleSelection = kAnimIdleOverlayFidget1;
-                    break;
-                case 1:
-                    idleSelection = kAnimIdleOverlayFidget2;
-                    break;
-                case 2:
-                    idleSelection = kAnimIdleOverlayFidget3;
-                    break;
-                case 3:
-                    idleSelection = kAnimIdleOverlayFidget4;
-                    break;
-                case 4:
-                    idleSelection = kAnimIdleOverlayFidget5;
-                    break;
-            }
-            GetStdAnimRef(m_pPerson, idleSelection, SkillId, scale);
-            if (_animman.GetRef(SkillId->id))
-            {
-                _animman.AddRef(SkillId->id, NULL, 0);
-            }
-            else
-            {
-                _animman.AddRefAsync(SkillId->id);
-                m_pendingIdleOverlay = idleSelection;
-                m_PendingStateFlags |= kPendingStateFlagIdleOverlay;
-                return;
-            }
-        }
-        else
+        return;
+    }
+    if (m_AnimState == SAnimator2::kAnimStateAWMiddle)
+    {
+        return;
+    }
+    if (shouldUseLowMotiveIdle())
+    {
+        return;
+    }
+    if (m_locomotion_state == SAnimator2::SANIMATOR2_LOCOMOTION_WATER)
+    {
+        return;
+    }
+    if (m_StateFlags & kStateFlagLongIdleStarted)
+    {
+        return;
+    }
+
+    if (m_PendingStateFlags & kPendingStateFlagIdleOverlay)
+    {
+        bool scale;
+        GetStdAnimRef(m_pPerson, (StdAnimIdx)m_pendingIdleOverlay, SkillId, scale);
+        if (!_animman.GetRef(SkillId->id))
         {
             return;
         }
-        EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_IDLE_OVERLAY_TRACK, SkillId->id, -1, -1.0f, NULL);
-        _animman.DelRef(SkillId->id, EResourceManager::ENABLE_CACHING);
-        float fBlendTime = BlendingTweakTool::kDefaultBlendTime;
-        if (pTrack)
+
+        m_PendingStateFlags &= ~kPendingStateFlagIdleOverlay;
+        m_pendingIdleOverlay = kAnimBlank;
+    }
+    else if (!(m_StateFlags & kStateFlagIdleOverlayActive) && rand() % 100 < MiscTweakTool::kIdleOverlayChance)
+    {
+        int selectionIndex;
+        StdAnimIdx idleSelection = kAnimIdleOverlayFidget1;
+        static const size_t kNumIdleOverlays = 5;
+        int chances[kNumIdleOverlays];
+
+        m_StateFlags |= kStateFlagIdleOverlayActive;
+        chances[0] = MiscTweakTool::kIdleOverlayOneChance;
+        if (m_pPerson->IsCarrying() == true || (m_StateFlags & kStateFlagDefaultCarry) ||
+            m_pAwarenessManager->IsAutoCarryActive())
         {
-            GetAnimController().SetTrackIntensity(pTrack, 0.0001f, true);
-            GetAnimController().SetTrackBlendFactors(pTrack, s_UpperBodyIndexArray);
-            GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, 0.01f);
-            pTrack->animDef.endAction = 1;
+            chances[1] = chances[0];
+        }
+        else
+        {
+            chances[1] = chances[0] + MiscTweakTool::kIdleOverlayTwoChance;
+        }
+        chances[2] = chances[1] + MiscTweakTool::kIdleOverlayThreeChance;
+        chances[3] = chances[2] + MiscTweakTool::kIdleOverlayFourChance;
+        chances[4] = chances[3] + MiscTweakTool::kIdleOverlayFiveChance;
+
+        int selectionValue = rand() % chances[kNumIdleOverlays - 1];
+        for (selectionIndex = 0; selectionIndex < kNumIdleOverlays; selectionIndex++)
+        {
+            if (selectionValue <= chances[selectionIndex])
+            {
+                break;
+            }
+        }
+
+        switch (selectionIndex)
+        {
+            case 0:
+                idleSelection = kAnimIdleOverlayFidget1;
+                break;
+            case 1:
+                idleSelection = kAnimIdleOverlayFidget2;
+                break;
+            case 2:
+                idleSelection = kAnimIdleOverlayFidget3;
+                break;
+            case 3:
+                idleSelection = kAnimIdleOverlayFidget4;
+                break;
+            case 4:
+                idleSelection = kAnimIdleOverlayFidget5;
+                break;
+        }
+
+        GetStdAnimRef(m_pPerson, idleSelection, SkillId, scale);
+        if (_animman.GetRef(SkillId->id))
+        {
+            _animman.AddRef(SkillId->id, NULL, 0);
+        }
+        else
+        {
+            _animman.AddRefAsync(SkillId->id);
+            m_pendingIdleOverlay = idleSelection;
+            m_PendingStateFlags |= kPendingStateFlagIdleOverlay;
+            return;
         }
     }
+    else
+    {
+        return;
+    }
+
+    EACTrack* pTrack =
+        GetAnimController().SetTrackAnim(E_AC_IDLE_OVERLAY_TRACK, SkillId->id, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+    _animman.DelRef(SkillId->id, EResourceManager::ENABLE_CACHING);
+    float fBlendTime = BlendingTweakTool::kDefaultBlendTime;
+    if (!pTrack)
+    {
+        return;
+    }
+
+    GetAnimController().SetTrackIntensity(pTrack, s_minIntensity, true);
+    GetAnimController().SetTrackBlendFactors(pTrack, s_UpperBodyIndexArray);
+    GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, kBlendSmoothThreshold);
+    pTrack->animDef.endAction = E_ANIMDEF_END_HOLD;
 }
 
 void AdultSimAnimator::lockHandsUpCarryNodes()
@@ -526,27 +592,34 @@ void AdultSimAnimator::startCarry()
             pObj->GetISimInstance()->ShouldInterestFade(false);
         }
     }
-    if (!GetAnimController().IsTrackValid(E_AC_CARRY_TRACK))
+
+    if (GetAnimController().IsTrackValid(E_AC_CARRY_TRACK))
     {
-        if (!(m_PendingStateFlags & kPendingStateFlagCarry))
-        {
-            LoadCarryAsync();
-        }
-        const AnimRef* skill;
-        bool scale;
-        if (CheckPendingCarryAnimation(skill, scale))
-        {
-            m_StateFlags |= kStateFlagDefaultCarry;
-            EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, -1, -1.0f, NULL);
-            _animman.DelRef(skill->id, EResourceManager::ENABLE_CACHING);
-            GetAnimController().SetTrackIntensity(pTrack, 1.0f, true);
-            GetAnimController().SetTrackSpeed(pTrack, m_TimeMultiplier);
-            lockCarryArmNodes(s_RightArmCarryIndexArray, pTrack);
-            if (m_StateFlags & kStateFlagCarrySuspended)
-            {
-                GetAnimController().SuspendTrack(pTrack);
-            }
-        }
+        return;
+    }
+
+    if (!(m_PendingStateFlags & kPendingStateFlagCarry))
+    {
+        LoadCarryAsync();
+    }
+
+    const AnimRef* skill;
+    bool scale;
+    if (!CheckPendingCarryAnimation(skill, scale))
+    {
+        return;
+    }
+
+    m_StateFlags |= kStateFlagDefaultCarry;
+    EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+    _animman.DelRef(skill->id, EResourceManager::ENABLE_CACHING);
+    GetAnimController().SetTrackIntensity(pTrack, 1.0f, true);
+    GetAnimController().SetTrackSpeed(pTrack, m_TimeMultiplier);
+    lockCarryArmNodes(s_RightArmCarryIndexArray, pTrack);
+
+    if (m_StateFlags & kStateFlagCarrySuspended)
+    {
+        GetAnimController().SuspendTrack(pTrack);
     }
 }
 
@@ -564,12 +637,14 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
     {
         fBlendTime = BlendingTweakTool::kCarryBlendTime;
     }
+
     if (animID == 0)
     {
         if (GetAnimController().IsTrackValid(E_AC_CARRY_TRACK))
         {
-            GetAnimController().SetTrackBlendSmooth(E_AC_CARRY_TRACK, 0.0f, fBlendTime, 0.01f);
+            GetAnimController().SetTrackBlendSmooth(E_AC_CARRY_TRACK, 0.0f, fBlendTime, kBlendSmoothThreshold);
         }
+
         if (m_StateFlags & kStateFlagDefaultCarry)
         {
             m_StateFlags |= kStateFlagDefaultCarryReplaced;
@@ -579,9 +654,11 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
         {
             m_StateFlags &= ~kStateFlagCustomCarry;
         }
+
         UpdateAnimationValidity();
         return kTrueComplete;
     }
+
     TreeReturnCode code = resolveSkillForPrimitive(elem, param, skill, scale);
     if (code == kTrueComplete)
     {
@@ -592,10 +669,12 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
         UpdateAnimationValidity();
         return code;
     }
-    EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, -1, -1.0f, NULL);
+
+    EACTrack* pTrack = GetAnimController().SetTrackAnim(E_AC_CARRY_TRACK, skill->id, E_AC_BLEND_DEFAULT, -1.0f, NULL);
     UpdateTrackScale(pTrack, scale);
-    GetAnimController().SetTrackIntensity(pTrack, 0.0001f, true);
-    GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, 0.01f);
+    GetAnimController().SetTrackIntensity(pTrack, s_minIntensity, true);
+    GetAnimController().SetTrackBlendSmooth(pTrack, 1.0f, fBlendTime, kBlendSmoothThreshold);
+
     if (skill->id == kAnimation_a_botharms_handsup)
     {
         lockHandsUpCarryNodes();
@@ -604,6 +683,7 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
     {
         lockCarryArmNodes(s_RightArmCarryIndexArray, pTrack);
     }
+
     if (param->GetBackwards() == true)
     {
         GetAnimController().SetTrackSpeed(pTrack, -m_TimeMultiplier);
@@ -613,6 +693,7 @@ TreeReturnCode AdultSimAnimator::CarryBehavior(const AnimateNewParam* param,
     {
         GetAnimController().SetTrackSpeed(pTrack, m_TimeMultiplier);
     }
+
     m_StateFlags |= kStateFlagCustomCarry;
     m_StateFlags &= ~kStateFlagDefaultCarry;
     UpdateAnimationValidity();

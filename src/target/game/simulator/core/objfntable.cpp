@@ -32,7 +32,8 @@ signed short ObjFnTableQuickData::GetTreeID(ObjEntryPoint ep) const
 {
     signed short result = 0;
     int i = ep;
-    if (i >= 0 && i < 35)
+
+    if (i >= 0 && i < kOEP_numEntryPoints)
     {
         if (m_pFunction)
         {
@@ -43,6 +44,7 @@ signed short ObjFnTableQuickData::GetTreeID(ObjEntryPoint ep) const
             result = m_pRTFunction->fTreeID[i];
         }
     }
+
     return result;
 }
 
@@ -50,7 +52,8 @@ signed short ObjFnTableQuickData::GetCheckTreeID(ObjEntryPoint ep)
 {
     signed short result = 0;
     int i = ep;
-    if (i >= 0 && i < 35)
+
+    if (i >= 0 && i < kOEP_numEntryPoints)
     {
         if (m_pFunction)
         {
@@ -61,6 +64,7 @@ signed short ObjFnTableQuickData::GetCheckTreeID(ObjEntryPoint ep)
             result = m_pRTFunction->fCheckTreeID[i];
         }
     }
+
     return result;
 }
 
@@ -94,7 +98,8 @@ int ObjFnTableQuickData::Load(iResFile* pFile, short id)
             }
         }
     }
-    return -0x62;
+
+    return kResErrResourceNotFound;
 }
 
 void ObjFnTableQuickData::BuildFromOldEntries(const ObjDefinition*)
@@ -104,8 +109,8 @@ void ObjFnTableQuickData::BuildFromOldEntries(const ObjDefinition*)
         m_pRTFunction = (ObjFnData*)operator new(sizeof(ObjFnData));
     }
     memset(m_pRTFunction, 0, sizeof(ObjFnData));
-    m_pRTFunction->fTreeID[0] = cXObject::GetGlobalInitTreeID();
-    m_pRTFunction->fTreeID[1] = cXObject::GetGlobalMainTreeID();
+    m_pRTFunction->fTreeID[kOEP_init] = cXObject::GetGlobalInitTreeID();
+    m_pRTFunction->fTreeID[kOEP_main] = cXObject::GetGlobalMainTreeID();
 }
 
 ObjectDataID ObjFnTableQuickData::GetDataID() const { return mDataID; }
@@ -115,7 +120,7 @@ bool ObjFnTableQuickData::LoadFromDataID(const ObjectDataID& id)
 
 bool ObjFnTableQuickData::SaveDataByID(const ObjectDataID&) { return false; }
 
-unsigned char ObjFnTableQuickData::GetResourceName(StringBuffer&) const { return 0; }
+bool ObjFnTableQuickData::GetResourceName(StringBuffer&) const { return false; }
 
 bool ObjFnTableQuickData::SetResourceName(const StringBuffer&) { return false; }
 
@@ -123,6 +128,7 @@ bool ObjFnTableQuickData::QueryInterface(unsigned int iid, void** ppvObject)
 {
     if (!ppvObject)
         return false;
+
     switch (iid)
     {
         case kIID_ObjFnTable:
@@ -134,6 +140,7 @@ bool ObjFnTableQuickData::QueryInterface(unsigned int iid, void** ppvObject)
             *ppvObject = this;
             return true;
     }
+
     return false;
 }
 

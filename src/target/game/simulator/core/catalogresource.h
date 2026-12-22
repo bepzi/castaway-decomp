@@ -8,6 +8,9 @@ class ObjSelector;
 class CatalogResource
 {
 public:
+    static const int kFirstObjectCatalogID = 2000;
+    static const int kLastObjectCatalogID = 2063;
+
     virtual ~CatalogResource() {}
     virtual int Load(ObjSelector*, short, bool) = 0;
     virtual ELocString GetName() = 0;

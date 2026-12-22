@@ -3,6 +3,7 @@
 
 #include "target/game/simulator/utility/stringbuffer.h"
 #include "target/game/simulator/utility/ctgfile.h"
+#include <stdio.h>
 #include <string.h>
 #include "common/base/ngc/e_ngcfilesystem.h"
 
@@ -58,9 +59,9 @@ CTGFileImpl::~CTGFileImpl()
 int CTGFileImpl::GetSize()
 {
     int oldPos = eftell(m_pFile);
-    efseek(m_pFile, 0, 2);
+    efseek(m_pFile, 0, SEEK_END);
     int size = eftell(m_pFile);
-    efseek(m_pFile, oldPos, 0);
+    efseek(m_pFile, oldPos, SEEK_SET);
     return size;
 }
 
@@ -79,7 +80,7 @@ int CTGFileImpl::Write(void*, int) { return 0; }
 
 bool CTGFileImpl::Seek(int pos)
 {
-    efseek(m_pFile, pos, 0);
+    efseek(m_pFile, pos, SEEK_SET);
     return true;
 }
 
@@ -110,13 +111,15 @@ bool CTGFileImpl::ReadByte(unsigned char* b) { return ReadBytes(b, 1); }
 
 bool CTGFileImpl::WriteByte(unsigned char b) { return WriteBytes(&b, 1); }
 
-bool CTGFileImpl::ReadInteger(int* i) { return ReadBytes((unsigned char*)i, 4); }
+bool CTGFileImpl::ReadInteger(int* i) { return ReadBytes((unsigned char*)i, sizeof(*i)); }
 
-bool CTGFileImpl::WriteInteger(int i) { return WriteBytes((unsigned char*)&i, 4); }
+bool CTGFileImpl::WriteInteger(int i) { return WriteBytes((unsigned char*)&i, sizeof(i)); }
 
-bool CTGFileImpl::ReadFloat(float* f) { return ReadBytes((unsigned char*)f, 4); }
+bool CTGFileImpl::ReadFloat(float* f) { return ReadBytes((unsigned char*)f, sizeof(*f)); }
 
-bool CTGFileImpl::WriteFloat(float f) { return WriteBytes((unsigned char*)&f, 4); }
+bool CTGFileImpl::WriteFloat(float f) { return WriteBytes((unsigned char*)&f, sizeof(f)); }
+
+static const int kLongStringMarker = 255;
 
 bool CTGFileImpl::ReadString(char* buf, int)
 {
@@ -126,7 +129,8 @@ bool CTGFileImpl::ReadString(char* buf, int)
     {
         return false;
     }
-    if (bytelen == 0xff)
+
+    if (bytelen == kLongStringMarker)
     {
         ReadInteger(&len);
     }
@@ -134,6 +138,8 @@ bool CTGFileImpl::ReadString(char* buf, int)
     {
         len = bytelen;
     }
+
+    // POTENTIAL RETAIL BUG: ignores the buffer size
     if (ReadBytes((unsigned char*)buf, len))
     {
         buf[len] = 0;
@@ -145,7 +151,7 @@ bool CTGFileImpl::ReadString(char* buf, int)
 bool CTGFileImpl::WriteString(const char* buf)
 {
     int len = strlen(buf);
-    if (len < 255)
+    if (len < kLongStringMarker)
     {
         if (!WriteByte(len))
         {
@@ -154,7 +160,7 @@ bool CTGFileImpl::WriteString(const char* buf)
     }
     else
     {
-        if (!WriteByte(0xff))
+        if (!WriteByte(kLongStringMarker))
         {
             return false;
         }

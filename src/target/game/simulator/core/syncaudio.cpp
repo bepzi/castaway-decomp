@@ -51,8 +51,10 @@ int SyncAudio::ReserveSoundChannel()
                     _pActualAudio->FreeVoice(rec2->pVoice);
             }
         }
+
         i++;
     } while (i < kNumChannels && rc == -1);
+
     return rc;
 }
 
@@ -60,10 +62,11 @@ void SyncAudio::ReleaseSoundChannel(int channelNumber)
 {
     EAutoMutex am(mSyncAudioMutex);
     // RETAIL BUG: pair 6 is past m_voices
-    if (channelNumber >= 0 && channelNumber <= 6)
+    if (channelNumber >= 0 && channelNumber <= kNumChannels / 2)
     {
         SyncSoundChannel* rec = &m_voices[channelNumber * 2];
         SyncSoundChannel* rec2 = &m_voices[channelNumber * 2 + 1];
+
         if (rec->pVoice)
         {
             if (rec->bind)
@@ -71,11 +74,13 @@ void SyncAudio::ReleaseSoundChannel(int channelNumber)
                 _pActualAudio->UnbindVoice(rec->pVoice);
                 rec->bind = false;
             }
+
             _pActualAudio->FreeVoice(rec->pVoice);
             rec->pVoice = NULL;
             rec->leftVolume = 1.0f;
             rec->rightVolume = 1.0f;
         }
+
         // RETAIL BUG: the second block frees rec again where rec2 was meant; rec2's voice is never freed
         if (rec2->pVoice)
         {
@@ -84,6 +89,7 @@ void SyncAudio::ReleaseSoundChannel(int channelNumber)
                 _pActualAudio->UnbindVoice(rec->pVoice);
                 rec->bind = false;
             }
+
             _pActualAudio->FreeVoice(rec->pVoice);
             rec->pVoice = NULL;
             rec->leftVolume = 1.0f;
@@ -96,11 +102,13 @@ bool SyncAudio::PreloadSyncSample(unsigned int resNumber)
 {
     SyncSoundSample* rec;
     EAutoMutex am(mSyncAudioMutex);
+
     bool rc = false;
     if (resNumber == 0)
     {
         return false;
     }
+
     rec = m_samples;
     int i = 0;
     do
@@ -116,9 +124,11 @@ bool SyncAudio::PreloadSyncSample(unsigned int resNumber)
             }
             rc = true;
         }
+
         i++;
         rec++;
     } while (i < kNumChannels && !rc);
+
     return rc;
 }
 
@@ -129,28 +139,34 @@ bool SyncAudio::IsLoadedSyncSample(unsigned int resNumber)
     int requestCount = 0;
     int loadCount = 0;
     EResource* pResourceFound = NULL;
+
     for (int i = 0; i < kNumChannels; i++)
     {
         SyncSoundSample* rec = &m_samples[i];
-        if (rec->sampleID == resNumber)
+        if (rec->sampleID != resNumber)
         {
-            foundRec = rec;
-            requestCount++;
-            if (rec->pResource)
-            {
-                pResourceFound = rec->pResource;
-                loadCount++;
-            }
+            continue;
+        }
+
+        foundRec = rec;
+        requestCount++;
+        if (rec->pResource)
+        {
+            pResourceFound = rec->pResource;
+            loadCount++;
         }
     }
+
     if (requestCount > 0 && requestCount == loadCount)
     {
         return true;
     }
+
     if (foundRec == NULL)
     {
         return false;
     }
+
     if (pResourceFound == NULL)
     {
         pResourceFound = _pAudiosampleman->GetRef(foundRec->sampleID);
@@ -159,6 +175,7 @@ bool SyncAudio::IsLoadedSyncSample(unsigned int resNumber)
             return false;
         }
     }
+
     for (int i = 0; i < kNumChannels; i++)
     {
         SyncSoundSample* rec = &m_samples[i];
@@ -167,6 +184,7 @@ bool SyncAudio::IsLoadedSyncSample(unsigned int resNumber)
             rec->pResource = pResourceFound;
         }
     }
+
     return true;
 }
 
@@ -174,6 +192,7 @@ void SyncAudio::UnloadSyncSample(unsigned int resNumber)
 {
     EAutoMutex am(mSyncAudioMutex);
     SyncSoundSample* rec;
+
     int i = 0;
     bool found = false;
     do
@@ -185,6 +204,7 @@ void SyncAudio::UnloadSyncSample(unsigned int resNumber)
         }
         i++;
     } while (i < kNumChannels && !found);
+
     if (found)
     {
         _pAudiosampleman->DelRefAsync(rec->sampleID, EResourceManager::ENABLE_CACHING);
@@ -201,20 +221,24 @@ void SyncAudio::ClearCommandQueue()
         mCommandQueue0[i].leftVolume = 0.0f;
         mCommandQueue0[i].rightVolume = 0.0f;
         mCommandQueue0[i].resNumber = 0;
+
         mCommandQueue1[i].channelNumber = -1;
         mCommandQueue1[i].leftVolume = 0.0f;
         mCommandQueue1[i].rightVolume = 0.0f;
         mCommandQueue1[i].resNumber = 0;
+
         mLastCommandQueue[i].channelNumber = -1;
         mLastCommandQueue[i].leftVolume = 0.0f;
         mLastCommandQueue[i].rightVolume = 0.0f;
         mLastCommandQueue[i].resNumber = 0;
     }
+
     mPlayCommandQueue = mCommandQueue0;
     mCachedCommandQueue = mCommandQueue1;
     mPlayCommandQueueLength = 0;
     mCachedCommandQueueLength = 0;
     mLastCommandQueueLength = 0;
+
     mPlayVoiceToggle = 0;
     mSignalEdithSemaphore = false;
     mQueueActive = false;
@@ -239,59 +263,71 @@ void SyncAudio::ActuallyPlaySyncSample(unsigned int resNumber, int channelNumber
 {
     SyncSoundSample* p;
     SyncSoundSample* sampleRec;
-    if (_globals.Cheats.m_audioEnableSound)
+
+    if (!_globals.Cheats.m_audioEnableSound)
     {
-        SyncSoundChannel* channelRec = &m_voices[channelNumber];
-        if (channelRec->pVoice)
-        {
-            p = m_samples;
-            int i = 0;
-            bool found = false;
-            do
-            {
-                sampleRec = p;
-                if (sampleRec->sampleID == resNumber && sampleRec->pResource)
-                {
-                    found = true;
-                }
-                i++;
-                p++;
-            } while (i < kNumChannels && !found);
-            if (found)
-            {
-                if (channelRec->bind)
-                {
-                    _pActualAudio->UnbindVoice(channelRec->pVoice);
-                }
-                _pActualAudio->AudioBindVoice(channelRec->pVoice, sampleRec->sampleID);
-                channelRec->bind = true;
-                if (leftVolume >= 0.0f && leftVolume <= 1.0f)
-                {
-                    channelRec->leftVolume = leftVolume;
-                }
-                else
-                {
-                    channelRec->leftVolume = 1.0f;
-                }
-                if (rightVolume >= 0.0f && rightVolume <= 1.0f)
-                {
-                    channelRec->rightVolume = rightVolume;
-                }
-                else
-                {
-                    channelRec->rightVolume = 1.0f;
-                }
-                channelRec->leftVolume *= _globals.m_pOptionsRecon->m_nSFXVolume / 10.0f;
-                channelRec->rightVolume *= _globals.m_pOptionsRecon->m_nSFXVolume / 10.0f;
-                EVoiceDesc desc;
-                desc.SetPlaying(true);
-                desc.SetLeftVolume(channelRec->leftVolume);
-                desc.SetRightVolume(channelRec->rightVolume);
-                desc.SetPitch(1.0f);
-                _pActualAudio->SetVoiceState(channelRec->pVoice, desc);
-            }
-        }
+        return;
     }
+
+    SyncSoundChannel* channelRec = &m_voices[channelNumber];
+    if (!channelRec->pVoice)
+    {
+        return;
+    }
+
+    p = m_samples;
+    int i = 0;
+    bool found = false;
+    do
+    {
+        sampleRec = p;
+        if (sampleRec->sampleID == resNumber && sampleRec->pResource)
+        {
+            found = true;
+        }
+        i++;
+        p++;
+    } while (i < kNumChannels && !found);
+    if (!found)
+    {
+        return;
+    }
+
+    if (channelRec->bind)
+    {
+        _pActualAudio->UnbindVoice(channelRec->pVoice);
+    }
+    _pActualAudio->AudioBindVoice(channelRec->pVoice, sampleRec->sampleID);
+    channelRec->bind = true;
+
+    if (leftVolume >= 0.0f && leftVolume <= 1.0f)
+    {
+        channelRec->leftVolume = leftVolume;
+    }
+    else
+    {
+        channelRec->leftVolume = 1.0f;
+    }
+
+    if (rightVolume >= 0.0f && rightVolume <= 1.0f)
+    {
+        channelRec->rightVolume = rightVolume;
+    }
+    else
+    {
+        channelRec->rightVolume = 1.0f;
+    }
+
+    channelRec->leftVolume *= _globals.m_pOptionsRecon->m_nSFXVolume / (float)OptionsRecon::kMaxVolume;
+    channelRec->rightVolume *= _globals.m_pOptionsRecon->m_nSFXVolume / (float)OptionsRecon::kMaxVolume;
+
+    EVoiceDesc desc;
+    desc.SetPlaying(true);
+    desc.SetLeftVolume(channelRec->leftVolume);
+    desc.SetRightVolume(channelRec->rightVolume);
+    desc.SetPitch(1.0f);
+
+    _pActualAudio->SetVoiceState(channelRec->pVoice, desc);
 }
 
 void SyncAudio::CleanUpAllChannelsAndSamples()
@@ -300,19 +336,23 @@ void SyncAudio::CleanUpAllChannelsAndSamples()
     for (int i = 0; i < kNumChannels; i++)
     {
         SyncSoundChannel* rec = &m_voices[i];
-        if (rec->pVoice)
+        if (!rec->pVoice)
         {
-            if (rec->bind)
-            {
-                _pActualAudio->UnbindVoice(rec->pVoice);
-                rec->bind = false;
-            }
-            _pActualAudio->FreeVoice(rec->pVoice);
-            rec->pVoice = NULL;
-            rec->leftVolume = 1.0f;
-            rec->rightVolume = 1.0f;
+            continue;
         }
+
+        if (rec->bind)
+        {
+            _pActualAudio->UnbindVoice(rec->pVoice);
+            rec->bind = false;
+        }
+
+        _pActualAudio->FreeVoice(rec->pVoice);
+        rec->pVoice = NULL;
+        rec->leftVolume = 1.0f;
+        rec->rightVolume = 1.0f;
     }
+
     for (int i = 0; i < kNumChannels; i++)
     {
         SyncSoundSample* srec = &m_samples[i];
@@ -323,6 +363,7 @@ void SyncAudio::CleanUpAllChannelsAndSamples()
             srec->pResource = NULL;
         }
     }
+
     ClearEdithTrackingData();
     ClearCommandQueue();
 }
@@ -332,12 +373,13 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
     int i;
     switch (command)
     {
-        case 0:
+        case kSyncCommandReserveChannel:
             if (objectID == 0)
             {
                 mErrorCode = kTreeErrorUnknown51;
                 return kError;
             }
+
             for (i = 0; i < kNumChannels; i++)
             {
                 if (mChannelMap[i].objectID == 0)
@@ -348,34 +390,42 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 mErrorCode = kTreeErrorNoSyncChannel;
                 return kError;
             }
+
             channel = ReserveSoundChannel();
             if (channel == -1)
             {
                 mErrorCode = kTreeErrorNoSyncChannel;
                 return kError;
             }
+
             mChannelMap[i].channel = channel;
             mChannelMap[i].objectID = objectID;
             break;
-        case 1:
+
+        case kSyncCommandPreloadSample:
             if (sampleID == 0)
             {
                 mErrorCode = kTreeErrorNoSyncSample;
                 return kError;
             }
+
             for (i = 0; i < kNumChannels; i++)
             {
-                if (sampleID == mSampleStatus[i].sampleID)
+                if (sampleID != mSampleStatus[i].sampleID)
                 {
-                    if (mSampleStatus[i].refCount > 0)
-                    {
-                        mSampleStatus[i].refCount++;
-                        return kTrueComplete;
-                    }
-                    mSampleStatus[i].sampleID = 0;
-                    break;
+                    continue;
                 }
+
+                if (mSampleStatus[i].refCount > 0)
+                {
+                    mSampleStatus[i].refCount++;
+                    return kTrueComplete;
+                }
+
+                mSampleStatus[i].sampleID = 0;
+                break;
             }
+
             for (i = 0; i < kNumChannels; i++)
             {
                 if (mSampleStatus[i].sampleID == 0)
@@ -386,6 +436,7 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 mErrorCode = kTreeErrorTooManySyncSamples;
                 return kError;
             }
+
             if (PreloadSyncSample(sampleID))
             {
                 mSampleStatus[i].sampleID = sampleID;
@@ -393,26 +444,32 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 return kTrueComplete;
             }
             return kFalseComplete;
-        case 2:
+
+        case kSyncCommandIsSampleLoaded:
             for (i = 0; i < kNumChannels; i++)
             {
-                if (sampleID == mSampleStatus[i].sampleID)
+                if (sampleID != mSampleStatus[i].sampleID)
                 {
-                    if (mSampleStatus[i].loaded)
-                    {
-                        return kTrueComplete;
-                    }
-                    if (IsLoadedSyncSample(sampleID))
-                    {
-                        mSampleStatus[i].loaded = true;
-                        return kTrueComplete;
-                    }
-                    return kFalseComplete;
+                    continue;
                 }
+
+                if (mSampleStatus[i].loaded)
+                {
+                    return kTrueComplete;
+                }
+
+                if (IsLoadedSyncSample(sampleID))
+                {
+                    mSampleStatus[i].loaded = true;
+                    return kTrueComplete;
+                }
+                return kFalseComplete;
             }
+
             mErrorCode = kTreeErrorSyncSampleNotLoaded;
             return kError;
-        case 3:
+
+        case kSyncCommandPlaySample:
             if (channel < 0)
             {
                 if (channel < 0)
@@ -422,6 +479,7 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 }
                 return kFalseComplete;
             }
+
             if (sampleID == 0)
             {
                 if (sampleID == 0)
@@ -430,34 +488,35 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                     return kError;
                 }
             }
+
             for (i = 0; i < kNumChannels; i++)
             {
-                if (sampleID == mSampleStatus[i].sampleID)
+                if (sampleID != mSampleStatus[i].sampleID)
                 {
-                    if (!mSampleStatus[i].loaded)
-                    {
-                        if (!IsLoadedSyncSample(sampleID))
-                        {
-                            mErrorCode = kTreeErrorSyncSampleNotLoaded;
-                            return kError;
-                        }
-                        mSampleStatus[i].loaded = true;
-                    }
-                    break;
+                    continue;
                 }
+
+                if (!mSampleStatus[i].loaded)
+                {
+                    if (!IsLoadedSyncSample(sampleID))
+                    {
+                        mErrorCode = kTreeErrorSyncSampleNotLoaded;
+                        return kError;
+                    }
+                    mSampleStatus[i].loaded = true;
+                }
+                break;
             }
+
             if (i == kNumChannels)
             {
                 mErrorCode = kTreeErrorSyncSampleNotLoaded;
                 return kError;
             }
-            {
-                float leftVolume = 1.0f;
-                float rightVolume = 1.0f;
-                PlaySyncSample(sampleID, channel, leftVolume, rightVolume);
-            }
+            PlaySyncSample(sampleID, channel, 1.0f, 1.0f);
             return kTrueComplete;
-        case 4:
+
+        case kSyncCommandUnloadSample:
             if (sampleID == 0)
             {
                 if (sampleID == 0)
@@ -467,25 +526,30 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 }
                 return kTrueComplete;
             }
+
             for (i = 0; i < kNumChannels; i++)
             {
-                if (sampleID == mSampleStatus[i].sampleID)
+                if (sampleID != mSampleStatus[i].sampleID)
                 {
-                    if (mSampleStatus[i].refCount > 0)
-                    {
-                        mSampleStatus[i].refCount -= 1;
-                        if (mSampleStatus[i].refCount <= 0)
-                        {
-                            UnloadSyncSample(sampleID);
-                            mSampleStatus[i].sampleID = 0;
-                            mSampleStatus[i].loaded = false;
-                        }
-                    }
-                    break;
+                    continue;
                 }
+
+                if (mSampleStatus[i].refCount > 0)
+                {
+                    mSampleStatus[i].refCount -= 1;
+                    if (mSampleStatus[i].refCount <= 0)
+                    {
+                        UnloadSyncSample(sampleID);
+                        mSampleStatus[i].sampleID = 0;
+                        mSampleStatus[i].loaded = false;
+                    }
+                }
+                break;
             }
+
             return kTrueComplete;
-        case 5:
+
+        case kSyncCommandReleaseChannel:
             if (channel < 0)
             {
                 if (channel < 0)
@@ -495,6 +559,7 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 }
                 return kTrueComplete;
             }
+
             if (channel == mChannelMap[0].channel)
             {
                 if (mChannelMap[0].channel != -1)
@@ -509,6 +574,7 @@ TreeReturnCode SyncAudio::TrySyncAudio(short command, int sampleID, short object
                 return kTrueComplete;
             }
     }
+
     return kTrueComplete;
 }
 
@@ -525,12 +591,13 @@ void SyncAudio::ClearEdithTrackingData()
         mSampleStatus[i].refCount = 0;
         mSampleStatus[i].sampleID = 0;
     }
-    mErrorCode = 0;
+
+    mErrorCode = kTreeErrorNone;
 }
 
 int SyncAudio::GetErrorCode()
 {
     int errorCode = mErrorCode;
-    mErrorCode = 0;
+    mErrorCode = kTreeErrorNone;
     return errorCode;
 }

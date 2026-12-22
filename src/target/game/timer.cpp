@@ -1,6 +1,8 @@
 #include "target/game/timer.h"
 #include "common/engine/utility/e_clock.h"
 
+static const float kMaxFrameTime = 0.5f;
+
 static float fFrameTime;
 static float fCurrentTime;
 static float fPrevTime;
@@ -29,7 +31,8 @@ void Timer_StartFrame()
         uCurrentTime = (int)(1000.0f * fCurrentTime);
         fFrameTime = fCurrentTime - fPrevTime;
         uFrameTime = uCurrentTime - uPrevTime;
-        if (fFrameTime > 0.5f || fFrameTime < 0.0f)
+
+        if (fFrameTime > kMaxFrameTime || fFrameTime < 0.0f)
         {
             fPrevTime = fCurrentTime = _pClockMan->GetSec(gpClock);
             uPrevTime = uCurrentTime = 1000.0f * fCurrentTime;

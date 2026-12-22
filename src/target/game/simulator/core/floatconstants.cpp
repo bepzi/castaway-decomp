@@ -45,6 +45,7 @@ bool FloatConstantsQuickData::Has(const char* name)
             result = true;
         }
     }
+
     return result;
 }
 
@@ -71,7 +72,7 @@ int FloatConstantsQuickData::Load(iResFile* pFile, short id)
             return 0;
         }
     }
-    return -0x62;
+    return kResErrResourceNotFound;
 }
 
 const FloatConstantItem* FloatConstantsQuickData::findItem(const FloatConstantItem* begin,
@@ -91,6 +92,7 @@ const FloatConstantItem* FloatConstantsQuickData::findItem(const FloatConstantIt
         }
         return NULL;
     }
+
     const FloatConstantItem* middle = begin + iCmp / 2;
     iCmp = strcmp(name, middle->fName);
     if (iCmp == 0)
@@ -120,6 +122,7 @@ bool FloatConstantsQuickData::QueryInterface(unsigned int riid, void** ppvObject
     {
         return false;
     }
+
     switch (riid)
     {
         case kIID_FloatConstants:
@@ -131,6 +134,7 @@ bool FloatConstantsQuickData::QueryInterface(unsigned int riid, void** ppvObject
             *ppvObject = this;
             return true;
     }
+
     return false;
 }
 

@@ -14,6 +14,7 @@ void ERedBlackTree::RotateLeft(ERedBlackTreeNode* x)
     {
         y->pLeft->pParent = x;
     }
+
     if (y != &m_sentinel)
     {
         y->pParent = x->pParent;
@@ -33,6 +34,7 @@ void ERedBlackTree::RotateLeft(ERedBlackTreeNode* x)
     {
         m_pRoot = y;
     }
+
     y->pLeft = x;
     if (x != &m_sentinel)
     {
@@ -48,6 +50,7 @@ void ERedBlackTree::RotateRight(ERedBlackTreeNode* x)
     {
         y->pRight->pParent = x;
     }
+
     if (y != &m_sentinel)
     {
         y->pParent = x->pParent;
@@ -67,6 +70,7 @@ void ERedBlackTree::RotateRight(ERedBlackTreeNode* x)
     {
         m_pRoot = y;
     }
+
     y->pRight = x;
     if (x != &m_sentinel)
     {
@@ -87,18 +91,17 @@ void ERedBlackTree::InsertFixup(ERedBlackTreeNode* x)
                 y->color = RB_BLACK;
                 x->pParent->pParent->color = RB_RED;
                 x = x->pParent->pParent;
+                continue;
             }
-            else
+
+            if (x == x->pParent->pRight)
             {
-                if (x == x->pParent->pRight)
-                {
-                    x = x->pParent;
-                    RotateLeft(x);
-                }
-                x->pParent->color = RB_BLACK;
-                x->pParent->pParent->color = RB_RED;
-                RotateRight(x->pParent->pParent);
+                x = x->pParent;
+                RotateLeft(x);
             }
+            x->pParent->color = RB_BLACK;
+            x->pParent->pParent->color = RB_RED;
+            RotateRight(x->pParent->pParent);
         }
         else
         {
@@ -109,20 +112,20 @@ void ERedBlackTree::InsertFixup(ERedBlackTreeNode* x)
                 y->color = RB_BLACK;
                 x->pParent->pParent->color = RB_RED;
                 x = x->pParent->pParent;
+                continue;
             }
-            else
+
+            if (x == x->pParent->pLeft)
             {
-                if (x == x->pParent->pLeft)
-                {
-                    x = x->pParent;
-                    RotateRight(x);
-                }
-                x->pParent->color = RB_BLACK;
-                x->pParent->pParent->color = RB_RED;
-                RotateLeft(x->pParent->pParent);
+                x = x->pParent;
+                RotateRight(x);
             }
+            x->pParent->color = RB_BLACK;
+            x->pParent->pParent->color = RB_RED;
+            RotateLeft(x->pParent->pParent);
         }
     }
+
     m_pRoot->color = RB_BLACK;
 }
 
@@ -143,6 +146,7 @@ ERedBlackTreeNode* ERedBlackTree::FindKeyOrParent(unsigned int key) const
     {
         if (key == pCurrent->key)
             return pCurrent;
+
         pParent = pCurrent;
         if (key < pCurrent->key)
         {
@@ -153,6 +157,7 @@ ERedBlackTreeNode* ERedBlackTree::FindKeyOrParent(unsigned int key) const
             pCurrent = pCurrent->pRight;
         }
     }
+
     return pParent;
 }
 
@@ -183,6 +188,7 @@ inline ERedBlackTreeNode* FindParent(ERedBlackTreeNode* pRoot, unsigned int key)
             pCurrent = pCurrent->pRight;
         }
     }
+
     return pParent;
 }
 
@@ -207,6 +213,7 @@ RBIteratorPtrType* ERedBlackTree::Insert(unsigned int key, unsigned int value, b
         }
         return InsertAt(pParent, key, value);
     }
+
     ERedBlackTreeNode* p = FindKeyOrParent(key);
     if (p && p->key == key)
         return NULL;
@@ -218,12 +225,14 @@ RBIteratorPtrType* ERedBlackTree::InsertAt(ERedBlackTreeNode* pParent, unsigned 
     ERedBlackTreeNode* x = new ERedBlackTreeNode;
     if (!x)
         return NULL;
+
     x->pParent = pParent;
     x->pLeft = &m_sentinel;
     x->pRight = &m_sentinel;
     x->color = RB_RED;
     x->key = key;
     x->value = value;
+
     if (pParent)
     {
         if (key < pParent->key)
@@ -242,6 +251,7 @@ RBIteratorPtrType* ERedBlackTree::InsertAt(ERedBlackTreeNode* pParent, unsigned 
         m_pRoot = x;
         m_list.AddHead(x);
     }
+
     InsertFixup(x);
     return (RBIteratorPtrType*)x;
 }
@@ -260,26 +270,26 @@ void ERedBlackTree::RemoveFixup(ERedBlackTreeNode* x)
                 RotateLeft(x->pParent);
                 w = x->pParent->pRight;
             }
+
             if (w->pLeft->color == RB_BLACK && w->pRight->color == RB_BLACK)
             {
                 w->color = RB_RED;
                 x = x->pParent;
+                continue;
             }
-            else
+
+            if (w->pRight->color == RB_BLACK)
             {
-                if (w->pRight->color == RB_BLACK)
-                {
-                    w->pLeft->color = RB_BLACK;
-                    w->color = RB_RED;
-                    RotateRight(w);
-                    w = x->pParent->pRight;
-                }
-                w->color = x->pParent->color;
-                x->pParent->color = RB_BLACK;
-                w->pRight->color = RB_BLACK;
-                RotateLeft(x->pParent);
-                x = m_pRoot;
+                w->pLeft->color = RB_BLACK;
+                w->color = RB_RED;
+                RotateRight(w);
+                w = x->pParent->pRight;
             }
+            w->color = x->pParent->color;
+            x->pParent->color = RB_BLACK;
+            w->pRight->color = RB_BLACK;
+            RotateLeft(x->pParent);
+            x = m_pRoot;
         }
         else
         {
@@ -291,28 +301,29 @@ void ERedBlackTree::RemoveFixup(ERedBlackTreeNode* x)
                 RotateRight(x->pParent);
                 w = x->pParent->pLeft;
             }
+
             if (w->pRight->color == RB_BLACK && w->pLeft->color == RB_BLACK)
             {
                 w->color = RB_RED;
                 x = x->pParent;
+                continue;
             }
-            else
+
+            if (w->pLeft->color == RB_BLACK)
             {
-                if (w->pLeft->color == RB_BLACK)
-                {
-                    w->pRight->color = RB_BLACK;
-                    w->color = RB_RED;
-                    RotateLeft(w);
-                    w = x->pParent->pLeft;
-                }
-                w->color = x->pParent->color;
-                x->pParent->color = RB_BLACK;
-                w->pLeft->color = RB_BLACK;
-                RotateRight(x->pParent);
-                x = m_pRoot;
+                w->pRight->color = RB_BLACK;
+                w->color = RB_RED;
+                RotateLeft(w);
+                w = x->pParent->pLeft;
             }
+            w->color = x->pParent->color;
+            x->pParent->color = RB_BLACK;
+            w->pLeft->color = RB_BLACK;
+            RotateRight(x->pParent);
+            x = m_pRoot;
         }
     }
+
     x->color = RB_BLACK;
 }
 
@@ -333,6 +344,7 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
     ERedBlackTreeNode* x;
     ERedBlackTreeNode* z = (ERedBlackTreeNode*)i;
     m_list.Remove(z);
+
     if (z->pLeft == &m_sentinel || z->pRight == &m_sentinel)
     {
         y = z;
@@ -345,6 +357,7 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
             y = y->pLeft;
         }
     }
+
     if (y->pLeft != &m_sentinel)
     {
         x = y->pLeft;
@@ -353,6 +366,7 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
     {
         x = y->pRight;
     }
+
     x->pParent = y->pParent;
     if (y->pParent)
     {
@@ -369,16 +383,19 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
     {
         m_pRoot = x;
     }
+
     bool swapY = y != z;
     if (swapY)
     {
         z->key = y->key;
         z->value = y->value;
     }
+
     if (y->color == RB_BLACK)
     {
         RemoveFixup(x);
     }
+
     if (swapY)
     {
         y->color = z->color;
@@ -392,6 +409,7 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
         {
             y->pRight->pParent = y;
         }
+
         y->pParent = z->pParent;
         if (y->pParent)
         {
@@ -409,6 +427,7 @@ void ERedBlackTree::Remove(RBIteratorPtrType* i)
             m_pRoot = y;
         }
     }
+
     delete z;
 }
 
@@ -423,6 +442,7 @@ RBIteratorPtrType* ERedBlackTree::Find(unsigned int key, unsigned int* pValue) c
                 *pValue = pCurrent->value;
             return (RBIteratorPtrType*)pCurrent;
         }
+
         if (key < pCurrent->key)
         {
             pCurrent = pCurrent->pLeft;
@@ -432,6 +452,7 @@ RBIteratorPtrType* ERedBlackTree::Find(unsigned int key, unsigned int* pValue) c
             pCurrent = pCurrent->pRight;
         }
     }
+
     return NULL;
 }
 

@@ -12,8 +12,8 @@ const float AngularSpring::DEFAULT_DRAG_MULTIPLICATION_FACTOR = 0.5f;
 const float AngularSpring::MAX_TIME_STEP = 0.0075f;
 const float AngularSpring::MAX_TIME_STEP_INV = 1.0f / MAX_TIME_STEP;
 const float AngularSpring::GRAVITATIONAL_ACCELERATION = 10.0f;
-const float AngularSpring::MAX_ACCELERATION = 12566.371f;
-const float AngularSpring::MAX_VELOCITY = 12566.371f;
+const float AngularSpring::MAX_ACCELERATION = 4000.0f * PI;
+const float AngularSpring::MAX_VELOCITY = 4000.0f * PI;
 
 AngularSpring::AngularSpring(const EVec3& orient, float mass, float xArea, bool bEnableGravityUpdate)
     : m_orient(orient)
@@ -40,11 +40,14 @@ void AngularSpring::Init()
     m_angularAcc = 0.0f;
     m_currentNormal = EVec3(0.0f);
     m_externForce = EVec3(0.0f);
+
     m_mMOI = m_mass * (m_length * m_length) / 3.0f;
     m_invmMOI = 1.0f / m_mMOI;
+
     m_orient.Normalize();
     InitRotationalAxis();
     InitPlaneNormal();
+
     CalculateConstants(DEFAULT_ELASTIC_MODULUS, DEFAULT_STIFFNESS_MULTIPLICATION_FACTOR,
                        DEFAULT_DRAG_MULTIPLICATION_FACTOR);
 }
@@ -70,6 +73,9 @@ void AngularSpring::CalculateConstants(float fElasticMod, float fStiffMulFactor,
     m_viscousDrag = 1.0f / TWO_PI * (2.0f * fDragMulFactor) * sqrtf(m_stiffness / m_mass);
 }
 
+static const float kMaxAngularUpdateTime = 0.1f;
+static const unsigned int kMinAngularIterLimit = 4;
+
 void AngularSpring::Update(float dt)
 {
     TreeBranchManager* pTreeBranchManager = TreeBranchManager::GetManager();
@@ -84,24 +90,30 @@ void AngularSpring::Update(float dt)
             m_bEnableGravityUpdate = false;
         }
     }
+
     m_externForce = (pTreeBranchManager->GetWindForceMultiplier() * GetWeatherManager()->GetWindSpeed()) *
                     GetWeatherManager()->GetWindDirection();
-    if (dt > 0.1f)
+
+    if (dt > kMaxAngularUpdateTime)
     {
-        dt = 0.1f;
+        dt = kMaxAngularUpdateTime;
     }
     dt /= 4.444445f;
+
     if (dt > MAX_TIME_STEP)
     {
         unsigned int kMaxIter =
-            (GetWeatherManager()->GetWindLevel() > Weather::WIND_LEVEL_LIGHT ? GetWeatherManager()->GetWindLevel() : 1);
+            (GetWeatherManager()->GetWindLevel() > Weather::WIND_LEVEL_LIGHT ? GetWeatherManager()->GetWindLevel() :
+                                                                               Weather::WIND_LEVEL_LIGHT);
         kMaxIter *= kMaxIter;
-        kMaxIter = kMaxIter > 4 ? kMaxIter : 4;
+        kMaxIter = kMaxIter > kMinAngularIterLimit ? kMaxIter : kMinAngularIterLimit;
+
         unsigned int updateIter = MAX_TIME_STEP_INV * dt;
         if (updateIter > kMaxIter)
         {
             updateIter = kMaxIter;
         }
+
         for (unsigned int i = 0; i < updateIter; i++)
         {
             float oldAngularAcc = m_angularAcc;
@@ -136,8 +148,9 @@ void AngularSpring::UpdateAngularAcceleration(float dt)
             -GRAVITATIONAL_ACCELERATION - windLevel :
             (m_gravityForce.z > -GRAVITATIONAL_ACCELERATION + windLevel ? -GRAVITATIONAL_ACCELERATION + windLevel :
                                                                           m_gravityForce.z);
+
     UpdateExternalTorque();
-    if (m_angularAcc > 628.31854f)
+    if (m_angularAcc > 200.0f * PI)
     {
         m_angularAcc =
             m_invmMOI *
@@ -166,6 +179,7 @@ void AngularSpring::UpdateAngularAcceleration(float dt)
         m_twistAcc = m_invmMOI * ((m_twistTorque - m_twistAngle * (4.0f * m_stiffness)) -
                                   m_viscousDrag * (m_twistVel + 0.5f * dt * m_twistAcc));
     }
+
     m_angularAcc = m_angularAcc < -MAX_ACCELERATION ?
                        -MAX_ACCELERATION :
                        (m_angularAcc > MAX_ACCELERATION ? MAX_ACCELERATION : m_angularAcc);

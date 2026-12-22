@@ -27,11 +27,12 @@ void ESemaphore::Destroy() { m_id = 0; }
 
 bool ESemaphore::Acquire(unsigned int timeout)
 {
-    if (timeout == 0xFFFFFFFF)
+    if (timeout == kWaitForever)
     {
         OSWaitSemaphore(&m_osSemaphore);
         return true;
     }
+
     int count = OSTryWaitSemaphore(&m_osSemaphore);
     return count != m_osSemaphore.count;
 }

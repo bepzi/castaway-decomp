@@ -13,6 +13,8 @@ class cXObject;
 class TokenItem : public InventoryItem
 {
 public:
+    static const int kMaxCount = 999;
+
     virtual ~TokenItem() {}
     virtual signed short GetID() const { return mID; }
     virtual signed short GetCount() const { return mCount; }
@@ -29,8 +31,8 @@ public:
     virtual void IncrementCount(short n)
     {
         mCount += n;
-        if (mCount > 999)
-            mCount = 999;
+        if (mCount > kMaxCount)
+            mCount = kMaxCount;
     }
     virtual void DecrementCount(short n) { IncrementCount(-n); }
     virtual const InventoryTokens* GetToken() { return mpToken; }

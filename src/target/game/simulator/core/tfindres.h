@@ -9,6 +9,7 @@ T* FindRes(T* pBegin, T* pEnd, int id)
     {
         return 0;
     }
+
     if (iCmp == 1)
     {
         if ((int)pBegin->resID == id)
@@ -17,12 +18,14 @@ T* FindRes(T* pBegin, T* pEnd, int id)
         }
         return 0;
     }
+
     T* middle = pBegin + iCmp / 2;
     iCmp = id - middle->resID;
     if (iCmp == 0)
     {
         return middle;
     }
+
     if (iCmp > 0)
     {
         return FindRes(middle + 1, pEnd, id);
@@ -38,6 +41,7 @@ T* FindResIndirect(T* pBegin, T* pEnd, int id)
     {
         return 0;
     }
+
     if (iCmp == 1)
     {
         if ((*pBegin)->resID == id)
@@ -46,12 +50,14 @@ T* FindResIndirect(T* pBegin, T* pEnd, int id)
         }
         return 0;
     }
+
     T* middle = pBegin + iCmp / 2;
     iCmp = id - (*middle)->resID;
     if (iCmp == 0)
     {
         return middle;
     }
+
     if (iCmp > 0)
     {
         return FindResIndirect(middle + 1, pEnd, id);

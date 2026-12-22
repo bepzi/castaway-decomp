@@ -68,7 +68,7 @@ namespace InteractorModule
 } // namespace InteractorModule
 
 InteractorModule::InteractorInputManager::InstanceData::InstanceData()
-    : m_controllerFilterID(-1), m_pInteractor(NULL), m_initialControlLockoutCounter(0)
+    : m_controllerFilterID(EController::kIgnoreFilters), m_pInteractor(NULL), m_initialControlLockoutCounter(0)
 {
 }
 
@@ -96,40 +96,49 @@ bool InteractorModule::InteractorInputManager::InstanceData::OpenSession(int nPl
 {
     m_pInteractor = pInteractor;
     m_initialControlLockoutCounter = 0;
+
     EController* pCtrl = _pCtrlMan->GetPlayerController();
     m_controllerFilterID =
         pCtrl->AddFilter(0, szDebugFilterName ? szDebugFilterName : "InteractorInputManager(UNKNOWN)", priority);
+
     for (int n = 0; n < nButtonMapping; n++)
     {
         AddCommandMapping(buttonSems->eInteractorCmd, buttonSems->eCntrCmd);
         pCtrl->AddCmdToFilter(m_controllerFilterID, buttonSems->eCntrCmd);
         buttonSems++;
     }
+
     m_commandMapping.size();
     for (int n = 0; n < nStickMappings; n++)
     {
         AddCommandMapping(stickSems->eInteractorCmd, stickSems->nStick, stickSems->nAxis);
-        pCtrl->AddCmdToFilter(m_controllerFilterID, stickSems->nStick == 0 ? 0xF0000 : 0xF00000);
+        // POTENTIAL RETAIL BUG: should be AddBtnToFilter
+        pCtrl->AddCmdToFilter(m_controllerFilterID, stickSems->nStick == 0 ? E_BTN_LSTICK_MASK : E_BTN_RSTICK_MASK);
         stickSems++;
     }
+
     m_commandMapping.size();
     return true;
 }
 
 void InteractorModule::InteractorInputManager::InstanceData::CloseSession()
 {
-    if (m_controllerFilterID != -1)
+    if (m_controllerFilterID != (int)EController::kIgnoreFilters)
     {
         EController* pCtrl = _pCtrlMan->GetPlayerController();
         pCtrl->RemoveFilter(m_controllerFilterID);
-        m_controllerFilterID = -1;
+        m_controllerFilterID = EController::kIgnoreFilters;
     }
+
     m_commandMapping.clear();
     m_pInteractor = NULL;
 }
 
 unsigned int InteractorModule::InteractorInputManager::InstanceData::GetControllerFilterId() const
 { return m_controllerFilterID; }
+
+static const int kInitialLockoutFrames = 15;
+static const float kStickDeadZone = 0.1f;
 
 void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
 {
@@ -139,7 +148,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
 
     if (m_pInteractor == NULL)
         return;
-    if (m_initialControlLockoutCounter++ < 15)
+    if (m_initialControlLockoutCounter++ < kInitialLockoutFrames)
         return;
 
     pCtrl = _pCtrlMan->GetPlayerController();
@@ -152,15 +161,16 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
             int nWhichStick;
             int nWhichAxis;
             UnpackStickCommand(controllerCmd, &nWhichStick, &nWhichAxis);
+
             float lastVal = pCtrl->GetLastStick(nWhichStick, nWhichAxis, m_controllerFilterID);
             float val = pCtrl->GetStick(nWhichStick, nWhichAxis, m_controllerFilterID);
-            if (fabsf(lastVal - val) > 0.1f)
+            if (fabsf(lastVal - val) > kStickDeadZone)
             {
-                if (fabsf(val) <= 0.1f)
+                if (fabsf(val) <= kStickDeadZone)
                 {
                     m_pInteractor->OnCommandReleased(interactorCmd);
                 }
-                else if (fabsf(lastVal) > 0.1f)
+                else if (fabsf(lastVal) > kStickDeadZone)
                 {
                     m_pInteractor->OnCommandUpdate(interactorCmd, val);
                 }
@@ -169,7 +179,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
                     m_pInteractor->OnCommandPressed(interactorCmd, val);
                 }
             }
-            else if (fabsf(val) > 0.1f)
+            else if (fabsf(val) > kStickDeadZone)
             {
                 m_pInteractor->OnCommandUpdate(interactorCmd, val);
             }
@@ -217,7 +227,9 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
     }
 
     if (!_globals.Cheats.m_debugSequenceLots &&
-        (pCtrl->StickMoved(0, 0.1f, -1) || pCtrl->StickMoved(1, 0.1f, -1) || pCtrl->GetBtnDownAny(-1, -1)))
+        (pCtrl->StickMoved(E_STICK_LEFT, kStickDeadZone, EController::kIgnoreFilters) ||
+         pCtrl->StickMoved(E_STICK_RIGHT, kStickDeadZone, EController::kIgnoreFilters) ||
+         pCtrl->GetBtnDownAny(E_BTN_ALL_MASK, EController::kIgnoreFilters)))
     {
         m_pInteractor->ResetIdleTime();
     }

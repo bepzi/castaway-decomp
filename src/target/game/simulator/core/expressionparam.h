@@ -102,6 +102,7 @@ enum InventoryTokenData
     kTokenDataToolClassHarvest = 3,
     kTokenDataToolLevelHarvest = 4,
     kTokenDataReplenishRate = 5,
+    kTokenDataUnknown6 = 6,
     kTokenDataFcsID = 7,
     kTokenDataFlagsLow = 8,
     kTokenDataFlagsHigh = 9,

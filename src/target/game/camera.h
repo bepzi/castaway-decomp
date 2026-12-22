@@ -339,7 +339,7 @@ public:
     float m_autoDriftZoomAcc;
     bool m_showCursorLimit;
     float m_cursorAcc;
-    float m_cursorLimitTrap[ZOOMPOS_NUM_POSITIONS];
+    float m_cursorLimitTrap[kNumTrapezoidValues];
     float m_cursorLimitTopWidthMinZoom;
     float m_cursorLimitTopWidthMaxZoom;
     float m_cursorLimitDepthMinZoom;
@@ -348,7 +348,7 @@ public:
     bool m_showPlayerSlop;
     float m_playerSlopAcc;
     float m_playerSlopTrapScale;
-    float m_playerSlopTrap[ZOOMPOS_NUM_POSITIONS];
+    float m_playerSlopTrap[kNumTrapezoidValues];
 };
 
 class ESimsCam

@@ -37,6 +37,7 @@ class SerializeUIGameData
 {
 public:
     static const int kNumLoadBuffers = 4;
+    static const unsigned int kLoadBufferSize = 1024;
 
     enum eUIGameData_Direction
     {

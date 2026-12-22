@@ -47,6 +47,7 @@ CUnlockDisplayObject::~CUnlockDisplayObject()
             _animman.DelRefAsync(m_animationID, EResourceManager::ENABLE_CACHING);
         }
     }
+
     if (m_pAC)
     {
         m_pAC->Shutdown();
@@ -65,6 +66,7 @@ bool CUnlockDisplayObject::ServiceDataReady()
     {
         m_pModel = (ERModel*)_modelman.GetRef(m_modelID);
     }
+
     if (!m_bSimple)
     {
         if (!m_pAnimation)
@@ -77,14 +79,12 @@ bool CUnlockDisplayObject::ServiceDataReady()
         }
         return ready;
     }
-    else
+
+    if (m_pModel)
     {
-        if (m_pModel)
-        {
-            ready = true;
-        }
-        return ready;
+        ready = true;
     }
+    return ready;
 }
 
 void CUnlockDisplayObject::Setup()
@@ -104,13 +104,11 @@ void CUnlockDisplayObject::Update()
     {
         return;
     }
-    if (!m_bSimple)
+    if (!m_bSimple && (m_animationID == 0 || m_characterID == 0))
     {
-        if (m_animationID == 0 || m_characterID == 0)
-        {
-            return;
-        }
+        return;
     }
+
     switch (m_state)
     {
         case eUnlockDisplayStates_None:
@@ -121,40 +119,50 @@ void CUnlockDisplayObject::Update()
             }
             m_state = eUnlockDisplayStates_Init;
             break;
+
         case eUnlockDisplayStates_Init:
-            if (ServiceDataReady())
+        {
+            if (!ServiceDataReady())
             {
-                Setup();
-                EMat4 mat;
-                mat.Id();
-                if (!m_bSimple)
-                {
-                    m_pAC->SetTrackAnim(E_AC_IDLE_TRACK, m_animationID, -1, -1.0f, NULL);
-                    m_pAC->SetGlobalSpeed(1.0f);
-                    m_pAC->SetPostComputeCallback(NULL, (unsigned int)this);
-                    m_pAC->SetTrackSpeed(E_AC_MAIN_TRACK, 1.0f);
-                }
-                EBound3 bound;
-                m_pModel->CalcOrientedBoundBox(mat, bound);
-                if (m_modelID == kModel_art_sculpture_birdbath)
-                {
-                    bound.vMin.x *= 0.3f;
-                    bound.vMax.x = -bound.vMin.x;
-                    bound.vMin.y *= 0.66f;
-                    bound.vMax.y = -bound.vMin.y;
-                    bound.vMin.z = 0.0f;
-                    bound.vMax.z *= 0.2f;
-                }
-                m_radius = (bound.vMax - bound.vMin).Mag() / 2.0f;
-                m_radius = m_radius * m_pModel->m_scaler;
-                m_centerPoint = (bound.vMin + bound.vMax) / 2.0f;
-                m_centerPoint *= m_pModel->m_scaler;
-                m_centerPoint.x += m_pmOrient->d[3][0];
-                m_centerPoint.y += m_pmOrient->d[3][1];
-                m_centerPoint.z += m_pmOrient->d[3][2];
-                m_state = eUnlockDisplayStates_WaitForStart;
+                break;
             }
+
+            Setup();
+            EMat4 mat;
+            mat.Id();
+            if (!m_bSimple)
+            {
+                m_pAC->SetTrackAnim(E_AC_IDLE_TRACK, m_animationID, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+                m_pAC->SetGlobalSpeed(1.0f);
+                m_pAC->SetPostComputeCallback(NULL, (unsigned int)this);
+                m_pAC->SetTrackSpeed(E_AC_MAIN_TRACK, 1.0f);
+            }
+
+            EBound3 bound;
+            m_pModel->CalcOrientedBoundBox(mat, bound);
+            if (m_modelID == kModel_art_sculpture_birdbath)
+            {
+                bound.vMin.x *= 0.3f;
+                bound.vMax.x = -bound.vMin.x;
+                bound.vMin.y *= 0.66f;
+                bound.vMax.y = -bound.vMin.y;
+                bound.vMin.z = 0.0f;
+                bound.vMax.z *= 0.2f;
+            }
+
+            m_radius = (bound.vMax - bound.vMin).Mag() / 2.0f;
+            m_radius = m_radius * m_pModel->m_scaler;
+
+            m_centerPoint = (bound.vMin + bound.vMax) / 2.0f;
+            m_centerPoint *= m_pModel->m_scaler;
+            m_centerPoint.x += m_pmOrient->d[3][0];
+            m_centerPoint.y += m_pmOrient->d[3][1];
+            m_centerPoint.z += m_pmOrient->d[3][2];
+
+            m_state = eUnlockDisplayStates_WaitForStart;
             break;
+        }
+
         case eUnlockDisplayStates_WaitForStart:
             m_bReady = true;
             if (m_colorIndex >= 0)
@@ -166,32 +174,38 @@ void CUnlockDisplayObject::Update()
                 m_state = eUnlockDisplayStates_Active;
             }
             break;
+
         case eUnlockDisplayStates_Active:
             m_vRot += m_vRotAdd * (60.0f * _dt);
             m_bDrawEnable = true;
-            if (!m_bSimple)
+            if (m_bSimple)
             {
-                m_pAC->Update(NULL, NULL, EVec3(1.0f));
-                m_pAC->Compute(*m_pmOrient);
-                if (m_pAC->IsTrackAnimComplete(E_AC_MAIN_TRACK))
-                {
-                    if (m_bPlayAndHold)
-                    {
-                        m_pAC->SetTrackSpeed(E_AC_MAIN_TRACK, 0.0f);
-                        m_pAC->SetTrackPos(E_AC_MAIN_TRACK, 0.999f, true);
-                        m_state = eUnlockDisplayStates_Done;
-                    }
-                    else if (m_animationLoops != 0)
-                    {
-                        m_pAC->RestartTrack(E_AC_MAIN_TRACK);
-                    }
-                    else
-                    {
-                        m_state = eUnlockDisplayStates_Done;
-                    }
-                }
+                break;
+            }
+
+            m_pAC->Update(NULL, NULL, EVec3(1.0f));
+            m_pAC->Compute(*m_pmOrient);
+            if (!m_pAC->IsTrackAnimComplete(E_AC_MAIN_TRACK))
+            {
+                break;
+            }
+
+            if (m_bPlayAndHold)
+            {
+                m_pAC->SetTrackSpeed(E_AC_MAIN_TRACK, 0.0f);
+                m_pAC->SetTrackPos(E_AC_MAIN_TRACK, 0.999f, true);
+                m_state = eUnlockDisplayStates_Done;
+            }
+            else if (m_animationLoops != 0)
+            {
+                m_pAC->RestartTrack(E_AC_MAIN_TRACK);
+            }
+            else
+            {
+                m_state = eUnlockDisplayStates_Done;
             }
             break;
+
         case eUnlockDisplayStates_Done:
             m_bDone = true;
             break;
@@ -200,31 +214,34 @@ void CUnlockDisplayObject::Update()
 
 void CUnlockDisplayObject::Draw(ERC* prc)
 {
-    if (m_bDrawEnable)
+    if (!m_bDrawEnable)
     {
-        if (!m_bSimple && m_pAC)
+        return;
+    }
+
+    if (!m_bSimple && m_pAC)
+    {
+        m_pAC->Compute(*m_pmOrient);
+        int nNodes = m_pAC->GetNodeCount();
+        EMat4* pmNodes = m_pAC->GetNodeMatrices();
+        if (m_staticModel->GetModel()->AreMatsInDLs())
         {
-            m_pAC->Compute(*m_pmOrient);
-            int nNodes = m_pAC->GetNodeCount();
-            EMat4* pmNodes = m_pAC->GetNodeMatrices();
-            if (m_staticModel->GetModel()->AreMatsInDLs())
-            {
-                prc->ModelMatrixList(pmNodes, nNodes);
-            }
-            else
-            {
-                prc->ModelMatrices(pmNodes, nNodes);
-            }
-            m_staticModel->DrawImmediate(prc, m_pAC);
+            prc->ModelMatrixList(pmNodes, nNodes);
         }
         else
         {
-            EMat4 tmp = *m_pModel->GetScaleMatrix() * *m_pmOrient;
-            prc->ModelMatrix(&tmp);
-            m_staticModel->DrawImmediate(prc, NULL);
+            prc->ModelMatrices(pmNodes, nNodes);
         }
-        m_bHasDrawn = true;
+        m_staticModel->DrawImmediate(prc, m_pAC);
     }
+    else
+    {
+        EMat4 tmp = *m_pModel->GetScaleMatrix() * *m_pmOrient;
+        prc->ModelMatrix(&tmp);
+        m_staticModel->DrawImmediate(prc, NULL);
+    }
+
+    m_bHasDrawn = true;
 }
 
 bool CUnlockDisplayObject::IsActive()
@@ -240,12 +257,9 @@ bool CUnlockDisplayObject::IsActive()
 void CUnlockDisplayObject::SetMultiColorIndex(int index)
 {
     m_colorIndex = index;
-    if (m_bReady)
+    if (m_bReady && m_staticModel->HasModifiableColor())
     {
-        if (m_staticModel->HasModifiableColor())
-        {
-            m_staticModel->ModifyColor(index);
-            m_colorIndex = -1;
-        }
+        m_staticModel->ModifyColor(index);
+        m_colorIndex = -1;
     }
 }

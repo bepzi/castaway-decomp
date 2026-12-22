@@ -12,11 +12,19 @@ class ERenderSurface;
 class ETypeInfo;
 class EVec3;
 
+enum EVideoMode
+{
+    E_VIDEO_MODE_NTSC = 0,
+    E_VIDEO_MODE_PAL = 1
+};
+
 extern const int _iVideoMode;
 
 class EWindow
 {
 public:
+    static const int kDefaultRenderSurface = 5;
+
     virtual ~EWindow();
     virtual void Select(ERC* prc);
     virtual void WindowMatrixChanged() {}

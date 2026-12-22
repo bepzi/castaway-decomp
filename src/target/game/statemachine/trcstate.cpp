@@ -63,7 +63,11 @@ public:
     TRCBatteryLowState(int id);
 };
 
-static unsigned int s_batteryTimeout = 15;
+static const unsigned int kBatteryCheckTimeout = 15;
+static const unsigned int kBatteryRecheckTimeout = 300;
+static const float kNunchukCheckTimeout = 3.0f;
+
+static unsigned int s_batteryTimeout = kBatteryCheckTimeout;
 static unsigned int s_delayTimeout;
 
 static bool IsTRCShowing()
@@ -78,6 +82,7 @@ void TRCStateMachine::Startup()
     memset(mControllerStatus, 0, sizeof(mControllerStatus));
     EnableNotification(PAD_DATA_TYPE_CORE, 0);
     EnableNotification(PAD_DATA_TYPE_NUNCHUK, 0);
+
     AddState(new TRCReadyState(kStateReady));
     AddState(new TRCDelayState(kStateDelay));
     AddState(new TRCCoreDisconnectState(kStateCoreDisconnect));
@@ -109,7 +114,7 @@ void TRCStateMachine::Shutdown()
 void TRCStateMachine::Reset()
 {
     StateMachine::Reset();
-    s_batteryTimeout = 15;
+    s_batteryTimeout = kBatteryCheckTimeout;
     m_checkBatteryDelay = 0.0f;
     m_checkNunchukDelay = 0.0f;
     SetNextState(kStateReady, 0.0f);
@@ -123,65 +128,76 @@ void TRCStateMachine::Update(float fDeltaSeconds)
         {
             SetNextState(kStateReady, 0.0f);
         }
+        return;
     }
-    else if (IsEnabled())
+
+    if (!IsEnabled())
     {
-        StateMachine::Update(fDeltaSeconds);
-        m_checkBatteryDelay += _dt;
-        m_checkNunchukDelay += _dt;
-        bool bDialogPending = _globals.m_pG2DTarget->HasPendingTransition();
-        if (!bDialogPending)
+        return;
+    }
+
+    StateMachine::Update(fDeltaSeconds);
+    m_checkBatteryDelay += _dt;
+    m_checkNunchukDelay += _dt;
+
+    bool bDialogPending = _globals.m_pG2DTarget->HasPendingTransition();
+    if (bDialogPending)
+    {
+        return;
+    }
+
+    if (GetCurStateId() == kStateDelay)
+    {
+        if (GetTimeInState() > s_delayTimeout)
         {
-            if (GetCurStateId() == kStateDelay)
-            {
-                if (GetTimeInState() > s_delayTimeout)
-                {
-                    s_delayTimeout = 0;
-                    SetNextState(kStateReady, 0.0f);
-                }
-            }
-            else
-            {
-                UpdateControllers(0);
-            }
+            s_delayTimeout = 0;
+            SetNextState(kStateReady, 0.0f);
         }
+    }
+    else
+    {
+        UpdateControllers(0);
     }
 }
 
 void TRCStateMachine::UpdateControllers(int control)
 {
-    mPadType = 0xFD;
+    mPadType = WPAD_DEV_NOT_FOUND;
     s32 wpadResult = WPADProbe(control, &mPadType);
-    if (wpadResult == 0)
+    if (wpadResult == WPAD_ERR_NONE)
     {
         _WiiPadInfo* pInfo = EWiiControllerManager::GetWPADInfo(control);
         mControllerStatus[control].vitalStats = *pInfo;
+
         bool bNotifyCore = GetNotificationEnabled(PAD_DATA_TYPE_CORE, control);
-        unsigned char bCoreConnected = mControllerStatus[control].coreConnected;
-        mControllerStatus[control].coreConnected = 1;
+        bool bCoreConnected = mControllerStatus[control].coreConnected;
+        mControllerStatus[control].coreConnected = true;
         if (bNotifyCore && !bCoreConnected)
         {
             SetNextState(kStateReady, 0.0f);
             m_checkBatteryDelay = 0.0f;
             m_checkNunchukDelay = 0.0f;
         }
+
         bCoreConnected = GetCurStateId() == kStateReady && bNotifyCore && m_checkBatteryDelay > s_batteryTimeout;
         bool bBatteryLow = mControllerStatus[control].vitalStats.battery < PAD_BATTERY_LEVEL_MEDIUM;
         if (bCoreConnected && bBatteryLow)
         {
             SetNextState(kStateBatteryLow, 0.0f);
             m_checkBatteryDelay = 0.0f;
-            s_batteryTimeout = 300;
+            s_batteryTimeout = kBatteryRecheckTimeout;
         }
         else if (!bBatteryLow)
         {
-            s_batteryTimeout = 15;
+            s_batteryTimeout = kBatteryCheckTimeout;
         }
-        bool bNunChukConnected = mPadType == 1;
+
+        bool bNunChukConnected = mPadType == WPAD_DEV_FREESTYLE;
         bCoreConnected = GetCurStateId() == kStateReady && GetNotificationEnabled(PAD_DATA_TYPE_NUNCHUK, control) &&
-                         m_checkNunchukDelay > 3.0f;
+                         m_checkNunchukDelay > kNunchukCheckTimeout;
         GetNotificationEnabled(PAD_DATA_TYPE_UNKNOWN4, control);
         GetNotificationEnabled(PAD_DATA_TYPE_UNKNOWN0, control);
+
         if (bCoreConnected && !bNunChukConnected)
         {
             SetNextState(kStateNunchukDisconnect, 0.0f);
@@ -190,20 +206,21 @@ void TRCStateMachine::UpdateControllers(int control)
         {
             SetNextState(kStateNunchukReconnect, 0.0f);
         }
+
         mControllerStatus[control].extensionType = mPadType;
-        mControllerStatus[control].extensionConnected = 1;
-        if (mPadType == 0)
+        mControllerStatus[control].extensionConnected = true;
+        if (mPadType == WPAD_DEV_CORE)
         {
-            mControllerStatus[control].extensionConnected = 0;
+            mControllerStatus[control].extensionConnected = false;
         }
     }
-    else if (wpadResult == -1)
+    else if (wpadResult == WPAD_ERR_NO_CONTROLLER)
     {
         bool bNotifyCore = GetNotificationEnabled(PAD_DATA_TYPE_CORE, control);
         bool bCurrentStateIsDisconnect = GetCurStateId() == kStateCoreDisconnect;
         if (bNotifyCore && !bCurrentStateIsDisconnect)
         {
-            mControllerStatus[control].coreConnected = 0;
+            mControllerStatus[control].coreConnected = false;
             SetNextState(kStateCoreDisconnect, 0.0f);
         }
     }
@@ -240,7 +257,7 @@ inline void TRCCoreDisconnectState::Shutdown()
 inline void TRCNunchukReconnectState::Startup()
 {
     StateMachineState::Startup();
-    m_filterId = m_pCtrl->AddFilter(-1, "TRCNunchukReconnectState", 100);
+    m_filterId = m_pCtrl->AddFilter(E_BTN_ALL_MASK, "TRCNunchukReconnectState", EController::kDefaultFilterPriority);
 }
 
 inline void TRCNunchukReconnectState::Shutdown()
@@ -315,6 +332,7 @@ void TRCStateMachine::Monitor(bool enable, unsigned int delay)
     {
         pTRCStateMachine->Disable();
     }
+
     if (delay)
     {
         s_delayTimeout = delay;

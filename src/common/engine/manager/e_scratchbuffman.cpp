@@ -12,13 +12,15 @@ EScratchBuffMan::~EScratchBuffMan()
 
 void EScratchBuffMan::Init()
 {
-    if (!m_pBuffer)
+    if (m_pBuffer)
     {
-        m_buffSize = _pApp->GetScratchBuffSize();
-        if (m_buffSize)
-        {
-            m_pBuffer = MainHeap()->MallocAlignedWrapper(m_buffSize, 16, 0, 0);
-        }
+        return;
+    }
+
+    m_buffSize = _pApp->GetScratchBuffSize();
+    if (m_buffSize)
+    {
+        m_pBuffer = MainHeap()->MallocAlignedWrapper(m_buffSize, 16, 0, 0);
     }
 }
 
@@ -32,6 +34,7 @@ void EScratchBuffMan::TryAcquireBuffer(EScratchBuffUser* pUser, const char* pfil
     {
         pUser->AcquireBuffer(NULL, 2);
     }
+
     m_pCurrentOwner = pUser;
     m_pFile = pfile;
     m_line = line;

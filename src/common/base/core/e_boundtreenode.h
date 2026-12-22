@@ -16,6 +16,9 @@ class ETypeInfo;
 class EBoundTreeNode : public EStorable
 {
 public:
+    static const int kNumChildren = 2;
+
+public:
     E_DECLARE_TYPE(EBoundTreeNode, EStorable);
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
@@ -30,7 +33,7 @@ public:
 
     EBound3 m_b;
     EBoundTreeNode* m_pParent;
-    EStorable* m_pChildren[2];
+    EStorable* m_pChildren[kNumChildren];
 };
 
 EStream& operator<<(EStream& s, EBoundTreeNode* pD);

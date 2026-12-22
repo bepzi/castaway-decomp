@@ -128,6 +128,7 @@ WeatherManager::WeatherManager()
     {
         m_nTotalWeights[i] = 0;
     }
+
     ResetDamageAccumulation();
     memset(m_weatherEvents, 0, sizeof(m_weatherEvents));
     memset(m_pRainAnimations, 0, sizeof(m_pRainAnimations));
@@ -137,6 +138,7 @@ WeatherManager::~WeatherManager()
 {
     SAFE_DELETE(m_pRain);
     SAnimator2::SetIsRaining(false);
+
     SAFE_DEL_REF(m_pWeatherQData);
     m_pWeatherStateTable = NULL;
     m_pWindLevelRefTable = NULL;
@@ -153,8 +155,10 @@ WeatherManager::~WeatherManager()
     m_pFogLevelData = NULL;
     m_pCurrentWeatherSequence = NULL;
     m_pPreviousWeatherSequence = NULL;
+
     DeallocateSunMoon();
     DeallocateWindyPlantAssets();
+
     SAFE_DEL_REF(m_pRainModel);
     SAFE_DEL_REF(m_pRainCharacter);
     for (int i = 0; i < Weather::NUM_RAIN_LEVELS; i++)
@@ -165,15 +169,16 @@ WeatherManager::~WeatherManager()
 
 void WeatherManager::DeallocateSunMoon()
 {
-    m_nWeatherFlags.setFlag(3, false);
-    m_nWeatherFlags.setFlag(4, false);
+    m_nWeatherFlags.setFlag(kFlagSunActive, false);
+    m_nWeatherFlags.setFlag(kFlagMoonActive, false);
 }
 
 void WeatherManager::DeallocateWindyPlantAssets()
 {
     m_windyPlants.clear();
-    m_nWeatherFlags.setFlag(5, false);
-    m_nWeatherFlags.setFlag(6, false);
+    m_nWeatherFlags.setFlag(kFlagWindyPlantsCollected, false);
+    m_nWeatherFlags.setFlag(kFlagWindyPlantAnimLoaded, false);
+
     if (m_nWindyPlantBlendAnimID)
     {
         _animman.DelRefAsync(m_nWindyPlantBlendAnimID, EResourceManager::ENABLE_CACHING);
@@ -185,45 +190,51 @@ void WeatherManager::DeallocateWindyPlantAssets()
 void WeatherManager::Init()
 {
     m_pWeatherQData = _quickdataman.AddRef(kQuickData_world, NULL, 0);
-    if (m_pWeatherQData)
+    if (!m_pWeatherQData)
     {
-        m_pWeatherQData->GetTable("WeatherState", &m_pWeatherStateTable);
-        if (m_pWeatherStateTable)
-        {
-            for (unsigned int i = 0; i < m_pWeatherStateTable->uNumRows; i++)
-            {
-                for (signed short j = 0; j < GameTime::MonthsInAYear; j++)
-                {
-                    m_nTotalWeights[j] += m_pWeatherStateTable->pData[i].weights[j];
-                }
-            }
-        }
-        m_pWorldData = _globals.GetWorldData();
-        m_pWeatherQData->GetTable("RainLevelRef", &m_pRainLevelRefTable);
-        m_pWeatherQData->GetTable("WindLevelRef", &m_pWindLevelRefTable);
-        m_pWeatherQData->GetTable("FogLevelRef", &m_pFogLevelRefTable);
-        m_pWeatherQData->GetTable("WeatherSounds", &m_pWeatherSoundsTable);
-        if (m_pWorldData)
-        {
-            if (m_pWorldData->rainModel)
-            {
-                m_pRainModel = _modelman.AddRef(m_pWorldData->rainModel, NULL, 0);
-            }
-            if (m_pWorldData->rainCharacter)
-            {
-                m_pRainCharacter = _characterman.AddRef(m_pWorldData->rainCharacter, NULL, 0);
-            }
-            for (int i = 0; i < Weather::NUM_RAIN_LEVELS; i++)
-            {
-                m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[i], &m_pRainLevelData);
-                if (m_pRainLevelData->rainAnimation)
-                {
-                    m_pRainAnimations[i] = _animman.AddRef(m_pRainLevelData->rainAnimation, NULL, 0);
-                }
-            }
-        }
-        m_v3WindDirection.Set(Effects::Rand2f(), Effects::Rand2f(), 0.0f);
+        return;
     }
+
+    m_pWeatherQData->GetTable("WeatherState", &m_pWeatherStateTable);
+    if (m_pWeatherStateTable)
+    {
+        for (unsigned int i = 0; i < m_pWeatherStateTable->uNumRows; i++)
+        {
+            for (signed short j = 0; j < GameTime::MonthsInAYear; j++)
+            {
+                m_nTotalWeights[j] += m_pWeatherStateTable->pData[i].weights[j];
+            }
+        }
+    }
+
+    m_pWorldData = _globals.GetWorldData();
+    m_pWeatherQData->GetTable("RainLevelRef", &m_pRainLevelRefTable);
+    m_pWeatherQData->GetTable("WindLevelRef", &m_pWindLevelRefTable);
+    m_pWeatherQData->GetTable("FogLevelRef", &m_pFogLevelRefTable);
+    m_pWeatherQData->GetTable("WeatherSounds", &m_pWeatherSoundsTable);
+
+    if (m_pWorldData)
+    {
+        if (m_pWorldData->rainModel)
+        {
+            m_pRainModel = _modelman.AddRef(m_pWorldData->rainModel, NULL, 0);
+        }
+        if (m_pWorldData->rainCharacter)
+        {
+            m_pRainCharacter = _characterman.AddRef(m_pWorldData->rainCharacter, NULL, 0);
+        }
+
+        for (int i = 0; i < Weather::NUM_RAIN_LEVELS; i++)
+        {
+            m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[i], &m_pRainLevelData);
+            if (m_pRainLevelData->rainAnimation)
+            {
+                m_pRainAnimations[i] = _animman.AddRef(m_pRainLevelData->rainAnimation, NULL, 0);
+            }
+        }
+    }
+
+    m_v3WindDirection.Set(Effects::Rand2f(), Effects::Rand2f(), 0.0f);
 }
 
 void WeatherManager::Reset()
@@ -260,6 +271,7 @@ void WeatherManager::DoStream(ReconBuffer* r, int version)
             r->Recon8((signed char*)&pWeatherEvent->windLevel, 1);
             r->Recon8((signed char*)&pWeatherEvent->rainLevel, 1);
         }
+
         int nTemp32 = 0;
         signed short nTemp16 = 0;
         signed char nTemp8 = 0;
@@ -271,28 +283,33 @@ void WeatherManager::DoStream(ReconBuffer* r, int version)
             r->Recon8(&nTemp8, 1);
         }
     }
-    if (version >= 130)
+
+    if (version < 130)
     {
-        int nWeatherStateID = 0;
-        if (!r->IsReading() && m_pCurrentWeatherState)
+        return;
+    }
+
+    int nWeatherStateID = 0;
+    if (!r->IsReading() && m_pCurrentWeatherState)
+    {
+        nWeatherStateID = m_pCurrentWeatherState->ID;
+    }
+
+    r->Recon32(&nWeatherStateID, 1);
+    r->Recon32(&m_nCurrentSequenceNumber, 1);
+    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
+    {
+        r->ReconFloat(&m_fAccumulatedDamage[i], 1);
+    }
+
+    if (r->IsReading())
+    {
+        const char* szStateName = GetWeatherStateName(nWeatherStateID);
+        const Weather::WeatherState* tempData = NULL;
+        m_pWeatherQData->GetRow(m_pWeatherStateTable, szStateName, &tempData);
+        if (tempData && tempData->sequences.size() > 0)
         {
-            nWeatherStateID = m_pCurrentWeatherState->ID;
-        }
-        r->Recon32(&nWeatherStateID, 1);
-        r->Recon32(&m_nCurrentSequenceNumber, 1);
-        for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
-        {
-            r->ReconFloat(&m_fAccumulatedDamage[i], 1);
-        }
-        if (r->IsReading())
-        {
-            const char* szStateName = GetWeatherStateName(nWeatherStateID);
-            const Weather::WeatherState* tempData = NULL;
-            m_pWeatherQData->GetRow(m_pWeatherStateTable, szStateName, &tempData);
-            if (tempData && tempData->sequences.size() > 0)
-            {
-                m_pCurrentWeatherState = tempData;
-            }
+            m_pCurrentWeatherState = tempData;
         }
     }
 }
@@ -310,49 +327,61 @@ int WeatherManager::GetNumWeatherSequences(const char* szName)
 
 void WeatherManager::SetWeatherState(const char* szName, int nSequenceNumber, bool bSkipTransition)
 {
-    if (m_pWeatherQData && m_pWeatherStateTable)
+    if (!m_pWeatherQData)
     {
-        const Weather::WeatherState* tempData = NULL;
-        m_pWeatherQData->GetRow(m_pWeatherStateTable, szName, &tempData);
-        if (tempData && tempData->sequences.size() > 0)
+        return;
+    }
+    if (!m_pWeatherStateTable)
+    {
+        return;
+    }
+
+    const Weather::WeatherState* tempData = NULL;
+    m_pWeatherQData->GetRow(m_pWeatherStateTable, szName, &tempData);
+    if (tempData && tempData->sequences.size() > 0)
+    {
+        m_pPreviousWeatherSequence = m_pCurrentWeatherSequence;
+        m_pCurrentWeatherState = tempData;
+
+        if (nSequenceNumber < 0)
         {
-            m_pPreviousWeatherSequence = m_pCurrentWeatherSequence;
-            m_pCurrentWeatherState = tempData;
-            if (nSequenceNumber < 0)
-            {
-                nSequenceNumber = 0;
-            }
-            else if (nSequenceNumber > m_pCurrentWeatherState->sequences.size() - 1)
-            {
-                nSequenceNumber = m_pCurrentWeatherState->sequences.size() - 1;
-            }
-            m_nCurrentSequenceNumber = nSequenceNumber;
-            m_pCurrentWeatherSequence = &m_pCurrentWeatherState->sequences[nSequenceNumber];
-            m_currentSequenceStartTime = m_nCurrentTime;
-            SetRainLevel(m_pCurrentWeatherSequence->rainLevel);
-            SetWindLevel(m_pCurrentWeatherSequence->windLevel);
-            m_nextLightningCheckTime = m_currentSequenceStartTime + m_pCurrentWeatherSequence->lightningCheckInterval;
-            SetTargetGloomLevel(m_pCurrentWeatherSequence->gloomLevel);
-            SetCloudLevel(m_pCurrentWeatherSequence->cloudLevel);
-            SetFogLevel(m_pCurrentWeatherSequence->fogLevel);
-            m_nWeatherFlags.setFlag(0, bSkipTransition);
-            if (bSkipTransition)
-            {
-                SetTransitionVariables(1.0f);
-            }
-            AddPossibleWeatherEvent(m_currentSequenceStartTime);
+            nSequenceNumber = 0;
         }
-        if (m_nextDamageTime == 0)
+        else if (nSequenceNumber > m_pCurrentWeatherState->sequences.size() - 1)
         {
-            m_nextDamageTime = m_nCurrentTime + SECONDS_BETWEEN_DAMAGE_ACCUMULATION;
+            nSequenceNumber = m_pCurrentWeatherState->sequences.size() - 1;
         }
-        if (!m_pCurrentLevelData || m_nextEarthquakeCheckTime == 0)
+        m_nCurrentSequenceNumber = nSequenceNumber;
+        m_pCurrentWeatherSequence = &m_pCurrentWeatherState->sequences[nSequenceNumber];
+        m_currentSequenceStartTime = m_nCurrentTime;
+
+        SetRainLevel(m_pCurrentWeatherSequence->rainLevel);
+        SetWindLevel(m_pCurrentWeatherSequence->windLevel);
+        m_nextLightningCheckTime = m_currentSequenceStartTime + m_pCurrentWeatherSequence->lightningCheckInterval;
+        SetTargetGloomLevel(m_pCurrentWeatherSequence->gloomLevel);
+        SetCloudLevel(m_pCurrentWeatherSequence->cloudLevel);
+        SetFogLevel(m_pCurrentWeatherSequence->fogLevel);
+
+        m_nWeatherFlags.setFlag(kFlagTransitionDone, bSkipTransition);
+        if (bSkipTransition)
         {
-            m_pCurrentLevelData = _globals.GetCurrentLevelData();
-            if (m_pCurrentLevelData)
-            {
-                m_nextEarthquakeCheckTime = m_nCurrentTime + m_pCurrentLevelData->earthquakeCheckInterval;
-            }
+            SetTransitionVariables(1.0f);
+        }
+
+        AddPossibleWeatherEvent(m_currentSequenceStartTime);
+    }
+
+    if (m_nextDamageTime == 0)
+    {
+        m_nextDamageTime = m_nCurrentTime + SECONDS_BETWEEN_DAMAGE_ACCUMULATION;
+    }
+
+    if (!m_pCurrentLevelData || m_nextEarthquakeCheckTime == 0)
+    {
+        m_pCurrentLevelData = _globals.GetCurrentLevelData();
+        if (m_pCurrentLevelData)
+        {
+            m_nextEarthquakeCheckTime = m_nCurrentTime + m_pCurrentLevelData->earthquakeCheckInterval;
         }
     }
 }
@@ -361,7 +390,7 @@ const char* WeatherManager::GetWeatherStateName(int id)
 {
     if (m_pWeatherQData && m_pWeatherStateTable)
     {
-        for (int i = 0; m_pWeatherStateTable->uNumRows; i++)
+        for (int i = 0; m_pWeatherStateTable->uNumRows; i++) // POTENTIAL RETAIL BUG: missing i <
         {
             if (m_pWeatherStateTable->pData[i].ID == id)
             {
@@ -369,6 +398,7 @@ const char* WeatherManager::GetWeatherStateName(int id)
             }
         }
     }
+
     return NULL;
 }
 
@@ -385,7 +415,7 @@ void WeatherManager::SetToDefaultWeather() { SetWeatherState("clear", 0, false);
 
 void WeatherManager::Suspend()
 {
-    m_nWeatherFlags.setFlag(2, true);
+    m_nWeatherFlags.setFlag(kFlagSuspended, true);
     if (m_pRain)
     {
         m_fRainBlend = 0.0f;
@@ -396,6 +426,7 @@ void WeatherManager::Suspend()
             _pEngine->GetCurrentLevel()->SetRainBlend(0.0f);
         }
     }
+
     DeallocateSunMoon();
     DeallocateWindyPlantAssets();
 }
@@ -403,11 +434,13 @@ void WeatherManager::Suspend()
 void WeatherManager::Resume(GameTime nNewTime)
 {
     m_sunMoonAdditionalOffset.Set(0.0f);
-    m_nWeatherFlags.setFlag(2, false);
+    m_nWeatherFlags.setFlag(kFlagSuspended, false);
+
     if (m_pWeatherQData && m_pCurrentWeatherState)
     {
         SetWeatherState(m_pWeatherQData->GetRowName(m_pCurrentWeatherState), m_nCurrentSequenceNumber, false);
     }
+
     m_pCurrentLevelData = _globals.GetCurrentLevelData();
     if (m_pCurrentLevelData)
     {
@@ -418,11 +451,13 @@ void WeatherManager::Resume(GameTime nNewTime)
         m_nCurrentLevelFlags = 0;
     }
     SetCurrentTime(nNewTime);
+
     TreeBranchManager* pTreeBranchManager = TreeBranchManager::GetManager();
     if (pTreeBranchManager)
     {
         pTreeBranchManager->Reset();
     }
+
     TreeManager* pTreeManager = TreeManager::GetManager();
     if (pTreeManager)
     {
@@ -438,6 +473,7 @@ void WeatherManager::SetCurrentTime(const GameTime& nCurrentTime)
         m_currentSequenceStartTime =
             (m_currentSequenceStartTime - nDeltaTime < 0) ? 0 : m_currentSequenceStartTime - nDeltaTime;
     }
+
     m_nCurrentTime = nCurrentTime;
     SetWaitTimes();
 }
@@ -467,15 +503,15 @@ void WeatherManager::SetLevelData(int lotNum)
 
 void WeatherManager::ResetDamageAccumulation()
 {
-    m_fAccumulatedDamage[0] = 0.0f;
-    m_fAccumulatedDamage[1] = 0.0f;
-    m_fAccumulatedDamage[2] = 0.0f;
-    m_fAccumulatedDamage[3] = 0.0f;
+    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
+    {
+        m_fAccumulatedDamage[i] = 0.0f;
+    }
 }
 
 Weather::WindLevel WeatherManager::GetWindLevelForAmbientSound() const
 {
-    if (!m_nWeatherFlags[2] && !m_nCurrentLevelFlags[Level::kLevelFlagWindDisabled])
+    if (!m_nWeatherFlags[kFlagSuspended] && !m_nCurrentLevelFlags[Level::kLevelFlagWindDisabled])
     {
         return GetWindLevel();
     }
@@ -489,7 +525,8 @@ void WeatherManager::SetWindLevel(Weather::WindLevel level)
     m_pWeatherQData->GetRow(m_pWindLevelRefTable, ms_szWindLevelNames[level], &m_pWindLevelData);
     m_nextWindChangeTime = m_nCurrentTime + m_pWindLevelData->changeInterval;
     ChangeWind();
-    if (!m_nWeatherFlags[5] || prevWindLevel != m_windLevel)
+
+    if (!m_nWeatherFlags[kFlagWindyPlantsCollected] || prevWindLevel != m_windLevel)
     {
         LoadWindyPlants();
     }
@@ -497,7 +534,8 @@ void WeatherManager::SetWindLevel(Weather::WindLevel level)
 
 bool WeatherManager::IsRaining() const
 {
-    if (!m_nWeatherFlags[2] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled] && GetRainLevel())
+    if (!m_nWeatherFlags[kFlagSuspended] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled] &&
+        GetRainLevel() != Weather::RAIN_LEVEL_NONE)
     {
         return true;
     }
@@ -506,7 +544,7 @@ bool WeatherManager::IsRaining() const
 
 Weather::RainLevel WeatherManager::GetRainLevelForAmbientSound() const
 {
-    if (!m_nWeatherFlags[2] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
+    if (!m_nWeatherFlags[kFlagSuspended] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
     {
         return GetRainLevel();
     }
@@ -515,30 +553,34 @@ Weather::RainLevel WeatherManager::GetRainLevelForAmbientSound() const
 
 void WeatherManager::SetRainLevel(Weather::RainLevel level)
 {
-    if (m_pWorldData)
+    if (!m_pWorldData)
     {
-        m_rainLevel = level;
-        m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[level], &m_pRainLevelData);
-        if (m_rainLevel)
-        {
-            if (m_pRain)
-            {
-                m_pRain->SetRainRate(m_pRainLevelData->rainAnimation, 2.0f);
-            }
-            else
-            {
-                m_pRain = new RainEffect(m_pWorldData->rainModel, m_pWorldData->rainCharacter,
-                                         m_pRainLevelData->rainAnimation);
-            }
-            if (!m_nWeatherFlags[2] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
-            {
-                SAnimator2::SetIsRaining(true);
-            }
-            else
-            {
-                SAnimator2::SetIsRaining(false);
-            }
-        }
+        return;
+    }
+
+    m_rainLevel = level;
+    m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[level], &m_pRainLevelData);
+    if (m_rainLevel == Weather::RAIN_LEVEL_NONE)
+    {
+        return;
+    }
+
+    if (m_pRain)
+    {
+        m_pRain->SetRainRate(m_pRainLevelData->rainAnimation, kRainBlendDuration);
+    }
+    else
+    {
+        m_pRain = new RainEffect(m_pWorldData->rainModel, m_pWorldData->rainCharacter, m_pRainLevelData->rainAnimation);
+    }
+
+    if (!m_nWeatherFlags[kFlagSuspended] && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
+    {
+        SAnimator2::SetIsRaining(true);
+    }
+    else
+    {
+        SAnimator2::SetIsRaining(false);
     }
 }
 
@@ -557,16 +599,19 @@ void WeatherManager::SetFogLevel(Weather::FogLevel level)
     m_fogLevel = level;
     m_pWeatherQData->GetRow(m_pFogLevelRefTable, ms_szFogLevelNames[level], &m_pFogLevelData);
     m_fTargetFogIntensity = m_pFogLevelData->intensity;
+
     const float& b = m_pFogLevelData->color[2];
     const float& g = m_pFogLevelData->color[1];
     const float& r = m_pFogLevelData->color[0];
     m_fogColor.Set(r, g, b, 1.0f);
+
     if (m_pCurrentLevelData)
     {
         m_fogColor.x += m_pCurrentLevelData->levelFogColor[0];
         m_fogColor.y += m_pCurrentLevelData->levelFogColor[1];
         m_fogColor.z += m_pCurrentLevelData->levelFogColor[2];
     }
+
     m_fogColor.Clamp(0.0f, 1.0f);
 }
 
@@ -617,29 +662,33 @@ bool WeatherManager::AddPossibleWeatherEvent(GameTime)
             bNewWeatherEvent = false;
         }
     }
+
     if (bNewWeatherEvent)
     {
         WeatherEvent weatherEvent;
         weatherEvent.startTime = m_currentSequenceStartTime;
+
         if (pLastWeatherEvent)
         {
             if (pLastWeatherEvent->windLevel != (unsigned char)m_windLevel)
             {
-                weatherEvent.eventType = 0;
+                weatherEvent.eventType = WeatherEvent::kEventWindChange;
             }
             else
             {
-                weatherEvent.eventType = 1;
+                weatherEvent.eventType = WeatherEvent::kEventRainChange;
             }
         }
         else
         {
-            weatherEvent.eventType = 0;
+            weatherEvent.eventType = WeatherEvent::kEventWindChange;
         }
+
         weatherEvent.windLevel = m_windLevel;
         weatherEvent.rainLevel = m_rainLevel;
         AddWeatherEvent(weatherEvent);
     }
+
     return bNewWeatherEvent;
 }
 
@@ -649,78 +698,93 @@ void WeatherManager::GetDamageEvents(WeatherManager::WeatherEvent* pWeatherEvent
                                      int lotNumber,
                                      eastl::vector<Weather::DamageEvent, eastl::allocator>& damageEvents)
 {
+    // POTENTIAL RETAIL BUG: time check reversed
     if (!pWeatherEvent || endTime >= startTime || pWeatherEvent->windLevel >= Weather::NUM_WIND_LEVELS ||
         pWeatherEvent->rainLevel >= Weather::NUM_RAIN_LEVELS || !m_pWeatherQData)
     {
         return;
     }
+
     const Level::LevelData* pLevelData = _globals.GetLevelData(lotNumber);
-    if (pLevelData)
+    if (!pLevelData)
     {
-        int nNumHours = 0;
-        float fDamagePerHour[Weather::kNUM_DAMAGE_TYPES];
-        memset(fDamagePerHour, 0, sizeof(fDamagePerHour));
-        switch (pWeatherEvent->eventType)
+        return;
+    }
+
+    int nNumHours = 0;
+    float fDamagePerHour[Weather::kNUM_DAMAGE_TYPES];
+    memset(fDamagePerHour, 0, sizeof(fDamagePerHour));
+
+    switch (pWeatherEvent->eventType)
+    {
+        case WeatherEvent::kEventWindChange:
+        case WeatherEvent::kEventRainChange:
         {
-            case 0:
-            case 1:
-                if (!pLevelData->flags[Level::kLevelFlagWeatherDamageDisabled])
-                {
-                    const Weather::WindLevelRef* pWindLevelData = NULL;
-                    const Weather::RainLevelRef* pRainLevelData = NULL;
-                    nNumHours = startTime.GetDeltaSeconds(endTime) / GameTime::SecondsInAnHour;
-                    m_pWeatherQData->GetRow(m_pWindLevelRefTable, ms_szWindLevelNames[pWeatherEvent->windLevel],
-                                            &pWindLevelData);
-                    m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[pWeatherEvent->rainLevel],
-                                            &pRainLevelData);
-                    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
-                    {
-                        float fMult = 1.0f;
-                        if (pLevelData)
-                        {
-                            fMult = pLevelData->weatherDamageMultiplier[i];
-                        }
-                        fDamagePerHour[i] += fMult * pWindLevelData->damagePerHour[i];
-                        fDamagePerHour[i] += fMult * pRainLevelData->damagePerHour[i];
-                    }
-                }
+            if (pLevelData->flags[Level::kLevelFlagWeatherDamageDisabled])
+            {
                 break;
-            case 2:
-                if (!pLevelData->flags[Level::kLevelFlagEarthquakeDisabled])
-                {
-                    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES_NORMAL; i++)
-                    {
-                        if (m_pWorldData && m_pWorldData->earthquakeDamage.size() > i)
-                        {
-                            nNumHours = 1;
-                            float fRandomNumber = Effects::Rand2f() * m_pWorldData->earthquakeDamage[i];
-                            fDamagePerHour[i] += fRandomNumber;
-                        }
-                    }
-                }
-                break;
-        }
-        float fAccumulatedDamage[Weather::kNUM_DAMAGE_TYPES];
-        memset(fAccumulatedDamage, 0, sizeof(fAccumulatedDamage));
-        for (int h = 0; h < nNumHours; h++)
-        {
-            Weather::DamageEvent damage;
-            bool bApplyDamage = false;
+            }
+
+            const Weather::WindLevelRef* pWindLevelData = NULL;
+            const Weather::RainLevelRef* pRainLevelData = NULL;
+            nNumHours = startTime.GetDeltaSeconds(endTime) / GameTime::SecondsInAnHour;
+            m_pWeatherQData->GetRow(m_pWindLevelRefTable, ms_szWindLevelNames[pWeatherEvent->windLevel],
+                                    &pWindLevelData);
+            m_pWeatherQData->GetRow(m_pRainLevelRefTable, ms_szRainLevelNames[pWeatherEvent->rainLevel],
+                                    &pRainLevelData);
+
             for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
             {
-                fAccumulatedDamage[i] += fDamagePerHour[i];
-                if (fAccumulatedDamage[i] > 1.0f)
+                float fMult = 1.0f;
+                if (pLevelData)
                 {
-                    bApplyDamage = true;
-                    float fIntPortion = floorf(fAccumulatedDamage[i]);
-                    damage.nAmount[i] = fIntPortion;
-                    fAccumulatedDamage[i] -= fIntPortion;
+                    fMult = pLevelData->weatherDamageMultiplier[i];
+                }
+                fDamagePerHour[i] += fMult * pWindLevelData->damagePerHour[i];
+                fDamagePerHour[i] += fMult * pRainLevelData->damagePerHour[i];
+            }
+            break;
+        }
+
+        case WeatherEvent::kEventEarthquake:
+            if (pLevelData->flags[Level::kLevelFlagEarthquakeDisabled])
+            {
+                break;
+            }
+
+            for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES_NORMAL; i++)
+            {
+                if (m_pWorldData && m_pWorldData->earthquakeDamage.size() > i)
+                {
+                    nNumHours = 1;
+                    float fRandomNumber = Effects::Rand2f() * m_pWorldData->earthquakeDamage[i];
+                    fDamagePerHour[i] += fRandomNumber;
                 }
             }
-            if (bApplyDamage)
+            break;
+    }
+
+    float fAccumulatedDamage[Weather::kNUM_DAMAGE_TYPES];
+    memset(fAccumulatedDamage, 0, sizeof(fAccumulatedDamage));
+    for (int h = 0; h < nNumHours; h++)
+    {
+        Weather::DamageEvent damage;
+        bool bApplyDamage = false;
+        for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
+        {
+            fAccumulatedDamage[i] += fDamagePerHour[i];
+            if (fAccumulatedDamage[i] > 1.0f)
             {
-                damageEvents.push_back(damage);
+                bApplyDamage = true;
+                float fIntPortion = floorf(fAccumulatedDamage[i]);
+                damage.nAmount[i] = fIntPortion;
+                fAccumulatedDamage[i] -= fIntPortion;
             }
+        }
+
+        if (bApplyDamage)
+        {
+            damageEvents.push_back(damage);
         }
     }
 }
@@ -740,18 +804,21 @@ int WeatherManager::AdvanceTime(GameTime newTime)
         {
             SetWeatherState(m_pWeatherQData->GetRowName(m_pCurrentWeatherState), m_nCurrentSequenceNumber + 1, false);
         }
+
         nSequenceDeltaSeconds = 0;
-        m_nWeatherFlags.setFlag(0, false);
+        m_nWeatherFlags.setFlag(kFlagTransitionDone, false);
     }
+
     return nSequenceDeltaSeconds;
 }
 
 void WeatherManager::Update(const GameTime& nCurrentGameTime)
 {
-    if (m_nWeatherFlags[2])
+    if (m_nWeatherFlags[kFlagSuspended])
     {
         return;
     }
+
     if (nCurrentGameTime < m_nCurrentTime)
     {
         int nDeltaTime = m_nCurrentTime - nCurrentGameTime;
@@ -764,6 +831,7 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
     {
         m_nCurrentTime = nCurrentGameTime;
     }
+
     if (!m_pCurrentWeatherSequence)
     {
         SetToDefaultWeather();
@@ -772,45 +840,47 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
             return;
         }
     }
+
     int nSequenceDeltaSeconds = AdvanceTime(m_nCurrentTime);
     if (nSequenceDeltaSeconds > 0 && nSequenceDeltaSeconds < m_pCurrentWeatherSequence->transitionLength)
     {
         SetTransitionVariables((float)nSequenceDeltaSeconds / (float)m_pCurrentWeatherSequence->transitionLength);
     }
-    else if (!m_nWeatherFlags[0])
+    else if (!m_nWeatherFlags[kFlagTransitionDone])
     {
         SetTransitionVariables(1.0f);
-        m_nWeatherFlags.setFlag(0, true);
+        m_nWeatherFlags.setFlag(kFlagTransitionDone, true);
     }
+
     if (m_pCurrentWeatherSequence->lightningCheckInterval > 0 && m_pCurrentWeatherSequence->lightningChance > 0.0f &&
         m_nCurrentTime >= m_nextLightningCheckTime)
     {
+        float fRandomNumber = Effects::Rand2f();
+        m_nextLightningCheckTime = m_nCurrentTime + (int)(m_pCurrentWeatherSequence->lightningCheckInterval *
+                                                          (fRandomNumber / m_fLightningRateMultiplier));
+
+        fRandomNumber = Effects::Rand2f();
+        if (m_fRainBlend > 0.75f && fRandomNumber < m_pCurrentWeatherSequence->lightningChance)
         {
-            float fRandomNumber = Effects::Rand2f();
-            m_nextLightningCheckTime = m_nCurrentTime + (int)(m_pCurrentWeatherSequence->lightningCheckInterval *
-                                                              (fRandomNumber / m_fLightningRateMultiplier));
-        }
-        {
-            float fRandomNumber = Effects::Rand2f();
-            if (m_fRainBlend > 0.75f && fRandomNumber < m_pCurrentWeatherSequence->lightningChance)
-            {
-                TriggerLightningEffect();
-            }
+            TriggerLightningEffect();
         }
     }
+
     if (m_pWindLevelData->changeInterval > 0 && m_nCurrentTime >= m_nextWindChangeTime)
     {
         m_nextWindChangeTime = m_nCurrentTime + m_pWindLevelData->changeInterval;
         ChangeWind();
     }
+
     if (m_nWindyPlantBlendAnimID)
     {
         UpdateWindyPlantAssetLoad();
     }
-    if (m_nWeatherFlags[6])
+    if (m_nWeatherFlags[kFlagWindyPlantAnimLoaded])
     {
         StartWindyPlantAnimation();
     }
+
     if (nSequenceDeltaSeconds > 0 && m_pCurrentLevelData && m_nCurrentTime >= m_nextEarthquakeCheckTime)
     {
         m_pCurrentLevelData = _globals.GetCurrentLevelData();
@@ -823,12 +893,14 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
             }
         }
     }
+
     if (m_nCurrentTime >= m_nextDamageTime)
     {
         int nNumHoursPassed = (((int)m_nCurrentTime - m_nextDamageTime) / GameTime::SecondsInAnHour < 1) ?
                                   1 :
                                   (m_nCurrentTime - m_nextDamageTime) / GameTime::SecondsInAnHour;
         m_nextDamageTime = m_nCurrentTime + SECONDS_BETWEEN_DAMAGE_ACCUMULATION;
+
         if (!m_nCurrentLevelFlags[Level::kLevelFlagWeatherDamageDisabled] && GetSimulator() && _globals._pCurHouse)
         {
             for (; nNumHoursPassed > 0; nNumHoursPassed--)
@@ -837,6 +909,7 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
             }
         }
     }
+
     if (m_pRain)
     {
         m_pRain->Update();
@@ -845,6 +918,7 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
             m_pRain->DoAnimation();
         }
     }
+
     if (m_nCurrentTime >= m_nextSunMoonUpdateTime)
     {
         m_nextSunMoonUpdateTime = m_nCurrentTime + SECONDS_BETWEEN_SUN_MOON_UPDATE;
@@ -855,39 +929,46 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
 void WeatherManager::Draw(ERC* prc)
 {
     float fSpeedMultiplier;
-    if (!m_nWeatherFlags[2])
+    if (m_nWeatherFlags[kFlagSuspended])
     {
-        if (m_pRain && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
+        return;
+    }
+
+    if (m_pRain && !m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
+    {
+        m_pRain->Draw(prc);
+    }
+
+    if (!m_nCurrentLevelFlags[Level::kLevelFlagFogDisabled])
+    {
+        prc->SetFogValues(GetFogIntensity(), GetFogColor());
+    }
+
+    if (m_fCurrentLightningLevel > 0.0f)
+    {
+        float fChange =
+            -LIGHTNING_DECREASE_PER_FRAME / 2.0f + 0.5f * (-LIGHTNING_DECREASE_PER_FRAME * Effects::Rand2f());
+        float fNoise = Effects::Rand2f();
+
+        if (GetSimulator() && !IsForceRain())
         {
-            m_pRain->Draw(prc);
+            fSpeedMultiplier = GetSimulator()->GetSpeedMultiplier();
         }
-        if (!m_nCurrentLevelFlags[Level::kLevelFlagFogDisabled])
+        else
         {
-            prc->SetFogValues(GetFogIntensity(), GetFogColor());
+            fSpeedMultiplier = m_fLightningSpeedMultiplier;
         }
-        if (m_fCurrentLightningLevel > 0.0f)
+
+        if (fNoise < LIGHTNING_CHANCE_TO_INCREASE && fSpeedMultiplier <= 1.0f)
         {
-            float fChange =
-                -LIGHTNING_DECREASE_PER_FRAME / 2.0f + 0.5f * (-LIGHTNING_DECREASE_PER_FRAME * Effects::Rand2f());
-            float fNoise = Effects::Rand2f();
-            if (GetSimulator() && !IsForceRain())
-            {
-                fSpeedMultiplier = GetSimulator()->GetSpeedMultiplier();
-            }
-            else
-            {
-                fSpeedMultiplier = m_fLightningSpeedMultiplier;
-            }
-            if (fNoise < LIGHTNING_CHANCE_TO_INCREASE && fSpeedMultiplier <= 1.0f)
-            {
-                fChange = -fChange / 2.0f;
-            }
-            m_fCurrentLightningLevel = (m_fCurrentLightningLevel + fChange * fSpeedMultiplier < 0.0f) ?
-                                           0.0f :
-                                       (m_fCurrentLightningLevel + fChange * fSpeedMultiplier > 1.0f) ?
-                                           1.0f :
-                                           m_fCurrentLightningLevel + fChange * fSpeedMultiplier;
+            fChange = -fChange / 2.0f;
         }
+
+        m_fCurrentLightningLevel = (m_fCurrentLightningLevel + fChange * fSpeedMultiplier < 0.0f) ?
+                                       0.0f :
+                                   (m_fCurrentLightningLevel + fChange * fSpeedMultiplier > 1.0f) ?
+                                       1.0f :
+                                       m_fCurrentLightningLevel + fChange * fSpeedMultiplier;
     }
 }
 
@@ -901,15 +982,18 @@ void WeatherManager::ChooseNewWeatherState()
     signed short nCurrentSecond;
     signed short nMonthIndex;
     int nRandomNumber;
+
     if (!m_pWeatherQData || !m_pWeatherStateTable)
     {
         return;
     }
+
     m_nCurrentTime.GetTimeParts(nCurrentYear, nCurrentMonth, nCurrentDay, nCurrentHour, nCurrentMinute, nCurrentSecond);
     nMonthIndex = (nCurrentMonth - GameTime::EpochMonth < 0) ? 0 : nCurrentMonth - GameTime::EpochMonth;
     nRandomNumber = rand() % m_nTotalWeights[nMonthIndex];
+
     int nCurrentWeight = 0;
-    for (int i = 0; m_pWeatherStateTable->uNumRows; i++)
+    for (int i = 0; m_pWeatherStateTable->uNumRows; i++) // POTENTIAL RETAIL BUG: missing i <
     {
         nCurrentWeight += m_pWeatherStateTable->pData[i].weights[nMonthIndex];
         if (nRandomNumber < nCurrentWeight)
@@ -923,27 +1007,31 @@ void WeatherManager::ChooseNewWeatherState()
 void WeatherManager::TriggerLightningEffect()
 {
     char szRowName[64];
-    if (!m_nCurrentLevelFlags[Level::kLevelFlagLightningDisabled])
+    if (m_nCurrentLevelFlags[Level::kLevelFlagLightningDisabled])
     {
-        float fIntensity = 0.5f + 0.5f * Effects::Rand2f();
-        m_fCurrentLightningLevel = fIntensity;
-        m_v2LightningPitchYaw.x = rand() % 31 - 64;
-        m_v2LightningPitchYaw.y = rand() % 95;
-        int nThunderDelay = rand() % MAX_THUNDER_DELAY - 400;
-        if (nThunderDelay < MAX_NEAR_THUNDER_DELAY)
-        {
-            Sprintf(szRowName, "thunder-near");
-        }
-        else
-        {
-            Sprintf(szRowName, "thunder-far");
-        }
-        const Weather::WeatherSounds* pThunderSounds = NULL;
-        m_pWeatherQData->GetRow(m_pWeatherSoundsTable, szRowName, &pThunderSounds);
-        int nSoundEventIndex = rand() % pThunderSounds->soundevents.size();
-        unsigned int nSoundEventID = pThunderSounds->soundevents[nSoundEventIndex];
-        GetSoundPlayer()->PlayBySource(nSoundEventID, 0, nThunderDelay, false);
+        return;
     }
+
+    float fIntensity = 0.5f + 0.5f * Effects::Rand2f();
+    m_fCurrentLightningLevel = fIntensity;
+    m_v2LightningPitchYaw.x = rand() % 31 - 64;
+    m_v2LightningPitchYaw.y = rand() % 95;
+
+    int nThunderDelay = rand() % MAX_THUNDER_DELAY - 400;
+    if (nThunderDelay < MAX_NEAR_THUNDER_DELAY)
+    {
+        Sprintf(szRowName, "thunder-near");
+    }
+    else
+    {
+        Sprintf(szRowName, "thunder-far");
+    }
+
+    const Weather::WeatherSounds* pThunderSounds = NULL;
+    m_pWeatherQData->GetRow(m_pWeatherSoundsTable, szRowName, &pThunderSounds);
+    int nSoundEventIndex = rand() % pThunderSounds->soundevents.size();
+    unsigned int nSoundEventID = pThunderSounds->soundevents[nSoundEventIndex];
+    GetSoundPlayer()->PlayBySource(nSoundEventID, 0, nThunderDelay, false);
 }
 
 void WeatherManager::TriggerEarthquakeEffect()
@@ -953,12 +1041,15 @@ void WeatherManager::TriggerEarthquakeEffect()
     {
         return;
     }
+
     BitFlags<unsigned short> nWeatherFlags(GetSimulator()->GetGlobal(cSimulator::kSimGlobalWeatherFlags));
     nWeatherFlags.setFlag(cSimulator::kWeatherFlagEarthquake, true);
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalWeatherFlags, nWeatherFlags);
+
     WeatherEvent weatherEvent;
-    weatherEvent.eventType = 2;
+    weatherEvent.eventType = WeatherEvent::kEventEarthquake;
     weatherEvent.startTime = m_nCurrentTime;
+
     for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES_NORMAL; i++)
     {
         if (m_pWorldData && m_pWorldData->earthquakeDamage.size() > i)
@@ -966,10 +1057,12 @@ void WeatherManager::TriggerEarthquakeEffect()
             m_fAccumulatedDamage[i] += Effects::Rand2f() * m_pWorldData->earthquakeDamage[i];
         }
     }
+
     m_nextDamageTime = m_nCurrentTime + m_pWorldData->earthquakeDamageTimeDelay;
     AddWeatherEvent(weatherEvent);
+
     weatherEvent.startTime = m_nCurrentTime;
-    weatherEvent.eventType = 0;
+    weatherEvent.eventType = WeatherEvent::kEventWindChange;
     weatherEvent.windLevel = m_windLevel;
     weatherEvent.rainLevel = m_rainLevel;
     AddWeatherEvent(weatherEvent);
@@ -984,11 +1077,13 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
     {
         fPreviousGloom = m_pPreviousWeatherSequence->gloomLevel;
         previousRainLevel = m_pPreviousWeatherSequence->rainLevel;
+
         Weather::FogLevel previousFogLevel = m_pPreviousWeatherSequence->fogLevel;
         const Weather::FogLevelRef* pPreviousFogLevelData = NULL;
         m_pWeatherQData->GetRow(m_pFogLevelRefTable, ms_szFogLevelNames[previousFogLevel], &pPreviousFogLevelData);
         fPreviousFogIntensity = pPreviousFogLevelData->intensity;
     }
+
     float fGloomDelta = m_fTargetGloomLevel - fPreviousGloom;
     if (m_nCurrentLevelFlags[Level::kLevelFlagGloomDisabled])
     {
@@ -998,6 +1093,7 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
     {
         m_fCurrentGloomLevel = fPreviousGloom + fGloomDelta * fInterpolationFactor;
     }
+
     float fFogIntensityDelta = m_fTargetFogIntensity - fPreviousFogIntensity;
     m_fCurrentFogIntensity = fPreviousFogIntensity + fFogIntensityDelta * fInterpolationFactor;
     if (m_pCurrentLevelData)
@@ -1008,6 +1104,7 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
                                      1.0f :
                                      m_fCurrentFogIntensity + m_pCurrentLevelData->levelFogIntensity;
     }
+
     if (m_pRain)
     {
         if (m_nCurrentLevelFlags[Level::kLevelFlagRainDisabled])
@@ -1025,7 +1122,7 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
                 m_fRainBlend = 0.0f;
             }
         }
-        else if (previousRainLevel)
+        else if (previousRainLevel != Weather::RAIN_LEVEL_NONE)
         {
             m_fRainBlend = 1.0f;
         }
@@ -1038,6 +1135,7 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
     {
         m_fRainBlend = 0.0f;
     }
+
     _pEngine->GetCurrentLevel()->SetRainBlend(m_fRainBlend);
 }
 
@@ -1056,6 +1154,7 @@ void WeatherManager::ChangeWind()
         m_fWindSpeed = (m_fWindSpeed < m_pWindLevelData->minSpeed) ? m_pWindLevelData->minSpeed :
                        (m_fWindSpeed > m_pWindLevelData->maxSpeed) ? m_pWindLevelData->maxSpeed :
                                                                      m_fWindSpeed;
+
         float fDeltaDirectionRange = m_pWindLevelData->maxDeltaDirectionSide;
         float fDeltaDirection = -fDeltaDirectionRange + fDeltaDirectionRange * (2.0f * Effects::Rand2f());
         EMat4 mat;
@@ -1063,6 +1162,7 @@ void WeatherManager::ChangeWind()
         m_v3WindDirection = mat.VectorRotate(m_v3WindDirection);
         m_v3WindDirection.Normalize();
     }
+
     if (m_pRain)
     {
         m_pRain->SetWindAcceleration();
@@ -1077,19 +1177,22 @@ void WeatherManager::LoadWindyPlants()
         m_nWindyPlantBlendAnimID = 0;
     }
     SAFE_DEL_REF(m_pWindyPlantBlendAnim);
-    if (!m_nCurrentLevelFlags[Level::kLevelFlagPlantAnimationDisabled])
+
+    if (m_nCurrentLevelFlags[Level::kLevelFlagPlantAnimationDisabled])
     {
-        m_nWindyPlantBlendAnimID = m_pWindLevelData->plantAnimation;
-        if (m_nWindyPlantBlendAnimID)
-        {
-            _animman.AddRefAsync(m_nWindyPlantBlendAnimID);
-        }
+        return;
+    }
+
+    m_nWindyPlantBlendAnimID = m_pWindLevelData->plantAnimation;
+    if (m_nWindyPlantBlendAnimID)
+    {
+        _animman.AddRefAsync(m_nWindyPlantBlendAnimID);
     }
 }
 
 void WeatherManager::UpdateWindyPlantAssetLoad()
 {
-    if (!m_nWeatherFlags[5])
+    if (!m_nWeatherFlags[kFlagWindyPlantsCollected])
     {
         ERLevel* pLevel = _pEngine->GetCurrentLevel();
         if (!pLevel)
@@ -1100,6 +1203,7 @@ void WeatherManager::UpdateWindyPlantAssetLoad()
         {
             return;
         }
+
         m_windyPlants.clear();
         eastl::vector<EMidLotInstance*> l;
         pLevel->GetAllMidLotInstances(EMidLotInstance::kWindyPlant, l);
@@ -1110,46 +1214,56 @@ void WeatherManager::UpdateWindyPlantAssetLoad()
             info.nBucketNumber = rand() % MAX_WINDY_PLANT_BUCKETS;
             m_windyPlants.push_back(info);
         }
-        m_nWeatherFlags.setFlag(5, true);
+
+        m_nWeatherFlags.setFlag(kFlagWindyPlantsCollected, true);
     }
-    if (m_nWindyPlantBlendAnimID)
+
+    if (!m_nWindyPlantBlendAnimID)
     {
-        m_pWindyPlantBlendAnim = (ERAnim*)_animman.GetRef(m_nWindyPlantBlendAnimID);
-        if (m_pWindyPlantBlendAnim)
-        {
-            m_nWindyPlantBlendAnimID = 0;
-            m_nWeatherFlags.setFlag(6, true);
-        }
+        return;
+    }
+
+    m_pWindyPlantBlendAnim = (ERAnim*)_animman.GetRef(m_nWindyPlantBlendAnimID);
+    if (m_pWindyPlantBlendAnim)
+    {
+        m_nWindyPlantBlendAnimID = 0;
+        m_nWeatherFlags.setFlag(kFlagWindyPlantAnimLoaded, true);
     }
 }
 
 void WeatherManager::StartWindyPlantAnimation()
 {
     WindyPlantInfo* iter;
-    if (m_nWeatherFlags[6] && m_pWindyPlantBlendAnim)
+    if (!m_nWeatherFlags[kFlagWindyPlantAnimLoaded])
     {
-        if (m_nCurrentLevelFlags[Level::kLevelFlagPlantAnimationDisabled])
+        return;
+    }
+    if (!m_pWindyPlantBlendAnim)
+    {
+        return;
+    }
+
+    if (m_nCurrentLevelFlags[Level::kLevelFlagPlantAnimationDisabled])
+    {
+        SAFE_DEL_REF(m_pWindyPlantBlendAnim);
+        m_nWeatherFlags.setFlag(kFlagWindyPlantAnimLoaded, false);
+        return;
+    }
+
+    for (iter = m_windyPlants.begin(); iter != m_windyPlants.end(); iter++)
+    {
+        EMidLotInstance* pMidLotInstance = iter->pMidLotInstance;
+        EACTrack* pTrack = pMidLotInstance->GetAnimController().SetTrackAnim(
+            E_AC_IDLE_TRACK, m_pWindyPlantBlendAnim->GetResId(), E_ANIMDEF_BLEND_NONE, 0.0f, NULL);
+        if (pTrack)
         {
-            SAFE_DEL_REF(m_pWindyPlantBlendAnim);
-            m_nWeatherFlags.setFlag(6, false);
-        }
-        else
-        {
-            for (iter = m_windyPlants.begin(); iter != m_windyPlants.end(); iter++)
-            {
-                EMidLotInstance* pMidLotInstance = iter->pMidLotInstance;
-                EACTrack* pTrack = pMidLotInstance->GetAnimController().SetTrackAnim(
-                    E_AC_IDLE_TRACK, m_pWindyPlantBlendAnim->GetResId(), 0, 0.0f, NULL);
-                if (pTrack)
-                {
-                    float fPos = iter->nBucketNumber / (float)MAX_WINDY_PLANT_BUCKETS;
-                    pMidLotInstance->GetAnimController().SetTrackPos(pTrack, fPos, true);
-                }
-            }
-            SAFE_DEL_REF(m_pWindyPlantBlendAnim);
-            m_nWeatherFlags.setFlag(6, false);
+            float fPos = iter->nBucketNumber / (float)MAX_WINDY_PLANT_BUCKETS;
+            pMidLotInstance->GetAnimController().SetTrackPos(pTrack, fPos, true);
         }
     }
+
+    SAFE_DEL_REF(m_pWindyPlantBlendAnim);
+    m_nWeatherFlags.setFlag(kFlagWindyPlantAnimLoaded, false);
 }
 
 void WeatherManager::ApplyGlobalDamage()
@@ -1158,24 +1272,25 @@ void WeatherManager::ApplyGlobalDamage()
     {
         return;
     }
+
     Weather::DamageEvent damage;
     bool bApplyDamage = false;
     for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
     {
-        if (i == 3)
+        if (i == Weather::kDAMAGE_TYPE_SUN && (m_nCurrentTime >= m_sunsetTime || m_nCurrentTime < m_sunriseTime))
         {
-            if (m_nCurrentTime >= m_sunsetTime || m_nCurrentTime < m_sunriseTime)
-            {
-                continue;
-            }
+            continue;
         }
+
         float fMult = 1.0f;
         if (m_pCurrentLevelData)
         {
             fMult = m_pCurrentLevelData->weatherDamageMultiplier[i];
         }
+
         m_fAccumulatedDamage[i] += fMult * m_pRainLevelData->damagePerHour[i];
         m_fAccumulatedDamage[i] += fMult * m_pWindLevelData->damagePerHour[i];
+
         if (m_fAccumulatedDamage[i] >= 1.0f)
         {
             bApplyDamage = true;
@@ -1184,6 +1299,7 @@ void WeatherManager::ApplyGlobalDamage()
             m_fAccumulatedDamage[i] -= fIntPortion;
         }
     }
+
     if (bApplyDamage)
     {
         GetSimulator()->ApplyGlobalDamage(damage);
@@ -1196,11 +1312,13 @@ void WeatherManager::UpdateSunMoon()
     {
         return;
     }
+
     const Level::LightingSequence* pLightingSequence = _globals.GetCurrentHouseLightingSequence();
     if (!pLightingSequence)
     {
         return;
     }
+
     signed short nCurrentYear;
     signed short nCurrentMonth;
     signed short nCurrentDay;
@@ -1208,12 +1326,14 @@ void WeatherManager::UpdateSunMoon()
     signed short nCurrentMinute;
     signed short nCurrentSecond;
     m_nCurrentTime.GetTimeParts(nCurrentYear, nCurrentMonth, nCurrentDay, nCurrentHour, nCurrentMinute, nCurrentSecond);
+
     m_nCurrentMonth = nCurrentMonth - GameTime::EpochMonth;
     m_nCurrentDay = nCurrentDay - GameTime::EpochDay;
     m_nCurrentHour = nCurrentHour - GameTime::EpochHour;
     m_nCurrentMinute = nCurrentMinute - GameTime::EpochMinute;
     m_pMonthData = &m_pWorldData->monthData[m_nCurrentMonth];
     m_pDayData = &m_pWorldData->dayData[m_nCurrentDay];
+
     int nPrev = 0;
     int nCur = 0;
     float fTimeInHours = (float)(nCurrentHour * GameTime::SecondsInAnHour +
@@ -1221,6 +1341,7 @@ void WeatherManager::UpdateSunMoon()
                          GameTime::SecondsInAnHour;
     pLightingSequence->GetIndices(fTimeInHours, m_fSunriseAdd, m_fSunsetAdd, nPrev, nCur);
     const Level::LightingEntry& lighting = pLightingSequence->entries[nCur];
+
     if (m_nCurrentTime >= m_nextMoonPhaseUpdateTime)
     {
         m_nextMoonPhaseUpdateTime = m_nCurrentTime + SECONDS_BETWEEN_MOON_PHASE_UPDATE;
@@ -1229,21 +1350,23 @@ void WeatherManager::UpdateSunMoon()
         CalculateMoonData(nCurrentYear, nCurrentMonth, nCurrentDay);
         CalculateSunData(nCurrentYear, nCurrentMonth, nCurrentDay);
     }
+
     if (lighting.flags[Level::kLightingEntryFlagDaytime])
     {
-        if (!m_nWeatherFlags[3])
+        if (!m_nWeatherFlags[kFlagSunActive])
         {
             CalculateSunData(nCurrentYear, nCurrentMonth, nCurrentDay);
-            m_nWeatherFlags.setFlag(3, true);
-            m_nWeatherFlags.setFlag(4, false);
+            m_nWeatherFlags.setFlag(kFlagSunActive, true);
+            m_nWeatherFlags.setFlag(kFlagMoonActive, false);
         }
     }
-    else if (!m_nWeatherFlags[4])
+    else if (!m_nWeatherFlags[kFlagMoonActive])
     {
         CalculateMoonData(nCurrentYear, nCurrentMonth, nCurrentDay);
-        m_nWeatherFlags.setFlag(3, false);
-        m_nWeatherFlags.setFlag(4, true);
+        m_nWeatherFlags.setFlag(kFlagSunActive, false);
+        m_nWeatherFlags.setFlag(kFlagMoonActive, true);
     }
+
     int nTotalSecondsOfDaylight = m_sunsetTime - m_sunriseTime;
     int nSecondsSinceSunrise = m_nCurrentTime - m_sunriseTime;
     if (nTotalSecondsOfDaylight > 0)
@@ -1253,6 +1376,7 @@ void WeatherManager::UpdateSunMoon()
                                             ((float)nSecondsSinceSunrise / nTotalSecondsOfDaylight > 1.0f) ?
                                                 1.0f :
                                                 (float)nSecondsSinceSunrise / nTotalSecondsOfDaylight;
+
         m_fSunPhi = HALF_PI - HALF_PI * sinf(PI * fPercentOfTraversalComplete);
         if (fPercentOfTraversalComplete < 0.5f)
         {
@@ -1263,6 +1387,7 @@ void WeatherManager::UpdateSunMoon()
             m_fSunTheta = PI + ANGLE_DTOR(m_fSunDeclination);
         }
     }
+
     int nTotalSecondsOfMoonlight = m_moonsetTime - m_moonriseTime;
     int nSecondsSinceMoonrise = m_nCurrentTime - m_moonriseTime;
     if (nTotalSecondsOfMoonlight > 0)
@@ -1272,6 +1397,7 @@ void WeatherManager::UpdateSunMoon()
                                             ((float)nSecondsSinceMoonrise / (float)nTotalSecondsOfMoonlight > 1.0f) ?
                                                 1.0f :
                                                 (float)nSecondsSinceMoonrise / (float)nTotalSecondsOfMoonlight;
+
         m_fMoonPhi = HALF_PI - HALF_PI * sinf(PI * fPercentOfTraversalComplete);
         if (fPercentOfTraversalComplete < 0.5f)
         {
@@ -1282,14 +1408,17 @@ void WeatherManager::UpdateSunMoon()
             m_fMoonTheta = PI + ANGLE_DTOR(m_fMoonDeclination);
         }
     }
+
     float xSize = 1.0f + Globs::pFixedWorld->GetYSize();
     float ySize = 1.0f + Globs::pFixedWorld->GetXSize();
     float fXOffset = xSize / 2.0f;
     float fYOffset = ySize / 2.0f;
+
     float sin_theta;
     float cos_theta;
     float sin_phi;
     float cos_phi;
+
     Effects::SinCosf(m_fSunTheta, sin_theta, cos_theta);
     Effects::SinCosf(m_fSunPhi, sin_phi, cos_phi);
     m_sunPos.x = fXOffset + cos_theta * (SUN_MOON_DISTANCE * sin_phi);
@@ -1302,6 +1431,7 @@ void WeatherManager::UpdateSunMoon()
     m_sunPos += m_sunMoonAdditionalOffset;
     m_sunlightDir = -1.0f * m_sunPos;
     m_sunlightDir.Normalize();
+
     Effects::SinCosf(m_fMoonTheta, sin_theta, cos_theta);
     Effects::SinCosf(m_fMoonPhi, sin_phi, cos_phi);
     m_moonPos.x = fXOffset + cos_theta * (SUN_MOON_DISTANCE * sin_phi);
@@ -1314,6 +1444,7 @@ void WeatherManager::UpdateSunMoon()
     m_moonPos += m_sunMoonAdditionalOffset;
     m_moonlightDir = -1.0f * m_moonPos;
     m_moonlightDir.Normalize();
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel)
     {
@@ -1332,23 +1463,27 @@ void WeatherManager::CalculateSunData(short nCurrentYear, short nCurrentMonth, s
     m_fSunriseAdd = m_pMonthData->sunRiseTimeAdd * dt + pNextMonthData->sunRiseTimeAdd * invdt;
     m_fSunsetAdd = m_pMonthData->sunSetTimeAdd * dt + pNextMonthData->sunSetTimeAdd * invdt;
     m_fSunDeclination = m_pMonthData->sunDeclinationMod * dt + pNextMonthData->sunDeclinationMod * invdt;
+
     const Level::LightingSequence* pLightingSequence = _globals.GetCurrentHouseLightingSequence();
-    if (pLightingSequence)
+    if (!pLightingSequence)
     {
-        float fSunriseTime = m_fSunriseAdd + pLightingSequence->entries[pLightingSequence->sunriseIndex].timeInHours;
-        float fSunsetTime = m_fSunsetAdd + pLightingSequence->entries[pLightingSequence->sunsetIndex].timeInHours;
-        int nSunriseSeconds = fSunriseTime * GameTime::SecondsInAnHour;
-        m_sunriseTime.SetTime(nCurrentYear, nCurrentMonth, nCurrentDay, GameTime::EpochHour, GameTime::EpochMinute,
-                              GameTime::EpochSecond);
-        m_sunsetTime = m_sunriseTime;
-        m_sunriseTime += nSunriseSeconds;
-        int nSunsetSeconds = fSunsetTime * GameTime::SecondsInAnHour;
-        m_sunsetTime += nSunsetSeconds;
-        ERLevel* pLevel = _pEngine->GetCurrentLevel();
-        if (pLevel)
-        {
-            pLevel->SetSunTimes(m_fSunriseAdd, m_fSunsetAdd);
-        }
+        return;
+    }
+
+    float fSunriseTime = m_fSunriseAdd + pLightingSequence->entries[pLightingSequence->sunriseIndex].timeInHours;
+    float fSunsetTime = m_fSunsetAdd + pLightingSequence->entries[pLightingSequence->sunsetIndex].timeInHours;
+    int nSunriseSeconds = fSunriseTime * GameTime::SecondsInAnHour;
+    m_sunriseTime.SetTime(nCurrentYear, nCurrentMonth, nCurrentDay, GameTime::EpochHour, GameTime::EpochMinute,
+                          GameTime::EpochSecond);
+    m_sunsetTime = m_sunriseTime;
+    m_sunriseTime += nSunriseSeconds;
+    int nSunsetSeconds = fSunsetTime * GameTime::SecondsInAnHour;
+    m_sunsetTime += nSunsetSeconds;
+
+    ERLevel* pLevel = _pEngine->GetCurrentLevel();
+    if (pLevel)
+    {
+        pLevel->SetSunTimes(m_fSunriseAdd, m_fSunsetAdd);
     }
 }
 
@@ -1360,11 +1495,13 @@ void WeatherManager::CalculateMoonData(short nCurrentYear, short nCurrentMonth, 
         m_pMoonPhaseDayData = m_pDayData;
         m_moonPhase = m_pMoonPhaseDayData->moonPhase;
     }
+
     float fMoonriseTime = m_pMoonPhaseDayData->moonRiseTime + m_fSunsetAdd;
     int nMoonriseSeconds = fMoonriseTime * GameTime::SecondsInAnHour;
     m_moonriseTime.SetTime(nCurrentYear, nCurrentMonth, nCurrentDay, GameTime::EpochHour, GameTime::EpochMinute,
                            GameTime::EpochSecond);
     m_moonriseTime += nMoonriseSeconds;
+
     m_moonsetTime = m_moonriseTime;
     m_moonsetTime += GameTime::SecondsInAnHour * 12;
     m_fMoonDeclination = m_pMoonPhaseDayData->moonDeclinationMod;

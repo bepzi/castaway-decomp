@@ -12,7 +12,7 @@
 #include "common/engine/graphics/e_graphics.h"
 #include <revolution/BASE/PPCArch.h>
 
-int _ngcPerf0StatCount = 12;
+int _ngcPerf0StatCount = kNumPerf0Stats;
 bool _ngcPerfStatsEnabled;
 static int currentPerf0Stat;
 static bool _ngcUseGXDisplayList = true;
@@ -27,12 +27,9 @@ void ENgcRC::EndCommand()
 {
     m_anyCommands = true;
     m_nOpen--;
-    if (m_mode == RC_IMMEDIATE)
+    if (m_mode == RC_IMMEDIATE && !m_pdl->m_terminated)
     {
-        if (!m_pdl->m_terminated)
-        {
-            Send();
-        }
+        Send();
     }
 }
 
@@ -70,7 +67,8 @@ void ENgcRC::TriStrip(int nVerts,
         _ngcRenderer.TriStripPacked(nVerts, xyzs, texcoords, colors, normals, weights, NULL, dualTexcoords);
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
@@ -79,62 +77,70 @@ void ENgcRC::TriStrip(int nVerts,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
-    int memNeeded = (xyzsSize + 31) & ~31;
+
+    int memNeeded = ROUND_UP(xyzsSize, kVertexDataAlign);
     memNeeded += texcoordsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += normalsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += weightsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += colorsSize;
-    memNeeded = (memNeeded + 31) & ~31;
-    char* p = (char*)Alloc(memNeeded, 32);
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
+
+    char* p = (char*)Alloc(memNeeded, kVertexDataAlign);
     float* xyzsDL = (float*)p;
     p += xyzsSize;
-    p = (char*)(((unsigned int)p + 31) & ~31);
+    p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
+
     float* texcoordsDL = NULL;
     if (texcoords)
     {
         texcoordsDL = (float*)p;
         p += texcoordsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     signed char* normalsDL = NULL;
     if (normals)
     {
         normalsDL = (signed char*)p;
         p += normalsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* weightsDL = NULL;
     if (weights)
     {
         weightsDL = (unsigned char*)p;
         p += weightsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* colorsDL = NULL;
     if (colors)
     {
         colorsDL = (unsigned char*)p;
     }
+
     memcpy(xyzsDL, xyzs, xyzsSize);
     memcpy(texcoordsDL, texcoords, texcoordsSize);
     memcpy(normalsDL, normals, normalsSize);
     memcpy(weightsDL, weights, weightsSize);
     memcpy(colorsDL, colors, colorsSize);
+
     void* gxDL = NULL;
     DCStoreRangeNoSync(xyzsDL, xyzsSize);
     if (texcoordsDL)
@@ -154,6 +160,7 @@ void ENgcRC::TriStrip(int nVerts,
         DCStoreRangeNoSync(weightsDL, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         unsigned int byteCount;
@@ -161,12 +168,14 @@ void ENgcRC::TriStrip(int nVerts,
                                                 normalsDL, byteCount, dualTexcoords);
         weightsDL = (unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_TRI_STRIP_PACKED;
     pCommand->dw[0] = nVerts;
     pCommand->db[0] = dualTexcoords;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzsDL;
     p32[1] = (unsigned int)texcoordsDL;
@@ -190,7 +199,8 @@ void ENgcRC::TriStripRef(int nVerts,
     {
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
@@ -199,18 +209,19 @@ void ENgcRC::TriStripRef(int nVerts,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
+
     void* gxDL = NULL;
     DCStoreRangeNoSync(xyzs, xyzsSize);
     if (texcoords)
@@ -230,6 +241,7 @@ void ENgcRC::TriStripRef(int nVerts,
         DCStoreRangeNoSync(weights, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         unsigned int byteCount;
@@ -237,12 +249,14 @@ void ENgcRC::TriStripRef(int nVerts,
                                                 byteCount, dualTexcoords);
         weights = (const unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_TRI_STRIP_PACKED;
     pCommand->dw[0] = nVerts;
     pCommand->db[0] = dualTexcoords;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -266,72 +280,82 @@ void ENgcRC::TriStrip(int nIndices,
     {
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
-        texcoordsSize = nVerts * 8;
+        texcoordsSize = nVerts * (kFloatsPerTexCoord * sizeof(float));
     }
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
-    int memNeeded = (xyzsSize + 31) & ~31;
+
+    int memNeeded = ROUND_UP(xyzsSize, kVertexDataAlign);
     memNeeded += texcoordsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += normalsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += weightsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += colorsSize;
-    memNeeded = (memNeeded + 31) & ~31;
-    char* p = (char*)Alloc(memNeeded, 32);
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
+
+    char* p = (char*)Alloc(memNeeded, kVertexDataAlign);
     float* xyzsDL = (float*)p;
     p += xyzsSize;
-    p = (char*)(((unsigned int)p + 31) & ~31);
+    p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
+
     float* texcoordsDL = NULL;
     if (texcoords)
     {
         texcoordsDL = (float*)p;
         p += texcoordsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     signed char* normalsDL = NULL;
     if (normals)
     {
         normalsDL = (signed char*)p;
         p += normalsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* weightsDL = NULL;
     if (weights)
     {
         weightsDL = (unsigned char*)p;
         p += weightsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* colorsDL = NULL;
     if (colors)
     {
         colorsDL = (unsigned char*)p;
     }
+
     memcpy(xyzsDL, xyzs, xyzsSize);
     memcpy(texcoordsDL, texcoords, texcoordsSize);
     memcpy(normalsDL, normals, normalsSize);
     memcpy(weightsDL, weights, weightsSize);
     memcpy(colorsDL, colors, colorsSize);
+
     void* gxDL = NULL;
+    // POTENTIAL RETAIL BUG: flushes the wrong buffer
     DCStoreRangeNoSync(xyzs, xyzsSize);
     DCStoreRangeNoSync(indices, nIndices * 2);
     if (texcoordsDL)
@@ -351,6 +375,7 @@ void ENgcRC::TriStrip(int nIndices,
         DCStoreRangeNoSync(weightsDL, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights && m_mode == RC_RETAINED)
     {
         unsigned int byteCount;
@@ -358,11 +383,13 @@ void ENgcRC::TriStrip(int nIndices,
                                                 colorsDL, normalsDL, byteCount, false);
         weightsDL = (unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_TRI_STRIP_PACKED;
     pCommand->dw[0] = nVerts;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzsDL;
     p32[1] = (unsigned int)texcoordsDL;
@@ -386,27 +413,29 @@ void ENgcRC::TriStripRef(int nIndices,
     {
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
-        texcoordsSize = nVerts * 8;
+        texcoordsSize = nVerts * (kFloatsPerTexCoord * sizeof(float));
     }
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
+
     void* gxDL = NULL;
     DCStoreRangeNoSync(xyzs, xyzsSize);
     DCStoreRangeNoSync(indices, nIndices * 2);
@@ -427,6 +456,7 @@ void ENgcRC::TriStripRef(int nIndices,
         DCStoreRangeNoSync(weights, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         unsigned int byteCount;
@@ -434,11 +464,13 @@ void ENgcRC::TriStripRef(int nIndices,
                                                 colors, normals, byteCount, false);
         weights = (const unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_TRI_STRIP_PACKED;
     pCommand->dw[0] = nVerts;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -463,6 +495,7 @@ void ENgcRC::TriStripRefNumWeights(int nVerts,
     {
         return;
     }
+
     int xyzsSize = nVerts * 8;
     int texcoordsSize = 0;
     if (texcoords)
@@ -472,18 +505,19 @@ void ENgcRC::TriStripRefNumWeights(int nVerts,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
+
     void* gxDL = NULL;
     unsigned int dlSize = 0;
     DCStoreRangeNoSync(xyzs, xyzsSize);
@@ -504,19 +538,22 @@ void ENgcRC::TriStripRefNumWeights(int nVerts,
         DCStoreRangeNoSync(weights, weightsSize);
     }
     PPCSync();
+
     bool skinned = weights != NULL;
     if (_ngcUseGXDisplayList)
     {
         gxDL = _ngcRenderer.CreateGXDisplayList(m_pdl, GX_TRIANGLESTRIP, nVerts, xyzs, texcoords, colors, normals,
                                                 dlSize, dualTexcoords, skinned);
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(5);
     pCommand->command = E_DL_TRI_STRIP_PACKED_INT;
     pCommand->dn[0] = nVerts;
     pCommand->dw[0] = dlSize;
-    pCommand->db[0] = dualTexcoords | (skinned ? 2 : 0);
+    pCommand->db[0] = dualTexcoords | (skinned ? E_DL_SKINNED : 0);
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -544,6 +581,7 @@ void ENgcRC::TriStrip(int nIndices,
     {
         return;
     }
+
     int xyzsSize = nVerts * 8;
     int texcoordsSize = 0;
     if (texcoords)
@@ -553,62 +591,70 @@ void ENgcRC::TriStrip(int nIndices,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
-    int memNeeded = (xyzsSize + 31) & ~31;
+
+    int memNeeded = ROUND_UP(xyzsSize, kVertexDataAlign);
     memNeeded += texcoordsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += normalsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += weightsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += colorsSize;
-    memNeeded = (memNeeded + 31) & ~31;
-    char* p = (char*)Alloc(memNeeded, 32);
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
+
+    char* p = (char*)Alloc(memNeeded, kVertexDataAlign);
     short* xyzsDL = (short*)p;
     p += xyzsSize;
-    p = (char*)(((unsigned int)p + 31) & ~31);
+    p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
+
     short* texcoordsDL = NULL;
     if (texcoords)
     {
         texcoordsDL = (short*)p;
         p += texcoordsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     signed char* normalsDL = NULL;
     if (normals)
     {
         normalsDL = (signed char*)p;
         p += normalsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* weightsDL = NULL;
     if (weights)
     {
         weightsDL = (unsigned char*)p;
         p += weightsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* colorsDL = NULL;
     if (colors)
     {
         colorsDL = (unsigned char*)p;
     }
+
     memcpy(xyzsDL, xyzs, xyzsSize);
     memcpy(texcoordsDL, texcoords, texcoordsSize);
     memcpy(normalsDL, normals, normalsSize);
     memcpy(weightsDL, weights, weightsSize);
     memcpy(colorsDL, colors, colorsSize);
+
     void* gxDL = NULL;
     unsigned int dlSize = 0;
     DCStoreRangeNoSync(xyzsDL, xyzsSize);
@@ -630,17 +676,20 @@ void ENgcRC::TriStrip(int nIndices,
         DCStoreRangeNoSync(weightsDL, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         gxDL = _ngcRenderer.CreateGXDisplayList(m_pdl, GX_TRIANGLESTRIP, nIndices, indices, nVerts, xyzsDL, texcoordsDL,
                                                 colorsDL, normalsDL, dlSize, false);
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(5);
     pCommand->command = E_DL_TRI_STRIP_PACKED_INT;
     pCommand->dn[0] = nVerts;
     pCommand->dw[0] = dlSize;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzsDL;
     p32[1] = (unsigned int)texcoordsDL;
@@ -668,6 +717,7 @@ void ENgcRC::TriStripRef(int nIndices,
     {
         return;
     }
+
     int xyzsSize = nVerts * 8;
     int texcoordsSize = 0;
     if (texcoords)
@@ -677,18 +727,19 @@ void ENgcRC::TriStripRef(int nIndices,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int weightsSize = 0;
     if (weights)
     {
-        weightsSize = nVerts * 4;
+        weightsSize = nVerts * kBytesPerWeights;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
+
     void* gxDL = NULL;
     unsigned int dlSize = 0;
     DCStoreRangeNoSync(xyzs, xyzsSize);
@@ -710,17 +761,20 @@ void ENgcRC::TriStripRef(int nIndices,
         DCStoreRangeNoSync(weights, weightsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         gxDL = _ngcRenderer.CreateGXDisplayList(m_pdl, GX_TRIANGLESTRIP, nIndices, indices, nVerts, xyzs, texcoords,
                                                 colors, normals, dlSize, false);
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(5);
     pCommand->command = E_DL_TRI_STRIP_PACKED_INT;
     pCommand->dn[0] = nVerts;
     pCommand->dw[0] = dlSize;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -754,76 +808,86 @@ void ENgcRC::TriStripDL(const unsigned char* dl,
     {
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
-        texcoordsSize = nVerts * 8;
+        texcoordsSize = nVerts * (kFloatsPerTexCoord * sizeof(float));
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
-    int memNeeded = (xyzsSize + 31) & ~31;
+
+    int memNeeded = ROUND_UP(xyzsSize, kVertexDataAlign);
     memNeeded += texcoordsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += colorsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += normalsSize;
-    memNeeded = (memNeeded + 31) & ~31;
-    char* p = (char*)Alloc(memNeeded, 32);
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
+
+    char* p = (char*)Alloc(memNeeded, kVertexDataAlign);
     void* xyzsDL = p;
     p += xyzsSize;
-    p = (char*)(((unsigned int)p + 31) & ~31);
+    p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
+
     void* texcoordsDL = NULL;
     if (texcoords)
     {
         texcoordsDL = p;
         p += texcoordsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     void* colorsDL = NULL;
     if (colors)
     {
         colorsDL = p;
         p += colorsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     void* normalsDL = NULL;
     if (normals)
     {
         normalsDL = p;
     }
+
     memcpy(xyzsDL, xyzs, xyzsSize);
     memcpy(texcoordsDL, texcoords, texcoordsSize);
     memcpy(colorsDL, colors, colorsSize);
     memcpy(normalsDL, normals, normalsSize);
-    DCStoreRangeNoSync(xyzsDL, nVerts * 4 * sizeof(float));
+
+    DCStoreRangeNoSync(xyzsDL, nVerts * kFloatsPerPosition * sizeof(float));
     DCStoreRangeNoSync(dl, size);
     if (texcoordsDL)
     {
-        DCStoreRangeNoSync(texcoordsDL, nVerts * 8);
+        DCStoreRangeNoSync(texcoordsDL, nVerts * (kFloatsPerTexCoord * sizeof(float)));
     }
     if (colorsDL)
     {
-        DCStoreRangeNoSync(colorsDL, nVerts * 4);
+        DCStoreRangeNoSync(colorsDL, nVerts * kBytesPerColor);
     }
     if (normalsDL)
     {
-        DCStoreRangeNoSync(normalsDL, nVerts * 4);
+        DCStoreRangeNoSync(normalsDL, nVerts * kBytesPerNormal);
     }
     PPCSync();
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_NGC_GX_DISPLAY_LIST;
     pCommand->dw[0] = nVerts;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzsDL;
     p32[1] = (unsigned int)texcoordsDL;
@@ -847,27 +911,30 @@ void ENgcRC::TriStripDLRef(const unsigned char* dl,
     {
         return;
     }
-    DCStoreRangeNoSync(xyzs, nVerts * 16);
+
+    DCStoreRangeNoSync(xyzs, nVerts * (kFloatsPerPosition * sizeof(float)));
     DCStoreRangeNoSync(dl, size);
     if (texcoords)
     {
-        DCStoreRangeNoSync(texcoords, nVerts * 8);
+        DCStoreRangeNoSync(texcoords, nVerts * (kFloatsPerTexCoord * sizeof(float)));
     }
     if (colors)
     {
-        DCStoreRangeNoSync(colors, nVerts * 4);
+        DCStoreRangeNoSync(colors, nVerts * kBytesPerColor);
     }
     if (normals)
     {
-        DCStoreRangeNoSync(normals, nVerts * 4);
+        DCStoreRangeNoSync(normals, nVerts * kBytesPerNormal);
     }
     PPCSync();
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_NGC_GX_DISPLAY_LIST;
     pCommand->dw[0] = nVerts;
     pCommand->db[0] = dualTexCoords;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -890,10 +957,12 @@ void ENgcRC::TriStripDL(const unsigned char* dl,
     {
         return;
     }
+
     xyzs = (const short*)AllocAndCopy(xyzs, nVerts * sizeof(short) * 4);
     texcoords = (const short*)AllocAndCopy(texcoords, nVerts * 4);
     colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
     normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
+
     DCStoreRangeNoSync(xyzs, nVerts * 8);
     DCStoreRangeNoSync(dl, size);
     if (texcoords)
@@ -909,11 +978,13 @@ void ENgcRC::TriStripDL(const unsigned char* dl,
         DCStoreRangeNoSync(normals, nVerts * 4);
     }
     PPCSync();
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_NGC_GX_DISPLAY_LIST_INT;
     pCommand->dw[0] = nVerts;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -938,6 +1009,7 @@ void ENgcRC::TriStripDLRef(const unsigned char* dl,
     {
         return;
     }
+
     int attrSize = nVerts * 4;
     DCStoreRangeNoSync(xyzs, nVerts * 8);
     DCStoreRangeNoSync(dl, size);
@@ -954,12 +1026,14 @@ void ENgcRC::TriStripDLRef(const unsigned char* dl,
         DCStoreRangeNoSync(normals, attrSize);
     }
     PPCSync();
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_NGC_GX_DISPLAY_LIST_INT;
     pCommand->dw[0] = nVerts;
-    pCommand->db[0] = dualTexCoords | (vertexIntensity ? 2 : 0);
+    pCommand->db[0] = dualTexCoords | (vertexIntensity ? E_DL_VERTEX_INTENSITY : 0);
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -982,11 +1056,13 @@ void ENgcRC::TriList(int nVerts,
     {
         return;
     }
+
     xyzs = (const short*)AllocAndCopy(xyzs, nVerts * sizeof(short) * 4);
     texcoords = (const short*)AllocAndCopy(texcoords, nVerts * ((dualTexCoords ? 4 : 2) * 2));
-    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * 4);
-    normals = (const signed char*)AllocAndCopy(normals, nVerts * 4);
-    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * 4);
+    colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
+    normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
+    weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
+
     void* gxDL = NULL;
     DCStoreRangeNoSync(xyzs, nVerts * 8);
     if (texcoords)
@@ -995,17 +1071,18 @@ void ENgcRC::TriList(int nVerts,
     }
     if (colors)
     {
-        DCStoreRangeNoSync(colors, nVerts * 4);
+        DCStoreRangeNoSync(colors, nVerts * kBytesPerColor);
     }
     if (normals)
     {
-        DCStoreRangeNoSync(normals, nVerts * 4);
+        DCStoreRangeNoSync(normals, nVerts * kBytesPerNormal);
     }
     if (weights)
     {
-        DCStoreRangeNoSync(weights, nVerts * 4);
+        DCStoreRangeNoSync(weights, nVerts * kBytesPerWeights);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList && !weights)
     {
         unsigned int byteCount;
@@ -1013,12 +1090,14 @@ void ENgcRC::TriList(int nVerts,
                                                 byteCount, dualTexCoords, false);
         weights = (const unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 0);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_NGC_TRI_LIST_INT;
     pCommand->dw[0] = nVerts;
     pCommand->db[0] = dualTexCoords;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzs;
     p32[1] = (unsigned int)texcoords;
@@ -1052,7 +1131,7 @@ void ENgcRC::ReadMetrics()
 
 void ENgcRC::Shader(ENgcShader* pShader, unsigned int overrideColor)
 {
-    if (pShader->m_validsig == 0x900DBEEF)
+    if (pShader->m_validsig == kLiveObjectSig)
     {
         _ngcRenderer.SetShader(pShader, overrideColor);
     }
@@ -1075,12 +1154,10 @@ void ENgcRC::ModelMatrixIndex(int matrixNum, int listIndex)
         ERC::ModelMatrixIndex(matrixNum, listIndex);
         return;
     }
-    if (listIndex >= 0 && listIndex < 248)
+
+    if (listIndex >= 0 && listIndex < E_MAX_MODEL_MATRICES && listIndex > m_highestReferencedMatrixIndex)
     {
-        if (listIndex > m_highestReferencedMatrixIndex)
-        {
-            m_highestReferencedMatrixIndex = listIndex;
-        }
+        m_highestReferencedMatrixIndex = listIndex;
     }
     _ngcRenderer.ModelMatrixIndex(matrixNum, listIndex);
 }
@@ -1088,11 +1165,12 @@ void ENgcRC::ModelMatrixIndex(int matrixNum, int listIndex)
 void ENgcRC::ModelMatrices(const EMat4* matrices, int matrixCount)
 {
     ModelMatrixList(matrices, matrixCount);
-    int maxNum = matrixCount < 4 ? matrixCount : 4;
+    int maxNum = matrixCount < E_NGCRS_NUM_MODEL_MATRICES ? matrixCount : E_NGCRS_NUM_MODEL_MATRICES;
     for (int i = 0; i < maxNum; i++)
     {
         ModelMatrixIndex(i, i);
     }
+
     if (matrixCount - 1 > m_highestReferencedMatrixIndex)
     {
         m_highestReferencedMatrixIndex = matrixCount - 1;
@@ -1101,28 +1179,28 @@ void ENgcRC::ModelMatrices(const EMat4* matrices, int matrixCount)
 
 void ENgcRC::DisplayList(EDL* pDL)
 {
-    if (pDL)
+    if (!pDL)
     {
-        if (pDL->m_matricesUsed <= m_matrixListCount)
-        {
-            m_pdl->m_nVerts += pDL->m_nVerts;
-            if (pDL->m_textureRefs.Head() || pDL->m_dlRefs.Head())
-            {
-                AddDisplayListReference(pDL);
-            }
-            _ngcRenderer.Execute(pDL->m_pStart);
-        }
+        return;
     }
+    if (pDL->m_matricesUsed > m_matrixListCount)
+    {
+        return;
+    }
+
+    m_pdl->m_nVerts += pDL->m_nVerts;
+    if (pDL->m_textureRefs.Head() || pDL->m_dlRefs.Head())
+    {
+        AddDisplayListReference(pDL);
+    }
+    _ngcRenderer.Execute(pDL->m_pStart);
 }
 
 void ENgcRC::Texture(ETexture* pTexture, int stage)
 {
-    if (pTexture)
+    if (pTexture && pTexture->m_validsig != kLiveObjectSig)
     {
-        if (pTexture->m_validsig != 0x900DBEEF)
-        {
-            return;
-        }
+        return;
     }
     _ngcRenderer.SetTexture((ENgcTexture*)pTexture, stage);
 }
@@ -1295,6 +1373,7 @@ void ENgcRC::RectList(int count, float* rects, const EVec4& color, float z)
     {
         return;
     }
+
     EDLEntryCommandU16andU32 pCommand[5];
     pCommand[0].command = E_DL_RECT_LIST;
     pCommand[0].dn[0] = count;
@@ -1314,6 +1393,7 @@ void ENgcRC::RectListRot(int count, float* rects, const EVec4& color, float z)
     {
         return;
     }
+
     EDLEntryCommandU16andU32 pCommand[5];
     pCommand[0].command = E_DL_RECT_LIST_ROT;
     pCommand[0].dn[0] = count;
@@ -1366,6 +1446,7 @@ void ENgcRC::TextureMatrix(const EMat4* pmTexture,
         p.command = E_DL_TEXTURE_MATRIX;
         p.dw[0] = (unsigned int)pmTexture;
         p.db[0] = source;
+
         unsigned int flags = renderPass ? E_GEOMETRY_TEXTUREMATRIX1 : E_GEOMETRY_TEXTUREMATRIX0;
         if (useLookAt)
         {
@@ -1375,10 +1456,12 @@ void ENgcRC::TextureMatrix(const EMat4* pmTexture,
         {
             flags |= E_GEOMETRY_TEXTUREPERSPECTIVE;
         }
+
         p.db[1] = flags >> 7;
         _ngcRenderer.TextureMatrix((EDLEntry*)&p);
         return;
     }
+
     DisableGeometryModes(renderPass ? E_GEOMETRY_TEXTUREMATRIX1 : E_GEOMETRY_TEXTUREMATRIX0);
 }
 
@@ -1422,8 +1505,8 @@ void ENgcRC::ZClear(float xUpperLeft, float yUpperLeft, float xLowerRight, float
 void ENgcRC::AlphaTest(bool enable, int method, float threshold, int renderPass)
 {
     EDLEntryCommandU8andU32 p;
-    threshold = 255.0f * threshold;
-    threshold = threshold < 0.0f ? 0.0f : threshold > 255.0f ? 255.0f : threshold;
+    threshold = E_RC_ALPHA_SCALE * threshold;
+    threshold = threshold < 0.0f ? 0.0f : threshold > E_RC_ALPHA_SCALE ? E_RC_ALPHA_SCALE : threshold;
     p.command = E_DL_ALPHA_TEST;
     p.db[0] = enable;
     p.db[1] = method;
@@ -1444,11 +1527,11 @@ void ENgcRC::Stencil(int write, int test, int value)
 
 void ENgcRC::SetBlendMode(int a, int b, int c, int d, float fix, int pass)
 {
-    int k = (unsigned char)(255.0f * fix);
+    int k = (unsigned char)(E_RC_ALPHA_SCALE * fix);
     EDLEntryCommandU16andU32 p;
     p.command = E_DL_SET_BLEND_MODE;
     p.dn[0] = pass;
-    p.dw[0] = a | (b << 2) | (c << 4) | (d << 6) | (k << 8);
+    p.dw[0] = E_BLEND_SETTINGS(a, b, c, d) | (k << 8);
     _ngcRenderer.SetBlendMode((EDLEntry*)&p);
 }
 
@@ -1490,7 +1573,8 @@ void ENgcRC::QuadList(int nVerts,
         _ngcRenderer.QuadList(nVerts, xyzs, texcoords, colors, normals, NULL, NULL, dualTexcoords);
         return;
     }
-    int xyzsSize = nVerts * 16;
+
+    int xyzsSize = nVerts * (kFloatsPerPosition * sizeof(float));
     int texcoordsSize = 0;
     if (texcoords)
     {
@@ -1499,48 +1583,55 @@ void ENgcRC::QuadList(int nVerts,
     int normalsSize = 0;
     if (normals)
     {
-        normalsSize = nVerts * 4;
+        normalsSize = nVerts * kBytesPerNormal;
     }
     int colorsSize = 0;
     if (colors)
     {
-        colorsSize = nVerts * 4;
+        colorsSize = nVerts * kBytesPerColor;
     }
-    int memNeeded = (xyzsSize + 31) & ~31;
+
+    int memNeeded = ROUND_UP(xyzsSize, kVertexDataAlign);
     memNeeded += texcoordsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += normalsSize;
-    memNeeded = (memNeeded + 31) & ~31;
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
     memNeeded += colorsSize;
-    memNeeded = (memNeeded + 31) & ~31;
-    char* p = (char*)Alloc(memNeeded, 32);
+    memNeeded = ROUND_UP(memNeeded, kVertexDataAlign);
+
+    char* p = (char*)Alloc(memNeeded, kVertexDataAlign);
     float* xyzsDL = (float*)p;
     p += xyzsSize;
-    p = (char*)(((unsigned int)p + 31) & ~31);
+    p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
+
     float* texcoordsDL = NULL;
     if (texcoords)
     {
         texcoordsDL = (float*)p;
         p += texcoordsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     signed char* normalsDL = NULL;
     if (normals)
     {
         normalsDL = (signed char*)p;
         p += normalsSize;
-        p = (char*)(((unsigned int)p + 31) & ~31);
+        p = (char*)ROUND_UP((unsigned int)p, kVertexDataAlign);
     }
+
     unsigned char* colorsDL = NULL;
     if (colors)
     {
         colorsDL = (unsigned char*)p;
     }
     unsigned char* weightsDL = NULL;
+
     memcpy(xyzsDL, xyzs, xyzsSize);
     memcpy(texcoordsDL, texcoords, texcoordsSize);
     memcpy(normalsDL, normals, normalsSize);
     memcpy(colorsDL, colors, colorsSize);
+
     void* gxDL = NULL;
     DCStoreRangeNoSync(xyzsDL, xyzsSize);
     if (texcoordsDL)
@@ -1556,6 +1647,7 @@ void ENgcRC::QuadList(int nVerts,
         DCStoreRangeNoSync(normalsDL, normalsSize);
     }
     PPCSync();
+
     if (_ngcUseGXDisplayList)
     {
         unsigned int byteCount;
@@ -1563,12 +1655,14 @@ void ENgcRC::QuadList(int nVerts,
                                                 byteCount, dualTexcoords);
         weightsDL = (unsigned char*)byteCount;
     }
+
     BeginCommand(E_COMMANDCLASS_GEOMETRY, 8);
     m_pdl->m_nVerts += nVerts;
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
     pCommand->command = E_DL_QUAD_LIST;
     pCommand->dw[0] = nVerts;
     pCommand->db[0] = dualTexcoords;
+
     unsigned int* p32 = &pCommand->dw[1];
     p32[0] = (unsigned int)xyzsDL;
     p32[1] = (unsigned int)texcoordsDL;
@@ -1622,23 +1716,25 @@ void ENgcRC::VertexMorphWeightsList(float* weights) { _ngcRenderer.VertexMorphWe
 
 void ENgcRC::VertexMorphAndSyncCache(int nVerts, const short* xyzs, short** morphDeltas)
 {
-    if (nVerts)
+    if (nVerts == 0)
     {
-        if (morphDeltas && morphDeltas[0] && morphDeltas[1] && morphDeltas[2] && morphDeltas[3])
-        {
-            memcpy(morphDeltas[3], xyzs, nVerts * 8);
-            BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
-            EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
-            pCommand->command = E_DL_VERTEX_MORPH;
-            pCommand->dn[0] = nVerts;
-            unsigned int* p32 = &pCommand->dw[1];
-            p32[0] = (unsigned int)xyzs;
-            p32[1] = (unsigned int)morphDeltas[0];
-            p32[2] = (unsigned int)morphDeltas[1];
-            p32[3] = (unsigned int)morphDeltas[2];
-            p32[4] = (unsigned int)morphDeltas[3];
-            EndCommand();
-        }
+        return;
+    }
+
+    if (morphDeltas && morphDeltas[0] && morphDeltas[1] && morphDeltas[2] && morphDeltas[3])
+    {
+        memcpy(morphDeltas[3], xyzs, nVerts * 8);
+        BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
+        EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(4);
+        pCommand->command = E_DL_VERTEX_MORPH;
+        pCommand->dn[0] = nVerts;
+        unsigned int* p32 = &pCommand->dw[1];
+        p32[0] = (unsigned int)xyzs;
+        p32[1] = (unsigned int)morphDeltas[0];
+        p32[2] = (unsigned int)morphDeltas[1];
+        p32[3] = (unsigned int)morphDeltas[2];
+        p32[4] = (unsigned int)morphDeltas[3];
+        EndCommand();
     }
 }
 

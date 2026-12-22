@@ -6,7 +6,7 @@
 #include "common/engine/ngc/_gxtlutobj.h"
 
 ENgcTextureC8_32::ENgcTextureC8_32()
-    : ENgcTextureBase(9, kPixelsPerTileRow, kPixelsPerTileCol)
+    : ENgcTextureBase(GX_TF_C8, kPixelsPerTileRow, kPixelsPerTileCol)
     , m_pPaletteRG(NULL)
     , m_pPaletteBA(NULL)
     , m_pUpdatePalette(NULL)
@@ -43,6 +43,7 @@ bool ENgcTextureC8_32::Create(const ETextureDef& td)
             m_pPaletteBA = (unsigned char*)_textureman.Alloc(td.paletteSize * 2, 32);
         }
     }
+
     return status;
 }
 
@@ -84,25 +85,30 @@ void ENgcTextureC8_32::UpdateEnd()
                 {
                     color = &m_pPalette[i * 4];
                 }
+
                 m_pPaletteRG[i * 2] = color[1];
                 m_pPaletteRG[i * 2 + 1] = color[0];
                 m_pPaletteBA[i * 2] = color[3];
                 m_pPaletteBA[i * 2 + 1] = color[2];
             }
+
             if (m_pUpdatePalette)
             {
                 MainHeap()->Free(m_pUpdatePalette);
                 m_pUpdatePalette = NULL;
             }
         }
+
         DCFlushRange(m_pPaletteRG, m_textureDef.paletteSize * 2);
         DCFlushRange(m_pPaletteBA, m_textureDef.paletteSize * 2);
     }
+
     if (m_pUpdatePalette)
     {
         MainHeap()->Free(m_pUpdatePalette);
         m_pUpdatePalette = NULL;
     }
+
     ENgcTextureBase::UpdateEnd();
 }
 
@@ -115,25 +121,28 @@ void ENgcTextureC8_32::Select(int, int texturecount)
         GXInitTlutObj(&m_tlutObj, m_pPaletteRG, GX_TL_IA8, m_textureDef.paletteSize);
         GXInitTexObjCI(&m_texObj, m_pImage, m_textureDef.xsize, m_textureDef.ysize, m_texFormat, m_sWrap, m_tWrap, 0,
                        m_tlutName);
+
         m_tlutName2 = NgcNextTlut();
         GXInitTlutObj(&m_tlutObj2, m_pPaletteBA, GX_TL_IA8, m_textureDef.paletteSize);
         GXInitTexObjCI(&m_texObj2, m_pImage, m_textureDef.xsize, m_textureDef.ysize, m_texFormat, m_sWrap, m_tWrap, 0,
                        m_tlutName2);
+
         if (m_textureDef.flags & E_TEXDEF_MIPMAP)
         {
             GXInitTexObjLOD(&m_texObj, GX_LIN_MIP_NEAR, GX_LINEAR, 0.0f,
-                            m_textureDef.mipMapLevels - 1 > 0 ? m_textureDef.mipMapLevels - 1 : 0, 0.0f, false, false,
-                            GX_ANISO_1);
+                            m_textureDef.mipMapLevels - 1 > 0 ? m_textureDef.mipMapLevels - 1 : 0, 0.0f, GX_FALSE,
+                            GX_FALSE, GX_ANISO_1);
             GXInitTexObjLOD(&m_texObj2, GX_LIN_MIP_NEAR, GX_LINEAR, 0.0f,
-                            m_textureDef.mipMapLevels - 1 > 0 ? m_textureDef.mipMapLevels - 1 : 0, 0.0f, false, false,
-                            GX_ANISO_1);
+                            m_textureDef.mipMapLevels - 1 > 0 ? m_textureDef.mipMapLevels - 1 : 0, 0.0f, GX_FALSE,
+                            GX_FALSE, GX_ANISO_1);
         }
         else
         {
-            GXInitTexObjLOD(&m_texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
-            GXInitTexObjLOD(&m_texObj2, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, false, false, GX_ANISO_1);
+            GXInitTexObjLOD(&m_texObj, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
+            GXInitTexObjLOD(&m_texObj2, GX_LINEAR, GX_LINEAR, 0.0f, 0.0f, 0.0f, GX_FALSE, GX_FALSE, GX_ANISO_1);
         }
     }
+
     m_tlutName = NgcNextTlut();
     m_tlutName2 = NgcNextTlut();
     GXInitTexObjTlut(&m_texObj, m_tlutName);

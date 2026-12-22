@@ -8,9 +8,10 @@
 
 bool SectWall(FTileRect* testRect, int inLevel)
 {
-    int left = testRect->left.whole >> 4;
-    int right = (testRect->right.whole - 1) >> 4;
-    int bottom = (testRect->bottom.whole - 1) >> 4;
+    int left = testRect->left.whole >> kTileFracBits;
+    int right = (testRect->right.whole - 1) >> kTileFracBits;
+    int bottom = (testRect->bottom.whole - 1) >> kTileFracBits;
+
     int y;
     int x;
     TileWallsSegment seg;
@@ -18,7 +19,8 @@ bool SectWall(FTileRect* testRect, int inLevel)
     int side1;
     int side2;
     TileWallsSegment end = kNoWalls;
-    for (y = testRect->top.whole >> 4; y <= bottom; y++)
+
+    for (y = testRect->top.whole >> kTileFracBits; y <= bottom; y++)
     {
         for (x = left; x <= right; x++)
         {
@@ -28,36 +30,39 @@ bool SectWall(FTileRect* testRect, int inLevel)
             {
                 if (IsDoorlikeStyle(tw.GetStyle(seg)))
                     continue;
+
                 switch (seg)
                 {
                     case kTopLeft:
-                        wallPos = cur.GetX() << 4;
+                        wallPos = cur.GetX() << kTileFracBits;
                         side1 = testRect->left.whole;
                         side2 = testRect->right.whole;
                         break;
                     case kTopRight:
-                        wallPos = cur.GetY() << 4;
+                        wallPos = cur.GetY() << kTileFracBits;
                         side1 = testRect->top.whole;
                         side2 = testRect->bottom.whole;
                         break;
                     case kHorizDiag:
-                        wallPos = (cur.GetY() + cur.GetX() + 1) << 4;
+                        wallPos = (cur.GetY() + cur.GetX() + 1) << kTileFracBits;
                         side1 = testRect->bottom.whole + testRect->right.whole;
                         side2 = testRect->top.whole + testRect->left.whole;
                         break;
                     case kVertDiag:
-                        wallPos = (cur.GetY() - cur.GetX()) << 4;
+                        wallPos = (cur.GetY() - cur.GetX()) << kTileFracBits;
                         side1 = testRect->top.whole - testRect->right.whole;
                         side2 = testRect->bottom.whole - testRect->left.whole;
                         break;
                     default:
                         continue;
                 }
+
                 if ((side1 < wallPos && side2 > wallPos) || (side1 > wallPos && side2 < wallPos))
                     return true;
             }
         }
     }
+
     return false;
 }
 
@@ -79,30 +84,28 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
         gPlacementError = kPlacementErrorWallInTheWay;
         return false;
     }
+
     if (wflags == 0)
         return true;
-    if ((8 - objDir) >> 1 & 3)
-        walls.Rotate((8 - objDir) >> 1 & 3);
+
+    if ((kTileDirectionCount - objDir) >> 1 & (TileWalls::kNumRotations - 1))
+        walls.Rotate((kTileDirectionCount - objDir) >> 1 & (TileWalls::kNumRotations - 1));
+
     bool corner = (walls.HasWall(kTopLeft) && walls.HasWall(kTopRight)) ||
                   (walls.HasWall(kTopLeft) && walls.HasWall(kBottomLeft)) ||
                   (walls.HasWall(kTopRight) && walls.HasWall(kBottomRight)) ||
                   (walls.HasWall(kBottomLeft) && walls.HasWall(kBottomRight));
-    if (wflags & kWallPlacementFlagRequireCorner)
+    if ((wflags & kWallPlacementFlagRequireCorner) && !corner)
     {
-        if (!corner)
-        {
-            gPlacementError = kPlacementErrorRequiresCorner;
-            return false;
-        }
+        gPlacementError = kPlacementErrorRequiresCorner;
+        return false;
     }
-    if (wflags & kWallPlacementFlagProhibitCorner)
+    if ((wflags & kWallPlacementFlagProhibitCorner) && corner)
     {
-        if (corner)
-        {
-            gPlacementError = kPlacementErrorCannotBeInCorner;
-            return false;
-        }
+        gPlacementError = kPlacementErrorCannotBeInCorner;
+        return false;
     }
+
     TileWallsSegment segs[kNumSides] = { kTopRight, kTopLeft, kBottomRight, kBottomLeft };
     unsigned char requires[kNumSides] = { (wflags & kWallPlacementFlagRequireTopRight) != 0,
                                           (wflags & kWallPlacementFlagRequireTopLeft) != 0,
@@ -112,28 +115,29 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
                                            (wflags & kWallPlacementFlagProhibitTopLeft) != 0,
                                            (wflags & kWallPlacementFlagProhibitBottomRight) != 0,
                                            (wflags & kWallPlacementFlagProhibitBottomLeft) != 0 };
+
     CTilePt borderTiles[kNumSides];
     switch (objDir)
     {
-        case 0:
+        case kTileDirectionNorth:
             borderTiles[0] = pt + CTilePt(0, -1, 0);
             borderTiles[1] = pt + CTilePt(-1, 0, 0);
             borderTiles[2] = pt + CTilePt(1, 0, 0);
             borderTiles[3] = pt + CTilePt(0, 1, 0);
             break;
-        case 2:
+        case kTileDirectionEast:
             borderTiles[0] = pt + CTilePt(1, 0, 0);
             borderTiles[1] = pt + CTilePt(0, -1, 0);
             borderTiles[2] = pt + CTilePt(0, 1, 0);
             borderTiles[3] = pt + CTilePt(-1, 0, 0);
             break;
-        case 4:
+        case kTileDirectionSouth:
             borderTiles[0] = pt + CTilePt(0, 1, 0);
             borderTiles[1] = pt + CTilePt(1, 0, 0);
             borderTiles[2] = pt + CTilePt(-1, 0, 0);
             borderTiles[3] = pt + CTilePt(0, -1, 0);
             break;
-        case 6:
+        case kTileDirectionWest:
             borderTiles[0] = pt + CTilePt(-1, 0, 0);
             borderTiles[1] = pt + CTilePt(0, 1, 0);
             borderTiles[2] = pt + CTilePt(0, -1, 0);
@@ -146,6 +150,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
             borderTiles[3] = pt + CTilePt(0, 0, 0);
             break;
     }
+
     for (int i = 0; i < kNumSides; i++)
     {
         bool walled = walls.HasWall(segs[i]);
@@ -156,6 +161,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
             style = walls.GetStyle(segs[i]);
             normal = IsNormalStyle(style) || IsWindowStyle(style);
         }
+
         CTilePt borderPt = borderTiles[i];
         bool edgeOfLot = GetFixedWorld()->OutOfBounds(borderPt);
         if (prohibits[i] && (walled || edgeOfLot))
@@ -163,6 +169,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
             gPlacementError = kPlacementErrorWallInTheWay;
             return false;
         }
+
         if (requires[i])
         {
             if (!walled)
@@ -170,15 +177,13 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
                 gPlacementError = kPlacementErrorRequiresWall;
                 return false;
             }
-            if (!((wflags & kWallPlacementFlagAllowFence) && IsFenceStyle(style)))
+            if (!((wflags & kWallPlacementFlagAllowFence) && IsFenceStyle(style)) && !normal)
             {
-                if (!normal)
-                {
-                    gPlacementError = kPlacementErrorWallSegmentUnavailable;
-                    return false;
-                }
+                gPlacementError = kPlacementErrorWallSegmentUnavailable;
+                return false;
             }
         }
     }
+
     return true;
 }

@@ -1,6 +1,6 @@
 #include "common/base/core/e_thread.h"
 
-TLinkedList<EThread, 4, 8> _threadList;
+TLinkedList<EThread, offsetof(EThread, m_pLastThread), offsetof(EThread, m_pNextThread)> _threadList;
 
 void EThread::AttachToCallingThread() { Attach(GetCurrentThreadId()); }
 
@@ -20,10 +20,12 @@ bool EThread::SetupStack(int stackSize, void* pStack)
         {
             return false;
         }
+
         m_stackAutoAllocated = true;
     }
+
     m_stackSize = stackSize;
-    memset(m_pStack, 0xDBDBDBDB, stackSize);
+    memset(m_pStack, kStackFillPattern, stackSize);
     m_stackFilledWithDebugVal = true;
     return true;
 }

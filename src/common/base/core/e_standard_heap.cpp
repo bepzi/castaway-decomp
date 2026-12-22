@@ -106,8 +106,9 @@ FPHeap* AptHeap()
     return g_AptHeap;
 }
 
-const unsigned int EAHeap::s_poolBlocks[16] = { 6500, 11000, 20000, 13000, 1300, 6000, 4000, 3700,
-                                                1200, 700,   200,   2000,  35,   2000, 500,  2500 };
+const unsigned int EAHeap::s_poolBlocks[AllocPoolManager<ProtectedAllocPool>::kNumPools] = {
+    6500, 11000, 20000, 13000, 1300, 6000, 4000, 3700, 1200, 700, 200, 2000, 35, 2000, 500, 2500
+};
 unsigned char EAHeap::s_nNextHeapID = 1;
 unsigned int EAHeap::s_WarnHeapFullCount;
 unsigned int EAHeap::s_WarnHeapFullFirstSize;
@@ -120,8 +121,9 @@ AllocPoolManager<ProtectedAllocPool>* EAHeap::s_protectedPoolManager;
 
 void EAHeap::InitializeHeapStatics()
 {
-    ResourceHeap()->SetOption(14, 0);
-    ModelHeap()->SetOption(14, 0);
+    ResourceHeap()->SetOption(kOptionEnableFastBinAllocs, 0);
+    ModelHeap()->SetOption(kOptionEnableFastBinAllocs, 0);
+
     MainHeap()->SetMallocFailureFunction(ResourceHeapFreeMemory, NULL);
     MainHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, MainHeap());
     ResourceHeap()->SetMallocFailureFunction(ResourceHeapFreeMemory, NULL);
@@ -138,6 +140,7 @@ void EAHeap::InitializeHeapStatics()
     AnimationHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, AnimationHeap());
     FlashesHeap()->SetMallocFailureFunction(FlashesHeapFreeMemory, NULL);
     FlashesHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, FlashesHeap());
+
     static AllocPoolManager<ProtectedAllocPool> protectedPoolManager;
     s_protectedPoolManager = &protectedPoolManager;
     s_protectedPoolManager->InitAllocPools(s_poolBlocks);
@@ -181,14 +184,16 @@ void* EAHeap::MallocWrapper(size_t nSize, int nAllocationFlags)
     {
         return NULL;
     }
+
     if (!(nAllocationFlags & kAllocationFlagNoPool))
     {
-        void* ptr = s_protectedPoolManager->AttemptPoolAlloc(nSize, 8);
+        void* ptr = s_protectedPoolManager->AttemptPoolAlloc(nSize, kDataAlignment);
         if (ptr)
         {
             return ptr;
         }
     }
+
     return Malloc(nSize, nAllocationFlags);
 }
 
@@ -199,6 +204,7 @@ void* EAHeap::Malloc(size_t nSize, int nAllocationFlags)
     {
         return ptr;
     }
+
     if (m_parent)
     {
         ptr = m_parent->Malloc(nSize, nAllocationFlags);
@@ -211,6 +217,7 @@ void* EAHeap::Malloc(size_t nSize, int nAllocationFlags)
     {
         return ptr;
     }
+
     WarnHeapFull(nSize);
     return ptr;
 }
@@ -222,10 +229,12 @@ void* EAHeap::MallocAlignedWrapper(size_t nSize, size_t nAlignment, size_t nAlig
     {
         return NULL;
     }
-    if (nAlignment <= 8)
+
+    if (nAlignment <= kDataAlignment)
     {
         return MallocWrapper(nSize, nAllocationFlags);
     }
+
     if (!(nAllocationFlags & kAllocationFlagNoPool))
     {
         void* ptr = s_protectedPoolManager->AttemptPoolAlloc(nSize, nAlignment);
@@ -234,6 +243,7 @@ void* EAHeap::MallocAlignedWrapper(size_t nSize, size_t nAlignment, size_t nAlig
             return ptr;
         }
     }
+
     return MallocAligned(nSize, nAlignment, nAlignmentOffset, nAllocationFlags);
 }
 
@@ -244,6 +254,7 @@ void* EAHeap::MallocAligned(size_t nSize, size_t nAlignment, size_t nAlignmentOf
     {
         return ptr;
     }
+
     if (m_parent)
     {
         ptr = m_parent->MallocAligned(nSize, nAlignment, nAlignmentOffset, nAllocationFlags);
@@ -256,6 +267,7 @@ void* EAHeap::MallocAligned(size_t nSize, size_t nAlignment, size_t nAlignmentOf
     {
         return ptr;
     }
+
     WarnHeapFull(nSize);
     return ptr;
 }
@@ -267,15 +279,17 @@ void* EAHeap::CallocWrapper(size_t nElementCount, size_t nElementSize, int nAllo
     {
         return NULL;
     }
+
     if (!(nAllocationFlags & kAllocationFlagNoPool))
     {
-        void* ptr = s_protectedPoolManager->AttemptPoolAlloc(nSize, 8);
+        void* ptr = s_protectedPoolManager->AttemptPoolAlloc(nSize, kDataAlignment);
         if (ptr)
         {
             memset(ptr, 0, nSize);
             return ptr;
         }
     }
+
     return Calloc(nElementCount, nElementSize, nAllocationFlags);
 }
 
@@ -287,6 +301,7 @@ void* EAHeap::Calloc(size_t nElementCount, size_t nElementSize, int nAllocationF
     {
         return ptr;
     }
+
     if (m_parent)
     {
         ptr = m_parent->Calloc(nElementCount, nElementSize, nAllocationFlags);
@@ -299,34 +314,37 @@ void* EAHeap::Calloc(size_t nElementCount, size_t nElementSize, int nAllocationF
     {
         return ptr;
     }
+
     WarnHeapFull(nSize);
     return ptr;
 }
 
 void EAHeap::Free(void* p)
 {
-    if (p)
+    if (!p)
     {
-        ProtectedAllocPool* pool = s_protectedPoolManager->FindPoolForBlock(p);
-        if (pool)
-        {
-            pool->Free(p);
-        }
-        else
-        {
-            EAHeap* heap = FindHeapForAddress(p);
-            if (heap)
-            {
-                heap->GeneralAllocator::Free(p);
-            }
-        }
+        return;
+    }
+
+    ProtectedAllocPool* pool = s_protectedPoolManager->FindPoolForBlock(p);
+    if (pool)
+    {
+        pool->Free(p);
+        return;
+    }
+
+    EAHeap* heap = FindHeapForAddress(p);
+    if (heap)
+    {
+        heap->GeneralAllocator::Free(p);
     }
 }
 
 void EAHeap::WarnHeapFull(size_t nSize)
 {
     static EMutex warnHeapFullMutex;
-    warnHeapFullMutex.Acquire(-1);
+    warnHeapFullMutex.Acquire(ESyncObject::kWaitForever);
+
     s_WarnHeapFullCount++;
     if (s_WarnHeapFullCount == 1)
     {
@@ -334,9 +352,11 @@ void EAHeap::WarnHeapFull(size_t nSize)
         s_WarnHeapFullFirstTime = _pClockMan->GetSec(&_sysclock);
         s_WarnHeapFullFirstThread = EThread::GetCurrentThreadId();
     }
+
     s_WarnHeapFullLastSize = nSize;
     s_WarnHeapFullLastTime = _pClockMan->GetSec(&_sysclock);
     s_WarnHeapFullLastThread = EThread::GetCurrentThreadId();
+
     warnHeapFullMutex.Release();
 }
 
@@ -347,10 +367,12 @@ void EAHeap::Compact()
     {
         PPMMutexLock(pMutex);
     }
-    if (mnMaxFastBinChunkSize & 1)
+
+    if (mnMaxFastBinChunkSize & kHaveFastChunks)
     {
         ClearFastBins();
     }
+
     if (pMutex)
     {
         PPMMutexUnlock(pMutex);
@@ -360,8 +382,8 @@ void EAHeap::Compact()
 void EAHeap::Clear()
 {
     m_numAllocated = 0;
-    SetOption(3, 0);
-    SetOption(10, 0);
+    SetOption(kOptionEnableSystemAlloc, 0);
+    SetOption(kOptionMMapMaxAllowed, 0);
 }
 
 EAHeap* EAHeap::FindHeapForAddress(const void* p) const
@@ -370,6 +392,7 @@ EAHeap* EAHeap::FindHeapForAddress(const void* p) const
     {
         return (EAHeap*)this;
     }
+
     if (m_parent)
     {
         EAHeap* pHeap = m_parent->FindHeapForAddress(p);
@@ -378,6 +401,7 @@ EAHeap* EAHeap::FindHeapForAddress(const void* p) const
             return pHeap;
         }
     }
+
     if (m_sibling)
     {
         EAHeap* pHeap = m_sibling->FindHeapForAddress(p);
@@ -386,6 +410,7 @@ EAHeap* EAHeap::FindHeapForAddress(const void* p) const
             return pHeap;
         }
     }
+
     return NULL;
 }
 
@@ -402,7 +427,8 @@ void* FPHeap::Malloc(size_t nSize, int nAllocationFlags)
     {
         return NULL;
     }
-    void* ptr = EAHeap::s_protectedPoolManager->AttemptPoolAlloc(nSize, 8);
+
+    void* ptr = EAHeap::s_protectedPoolManager->AttemptPoolAlloc(nSize, EAHeap::kDataAlignment);
     if (ptr)
     {
         return ptr;

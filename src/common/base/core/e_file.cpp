@@ -1,5 +1,8 @@
 #include "common/base/core/e_file.h"
 
+static const int kMaxPathPartLength = 255;
+static const int kStringBufferSize = 64;
+
 EFile::EFile()
     : m_streamingStructure(false)
     , m_pObjectsToLoad(NULL)
@@ -38,6 +41,7 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         *drive = 0;
     }
+
     char* p = (char*)path;
     char* last_slash = NULL;
     for (; *p; p++)
@@ -51,11 +55,14 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
             dot = p;
         }
     }
+
     if (last_slash)
     {
         if (dir)
         {
-            unsigned int len = (unsigned int)(last_slash - path) < 255 ? (unsigned int)(last_slash - path) : 255;
+            unsigned int len = (unsigned int)(last_slash - path) < kMaxPathPartLength ?
+                                   (unsigned int)(last_slash - path) :
+                                   kMaxPathPartLength;
             strncpy(dir, path, len);
             dir[len] = 0;
         }
@@ -65,17 +72,20 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         *dir = 0;
     }
+
     if (dot && dot >= path)
     {
         if (fname)
         {
-            unsigned int len = (unsigned int)(dot - path) < 255 ? (unsigned int)(dot - path) : 255;
+            unsigned int len =
+                (unsigned int)(dot - path) < kMaxPathPartLength ? (unsigned int)(dot - path) : kMaxPathPartLength;
             strncpy(fname, path, len);
             fname[len] = 0;
         }
         if (ext)
         {
-            unsigned int len = (unsigned int)(p - dot) < 255 ? (unsigned int)(p - dot) : 255;
+            unsigned int len =
+                (unsigned int)(p - dot) < kMaxPathPartLength ? (unsigned int)(p - dot) : kMaxPathPartLength;
             strncpy(ext, dot, len);
             ext[len] = 0;
         }
@@ -84,7 +94,8 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         if (fname)
         {
-            unsigned int len = (unsigned int)(p - path) < 255 ? (unsigned int)(p - path) : 255;
+            unsigned int len =
+                (unsigned int)(p - path) < kMaxPathPartLength ? (unsigned int)(p - path) : kMaxPathPartLength;
             strncpy(fname, path, len);
             fname[len] = 0;
         }
@@ -96,27 +107,32 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
 void EFile::SetName(const char* szName)
 {
     char drive[3];
-    char path[256];
-    char name[256];
-    char ext[256];
+    char path[kMaxPathPartLength + 1];
+    char name[kMaxPathPartLength + 1];
+    char ext[kMaxPathPartLength + 1];
     SplitPath(szName, drive, path, name, ext);
+
     size_t extLen = strlen(ext);
     if (extLen && ext[0] == '.')
     {
         strcpy(ext, ext + 1);
     }
-    strncpy(m_Drive, drive, 4);
-    m_Drive[3] = 0;
-    strncpy(m_Ext, ext, 4);
-    m_Ext[3] = 0;
+
+    strncpy(m_Drive, drive, sizeof(m_Drive));
+    m_Drive[sizeof(m_Drive) - 1] = 0;
+    strncpy(m_Ext, ext, sizeof(m_Ext));
+    m_Ext[sizeof(m_Ext) - 1] = 0;
+
     MainHeap()->Free(m_Path);
     MainHeap()->Free(m_Name);
+
     char* p = (char*)MainHeap()->MallocWrapper(strlen(path) + 1, 0);
     if (p)
         strcpy(p, path);
     else
         p = NULL;
     m_Path = p;
+
     p = (char*)MainHeap()->MallocWrapper(strlen(name) + 1, 0);
     if (p)
         strcpy(p, name);
@@ -129,15 +145,18 @@ EStorable* EFile::ReadStructure(unsigned int nObjects)
 {
     m_streamingStructure = true;
     m_pObjectsToLoad = new EStorable*[nObjects];
+
     unsigned int pos = 0;
     while (pos < nObjects)
     {
         unsigned int key;
         Read(&key, sizeof(key));
         ETypeInfo* pType = ETypeInfo::Find(key);
+
         unsigned short typeVersion;
         Read(&typeVersion, sizeof(typeVersion));
         pType->m_readVersion = typeVersion;
+
         int nCount;
         Read(&nCount, sizeof(nCount));
         while (nCount--)
@@ -145,15 +164,18 @@ EStorable* EFile::ReadStructure(unsigned int nObjects)
             m_pObjectsToLoad[pos++] = pType->m_pfnNew();
         }
     }
+
     for (unsigned int cObject = 0; cObject < nObjects; cObject++)
     {
         m_pObjectsToLoad[cObject]->Load(*this);
         unsigned char validate;
         Read(&validate, sizeof(validate));
     }
+
     int root;
     Read(&root, sizeof(root));
     EStorable* pRoot = m_pObjectsToLoad[root];
+
     delete[] m_pObjectsToLoad;
     m_streamingStructure = false;
     return pRoot;
@@ -161,7 +183,7 @@ EStorable* EFile::ReadStructure(unsigned int nObjects)
 
 EFile& operator>>(EFile& f, EString& s)
 {
-    char buffer[64];
+    char buffer[kStringBufferSize];
     s.Empty();
     int pos = 0;
     for (;;)
@@ -171,14 +193,16 @@ EFile& operator>>(EFile& f, EString& s)
         {
             break;
         }
+
         pos++;
-        if (pos == 63)
+        if (pos == kStringBufferSize - 1)
         {
-            buffer[63] = 0;
+            buffer[kStringBufferSize - 1] = 0;
             s += buffer;
             pos = 0;
         }
     }
+
     s += buffer;
     return f;
 }

@@ -563,7 +563,7 @@ cXPerson::cXPerson(ObjSelector* selector, ObjectModule* module) : cXObject(selec
     fLastMotiveTick = 0;
     fMotiveEffects = NULL;
 
-    m_rainItem = 0;
+    m_rainItem = kRainItemNone;
     memset(fPersonData, 0, sizeof(fPersonData));
     fAnimator = NULL;
     fCurrentRoom = Room::kInvalidRoomID;
@@ -718,7 +718,7 @@ void cXPerson::Reset(bool simonce)
     cXObject::Reset(simonce);
     fAnimator->Reset();
 
-    m_rainItem = 0;
+    m_rainItem = kRainItemNone;
     m_idleLoopCount = INT16_MIN;
     ClearIgnoringObject();
     LoadMotiveEffects();
@@ -846,10 +846,10 @@ TreeReturnCode cXPerson::TryGosubFoundAction(StackElem* elem)
     TREE_ERROR_IF(entry == NULL, kTreeErrorBadInteraction);
 
     signed short treeID = entry->GetActionTreeID();
-    signed short stackVars[4] = { 0, 0, 0, 0 };
+    signed short stackVars[kNumNodeParams] = { 0, 0, 0, 0 };
     if (GosubObjectTree(theObject, stackVars, treeID, false))
     {
-        Interaction temp(this, theObject, entryIndex, 2);
+        Interaction temp(this, theObject, entryIndex, Interaction::kPriorityLow);
         temp.SetStackVars(stackVars);
         SetCurrentAction(temp);
         return kStackLoaded;
@@ -1075,23 +1075,23 @@ bool cXPerson::FollowIsPathUpdated(cXObject* to)
 
     int tar_dist = to->GetLocation().SquareDist(GetLocation());
     int target_delta = m_TargetLastLoc.SquareDist(to->GetLocation());
-    if (tar_dist > 128 * 128 && target_delta > 48 * 48)
+    if (tar_dist > 8 * 8 * kFracsPerTileSquared && target_delta > 3 * 3 * kFracsPerTileSquared)
     {
         return true;
     }
-    if (tar_dist > 96 * 96 && target_delta > 32 * 32)
+    if (tar_dist > 6 * 6 * kFracsPerTileSquared && target_delta > 2 * 2 * kFracsPerTileSquared)
     {
         return true;
     }
-    if (tar_dist > 64 * 64 && target_delta > 16 * 16)
+    if (tar_dist > 4 * 4 * kFracsPerTileSquared && target_delta > kFracsPerTileSquared)
     {
         return true;
     }
-    if (tar_dist > 32 * 32 && target_delta > 128)
+    if (tar_dist > 2 * 2 * kFracsPerTileSquared && target_delta > kFracsPerTileSquared / 2)
     {
         return true;
     }
-    if (tar_dist > 16 * 16 && target_delta > 0)
+    if (tar_dist > kFracsPerTileSquared && target_delta > 0)
     {
         return true;
     }
@@ -1176,12 +1176,12 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
 
         int dist = to->GetLocation().SquareDist(GetLocation());
         fTemp[0]++;
-        if (dist < 32 * 32 && fTemp[0] < 8)
+        if (dist < 2 * 2 * kFracsPerTileSquared && fTemp[0] < 8)
         {
             elem->fPrimState = RoutingState_ReRoute;
             return kEngaged;
         }
-        if (dist < 16 * 16 && fTemp[0] < 16)
+        if (dist < kFracsPerTileSquared && fTemp[0] < 16)
         {
             elem->fPrimState = RoutingState_ReRoute;
             return kEngaged;
@@ -1231,7 +1231,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
 
                 int oldTargetIndex = fAnimator->GetCurDestNode();
                 int dist = fDestList[oldTargetIndex].SquareDist(GetLocation());
-                if (dist < 16 * 16)
+                if (dist < kFracsPerTileSquared)
                 {
                     route->SetStartPt(fDestList[oldTargetIndex]);
                 }
@@ -1443,8 +1443,8 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
         {
             temp.GetRoutingSlot()->SetAllowFailureTrees(false);
         }
-        else if (fRouteStack.size() == 0 && GetData(kObjDataWalkRunStyle) == 0 && temp.GetDest() == temp.GetStart() &&
-                 temp.GetRoutingSlot()->IsFacingTowardsObject())
+        else if (fRouteStack.size() == 0 && GetData(kObjDataWalkRunStyle) == SAnimator2::kWalkingStyle &&
+                 temp.GetDest() == temp.GetStart() && temp.GetRoutingSlot()->IsFacingTowardsObject())
         {
             CalcShortDistance(temp.GetDest());
             return kTrueComplete;
@@ -1636,7 +1636,7 @@ cXPerson::RoutingState cXPerson::Routing_Initial(bool& bYieldPrimitive, TreeRetu
             signed short standTreeID = chair->GetTreeID(kOEP_stand);
             if (standTreeID != 0)
             {
-                signed short stck[4] = { 0, 0, 0, 0 };
+                signed short stck[kNumNodeParams] = { 0, 0, 0, 0 };
                 stck[0] = route->GetExitDirFlag();
                 if (GosubObjectTree(chair, stck, standTreeID, false))
                 {
@@ -1796,7 +1796,7 @@ cXPerson::RoutingState cXPerson::Routing_Trapped(bool& bYieldPrimitive, TreeRetu
         int sdist = lastLoc.SquareDist(fLocation);
         lastLoc = fLocation;
         route->SetLastLocation(lastLoc);
-        if (sdist > 8 * 8)
+        if (sdist > kHalfTileFracs * kHalfTileFracs)
         {
             route->SetTrapCount(0);
             return RoutingState_Initial;
@@ -2040,7 +2040,7 @@ cXPerson::RoutingState cXPerson::Routing_NeedFailureFeedback(bool& bYieldPrimiti
     if (slot->GetAllowFailureTrees())
     {
         signed short treeID = route->GetDest()->GetBehavior()->GetTreeIDByName("gl_route failure feedback");
-        signed short params[4] = { 0, 0, 0, 0 };
+        signed short params[kNumNodeParams] = { 0, 0, 0, 0 };
         params[0] = route->GetResult();
         params[1] = route->GetBlockingObjectID();
         if (treeID != 0 && GosubObjectTree(route->GetDest(), params, treeID, false))
@@ -2352,7 +2352,7 @@ bool cXPerson::MoveOutOfWay(int priority)
     rs.AllowDirection(kTileDirectionSouth);
     rs.AllowDirection(kTileDirectionWest);
     rs.AllowAnyRotation();
-    rs.SetDistances(16, 80, 16);
+    rs.SetDistances(kFracsPerTile, 5 * kFracsPerTile, kFracsPerTile);
     rs.AllowAnyFacing();
     rs.SetMultiplier(RoutingSlot::kVerticalPositionStanding, 1);
     rs.SetHasRandomScoring(true);
@@ -2477,8 +2477,8 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
     rs.AllowDirection((dir + 2) % kTileDirectionCount);
     rs.AllowDirection((dir + 6) % kTileDirectionCount);
     rs.AllowAnyRotation();
-    rs.SetDistances(16, 80, 16);
-    rs.SetResolution(8);
+    rs.SetDistances(kFracsPerTile, 5 * kFracsPerTile, kFracsPerTile);
+    rs.SetResolution(kHalfTileFracs);
     rs.AllowAnyFacing();
     rs.SetMultiplier(RoutingSlot::kVerticalPositionStanding, 1);
     rs.SetHasRandomScoring(true);
@@ -2491,7 +2491,7 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
         if (!bTestRoutePathFound)
         {
             rs.AllowDirection(dir % kTileDirectionCount);
-            rs.SetDistances(16, 80, 80);
+            rs.SetDistances(kFracsPerTile, 5 * kFracsPerTile, 5 * kFracsPerTile);
         }
     }
 
@@ -2923,9 +2923,9 @@ bool cXPerson::Simulate(int ticks)
 
         for (unsigned int i = Neighbor::kNeighborDataCleaningSkill; i <= Neighbor::kNeighborDataLogicSkill; i++)
         {
-            if (GetNeighbor()->GetNeighborPersonData(i) > 1000)
+            if (GetNeighbor()->GetNeighborPersonData(i) > Neighbor::kMaxSkillPoints)
             {
-                GetNeighbor()->SetNeighborPersonData(i, 1000);
+                GetNeighbor()->SetNeighborPersonData(i, Neighbor::kMaxSkillPoints);
             }
         }
 
@@ -2951,12 +2951,12 @@ void cXPerson::ReconStream(ReconBuffer* r, int version, bool placeHolder)
 
     if (version < 98)
     {
-        short* buf = (short*)MainHeap()->MallocWrapper(kNumOldPersonDataFields * sizeof(*buf), 0);
+        short* buf = (short*)MainHeap()->MallocWrapper(Neighbor::kNumOldPersonDataFields * sizeof(*buf), 0);
         if (r->IsWriting())
         {
             UpdatetoNewPersonData(buf, false);
         }
-        r->Recon16(buf, kNumOldPersonDataFields);
+        r->Recon16(buf, Neighbor::kNumOldPersonDataFields);
         if (r->IsReading())
         {
             UpdatetoNewPersonData(buf, true);
@@ -3096,6 +3096,7 @@ void cXPerson::CalcHappy()
     fMotives.Motive[kMotiveMood] = motSum / wghtSum;
 }
 
+static const signed short kPriorityWasReset = -100;
 static Interaction* sImmediateAction;
 static cXPerson* sImmediatePerson;
 static int checkTreeCount;
@@ -3124,7 +3125,7 @@ bool cXPerson::RunImmediateAction(Interaction* interaction)
     sImmediateAction = NULL;
     sImmediatePerson = NULL;
 
-    if (GetPersonData(kPersonDataPriority) == -100)
+    if (GetPersonData(kPersonDataPriority) == kPriorityWasReset)
     {
         SetPersonData(kPersonDataPriority, 0);
     }
@@ -3267,7 +3268,7 @@ bool cXPerson::RemoveAction(int actionID)
             SetPersonData(kPersonDataPriority, 0);
             if (!ShouldInterrupt())
             {
-                Interaction newAction(this, this, 33, 50);
+                Interaction newAction(this, this, 33, Interaction::kPriorityMedium);
                 newAction.SetIconObject(NULL);
                 AddAction(&newAction);
             }
@@ -3482,19 +3483,19 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
     unsigned int fileID;
     switch (param->changeSuit.suitLocation)
     {
-        case 2:
+        case kSuitLocationObject:
             fileID = elem->fBehavior->GetNamespaceID();
             break;
-        case 0:
+        case kSuitLocationGlobal:
             fileID = elem->fBehavior->GetGlobNamespaceID();
             break;
-        case 1:
+        case kSuitLocationPerson:
             break;
         default:
             TREE_ERROR(kTreeErrorBadSuitType) return kError;
     }
 
-    if (param->changeSuit.suitLocation == 1)
+    if (param->changeSuit.suitLocation == kSuitLocationPerson)
     {
         if (param->changeSuit.GetPreloadOnly())
         {
@@ -3521,10 +3522,10 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
 
     switch (param->changeSuit.suitLocation)
     {
-        case 2:
+        case kSuitLocationObject:
             fileID = elem->fBehavior->GetNamespaceID();
             break;
-        case 0:
+        case kSuitLocationGlobal:
             fileID = elem->fBehavior->GetGlobNamespaceID();
             break;
         default:
@@ -4110,7 +4111,7 @@ ScoredInteraction* cXPerson::SelectInteraction(eastl::list<ScoredInteraction, ea
                 goAhead = false;
             }
 
-            short stackLocals[4] = { 1, 0, 0, 0 };
+            short stackLocals[kNumNodeParams] = { 1, 0, 0, 0 };
             if (goAhead)
             {
                 if (interactionCandidate.m_Flags.testFlag(ScoredInteraction::kFlagJoin))
@@ -4507,7 +4508,7 @@ void cXPerson::Cleanup(cXObject* respect)
         fAnimator->ResetSuits();
 
         SetPersonData(kPersonDataCensorship, GetPersonData(kPersonDataCensorship) & ~kCensorFlagCurtain);
-        if (GetPersonData(kPersonDataOutfit) == 1)
+        if (GetPersonData(kPersonDataOutfit) == SAnimator::kOutfitNaked)
         {
             if (IsFemale())
             {
@@ -4575,7 +4576,7 @@ void cXPerson::Cleanup(cXObject* respect)
 
         if (sImmediateAction && this == sImmediatePerson)
         {
-            SetPersonData(kPersonDataPriority, -100);
+            SetPersonData(kPersonDataPriority, kPriorityWasReset);
         }
         else
         {
@@ -4903,7 +4904,7 @@ bool cXPerson::ClearAwareOfObject(cXObject* o) { return fAnimator->ClearAwareOfO
 
 void cXPerson::SetPersonData(int idx, short v) { fPersonData[idx] = v; }
 
-signed char cXPerson::sOldPersondataIndexArray[kNumOldPersonDataFields] = {
+signed char cXPerson::sOldPersondataIndexArray[Neighbor::kNumOldPersonDataFields] = {
     0,  1,  -1, -1, -1, -1, -1, -1, 2,  -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3,  -1, 4,  5,  6,  -1, 7,  -1,
     8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, 27, -1, -1, 28, -1, 29, -1, 30, -1, -1, -1, -1, 31, 32, 33, -1, 34, -1, -1, -1, -1
@@ -5035,7 +5036,7 @@ void cXPerson::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMulti
     bool bAnyDamageLeft = false;
     for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
     {
-        if (armor.nAmount[i] < nArmorMultiplier * 255)
+        if (armor.nAmount[i] < nArmorMultiplier * SimBodyPart::kMaxArmorValue)
         {
             actualDamage.nAmount[i] =
                 damage.nAmount[i] - armor.nAmount[i] < 0 ? 0 : damage.nAmount[i] - armor.nAmount[i];
@@ -5054,7 +5055,7 @@ void cXPerson::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMulti
     }
 
     BitFlags<unsigned int> simDamageResult = GetSimDescription()->ApplyDamage(GetNeighborID(), actualDamage, 1);
-    if (simDamageResult[1] || simDamageResult[0])
+    if (simDamageResult[Sim::kDegRepResultDegradationStateChanged] || simDamageResult[Sim::kDegRepResultStyleChanged])
     {
         ESim* pESim = GetESimPerson();
         pESim->UpdateSimModel();
@@ -5078,11 +5079,11 @@ void cXPerson::CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weathe
 
     if (pInventory->GetTokenItemCount(kTokenUmbrella) > 0)
     {
-        armor.nAmount[1] += damage.nAmount[1] / 2;
+        armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] += damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION] / 2;
     }
     else if (pInventory->GetTokenItemCount(kTokenBananaLeaf) != 0)
     {
-        armor.nAmount[1] += damage.nAmount[1] / 4;
+        armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] += damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION] / 4;
     }
 }
 

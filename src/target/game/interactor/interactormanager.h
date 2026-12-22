@@ -30,6 +30,8 @@ namespace InteractorModule
     class InteractorManager
     {
     public:
+        static const int kMaxPlayers = 8;
+
         struct ActiveInteractor;
         struct InteractorParams;
         struct ActiveInteractor
@@ -107,11 +109,13 @@ namespace InteractorModule
         {
             return false;
         }
+
         unsigned char playerBitToCheck = 1 << playerId;
         if (m_ChangePlayerInteractorFlags & playerBitToCheck)
         {
             return false;
         }
+
         m_ChangePlayerInteractorFlags |= playerBitToCheck;
         T* pParams = new T;
         *pParams = *pInterActionParamsType;

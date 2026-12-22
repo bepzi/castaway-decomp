@@ -33,6 +33,7 @@ bool ENgcGraphics::Init()
     {
         return false;
     }
+
     EShaderDef sd;
     sd.nRenderPasses = 1;
     sd.geometryModes = 0;
@@ -42,6 +43,7 @@ bool ENgcGraphics::Init()
     sd.rp[0].alphaTestThreshold = 0.0f;
     sd.rp[0].rasterModes = E_RASTER_ALPHABLEND;
     m_pClearZShader = CreateShader(sd);
+
     InitShadowSurface();
     return true;
 }
@@ -59,7 +61,7 @@ void ENgcGraphics::InitShadowSurface()
     td.ysize = SCREEN_HEIGHT_PAL;
     td.bitsPerImagePixel = 32;
     td.imageFormat = E_TEX_IMAGE_RGBA;
-    td.paletteFormat = 0;
+    td.paletteFormat = E_TEX_PALETTE_NONE;
     td.paletteSize = 0;
     td.flags |= E_TEXDEF_SWIZZLED;
     m_shadowMapTexture = CreateTexture(td);
@@ -68,13 +70,13 @@ void ENgcGraphics::InitShadowSurface()
 void ENgcGraphics::PrepareFrameBufferToRenderShadow(ERC* prc)
 {
     _ngcRenderer.SetViewport(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT_PAL);
-    GXSetDither(false);
+    GXSetDither(GX_FALSE);
     GXSetPixelFmt(GX_PF_RGBA6_Z24, GX_ZC_LINEAR);
     GXSetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT_PAL);
     GXSetScissorBoxOffset(0, 0);
     prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), EVec4(0.0f, 0.0f, 0.0f, 1.0f),
               0.0f);
-    GXSetScissor(1, 1, 0x27E, 0x20E);
+    GXSetScissor(1, 1, SCREEN_WIDTH - 2, SCREEN_HEIGHT_PAL - 2);
 }
 
 void ENgcGraphics::CopyFrameBufferToShadowTexture(ERC*)
@@ -151,12 +153,14 @@ void ENgcGraphics::EndFrame()
         ERC* prc = Open(RC_IMMEDIATE);
         ((ENgcRC*)prc)->ReadMetrics();
         Close(prc);
+
         if (_ngcDrawPerfStats)
         {
             if (!m_pFont)
             {
                 LoadSystemFont();
             }
+
             if (m_pFont)
             {
                 char szBuffer[32];
@@ -165,10 +169,12 @@ void ENgcGraphics::EndFrame()
                 EVec2 vSize = m_pFont->GetStringSize("XXXXXXXXXXXXXXXXXX: ", NULL, true);
                 float numspace = vSize.x;
                 float yspace = 1.1f * m_pFont->GetLineSpacing(NULL, true);
+
                 EWindow win;
                 ERC* prc = Open(RC_IMMEDIATE);
                 win.Select(prc);
                 m_pFont->Select(prc);
+
                 for (int i = 0; i < _ngcPerf0StatCount; i++)
                 {
                     m_pFont->Draw(prc, _ngcPerf0Stats[i].text, EVec2(leftIndent, topIndent + i * yspace), E_FAX_LEFT,
@@ -182,6 +188,7 @@ void ENgcGraphics::EndFrame()
             }
         }
     }
+
     EGraphics::EndFrame();
 }
 

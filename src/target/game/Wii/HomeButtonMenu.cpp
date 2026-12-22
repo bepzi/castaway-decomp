@@ -62,6 +62,7 @@ void PauseAllSounds(bool bPause)
             GetSoundPlayer()->PauseMusic();
             GetSoundPlayer()->PauseSounds();
         }
+
         if (_pActualAudio)
         {
             _pActualAudio->PauseFX();
@@ -70,6 +71,7 @@ void PauseAllSounds(bool bPause)
             _pActualAudio->Update();
             _pActualAudio->Update();
         }
+
         ENgcMovie::PauseSound(true);
         gAudioEnabled = 0;
     }
@@ -81,6 +83,7 @@ void PauseAllSounds(bool bPause)
             GetSoundPlayer()->ResumeSounds();
             GetSoundPlayer()->ResumeMusic();
         }
+
         if (_pActualAudio)
         {
             _pActualAudio->ResumeMusic();
@@ -96,11 +99,13 @@ void PetsHomeButton::UpdateDraw(bool bHomeButtonPressed)
     {
         return;
     }
+
     bool bBanIconActive = pHomeButton->IsBanIconActive();
     if (bHomeButtonPressed)
     {
         pHomeButton->StartUpHomeMenu(_pGfx->GetWiiWideScreen());
     }
+
     pHomeButton->Update();
     if (bBanIconActive || pHomeButton->IsBanIconActive())
     {
@@ -114,44 +119,51 @@ void PetsHomeButton::PostFrameUpdate(bool bHomeButtonPressed)
 {
     if (!pHomeButton || !pHomeButton->IsEnabled() || !bHomeButtonPressed)
         return;
+
     pHomeButton->StartUpHomeMenu(_pGfx->GetWiiWideScreen());
     m_bOldDPDState = _pCtrlMan->IsDPDEnabled();
     _pCtrlMan->ToggleDPD(true);
-    if (pHomeButton->GetHomeMenuState() == MENU_VISIBLE)
+    if (pHomeButton->GetHomeMenuState() != MENU_VISIBLE)
     {
-        PauseAllSounds(true);
-        _VITimeToDIM oldDimTime = VISetTimeToDimming(VI_DM_DEFAULT);
-        _ngcRenderer.ForceDisableFullSceneAA(true);
-        while (pHomeButton->GetHomeMenuState() == MENU_VISIBLE)
+        return;
+    }
+
+    PauseAllSounds(true);
+    _VITimeToDIM oldDimTime = VISetTimeToDimming(VI_DM_DEFAULT);
+    _ngcRenderer.ForceDisableFullSceneAA(true);
+
+    while (pHomeButton->GetHomeMenuState() == MENU_VISIBLE)
+    {
+        _pGfx->BeginFrame();
+        DrawPrevFrameBufferToScreen();
+        int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
+        for (int i = 0; i < numOfFullScenePasses; i++)
         {
-            _pGfx->BeginFrame();
-            DrawPrevFrameBufferToScreen();
-            int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
-            for (int i = 0; i < numOfFullScenePasses; i++)
-            {
-                GetCurrentRenderer()->BeginFullScenePass(i);
-                pHomeButton->Update();
-                GetCurrentRenderer()->EndFullScenePass(i);
-            }
-            _ngcRenderer.GetRenderStateCache()->Invalidate();
-            _pGfx->EndFrame();
+            GetCurrentRenderer()->BeginFullScenePass(i);
+            pHomeButton->Update();
+            GetCurrentRenderer()->EndFullScenePass(i);
         }
-        _ngcRenderer.ForceDisableFullSceneAA(false);
-        PostRenderRestoreStates();
-        VISetTimeToDimming(oldDimTime);
-        switch (pHomeButton->GetShutdownButton())
-        {
-            case HBM_SELECT_BTN1:
-                RequestReset(RESET_RETURN_TO_MENU);
-                return;
-            case HBM_SELECT_BTN2:
-                RequestReset(RESET_RESTART_GAME);
-                return;
-            default:
-                _pCtrlMan->ToggleDPD(m_bOldDPDState);
-                PauseAllSounds(false);
-                break;
-        }
+
+        _ngcRenderer.GetRenderStateCache()->Invalidate();
+        _pGfx->EndFrame();
+    }
+
+    _ngcRenderer.ForceDisableFullSceneAA(false);
+    PostRenderRestoreStates();
+    VISetTimeToDimming(oldDimTime);
+
+    switch (pHomeButton->GetShutdownButton())
+    {
+        case HBM_SELECT_BTN1:
+            RequestReset(RESET_RETURN_TO_MENU);
+            return;
+        case HBM_SELECT_BTN2:
+            RequestReset(RESET_RESTART_GAME);
+            return;
+        default:
+            _pCtrlMan->ToggleDPD(m_bOldDPDState);
+            PauseAllSounds(false);
+            break;
     }
 }
 
@@ -191,6 +203,10 @@ void DrawBanIconToFB(unsigned char* pData, int dx, int dy, int w, int h, float a
     }
 }
 
+static const int kBanIconX = 64;
+static const int kBanIconY = 64;
+static const int kBanIconSize = 56;
+
 bool HomeButton_DiskEjectUpdate()
 {
     TRCHomeButton* pHomeButton = _wiiHomeButton.GetTRCHomeButton();
@@ -203,7 +219,7 @@ bool HomeButton_DiskEjectUpdate()
         if (pHomeButton->IsBanIconActive())
         {
             float alpha = pHomeButton->UpdateBanIconAlpha();
-            DrawBanIconToFB(pHomeButton->GetBanIconData(), 64, 64, 56, 56, alpha);
+            DrawBanIconToFB(pHomeButton->GetBanIconData(), kBanIconX, kBanIconY, kBanIconSize, kBanIconSize, alpha);
             return true;
         }
     }

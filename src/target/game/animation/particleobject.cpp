@@ -19,10 +19,12 @@ Effects::EParticleEffect::EParticleEffect(AttachmentNode& node, const EMat4& par
     m_effectClientParams.m_sortOffset = node.sortOffset;
     m_effectClientParams.m_bUseEmitterPosForAlphaSort = node.GetFlag(AttachmentNode::kUseEmitterPosForAlphaSort);
     m_effectClientParams.m_parentTransform = parentTransform;
+
     if (m_effectType == kEffectEmitter)
     {
         g_effectsEmitterMan.AddRefAsync(m_effectId);
     }
+
     UpdateParticleEffectLoad();
 }
 
@@ -34,17 +36,20 @@ bool Effects::EParticleEffect::UpdateParticleEffectLoad()
         {
             return true;
         }
+
         m_pREffectsEmitter = (REffectsEmitter*)g_effectsEmitterMan.GetRef(m_effectId);
         if (!m_pREffectsEmitter)
         {
             return false;
         }
+
         m_pFastParticleEmitter =
             Effects::EffectsManager::GetSingleton()->CreateEffect(*m_pREffectsEmitter, &m_effectClientParams);
         if (!m_pFastParticleEmitter)
         {
             return false;
         }
+
         m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate | Effects::kEffectFlagRender, false);
         return true;
     }
@@ -114,11 +119,13 @@ bool Effects::EParticleObj::CreateEffects(const EMat4& mObj, float, unsigned int
 {
     m_effectList.DeleteAll();
     SAFE_DEL_REF(m_pEffectAttachment);
+
     m_pEffectAttachment = g_effectsAttachmentMan.AddRef(effectAttachmentId, NULL, 0);
     if (!m_pEffectAttachment)
     {
         return false;
     }
+
     int nEmitters = m_pEffectAttachment->m_attachmentNodes.size();
     if (nEmitters == 0)
     {
@@ -126,6 +133,7 @@ bool Effects::EParticleObj::CreateEffects(const EMat4& mObj, float, unsigned int
         m_pEffectAttachment = NULL;
         return false;
     }
+
     for (int i = 0; i < nEmitters; i++)
     {
         AttachmentNode& node = m_pEffectAttachment->m_attachmentNodes[i];
@@ -134,6 +142,7 @@ bool Effects::EParticleObj::CreateEffects(const EMat4& mObj, float, unsigned int
             m_effectList.AddTail(new Effects::EParticleEffect(node, mObj));
         }
     }
+
     return true;
 }
 
@@ -145,37 +154,39 @@ void Effects::EParticleObj::UpdateEffectPosAndAlphaFade(EAnimController& ac,
 {
     NLIteratorPtrType* i = m_effectList.Head();
     int j = 0;
-    while (i)
+    for (; i; j++, i = ENodeList::Next(i))
     {
         Effects::EParticleEffect* pEffect = m_effectList.GetData(i);
-        if (pEffect && pEffect->UpdateParticleEffectLoad())
+        if (!pEffect || !pEffect->UpdateParticleEffectLoad())
         {
-            m_pEffectAttachment->m_attachmentNodes.size();
-            AttachmentNode& node = m_pEffectAttachment->m_attachmentNodes[j];
-            if (node.GetBoneId() >= 0)
+            continue;
+        }
+
+        m_pEffectAttachment->m_attachmentNodes.size();
+        // POTENTIAL RETAIL BUG: index ignores skipped nodes
+        AttachmentNode& node = m_pEffectAttachment->m_attachmentNodes[j];
+        if (node.GetBoneId() >= 0)
+        {
+            if (ac.GetNodeCount())
             {
-                if (ac.GetNodeCount())
+                EMat4 mOrient(mObj);
+                if (ac.GetNodeCount() <= node.GetBoneId())
                 {
-                    EMat4 mOrient(mObj);
-                    if (ac.GetNodeCount() <= node.GetBoneId())
-                    {
-                        mOrient.Id();
-                    }
-                    else
-                    {
-                        ac.CalcNodeOrient(node.GetBoneId(), mOrient);
-                    }
-                    pEffect->SetPos(mOrient, sortPos);
-                    pEffect->SetAlphaFade(alphaScale);
+                    mOrient.Id();
                 }
-            }
-            else
-            {
-                pEffect->SetPos(mObj, sortPos);
+                else
+                {
+                    ac.CalcNodeOrient(node.GetBoneId(), mOrient);
+                }
+
+                pEffect->SetPos(mOrient, sortPos);
                 pEffect->SetAlphaFade(alphaScale);
             }
         }
-        j++;
-        i = ENodeList::Next(i);
+        else
+        {
+            pEffect->SetPos(mObj, sortPos);
+            pEffect->SetAlphaFade(alphaScale);
+        }
     }
 }

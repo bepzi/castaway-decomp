@@ -25,6 +25,7 @@ void ObjectSaveTypeTable3::DoStream(ReconBuffer* r, int version)
     HRSelector* const pHRSel = m_pOwner->m_selectors;
     int& iNumSelectors = m_pOwner->m_iNumSelectors;
     ObjectFolder* const fFolder = GetObjectFolder();
+
     iNumSelectors = 0;
     if (!r->IsReading())
     {
@@ -38,6 +39,7 @@ void ObjectSaveTypeTable3::DoStream(ReconBuffer* r, int version)
             r->Recon32(&pHRSel[iNumSelectors].initTreeVersion, 1);
             r->Recon32(&pHRSel[iNumSelectors].mainTreeVersion, 1);
         }
+
         r->Recon16(&pHRSel[iNumSelectors].type, 1);
         if (version > 1)
         {
@@ -47,9 +49,11 @@ void ObjectSaveTypeTable3::DoStream(ReconBuffer* r, int version)
         {
             pHRSel[iNumSelectors].objectType = -1;
         }
+
         r->ReconString(pHRSel[iNumSelectors].tempStr);
         pHRSel[iNumSelectors].pObjSel = fFolder->GetSelectorByGUID(pHRSel[iNumSelectors].guid);
         pHRSel[iNumSelectors].bDiscard = false;
+
         iNumSelectors++;
         if (!r->IsReading())
         {
@@ -66,9 +70,11 @@ void ObjectSaveIDTable::DoStream(ReconBuffer* r, int)
     bool compress = true;
     short id;
     short selID;
+
     r->ReconBool(&compress);
     if (compress)
         r->EnableCompression();
+
     r->Recon16(&id, 1);
     iNumObjects = 0;
     while (id != 0)
@@ -117,20 +123,24 @@ void HouseRecon::LoadHouseData(iResFile* pFile)
     ObjectSaveIDTable saveIDTable(this);
     ReconLoadObject(&saveTable, pFile, 'objt', 0, NULL);
     ReconLoadObject(&saveIDTable, pFile, 'ObjM', 1, NULL);
+
     Memory::HandleNode* handle = pFile->GetByID('DUMP', 1, NULL);
-    if (Memory::HGetSize(handle) != 0)
+    if (Memory::HGetSize(handle) == 0)
     {
-        int* pGuid = (int*)Memory::HLock(handle);
-        int iSize = Memory::HGetSize(handle) / 4;
-        for (int i = 0; i < iSize; i++)
-        {
-            int iIndex = findHRSelector(*pGuid);
-            if (iIndex >= 0)
-                m_selectors[iIndex].bDiscard = true;
-            pGuid++;
-        }
-        Memory::HUnlock(handle);
+        return;
     }
+
+    int* pGuid = (int*)Memory::HLock(handle);
+    int iSize = Memory::HGetSize(handle) / sizeof(int);
+    for (int i = 0; i < iSize; i++)
+    {
+        int iIndex = findHRSelector(*pGuid);
+        if (iIndex >= 0)
+            m_selectors[iIndex].bDiscard = true;
+        pGuid++;
+    }
+
+    Memory::HUnlock(handle);
 }
 
 inline ObjectSaveIDTable::ObjectSaveIDTable(HouseRecon* pOwner) : m_pOwner(pOwner) {}
@@ -146,6 +156,7 @@ void HouseRecon::SaveHouseData(iResFile* pFile, int) const
         if (m_selectors[i].bDiscard)
             iNumDiscards++;
     }
+
     Memory::HandleNode* handle = NULL;
     if (iNumDiscards != 0)
     {
@@ -161,6 +172,7 @@ void HouseRecon::SaveHouseData(iResFile* pFile, int) const
         }
         Memory::HUnlock(handle);
     }
+
     StackString<64> dummy;
     pFile->Add(handle, 'DUMP', 1, dummy, false);
 }

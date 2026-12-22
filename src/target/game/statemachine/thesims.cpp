@@ -54,6 +54,20 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
+static const float kLicenseDisplayTime = 2.0f;
+static const float kLicenseEndTime = 3.0f;
+static const float kLicenseFadeRate = 2.0f;
+
+static const float kWarningMinDisplayTime = 1.5f;
+static const float kWarningMaxDisplayTime = 20.0f;
+static const float kWarningFadeTime = 0.5f;
+static const float kWristStrapStepTime = 5.0f;
+
+static const float kMaxisLogoDisplayTime = 6.0f;
+static const float kMaxisLogoFadeTime = 1.0f;
+
+static const int kIntroMovieIgnoreInputFrames = 3;
+
 TheSimsNGCLicenseState::TheSimsNGCLicenseState()
     : StateMachineState(TheSimsStateMachine::kStateNGCLicense, -1), m_pFont(NULL), m_fAlpha(0.0f)
 { m_szLicenseText[0] = 0; }
@@ -62,6 +76,7 @@ void TheSimsNGCLicenseState::Startup()
 {
     StateMachineState::Startup();
     m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
+
     m_szLicenseText[0] = 'L';
     m_szLicenseText[1] = 'i';
     m_szLicenseText[2] = 'c';
@@ -95,21 +110,21 @@ void TheSimsNGCLicenseState::Shutdown()
 void TheSimsNGCLicenseState::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
-    if (GetStateMachine()->GetTimeInState() < 2.0f)
+    if (GetStateMachine()->GetTimeInState() < kLicenseDisplayTime)
     {
         if (m_fAlpha < 1.0f)
         {
-            m_fAlpha += 2.0f * GetStateMachine()->GetFrameDeltaTime();
+            m_fAlpha += kLicenseFadeRate * GetStateMachine()->GetFrameDeltaTime();
         }
     }
     else if (m_fAlpha > 0.0f)
     {
-        m_fAlpha -= 2.0f * GetStateMachine()->GetFrameDeltaTime();
+        m_fAlpha -= kLicenseFadeRate * GetStateMachine()->GetFrameDeltaTime();
     }
     else
     {
         m_fAlpha = 0.0f;
-        if (GetStateMachine()->GetTimeInState() > 3.0f)
+        if (GetStateMachine()->GetTimeInState() > kLicenseEndTime)
         {
             OwnerSetNextState(TheSimsStateMachine::kStateMemCardCheck, 0.0f);
         }
@@ -121,11 +136,13 @@ void TheSimsNGCLicenseState::Draw(ERC* prc)
     StateMachineState::Draw(prc);
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), _BLACK, 0.0f);
+
     m_pFont->Select(prc);
     m_pFont->SetSize(24.0f, 1.0f, true);
     m_pFont->SetColor(EVec4(1.0f, 1.0f, 1.0f, 1.0f));
     m_pFont->Draw(prc, m_szLicenseText, EVec2(0.5f, 0.4f), E_FAX_CENTER, E_FAY_CENTER, NULL, NULL, E_MATTYPE_APPLYCHAR,
                   NULL, true);
+
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), EVec4(0.0f, 0.0f, 0.0f, 1.0f - m_fAlpha),
               0.0f);
@@ -145,6 +162,7 @@ void TheSimsNGCHealthWarningState::Startup()
     StateMachineState::Startup();
     m_pLogoWrapper = new Wrapper("");
     m_pLogoWrapper->WrapperStartup(NULL);
+
     if (_globals.m_pFont != NULL)
     {
         Wrapper::SetDefaultFont(_globals.m_pFont);
@@ -153,8 +171,10 @@ void TheSimsNGCHealthWarningState::Startup()
     {
         Wrapper::SetDefaultFont(_fontman.AddRef(_globals.GetGameFontID(), NULL, 0));
     }
+
     m_pLogoPane = new BackgroundPane(0, 1, 0, 1);
     m_pLogoWrapper->AddPane(m_pLogoPane);
+
     int osLanguage = SCGetLanguage();
     switch (osLanguage)
     {
@@ -195,6 +215,7 @@ void TheSimsNGCHealthWarningState::Startup()
                 _pGfx->GetWiiWideScreen() ? kShader_strapb_16_9_832x456_dutch : kShader_strapb_608x456_dutch;
             break;
     }
+
     m_pLogoPane->SetBackgroundShader(m_shaderIdScreenA);
 }
 
@@ -219,6 +240,7 @@ void TheSimsNGCHealthWarningState::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     m_fader.FadeUpdate(fDeltaSeconds);
+
     if (m_fader.IsFadingIn() || m_fader.IsFadingOut())
     {
         m_pLogoPane->SetAlpha(m_fader.GetFadeOpacity());
@@ -231,18 +253,18 @@ void TheSimsNGCHealthWarningState::Update(float fDeltaSeconds)
         OwnerSetNextState(TheSimsStateMachine::kStateWiiNunchuckRequired, 0.0f);
 #endif
     }
-    else if (GetStateMachine()->GetTimeInState() >= 1.5f &&
+    else if (GetStateMachine()->GetTimeInState() >= kWarningMinDisplayTime &&
              _pCtrlMan->GetPlayerController()->GetBtnDownAny(E_BTN_BUTTONS_MASK, 0))
     {
-        m_fader.FadeOut(0.5f);
+        m_fader.FadeOut(kWarningFadeTime);
     }
-    else if (GetStateMachine()->GetTimeInState() >= 20.0f)
+    else if (GetStateMachine()->GetTimeInState() >= kWarningMaxDisplayTime)
     {
-        m_fader.FadeOut(0.5f);
+        m_fader.FadeOut(kWarningFadeTime);
     }
     else
     {
-        unsigned int wristStrapScreenAnimStep = GetStateMachine()->GetTimeInState() / 5.0f;
+        unsigned int wristStrapScreenAnimStep = GetStateMachine()->GetTimeInState() / kWristStrapStepTime;
         switch (wristStrapScreenAnimStep)
         {
             case 0:
@@ -278,6 +300,7 @@ void TheSimsWiiNunchuckRequiredState::Startup()
     TRCStateMachine::Monitor(true, 0);
     m_pLogoWrapper = new Wrapper("");
     m_pLogoWrapper->WrapperStartup(NULL);
+
     if (_globals.m_pFont != NULL)
     {
         Wrapper::SetDefaultFont(_globals.m_pFont);
@@ -286,8 +309,10 @@ void TheSimsWiiNunchuckRequiredState::Startup()
     {
         Wrapper::SetDefaultFont(_fontman.AddRef(_globals.GetGameFontID(), NULL, 0));
     }
+
     m_pLogoPane = new BackgroundPane(0, 1, 0, 1);
     m_pLogoWrapper->AddPane(m_pLogoPane);
+
 #ifdef E_LOCALIZATION
     unsigned int shaderId;
     int menuSelectedLanguage = _quickdataman.GetCurrentLanguage();
@@ -364,6 +389,7 @@ void TheSimsWiiNunchuckRequiredState::Startup()
     unsigned int shaderId = _pGfx->GetWiiWideScreen() ? kShader_wii_nunchuck_required_us_english_w :
                                                         kShader_wii_nunchuck_required_us_english;
 #endif
+
     m_pLogoPane->SetBackgroundShader(shaderId);
 }
 
@@ -388,6 +414,7 @@ void TheSimsWiiNunchuckRequiredState::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     m_fader.FadeUpdate(fDeltaSeconds);
+
     if (m_fader.IsFadingIn() || m_fader.IsFadingOut())
     {
         m_pLogoPane->SetAlpha(m_fader.GetFadeOpacity());
@@ -402,18 +429,19 @@ void TheSimsWiiNunchuckRequiredState::Update(float fDeltaSeconds)
             (TRCStateMachine*)StateMachineManager::GetManager()->FindMachineById('TRCS');
         pTRCStateMachine->DisableNotification(PAD_DATA_TYPE_CORE, 0);
         pTRCStateMachine->DisableNotification(PAD_DATA_TYPE_NUNCHUK, 0);
+
         StateMachine* pSM = GetStateMachine();
         bool bClassic = pTRCStateMachine != NULL && pTRCStateMachine->GetPadType() == 1;
-        bool bScreenTimeout = pSM->GetTimeInState() >= 20.0f;
-        bool bPressed =
-            pSM->GetTimeInState() >= 1.5f && _pCtrlMan->GetPlayerController()->GetBtnDownAny(E_BTN_BUTTONS_MASK, 0);
+        bool bScreenTimeout = pSM->GetTimeInState() >= kWarningMaxDisplayTime;
+        bool bPressed = pSM->GetTimeInState() >= kWarningMinDisplayTime &&
+                        _pCtrlMan->GetPlayerController()->GetBtnDownAny(E_BTN_BUTTONS_MASK, 0);
         if (bClassic && (bScreenTimeout || bPressed))
         {
             pTRCStateMachine->Reset();
             pTRCStateMachine->EnableNotification(PAD_DATA_TYPE_CORE, 0);
             pTRCStateMachine->EnableNotification(PAD_DATA_TYPE_NUNCHUK, 0);
             TRCStateMachine::Monitor(false, 0);
-            m_fader.FadeOut(0.5f);
+            m_fader.FadeOut(kWarningFadeTime);
         }
     }
 }
@@ -436,6 +464,7 @@ void TheSimsEAMovieState::Startup()
     StateMachineState::Startup();
     TRCStateMachine::Monitor(false, 0);
     _pActualAudio->SetMusicVolume(1.0f);
+
     if (_globals.Cheats.m_configSkipStartupMovies || _globals.Cheats.m_configSkipMaxisLogo)
     {
         OwnerSetNextState(TheSimsStateMachine::kStateMaxisLogo, 0.0f);
@@ -450,6 +479,7 @@ void TheSimsEAMovieState::Startup()
             _gd.m_pEALTarget = new EALTarget();
         }
     }
+
     _gd.SetBlackGraphicsBackgroundColor();
 }
 
@@ -511,6 +541,7 @@ void TheSimsMaxisLogoState::Startup()
     TRCStateMachine::Monitor(false, 0);
     m_pLogoWrapper = new Wrapper("");
     m_pLogoWrapper->WrapperStartup(NULL);
+
     if (_globals.m_pFont != NULL)
     {
         Wrapper::SetDefaultFont(_globals.m_pFont);
@@ -519,6 +550,7 @@ void TheSimsMaxisLogoState::Startup()
     {
         Wrapper::SetDefaultFont(_fontman.AddRef(_globals.GetGameFontID(), NULL, 0));
     }
+
     m_pLogoPane = new BackgroundPane(0, 1, 0, 1);
     m_pLogoWrapper->AddPane(m_pLogoPane);
     m_pLogoPane->SetBackgroundShader(kShader_maxis_logo_black_clean);
@@ -538,13 +570,15 @@ void TheSimsMaxisLogoState::Reset()
     StateMachineState::Reset();
     m_pLogoWrapper->WrapperReset();
     m_pLogoPane->EnableDraw();
+
     m_pLogoPane->SetTextItemText(0, _globals.GetNewUIString("maxis_logo_brand", NULL));
     m_pLogoPane->SetTextItemFontSize(0, 12.0f);
     m_pLogoPane->SetTextItemStyle(0, kWhiteWithDropShadow);
     EVec2 v(0.5f, 0.88f);
     m_pLogoPane->SetTextItemPos(0, v);
+
     m_fader.FadeActivate();
-    m_fader.FadeIn(1.0f);
+    m_fader.FadeIn(kMaxisLogoFadeTime);
     m_pLogoPane->SetAlpha(0.0f);
 }
 
@@ -554,22 +588,21 @@ void TheSimsMaxisLogoState::Update(float fDeltaSeconds)
     if (_globals.Cheats.m_configSkipMaxisLogo)
     {
         OwnerSetNextState(TheSimsStateMachine::kStateSimsIntroMovie, 0.0f);
+        return;
     }
-    else
+
+    m_fader.FadeUpdate(fDeltaSeconds);
+    if (m_fader.IsFadingIn() || m_fader.IsFadingOut())
     {
-        m_fader.FadeUpdate(fDeltaSeconds);
-        if (m_fader.IsFadingIn() || m_fader.IsFadingOut())
-        {
-            m_pLogoPane->SetAlpha(m_fader.GetFadeOpacity());
-        }
-        else if (m_fader.IsFadedOut())
-        {
-            OwnerSetNextState(TheSimsStateMachine::kStateSimsIntroMovie, 0.0f);
-        }
-        else if (GetStateMachine()->GetTimeInState() >= 6.0f)
-        {
-            m_fader.FadeOut(1.0f);
-        }
+        m_pLogoPane->SetAlpha(m_fader.GetFadeOpacity());
+    }
+    else if (m_fader.IsFadedOut())
+    {
+        OwnerSetNextState(TheSimsStateMachine::kStateSimsIntroMovie, 0.0f);
+    }
+    else if (GetStateMachine()->GetTimeInState() >= kMaxisLogoDisplayTime)
+    {
+        m_fader.FadeOut(kMaxisLogoFadeTime);
     }
 }
 
@@ -612,22 +645,33 @@ void TheSimsSimsIntroMovieState::Update(float fDeltaSeconds)
     static int frames;
     StateMachineState::Update(fDeltaSeconds);
     frames++;
-    if (_pCtrlMan->GetCmdPressedAllCtrl(ECTRL_CMD_START_GAME, NULL, 0xFFFFFFFF) && frames > 3)
+    if (_pCtrlMan->GetCmdPressedAllCtrl(ECTRL_CMD_START_GAME, NULL, EController::kIgnoreFilters) &&
+        frames > kIntroMovieIgnoreInputFrames)
     {
         m_bFadeOut = true;
     }
-    if (m_bFadeOut)
+
+    if (m_bFadeOut && _pActualAudio->AdjustMusicVolume(0.05f))
     {
-        if (_pActualAudio->AdjustMusicVolume(0.05f))
-        {
-            _app.StopMovie();
-        }
+        _app.StopMovie();
     }
+
     if (!_app.IsMovieStarting() && !_app.IsMoviePlaying())
     {
         OwnerSetNextState(TheSimsStateMachine::kStateStartScreen, 0.0f);
     }
 }
+
+enum EnterMainMenuStage
+{
+    kEnterMainMenuStart = 0,
+    kEnterMainMenuLoadSamples = 1,
+    kEnterMainMenuWaitForGlobals = 2,
+    kEnterMainMenuSetDefaults = 3,
+    kEnterMainMenuApplyOptions = 4,
+    kEnterMainMenuWaitForDataset = 5,
+    kEnterMainMenuFinish = 6
+};
 
 void TheSimsEnterMainMenuState::Reset()
 {
@@ -636,8 +680,8 @@ void TheSimsEnterMainMenuState::Reset()
     {
         _globals.m_pVibrate->StopAllVibration();
     }
-    SetStage(0);
-    _gd.StageInitTiming(NULL, 7);
+    SetStage(kEnterMainMenuStart);
+    _gd.StageInitTiming(NULL, kEnterMainMenuFinish + 1);
     _gd.SetAuthorMode(false);
     _gd.m_bLoadDefaultNeighborhood = false;
 }
@@ -667,6 +711,7 @@ void TheSimsEnterMainMenuState::Startup()
 {
     StateMachineState::Startup();
     _pResLoader->FreeUnreferencedResources();
+
     if (_globals.Cheats.m_bUseAlternateMainMenu)
     {
         Snprintf(m_szMainMenuDatasetName, sizeof(m_szMainMenuDatasetName), "mainmenualt");
@@ -675,6 +720,7 @@ void TheSimsEnterMainMenuState::Startup()
     {
         Snprintf(m_szMainMenuDatasetName, sizeof(m_szMainMenuDatasetName), "mainmenu");
     }
+
     m_nMainMenuDatasetID = EResourceManager::CalcId(m_szMainMenuDatasetName, true);
     if (_datasetman.IsValid(m_nMainMenuDatasetID))
     {
@@ -693,11 +739,12 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
     QTimer lqtimer;
     int iOldStage = GetStage();
     _gd.StageStartFrame();
+
     switch (iOldStage)
     {
-        case 0:
+        case kEnterMainMenuStart:
             NextStage(1);
-        case 1:
+        case kEnterMainMenuLoadSamples:
             _pAudiosampleman->AddRefAsync(kSample_ui_browse);
             _pAudiosampleman->AddRefAsync(kSample_ui_select);
             _pAudiosampleman->AddRefAsync(kSample_ui_back);
@@ -708,6 +755,7 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
             _pAudiosampleman->AddRefAsync(kSample_ui_warning_dialog);
             _pAudiosampleman->AddRefAsync(kSample_ui_open);
             _pAudiosampleman->AddRefAsync(kSample_ui_close);
+
             if (_datasetman.GetRef(kDataset_globals) == NULL)
             {
                 _datasetman.AddRefAsync(kDataset_globals);
@@ -719,24 +767,25 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
             }
             else
             {
-                NextStage(3);
+                NextStage(kEnterMainMenuApplyOptions - kEnterMainMenuLoadSamples);
             }
             break;
-        case 2:
+
+        case kEnterMainMenuWaitForGlobals:
             if (_datasetman.GetRef(kDataset_globals) == NULL)
             {
                 break;
             }
             _globals.m_bCacheDataset = false;
             NextStage(1);
-        case 3:
+        case kEnterMainMenuSetDefaults:
             if (BGCall_IsComplete())
             {
                 BGCall_SetDefaults();
                 NextStage(1);
             }
             break;
-        case 4:
+        case kEnterMainMenuApplyOptions:
             if (BGCall_IsComplete())
             {
                 if (_globals.Cheats.m_audioEnableSound)
@@ -747,7 +796,7 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
                 NextStage(1);
             }
             break;
-        case 5:
+        case kEnterMainMenuWaitForDataset:
             if (m_nMainMenuDatasetID != 0)
             {
                 if (_datasetman.GetRef(m_nMainMenuDatasetID) == NULL)
@@ -757,7 +806,7 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
                 _datasetman.DelRef(m_nMainMenuDatasetID, EResourceManager::ENABLE_CACHING);
             }
             NextStage(1);
-        case 6:
+        case kEnterMainMenuFinish:
             OwnerSetNextState(TheSimsStateMachine::kStateMainMenu, 0.0f);
             bDone = true;
             NextStage(1);
@@ -765,11 +814,13 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
         default:
             return;
     }
+
     if (_gd.CopyrightIsFadedIn() && !_gd.CopyrightIsFadedOut() && !_gd.CopyrightIsFadeOut() &&
         _gd.CopyrightUpLongEnough())
     {
         _gd.CopyrightFadeOut();
     }
+
     _gd.StageEndFrame("TheSimsEnterMainMenuState::Update()", iOldStage, GetStage());
     if (bDone)
     {
@@ -810,6 +861,7 @@ void TheSimsMainMenuState::Reset()
     {
         _gd.GamePlayReset();
     }
+
     _gd.m_bQuittingToMainMenu = false;
     StateMachineState::Reset();
     _pCtrlMan->UnmapPlayer();
@@ -819,20 +871,24 @@ void TheSimsMainMenuState::Reset()
     _globals._pAptViewer->SetUnmappedControllerRead(0);
     _globals.m_pVibrate->StopAllVibration();
     _gd.SetGameState(GameData::kGameState_MainMenu);
-    if (!_globals.m_bKeepCurrentNGHLoaded)
+
+    if (_globals.m_bKeepCurrentNGHLoaded)
     {
-        if (GetNghResFile() != NULL)
-        {
-            GetNghResFile()->reset();
-        }
-        if (_gd.m_pMMUTarget == NULL)
-        {
-            _gd.m_pMMUTarget = new MMUTarget();
-        }
-        _globals.SetUIDrawEnable(true);
-        _globals.SetUIUpdateEnable(true);
-        LoadingScreenStateMachine::LoadFinishing();
+        return;
     }
+
+    if (GetNghResFile() != NULL)
+    {
+        GetNghResFile()->reset();
+    }
+    if (_gd.m_pMMUTarget == NULL)
+    {
+        _gd.m_pMMUTarget = new MMUTarget();
+    }
+
+    _globals.SetUIDrawEnable(true);
+    _globals.SetUIUpdateEnable(true);
+    LoadingScreenStateMachine::LoadFinishing();
 }
 
 void TheSimsMainMenuState::Update(float fDeltaSeconds)
@@ -843,19 +899,22 @@ void TheSimsMainMenuState::Update(float fDeltaSeconds)
     {
         _gd.CopyrightFadeOut();
     }
+
     if (_gd.m_bMUQuitBackToMainMenu)
     {
         _gd.m_bMUQuitBackToMainMenu = false;
     }
+
     int iRetVal = GetStateMachine()->GetReturnVal();
-    if (iRetVal != 0)
+    if (iRetVal != kReturnNone)
     {
         GetStateMachine()->ResetReturnVal();
-        if (iRetVal == 1)
+        if (iRetVal == kReturnFailed)
         {
             Reset();
             return;
         }
+
         if (!_globals.m_bKeepCurrentNGHLoaded)
         {
             _gd.GamePlayShutdown();
@@ -868,99 +927,103 @@ void TheSimsMainMenuState::Update(float fDeltaSeconds)
         OwnerSetNextState(TheSimsStateMachine::kStateEnterMainMenu, 0.0f);
         return;
     }
-    if (StateMachineFlow::IsFlowRequestPending())
+
+    if (!StateMachineFlow::IsFlowRequestPending())
     {
-        if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MAINMENU)
+        return;
+    }
+
+    if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MAINMENU)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        int nFamilyNum = -1;
+        if (GetNeighborhood() != NULL)
+        {
+            nFamilyNum = GetNeighborhood()->GetNextUnusedFamilyNum();
+        }
+        if (nFamilyNum > 0)
+        {
+            _gd.SetSelectedFamily(nFamilyNum);
+        }
+
+        if (_gd.m_pM2MTarget == NULL)
+        {
+            UIDB::UIDBSetInt("PlayerNumber", 0);
+            _gd.m_pM2MTarget = new M2MTarget();
+        }
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_ACCEPTED)
+    {
+        if (!LoadingScreenStateMachine::LoadInProgress())
+        {
+            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_cas);
+        }
+        else if (LoadingScreenStateMachine::IsFadedIn())
         {
             StateMachineFlow::AcceptFlowRequest();
+            LeavingMainMenuCleanup();
+            OwnerCallState(TheSimsStateMachine::kStatePreGame);
         }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET)
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_CANCELED)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        SAFE_DELETE(_gd.m_pM2MTarget);
+        _gd.m_pMMUTarget->OnStartGameComplete(false);
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_ACCEPTED)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        SAFE_DELETE(_gd.m_pM2MTarget);
+        _gd.m_pMMUTarget->OnStartGameComplete(true);
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_CANCELED)
+    {
+        StateMachineFlow::AcceptFlowRequest();
+        SAFE_DELETE(_gd.m_pM2MTarget);
+        _gd.m_pMMUTarget->OnStartGameComplete(false);
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_HUD)
+    {
+        if (!LoadingScreenStateMachine::LoadInProgress())
+        {
+            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_cas);
+        }
+        else if (LoadingScreenStateMachine::IsFadedIn())
         {
             StateMachineFlow::AcceptFlowRequest();
-            int nFamilyNum = -1;
-            if (GetNeighborhood() != NULL)
-            {
-                nFamilyNum = GetNeighborhood()->GetNextUnusedFamilyNum();
-            }
-            if (nFamilyNum > 0)
-            {
-                _gd.SetSelectedFamily(nFamilyNum);
-            }
-            if (_gd.m_pM2MTarget == NULL)
-            {
-                UIDB::UIDBSetInt("PlayerNumber", 0);
-                _gd.m_pM2MTarget = new M2MTarget();
-            }
+            SAFE_DELETE(_gd.m_pMMUTarget);
+            OwnerCallState(TheSimsStateMachine::kStateUrbzModeNewGame);
         }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_ACCEPTED)
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_NEIGHBORHOOD)
+    {
+        if (!LoadingScreenStateMachine::LoadInProgress())
         {
-            if (!LoadingScreenStateMachine::LoadInProgress())
-            {
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_cas);
-            }
-            else if (LoadingScreenStateMachine::IsFadedIn())
-            {
-                StateMachineFlow::AcceptFlowRequest();
-                LeavingMainMenuCleanup();
-                OwnerCallState(TheSimsStateMachine::kStatePreGame);
-            }
+            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_pregame);
         }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_CANCELED)
+        else if (LoadingScreenStateMachine::IsFadedIn())
         {
             StateMachineFlow::AcceptFlowRequest();
-            SAFE_DELETE(_gd.m_pM2MTarget);
-            _gd.m_pMMUTarget->OnStartGameComplete(false);
+            LeavingMainMenuCleanup();
+            OwnerCallState(TheSimsStateMachine::kStateNeighborhood);
         }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_ACCEPTED)
+    }
+    else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_PREGAME)
+    {
+        if (!LoadingScreenStateMachine::LoadInProgress())
+        {
+            LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_pregame);
+        }
+        else if (LoadingScreenStateMachine::IsFadedIn())
         {
             StateMachineFlow::AcceptFlowRequest();
-            SAFE_DELETE(_gd.m_pM2MTarget);
-            _gd.m_pMMUTarget->OnStartGameComplete(true);
-        }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_CANCELED)
-        {
-            StateMachineFlow::AcceptFlowRequest();
-            SAFE_DELETE(_gd.m_pM2MTarget);
-            _gd.m_pMMUTarget->OnStartGameComplete(false);
-        }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_HUD)
-        {
-            if (!LoadingScreenStateMachine::LoadInProgress())
-            {
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_cas);
-            }
-            else if (LoadingScreenStateMachine::IsFadedIn())
-            {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pMMUTarget);
-                OwnerCallState(TheSimsStateMachine::kStateUrbzModeNewGame);
-            }
-        }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_NEIGHBORHOOD)
-        {
-            if (!LoadingScreenStateMachine::LoadInProgress())
-            {
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_pregame);
-            }
-            else if (LoadingScreenStateMachine::IsFadedIn())
-            {
-                StateMachineFlow::AcceptFlowRequest();
-                LeavingMainMenuCleanup();
-                OwnerCallState(TheSimsStateMachine::kStateNeighborhood);
-            }
-        }
-        else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_PREGAME)
-        {
-            if (!LoadingScreenStateMachine::LoadInProgress())
-            {
-                LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_pregame);
-            }
-            else if (LoadingScreenStateMachine::IsFadedIn())
-            {
-                StateMachineFlow::AcceptFlowRequest();
-                LeavingMainMenuCleanup();
-                OwnerCallState(TheSimsStateMachine::kStatePreGame);
-            }
+            LeavingMainMenuCleanup();
+            OwnerCallState(TheSimsStateMachine::kStatePreGame);
         }
     }
 }
@@ -1008,15 +1071,17 @@ void TheSimsChooseLanguageState::Reset()
 void TheSimsChooseLanguageState::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
-    if (m_pLanguageSel)
+    if (!m_pLanguageSel)
     {
-        m_pLanguageSel->Update();
-        if (m_pLanguageSel->IsDone())
-        {
-            UIButtonImages::LocalizeXBoxImages();
-            UIButtonImages::LocalizePS2Images();
-            OwnerSetNextState(TheSimsStateMachine::kStateWiiNunchuckRequired, 0.0f);
-        }
+        return;
+    }
+
+    m_pLanguageSel->Update();
+    if (m_pLanguageSel->IsDone())
+    {
+        UIButtonImages::LocalizeXBoxImages();
+        UIButtonImages::LocalizePS2Images();
+        OwnerSetNextState(TheSimsStateMachine::kStateWiiNunchuckRequired, 0.0f);
     }
 }
 
@@ -1055,6 +1120,7 @@ void TheSimsStateMachine::Startup()
 #ifdef E_LOCALIZATION
     AddState(new TheSimsChooseLanguageState(kStateChooseLanguage));
 #endif
+
     EGlobal::SetupSubstitutionStrings();
     _globals.SetListenFlag(false);
     SetNextState(kStateNGCHealthWarning, 0.0f);
@@ -1089,7 +1155,7 @@ void TheSimsStateMachine::Draw(ERC* prc)
     _gd.SystemPostDraw(prc);
 }
 
-DummyMode::DummyMode() { m_state = EGameStateId(2); }
+DummyMode::DummyMode() { m_state = EGameStateId(EGameStateId::kDummyMode); }
 
 DummyMode::~DummyMode() {}
 

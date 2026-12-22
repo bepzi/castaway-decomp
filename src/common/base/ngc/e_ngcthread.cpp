@@ -42,6 +42,7 @@ bool EThread::Create(int priority, int stackSize, void* pStack)
     {
         return false;
     }
+
     unsigned char success = OSCreateThread(&m_osThread, ThreadEntryPoint, this, (unsigned char*)m_pStack + m_stackSize,
                                            m_stackSize, priority, OS_THREAD_DETACHED) != 0;
     if (success)
@@ -50,6 +51,7 @@ bool EThread::Create(int priority, int stackSize, void* pStack)
         m_threadId = (int)&m_osThread;
         return true;
     }
+
     DeallocateStack();
     return false;
 }
@@ -64,15 +66,18 @@ void EThread::Attach(int id)
 {
     DeallocateStack();
     m_threadId = id;
+    // POTENTIAL RETAIL BUG: always NULL here
     m_pStack = GetStack();
     m_stackSize = GetStackSize();
     m_stackAutoAllocated = false;
     m_stackFilledWithDebugVal = false;
+
     if (m_pStack)
     {
-        memset(m_pStack, 0xDBDBDBDB, 0xC00);
+        memset(m_pStack, kStackFillPattern, 3072);
         m_stackFilledWithDebugVal = true;
     }
+
     _threadList.AddTail(this);
 }
 

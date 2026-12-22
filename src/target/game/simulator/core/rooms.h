@@ -157,15 +157,18 @@ public:
         for (i = fRooms.begin(); !(i == fRooms.end()); ++i)
         {
             Room* aRoom = (*i).second;
-            if (aRoom && aRoom->Used() && !aRoom->IsOutside())
+            if (!aRoom || !aRoom->Used() || aRoom->IsOutside())
             {
-                unsigned short cand = (*i).first;
-                if (cand > maxId)
-                    maxId = cand;
+                continue;
             }
+
+            unsigned short cand = (*i).first;
+            if (cand > maxId)
+                maxId = cand;
         }
         return maxId;
     }
+
     float GetRoomEnvironmentScore(unsigned short id)
     {
         Room* r = GetRoom(id);
@@ -177,12 +180,14 @@ public:
         }
         return 0.0f;
     }
+
     const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& GetRoomCollection() const
     { return fRooms; }
     Room* GetRoom(
         eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator it) const
     { return (*it).second; }
     static RoomManager* GetRoomManager() { return sRoomMgr; }
+
     RoomManager();
     ~RoomManager();
     void RoomScoreChanged(int inRoomID);

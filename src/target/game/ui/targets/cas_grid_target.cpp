@@ -47,11 +47,13 @@ CASGridTarget::CASGridTarget(CasMediator& mediator)
     m_className = "CASGridTarget";
     UIObjectBaseInit();
     memset(m_pIconShaders, 0, sizeof(m_pIconShaders));
+
     InstallGetVariableCommand("CGR_firstSelect");
     InstallGetVariableCommand("CGR_showKissCode");
     InstallGetVariableCommand("CGR_TotInv");
     InstallGetVariableCommand("CGR_NewInv");
     InstallGetVariableCommand("CGR_UnavInv");
+
     InstallSetVariableCommand("CGR_Hi");
     InstallSetVariableCommand("CGR_ScrollCB");
     InstallSetVariableCommand("CGR_ShadMax");
@@ -62,8 +64,10 @@ CASGridTarget::CASGridTarget(CasMediator& mediator)
     InstallSetVariableCommand("CGR_rgSizeX");
     InstallSetVariableCommand("CGR_rgSizeY");
     InstallSetVariableCommand("CGR_Rollover");
+
     InstallGetLocalizableCommand("CGR_kissingCode");
     InstallGetLocalizableCommand("CGR_itemTag");
+
     CreateSelectionShaders();
     Install2DObject("CGR_item00", kShader_empty, 0);
     Install2DObject("CGR_item01", kShader_empty, 0);
@@ -81,6 +85,7 @@ CASGridTarget::CASGridTarget(CasMediator& mediator)
     Install2DObject("CGR_item13", kShader_empty, 0);
     Install2DObject("CGR_item14", kShader_empty, 0);
     Install2DObject("CGR_item15", kShader_empty, 0);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_CGR);
     mediator.AddListener(this);
     Initialize();
@@ -105,31 +110,35 @@ void CASGridTarget::Initialize()
     {
         return;
     }
-    m_buttonFilter =
-        _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex())->AddFilter(0, "Cas_Grid_Filter", 100);
+
+    m_buttonFilter = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex())
+                         ->AddFilter(0, "Cas_Grid_Filter", EController::kDefaultFilterPriority);
     CASTargetTSC6* pNavTarget = GetMediator()->GetNavTarget();
     m_partUIFocus = pNavTarget->GetCurrentUIFocus();
     m_partUIFocusIsMale =
         UIDB::UIDBGetInt("CAS_gender") == SimModelTSC6::ConvertSpeciesToGenderIndex(Character::kSimMale);
+
     m_totalOptions = 0;
-    if (pNavTarget->GetCASTarget() != NULL)
+    if (pNavTarget->GetCASTarget() == NULL)
     {
-        Sim::eTattooLocation bodyTexture;
-        Character::eBodyPart bodyPart;
-        CasMediator* pMediator = GetMediator();
-        CasSimDescription* pSimDesc = pMediator->GetEditSimDescription();
-        if (pSimDesc == NULL)
-        {
-            m_totalOptions = 0;
-        }
-        else if (ConvertUiFocusToBodyTextureType(m_partUIFocus, bodyTexture))
-        {
-            m_totalOptions = pSimDesc->GetValidTattooIndexes(bodyTexture, m_partList);
-        }
-        else if (ConvertUiFocusToBodyPart(m_partUIFocus, bodyPart))
-        {
-            m_totalOptions = pSimDesc->GetValidClothingSetIndexes(bodyPart, m_partList);
-        }
+        return;
+    }
+
+    Sim::eTattooLocation bodyTexture;
+    Character::eBodyPart bodyPart;
+    CasMediator* pMediator = GetMediator();
+    CasSimDescription* pSimDesc = pMediator->GetEditSimDescription();
+    if (pSimDesc == NULL)
+    {
+        m_totalOptions = 0;
+    }
+    else if (ConvertUiFocusToBodyTextureType(m_partUIFocus, bodyTexture))
+    {
+        m_totalOptions = pSimDesc->GetValidTattooIndexes(bodyTexture, m_partList);
+    }
+    else if (ConvertUiFocusToBodyPart(m_partUIFocus, bodyPart))
+    {
+        m_totalOptions = pSimDesc->GetValidClothingSetIndexes(bodyPart, m_partList);
     }
 }
 
@@ -147,31 +156,28 @@ void CASGridTarget::SetVariable(const char* szVar, const char* szValue)
         int gridindex = -1;
         int shaderindex = -1;
         scanresult = Sscanf(szValue, "%d,%d", &gridindex, &shaderindex);
-        if (scanresult == 2)
+        if (scanresult == 2 && gridindex >= 0)
         {
-            if (gridindex >= 0)
+            if (shaderindex == -1)
             {
-                if (shaderindex == -1)
+                Install2DObject(GridGadgetShaderTable[gridindex], m_pBlankShader, 0);
+            }
+            else if (m_partList[shaderindex].m_nIconTextureID != 0)
+            {
+                ERTexture* pIconTexture = _textureman.AddRef(m_partList[shaderindex].m_nIconTextureID, NULL, 0);
+                if (pIconTexture != NULL)
                 {
-                    Install2DObject(GridGadgetShaderTable[gridindex], m_pBlankShader, 0);
-                }
-                else if (m_partList[shaderindex].m_nIconTextureID != 0)
-                {
-                    ERTexture* pIconTexture = _textureman.AddRef(m_partList[shaderindex].m_nIconTextureID, NULL, 0);
-                    if (pIconTexture != NULL)
-                    {
-                        m_pIconShaders[gridindex]->SwapTexture(pIconTexture, 0);
-                        Install2DObject(GridGadgetShaderTable[gridindex], m_pIconShaders[gridindex], 0);
-                    }
-                    else
-                    {
-                        Install2DObject(GridGadgetShaderTable[gridindex], kShader_icon_info, 0);
-                    }
+                    m_pIconShaders[gridindex]->SwapTexture(pIconTexture, 0);
+                    Install2DObject(GridGadgetShaderTable[gridindex], m_pIconShaders[gridindex], 0);
                 }
                 else
                 {
                     Install2DObject(GridGadgetShaderTable[gridindex], kShader_icon_info, 0);
                 }
+            }
+            else
+            {
+                Install2DObject(GridGadgetShaderTable[gridindex], kShader_icon_info, 0);
             }
         }
     }
@@ -210,6 +216,7 @@ char* CASGridTarget::GetVariable(const char* szVar)
 {
     char* retStr = (char*)SimsAptMalloc((m_totalOptions < 1 ? 1 : m_totalOptions) * kGRID_STRING_ELEMENT_SIZE + 0);
     retStr[0] = 0;
+
     if (strcmp("CGR_firstSelect", szVar) == 0)
     {
         Sprintf(retStr, "%d", ConvertCurUIFocusToCharDescriptionField(GetMediator()->GetEditSimDescription()));
@@ -221,6 +228,7 @@ char* CASGridTarget::GetVariable(const char* szVar)
     }
     else if (strcmp("CGR_NewInv", szVar) == 0) {}
     else if (strcmp("CGR_UnavInv", szVar) == 0) {}
+
     strlen(retStr);
     return retStr;
 }
@@ -301,6 +309,7 @@ void CASGridTarget::SubGetLocalizable(const char* szVar, unsigned short* wideStr
     }
     else if (strcmp("CGR_kissingCode", szVar) == 0) {}
     else if (strcmp("CGR_itemTag", szVar) == 0) {}
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
@@ -356,6 +365,7 @@ bool CASGridTarget::ConvertUiFocusToBodyPart(unsigned int focus, Character::eBod
         default:
             return false;
     }
+
     return true;
 }
 
@@ -429,6 +439,7 @@ bool CASGridTarget::ConvertCurUIFocusToChangeEvent(int& changeEvent)
             retResult = false;
             break;
     }
+
     return retResult;
 }
 
@@ -437,6 +448,7 @@ int CASGridTarget::ConvertCurUIFocusToCharDescriptionField(CasSimDescription* pS
     int currSelection;
     Character::eBodyPart bodyPart;
     Sim::eTattooLocation tattooLocation;
+
     if (ConvertUiFocusToBodyPart(m_partUIFocus, bodyPart))
     {
         currSelection = pSimDesc->GetClothingSetUIIndex(bodyPart);
@@ -449,6 +461,7 @@ int CASGridTarget::ConvertCurUIFocusToCharDescriptionField(CasSimDescription* pS
     {
         currSelection = 0;
     }
+
     return currSelection;
 }
 

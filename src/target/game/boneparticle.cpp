@@ -20,6 +20,7 @@ EBoneParticle::EBoneParticle(cXPerson* pPerson, const AnimParticleData* pParticl
     m_effectClientParams.m_bForegroundEffect = pParticleData->GetFlag(AttachmentNode::kSendEmitterPosToForeground);
     m_bShouldContinueOnSkillStart = bShouldContinueOnSkillStart;
     m_bStopImmediate = false;
+
     if (m_effectType == kEffectEmitter)
     {
         if (m_pPerson)
@@ -28,6 +29,7 @@ EBoneParticle::EBoneParticle(cXPerson* pPerson, const AnimParticleData* pParticl
         }
         g_effectsEmitterMan.AddRefAsync(m_effectId);
     }
+
     UpdateParticleLoad();
 }
 
@@ -39,29 +41,34 @@ bool EBoneParticle::UpdateParticleLoad()
         {
             return true;
         }
+
         m_pREffectsEmitter = (REffectsEmitter*)g_effectsEmitterMan.GetRef(m_effectId);
         REffectsEmitter* pEmitter = m_pREffectsEmitter;
         if (!pEmitter)
         {
             return false;
         }
+
         m_pFastParticleEmitter =
             Effects::EffectsManager::GetSingleton()->CreateEffect(*pEmitter, &m_effectClientParams);
         return m_pFastParticleEmitter != NULL;
     }
+
     return false;
 }
 
 void EBoneParticle::RestartEffect()
 {
-    if (m_pFastParticleEmitter)
+    if (!m_pFastParticleEmitter)
     {
-        if (m_pPerson)
-        {
-            m_pPerson->GetSAnimator()->GetBonePosAndDirForParticle(m_boneId, m_effectClientParams.m_parentTransform);
-        }
-        Refresh();
+        return;
     }
+
+    if (m_pPerson)
+    {
+        m_pPerson->GetSAnimator()->GetBonePosAndDirForParticle(m_boneId, m_effectClientParams.m_parentTransform);
+    }
+    Refresh();
 }
 
 void EBoneParticle::Refresh()
@@ -93,6 +100,7 @@ EBoneParticle::~EBoneParticle()
         m_pFastParticleEmitter = NULL;
         m_pREffectsEmitter = NULL;
     }
+
     if (m_effectId && m_effectType == kEffectEmitter)
     {
         g_effectsEmitterMan.DelRefAsync(m_effectId, EResourceManager::ENABLE_CACHING);
@@ -103,36 +111,43 @@ EBoneParticle::~EBoneParticle()
 
 void EBoneParticle::Update()
 {
-    if (UpdateParticleLoad())
+    if (!UpdateParticleLoad())
     {
-        EMat4 mMat;
-        if (m_pPerson)
+        return;
+    }
+
+    EMat4 mMat;
+    if (m_pPerson)
+    {
+        m_pPerson->GetSAnimator()->GetBonePosAndDirForParticle(m_boneId, mMat);
+    }
+    else
+    {
+        mMat.Id();
+    }
+
+    if (m_effectType != kEffectEmitter)
+    {
+        return;
+    }
+    if (!m_pFastParticleEmitter)
+    {
+        return;
+    }
+
+    if (m_pPerson)
+    {
+        if (m_pPerson->GetData(cXObject::kObjDataHidden))
         {
-            m_pPerson->GetSAnimator()->GetBonePosAndDirForParticle(m_boneId, mMat);
+            m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagRender, false);
+            m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate, false);
         }
         else
         {
-            mMat.Id();
-        }
-        if (m_effectType == kEffectEmitter)
-        {
-            if (m_pFastParticleEmitter)
-            {
-                if (m_pPerson)
-                {
-                    if (m_pPerson->GetData(cXObject::kObjDataHidden))
-                    {
-                        m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagRender, false);
-                        m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate, false);
-                    }
-                    else
-                    {
-                        m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagRender, true);
-                        m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate, true);
-                    }
-                }
-                m_pFastParticleEmitter->SetParentTransform(mMat);
-            }
+            m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagRender, true);
+            m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate, true);
         }
     }
+
+    m_pFastParticleEmitter->SetParentTransform(mMat);
 }

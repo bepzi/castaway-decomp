@@ -16,6 +16,7 @@ public:
 class UIAUDIO
 {
 public:
+    static const int kNumRecords = 70;
     static const int kNumVoices = 5;
 
 public:
@@ -78,7 +79,7 @@ private:
     unsigned int m_voiceLastPlayedSample[kNumVoices];
     float m_voiceLeftVolume[kNumVoices];
     float m_voiceRightVolume[kNumVoices];
-    unsigned char m_voiceBind[kNumVoices];
+    bool m_voiceBind[kNumVoices];
 };
 
 #endif

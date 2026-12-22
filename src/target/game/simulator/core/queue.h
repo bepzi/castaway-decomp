@@ -76,6 +76,7 @@ inline bool Queue<T, N>::Remove(unsigned int i, unsigned int removeCount)
         fFirst += removeCount;
         return true;
     }
+
     unsigned int moveIndex = fFirst + i;
     if (fLast >= removeCount + moveIndex)
     {
@@ -87,6 +88,7 @@ inline bool Queue<T, N>::Remove(unsigned int i, unsigned int removeCount)
         fLast -= removeCount;
         return true;
     }
+
     return false;
 }
 
@@ -113,11 +115,13 @@ inline void Queue<T, N>::Remove(const T& e)
         {
             found = true;
         }
+
         if (found && cnt < fLast - 1)
         {
             fElems[cnt % N] = fElems[(cnt + 1) % N];
         }
     }
+
     if (found)
     {
         fLast--;

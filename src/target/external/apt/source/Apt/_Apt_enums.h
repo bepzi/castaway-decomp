@@ -115,6 +115,14 @@ enum AptInputState
     AptInputState_MouseMove = 5
 };
 
+static const int kAptInputKindMask = 0x3;
+static const int kAptInputKindButton = 1;
+static const int kAptInputControllerShift = 2;
+static const int kAptInputControllerMask = 0xFF;
+static const int kAptInputStateShift = 10;
+static const int kAptInputStateMask = 0x7F;
+static const int kAptInputTypeShift = 17;
+
 enum AptInputType
 {
     AptInputType_MouseButton0 = 0,

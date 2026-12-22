@@ -43,6 +43,7 @@ bool ENgcRenderSurface::CopyToTexture(ETexture* destTexture)
     int dx;
     int dy;
     bool success = true;
+
     if (destTexture->m_textureDef.bitsPerImagePixel == m_pTexture->m_textureDef.bitsPerImagePixel)
     {
         destTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
@@ -58,9 +59,11 @@ bool ENgcRenderSurface::CopyToTexture(ETexture* destTexture)
         unsigned int srcHeight = m_pTexture->m_textureDef.ysize;
         unsigned short colorDst;
         unsigned short* pDest = (unsigned short*)destTexture->UpdateMipLevel(0, px, py);
+
         m_pTexture->ClearSwizzleFlag();
         m_pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
         unsigned long* pSrc = (unsigned long*)m_pTexture->UpdateMipLevel(0, px, py);
+
         for (unsigned int y = 0; y < srcHeight; y++)
         {
             for (unsigned int x = 0; x < srcWidth; x++)
@@ -74,12 +77,14 @@ bool ENgcRenderSurface::CopyToTexture(ETexture* destTexture)
                 {
                     colorDst = 0;
                 }
+
                 colorDst += (colorSrc >> 17) & 0x7C00;
                 colorDst += (colorSrc >> 14) & 0x3E0;
                 colorDst += (colorSrc >> 11) & 0x1F;
                 pDest[y * srcWidth + x] = colorDst;
             }
         }
+
         m_pTexture->UpdateEnd();
         m_pTexture->SetSwizzleFlag();
         destTexture->UpdateEnd();
@@ -89,6 +94,7 @@ bool ENgcRenderSurface::CopyToTexture(ETexture* destTexture)
     {
         success = false;
     }
+
     return success;
 }
 
@@ -96,12 +102,12 @@ void ENgcRenderSurface::Select() { m_isSelected = true; }
 
 void ENgcRenderSurface::Deselect()
 {
-    GXSetCopyFilter(false, 0, false, 0);
+    GXSetCopyFilter(GX_FALSE, 0, GX_FALSE, 0);
     GXSetTexCopySrc(0, 0, m_rsd.xsize, m_rsd.ysize);
     unsigned short h = m_pTexture->m_textureDef.ysize;
     unsigned short w = m_pTexture->m_textureDef.xsize;
-    GXSetTexCopyDst(w, h, (GXTexFmt)m_pTexture->GetGXTexFmt(), false);
-    GXCopyTex(m_pTexture->m_textureImp->m_pImage, true);
+    GXSetTexCopyDst(w, h, (GXTexFmt)m_pTexture->GetGXTexFmt(), GX_FALSE);
+    GXCopyTex(m_pTexture->m_textureImp->m_pImage, GX_TRUE);
     GXPixModeSync();
     GXInvalidateTexAll();
     GXDrawDone();

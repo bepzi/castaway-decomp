@@ -70,7 +70,7 @@ unsigned int CasSceneDefault::kSnapshotSimAnimations[CAS_SCENE_TOTAL_SLIDES][CAS
     { kAnimation_a_sim0_cac_pic4, kAnimation_a_sim1_cac_pic4, kAnimation_a_sim2_cac_pic4, kAnimation_a_sim3_cac_pic4,
       kAnimation_a_sim4_cac_pic4, kAnimation_a_sim5_cac_pic4 },
 };
-EVec3 CasSceneDefault::kMirrorClothingCorners[4] = {
+EVec3 CasSceneDefault::kMirrorClothingCorners[EMirrorPortal::kMaxCorners] = {
     EVec3(-0.989f, 0.119f, 0.235f),
     EVec3(-0.563f, 0.532f, 0.235f),
     EVec3(-0.646f, 0.618f, 1.946f),
@@ -128,6 +128,7 @@ void CasSceneDefault::Reload()
     m_bAdvanceWeatherTime = false;
     m_nCurrentGameTime.SetTime(GameTime::GameStartYear, GameTime::GameStartMonth, GameTime::GameStartDay,
                                GameTime::GameStartHour, GameTime::GameStartMinute, GameTime::GameStartSecond);
+
     if (m_pRoomClothing)
     {
         ((EResource*)m_pRoomClothing)->DelRef();
@@ -135,25 +136,30 @@ void CasSceneDefault::Reload()
     }
     SAFE_DEL_REF(m_pMirrorModel);
     SAFE_DELETE(m_pMirrorPortal);
+
     ERDataset* pSceneDataset = NULL;
     if (_datasetman.IsValid(GetRoomModelId()))
     {
         pSceneDataset = _datasetman.AddRef(GetRoomModelId(), NULL, 0);
     }
+
     if ((m_pRoomClothing = _levelman.AddRef(GetRoomModelId(), NULL, 0)))
     {
         _pEngine->SetCurrentLevel(m_pRoomClothing);
         m_pRoomClothing->SetDayNightLightTable(_globals.GetDefaultLightingSequence());
         m_pRoomClothing->SetSunYawOffset(0.0f);
         m_pRoomClothing->SetRoomCount(1);
+
         Level::CreatedLightingEntry lighting;
         m_pRoomClothing->OutsideLightsInit(kLightingTimeOfDayBeginHours, lighting.lightingEntry);
         m_pRoomClothing->ResetLightLocations();
         m_pRoomClothing->InitializeLightingGrid();
+
         if (!m_pRoomClothing->MidLotInitDone())
         {
             m_pRoomClothing->CreateMidLotObjects();
         }
+
         if (!m_pBoatObject)
         {
             m_pBoatObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kBoatType);
@@ -162,6 +168,7 @@ void CasSceneDefault::Reload()
         {
             m_pDockObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kDockType);
         }
+
         if (!m_pMicrophoneObject)
         {
             m_pMicrophoneObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSimMicrophone);
@@ -204,24 +211,30 @@ void CasSceneDefault::Reload()
             if (m_pSim5Cup)
                 m_pSim5Cup->SetVisible(false);
         }
+
         if (!m_bLeftCupsLoaded)
         {
             eastl::vector<EMidLotInstance*, eastl::allocator> glassList;
             m_pRoomClothing->GetAllMidLotInstances(EMidLotInstance::kPropSimLeftCup, glassList);
+
             unsigned int index = 0;
             for (EMidLotInstance** iter = glassList.begin(); iter != glassList.end(); ++iter)
             {
-                if (index < 3)
+                if (index >= kNumSimRestCups)
                 {
-                    m_pSimRestCups[index] = *iter;
-                    if (m_pSimRestCups[index])
-                        m_pSimRestCups[index]->SetVisible(false);
-                    index++;
+                    continue;
                 }
+
+                m_pSimRestCups[index] = *iter;
+                if (m_pSimRestCups[index])
+                    m_pSimRestCups[index]->SetVisible(false);
+                index++;
             }
+
             m_bLeftCupsLoaded = true;
         }
     }
+
     m_pMirrorModel = _modelman.AddRef(kMirrorModelID, NULL, 0);
     EVec3 vCorners[EMirrorPortal::kMaxCorners];
     EVec3 vOffsetMirrorCorners[EMirrorPortal::kMaxCorners];
@@ -231,17 +244,20 @@ void CasSceneDefault::Reload()
         m_pMirrorPortal->SetNumCorners(EMirrorPortal::kMaxCorners);
         m_pMirrorPortal->SetMirrorShader(kMirrorPortalShaderID);
         SetMirrorProjectionParams(kMirrorFOV, kMirrorNearPlaneDistance, kMirrorFarPlaneDistance);
+
         EVec3 vSideA = vCorners[1] - vCorners[0];
         EVec3 vSideB = vCorners[2] - vCorners[0];
         EVec3 vNormal;
         Effects::Vec3CrossProduct(vSideA, vSideB, vNormal);
         vNormal.Normalize();
+
         for (int i = 0; i < EMirrorPortal::kMaxCorners; i++)
         {
             vOffsetMirrorCorners[i] = vCorners[i] + vNormal * kMirrorCornerOffset;
             m_pMirrorPortal->SetCorner(i, vOffsetMirrorCorners[i]);
         }
     }
+
     if (pSceneDataset)
     {
         _datasetman.DelRef(pSceneDataset, EResourceManager::DISABLE_CACHING);
@@ -281,19 +297,23 @@ void CasSceneDefault::DrawRoom(ERC* prc, const EMat4& transform)
             bIsViewingMirror = true;
         }
     }
+
     if (bIsViewingMirror)
     {
         m_pMirrorPortal->StartRendering(*Get3DWindow(), prc);
         EMat4 mirrorTransform;
         mirrorTransform.Id();
         prc->ModelMatrix(&mirrorTransform);
+
         if (m_pRoomClothing)
         {
             m_pRoomClothing->Draw(prc);
         }
+
         GetMediator()->DrawSim(prc);
         m_pMirrorPortal->StopRendering(*Get3DWindow(), prc);
     }
+
     if (m_pRoomClothing)
     {
         EMat4 finalTransform;
@@ -301,11 +321,13 @@ void CasSceneDefault::DrawRoom(ERC* prc, const EMat4& transform)
         prc->ModelMatrix(&finalTransform);
         m_pRoomClothing->Draw(prc);
     }
+
     if (m_pMirrorModel && bIsViewingMirror)
     {
         EMat4 finalTransformMirror(*m_pMirrorModel->GetScaleMatrix());
         finalTransformMirror *= transform;
         prc->ModelMatrix(&finalTransformMirror);
+
         EVec3 pos(finalTransformMirror.d[3][0], finalTransformMirror.d[3][1], finalTransformMirror.d[3][2]);
         ApplyLighting(prc, pos, false);
         m_pMirrorModel->Draw(prc);
@@ -341,13 +363,15 @@ eSlideShowPositions CasSceneDefault::MapSimIndexToCrewPosition(unsigned int inde
 void CasSceneDefault::GetSimOrient(unsigned int index, EMat4& orient)
 {
     orient.Id();
-    if (index < CAS_TOTAL_POSITIONS)
+    if (index >= CAS_TOTAL_POSITIONS)
     {
-        int bone = kSimBoatLocatorBones[index];
-        if (bone < m_pBoatObject->GetAnimController().GetNodeCount())
-        {
-            m_pBoatObject->GetAnimController().CalcNodeOrient(bone, orient);
-        }
+        return;
+    }
+
+    int bone = kSimBoatLocatorBones[index];
+    if (bone < m_pBoatObject->GetAnimController().GetNodeCount())
+    {
+        m_pBoatObject->GetAnimController().CalcNodeOrient(bone, orient);
     }
 }
 
@@ -356,28 +380,35 @@ void CasSceneDefault::OffsetSimOrient(EMat4& orient, const EVec3& offset)
 
 void CasSceneDefault::PlayClosingSequence()
 {
-    if (!m_bClosingSequenceStarted)
+    if (m_bClosingSequenceStarted)
     {
-        _datasetman.AddRef("openingsequence", NULL, 0);
-        _datasetman.DelRef("openingsequence", EResourceManager::ENABLE_CACHING);
-        m_fCurrentSlideDuration = 0.0f;
-        m_fader.FadeActivate();
-        if (!m_pCelPhoneScreen)
-        {
-            m_pCelPhoneScreen = new CELTarget();
-            m_bLoadingCelPhone = true;
-        }
-        m_bClosingSequenceStarted = true;
-        UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_OPENING]);
-        CAFTarget* pTarget = GetMediator()->GetCAFTarget();
-        if (pTarget)
-        {
-            pTarget->FreezeSimAnimations();
-        }
-        if (m_pBoatObject)
-        {
-            m_pBoatObject->FreezeAnimation();
-        }
+        return;
+    }
+
+    _datasetman.AddRef("openingsequence", NULL, 0);
+    _datasetman.DelRef("openingsequence", EResourceManager::ENABLE_CACHING);
+
+    m_fCurrentSlideDuration = 0.0f;
+    m_fader.FadeActivate();
+
+    if (!m_pCelPhoneScreen)
+    {
+        m_pCelPhoneScreen = new CELTarget();
+        m_bLoadingCelPhone = true;
+    }
+
+    m_bClosingSequenceStarted = true;
+    UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_OPENING]);
+
+    CAFTarget* pTarget = GetMediator()->GetCAFTarget();
+    if (pTarget)
+    {
+        pTarget->FreezeSimAnimations();
+    }
+
+    if (m_pBoatObject)
+    {
+        m_pBoatObject->FreezeAnimation();
     }
 }
 
@@ -470,13 +501,11 @@ unsigned int CasSceneDefault::GetPropBoneForSim(unsigned int iSimIndex)
 void CasSceneDefault::UpdateClosingSnapshot(float fDeltaSeconds)
 {
     m_fCurrentSlideDuration += fDeltaSeconds;
-    if (m_bLoadingCelPhone)
+    if (m_bLoadingCelPhone && SwitchCellPhone(kSnapShotPhoneStates[CAS_SCENE_SLIDE_CAPSIZING]))
     {
-        if (SwitchCellPhone(kSnapShotPhoneStates[4]))
-        {
-            m_bLoadingCelPhone = false;
-        }
+        m_bLoadingCelPhone = false;
     }
+
     if (m_fCurrentSlideDuration >= kSnapShotIntervalDuration[m_eCurrentSlide])
     {
         AdvanceClosingSnapshot();
@@ -485,11 +514,13 @@ void CasSceneDefault::UpdateClosingSnapshot(float fDeltaSeconds)
     {
         CheckStartFade();
     }
+
     m_fader.FadeUpdate(fDeltaSeconds);
     if (m_fader.IsFadedIn() && m_eCurrentSlide != CAS_SCENE_SLIDE_COMPLETED)
     {
         m_fader.FadeOut(kFadeOutTime);
     }
+
     CAFTarget* pTarget = GetMediator()->GetCAFTarget();
     if (pTarget)
     {
@@ -518,61 +549,73 @@ void CasSceneDefault::AdvanceClosingSnapshot()
             UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_FISHING]);
             bAdvanced = true;
             break;
+
         case CAS_SCENE_SLIDE_FISHING:
             m_eCurrentSlide = CAS_SCENE_SLIDE_SINGING;
             SwitchCellPhone(kSnapShotPhoneStates[CAS_SCENE_SLIDE_SINGING]);
-            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[3], 1, true);
+            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[WEATHER_STATE_STORMY], 1, true);
             UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_SINGING]);
             bAdvanced = true;
             break;
+
         case CAS_SCENE_SLIDE_DRINKING:
             m_eCurrentSlide = CAS_SCENE_SLIDE_CAPSIZING;
             SwitchCellPhone(kSnapShotPhoneStates[CAS_SCENE_SLIDE_CAPSIZING]);
             GetWeatherManager()->SetForceRain(true);
-            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[2], 1, true);
+            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[WEATHER_STATE_RAINY], 1, true);
             UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_CAPSIZING]);
             bAdvanced = true;
             break;
+
         case CAS_SCENE_SLIDE_SINGING:
             m_eCurrentSlide = CAS_SCENE_SLIDE_DRINKING;
             SwitchCellPhone(kSnapShotPhoneStates[CAS_SCENE_SLIDE_DRINKING]);
-            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[1], 2, true);
+            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[WEATHER_STATE_HURRICANE], 2,
+                                                 true);
             UIAUDIO::Instance()->PlaySound(kSnapShotSamples[CAS_SCENE_SLIDE_DRINKING]);
             bAdvanced = true;
             break;
+
         case CAS_SCENE_SLIDE_CAPSIZING:
             m_eCurrentSlide = CAS_SCENE_SLIDE_COMPLETED;
-            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[0], 0, true);
+            GetWeatherManager()->SetWeatherState(WeatherManager::ms_szWeatherStateNames[WEATHER_STATE_CLEAR], 0, true);
             GetWeatherManager()->ClearWeatherEvents();
             GetWeatherManager()->SetForceRain(false);
             bAdvanced = true;
             break;
     }
-    if (bAdvanced)
+
+    if (!bAdvanced)
     {
-        m_fCurrentSlideDuration = 0.0f;
-        if (m_pBoatObject)
+        return;
+    }
+
+    m_fCurrentSlideDuration = 0.0f;
+    if (m_pBoatObject)
+    {
+        m_pBoatObject->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, kSnapShotBoatAnimations[m_eCurrentSlide],
+                                                        E_ANIMDEF_BLEND_NONE, -1.0f, NULL);
+        m_pBoatObject->GetAnimController().Update(NULL, NULL, EVec3(1.0f));
+    }
+
+    CAFTarget* pTarget = GetMediator()->GetCAFTarget();
+    if (pTarget)
+    {
+        pTarget->UpdateSimAnimationTracksForNewSlide(m_eCurrentSlide);
+    }
+
+    for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
+    {
+        CAFTarget* pCAFTarget = GetMediator()->GetCAFTarget();
+        if (!pCAFTarget || !pCAFTarget->HasCharacterInSlot(i))
         {
-            m_pBoatObject->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, kSnapShotBoatAnimations[m_eCurrentSlide],
-                                                            0, -1.0f, NULL);
-            m_pBoatObject->GetAnimController().Update(NULL, NULL, EVec3(1.0f));
+            continue;
         }
-        CAFTarget* pTarget = GetMediator()->GetCAFTarget();
-        if (pTarget)
+
+        CasSimRenderer* pRenderer = pCAFTarget->GetSimRenderer(i);
+        if (pRenderer)
         {
-            pTarget->UpdateSimAnimationTracksForNewSlide(m_eCurrentSlide);
-        }
-        for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
-        {
-            CAFTarget* pCAFTarget = GetMediator()->GetCAFTarget();
-            if (pCAFTarget && pCAFTarget->HasCharacterInSlot(i))
-            {
-                CasSimRenderer* pRenderer = pCAFTarget->GetSimRenderer(i);
-                if (pRenderer)
-                {
-                    pRenderer->SetProp(GetPropForSim(i), GetPropBoneForSim(i));
-                }
-            }
+            pRenderer->SetProp(GetPropForSim(i), GetPropBoneForSim(i));
         }
     }
 }

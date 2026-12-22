@@ -20,6 +20,7 @@ void FastAllocPool::Init(void* pPool, int blockSize, int numBlocks)
     m_alignment = alignBits & ~(alignBits - 1);
     m_end = (char*)pPool + blockSize * numBlocks - 1;
     m_freeList = NULL;
+
     AllocBlock* p = (AllocBlock*)pPool;
     union
     {

@@ -153,7 +153,7 @@ SWSTarget::SWSTarget()
     , m_startColumn(0)
     , m_SWSFlashLoaded(false)
 #if defined(EA_PLATFORM_REVOLUTION)
-    , m_WiiMoteToGridInteractor(54, "swsSel", NULL, NULL)
+    , m_WiiMoteToGridInteractor(kNumColumns * kNumRows, "swsSel", NULL, NULL)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
@@ -162,6 +162,7 @@ SWSTarget::SWSTarget()
     m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &SWSTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &SWSTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &SWSTarget::GetLocalizable);
@@ -170,6 +171,7 @@ SWSTarget::SWSTarget()
     m_className = "SWSTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand(SWS_exists);
     InstallGetVariableCommand(SSH_exists);
     InstallGetVariableCommand(SWS_sim_count);
@@ -181,6 +183,7 @@ SWSTarget::SWSTarget()
     InstallGetVariableCommand(SWS_act_count_4);
     InstallGetVariableCommand(SWS_act_count_5);
     InstallGetVariableCommand(SWS_test_delete);
+
     InstallSetVariableCommand(SWS_highlight);
     InstallSetVariableCommand(SWS_delete_action);
     InstallSetVariableCommand(SWS_show_callback);
@@ -192,6 +195,7 @@ SWSTarget::SWSTarget()
     InstallSetVariableCommand(SWS_rgOffSetY);
     InstallSetVariableCommand(SWS_rgSizeX);
     InstallSetVariableCommand(SWS_rgSizeY);
+
     InstallGetLocalizableCommand(SWS_title);
     InstallGetLocalizableCommand(SWS_action);
     InstallGetLocalizableCommand(SWS_aqn_0);
@@ -202,16 +206,19 @@ SWSTarget::SWSTarget()
     InstallGetLocalizableCommand(SWS_aqn_5);
     InstallGetLocalizableCommand(SWS_aqn_6);
     InstallGetLocalizableCommand(SWS_aqn_7);
+
     Install2DObject(SWS_dpad_shdr, kShader_d_pad_callout, 0);
     Install2DObject(SWS_sn, kShader_action_backdrop, 0);
     Install2DObject(SWS_sh, kShader_action_backdrop_highlight, 0);
     Install2DObject(SWS_sd, kShader_action_backdrop_delete, 0);
+
     InstallAudio("SWS_NAVIGATE", kSample_ui_browse_sim);
     InstallAudio("SWS_DELETE", kSample_ui_back);
     InstallAudio("SWS_NODELETE", kSample_ui_cancel);
     InstallAudio("SWS_SIMSELECTED", kSample_ui_select);
     InstallAudio("SWS_OPEN", kSample_ui_open_sub);
     InstallAudio("SWS_CLOSE", kSample_ui_close_sub);
+
     for (int c = 0; c < kNumColumns; c++)
     {
         m_displayRows[c] = 0;
@@ -220,7 +227,8 @@ SWSTarget::SWSTarget()
             m_array[c][r] = NULL;
         }
     }
-    if (_globals.Cheats.m_StopReadingDPD == 0)
+
+    if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "SWSTarget::SWSTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
@@ -233,7 +241,7 @@ SWSTarget::~SWSTarget()
     PopControllerButtonFilter();
     CleanupSimSwitcherAllocations();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_SimSwitcherCustom);
-    if (_globals.Cheats.m_StopReadingDPD == 0)
+    if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "SWSTarget::~SWSTarget");
     }
@@ -246,6 +254,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         int lastHighlightedColumn = m_highlighted_column;
         int lastHighlightedRow = m_highlighted_row;
+
         char colStr[8];
         char rowStr[8];
         strncpy(colStr, szParams, 1);
@@ -254,6 +263,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
         rowStr[1] = 0;
         m_highlighted_column = AtoI(colStr);
         m_highlighted_row = AtoI(rowStr);
+
         if (m_highlighted_column > m_displayColumns - 1)
         {
             m_highlighted_column = m_displayColumns - 1;
@@ -262,6 +272,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             m_highlighted_row = m_displayRows[m_highlighted_column] - 1;
         }
+
         if (lastHighlightedColumn != m_highlighted_column)
         {
             SWSRecord* pRecord = m_array[m_highlighted_column][0];
@@ -272,6 +283,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
                 m_cameraPerson = pRecord->pPerson;
             }
         }
+
         if (lastHighlightedColumn != m_highlighted_column || lastHighlightedRow != m_highlighted_row)
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_browse_sim);
@@ -305,7 +317,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
                     E_ASSERT(pPerson->IsAtWork());
                 }
             }
-            else if (pRecord->fake == 0)
+            else if (!pRecord->fake) // POTENTIAL RETAIL BUG: pRecord may be NULL
             {
                 return;
             }
@@ -358,9 +370,10 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* SWSTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     int column;
     retStr[0] = 0;
+
     if (strcmp(SWS_sim_count, szVar) == 0)
     {
         Sprintf(retStr, "%d", m_displayColumns);
@@ -369,14 +382,15 @@ char* SWSTarget::GetVariable(const char* szVar)
     {
         Sprintf(retStr, "%d", m_startColumn);
     }
-    else if (strncmp("SWS_act_count_", szVar, 0xE) == 0)
+    else if (strncmp("SWS_act_count_", szVar, 14) == 0)
     {
-        column = AtoI(szVar + 0xE);
+        column = AtoI(szVar + 14);
         Sprintf(retStr, "%d", m_displayRows[column] - 1);
     }
     else if (strcmp("SWS_test_delete", szVar) == 0)
     {
         strcpy(retStr, "0");
+        // POTENTIAL RETAIL BUG: should be &&
         if (m_highlighted_row != 0 || m_highlighted_row < m_displayRows[m_highlighted_column])
         {
             SWSRecord* pRecord = m_array[m_highlighted_column][m_highlighted_row];
@@ -393,6 +407,7 @@ char* SWSTarget::GetVariable(const char* szVar)
                 }
             }
         }
+
         column = m_highlighted_row;
         if (column == 0)
         {
@@ -408,6 +423,7 @@ char* SWSTarget::GetVariable(const char* szVar)
         m_SWSLoaded = true;
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -417,6 +433,7 @@ unsigned short* SWSTarget::GetLocalizable(const char* szVar)
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     unsigned short* outString;
     wideStr[0] = 0;
+
     if (strcmp(SWS_title, szVar) == 0)
     {
         SWSRecord* pRecord = m_array[m_highlighted_column][0];
@@ -442,9 +459,11 @@ unsigned short* SWSTarget::GetLocalizable(const char* szVar)
             ewcscpy(wideStr, pRecord->strName.c_str());
         }
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -457,12 +476,14 @@ void SWSTarget::Update()
     {
         m_displayState = false;
     }
+
     if (m_SWSLoaded && m_SWSFlashLoaded)
     {
         if (m_timer > 0.0f)
         {
             m_timer -= _dt;
         }
+
         if (!m_loadUnloadPending && m_timer <= 0.0f)
         {
             if (m_displayState && !m_SWSActive)
@@ -475,9 +496,11 @@ void SWSTarget::Update()
                     {
                         _gd.m_pH2DTarget->m_pActionMenu->CloseMenu(false);
                     }
+
                     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "SWSTarget::Update - Loading");
                     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_SimSwitcherHide);
                     InitSimSwitcher();
+
                     _gpAptViewer->NewCallFunction("swsShow", NULL, NULL, 0);
                     m_loadUnloadPending = true;
                     m_SWSActive = true;
@@ -494,8 +517,9 @@ void SWSTarget::Update()
             }
         }
     }
+
 #if defined(EA_PLATFORM_REVOLUTION)
-    if (_globals.Cheats.m_StopReadingDPD == 0 && IsSimSwitcherActive() && ReadControllerCursorPosition(_pCtrlMan))
+    if (!_globals.Cheats.m_StopReadingDPD && IsSimSwitcherActive() && ReadControllerCursorPosition(_pCtrlMan))
     {
         EVec2 dummy(0.0f);
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
@@ -506,14 +530,15 @@ void SWSTarget::Update()
 
 void SWSTarget::ActivateSimSwitcher()
 {
-    if (!_globals.m_pauseMenuLockout)
+    if (_globals.m_pauseMenuLockout)
     {
-        UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
-#if defined(EA_PLATFORM_REVOLUTION)
-        m_WiiMoteToGridInteractor.SetMaxItems(0x36);
-#endif
-        m_displayState = true;
+        return;
     }
+    UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+#if defined(EA_PLATFORM_REVOLUTION)
+    m_WiiMoteToGridInteractor.SetMaxItems(kNumColumns * kNumRows);
+#endif
+    m_displayState = true;
 }
 
 void SWSTarget::DeactivateSimSwitcher() { m_displayState = false; }
@@ -526,14 +551,16 @@ cXPerson* SWSTarget::GetSimSwitcherPlayer()
         {
             return NULL;
         }
+
         ObjectModule* pObjMod = GetObjectModule();
         if (!pObjMod || !pObjMod->IsSelectionSwitchingAllowed())
         {
             return NULL;
         }
+
         cXPerson* pTestPerson = _globals._pSelectedSim;
         bool found = false;
-        int failsafe = 6;
+        int failsafe = kMaxSimsPerFamily;
         do
         {
             pTestPerson = _globals.FindNextSelectablePerson(pTestPerson, true);
@@ -549,6 +576,7 @@ cXPerson* SWSTarget::GetSimSwitcherPlayer()
         }
         return m_cameraPerson;
     }
+
     return NULL;
 }
 
@@ -565,6 +593,7 @@ void SWSTarget::AddAction(const Interaction* pAction,
         SWSRecord* pRecord = new SWSRecord(m_currentPerson, pAction, strName, shaderID, pShader, false);
         m_array[m_column][m_row] = pRecord;
         pRecord->shaderName = s_SWSShaderNames[m_column][m_row];
+
         if (pRecord->pShader)
         {
             Install2DObject(pRecord->shaderName, pRecord->pShader, 0);
@@ -577,6 +606,7 @@ void SWSTarget::AddAction(const Interaction* pAction,
         {
             Install2DObject(pRecord->shaderName, kShader_empty, 0);
         }
+
         m_row++;
     }
 }
@@ -588,6 +618,7 @@ void SWSTarget::AddFakeAction(const BString2& strName, unsigned int shaderID, ER
         SWSRecord* pRecord = new SWSRecord(m_currentPerson, NULL, strName, shaderID, pShader, true);
         m_array[m_column][m_row] = pRecord;
         pRecord->shaderName = s_SWSShaderNames[m_column][m_row];
+
         if (pRecord->pShader)
         {
             Install2DObject(pRecord->shaderName, pRecord->pShader, 0);
@@ -600,6 +631,7 @@ void SWSTarget::AddFakeAction(const BString2& strName, unsigned int shaderID, ER
         {
             Install2DObject(pRecord->shaderName, kShader_empty, 0);
         }
+
         m_row++;
     }
 }
@@ -622,6 +654,7 @@ SWSTarget::SWSRecord::SWSRecord(cXPerson* in_pPerson,
     {
         actionID = 0;
     }
+
     strName = in_strName;
     shaderID = in_shaderID;
     pShader = in_pShader;
@@ -638,6 +671,7 @@ void SWSTarget::InitSimSwitcher()
 {
     cXPerson* pSelectedPerson;
     cXPerson* pTestPerson;
+
     for (int c = 0; c < kNumColumns; c++)
     {
         m_displayRows[c] = 0;
@@ -646,15 +680,17 @@ void SWSTarget::InitSimSwitcher()
             m_array[c][r] = NULL;
         }
     }
+
     pSelectedPerson = _globals._pSelectedSim;
     m_cameraPerson = pSelectedPerson;
     Family* family = GetNeighborhood()->GetFamily(_gd.GetSelectedFamily());
     const FamilyMember* member = family->GetIndexedMember(0);
     int guid = member->GetGUID();
     Neighbor* firstNeighbor = GetNeighborhood()->FindNeighborByGUID(guid);
+
     pTestPerson = pSelectedPerson;
     bool found = false;
-    int failcount = 6;
+    int failcount = kMaxSimsPerFamily;
     do
     {
         if (pTestPerson->GetNeighbor() == firstNeighbor)
@@ -667,14 +703,17 @@ void SWSTarget::InitSimSwitcher()
         }
         failcount--;
     } while (!found && pTestPerson && pTestPerson != pSelectedPerson && failcount > 0);
+
     cXPerson* pFirstPerson = pSelectedPerson;
     if (found)
     {
         pFirstPerson = pTestPerson;
     }
+
     m_currentPerson = pFirstPerson;
     family = pFirstPerson->GetNeighbor()->GetFamily();
     m_column = 0;
+
     for (int i = 0; i < family->CountMembers(); i++)
     {
         Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByGUID(family->GetIndexedMember(i)->GetGUID());
@@ -683,6 +722,7 @@ void SWSTarget::InitSimSwitcher()
         {
             m_currentPerson = pNeighbor->GetPerson();
         }
+
         BString2 simsName;
         ERShader* pShader = NULL;
         m_row = 0;
@@ -697,6 +737,7 @@ void SWSTarget::InitSimSwitcher()
             {
                 Install2DObject(s_SWSShaderNames[m_column][m_row], kShader_empty, 0);
             }
+
             BString2 firstName(pNeighbor->GetSelector()->GetUserName());
             BString2 lastName(pNeighbor->GetSelector()->GetUserLastName());
             simsName.assign(firstName);
@@ -707,14 +748,17 @@ void SWSTarget::InitSimSwitcher()
         {
             Install2DObject(s_SWSShaderNames[m_column][0], kShader_empty, 0);
         }
+
         SWSRecord* pRec = new SWSRecord(m_currentPerson, NULL, simsName, 0, pShader, false);
         SAFE_DEL_REF(pShader);
         m_array[m_column][m_row] = pRec;
         m_row++;
+
         if (m_currentPerson)
         {
             m_currentPerson->SendActionQueueToSimSwitcher();
         }
+
         if (m_row < kNumRows)
         {
             if (pNeighbor && pNeighbor->IsGhost())
@@ -742,6 +786,7 @@ void SWSTarget::InitSimSwitcher()
                             }
                             AddFakeAction(m_fakeNameArray[m_column], kShader_cat_job_collecting, NULL);
                             break;
+
                         case kJobCook:
                             if (pNeighbor->GetPerson()->IsMale())
                             {
@@ -753,6 +798,7 @@ void SWSTarget::InitSimSwitcher()
                             }
                             AddFakeAction(m_fakeNameArray[m_column], kShader_cat_job_cooking, NULL);
                             break;
+
                         case kJobFisherman:
                             if (pNeighbor->GetPerson()->IsMale())
                             {
@@ -764,6 +810,7 @@ void SWSTarget::InitSimSwitcher()
                             }
                             AddFakeAction(m_fakeNameArray[m_column], kShader_cat_job_fishing, NULL);
                             break;
+
                         case kJobGatherer:
                             if (pNeighbor->GetPerson()->IsMale())
                             {
@@ -778,23 +825,22 @@ void SWSTarget::InitSimSwitcher()
                     }
                 }
             }
-            else
+            else if (m_currentPerson && m_currentPerson->GetMotive(kMotiveEnergy) <= -99.0f)
             {
-                if (m_currentPerson && m_currentPerson->GetMotive(kMotiveEnergy) <= -99.0f)
-                {
-                    m_fakeNameArray[m_column] = _globals.GetNewUIString("off_lot", NULL);
-                    AddFakeAction(m_fakeNameArray[m_column], kShader_wf_pet_sleep, NULL);
-                }
-                else if (!m_currentPerson || !m_currentPerson->IsSelectableByPlayer() || !m_currentPerson->IsInWorld())
-                {
-                    m_fakeNameArray[m_column] = _globals.GetNewUIString("off_lot", NULL);
-                    AddFakeAction(m_fakeNameArray[m_column], kShader_shoes_bean_leaf_wrap, NULL);
-                }
+                m_fakeNameArray[m_column] = _globals.GetNewUIString("off_lot", NULL);
+                AddFakeAction(m_fakeNameArray[m_column], kShader_wf_pet_sleep, NULL);
+            }
+            else if (!m_currentPerson || !m_currentPerson->IsSelectableByPlayer() || !m_currentPerson->IsInWorld())
+            {
+                m_fakeNameArray[m_column] = _globals.GetNewUIString("off_lot", NULL);
+                AddFakeAction(m_fakeNameArray[m_column], kShader_shoes_bean_leaf_wrap, NULL);
             }
         }
+
         m_displayRows[m_column] = m_row;
         m_column++;
     }
+
     m_displayColumns = m_column;
     m_startColumn = 0;
     found = false;

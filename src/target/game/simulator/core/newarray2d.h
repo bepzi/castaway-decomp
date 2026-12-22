@@ -109,6 +109,7 @@ inline cArray<T>* cArray<T>::Clone()
             }
         }
     }
+
     return result;
 }
 
@@ -128,19 +129,22 @@ inline void cArray<T>::DoOffset(const CTilePt& delta, const T& init)
             {
                 int new_x = x + delta.GetX();
                 int new_y = y + delta.GetY();
-                if (new_x >= 0 && new_x < xSize && new_y >= 0 && new_y < ySize)
+                if (new_x < 0 || new_x >= xSize || new_y < 0 || new_y >= ySize)
                 {
-                    if (new_x == 0 || new_x == xSize - 1 || new_y == 0 || new_y == ySize - 1)
-                    {
-                        (*this)(CTilePt(new_x, new_y, 0)) = init;
-                    }
-                    else
-                    {
-                        (*this)(CTilePt(new_x, new_y, 0)) = (*temp)(CTilePt(x, y, 0));
-                    }
+                    continue;
+                }
+
+                if (new_x == 0 || new_x == xSize - 1 || new_y == 0 || new_y == ySize - 1)
+                {
+                    (*this)(CTilePt(new_x, new_y, 0)) = init;
+                }
+                else
+                {
+                    (*this)(CTilePt(new_x, new_y, 0)) = (*temp)(CTilePt(x, y, 0));
                 }
             }
         }
+
         for (y = 0; y < ySize; y++)
         {
             for (x = 0; x < xSize; x++)
@@ -154,6 +158,7 @@ inline void cArray<T>::DoOffset(const CTilePt& delta, const T& init)
             }
         }
     }
+
     delete temp;
 }
 

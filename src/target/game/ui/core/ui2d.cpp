@@ -9,7 +9,7 @@ UI2D* UI2D::s_pInstance;
 UI2D::UI2D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
     UI2DRecord* prev = NULL;
-    for (int i = 0; i < 400; i++)
+    for (int i = 0; i < kNumRecords; i++)
     {
         UI2DRecord* pRecord = new UI2DRecord;
         if (!m_freelist)
@@ -23,6 +23,7 @@ UI2D::UI2D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
         }
         prev = pRecord;
     }
+
     m_placeHolderShader = _shaderman.AddRef(kShader_empty, NULL, 0);
 }
 
@@ -32,6 +33,7 @@ UI2D::~UI2D()
     {
         _shaderman.DelRef(m_placeHolderShader, EResourceManager::ENABLE_CACHING);
     }
+
     UI2D::UI2DRecord* record = m_freelist;
     if (m_head)
     {
@@ -39,6 +41,7 @@ UI2D::~UI2D()
         m_freelist->prev = m_tail;
         record = m_head;
     }
+
     do
     {
         UI2D::UI2DRecord* next = record->next;
@@ -59,6 +62,7 @@ void UI2D::AddEntry(const char* flashName,
     {
         m_freelist->prev = NULL;
     }
+
     if (!m_head)
     {
         m_head = record;
@@ -73,10 +77,12 @@ void UI2D::AddEntry(const char* flashName,
         m_tail = record;
         record->next = NULL;
     }
+
     record->entry.flashName = flashName;
     record->entry.shaderId = shaderId;
     record->entry.colorIndex = colorIndex;
     record->entry.className = className;
+
     if (pShader)
     {
         pShader->AddRef();
@@ -95,30 +101,36 @@ void UI2D::AddEntry(const char* flashName,
             record->entry.asyncLoadPending = true;
         }
     }
-    if (record->entry.shader)
+
+    if (!record->entry.shader)
     {
-        if (record->entry.shader->SupportsMultiShaderStates())
+        return;
+    }
+
+    if (record->entry.shader->SupportsMultiShaderStates())
+    {
+        record->entry.asyncStateChangePending = true;
+        record->entry.stateRequestSuccess = record->entry.shader->SetShaderASyncForState((unsigned char)colorIndex);
+        if (!record->entry.stateRequestSuccess)
         {
-            record->entry.asyncStateChangePending = true;
-            record->entry.stateRequestSuccess = record->entry.shader->SetShaderASyncForState((unsigned char)colorIndex);
-            if (record->entry.stateRequestSuccess)
-            {
-                record->entry.asyncStateChangePending = record->entry.shader->IsStateChangePending();
-                if (!record->entry.asyncStateChangePending)
-                {
-                    record->entry.extraAddRefedID =
-                        record->entry.shader->GetMultiShaderStateID((unsigned char)colorIndex);
-                    if (record->entry.extraAddRefedID)
-                    {
-                        _shaderman.AddRef(record->entry.extraAddRefedID, NULL, 0);
-                    }
-                }
-            }
+            return;
         }
-        else
+
+        record->entry.asyncStateChangePending = record->entry.shader->IsStateChangePending();
+        if (record->entry.asyncStateChangePending)
         {
-            record->entry.asyncStateChangePending = false;
+            return;
         }
+
+        record->entry.extraAddRefedID = record->entry.shader->GetMultiShaderStateID((unsigned char)colorIndex);
+        if (record->entry.extraAddRefedID)
+        {
+            _shaderman.AddRef(record->entry.extraAddRefedID, NULL, 0);
+        }
+    }
+    else
+    {
+        record->entry.asyncStateChangePending = false;
     }
 }
 
@@ -141,6 +153,7 @@ void UI2D::RemoveEntry(UI2D::UI2DRecord* record)
         m_tail = record->prev;
     }
     record->next = record->prev = NULL;
+
     if (!m_freelist)
     {
         m_freelist = record;
@@ -151,6 +164,7 @@ void UI2D::RemoveEntry(UI2D::UI2DRecord* record)
         m_freelist->prev = record;
         m_freelist = record;
     }
+
     if (record->entry.extraAddRefedID)
     {
         _shaderman.DelRef(record->entry.extraAddRefedID, EResourceManager::ENABLE_CACHING);
@@ -163,6 +177,7 @@ void UI2D::RemoveEntry(UI2D::UI2DRecord* record)
     {
         m_freelist->entry.shader->DelRef();
     }
+
     m_freelist->entry.flashName = NULL;
     m_freelist->entry.shaderId = 0;
     m_freelist->entry.colorIndex = 0;
@@ -171,7 +186,7 @@ void UI2D::RemoveEntry(UI2D::UI2DRecord* record)
     m_freelist->entry.asyncLoadPending = false;
     m_freelist->entry.asyncStateChangePending = false;
     m_freelist->entry.extraAddRefedID = 0;
-    m_freelist->entry.stateRequestSuccess = 0;
+    m_freelist->entry.stateRequestSuccess = false;
 }
 
 bool UI2D::InstallEntry(const char* flashName, unsigned int shaderId, const char* className, int colorIndex)
@@ -183,6 +198,7 @@ bool UI2D::InstallEntry(const char* flashName, unsigned int shaderId, const char
         {
             RemoveEntry(record);
         }
+
         AddEntry(flashName, shaderId, NULL, className, colorIndex);
         return true;
     }
@@ -195,6 +211,7 @@ bool UI2D::InstallEntry(const char* flashName, ERShader* pShader, const char* cl
     {
         return false;
     }
+
     if (m_freelist)
     {
         UI2DRecord* record = FindEntry(flashName);
@@ -202,6 +219,7 @@ bool UI2D::InstallEntry(const char* flashName, ERShader* pShader, const char* cl
         {
             RemoveEntry(record);
         }
+
         AddEntry(flashName, 0, pShader, className, colorIndex);
         return true;
     }
@@ -219,6 +237,7 @@ UI2D::UI2DRecord* UI2D::FindEntry(const char* flashName)
         }
         record = record->next;
     }
+
     if (record && record != m_head)
     {
         if (record == m_tail)
@@ -235,6 +254,7 @@ UI2D::UI2DRecord* UI2D::FindEntry(const char* flashName)
         m_head->prev = record;
         m_head = record;
     }
+
     return record;
 }
 
@@ -263,6 +283,7 @@ bool UI2D::UnInstallAllEntries(const char* className)
         }
         record = next;
     }
+
     return rc;
 }
 
@@ -291,6 +312,7 @@ ERShader* UI2D::GetShader(const char* flashName)
                 return m_placeHolderShader;
             }
         }
+
         if (record->entry.asyncStateChangePending)
         {
             if (record->entry.stateRequestSuccess)
@@ -318,18 +340,21 @@ ERShader* UI2D::GetShader(const char* flashName)
                 return m_placeHolderShader;
             }
         }
+
         if (record->entry.shader->SupportsMultiShaderStates())
         {
             if (!record->entry.shader->SetShaderASyncForState((unsigned char)record->entry.colorIndex))
             {
                 return m_placeHolderShader;
             }
+
             record->entry.shader->Update(0.0f, 0, 0, 0);
             if (record->entry.colorIndex != record->entry.shader->GetCurrentGraphicsState())
             {
                 return m_placeHolderShader;
             }
         }
+
         return record->entry.shader;
     }
     return NULL;

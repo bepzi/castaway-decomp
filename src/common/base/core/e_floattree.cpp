@@ -21,6 +21,7 @@ void EFloatTree::RotateLeft(EFloatTreeNode* x)
     {
         y->pLeft->pParent = x;
     }
+
     if (y != (EFloatTreeNode*)&m_sentinel)
     {
         y->pParent = x->pParent;
@@ -40,6 +41,7 @@ void EFloatTree::RotateLeft(EFloatTreeNode* x)
     {
         m_pRoot = y;
     }
+
     y->pLeft = x;
     if (x != (EFloatTreeNode*)&m_sentinel)
     {
@@ -55,6 +57,7 @@ void EFloatTree::RotateRight(EFloatTreeNode* x)
     {
         y->pRight->pParent = x;
     }
+
     if (y != (EFloatTreeNode*)&m_sentinel)
     {
         y->pParent = x->pParent;
@@ -74,6 +77,7 @@ void EFloatTree::RotateRight(EFloatTreeNode* x)
     {
         m_pRoot = y;
     }
+
     y->pRight = x;
     if (x != (EFloatTreeNode*)&m_sentinel)
     {
@@ -94,18 +98,17 @@ void EFloatTree::InsertFixup(EFloatTreeNode* x)
                 y->color = FT_BLACK;
                 x->pParent->pParent->color = FT_RED;
                 x = x->pParent->pParent;
+                continue;
             }
-            else
+
+            if (x == x->pParent->pRight)
             {
-                if (x == x->pParent->pRight)
-                {
-                    x = x->pParent;
-                    RotateLeft(x);
-                }
-                x->pParent->color = FT_BLACK;
-                x->pParent->pParent->color = FT_RED;
-                RotateRight(x->pParent->pParent);
+                x = x->pParent;
+                RotateLeft(x);
             }
+            x->pParent->color = FT_BLACK;
+            x->pParent->pParent->color = FT_RED;
+            RotateRight(x->pParent->pParent);
         }
         else
         {
@@ -116,20 +119,20 @@ void EFloatTree::InsertFixup(EFloatTreeNode* x)
                 y->color = FT_BLACK;
                 x->pParent->pParent->color = FT_RED;
                 x = x->pParent->pParent;
+                continue;
             }
-            else
+
+            if (x == x->pParent->pLeft)
             {
-                if (x == x->pParent->pLeft)
-                {
-                    x = x->pParent;
-                    RotateRight(x);
-                }
-                x->pParent->color = FT_BLACK;
-                x->pParent->pParent->color = FT_RED;
-                RotateLeft(x->pParent->pParent);
+                x = x->pParent;
+                RotateRight(x);
             }
+            x->pParent->color = FT_BLACK;
+            x->pParent->pParent->color = FT_RED;
+            RotateLeft(x->pParent->pParent);
         }
     }
+
     m_pRoot->color = FT_BLACK;
 }
 
@@ -140,6 +143,7 @@ inline EFloatTreeNode* FindKeyOrParent(EFloatTreeNode* pCurrent, float key)
     {
         if (key == pCurrent->key)
             return pCurrent;
+
         pParent = pCurrent;
         if (key < pCurrent->key)
         {
@@ -150,6 +154,7 @@ inline EFloatTreeNode* FindKeyOrParent(EFloatTreeNode* pCurrent, float key)
             pCurrent = pCurrent->pRight;
         }
     }
+
     return pParent;
 }
 
@@ -168,6 +173,7 @@ inline EFloatTreeNode* FindParent(EFloatTreeNode* pCurrent, float key)
             pCurrent = pCurrent->pRight;
         }
     }
+
     return pParent;
 }
 
@@ -186,6 +192,7 @@ FTIteratorPtrType* EFloatTree::Insert(float key, unsigned int value, bool bAllow
     {
         return InsertAt(FindParent(m_pRoot, key), key, value);
     }
+
     EFloatTreeNode* p = FindKeyOrParent(m_pRoot, key);
     if (p && p->key == key)
         return NULL;
@@ -197,12 +204,14 @@ FTIteratorPtrType* EFloatTree::InsertAt(EFloatTreeNode* pParent, float key, unsi
     EFloatTreeNode* x = new EFloatTreeNode;
     if (!x)
         return NULL;
+
     x->pParent = pParent;
     x->pLeft = (EFloatTreeNode*)&m_sentinel;
     x->pRight = (EFloatTreeNode*)&m_sentinel;
     x->color = FT_RED;
     x->key = key;
     x->value = value;
+
     if (pParent)
     {
         if (key < pParent->key)
@@ -221,6 +230,7 @@ FTIteratorPtrType* EFloatTree::InsertAt(EFloatTreeNode* pParent, float key, unsi
         m_pRoot = x;
         m_list.AddHead(x);
     }
+
     InsertFixup(x);
     return (FTIteratorPtrType*)x;
 }
@@ -239,26 +249,26 @@ void EFloatTree::RemoveFixup(EFloatTreeNode* x)
                 RotateLeft(x->pParent);
                 w = x->pParent->pRight;
             }
+
             if (w->pLeft->color == FT_BLACK && w->pRight->color == FT_BLACK)
             {
                 w->color = FT_RED;
                 x = x->pParent;
+                continue;
             }
-            else
+
+            if (w->pRight->color == FT_BLACK)
             {
-                if (w->pRight->color == FT_BLACK)
-                {
-                    w->pLeft->color = FT_BLACK;
-                    w->color = FT_RED;
-                    RotateRight(w);
-                    w = x->pParent->pRight;
-                }
-                w->color = x->pParent->color;
-                x->pParent->color = FT_BLACK;
-                w->pRight->color = FT_BLACK;
-                RotateLeft(x->pParent);
-                x = m_pRoot;
+                w->pLeft->color = FT_BLACK;
+                w->color = FT_RED;
+                RotateRight(w);
+                w = x->pParent->pRight;
             }
+            w->color = x->pParent->color;
+            x->pParent->color = FT_BLACK;
+            w->pRight->color = FT_BLACK;
+            RotateLeft(x->pParent);
+            x = m_pRoot;
         }
         else
         {
@@ -270,28 +280,29 @@ void EFloatTree::RemoveFixup(EFloatTreeNode* x)
                 RotateRight(x->pParent);
                 w = x->pParent->pLeft;
             }
+
             if (w->pRight->color == FT_BLACK && w->pLeft->color == FT_BLACK)
             {
                 w->color = FT_RED;
                 x = x->pParent;
+                continue;
             }
-            else
+
+            if (w->pLeft->color == FT_BLACK)
             {
-                if (w->pLeft->color == FT_BLACK)
-                {
-                    w->pRight->color = FT_BLACK;
-                    w->color = FT_RED;
-                    RotateLeft(w);
-                    w = x->pParent->pLeft;
-                }
-                w->color = x->pParent->color;
-                x->pParent->color = FT_BLACK;
-                w->pLeft->color = FT_BLACK;
-                RotateRight(x->pParent);
-                x = m_pRoot;
+                w->pRight->color = FT_BLACK;
+                w->color = FT_RED;
+                RotateLeft(w);
+                w = x->pParent->pLeft;
             }
+            w->color = x->pParent->color;
+            x->pParent->color = FT_BLACK;
+            w->pLeft->color = FT_BLACK;
+            RotateRight(x->pParent);
+            x = m_pRoot;
         }
     }
+
     x->color = FT_BLACK;
 }
 
@@ -301,6 +312,7 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
     EFloatTreeNode* x;
     EFloatTreeNode* z = (EFloatTreeNode*)i;
     m_list.Remove(z);
+
     if (z->pLeft == (EFloatTreeNode*)&m_sentinel || z->pRight == (EFloatTreeNode*)&m_sentinel)
     {
         y = z;
@@ -313,6 +325,7 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
             y = y->pLeft;
         }
     }
+
     if (y->pLeft != (EFloatTreeNode*)&m_sentinel)
     {
         x = y->pLeft;
@@ -321,6 +334,7 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
     {
         x = y->pRight;
     }
+
     x->pParent = y->pParent;
     if (y->pParent)
     {
@@ -337,16 +351,19 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
     {
         m_pRoot = x;
     }
+
     bool swapY = y != z;
     if (swapY)
     {
         z->key = y->key;
         z->value = y->value;
     }
+
     if (y->color == FT_BLACK)
     {
         RemoveFixup(x);
     }
+
     if (swapY)
     {
         y->color = z->color;
@@ -360,6 +377,7 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
         {
             y->pRight->pParent = y;
         }
+
         y->pParent = z->pParent;
         if (y->pParent)
         {
@@ -377,6 +395,7 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
             m_pRoot = y;
         }
     }
+
     delete z;
 }
 

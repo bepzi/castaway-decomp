@@ -9,6 +9,7 @@
 #include "target/game/simulator/core/ambientsoundplayer.h"
 #include "common/engine/resource/e_rambientscore.h"
 #include "target/game/simulator/core/ambientscoreplayer.h"
+#include "target/game/simulator/core/gamesound.h"
 #include "common/engine/manager/e_animman.h"
 #include "target/game/simulator/core/tiles.h"
 #include "target/game/simulator/utility/srand.h"
@@ -23,6 +24,8 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
+static const int kUpdateIntervalMS = 1000;
+
 bool AmbientScorePlayer::s_duckAmbient;
 
 AmbientScorePlayer::AmbientScorePlayer()
@@ -31,7 +34,7 @@ AmbientScorePlayer::AmbientScorePlayer()
     , m_curAmbientScore(NULL)
     , m_ambientSoundPlayers(NULL)
     , m_numPlayingSounds(0)
-    , m_volume(1024)
+    , m_volume(kFullVolume)
     , m_minSounds(0)
     , m_maxSounds(2)
 {
@@ -47,6 +50,7 @@ void AmbientScorePlayer::Update()
     {
         return;
     }
+
     for (int i = 0; i < m_maxSounds; i++)
     {
         if (m_ambientSoundPlayers[i].IsValid())
@@ -54,13 +58,16 @@ void AmbientScorePlayer::Update()
             m_ambientSoundPlayers[i].Update();
         }
     }
+
     int timediff = timeGetTime() - m_lastUpdateTime;
-    if (timediff > 0 && timediff < 1000)
+    if (timediff > 0 && timediff < kUpdateIntervalMS)
     {
         return;
     }
+
     m_lastUpdateTime = timeGetTime();
     RemoveFinishedSounds();
+
     switch (m_state)
     {
         case SCORE_RUNNING:
@@ -77,15 +84,18 @@ void AmbientScorePlayer::Update()
                     activeSounds.push_back(itSounds);
                 }
             }
+
             if (!totalProbability || !activeSounds.size())
             {
                 return;
             }
+
             int soundsNeeded = m_minSounds - m_numPlayingSounds;
             if (soundsNeeded < 0)
             {
                 soundsNeeded = 0;
             }
+
             if (m_numPlayingSounds < m_maxSounds)
             {
                 AmbientSoundPlayer* pSoundPlayer =
@@ -97,6 +107,7 @@ void AmbientScorePlayer::Update()
             }
             break;
         }
+
         case SCORE_STOPPED:
         case SCORE_PAUSED:
             break;
@@ -111,9 +122,11 @@ void AmbientScorePlayer::UpdateListener(unsigned int listenerIndex, const EVec3&
     {
         SetListenerCount(listenerIndex + 1);
     }
+
     ListenerInfo* listenerInfo = &m_listenerInfoVect[listenerIndex];
     listenerInfo->m_pos = pos;
     listenerInfo->m_dir = dir;
+
     if (GetFixedWorld())
     {
         if (listenerInfo->m_pos.x < 0.0f || listenerInfo->m_pos.x >= GetFixedWorld()->GetYSize() ||
@@ -143,16 +156,19 @@ bool AmbientScorePlayer::Load(const char* scoreName)
     {
         return false;
     }
+
     if (m_curAmbientScore)
     {
         g_ambientscoreman.DelRef(m_curAmbientScore->GetResId(), EResourceManager::ENABLE_CACHING);
         m_curAmbientScore = NULL;
     }
+
     m_curAmbientScore = g_ambientscoreman.AddRef(scoreName, NULL, 0);
     if (m_ambientSoundPlayers)
     {
         SAFE_DELETE_ARR(m_ambientSoundPlayers);
     }
+
     if (m_curAmbientScore)
     {
         m_minSounds = m_curAmbientScore->m_minSounds;
@@ -163,6 +179,7 @@ bool AmbientScorePlayer::Load(const char* scoreName)
             m_ambientSoundPlayers[i].SetScorePlayer(this);
         }
     }
+
     return true;
 }
 
@@ -185,16 +202,19 @@ bool AmbientScorePlayer::Shutdown()
     {
         return false;
     }
+
     KillAllAmbientSounds();
     if (m_curAmbientScore)
     {
         g_ambientscoreman.DelRef(m_curAmbientScore->GetResId(), EResourceManager::ENABLE_CACHING);
         m_curAmbientScore = NULL;
     }
+
     if (m_ambientSoundPlayers)
     {
         SAFE_DELETE_ARR(m_ambientSoundPlayers);
     }
+
     m_numPlayingSounds = 0;
     return true;
 }
@@ -206,10 +226,12 @@ bool AmbientScorePlayer::SetPause(bool bPause)
     {
         return true;
     }
+
     if (bPause)
     {
         for (int i = 0; i < m_maxSounds; i++)
         {
+            // POTENTIAL RETAIL BUG: only pauses the first sound
             if (m_ambientSoundPlayers[i].IsValid() && m_ambientSoundPlayers[i].Pause())
             {
                 return true;
@@ -220,12 +242,14 @@ bool AmbientScorePlayer::SetPause(bool bPause)
     {
         for (int i = 0; i < m_maxSounds; i++)
         {
+            // POTENTIAL RETAIL BUG: only resumes the first sound
             if (m_ambientSoundPlayers[i].IsValid() && m_ambientSoundPlayers[i].UnPause())
             {
                 return true;
             }
         }
     }
+
     return true;
 }
 
@@ -249,11 +273,13 @@ bool AmbientScorePlayer::SoundRangeCoversCurTime(const ERAmbientSound* ambientSo
     {
         return true;
     }
+
     if (ambientSound->m_startTime >= ambientSound->m_endTime &&
         (m_curGameTime >= ambientSound->m_startTime || m_curGameTime < ambientSound->m_endTime))
     {
         return true;
     }
+
     return false;
 }
 
@@ -285,10 +311,12 @@ bool AmbientScorePlayer::SoundInHearingDistance(const ERAmbientSound* ambientSou
                 }
                 break;
             }
+
             case ERAmbientSound::kPositionNearListener:
             case ERAmbientSound::kPositionNearListenerOutside:
             case ERAmbientSound::kPositionNearestAmbientObject:
                 return true;
+
             case ERAmbientSound::kPositionInBox:
             case ERAmbientSound::kPositionInBoxOutside:
             case ERAmbientSound::kPositionInBoxLightWind:
@@ -326,6 +354,7 @@ bool AmbientScorePlayer::SoundInHearingDistance(const ERAmbientSound* ambientSou
                 break;
         }
     }
+
     return false;
 }
 
@@ -334,6 +363,7 @@ bool AmbientScorePlayer::SoundAllowedByWeatherState(const ERAmbientSound* ambien
     WeatherManager* pWeatherManager = GetWeatherManager();
     Weather::WindLevel windLevel = pWeatherManager->GetWindLevelForAmbientSound();
     Weather::RainLevel rainLevel = pWeatherManager->GetRainLevelForAmbientSound();
+
     switch (ambientSound->m_positionType)
     {
         case ERAmbientSound::kPositionInBoxLightWind:
@@ -368,11 +398,13 @@ bool AmbientScorePlayer::SoundAllowedByWeatherState(const ERAmbientSound* ambien
             if (rainLevel != Weather::RAIN_LEVEL_VERY_HEAVY)
                 return false;
             break;
+
         default:
             if ((ambientSound->m_looping & ERAmbientSound::kFlagNotInRain) && rainLevel >= Weather::RAIN_LEVEL_LIGHT)
             {
                 return false;
             }
+
             if ((ambientSound->m_looping & ERAmbientSound::kFlagNotInHeavyWind) &&
                 windLevel >= Weather::WIND_LEVEL_HEAVY)
             {
@@ -380,6 +412,7 @@ bool AmbientScorePlayer::SoundAllowedByWeatherState(const ERAmbientSound* ambien
             }
             break;
     }
+
     return true;
 }
 
@@ -402,6 +435,7 @@ AmbientSoundPlayer* AmbientScorePlayer::AddSoundBasedOnProbability(
     {
         return NULL;
     }
+
     for (const ERAmbientSound** it = soundVect.begin(); it != soundVect.end(); ++it)
     {
         if (randValue <= (*it)->m_probability)
@@ -410,6 +444,7 @@ AmbientSoundPlayer* AmbientScorePlayer::AddSoundBasedOnProbability(
         }
         randValue -= (*it)->m_probability;
     }
+
     return NULL;
 }
 
@@ -419,22 +454,26 @@ bool AmbientScorePlayer::KillAllAmbientSounds()
     {
         return true;
     }
+
     bool bSuccess = true;
     for (int i = 0; i < m_maxSounds; i++)
     {
-        if (m_ambientSoundPlayers[i].IsValid())
+        if (!m_ambientSoundPlayers[i].IsValid())
         {
-            if (!m_ambientSoundPlayers[i].Stop())
-            {
-                bSuccess = false;
-            }
-            else
-            {
-                m_ambientSoundPlayers[i].SetAmbientSound(NULL);
-                m_numPlayingSounds--;
-            }
+            continue;
+        }
+
+        if (!m_ambientSoundPlayers[i].Stop())
+        {
+            bSuccess = false;
+        }
+        else
+        {
+            m_ambientSoundPlayers[i].SetAmbientSound(NULL);
+            m_numPlayingSounds--;
         }
     }
+
     return bSuccess;
 }
 
@@ -456,23 +495,25 @@ void AmbientScorePlayer::RemoveFinishedSounds()
 {
     for (int i = 0; i < m_maxSounds; i++)
     {
-        if (m_ambientSoundPlayers[i].IsValid())
+        if (!m_ambientSoundPlayers[i].IsValid())
         {
-            if (m_ambientSoundPlayers[i].GetAmbientSound()->m_looping & ERAmbientSound::kFlagLooping)
-            {
-                if (!SoundRangeCoversCurTime(m_ambientSoundPlayers[i].GetAmbientSound()))
-                {
-                    m_ambientSoundPlayers[i].Stop();
-                    m_ambientSoundPlayers[i].SetAmbientSound(NULL);
-                    m_numPlayingSounds--;
-                }
-            }
-            else if (m_ambientSoundPlayers[i].IsFinished())
+            continue;
+        }
+
+        if (m_ambientSoundPlayers[i].GetAmbientSound()->m_looping & ERAmbientSound::kFlagLooping)
+        {
+            if (!SoundRangeCoversCurTime(m_ambientSoundPlayers[i].GetAmbientSound()))
             {
                 m_ambientSoundPlayers[i].Stop();
                 m_ambientSoundPlayers[i].SetAmbientSound(NULL);
                 m_numPlayingSounds--;
             }
+        }
+        else if (m_ambientSoundPlayers[i].IsFinished())
+        {
+            m_ambientSoundPlayers[i].Stop();
+            m_ambientSoundPlayers[i].SetAmbientSound(NULL);
+            m_numPlayingSounds--;
         }
     }
 }

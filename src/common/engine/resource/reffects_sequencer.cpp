@@ -16,6 +16,8 @@ void REffectsSequencer::AddRefSubResources() {}
 
 bool REffectsSequencer::TryIncrementSubResources() { return true; }
 
+static const int kSequencerVersion = 1;
+
 #pragma auto_inline off
 void REffectsSequencer::Load(EFile* binaryFile)
 {
@@ -24,11 +26,13 @@ void REffectsSequencer::Load(EFile* binaryFile)
     {
         return;
     }
+
     EDataHeader resourceHeader;
-    if (!resourceHeader.Read(*binaryFile, 'ESEQ', 1, 1))
+    if (!resourceHeader.Read(*binaryFile, 'ESEQ', kSequencerVersion, kSequencerVersion))
     {
         return;
     }
+
     E_ASSERT(resourceHeader.GetName());
     SetResSize(resourceHeader.m_nSize);
     AddRefSubResources();

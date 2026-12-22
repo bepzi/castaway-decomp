@@ -1,18 +1,20 @@
 #ifndef TARGET_GAME_STATEMACHINE_TRCSTATE_H
 #define TARGET_GAME_STATEMACHINE_TRCSTATE_H
 
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/wii/e_wiipadinfo.h"
 #include "target/game/statemachine/statemachine.h"
+#include <revolution/wpad.h>
 
 class EController;
 
 struct ControllerStatus
 {
     _WiiPadInfo vitalStats;
-    unsigned char coreConnected;
+    bool coreConnected;
     unsigned int typeNotification;
     unsigned long extensionType;
-    unsigned char extensionConnected;
+    bool extensionConnected;
     unsigned int userTypeNotified;
 };
 
@@ -43,7 +45,7 @@ public:
     {
         m_checkBatteryDelay = 0.0f;
         m_checkNunchukDelay = 0.0f;
-        mPadType = 0xFD;
+        mPadType = WPAD_DEV_NOT_FOUND;
     }
 
     u32 GetPadType() const { return mPadType; }
@@ -51,7 +53,7 @@ public:
 private:
     float m_checkBatteryDelay;
     float m_checkNunchukDelay;
-    ControllerStatus mControllerStatus[4];
+    ControllerStatus mControllerStatus[EControllerManager::kMaxControllers];
     u32 mPadType;
 };
 

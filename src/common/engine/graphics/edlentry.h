@@ -1,6 +1,13 @@
 #ifndef COMMON_ENGINE_GRAPHICS_EDLENTRY_H
 #define COMMON_ENGINE_GRAPHICS_EDLENTRY_H
 
+enum EDLVertexFlag
+{
+    E_DL_DUAL_TEXCOORDS = 1 << 0,
+    E_DL_SKINNED = 1 << 1,
+    E_DL_VERTEX_INTENSITY = 1 << 1
+};
+
 struct EDLEntryCommandU32
 {
     unsigned char command;
@@ -39,5 +46,8 @@ struct EDLEntryCommandF32
 
 struct EDLEntry
 { unsigned long long align_data; };
+
+static const int kDLSegmentEntries = 512;
+static const int kDLSegmentSize = kDLSegmentEntries * sizeof(EDLEntry);
 
 #endif

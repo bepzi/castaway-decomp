@@ -95,7 +95,7 @@ public:
     }
     virtual bool LoadFromIndex(unsigned int, int) { return false; }
     virtual bool SaveDataByID(const ObjectDataID&) { return false; }
-    virtual unsigned char GetResourceName(StringBuffer&) const { return 0; }
+    virtual bool GetResourceName(StringBuffer&) const { return false; }
     virtual bool SetResourceName(const StringBuffer&) { return false; }
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeQuickData; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }
@@ -103,6 +103,7 @@ public:
     {
         if (!ppvObject)
             return false;
+
         switch (iid)
         {
             case kIID_StringSet:

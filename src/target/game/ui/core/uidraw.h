@@ -9,6 +9,8 @@ class ERC;
 class UIDrawTable
 {
 public:
+    static const int kNumRecords = 64;
+
     enum DrawTablePriority
     {
         eHighPriority = 75,

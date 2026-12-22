@@ -4,7 +4,8 @@
 enum CharacterFlag
 {
     kCharacterFlagMale = 0,
-    kCharacterFlagPrecompositedSkin = 1
+    kCharacterFlagPrecompositedSkin = 1,
+    kCharacterFlagHairBottomDisplayed = 2
 };
 
 namespace Sim
@@ -30,6 +31,12 @@ namespace Sim
     enum BodyPartTypeInfoFlag
     {
         kTypeInfoFlagDegradable = 1 << 1
+    };
+
+    enum DegRepResultFlag
+    {
+        kDegRepResultStyleChanged = 0,
+        kDegRepResultDegradationStateChanged = 1
     };
 } // namespace Sim
 
@@ -67,6 +74,8 @@ namespace Sim
         kSIMPARTS_MAP_END = 4,
         kSIMPARTS_NUM_MAPS = 4
     };
+
+    static const int kLayoutMapSize = 128;
 } // namespace Sim
 
 namespace Sim

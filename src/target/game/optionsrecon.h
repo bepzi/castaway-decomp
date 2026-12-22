@@ -6,12 +6,23 @@
 class MemoryDevicePort_t;
 class ReconBuffer;
 
+enum MusicGenre
+{
+    kMusicGenreNone = 0,
+    kMusicGenrePop = 1,
+    kMusicGenreReggae = 2,
+    kMusicGenreSurf = 3,
+    kMusicGenreWorld = 4,
+    kMusicGenreBigBand = 5
+};
+
 class OptionsRecon
 {
 public:
     static const int kNumMusicGenres = 6;
     static const size_t kMaxSongsPerGenre = 16;
     static const int kMaxVolume = 10;
+    static const int kMaxScreenAdjust = 25;
 
 public:
     void Copy(const OptionsRecon& src);

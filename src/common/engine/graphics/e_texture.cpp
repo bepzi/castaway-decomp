@@ -1,8 +1,8 @@
 #include "common/engine/graphics/e_texture.h"
 
-ETexture::ETexture() { m_validsig = 0x900DBEEF; }
+ETexture::ETexture() { m_validsig = kLiveObjectSig; }
 
-ETexture::~ETexture() { m_validsig = 0xDEADBEEF; }
+ETexture::~ETexture() { m_validsig = kDeadObjectSig; }
 
 bool ETexture::Create(const ETextureDef& td)
 {

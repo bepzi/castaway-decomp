@@ -83,7 +83,7 @@ private:
     ERFont* m_pFont;
     MMU_MAIN_MENU_MODE m_MainMenuMode;
     K2YTarget* m_pK2YTarget;
-    unsigned char m_UseAlternateIcon[kNumIcons];
+    bool m_UseAlternateIcon[kNumIcons];
     MMSTarget* m_pMMSTarget;
 #if defined(EA_PLATFORM_REVOLUTION)
     InteractorModule::WiiMoteToGridInteractor m_WiiMoteToGridInteractor;

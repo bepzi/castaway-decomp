@@ -56,14 +56,17 @@ EFile* EWiicorderFile::Creator(EFile* pFile,
     {
         return NULL;
     }
+
     EWiicorderFile* wiiFile = new EWiicorderFile;
     pFile = wiiFile;
     wiiFile->m_channel = m_channelCounter++;
+
     const char* localPath = "";
     if (fileName[0] != '/' && fileName[0] != '\\' && fileName[1] != ':')
     {
         localPath = "R:/output/disks/wii/";
     }
+
     Sprintf(OpenCommand, "<~{%d|open|%s%s}~{}~>\n", ((EWiicorderFile*)pFile)->m_channel, localPath, fileName);
     EORDbgTrace("\n");
     EORDbgTrace(OpenCommand);
@@ -72,11 +75,14 @@ EFile* EWiicorderFile::Creator(EFile* pFile,
 
 void EWiicorderFile::Destroy() { delete this; }
 
+static const int kMaxLineLength = 1000;
+
 size_t EWiicorderFile::Write(const void* pData, size_t nSize)
 {
     size_t sizeleft = nSize;
     char* pStringleft = (char*)pData;
     char WriteCommand[1024];
+
     while (sizeleft != 0)
     {
         int len;
@@ -89,22 +95,27 @@ size_t EWiicorderFile::Write(const void* pData, size_t nSize)
         {
             len = strlen(pStringleft);
         }
-        if (len > 1000)
+
+        if (len > kMaxLineLength)
         {
             Sprintf(WriteCommand,
                     "Single line output to a Wiicorder file is longer than the %d buffer. It is %d in length. Breaking "
                     "the line.",
-                    1000, len);
+                    kMaxLineLength, len);
             EORDbgTrace(WriteCommand);
-            len = 1000;
+            len = kMaxLineLength;
         }
+
         Sprintf(WriteCommand, "<~{%d}~{", m_channel);
         strncat(WriteCommand, pStringleft, len);
         strcat(WriteCommand, "}~>\n");
         EORDbgTrace(WriteCommand);
+
         pStringleft += len;
+        // POTENTIAL RETAIL BUG: sizeleft can wrap
         sizeleft -= len;
     }
+
     return nSize;
 }
 

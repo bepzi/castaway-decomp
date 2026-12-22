@@ -18,7 +18,7 @@ public:
     int slotNum;
     int level;
 
-    static unsigned char sLookingForRoof;
+    static bool sLookingForRoof;
 };
 
 class HierarchySite

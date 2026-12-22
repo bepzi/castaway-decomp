@@ -29,6 +29,8 @@ bool Effects::EffectsManager::Initialize()
 
 bool Effects::EffectsManager::Shutdown() { return true; }
 
+static const int kFramesBeforeDeletion = 3;
+
 void Effects::EffectsManager::Update(float delta)
 {
     static int last_frame = -1;
@@ -37,44 +39,49 @@ void Effects::EffectsManager::Update(float delta)
         delta = 0.0f;
     }
     last_frame = _framecount;
-    if (m_bIsInitialized)
+
+    if (!m_bIsInitialized)
     {
-        Effects::PreComputeRand32Table();
-        NLIteratorPtrType* i = m_activeEffectList.Head();
-        while (m_activeEffectList.IsValid(i))
+        return;
+    }
+
+    Effects::PreComputeRand32Table();
+    NLIteratorPtrType* i = m_activeEffectList.Head();
+    while (m_activeEffectList.IsValid(i))
+    {
+        EffectEntry* pEntry = m_activeEffectList.GetData(i);
+        NLIteratorPtrType* next = m_activeEffectList.Next(i);
+        if (pEntry->m_pEffect->GetEffectFlag(Effects::kEffectFlagUpdate))
         {
-            EffectEntry* pEntry = m_activeEffectList.GetData(i);
-            NLIteratorPtrType* next = m_activeEffectList.Next(i);
-            if (pEntry->m_pEffect->GetEffectFlag(Effects::kEffectFlagUpdate))
+            if (pEntry->m_pEffect->GetEffectFlag(Effects::kEffectFlagFinished))
             {
-                if (pEntry->m_pEffect->GetEffectFlag(Effects::kEffectFlagFinished))
-                {
-                    RemoveEntryFromList(pEntry, m_activeEffectList, &i);
-                    ScheduleEffectForDeletion(pEntry);
-                    i = next;
-                    continue;
-                }
-                pEntry->m_pEffect->Update(delta, m_ambientColor);
+                RemoveEntryFromList(pEntry, m_activeEffectList, &i);
+                ScheduleEffectForDeletion(pEntry);
+                i = next;
+                continue;
             }
-            i = next;
+
+            pEntry->m_pEffect->Update(delta, m_ambientColor);
         }
-        NLIteratorPtrType* j = m_deleteEffectList.Head();
-        while (j != NULL)
+        i = next;
+    }
+
+    NLIteratorPtrType* j = m_deleteEffectList.Head();
+    while (j != NULL)
+    {
+        EffectEntry* pEntry = m_deleteEffectList.GetData(j);
+        pEntry->m_framesScheduledForDeletion++;
+        if (pEntry->m_framesScheduledForDeletion == kFramesBeforeDeletion)
         {
-            EffectEntry* pEntry = m_deleteEffectList.GetData(j);
-            pEntry->m_framesScheduledForDeletion++;
-            if (pEntry->m_framesScheduledForDeletion == 3)
-            {
-                delete pEntry->m_pEffect;
-                delete pEntry;
-                NLIteratorPtrType* next = m_deleteEffectList.Next(j);
-                m_deleteEffectList.Remove(j);
-                j = next;
-            }
-            else
-            {
-                j = m_deleteEffectList.Next(j);
-            }
+            delete pEntry->m_pEffect;
+            delete pEntry;
+            NLIteratorPtrType* next = m_deleteEffectList.Next(j);
+            m_deleteEffectList.Remove(j);
+            j = next;
+        }
+        else
+        {
+            j = m_deleteEffectList.Next(j);
         }
     }
 }
@@ -100,6 +107,7 @@ Effects::FastParticleEmitter* Effects::EffectsManager::CreateEffect(REffectsEmit
     {
         return NULL;
     }
+
     Effects::FastParticleEmitter* pEmitter;
     if (pParams)
     {
@@ -109,11 +117,13 @@ Effects::FastParticleEmitter* Effects::EffectsManager::CreateEffect(REffectsEmit
     {
         pEmitter = new Effects::FastParticleEmitter();
     }
+
     if (!pEmitter->Init(resource))
     {
         delete pEmitter;
         return NULL;
     }
+
     AddEffect(pEmitter);
     return pEmitter;
 }
@@ -124,6 +134,7 @@ bool Effects::EffectsManager::DeleteEffect(Effects::Effect& effect)
     {
         return false;
     }
+
     NLIteratorPtrType* iter;
     EffectEntry* pEffectEntry = FindEffectInList(&effect, m_activeEffectList, &iter);
     if (pEffectEntry)
@@ -174,6 +185,7 @@ bool Effects::EffectsManager::RemoveEntryFromList(Effects::EffectsManager::Effec
     {
         return false;
     }
+
     NLIteratorPtrType* i;
     if (ppIter)
     {
@@ -183,6 +195,7 @@ bool Effects::EffectsManager::RemoveEntryFromList(Effects::EffectsManager::Effec
     {
         i = list.Search(pEntry);
     }
+
     if (i)
     {
         list.Remove(i);

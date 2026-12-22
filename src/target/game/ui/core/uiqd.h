@@ -6,6 +6,18 @@
 class UIQDTarget : public UIObjectBase
 {
 public:
+    static const int kTableNameSize = 128;
+    static const int kRowNameSize = 128;
+    static const int kMinVariableLength = 7;
+
+    enum NamePart
+    {
+        kNamePartTable = 1,
+        kNamePartUnknown2 = 2,
+        kNamePartRow = 3
+    };
+
+public:
     static void MakeString(const char* p);
     static void AppendRectTags(char* pChar);
     virtual ~UIQDTarget();

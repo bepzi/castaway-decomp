@@ -39,11 +39,13 @@ bool SmoothRouteTester::MomentumSmooth(TileList* pTile,
     int listSize = pTile->size() - 1;
     if (listSize - firstIdx < 2)
         return false;
+
     EVec2 p1 = ConvertFTilePtToEVec2((*pTile)[firstIdx]);
     EVec2 p2 = ConvertFTilePtToEVec2((*pTile)[firstIdx + 1]);
     EVec2 v1 = p2 - p1;
     float nextTheta = atan2f(-v1.y, v1.x);
     FixAngle(nextTheta);
+
     for (int i = firstIdx + 1; i < listSize - 1; i++)
     {
         p1 = ConvertFTilePtToEVec2((*pTile)[i]);
@@ -57,6 +59,7 @@ bool SmoothRouteTester::MomentumSmooth(TileList* pTile,
             nextTheta = atan2f(-v1.y, v1.x);
         }
     }
+
     return true;
 }
 
@@ -64,16 +67,19 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
 {
     float velocity = m_pAnimator->GetMovementVelocityFromStyle(m_pAnimator->GetWalkRunStyle()) *
                      m_pAnimator->GetTrackScaleVelocityFactor();
-    velocity *= 0.0625f;
+    velocity *= 1.0f / kFracsPerTile;
+
     EVec2 curPos(origin);
     EVec2 v = dest - origin;
     float curDir = currentDir;
     FixAngle(curDir);
+
     EVec2 dirVec = dest - curPos;
     float desiredDir = atan2f(-dirVec.y, dirVec.x);
     FixAngle(desiredDir);
     float deltaDir = desiredDir - curDir;
     FixAngle(deltaDir);
+
     bool canRotate = true;
     float angularVelocity = GetAngularVelocity(velocity, v.Mag(), deltaDir, canRotate);
     if (!canRotate)
@@ -81,6 +87,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
         shouldContinue = false;
         return curDir;
     }
+
     float deltaMovement = deltaT * velocity;
     float deltaAngle = 0.0f;
     float rotateDir = 0.0f;
@@ -96,6 +103,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
             rotateDir = 1.0f;
         }
     }
+
     float remainingDeltaDir = deltaDir;
     while (true)
     {
@@ -106,6 +114,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
             curPos.y = dest.y;
             break;
         }
+
         curPos.x += deltaMovement * cosf(curDir);
         curPos.y += deltaMovement * sinf(-curDir);
         if (!CanPlace(curPos))
@@ -113,6 +122,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
             shouldContinue = false;
             break;
         }
+
         if (deltaAngle >= fabsf(remainingDeltaDir))
         {
             curDir = desiredDir;
@@ -122,6 +132,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
             curDir += rotateDir * deltaAngle;
         }
         FixAngle(curDir);
+
         remainingDeltaDir = desiredDir - curDir;
         FixAngle(remainingDeltaDir);
         if (remainingDeltaDir < 0.0f)
@@ -132,10 +143,12 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
         {
             rotateDir = 1.0f;
         }
+
         dirVec = dest - curPos;
         desiredDir = atan2f(-dirVec.y, dirVec.x);
         FixAngle(desiredDir);
     }
+
     return curDir;
 }
 
@@ -151,9 +164,11 @@ float SmoothRouteTester::GetAngularVelocity(float uniformVelocity, float distanc
     {
         return TWO_PI;
     }
+
     float minAngularVelocity = uniformVelocity / maxRadiusToTarget;
     E_ASSERT(m_pAnimator->GetWalkRunStyle());
     float minActualVelocity = PI;
+
     if (minAngularVelocity > TWO_PI)
     {
         canRotate = false;
@@ -163,6 +178,7 @@ float SmoothRouteTester::GetAngularVelocity(float uniformVelocity, float distanc
     {
         return minActualVelocity;
     }
+
     return minAngularVelocity + 0.1f;
 }
 

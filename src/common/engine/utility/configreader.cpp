@@ -23,6 +23,7 @@ ConfigReader::~ConfigReader()
         Section* pSection = *iter;
         delete pSection;
     }
+
     if (m_szRawData)
     {
         MainHeap()->Free(m_szRawData);
@@ -37,6 +38,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
     {
         return false;
     }
+
     size_t nLen = pFile->GetLength();
     char* pszBuffer = (char*)MainHeap()->MallocWrapper(nLen + 1, 0);
     if (!pszBuffer)
@@ -44,6 +46,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
         _eorFileSys.Destroy(pFile);
         return false;
     }
+
     size_t nNumRead = pFile->Read(pszBuffer, nLen);
     pszBuffer[nLen] = 0;
     _eorFileSys.Destroy(pFile);
@@ -52,6 +55,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
         MainHeap()->Free(pszBuffer);
         return false;
     }
+
     m_nRawDataLen = nLen;
     m_szRawData = (char*)MainHeap()->MallocWrapper(m_nRawDataLen, 0);
     if (!m_szRawData)
@@ -59,6 +63,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
         MainHeap()->Free(pszBuffer);
         return false;
     }
+
     m_szNextDataLocation = m_szRawData;
     int nCurrentSectionIndex = INVALID_INDEX;
     char* pCurPos = pszBuffer;
@@ -69,6 +74,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
         {
             break;
         }
+
         switch (*pCurPos)
         {
             case '[':
@@ -97,6 +103,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
                 break;
         }
     }
+
     MainHeap()->Free(pszBuffer);
     return true;
 }
@@ -132,6 +139,7 @@ bool ConfigReader::AddSection(char*& pCurPos)
     {
         pCurPos++;
     }
+
     char* szSectionName = NULL;
     if (*pCurPos == ']')
     {
@@ -146,6 +154,7 @@ bool ConfigReader::AddSection(char*& pCurPos)
     {
         return false;
     }
+
     AdvanceToNextLine(pCurPos);
     Section* pSection = new Section;
     if (pSection)
@@ -174,10 +183,13 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         }
         pQuotedIdentifierEnd = pCurPos;
     }
+
+    // POTENTIAL RETAIL BUG: runs past the terminator
     while (!IsWhiteSpace(*pCurPos) && *pCurPos != '=')
     {
         pCurPos++;
     }
+
     Item item;
     item.m_szItemName = NULL;
     item.m_szItemValue = NULL;
@@ -198,6 +210,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         *m_szNextDataLocation = 0;
         m_szNextDataLocation++;
     }
+
     AdvancePastWhiteSpace(pCurPos);
     if (*pCurPos == '=')
     {
@@ -210,6 +223,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         bHasQuotes = true;
         pCurPos++;
     }
+
     pStartPos = pCurPos;
     while (*pCurPos != '\r' && *pCurPos != '\n' && *pCurPos != 0)
     {
@@ -224,6 +238,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
     {
         nLen--;
     }
+
     if (nLen != 0)
     {
         memcpy(m_szNextDataLocation, pStartPos, nLen);
@@ -232,6 +247,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         *m_szNextDataLocation = 0;
         m_szNextDataLocation++;
     }
+
     if (item.m_szItemName && GetItemIndex(nSectionIndex, item.m_szItemName) == INVALID_INDEX)
     {
         m_lSectionList[nSectionIndex]->m_lItemList.push_back(item);
@@ -273,6 +289,7 @@ bool ConfigReader::GetBoolValue(int nSectionIndex, int nItemIndex, bool& bValue)
     {
         return false;
     }
+
     if (strncmp(szValue, "1", MAX_LINE_LEN) == 0 || strnicmp(szValue, "true", MAX_LINE_LEN) == 0)
     {
         bValue = true;
@@ -293,6 +310,7 @@ bool ConfigReader::GetFloatValue(int nSectionIndex, int nItemIndex, float& fValu
     {
         return false;
     }
+
     char* szStopScanChar = NULL;
     fValue = (float)strtod(szValue, &szStopScanChar);
     bool ret = true;
@@ -310,6 +328,7 @@ bool ConfigReader::GetIntValue(int nSectionIndex, int nItemIndex, int& nValue)
     {
         return false;
     }
+
     char* szStopScanChar = NULL;
     nValue = strtol(szValue, &szStopScanChar, 0);
     bool ret = true;

@@ -13,8 +13,8 @@ TokenItem::TokenItem(short tokenID, short count)
     mID = tokenID;
     mCount = count;
     mpToken = InventoryItems::GetTokenFromID(tokenID);
-    if (mCount > 999)
-        mCount = 999;
+    if (mCount > kMaxCount)
+        mCount = kMaxCount;
 }
 
 const IngredientToken* TokenItem::GetIngredientToken()
@@ -44,10 +44,12 @@ cXObject* TokenItem::MakeObject(Family*, short)
             ObjSelector* selector = GetObjectFolder()->GetSelectorByGUID(guid);
             short newObjectID = GetObjectModule()->MakeNewOutOfWorldObject(selector, NULL);
             cXObject* retObj = GetObjectModule()->GetObjectFromID(newObjectID);
+
             retObj->SetData(cXObject::kObjDataCurrentValue, 1);
             retObj->SetData(cXObject::kObjDataRepairState, 0);
             retObj->SetData(cXObject::kObjDataDirtyLevel, 0);
             retObj->SetWasPlacedByPlayer(true);
+
             mCount--;
             return retObj;
         }

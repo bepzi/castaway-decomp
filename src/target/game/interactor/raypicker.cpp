@@ -19,13 +19,17 @@
 #include "target/game/esim.h"
 #include <float.h>
 
+static const int kPickImageWidth = 128;
+static const int kPickImageHeight = 64;
+static const int kPickImageBitDepth = 32;
+
 RayPicker::RayPicker()
 {
     m_ScreenWidth = SCREEN_WIDTH;
     m_ScreenHeight = SCREEN_HEIGHT;
-    m_FinalRenderTargetWidth = 0x80;
-    m_FinalRenderTargetHeight = 0x40;
-    m_RenderTargetBitDepth = 0x20;
+    m_FinalRenderTargetWidth = kPickImageWidth;
+    m_FinalRenderTargetHeight = kPickImageHeight;
+    m_RenderTargetBitDepth = kPickImageBitDepth;
     m_RenderTargetTexture = NULL;
     m_bUseMultisampling = false;
     m_SamplingValue = 5;
@@ -54,10 +58,12 @@ void RayPicker::InitWindow(E3DWindow& window, ERC* prc)
     rsd.ysize = m_FinalRenderTargetHeight;
     rsd.format = m_RenderTargetBitDepth != 16 ? E_RSD_FORMAT_32BIT : E_RSD_FORMAT_16BIT;
     rsd.zformat = 0;
+
     _pGfx->Flush();
     _pGfx->DiscardAllVram();
+
     ERenderSurface* pRenderSurface = _pGfx->CreateRenderSurface(rsd);
-    window.SetRenderSurface(pRenderSurface, 5);
+    window.SetRenderSurface(pRenderSurface, EWindow::kDefaultRenderSurface);
     window.Select(prc);
 }
 
@@ -74,11 +80,13 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImage(
     {
         return final_hit_list;
     }
+
     int sz = hit_objects_vector.size();
     for (int i = 0; i < sz; i++)
     {
         final_hit_list.push_back(hit_objects_vector[i]);
     }
+
     return final_hit_list;
 }
 
@@ -92,67 +100,79 @@ EInstance* RayPicker::FindClosestArchitectureHit(ESimsCam* pCamera,
     EVec2 current_screen_pos(screen_x / m_ScreenWidth, screen_y / m_ScreenHeight);
     EVec3 ray_dir;
     _globals.TransformToWorld(current_screen_pos, ray_dir);
+
     E3DWindow* win = _globals.GetWin();
     if (!win)
     {
         return NULL;
     }
+
     EVec3 cam_pos(win->m_lookPos);
     ERLevel* level = _globals._pCurHouse->GetRLevel();
     int num_instances = level->GetNumInstances();
+
     EInstance* closest_instance = NULL;
     float nearest_distance = FLT_MAX;
     for (int i = 0; i < num_instances; i++)
     {
         EInstance* instance = level->GetInstance(i);
-        if (instance->IsWall() && !instance->IsShadow())
+        if (!instance->IsWall() || instance->IsShadow())
         {
-            EBound3 mBound(instance->GetBounds());
-            float hit_dist = FLT_MAX;
-            EVec3 hit_pos;
-            EVec3 bbox_max(mBound.vMax);
-            EVec3 bbox_min(mBound.vMin);
-            if (m_bUseMultisampling && increase_bbox)
+            continue;
+        }
+
+        EBound3 mBound(instance->GetBounds());
+        float hit_dist = FLT_MAX;
+        EVec3 hit_pos;
+
+        EVec3 bbox_max(mBound.vMax);
+        EVec3 bbox_min(mBound.vMin);
+        if (m_bUseMultisampling && increase_bbox)
+        {
+            float delta_x = bbox_max.x - bbox_min.x;
+            float delta_y = bbox_max.y - bbox_min.y;
+            if (delta_x == 1.0f)
             {
-                float delta_x = bbox_max.x - bbox_min.x;
-                float delta_y = bbox_max.y - bbox_min.y;
-                if (delta_x == 1.0f)
-                {
-                    bbox_max.x += 1.0f;
-                    bbox_min.x -= 1.0f;
-                }
-                else if (delta_y == 1.0f)
-                {
-                    bbox_max.y += 1.0f;
-                    bbox_min.y -= 1.0f;
-                }
+                bbox_max.x += 1.0f;
+                bbox_min.x -= 1.0f;
             }
-            EBound3 new_bound(bbox_min, bbox_max);
-            bool obj_hit = IntersectRayAABB(cam_pos, ray_dir, new_bound, hit_dist, hit_pos);
-            float near_plane = pCamera->GetNearPlane();
-            if (m_bUseMultisampling && obj_hit && hit_dist != 0.0f && hit_dist > near_plane && !instance->IsHidden())
+            else if (delta_y == 1.0f)
             {
-                bool is_wall_down = ((EIWallPart*)instance)->IsDown();
-                if (!is_wall_down)
-                {
-                    vNearestWalls.push_back(instance);
-                }
+                bbox_max.y += 1.0f;
+                bbox_min.y -= 1.0f;
             }
-            if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && hit_dist > near_plane &&
-                !instance->IsHidden())
+        }
+
+        EBound3 new_bound(bbox_min, bbox_max);
+        bool obj_hit = IntersectRayAABB(cam_pos, ray_dir, new_bound, hit_dist, hit_pos);
+        float near_plane = pCamera->GetNearPlane();
+
+        if (m_bUseMultisampling && obj_hit && hit_dist != 0.0f && hit_dist > near_plane && !instance->IsHidden())
+        {
+            bool is_wall_down = ((EIWallPart*)instance)->IsDown();
+            if (!is_wall_down)
             {
-                bool is_wall_down = ((EIWallPart*)instance)->IsDown();
-                if (!is_wall_down)
-                {
-                    closest_instance = instance;
-                    nearest_distance = hit_dist;
-                    dist = nearest_distance;
-                }
+                vNearestWalls.push_back(instance);
+            }
+        }
+
+        if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && hit_dist > near_plane &&
+            !instance->IsHidden())
+        {
+            bool is_wall_down = ((EIWallPart*)instance)->IsDown();
+            if (!is_wall_down)
+            {
+                closest_instance = instance;
+                nearest_distance = hit_dist;
+                dist = nearest_distance;
             }
         }
     }
+
     return closest_instance;
 }
+
+static const int kPickColorStep = 8;
 
 eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampled(
     const eastl::vector<ISimInstance*, eastl::allocator>& hit_objects_vector,
@@ -168,35 +188,43 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
     {
         return final_hit_list;
     }
+
     ERC* prc = _pGfx->Open(RC_IMMEDIATE);
     win->Select(prc);
     InitWindow(*win, prc);
     EShader::DirtyShader();
     _globals.m_pWhiteShader->Select(prc, 0);
+
     EMaterial defMat;
     prc->Material(&defMat);
     EVec4 bckgnd_color(0.0f, 0.0f, 0.0f, 1.0f);
     prc->Rect(EVec2(0, 0), EVec2(1, 1), EVec2(0, 1), EVec2(1, 0), bckgnd_color, 0.0f);
     prc->Rect(EVec2(1, 1), EVec2(0, 0), EVec2(0, 1), EVec2(1, 0), bckgnd_color, 0.0f);
+
     int sz = hit_objects_vector.size();
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     prc->ZTest(true, E_ZTEST_LESS, 0, 0);
+
     ISimInstance* next_obj;
     ELights lightList;
     lightList.numDir = 0;
     lightList.numPoint = 0;
     prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
     prc->Lights(&lightList);
+
     prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
     prc->DisableRasterModes(E_RASTER_DITHER, 0);
     prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 1);
+
     static const int kNumPickColors = 64;
     int i;
     unsigned short color_table[kNumPickColors];
+    // POTENTIAL RETAIL BUG: last entry stays uninitialized
     for (i = 0; i < kNumPickColors - 1; i++)
     {
-        color_table[i] = (unsigned short)(i + 1) * 8 + 2;
+        color_table[i] = (unsigned short)(i + 1) * kPickColorStep + 2;
     }
+
     for (i = 0; i < sz; i++)
     {
         next_obj = hit_objects_vector[i];
@@ -207,95 +235,110 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
         {
             current_is_person = true;
         }
-        if (current_model || current_is_person)
+
+        if (!current_model && !current_is_person)
         {
-            EAnimController* pAC = next_obj->GetAnimController();
-            int nNodes = 0;
-            EMat4* pmNodes = NULL;
-            bool has_animation = ((ISimsObjectModel*)next_obj)->GetNumAnimationTracks() != 0;
-            if (pAC)
+            continue;
+        }
+
+        EAnimController* pAC = next_obj->GetAnimController();
+        int nNodes = 0;
+        EMat4* pmNodes = NULL;
+        bool has_animation = ((ISimsObjectModel*)next_obj)->GetNumAnimationTracks() != 0;
+        if (pAC)
+        {
+            nNodes = pAC->GetNodeCount();
+            pmNodes = pAC->GetNodeMatrices();
+        }
+
+        if (!current_is_person)
+        {
+            if (current_model->AreMatsInDLs() && current_model)
             {
-                nNodes = pAC->GetNodeCount();
-                pmNodes = pAC->GetNodeMatrices();
+                prc->ModelMatrixList(pmNodes, nNodes);
             }
-            if (!current_is_person)
+            else if (pAC && nNodes > 0 && pmNodes && has_animation)
             {
-                if (current_model->AreMatsInDLs() && current_model)
+                prc->ModelMatrices(pmNodes, nNodes);
+            }
+            else
+            {
+                EMat4 mOrient;
+                if (pAC && pmNodes && has_animation)
                 {
-                    prc->ModelMatrixList(pmNodes, nNodes);
-                }
-                else if (pAC && nNodes > 0 && pmNodes && has_animation)
-                {
-                    prc->ModelMatrices(pmNodes, nNodes);
+                    mOrient = *pmNodes;
                 }
                 else
                 {
-                    EMat4 mOrient;
-                    if (pAC && pmNodes && has_animation)
-                    {
-                        mOrient = *pmNodes;
-                    }
-                    else
-                    {
-                        mOrient = next_obj->GetAdjDrawMatrix();
-                    }
-                    float height = ((ISimsObjectModel*)next_obj)->GetHeightOffset();
-                    mOrient.d[3][2] += height;
-                    prc->ModelMatrix(&mOrient);
+                    mOrient = next_obj->GetAdjDrawMatrix();
                 }
-            }
-            int ctIdx = eastl::min(i, kNumPickColors - 1);
-            lightList.amb.vColor = EVec3(0.0f, color_table[ctIdx] / 255.0f, 0.0f);
-            prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
-            prc->Lights(&lightList);
-            if (current_is_person)
-            {
-                SimRenderer::RenderNoShader(prc, ((ESim*)next_obj)->GetSimModel(), *pAC, NULL, pmNodes, nNodes, false);
-            }
-            else if (current_model)
-            {
-                current_model->DrawGeometry(prc);
+
+                float height = ((ISimsObjectModel*)next_obj)->GetHeightOffset();
+                mOrient.d[3][2] += height;
+                prc->ModelMatrix(&mOrient);
             }
         }
+
+        int ctIdx = eastl::min(i, kNumPickColors - 1);
+        lightList.amb.vColor = EVec3(0.0f, color_table[ctIdx] / 255.0f, 0.0f);
+        prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
+        prc->Lights(&lightList);
+
+        if (current_is_person)
+        {
+            SimRenderer::RenderNoShader(prc, ((ESim*)next_obj)->GetSimModel(), *pAC, NULL, pmNodes, nNodes, false);
+        }
+        else if (current_model)
+        {
+            current_model->DrawGeometry(prc);
+        }
     }
+
     for (int idx = 0; idx <= sz; idx++)
     {
         int ctIdx = eastl::min(idx, kNumPickColors - 1);
-        color_table[ctIdx] = (idx + 1) * 8;
+        color_table[ctIdx] = (idx + 1) * kPickColorStep;
     }
+
     _pGfx->Flush();
     ETextureDef td;
     td.name = "*Picker_Image*";
-    td.xsize = 128;
-    td.ysize = 64;
-    td.bitsPerImagePixel = 32;
+    td.xsize = kPickImageWidth;
+    td.ysize = kPickImageHeight;
+    td.bitsPerImagePixel = kPickImageBitDepth;
     td.imageFormat = E_TEX_IMAGE_RGBA;
-    td.paletteFormat = 0;
+    td.paletteFormat = E_TEX_PALETTE_NONE;
     td.paletteSize = 0;
     td.flags |= E_TEXDEF_SWIZZLED;
     if (m_RenderTargetBitDepth == 16)
     {
         td.imageFormat = E_TEX_NGC_RGB5A3;
     }
+
     ETexture* m_RenderTargetTexture = _pGfx->CreateTexture(td);
     ERenderSurface* pRenderSurface = win->m_pRenderSurface;
     prc->ZClear(0.0f, 0.0f, 1.02f, 1.02f, 1.0f);
-    prc->RenderSurface(NULL, 5);
+    prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
     pRenderSurface->CopyToTexture(m_RenderTargetTexture);
+    // POTENTIAL RETAIL BUG: null check after use
     if (!m_RenderTargetTexture)
     {
         return final_hit_list;
     }
+
     bool bSrcTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(m_RenderTargetTexture);
     m_RenderTargetTexture->UpdateBegin(E_TEXUPDATE_READONLY);
+
     int min_x = 0;
     int max_x = 0;
     int min_y = 0;
     int max_y = 0;
+
     float x_normalized = screen_x / m_ScreenWidth;
     float y_normalized = screen_y / m_ScreenHeight;
     int buffer_x = m_FinalRenderTargetWidth * x_normalized;
     int buffer_y = m_FinalRenderTargetHeight * y_normalized;
+
     min_x = buffer_x - m_SamplingValue;
     min_x = eastl::max(0, min_x);
     max_x = buffer_x + m_SamplingValue;
@@ -304,6 +347,7 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
     min_y = eastl::max(0, min_y);
     max_y = buffer_y + m_SamplingValue;
     max_y = eastl::min(max_y, m_FinalRenderTargetHeight - 1);
+
     int x;
     int y;
     int floorPixelHits = 0;
@@ -326,6 +370,7 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
                         break;
                     }
                 }
+
                 if (index != -1 && index < sz)
                 {
                     ISimInstance** it =
@@ -342,21 +387,26 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
             }
         }
     }
+
     float threshHold = 0.5f * ((max_x - min_x + 1) * (max_y - min_y + 1));
     if (floorPixelHits > threshHold)
     {
         out_hitFloor = true;
     }
+
     m_RenderTargetTexture->UpdateEnd();
     TextureUtils::PostUpdateEnd(m_RenderTargetTexture, bSrcTextureSwizzled);
     GFX_SAFE_DESTROY(m_RenderTargetTexture)
-    prc->RenderSurface(NULL, 5);
-    win->SetRenderSurface(NULL, 5);
+
+    prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
+    win->SetRenderSurface(NULL, EWindow::kDefaultRenderSurface);
     prc->EnableRasterModes(E_RASTER_DITHER, 0);
     win->Select(prc);
+
     _pGfx->Destroy(pRenderSurface);
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     _pGfx->Close(prc);
+
     return final_hit_list;
 }
 
@@ -375,22 +425,27 @@ EInstance* RayPicker::FindClosestBasedOnBBox(const eastl::vector<EInstance*, eas
     EVec2 current_screen_pos((float)screen_x / m_ScreenWidth, (float)screen_y / m_ScreenHeight);
     EVec3 ray_dir;
     _globals.TransformToWorld(current_screen_pos, ray_dir);
+
     E3DWindow* win = _globals.GetWin();
     if (!win)
     {
         return NULL;
     }
+
     EVec3 cam_pos(win->m_lookPos);
     int num_instances = vObjects.size();
+
     EInstance* closest_instance = NULL;
     float nearest_distance = FLT_MAX;
     for (int i = 0; i < num_instances; i++)
     {
         EInstance* instance = vObjects[i];
         EBound3 mBound(instance->GetBounds());
+
         float hit_dist = FLT_MAX;
         bool obj_hit = IntersectRayAABB(cam_pos, ray_dir, mBound, hit_dist, hit_point);
         float near_plane = pCamera->GetNearPlane();
+
         if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && hit_dist > near_plane)
         {
             nearest_distance = hit_dist;
@@ -398,6 +453,7 @@ EInstance* RayPicker::FindClosestBasedOnBBox(const eastl::vector<EInstance*, eas
             closest_instance = instance;
         }
     }
+
     return closest_instance;
 }
 

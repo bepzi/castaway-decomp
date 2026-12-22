@@ -150,6 +150,7 @@ basic_string_ref2::basic_string_ref2(const unsigned short* s, size_t n)
 {
     if (n == -1)
         throwlength();
+
     len = n;
     res = n;
     if (n)
@@ -176,6 +177,7 @@ basic_string_ref2::basic_string_ref2(const unsigned short* s)
     {
         res = len = 0;
     }
+
     if (res)
     {
         res += 1;
@@ -198,6 +200,7 @@ void BString2::assign_str(const unsigned short* s, size_t slen)
 {
     if (slen == -1)
         basic_string_ref2::throwlength();
+
     if (ref_count() > 1 || (slen && reserve() < slen + 1))
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
@@ -219,6 +222,7 @@ void BString2::append_str(const unsigned short* s, size_t slen)
 {
     if (length() >= -1 - slen)
         basic_string_ref2::throwlength();
+
     if (ref_count() > 1 || slen + 1 > reserve() - length())
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
@@ -226,6 +230,7 @@ void BString2::append_str(const unsigned short* s, size_t slen)
         delete_ref();
         reference = tmp;
     }
+
     if (slen)
     {
         string_wchar_baggage::copy(point() + length(), s, slen);
@@ -240,6 +245,7 @@ void BString2::replace_str(size_t xlen, size_t pos, const unsigned short* s, siz
         basic_string_ref2::throwrange();
     if (length() - xlen >= -1 - slen)
         basic_string_ref2::throwlength();
+
     if (ref_count() > 1 || reserve() < (slen + length() + 1) - xlen)
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
@@ -265,6 +271,7 @@ void BString2::replace_str(size_t xlen, size_t pos, const unsigned short* s, siz
         }
         string_wchar_baggage::assign(*(point() + length() + slen - xlen), eos());
     }
+
     if (slen)
         string_wchar_baggage::copy(point() + pos, s, slen);
     reference->len += slen - xlen;
@@ -287,6 +294,7 @@ size_t BString2::find_str(const unsigned short* s, size_t pos, size_t len) const
     size_t place;
     if (length() == 0 || len == 0)
         return -1;
+
     while (len <= length() - count)
     {
         for (place = 0; place < len; ++place)
@@ -296,6 +304,7 @@ size_t BString2::find_str(const unsigned short* s, size_t pos, size_t len) const
         }
         if (place == len)
             return count;
+
         size_t shift = find(*(s + len - 1 - place), count + (len - place));
         if (shift == -1)
             return -1;
@@ -316,6 +325,7 @@ BString2::BString2(const BString2& str, size_t pos, size_t n)
         basic_string_ref2::throwrange();
     if (n > str.length() - pos)
         n = str.length() - pos;
+
     if (n == str.length() && str.ref_count() != -1)
     {
         (reference = str.reference)->count++;
@@ -413,6 +423,7 @@ BString2& BString2::assign(const BString2& str, size_t pos, size_t n)
         basic_string_ref2::throwrange();
     if (n > str.length() - pos)
         n = str.length() - pos;
+
     if (n == str.length() && str.ref_count() != -1)
     {
         delete_ref();
@@ -437,6 +448,7 @@ BString2& BString2::erase(size_t pos, size_t n)
         basic_string_ref2::throwrange();
     if (n > length() - pos)
         n = length() - pos;
+
     if (ref_count() > 1)
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
@@ -455,6 +467,7 @@ BString2& BString2::erase(size_t pos, size_t n)
         string_wchar_baggage::copy(point() + pos, data() + pos + n, length() - n - pos);
         reference->len -= n;
     }
+
     if (point())
         string_wchar_baggage::assign(*(point() + length()), eos());
     return *this;
@@ -487,8 +500,10 @@ BString2& BString2::replace(size_t pos, size_t n, unsigned short c, size_t rep)
     size_t xlen = (n > length() - pos) ? (length() - pos) : n;
     if (length() - xlen >= -1 - rep)
         basic_string_ref2::throwlength();
+
     if (!rep)
         return erase(pos, n);
+
     size_t count;
     if (ref_count() > 1 || reserve() < length() - xlen + rep + 1)
     {
@@ -525,10 +540,12 @@ BString2& BString2::replace(size_t pos, size_t n, unsigned short c, size_t rep)
         }
         string_wchar_baggage::assign(*(point() + rep + length() - xlen), eos());
     }
+
     for (count = 0; count < rep; ++count)
     {
         string_wchar_baggage::assign(*(point() + pos + count), c);
     }
+
     reference->len += rep - xlen;
     return *this;
 }

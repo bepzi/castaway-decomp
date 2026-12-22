@@ -6,9 +6,9 @@ EVec3 EWindow::m_globalScale(1.0f, 1.0f, 1.0f);
 EVec3 EWindow::m_globalOffset(0.0f, 0.0f, 0.0f);
 EWindow* EWindow::m_pCurrentWindow;
 #ifdef E_VIDEO_PAL
-extern const int _iVideoMode = 1;
+extern const int _iVideoMode = E_VIDEO_MODE_PAL;
 #else
-extern const int _iVideoMode = 0;
+extern const int _iVideoMode = E_VIDEO_MODE_NTSC;
 #endif
 E3DWindow* EWindow::m_pCurrent3DWindow;
 
@@ -22,7 +22,7 @@ EWindow::EWindow()
     CalcWindowMat();
     CalcClip();
     m_pRenderSurface = NULL;
-    m_whichRenderSurface = 5;
+    m_whichRenderSurface = kDefaultRenderSurface;
 }
 
 EWindow::~EWindow()
@@ -39,22 +39,25 @@ EWindow::~EWindow()
 
 void EWindow::SetRenderSurface(ERenderSurface* pSurface, int which)
 {
-    if (m_pRenderSurface != pSurface || m_whichRenderSurface != which)
+    if (m_pRenderSurface == pSurface && m_whichRenderSurface == which)
     {
-        m_pRenderSurface = pSurface;
-        m_whichRenderSurface = which;
-        TRect<float> rect;
-        if (pSurface)
-        {
-            pSurface->GetOutputRect(rect);
-        }
-        else
-        {
-            _pGfx->GetOutputRect(rect, which);
-            ScaleOutputRectForScreenshot(&rect);
-        }
-        SetOutputCoordinates(rect);
+        return;
     }
+
+    m_pRenderSurface = pSurface;
+    m_whichRenderSurface = which;
+
+    TRect<float> rect;
+    if (pSurface)
+    {
+        pSurface->GetOutputRect(rect);
+    }
+    else
+    {
+        _pGfx->GetOutputRect(rect, which);
+        ScaleOutputRectForScreenshot(&rect);
+    }
+    SetOutputCoordinates(rect);
 }
 
 void EWindow::ScaleForScreenshot(bool bEnable, int scaleX, int scaleY, int offsetX, int offsetY)
@@ -75,6 +78,7 @@ void EWindow::ScaleOutputRectForScreenshot(TRect<float>* r)
     float h = r->bottom - r->top;
     r->right = r->right + w * (m_globalScale.x - 1.0f);
     r->bottom = r->bottom + h * (m_globalScale.y - 1.0f);
+
     float offx = w * m_globalOffset.x;
     float offy = h * m_globalOffset.y;
     r->left -= offx;
@@ -107,9 +111,11 @@ void EWindow::Select(ERC* prc)
         SetOutputCoordinates(rOut);
         m_outputRectNeedsSetting = false;
     }
+
     m_pCurrentWindow = this;
     m_pCurrent3DWindow = Cast3DWindow();
     prc->RenderSurface(m_pRenderSurface, m_whichRenderSurface);
+
     TRect<float> pScissorRect;
     if (!m_pRenderSurface)
     {
@@ -124,10 +130,12 @@ void EWindow::Select(ERC* prc)
             _pGfx->GetScissorRect(&pScissorRect, rOrigClipOutClamped, rOrigOut);
             TRect<float> rOutClip;
             _pGfx->GetScissorRect(&rOutClip, rOrigOut, rOrigOut);
+
             pScissorRect.left *= m_globalScale.x;
             pScissorRect.top *= m_globalScale.y;
             pScissorRect.right *= m_globalScale.x;
             pScissorRect.bottom *= m_globalScale.y;
+
             float offX = PixelWidth(rOutClip);
             float offY = PixelHeight(rOutClip);
             offX *= m_globalOffset.x;
@@ -142,6 +150,7 @@ void EWindow::Select(ERC* prc)
     {
         _pGfx->GetScissorRect(&pScissorRect, m_rClipOutClamped, m_rOut);
     }
+
     prc->Scissor(&pScissorRect);
     prc->WindowMatrix(&m_mWindow);
     EShader::m_gLastShaderSet = NULL;
@@ -154,6 +163,7 @@ void EWindow::CalcWindowMat()
     float inHeight = m_rIn.Height();
     float xScale;
     float yScale;
+
     if (inWidth == 0.0f)
     {
         xScale = 1.0f;
@@ -162,6 +172,7 @@ void EWindow::CalcWindowMat()
     {
         xScale = m_rOut.Width() / inWidth;
     }
+
     if (inHeight == 0.0f)
     {
         yScale = 1.0f;
@@ -170,6 +181,7 @@ void EWindow::CalcWindowMat()
     {
         yScale = m_rOut.Height() / inHeight;
     }
+
     m_mWindow.Translate(EVec3(-m_rIn.left, -m_rIn.top, 0.0f));
     m_mWindow.PostScale(EVec3(xScale, yScale, 1.0f));
     m_mWindow.PostTranslate(EVec3(m_rOut.left, m_rOut.top, 0.0f));
@@ -181,6 +193,7 @@ void EWindow::CalcClip()
 {
     InToOut(m_rClipIn.left, m_rClipIn.top, m_rClipOut.left, m_rClipOut.top);
     InToOut(m_rClipIn.right, m_rClipIn.bottom, m_rClipOut.right, m_rClipOut.bottom);
+
     if (m_rOut.right > m_rOut.left)
     {
         m_rClipOutClamped.left = (m_rClipOut.left > m_rOut.left) ? m_rClipOut.left : m_rOut.left;
@@ -191,6 +204,7 @@ void EWindow::CalcClip()
         m_rClipOutClamped.left = (m_rClipOut.left < m_rOut.left) ? m_rClipOut.left : m_rOut.left;
         m_rClipOutClamped.right = (m_rClipOut.right > m_rOut.right) ? m_rClipOut.right : m_rOut.right;
     }
+
     if (m_rOut.bottom > m_rOut.top)
     {
         m_rClipOutClamped.top = (m_rClipOut.top > m_rOut.top) ? m_rClipOut.top : m_rOut.top;

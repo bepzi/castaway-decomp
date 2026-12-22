@@ -13,6 +13,10 @@ Background* _pBackground;
 class BackgroundImpl : public Background, private EThread
 {
 public:
+    static const int kMaxQueuedCommands = 32;
+    static const int kBackgroundThreadPriority = 25;
+    static const int kBackgroundStackSize = 0x8000;
+
     BackgroundImpl()
     {
         m_bInitialized = false;
@@ -59,9 +63,9 @@ void BackgroundImpl::TerminateThread()
 
 void BackgroundImpl::Init()
 {
-    m_msgQueue.Create(32);
+    m_msgQueue.Create(kMaxQueuedCommands);
     SetName("Background");
-    EThread::Create(25, 0x8000, NULL);
+    EThread::Create(kBackgroundThreadPriority, kBackgroundStackSize, NULL);
     EThread::Start();
     m_bInitialized = true;
 }
@@ -89,15 +93,17 @@ void BackgroundImpl::SendCommand(BackgroundCmd* pCmd) { m_msgQueue.Send((unsigne
 
 void BackgroundImpl::Flush()
 {
-    if (!IsCallingThread())
+    if (IsCallingThread())
     {
-        EEvent flushEvent(1);
-        BackgroundCmd* pCmd = new BackgroundCmd;
-        pCmd->m_cmd = kBackCmdFlush;
-        pCmd->m_pFlushEvent = &flushEvent;
-        m_msgQueue.Send((unsigned int)pCmd, true);
-        flushEvent.Wait();
+        return;
     }
+
+    EEvent flushEvent(1);
+    BackgroundCmd* pCmd = new BackgroundCmd;
+    pCmd->m_cmd = kBackCmdFlush;
+    pCmd->m_pFlushEvent = &flushEvent;
+    m_msgQueue.Send((unsigned int)pCmd, true);
+    flushEvent.Wait();
 }
 
 bool BackgroundImpl::IsCallingThread() { return EThread::IsCallingThread(); }
@@ -111,6 +117,7 @@ void BackgroundImpl::Main()
         {
             continue;
         }
+
         BackgroundCmd* pCmd = (BackgroundCmd*)msg;
         switch (pCmd->m_cmd)
         {
@@ -138,6 +145,7 @@ void BackgroundImpl::Main()
             default:
                 break;
         }
+
         ValidateStack();
     }
 }

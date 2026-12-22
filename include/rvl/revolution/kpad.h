@@ -29,6 +29,8 @@ typedef union KPADEXStatus {
     } cl;
 } KPADEXStatus;
 
+#define KPAD_MAX_READ_BUFS 16
+
 #define KPAD_BUTTON_LEFT 0x0001
 #define KPAD_BUTTON_RIGHT 0x0002
 #define KPAD_BUTTON_DOWN 0x0004

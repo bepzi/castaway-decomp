@@ -40,6 +40,7 @@ const unsigned int SequenceManager::kCatSamples[eSEQUENCE_CAT_COUNT] = {
     kSample_snapshot_end_radio_scene3, kSample_snapshot_end_radio_scene5, kSample_snapshot_end_cat_scene4,
     kSample_snapshot_end_cat_scene5
 };
+
 const float SequenceManager::kRadioDuration[eSEQUENCE_RADIO_COUNT] = { 2.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 7.0f };
 const unsigned int SequenceManager::kRadioBackgroundOpening[eASSET_COUNT] = { 0 };
 const unsigned int SequenceManager::kRadioBackgroundInterior[eASSET_COUNT] = { kCharacter_endgame_scene2,
@@ -65,6 +66,7 @@ const unsigned int SequenceManager::kRadioSamples[eSEQUENCE_RADIO_COUNT] = {
     kSample_snapshot_end_radio_scene4, kSample_snapshot_end_radio_scene5, kSample_snapshot_end_radio_scene6,
     kSample_snapshot_end_radio_scene7
 };
+
 const unsigned int SequenceManager::kCommonModelTable[eASSET_COUNT] = { kCharacter_tabledeskantique,
                                                                         kModel_tabledeskantique,
                                                                         kAnimation_o_paybills_table_pose };
@@ -81,6 +83,7 @@ const unsigned int SequenceManager::kCommonModelBills3[eASSET_COUNT] = { kCharac
                                                                          kAnimation_o_paybills_bill_table_pose3 };
 const unsigned int SequenceManager::kCommonModelBills4[eASSET_COUNT] = { kCharacter_ispropbills, kModel_ispropbills,
                                                                          kAnimation_o_paybills_bill_table_pose4 };
+
 char* SequenceManager::kCatSequenceSimAnimations[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
     { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
     { "a-EndGame-pushBoat", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
@@ -91,6 +94,7 @@ char* SequenceManager::kCatSequenceSimAnimations[eSEQUENCE_CAT_COUNT][kMaxSimsPe
     { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
     { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
 };
+
 char* SequenceManager::kRadioSequenceSimAnimations[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
     { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
     { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
@@ -100,11 +104,13 @@ char* SequenceManager::kRadioSequenceSimAnimations[eSEQUENCE_RADIO_COUNT][kMaxSi
     { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
     { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
 };
+
 EVec3 SequenceManager::kDefaultStageCameraPos(-4.593f, -5.875f, 1.0f);
 EVec3 SequenceManager::kDefaultStageCameraLookAt(0.0f, 0.0f, 0.0f);
 EVec3 SequenceManager::kDebugOffset(15.0f, 50.0f, 0.0f);
 EVec3 SequenceManager::kDefaultOffset(0.0f, 0.0f, 454.0f);
 EVec3 SequenceManager::kCatamaranOffset(16.0f, 61.0f, 0.0f);
+
 EVec3 SequenceManager::kCatSequenceSimLocs[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
     { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
       EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
@@ -121,17 +127,20 @@ EVec3 SequenceManager::kCatSequenceSimLocs[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamil
     { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
       EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
 };
+
 EVec3 SequenceManager::kCatCameraPos[eSEQUENCE_CAT_COUNT] = {
     EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-5.0f, -5.0f, 1.0f),
     EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
     EVec3(-0.138f, -3.293f, 2.0f),
 };
+
 EVec3 SequenceManager::kCatCameraLookAt[eSEQUENCE_CAT_COUNT] = {
     EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.957f), EVec3(0.0f, 0.0f, 1.0f),
     EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
     EVec3(-0.106f, -0.356f, 1.757f),
 };
 EVec3 SequenceManager::kCatamaranLocator(-3.0f, 0.0f, 0.0f);
+
 EVec3 SequenceManager::kRadioSequenceSimLocs[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
     { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
       EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
@@ -148,20 +157,24 @@ EVec3 SequenceManager::kRadioSequenceSimLocs[eSEQUENCE_RADIO_COUNT][kMaxSimsPerF
     { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
       EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
 };
+
 EVec3 SequenceManager::kRadioCameraPos[eSEQUENCE_RADIO_COUNT] = {
     EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
     EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
     EVec3(-0.138f, -3.293f, 2.0f),
 };
+
 EVec3 SequenceManager::kRadioCameraLookAt[eSEQUENCE_RADIO_COUNT] = {
     EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
     EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
     EVec3(-0.106f, -0.356f, 1.757f),
 };
+
 float indoorObjectCullDistance = 3.0e+01f;
 bool gbDrawUI = true;
 bool gbUpdateUI = true;
 SequenceManager* SequenceManager::s_pSequenceManager;
+
 const float SequenceManager::kFadeOutTime = 3.0f;
 const float SequenceManager::kFadeInTime = 0.75f;
 
@@ -192,9 +205,11 @@ SequenceManager::SequenceManager()
         m_backgroundObjectData[i].modelID = 0;
         m_bLoadInProgress[i] = false;
     }
+
     m_catamaranObjectData.animID = 0;
     m_catamaranObjectData.charID = 0;
     m_catamaranObjectData.modelID = 0;
+
     for (unsigned int i = 0; i < eCOMMON_COUNT; i++)
     {
         m_pCommonModels[i] = NULL;
@@ -219,38 +234,45 @@ SequenceManager* SequenceManager::GetSingleton()
 
 void SequenceManager::StartSequence(SequenceManager::eSequenceType sequenceType)
 {
-    if (m_eCurrentSequence == eSEQUENCE_NONE)
+    if (m_eCurrentSequence != eSEQUENCE_NONE)
     {
-        if (m_filterId == 0)
-        {
-            UIScreenManager* pUISM = _globals.m_pUIScreenManager;
-            if (pUISM)
-            {
-                pUISM->LoadUIScreen(UIScreenID_SimSwitcherHide);
-            }
-            m_filterId = _pCtrlMan->GetController(0)->AddFilter(-1, "SequenceMgr", 100);
-            if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
-            {
-                _gd.m_pH2DTarget->m_pActionMenu->CloseMenu(false);
-            }
-        }
-        H2DTarget::IncPause(true);
-        GetNeighborhood()->GetSimCache().ForceFillSimCache();
-        ReleaseAllBackgroundModels();
-        m_CachedSimRenderer.AddAllCachedSimsForRendering();
-        m_eCurrentSequence = sequenceType;
-        m_fCurrentStageDuration = 0.0f;
-        m_eSequenceCatCurrent = eSEQUENCE_CAT_OPENING;
-        m_eSequenceRadioCurrent = eSEQUENCE_RADIO_OPENING;
-        LoadBackgroundModel(1);
-        m_Fader.FadeActivate();
-        if (m_eCurrentSequence == eSEQUENCE_CATAMARAN)
-        {
-            LoadCatamaranModel();
-        }
-        LoadAllCommonModels();
-        m_CachedSimRenderer.TurnOffAllSims();
+        return;
     }
+
+    if (m_filterId == 0)
+    {
+        UIScreenManager* pUISM = _globals.m_pUIScreenManager;
+        if (pUISM)
+        {
+            pUISM->LoadUIScreen(UIScreenID_SimSwitcherHide);
+        }
+        m_filterId =
+            _pCtrlMan->GetController(0)->AddFilter(E_BTN_ALL_MASK, "SequenceMgr", EController::kDefaultFilterPriority);
+        if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu)
+        {
+            _gd.m_pH2DTarget->m_pActionMenu->CloseMenu(false);
+        }
+    }
+
+    H2DTarget::IncPause(true);
+    GetNeighborhood()->GetSimCache().ForceFillSimCache();
+    ReleaseAllBackgroundModels();
+    m_CachedSimRenderer.AddAllCachedSimsForRendering();
+
+    m_eCurrentSequence = sequenceType;
+    m_fCurrentStageDuration = 0.0f;
+    m_eSequenceCatCurrent = eSEQUENCE_CAT_OPENING;
+    m_eSequenceRadioCurrent = eSEQUENCE_RADIO_OPENING;
+
+    LoadBackgroundModel(1);
+    m_Fader.FadeActivate();
+    if (m_eCurrentSequence == eSEQUENCE_CATAMARAN)
+    {
+        LoadCatamaranModel();
+    }
+
+    LoadAllCommonModels();
+    m_CachedSimRenderer.TurnOffAllSims();
 }
 
 bool SequenceManager::IsSequenceStarted(SequenceManager::eSequenceType sequenceType)
@@ -265,40 +287,52 @@ void SequenceManager::UnpauseSequence() { m_bPauseSequence = false; }
 
 void SequenceManager::UpdateSequenceManager(float fDeltaSeconds)
 {
-    if (m_eCurrentSequence != eSEQUENCE_NONE && !m_bPauseSequence)
+    if (m_eCurrentSequence == eSEQUENCE_NONE)
     {
-        cSimulator* pSimulator = GetSimulator();
-        float fTimeMultiplier = 1.0f;
-        if (pSimulator)
+        return;
+    }
+    if (m_bPauseSequence)
+    {
+        return;
+    }
+
+    cSimulator* pSimulator = GetSimulator();
+    float fTimeMultiplier = 1.0f;
+    if (pSimulator)
+    {
+        fTimeMultiplier = pSimulator->TranslateSpeedToFloat(pSimulator->GetSpeed());
+    }
+
+    UpdateSequence(m_eCurrentSequence, fDeltaSeconds * fTimeMultiplier);
+    UpdateBackgroundObjectForCurrentSlide();
+    m_CachedSimRenderer.Update();
+
+    if (m_pBackgroundInstance[m_iCurrentBackgroundIndex])
+    {
+        m_pBackgroundInstance[m_iCurrentBackgroundIndex]->Update();
+    }
+
+    if (m_eCurrentSequence == eSEQUENCE_CATAMARAN)
+    {
+        LoadCatamaranModel();
+        if (IsCatamaranModelLoaded())
         {
-            fTimeMultiplier = pSimulator->TranslateSpeedToFloat(pSimulator->GetSpeed());
+            m_pCatamaranInstance->Update();
         }
-        UpdateSequence(m_eCurrentSequence, fDeltaSeconds * fTimeMultiplier);
-        UpdateBackgroundObjectForCurrentSlide();
-        m_CachedSimRenderer.Update();
-        if (m_pBackgroundInstance[m_iCurrentBackgroundIndex])
-        {
-            m_pBackgroundInstance[m_iCurrentBackgroundIndex]->Update();
-        }
-        if (m_eCurrentSequence == eSEQUENCE_CATAMARAN)
-        {
-            LoadCatamaranModel();
-            if (IsCatamaranModelLoaded())
-            {
-                m_pCatamaranInstance->Update();
-            }
-        }
-        LoadAllCommonModels();
-        UpdateCommonModels();
-        if (!m_Fader.IsFadingIn() && !m_Fader.IsFadingOut())
-        {
-            CheckStartFade(fDeltaSeconds * fTimeMultiplier);
-        }
-        m_Fader.FadeUpdate(fDeltaSeconds * fTimeMultiplier);
-        if (m_Fader.IsFadedIn())
-        {
-            m_Fader.FadeOut(kFadeOutTime);
-        }
+    }
+
+    LoadAllCommonModels();
+    UpdateCommonModels();
+
+    if (!m_Fader.IsFadingIn() && !m_Fader.IsFadingOut())
+    {
+        CheckStartFade(fDeltaSeconds * fTimeMultiplier);
+    }
+
+    m_Fader.FadeUpdate(fDeltaSeconds * fTimeMultiplier);
+    if (m_Fader.IsFadedIn())
+    {
+        m_Fader.FadeOut(kFadeOutTime);
     }
 }
 
@@ -309,9 +343,10 @@ void SequenceManager::UpdateSequence(SequenceManager::eSequenceType sequenceType
     {
         AdvanceSequence(sequenceType);
     }
+
     if (m_fCurrentStageDuration >= GetCurrentSlideDuration() / 2.0f)
     {
-        LoadBackgroundModel((m_iCurrentBackgroundIndex + 1) & 1);
+        LoadBackgroundModel((m_iCurrentBackgroundIndex + 1) % kNumBackgroundObjects);
     }
 }
 
@@ -319,6 +354,7 @@ void SequenceManager::AdvanceSequence(SequenceManager::eSequenceType sequenceTyp
 {
     m_fCurrentStageDuration = 0.0f;
     m_CachedSimRenderer.TurnOffAllSims();
+
     switch (sequenceType)
     {
         case eSEQUENCE_CATAMARAN:
@@ -330,13 +366,16 @@ void SequenceManager::AdvanceSequence(SequenceManager::eSequenceType sequenceTyp
         default:
             break;
     }
+
     SetUpCameraForCurrentStage();
     PositionsSimsForCurrent();
     AnimateSimsForCurrent();
+
     if (!m_bLoadInProgress[m_iCurrentBackgroundIndex])
     {
         ReleaseBackgroundModel(m_iCurrentBackgroundIndex);
     }
+
     SwapBackgroundCache();
     PositionBackgroundModel(m_iCurrentBackgroundIndex);
     UpdateBackgroundObjectForCurrentSlide();
@@ -353,19 +392,20 @@ void SequenceManager::AdvanceCatamaranSequence()
             if (m_pCatamaranInstance)
             {
                 m_pCatamaranInstance->GetAnimController().SetTrackAnim(
-                    E_AC_IDLE_TRACK, kAnimation_o_endgame_pushboat_boatpose, 0, 0.0f, NULL);
+                    E_AC_IDLE_TRACK, kAnimation_o_endgame_pushboat_boatpose, E_ANIMDEF_BLEND_NONE, 0.0f, NULL);
             }
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
             PositionCatamaranForNewSlide();
             UIAUDIO::Instance()->PlaySound(kCatSamples[eSEQUENCE_CAT_PUSHING]);
             break;
+
         case eSEQUENCE_CAT_PUSHING:
             m_eSequenceCatCurrent = eSEQUENCE_CAT_BOAT;
             PositionCatamaranForNewSlide();
             if (m_pCatamaranInstance)
             {
-                m_pCatamaranInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, kCatamaranAltAnimation, 0, 0.0f,
-                                                                       NULL);
+                m_pCatamaranInstance->GetAnimController().SetTrackAnim(E_AC_IDLE_TRACK, kCatamaranAltAnimation,
+                                                                       E_ANIMDEF_BLEND_NONE, 0.0f, NULL);
             }
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
             m_CachedSimRenderer.SetSimRenderToggle(1, true);
@@ -375,10 +415,12 @@ void SequenceManager::AdvanceCatamaranSequence()
             m_CachedSimRenderer.SetSimRenderToggle(5, true);
             UIAUDIO::Instance()->PlaySound(kCatSamples[eSEQUENCE_CAT_BOAT]);
             break;
+
         case eSEQUENCE_CAT_BOAT:
             m_eSequenceCatCurrent = eSEQUENCE_CAT_BOAT2;
             UIAUDIO::Instance()->PlaySound(kCatSamples[eSEQUENCE_CAT_BOAT2]);
             break;
+
         case eSEQUENCE_CAT_BOAT2:
             m_eSequenceCatCurrent = eSEQUENCE_CAT_BOAT3;
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
@@ -389,6 +431,7 @@ void SequenceManager::AdvanceCatamaranSequence()
             m_CachedSimRenderer.SetSimRenderToggle(5, true);
             UIAUDIO::Instance()->PlaySound(kCatSamples[eSEQUENCE_CAT_BOAT3]);
             break;
+
         case eSEQUENCE_CAT_BOAT3:
             m_eSequenceCatCurrent = eSEQUENCE_CAT_HOME;
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
@@ -404,7 +447,7 @@ void SequenceManager::AdvanceCatamaranSequence()
         default:
             m_eCurrentSequence = eSEQUENCE_NONE;
             SpawnYesNoDialog(DIALOG_NAV_RETURN_TO_ISLAND, _globals.GetNewUIString("the_end_boat", NULL),
-                             (const unsigned short*)L"", 1, NULL);
+                             (const unsigned short*)L"", UIDialog::kSelection1, NULL);
             break;
     }
 }
@@ -427,6 +470,7 @@ void SequenceManager::AdvanceRadioRescueSequence()
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
             UIAUDIO::Instance()->PlaySound(kRadioSamples[eSEQUENCE_RADIO_WAVING]);
             break;
+
         case eSEQUENCE_RADIO_WAVING:
             m_eSequenceRadioCurrent = eSEQUENCE_RADIO_CREW;
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
@@ -437,6 +481,7 @@ void SequenceManager::AdvanceRadioRescueSequence()
             m_CachedSimRenderer.SetSimRenderToggle(5, true);
             UIAUDIO::Instance()->PlaySound(kRadioSamples[eSEQUENCE_RADIO_CREW]);
             break;
+
         case eSEQUENCE_RADIO_CREW:
             m_eSequenceRadioCurrent = eSEQUENCE_RADIO_HOME;
             m_CachedSimRenderer.SetSimRenderToggle(0, true);
@@ -452,7 +497,7 @@ void SequenceManager::AdvanceRadioRescueSequence()
         default:
             m_eCurrentSequence = eSEQUENCE_NONE;
             SpawnYesNoDialog(DIALOG_NAV_RETURN_TO_ISLAND, _globals.GetNewUIString("the_end_radio", NULL),
-                             (const unsigned short*)L"", 1, NULL);
+                             (const unsigned short*)L"", UIDialog::kSelection1, NULL);
             break;
     }
 }
@@ -537,6 +582,7 @@ unsigned int SequenceManager::GetNextSlideBackground(SequenceManager::eAssetInde
             }
             return GetCatBackgroundResourceID(iNextSlide, eAsset);
         }
+
         case eSEQUENCE_RADIORESCUE:
         {
             unsigned int iNextSlide = m_eSequenceRadioCurrent + 1;
@@ -546,6 +592,7 @@ unsigned int SequenceManager::GetNextSlideBackground(SequenceManager::eAssetInde
             }
             return GetRadioBackgroundResourceID(iNextSlide, eAsset);
         }
+
         default:
             return 0;
     }
@@ -557,17 +604,20 @@ void SequenceManager::RenderSequence(ERC* prc)
     {
         m_CachedSimRenderer.Render(prc);
     }
+
     if (m_pBackgroundInstance[m_iCurrentBackgroundIndex] && IsBackgroundModelLoaded(m_iCurrentBackgroundIndex))
     {
         m_pBackgroundInstance[m_iCurrentBackgroundIndex]->DoAnimation();
         m_pBackgroundInstance[m_iCurrentBackgroundIndex]->Draw(prc);
     }
+
     if (m_eCurrentSequence == eSEQUENCE_CATAMARAN && IsCatamaranModelLoaded() &&
-        (unsigned int)m_eSequenceCatCurrent - 1 <= 1)
+        (m_eSequenceCatCurrent == eSEQUENCE_CAT_PUSHING || m_eSequenceCatCurrent == eSEQUENCE_CAT_BOAT))
     {
         m_pCatamaranInstance->DoAnimation();
         m_pCatamaranInstance->Draw(prc);
     }
+
     if ((m_eCurrentSequence == eSEQUENCE_CATAMARAN && m_eSequenceCatCurrent == eSEQUENCE_CAT_BILLS) ||
         (m_eCurrentSequence == eSEQUENCE_RADIORESCUE && m_eSequenceRadioCurrent == eSEQUENCE_RADIO_BILLS))
     {
@@ -576,6 +626,7 @@ void SequenceManager::RenderSequence(ERC* prc)
             RenderCommonModels(prc);
         }
     }
+
     if (m_eCurrentSequence != eSEQUENCE_NONE)
     {
         if (_globals.m_pWhiteShader)
@@ -678,10 +729,12 @@ void SequenceManager::SpawnYesNoDialog(SequenceManager::eDialogNavOptions navOpt
     m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
     m_UIDialog.selection1 = _globals.GetNewUIString("no", NULL);
     m_UIDialog.preselected = preselected;
+
     m_UIDialog.body = msg;
     m_UIDialog.title = title;
     m_UIDialog.closeCallbackEnabled = 0;
     m_UIDialog.timeoutEnabled = 0;
+
     if (pCallback)
     {
         m_UIDialog.m_cbFtor = *pCallback;
@@ -691,8 +744,10 @@ void SequenceManager::SpawnYesNoDialog(SequenceManager::eDialogNavOptions navOpt
         m_UIDialog.m_cbFtor =
             makeFunctor((CBFunctor1<int>*)NULL, *this, &SequenceManager::DialogYesNoSelectionCallback);
     }
+
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::ZeroInputCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
+
     m_DialogNavOption = navOption;
     m_UIDialog.SpawnDialog();
 }
@@ -718,6 +773,7 @@ void SequenceManager::DialogYesNoSelectionCallback(int sel)
                 }
                 cXObject::SetOverrideDialogReturnCode(kTrueComplete);
                 break;
+
             default:
                 break;
         }
@@ -748,6 +804,7 @@ void SequenceManager::EndCredits()
         _pCtrlMan->GetController(0)->RemoveFilter(m_filterId);
         m_filterId = 0;
     }
+
     cXObject::SetOverrideDialogReturnCode(kTrueComplete);
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MAINMENU);
 }
@@ -758,6 +815,7 @@ bool SequenceManager::IsBackgroundModelLoaded(unsigned int iModelIndex)
     {
         return true;
     }
+
     int iCharID = m_backgroundObjectData[iModelIndex].charID;
     int iAnimID = m_backgroundObjectData[iModelIndex].animID;
     int iModelID = m_backgroundObjectData[iModelIndex].modelID;
@@ -765,16 +823,19 @@ bool SequenceManager::IsBackgroundModelLoaded(unsigned int iModelIndex)
     {
         return false;
     }
+
     m_pBackgroundCharacter[iModelIndex] = (ERCharacter*)_characterman.GetRef(iCharID);
     if (m_pBackgroundCharacter[iModelIndex] == NULL)
     {
         return false;
     }
+
     m_pBackgroundModel[iModelIndex] = (ERModel*)_modelman.GetRef(iModelID);
     if (m_pBackgroundModel[iModelIndex] == NULL)
     {
         return false;
     }
+
     if (m_backgroundObjectData[iModelIndex].animID != 0)
     {
         m_pBackgroundAnimation[iModelIndex] = (ERAnim*)_animman.GetRef(iAnimID);
@@ -783,17 +844,20 @@ bool SequenceManager::IsBackgroundModelLoaded(unsigned int iModelIndex)
             return false;
         }
     }
+
     m_pBackgroundInstance[iModelIndex] = MidLotInstanceFactory::GetSingleton()->CreateMidLotInstance(
         EMidLotInstance::kBackgroundType, &m_backgroundObjectData[iModelIndex]);
     if (m_pBackgroundInstance[iModelIndex] == NULL)
     {
         return false;
     }
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel == NULL)
     {
         return false;
     }
+
     m_pBackgroundInstance[iModelIndex]->SetLevel(pLevel);
     SetBackgroundShaderState(iModelIndex);
     m_bLoadInProgress[iModelIndex] = false;
@@ -803,32 +867,40 @@ bool SequenceManager::IsBackgroundModelLoaded(unsigned int iModelIndex)
 
 void SequenceManager::LoadBackgroundModel(unsigned int iModelIndex)
 {
-    if (m_bBackgroundLoadNeeded && !m_bLoadInProgress[iModelIndex])
+    if (!m_bBackgroundLoadNeeded)
     {
-        unsigned int iCharID = GetNextSlideBackground(eASSET_CHARACTER);
-        unsigned int iModelID = GetNextSlideBackground(eASSET_MODEL);
-        unsigned int iAnimationID = GetNextSlideBackground(eASSET_ANIMATION);
-        if (iCharID != 0 && iModelID != 0 && iAnimationID != 0)
+        return;
+    }
+    if (m_bLoadInProgress[iModelIndex])
+    {
+        return;
+    }
+
+    unsigned int iCharID = GetNextSlideBackground(eASSET_CHARACTER);
+    unsigned int iModelID = GetNextSlideBackground(eASSET_MODEL);
+    unsigned int iAnimationID = GetNextSlideBackground(eASSET_ANIMATION);
+    if (iCharID != 0 && iModelID != 0 && iAnimationID != 0)
+    {
+        ReleaseBackgroundModel(iModelIndex);
+        m_backgroundObjectData[iModelIndex].fScale = EVec3(1.0f);
+        m_backgroundObjectData[iModelIndex].fRotation = EVec3(0.0f);
+        m_backgroundObjectData[iModelIndex].fTransform = EVec3(0.0f);
+        m_backgroundObjectData[iModelIndex].charID = iCharID;
+        m_backgroundObjectData[iModelIndex].modelID = iModelID;
+        m_backgroundObjectData[iModelIndex].animID = iAnimationID;
+
+        if (m_backgroundObjectData[iModelIndex].charID != 0)
         {
-            ReleaseBackgroundModel(iModelIndex);
-            m_backgroundObjectData[iModelIndex].fScale = EVec3(1.0f);
-            m_backgroundObjectData[iModelIndex].fRotation = EVec3(0.0f);
-            m_backgroundObjectData[iModelIndex].fTransform = EVec3(0.0f);
-            m_backgroundObjectData[iModelIndex].charID = iCharID;
-            m_backgroundObjectData[iModelIndex].modelID = iModelID;
-            m_backgroundObjectData[iModelIndex].animID = iAnimationID;
-            if (m_backgroundObjectData[iModelIndex].charID != 0)
-            {
-                _characterman.AddRefAsync(m_backgroundObjectData[iModelIndex].charID);
-            }
-            _modelman.AddRefAsync(m_backgroundObjectData[iModelIndex].modelID);
-            if (m_backgroundObjectData[iModelIndex].animID != 0)
-            {
-                _animman.AddRefAsync(m_backgroundObjectData[iModelIndex].animID);
-            }
-            m_bLoadInProgress[iModelIndex] = true;
-            m_bBackgroundLoadNeeded = false;
+            _characterman.AddRefAsync(m_backgroundObjectData[iModelIndex].charID);
         }
+        _modelman.AddRefAsync(m_backgroundObjectData[iModelIndex].modelID);
+        if (m_backgroundObjectData[iModelIndex].animID != 0)
+        {
+            _animman.AddRefAsync(m_backgroundObjectData[iModelIndex].animID);
+        }
+
+        m_bLoadInProgress[iModelIndex] = true;
+        m_bBackgroundLoadNeeded = false;
     }
 }
 
@@ -837,11 +909,13 @@ void SequenceManager::ReleaseBackgroundModel(unsigned int iModelIndex)
     SAFE_DEL_REF(m_pBackgroundAnimation[iModelIndex]);
     SAFE_DEL_REF(m_pBackgroundModel[iModelIndex]);
     SAFE_DEL_REF(m_pBackgroundCharacter[iModelIndex]);
+
     if (m_pBackgroundInstance[iModelIndex])
     {
         m_pBackgroundInstance[iModelIndex]->SafeDelete();
         m_pBackgroundInstance[iModelIndex] = NULL;
     }
+
     m_backgroundObjectData[iModelIndex].animID = 0;
     m_backgroundObjectData[iModelIndex].charID = 0;
     m_backgroundObjectData[iModelIndex].modelID = 0;
@@ -868,30 +942,30 @@ void SequenceManager::SetBackgroundShaderState(unsigned int iModelIndex)
 
 void SequenceManager::UpdateBackgroundObjectForCurrentSlide()
 {
-    if (m_backgroundObjectData[m_iCurrentBackgroundIndex].charID != 0)
+    if (m_backgroundObjectData[m_iCurrentBackgroundIndex].charID != 0 &&
+        IsBackgroundModelLoaded(m_iCurrentBackgroundIndex))
     {
-        if (IsBackgroundModelLoaded(m_iCurrentBackgroundIndex))
-        {
-            IsBackgroundModelLoaded((m_iCurrentBackgroundIndex + 1) & 1);
-        }
+        IsBackgroundModelLoaded((m_iCurrentBackgroundIndex + 1) % kNumBackgroundObjects);
     }
 }
 
 void SequenceManager::PositionBackgroundModel(unsigned int iModelIndex)
 {
-    if (IsBackgroundModelLoaded(iModelIndex))
+    if (!IsBackgroundModelLoaded(iModelIndex))
     {
-        EMat4* mOrient = m_pBackgroundInstance[m_iCurrentBackgroundIndex]->GetDrawMatrix();
-        mOrient->Id();
-        mOrient->PostTranslate(GetCurrentOffset());
-        m_pBackgroundInstance[m_iCurrentBackgroundIndex]->SetDrawMatrix(*mOrient);
+        return;
     }
+
+    EMat4* mOrient = m_pBackgroundInstance[m_iCurrentBackgroundIndex]->GetDrawMatrix();
+    mOrient->Id();
+    mOrient->PostTranslate(GetCurrentOffset());
+    m_pBackgroundInstance[m_iCurrentBackgroundIndex]->SetDrawMatrix(*mOrient);
 }
 
 unsigned int SequenceManager::GetCatBackgroundResourceID(unsigned int iSlide, SequenceManager::eAssetIndex eAsset)
 {
     // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
-    if (eAsset >= 0 && eAsset <= eASSET_COUNT)
+    if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (iSlide)
         {
@@ -919,7 +993,7 @@ unsigned int SequenceManager::GetCatBackgroundResourceID(unsigned int iSlide, Se
 unsigned int SequenceManager::GetRadioBackgroundResourceID(unsigned int iSlide, SequenceManager::eAssetIndex eAsset)
 {
     // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
-    if (eAsset >= 0 && eAsset <= eASSET_COUNT)
+    if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (iSlide)
         {
@@ -944,7 +1018,8 @@ unsigned int SequenceManager::GetRadioBackgroundResourceID(unsigned int iSlide, 
     return 0;
 }
 
-void SequenceManager::SwapBackgroundCache() { m_iCurrentBackgroundIndex = (m_iCurrentBackgroundIndex + 1) & 1; }
+void SequenceManager::SwapBackgroundCache()
+{ m_iCurrentBackgroundIndex = (m_iCurrentBackgroundIndex + 1) % kNumBackgroundObjects; }
 
 void SequenceManager::CheckStartFade(float fDeltaSeconds)
 {
@@ -964,6 +1039,7 @@ bool SequenceManager::IsCatamaranModelLoaded()
     {
         return true;
     }
+
     int iCharID = m_catamaranObjectData.charID;
     int iAnimID = m_catamaranObjectData.animID;
     int iModelID = m_catamaranObjectData.modelID;
@@ -971,32 +1047,38 @@ bool SequenceManager::IsCatamaranModelLoaded()
     {
         return false;
     }
+
     m_pCatamaranCharacter = (ERCharacter*)_characterman.GetRef(iCharID);
     if (m_pCatamaranCharacter == NULL)
     {
         return false;
     }
+
     m_pCatamaranModel = (ERModel*)_modelman.GetRef(iModelID);
     if (m_pCatamaranModel == NULL)
     {
         return false;
     }
+
     m_pCatamaranAnimation = (ERAnim*)_animman.GetRef(iAnimID);
     if (m_pCatamaranAnimation == NULL)
     {
         return false;
     }
+
     m_pCatamaranInstance = MidLotInstanceFactory::GetSingleton()->CreateMidLotInstance(EMidLotInstance::kGenericObject,
                                                                                        &m_catamaranObjectData);
     if (m_pCatamaranInstance == NULL)
     {
         return false;
     }
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel == NULL)
     {
         return false;
     }
+
     m_pCatamaranInstance->SetLevel(pLevel);
     SetCatmaranShaderState();
     m_bCatamaranLoadInProgress = false;
@@ -1006,27 +1088,35 @@ bool SequenceManager::IsCatamaranModelLoaded()
 
 void SequenceManager::LoadCatamaranModel()
 {
-    if (m_bIsCatamaranLoadNeeded && !m_bCatamaranLoadInProgress)
+    if (!m_bIsCatamaranLoadNeeded)
     {
-        ReleaseCatamaranModel();
-        m_catamaranObjectData.fScale = EVec3(1.0f);
-        m_catamaranObjectData.fRotation = EVec3(0.0f);
-        m_catamaranObjectData.fTransform = EVec3(0.0f);
-        m_catamaranObjectData.animID = kAnimation_o_endgame_pushboat_boatpose;
-        m_catamaranObjectData.charID = kCharacter_isportalcatamaran;
-        m_catamaranObjectData.modelID = kModel_isportalcatamaran;
-        if (m_catamaranObjectData.charID != 0)
-        {
-            _characterman.AddRefAsync(m_catamaranObjectData.charID);
-        }
-        _modelman.AddRefAsync(m_catamaranObjectData.modelID);
-        if (m_catamaranObjectData.animID != 0)
-        {
-            _animman.AddRefAsync(m_catamaranObjectData.animID);
-        }
-        m_bCatamaranLoadInProgress = true;
-        m_bIsCatamaranLoadNeeded = false;
+        return;
     }
+    if (m_bCatamaranLoadInProgress)
+    {
+        return;
+    }
+
+    ReleaseCatamaranModel();
+    m_catamaranObjectData.fScale = EVec3(1.0f);
+    m_catamaranObjectData.fRotation = EVec3(0.0f);
+    m_catamaranObjectData.fTransform = EVec3(0.0f);
+    m_catamaranObjectData.animID = kAnimation_o_endgame_pushboat_boatpose;
+    m_catamaranObjectData.charID = kCharacter_isportalcatamaran;
+    m_catamaranObjectData.modelID = kModel_isportalcatamaran;
+
+    if (m_catamaranObjectData.charID != 0)
+    {
+        _characterman.AddRefAsync(m_catamaranObjectData.charID);
+    }
+    _modelman.AddRefAsync(m_catamaranObjectData.modelID);
+    if (m_catamaranObjectData.animID != 0)
+    {
+        _animman.AddRefAsync(m_catamaranObjectData.animID);
+    }
+
+    m_bCatamaranLoadInProgress = true;
+    m_bIsCatamaranLoadNeeded = false;
 }
 
 void SequenceManager::ReleaseCatamaranModel()
@@ -1034,11 +1124,13 @@ void SequenceManager::ReleaseCatamaranModel()
     SAFE_DEL_REF(m_pCatamaranAnimation);
     SAFE_DEL_REF(m_pCatamaranModel);
     SAFE_DEL_REF(m_pCatamaranCharacter);
+
     if (m_pCatamaranInstance)
     {
         m_pCatamaranInstance->SafeDelete();
         m_pCatamaranInstance = NULL;
     }
+
     m_catamaranObjectData.animID = 0;
     m_catamaranObjectData.charID = 0;
     m_catamaranObjectData.modelID = 0;
@@ -1055,24 +1147,30 @@ void SequenceManager::SetCatmaranShaderState()
 
 void SequenceManager::PositionCatamaranForNewSlide()
 {
-    if (IsCatamaranModelLoaded())
+    if (!IsCatamaranModelLoaded())
     {
-        EMat4* mOrient = m_pCatamaranInstance->GetDrawMatrix();
-        mOrient->Id();
-        if (mOrient)
-        {
-            if (m_eSequenceCatCurrent == eSEQUENCE_CAT_BOAT)
-            {
-                mOrient->PostRotateZ(PI);
-            }
-            mOrient->PostTranslate(GetCurrentOffset());
-            if (m_eSequenceCatCurrent == eSEQUENCE_CAT_PUSHING)
-            {
-                mOrient->PostTranslate(kCatamaranLocator);
-            }
-            m_pCatamaranInstance->SetDrawMatrix(*mOrient);
-        }
+        return;
     }
+
+    EMat4* mOrient = m_pCatamaranInstance->GetDrawMatrix();
+    mOrient->Id();
+    if (!mOrient)
+    {
+        return;
+    }
+
+    if (m_eSequenceCatCurrent == eSEQUENCE_CAT_BOAT)
+    {
+        mOrient->PostRotateZ(PI);
+    }
+
+    mOrient->PostTranslate(GetCurrentOffset());
+    if (m_eSequenceCatCurrent == eSEQUENCE_CAT_PUSHING)
+    {
+        mOrient->PostTranslate(kCatamaranLocator);
+    }
+
+    m_pCatamaranInstance->SetDrawMatrix(*mOrient);
 }
 
 bool SequenceManager::IsCommonModelLoaded(SequenceManager::eCommonModels eType)
@@ -1081,6 +1179,7 @@ bool SequenceManager::IsCommonModelLoaded(SequenceManager::eCommonModels eType)
     {
         return true;
     }
+
     int iCharID = m_commonObjectData[eType].charID;
     int iAnimID = m_commonObjectData[eType].animID;
     int iModelID = m_commonObjectData[eType].modelID;
@@ -1088,32 +1187,38 @@ bool SequenceManager::IsCommonModelLoaded(SequenceManager::eCommonModels eType)
     {
         return false;
     }
+
     m_pCommonCharacters[eType] = (ERCharacter*)_characterman.GetRef(iCharID);
     if (m_pCommonCharacters[eType] == NULL)
     {
         return false;
     }
+
     m_pCommonModels[eType] = (ERModel*)_modelman.GetRef(iModelID);
     if (m_pCommonModels[eType] == NULL)
     {
         return false;
     }
+
     m_pCommonAnimations[eType] = (ERAnim*)_animman.GetRef(iAnimID);
     if (m_pCommonAnimations[eType] == NULL)
     {
         return false;
     }
+
     m_pCommonInstances[eType] = MidLotInstanceFactory::GetSingleton()->CreateMidLotInstance(
         EMidLotInstance::kGenericObject, &m_commonObjectData[eType]);
     if (m_pCommonInstances[eType] == NULL)
     {
         return false;
     }
+
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel == NULL)
     {
         return false;
     }
+
     m_pCommonInstances[eType]->SetLevel(pLevel);
     SetCommonModelShaderState(eType);
     m_bCommonObjectLoadInProgress[eType] = false;
@@ -1126,6 +1231,7 @@ bool SequenceManager::AreCommonModelsLoaded()
     {
         return false;
     }
+
     bool retval = true;
     for (unsigned int i = 0; i < eCOMMON_COUNT; i++)
     {
@@ -1136,31 +1242,35 @@ bool SequenceManager::AreCommonModelsLoaded()
 
 void SequenceManager::LoadCommonModel(SequenceManager::eCommonModels eType)
 {
-    if (!m_bCommonObjectLoadInProgress[eType])
+    if (m_bCommonObjectLoadInProgress[eType])
     {
-        unsigned int iCharID = GetCommonModelResourceID(eType, eASSET_CHARACTER);
-        unsigned int iModelID = GetCommonModelResourceID(eType, eASSET_MODEL);
-        unsigned int iAnimID = GetCommonModelResourceID(eType, eASSET_ANIMATION);
-        if (iCharID != 0 && iModelID != 0 && iAnimID != 0)
+        return;
+    }
+
+    unsigned int iCharID = GetCommonModelResourceID(eType, eASSET_CHARACTER);
+    unsigned int iModelID = GetCommonModelResourceID(eType, eASSET_MODEL);
+    unsigned int iAnimID = GetCommonModelResourceID(eType, eASSET_ANIMATION);
+    if (iCharID != 0 && iModelID != 0 && iAnimID != 0)
+    {
+        ReleaseCommonModel(eType);
+        m_commonObjectData[eType].fScale = EVec3(1.0f);
+        m_commonObjectData[eType].fRotation = EVec3(0.0f);
+        m_commonObjectData[eType].fTransform = EVec3(0.0f);
+        m_commonObjectData[eType].charID = iCharID;
+        m_commonObjectData[eType].modelID = iModelID;
+        m_commonObjectData[eType].animID = iAnimID;
+
+        if (m_commonObjectData[eType].charID != 0)
         {
-            ReleaseCommonModel(eType);
-            m_commonObjectData[eType].fScale = EVec3(1.0f);
-            m_commonObjectData[eType].fRotation = EVec3(0.0f);
-            m_commonObjectData[eType].fTransform = EVec3(0.0f);
-            m_commonObjectData[eType].charID = iCharID;
-            m_commonObjectData[eType].modelID = iModelID;
-            m_commonObjectData[eType].animID = iAnimID;
-            if (m_commonObjectData[eType].charID != 0)
-            {
-                _characterman.AddRefAsync(m_commonObjectData[eType].charID);
-            }
-            _modelman.AddRefAsync(m_commonObjectData[eType].modelID);
-            if (m_commonObjectData[eType].animID != 0)
-            {
-                _animman.AddRefAsync(m_commonObjectData[eType].animID);
-            }
-            m_bCommonObjectLoadInProgress[eType] = true;
+            _characterman.AddRefAsync(m_commonObjectData[eType].charID);
         }
+        _modelman.AddRefAsync(m_commonObjectData[eType].modelID);
+        if (m_commonObjectData[eType].animID != 0)
+        {
+            _animman.AddRefAsync(m_commonObjectData[eType].animID);
+        }
+
+        m_bCommonObjectLoadInProgress[eType] = true;
     }
 }
 
@@ -1181,11 +1291,13 @@ void SequenceManager::ReleaseCommonModel(SequenceManager::eCommonModels eType)
     SAFE_DEL_REF(m_pCommonAnimations[eType]);
     SAFE_DEL_REF(m_pCommonModels[eType]);
     SAFE_DEL_REF(m_pCommonCharacters[eType]);
+
     if (m_pCommonInstances[eType])
     {
         m_pCommonInstances[eType]->SafeDelete();
         m_pCommonInstances[eType] = NULL;
     }
+
     m_commonObjectData[eType].animID = 0;
     m_commonObjectData[eType].charID = 0;
     m_commonObjectData[eType].modelID = 0;
@@ -1204,15 +1316,17 @@ void SequenceManager::PositionCommonModelsForNewSlide()
 {
     for (unsigned int i = 0; i < eCOMMON_COUNT; i++)
     {
-        if (IsCommonModelLoaded((eCommonModels)i) && i != eCOMMON_BILLPROP)
+        if (!IsCommonModelLoaded((eCommonModels)i) || i == eCOMMON_BILLPROP)
         {
-            EMat4* mOrient = m_pCommonInstances[i]->GetDrawMatrix();
-            mOrient->Id();
-            if (mOrient)
-            {
-                mOrient->PostTranslate(GetCurrentOffset());
-                m_pCommonInstances[i]->SetDrawMatrix(*mOrient);
-            }
+            continue;
+        }
+
+        EMat4* mOrient = m_pCommonInstances[i]->GetDrawMatrix();
+        mOrient->Id();
+        if (mOrient)
+        {
+            mOrient->PostTranslate(GetCurrentOffset());
+            m_pCommonInstances[i]->SetDrawMatrix(*mOrient);
         }
     }
 }
@@ -1229,6 +1343,7 @@ void SequenceManager::UpdateCommonModels()
                 m_pCommonInstances[i]->Update();
             }
         }
+
         if (m_pCommonInstances[eCOMMON_BILLPROP])
         {
             EMat4 mOrient;
@@ -1254,7 +1369,7 @@ unsigned int SequenceManager::GetCommonModelResourceID(SequenceManager::eCommonM
                                                        SequenceManager::eAssetIndex eAsset)
 {
     // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
-    if (eAsset >= 0 && eAsset <= eASSET_COUNT)
+    if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (eType)
         {
@@ -1286,6 +1401,7 @@ void SequenceManager::SetupInitialSequenceStage()
     nGameTime.GetTimeParts(nCurrentYear, nCurrentMonth, nCurrentDay, nCurrentHour, nCurrentMinute, nCurrentSecond);
     nGameTime.SetTime(nCurrentYear, nCurrentMonth, nCurrentDay, 12, 0, 0);
     GetSimulator()->SetGameTime(nGameTime);
+
     GetWeatherManager()->SetSunMoonAdditionalOffset(GetCurrentOffset());
     GetWeatherManager()->SetWeatherState("clear", 0, true);
 }

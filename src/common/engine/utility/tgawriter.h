@@ -22,12 +22,15 @@ struct TDF_INFO
 
 struct TGA_INFO
 {
+    static const int kImageTypeTrueColor = 2;
+    static const int kHeaderSize = 18;
+
     ~TGA_INFO() {}
     TGA_INFO()
     {
         identsize = 0;
         colourmaptype = 0;
-        imagetype = 2;
+        imagetype = kImageTypeTrueColor;
         colourmapstart = 0;
         colourmaplength = 0;
         colourmapbits = 0;
@@ -63,6 +66,7 @@ public:
         m_pPixelBuffer = NULL;
         m_pTGAFile = NULL;
     }
+
     bool Write(const char* szFileName,
                ETexture* pTexture,
                bool bWriteTDF,

@@ -1,4 +1,6 @@
 #include "target/game/cas/simbodypart.h"
+#include "target/game/cas/cassimdescription.h"
+#include "target/game/simulator/core/inventory.h"
 #include "target/game/simulator/core/inventoryitem.h"
 #include "casutils.h"
 #include "common/engine/manager/e_resourceman.h"
@@ -32,6 +34,7 @@ void SimBodyPart::Init(CasSimDescription* pSimDesc)
         Init(false);
         return;
     }
+
     m_pSimDesc = pSimDesc;
     if (GetBodyPartDBIndex() != Character::kINVALID_BODY_PART)
     {
@@ -57,19 +60,22 @@ void SimBodyPart::Init(bool bMale)
 
 void SimBodyPart::DoStream(ReconBuffer* r, int version)
 {
-    if (version >= 3)
+    if (version < kCharDescVersionBodyParts)
     {
-        r->Recon32((int*)&m_nFlags, 1);
-        r->Recon8((signed char*)&m_nClothingSetIndex, 1);
-        r->Recon8((signed char*)&m_nModelCodeIndex, 1);
-        r->Recon8((signed char*)&m_nModelIndex, 1);
-        r->Recon8((signed char*)&m_nStyleIndex, 1);
-        r->Recon8((signed char*)&m_nTextureIndex, 1);
-        r->Recon8((signed char*)&m_nDegradationState, 1);
-        if (r->IsReading() && m_pBodyPartData)
-        {
-            SetClothingSetIndex(m_nClothingSetIndex);
-        }
+        return;
+    }
+
+    r->Recon32((int*)&m_nFlags, 1);
+    r->Recon8((signed char*)&m_nClothingSetIndex, 1);
+    r->Recon8((signed char*)&m_nModelCodeIndex, 1);
+    r->Recon8((signed char*)&m_nModelIndex, 1);
+    r->Recon8((signed char*)&m_nStyleIndex, 1);
+    r->Recon8((signed char*)&m_nTextureIndex, 1);
+    r->Recon8((signed char*)&m_nDegradationState, 1);
+
+    if (r->IsReading() && m_pBodyPartData)
+    {
+        SetClothingSetIndex(m_nClothingSetIndex);
     }
 }
 
@@ -88,18 +94,21 @@ void SimBodyPart::CopyFrom(const SimBodyPart* pBodyPart)
 
 void SimBodyPart::CopyFromClothingItem(ClothingItem* pClothingItem)
 {
-    if (pClothingItem)
+    if (!pClothingItem)
     {
-        SetClothingSetIndex(pClothingItem->GetClothingSetIndex());
-        m_nStyleIndex = pClothingItem->GetStyleIndex();
-        m_nModelCodeIndex = CalculateModelCodeIndexFromStyleIndex(m_nStyleIndex);
-        m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
-        m_nTextureIndex = pClothingItem->GetTextureIndex();
-        m_nDegradationState = pClothingItem->GetDegradationState();
-        m_nCharacterFlags.setFlag(kCharacterFlagMale, pClothingItem->IsMale());
-        Validate();
-        UpdateRelatedData();
+        return;
     }
+
+    SetClothingSetIndex(pClothingItem->GetClothingSetIndex());
+    m_nStyleIndex = pClothingItem->GetStyleIndex();
+    m_nModelCodeIndex = CalculateModelCodeIndexFromStyleIndex(m_nStyleIndex);
+    m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
+    m_nTextureIndex = pClothingItem->GetTextureIndex();
+    m_nDegradationState = pClothingItem->GetDegradationState();
+    m_nCharacterFlags.setFlag(kCharacterFlagMale, pClothingItem->IsMale());
+
+    Validate();
+    UpdateRelatedData();
 }
 
 SimBodyPart* SimBodyPart::CreateInstance(Character::eBodyPart eType, bool bMale)
@@ -141,7 +150,7 @@ SimBodyPart* SimBodyPart::CreateInstance(Character::eBodyPart eType, bool bMale)
             pBodyPart = new SimBodyPartBelt();
             break;
         case Character::kSIM_ADDON_UPPER_BODY_TSC6:
-            pBodyPart = new SimBodyPartAddonLowerBody();
+            pBodyPart = new SimBodyPartAddonLowerBody(); // POTENTIAL RETAIL BUG: upper and lower swapped
             break;
         case Character::kSIM_ADDON_LOWER_BODY_TSC6:
             pBodyPart = new SimBodyPartAddonUpperBody();
@@ -156,6 +165,7 @@ SimBodyPart* SimBodyPart::CreateInstance(Character::eBodyPart eType, bool bMale)
             pBodyPart = new SimBodyPartUnused();
             break;
     }
+
     pBodyPart->Init(bMale);
     return pBodyPart;
 }
@@ -187,15 +197,17 @@ const char* SimBodyPart::GetCharacterType() const
     {
         return m_pSimDesc->GetTypeCode();
     }
+
     const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = CasUtils::GetBodyPartTypeInfoTable();
     if (pBodyPartTypeInfoTable)
     {
         if (m_nCharacterFlags[kCharacterFlagMale])
         {
-            return pBodyPartTypeInfoTable->typeCode[0];
+            return pBodyPartTypeInfoTable->typeCode[Character::kSimMale];
         }
-        return pBodyPartTypeInfoTable->typeCode[1];
+        return pBodyPartTypeInfoTable->typeCode[Character::kSimFemale];
     }
+
     return "";
 }
 
@@ -226,6 +238,7 @@ bool SimBodyPart::IsValidClothingSetIndex(bool bAutoFix, bool bThrowBombs)
                     m_pBodyPartTypeInfo->name, m_pBodyPartData->size());
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             SetClothingSetIndex(GetDefaultClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)));
@@ -233,6 +246,7 @@ bool SimBodyPart::IsValidClothingSetIndex(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -243,6 +257,7 @@ bool SimBodyPart::IsValidModelIndex(bool bAutoFix, bool bThrowBombs)
     {
         return false;
     }
+
     if (m_nModelIndex >= m_pClothingSetData->models.size() ||
         (IsRequiredBodyPart() && m_pClothingSetData->models[m_nModelIndex] == 0))
     {
@@ -252,6 +267,7 @@ bool SimBodyPart::IsValidModelIndex(bool bAutoFix, bool bThrowBombs)
                     m_nModelIndex, m_pClothingSetData->setName, m_pBodyPartTypeInfo->name, m_pBodyPartData->size());
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             SwitchToFirstAvailableStyle();
@@ -259,6 +275,7 @@ bool SimBodyPart::IsValidModelIndex(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -273,6 +290,7 @@ bool SimBodyPart::IsValidModelCodeIndex(bool bAutoFix, bool bThrowBombs)
                     m_pBodyPartTypeInfo->name);
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             SwitchToFirstAvailableStyle();
@@ -280,6 +298,7 @@ bool SimBodyPart::IsValidModelCodeIndex(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -294,6 +313,7 @@ bool SimBodyPart::IsValidStyleIndex(bool bAutoFix, bool bThrowBombs)
             Sprintf(szErr, "Invalid style code index %d for body part %s", m_nStyleIndex, m_pBodyPartTypeInfo->name);
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             SwitchToFirstAvailableStyle();
@@ -301,6 +321,7 @@ bool SimBodyPart::IsValidStyleIndex(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -311,6 +332,7 @@ bool SimBodyPart::IsValidTextureIndex(bool bAutoFix, bool bThrowBombs)
     {
         return false;
     }
+
     if (m_nTextureIndex >= m_pClothingSetData->textureVariations.size())
     {
         if (bThrowBombs)
@@ -320,6 +342,7 @@ bool SimBodyPart::IsValidTextureIndex(bool bAutoFix, bool bThrowBombs)
                     m_pClothingSetData->textureVariations.size());
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             m_nTextureIndex = 0;
@@ -327,6 +350,7 @@ bool SimBodyPart::IsValidTextureIndex(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -344,6 +368,7 @@ bool SimBodyPart::IsValidDegradationState(bool bAutoFix, bool bThrowBombs)
                     m_pBodyPartTypeInfo->name);
             AssertWithInfo(szErr);
         }
+
         if (bAutoFix)
         {
             m_nDegradationState = 0;
@@ -351,6 +376,7 @@ bool SimBodyPart::IsValidDegradationState(bool bAutoFix, bool bThrowBombs)
         }
         return false;
     }
+
     return true;
 }
 
@@ -405,6 +431,7 @@ unsigned char SimBodyPart::GetNumValidStyles(unsigned char nModelCodeIndex) cons
             nNumValidStyles--;
         }
     }
+
     return nNumValidStyles;
 }
 
@@ -422,6 +449,7 @@ bool SimBodyPart::IsGeneric() const
     {
         return false;
     }
+
     switch (m_nStyleIndex)
     {
         case 1:
@@ -445,6 +473,7 @@ bool SimBodyPart::IsGeneric() const
                 return true;
             break;
     }
+
     return false;
 }
 
@@ -489,12 +518,10 @@ const char* SimBodyPart::GetModelCode() const
 
 const char* SimBodyPart::GetStyleCode() const
 {
-    if (m_nModelCodeIndex < m_pBodyPartTypeInfo->models.size())
+    if (m_nModelCodeIndex < m_pBodyPartTypeInfo->models.size() &&
+        m_nStyleIndex < m_pBodyPartTypeInfo->models[m_nModelCodeIndex].styles.size())
     {
-        if (m_nStyleIndex < m_pBodyPartTypeInfo->models[m_nModelCodeIndex].styles.size())
-        {
-            return m_pBodyPartTypeInfo->models[m_nModelCodeIndex].styles[m_nStyleIndex].styleCode;
-        }
+        return m_pBodyPartTypeInfo->models[m_nModelCodeIndex].styles[m_nStyleIndex].styleCode;
     }
     return "";
 }
@@ -514,12 +541,9 @@ const char* SimBodyPart::GetClothingSetName() const
 
 const char* SimBodyPart::GetTextureVariationName() const
 {
-    if (m_nClothingSetIndex < m_pBodyPartData->size())
+    if (m_nClothingSetIndex < m_pBodyPartData->size() && m_nTextureIndex < m_pClothingSetData->textureVariations.size())
     {
-        if (m_nTextureIndex < m_pClothingSetData->textureVariations.size())
-        {
-            return m_pClothingSetData->textureVariations[m_nTextureIndex];
-        }
+        return m_pClothingSetData->textureVariations[m_nTextureIndex];
     }
     return "";
 }
@@ -542,6 +566,7 @@ EString SimBodyPart::GetTextureName(bool bLowRes) const
     {
         return EString("");
     }
+
     CalculateNameBase(szBuffer);
     if (UseStyleCodeInTextureName())
     {
@@ -553,6 +578,7 @@ EString SimBodyPart::GetTextureName(bool bLowRes) const
     {
         CalculateNameLowRes(szBuffer + strlen(szBuffer));
     }
+
     EString strName;
     strName.Format("%s", szBuffer);
     return strName;
@@ -565,6 +591,7 @@ EString SimBodyPart::GetReflectionMaskName(bool bLowRes) const
     {
         return EString("");
     }
+
     CalculateNameBase(szBuffer);
     if (UseStyleCodeInTextureName())
     {
@@ -576,6 +603,7 @@ EString SimBodyPart::GetReflectionMaskName(bool bLowRes) const
     {
         CalculateNameLowRes(szBuffer + strlen(szBuffer));
     }
+
     EString strName;
     strName.Format("%s", szBuffer);
     return strName;
@@ -646,6 +674,7 @@ unsigned char SimBodyPart::GetDefaultClothingSetIndex(bool bMale) const
             return nClothingSetIndex;
         }
     }
+
     return m_pBodyPartTypeInfo->defaultClothingSetIndex[!bMale];
 }
 
@@ -672,6 +701,7 @@ void SimBodyPart::SetToRandom(int nChanceForBodyPart)
         SetToNude(GetCharacterFlag(kCharacterFlagMale));
         return;
     }
+
     eastl::vector<Sim::ClothingSetIndexInfo, eastl::allocator> clothingSetlist;
     GetValidClothingSetIndexes(clothingSetlist);
     int nNumClothingSets = clothingSetlist.size();
@@ -680,21 +710,25 @@ void SimBodyPart::SetToRandom(int nChanceForBodyPart)
         SetToDefault(GetCharacterFlag(kCharacterFlagMale));
         return;
     }
+
     unsigned char nNudeClothingIndex = GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale));
     bool bDone = false;
     while (!bDone)
     {
         int r = rand() % nNumClothingSets;
-        if (clothingSetlist[r].m_nClothingSetIndex != nNudeClothingIndex)
+        if (clothingSetlist[r].m_nClothingSetIndex == nNudeClothingIndex)
         {
-            bDone = true;
-            SetClothingSetIndex(clothingSetlist[r].m_nClothingSetIndex);
-            SwitchToFirstAvailableDegradationStage();
-            int nNumPossibleTextureVariations = GetNumPossibleTextureVariations();
-            if (nNumPossibleTextureVariations > 1)
-            {
-                TextureIndex() = rand() % nNumPossibleTextureVariations;
-            }
+            continue;
+        }
+
+        bDone = true;
+        SetClothingSetIndex(clothingSetlist[r].m_nClothingSetIndex);
+        SwitchToFirstAvailableDegradationStage();
+
+        int nNumPossibleTextureVariations = GetNumPossibleTextureVariations();
+        if (nNumPossibleTextureVariations > 1)
+        {
+            TextureIndex() = rand() % nNumPossibleTextureVariations;
         }
     }
 }
@@ -716,109 +750,115 @@ void SimBodyPart::SwitchToFirstAvailableDegradationStage()
     m_nTextureIndex = 0;
     m_nDegradationState = 0;
     m_nFlags = 0;
-    if (IsValidClothingSetIndex(false, true))
+
+    if (!IsValidClothingSetIndex(false, true))
     {
-        m_nFlags = m_pClothingSetData->flags;
-        for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
-        {
-            if (m_pClothingSetData->models[i] != 0)
-            {
-                m_nModelIndex = i;
-                m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
-                m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
-                break;
-            }
-        }
-        UpdateRelatedData();
+        return;
     }
+
+    m_nFlags = m_pClothingSetData->flags;
+    for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
+    {
+        if (m_pClothingSetData->models[i] != 0)
+        {
+            m_nModelIndex = i;
+            m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
+            m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
+            break;
+        }
+    }
+
+    UpdateRelatedData();
 }
 
 void SimBodyPart::SwitchToFirstAvailableStyle()
 {
-    if (IsValidClothingSetIndex(false, true))
+    if (!IsValidClothingSetIndex(false, true))
     {
-        m_nFlags = m_pClothingSetData->flags;
-        for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
-        {
-            if (m_pClothingSetData->models[i] != 0)
-            {
-                m_nModelIndex = i;
-                m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
-                m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
-                break;
-            }
-        }
-        if (m_nTextureIndex >= m_pClothingSetData->textureVariations.size())
-        {
-            m_nTextureIndex = 0;
-        }
-        if (m_nDegradationState >=
-            m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates)
-        {
-            m_nDegradationState = (m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()]
-                                           .styles[m_nStyleIndex]
-                                           .numDegradationStates -
-                                       1 <
-                                   0) ?
-                                      0 :
-                                      m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()]
-                                              .styles[m_nStyleIndex]
-                                              .numDegradationStates -
-                                          1;
-        }
-        UpdateRelatedData();
+        return;
     }
+
+    m_nFlags = m_pClothingSetData->flags;
+    for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
+    {
+        if (m_pClothingSetData->models[i] != 0)
+        {
+            m_nModelIndex = i;
+            m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
+            m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
+            break;
+        }
+    }
+
+    if (m_nTextureIndex >= m_pClothingSetData->textureVariations.size())
+    {
+        m_nTextureIndex = 0;
+    }
+    if (m_nDegradationState >=
+        m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates)
+    {
+        m_nDegradationState =
+            (m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates -
+                 1 <
+             0) ?
+                0 :
+                m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates -
+                    1;
+    }
+
+    UpdateRelatedData();
 }
 
 void SimBodyPart::AdjustToLegalStyle()
 {
-    if (IsValidClothingSetIndex(false, true))
+    if (!IsValidClothingSetIndex(false, true))
     {
-        m_nFlags = m_pClothingSetData->flags;
-        bool bFoundLegalSyle = false;
-        for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
-        {
-            if (m_pClothingSetData->models[i] != 0 && i >= m_nModelIndex)
-            {
-                m_nModelIndex = i;
-                m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
-                m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
-                bFoundLegalSyle = true;
-                break;
-            }
-        }
-        if (!bFoundLegalSyle)
-        {
-            SwitchToFirstAvailableStyle();
-            return;
-        }
-        if (m_nTextureIndex >= m_pClothingSetData->textureVariations.size())
-        {
-            m_nTextureIndex = 0;
-        }
-        if (m_nDegradationState >=
-            m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates)
-        {
-            m_nDegradationState = (m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()]
-                                           .styles[m_nStyleIndex]
-                                           .numDegradationStates -
-                                       1 <
-                                   0) ?
-                                      0 :
-                                      m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()]
-                                              .styles[m_nStyleIndex]
-                                              .numDegradationStates -
-                                          1;
-        }
-        UpdateRelatedData();
+        return;
     }
+
+    m_nFlags = m_pClothingSetData->flags;
+    bool bFoundLegalSyle = false;
+    for (unsigned char i = 0; i < (unsigned char)m_pClothingSetData->models.size(); i++)
+    {
+        if (m_pClothingSetData->models[i] != 0 && i >= m_nModelIndex)
+        {
+            m_nModelIndex = i;
+            m_nModelCodeIndex = CalculateModelCodeIndexFromModelIndex(i);
+            m_nStyleIndex = CalculateStyleIndexFromModelIndex(i);
+            bFoundLegalSyle = true;
+            break;
+        }
+    }
+    if (!bFoundLegalSyle)
+    {
+        SwitchToFirstAvailableStyle();
+        return;
+    }
+
+    if (m_nTextureIndex >= m_pClothingSetData->textureVariations.size())
+    {
+        m_nTextureIndex = 0;
+    }
+    if (m_nDegradationState >=
+        m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates)
+    {
+        m_nDegradationState =
+            (m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates -
+                 1 <
+             0) ?
+                0 :
+                m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex].numDegradationStates -
+                    1;
+    }
+
+    UpdateRelatedData();
 }
 
 unsigned char SimBodyPart::GetArmorValue(Weather::eDamageType armorType)
 {
     if (!IsValidClothingSetIndex(false, true))
     {
-        return 0xff;
+        return kMaxArmorValue;
     }
     if (armorType >= Weather::kDAMAGE_TYPE_SUN)
     {
@@ -873,96 +913,99 @@ void SimBodyPart::SetCurrentHitPoints(int n)
 BitFlags<unsigned int> SimBodyPart::Degrade()
 {
     BitFlags<unsigned int> nDegRepResult(0);
-    if (IsValidModelCodeIndex(false, true))
+    if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
     {
-        if (!IsValidStyleIndex(false, true))
-        {
-            return nDegRepResult;
-        }
-        if (!(m_pBodyPartTypeInfo->flags & Sim::kTypeInfoFlagDegradable))
-        {
-            return nDegRepResult;
-        }
-        const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoCurrent =
-            &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
-        if (m_nDegradationState + 1 < GetNumPossibleDegradationStates())
-        {
-            m_nDegradationState++;
-            nDegRepResult.setFlag(1, true);
-            return nDegRepResult;
-        }
-        unsigned char nOriginalStyleIndex = m_nStyleIndex;
-        if (nOriginalStyleIndex != pBodyPartStyleInfoCurrent->nextStyleIndexDegrade)
-        {
-            if (nOriginalStyleIndex + 1 >= m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles.size())
-            {
-                return nDegRepResult;
-            }
-            m_nStyleIndex = pBodyPartStyleInfoCurrent->nextStyleIndexDegrade;
-            if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
-            {
-                m_nStyleIndex = nOriginalStyleIndex;
-                return nDegRepResult;
-            }
-            unsigned char nOriginalModelIndex = m_nModelIndex;
-            m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
-            if (m_pClothingSetData->models.size() <= m_nModelIndex || m_pClothingSetData->models[m_nModelIndex] == 0)
-            {
-                m_nStyleIndex = nOriginalStyleIndex;
-                m_nModelIndex = nOriginalModelIndex;
-                return nDegRepResult;
-            }
-            nDegRepResult.setFlag(0, true);
-            const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoNext =
-                &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
-            if (m_nDegradationState == 0 && pBodyPartStyleInfoNext->numDegradationStates > 1)
-            {
-                nDegRepResult.setFlag(1, true);
-                m_nDegradationState++;
-            }
-        }
+        return nDegRepResult;
     }
+    if (!(m_pBodyPartTypeInfo->flags & Sim::kTypeInfoFlagDegradable))
+    {
+        return nDegRepResult;
+    }
+
+    const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoCurrent =
+        &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
+    if (m_nDegradationState + 1 < GetNumPossibleDegradationStates())
+    {
+        m_nDegradationState++;
+        nDegRepResult.setFlag(Sim::kDegRepResultDegradationStateChanged, true);
+        return nDegRepResult;
+    }
+
+    unsigned char nOriginalStyleIndex = m_nStyleIndex;
+    if (nOriginalStyleIndex == pBodyPartStyleInfoCurrent->nextStyleIndexDegrade ||
+        nOriginalStyleIndex + 1 >= m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles.size())
+    {
+        return nDegRepResult;
+    }
+
+    m_nStyleIndex = pBodyPartStyleInfoCurrent->nextStyleIndexDegrade;
+    if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
+    {
+        m_nStyleIndex = nOriginalStyleIndex;
+        return nDegRepResult;
+    }
+
+    unsigned char nOriginalModelIndex = m_nModelIndex;
+    m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
+    if (m_pClothingSetData->models.size() <= m_nModelIndex || m_pClothingSetData->models[m_nModelIndex] == 0)
+    {
+        m_nStyleIndex = nOriginalStyleIndex;
+        m_nModelIndex = nOriginalModelIndex;
+        return nDegRepResult;
+    }
+
+    nDegRepResult.setFlag(Sim::kDegRepResultStyleChanged, true);
+    const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoNext =
+        &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
+    if (m_nDegradationState == 0 && pBodyPartStyleInfoNext->numDegradationStates > 1)
+    {
+        nDegRepResult.setFlag(Sim::kDegRepResultDegradationStateChanged, true);
+        m_nDegradationState++;
+    }
+
     return nDegRepResult;
 }
 
 BitFlags<unsigned int> SimBodyPart::Repair()
 {
     BitFlags<unsigned int> nDegRepResult(0);
-    if (IsValidModelCodeIndex(false, true))
+    if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
     {
-        if (!IsValidStyleIndex(false, true))
-        {
-            return nDegRepResult;
-        }
-        if (!(m_pBodyPartTypeInfo->flags & Sim::kTypeInfoFlagDegradable))
-        {
-            return nDegRepResult;
-        }
-        const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoCurrent =
-            &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
-        if (m_nDegradationState != 0)
-        {
-            m_nDegradationState = 0;
-            nDegRepResult.setFlag(1, true);
-            return nDegRepResult;
-        }
-        if (m_nStyleIndex != pBodyPartStyleInfoCurrent->nextStyleIndexRepair)
-        {
-            unsigned char nOriginalStyleIndex = m_nStyleIndex;
-            if (nOriginalStyleIndex - 1 < 0)
-            {
-                return nDegRepResult;
-            }
-            m_nStyleIndex = pBodyPartStyleInfoCurrent->nextStyleIndexRepair;
-            if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
-            {
-                m_nStyleIndex = nOriginalStyleIndex;
-                return nDegRepResult;
-            }
-            m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
-            nDegRepResult.setFlag(0, true);
-        }
+        return nDegRepResult;
     }
+    if (!(m_pBodyPartTypeInfo->flags & Sim::kTypeInfoFlagDegradable))
+    {
+        return nDegRepResult;
+    }
+
+    const Sim::BodyPartStyleInfoTSC6* pBodyPartStyleInfoCurrent =
+        &m_pBodyPartTypeInfo->models[GetDegradationModelCodeIndex()].styles[m_nStyleIndex];
+    if (m_nDegradationState != 0)
+    {
+        m_nDegradationState = 0;
+        nDegRepResult.setFlag(Sim::kDegRepResultDegradationStateChanged, true);
+        return nDegRepResult;
+    }
+
+    if (m_nStyleIndex != pBodyPartStyleInfoCurrent->nextStyleIndexRepair)
+    {
+        unsigned char nOriginalStyleIndex = m_nStyleIndex;
+        if (nOriginalStyleIndex - 1 < 0)
+        {
+            return nDegRepResult;
+        }
+
+        m_nStyleIndex = pBodyPartStyleInfoCurrent->nextStyleIndexRepair;
+        if (!IsValidModelCodeIndex(false, true) || !IsValidStyleIndex(false, true))
+        {
+            m_nStyleIndex = nOriginalStyleIndex;
+            return nDegRepResult;
+        }
+
+        m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
+        nDegRepResult.setFlag(Sim::kDegRepResultStyleChanged, true);
+    }
+
     return nDegRepResult;
 }
 
@@ -974,19 +1017,23 @@ BitFlags<unsigned int> SimBodyPart::ApplyDamage(const Weather::DamageEvent& dama
     {
         return nDegRepResult;
     }
+
     nDamageTaken = 0;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES_NORMAL; i++)
     {
         signed short nArmor = GetArmorValue((Weather::eDamageType)i) * nArmorMultiplier;
-        if (nArmor < nArmorMultiplier * 0xff)
+        if (nArmor >= nArmorMultiplier * kMaxArmorValue)
         {
-            signed short nDamageTemp = damage.nAmount[i] - nArmor;
-            if (nDamageTemp > 0)
-            {
-                nDamageTaken += nDamageTemp;
-            }
+            continue;
+        }
+
+        signed short nDamageTemp = damage.nAmount[i] - nArmor;
+        if (nDamageTemp > 0)
+        {
+            nDamageTaken += nDamageTemp;
         }
     }
+
     while (nDamageTaken > 0)
     {
         SetIsDamaged(true);
@@ -1002,6 +1049,7 @@ BitFlags<unsigned int> SimBodyPart::ApplyDamage(const Weather::DamageEvent& dama
                 {
                     m_pClothingItem->CopyFromSimBodyPart(this);
                 }
+
                 if (nMaxHitPoints - nDamageTaken > 0)
                 {
                     SetCurrentHitPoints(nMaxHitPoints - nDamageTaken);
@@ -1023,6 +1071,7 @@ BitFlags<unsigned int> SimBodyPart::ApplyDamage(const Weather::DamageEvent& dama
             nDamageTaken = 0;
         }
     }
+
     return nDegRepResult;
 }
 
@@ -1041,6 +1090,7 @@ ETexture* SimBodyPart::CreateIcon(SimModelTSC6* pSimModel,
     {
         return NULL;
     }
+
     EVec3 cameraPos;
     EVec3 cameraTarget;
     if (pCameraPos)
@@ -1051,6 +1101,7 @@ ETexture* SimBodyPart::CreateIcon(SimModelTSC6* pSimModel,
     {
         cameraPos = GetDefaultCameraPos();
     }
+
     if (pCameraTarget)
     {
         cameraTarget = *pCameraTarget;
@@ -1059,6 +1110,7 @@ ETexture* SimBodyPart::CreateIcon(SimModelTSC6* pSimModel,
     {
         cameraTarget = GetDefaultCameraTarget();
     }
+
     unsigned int nAnimID = GetIconPoseAnimID();
     Character::eSpecies species = pSimModel->GetSimDescription()->GetSpecies();
     SimImageMaker simImageMaker(pSimModel);
@@ -1069,64 +1121,69 @@ ETexture* SimBodyPart::CreateIcon(SimModelTSC6* pSimModel,
     {
         simImageMaker.OverridePose(nAnimID);
     }
+
     simImageMaker.OverrideImageSize(nIconWidth, nIconHeight, nIconDepth);
     simImageMaker.SetUseShadowMapAsRenderSurface(bUseShadowMap);
     if (nBackgroundImageID)
     {
         simImageMaker.OverrideBackground(nBackgroundImageID);
     }
+
     ETexture* pImage = simImageMaker.CreateImage(false);
     return pImage;
 }
 
 void SimBodyPart::GetRequiredDyesForTextureVariation(unsigned char nTextureIndex, short* nDyesRequired)
 {
-    nDyesRequired[0] = 0;
-    nDyesRequired[1] = 0;
-    nDyesRequired[2] = 0;
-    nDyesRequired[3] = 0;
-    nDyesRequired[4] = 0;
-    nDyesRequired[5] = 0;
-    nDyesRequired[6] = 0;
-    nDyesRequired[7] = 0;
-    nDyesRequired[8] = 0;
-    if (GetType() == Character::kSIM_HAIR_TSC6 || GetType() == Character::kSIM_FACIALFEATURE_TSC6 ||
-        GetClothingSetIndex() != GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)))
+    for (int i = 0; i < Sim::kDYE_COLOR_COUNT; i++)
     {
-        if (m_pClothingSetData && nTextureIndex < m_pClothingSetData->textureVariations.size())
+        nDyesRequired[i] = 0;
+    }
+
+    if (GetType() != Character::kSIM_HAIR_TSC6 && GetType() != Character::kSIM_FACIALFEATURE_TSC6 &&
+        GetClothingSetIndex() == GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)))
+    {
+        return;
+    }
+    if (!m_pClothingSetData)
+    {
+        return;
+    }
+    if (nTextureIndex >= m_pClothingSetData->textureVariations.size())
+    {
+        return;
+    }
+
+    for (const char* pTextureNamePtr = m_pClothingSetData->textureVariations[nTextureIndex];
+         pTextureNamePtr && *pTextureNamePtr; pTextureNamePtr++)
+    {
+        signed short color = *pTextureNamePtr;
+        switch (color)
         {
-            for (const char* pTextureNamePtr = m_pClothingSetData->textureVariations[nTextureIndex];
-                 pTextureNamePtr && *pTextureNamePtr; pTextureNamePtr++)
-            {
-                signed short color = *pTextureNamePtr;
-                switch (color)
-                {
-                    case 'b':
-                        nDyesRequired[1] = 1;
-                        break;
-                    case 'g':
-                        nDyesRequired[2] = 1;
-                        break;
-                    case 'l':
-                        nDyesRequired[3] = 1;
-                        break;
-                    case 'o':
-                        nDyesRequired[4] = 1;
-                        break;
-                    case 'p':
-                        nDyesRequired[5] = 1;
-                        break;
-                    case 'r':
-                        nDyesRequired[6] = 1;
-                        break;
-                    case 'w':
-                        nDyesRequired[7] = 1;
-                        break;
-                    case 'y':
-                        nDyesRequired[8] = 1;
-                        break;
-                }
-            }
+            case 'b':
+                nDyesRequired[Sim::kDYE_COLOR_BLACK] = 1;
+                break;
+            case 'g':
+                nDyesRequired[Sim::kDYE_COLOR_UNKNOWN2] = 1;
+                break;
+            case 'l':
+                nDyesRequired[Sim::kDYE_COLOR_BLUE] = 1;
+                break;
+            case 'o':
+                nDyesRequired[Sim::kDYE_COLOR_ORANGE] = 1;
+                break;
+            case 'p':
+                nDyesRequired[Sim::kDYE_COLOR_PURPLE] = 1;
+                break;
+            case 'r':
+                nDyesRequired[Sim::kDYE_COLOR_RED] = 1;
+                break;
+            case 'w':
+                nDyesRequired[Sim::kDYE_COLOR_BROWN] = 1;
+                break;
+            case 'y':
+                nDyesRequired[Sim::kDYE_COLOR_YELLOW] = 1;
+                break;
         }
     }
 }
@@ -1139,10 +1196,12 @@ unsigned int SimBodyPart::GetValidClothingSetIndexes(eastl::vector<Sim::Clothing
     SimBodyPart* pBodyPart = SimBodyPart::CreateInstance(GetType(), bIsMale);
     unsigned char numOptions = GetNumPossibleClothingSets();
     unsigned char nNudeIndex = GetNudeClothingSetIndex(bIsMale);
+
     if (nNudeIndex < numOptions)
     {
         pBodyPart->SetClothingSetIndex(nNudeIndex);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
+
         Sim::ClothingSetIndexInfo info;
         info.m_nClothingSetIndex = nNudeIndex;
         info.m_nClothingItemInstanceID = 0;
@@ -1152,25 +1211,32 @@ unsigned int SimBodyPart::GetValidClothingSetIndexes(eastl::vector<Sim::Clothing
         l.push_back(info);
         numParts = 1;
     }
+
     if (bUseArchetype || _globals.Cheats.m_cheatEnableClothingCatalog)
     {
         for (unsigned char i = 0; i < numOptions; i++)
         {
             const Sim::BodyPartGeometryTSC6* pClothingSetData = &(*m_pBodyPartData)[i];
-            if (i != nNudeIndex && strncmp("generic", pClothingSetData->setName, 10) != 0 &&
-                ((pClothingSetData->flags & Sim::kBodyPartFlagInCatalog) ||
-                 _globals.Cheats.m_cheatEnableClothingCatalog))
+            if (i == nNudeIndex || strncmp("generic", pClothingSetData->setName, 10) == 0)
             {
-                pBodyPart->SetClothingSetIndex(i);
-                pBodyPart->SwitchToFirstAvailableDegradationStage();
-                Sim::ClothingSetIndexInfo info;
-                info.m_nClothingSetIndex = i;
-                info.m_nClothingItemInstanceID = 0;
-                info.m_nFlags = Sim::ClothingSetIndexInfo::kFlagUndeletable;
-                info.m_nIconTextureID = pBodyPart->GetIconTextureID();
-                l.push_back(info);
-                numParts++;
+                continue;
             }
+            if (!(pClothingSetData->flags & Sim::kBodyPartFlagInCatalog) &&
+                !_globals.Cheats.m_cheatEnableClothingCatalog)
+            {
+                continue;
+            }
+
+            pBodyPart->SetClothingSetIndex(i);
+            pBodyPart->SwitchToFirstAvailableDegradationStage();
+
+            Sim::ClothingSetIndexInfo info;
+            info.m_nClothingSetIndex = i;
+            info.m_nClothingItemInstanceID = 0;
+            info.m_nFlags = Sim::ClothingSetIndexInfo::kFlagUndeletable;
+            info.m_nIconTextureID = pBodyPart->GetIconTextureID();
+            l.push_back(info);
+            numParts++;
         }
     }
     else
@@ -1178,17 +1244,19 @@ unsigned int SimBodyPart::GetValidClothingSetIndexes(eastl::vector<Sim::Clothing
         signed short nNeighborID = CasUtils::GetCASNeighborID();
         if (nNeighborID <= 0)
         {
-            return 0;
+            return 0; // POTENTIAL RETAIL BUG: leaks pBodyPart
         }
+
         InventoryItems* pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
         if (!pInventory)
         {
             pInventory = InventoryItems::GetInitialFamilyInventory();
             if (!pInventory)
             {
-                return 0;
+                return 0; // POTENTIAL RETAIL BUG: leaks pBodyPart
             }
         }
+
         eastl::vector<ClothingItem*, eastl::allocator> clothingItemList;
         pInventory->GetChooseableClothingItems(clothingItemList, GetType(), bIsMale, nNeighborID);
         for (ClothingItem** iter = clothingItemList.begin(); iter != clothingItemList.end(); iter++)
@@ -1205,6 +1273,7 @@ unsigned int SimBodyPart::GetValidClothingSetIndexes(eastl::vector<Sim::Clothing
             numParts++;
         }
     }
+
     delete pBodyPart;
     return numParts;
 }
@@ -1220,22 +1289,28 @@ unsigned char SimBodyPart::GetClothingSetUIIndex() const
     {
         return 0;
     }
+
     if (bUseArchetype || _globals.Cheats.m_cheatEnableClothingCatalog)
     {
         int nUIIndex = 1;
         for (unsigned char i = 0; i < numOptions; i++)
         {
             const Sim::BodyPartGeometryTSC6* pClothingSetData = &(*m_pBodyPartData)[i];
-            if (i != nNudeIndex && strncmp("generic", pClothingSetData->setName, 10) != 0 &&
-                ((pClothingSetData->flags & Sim::kBodyPartFlagInCatalog) ||
-                 _globals.Cheats.m_cheatEnableClothingCatalog))
+            if (i == nNudeIndex || strncmp("generic", pClothingSetData->setName, 10) == 0)
             {
-                if (i == m_nClothingSetIndex)
-                {
-                    return nUIIndex;
-                }
-                nUIIndex++;
+                continue;
             }
+            if (!(pClothingSetData->flags & Sim::kBodyPartFlagInCatalog) &&
+                !_globals.Cheats.m_cheatEnableClothingCatalog)
+            {
+                continue;
+            }
+
+            if (i == m_nClothingSetIndex)
+            {
+                return nUIIndex;
+            }
+            nUIIndex++;
         }
     }
     else
@@ -1245,6 +1320,7 @@ unsigned char SimBodyPart::GetClothingSetUIIndex() const
         {
             return 0;
         }
+
         InventoryItems* pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
         if (pInventory == NULL)
         {
@@ -1254,8 +1330,10 @@ unsigned char SimBodyPart::GetClothingSetUIIndex() const
                 return 0;
             }
         }
+
         eastl::vector<ClothingItem*, eastl::allocator> clothingItemList(eastl::allocator("EASTL vector"));
         pInventory->GetChooseableClothingItems(clothingItemList, GetType(), bIsMale, nNeighborID);
+
         ClothingItem** iter;
         int nUIIndex = 1;
         short nClothingInstanceID = 0;
@@ -1263,6 +1341,7 @@ unsigned char SimBodyPart::GetClothingSetUIIndex() const
         {
             nClothingInstanceID = m_pClothingItem->GetInstanceID();
         }
+
         for (iter = clothingItemList.begin(); iter != clothingItemList.end(); iter++)
         {
             ClothingItem* pClothingItem = *iter;
@@ -1274,21 +1353,24 @@ unsigned char SimBodyPart::GetClothingSetUIIndex() const
             nUIIndex++;
         }
     }
+
     return 0;
 }
 
 void SimBodyPartHead::Validate()
 {
     char szErr[512];
-    if (IsValid(true, false))
+    if (!IsValid(true, false))
     {
-        if (m_nModelCodeIndex != 0 || m_nModelIndex != 0 || m_nStyleIndex != 0 || m_nTextureIndex != 0 ||
-            m_nDegradationState != 0)
-        {
-            Sprintf(szErr, "Head has invalid model or model code index of non-zero.  Resetting.");
-            AssertWithInfo(szErr);
-            SetToDefault(GetCharacterFlag(kCharacterFlagMale));
-        }
+        return;
+    }
+
+    if (m_nModelCodeIndex != 0 || m_nModelIndex != 0 || m_nStyleIndex != 0 || m_nTextureIndex != 0 ||
+        m_nDegradationState != 0)
+    {
+        Sprintf(szErr, "Head has invalid model or model code index of non-zero.  Resetting.");
+        AssertWithInfo(szErr);
+        SetToDefault(GetCharacterFlag(kCharacterFlagMale));
     }
 }
 
@@ -1327,7 +1409,7 @@ unsigned char SimBodyPartHead::CalculateStyleIndexFromModelIndex(unsigned char n
 
 void SimBodyPartFacialFeature::DoStream(ReconBuffer* r, int version)
 {
-    if (version >= 3)
+    if (version >= kCharDescVersionBodyParts)
     {
         r->Recon32((int*)&m_nFlags, 1);
         r->Recon8((signed char*)&m_nClothingSetIndex, 1);
@@ -1336,12 +1418,14 @@ void SimBodyPartFacialFeature::DoStream(ReconBuffer* r, int version)
         r->Recon8((signed char*)&m_nStyleIndex, 1);
         r->Recon8((signed char*)&m_nTextureIndex, 1);
         r->Recon8((signed char*)&m_nDegradationState, 1);
+
         if (r->IsReading() && m_pBodyPartData)
         {
             SetClothingSetIndex(m_nClothingSetIndex);
         }
     }
-    if (version >= 7)
+
+    if (version >= kCharDescVersionHairHitPoints)
     {
         r->Recon32(&m_nCurrentHitPoints, 1);
         r->ReconBool(&m_bIsDamaged);
@@ -1359,6 +1443,7 @@ void SimBodyPartFacialFeature::CopyFrom(const SimBodyPart* pBodyPart)
     m_nTextureIndex = pBodyPartFacialFeature->m_nTextureIndex;
     m_nDegradationState = pBodyPartFacialFeature->m_nDegradationState;
     m_pClothingItem = pBodyPartFacialFeature->m_pClothingItem;
+
     if (pBodyPart->GetType() == Character::kSIM_FACIALFEATURE_TSC6)
     {
         m_nCurrentHitPoints = pBodyPartFacialFeature->m_nCurrentHitPoints;
@@ -1374,6 +1459,7 @@ EString SimBodyPartFacialFeature::GetTextureName(bool bLowRes) const
     {
         return EString("");
     }
+
     CalculateNameBase(szBuffer);
     if (UseStyleCodeInTextureName())
     {
@@ -1385,6 +1471,7 @@ EString SimBodyPartFacialFeature::GetTextureName(bool bLowRes) const
     {
         CalculateNameLowRes(szBuffer + strlen(szBuffer));
     }
+
     EString strName;
     strName.Format("%s", szBuffer);
     return strName;
@@ -1409,14 +1496,15 @@ unsigned char SimBodyPartFacialFeature::GetArmorValue(Weather::eDamageType armor
 {
     if (!IsValidClothingSetIndex(false, true))
     {
-        return 0xff;
+        return kMaxArmorValue;
     }
+
     switch (armorType)
     {
         case Weather::kDAMAGE_TYPE_CUTTING:
         case Weather::kDAMAGE_TYPE_CORROSION:
         case Weather::kDAMAGE_TYPE_SUN:
-            return 0xff;
+            return kMaxArmorValue;
         case Weather::kDAMAGE_TYPE_TIME:
             return m_pClothingSetData->armor[armorType];
         default:
@@ -1433,10 +1521,12 @@ unsigned int SimBodyPartFacialFeature::GetValidClothingSetIndexes(
     SimBodyPart* pBodyPart = SimBodyPart::CreateInstance(GetType(), bIsMale);
     unsigned char numOptions = GetNumPossibleClothingSets();
     unsigned char nNudeIndex = GetNudeClothingSetIndex(bIsMale);
+
     if (nNudeIndex < numOptions)
     {
         pBodyPart->SetClothingSetIndex(nNudeIndex);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
+
         Sim::ClothingSetIndexInfo info;
         info.m_nClothingSetIndex = nNudeIndex;
         info.m_nClothingItemInstanceID = 0;
@@ -1445,6 +1535,7 @@ unsigned int SimBodyPartFacialFeature::GetValidClothingSetIndexes(
         l.push_back(info);
         numParts = 1;
     }
+
     short nCurrentCreativitySkill = 0;
     if (!bUseArchetype)
     {
@@ -1455,6 +1546,7 @@ unsigned int SimBodyPartFacialFeature::GetValidClothingSetIndexes(
             nCurrentCreativitySkill = pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
         }
     }
+
     for (unsigned char i = 0; i < numOptions; i++)
     {
         const Sim::BodyPartGeometryTSC6* pClothingSetData = &(*m_pBodyPartData)[i];
@@ -1462,26 +1554,27 @@ unsigned int SimBodyPartFacialFeature::GetValidClothingSetIndexes(
         {
             continue;
         }
+
         if (!bUseArchetype)
         {
             unsigned char nRequiredHairBeardLength =
                 (pClothingSetData->flags >> Sim::kBodyPartFlagRequirementShift) & Sim::kBodyPartFlagRequirementMask;
-            if ((short)(nRequiredHairBeardLength * 100) > nCurrentCreativitySkill)
+            if ((short)(nRequiredHairBeardLength * Neighbor::kSkillPointsPerLevel) > nCurrentCreativitySkill)
             {
                 continue;
             }
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
-        if (!bUseArchetype)
+        if (!bUseArchetype && m_nStyleIndex < pBodyPart->StyleIndex())
         {
-            if (m_nStyleIndex < pBodyPart->StyleIndex())
-            {
-                continue;
-            }
+            continue;
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
+
         Sim::ClothingSetIndexInfo info;
         info.m_nClothingSetIndex = i;
         info.m_nClothingItemInstanceID = 0;
@@ -1490,6 +1583,7 @@ unsigned int SimBodyPartFacialFeature::GetValidClothingSetIndexes(
         l.push_back(info);
         numParts++;
     }
+
     delete pBodyPart;
     return numParts;
 }
@@ -1505,8 +1599,9 @@ unsigned char SimBodyPartFacialFeature::GetClothingSetUIIndex() const
     unsigned char nNudeIndex = GetNudeClothingSetIndex(bIsMale);
     if (m_nClothingSetIndex == nNudeIndex)
     {
-        return 0;
+        return 0; // POTENTIAL RETAIL BUG: leaks pBodyPart
     }
+
     nCurrentCreativitySkill = 0;
     if (!bUseArchetype)
     {
@@ -1517,6 +1612,7 @@ unsigned char SimBodyPartFacialFeature::GetClothingSetUIIndex() const
             nCurrentCreativitySkill = pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
         }
     }
+
     int nUIIndex = 1;
     for (unsigned char i = 0; i < numOptions; i++)
     {
@@ -1525,37 +1621,38 @@ unsigned char SimBodyPartFacialFeature::GetClothingSetUIIndex() const
         {
             continue;
         }
+
         if (!bUseArchetype)
         {
             unsigned char nRequiredHairBeardLength =
                 (pClothingSetData->flags >> Sim::kBodyPartFlagRequirementShift) & Sim::kBodyPartFlagRequirementMask;
-            if ((short)(nRequiredHairBeardLength * 100) > nCurrentCreativitySkill)
+            if ((short)(nRequiredHairBeardLength * Neighbor::kSkillPointsPerLevel) > nCurrentCreativitySkill)
             {
                 continue;
             }
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
-        if (!bUseArchetype)
+        if (!bUseArchetype && m_nStyleIndex < pBodyPart->StyleIndex())
         {
-            if (m_nStyleIndex < pBodyPart->StyleIndex())
-            {
-                continue;
-            }
+            continue;
         }
+
         if (i == m_nClothingSetIndex)
         {
-            return nUIIndex;
+            return nUIIndex; // POTENTIAL RETAIL BUG: leaks pBodyPart
         }
         nUIIndex++;
     }
+
     delete pBodyPart;
     return 0;
 }
 
 void SimBodyPartHair::DoStream(ReconBuffer* r, int version)
 {
-    if (version >= 3)
+    if (version >= kCharDescVersionBodyParts)
     {
         r->Recon32((int*)&m_nFlags, 1);
         r->Recon8((signed char*)&m_nClothingSetIndex, 1);
@@ -1564,12 +1661,14 @@ void SimBodyPartHair::DoStream(ReconBuffer* r, int version)
         r->Recon8((signed char*)&m_nStyleIndex, 1);
         r->Recon8((signed char*)&m_nTextureIndex, 1);
         r->Recon8((signed char*)&m_nDegradationState, 1);
+
         if (r->IsReading() && m_pBodyPartData)
         {
             SetClothingSetIndex(m_nClothingSetIndex);
         }
     }
-    if (version >= 7)
+
+    if (version >= kCharDescVersionHairHitPoints)
     {
         r->Recon32(&m_nCurrentHitPoints, 1);
         r->ReconBool(&m_bIsDamaged);
@@ -1587,7 +1686,8 @@ void SimBodyPartHair::CopyFrom(const SimBodyPart* pBodyPart)
     m_nTextureIndex = pSimBodyPartHair->m_nTextureIndex;
     m_nDegradationState = pSimBodyPartHair->m_nDegradationState;
     m_pClothingItem = pSimBodyPartHair->m_pClothingItem;
-    if (pBodyPart->GetType() == Character::kSIM_FACIALFEATURE_TSC6)
+
+    if (pBodyPart->GetType() == Character::kSIM_FACIALFEATURE_TSC6) // POTENTIAL RETAIL BUG: wrong body part type
     {
         m_nCurrentHitPoints = pSimBodyPartHair->m_nCurrentHitPoints;
         m_bIsDamaged = pSimBodyPartHair->m_bIsDamaged;
@@ -1598,18 +1698,21 @@ void SimBodyPartHair::CopyFrom(const SimBodyPart* pBodyPart)
 void SimBodyPartHair::Validate()
 {
     char szErr[512];
-    if (IsValid(true, false))
+    if (!IsValid(true, false))
     {
-        if (m_nModelCodeIndex == 1 || CalculateModelCodeIndexFromModelIndex(m_nModelIndex) == 1)
-        {
-            Sprintf(
-                szErr,
-                "Hair cannot be set to Hair-Bottom ModelCode - this is controlled only by the CasSimDescription::kHairBottomDisplayed flag.  Resetting to HH");
-            AssertWithInfo(szErr);
-            m_nModelCodeIndex = 0;
-            GetNumPossibleStyles(0);
-            m_nModelIndex = m_nStyleIndex;
-        }
+        return;
+    }
+
+    if (m_nModelCodeIndex == kHairBottomModelCodeIndex ||
+        CalculateModelCodeIndexFromModelIndex(m_nModelIndex) == kHairBottomModelCodeIndex)
+    {
+        Sprintf(
+            szErr,
+            "Hair cannot be set to Hair-Bottom ModelCode - this is controlled only by the CasSimDescription::kHairBottomDisplayed flag.  Resetting to HH");
+        AssertWithInfo(szErr);
+        m_nModelCodeIndex = 0;
+        GetNumPossibleStyles(0);
+        m_nModelIndex = m_nStyleIndex;
     }
 }
 
@@ -1627,6 +1730,7 @@ EString SimBodyPartHair::GetTextureName(bool bLowRes) const
     {
         CalculateNameLowRes(szBuffer + strlen(szBuffer));
     }
+
     EString r;
     r.Format("%s", szBuffer);
     return r;
@@ -1639,6 +1743,7 @@ EString SimBodyPartHair::GetReflectionMaskName(bool bLowRes) const
     {
         return EString("");
     }
+
     Sprintf(szBuffer, "%s_%s_%s", GetCharacterType(), GetModelCodeForTexture(), GetClothingSetName());
     if (UseStyleCodeInTextureName())
     {
@@ -1650,6 +1755,7 @@ EString SimBodyPartHair::GetReflectionMaskName(bool bLowRes) const
     {
         CalculateNameLowRes(szBuffer + strlen(szBuffer));
     }
+
     EString strName;
     strName.Format("%s", szBuffer);
     return strName;
@@ -1671,9 +1777,9 @@ EString SimBodyPartHair::GetIconTextureName() const
 const char* SimBodyPartHair::GetModelCode() const
 {
     unsigned char nModelCodeIndex = m_nModelCodeIndex;
-    if (GetCharacterFlag(2))
+    if (GetCharacterFlag(kCharacterFlagHairBottomDisplayed))
     {
-        nModelCodeIndex = 1;
+        nModelCodeIndex = kHairBottomModelCodeIndex;
     }
     if (nModelCodeIndex < m_pBodyPartTypeInfo->models.size())
     {
@@ -1690,14 +1796,16 @@ unsigned int SimBodyPartHair::GetModelID() const
     {
         return 0;
     }
+
     unsigned char nModelIndex = m_nModelIndex;
     if (nModelIndex >= m_pClothingSetData->models.size())
     {
         return 0;
     }
-    if (GetCharacterFlag(2))
+
+    if (GetCharacterFlag(kCharacterFlagHairBottomDisplayed))
     {
-        nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(1, m_nStyleIndex);
+        nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(kHairBottomModelCodeIndex, m_nStyleIndex);
     }
     return m_pClothingSetData->models[nModelIndex];
 }
@@ -1724,17 +1832,25 @@ void SimBodyPartHair::SwitchToFirstAvailableDegradationStage()
 
 void SimBodyPartHair::UpdateRelatedData()
 {
-    if (GetCharacterFlag(kCharacterFlagMale) && m_pSimDesc)
+    if (!GetCharacterFlag(kCharacterFlagMale))
     {
-        SimBodyPart* pSimBodyPart = m_pSimDesc->GetBodyPart(Character::kSIM_FACIALFEATURE_TSC6);
-        if (pSimBodyPart)
-        {
-            if (pSimBodyPart->GetClothingSetIndex() == pSimBodyPart->GetNudeClothingSetIndex(true) &&
-                pSimBodyPart->StyleIndex() == 0)
-            {
-                pSimBodyPart->TextureIndex() = TextureIndex();
-            }
-        }
+        return;
+    }
+    if (!m_pSimDesc)
+    {
+        return;
+    }
+
+    SimBodyPart* pSimBodyPart = m_pSimDesc->GetBodyPart(Character::kSIM_FACIALFEATURE_TSC6);
+    if (!pSimBodyPart)
+    {
+        return;
+    }
+
+    if (pSimBodyPart->GetClothingSetIndex() == pSimBodyPart->GetNudeClothingSetIndex(true) &&
+        pSimBodyPart->StyleIndex() == 0)
+    {
+        pSimBodyPart->TextureIndex() = TextureIndex();
     }
 }
 
@@ -1742,14 +1858,15 @@ unsigned char SimBodyPartHair::GetArmorValue(Weather::eDamageType armorType)
 {
     if (!IsValidClothingSetIndex(false, true))
     {
-        return 0xff;
+        return kMaxArmorValue;
     }
+
     switch (armorType)
     {
         case Weather::kDAMAGE_TYPE_CUTTING:
         case Weather::kDAMAGE_TYPE_CORROSION:
         case Weather::kDAMAGE_TYPE_SUN:
-            return 0xff;
+            return kMaxArmorValue;
         case Weather::kDAMAGE_TYPE_TIME:
             return m_pClothingSetData->armor[armorType];
     }
@@ -1763,6 +1880,7 @@ unsigned int SimBodyPartHair::GetValidClothingSetIndexes(eastl::vector<Sim::Clot
     bool bUseArchetype = CasUtils::UseArchetype();
     SimBodyPart* pBodyPart = SimBodyPart::CreateInstance(GetType(), bIsMale);
     unsigned char numOptions = GetNumPossibleClothingSets();
+
     short nCurrentCreativitySkill = 0;
     if (!bUseArchetype)
     {
@@ -1773,6 +1891,7 @@ unsigned int SimBodyPartHair::GetValidClothingSetIndexes(eastl::vector<Sim::Clot
             nCurrentCreativitySkill = pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
         }
     }
+
     for (unsigned char i = 0; i < numOptions; i++)
     {
         const Sim::BodyPartGeometryTSC6* pClothingSetData = &(*m_pBodyPartData)[i];
@@ -1780,26 +1899,27 @@ unsigned int SimBodyPartHair::GetValidClothingSetIndexes(eastl::vector<Sim::Clot
         {
             continue;
         }
+
         if (!bUseArchetype)
         {
             unsigned char nRequiredHairBeardLength =
                 (pClothingSetData->flags >> Sim::kBodyPartFlagRequirementShift) & Sim::kBodyPartFlagRequirementMask;
-            if ((short)(nRequiredHairBeardLength * 100) > nCurrentCreativitySkill)
+            if ((short)(nRequiredHairBeardLength * Neighbor::kSkillPointsPerLevel) > nCurrentCreativitySkill)
             {
                 continue;
             }
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
-        if (!bUseArchetype)
+        if (!bUseArchetype && m_nStyleIndex < pBodyPart->StyleIndex())
         {
-            if (m_nStyleIndex < pBodyPart->StyleIndex())
-            {
-                continue;
-            }
+            continue;
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
+
         Sim::ClothingSetIndexInfo info;
         info.m_nClothingSetIndex = i;
         info.m_nClothingItemInstanceID = 0;
@@ -1808,6 +1928,7 @@ unsigned int SimBodyPartHair::GetValidClothingSetIndexes(eastl::vector<Sim::Clot
         l.push_back(info);
         numParts++;
     }
+
     delete pBodyPart;
     return numParts;
 }
@@ -1818,6 +1939,7 @@ unsigned char SimBodyPartHair::GetClothingSetUIIndex() const
     bool bUseArchetype = CasUtils::UseArchetype();
     SimBodyPart* pBodyPart = SimBodyPart::CreateInstance(GetType(), bIsMale);
     unsigned char numOptions = GetNumPossibleClothingSets();
+
     signed short nCurrentCreativitySkill = 0;
     if (!bUseArchetype)
     {
@@ -1828,6 +1950,7 @@ unsigned char SimBodyPartHair::GetClothingSetUIIndex() const
             nCurrentCreativitySkill = pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
         }
     }
+
     int nUIIndex = 0;
     for (unsigned char i = 0; i < numOptions; i++)
     {
@@ -1836,30 +1959,31 @@ unsigned char SimBodyPartHair::GetClothingSetUIIndex() const
         {
             continue;
         }
+
         if (!bUseArchetype)
         {
             unsigned char nRequiredHairBeardLength =
                 (pClothingSetData->flags >> Sim::kBodyPartFlagRequirementShift) & Sim::kBodyPartFlagRequirementMask;
-            if ((signed short)(nRequiredHairBeardLength * 100) > nCurrentCreativitySkill)
+            if ((signed short)(nRequiredHairBeardLength * Neighbor::kSkillPointsPerLevel) > nCurrentCreativitySkill)
             {
                 continue;
             }
         }
+
         pBodyPart->SetClothingSetIndex(i);
         pBodyPart->SwitchToFirstAvailableDegradationStage();
-        if (!bUseArchetype)
+        if (!bUseArchetype && m_nStyleIndex < pBodyPart->StyleIndex())
         {
-            if (m_nStyleIndex < pBodyPart->StyleIndex())
-            {
-                continue;
-            }
+            continue;
         }
+
         if (i == m_nClothingSetIndex)
         {
-            return nUIIndex;
+            return nUIIndex; // POTENTIAL RETAIL BUG: leaks pBodyPart
         }
         nUIIndex++;
     }
+
     delete pBodyPart;
     return 0;
 }
@@ -1869,15 +1993,17 @@ unsigned char SimBodyPartHair::GetClothingSetUIIndex() const
 void SimBodyPartTorso::Validate()
 {
     char szErr[512];
-    if (IsValid(true, false))
+    if (!IsValid(true, false))
     {
-        unsigned char numStyles = GetNumPossibleStyles(0);
-        if (m_nModelIndex >= numStyles)
-        {
-            Sprintf(szErr, "Torso Model Index %d is invalid.  Must be in the range [0,%d]", m_nModelIndex, numStyles);
-            AssertWithInfo(szErr);
-            SwitchToFirstAvailableDegradationStage();
-        }
+        return;
+    }
+
+    unsigned char numStyles = GetNumPossibleStyles(0);
+    if (m_nModelIndex >= numStyles)
+    {
+        Sprintf(szErr, "Torso Model Index %d is invalid.  Must be in the range [0,%d]", m_nModelIndex, numStyles);
+        AssertWithInfo(szErr);
+        SwitchToFirstAvailableDegradationStage();
     }
 }
 
@@ -1928,25 +2054,31 @@ unsigned char SimBodyPartShoes::CalculateStyleIndexFromModelIndex(unsigned char 
 
 void SimBodyPartHat::Validate()
 {
-    if (IsValid(true, false) && m_pSimDesc)
+    if (!IsValid(true, false))
     {
-        if (GetModelID())
-        {
-            if (!GetCharacterFlag(2))
-            {
-                char szErr[512];
-                Sprintf(szErr, "Hat is being worn, but kHairBottomDisplayed is not set correctly");
-                AssertWithInfo(szErr);
-                SetCharacterFlag(2, true);
-            }
-        }
-        else if (GetCharacterFlag(2))
+        return;
+    }
+    if (!m_pSimDesc)
+    {
+        return;
+    }
+
+    if (GetModelID())
+    {
+        if (!GetCharacterFlag(kCharacterFlagHairBottomDisplayed))
         {
             char szErr[512];
-            Sprintf(szErr, "Hat is not being worn, but kHairBottomDisplayed is set");
+            Sprintf(szErr, "Hat is being worn, but kHairBottomDisplayed is not set correctly");
             AssertWithInfo(szErr);
-            SetCharacterFlag(2, false);
+            SetCharacterFlag(kCharacterFlagHairBottomDisplayed, true);
         }
+    }
+    else if (GetCharacterFlag(kCharacterFlagHairBottomDisplayed))
+    {
+        char szErr[512];
+        Sprintf(szErr, "Hat is not being worn, but kHairBottomDisplayed is set");
+        AssertWithInfo(szErr);
+        SetCharacterFlag(kCharacterFlagHairBottomDisplayed, false);
     }
 }
 
@@ -1960,11 +2092,11 @@ void SimBodyPartHat::UpdateRelatedData()
 {
     if (GetModelID())
     {
-        SetCharacterFlag(2, true);
+        SetCharacterFlag(kCharacterFlagHairBottomDisplayed, true);
     }
     else
     {
-        SetCharacterFlag(2, false);
+        SetCharacterFlag(kCharacterFlagHairBottomDisplayed, false);
     }
 }
 
@@ -1987,6 +2119,7 @@ unsigned int SimBodyPartBelt::GetModelID() const
     {
         return 0;
     }
+
     SimBodyPart* pBodyPartTorso = m_pSimDesc->GetBodyPart(Character::kSIM_TORSO_TSC6);
     if (pBodyPartTorso->StyleIndex() == 0 && (pBodyPartTorso->Flags() & Sim::kBodyPartFlagNoSleevesStyle0))
     {
@@ -1996,47 +2129,52 @@ unsigned int SimBodyPartBelt::GetModelID() const
     {
         return 0;
     }
+
     return m_pClothingSetData->models[m_nModelIndex];
 }
 
 void SimBodyPartSleeves::Validate()
 {
-    if (m_pSimDesc)
+    if (!m_pSimDesc)
     {
-        SimBodyPart* pBodyPartTorso = m_pSimDesc->GetBodyPart(Character::kSIM_TORSO_TSC6);
-        if (pBodyPartTorso->Flags() & Sim::kBodyPartFlagSleeveless)
-        {
-            if (m_nClothingSetIndex != GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)))
-            {
-                char szErr[512];
-                Sprintf(
-                    szErr,
-                    "Torso is marked as sleeveless, but sleeves are not set to Nude Clothing Index.  Changing Sleeves to Nude.");
-                AssertWithInfo(szErr);
-                SwitchToMatchTorsoSettings();
-            }
-        }
-        else if (m_nClothingSetIndex != pBodyPartTorso->GetClothingSetIndex() ||
-                 m_nModelCodeIndex != pBodyPartTorso->ModelCodeIndex() ||
-                 m_nStyleIndex != pBodyPartTorso->StyleIndex() || m_nTextureIndex != pBodyPartTorso->TextureIndex() ||
-                 m_nDegradationState != pBodyPartTorso->DegradationState())
-        {
-            char szErr[512];
-            Sprintf(szErr, "Sleeve settings do not match torso's settings.  Changing Sleeves to match.");
-            AssertWithInfo(szErr);
-            SwitchToMatchTorsoSettings();
-        }
-        unsigned char numStyles = GetNumPossibleStyles(0);
-        if (m_nModelIndex < m_nModelIndexOffset || m_nModelIndex >= m_nModelIndexOffset + numStyles)
-        {
-            char szErr[512];
-            Sprintf(szErr, "Sleeve Model Index %d is invalid.  Must be in the range [%d,%d].", m_nModelIndex,
-                    m_nModelIndexOffset, m_nModelIndexOffset + numStyles - 1);
-            AssertWithInfo(szErr);
-            SwitchToMatchTorsoSettings();
-        }
-        IsValid(true, false);
+        return;
     }
+
+    SimBodyPart* pBodyPartTorso = m_pSimDesc->GetBodyPart(Character::kSIM_TORSO_TSC6);
+    if (pBodyPartTorso->Flags() & Sim::kBodyPartFlagSleeveless)
+    {
+        if (m_nClothingSetIndex != GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)))
+        {
+            char szErr[512];
+            Sprintf(
+                szErr,
+                "Torso is marked as sleeveless, but sleeves are not set to Nude Clothing Index.  Changing Sleeves to Nude.");
+            AssertWithInfo(szErr);
+            SwitchToMatchTorsoSettings();
+        }
+    }
+    else if (m_nClothingSetIndex != pBodyPartTorso->GetClothingSetIndex() ||
+             m_nModelCodeIndex != pBodyPartTorso->ModelCodeIndex() || m_nStyleIndex != pBodyPartTorso->StyleIndex() ||
+             m_nTextureIndex != pBodyPartTorso->TextureIndex() ||
+             m_nDegradationState != pBodyPartTorso->DegradationState())
+    {
+        char szErr[512];
+        Sprintf(szErr, "Sleeve settings do not match torso's settings.  Changing Sleeves to match.");
+        AssertWithInfo(szErr);
+        SwitchToMatchTorsoSettings();
+    }
+
+    unsigned char numStyles = GetNumPossibleStyles(0);
+    if (m_nModelIndex < m_nModelIndexOffset || m_nModelIndex >= m_nModelIndexOffset + numStyles)
+    {
+        char szErr[512];
+        Sprintf(szErr, "Sleeve Model Index %d is invalid.  Must be in the range [%d,%d].", m_nModelIndex,
+                m_nModelIndexOffset, m_nModelIndexOffset + numStyles - 1);
+        AssertWithInfo(szErr);
+        SwitchToMatchTorsoSettings();
+    }
+
+    IsValid(true, false);
 }
 
 void SimBodyPartSleeves::CalculateModelOffset()
@@ -2044,11 +2182,14 @@ void SimBodyPartSleeves::CalculateModelOffset()
     const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = CasUtils::GetBodyPartTypeInfoTable();
     if (pBodyPartTypeInfoTable)
     {
-        m_nModelIndexOffset = pBodyPartTypeInfoTable->bodyPartTypeInfo[4].models[0].styles.size();
+        m_nModelIndexOffset =
+            pBodyPartTypeInfoTable->bodyPartTypeInfo[Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN]
+                .models[0]
+                .styles.size();
     }
     else
     {
-        m_nModelIndexOffset = 2;
+        m_nModelIndexOffset = kDefaultModelIndexOffset;
     }
 }
 
@@ -2056,26 +2197,29 @@ void SimBodyPartSleeves::SwitchToFirstAvailableDegradationStage() { SwitchToMatc
 
 void SimBodyPartSleeves::SwitchToMatchTorsoSettings()
 {
-    if (m_pSimDesc)
+    if (!m_pSimDesc)
     {
-        SimBodyPart* pBodyPartTorso = m_pSimDesc->GetBodyPart(Character::kSIM_TORSO_TSC6);
-        if (pBodyPartTorso->Flags() & Sim::kBodyPartFlagSleeveless)
-        {
-            SetClothingSetIndex(GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)));
-            m_nStyleIndex = 0;
-        }
-        else
-        {
-            SetClothingSetIndex(pBodyPartTorso->GetClothingSetIndex());
-            m_nStyleIndex = pBodyPartTorso->StyleIndex();
-        }
-        m_nModelCodeIndex = pBodyPartTorso->ModelCodeIndex();
-        m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
-        m_nTextureIndex = pBodyPartTorso->TextureIndex();
-        m_nDegradationState = pBodyPartTorso->DegradationState();
-        m_nFlags = pBodyPartTorso->Flags();
-        UpdateRelatedData();
+        return;
     }
+
+    SimBodyPart* pBodyPartTorso = m_pSimDesc->GetBodyPart(Character::kSIM_TORSO_TSC6);
+    if (pBodyPartTorso->Flags() & Sim::kBodyPartFlagSleeveless)
+    {
+        SetClothingSetIndex(GetNudeClothingSetIndex(GetCharacterFlag(kCharacterFlagMale)));
+        m_nStyleIndex = 0;
+    }
+    else
+    {
+        SetClothingSetIndex(pBodyPartTorso->GetClothingSetIndex());
+        m_nStyleIndex = pBodyPartTorso->StyleIndex();
+    }
+
+    m_nModelCodeIndex = pBodyPartTorso->ModelCodeIndex();
+    m_nModelIndex = CalculateModelIndexFromModelCodeIndexAndStyleIndex(m_nModelCodeIndex, m_nStyleIndex);
+    m_nTextureIndex = pBodyPartTorso->TextureIndex();
+    m_nDegradationState = pBodyPartTorso->DegradationState();
+    m_nFlags = pBodyPartTorso->Flags();
+    UpdateRelatedData();
 }
 
 unsigned char SimBodyPartSleeves::CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char,

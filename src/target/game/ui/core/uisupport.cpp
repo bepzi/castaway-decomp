@@ -24,6 +24,7 @@ UIAUDIOTarget::UIAUDIOTarget()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "UIAUDIOTarget";
     UIObjectBaseInit();
+
     InstallSetVariableCommand("audio:");
     InstallGetVariableCommand("ALP_async_pending");
 }
@@ -32,11 +33,13 @@ UIAUDIOTarget::~UIAUDIOTarget() { UIObjectBaseClean(); }
 
 void UIAUDIOTarget::SetVariable(const char* szVar, const char* szValue)
 {
+    // POTENTIAL RETAIL BUG: null check after use
     int len = strlen(szVar);
     if (!len || !szVar || !szValue)
     {
         return;
     }
+
     char name[128];
     name[0] = 0;
     int colons = 0;
@@ -53,6 +56,7 @@ void UIAUDIOTarget::SetVariable(const char* szVar, const char* szValue)
             name[n] = 0;
         }
     }
+
     int sample = m_pAudio->GetSound(name);
     if (sample)
     {
@@ -82,6 +86,7 @@ UIAnalog::UIAnalog()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = "UIAnalog";
     UIObjectBaseInit();
+
     InstallGetVariableCommand("UIAnalog_exists");
     InstallGetVariableCommand("LeftAnalog_X");
     InstallGetVariableCommand("LeftAnalog_Y");
@@ -95,33 +100,36 @@ char* UIAnalog::GetVariable(const char* szVar)
 {
     char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     float fvalue;
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     unsigned int filterId = _globals._pAptViewer->GetCurrentAptButtonFilter();
+
     if (strcmp("RightAnalog_X", szVar) == 0)
     {
-        fvalue = pCtrl->GetStick(1, 0, filterId);
+        fvalue = pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_X, filterId);
         Sprintf(retStr, "%f", fvalue);
     }
     else if (strcmp("RightAnalog_Y", szVar) == 0)
     {
-        fvalue = pCtrl->GetStick(1, 1, filterId);
+        fvalue = pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_Y, filterId);
         Sprintf(retStr, "%f", fvalue);
     }
     else if (strcmp("LeftAnalog_X", szVar) == 0)
     {
-        fvalue = pCtrl->GetStick(0, 0, filterId);
+        fvalue = pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_X, filterId);
         Sprintf(retStr, "%f", fvalue);
     }
     else if (strcmp("LeftAnalog_Y", szVar) == 0)
     {
-        fvalue = pCtrl->GetStick(0, 1, filterId);
+        fvalue = pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_Y, filterId);
         Sprintf(retStr, "%f", fvalue);
     }
     else if (strcmp("UIAnalog_exists", szVar) == 0)
     {
         strcpy(retStr, "loaded");
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -152,15 +160,17 @@ UIButtonImages::UIButtonImages()
         buttonShaders[i] = NULL;
         buttonMinSizes[i] = 28.0f;
     }
+
     m_bDoneAddRef = false;
-    m_button_platform = 3;
-    if ((unsigned int)m_button_platform <= 1)
+    m_button_platform = kButtonPlatformWii;
+
+    if (m_button_platform == kButtonPlatformPS2 || m_button_platform == kButtonPlatformPS2CircleAccept)
     {
         buttonMinSizes[5] = 48.0f;
         buttonMinSizes[8] = 48.0f;
         buttonMinSizes[13] = 48.0f;
     }
-    if (m_button_platform == 3)
+    if (m_button_platform == kButtonPlatformWii)
     {
         buttonMinSizes[4] = 50.0f;
         buttonMinSizes[9] = 50.0f;
@@ -175,7 +185,7 @@ UIButtonImages::~UIButtonImages() {}
 
 void UIButtonImages::DefineIDs()
 {
-    if (m_button_platform == 3)
+    if (m_button_platform == kButtonPlatformWii)
     {
         buttonShaderIDs[0] = kShader_button_wii_z;
         buttonShaderIDs[1] = kShader_button_wii_b;
@@ -213,7 +223,7 @@ void UIButtonImages::DefineIDs()
         buttonShaderIDs[33] = kShader_wii_icon_daytimer;
         buttonShaderIDs[34] = kShader_button_wii_small_c;
     }
-    else if (m_button_platform == 2)
+    else if (m_button_platform == kButtonPlatformXBox)
     {
         buttonShaderIDs[0] = kShader_button_xbx_a;
         buttonShaderIDs[1] = kShader_button_xbx_b;
@@ -236,7 +246,7 @@ void UIButtonImages::DefineIDs()
         }
         LocalizeXBoxImages();
     }
-    else if (m_button_platform == 1)
+    else if (m_button_platform == kButtonPlatformPS2CircleAccept)
     {
         buttonShaderIDs[0] = kShader_os;
         buttonShaderIDs[1] = kShader_xs;
@@ -329,55 +339,60 @@ void UIButtonImages::LocalizeXBoxImages()
     {
         Startup();
     }
-    if (instance->m_button_platform == 2)
+
+    if (instance->m_button_platform != kButtonPlatformXBox)
     {
-        if (instance->m_bDoneAddRef)
-        {
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[2], EResourceManager::ENABLE_CACHING);
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[4], EResourceManager::ENABLE_CACHING);
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[11], EResourceManager::ENABLE_CACHING);
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[12], EResourceManager::ENABLE_CACHING);
-        }
-        switch (_quickdataman.GetCurrentLanguage())
-        {
-            case kLanguageFrench:
-                instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_g;
-                instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
-                instance->buttonShaderIDs[11] = kShader_button_xbx_l_g;
-                instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
-                break;
-            case kLanguageItalian:
-                instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_s;
-                instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
-                instance->buttonShaderIDs[11] = kShader_button_xbx_l_s;
-                instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
-                break;
-            case kLanguageSpanish:
-                instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_i;
-                instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
-                instance->buttonShaderIDs[11] = kShader_button_xbx_l_i;
-                instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
-                break;
-            case kLanguageSwedish:
-                instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_v;
-                instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_h;
-                instance->buttonShaderIDs[11] = kShader_button_xbx_l_v;
-                instance->buttonShaderIDs[12] = kShader_button_xbx_l_h;
-                break;
-            default:
-                instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl;
-                instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl;
-                instance->buttonShaderIDs[11] = kShader_button_xbx_l;
-                instance->buttonShaderIDs[12] = kShader_button_xbx_r;
-                break;
-        }
-        if (instance->m_bDoneAddRef)
-        {
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[2]);
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[4]);
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[11]);
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[12]);
-        }
+        return;
+    }
+
+    if (instance->m_bDoneAddRef)
+    {
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[2], EResourceManager::ENABLE_CACHING);
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[4], EResourceManager::ENABLE_CACHING);
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[11], EResourceManager::ENABLE_CACHING);
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[12], EResourceManager::ENABLE_CACHING);
+    }
+
+    switch (_quickdataman.GetCurrentLanguage())
+    {
+        case kLanguageFrench:
+            instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_g;
+            instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
+            instance->buttonShaderIDs[11] = kShader_button_xbx_l_g;
+            instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
+            break;
+        case kLanguageItalian:
+            instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_s;
+            instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
+            instance->buttonShaderIDs[11] = kShader_button_xbx_l_s;
+            instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
+            break;
+        case kLanguageSpanish:
+            instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_i;
+            instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_d;
+            instance->buttonShaderIDs[11] = kShader_button_xbx_l_i;
+            instance->buttonShaderIDs[12] = kShader_button_xbx_l_d;
+            break;
+        case kLanguageSwedish:
+            instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl_v;
+            instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl_h;
+            instance->buttonShaderIDs[11] = kShader_button_xbx_l_v;
+            instance->buttonShaderIDs[12] = kShader_button_xbx_l_h;
+            break;
+        default:
+            instance->buttonShaderIDs[2] = kShader_cntr_xbx_lanl;
+            instance->buttonShaderIDs[4] = kShader_cntr_xbx_ranl;
+            instance->buttonShaderIDs[11] = kShader_button_xbx_l;
+            instance->buttonShaderIDs[12] = kShader_button_xbx_r;
+            break;
+    }
+
+    if (instance->m_bDoneAddRef)
+    {
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[2]);
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[4]);
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[11]);
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[12]);
     }
 }
 
@@ -387,29 +402,34 @@ void UIButtonImages::LocalizePS2Images()
     {
         Startup();
     }
-    if (instance->m_button_platform == 0)
+
+    if (instance->m_button_platform != kButtonPlatformPS2)
     {
-        if (instance->m_bDoneAddRef)
-        {
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[2], EResourceManager::ENABLE_CACHING);
-            _shaderman.DelRefAsync(instance->buttonShaderIDs[4], EResourceManager::ENABLE_CACHING);
-        }
-        switch (_quickdataman.GetCurrentLanguage())
-        {
-            case kLanguageFrench:
-                instance->buttonShaderIDs[2] = kShader_cntr_ps2_lanl_g;
-                instance->buttonShaderIDs[4] = kShader_cntr_ps2_ranl_d;
-                break;
-            default:
-                instance->buttonShaderIDs[2] = kShader_cntr_ps2_lanl;
-                instance->buttonShaderIDs[4] = kShader_cntr_ps2_ranl;
-                break;
-        }
-        if (instance->m_bDoneAddRef)
-        {
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[2]);
-            _shaderman.AddRefAsync(instance->buttonShaderIDs[4]);
-        }
+        return;
+    }
+
+    if (instance->m_bDoneAddRef)
+    {
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[2], EResourceManager::ENABLE_CACHING);
+        _shaderman.DelRefAsync(instance->buttonShaderIDs[4], EResourceManager::ENABLE_CACHING);
+    }
+
+    switch (_quickdataman.GetCurrentLanguage())
+    {
+        case kLanguageFrench:
+            instance->buttonShaderIDs[2] = kShader_cntr_ps2_lanl_g;
+            instance->buttonShaderIDs[4] = kShader_cntr_ps2_ranl_d;
+            break;
+        default:
+            instance->buttonShaderIDs[2] = kShader_cntr_ps2_lanl;
+            instance->buttonShaderIDs[4] = kShader_cntr_ps2_ranl;
+            break;
+    }
+
+    if (instance->m_bDoneAddRef)
+    {
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[2]);
+        _shaderman.AddRefAsync(instance->buttonShaderIDs[4]);
     }
 }
 
@@ -463,6 +483,7 @@ bool CURTarget::SetPosition(int x, int y)
     {
         return ClampCursor();
     }
+
     m_CurrentPixelX = x;
     m_CurrentPixelY = y;
     bool clamping_occured = ClampCursor();
@@ -480,6 +501,7 @@ bool CURTarget::ClampCursor()
     {
         return false;
     }
+
     if (m_CurrentPixelX >= m_ScreenLeftCursorCutoff && m_CurrentPixelX <= m_ScreenRightCursorCutoff &&
         m_CurrentPixelY >= m_ScreenTopCursorCutoff && m_CurrentPixelY <= m_ScreenBottomCursorCutoff)
     {
@@ -487,6 +509,7 @@ bool CURTarget::ClampCursor()
         m_PreviousPixelY = m_CurrentPixelY;
         return false;
     }
+
     if (m_CurrentPixelX > m_ScreenRightCursorCutoff)
     {
         m_CurrentPixelX = m_ScreenRightCursorCutoff;
@@ -503,6 +526,7 @@ bool CURTarget::ClampCursor()
     {
         m_CurrentPixelY = m_ScreenTopCursorCutoff;
     }
+
     m_PreviousPixelX = m_CurrentPixelX;
     m_PreviousPixelY = m_CurrentPixelY;
     return true;
@@ -543,15 +567,15 @@ int CURTarget::DoAddRemoveFromStack(bool on, int refID, const char* action)
     int retVal = 0;
     if (refID == 0)
     {
-        m_currentCURRefID++;
-        if (m_currentCURRefID < 30)
+        m_currentCURRefID++; // POTENTIAL RETAIL BUG: can pass the last slot
+        if (m_currentCURRefID < kCursorStackSize)
         {
             m_cursorStack[m_currentCURRefID].Set(m_currentCURRefID, on, action);
             retVal = m_currentCURRefID;
         }
         else
         {
-            retVal = 29;
+            retVal = kCursorStackSize - 1;
         }
     }
     else if (refID > 0)
@@ -578,28 +602,32 @@ int CURTarget::DoAddRemoveFromStack(bool on, int refID, const char* action)
             retVal = refID;
         }
     }
+
     return retVal;
 }
 
 void CURTarget::SetVisible(bool visible)
 {
-    if (m_bIsVisible != visible)
+    if (m_bIsVisible == visible)
     {
-        m_bIsVisible = visible;
-        char c_value[16];
-        if (visible)
-        {
-            _pCtrlMan->ToggleDPD(true);
-            Sprintf(c_value, "%s", "1");
-        }
-        else
-        {
-            _pCtrlMan->ToggleDPD(false);
-            Sprintf(c_value, "%s", "0");
-        }
-        char* const param[1] = { c_value };
-        AptViewer_CallFunction("cursorVisible", NULL, NULL, 1, param);
+        return;
     }
+
+    m_bIsVisible = visible;
+    char c_value[16];
+    if (visible)
+    {
+        _pCtrlMan->ToggleDPD(true);
+        Sprintf(c_value, "%s", "1");
+    }
+    else
+    {
+        _pCtrlMan->ToggleDPD(false);
+        Sprintf(c_value, "%s", "0");
+    }
+
+    char* const param[1] = { c_value };
+    AptViewer_CallFunction("cursorVisible", NULL, NULL, 1, param);
 }
 
 bool CURTarget::GetCursorHighlight() { return m_bHighlighted; }
@@ -663,8 +691,10 @@ void CURTarget::UpdateFlashCursor()
             break;
         }
     }
+
     char* const param[1] = { c_value };
     AptViewer_CallFunction("cursorHilite", NULL, NULL, 1, param);
+
     Sprintf(c_value, "%d", m_AlphaValue);
     char* const paramAlpha[1] = { c_value };
     AptViewer_CallFunction("cursorSetAlpha", NULL, NULL, 1, paramAlpha);

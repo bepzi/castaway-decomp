@@ -6,6 +6,7 @@
 #include "target/game/cas/simbodypart_enums.h"
 #include "target/game/cas/simmodel_enums.h"
 #include "target/game/cas/caslistener.h"
+#include "target/game/cas/cassimdescription.h"
 #include "common/base/core/e_string.h"
 #include "target/game/assets/samples.h"
 
@@ -83,8 +84,10 @@ public:
         unsigned int mask;
     };
 
-    static char* s_NPCEditTypeNames[3];
-    static const ButtonInfo s_buttonInfo[7];
+    static const int kNumEditorButtons = 7;
+
+    static char* s_NPCEditTypeNames[kEDIT_TYPES_END];
+    static const ButtonInfo s_buttonInfo[kNumEditorButtons];
     static const char* CAS_ICON_EDITOR_CONFIG_FILENAME;
 
 protected:
@@ -92,8 +95,8 @@ protected:
     unsigned int m_guid;
     unsigned int m_npcIndex;
     float m_secondsUntilLoad;
-    char m_firstName[32];
-    char m_lastName[32];
+    char m_firstName[CasSimDescription::kMaxNameLength];
+    char m_lastName[CasSimDescription::kMaxNameLength];
     EString m_strRootDir;
     EString m_strThumbnailsDir;
     EString m_strTexturesDir;

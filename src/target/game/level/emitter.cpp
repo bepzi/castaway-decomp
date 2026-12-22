@@ -59,37 +59,41 @@ unsigned int Emitter::VisibilityTest(E3DWindow&) { return 0; }
 
 void Emitter::Draw(ELevelDrawData&)
 {
-    if (m_pEmitter)
+    if (!m_pEmitter)
     {
-        m_otd.pInstance = this;
-        m_otd.pfnCallback = PEmitterSubmitParticlesCB;
-        if (m_pEmitter->nFlags & (PEMITTER_FLAG_MODEL | PEMITTER_FLAG_MODELS))
+        return;
+    }
+
+    m_otd.pInstance = this;
+    m_otd.pfnCallback = PEmitterSubmitParticlesCB;
+
+    if (m_pEmitter->nFlags & (PEMITTER_FLAG_MODEL | PEMITTER_FLAG_MODELS))
+    {
+        m_otd.pvPos = (const EVec3*)&m_pEmitter->LcsWcs.m[3][0];
+    }
+    else
+    {
+        ERShader* pShader = (ERShader*)m_pEmitter->pTex;
+        m_otd.sortMode = pShader->GetShader()->GetShaderDef()->shaderFlags & E_SHADER_SORT_MASK;
+        m_otd.sortOffset = pShader->GetShader()->GetShaderDef()->sortOffset;
+        if (m_otd.sortOffset)
+        {
+            m_otd.pvPos = &m_vSortPos;
+        }
+        else
         {
             m_otd.pvPos = (const EVec3*)&m_pEmitter->LcsWcs.m[3][0];
         }
-        else
-        {
-            ERShader* pShader = (ERShader*)m_pEmitter->pTex;
-            m_otd.sortMode = pShader->GetShader()->GetShaderDef()->shaderFlags & E_SHADER_SORT_MASK;
-            m_otd.sortOffset = pShader->GetShader()->GetShaderDef()->sortOffset;
-            if (m_otd.sortOffset)
-            {
-                m_otd.pvPos = &m_vSortPos;
-            }
-            else
-            {
-                m_otd.pvPos = (const EVec3*)&m_pEmitter->LcsWcs.m[3][0];
-            }
-        }
-        if (m_pEmitter->nFlags & PEMITTER_FLAG_FOREGROUND)
-        {
-            m_otd.sortMode = E_SHADER_SORT_FOREGROUND;
-            GetLevel()->InsertInDOFForegroundObjectList(m_otd);
-        }
-        else
-        {
-            InsertInOrderTable(m_otd);
-        }
+    }
+
+    if (m_pEmitter->nFlags & PEMITTER_FLAG_FOREGROUND)
+    {
+        m_otd.sortMode = E_SHADER_SORT_FOREGROUND;
+        GetLevel()->InsertInDOFForegroundObjectList(m_otd);
+    }
+    else
+    {
+        InsertInOrderTable(m_otd);
     }
 }
 

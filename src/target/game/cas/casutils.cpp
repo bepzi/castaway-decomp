@@ -22,12 +22,14 @@ const Sim::BodyPartTypeInfoTableTSC6* CasUtils::GetBodyPartTypeInfoTable()
     {
         pCASQuickdata = _quickdataman.AddRef(kQuickData_createasim, NULL, 0);
     }
+
     const ERQTable<Sim::BodyPartTypeInfoTableTSC6>* pBodyPartTypeInfoTable;
     pCASQuickdata->GetTable("Sim::BodyPartTypeInfoTableTSC6", &pBodyPartTypeInfoTable);
     if (pBodyPartTypeInfoTable == NULL || pBodyPartTypeInfoTable->uNumRows == 0)
     {
         return NULL;
     }
+
     return pBodyPartTypeInfoTable->pData;
 }
 
@@ -38,8 +40,10 @@ const Sim::SimPartsTSC6* CasUtils::GetBodyData(bool bMale)
     {
         pCASQuickdata = _quickdataman.AddRef(kQuickData_createasim, NULL, 0);
     }
+
     const ERQTable<Sim::SimPartsTSC6>* pSimPartsTableTemp;
     pCASQuickdata->GetTable("Sim::SimPartsTSC6", &pSimPartsTableTemp);
+
     const Sim::SimPartsTSC6* pBodyData = NULL;
     pCASQuickdata->GetRow(pSimPartsTableTemp, bMale ? "male" : "female", &pBodyData);
     return pBodyData;
@@ -54,15 +58,18 @@ const Sim::BodyPartGeometryTSC6* CasUtils::GetClothingSetData(bool bMale,
     {
         return NULL;
     }
+
     const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
     if (pBodyData == NULL)
     {
         return NULL;
     }
+
     if (pBodyData->bodyparts[bodyPartIndex].size() <= nClothingSetIndex)
     {
         return NULL;
     }
+
     return &pBodyData->bodyparts[bodyPartIndex][nClothingSetIndex];
 }
 
@@ -73,8 +80,10 @@ const Sim::CostumesTSC6* CasUtils::GetCostumeData(const char* szCostumeName)
     {
         pCASQuickdata = _quickdataman.AddRef(kQuickData_createasim, NULL, 0);
     }
+
     const ERQTable<Sim::CostumesTSC6>* pCostumesTable;
     pCASQuickdata->GetTable("Sim::CostumesTSC6", &pCostumesTable);
+
     const Sim::CostumesTSC6* pCostumeData = NULL;
     pCASQuickdata->GetRow(pCostumesTable, szCostumeName, &pCostumeData);
     return pCostumeData;
@@ -86,7 +95,7 @@ unsigned char CasUtils::GetBodyPartIndex(Character::eBodyPart bodyPart)
     {
         return bodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN;
     }
-    if (bodyPart >= 0 && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
+    if (bodyPart >= Character::kSIM_GLASSES_S2C && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
     {
         Character::eBodyPart equivalentBodyPart = GetS2CEquivalentBodyPart(bodyPart);
         return equivalentBodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN;
@@ -101,7 +110,8 @@ unsigned char CasUtils::GetBodyPartDBIndex(Character::eBodyPart bodyPart)
     {
         return bodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
     }
-    if (bodyPart >= 0 && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
+
+    if (bodyPart >= Character::kSIM_GLASSES_S2C && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
     {
         equivalentBodyPart = GetS2CEquivalentBodyPart(bodyPart);
         if (equivalentBodyPart >= Character::kSIM_HEAD_TSC6 &&
@@ -110,9 +120,10 @@ unsigned char CasUtils::GetBodyPartDBIndex(Character::eBodyPart bodyPart)
             return equivalentBodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
         }
     }
+
     if (equivalentBodyPart == Character::kSIM_SLEEVES_TSC6)
     {
-        return 4;
+        return Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
     }
     return Character::kINVALID_BODY_PART;
 }
@@ -195,7 +206,7 @@ Character::eBodyPart CasUtils::GetBodyPartByName(const char* szBodyPartName)
         for (int i = 0; i < pBodyPartTypeInfoTable->bodyPartTypeInfo.size(); i++)
         {
             const Sim::BodyPartTypeInfoTSC6* pBodyPartTypeInfo = &pBodyPartTypeInfoTable->bodyPartTypeInfo[i];
-            if (strnicmp(szBodyPartName, pBodyPartTypeInfo->name, 0x40) == 0)
+            if (strnicmp(szBodyPartName, pBodyPartTypeInfo->name, 64) == 0)
             {
                 return (Character::eBodyPart)(i + Character::kSIM_BODY_PARTS_TSC6_BEGIN);
             }
@@ -213,18 +224,21 @@ unsigned char CasUtils::GetClothingSetIndexByName(bool bMale,
     {
         return 0;
     }
+
     const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
     if (pBodyData == NULL)
     {
         return 0;
     }
+
     for (int i = 0; i < pBodyData->bodyparts[bodyPartIndex].size(); i++)
     {
-        if (strnicmp(pBodyData->bodyparts[bodyPartIndex][i].setName, szClothingSetName, 0x80) == 0)
+        if (strnicmp(pBodyData->bodyparts[bodyPartIndex][i].setName, szClothingSetName, 128) == 0)
         {
             return i;
         }
     }
+
     return 0;
 }
 
@@ -248,6 +262,8 @@ unsigned char CasUtils::GetNumTattooTextures(bool bMale, Sim::eTattooLocation ta
     return 0;
 }
 
+static const int kTattooTypeInfoIndex = 15;
+
 EString CasUtils::GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex)
 {
     EString strTattooIconName;
@@ -257,14 +273,17 @@ EString CasUtils::GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tatt
     {
         return strTattooIconName;
     }
+
     const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = GetBodyPartTypeInfoTable();
     if (pBodyPartTypeInfoTable == NULL)
     {
         return strTattooIconName;
     }
-    const char* szGender = bMale ? pBodyPartTypeInfoTable->typeCode[0] : pBodyPartTypeInfoTable->typeCode[1];
+
+    const char* szGender = bMale ? pBodyPartTypeInfoTable->typeCode[Character::kSimMale] :
+                                   pBodyPartTypeInfoTable->typeCode[Character::kSimFemale];
     const Sim::BodyPartStyleInfoTSC6& style =
-        pBodyPartTypeInfoTable->bodyPartTypeInfo[15].models[0].styles[(unsigned char)tattooLocation];
+        pBodyPartTypeInfoTable->bodyPartTypeInfo[kTattooTypeInfoIndex].models[0].styles[(unsigned char)tattooLocation];
     strTattooIconName.Format("%s_tt_%s_%s_1%s", szGender, tattoos[nIndex].setName, style.styleCode, "_ICON");
     return strTattooIconName;
 }
@@ -272,7 +291,7 @@ EString CasUtils::GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tatt
 unsigned int CasUtils::GetNoneIconTextureID()
 {
     char szName[128];
-    Snprintf(szName, 128, "%s%s", "none", "_ICON");
+    Snprintf(szName, sizeof(szName), "%s%s", "none", "_ICON");
     return EResourceManager::CalcId(szName, true);
 }
 
@@ -308,26 +327,21 @@ signed short CasUtils::GetCASNeighborID()
 
 InventoryItems* CasUtils::GetCASInventory()
 {
-    InventoryItems* pInventory;
     if (UseArchetype())
     {
-        pInventory = InventoryItems::GetInitialFamilyInventory();
+        return InventoryItems::GetInitialFamilyInventory();
     }
-    else
+
+    signed short nNeighborID = GetCASNeighborID();
+    if (nNeighborID <= 0)
     {
-        signed short nNeighborID = GetCASNeighborID();
-        if (nNeighborID <= 0)
-        {
-            pInventory = InventoryItems::GetInitialFamilyInventory();
-        }
-        else
-        {
-            pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
-            if (pInventory == NULL)
-            {
-                pInventory = InventoryItems::GetInitialFamilyInventory();
-            }
-        }
+        return InventoryItems::GetInitialFamilyInventory();
+    }
+
+    InventoryItems* pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
+    if (pInventory == NULL)
+    {
+        pInventory = InventoryItems::GetInitialFamilyInventory();
     }
     return pInventory;
 }
@@ -345,6 +359,7 @@ unsigned char CasUtils::CalculateClothingSetIndexInfoFlags(Character::eBodyPart 
         case Character::kSIM_HAIR_TSC6:
             nFlags |= Sim::ClothingSetIndexInfo::kFlagUndeletable;
             break;
+
         case Character::kSIM_GLASSES_TSC6:
         case Character::kSIM_TORSO_TSC6:
         case Character::kSIM_LOWERBODY_TSC6:
@@ -356,16 +371,21 @@ unsigned char CasUtils::CalculateClothingSetIndexInfoFlags(Character::eBodyPart 
         case Character::kSIM_ADDON_UPPER_BODY_TSC6:
         case Character::kSIM_ADDON_LOWER_BODY_TSC6:
         case Character::kSIM_SLEEVES_TSC6:
-            if (pItem)
+        {
+            if (!pItem)
             {
-                const Sim::BodyPartGeometryTSC6* pClothingSetData = GetClothingSetData(bMale, bodyPart, nIndex);
-                if (pClothingSetData && (pClothingSetData->flags & Sim::kBodyPartFlagUnknown15))
-                {
-                    nFlags |= Sim::ClothingSetIndexInfo::kFlagUndeletable;
-                }
+                break;
+            }
+
+            const Sim::BodyPartGeometryTSC6* pClothingSetData = GetClothingSetData(bMale, bodyPart, nIndex);
+            if (pClothingSetData && (pClothingSetData->flags & Sim::kBodyPartFlagUnknown15))
+            {
+                nFlags |= Sim::ClothingSetIndexInfo::kFlagUndeletable;
             }
             break;
+        }
     }
+
     return nFlags;
 }
 

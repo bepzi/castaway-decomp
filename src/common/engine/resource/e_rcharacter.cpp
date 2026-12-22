@@ -42,10 +42,12 @@ inline EFile& operator>>(EFile& s, TArray<ECharacterNode, TArrayERCharacterAlloc
     return s;
 }
 
+static const int kCharacterVersion = 9;
+
 void ERCharacter::Load(EFile& s)
 {
     EDataHeader resourceHeader;
-    if (resourceHeader.Read(s, 'CHRC', 9, 9))
+    if (resourceHeader.Read(s, 'CHRC', kCharacterVersion, kCharacterVersion))
     {
         E_ASSERT(resourceHeader.GetName());
     }
@@ -54,6 +56,7 @@ void ERCharacter::Load(EFile& s)
         EString name;
         s >> name;
     }
+
     s >> m_nodes >> m_boundSphere >> m_radius;
 }
 

@@ -95,6 +95,11 @@ enum eAnimatedObjectType
     E_AC_OBJECT_WITH_OVERLAY_TYPE = 6
 };
 
+enum
+{
+    kOutgoingIndexShift = 30
+};
+
 enum eTrackFlags
 {
     E_AC_NO_TRACK = 0,
@@ -133,7 +138,31 @@ enum eTrackFlags
     E_AC_RUNS_ON_MAIN_TRACK = E_AC_MAIN_TRACK | E_AC_NON_SKILL_TRACKS | E_AC_IS_SKILL_TRACK | E_AC_SIDESTEP_TRACK |
         E_AC_FULL_BODY_AWARENESS_TRACK,
     E_AC_SHUFFLE_TRACK = E_AC_STANDING_START_SHUFFLE_TRACK | E_AC_MOVING_START_SHUFFLE_TRACK,
-    E_AC_OUTGOING_INDEX_MASK = 3 << 30
+    E_AC_OUTGOING_INDEX_MASK = 3 << kOutgoingIndexShift
+};
+
+enum EACOverlayTrackIndex
+{
+    E_AC_IDLE_OVERLAY_INDEX = 0,
+    E_AC_PASSIVE_INFLUENCE_INDEX = 1,
+    E_AC_AWARENESS_ANIM_INDEX = 2,
+    E_AC_CARRY_INDEX = 3,
+    E_AC_AUTO_CARRY_INDEX = 4,
+    E_AC_HAPPY_SAD_INDEX = 5,
+    E_AC_AWARENESS_PROCEDURAL_INDEX = 6,
+    E_AC_FX_INDEX = 7,
+    E_AC_MOVE_CURVE_INDEX = 8
+};
+
+static const int kNumOverlayTracks = E_AC_MOVE_CURVE_INDEX + 1;
+static const float kBlendSmoothThreshold = 0.01f;
+
+enum EACBlendType
+{
+    E_AC_BLEND_DEFAULT = -1,
+    E_AC_BLEND_ANIM_DEF = 3,
+    E_AC_BLEND_EXTERNAL = 4,
+    E_AC_BLEND_STATIC = 5
 };
 
 struct EACAttributeStates
@@ -178,7 +207,7 @@ public:
     void SetUpdateMatrixesAtAll(bool b) { m_bDoUpdate = b; }
     EMat4* GetNodeMatrices() { return m_mNodes; }
     EACNodeState* GetNodeStates() { return m_currentFrameAttributeStates.m_nodeStates; }
-    bool IsEnabled() const { return (m_flags >> 1) & 1; }
+    bool IsEnabled() const { return (m_flags & E_AC_ENABLED) != 0; }
     bool AnyNodesHidden() const { return (m_nAccumNodeStateFlags & E_ACNS_HIDDEN) != 0; }
     void SetPostComputeCallback(void (*pfn)(unsigned int, const EMat4&, ERCharacter*, EMat4*), unsigned int userParam)
     {
@@ -425,7 +454,7 @@ struct EACTrackMorphWeightChannelStreams
 { ScalarDecomp* pMorphWeightDecomp; };
 
 inline bool EAnimController::ExecutingTrackIsLooping()
-{ return m_executingTrack != -1 && m_pTracks[m_executingTrack].animDef.endAction == 0; }
+{ return m_executingTrack != -1 && m_pTracks[m_executingTrack].animDef.endAction == E_ANIMDEF_END_LOOP; }
 
 inline void EAnimController::Compute(const EMat4& mOrient) { Compute(mOrient, _framecount); }
 
@@ -441,7 +470,7 @@ inline unsigned int EAnimController::ExecutingFlags()
 inline int EAnimController::GetTrackIndex(eTrackFlags flags)
 {
     int idx = -1;
-    if (flags & (E_AC_MAIN_TRACK | 0xFF))
+    if (flags & E_AC_RUNS_ON_MAIN_TRACK)
     {
         if (ExecutingFlags() & flags)
         {
@@ -453,31 +482,31 @@ inline int EAnimController::GetTrackIndex(eTrackFlags flags)
         switch (flags)
         {
             case E_AC_IDLE_OVERLAY_TRACK:
-                idx = m_numMainTracks;
+                idx = m_numMainTracks + E_AC_IDLE_OVERLAY_INDEX;
                 break;
             case E_AC_PASSIVE_INFLUENCE_TRACK:
-                idx = m_numMainTracks + 1;
+                idx = m_numMainTracks + E_AC_PASSIVE_INFLUENCE_INDEX;
                 break;
             case E_AC_AWARENESS_ANIM_TRACK:
-                idx = m_numMainTracks + 2;
+                idx = m_numMainTracks + E_AC_AWARENESS_ANIM_INDEX;
                 break;
             case E_AC_CARRY_TRACK:
-                idx = m_numMainTracks + 3;
+                idx = m_numMainTracks + E_AC_CARRY_INDEX;
                 break;
             case E_AC_AUTO_CARRY_TRACK:
-                idx = m_numMainTracks + 4;
+                idx = m_numMainTracks + E_AC_AUTO_CARRY_INDEX;
                 break;
             case E_AC_HAPPY_SAD_TRACK:
-                idx = m_numMainTracks + 5;
+                idx = m_numMainTracks + E_AC_HAPPY_SAD_INDEX;
                 break;
             case E_AC_AWARENESS_PROCEDURAL_TRACK:
-                idx = m_numMainTracks + 6;
+                idx = m_numMainTracks + E_AC_AWARENESS_PROCEDURAL_INDEX;
                 break;
             case E_AC_FX_TRACK:
-                idx = m_numMainTracks + 7;
+                idx = m_numMainTracks + E_AC_FX_INDEX;
                 break;
             case E_AC_MOVE_CURVE_TRACK:
-                idx = m_numMainTracks + 8;
+                idx = m_numMainTracks + E_AC_MOVE_CURVE_INDEX;
                 break;
             default:
                 idx = -1;
@@ -490,7 +519,7 @@ inline int EAnimController::GetTrackIndex(eTrackFlags flags)
 inline EACTrack* EAnimController::GetTrack(eTrackFlags flags)
 {
     int idx;
-    if (flags & (E_AC_MAIN_TRACK | 0xFF))
+    if (flags & E_AC_RUNS_ON_MAIN_TRACK)
     {
         if (ExecutingFlags() & flags)
         {
@@ -502,31 +531,31 @@ inline EACTrack* EAnimController::GetTrack(eTrackFlags flags)
         switch (flags)
         {
             case E_AC_IDLE_OVERLAY_TRACK:
-                idx = m_numMainTracks;
+                idx = m_numMainTracks + E_AC_IDLE_OVERLAY_INDEX;
                 break;
             case E_AC_PASSIVE_INFLUENCE_TRACK:
-                idx = m_numMainTracks + 1;
+                idx = m_numMainTracks + E_AC_PASSIVE_INFLUENCE_INDEX;
                 break;
             case E_AC_AWARENESS_ANIM_TRACK:
-                idx = m_numMainTracks + 2;
+                idx = m_numMainTracks + E_AC_AWARENESS_ANIM_INDEX;
                 break;
             case E_AC_CARRY_TRACK:
-                idx = m_numMainTracks + 3;
+                idx = m_numMainTracks + E_AC_CARRY_INDEX;
                 break;
             case E_AC_AUTO_CARRY_TRACK:
-                idx = m_numMainTracks + 4;
+                idx = m_numMainTracks + E_AC_AUTO_CARRY_INDEX;
                 break;
             case E_AC_HAPPY_SAD_TRACK:
-                idx = m_numMainTracks + 5;
+                idx = m_numMainTracks + E_AC_HAPPY_SAD_INDEX;
                 break;
             case E_AC_AWARENESS_PROCEDURAL_TRACK:
-                idx = m_numMainTracks + 6;
+                idx = m_numMainTracks + E_AC_AWARENESS_PROCEDURAL_INDEX;
                 break;
             case E_AC_FX_TRACK:
-                idx = m_numMainTracks + 7;
+                idx = m_numMainTracks + E_AC_FX_INDEX;
                 break;
             case E_AC_MOVE_CURVE_TRACK:
-                idx = m_numMainTracks + 8;
+                idx = m_numMainTracks + E_AC_MOVE_CURVE_INDEX;
                 break;
             default:
                 idx = -1;

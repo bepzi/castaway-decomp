@@ -16,6 +16,16 @@ extern "C" {
 #define WPAD_MOTOR_STOP 0
 #define WPAD_MOTOR_RUMBLE 1
 
+#define WPAD_ERR_NONE 0
+#define WPAD_ERR_NO_CONTROLLER (-1)
+#define WPAD_ERR_BUSY (-2)
+#define WPAD_ERR_TRANSFER (-3)
+
+#define WPAD_DEV_CORE 0
+#define WPAD_DEV_FREESTYLE 1
+#define WPAD_DEV_CLASSIC 2
+#define WPAD_DEV_NOT_FOUND 253
+
 typedef void* (*WPADAlloc)(u32 size);
 typedef u8 (*WPADFree)(void* ptr);
 void WPADRegisterAllocator(WPADAlloc alloc, WPADFree freeFunc);

@@ -10,7 +10,7 @@ static const unsigned int kIID_ObjectDataInterface = 0x4BFB20D4;
 class ObjectDataInterface : public IConsoleUnknown
 {
 public:
-    virtual unsigned char GetResourceName(StringBuffer* name) const = 0;
+    virtual bool GetResourceName(StringBuffer* name) const = 0;
     virtual unsigned int GetResourceType() const = 0;
     virtual bool LoadFromQDataByID(unsigned int fileID, short id) = 0;
     virtual bool LoadFromIFFByID(unsigned int fileID, short id) = 0;

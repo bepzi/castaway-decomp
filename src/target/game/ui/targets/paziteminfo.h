@@ -3,6 +3,22 @@
 
 struct PAZItemInfo
 {
+    enum Action
+    {
+        kActionPlans = 0,
+        kActionInventory = 1,
+        kActionPersonalInfo = 2,
+        kActionNeighborhood = 3,
+        kActionOptions = 4,
+        kActionGoals = 5,
+        kActionCollectibles = 6,
+        kActionWardrobe = 7,
+        kActionSaveQuit = 8,
+        kActionObjectCatalog = 9,
+        kActionBuy = 10,
+        kActionReturnToHUD = 12
+    };
+
     int mItemID;
     const char* mFlashShaderName;
     unsigned int mShaderId;

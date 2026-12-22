@@ -86,8 +86,13 @@ void CopyV1EmitterInitData(Effects::FastParticleEmitterInitData* pDest, FastPart
     pDest->m_iUVMirroring = pSrc->m_iUVMirroring;
     pDest->m_uiAlphaTestValue = pSrc->m_uiAlphaTestValue;
     pDest->m_textureID = pSrc->m_textureID;
+    // POTENTIAL RETAIL BUG: m_delayBeforeStart stays uninitialized
     pDest->m_nudgeTowardsCamera = 0.0f;
 }
+
+static const int kEmitterVersionV1 = 1;
+static const int kEmitterVersionNoNudge = 2;
+static const int kEmitterVersionMax = 3;
 
 void REffectsEmitter::OldLoad(EFile* binaryFile)
 {
@@ -102,27 +107,32 @@ void REffectsEmitter::OldLoad(EFile* binaryFile)
         m_pEmitterInitData = NULL;
         m_pParticleBirthData = NULL;
     }
-    if (binaryFile)
+
+    if (!binaryFile)
     {
-        EDataHeader resourceHeader;
-        if (resourceHeader.Read(*binaryFile, 'EEMT', 1, 1))
-        {
-            E_ASSERT(resourceHeader.GetName());
-            SetResSize(resourceHeader.m_nSize);
-            m_pParticleBirthData =
-                (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(resourceHeader.m_nSize, 0x40, 0, 0);
-            m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)MainHeap()->MallocAlignedWrapper(
-                sizeof(*m_pEmitterInitData), 0x10, 0, 0);
-            m_resourceFlags |= kResourceFlagOwnsInitData;
-            FastParticleBirthDataNgc* pData = m_pParticleBirthData;
-            binaryFile->Read(pData, resourceHeader.m_nSize);
-            CopyV1EmitterInitData(m_pEmitterInitData, (FastParticleEmitterInitDataV1*)(pData + 1));
-            AddRefSubResources();
-        }
-        else
-        {
-            return;
-        }
+        return;
+    }
+
+    EDataHeader resourceHeader;
+    if (resourceHeader.Read(*binaryFile, 'EEMT', kEmitterVersionV1, kEmitterVersionV1))
+    {
+        E_ASSERT(resourceHeader.GetName());
+        SetResSize(resourceHeader.m_nSize);
+
+        m_pParticleBirthData =
+            (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(resourceHeader.m_nSize, 64, 0, 0);
+        m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)MainHeap()->MallocAlignedWrapper(
+            sizeof(*m_pEmitterInitData), 16, 0, 0);
+        m_resourceFlags |= kResourceFlagOwnsInitData;
+
+        FastParticleBirthDataNgc* pData = m_pParticleBirthData;
+        binaryFile->Read(pData, resourceHeader.m_nSize);
+        CopyV1EmitterInitData(m_pEmitterInitData, (FastParticleEmitterInitDataV1*)(pData + 1));
+        AddRefSubResources();
+    }
+    else
+    {
+        return;
     }
 }
 
@@ -139,53 +149,61 @@ void REffectsEmitter::Load(EFile* binaryFile)
         m_pEmitterInitData = NULL;
         m_pParticleBirthData = NULL;
     }
-    if (binaryFile)
+
+    if (!binaryFile)
     {
-        EDataHeader resourceHeader;
-        if (resourceHeader.Read(*binaryFile, 'EEMT', 2, 3))
+        return;
+    }
+
+    EDataHeader resourceHeader;
+    if (resourceHeader.Read(*binaryFile, 'EEMT', kEmitterVersionNoNudge, kEmitterVersionMax))
+    {
+        E_ASSERT(resourceHeader.GetName());
+        SetResSize(resourceHeader.m_nSize);
+
+        unsigned int allocSize = sizeof(*m_pParticleBirthData) + sizeof(*m_pEmitterInitData);
+        if (resourceHeader.m_nSize >= allocSize)
         {
-            E_ASSERT(resourceHeader.GetName());
-            SetResSize(resourceHeader.m_nSize);
-            unsigned int allocSize = sizeof(*m_pParticleBirthData) + sizeof(*m_pEmitterInitData);
-            if (resourceHeader.m_nSize >= allocSize)
-            {
-                allocSize = resourceHeader.m_nSize;
-            }
-            FastParticleBirthDataNgc* pData =
-                (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(allocSize, 0x40, 0, 0);
-            m_pParticleBirthData = pData;
-            m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)(pData + 1);
-            binaryFile->Read(pData, resourceHeader.m_nSize);
-            AddRefSubResources();
-            if (resourceHeader.m_nVersion == 2)
-            {
-                m_pEmitterInitData->m_nudgeTowardsCamera = 0.0f;
-            }
+            allocSize = resourceHeader.m_nSize;
         }
-        else
+        FastParticleBirthDataNgc* pData =
+            (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(allocSize, 64, 0, 0);
+        m_pParticleBirthData = pData;
+        m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)(pData + 1);
+
+        binaryFile->Read(pData, resourceHeader.m_nSize);
+        AddRefSubResources();
+        if (resourceHeader.m_nVersion == kEmitterVersionNoNudge)
         {
-            OldLoad(binaryFile);
-            return;
+            m_pEmitterInitData->m_nudgeTowardsCamera = 0.0f;
         }
+    }
+    else
+    {
+        OldLoad(binaryFile);
+        return;
     }
 }
 
 void REffectsEmitter::Refresh(EFile* pFile)
 {
-    if (pFile)
+    if (!pFile)
     {
-        DelRefSubResources();
-        if (m_pParticleBirthData)
-        {
-            MainHeap()->Free(m_pParticleBirthData);
-            if (m_resourceFlags & kResourceFlagOwnsInitData)
-            {
-                MainHeap()->Free(m_pEmitterInitData);
-            }
-            m_pEmitterInitData = NULL;
-            m_pParticleBirthData = NULL;
-        }
-        Load(pFile);
-        m_resourceFlags |= kResourceFlagRefreshed;
+        return;
     }
+
+    DelRefSubResources();
+    if (m_pParticleBirthData)
+    {
+        MainHeap()->Free(m_pParticleBirthData);
+        if (m_resourceFlags & kResourceFlagOwnsInitData)
+        {
+            MainHeap()->Free(m_pEmitterInitData);
+        }
+        m_pEmitterInitData = NULL;
+        m_pParticleBirthData = NULL;
+    }
+
+    Load(pFile);
+    m_resourceFlags |= kResourceFlagRefreshed;
 }

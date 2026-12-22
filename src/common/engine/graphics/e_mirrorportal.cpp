@@ -13,18 +13,21 @@
 #include "common/engine/graphics/egevert.h"
 #include "common/base/e_standard_macros.h"
 
+static const float kMaxMirrorAngle = 3.054326f;
+
 EMirrorPortal::EMirrorPortal()
 {
     m_fov = 45.0f;
     m_verts = NULL;
-    m_numCorners = 4;
+    m_numCorners = kMaxCorners;
     m_prevLookAt = NULL;
     m_mirrorMatrix = NULL;
     m_mirrorShader = NULL;
     m_fNearPlane = 0.0001f;
     m_fFarPlane = 1000.0f;
     m_isRendering = false;
-    m_verts = (EGEVert*)MainHeap()->MallocAlignedWrapper(4 * sizeof(*m_verts), 0x10, 0, 0);
+
+    m_verts = (EGEVert*)MainHeap()->MallocAlignedWrapper(kMaxCorners * sizeof(*m_verts), 16, 0, 0);
     m_mirrorMatrix = new EMat4;
     m_prevLookAt = new EMat4;
 }
@@ -52,66 +55,78 @@ void EMirrorPortal::SetMirrorShader(unsigned int shaderId)
 void EMirrorPortal::StartRendering(E3DWindow& win, ERC* prc)
 {
     EMat4 proj;
-    if (!m_isRendering)
+    if (m_isRendering)
     {
-        m_isRendering = true;
-        CalcMirrorMatrix();
-        BuildPortalGeometry();
-        PushPortal(win);
-        InitRC(prc);
-        prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f), EVec2(0.0f), EVec4(1.0f), 0.0f);
-        proj.Projection(m_fov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(),
-                        m_fNearPlane, m_fFarPlane);
-        prc->ProjectionMatrix(&proj);
-        prc->ModelMatrixId();
-        prc->TriStrip(m_verts, 4);
-        win.Select(prc);
+        return;
     }
+
+    m_isRendering = true;
+    CalcMirrorMatrix();
+    BuildPortalGeometry();
+    PushPortal(win);
+
+    InitRC(prc);
+    prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f), EVec2(0.0f), EVec4(1.0f), 0.0f);
+
+    proj.Projection(m_fov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(), m_fNearPlane,
+                    m_fFarPlane);
+    prc->ProjectionMatrix(&proj);
+    prc->ModelMatrixId();
+    prc->TriStrip(m_verts, kMaxCorners);
+    win.Select(prc);
 }
 
 void EMirrorPortal::StopRendering(E3DWindow& win, ERC* prc)
 {
-    if (m_isRendering)
+    if (!m_isRendering)
     {
-        PopPortal(win);
-        win.Select(prc);
-        InitRC(prc);
-        prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
-        if (m_mirrorShader)
-        {
-            m_mirrorShader->GetShader()->Select(prc, 0);
-            prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
-            prc->ModelMatrixId();
-            prc->TriStrip(m_verts, 4);
-        }
-        m_isRendering = false;
+        return;
     }
+
+    PopPortal(win);
+    win.Select(prc);
+    InitRC(prc);
+    prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+
+    if (m_mirrorShader)
+    {
+        m_mirrorShader->GetShader()->Select(prc, 0);
+        prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+        prc->ModelMatrixId();
+        prc->TriStrip(m_verts, kMaxCorners);
+    }
+    m_isRendering = false;
 }
 
 void EMirrorPortal::CalcMirrorMatrix()
 {
     EVec3 normal = (m_corners[1] - m_corners[0]) / (m_corners[2] - m_corners[1]);
     normal.Normalize();
+
     EVec3 zAxis;
     zAxis.Set(0.0f, 0.0f, 1.0f);
     unsigned char axis = 2;
     float dot = normal * zAxis;
     float angle = acos(dot);
-    if (angle > 3.054326f)
+
+    if (angle > kMaxMirrorAngle)
     {
         zAxis.Set(0.0f, 1.0f, 0.0f);
         axis = 1;
         dot = normal * zAxis;
         angle = acos(dot);
     }
+
     EVec3 rotAxis = normal / zAxis;
     rotAxis.Normalize();
+
     EMat4 thereMatrix;
     thereMatrix.Rotate(rotAxis, angle);
     thereMatrix.PreTranslate(-m_corners[0]);
     EVec3 scale(1.0f);
     scale[axis] = -1.0f;
     thereMatrix.PostScale(scale);
+
     EMat4 backMatrix;
     backMatrix.Rotate(rotAxis, -angle);
     backMatrix.PostTranslate(m_corners[0]);
@@ -167,19 +182,23 @@ void EMirrorPortal::BuildPortalGeometry()
                 which = i;
                 break;
         }
+
         v.vModel.x = m_corners[which].x;
         v.vModel.y = m_corners[which].y;
         v.vModel.z = m_corners[which].z;
         v.vModel.w = 1.0f;
+
         v.normal[0] = 0;
         v.normal[1] = 0;
         v.normal[2] = 0;
         v.normal[3] = 0;
+
         v.color[0] = 0;
         v.color[1] = 0;
         v.color[2] = 0;
         v.color[3] = 0xff;
     }
+
     m_verts[0].tc.x = 0.0f;
     m_verts[0].tc.y = 0.0f;
     m_verts[1].tc.x = 1.0f;

@@ -101,40 +101,47 @@ void MUStatesProcessRequests::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     int iRetVal = GetStateMachine()->GetReturnVal();
-    if (iRetVal == 0)
+    if (iRetVal == kReturnNone)
     {
         m_returnOperation = eReturnOperation_None;
     }
-    else if (iRetVal == 2)
+    else if (iRetVal == kReturnSuccess)
     {
         MUStateMachine::m_result = eMUResult_Success;
         StateMachineManager::GetManager()->FindMachineById('SIMS')->UnpauseUpdate();
         GetStateMachine()->ResetReturnVal();
         return;
     }
-    else if (iRetVal == 1)
+    else if (iRetVal == kReturnFailed)
     {
         MUStateMachine::m_result = eMUResult_Failed;
         StateMachineManager::GetManager()->FindMachineById('SIMS')->UnpauseUpdate();
         GetStateMachine()->ResetReturnVal();
         return;
     }
-    if (MUStateMachine::m_pendingRequest != MUStateMachine::eMURequest_None &&
-        MUStateMachine::m_pendingRequest < MUStateMachine::eMURequest_LAST)
+
+    if (MUStateMachine::m_pendingRequest == MUStateMachine::eMURequest_None)
     {
-        MUStateMachine::m_resultRequest = MUStateMachine::m_pendingRequest;
-        MUStateMachine::m_pendingRequest = MUStateMachine::eMURequest_None;
-        StateMachineManager::GetManager()->FindMachineById('SIMS')->PauseUpdate();
-        switch (MUStateMachine::m_resultRequest)
-        {
-            case MUStateMachine::eMURequest_loadHouse:
-                OwnerCallState(MUStateMachine::kStateLoadHouse);
-                break;
-            case MUStateMachine::eMURequest_transitionAutoSaveExisting:
-                StateMachineManager::GetManager()->FindMachineById('SIMS')->UnpauseUpdate();
-                OwnerCallState(MUStateMachine::kStateTransitionAutoSaveExisting);
-                break;
-        }
+        return;
+    }
+    if (MUStateMachine::m_pendingRequest >= MUStateMachine::eMURequest_LAST)
+    {
+        return;
+    }
+
+    MUStateMachine::m_resultRequest = MUStateMachine::m_pendingRequest;
+    MUStateMachine::m_pendingRequest = MUStateMachine::eMURequest_None;
+    StateMachineManager::GetManager()->FindMachineById('SIMS')->PauseUpdate();
+
+    switch (MUStateMachine::m_resultRequest)
+    {
+        case MUStateMachine::eMURequest_loadHouse:
+            OwnerCallState(MUStateMachine::kStateLoadHouse);
+            break;
+        case MUStateMachine::eMURequest_transitionAutoSaveExisting:
+            StateMachineManager::GetManager()->FindMachineById('SIMS')->UnpauseUpdate();
+            OwnerCallState(MUStateMachine::kStateTransitionAutoSaveExisting);
+            break;
     }
 }
 
@@ -146,21 +153,24 @@ void MUStatesLoadHouse::Reset()
 
 void MUStatesLoadHouse::Draw(ERC* p0) { StateMachineState::Draw(p0); }
 
+static const float kLoadHouseDisplayTime = 0.01f;
+static const float kLoadHouseHalfTime = 0.005f;
+
 void MUStatesLoadHouse::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     int iRetVal = GetStateMachine()->GetReturnVal();
-    if (iRetVal == 0)
+    if (iRetVal == kReturnNone)
     {
         if (m_returnOperation == eReturnOperation_None)
         {
             m_returnOperation = eReturnOperation_halfTime;
-            m_fMinimumDisplayTime = 0.01f;
+            m_fMinimumDisplayTime = kLoadHouseDisplayTime;
         }
         else if (m_returnOperation == eReturnOperation_halfTime)
         {
             m_fMinimumDisplayTime -= fDeltaSeconds;
-            if (m_fMinimumDisplayTime > 0.005f) {}
+            if (m_fMinimumDisplayTime > kLoadHouseHalfTime) {}
             else
             {
                 m_returnOperation = eReturnOperation_loadInfo;
@@ -177,12 +187,12 @@ void MUStatesLoadHouse::Update(float fDeltaSeconds)
             if (m_fMinimumDisplayTime > 0.0f) {}
             else
             {
-                GetStateMachine()->ReturnFromState(2);
+                GetStateMachine()->ReturnFromState(kReturnSuccess);
             }
         }
     }
-    else if (iRetVal == 1) {}
-    else if (iRetVal == 2)
+    else if (iRetVal == kReturnFailed) {}
+    else if (iRetVal == kReturnSuccess)
     {
         if (m_returnOperation == eReturnOperation_retryError)
         {
@@ -198,16 +208,16 @@ void MUStatesTransitionAutoSaveExisting::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     int iRetVal = GetStateMachine()->GetReturnVal();
-    if (iRetVal == 0)
+    if (iRetVal == kReturnNone)
     {
         OwnerCallState(MUStateMachine::kStateTransitionSaveExistingGame);
         m_returnOperation = eReturnOperation_saveNewGame;
     }
-    else if (iRetVal == 2)
+    else if (iRetVal == kReturnSuccess)
     {
         if (m_returnOperation == eReturnOperation_saveNewGame)
         {
-            GetStateMachine()->ReturnFromState(2);
+            GetStateMachine()->ReturnFromState(kReturnSuccess);
         }
         else if (m_returnOperation == eReturnOperation_saveFailed || m_returnOperation == eReturnOperation_yesOrQuit)
         {
@@ -228,21 +238,21 @@ void MUStatesTransitionSaveExistingGame::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
     int iRetVal = GetStateMachine()->GetReturnVal();
-    if (iRetVal == 0)
+    if (iRetVal == kReturnNone)
     {
         if (m_returnOperation == eReturnOperation_None)
         {
             MemoryDevicePort_t port(DEVICE_CACHE, SAVENUM_EXCLUSIVE);
             SimsMemCardWrap::SaveGame(port, false);
-            GetStateMachine()->ReturnFromState(2);
+            GetStateMachine()->ReturnFromState(kReturnSuccess);
         }
     }
-    else if (iRetVal == 1) {}
-    else if (iRetVal == 2)
+    else if (iRetVal == kReturnFailed) {}
+    else if (iRetVal == kReturnSuccess)
     {
         if (m_returnOperation == eReturnOperation_saveFailedOk)
         {
-            GetStateMachine()->ReturnFromState(1);
+            GetStateMachine()->ReturnFromState(kReturnFailed);
         }
         else if (m_returnOperation == eReturnOperation_retryError)
         {

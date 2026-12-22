@@ -9,17 +9,30 @@
 #include "common/base/e_standard_heap.h"
 #include <string.h>
 #include "target/game/level/e_istaticsubmodel.h"
+#include "target/game/level/e_lightgrid.h"
 #include "target/game/simulator/qdata/objdefinition.h"
 #include "common/base/e_standard_macros.h"
 #include "common/engine/utility/e_misc.h"
 #include "target/game/assets/models.h"
 #include "target/game/assets/shaders.h"
 
+static const int kMaxWalls = 500;
+static const int kMaxWallTiles = 1000;
+static const int kMaxFences = 200;
+
+static const float kMaxDistToCam = 10000.0f;
+
+static const int kNumStandardWallDirections = 4;
+
+static const int kHorizDiagSegIndex = 4;
+static const int kVertDiagSegIndex = 5;
+
 struct ProcStandardWallsInfo
 {
     TNodeList<ERoomWall*>* pSegWallList;
     TileWallsSegment seg;
 };
+
 WallFadeParms ERoom::s_wallFadeParmsDC("DC Wall Fade Tunning", -0.75f, 0.15f, false);
 WallFadeParms ERoom::s_wallFadeParmsClassic("Classic Wall Fade Tunning", -1.71f, 1.5f, false);
 WallFadeParms* ERoom::s_wallFadeParms = &ERoom::s_wallFadeParmsDC;
@@ -71,38 +84,38 @@ WallTypes _kBottomLeftWallsEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt swPt = point + CTilePt::sDirections[1];
+
+    CTilePt swPt = point + CTilePt::sDirections[kSW];
     TileWalls swTile = world.GetWall(swPt);
-    CTilePt sPt = point + CTilePt::sDirections[5];
+    CTilePt sPt = point + CTilePt::sDirections[kS];
     TileWalls sTile = world.GetWall(sPt);
-    CTilePt wPt = point + CTilePt::sDirections[7];
+    CTilePt wPt = point + CTilePt::sDirections[kW];
     TileWalls wTile = world.GetWall(wPt);
-    CTilePt sePt = point + CTilePt::sDirections[3];
+    CTilePt sePt = point + CTilePt::sDirections[kSE];
     TileWalls seTile = world.GetWall(sePt);
-    CTilePt nwPt = point + CTilePt::sDirections[2];
+    CTilePt nwPt = point + CTilePt::sDirections[kNW];
     TileWalls nwTile = world.GetWall(nwPt);
+
+    bool blocked = thisTile.HasWallNotFence(kBottomRight) || sTile.HasWallNotFence(kVertDiag) ||
+                   seTile.HasWallNotFence(kHorizDiag) || seTile.HasWallNotFence(kBottomLeft);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kBottomRight) || sTile.HasWallNotFence(kVertDiag) ||
-                       seTile.HasWallNotFence(kHorizDiag) || seTile.HasWallNotFence(kBottomLeft);
-        if (!blocked)
-        {
-            if (swTile.HasWallNotFence(kBottomRight))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (swTile.HasWallNotFence(kBottomRight))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
+
+    blocked = thisTile.HasWallNotFence(kTopLeft) || nwTile.HasWallNotFence(kVertDiag) ||
+              wTile.HasWallNotFence(kHorizDiag) || nwTile.HasWallNotFence(kBottomLeft);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kTopLeft) || nwTile.HasWallNotFence(kVertDiag) ||
-                       wTile.HasWallNotFence(kHorizDiag) || nwTile.HasWallNotFence(kBottomLeft);
-        if (!blocked)
-        {
-            if (swTile.HasWallNotFence(kTopLeft))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (swTile.HasWallNotFence(kTopLeft))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -113,38 +126,38 @@ WallTypes _kTopRightWallsEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt nePt = point + CTilePt::sDirections[0];
+
+    CTilePt nePt = point + CTilePt::sDirections[kNE];
     TileWalls neTile = world.GetWall(nePt);
-    CTilePt nghPt = point + CTilePt::sDirections[3];
+    CTilePt nghPt = point + CTilePt::sDirections[kSE];
     TileWalls nghTile = world.GetWall(nghPt);
-    CTilePt nPt = point + CTilePt::sDirections[4];
+    CTilePt nPt = point + CTilePt::sDirections[kN];
     TileWalls nTile = world.GetWall(nPt);
-    CTilePt ePt = point + CTilePt::sDirections[6];
+    CTilePt ePt = point + CTilePt::sDirections[kE];
     TileWalls eTile = world.GetWall(ePt);
+
+    bool blocked = thisTile.HasWallNotFence(kBottomRight) || nghTile.HasWallNotFence(kVertDiag) ||
+                   eTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kTopRight);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kBottomRight) || nghTile.HasWallNotFence(kVertDiag) ||
-                       eTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kTopRight);
-        if (!blocked)
-        {
-            if (neTile.HasWallNotFence(kBottomRight))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (neTile.HasWallNotFence(kBottomRight))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[2];
+
+    nghPt = point + CTilePt::sDirections[kNW];
     nghTile = world.GetWall(nghPt);
+    blocked = thisTile.HasWallNotFence(kTopLeft) || nTile.HasWallNotFence(kVertDiag) ||
+              nghTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kTopRight);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kTopLeft) || nTile.HasWallNotFence(kVertDiag) ||
-                       nghTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kTopRight);
-        if (!blocked)
-        {
-            if (neTile.HasWallNotFence(kTopLeft))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (neTile.HasWallNotFence(kTopLeft))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -155,38 +168,38 @@ WallTypes _kBottomRightWallsEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt sePt = point + CTilePt::sDirections[3];
+
+    CTilePt sePt = point + CTilePt::sDirections[kSE];
     TileWalls seTile = world.GetWall(sePt);
-    CTilePt nghPt = point + CTilePt::sDirections[0];
+    CTilePt nghPt = point + CTilePt::sDirections[kNE];
     TileWalls nghTile = world.GetWall(nghPt);
-    CTilePt sPt = point + CTilePt::sDirections[5];
+    CTilePt sPt = point + CTilePt::sDirections[kS];
     TileWalls sTile = world.GetWall(sPt);
-    CTilePt ePt = point + CTilePt::sDirections[6];
+    CTilePt ePt = point + CTilePt::sDirections[kE];
     TileWalls eTile = world.GetWall(ePt);
+
+    bool blocked = thisTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kVertDiag) ||
+                   eTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kBottomRight);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kVertDiag) ||
-                       eTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kBottomRight);
-        if (!blocked)
-        {
-            if (seTile.HasWallNotFence(kTopRight))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (seTile.HasWallNotFence(kTopRight))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[1];
+
+    nghPt = point + CTilePt::sDirections[kSW];
     nghTile = world.GetWall(nghPt);
+    blocked = thisTile.HasWallNotFence(kBottomLeft) || sTile.HasWallNotFence(kVertDiag) ||
+              nghTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kBottomRight);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kBottomLeft) || sTile.HasWallNotFence(kVertDiag) ||
-                       nghTile.HasWallNotFence(kHorizDiag) || nghTile.HasWallNotFence(kBottomRight);
-        if (!blocked)
-        {
-            if (seTile.HasWallNotFence(kBottomLeft))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (seTile.HasWallNotFence(kBottomLeft))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -197,38 +210,38 @@ WallTypes _kTopLeftWallsEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt nwPt = point + CTilePt::sDirections[2];
+
+    CTilePt nwPt = point + CTilePt::sDirections[kNW];
     TileWalls nwTile = world.GetWall(nwPt);
-    CTilePt nPt = point + CTilePt::sDirections[4];
+    CTilePt nPt = point + CTilePt::sDirections[kN];
     TileWalls nTile = world.GetWall(nPt);
-    CTilePt wPt = point + CTilePt::sDirections[7];
+    CTilePt wPt = point + CTilePt::sDirections[kW];
     TileWalls wTile = world.GetWall(wPt);
-    CTilePt nghPt = point + CTilePt::sDirections[0];
+    CTilePt nghPt = point + CTilePt::sDirections[kNE];
     TileWalls nghTile = world.GetWall(nghPt);
+
+    bool blocked = thisTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kTopLeft) ||
+                   nTile.HasWallNotFence(kVertDiag) || nghTile.HasWallNotFence(kHorizDiag);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kTopLeft) ||
-                       nTile.HasWallNotFence(kVertDiag) || nghTile.HasWallNotFence(kHorizDiag);
-        if (!blocked)
-        {
-            if (nwTile.HasWallNotFence(kTopRight))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (nwTile.HasWallNotFence(kTopRight))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[1];
+
+    nghPt = point + CTilePt::sDirections[kSW];
     nghTile = world.GetWall(nghPt);
+    blocked = thisTile.HasWallNotFence(kBottomLeft) || nghTile.HasWallNotFence(kTopLeft) ||
+              nghTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kHorizDiag);
+    if (!blocked)
     {
-        bool blocked = thisTile.HasWallNotFence(kBottomLeft) || nghTile.HasWallNotFence(kTopLeft) ||
-                       nghTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kHorizDiag);
-        if (!blocked)
-        {
-            if (nwTile.HasWallNotFence(kBottomLeft))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (nwTile.HasWallNotFence(kBottomLeft))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -239,40 +252,40 @@ WallTypes _kHorizDiagWallskTopEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt sePt = point + CTilePt::sDirections[3];
+
+    CTilePt sePt = point + CTilePt::sDirections[kSE];
     TileWalls seTile = world.GetWall(sePt);
-    CTilePt swPt = point + CTilePt::sDirections[1];
+    CTilePt swPt = point + CTilePt::sDirections[kSW];
     TileWalls swTile = world.GetWall(swPt);
-    CTilePt ePt = point + CTilePt::sDirections[6];
+    CTilePt ePt = point + CTilePt::sDirections[kE];
     TileWalls eTile = world.GetWall(ePt);
-    CTilePt wPt = point + CTilePt::sDirections[7];
+    CTilePt wPt = point + CTilePt::sDirections[kW];
     TileWalls wTile = world.GetWall(wPt);
-    CTilePt nghPt = point + CTilePt::sDirections[0];
+    CTilePt nghPt = point + CTilePt::sDirections[kNE];
     TileWalls nghTile = world.GetWall(nghPt);
+
+    bool blocked =
+        eTile.HasWallNotFence(kHorizDiag) || eTile.HasWallNotFence(kTopLeft) || nghTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked =
-            eTile.HasWallNotFence(kHorizDiag) || eTile.HasWallNotFence(kTopLeft) || nghTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (seTile.HasWallNotFence(kVertDiag) || eTile.HasWallNotFence(kBottomLeft))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (seTile.HasWallNotFence(kVertDiag) || eTile.HasWallNotFence(kBottomLeft))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[2];
+
+    nghPt = point + CTilePt::sDirections[kNW];
     nghTile = world.GetWall(nghPt);
+    blocked =
+        wTile.HasWallNotFence(kHorizDiag) || wTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked =
-            wTile.HasWallNotFence(kHorizDiag) || wTile.HasWallNotFence(kTopRight) || nghTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (swTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kBottomRight))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (swTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kBottomRight))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -283,40 +296,40 @@ WallTypes _kHorizDiagWallskBottomEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt nwPt = point + CTilePt::sDirections[2];
+
+    CTilePt nwPt = point + CTilePt::sDirections[kNW];
     TileWalls nwTile = world.GetWall(nwPt);
-    CTilePt nePt = point + CTilePt::sDirections[0];
+    CTilePt nePt = point + CTilePt::sDirections[kNE];
     TileWalls neTile = world.GetWall(nePt);
-    CTilePt ePt = point + CTilePt::sDirections[6];
+    CTilePt ePt = point + CTilePt::sDirections[kE];
     TileWalls eTile = world.GetWall(ePt);
-    CTilePt wPt = point + CTilePt::sDirections[7];
+    CTilePt wPt = point + CTilePt::sDirections[kW];
     TileWalls wTile = world.GetWall(wPt);
-    CTilePt nghPt = point + CTilePt::sDirections[1];
+    CTilePt nghPt = point + CTilePt::sDirections[kSW];
     TileWalls nghTile = world.GetWall(nghPt);
+
+    bool blocked =
+        wTile.HasWallNotFence(kHorizDiag) || wTile.HasWallNotFence(kBottomRight) || nghTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked = wTile.HasWallNotFence(kHorizDiag) || wTile.HasWallNotFence(kBottomRight) ||
-                       nghTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (nwTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kTopRight))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (nwTile.HasWallNotFence(kVertDiag) || wTile.HasWallNotFence(kTopRight))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[3];
+
+    nghPt = point + CTilePt::sDirections[kSE];
     nghTile = world.GetWall(nghPt);
+    blocked =
+        eTile.HasWallNotFence(kHorizDiag) || eTile.HasWallNotFence(kBottomLeft) || nghTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked = eTile.HasWallNotFence(kHorizDiag) || eTile.HasWallNotFence(kBottomLeft) ||
-                       nghTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (neTile.HasWallNotFence(kVertDiag) || eTile.HasWallNotFence(kTopLeft))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (neTile.HasWallNotFence(kVertDiag) || eTile.HasWallNotFence(kTopLeft))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -327,40 +340,40 @@ WallTypes _kVertDiagWallskRightEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt sePt = point + CTilePt::sDirections[3];
+
+    CTilePt sePt = point + CTilePt::sDirections[kSE];
     TileWalls seTile = world.GetWall(sePt);
-    CTilePt nePt = point + CTilePt::sDirections[0];
+    CTilePt nePt = point + CTilePt::sDirections[kNE];
     TileWalls neTile = world.GetWall(nePt);
-    CTilePt sPt = point + CTilePt::sDirections[5];
+    CTilePt sPt = point + CTilePt::sDirections[kS];
     TileWalls sTile = world.GetWall(sPt);
-    CTilePt nPt = point + CTilePt::sDirections[4];
+    CTilePt nPt = point + CTilePt::sDirections[kN];
     TileWalls nTile = world.GetWall(nPt);
-    CTilePt nghPt = point + CTilePt::sDirections[1];
+    CTilePt nghPt = point + CTilePt::sDirections[kSW];
     TileWalls nghTile = world.GetWall(nghPt);
+
+    bool blocked =
+        nghTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopLeft) || sTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked =
-            nghTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopLeft) || sTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (seTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopRight))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (seTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopRight))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[2];
+
+    nghPt = point + CTilePt::sDirections[kNW];
     nghTile = world.GetWall(nghPt);
+    blocked =
+        nghTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomLeft) || nTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked = nghTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomLeft) ||
-                       nTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (neTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomRight))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (neTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomRight))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -371,40 +384,40 @@ WallTypes _kVertDiagWallskLeftEndCapTest(const CTilePt& point,
 {
     cFixedWorld& world = *GetFixedWorld();
     WallEndCapFlags capFlags = 0;
-    CTilePt nwPt = point + CTilePt::sDirections[2];
+
+    CTilePt nwPt = point + CTilePt::sDirections[kNW];
     TileWalls nwTile = world.GetWall(nwPt);
-    CTilePt swPt = point + CTilePt::sDirections[1];
+    CTilePt swPt = point + CTilePt::sDirections[kSW];
     TileWalls swTile = world.GetWall(swPt);
-    CTilePt sPt = point + CTilePt::sDirections[5];
+    CTilePt sPt = point + CTilePt::sDirections[kS];
     TileWalls sTile = world.GetWall(sPt);
-    CTilePt nPt = point + CTilePt::sDirections[4];
+    CTilePt nPt = point + CTilePt::sDirections[kN];
     TileWalls nTile = world.GetWall(nPt);
-    CTilePt nghPt = point + CTilePt::sDirections[0];
+    CTilePt nghPt = point + CTilePt::sDirections[kNE];
     TileWalls nghTile = world.GetWall(nghPt);
+
+    bool blocked =
+        nghTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomRight) || nTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked = nghTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomRight) ||
-                       nTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (nwTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomLeft))
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
-        }
+        if (nwTile.HasWallNotFence(kHorizDiag) || nTile.HasWallNotFence(kBottomLeft))
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_RIGHT_CAP;
     }
-    nghPt = point + CTilePt::sDirections[3];
+
+    nghPt = point + CTilePt::sDirections[kSE];
     nghTile = world.GetWall(nghPt);
+    blocked =
+        nghTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopRight) || sTile.HasWallNotFence(kVertDiag);
+    if (!blocked)
     {
-        bool blocked =
-            nghTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopRight) || sTile.HasWallNotFence(kVertDiag);
-        if (!blocked)
-        {
-            if (swTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopLeft))
-                capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
-            else
-                capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
-        }
+        if (swTile.HasWallNotFence(kHorizDiag) || sTile.HasWallNotFence(kTopLeft))
+            capFlags |= WALL_END_CAP_FLAG_LEFT_EXTENSION;
+        else
+            capFlags |= WALL_END_CAP_FLAG_LEFT_CAP;
     }
+
     return EIWallPart::GetWallType(capFlags);
 }
 
@@ -438,18 +451,21 @@ bool SplitWallHorizDiag(TileWalls&, CTilePt& point)
     int ySize = GetFixedWorld()->GetYSize();
     CTilePt lastPoint1(xSize - point.mX, point.mY, 1);
     CTilePt lastPoint2(xSize - point.mX - 1, point.mY - 1, 1);
+
     if (lastPoint1.mX >= 0 && lastPoint1.mX <= xSize - 1 && lastPoint1.mY >= 0 && lastPoint1.mY <= ySize - 1)
     {
         const TileWallStorage& walls1 = GetFixedWorld()->GetWallStorage(lastPoint1);
         if (walls1.HasWalls(kVertDiag))
             return true;
     }
+
     if (lastPoint2.mX >= 0 && lastPoint2.mX <= xSize - 1 && lastPoint2.mY >= 0 && lastPoint2.mY <= ySize - 1)
     {
         const TileWallStorage& walls2 = GetFixedWorld()->GetWallStorage(lastPoint2);
         if (walls2.HasWalls(kVertDiag))
             return true;
     }
+
     return false;
 }
 
@@ -459,18 +475,21 @@ bool SplitWallVertDiag(TileWalls&, CTilePt& point)
     int ySize = GetFixedWorld()->GetYSize();
     CTilePt lastPoint1(point.mX - 1, point.mY, 1);
     CTilePt lastPoint2(point.mX, point.mY - 1, 1);
+
     if (lastPoint1.mX >= 0 && lastPoint1.mX <= xSize - 1 && lastPoint1.mY >= 0 && lastPoint1.mY <= ySize - 1)
     {
         const TileWallStorage& walls1 = GetFixedWorld()->GetWallStorage(lastPoint1);
         if (walls1.HasWalls(kHorizDiag))
             return true;
     }
+
     if (lastPoint2.mX >= 0 && lastPoint2.mX <= xSize - 1 && lastPoint2.mY >= 0 && lastPoint2.mY <= ySize - 1)
     {
         const TileWallStorage& walls2 = GetFixedWorld()->GetWallStorage(lastPoint2);
         if (walls2.HasWalls(kHorizDiag))
             return true;
     }
+
     return false;
 }
 
@@ -482,11 +501,12 @@ WallTypes (*_wallEndCapFnTab[ERoom::kNumWallDirections])(const CTilePt&,
     _kBottomLeftWallsEndCapTest,       _kHorizDiagWallskTopEndCapTest,  _kVertDiagWallskLeftEndCapTest,
     _kHorizDiagWallskBottomEndCapTest, _kVertDiagWallskRightEndCapTest,
 };
+
 bool (*_WallSplitTestFnTab[kNumTileWallsSegments])(TileWalls&, CTilePt&) = { SplitWallTopLeft,     SplitWallTopRight,
                                                                              SplitWallBottomRight, SplitWallBottomLeft,
                                                                              SplitWallHorizDiag,   SplitWallVertDiag };
 
-float EIFenceWall::GetFenceMeterValue() { return m_nInstances / 200.0f; }
+float EIFenceWall::GetFenceMeterValue() { return m_nInstances / (float)kMaxFences; }
 
 float ERoomWall::GetWallMeterValue(int& totalRooms)
 {
@@ -503,10 +523,12 @@ float ERoomWall::GetWallMeterValue(int& totalRooms)
             nRooms++;
     }
     totalRooms = nRooms;
-    float roomratio = nRooms / 20.0f;
-    float roomIdRatio = pRoomman->GetMaxRoomId() / 39.0f;
-    float tileratio = m_tileCount / 1000.0f;
-    float planeratio = m_wallCount / 500.0f;
+
+    float roomratio = nRooms / (float)ERoom::kMaxInsideRooms;
+    float roomIdRatio = pRoomman->GetMaxRoomId() / (float)(ELightGrid::kMaxRooms - 1);
+    float tileratio = m_tileCount / (float)kMaxWallTiles;
+    float planeratio = m_wallCount / (float)kMaxWalls;
+
     float retval = planeratio > tileratio ? planeratio : tileratio;
     retval = retval > roomIdRatio ? retval : roomIdRatio;
     retval = retval > roomratio ? retval : roomratio;
@@ -515,7 +537,7 @@ float ERoomWall::GetWallMeterValue(int& totalRooms)
 
 unsigned int EIFenceWall::VisibilityTest(E3DWindow& win) { return win.Test(GetBounds()); }
 
-unsigned char ERoomWall::IsWallsOpaque(int player) { return m_isWallsOpaque[player]; }
+bool ERoomWall::IsWallsOpaque(int player) { return m_isWallsOpaque[player]; }
 
 bool ERoomWall::CalWallsOpaque(int player)
 {
@@ -525,6 +547,7 @@ bool ERoomWall::CalWallsOpaque(int player)
         m_isWallsOpaque[player] = false;
         return false;
     }
+
     m_isWallsOpaque[player] = true;
     while (wallInstIdx != NULL)
     {
@@ -536,36 +559,40 @@ bool ERoomWall::CalWallsOpaque(int player)
         }
         wallInstIdx = ENodeList::Next(wallInstIdx);
     }
+
     return m_isWallsOpaque[player];
 }
 
 float ERoomWall::CalShortDistToCam(int player)
 {
-    m_shortDistToCam[player] = 10000.0f;
+    m_shortDistToCam[player] = kMaxDistToCam;
     NLIteratorPtrType* wallInstIdx = m_wallInstances.Head();
     if (wallInstIdx == NULL)
         return m_shortDistToCam[player];
+
     bool first = true;
     EVec3 vEye = _globals._pCurCam->GetEye();
-    while (wallInstIdx != NULL)
+    for (; wallInstIdx != NULL; wallInstIdx = ENodeList::Next(wallInstIdx))
     {
         EIWallPart* wallPart = TNodeList<EIWallPart*>::GetData(wallInstIdx);
-        if (wallPart->GetVisible(player))
+        if (!wallPart->GetVisible(player))
         {
-            EMat4 wallMat = wallPart->GetOrient();
-            float dist = (vEye - ((EVec3&)wallMat[3])).MagSq();
-            if (first)
-            {
-                m_shortDistToCam[player] = dist;
-                first = false;
-            }
-            else if (dist < m_shortDistToCam[player])
-            {
-                m_shortDistToCam[player] = dist;
-            }
+            continue;
         }
-        wallInstIdx = ENodeList::Next(wallInstIdx);
+
+        EMat4 wallMat = wallPart->GetOrient();
+        float dist = (vEye - ((EVec3&)wallMat[3])).MagSq();
+        if (first)
+        {
+            m_shortDistToCam[player] = dist;
+            first = false;
+        }
+        else if (dist < m_shortDistToCam[player])
+        {
+            m_shortDistToCam[player] = dist;
+        }
     }
+
     return m_shortDistToCam[player];
 }
 
@@ -582,6 +609,7 @@ EIFenceWall::EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style)
 {
     m_nInstances++;
     m_point = tile;
+
     bool diag = (seg == kHorizDiag || seg == kVertDiag);
     unsigned int modelid = 0;
     switch (style)
@@ -606,6 +634,7 @@ EIFenceWall::EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style)
     }
     SetModel(modelid, false, NULL, NULL);
     m_shadowModel = NULL;
+
     EMat4 mRot;
     EWallSetup setup = g_wallConfigs[RemapWallId(seg)];
     EVec2 vWallOff = _globals._pCurHouse->GetHouseOff();
@@ -614,6 +643,7 @@ EIFenceWall::EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style)
     mRot.PostTranslate(EVec3(vWallOff.x + (tile.mX + setup.yoff), vWallOff.y + (tile.mY + setup.xoff), 0.0f));
     mRot.SwapXY();
     SetOrient(mRot);
+
     CTilePt ptThis;
     CTilePt ptOther;
     GetPoints(ptThis, ptOther, true);
@@ -621,6 +651,7 @@ EIFenceWall::EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style)
     FTilePt fPtOther = ptOther.ToFTilePt();
     m_thisRoom = GetFixedWorld()->ResolveRoomID(fPtThis, 1);
     m_otherRoom = GetFixedWorld()->ResolveRoomID(fPtOther, 1);
+
     GetShadowModel();
     _globals._pCurHouse->GetRLevel()->InsertWall(this, m_shadowModel != NULL);
 }
@@ -665,6 +696,7 @@ void EIWallPart::GetShadowModel()
             shadowId = RemapWallShadowId(m_instanceData.m_modelId);
         }
     }
+
     if (shadowId != 0)
         m_shadowModel = _modelman.AddRef(shadowId, NULL, 0);
 }
@@ -687,6 +719,7 @@ EIWallPart::EIWallPart()
     m_w0Local.Set(0.0f);
     m_w1Local.Set(0.0f);
     RegisterThisSideFn(m_thisRoom, WallLocation);
+
     for (int i = 0; i < kMaxWallShaders; i++)
     {
         m_pSortedShaders[i] = NULL;
@@ -697,6 +730,7 @@ EIWallPart::EIWallPart()
 static unsigned int kWallShaderOrder[EIWallPart::kMaxWallShaders] = { kShader_northlow, kShader_north,
                                                                       kShader_wall_blacklowtop, kShader_wall_black,
                                                                       kShader_wall_blacklow };
+static const int kNorthShaderIndex = 1;
 
 void EIWallPart::OptimizeOrderTable()
 {
@@ -706,20 +740,24 @@ void EIWallPart::OptimizeOrderTable()
         m_pSortedShaders[i] = NULL;
         m_shaderIdx[i] = 0;
     }
+
     for (int whichWallShader = 0; whichWallShader < kMaxWallShaders; whichWallShader++)
     {
         for (int cSubModelShader = 0, nSMShaders = sm.m_subModelShaders.GetSize(); cSubModelShader < nSMShaders;
              cSubModelShader++)
         {
             ESubModelShader& sms = sm.m_subModelShaders[cSubModelShader];
-            if (sms.m_shaderId == kWallShaderOrder[whichWallShader])
+            if (sms.m_shaderId != kWallShaderOrder[whichWallShader])
             {
-                if (m_pSortedShaders[whichWallShader] != NULL)
-                    return;
-                m_pSortedShaders[whichWallShader] = &sms;
-                m_shaderIdx[whichWallShader] = cSubModelShader;
-                break;
+                continue;
             }
+
+            if (m_pSortedShaders[whichWallShader] != NULL)
+                return;
+
+            m_pSortedShaders[whichWallShader] = &sms;
+            m_shaderIdx[whichWallShader] = cSubModelShader;
+            break;
         }
     }
 }
@@ -728,7 +766,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
 {
     m_mode[0] = NO_STATE;
     m_mode[1] = NO_STATE;
-    m_shouldFrontPlaneFade = 0;
+    m_shouldFrontPlaneFade = eFrontPlaneFadeNone;
     m_isWall = true;
     m_pPaperShader = NULL;
     m_seg = seg;
@@ -738,6 +776,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
     m_shadowModel = NULL;
     m_isWall = true;
     m_bIsWindow = false;
+
     float rotAngle = 0.0f;
     GetWallModelId(point, walls, seg, side, rotAngle);
     unsigned int wallpaperShaderId = m_wallModelId;
@@ -745,14 +784,17 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
     {
         return;
     }
+
     SetModel(wallpaperShaderId, false, NULL, NULL);
     OptimizeOrderTable();
+
     WallPattern pattern = walls.GetPattern(seg, side);
     wallpaperShaderId = RemapWallpaperId(pattern);
     if (wallpaperShaderId != 0)
     {
         ChangeWallpaper(wallpaperShaderId);
     }
+
     if (walls.HasDiagonal())
     {
         m_normalLocal.y = -0.707106781f;
@@ -767,6 +809,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
         m_positionLocal.x = 0.0f;
         m_positionLocal.y = -0.5f;
     }
+
     if (walls.HasDiagonal())
     {
         m_w0Local.x = -0.5f;
@@ -781,6 +824,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
         m_w1Local.x = 0.5f;
         m_w1Local.y = -0.45f;
     }
+
     EMat4 mat;
     mat.Id();
     const EVec2& voff = _globals._pCurHouse->GetHouseOff();
@@ -788,6 +832,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
     mat.PreRotateZ(rotAngle);
     SetOrient(mat);
     Init();
+
     CTilePt ptThis;
     CTilePt ptOther;
     GetPoints(ptThis, ptOther, true);
@@ -796,6 +841,7 @@ EIWallPart::EIWallPart(TileWalls& walls, TileWallsSegment seg, DiagonalSideSelec
     m_thisRoom = GetFixedWorld()->ResolveRoomID(fPtThis, 1);
     m_otherRoom = GetFixedWorld()->ResolveRoomID(fPtOther, 1);
     RegisterThisSideFn(m_thisRoom, WallLocation);
+
     GetShadowModel();
     _globals._pCurHouse->GetRLevel()->InsertWall(this, m_shadowModel != NULL);
 }
@@ -804,16 +850,19 @@ void EIWallPart::SetOrient(const EMat4& mat)
 {
     m_normal.x = m_normalLocal.x * mat.d[0][0] + m_normalLocal.y * mat.d[1][0];
     m_normal.y = m_normalLocal.x * mat.d[0][1] + m_normalLocal.y * mat.d[1][1];
+
     EVec2 worldPos;
     worldPos.x = mat.d[3][0] + (m_positionLocal.x * mat.d[0][0] + m_positionLocal.y * mat.d[1][0]);
     worldPos.y = mat.d[3][1] + (m_positionLocal.x * mat.d[0][1] + m_positionLocal.y * mat.d[1][1]);
     m_positionDotNormal = worldPos.x * m_normal.x + worldPos.y * m_normal.y;
+
     m_w0.x = mat.d[3][0] + (m_w0Local.x * mat.d[0][0] + m_w0Local.y * mat.d[1][0]);
     m_w0.y = mat.d[3][1] + (m_w0Local.x * mat.d[0][1] + m_w0Local.y * mat.d[1][1]);
     m_w0.z = 0.0f;
     m_w1.z = 0.0f;
     m_w1.x = mat.d[3][0] + (m_w1Local.x * mat.d[0][0] + m_w1Local.y * mat.d[1][0]);
     m_w1.y = mat.d[3][1] + (m_w1Local.x * mat.d[0][1] + m_w1Local.y * mat.d[1][1]);
+
     EIStaticModel::SetOrient(mat);
 }
 
@@ -824,8 +873,9 @@ unsigned int EIWallPart::VisibilityTest(E3DWindow& win)
     if (dot < 0.0f)
     {
         SetVisible(false);
-        return 1;
+        return E_VIS_CULLED;
     }
+
     int status = win.Test(GetBounds());
     SetVisible(status != E_VIS_CULLED);
     return status;
@@ -841,6 +891,7 @@ void EIWallPart::DrawShadow(ELevelDrawData& renderParam)
     {
         return;
     }
+
     renderParam.ModelMatrix(GetDrawMatrix());
     if (m_otherRoom != m_thisRoom)
     {
@@ -849,8 +900,9 @@ void EIWallPart::DrawShadow(ELevelDrawData& renderParam)
         if (dot < 0.0f)
             return;
     }
+
     renderParam.ViewMatrix(&renderParam.m_mShadowView);
-    renderParam.ChangeShaderShadow(m_instanceData.m_pDigest[m_shaderIdx[1]].m_pShader);
+    renderParam.ChangeShaderShadow(m_instanceData.m_pDigest[m_shaderIdx[kNorthShaderIndex]].m_pShader);
     m_shadowModel->DrawGeometry(renderParam.prc);
 }
 
@@ -864,6 +916,7 @@ void EIWallPart::DrawOutsideShadows(const TNodeList<EInstance*>& list, const EVe
     shadowLight.z = -1.0f / shadowLight.z;
     float kx = shadowLight.x * shadowLight.z;
     float ky = shadowLight.y * shadowLight.z;
+
     EBound3 bbox;
     float* start = (float*)&bbox;
     int fxMinZ;
@@ -872,6 +925,7 @@ void EIWallPart::DrawOutsideShadows(const TNodeList<EInstance*>& list, const EVe
     int fyMaxZ;
     fxMinZ = fyMinZ = &bbox.vMin.z - start;
     fxMaxZ = fyMaxZ = &bbox.vMax.z - start;
+
     if (kx < 0.0f)
     {
         int tmp = fxMinZ;
@@ -884,6 +938,7 @@ void EIWallPart::DrawOutsideShadows(const TNodeList<EInstance*>& list, const EVe
         fyMinZ = fyMaxZ;
         fyMaxZ = tmp;
     }
+
     renderParam.ViewMatrix(&renderParam.m_mShadowView);
     for (NLIteratorPtrType* i = list.Head(); i; i = ENodeList::Next(i))
     {
@@ -894,6 +949,7 @@ void EIWallPart::DrawOutsideShadows(const TNodeList<EInstance*>& list, const EVe
             if (dot < 0.0f)
                 continue;
         }
+
         const EBound3& bboxModel = wall->GetBounds();
         const float* array = (const float*)&bboxModel;
         EBound3 rect;
@@ -903,10 +959,12 @@ void EIWallPart::DrawOutsideShadows(const TNodeList<EInstance*>& list, const EVe
         rect.vMax.y = array[4] + ky * array[fyMaxZ];
         if (renderParam.pWin->TestAsRect(rect))
             continue;
+
         renderParam.prc->ModelMatrix(wall->GetDrawMatrix());
         renderParam.ChangeShaderShadow(wall->m_instanceData.m_pDigest[wall->m_instanceData.m_nDigest > 1].m_pShader);
         wall->m_shadowModel->DrawGeometry(renderParam.prc);
     }
+
     renderParam.DirtyModelMatrix();
 }
 
@@ -915,25 +973,31 @@ signed short EIWallPart::GetAdjacentRoom() const { return m_otherRoom; }
 void EIWallPart::GetPoint(CTilePt& outPt, bool offsetDiagonals)
 {
     outPt = m_point;
-    if (IsDiagonal() && offsetDiagonals)
+    if (!IsDiagonal())
     {
-        switch (m_side)
-        {
-            case kLeft:
-                outPt = CTilePt(m_point.GetX() + 1, m_point.GetY() - 1, 1);
-                break;
-            case kRight:
-                outPt = CTilePt(m_point.GetX() - 1, m_point.GetY() + 1, 1);
-                break;
-            case kTop:
-                outPt = CTilePt(m_point.GetX() - 1, m_point.GetY() - 1, 1);
-                break;
-            case kBottom:
-                outPt = CTilePt(m_point.GetX() + 1, m_point.GetY() + 1, 1);
-                break;
-            default:
-                break;
-        }
+        return;
+    }
+    if (!offsetDiagonals)
+    {
+        return;
+    }
+
+    switch (m_side)
+    {
+        case kLeft:
+            outPt = CTilePt(m_point.GetX() + 1, m_point.GetY() - 1, 1);
+            break;
+        case kRight:
+            outPt = CTilePt(m_point.GetX() - 1, m_point.GetY() + 1, 1);
+            break;
+        case kTop:
+            outPt = CTilePt(m_point.GetX() - 1, m_point.GetY() - 1, 1);
+            break;
+        case kBottom:
+            outPt = CTilePt(m_point.GetX() + 1, m_point.GetY() + 1, 1);
+            break;
+        default:
+            break;
     }
 }
 
@@ -1008,12 +1072,14 @@ void EIWallPart::GetWallModelId(const CTilePt& point,
 {
     m_wallModelId = 0;
     int segIndex = log2down(seg);
-    if ((side - 3) <= 1U)
+    if (side == kRight || side == kBottom)
     {
         segIndex += 2;
     }
+
     WallTypes wallPiece = _wallEndCapFnTab[segIndex](point, walls, seg, side);
     rotAngle = -PI * segIndex / 2.0f;
+
     WallStyle style = walls.GetStyle(seg);
     if (IsDoorStyle(style))
     {
@@ -1027,6 +1093,7 @@ void EIWallPart::GetWallModelId(const CTilePt& point,
             if (pPortal)
                 break;
         }
+
         if (pObj)
         {
             if (!pObj->GetPortal())
@@ -1058,30 +1125,34 @@ void EIWallPart::GetWallModelId(const CTilePt& point,
         {
             pObj = *objitr;
             cXPortal* pPortal = pObj->GetPortal();
-            if (pPortal)
+            if (!pPortal)
             {
-                ObjSelector* pMasterSel = pObj->GetSelector()->GetMasterSelector();
-                CTilePt neighborPoint;
-                neighborPoint.mX = point.mX;
-                neighborPoint.mY = point.mY;
-                neighborPoint.mLevel = point.mLevel;
-                TileWalls::GetAdjacentTile(seg, &neighborPoint);
-                bool isWindowOnWall = false;
-                ObjectIterator nitr(neighborPoint, ObjectIterator::kAll);
-                for (; !nitr.finished(); ++nitr)
-                {
-                    cXObject* pnObj = *nitr;
-                    cXPortal* pNPortal = pnObj->GetPortal();
-                    if (pNPortal && pnObj->GetSelector()->GetMasterSelector() == pMasterSel)
-                    {
-                        isWindowOnWall = true;
-                        break;
-                    }
-                }
-                if (isWindowOnWall)
-                    break;
+                continue;
             }
+
+            ObjSelector* pMasterSel = pObj->GetSelector()->GetMasterSelector();
+            CTilePt neighborPoint;
+            neighborPoint.mX = point.mX;
+            neighborPoint.mY = point.mY;
+            neighborPoint.mLevel = point.mLevel;
+            TileWalls::GetAdjacentTile(seg, &neighborPoint);
+
+            bool isWindowOnWall = false;
+            ObjectIterator nitr(neighborPoint, ObjectIterator::kAll);
+            for (; !nitr.finished(); ++nitr)
+            {
+                cXObject* pnObj = *nitr;
+                cXPortal* pNPortal = pnObj->GetPortal();
+                if (pNPortal && pnObj->GetSelector()->GetMasterSelector() == pMasterSel)
+                {
+                    isWindowOnWall = true;
+                    break;
+                }
+            }
+            if (isWindowOnWall)
+                break;
         }
+
         bool inNHoodMode = _gd.IsAuthorMode();
         if (!inNHoodMode && (!pObj || !pObj->GetPortal()))
         {
@@ -1117,6 +1188,7 @@ void EIWallPart::GetWallModelId(const CTilePt& point,
     {
         m_wallModelId = g_diagWallTable.wall[wallPiece];
     }
+
     _modelman.IsValid(m_wallModelId);
 }
 
@@ -1179,6 +1251,7 @@ void EIWallPart::SetWallState(EWallUpDownStateType state, bool bSkipSame)
         if (m_mode[GetContext()] == kDown && state == WallDown && 0.0f == m_upperAlpha[GetContext()])
             return;
     }
+
     if (state == WallUp)
     {
         m_upperAlpha[GetContext()] = 1.0f;
@@ -1214,44 +1287,45 @@ ERoomWall::ERoomWall(TileWallsSegment theSeg, DiagonalSideSelector side, CTilePt
     Room* r2;
     Room::Sides s1;
     Room::Sides s2;
+
     m_c0 = thePt;
     m_c1 = thePt;
     m_seg = theSeg;
     m_side = side;
     m_isWallsOpaque[0] = false;
     m_isWallsOpaque[1] = false;
-    m_shortDistToCam[0] = 10000.0f;
-    m_shortDistToCam[1] = 10000.0f;
+    m_shortDistToCam[0] = kMaxDistToCam;
+    m_shortDistToCam[1] = kMaxDistToCam;
+
+    cFixedWorld* gWorld = GetFixedWorld();
+    unsigned short room = gWorld->GetRoom(m_c0);
+    RoomManager* roommgr = GetRoomManager();
+    if (room == Room::kInvalidRoomID)
     {
-        cFixedWorld* gWorld = GetFixedWorld();
-        unsigned short room = gWorld->GetRoom(m_c0);
-        RoomManager* roommgr = GetRoomManager();
-        if (room == Room::kInvalidRoomID)
+        roommgr->ResolveDiagonal(m_c0, &r1, &r2, &s1, &s2);
+        Room* pRoom1 = r1;
+        if (side == kLeft)
         {
-            roommgr->ResolveDiagonal(m_c0, &r1, &r2, &s1, &s2);
-            Room* pRoom1 = r1;
-            if (side == kLeft)
-            {
-                m_roomId = s1 == Room::kRoomLeft ? pRoom1->GetRoomID() : r2->GetRoomID();
-            }
-            else if (side == kRight)
-            {
-                m_roomId = s1 == Room::kRoomRight ? pRoom1->GetRoomID() : r2->GetRoomID();
-            }
-            else if (side == kTop)
-            {
-                m_roomId = s1 == Room::kRoomAbove ? pRoom1->GetRoomID() : r2->GetRoomID();
-            }
-            else if (side == kBottom)
-            {
-                m_roomId = s1 == Room::kRoomBelow ? pRoom1->GetRoomID() : r2->GetRoomID();
-            }
+            m_roomId = s1 == Room::kRoomLeft ? pRoom1->GetRoomID() : r2->GetRoomID();
         }
-        else
+        else if (side == kRight)
         {
-            m_roomId = room;
+            m_roomId = s1 == Room::kRoomRight ? pRoom1->GetRoomID() : r2->GetRoomID();
+        }
+        else if (side == kTop)
+        {
+            m_roomId = s1 == Room::kRoomAbove ? pRoom1->GetRoomID() : r2->GetRoomID();
+        }
+        else if (side == kBottom)
+        {
+            m_roomId = s1 == Room::kRoomBelow ? pRoom1->GetRoomID() : r2->GetRoomID();
         }
     }
+    else
+    {
+        m_roomId = room;
+    }
+
     if (!doAlloc)
         return;
     m_wallInstances.AddTail(new EIWallPart(walls, theSeg, side, thePt));
@@ -1279,6 +1353,7 @@ void ERoomWall::GetWallDims(TileWallsSegment seg, DiagonalSideSelector side, EVe
     v0[1] += vOff[1];
     v1[0] += vOff[0];
     v1[1] += vOff[1];
+
     EVec3 vdiagoff(0.5f, 0.5f, 0.0f);
     switch (seg)
     {
@@ -1306,10 +1381,12 @@ void ERoomWall::GetWallDims(TileWallsSegment seg, DiagonalSideSelector side, EVe
             v0[0] -= 0.45f;
             v1[0] -= 0.45f;
             break;
+
         case kVertDiag:
         {
             v0 -= vdiagoff;
             v1 += vdiagoff;
+
             EVec3 vline = v1 - v0;
             EVec3 vlineNorm(vline[1], -vline[0], 0.0f);
             vlineNorm.Normalize();
@@ -1326,12 +1403,14 @@ void ERoomWall::GetWallDims(TileWallsSegment seg, DiagonalSideSelector side, EVe
             }
             break;
         }
+
         case kHorizDiag:
         {
             v0 += vdiagoff;
             v1 -= vdiagoff;
             v0[0] -= 1.0f;
             v1[0] += 1.0f;
+
             EVec3 vline = v1 - v0;
             EVec3 vlineNorm(vline[1], -vline[0], 0.0f);
             vlineNorm.Normalize();
@@ -1380,7 +1459,8 @@ void ERoomWall::DrawWall(ERC* prc)
     GetWallDims(m_seg, m_side, v0, v1);
     int tilerep = (v0 - v1).Mag();
     tilerep = tilerep < 1 ? 1 : tilerep;
-    EGEVert* v = (EGEVert*)prc->Alloc(4 * sizeof(*v), 32);
+
+    EGEVert* v = (EGEVert*)prc->Alloc(4 * sizeof(*v), kVertexDataAlign);
     switch (m_seg)
     {
         case kBottomLeft:
@@ -1403,6 +1483,7 @@ void ERoomWall::DrawWall(ERC* prc)
             v->color[1] = 0x80;
             v->color[2] = 0;
             break;
+
         case kVertDiag:
             if (m_side == kLeft)
             {
@@ -1417,6 +1498,7 @@ void ERoomWall::DrawWall(ERC* prc)
                 v->color[2] = 0x80;
             }
             break;
+
         case kHorizDiag:
             if (m_side == kTop)
             {
@@ -1431,14 +1513,17 @@ void ERoomWall::DrawWall(ERC* prc)
                 v->color[2] = 0x80;
             }
             break;
+
         default:
             return;
     }
     v->color[3] = 0x44;
+
     v->normal[0] = 0;
     v->normal[1] = 0x7F;
     v->normal[2] = 0;
     v->normal[3] = 0;
+
     v[0].vModel.Set(v0[0], v0[1], 6.5f, 1.0f);
     v[1] = v[0];
     v[1].vModel.Set(v1[0], v1[1], 6.5f, 1.0f);
@@ -1446,10 +1531,12 @@ void ERoomWall::DrawWall(ERC* prc)
     v[2].vModel.Set(v0[0], v0[1], 3.5f, 1.0f);
     v[3] = v[0];
     v[3].vModel.Set(v1[0], v1[1], 3.5f, 1.0f);
+
     v[0].tc.Set(1.0f, -tilerep, 0.0f, 0.0f);
     v[1].tc.Set(1.0f, 0.0f, 0.0f, 0.0f);
     v[2].tc.Set(0.0f, -tilerep, 0.0f, 0.0f);
     v[3].tc.Set(0.0f, 0.0f, 0.0f, 0.0f);
+
     prc->ModelMatrixId();
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
@@ -1471,6 +1558,7 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
     EVec3 v0 = m_c0.GetEVec3M();
     EVec3 v1 = m_c1.GetEVec3M();
     GetWallDims(m_seg, m_side, v0, v1);
+
     int wallCount;
     if (v0.x == v1.x)
     {
@@ -1480,6 +1568,7 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
     {
         wallCount = (int)EABS(v0.x - v1.x);
     }
+
     EVec2 vNorm;
     getWallNormalOnSideOfCursor(v0, v1, vCursorPos, vNorm);
     if (m_seg == kTopRight || m_seg == kBottomRight || m_side == kLeft || m_side == kTop)
@@ -1488,17 +1577,21 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
     }
     v0 += EVec3(0.04f * vNorm);
     v1 += EVec3(0.04f * vNorm);
+
     int tilerep = (int)(v0 - v1).Mag();
     tilerep = tilerep < 1 ? 1 : tilerep;
-    EGEVert* v = (EGEVert*)prc->Alloc(4 * sizeof(*v), 32);
+
+    EGEVert* v = (EGEVert*)prc->Alloc(4 * sizeof(*v), kVertexDataAlign);
     v->color[0] = 0x80;
     v->color[1] = 0x80;
     v->color[2] = 0x80;
     v->color[3] = 0x80;
+
     v->normal[0] = 0;
     v->normal[1] = 0x7F;
     v->normal[2] = 0;
     v->normal[3] = 0xFF;
+
     v[0].vModel.Set(v0[0], v0[1], 3.0f, 1.0f);
     v[1] = v[0];
     v[1].vModel.Set(v1[0], v1[1], 3.0f, 1.0f);
@@ -1506,25 +1599,28 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
     v[2].vModel.Set(v0[0], v0[1], 0.0f, 1.0f);
     v[3] = v[0];
     v[3].vModel.Set(v1[0], v1[1], 0.0f, 1.0f);
+
     v[0].tc.Set(1.0f, -tilerep, 0.0f, 0.0f);
     v[1].tc.Set(1.0f, 0.0f, 0.0f, 0.0f);
     v[2].tc.Set(0.0f, -tilerep, 0.0f, 0.0f);
     v[3].tc.Set(0.0f, 0.0f, 0.0f, 0.0f);
+
     prc->TriStrip(v, 4);
     return wallCount;
 }
 
 ERoom::ERoom()
 {
-    m_listTab[0] = &m_kBottomLeftWalls;
-    m_listTab[1] = &m_kBottomRightWalls;
-    m_listTab[2] = &m_kTopRightWalls;
-    m_listTab[3] = &m_kTopLeftWalls;
-    m_listTab[4] = &m_kHorizDiagWallskTop;
-    m_listTab[5] = &m_kHorizDiagWallskBottom;
-    m_listTab[6] = &m_kVertDiagWallskLeft;
-    m_listTab[7] = &m_kVertDiagWallskRight;
-    m_listTab[kNumWallDirections] = &m_fenceWalls;
+    m_listTab[kWallListBottomLeft] = &m_kBottomLeftWalls;
+    m_listTab[kWallListBottomRight] = &m_kBottomRightWalls;
+    m_listTab[kWallListTopRight] = &m_kTopRightWalls;
+    m_listTab[kWallListTopLeft] = &m_kTopLeftWalls;
+    m_listTab[kWallListHorizDiagTop] = &m_kHorizDiagWallskTop;
+    m_listTab[kWallListHorizDiagBottom] = &m_kHorizDiagWallskBottom;
+    m_listTab[kWallListVertDiagLeft] = &m_kVertDiagWallskLeft;
+    m_listTab[kWallListVertDiagRight] = &m_kVertDiagWallskRight;
+    m_listTab[kWallListFences] = &m_fenceWalls;
+
     m_bInit = false;
     m_occlusionFadeBeginDist = 300.0f;
     m_occlusionFadeEndDist = 200.0f;
@@ -1550,29 +1646,32 @@ void ERoom::InitRoomLookupTab()
 {
     m_roomLookup.DeleteAll();
     m_roomOcclude.DeleteAll();
+
     for (int i = 0; i < kNumWallDirections; i++)
     {
         TNodeList<ERoomWall*>* plist = m_listTab[i];
-        if (plist)
+        if (!plist)
         {
-            for (NLIteratorPtrType* i = plist->Head(); i; i = ENodeList::Next(i))
+            continue;
+        }
+
+        for (NLIteratorPtrType* i = plist->Head(); i; i = ENodeList::Next(i))
+        {
+            ERoomWall* pData = TNodeList<ERoomWall*>::GetData(i);
+            unsigned int roomid = pData->m_roomId;
+            RBIteratorPtrType* iRoomList = m_roomLookup.Find(roomid, NULL);
+            if (iRoomList)
             {
-                ERoomWall* pData = TNodeList<ERoomWall*>::GetData(i);
-                unsigned int roomid = pData->m_roomId;
-                RBIteratorPtrType* iRoomList = m_roomLookup.Find(roomid, NULL);
-                if (iRoomList)
-                {
-                    TNodeList<ERoomWall*>* pOldList = TRedBlackTree<int, TNodeList<ERoomWall*>*>::GetValue(iRoomList);
-                    pOldList->AddTail(pData);
-                }
-                else
-                {
-                    TNodeList<ERoomWall*>* pNew = new TNodeList<ERoomWall*>(true);
-                    m_roomLookup.Insert(roomid, pNew, false);
-                    pNew->AddTail(pData);
-                    ERoomOcclude* pRoomOcclude = new ERoomOcclude;
-                    m_roomOcclude.Insert(roomid, pRoomOcclude, false);
-                }
+                TNodeList<ERoomWall*>* pOldList = TRedBlackTree<int, TNodeList<ERoomWall*>*>::GetValue(iRoomList);
+                pOldList->AddTail(pData);
+            }
+            else
+            {
+                TNodeList<ERoomWall*>* pNew = new TNodeList<ERoomWall*>(true);
+                m_roomLookup.Insert(roomid, pNew, false);
+                pNew->AddTail(pData);
+                ERoomOcclude* pRoomOcclude = new ERoomOcclude;
+                m_roomOcclude.Insert(roomid, pRoomOcclude, false);
             }
         }
     }
@@ -1594,6 +1693,7 @@ int ERoom::GetNumWalls(unsigned short room)
             }
         }
     }
+
     return numWalls;
 }
 
@@ -1614,6 +1714,7 @@ int ERoom::DrawWallpaperPreview(ERC* prc, unsigned short room, const EVec2& vCur
             }
         }
     }
+
     return wallCount;
 }
 
@@ -1633,6 +1734,7 @@ bool ERoom::IsRoomWallsOpaque(int room, int player)
     {
         return false;
     }
+
     ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomList);
     if (pRoomOcclude)
     {
@@ -1649,6 +1751,7 @@ void ERoom::CalAllRoomOpaque(int player)
     {
         TNodeList<ERoomWall*>* roomWallList = TRedBlackTree<int, TNodeList<ERoomWall*>*>::GetValue(iRoomList);
         ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomOcclude);
+
         pRoomOcclude->isOpaque[player] = true;
         for (NLIteratorPtrType* roomWallListIdx = roomWallList->Head(); roomWallListIdx;
              roomWallListIdx = ENodeList::Next(roomWallListIdx))
@@ -1660,6 +1763,7 @@ void ERoom::CalAllRoomOpaque(int player)
                 break;
             }
         }
+
         iRoomList = ERedBlackTree::Next(iRoomList), iRoomOcclude = ERedBlackTree::Next(iRoomOcclude);
     }
 }
@@ -1671,6 +1775,7 @@ bool ERoom::IsRoomRoofOpaque(int room, int player)
     {
         return false;
     }
+
     ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomList);
     if (pRoomOcclude)
     {
@@ -1689,6 +1794,7 @@ void ERoom::CalRoofOpaque(int player)
         EBound3 boundingBox;
         TNodeList<ERoomWall*>* roomWallList = TRedBlackTree<int, TNodeList<ERoomWall*>*>::GetValue(iRoomList);
         ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomOcclude);
+
         NLIteratorPtrType* iRoomWallList = roomWallList->Head();
         bool bFirst = true;
         for (; iRoomWallList; iRoomWallList = ENodeList::Next(iRoomWallList))
@@ -1700,6 +1806,7 @@ void ERoom::CalRoofOpaque(int player)
             vec.y = vOff.x + pRoomWall->m_c0.GetX();
             vec1.x = vOff.y + pRoomWall->m_c1.GetY();
             vec1.y = vOff.x + pRoomWall->m_c1.GetX();
+
             if (bFirst)
             {
                 boundingBox = vec;
@@ -1711,6 +1818,7 @@ void ERoom::CalRoofOpaque(int player)
             }
             boundingBox += vec1;
         }
+
         pRoomOcclude->isRoofOpaque[player] = false;
         ERLevel* level = _globals._pCurHouse->GetRLevel();
         for (int i = 0; i < level->m_numRoofs; i++)
@@ -1724,6 +1832,7 @@ void ERoom::CalRoofOpaque(int player)
                 break;
             }
         }
+
         iRoomOcclude = ERedBlackTree::Next(iRoomOcclude), iRoomList = ERedBlackTree::Next(iRoomList);
     }
 }
@@ -1736,7 +1845,8 @@ void ERoom::CalShortDistToCam(int player)
     {
         TNodeList<ERoomWall*>* roomWallList = TRedBlackTree<int, TNodeList<ERoomWall*>*>::GetValue(iRoomList);
         ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomOcclude);
-        pRoomOcclude->shortDistToCam[player] = 10000.0f;
+
+        pRoomOcclude->shortDistToCam[player] = kMaxDistToCam;
         for (NLIteratorPtrType* roomWallListIdx = roomWallList->Head(); roomWallListIdx;
              roomWallListIdx = ENodeList::Next(roomWallListIdx))
         {
@@ -1747,6 +1857,7 @@ void ERoom::CalShortDistToCam(int player)
                 pRoomOcclude->shortDistToCam[player] = dist;
             }
         }
+
         pRoomOcclude->alpha[player] = (m_occlusionFadeBeginDist - pRoomOcclude->shortDistToCam[player]) /
                                       (m_occlusionFadeBeginDist - m_occlusionFadeEndDist);
         if (pRoomOcclude->alpha[player] < 0.0f)
@@ -1757,6 +1868,7 @@ void ERoom::CalShortDistToCam(int player)
         {
             pRoomOcclude->alpha[player] = 1.0f;
         }
+
         iRoomList = ERedBlackTree::Next(iRoomList), iRoomOcclude = ERedBlackTree::Next(iRoomOcclude);
     }
 }
@@ -1791,6 +1903,7 @@ bool EIWallPart::DoFadeCollisonWallList(TrapezoidFade&, EVec3&, TNodeList<EIWall
     EIWallPart* pData;
     iter = list.Head();
     oneFaded = false;
+
     while (iter)
     {
         pData = TNodeList<EIWallPart*>::GetData(iter);
@@ -1804,6 +1917,7 @@ bool EIWallPart::DoFadeCollisonWallList(TrapezoidFade&, EVec3&, TNodeList<EIWall
             fAlpha = g_heightFade.GetWallAlpha(_interestFade.CalcAlpha(wallBounds));
         }
         pData->m_upperAlpha[EInstance::GetContext()] = fAlpha;
+
         if (fAlpha == 1.0f)
         {
             pData->SetWallState(WallUp, false);
@@ -1813,8 +1927,10 @@ bool EIWallPart::DoFadeCollisonWallList(TrapezoidFade&, EVec3&, TNodeList<EIWall
             oneFaded = true;
             pData->SetWallState(fAlpha > 0.0f ? WallFade : WallDown, false);
         }
+
         iter = ENodeList::Next(iter);
     }
+
     return oneFaded;
 }
 
@@ -1833,12 +1949,14 @@ void ERoom::UpdateWallFade(int player)
     {
         return;
     }
+
     if (_globals._pCurHouse->GetWallUpDownState() == WallFade)
     {
         if (!_globals._pCurCam)
         {
             return;
         }
+
         if (s_wallFadeParms->m_fade)
         {
             EIWallPart::DoFadeCollisonForList(_interestFade, m_kBottomLeftWalls);
@@ -1851,6 +1969,7 @@ void ERoom::UpdateWallFade(int player)
             EIWallPart::DoFadeCollisonForList(_interestFade, m_kVertDiagWallskRight);
         }
     }
+
     CalAllRoomOpaque(player);
     CalRoofOpaque(player);
     CalShortDistToCam(player);
@@ -1876,6 +1995,7 @@ void ERoom::ProcStandardWalls(bool row, int& wallcount, int& tilecount, bool doA
     ProcStandardWallsInfo listTab[2][2] = { { { &m_kTopLeftWalls, kTopLeft }, { &m_kBottomRightWalls, kBottomRight } },
                                             { { &m_kTopRightWalls, kTopRight },
                                               { &m_kBottomLeftWalls, kBottomLeft } } };
+
     ERoomWallPtr curEWall;
     for (int k = 0; k < 2; k++)
     {
@@ -1885,11 +2005,13 @@ void ERoom::ProcStandardWalls(bool row, int& wallcount, int& tilecount, bool doA
         {
             eastl::swap(size1, size2);
         }
+
         for (int i = 0; i < size1; i++)
         {
             TNodeList<ERoomWall*>& curList = *listTab[dir][k].pSegWallList;
             TileWallsSegment theSeg = listTab[dir][k].seg;
             int segidx = log2down(theSeg);
+
             for (int j = 0; j < size2; j++)
             {
                 CTilePt thePt(0, 0, 1);
@@ -1901,10 +2023,12 @@ void ERoom::ProcStandardWalls(bool row, int& wallcount, int& tilecount, bool doA
                 {
                     thePt.Set(j, i, 1);
                 }
+
                 TileWalls walls = gWorld->GetWall(thePt);
                 ProcessCell(curList, curEWall, thePt, theSeg, kNotSpecified, walls, segidx, wallcount, tilecount,
                             doAlloc);
             }
+
             if (!doAlloc)
             {
                 curEWall.Delete();
@@ -1925,6 +2049,7 @@ void ERoom::ProcDiagonalWalls(int& wallcount, int& tilecount, bool doAlloc)
     {
         jstart = xSize;
     }
+
     ERoomWallPtr curEWall[2];
     for (int k = 0; k < 2; k++)
     {
@@ -1944,34 +2069,38 @@ void ERoom::ProcDiagonalWalls(int& wallcount, int& tilecount, bool doAlloc)
                     xstart = j;
                     ystart = 0;
                 }
+
                 int x = xstart;
                 int y = ystart;
                 if (x >= xSize || y >= ySize)
                 {
                     break;
                 }
+
                 while (x < xSize && y < ySize)
                 {
                     if (k == 0)
                     {
                         CTilePt thePoint(xSize - x - 1, y, 1);
                         TileWalls walls = gWorld->GetWall(thePoint);
-                        ProcessCell(m_kHorizDiagWallskTop, curEWall[0], thePoint, kHorizDiag, kTop, walls, 4, wallcount,
-                                    tilecount, doAlloc);
-                        ProcessCell(m_kHorizDiagWallskBottom, curEWall[1], thePoint, kHorizDiag, kBottom, walls, 4,
-                                    wallcount, tilecount, doAlloc);
+                        ProcessCell(m_kHorizDiagWallskTop, curEWall[0], thePoint, kHorizDiag, kTop, walls,
+                                    kHorizDiagSegIndex, wallcount, tilecount, doAlloc);
+                        ProcessCell(m_kHorizDiagWallskBottom, curEWall[1], thePoint, kHorizDiag, kBottom, walls,
+                                    kHorizDiagSegIndex, wallcount, tilecount, doAlloc);
                     }
                     else
                     {
                         CTilePt thePoint(x, y, 1);
                         TileWalls walls = gWorld->GetWall(thePoint);
-                        ProcessCell(m_kVertDiagWallskLeft, curEWall[0], thePoint, kVertDiag, kRight, walls, 5,
-                                    wallcount, tilecount, doAlloc);
-                        ProcessCell(m_kVertDiagWallskRight, curEWall[1], thePoint, kVertDiag, kLeft, walls, 5,
-                                    wallcount, tilecount, doAlloc);
+                        ProcessCell(m_kVertDiagWallskLeft, curEWall[0], thePoint, kVertDiag, kRight, walls,
+                                    kVertDiagSegIndex, wallcount, tilecount, doAlloc);
+                        ProcessCell(m_kVertDiagWallskRight, curEWall[1], thePoint, kVertDiag, kLeft, walls,
+                                    kVertDiagSegIndex, wallcount, tilecount, doAlloc);
                     }
+
                     x++, y++;
                 }
+
                 if (!doAlloc)
                 {
                     curEWall[0].Delete();
@@ -2001,6 +2130,7 @@ void ERoom::ProcessCell(TNodeList<ERoomWall*>& curList,
     {
         return;
     }
+
     if (hasWall && !isFence)
     {
         if (curEWall.GetPtr() == NULL)
@@ -2015,6 +2145,7 @@ void ERoom::ProcessCell(TNodeList<ERoomWall*>& curList,
                 curEWall.Delete();
                 curEWall.SetPtr(new ERoomWall(theSeg, side, thePt, doAlloc));
             }
+
             wallcount++;
             tilecount++;
         }
@@ -2030,6 +2161,7 @@ void ERoom::ProcessCell(TNodeList<ERoomWall*>& curList,
                 curEWall.Delete();
                 curEWall.SetPtr(new ERoomWall(theSeg, side, thePt, doAlloc));
             }
+
             wallcount++;
             tilecount++;
         }
@@ -2074,11 +2206,13 @@ ERoomWallBuildReturnCode ERoom::PreviewWallBuild(bool testFences)
         pRoomman->GetRoomCollection();
     eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator roomItr =
         roomlist.begin();
+
     int maxRoomId = pRoomman->GetMaxRoomId();
-    if (maxRoomId > 0x27)
+    if (maxRoomId > ELightGrid::kMaxRooms - 1)
     {
         return kERoomWallBuild_TooManyRooms;
     }
+
     for (; roomItr != roomlist.end(); roomItr++)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
@@ -2087,10 +2221,11 @@ ERoomWallBuildReturnCode ERoom::PreviewWallBuild(bool testFences)
             nRooms++;
         }
     }
-    if (nRooms >= 20)
+    if (nRooms >= kMaxInsideRooms)
     {
         return kERoomWallBuild_TooManyRooms;
     }
+
     if (testFences)
     {
         int nfences = 0;
@@ -2101,6 +2236,7 @@ ERoomWallBuildReturnCode ERoom::PreviewWallBuild(bool testFences)
         TileWalls walls;
         unsigned char x;
         point.mLevel = 1;
+
         for (x = 1; x < xSize; x++)
         {
             for (unsigned char y = 1; y < ySize; y++)
@@ -2118,25 +2254,28 @@ ERoomWallBuildReturnCode ERoom::PreviewWallBuild(bool testFences)
                 }
             }
         }
-        if (nfences >= 200)
+
+        if (nfences >= kMaxFences)
         {
             return kERoomWallBuild_TooManyFences;
         }
         return kERoomWallBuild_Success;
     }
+
     int wallcount = 0;
     int tilecount = 0;
     ProcStandardWalls(true, wallcount, tilecount, false);
     ProcStandardWalls(false, wallcount, tilecount, false);
     ProcDiagonalWalls(wallcount, tilecount, false);
-    if (wallcount >= 500)
+    if (wallcount >= kMaxWalls)
     {
         return kERoomWallBuild_TooManyWalls;
     }
-    if (tilecount >= 1000)
+    if (tilecount >= kMaxWallTiles)
     {
         return kERoomWallBuild_TooManyWalls;
     }
+
     return kERoomWallBuild_Success;
 }
 
@@ -2164,6 +2303,7 @@ bool ERoomWall::HasSegment(TileWallsSegment seg, CTilePt& c0, CTilePt& c1) const
     {
         return true;
     }
+
     eCTilePtDir tileDir = CTilePt::GetTileDirection(m_c0, m_c1);
     bool c0in = false;
     bool c1in = false;
@@ -2179,8 +2319,10 @@ bool ERoomWall::HasSegment(TileWallsSegment seg, CTilePt& c0, CTilePt& c1) const
         {
             c1in = true;
         }
+
         cCur = cCur + CTilePt::sDirections[tileDir];
     }
+
     if (!c0in && cCur == c0)
     {
         c0in = true;
@@ -2189,6 +2331,7 @@ bool ERoomWall::HasSegment(TileWallsSegment seg, CTilePt& c0, CTilePt& c1) const
     {
         c1in = true;
     }
+
     if (c0in && c1in)
     {
         return true;
@@ -2202,22 +2345,19 @@ int ERoomWall::DeleteWallAtTile(CTilePt& tile)
     CTilePt adjTile;
     TileWalls walls = world.GetWall(tile);
     walls.HasWall(m_seg);
+
     int ObjectID = 0;
     WallStyle style = walls.GetStyle(m_seg);
-    if (IsDoorStyle(style) || IsWindowStyle(style))
+    if ((IsDoorStyle(style) || IsWindowStyle(style)) && ERoom::KillArchitecturalObject(tile, m_seg, ObjectID, false))
     {
-        if (ERoom::KillArchitecturalObject(tile, m_seg, ObjectID, false))
-        {
-            return ObjectID;
-        }
+        return ObjectID;
     }
-    if (m_seg == kHorizDiag || m_seg == kVertDiag)
+
+    if ((m_seg == kHorizDiag || m_seg == kVertDiag) && world.GetFloor(tile) == kDummyFloor)
     {
-        if (world.GetFloor(tile) == kDummyFloor)
-        {
-            world.SetFloor(tile, walls.GetFloorValue(m_seg == kHorizDiag ? kBottom : kRight));
-        }
+        world.SetFloor(tile, walls.GetFloorValue(m_seg == kHorizDiag ? kBottom : kRight));
     }
+
     walls.RemoveWall(m_seg);
     world.SetWall(tile, walls);
     return ObjectID;
@@ -2229,6 +2369,7 @@ void ERoomWall::RemoveWallsFromWorld()
     CTilePt cCur(m_c0);
     DeleteWallAtTile(cCur);
     cCur = cCur + CTilePt::sDirections[tileDir];
+
     if (m_c0 != m_c1)
     {
         while (cCur != m_c1)
@@ -2268,6 +2409,7 @@ EIWallPart* ERoomWall::GetWallAtTile(CTilePt& tile)
         {
             return pData;
         }
+
         i = ENodeList::Next(i);
     }
     return NULL;
@@ -2275,26 +2417,30 @@ EIWallPart* ERoomWall::GetWallAtTile(CTilePt& tile)
 
 EIWallPart* ERoom::GetWallFromTileAndSegment(TileWallsSegment seg, CTilePt& c0) const
 {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < kNumStandardWallDirections; i++)
     {
         TNodeList<ERoomWall*>* pList = m_listTab[i];
-        if (pList && pList->Head())
+        if (!pList || !pList->Head())
         {
-            ERoomWall* pTempWall = TNodeList<ERoomWall*>::GetData(pList->Head());
-            if (pTempWall->m_seg == seg)
+            continue;
+        }
+
+        ERoomWall* pTempWall = TNodeList<ERoomWall*>::GetData(pList->Head());
+        if (pTempWall->m_seg != seg)
+        {
+            continue;
+        }
+
+        for (NLIteratorPtrType* nli = pList->Head(); nli != NULL; nli = ENodeList::Next(nli))
+        {
+            ERoomWall* pCurWall = TNodeList<ERoomWall*>::GetData(nli);
+            EIWallPart* pRetVal = pCurWall->GetWallAtTile(c0);
+            if (pRetVal)
             {
-                for (NLIteratorPtrType* nli = pList->Head(); nli != NULL; nli = ENodeList::Next(nli))
-                {
-                    ERoomWall* pCurWall = TNodeList<ERoomWall*>::GetData(nli);
-                    EIWallPart* pRetVal = pCurWall->GetWallAtTile(c0);
-                    if (pRetVal)
-                    {
-                        return pRetVal;
-                    }
-                }
-                return NULL;
+                return pRetVal;
             }
         }
+        return NULL;
     }
     return NULL;
 }
@@ -2356,20 +2502,16 @@ int ERoom::DeleteWallAtTile(const CTilePt& inTile, TileWalls& theWalls, TileWall
     CTilePt adjTile;
     int ObjectID = 0;
     WallStyle style = theWalls.GetStyle(theSeg);
-    if (IsDoorStyle(style) || IsWindowStyle(style))
+    if ((IsDoorStyle(style) || IsWindowStyle(style)) && KillArchitecturalObject(inTile, theSeg, ObjectID, false))
     {
-        if (KillArchitecturalObject(inTile, theSeg, ObjectID, false))
-        {
-            return ObjectID;
-        }
+        return ObjectID;
     }
-    if (theSeg == kHorizDiag || theSeg == kVertDiag)
+
+    if ((theSeg == kHorizDiag || theSeg == kVertDiag) && gWorld->GetFloor(inTile) == kDummyFloor)
     {
-        if (gWorld->GetFloor(inTile) == kDummyFloor)
-        {
-            gWorld->SetFloor(inTile, theWalls.GetFloorValue(theSeg == kHorizDiag ? kBottom : kRight));
-        }
+        gWorld->SetFloor(inTile, theWalls.GetFloorValue(theSeg == kHorizDiag ? kBottom : kRight));
     }
+
     theWalls.RemoveWall(theSeg);
     gWorld->SetWall(inTile, theWalls);
     return ObjectID;
@@ -2379,26 +2521,31 @@ bool ERoom::KillArchitecturalObject(const CTilePt& pt, TileWallsSegment seg, int
 {
     bool result = false;
     ObjectId = 0;
+
     cXObject* obj = NULL;
     ObjectIterator i(pt, ObjectIterator::kAll);
     for (; !i.finished(); ++i)
     {
         cXObject* thisobj = *i;
-        if (thisobj->GetType() == kObjTypePortal && thisobj->GetType() != kObjTypePerson)
+        if (thisobj->GetType() != kObjTypePortal || thisobj->GetType() == kObjTypePerson)
         {
-            short wflags = thisobj->GetData(cXObject::kObjDataWallPlacementFlags);
-            short objDir = thisobj->GetData(cXObject::kObjDataDirection);
-            TileWallsSegment rotseg = TileWalls::RotateSegment(seg, ((short)(8 - objDir) >> 1) & 3);
-            if ((rotseg == kTopLeft && (wflags & kWallPlacementFlagRequireTopLeft)) ||
-                (rotseg == kBottomLeft && (wflags & kWallPlacementFlagRequireBottomLeft)) ||
-                (rotseg == kTopRight && (wflags & kWallPlacementFlagRequireTopRight)) ||
-                (rotseg == kBottomRight && (wflags & kWallPlacementFlagRequireBottomRight)))
-            {
-                obj = thisobj;
-                break;
-            }
+            continue;
+        }
+
+        short wflags = thisobj->GetData(cXObject::kObjDataWallPlacementFlags);
+        short objDir = thisobj->GetData(cXObject::kObjDataDirection);
+        TileWallsSegment rotseg = TileWalls::RotateSegment(
+            seg, ((short)(kTileDirectionCount - objDir) >> 1) & (TileWalls::kNumRotations - 1));
+        if ((rotseg == kTopLeft && (wflags & kWallPlacementFlagRequireTopLeft)) ||
+            (rotseg == kBottomLeft && (wflags & kWallPlacementFlagRequireBottomLeft)) ||
+            (rotseg == kTopRight && (wflags & kWallPlacementFlagRequireTopRight)) ||
+            (rotseg == kBottomRight && (wflags & kWallPlacementFlagRequireBottomRight)))
+        {
+            obj = thisobj;
+            break;
         }
     }
+
     if (obj)
     {
         ObjectId = obj->GetDef()->guid;
@@ -2408,6 +2555,7 @@ bool ERoom::KillArchitecturalObject(const CTilePt& pt, TileWallsSegment seg, int
         }
         result = true;
     }
+
     return result;
 }
 
@@ -2428,6 +2576,7 @@ WallFadeParms::WallFadeParms(char*, float nearDist, float farDist, bool b3d)
 
 void WallFadeParms::Validate()
 {
+    // POTENTIAL RETAIL BUG: tests cursor, sets eye
     if (m_trapWidthAtCursor < m_fadeDistNearSideOfFadeLine)
     {
         m_trapWidthAtEye = m_fadeDistNearSideOfFadeLine;

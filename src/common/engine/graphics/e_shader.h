@@ -1,9 +1,12 @@
 #ifndef COMMON_ENGINE_GRAPHICS_E_SHADER_H
 #define COMMON_ENGINE_GRAPHICS_E_SHADER_H
 
+#include <stddef.h>
 #include "common/engine/graphics/e_shaderdef.h"
+#include "common/engine/graphics/e_graphics_enums.h"
 #include "common/base/core/e_linkedlist.h"
 #include "common/engine/manager/e_shaderman.h"
+#include "common/engine/graphics/eshaderupdate.h"
 
 class DepthFade;
 struct EMaterial;
@@ -48,7 +51,7 @@ public:
     void ClearZTest();
 
     static EShader* m_gLastShaderSet;
-    static TLinkedList<EShaderUpdate, 0x1C, 0x20> m_updateList;
+    static TLinkedList<EShaderUpdate, offsetof(EShaderUpdate, pLast), offsetof(EShaderUpdate, pNext)> m_updateList;
     static EMutex m_updateListMutex;
 
 protected:

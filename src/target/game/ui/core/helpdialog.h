@@ -22,7 +22,7 @@ public:
                          bool useNewUIStrings,
                          const char* button_string_id);
 
-    bool m_useWarningIcon;
+    bool m_useWarningIcon; // POTENTIAL RETAIL BUG: constructor leaves it unset
     bool m_enabled;
     HelpDialogCallback* m_callBack;
 };

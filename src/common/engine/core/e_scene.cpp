@@ -28,6 +28,7 @@ EScene::EScene()
     l.dir[0].vColor = EVec3(0.0f);
     l.dir[0].vDir.Set(0.0f, 1.0f, 0.0f);
     SetLights(&l);
+
     EMat4 mLookAt;
     mLookAt.Id();
     m_mLookAt = mLookAt;
@@ -42,6 +43,7 @@ void EScene::SetLights(ELights* pLights)
     int numPoint = pLights ? pLights->numPoint : 0;
     m_lights.numDir = numDir;
     m_lights.numPoint = numPoint;
+
     if (pLights)
     {
         m_lights.amb = pLights->amb;

@@ -87,6 +87,7 @@ unsigned short* ewcsstr(const unsigned short* s, const unsigned short* pattern)
     {
         return NULL;
     }
+
     const unsigned short* ptr = s;
     while ((ptr = ewcschr(ptr, a)) != NULL)
     {

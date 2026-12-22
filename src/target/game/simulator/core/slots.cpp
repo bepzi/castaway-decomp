@@ -14,14 +14,14 @@
 #include "reconvector.h"
 #include "target/game/simulator/objectdata/smartdatafactory.h"
 
-const float RoutingSlot::kStraightOffset[6] = { 0.0f, 0.0f, 2.944f, 6.08f, 2.944f };
+const float RoutingSlot::kStraightOffset[PersistentData::kNumSimTypes] = { 0.0f, 0.0f, 2.944f, 6.08f, 2.944f };
 static const float kHalf = 0.5f;
-float RoutingSlot::kCornerOffset[6] = {
+float RoutingSlot::kCornerOffset[PersistentData::kNumSimTypes] = {
     0.0f,
     0.0f,
-    fastsqrtf(powf(kStraightOffset[2], 2.0f) / 2.0f),
-    fastsqrtf(powf(kStraightOffset[3], 2.0f) / 2.0f),
-    fastsqrtf(powf(kStraightOffset[4], 2.0f) / 2.0f),
+    fastsqrtf(powf(kStraightOffset[PersistentData::kCat], 2.0f) / 2.0f),
+    fastsqrtf(powf(kStraightOffset[PersistentData::kLargeDog], 2.0f) / 2.0f),
+    fastsqrtf(powf(kStraightOffset[PersistentData::kSmallDog], 2.0f) / 2.0f),
 };
 
 Slot::Slot() {}
@@ -40,12 +40,12 @@ RoutingSlot::RoutingSlot()
     multipliers[1] = 0;
     multipliers[2] = 0;
     snapTargetSlot = -1;
-    minProximity = 16;
-    maxProximity = 16;
-    optimalProximity = 16;
+    minProximity = kFracsPerTile;
+    maxProximity = kFracsPerTile;
+    optimalProximity = kFracsPerTile;
     gradient = 0.1875f;
-    facing = -2;
-    resolution = 16;
+    facing = kFacingTowardsObject;
+    resolution = kFracsPerTile;
 }
 
 RoutingSlot::RoutingSlot(const SlotDescriptor* sd) : Slot(sd)
@@ -68,7 +68,7 @@ RoutingSlot::RoutingSlot(const SlotDescriptor* sd) : Slot(sd)
 
 void RoutingSlot::WriteSlot(SlotDescriptor* sd)
 {
-    sd->type = 3;
+    sd->type = kSlotTypeRouting;
     sd->rsFlags = rsFlags;
     sd->multipliers[0] = multipliers[0];
     sd->multipliers[1] = multipliers[1];
@@ -87,7 +87,7 @@ void RoutingSlot::WriteSlot(SlotDescriptor* sd)
 
 void RoutingSlot::AllowDirection(int dir)
 {
-    if (dir >= 0 && dir < 8)
+    if (dir >= 0 && dir < kTileDirectionCount)
     {
         rsFlags |= 1 << dir;
     }
@@ -95,7 +95,7 @@ void RoutingSlot::AllowDirection(int dir)
 
 void RoutingSlot::SetFacingDirection(int dir)
 {
-    if (dir >= 0 && dir < 8)
+    if (dir >= 0 && dir < kTileDirectionCount)
     {
         facing = dir;
     }
@@ -110,21 +110,22 @@ void RoutingSlot::SetDistances(int p0, int p1, int p2)
 
 void RoutingSlot::SetTileDistances(float minDist, float maxDist, float optimalDist)
 {
-    minProximity = 16.0f * minDist;
-    maxProximity = 16.0f * maxDist;
-    optimalProximity = 16.0f * optimalDist;
+    minProximity = (float)kFracsPerTile * minDist;
+    maxProximity = (float)kFracsPerTile * maxDist;
+    optimalProximity = (float)kFracsPerTile * optimalDist;
 }
 
 float RoutingSlot::GetXOffset(int index) const
 {
     float offset;
-    if (facing < 0 || facing == 0 || facing == 4)
+    if (facing < 0 || facing == kTileDirectionNorth || facing == kTileDirectionSouth)
     {
         return xoffset;
     }
+
     if (facing % 2 == 0)
     {
-        if (facing == 2)
+        if (facing == kTileDirectionEast)
         {
             offset = -kStraightOffset[index];
         }
@@ -133,7 +134,7 @@ float RoutingSlot::GetXOffset(int index) const
             offset = kStraightOffset[index];
         }
     }
-    else if (facing == 1 || facing == 3)
+    else if (facing == kTileDirectionNorthEast || facing == kTileDirectionSouthEast)
     {
         offset = -kCornerOffset[index];
     }
@@ -141,19 +142,21 @@ float RoutingSlot::GetXOffset(int index) const
     {
         offset = kCornerOffset[index];
     }
+
     return xoffset + offset;
 }
 
 float RoutingSlot::GetYOffset(int index) const
 {
     float offset;
-    if (facing < 0 || facing == 2 || facing == 6)
+    if (facing < 0 || facing == kTileDirectionEast || facing == kTileDirectionWest)
     {
         return yoffset;
     }
+
     if (facing % 2 == 0)
     {
-        if (facing == 4)
+        if (facing == kTileDirectionSouth)
         {
             offset = -kStraightOffset[index];
         }
@@ -162,7 +165,7 @@ float RoutingSlot::GetYOffset(int index) const
             offset = kStraightOffset[index];
         }
     }
-    else if (facing == 3 || facing == 5)
+    else if (facing == kTileDirectionSouthEast || facing == kTileDirectionSouthWest)
     {
         offset = -kCornerOffset[index];
     }
@@ -170,6 +173,7 @@ float RoutingSlot::GetYOffset(int index) const
     {
         offset = kCornerOffset[index];
     }
+
     return yoffset + offset;
 }
 
@@ -181,7 +185,7 @@ ObjectSlot::ObjectSlot()
     objectID = 0;
     maximumSize = 50;
     flags = 0;
-    facing = 0;
+    facing = kTileDirectionNorth;
     height = kHeightUndefined;
 }
 
@@ -199,7 +203,7 @@ ObjectSlot::ObjectSlot(const SlotDescriptor* sd) : Slot(sd)
 
 void ObjectSlot::WriteSlot(SlotDescriptor* sd)
 {
-    sd->type = 0;
+    sd->type = kSlotTypeObject;
     sd->maximumSize = maximumSize;
     sd->flags = flags;
     sd->height = height;
@@ -244,6 +248,8 @@ void ObjectSlot::SetHeight(StdHeight inHeight)
     }
 }
 
+static const int kDefaultBlinkPeriod = 400;
+
 SpriteSlot::SpriteSlot(cXObject* pOb)
 {
     m_pObj = pOb;
@@ -251,9 +257,10 @@ SpriteSlot::SpriteSlot(cXObject* pOb)
     yoffset = 0.0f;
     altOffset = 0.0f;
     GetEORGlobals()->AllocSpriteRenderer(pOb);
+
     m_id = 0;
     m_idAlt = 0;
-    m_blinkPeriod = 400;
+    m_blinkPeriod = kDefaultBlinkPeriod;
     m_blinkMillisecondsElapsed = 0;
     renderer = 0;
     m_frame = 0;
@@ -273,9 +280,10 @@ SpriteSlot::SpriteSlot(SlotDescriptor* sd, cXObject* pOb) : Slot(sd)
     altOffset = sd->altOffset;
     m_pObj = pOb;
     GetEORGlobals()->AllocSpriteRenderer(pOb);
+
     m_id = 0;
     m_idAlt = 0;
-    m_blinkPeriod = 400;
+    m_blinkPeriod = kDefaultBlinkPeriod;
     m_blinkMillisecondsElapsed = 0;
     renderer = 0;
     m_frame = 0;
@@ -291,7 +299,7 @@ SpriteSlot::SpriteSlot(SlotDescriptor* sd, cXObject* pOb) : Slot(sd)
 void SpriteSlot::WriteSlot(SlotDescriptor* sd)
 {
     sd->altOffset = m_altOffsetDefault;
-    sd->type = 1;
+    sd->type = kSlotTypeSprite;
     sd->xoffset = xoffset;
     sd->yoffset = yoffset;
     sd->altOffset = altOffset;
@@ -313,6 +321,7 @@ void SpriteSlot::SetSprite(int id, int numFrames, bool reverse)
         m_frame = 0;
         m_frameDelta = 1;
     }
+
     GetEORGlobals()->UpdateSpriteRenderer(this);
     m_balloonSpriteID = -1;
     m_notSignSpriteID = -1;
@@ -343,6 +352,11 @@ void SpriteSlot::AlternateWithSprite(int idAlt, int blinkPeriod)
     SetOptions(GetOptions() | kSpriteOptionBlink);
 }
 
+static const float kPopGrowTicks = 7.0f;
+static const float kPopTicks = 10.0f;
+static const float kFadeStartTicks = 20.0f;
+static const float kFadeEndTicks = 70.0f;
+
 bool SpriteSlot::Tick()
 {
     float ticksElapsed;
@@ -355,7 +369,8 @@ bool SpriteSlot::Tick()
         Reset();
         return false;
     }
-    if (m_ticksLeft == -1)
+
+    if (m_ticksLeft == kTicksForever)
     {
         ticksElapsed = m_ticksDuration;
         m_ticksDuration++;
@@ -364,6 +379,7 @@ bool SpriteSlot::Tick()
     {
         ticksElapsed = m_ticksDuration - m_ticksLeft;
     }
+
     if (m_options & kSpriteOptionBlink)
     {
         m_blinkMillisecondsElapsed += (int)(1000.0f * _dt);
@@ -376,7 +392,8 @@ bool SpriteSlot::Tick()
             m_blinkMillisecondsElapsed = 0;
         }
     }
-    if (!(m_options & kSpriteOptionPop) || ticksElapsed > 10.0f)
+
+    if (!(m_options & kSpriteOptionPop) || ticksElapsed > kPopTicks)
     {
         if (m_options & kSpriteOptionRise)
         {
@@ -387,27 +404,29 @@ bool SpriteSlot::Tick()
             altOffset -= 0.01f;
         }
     }
+
     if (m_options & kSpriteOptionPop)
     {
-        if (ticksElapsed <= 7.0f)
+        if (ticksElapsed <= kPopGrowTicks)
         {
-            m_sizeMultiplier[0] = m_sizeMultiplier[1] = m_maxPopSize * ticksElapsed / 7.0f;
+            m_sizeMultiplier[0] = m_sizeMultiplier[1] = m_maxPopSize * ticksElapsed / kPopGrowTicks;
         }
-        else if (ticksElapsed < 10.0f)
+        else if (ticksElapsed < kPopTicks)
         {
             m_sizeMultiplier[0] = m_sizeMultiplier[1] =
-                m_maxPopSize - (m_maxPopSize - 1.0f) * (ticksElapsed - 7.0f) / 3.0f;
+                m_maxPopSize - (m_maxPopSize - 1.0f) * (ticksElapsed - kPopGrowTicks) / (kPopTicks - kPopGrowTicks);
         }
         else
         {
             m_sizeMultiplier[0] = m_sizeMultiplier[1] = 1.0f;
         }
     }
-    if ((m_options & kSpriteOptionFadeOut) && ticksElapsed > 20.0f)
+
+    if ((m_options & kSpriteOptionFadeOut) && ticksElapsed > kFadeStartTicks)
     {
-        if (ticksElapsed < 70.0f)
+        if (ticksElapsed < kFadeEndTicks)
         {
-            m_Alpha = (70.0f - ticksElapsed) / 70.0f;
+            m_Alpha = (kFadeEndTicks - ticksElapsed) / kFadeEndTicks;
         }
         else
         {
@@ -421,6 +440,7 @@ bool SpriteSlot::Tick()
             }
         }
     }
+
     m_frameTicks++;
     if (m_frameTicks == GetTicksPerFrame())
     {
@@ -433,21 +453,20 @@ bool SpriteSlot::Tick()
         m_frame = m_frame % m_numFrames;
         return true;
     }
+
     return false;
 }
 
 void SpriteSlot::ActivateForTicks(int tickDuration)
 {
-    if (m_ticksLeft != 0)
+    if (m_ticksLeft != 0 && !IsSkillMeter() && m_id == 0 && m_idAlt == 0 && m_pObj)
     {
-        if (!IsSkillMeter() && m_id == 0 && m_idAlt == 0 && m_pObj)
-        {
-            E_ASSERT(m_pObj->GetSelector()->GetName());
-        }
+        E_ASSERT(m_pObj->GetSelector()->GetName());
     }
+
     m_frameTicks = 0;
     m_ticksLeft = tickDuration;
-    if (tickDuration == -1)
+    if (tickDuration == kTicksForever)
     {
         m_ticksDuration = 0;
     }
@@ -482,6 +501,7 @@ SlotDescriptor::SlotDescriptor()
     xoffset = 0.0f;
     yoffset = 0.0f;
     altOffset = 0.0f;
+
     RoutingSlot temp;
     multipliers[0] = temp.multipliers[0];
     multipliers[1] = temp.multipliers[1];
@@ -494,6 +514,7 @@ SlotDescriptor::SlotDescriptor()
     gradient = temp.gradient;
     facing = temp.facing;
     resolution = temp.resolution;
+
     maximumSize = 0;
     flags = 0;
     height = kHeightUndefined;
@@ -515,12 +536,14 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
             r->Recon16(&temp, 1);
             altOffset = temp;
         }
+
         r->Recon16(&type, 1);
         if (version >= 2)
         {
             signed short dummyID = 0;
             r->Recon16(&dummyID, 1);
         }
+
         if (r->IsReading())
         {
             multipliers[0] = 0;
@@ -535,8 +558,9 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
         r->ReconFloat(&xoffset, 1);
         r->ReconFloat(&yoffset, 1);
         r->ReconFloat(&altOffset, 1);
-        r->Recon32(multipliers, 3);
+        r->Recon32(multipliers, kMaxSlotMultipliers);
         r->Recon32(&rsFlags, 1);
+
         if (version >= 4)
         {
             r->Recon32(&snapTargetSlot, 1);
@@ -554,6 +578,7 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
             r->ReconFloat(&gradient, 1);
         }
     }
+
     if (version >= 8)
     {
         r->Recon32(&height, 1);
@@ -562,29 +587,27 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
     {
         r->Recon32(&facing, 1);
     }
-    else
+    else if (rsFlags & RoutingSlot::kRSFlagOldAnyFacing)
     {
-        if (rsFlags & RoutingSlot::kRSFlagOldAnyFacing)
-        {
-            facing = -3;
-            rsFlags &= ~RoutingSlot::kRSFlagOldAnyFacing;
-        }
-        else if (rsFlags & RoutingSlot::kRSFlagOldFacingAway)
-        {
-            facing = -1;
-            rsFlags &= ~RoutingSlot::kRSFlagOldFacingAway;
-        }
+        facing = RoutingSlot::kFacingAny;
+        rsFlags &= ~RoutingSlot::kRSFlagOldAnyFacing;
     }
+    else if (rsFlags & RoutingSlot::kRSFlagOldFacingAway)
+    {
+        facing = RoutingSlot::kFacingAwayFromObject;
+        rsFlags &= ~RoutingSlot::kRSFlagOldFacingAway;
+    }
+
     if (version >= 10)
     {
         r->Recon32(&resolution, 1);
     }
     else
     {
-        maxProximity *= 16;
-        minProximity *= 16;
-        optimalProximity *= 16;
-        gradient *= 0.0625f;
+        maxProximity *= kFracsPerTile;
+        minProximity *= kFracsPerTile;
+        optimalProximity *= kFracsPerTile;
+        gradient *= 1.0f / kFracsPerTile;
     }
 }
 
@@ -605,18 +628,21 @@ bool SlotLoader::Load(short id,
     {
         return false;
     }
+
     if (!slotDescList->LoadFromDataID(ObjectDataID(mFileID, id)))
     {
         return false;
     }
+
     if (fStringsID == 0)
     {
         fStringsID = slotDescList->GetStringSetID();
     }
+
     for (int count = 0; count < slotDescList->GetNumSlots(); count++)
     {
         SlotDescriptor* sd = slotDescList->GetSlot(count);
-        if (sd->type == 0)
+        if (sd->type == kSlotTypeObject)
         {
             if (objectSlots)
             {
@@ -624,7 +650,7 @@ bool SlotLoader::Load(short id,
                 objectSlots->push_back(newSlot);
             }
         }
-        else if (sd->type == 1)
+        else if (sd->type == kSlotTypeSprite)
         {
             if (spriteSlots && pObj)
             {
@@ -632,7 +658,7 @@ bool SlotLoader::Load(short id,
                 spriteSlots->push_back(newSlot);
             }
         }
-        else if (sd->type == 3)
+        else if (sd->type == kSlotTypeRouting)
         {
             if (routingSlots)
             {
@@ -641,6 +667,7 @@ bool SlotLoader::Load(short id,
             }
         }
     }
+
     return true;
 }
 
@@ -650,14 +677,14 @@ ObjectDataSlotDescList::ObjectDataSlotDescList() : m_objDataID(0, 0), mResourceN
 
 ObjectDataSlotDescList::~ObjectDataSlotDescList() {}
 
-unsigned char ObjectDataSlotDescList::GetResourceName(StringBuffer& name) const
+bool ObjectDataSlotDescList::GetResourceName(StringBuffer& name) const
 {
     if (mResourceName.length() == 0)
     {
-        return 0;
+        return false;
     }
     name.copy(mResourceName);
-    return 1;
+    return true;
 }
 
 bool ObjectDataSlotDescList::SetResourceName(const StringBuffer& name)
@@ -688,6 +715,7 @@ bool QuickDataSlotDescList::LoadFromIndex(unsigned int id, int index)
     {
         return false;
     }
+
     m_objDataID.SetNamespaceID(id);
     m_objDataID.SetResourceID(pResFile->SLOT[index - 1].resID);
     m_list = pResFile->SLOT[index - 1];
@@ -721,6 +749,7 @@ bool IFFSlotDescList::LoadFromDataID(const ObjectDataID& id)
     {
         return false;
     }
+
     file->GetName(handle, mResourceName);
     Memory::HUnlock(handle);
     int err = ReconLoadVector<SlotDescriptor>(m_list, file, 'SLOT', id.GetResourceID(), NULL);
@@ -735,12 +764,14 @@ bool IFFSlotDescList::LoadFromIndex(unsigned int id, int index)
     {
         return false;
     }
+
     file->GetName(handle, mResourceName);
     signed short resourceID;
     file->GetID(handle, &resourceID);
     m_objDataID.SetNamespaceID(id);
     m_objDataID.SetResourceID(resourceID);
     Memory::HUnlock(handle);
+
     int err = ReconLoadVector<SlotDescriptor>(m_list, file, 'SLOT', resourceID, NULL);
     return err == 0;
 }

@@ -110,7 +110,8 @@ protected:
     bool m_bAllowFilters;
     bool m_bAnalogOnlyNavigation;
     int m_unmappedControllerPlayer;
-    AptViewer::aptFilterStackEntry m_aptFilterStack[10];
+    static const int kMaxAptFilters = 10;
+    AptViewer::aptFilterStackEntry m_aptFilterStack[kMaxAptFilters];
     int m_topOfAptFilterStack;
     int m_ViewportLeft;
     int m_ViewportRight;

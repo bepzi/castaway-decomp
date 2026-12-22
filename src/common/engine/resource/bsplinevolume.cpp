@@ -27,6 +27,12 @@ typedef TArray<ENCamera, TArrayERModelAllocator> ENCameraArray;
 #include "common/base/core/e_storage.h"
 #include <string.h>
 
+static const int kNumKnots = 4;
+
+static const int kIndexShiftU = 24;
+static const int kIndexShiftV = 16;
+static const int kIndexMask = 0xFF;
+
 float BSplineBasis(int i, float t)
 {
     switch (i)
@@ -61,31 +67,36 @@ void BSplineVolume::Free()
     {
         for (int i = 0; i < m_header.numTotalKeys; i++)
         {
-            if (m_ctrlPntNodeList[i].aaakCtrlPoint)
+            if (!m_ctrlPntNodeList[i].aaakCtrlPoint)
             {
-                for (int i0 = 0; i0 < m_header.numUCtrlPnt; i0++)
+                continue;
+            }
+
+            for (int i0 = 0; i0 < m_header.numUCtrlPnt; i0++)
+            {
+                if (!m_ctrlPntNodeList[i].aaakCtrlPoint[i0])
                 {
-                    if (m_ctrlPntNodeList[i].aaakCtrlPoint[i0])
+                    continue;
+                }
+
+                for (int i1 = 0; i1 < m_header.numVCtrlPnt; i1++)
+                {
+                    if (m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1])
                     {
-                        for (int i1 = 0; i1 < m_header.numVCtrlPnt; i1++)
-                        {
-                            if (m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1])
-                            {
-                                _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1]);
-                                m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1] = NULL;
-                            }
-                        }
-                        _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint[i0]);
-                        m_ctrlPntNodeList[i].aaakCtrlPoint[i0] = NULL;
+                        _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1]);
+                        m_ctrlPntNodeList[i].aaakCtrlPoint[i0][i1] = NULL;
                     }
                 }
-                _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint);
-                m_ctrlPntNodeList[i].aaakCtrlPoint = NULL;
+                _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint[i0]);
+                m_ctrlPntNodeList[i].aaakCtrlPoint[i0] = NULL;
             }
+            _modelman.Free(m_ctrlPntNodeList[i].aaakCtrlPoint);
+            m_ctrlPntNodeList[i].aaakCtrlPoint = NULL;
         }
         _modelman.Free(m_ctrlPntNodeList);
         m_ctrlPntNodeList = NULL;
     }
+
     if (m_aaakCtrlPointDeltas)
     {
         for (int i0 = 0; i0 < m_header.numUCtrlPnt; i0++)
@@ -99,6 +110,7 @@ void BSplineVolume::Free()
         _modelman.Free(m_aaakCtrlPointDeltas);
         m_aaakCtrlPointDeltas = NULL;
     }
+
     if (m_weightList)
     {
         _modelman.Free(m_weightList);
@@ -123,6 +135,7 @@ void BSplineVolume::Read(EStream& s)
             {
                 return;
             }
+
             m_ctrlPntNodeList =
                 (_LatticeCtrlPntNode*)_modelman.Alloc(m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList), 16);
             memset(m_ctrlPntNodeList, 0, m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList));
@@ -131,8 +144,10 @@ void BSplineVolume::Read(EStream& s)
                 m_ctrlPntNodeList[i].aaakCtrlPoint = (_IntVec3***)AllocateControlPoints(
                     m_header.numUCtrlPnt, m_header.numVCtrlPnt, m_header.numWCtrlPnt, sizeof(_IntVec3));
             }
+
             m_weightList = (float*)_modelman.Alloc((m_header.numTotalKeys - 1) * sizeof(*m_weightList), 16);
             memset(m_weightList, 0, (m_header.numTotalKeys - 1) * sizeof(*m_weightList));
+
             for (int i = 0; i < m_header.numTotalKeys; i++)
             {
                 for (int j = 0; j < m_header.numUCtrlPnt; j++)
@@ -143,13 +158,14 @@ void BSplineVolume::Read(EStream& s)
                         {
                             EVec3 temp;
                             s >> temp;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = 4096.0f * temp.x;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = 4096.0f * temp.y;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = 4096.0f * temp.z;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = kModelFloatToFixed * temp.x;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = kModelFloatToFixed * temp.y;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = kModelFloatToFixed * temp.z;
                         }
                     }
                 }
             }
+
             m_aaakCtrlPointDeltas = (_IntVec3***)AllocateControlPoints(m_header.numUCtrlPnt, m_header.numVCtrlPnt,
                                                                        m_header.numWCtrlPnt, sizeof(_IntVec3));
             ParameterizeControlPoints();
@@ -175,6 +191,7 @@ void BSplineVolume::Read(EFile* s)
             {
                 return;
             }
+
             m_ctrlPntNodeList =
                 (_LatticeCtrlPntNode*)_modelman.Alloc(m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList), 16);
             memset(m_ctrlPntNodeList, 0, m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList));
@@ -183,8 +200,11 @@ void BSplineVolume::Read(EFile* s)
                 m_ctrlPntNodeList[i].aaakCtrlPoint = (_IntVec3***)AllocateControlPoints(
                     m_header.numUCtrlPnt, m_header.numVCtrlPnt, m_header.numWCtrlPnt, sizeof(_IntVec3));
             }
-            m_weightList = (float*)_modelman.Alloc(m_header.numTotalKeys * 4 - 1, 16);
-            memset(m_weightList, 0, m_header.numTotalKeys * 4 - 1);
+
+            // POTENTIAL RETAIL BUG: -1 is bytes, not keys
+            m_weightList = (float*)_modelman.Alloc(m_header.numTotalKeys * sizeof(*m_weightList) - 1, 16);
+            memset(m_weightList, 0, m_header.numTotalKeys * sizeof(*m_weightList) - 1);
+
             for (int i = 0; i < m_header.numTotalKeys; i++)
             {
                 for (int j = 0; j < m_header.numUCtrlPnt; j++)
@@ -195,13 +215,14 @@ void BSplineVolume::Read(EFile* s)
                         {
                             EVec3 temp;
                             s->Read(&temp, sizeof(temp));
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = 4096.0f * temp.x;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = 4096.0f * temp.y;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = 4096.0f * temp.z;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = kModelFloatToFixed * temp.x;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = kModelFloatToFixed * temp.y;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = kModelFloatToFixed * temp.z;
                         }
                     }
                 }
             }
+
             m_aaakCtrlPointDeltas = (_IntVec3***)AllocateControlPoints(m_header.numUCtrlPnt, m_header.numVCtrlPnt,
                                                                        m_header.numWCtrlPnt, sizeof(_IntVec3));
             ParameterizeControlPoints();
@@ -235,6 +256,7 @@ unsigned int BSplineVolume::Read(unsigned char* buff)
             {
                 return buff - start;
             }
+
             m_ctrlPntNodeList =
                 (_LatticeCtrlPntNode*)_modelman.Alloc(m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList), 16);
             memset(m_ctrlPntNodeList, 0, m_header.numTotalKeys * sizeof(*m_ctrlPntNodeList));
@@ -243,8 +265,11 @@ unsigned int BSplineVolume::Read(unsigned char* buff)
                 m_ctrlPntNodeList[i].aaakCtrlPoint = (_IntVec3***)AllocateControlPoints(
                     m_header.numUCtrlPnt, m_header.numVCtrlPnt, m_header.numWCtrlPnt, sizeof(_IntVec3));
             }
-            m_weightList = (float*)_modelman.Alloc(m_header.numTotalKeys * 4 - 1, 16);
-            memset(m_weightList, 0, m_header.numTotalKeys * 4 - 1);
+
+            // POTENTIAL RETAIL BUG: -1 is bytes, not keys
+            m_weightList = (float*)_modelman.Alloc(m_header.numTotalKeys * sizeof(*m_weightList) - 1, 16);
+            memset(m_weightList, 0, m_header.numTotalKeys * sizeof(*m_weightList) - 1);
+
             for (int i = 0; i < m_header.numTotalKeys; i++)
             {
                 for (int j = 0; j < m_header.numUCtrlPnt; j++)
@@ -256,19 +281,21 @@ unsigned int BSplineVolume::Read(unsigned char* buff)
                             EVec3 temp;
                             memcpy(&temp, buff, sizeof(temp));
                             buff += sizeof(temp);
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = 4096.0f * temp.x;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = 4096.0f * temp.y;
-                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = 4096.0f * temp.z;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].x = kModelFloatToFixed * temp.x;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].y = kModelFloatToFixed * temp.y;
+                            m_ctrlPntNodeList[i].aaakCtrlPoint[j][k][l].z = kModelFloatToFixed * temp.z;
                         }
                     }
                 }
             }
+
             m_aaakCtrlPointDeltas = (_IntVec3***)AllocateControlPoints(m_header.numUCtrlPnt, m_header.numVCtrlPnt,
                                                                        m_header.numWCtrlPnt, sizeof(_IntVec3));
             ParameterizeControlPoints();
             GenerateControlPointDeltas();
             break;
     }
+
     return buff - start;
 }
 
@@ -278,6 +305,7 @@ void* BSplineVolume::AllocateControlPoints(int iNumUCtrlPoints, int iNumVCtrlPoi
 {
     void* CtrlPoint = _modelman.Alloc(iNumUCtrlPoints * sizeof(void*), 16);
     memset(CtrlPoint, 0, iNumUCtrlPoints * sizeof(void*));
+
     for (int i0 = 0; i0 < iNumUCtrlPoints; i0++)
     {
         void* temp_outer = _modelman.Alloc(iNumVCtrlPoints * sizeof(void*), 16);
@@ -287,6 +315,7 @@ void* BSplineVolume::AllocateControlPoints(int iNumUCtrlPoints, int iNumVCtrlPoi
         }
         ((void**)CtrlPoint)[i0] = temp_outer;
         memset(((void**)CtrlPoint)[i0], 0, iNumVCtrlPoints * sizeof(void*));
+
         for (int i1 = 0; i1 < iNumVCtrlPoints; i1++)
         {
             void* temp_inner = _modelman.Alloc(iNumWCtrlPoints * size, 16);
@@ -298,6 +327,7 @@ void* BSplineVolume::AllocateControlPoints(int iNumUCtrlPoints, int iNumVCtrlPoi
             memset(((void***)CtrlPoint)[i0][i1], 0, iNumWCtrlPoints * size);
         }
     }
+
     return CtrlPoint;
 }
 
@@ -313,43 +343,44 @@ void BSplineVolume::ParameterizeControlPoints()
                 if (init)
                 {
                     init = false;
-                    m_min.x = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
-                    m_min.y = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
-                    m_min.z = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
-                    m_max.x = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
-                    m_max.y = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
-                    m_max.z = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
+                    m_min.x = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
+                    m_min.y = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
+                    m_min.z = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
+                    m_max.x = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
+                    m_max.y = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
+                    m_max.z = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
+                    continue;
                 }
-                else
+
+                if (m_min.x > kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x)
                 {
-                    if (m_min.x > (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x)
-                    {
-                        m_min.x = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
-                    }
-                    if (m_min.y > (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y)
-                    {
-                        m_min.y = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
-                    }
-                    if (m_min.z > (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z)
-                    {
-                        m_min.z = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
-                    }
-                    if (m_max.x < (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x)
-                    {
-                        m_max.x = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
-                    }
-                    if (m_max.y < (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y)
-                    {
-                        m_max.y = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
-                    }
-                    if (m_max.z < (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z)
-                    {
-                        m_max.z = (1.0f / 4096.0f) * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
-                    }
+                    m_min.x = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
+                }
+                if (m_min.y > kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y)
+                {
+                    m_min.y = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
+                }
+                if (m_min.z > kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z)
+                {
+                    m_min.z = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
+                }
+
+                if (m_max.x < kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x)
+                {
+                    m_max.x = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
+                }
+                if (m_max.y < kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y)
+                {
+                    m_max.y = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
+                }
+                if (m_max.z < kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z)
+                {
+                    m_max.z = kModelFixedToFloat * m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
                 }
             }
         }
     }
+
     m_invNormalizeVec.x = 1.0f / (m_max.x - m_min.x);
     m_invNormalizeVec.y = 1.0f / (m_max.y - m_min.y);
     m_invNormalizeVec.z = 1.0f / (m_max.z - m_min.z);
@@ -361,6 +392,7 @@ EVec3 BSplineVolume::ParameterizeVert(EVec3 vert, int& index)
     result.x = m_invNormalizeVec.x * (vert.x - m_min.x);
     result.y = m_invNormalizeVec.y * (vert.y - m_min.y);
     result.z = m_invNormalizeVec.z * (vert.z - m_min.z);
+
     if (result.x > 1.0f)
     {
         result.x = 1.0f;
@@ -385,20 +417,23 @@ EVec3 BSplineVolume::ParameterizeVert(EVec3 vert, int& index)
     {
         result.z = 0.0f;
     }
+
     int numRealWCtrlPoints;
     int numRealVCtrlPoints;
     int numRealUCtrlPoints = m_header.numUCtrlPnt;
     numRealVCtrlPoints = m_header.numVCtrlPnt;
     numRealWCtrlPoints = m_header.numWCtrlPnt;
-    numRealUCtrlPoints -= 3;
-    numRealVCtrlPoints -= 3;
-    numRealWCtrlPoints -= 3;
+    numRealUCtrlPoints -= kNumKnots - 1;
+    numRealVCtrlPoints -= kNumKnots - 1;
+    numRealWCtrlPoints -= kNumKnots - 1;
+
     result.x *= numRealUCtrlPoints;
     result.y *= numRealVCtrlPoints;
     result.z *= numRealWCtrlPoints;
     int i = result.x;
     int j = result.y;
     int k = result.z;
+
     if (i < 0)
     {
         i = 0;
@@ -423,74 +458,84 @@ EVec3 BSplineVolume::ParameterizeVert(EVec3 vert, int& index)
     {
         k = numRealWCtrlPoints - 1;
     }
+
     result.x -= i;
     result.y -= j;
     result.z -= k;
-    index = (i << 24) | (j << 16) | k;
+    index = (i << kIndexShiftU) | (j << kIndexShiftV) | k;
     return result;
 }
 
 void BSplineVolume::GenerateControlPointDeltas()
 {
-    if (!m_storedDeltas)
+    if (m_storedDeltas)
     {
-        for (int x = 0; x < m_header.numUCtrlPnt; x++)
+        return;
+    }
+
+    for (int x = 0; x < m_header.numUCtrlPnt; x++)
+    {
+        for (int y = 0; y < m_header.numVCtrlPnt; y++)
         {
-            for (int y = 0; y < m_header.numVCtrlPnt; y++)
+            for (int z = 0; z < m_header.numWCtrlPnt; z++)
             {
-                for (int z = 0; z < m_header.numWCtrlPnt; z++)
+                for (int i = 1; i < m_header.numTotalKeys; i++)
                 {
-                    for (int i = 1; i < m_header.numTotalKeys; i++)
-                    {
-                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x = m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x -
-                                                                        m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
-                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y = m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y -
-                                                                        m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
-                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z = m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z -
-                                                                        m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
-                    }
+                    m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x =
+                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x - m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].x;
+                    m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y =
+                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y - m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].y;
+                    m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z =
+                        m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z - m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z].z;
                 }
             }
         }
-        m_storedDeltas = true;
     }
+    m_storedDeltas = true;
 }
 
 void BSplineVolume::BlendVolumes()
 {
-    if (m_aaakCtrlPointDeltas && m_morphDirty)
+    if (!m_aaakCtrlPointDeltas)
     {
-        for (int x = 0; x < m_header.numUCtrlPnt; x++)
+        return;
+    }
+    if (!m_morphDirty)
+    {
+        return;
+    }
+
+    for (int x = 0; x < m_header.numUCtrlPnt; x++)
+    {
+        for (int y = 0; y < m_header.numVCtrlPnt; y++)
         {
-            for (int y = 0; y < m_header.numVCtrlPnt; y++)
+            for (int z = 0; z < m_header.numWCtrlPnt; z++)
             {
-                for (int z = 0; z < m_header.numWCtrlPnt; z++)
+                m_aaakCtrlPointDeltas[x][y][z] = m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z];
+                for (int i = 1; i < m_header.numTotalKeys; i++)
                 {
-                    m_aaakCtrlPointDeltas[x][y][z] = m_ctrlPntNodeList[0].aaakCtrlPoint[x][y][z];
-                    for (int i = 1; i < m_header.numTotalKeys; i++)
+                    if (m_weightList[i - 1] == 0.0f)
                     {
-                        if (m_weightList[i - 1] != 0.0f)
-                        {
-                            EVec3 ctrlDelta((1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][z].x,
-                                            (1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][z].y,
-                                            (1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][z].z);
-                            EVec3 ctrlPoint((1.0f / 4096.0f) * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x,
-                                            (1.0f / 4096.0f) * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y,
-                                            (1.0f / 4096.0f) * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z);
-                            ctrlDelta += ctrlPoint * GetWeight(i - 1);
-                            m_aaakCtrlPointDeltas[x][y][z].x = 4096.0f * ctrlDelta.x;
-                            m_aaakCtrlPointDeltas[x][y][z].y = 4096.0f * ctrlDelta.y;
-                            m_aaakCtrlPointDeltas[x][y][z].z = 4096.0f * ctrlDelta.z;
-                        }
+                        continue;
                     }
+
+                    EVec3 ctrlDelta(kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][z].x,
+                                    kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][z].y,
+                                    kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][z].z);
+                    EVec3 ctrlPoint(kModelFixedToFloat * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].x,
+                                    kModelFixedToFloat * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].y,
+                                    kModelFixedToFloat * m_ctrlPntNodeList[i].aaakCtrlPoint[x][y][z].z);
+
+                    ctrlDelta += ctrlPoint * GetWeight(i - 1);
+                    m_aaakCtrlPointDeltas[x][y][z].x = kModelFloatToFixed * ctrlDelta.x;
+                    m_aaakCtrlPointDeltas[x][y][z].y = kModelFloatToFixed * ctrlDelta.y;
+                    m_aaakCtrlPointDeltas[x][y][z].z = kModelFloatToFixed * ctrlDelta.z;
                 }
             }
         }
-        m_morphDirty = false;
     }
+    m_morphDirty = false;
 }
-
-static const int kNumKnots = 4;
 
 static inline void
 SplineInterp(EVec3& out, const EVec3* p, float t, float tens, float cont, float tenscont, float conttens)
@@ -498,12 +543,14 @@ SplineInterp(EVec3& out, const EVec3* p, float t, float tens, float cont, float 
     float t2 = t * t;
     float t3 = t2 * t;
     float s = 2.0f * t3 - 3.0f * t2;
+
     float h[kNumKnots];
     float c[kNumKnots];
     h[0] = 1.0f + s;
     h[1] = -s;
     h[2] = t3 + (t - 2.0f * t2);
     h[3] = -t2 + t3;
+
     c[0] = -h[2] * cont;
     c[1] = (h[0] + h[2] * conttens) - h[3] * tens;
     c[2] = (h[1] + h[2] * tens) + h[3] * tenscont;
@@ -518,11 +565,13 @@ EVec3 BSplineVolume::GetPosition(EVec3* pos, int idx) const
     {
         return result;
     }
+
     EVec3 tempPoint = *pos;
     EVec3 pt[kNumKnots][kNumKnots];
-    int ioffset = (unsigned int)idx >> 24;
-    int joffset = (idx >> 16) & 0xff;
+    int ioffset = (unsigned int)idx >> kIndexShiftU;
+    int joffset = (idx >> kIndexShiftV) & kIndexMask;
     EVec3 knots[kNumKnots];
+
     for (int ix = 0; ix < kNumKnots; ix++)
     {
         for (int jx = 0; jx < kNumKnots; jx++)
@@ -531,13 +580,14 @@ EVec3 BSplineVolume::GetPosition(EVec3* pos, int idx) const
             int y = jx + joffset;
             for (int i = 0; i < kNumKnots; i++)
             {
-                knots[i] = EVec3((1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][i + (idx & 0xff)].x,
-                                 (1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][i + (idx & 0xff)].y,
-                                 (1.0f / 4096.0f) * m_aaakCtrlPointDeltas[x][y][i + (idx & 0xff)].z);
+                knots[i] = EVec3(kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][i + (idx & kIndexMask)].x,
+                                 kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][i + (idx & kIndexMask)].y,
+                                 kModelFixedToFloat * m_aaakCtrlPointDeltas[x][y][i + (idx & kIndexMask)].z);
             }
             SplineInterp(pt[ix][jx], knots, tempPoint.z, m_tens, m_cont, m_tenscont, m_conttens);
         }
     }
+
     for (int ix = 0; ix < kNumKnots; ix++)
     {
         SplineInterp(knots[ix], pt[ix], tempPoint.y, m_tens, m_cont, m_tenscont, m_conttens);

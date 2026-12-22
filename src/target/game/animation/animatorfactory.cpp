@@ -26,6 +26,7 @@ SAnimator2* AnimatorFactory::CreateAnimator(AnimatorFactory::AnimatorType type)
             anim = new BoarAnimator();
             break;
     }
+
     return anim;
 }
 

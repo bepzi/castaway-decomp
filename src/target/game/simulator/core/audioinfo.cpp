@@ -41,6 +41,13 @@ public:
         kAI_DataCount
     };
 
+    enum Gender
+    {
+        kGenderMale = 0,
+        kGenderFemale = 1,
+        kGenderChild = 2
+    };
+
 public:
     static int CurrentSimSpeed();
     static bool GetObjectPosition(int lInstId, cAudioWorldCoord& outCoord);
@@ -56,9 +63,9 @@ bool cAudioInfo::GetObjectPosition(int lInstId, cAudioWorldCoord& outCoord)
     {
         FTilePt loc;
         loc = obj->GetLocation();
-        outCoord.mX = 0.0625f * loc.y.whole;
-        outCoord.mY = 0.0625f * loc.x.whole;
-        outCoord.mZ = 0.0625f * obj->GetElevation();
+        outCoord.mX = (1.0f / kFracsPerTile) * loc.y.whole;
+        outCoord.mY = (1.0f / kFracsPerTile) * loc.x.whole;
+        outCoord.mZ = (1.0f / kFracsPerTile) * obj->GetElevation();
         outCoord.mLevel = 1;
         return true;
     }
@@ -73,11 +80,13 @@ int cAudioInfo::GetObjectData(int lInstId, cAudioInfo::DataIdx idx)
     {
         return 0;
     }
+
     cXPerson* person = obj->GetPerson();
     if (person == NULL)
     {
         return 0;
     }
+
     Neighbor* n = person->GetNeighbor();
     switch (idx)
     {
@@ -86,7 +95,7 @@ int cAudioInfo::GetObjectData(int lInstId, cAudioInfo::DataIdx idx)
             {
                 if (person->IsChild())
                 {
-                    return 2;
+                    return kGenderChild;
                 }
                 return person->IsFemale();
             }

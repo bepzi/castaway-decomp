@@ -32,41 +32,49 @@ void InteractorModule::InteractorManager::Initialize(InteractorModule::Interacto
     {
         return;
     }
+
     SAFE_DELETE(s_pInputManager);
     s_pInputManager = new InteractorInputManager(m_Params.m_ActivePlayerCount);
     SAFE_DELETE(s_pVisualizer);
     s_pVisualizer = new InteractorVisualizer();
     s_pVisualizer->Initialize();
+
     if (m_bIsInitialized)
     {
         DestroyPlayerInteractorSets();
     }
     CreatePlayerInteractorSets();
+
     m_ActiveInteractorSet.clear();
     m_ActiveInteractorSet.reserve(m_Params.m_ActivePlayerCount);
     m_ActiveInteractorSet.resize(m_Params.m_ActivePlayerCount);
+
     m_ChangePlayerInteractorFlags = 0;
     m_ChangeInteractorTypeSet.clear();
     m_ChangeInteractorTypeSet.reserve(m_Params.m_ActivePlayerCount);
     m_ChangeInteractorTypeSet.insert(
         m_ChangeInteractorTypeSet.begin(), m_Params.m_ActivePlayerCount,
         eastl::make_pair(InteractorModule::INVALID_TYPE, (const InteractorModule::Interactor::InteractorParams*)NULL));
+
     m_InteractorInfo.clear();
     m_InteractorInfo.reserve(m_Params.m_ActivePlayerCount);
     m_InteractorInfo.resize(m_Params.m_ActivePlayerCount);
+
     m_bIsInitialized = true;
 }
 
 void InteractorModule::InteractorManager::Shutdown()
 {
-    if (m_bIsInitialized)
+    if (!m_bIsInitialized)
     {
-        DestroyPlayerInteractorSets();
-        s_pVisualizer->Shutdown();
-        SAFE_DELETE(s_pVisualizer);
-        SAFE_DELETE(s_pInputManager);
-        m_bIsInitialized = false;
+        return;
     }
+
+    DestroyPlayerInteractorSets();
+    s_pVisualizer->Shutdown();
+    SAFE_DELETE(s_pVisualizer);
+    SAFE_DELETE(s_pInputManager);
+    m_bIsInitialized = false;
 }
 
 void InteractorModule::InteractorManager::Update(float delta)
@@ -84,11 +92,13 @@ bool InteractorModule::InteractorManager::ChangeActiveInteractorToNull(int playe
     {
         return false;
     }
+
     unsigned char playerBitToCheck = 1 << playerId;
     if (m_ChangePlayerInteractorFlags & playerBitToCheck)
     {
         return false;
     }
+
     m_ChangePlayerInteractorFlags |= playerBitToCheck;
     m_ChangeInteractorTypeSet[playerId] =
         eastl::make_pair(InteractorModule::INVALID_TYPE, (const InteractorModule::Interactor::InteractorParams*)NULL);
@@ -150,29 +160,31 @@ void InteractorModule::InteractorManager::CreatePlayerInteractorSets()
 {
     m_PlayerInteractorSets.reserve(m_Params.m_ActivePlayerCount);
     m_PlayerInteractorSets.resize(m_Params.m_ActivePlayerCount);
+
     for (int i = 0; i < m_Params.m_ActivePlayerCount; i++)
     {
         eastl::vector<InteractorModule::Interactor*, eastl::allocator>& interactorSet = m_PlayerInteractorSets[i];
-        interactorSet.resize(10);
-        interactorSet[0] = new DirectInteractor();
-        interactorSet[0]->OnCreate();
-        interactorSet[2] = new SimInteractor();
-        interactorSet[2]->OnCreate();
-        interactorSet[1] = new RayInteractor();
-        interactorSet[1]->OnCreate();
-        interactorSet[3] = new GrabManipulator();
-        interactorSet[3]->OnCreate();
-        interactorSet[7] = new PlaceManipulator();
-        interactorSet[7]->OnCreate();
-        interactorSet[4] = new WallManipulator();
-        interactorSet[4]->OnCreate();
-        interactorSet[5] = new WallPainter();
-        interactorSet[5]->OnCreate();
-        interactorSet[6] = new FloorPainter();
-        interactorSet[6]->OnCreate();
-        interactorSet[8] = NULL;
-        interactorSet[9] = new HutPlaceManipulator();
-        interactorSet[9]->OnCreate();
+        interactorSet.resize(INTERACTOR_TYPE_COUNT);
+
+        interactorSet[DIRECT_INTERACTOR] = new DirectInteractor();
+        interactorSet[DIRECT_INTERACTOR]->OnCreate();
+        interactorSet[SIM_INTERACTOR] = new SimInteractor();
+        interactorSet[SIM_INTERACTOR]->OnCreate();
+        interactorSet[RAY_INTERACTOR] = new RayInteractor();
+        interactorSet[RAY_INTERACTOR]->OnCreate();
+        interactorSet[GRAB_MANIPULATOR] = new GrabManipulator();
+        interactorSet[GRAB_MANIPULATOR]->OnCreate();
+        interactorSet[PLACE_MANIPULATOR] = new PlaceManipulator();
+        interactorSet[PLACE_MANIPULATOR]->OnCreate();
+        interactorSet[WALL_MANIPULATOR] = new WallManipulator();
+        interactorSet[WALL_MANIPULATOR]->OnCreate();
+        interactorSet[WALL_PAINTER] = new WallPainter();
+        interactorSet[WALL_PAINTER]->OnCreate();
+        interactorSet[FLOOR_PAINTER] = new FloorPainter();
+        interactorSet[FLOOR_PAINTER]->OnCreate();
+        interactorSet[SOCIALMODE_INTERACTOR] = NULL;
+        interactorSet[HUT_PLACE_MANIPULATOR] = new HutPlaceManipulator();
+        interactorSet[HUT_PLACE_MANIPULATOR]->OnCreate();
     }
 }
 
@@ -185,52 +197,54 @@ void InteractorModule::InteractorManager::DestroyPlayerInteractorSets()
         {
             pInteractor->OnStop();
         }
+
         eastl::vector<InteractorModule::Interactor*, eastl::allocator>& interactorSet = m_PlayerInteractorSets[i];
-        if (interactorSet[0])
+        if (interactorSet[DIRECT_INTERACTOR])
         {
-            interactorSet[0]->OnDestroy();
-            SAFE_DELETE(interactorSet[0]);
+            interactorSet[DIRECT_INTERACTOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[DIRECT_INTERACTOR]);
         }
-        if (interactorSet[2])
+        if (interactorSet[SIM_INTERACTOR])
         {
-            interactorSet[2]->OnDestroy();
-            SAFE_DELETE(interactorSet[2]);
+            interactorSet[SIM_INTERACTOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[SIM_INTERACTOR]);
         }
-        if (interactorSet[1])
+        if (interactorSet[RAY_INTERACTOR])
         {
-            interactorSet[1]->OnDestroy();
-            SAFE_DELETE(interactorSet[1]);
+            interactorSet[RAY_INTERACTOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[RAY_INTERACTOR]);
         }
-        if (interactorSet[3])
+        if (interactorSet[GRAB_MANIPULATOR])
         {
-            interactorSet[3]->OnDestroy();
-            SAFE_DELETE(interactorSet[3]);
+            interactorSet[GRAB_MANIPULATOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[GRAB_MANIPULATOR]);
         }
-        if (interactorSet[7])
+        if (interactorSet[PLACE_MANIPULATOR])
         {
-            interactorSet[7]->OnDestroy();
-            SAFE_DELETE(interactorSet[7]);
+            interactorSet[PLACE_MANIPULATOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[PLACE_MANIPULATOR]);
         }
-        if (interactorSet[4])
+        if (interactorSet[WALL_MANIPULATOR])
         {
-            interactorSet[4]->OnDestroy();
-            SAFE_DELETE(interactorSet[4]);
+            interactorSet[WALL_MANIPULATOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[WALL_MANIPULATOR]);
         }
-        if (interactorSet[5])
+        if (interactorSet[WALL_PAINTER])
         {
-            interactorSet[5]->OnDestroy();
-            SAFE_DELETE(interactorSet[5]);
+            interactorSet[WALL_PAINTER]->OnDestroy();
+            SAFE_DELETE(interactorSet[WALL_PAINTER]);
         }
-        if (interactorSet[6])
+        if (interactorSet[FLOOR_PAINTER])
         {
-            interactorSet[6]->OnDestroy();
-            SAFE_DELETE(interactorSet[6]);
+            interactorSet[FLOOR_PAINTER]->OnDestroy();
+            SAFE_DELETE(interactorSet[FLOOR_PAINTER]);
         }
-        if (interactorSet[8])
+        if (interactorSet[SOCIALMODE_INTERACTOR])
         {
-            interactorSet[8]->OnDestroy();
-            SAFE_DELETE(interactorSet[8]);
+            interactorSet[SOCIALMODE_INTERACTOR]->OnDestroy();
+            SAFE_DELETE(interactorSet[SOCIALMODE_INTERACTOR]);
         }
+        // POTENTIAL RETAIL BUG: HUT_PLACE_MANIPULATOR leaks
     }
 }
 
@@ -240,7 +254,7 @@ bool InteractorModule::InteractorManager::IsValidPlayerId(int playerId) const
     {
         return false;
     }
-    if (playerId < 0 || playerId >= m_Params.m_ActivePlayerCount || playerId >= 8)
+    if (playerId < 0 || playerId >= m_Params.m_ActivePlayerCount || playerId >= kMaxPlayers)
     {
         return false;
     }
@@ -257,14 +271,14 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
         {
             m_ChangePlayerInteractorFlags &= ~playerBitToCheck;
             InteractorModule::InteractorType interactorType = m_ChangeInteractorTypeSet[i].first;
-            if (activeInteractor.m_Type != INVALID_TYPE && activeInteractor.m_Type != interactorType)
+
+            if (activeInteractor.m_Type != INVALID_TYPE && activeInteractor.m_Type != interactorType &&
+                activeInteractor.m_Interactor)
             {
-                if (activeInteractor.m_Interactor)
-                {
-                    activeInteractor.m_Interactor->OnStop();
-                    activeInteractor.m_Interactor = NULL;
-                }
+                activeInteractor.m_Interactor->OnStop();
+                activeInteractor.m_Interactor = NULL;
             }
+
             if (interactorType != INVALID_TYPE && activeInteractor.m_Type != interactorType)
             {
                 InteractorModule::Interactor* pInteractorToChangeTo = m_PlayerInteractorSets[i][interactorType];
@@ -288,22 +302,27 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
                 activeInteractor.m_Interactor = NULL;
             }
         }
-        if (activeInteractor.m_Type != INVALID_TYPE && activeInteractor.m_Interactor)
+
+        if (activeInteractor.m_Type == INVALID_TYPE || !activeInteractor.m_Interactor)
         {
-            ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
-            activeInteractor.m_Interactor->AttachCamera(pCamera);
-            activeInteractor.m_Interactor->Update(delta);
-            if (_globals._pCurHouse && _globals._pCurHouse->m_pObjectMan)
-            {
-                EIObjectMan* pObjMan = _globals._pCurHouse->m_pObjectMan;
-                activeInteractor.m_Interactor->UpdateObjectHighlights(pObjMan);
-            }
-            activeInteractor.m_Interactor->GetInteractorInfo(m_InteractorInfo[i]);
-            if (pCamera)
-            {
-                pCamera->ValidateCursorPosition(&activeInteractor.m_Interactor->GetPos());
-            }
-            activeInteractor.m_Interactor->AttachCamera(NULL);
+            continue;
         }
+
+        ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
+        activeInteractor.m_Interactor->AttachCamera(pCamera);
+        activeInteractor.m_Interactor->Update(delta);
+
+        if (_globals._pCurHouse && _globals._pCurHouse->m_pObjectMan)
+        {
+            EIObjectMan* pObjMan = _globals._pCurHouse->m_pObjectMan;
+            activeInteractor.m_Interactor->UpdateObjectHighlights(pObjMan);
+        }
+
+        activeInteractor.m_Interactor->GetInteractorInfo(m_InteractorInfo[i]);
+        if (pCamera)
+        {
+            pCamera->ValidateCursorPosition(&activeInteractor.m_Interactor->GetPos());
+        }
+        activeInteractor.m_Interactor->AttachCamera(NULL);
     }
 }

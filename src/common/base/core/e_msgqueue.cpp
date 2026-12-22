@@ -14,6 +14,7 @@ bool EMsgQueue::Create(int size)
 {
     m_pMsgs = (unsigned int*)MainHeap()->MallocWrapper((size + 1) * sizeof(*m_pMsgs), 0);
     m_autoAllocated = true;
+
     bool inRet = m_inSema.Create(size, size);
     bool outRet = m_outSema.Create(size, 0);
     if (m_pMsgs && inRet && outRet)
@@ -23,12 +24,14 @@ bool EMsgQueue::Create(int size)
         m_size = size + 1;
         return true;
     }
+
     if (m_autoAllocated)
     {
         MainHeap()->Free(m_pMsgs);
         m_pMsgs = NULL;
         m_autoAllocated = false;
     }
+
     if (inRet)
         m_inSema.Destroy();
     if (outRet)
@@ -51,15 +54,17 @@ void EMsgQueue::Destroy()
 
 bool EMsgQueue::Send(unsigned int msg, bool bWait)
 {
-    bool success = m_inSema.Acquire(bWait ? 0xFFFFFFFF : 0);
+    bool success = m_inSema.Acquire(bWait ? ESyncObject::kWaitForever : 0);
     if (!success)
         return false;
+
     OSDisableInterrupts();
     m_pMsgs[m_cIn] = msg;
     m_cIn = (m_cIn + 1) % m_size;
     m_totalSent++;
     OSEnableInterrupts();
     m_outSema.Release();
+
     if (GetCount() > m_maxSent)
         m_maxSent = GetCount();
     return true;
@@ -67,9 +72,10 @@ bool EMsgQueue::Send(unsigned int msg, bool bWait)
 
 bool EMsgQueue::Receive(unsigned int* pMsgOut, bool bWait)
 {
-    bool success = m_outSema.Acquire(bWait ? 0xFFFFFFFF : 0);
+    bool success = m_outSema.Acquire(bWait ? ESyncObject::kWaitForever : 0);
     if (!success)
         return false;
+
     OSDisableInterrupts();
     if (pMsgOut)
         *pMsgOut = m_pMsgs[m_cOut];

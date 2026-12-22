@@ -21,6 +21,9 @@ extern EEngine* _pEngine;
 class ENgcEngine : public EEngine
 {
 public:
+    static const int kNumErrorHandlers = 17;
+
+public:
     ENgcEngine()
     {
         _pEngine = this;
@@ -45,7 +48,7 @@ public:
     static void* s_pArenaLo;
     static void* s_pArena2Hi;
     static void* s_pArena2Lo;
-    static void (*sDefaultErrorHandler[17])(unsigned short, OSContext*);
+    static void (*sDefaultErrorHandler[kNumErrorHandlers])(unsigned short, OSContext*);
 };
 
 #ifdef E_LOCALIZATION

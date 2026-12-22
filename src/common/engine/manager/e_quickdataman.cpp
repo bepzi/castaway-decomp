@@ -28,21 +28,24 @@ void EQuickdataManager::Reload(unsigned int id)
         m_resourceMap.Find(id, &pRes);
     }
     ERQuickdata* pResource = (ERQuickdata*)pRes;
-    if (pResource)
+    if (!pResource)
     {
-        _pResLoader->PauseLoads();
-        unsigned int overrideLength;
-        EFile* qdataFile = GetOverriddenFile(id, overrideLength);
-        if (!qdataFile)
-        {
-            unsigned int pos;
-            unsigned int length;
-            LookupId(pResource->GetResId(), pos, length);
-            GetArchiveFile();
-            m_pArchiveFile->Seek(pos, EFile::ST_SET);
-            qdataFile = m_pArchiveFile;
-        }
-        pResource->Reload(qdataFile);
-        _pResLoader->UnPauseLoads();
+        return;
     }
+
+    _pResLoader->PauseLoads();
+    unsigned int overrideLength;
+    EFile* qdataFile = GetOverriddenFile(id, overrideLength);
+    if (!qdataFile)
+    {
+        unsigned int pos;
+        unsigned int length;
+        LookupId(pResource->GetResId(), pos, length);
+        GetArchiveFile();
+        m_pArchiveFile->Seek(pos, EFile::ST_SET);
+        qdataFile = m_pArchiveFile;
+    }
+
+    pResource->Reload(qdataFile);
+    _pResLoader->UnPauseLoads();
 }

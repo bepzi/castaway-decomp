@@ -17,8 +17,11 @@
 #include "target/game/simulator/utility/mhandle.h"
 #include "common/base/e_standard_macros.h"
 
-unsigned char g_qdBconPoolBuffer[1664];
-FastAllocPool g_poolQdBcon("QdBcon", (void*)(((unsigned int)g_qdBconPoolBuffer + 63) & ~63), 32, 50);
+unsigned char g_qdBconPoolBuffer[kQdBconPoolCount * sizeof(QuickDataBehaviorConstants) + kPoolBufferAlign];
+FastAllocPool g_poolQdBcon("QdBcon",
+                           (void*)(((unsigned int)g_qdBconPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
+                           sizeof(QuickDataBehaviorConstants),
+                           kQdBconPoolCount);
 
 ObjectDataBehaviorConstants::ObjectDataBehaviorConstants()
     : flags(0), m_objDataID(-1, 0), valueNames(NULL), values(NULL)
@@ -49,6 +52,7 @@ void ObjectDataBehaviorConstants::SetValueCount(int count)
     {
         SAFE_DELETE_ARR(valueNames);
     }
+
     flags = (signed short)(flags & ~kBehaviorConstantsCountMask) | (count & kBehaviorConstantsCountMask);
     if (count > 0)
     {
@@ -68,7 +72,7 @@ void ObjectDataBehaviorConstants::SetIsTuning(bool tuning)
     }
 }
 
-unsigned char ObjectDataBehaviorConstants::GetResourceName(StringBuffer& name) const
+bool ObjectDataBehaviorConstants::GetResourceName(StringBuffer& name) const
 {
     name.erase();
     return true;
@@ -111,6 +115,7 @@ bool QuickDataBehaviorConstants::LoadFromIndex(unsigned int fileID, int index)
         flags = 0;
         return false;
     }
+
     m_qdConsts = &pResFile->BCON[index - 1];
     flags = m_qdConsts->CountValues();
     m_objDataID.SetNamespaceID(fileID);
@@ -147,6 +152,7 @@ void IFFBehaviorConstants::LoadData(iResFile* file, Memory::HandleNode* handle)
     {
         values[i] = obc->values[i];
     }
+
     signed short resID = 0;
     file->GetID(handle, &resID);
     Memory::HUnlock(handle);
@@ -190,6 +196,7 @@ bool IFFBehaviorConstants::SaveDataByID(const ObjectDataID& id)
     {
         return false;
     }
+
     EdithBehaviorConstants* bc = (EdithBehaviorConstants*)Memory::HLock(bcHand);
     bc->SetValueCount(CountValues());
     bc->SetIsTuning(IsTuning());
@@ -198,6 +205,7 @@ bool IFFBehaviorConstants::SaveDataByID(const ObjectDataID& id)
     {
         bc->values[i] = values[i];
     }
+
     file->Add(bcHand, 'BCON', id.GetResourceID(), mResName, false);
     int err = file->GetError();
     if (err == 0)
@@ -206,11 +214,12 @@ bool IFFBehaviorConstants::SaveDataByID(const ObjectDataID& id)
         E_ASSERT(file->GetError());
         file->Update();
     }
+
     Memory::HUnlock(bcHand);
     return true;
 }
 
-unsigned char IFFBehaviorConstants::GetResourceName(StringBuffer& name) const
+bool IFFBehaviorConstants::GetResourceName(StringBuffer& name) const
 {
     if (mResName.length() == 0)
     {

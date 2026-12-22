@@ -89,7 +89,14 @@ enum WantCategoryID
 class EGameStateId
 {
 public:
-    EGameStateId() : m_id(0) {}
+    enum Id
+    {
+        kNone = 0,
+        kLiveMode = 1,
+        kDummyMode = 2
+    };
+
+    EGameStateId() : m_id(kNone) {}
     EGameStateId(const EGameStateId& p0) { m_id = p0.m_id; }
     ~EGameStateId() {}
     EGameStateId(unsigned int id) { m_id = id; }
@@ -102,6 +109,8 @@ protected:
 
 struct ECheatVariables
 {
+    static const int kNoDebugOverride = 255;
+
     char m_ps2SystemExeName[32];
     char m_ps2SystemGameVersion[8];
     char m_ps2SystemVideoStandard[8];
@@ -192,6 +201,34 @@ extern bool gbUpdateUI;
 class EGlobal
 {
 public:
+    enum PlayerCheat
+    {
+        kPlayerCheatGnome = 0,
+        kPlayerCheatMaxMotives = 1,
+        kPlayerCheatAdvanceTime = 2,
+        kPlayerCheatChangeSkill = 3,
+        kPlayerCheatCreditsPhoto = 4,
+        kPlayerCheatBonusBlouse1 = 5,
+        kPlayerCheatBonusBlouse2 = 6,
+        kPlayerCheatBonusJumpsuit = 7,
+        kPlayerCheatTikiHead = 8,
+        kPlayerCheatAllPlans = 9,
+        kPlayerCheatAllTools = 10,
+        kPlayerCheatFood = 11,
+        kPlayerCheatResources = 12,
+        kPlayerCheatMaxInventory = 13,
+        kPlayerCheatAllLots = 14,
+        kPlayerCheatMapPieces = 15,
+        kPlayerCheatHieroglyphics = 16,
+        kPlayerCheatMaxRelationship = 17,
+        kPlayerCheatRepairObjects = 18,
+        kPlayerCheatRepairClothing = 19,
+        kPlayerCheatRegrowPlants = 20,
+        kPlayerCheatEarthquake = 21,
+        kPlayerCheatNonShipping = 22,
+        kPlayerCheatUnknown23 = 23
+    };
+
     static const int kNumCheats = 24;
     static const int kCheatLength = 6;
 

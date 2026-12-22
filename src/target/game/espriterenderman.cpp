@@ -34,6 +34,7 @@ void ESpriteRenderMan::RemoveMarkedSprites()
         {
             pSprite->SetSprite();
         }
+
         i = next;
     }
 }

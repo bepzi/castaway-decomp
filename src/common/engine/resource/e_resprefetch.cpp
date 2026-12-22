@@ -44,20 +44,27 @@ void EResPrefetch::TerminateThread()
     m_msgQueue.Send((unsigned int)pMsg, true);
 }
 
+static const int kMaxQueuedMsgs = 2048;
+static const int kPrefetchThreadPriority = 23;
+static const int kPrefetchStackSize = 8192;
+
 bool EResPrefetch::Init()
 {
     m_buffSize = _scratchBuffMan.m_buffSize;
     m_blockSize = _pApp->GetPrefetchBlockSize();
     m_nBlocksInBuffer = m_blockSize ? m_buffSize / m_blockSize : 0;
-    if (!m_msgQueue.Create(2048))
+
+    if (!m_msgQueue.Create(kMaxQueuedMsgs))
     {
         return false;
     }
+
     SetName("Resource Prefetcher");
-    if (!EThread::Create(23, 0x2000, NULL))
+    if (!EThread::Create(kPrefetchThreadPriority, kPrefetchStackSize, NULL))
     {
         return false;
     }
+
     EThread::Start();
     m_initOccured = true;
     return true;
@@ -92,6 +99,7 @@ void EResPrefetch::ReleasedBuffer(EScratchBuffUser*)
     m_pBuffHead = NULL;
     m_loadProgress = 0.0f;
     m_loading = false;
+
     if (_scratchBuffMan.IsCurrentOwner(this))
     {
         _scratchBuffMan.ReleaseBuffer(this);
@@ -113,6 +121,7 @@ void EResPrefetch::DoBegin(EPrefetchMsg* pMsg)
         m_loading = true;
         m_loadProgress = 0.0f;
     }
+
     delete pMsg;
 }
 #pragma auto_inline reset
@@ -129,6 +138,7 @@ void EResPrefetch::LoadAnotherBlock()
             m_resPos += m_blockSize;
             m_loadProgress = (float)m_nBlocksRead / (float)m_nBlocksInBuffer;
         }
+
         if (m_nBlocksRead == m_nBlocksInBuffer)
         {
             m_loading = false;
@@ -142,6 +152,7 @@ void EResPrefetch::LoadAnotherBlock()
         m_resPos += m_blockSize;
         m_nBlocksRead++;
         m_loadProgress = (float)m_nBlocksRead / m_nBlocksInRes;
+
         if (m_resFinalBlockSize == 0 && m_nBlocksRead == m_nBlocksInRes)
         {
             m_loading = false;
@@ -199,16 +210,19 @@ void EResPrefetch::Main()
 
 void EResPrefetch::Flush()
 {
-    if (m_loading)
+    if (!m_loading)
     {
-        EEvent ev(1);
-        EPrefetchMsg msg;
-        msg.pReply = &ev;
-        msg.type = E_PF_FLUSH;
-        msg.pResMan = NULL;
-        msg.pResource = NULL;
-        msg.resId = -1;
-        m_msgQueue.Send((unsigned int)&msg, true);
-        ev.Wait();
+        return;
     }
+
+    EEvent ev(1);
+    EPrefetchMsg msg;
+    msg.pReply = &ev;
+    msg.type = E_PF_FLUSH;
+    msg.pResMan = NULL;
+    msg.pResource = NULL;
+    msg.resId = -1;
+
+    m_msgQueue.Send((unsigned int)&msg, true);
+    ev.Wait();
 }

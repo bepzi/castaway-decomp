@@ -20,6 +20,7 @@ enum MCCError
 class MemoryCardCache
 {
 public:
+    static const int kCardBufferAlign = 64;
     static const unsigned int s_configCacheSize = 8 * 1024;
     static const unsigned int s_ngcSaveConfigPosition = 8 * 1024;
 

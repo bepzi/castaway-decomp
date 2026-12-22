@@ -229,9 +229,21 @@ namespace InteractorModule
 
 namespace InteractorModule
 {
+    static const float kStickOneTile = 20.0f;
+
     class Interactor
     {
     public:
+        static const int kNumSticks = 2;
+        static const int kSimSwitcherPressFrames = 30;
+        static const int kSimSwitcherRepeatFrames = 10;
+
+        enum StickIndex
+        {
+            kMoveStick = E_STICK_LEFT,
+            kCameraStick = E_STICK_RIGHT
+        };
+
         enum ClientNotificationState
         {
             CNS_OPERATION_STATE_INVALID = -1,
@@ -338,9 +350,9 @@ namespace InteractorModule
         EVec3 m_snapPos;
         bool m_bSnapTo;
         bool m_bAction;
-        EVec2 m_StickInputValueRead[2];
+        EVec2 m_StickInputValueRead[kNumSticks];
         EVec2 m_ControllerCursorPosition;
-        bool m_bStickCentered[2];
+        bool m_bStickCentered[kNumSticks];
         int m_DrawState;
         EVec2 m_extents;
         float m_idleTime;

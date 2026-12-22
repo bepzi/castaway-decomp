@@ -38,7 +38,18 @@
 #include "target/game/assets/models.h"
 #include "common/base/e_standard_macros.h"
 
-RandomLotInfo CHouseSelectMap::s_lots[26] = {
+enum NextLotLoadState
+{
+    kNextLotLoadStateWaiting = 0,
+    kNextLotLoadStateFadingIn = 1,
+    kNextLotLoadStateStartingLoad = 2,
+    kNextLotLoadStateLoading = 3,
+    kNextLotLoadStateFadingOut = 4
+};
+
+static const int kNumRandomLots = 26;
+
+RandomLotInfo CHouseSelectMap::s_lots[kNumRandomLots] = {
     { 1, EVec3(11.0f, 9.0f, 1.25f), EVec3(15.0f, 12.0f, 1.5f) },
     { 3, EVec3(24.39f, 9.76f, 2.44f), EVec3(35.37f, 37.8f, -1.22f) },
     { 4, EVec3(13.5f, 4.5f, 1.65f), EVec3(14.5f, 9.5f, 1.6f) },
@@ -89,7 +100,7 @@ CHouseSelectMap::CHouseSelectMap()
     , m_bAnimateEnable(true)
     , m_bWaitingForWorldLoad(false)
     , m_bWaitingForDatasetLoad(false)
-    , m_nNextLoadState(0)
+    , m_nNextLoadState(kNextLotLoadStateWaiting)
     , m_fNextLotWaitTime(s_fNextLotBaseWaitTime)
     , m_nNextRandomLotIndex(0)
     , m_pNextWorldBg(NULL)
@@ -109,13 +120,16 @@ CHouseSelectMap::CHouseSelectMap()
     {
         unsigned int nClockCycleCount = GetClockCycleCount();
         srand(nClockCycleCount);
-        m_nNumChooseableLots = 26;
+        m_nNumChooseableLots = kNumRandomLots;
         m_nRandomLotIndex = rand() % m_nNumChooseableLots;
+
         char* szHouseName = GetHouseNameText(s_lots[m_nRandomLotIndex].nLotNumber);
         m_nLevelID = _globals.GetHouseLevelId(szHouseName);
+
         m_timeScale = 600.0f;
         m_currentTime.SetTime(GameTime::GameStartYear, GameTime::GameStartMonth, GameTime::GameStartDay,
                               GameTime::GameStartHour, GameTime::GameStartMinute, GameTime::GameStartSecond);
+
         m_bWaitingForDatasetLoad = true;
         m_nLotDatasetID = LoadHousePreloadDataset(s_lots[m_nRandomLotIndex].nLotNumber, "");
         m_pWorldBg = NULL;
@@ -140,6 +154,7 @@ CHouseSelectMap::CHouseSelectMap()
             m_bWaitingForDatasetLoad = false;
             m_nLotDatasetID = 0;
             m_bWaitingForWorldLoad = true;
+
             m_pWorldBg = (ERLevel*)_levelman.AddRefAsync(m_nLevelID);
             if (m_pWorldBg)
             {
@@ -166,7 +181,7 @@ CHouseSelectMap::CHouseSelectMap()
     if (m_pCamera)
     {
         m_pCamera->ForceFullScreenViewport();
-        m_pCamera->GetWin()->SetFrustumType(1);
+        m_pCamera->GetWin()->SetFrustumType(E_FRUSTUM_FULL);
         m_pCamera->SetFov(45.0f);
         m_pCamera->SetZoom(m_pCamera->m_params->m_maxZoom);
         m_pCamera->UpdateWin();
@@ -217,6 +232,7 @@ void CHouseSelectMap::DeallocateCurrentLot()
             SAFE_DELETE(m_pWorldSceneryInstance);
             m_pWorldSimObjModel = NULL;
         }
+
         _pEngine->SetCurrentLevel(NULL);
         m_pWorldBg = NULL;
         m_bWaitingForWorldLoad = false;
@@ -280,10 +296,12 @@ void CHouseSelectMap::Reset()
         {
             pWeatherManager->SetCurrentTime(m_currentTime);
         }
+
         pWeatherManager->SetLevelData(s_lots[m_nRandomLotIndex].nLotNumber);
         pWeatherManager->SetForceRain(true);
         pWeatherManager->SetLightningSpeedMultiplier(1.0f);
         pWeatherManager->SetLightningRateMultiplier(75.0f / m_timeScale);
+
         m_pWorldBg->CreateMidLotObjects();
         m_pWorldBg->SetDayNightLightTable(_globals.GetHouseLightingSequence(s_lots[m_nRandomLotIndex].nLotNumber));
     }
@@ -328,6 +346,7 @@ void CHouseSelectMap::Reset()
         _globals.SetCameraDirector(pCamDir);
         pCamDir->RegisterCurrentCamera(m_pCamera, true);
         pCamDir->Enable();
+
         if (!_globals.Cheats.m_bUseAlternateMainMenu)
         {
             pCamDir->StartAnim(kAnimation_cam_intro_worldmap, false, false);
@@ -347,6 +366,7 @@ void CHouseSelectMap::Reset()
             _datasetman.DelRef(m_nLotDatasetID, EResourceManager::DISABLE_CACHING);
             m_nLotDatasetID = 0;
         }
+
         if (m_nNumChooseableLots > 1)
         {
             do
@@ -354,6 +374,7 @@ void CHouseSelectMap::Reset()
                 m_nNextRandomLotIndex = rand() % m_nNumChooseableLots;
             } while (m_nNextRandomLotIndex == m_nRandomLotIndex);
         }
+
         m_bWaitingForNextDatasetLoad = false;
         m_fNextLotWaitTime = s_fNextLotBaseWaitTime;
         m_bWaitingForNextWorldLoad = false;
@@ -403,12 +424,15 @@ void CHouseSelectMap::Update()
                 m_pWorldSceneryInstance = m_pWorldSimObjModel = new ISimsObjectModel;
                 m_pWorldBg->InsertInstance(m_pWorldSceneryInstance, NULL);
                 m_pWorldSimObjModel->InsertSubModelsInHouse(m_pWorldBg);
+
                 EAnimController* pAc = m_pWorldSimObjModel->GetAnimController();
                 m_pWorldSimObjModel->SetModel(kModel_neighborhoodmap, false, NULL, pAc);
                 m_pWorldSimObjModel->Create(NULL, NULL);
+
                 pAc->Init(kCharacter_neighborhoodmap, E_AC_OBJECT_TYPE, 0);
                 pAc->SetModelScaler(m_pWorldSceneryModel->m_scaler);
-                pAc->SetTrackAnim(E_AC_RUNS_ON_MAIN_TRACK, kAnimation_o_neighborhoodmap, -1, -1.0f, NULL);
+                pAc->SetTrackAnim(E_AC_RUNS_ON_MAIN_TRACK, kAnimation_o_neighborhoodmap, E_AC_BLEND_DEFAULT, -1.0f,
+                                  NULL);
                 pAc->SetGlobalSpeed(1.0f);
                 pAc->SetPostComputeCallback(NULL, (unsigned int)this);
                 m_pAC = pAc;
@@ -451,6 +475,7 @@ void CHouseSelectMap::Update()
             {
                 m_timeInHours -= 24.0f;
             }
+
             m_currentTime.AddTime(0, 0, 0, nDeltaHours, nDeltaMinutes, nDeltaSeconds);
             pWeatherManager->SetShaderDT(_dt);
             pWeatherManager->Update(m_currentTime);
@@ -512,6 +537,7 @@ bool CHouseSelectMap::UpdateLoad()
         }
         return false;
     }
+
     return true;
 }
 
@@ -526,7 +552,7 @@ void CHouseSelectMap::UpdateNextLotLoad()
 
     switch (m_nNextLoadState)
     {
-        case 0:
+        case kNextLotLoadStateWaiting:
             if (m_fNextLotWaitTime > 0.0f)
             {
                 m_fNextLotWaitTime -= _dt;
@@ -534,28 +560,31 @@ void CHouseSelectMap::UpdateNextLotLoad()
                 {
                     m_fader.FadeActivate();
                     m_fader.FadeIn(kFadeInTime);
-                    m_nNextLoadState = 1;
+                    m_nNextLoadState = kNextLotLoadStateFadingIn;
                     m_fNextLotWaitTime = 0.0f;
                 }
             }
             break;
-        case 1:
+
+        case kNextLotLoadStateFadingIn:
             m_fader.FadeUpdate(_dt);
             if (m_fader.IsFadedIn())
             {
                 GetWeatherManager()->Suspend();
                 DeallocateCurrentLot();
-                m_nNextLoadState = 2;
+                m_nNextLoadState = kNextLotLoadStateStartingLoad;
             }
             break;
-        case 2:
+
+        case kNextLotLoadStateStartingLoad:
             m_fader.FadeUpdate(_dt);
             m_nNextLotDatasetID = LoadHousePreloadDataset(s_lots[m_nNextRandomLotIndex].nLotNumber, "");
             m_bWaitingForNextDatasetLoad = true;
             m_bWaitingForNextWorldLoad = false;
-            m_nNextLoadState = 3;
+            m_nNextLoadState = kNextLotLoadStateLoading;
             break;
-        case 3:
+
+        case kNextLotLoadStateLoading:
             m_fader.FadeUpdate(_dt);
             if (m_bWaitingForNextDatasetLoad)
             {
@@ -571,7 +600,7 @@ void CHouseSelectMap::UpdateNextLotLoad()
                         {
                             ResetToNextLot();
                             m_fader.FadeOut(kFadeOutTime);
-                            m_nNextLoadState = 4;
+                            m_nNextLoadState = kNextLotLoadStateFadingOut;
                         }
                         else
                         {
@@ -593,7 +622,7 @@ void CHouseSelectMap::UpdateNextLotLoad()
                     {
                         ResetToNextLot();
                         m_fader.FadeOut(kFadeOutTime);
-                        m_nNextLoadState = 4;
+                        m_nNextLoadState = kNextLotLoadStateFadingOut;
                     }
                     else
                     {
@@ -601,6 +630,7 @@ void CHouseSelectMap::UpdateNextLotLoad()
                     }
                 }
             }
+
             if (!m_pNextWorldBg && m_bWaitingForNextWorldLoad && m_nNextLevelID)
             {
                 m_pNextWorldBg = (ERLevel*)_levelman.GetRef(m_nNextLevelID);
@@ -608,15 +638,16 @@ void CHouseSelectMap::UpdateNextLotLoad()
                 {
                     ResetToNextLot();
                     m_fader.FadeOut(kFadeOutTime);
-                    m_nNextLoadState = 4;
+                    m_nNextLoadState = kNextLotLoadStateFadingOut;
                 }
             }
             break;
-        case 4:
+
+        case kNextLotLoadStateFadingOut:
             m_fader.FadeUpdate(_dt);
             if (m_fader.IsFadedOut())
             {
-                m_nNextLoadState = 0;
+                m_nNextLoadState = kNextLotLoadStateWaiting;
                 m_fNextLotWaitTime = s_fNextLotBaseWaitTime;
                 m_fader.FadeDeactivate();
             }
@@ -626,12 +657,9 @@ void CHouseSelectMap::UpdateNextLotLoad()
 
 void CHouseSelectMap::Draw(ERC* prc)
 {
-    if (!_globals.Cheats.m_bUseAlternateMainMenu)
+    if (!_globals.Cheats.m_bUseAlternateMainMenu && (!m_pWorldSceneryModel || !m_pAC))
     {
-        if (!m_pWorldSceneryModel || !m_pAC)
-        {
-            return;
-        }
+        return;
     }
 
     if (m_pWorldBg && m_pCamera)
@@ -645,6 +673,7 @@ void CHouseSelectMap::Draw(ERC* prc)
         {
             m_pCamera->GetWin()->SetRect(TRect<float>(0.16666663f, 0.0f, 0.8333334f, 1.0f));
         }
+
         m_pWorldBg->Draw(prc);
     }
 

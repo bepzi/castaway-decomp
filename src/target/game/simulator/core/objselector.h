@@ -78,7 +78,7 @@ public:
     virtual void SetName(const StringBuffer&) = 0;
     virtual int Save(unsigned int, short) = 0;
     virtual int Save() = 0;
-    virtual unsigned char GetIsTuned() const = 0;
+    virtual bool GetIsTuned() const = 0;
     virtual void SetIsTuned(bool) = 0;
 };
 
@@ -133,7 +133,7 @@ public:
     void SetUserLastName(const BString2& newLastName);
     void GetUserFullName(BString2& outString);
     int GetNpcShaderId(int guid, CasSimDescription* pDesc, bool preferLarge);
-    unsigned char GetThumbnail(ERShader** ppShader);
+    bool GetThumbnail(ERShader** ppShader);
     void SetThumbnail(ETexture* pTexture);
     void SetThumbnail(ERShader* pShader);
     void DestroyThumbnail();
@@ -177,7 +177,7 @@ public:
     ObjDefinition* GetDefinition() { return mObjectDefinition.GetData(); }
     ObjDefinition* GetDefinition() const { return mObjectDefinition.GetData(); }
     ObjectFolder* GetFolder() { return fFolder; }
-    bool GetNeedsReset() { return (fFlags >> 1) & 1; }
+    bool GetNeedsReset() { return (fFlags & kSelectorFlagNeedsReset) != 0; }
     signed short GetDefID() const { return (unsigned int)fFlags >> kSelectorDefIDShift; }
     bool FromUserObject() { return GetSimDescription() != NULL; }
     CatalogResource* GetCachedSelectorCatalogResource() { return fCatalogResource; }

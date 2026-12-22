@@ -46,15 +46,19 @@ void GameTime::GetTimeParts(short& year, short& month, short& day, short& hour, 
     int t = tsec / SecondsInAYear;
     tsec -= t * SecondsInAYear;
     year = t + EpochYear;
+
     int m = tsec / SecondsInAMonth;
     tsec -= m * SecondsInAMonth;
     month = m + EpochMonth;
+
     int d = tsec / SecondsInADay;
     tsec -= d * SecondsInADay;
     day = d + EpochDay;
+
     int h = tsec / SecondsInAnHour;
     hour = h;
     tsec -= h * SecondsInAnHour;
+
     int mi = tsec / SecondsInAMinute;
     minute = mi;
     tsec -= mi * SecondsInAMinute;

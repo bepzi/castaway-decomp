@@ -12,6 +12,9 @@ class CasMediator;
 class CASPersonalTarget : public UIObjectBase, public CasListener
 {
 public:
+    static const size_t kSubnavFieldLength = 2;
+
+public:
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
@@ -29,7 +32,7 @@ public:
     signed char GetSavedPersVal(signed char i);
 
 private:
-    unsigned char m_nSavedPersVal[5];
+    unsigned char m_nSavedPersVal[kNumPersonalityTraits];
     bool m_bLoadPersonality;
 #if defined(EA_PLATFORM_REVOLUTION)
     InteractorModule::WiiMoteToGridInteractor m_WiiMoteToGridInteractor;

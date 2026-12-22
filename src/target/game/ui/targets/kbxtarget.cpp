@@ -27,17 +27,21 @@ KBXTarget::KBXTarget()
     m_ControllerFilterID0 = 0;
     m_bInitialized = false;
     m_pK2YTarget = NULL;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &KBXTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &KBXTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &KBXTarget::GetLocalizable);
     m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &KBXTarget::Update);
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+
     m_className = KBXTargetName;
     UIObjectBaseInit();
+
     InstallSetVariableCommand("K2Y_done");
     m_ControllerFilterID0 = pushAptButtonFilterALL(KBXTargetName);
     InstallUpdate(UIUpdateTable::eHighPriority);
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KBXTarget::KBXTarget");
+
     m_pK2YTarget = new K2YTarget();
     LaunchKeyboard();
 }
@@ -53,29 +57,31 @@ KBXTarget::~KBXTarget()
 
 void KBXTarget::SetVariable(const char* zCommand, const char* zValue)
 {
-    if (varcmp("K2Y_done", zCommand))
+    if (!varcmp("K2Y_done", zCommand))
     {
-        DestroyKeyboard();
-        if (varcmp("next", zValue))
+        return;
+    }
+
+    DestroyKeyboard();
+    if (varcmp("next", zValue))
+    {
+        if (m_spNeighbor)
         {
-            if (m_spNeighbor)
-            {
-                m_spNeighbor->GetSelector()->SetUserName(BString2(m_InputBufferFirstName));
-                m_spNeighbor->GetSelector()->SetUserLastName(BString2((const unsigned short*)L""));
-            }
-            EndDialog(true);
+            m_spNeighbor->GetSelector()->SetUserName(BString2(m_InputBufferFirstName));
+            m_spNeighbor->GetSelector()->SetUserLastName(BString2((const unsigned short*)L""));
         }
-        else
-        {
-            EndDialog(false);
-        }
+        EndDialog(true);
+    }
+    else
+    {
+        EndDialog(false);
     }
 }
 
 char* KBXTarget::GetVariable(const char*)
 {
-    char* pResultString = (char*)SimsAptMalloc(0x80);
-    memset(pResultString, 0, 0x80);
+    char* pResultString = (char*)SimsAptMalloc(128);
+    memset(pResultString, 0, 128);
     strlen(pResultString);
     return pResultString;
 }
@@ -92,7 +98,7 @@ void KBXTarget::SetNeighborToBeNamed(Neighbor* n) { m_spNeighbor = n; }
 
 void KBXTarget::EndDialog(bool b)
 {
-    cXObject::SetOverrideDialogReturnCode((TreeReturnCode)(b != 0));
+    cXObject::SetOverrideDialogReturnCode(b ? kTrueComplete : kFalseComplete);
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
 }
 
@@ -119,30 +125,35 @@ void KBXTarget::TryQuit_DialogSelectionCallback(int sel)
 
 void KBXTarget::DestroyKeyboard() {}
 
+static const int kNumPetNameWorkOrders = 1;
+
 void KBXTarget::LaunchKeyboard()
 {
-    if (m_pK2YTarget)
+    if (!m_pK2YTarget)
     {
-        K2YTarget::KeyboardWorkOrder KeyboardWorkorder[1];
-        KeyboardWorkorder[0].m_TitleLookup = "enter_chimp_name";
-        if (ewcscmp(m_spNeighbor->GetSelector()->GetUserName().c_str(),
-                    _globals.GetNewUIString("default_player1_first_name", NULL)) == 0)
+        return;
+    }
+
+    K2YTarget::KeyboardWorkOrder KeyboardWorkorder[kNumPetNameWorkOrders];
+    KeyboardWorkorder[0].m_TitleLookup = "enter_chimp_name";
+    if (ewcscmp(m_spNeighbor->GetSelector()->GetUserName().c_str(),
+                _globals.GetNewUIString("default_player1_first_name", NULL)) == 0)
+    {
+        if (m_spNeighbor->GetPerson()->IsMale())
         {
-            if (m_spNeighbor->GetPerson()->IsMale())
-            {
-                KeyboardWorkorder[0].m_DefaultText = _globals.GetNewUIString("default_pet_name_male", NULL);
-            }
-            else
-            {
-                KeyboardWorkorder[0].m_DefaultText = _globals.GetNewUIString("default_pet_name_female", NULL);
-            }
+            KeyboardWorkorder[0].m_DefaultText = _globals.GetNewUIString("default_pet_name_male", NULL);
         }
         else
         {
-            KeyboardWorkorder[0].m_DefaultText = m_spNeighbor->GetSelector()->GetUserName().c_str();
+            KeyboardWorkorder[0].m_DefaultText = _globals.GetNewUIString("default_pet_name_female", NULL);
         }
-        KeyboardWorkorder[0].m_DestinationString = m_InputBufferFirstName;
-        m_pK2YTarget->StartUp(KeyboardWorkorder, 1, K2YTarget::K2Y_PET_NAME);
-        m_pK2YTarget->SetRouterCompletionString("K2Y_done");
     }
+    else
+    {
+        KeyboardWorkorder[0].m_DefaultText = m_spNeighbor->GetSelector()->GetUserName().c_str();
+    }
+
+    KeyboardWorkorder[0].m_DestinationString = m_InputBufferFirstName;
+    m_pK2YTarget->StartUp(KeyboardWorkorder, kNumPetNameWorkOrders, K2YTarget::K2Y_PET_NAME);
+    m_pK2YTarget->SetRouterCompletionString("K2Y_done");
 }

@@ -40,19 +40,34 @@ void CreateASimBaseState::Shutdown()
     ERShader::SetDefaultShaderState(0);
 }
 
+enum CreateASimStage
+{
+    kCreateASimRequestDataset = 0,
+    kCreateASimWaitForDataset = 1,
+    kCreateASimInitTarget = 2,
+    kCreateASimLoadInitialScreen = 3,
+    kCreateASimFlushHouses = 4,
+    kCreateASimUnknown5 = 5,
+    kCreateASimUnknown6 = 6,
+    kCreateASimUnknown7 = 7,
+    kCreateASimDone = 8
+};
+
 void CreateASimBaseState::Reset()
 {
     _globals.TraceStallTimer("CreateASimBaseState::Reset 1");
     GetWeatherManager()->Suspend();
     _globals.TraceStallTimer("CreateASimBaseState::Reset 2");
     StateMachineState::Reset();
+
     m_bAccepted = false;
     m_bCanceled = false;
     OwnerResetReturnVal();
     m_bWaitingForExit = false;
     m_bWaitingForBG = true;
-    SetStage(0);
-    _gd.StageInitTiming(NULL, 8);
+
+    SetStage(kCreateASimRequestDataset);
+    _gd.StageInitTiming(NULL, kCreateASimDone);
 }
 
 void CreateASimBaseState::GetDatasetName(char* buffer) const
@@ -78,22 +93,24 @@ void CreateASimBaseState::Update(float f)
 {
     StateMachineState::Update(f);
     int iRetVal = OwnerGetReturnVal();
-    if (iRetVal != 0)
+    if (iRetVal != kReturnNone)
     {
         OwnerResetReturnVal();
-        if (iRetVal == 2)
+        if (iRetVal == kReturnSuccess)
             m_bAccepted = true;
         return;
     }
+
     if (m_bWaitingForBG)
     {
         bool bDone = false;
         QTimer lqtimer;
         int iOldStage = GetStage();
         _gd.StageStartFrame();
+
         switch (iOldStage)
         {
-            case 0:
+            case kCreateASimRequestDataset:
             {
                 char szDatasetName[32];
                 ERShader::SetDefaultShaderState(1);
@@ -103,18 +120,21 @@ void CreateASimBaseState::Update(float f)
                 _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 0");
                 break;
             }
-            case 1:
+
+            case kCreateASimWaitForDataset:
             {
                 char szDatasetName[32];
                 GetDatasetName(szDatasetName);
                 if (!_datasetman.GetRef(szDatasetName))
                     break;
+
                 _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 1a");
                 _datasetman.DelRef(szDatasetName, EResourceManager::ENABLE_CACHING);
                 NextStage(1);
                 _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 1b");
             }
-            case 2:
+
+            case kCreateASimInitTarget:
                 if (BGCall_IsComplete())
                 {
                     BGCall_CASTargetInit(false);
@@ -122,27 +142,31 @@ void CreateASimBaseState::Update(float f)
                     _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 2");
                 }
                 break;
-            case 3:
+
+            case kCreateASimLoadInitialScreen:
                 if (!BGCall_IsComplete())
                     break;
+
                 if (_gd.m_pCAFTarget)
                     _gd.m_pCAFTarget->LoadInitialScreen();
                 else if (_gd.m_pCharacterTarget)
                     _gd.m_pCharacterTarget->GotoInitialScreen();
                 NextStage(1);
                 _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 2a");
-            case 4:
+
+            case kCreateASimFlushHouses:
                 GetNghResFile()->FlushAllHouseContents();
                 NextStage(1);
                 _globals.TraceStallTimer("CreateASimBaseState::Update - m_bWaitingForBG stage 3");
                 break;
-            case 5:
+
+            case kCreateASimUnknown5:
                 NextStage(1);
                 break;
-            case 6:
+            case kCreateASimUnknown6:
                 NextStage(1);
                 break;
-            case 7:
+            case kCreateASimUnknown7:
                 NextStage(1);
                 break;
             default:
@@ -150,6 +174,7 @@ void CreateASimBaseState::Update(float f)
                 m_bWaitingForBG = false;
                 break;
         }
+
         _gd.StageEndFrame("CreateASimBaseState::Update()", iOldStage, GetStage());
         if (bDone)
         {
@@ -162,19 +187,23 @@ void CreateASimBaseState::Update(float f)
         }
         return;
     }
+
     if (m_bWaitingForExit)
     {
-        if (LoadingScreenStateMachine::IsFadedIn())
+        if (!LoadingScreenStateMachine::IsFadedIn())
         {
-            m_bWaitingForExit = false;
-            if (_gd.m_bMUQuitBackToMainMenu)
-            {
-                _gd.m_bMUQuitBackToMainMenu = false;
-                _gd.m_bQuittingToMainMenu = true;
-            }
+            return;
+        }
+
+        m_bWaitingForExit = false;
+        if (_gd.m_bMUQuitBackToMainMenu)
+        {
+            _gd.m_bMUQuitBackToMainMenu = false;
+            _gd.m_bQuittingToMainMenu = true;
         }
         return;
     }
+
     if (_gd.m_bMUQuitBackToMainMenu)
     {
         m_bWaitingForExit = true;
@@ -182,8 +211,10 @@ void CreateASimBaseState::Update(float f)
         _globals.m_bDisableSave = false;
         m_bCanceled = true;
     }
+
     if (!StateMachineFlow::IsFlowRequestPending())
         return;
+
     if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_CAF_ANIMATION)
     {
         int savegame_result = UIDB::UIDBGetInt("MEM_result");
@@ -197,6 +228,7 @@ void CreateASimBaseState::Update(float f)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
                 }
                 break;
+
             case M2MTarget::kMemResultCancelled:
                 if (_gd.m_pCharacterTarget)
                     _gd.m_pCharacterTarget->GobackAndRestore();
@@ -206,6 +238,7 @@ void CreateASimBaseState::Update(float f)
                 break;
         }
     }
+
     if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_HUD)
     {
         int savegame_result = UIDB::UIDBGetInt("MEM_result");
@@ -217,6 +250,7 @@ void CreateASimBaseState::Update(float f)
                     _gd.m_pCAFTarget->Shutdown();
                     if (!_gd.m_pCAFTarget->IsShutdown())
                         return;
+
                     StateMachineFlow::AcceptFlowRequest();
                     SAFE_DELETE(_gd.m_pCAFTarget);
                     SAFE_DELETE(_gd.m_pM2MTarget);
@@ -228,6 +262,7 @@ void CreateASimBaseState::Update(float f)
                     _gd.m_pCharacterTarget->Shutdown();
                     if (!_gd.m_pCharacterTarget->IsShutdown())
                         return;
+
                     StateMachineFlow::AcceptFlowRequest();
                     SAFE_DELETE(_gd.m_pCharacterTarget);
                     SAFE_DELETE(_gd.m_pM2MTarget);
@@ -235,6 +270,7 @@ void CreateASimBaseState::Update(float f)
                     m_bAccepted = true;
                 }
                 return;
+
             case M2MTarget::kMemResultCancelled:
                 if (_gd.m_pCharacterTarget)
                     _gd.m_pCharacterTarget->GobackAndRestore();
@@ -275,24 +311,28 @@ void CreateASimBaseState::Update(float f)
         if (_gd.m_pCAFTarget)
         {
             _gd.m_pCAFTarget->Shutdown();
-            if (_gd.m_pCAFTarget->IsShutdown())
+            if (!_gd.m_pCAFTarget->IsShutdown())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pCAFTarget);
-                SAFE_DELETE(_gd.m_pM2MTarget);
-                m_bCanceled = true;
+                return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pCAFTarget);
+            SAFE_DELETE(_gd.m_pM2MTarget);
+            m_bCanceled = true;
         }
         else
         {
             _gd.m_pCharacterTarget->Shutdown();
-            if (_gd.m_pCharacterTarget->IsShutdown())
+            if (!_gd.m_pCharacterTarget->IsShutdown())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pCharacterTarget);
-                SAFE_DELETE(_gd.m_pM2MTarget);
-                m_bCanceled = true;
+                return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pCharacterTarget);
+            SAFE_DELETE(_gd.m_pM2MTarget);
+            m_bCanceled = true;
         }
     }
     else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET)
@@ -308,26 +348,31 @@ void CreateASimBaseState::Update(float f)
 
 void CreateASimBaseState::OnBackOut()
 {
-    if (_gd.m_pCharacterTarget)
+    if (!_gd.m_pCharacterTarget)
     {
-        if (!_gd.m_pCharacterTarget->IsShuttingdown())
-            _gd.m_pCharacterTarget->Shutdown();
-        if (_gd.m_pCharacterTarget->IsShutdown())
-        {
-            StateMachineFlow::AcceptFlowRequest();
-            SAFE_DELETE(_gd.m_pCharacterTarget);
-            SAFE_DELETE(_gd.m_pM2MTarget);
-            _flashman.AddRef(kFlash_s2c_main_menu, NULL, 0);
-            _flashman.DelRef(kFlash_s2c_main_menu, EResourceManager::ENABLE_CACHING);
-            m_bCanceled = true;
-            if (g_pBoxX)
-            {
-                g_pBoxX->m_soundModeManager.FadeOutMusic(0x20);
-                g_pBoxX->m_soundModeManager.FadeOutSFX(0x20);
-            }
-            GetSoundPlayer()->SetGameMode(snd::kFrontEnd);
-        }
+        return;
     }
+
+    if (!_gd.m_pCharacterTarget->IsShuttingdown())
+        _gd.m_pCharacterTarget->Shutdown();
+    if (!_gd.m_pCharacterTarget->IsShutdown())
+    {
+        return;
+    }
+
+    StateMachineFlow::AcceptFlowRequest();
+    SAFE_DELETE(_gd.m_pCharacterTarget);
+    SAFE_DELETE(_gd.m_pM2MTarget);
+    _flashman.AddRef(kFlash_s2c_main_menu, NULL, 0);
+    _flashman.DelRef(kFlash_s2c_main_menu, EResourceManager::ENABLE_CACHING);
+    m_bCanceled = true;
+
+    if (g_pBoxX)
+    {
+        g_pBoxX->m_soundModeManager.FadeOutMusic(cSoundModeManager::kStateChangeFadeDelta);
+        g_pBoxX->m_soundModeManager.FadeOutSFX(cSoundModeManager::kStateChangeFadeDelta);
+    }
+    GetSoundPlayer()->SetGameMode(snd::kFrontEnd);
 }
 
 void CreateASimBaseState::Draw(ERC* p0) { StateMachineState::Draw(p0); }

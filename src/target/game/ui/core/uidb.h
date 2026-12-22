@@ -9,6 +9,7 @@ class UIDB
 {
 public:
     static const int kNumUIDBRecords = 49;
+    static const int kStringSize = 64;
 
 public:
     static void UIDBInit();
@@ -26,6 +27,16 @@ public:
 
 class UIDBTarget : public UIObjectBase
 {
+public:
+    static const int kTypeSize = 128;
+    static const int kNameSize = 128;
+
+    enum NamePart
+    {
+        kNamePartType = 1,
+        kNamePartName = 2
+    };
+
 public:
     virtual ~UIDBTarget();
     virtual void SetVariable(const char* szVar, const char* szValue);

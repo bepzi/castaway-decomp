@@ -102,18 +102,21 @@ EMC_OpStatus SimsMemCardWrap::HasSpaceForSave(MemoryDevice_t device_, bool& bRes
     {
         *status = 0;
     }
+
     bool fileCheckResult = false;
     ((EWiiMemoryCard*)_pMemoryCard)->IsEnoughFiles(device_, 1, fileCheckResult);
     if (!fileCheckResult && status)
     {
         *status |= kSpaceStatusNoFiles;
     }
+
     bool spaceCheckResult = false;
     EMC_OpStatus ops = _pMemoryCard->IsSpaceAvailable(device_, GetSpaceRequiredForSave(), spaceCheckResult);
     if (!spaceCheckResult && status)
     {
         *status |= kSpaceStatusNoSpace;
     }
+
     bool r = false;
     if (fileCheckResult && spaceCheckResult)
     {
@@ -158,8 +161,10 @@ EMC_OpStatus SimsMemCardWrap::LoadGame(const MemoryDevicePort_t& port_)
         {
             ErrReturn = EMC_DATACORRUPTED;
         }
+
         CheckForFileDescriptorLeaks(NghResFile::s_saveFileName, port_);
     }
+
     return ErrReturn;
 }
 
@@ -170,14 +175,13 @@ EMC_OpStatus SimsMemCardWrap::SaveGame(const MemoryDevicePort_t& port_, bool bFo
     {
         bSaveToDevice = true;
     }
+
     GetNeighborhood()->Save(GetNghResFile(), Globs::iSaveFileVersion);
-    if (_gd.IsAuthorMode() || bForcePristine_)
+    if ((_gd.IsAuthorMode() || bForcePristine_) && !HoodManager::ResetToPristine())
     {
-        if (!HoodManager::ResetToPristine())
-        {
-            return EMC_FAILURE;
-        }
+        return EMC_FAILURE;
     }
+
     EMC_OpStatus ErrReturn = GetNghResFile()->SaveToMemoryCardCache();
     if (ErrReturn == EMC_SUCCESS)
     {
@@ -188,6 +192,7 @@ EMC_OpStatus SimsMemCardWrap::SaveGame(const MemoryDevicePort_t& port_, bool bFo
             ErrReturn = MemoryCardCache::SaveMemoryCardCacheToCard(port_);
         }
     }
+
     return ErrReturn;
 }
 
@@ -206,6 +211,7 @@ EMC_OpStatus SimsMemCardWrap::LoadHouse(int houseNum_)
         default:
             break;
     }
+
     _pEngine->SetResetAllowed(true);
     return ErrReturn;
 }

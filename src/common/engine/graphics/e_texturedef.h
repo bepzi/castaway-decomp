@@ -34,17 +34,24 @@ enum ETextureImageFormat
     E_TEX_XBOX_RGBA16 = 0x90
 };
 
+enum ETexturePaletteFormat
+{
+    E_TEX_PALETTE_NONE = 0,
+    E_TEX_PALETTE_RGBA32 = 2
+};
+
 struct ETextureDef
 {
     ETextureDef()
     {
         pfnAllocAlign = NULL;
         pfnFree = NULL;
+
         flags = 0;
         ysize = 64;
         xsize = 64;
         imageFormat = E_TEX_IMAGE_RGBA;
-        paletteFormat = 0;
+        paletteFormat = E_TEX_PALETTE_NONE;
         bitsPerImagePixel = 32;
         bitsPerPaletteEntry = 0;
         paletteSize = 0;

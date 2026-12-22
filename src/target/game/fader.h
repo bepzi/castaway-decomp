@@ -40,6 +40,7 @@ public:
             m_status &= ~(FADING_OUT | FADED_IN | FADED_OUT);
             return;
         }
+
         m_fFadeTimeLeft -= fDeltaTime;
         if (m_fFadeTimeLeft <= 0.0f)
         {
@@ -78,6 +79,7 @@ public:
         {
             return 0.0f;
         }
+
         return 0.0f;
     }
 

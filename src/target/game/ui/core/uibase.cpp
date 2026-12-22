@@ -47,10 +47,12 @@ unsigned int UIObjectBase::pushAptButtonFilterALL(const char* targetName)
     {
         return 0;
     }
+
     for (size_t index = 1; index < ECTRL_CMD_LAST; index++)
     {
         addCmdToAptButtonFilter(uResultID, (ECTRL_CMD)index);
     }
+
     return uResultID;
 }
 
@@ -74,7 +76,7 @@ bool UIObjectBase::makeMoneyString(int number, unsigned short* pDst, bool bUseCu
         return false;
     }
     StackString2<256> moneystring;
-    GetMoneyString(number, moneystring, (MoneyStringType)(bUseCurrencySymbol != 0));
+    GetMoneyString(number, moneystring, bUseCurrencySymbol ? kMoneyStringWithSymbol : kMoneyStringNoSymbol);
     ewcscpy(pDst, moneystring.c_str());
     return true;
 }
@@ -86,7 +88,7 @@ bool UIObjectBase::makePetPointString(int number, unsigned short* pDst, bool bUs
         return false;
     }
     StackString2<256> petpointstring;
-    GetMoneyString(number, petpointstring, bUsePetPointSymbol ? kMoneyStringType2 : kMoneyStringType0);
+    GetMoneyString(number, petpointstring, bUsePetPointSymbol ? kMoneyStringPetPoints : kMoneyStringNoSymbol);
     ewcscpy(pDst, petpointstring.c_str());
     return true;
 }

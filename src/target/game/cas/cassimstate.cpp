@@ -64,61 +64,65 @@ void CasSimState::HandleEventResetCharacter(const CasEventResetCharacter& event)
     {
         return;
     }
+
+    Character::eSpecies prevSpecies = m_pDescription->GetSpecies();
+    Character::eSpecies currSpecies = event.GetSpecies();
+    if (prevSpecies != currSpecies)
     {
-        Character::eSpecies prevSpecies = m_pDescription->GetSpecies();
-        Character::eSpecies currSpecies = event.GetSpecies();
-        if (prevSpecies != currSpecies)
+        bool bMale = true;
+        switch (currSpecies)
         {
-            bool bMale = true;
-            switch (currSpecies)
-            {
-                case Character::kSimFemale:
-                    bMale = false;
-                    break;
-                case Character::kSimMale:
-                    bMale = true;
-                    break;
-            }
-            unsigned short firstName[32];
-            unsigned short lastName[32];
-            ewcsncpy(firstName, m_pStoredDescription->m_firstName, CasSimDescription::kMaxNameLength);
-            ewcsncpy(lastName, m_pStoredDescription->m_lastName, CasSimDescription::kMaxNameLength);
-            m_pStoredDescription->ClearSim(bMale, false, true);
-            ewcsncpy(m_pStoredDescription->m_firstName, firstName, CasSimDescription::kMaxNameLength);
-            ewcsncpy(m_pStoredDescription->m_lastName, lastName, CasSimDescription::kMaxNameLength);
+            case Character::kSimFemale:
+                bMale = false;
+                break;
+            case Character::kSimMale:
+                bMale = true;
+                break;
         }
-        bool bUseArchetype = CasUtils::UseArchetype();
-        if (!bUseArchetype)
+
+        unsigned short firstName[CasSimDescription::kMaxNameLength];
+        unsigned short lastName[CasSimDescription::kMaxNameLength];
+        ewcsncpy(firstName, m_pStoredDescription->m_firstName, CasSimDescription::kMaxNameLength);
+        ewcsncpy(lastName, m_pStoredDescription->m_lastName, CasSimDescription::kMaxNameLength);
+        m_pStoredDescription->ClearSim(bMale, false, true);
+        ewcsncpy(m_pStoredDescription->m_firstName, firstName, CasSimDescription::kMaxNameLength);
+        ewcsncpy(m_pStoredDescription->m_lastName, lastName, CasSimDescription::kMaxNameLength);
+    }
+
+    bool bUseArchetype = CasUtils::UseArchetype();
+    if (!bUseArchetype)
+    {
+        signed short nNeighborID = UIDB::UIDBGetInt("CAS_neighborID");
+        for (unsigned char bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN;
+             bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END; bodyPart++)
         {
-            signed short nNeighborID = UIDB::UIDBGetInt("CAS_neighborID");
-            for (unsigned char bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN;
-                 bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END; bodyPart++)
+            SimBodyPart* pSimBodyPart = m_pDescription->GetBodyPart((Character::eBodyPart)bodyPart);
+            SimBodyPart* pOriginalSimBodyPart = m_pStoredDescription->GetBodyPart((Character::eBodyPart)bodyPart);
+            if (!pSimBodyPart || !pOriginalSimBodyPart)
             {
-                SimBodyPart* pSimBodyPart = m_pDescription->GetBodyPart((Character::eBodyPart)bodyPart);
-                SimBodyPart* pOriginalSimBodyPart = m_pStoredDescription->GetBodyPart((Character::eBodyPart)bodyPart);
-                if (pSimBodyPart && pOriginalSimBodyPart)
+                continue;
+            }
+
+            ClothingItem* pCurrentClothingItem = pSimBodyPart->GetClothingItem();
+            ClothingItem* pOriginalClothingItem = pOriginalSimBodyPart->GetClothingItem();
+            if (pCurrentClothingItem != pOriginalClothingItem ||
+                (pOriginalClothingItem && pOriginalClothingItem->GetNeighborID() == 0))
+            {
+                if (pCurrentClothingItem)
                 {
-                    ClothingItem* pCurrentClothingItem = pSimBodyPart->GetClothingItem();
-                    ClothingItem* pOriginalClothingItem = pOriginalSimBodyPart->GetClothingItem();
-                    if (pCurrentClothingItem != pOriginalClothingItem ||
-                        (pOriginalClothingItem && pOriginalClothingItem->GetNeighborID() == 0))
-                    {
-                        if (pCurrentClothingItem)
-                        {
-                            pCurrentClothingItem->SetNeighborID(0);
-                        }
-                        if (pOriginalClothingItem)
-                        {
-                            pOriginalClothingItem->SetNeighborID(nNeighborID);
-                        }
-                    }
+                    pCurrentClothingItem->SetNeighborID(0);
+                }
+                if (pOriginalClothingItem)
+                {
+                    pOriginalClothingItem->SetNeighborID(nNeighborID);
                 }
             }
         }
-        m_pDescription->CopyFrom(*m_pStoredDescription);
-        CasEventResetCharacterDraw drawEvent(prevSpecies != currSpecies, true, 0, false);
-        GetMediator()->PostEvent(drawEvent);
     }
+
+    m_pDescription->CopyFrom(*m_pStoredDescription);
+    CasEventResetCharacterDraw drawEvent(prevSpecies != currSpecies, true, 0, false);
+    GetMediator()->PostEvent(drawEvent);
 }
 
 void CasSimState::HandleEventStoreCharacter(const CasEventStoreCharacter&)
@@ -139,35 +143,37 @@ void CasSimState::HandleEventChangeCharacter(const CasEventChangeCharacter& even
 
 void CasSimState::HandleEventMorphCharacter(const CasEventMorphCharacter& event)
 {
-    if (m_pDescription)
+    if (!m_pDescription)
     {
-        switch (event.GetMorphRegion())
+        return;
+    }
+
+    switch (event.GetMorphRegion())
+    {
+        case CasEventMorphCharacter::SIM_TORSO:
+            m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO) = event.GetMorphValue();
+            break;
+        case CasEventMorphCharacter::SIM_ARMS:
+            m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS) = event.GetMorphValue();
+            break;
+        case CasEventMorphCharacter::SIM_HEAD:
+            m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_HEAD) = event.GetMorphValue();
+            break;
+        case CasEventMorphCharacter::SIM_LEGS:
+            m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS) = event.GetMorphValue();
+            break;
+        case CasEventMorphCharacter::SIM_EYES:
+        case CasEventMorphCharacter::SIM_NOSE:
+        case CasEventMorphCharacter::SIM_LIPS:
+        case CasEventMorphCharacter::SIM_CHIN:
         {
-            case CasEventMorphCharacter::SIM_TORSO:
-                m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO) = event.GetMorphValue();
-                break;
-            case CasEventMorphCharacter::SIM_ARMS:
-                m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS) = event.GetMorphValue();
-                break;
-            case CasEventMorphCharacter::SIM_HEAD:
-                m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_HEAD) = event.GetMorphValue();
-                break;
-            case CasEventMorphCharacter::SIM_LEGS:
-                m_pDescription->LatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS) = event.GetMorphValue();
-                break;
-            case CasEventMorphCharacter::SIM_EYES:
-            case CasEventMorphCharacter::SIM_NOSE:
-            case CasEventMorphCharacter::SIM_LIPS:
-            case CasEventMorphCharacter::SIM_CHIN:
-            {
-                Sim::eMorphTargetRegion morphTargetParamRegion =
-                    MorphTargetParam::Instance()->ConvertEventRegionToMorphTargetParamRegion(event.GetMorphRegion());
-                m_pDescription->SetMorphTargetValue(morphTargetParamRegion, event.GetMorphValue());
-                break;
-            }
-            default:
-                break;
+            Sim::eMorphTargetRegion morphTargetParamRegion =
+                MorphTargetParam::Instance()->ConvertEventRegionToMorphTargetParamRegion(event.GetMorphRegion());
+            m_pDescription->SetMorphTargetValue(morphTargetParamRegion, event.GetMorphValue());
+            break;
         }
+        default:
+            break;
     }
 }
 

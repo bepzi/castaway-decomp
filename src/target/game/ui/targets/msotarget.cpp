@@ -65,6 +65,7 @@ static int sort_shopitem_by_cost(const void* pShopItemAsVoid1, const void* pShop
     {
         return 0;
     }
+
     int value1 = ((const ShopItem*)pShopItemAsVoid1)->GetItem()->GetPrice();
     int value2 = ((const ShopItem*)pShopItemAsVoid2)->GetItem()->GetPrice();
     if (value1 == value2)
@@ -91,9 +92,11 @@ void MSOItemManager::Initialize(UISimulatorSupport::SelectorFilterFunctor* filte
     ObjSelector** filteredArray;
     unsigned int filteredCount;
     const IngredientToken* allings[375];
+
     UISimulatorSupport::CreateObjectFolderSelectorArray(&pSelectorArray, &selectorCount);
     UISimulatorSupport::CreateFilteredObjectFolderSelectorArray(&filteredArray, &filteredCount, pSelectorArray,
                                                                 selectorCount, filter);
+
     IngredientManager* pIngredientManager = GetIngredientManager();
     int ingredientCount = pIngredientManager->GetIngredientCount();
     pIngredientManager->GetIngredientTokens(allings, ingredientCount);
@@ -105,6 +108,7 @@ void MSOItemManager::Initialize(UISimulatorSupport::SelectorFilterFunctor* filte
             usedTokenCount++;
         }
     }
+
     delete[] m_StoreItems;
     m_ShopItemCount = filteredCount + usedTokenCount;
     if (m_ShopItemCount == 0)
@@ -112,38 +116,40 @@ void MSOItemManager::Initialize(UISimulatorSupport::SelectorFilterFunctor* filte
         delete[] filteredArray;
         delete[] pSelectorArray;
         m_StoreItems = NULL;
+        return;
     }
-    else
+
+    m_StoreItems = new ShopItem[m_ShopItemCount];
+    if (filteredArray)
     {
-        m_StoreItems = new ShopItem[m_ShopItemCount];
-        if (filteredArray)
+        for (unsigned int index = 0; index < filteredCount; index++)
         {
-            for (unsigned int index = 0; index < filteredCount; index++)
-            {
-                UISimulatorSupport::UICatalogItemObject* pObj = new UISimulatorSupport::UICatalogItemObject();
-                pObj->Initialize(filteredArray[index]->GetGUID());
-                m_StoreItems[index].Initialize(pObj);
-            }
+            UISimulatorSupport::UICatalogItemObject* pObj = new UISimulatorSupport::UICatalogItemObject();
+            pObj->Initialize(filteredArray[index]->GetGUID());
+            m_StoreItems[index].Initialize(pObj);
         }
-        unsigned int tokenIndex = 0;
-        for (int i = 0; i < ingredientCount; i++)
-        {
-            if (!allings[i])
-            {
-                break;
-            }
-            if (TokenItemAllowable(filter, allings[i]))
-            {
-                UISimulatorSupport::UICatalogItemIngredient* pIng = new UISimulatorSupport::UICatalogItemIngredient();
-                pIng->Initialize(allings[i]);
-                m_StoreItems[tokenIndex + filteredCount].Initialize(pIng);
-                tokenIndex++;
-            }
-        }
-        qsort(m_StoreItems, m_ShopItemCount, 4, sort_shopitem_by_cost);
-        delete[] filteredArray;
-        delete[] pSelectorArray;
     }
+
+    unsigned int tokenIndex = 0;
+    for (int i = 0; i < ingredientCount; i++)
+    {
+        if (!allings[i])
+        {
+            break;
+        }
+
+        if (TokenItemAllowable(filter, allings[i]))
+        {
+            UISimulatorSupport::UICatalogItemIngredient* pIng = new UISimulatorSupport::UICatalogItemIngredient();
+            pIng->Initialize(allings[i]);
+            m_StoreItems[tokenIndex + filteredCount].Initialize(pIng);
+            tokenIndex++;
+        }
+    }
+
+    qsort(m_StoreItems, m_ShopItemCount, sizeof(*m_StoreItems), sort_shopitem_by_cost);
+    delete[] filteredArray;
+    delete[] pSelectorArray;
 }
 
 bool MSOItemManager::TokenItemAllowable(UISimulatorSupport::SelectorFilterFunctor* filter, const IngredientToken* token)
@@ -174,8 +180,8 @@ UISimulatorSupport::UICatalogItemBase* MSOItemManager::GetStoreItem(unsigned int
 int MSOItemManager::GetNumItems() { return m_ShopItemCount; }
 
 MSOTarget::MSOTarget()
-    : m_GridShaderTable("CAT_item%s", 25, 2)
-    , m_MotiveShaderTable("CAT_MotiveIcon%s", 4, 1)
+    : m_GridShaderTable("CAT_item%s", UISimulatorSupport::kNumCatalogGridCells, 2)
+    , m_MotiveShaderTable("CAT_MotiveIcon%s", kMotiveBoxCount, 1)
     , m_ControllerFilterID0(0)
     , m_HelpIndex(0)
     , m_CurrentCellIndex(0)
@@ -192,6 +198,7 @@ MSOTarget::MSOTarget()
     m_ReturnGUID = 0;
     m_ReturnTokenID = 0;
     m_ReturnPoints = 0;
+
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MSOTarget::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MSOTarget::SetVariable);
     m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MSOTarget::GetLocalizable);
@@ -199,6 +206,7 @@ MSOTarget::MSOTarget()
     m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
     m_className = MSOTargetName;
     UIObjectBaseInit();
+
     InstallGetVariableCommand("CAT_exists");
     InstallGetVariableCommand("CAT_InitVisible");
     InstallGetVariableCommand("CAT_GetTabCount");
@@ -222,6 +230,7 @@ MSOTarget::MSOTarget()
     InstallGetVariableCommand("CAT_TotInv");
     InstallGetVariableCommand("CAT_NewInv");
     InstallGetVariableCommand("CAT_UnavInv");
+
     InstallSetVariableCommand("CAT_TabsReady");
     InstallSetVariableCommand("CAT_CurrTab");
     InstallSetVariableCommand("CAT_Accept");
@@ -234,6 +243,7 @@ MSOTarget::MSOTarget()
     InstallSetVariableCommand("CAT_ScrollCB");
     InstallSetVariableCommand("CAT_ShadMax");
     InstallSetVariableCommand("CAT_ShadToItem");
+
     InstallGetLocalizableCommand("CAT_TabName");
     InstallGetLocalizableCommand("CAT_ScreenTitle");
     InstallGetLocalizableCommand("CAT_ObjName");
@@ -247,12 +257,14 @@ MSOTarget::MSOTarget()
     InstallGetLocalizableCommand("CAT_MotiveValue3");
     InstallGetLocalizableCommand("CAT_Money");
     InstallGetLocalizableCommand("CAT_Points");
+
     Install2DObject("CAT_ObjDisp2D", kShader_icon_info, 0);
     InstallAudio("CAT_SND_TAB_CHNG", kSample_ui_panel_scroll);
     InstallAudio("CAT_SND_BROWSE", kSample_ui_browse);
     InstallAudio("CAT_SND_ERR", kSample_ui_out_of_bounds);
     InstallAudio("CAT_SND_SEL", kSample_ui_select);
     InstallAudio("CAT_SND_CANCEL", kSample_ui_cancel);
+
     m_ControllerFilterID0 = pushAptButtonFilterALL(MSOTargetName);
     InstallUpdate(UIUpdateTable::eHighPriority);
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_InventoryScreen);
@@ -273,6 +285,7 @@ void MSOTarget::SetVariable(const char* zVarName, const char* zValue)
     int shaderIndex;
     int itemIndex;
     int resID;
+
     if (varcmp("CAT_TabsReady", zVarName)) {}
     else if (varcmp("CAT_CurrTab", zVarName)) {}
     else if (varcmp("CAT_Accept", zVarName))
@@ -331,8 +344,9 @@ void MSOTarget::SetVariable(const char* zVarName, const char* zValue)
 
 char* MSOTarget::GetVariable(const char* zVarName)
 {
-    char* pResultString = (char*)SimsAptMalloc(0x80);
-    memset(pResultString, 0, 0x80);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
+    memset(pResultString, 0, kReturnStringSize);
+
     if (varcmp("CAT_exists", zVarName))
     {
         m_bInitialized = true;
@@ -402,6 +416,7 @@ char* MSOTarget::GetVariable(const char* zVarName)
         {
             return NULL;
         }
+
         if (index >= kMotiveBoxCount)
         {
             strcpy(pResultString, "0");
@@ -456,6 +471,7 @@ char* MSOTarget::GetVariable(const char* zVarName)
     {
         strcpy(pResultString, "-1");
     }
+
     strlen(pResultString);
     return pResultString;
 }
@@ -466,6 +482,7 @@ unsigned short* MSOTarget::GetLocalizable(const char* zVarName)
     const UISimulatorSupport::UICatalogItemBase* pItem;
     unsigned int index;
     unsigned short* pResultString;
+
     if (varcmp("CAT_TabName", zVarName)) {}
     else if (varcmp("CAT_ScreenTitle", zVarName))
     {
@@ -513,6 +530,7 @@ unsigned short* MSOTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         if (index >= kMotiveBoxCount)
         {
             return NULL;
@@ -525,6 +543,7 @@ unsigned short* MSOTarget::GetLocalizable(const char* zVarName)
         {
             return NULL;
         }
+
         makeNumberString(m_MotiveValues[index], widestring);
     }
     else if (varcmp("CAT_Money", zVarName))
@@ -539,9 +558,11 @@ unsigned short* MSOTarget::GetLocalizable(const char* zVarName)
     {
         return NULL;
     }
+
     ewcslen(widestring);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
     ewcslen(widestring);
+
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
@@ -555,6 +576,7 @@ bool MSOTarget::PurchaseSelectedItem()
     {
         return false;
     }
+
     m_LastBoughtItem = get_current_item();
     int fundsBuffer = GetSimPetPoints();
     InventoryItems* inventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
@@ -562,12 +584,14 @@ bool MSOTarget::PurchaseSelectedItem()
     {
         return false;
     }
+
     int itemPrice = m_LastBoughtItem->GetPrice();
     if (fundsBuffer < itemPrice)
     {
         m_LastBoughtItem = NULL;
         return false;
     }
+
     bool roomInInventory = true;
     if (!m_LastBoughtItem->CanAddToInventory(inventory))
     {
@@ -580,6 +604,7 @@ bool MSOTarget::PurchaseSelectedItem()
         m_HelpDialog.SpawnHelpDialog("inv_full_dlg_title_shp", "inv_full_dlg_text_shp", NULL, true, "ok");
         return false;
     }
+
     if (m_LastBoughtItem->GetIngredient())
     {
         if (m_AllowMultiplePurchases)
@@ -591,10 +616,12 @@ bool MSOTarget::PurchaseSelectedItem()
     {
         m_LastBoughtItem->AddToInventory(inventory);
     }
+
     m_ReturnPoints += itemPrice;
     UISimulatorSupport::RecordPetPointsSpent(itemPrice);
     m_BoughtItem = true;
     UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+
     if (!m_AllowMultiplePurchases)
     {
         end_dialog(false);
@@ -608,9 +635,11 @@ bool MSOTarget::end_dialog(bool bAccepted)
     {
         return true;
     }
+
     m_ClosedDialog = true;
     m_ReturnGUID = 0;
     m_ReturnTokenID = 0;
+
     if (m_LastBoughtItem)
     {
         if (m_LastBoughtItem->IsCarriable())
@@ -622,15 +651,13 @@ bool MSOTarget::end_dialog(bool bAccepted)
                 m_ReturnGUID = m_LastBoughtItem->GetSelector()->GetGUID();
             }
         }
-        else if (m_LastBoughtItem->GetIngredient())
+        else if (m_LastBoughtItem->GetIngredient() && m_ReturnTokensToSimulator)
         {
-            if (m_ReturnTokensToSimulator)
-            {
-                m_ReturnTokenID = m_LastBoughtItem->GetIngredient()->m_ID;
-            }
+            m_ReturnTokenID = m_LastBoughtItem->GetIngredient()->m_ID;
         }
     }
-    cXObject::SetOverrideDialogReturnCode((TreeReturnCode)(bAccepted != 0));
+
+    cXObject::SetOverrideDialogReturnCode(bAccepted ? kTrueComplete : kFalseComplete);
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
     return true;
 }
@@ -664,22 +691,24 @@ void MSOTarget::UpdateSelectedItemInfo()
     }
 
     memset(m_MotiveValues, 0, sizeof(m_MotiveValues));
-
     memset(m_MotiveIDs, 0, sizeof(m_MotiveIDs));
-    if (pShopItem)
+    if (!pShopItem)
     {
-        pShopItem->GetMotives(m_MotiveValues, m_MotiveIDs);
-        for (int i = 0; i < kMotiveBoxCount; i++)
-        {
-            resid = get_blank_shader_id();
-            if (m_MotiveValues[i])
-            {
-                resid = UISimulatorSupport::MotiveShaderIDs[m_MotiveIDs[i]];
-            }
-            Install2DObject(m_MotiveShaderTable[i], resid, 0);
-        }
-        pShopItem->SetRecentlyUnlockedStatus(false);
+        return;
     }
+
+    pShopItem->GetMotives(m_MotiveValues, m_MotiveIDs);
+    for (int i = 0; i < kMotiveBoxCount; i++)
+    {
+        resid = get_blank_shader_id();
+        if (m_MotiveValues[i])
+        {
+            resid = UISimulatorSupport::MotiveShaderIDs[m_MotiveIDs[i]];
+        }
+        Install2DObject(m_MotiveShaderTable[i], resid, 0);
+    }
+
+    pShopItem->SetRecentlyUnlockedStatus(false);
 }
 
 void MSOTarget::onHelpDialogSelection(int) {}
@@ -702,11 +731,14 @@ char* MSOTarget::GetUnavailableList()
     {
         return NULL;
     }
+
     char* retData = (char*)SimsAptMalloc(numItems * 4);
     strcpy(retData, "");
     char* retInsert = retData;
+
     for (int i = 0; i < numItems; i++)
     {
+        // POTENTIAL RETAIL BUG: current cell, not i
         UISimulatorSupport::UICatalogItemBase* item = m_ItemManager.GetStoreItem(m_CurrentCellIndex);
         if (item->GetUnlockLevel() > m_ShopLevel)
         {
@@ -714,6 +746,7 @@ char* MSOTarget::GetUnavailableList()
             retInsert += strlen(retInsert);
         }
     }
+
     return retData;
 }
 
@@ -724,9 +757,11 @@ char* MSOTarget::GetNewlyAvailableList()
     {
         return NULL;
     }
+
     char* retData = (char*)SimsAptMalloc(numItems * 4);
     strcpy(retData, "");
     char* retInsert = retData;
+
     for (int i = 0; i < numItems; i++)
     {
         UISimulatorSupport::UICatalogItemBase* item = m_ItemManager.GetStoreItem(i);
@@ -736,6 +771,7 @@ char* MSOTarget::GetNewlyAvailableList()
             retInsert += strlen(retInsert);
         }
     }
+
     return retData;
 }
 

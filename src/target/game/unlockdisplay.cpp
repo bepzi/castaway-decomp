@@ -26,6 +26,7 @@ CUnlockDisplay::CUnlockDisplay()
     SetDirectLightDir(EVec3(0.0f, 1.0f, 1.0f), false, 1);
     SetDirectLight(0.843f, 0.843f, 0.999f, 2);
     SetDirectLightDir(EVec3(-1.0f, 0.0f, -0.5f), false, 2);
+
     m_bObjectReady = false;
     m_bDrawEnable = false;
     m_bDone = false;
@@ -54,6 +55,7 @@ void CUnlockDisplay::makeObjects()
             numberOfSims = 2;
             break;
     }
+
     CUnlockDisplayObject* pLast = NULL;
     int j = 0;
     for (int i = 0; i < numberOfObjects; i++, j++)
@@ -69,6 +71,7 @@ void CUnlockDisplay::makeObjects()
         }
         pLast = pObj;
     }
+
     for (int i = 0; i < numberOfSims; i++, j++)
     {
         pObj = new CUnlockDisplayObjectSim();
@@ -100,8 +103,10 @@ void CUnlockDisplay::SetupForObject(ObjectDefinition* pData, const EVec3& pos, c
 {
     unsigned int otherMID;
     unsigned int otherAID;
+
     m_mode = eUnlockDisplayMode_object;
     makeObjects();
+
     CUnlockDisplayObject* pObj = m_objectList;
     pObj->SetCharacterID(pData->characterID);
     pObj->SetModelID(pData->modelID);
@@ -111,6 +116,7 @@ void CUnlockDisplay::SetupForObject(ObjectDefinition* pData, const EVec3& pos, c
     pObj->SetRot(rot);
     pObj->SetRotAdd(rotAdd);
     pObj->SetAnimationLoops(1);
+
     if (GetBedOtherHalfIDs(pData->modelID, otherMID, otherAID))
     {
         m_objectList->m_next = new CUnlockDisplayObject();
@@ -137,6 +143,7 @@ void CUnlockDisplay::Update()
             pObj = pNext;
         }
     }
+
     switch (m_state)
     {
         case eUnlockDisplayStates_None:
@@ -145,6 +152,7 @@ void CUnlockDisplay::Update()
                 m_state = eUnlockDisplayStates_Init;
             }
             break;
+
         case eUnlockDisplayStates_Init:
             m_state = eUnlockDisplayStates_WaitForObjectsReady;
         case eUnlockDisplayStates_WaitForObjectsReady:
@@ -168,12 +176,15 @@ void CUnlockDisplay::Update()
                 }
                 pObj = pNext;
             }
+
             if (!ready)
             {
                 break;
             }
+
             m_state = eUnlockDisplayStates_TriggerAnimations;
         }
+
         case eUnlockDisplayStates_TriggerAnimations:
         {
             CUnlockDisplayObject* pObj = m_objectList;
@@ -183,9 +194,11 @@ void CUnlockDisplay::Update()
                 pObj->SetTrigger();
                 pObj = pNext;
             }
+
             m_bDrawEnable = true;
             m_state = eUnlockDisplayStates_WaitForAllDone;
         }
+
         case eUnlockDisplayStates_WaitForAllDone:
         {
             bool bAllDone = true;
@@ -204,12 +217,14 @@ void CUnlockDisplay::Update()
                 }
                 pObj = pNext;
             }
+
             if (!bAllDone)
             {
                 return;
             }
             break;
         }
+
         case eUnlockDisplayStates_Done:
             m_bDone = true;
             m_bDrawEnable = false;
@@ -223,6 +238,7 @@ void CUnlockDisplay::SetDisplayBox(float l, float t, float r, float b)
     m_displayBoxTop = t;
     m_displayBoxRight = r;
     m_displayBoxBottom = b;
+
     if (!(r - l > 0.0f))
     {
         m_displayBoxRight = 0.01f + m_displayBoxLeft;
@@ -246,138 +262,162 @@ void CUnlockDisplay::Draw(ERC* prc)
     E3DWindow* pOld3DWin;
     EVec3 vec;
     EMat4 mat;
-    if (m_bDrawEnable && !m_bHide && !m_bDone)
+
+    if (!m_bDrawEnable)
     {
-        E3DWindow* win = &m_win;
-        EVec3 eye;
-        EVec3 target;
-        EVec3 up;
-        if (m_mode != eUnlockDisplayMode_object)
+        return;
+    }
+    if (m_bHide)
+    {
+        return;
+    }
+    if (m_bDone)
+    {
+        return;
+    }
+
+    E3DWindow* win = &m_win;
+    EVec3 eye;
+    EVec3 target;
+    EVec3 up;
+    if (m_mode != eUnlockDisplayMode_object)
+    {
+        float fNear = 0.2f;
+        float fFar = 4.0f;
+        float fFov = 55.0f;
+        win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(), fNear,
+                           fFar);
+
+        up = EVec3(0.0f, 0.0f, 1.0f);
+        target = EVec3(0.0f, 0.0f, 1.64f);
+        eye = target;
+        eye.y += 1.205f;
+        win->SetLookAt(eye, target, up);
+    }
+    else
+    {
+        float fFov = 55.0f;
+        up = EVec3(0.0f);
+        up.z = 1.0f;
+
+        int objCount = 0;
+        CUnlockDisplayObject* pObj = m_objectList;
+        target = EVec3(0.0f);
+        while (pObj != NULL)
         {
-            float fNear = 0.2f;
-            float fFar = 4.0f;
-            float fFov = 55.0f;
-            win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(),
-                               fNear, fFar);
-            up = EVec3(0.0f, 0.0f, 1.0f);
-            target = EVec3(0.0f, 0.0f, 1.64f);
-            eye = target;
-            eye.y += 1.205f;
-            win->SetLookAt(eye, target, up);
+            target += pObj->GetCenter();
+            pObj = pObj->m_next;
+            objCount++;
+        }
+        target /= objCount;
+
+        pObj = m_objectList;
+        if (pObj->m_next != NULL)
+        {
+            while (pObj != NULL)
+            {
+                if ((pObj->GetCenter() - target).Mag() + pObj->GetRadius() > m_radius)
+                {
+                    m_radius = 0.925f * ((pObj->GetCenter() - target).Mag() + pObj->GetRadius());
+                }
+                pObj = pObj->m_next;
+            }
+        }
+
+        vec = m_objectList->GetRot();
+        mat.RotateX(vec.x);
+        mat.PostRotateY(vec.y);
+        mat.PostRotateZ(vec.z);
+        vec = m_vCamPosVals;
+        vec = mat.VectorRotate(vec);
+
+        eye = target + m_radius * vec;
+        eye = target + (eye - target).Normalize() *
+                           ((1.05f * (m_radius + (m_radius * sinf(ANGLE_DTOR(90.0f) - ANGLE_DTOR(fFov / 2.0f))) /
+                                                     sinf(ANGLE_DTOR(fFov / 2.0f)))) /
+                            nCamZoomFactor);
+        eye -= m_objectList->GetPos();
+        win->SetLookAt(eye, target, up);
+
+        float fFar = (target - eye).Mag() + 1.1f * m_objectList->GetRadius();
+        float fNear = (target - eye).Mag() - 1.1f * m_objectList->GetRadius();
+        if (fNear < 0.0f)
+        {
+            fNear = 0.0f;
+        }
+        if (fFar <= fNear)
+        {
+            fFar = 0.01f + fNear;
+        }
+
+        win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(),
+                           ((m_displayBoxRight - m_displayBoxLeft) * _pGfx->GetScreenXSize()) /
+                               ((m_displayBoxBottom - m_displayBoxTop) * _pGfx->GetScreenYSize()),
+                           fNear, fFar);
+    }
+
+    win->SetViewport(TRect<float>(m_displayBoxLeft, m_displayBoxTop, m_displayBoxRight, m_displayBoxBottom));
+    pOldWin = EWindow::GetCurrentWindow();
+    pOld3DWin = EWindow::GetCurrent3DWindow();
+    win->Select(prc);
+    prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+
+    for (int lightNum = 0; lightNum < m_lights.numDir; lightNum++)
+    {
+        if (m_bDirectLightIsRelative[lightNum])
+        {
+            vec = target - eye;
+            mat.RotateX(m_vDirLightTransform[lightNum].x);
+            mat.PostRotateY(m_vDirLightTransform[lightNum].y);
+            mat.PostRotateZ(m_vDirLightTransform[lightNum].z);
+            vec = mat.VectorRotate(vec);
+            vec.Normalize();
+            m_lights.dir[lightNum].vDir = vec;
         }
         else
         {
-            float fFov = 55.0f;
-            up = EVec3(0.0f);
-            up.z = 1.0f;
-            int objCount = 0;
-            CUnlockDisplayObject* pObj = m_objectList;
-            target = EVec3(0.0f);
-            while (pObj != NULL)
-            {
-                target += pObj->GetCenter();
-                pObj = pObj->m_next;
-                objCount++;
-            }
-            target /= objCount;
-            pObj = m_objectList;
-            if (pObj->m_next != NULL)
-            {
-                while (pObj != NULL)
-                {
-                    if ((pObj->GetCenter() - target).Mag() + pObj->GetRadius() > m_radius)
-                    {
-                        m_radius = 0.925f * ((pObj->GetCenter() - target).Mag() + pObj->GetRadius());
-                    }
-                    pObj = pObj->m_next;
-                }
-            }
             vec = m_objectList->GetRot();
             mat.RotateX(vec.x);
             mat.PostRotateY(vec.y);
             mat.PostRotateZ(vec.z);
-            vec = m_vCamPosVals;
+            vec = m_vDirLightTransform[lightNum];
             vec = mat.VectorRotate(vec);
-            eye = target + m_radius * vec;
-            eye = target + (eye - target).Normalize() *
-                               ((1.05f * (m_radius + (m_radius * sinf(ANGLE_DTOR(90.0f) - ANGLE_DTOR(fFov / 2.0f))) /
-                                                         sinf(ANGLE_DTOR(fFov / 2.0f)))) /
-                                nCamZoomFactor);
-            eye -= m_objectList->GetPos();
-            win->SetLookAt(eye, target, up);
-            float fFar = (target - eye).Mag() + 1.1f * m_objectList->GetRadius();
-            float fNear = (target - eye).Mag() - 1.1f * m_objectList->GetRadius();
-            if (fNear < 0.0f)
-            {
-                fNear = 0.0f;
-            }
-            if (fFar <= fNear)
-            {
-                fFar = 0.01f + fNear;
-            }
-            win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(),
-                               ((m_displayBoxRight - m_displayBoxLeft) * _pGfx->GetScreenXSize()) /
-                                   ((m_displayBoxBottom - m_displayBoxTop) * _pGfx->GetScreenYSize()),
-                               fNear, fFar);
+            vec.Normalize();
+            m_lights.dir[lightNum].vDir = vec;
         }
-        win->SetViewport(TRect<float>(m_displayBoxLeft, m_displayBoxTop, m_displayBoxRight, m_displayBoxBottom));
-        pOldWin = EWindow::GetCurrentWindow();
-        pOld3DWin = EWindow::GetCurrent3DWindow();
-        win->Select(prc);
-        prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
-        for (int lightNum = 0; lightNum < m_lights.numDir; lightNum++)
-        {
-            if (m_bDirectLightIsRelative[lightNum])
-            {
-                vec = target - eye;
-                mat.RotateX(m_vDirLightTransform[lightNum].x);
-                mat.PostRotateY(m_vDirLightTransform[lightNum].y);
-                mat.PostRotateZ(m_vDirLightTransform[lightNum].z);
-                vec = mat.VectorRotate(vec);
-                vec.Normalize();
-                m_lights.dir[lightNum].vDir = vec;
-            }
-            else
-            {
-                vec = m_objectList->GetRot();
-                mat.RotateX(vec.x);
-                mat.PostRotateY(vec.y);
-                mat.PostRotateZ(vec.z);
-                vec = m_vDirLightTransform[lightNum];
-                vec = mat.VectorRotate(vec);
-                vec.Normalize();
-                m_lights.dir[lightNum].vDir = vec;
-            }
-        }
-        prc->Lights(&m_lights);
-        CUnlockDisplayObject* pObj = m_objectList;
-        while (pObj != NULL)
-        {
-            CUnlockDisplayObject* pNext = pObj->m_next;
-            pObj->Draw(prc);
-            pObj = pNext;
-        }
-        if (pOld3DWin != NULL)
-        {
-            pOld3DWin->Select(prc);
-        }
-        else if (pOldWin != NULL)
-        {
-            pOldWin->Select(prc);
-        }
+    }
+    prc->Lights(&m_lights);
+
+    CUnlockDisplayObject* pObj = m_objectList;
+    while (pObj != NULL)
+    {
+        CUnlockDisplayObject* pNext = pObj->m_next;
+        pObj->Draw(prc);
+        pObj = pNext;
+    }
+
+    if (pOld3DWin != NULL)
+    {
+        pOld3DWin->Select(prc);
+    }
+    else if (pOldWin != NULL)
+    {
+        pOldWin->Select(prc);
     }
 }
 
 void CUnlockDisplay::SetDirectLight(float r, float g, float b, int index)
 {
-    if (index < 4)
+    if (index >= ELights::kMaxDirLights)
     {
-        if (index + 1 > m_lights.numDir)
-        {
-            m_lights.numDir = index + 1;
-        }
-        m_lights.dir[index].vColor = EVec3(r, g, b);
+        return;
     }
+
+    if (index + 1 > m_lights.numDir)
+    {
+        m_lights.numDir = index + 1;
+    }
+    m_lights.dir[index].vColor = EVec3(r, g, b);
 }
 
 void CUnlockDisplay::SetAmbientLight(float r, float g, float b) { m_lights.amb.vColor = EVec3(r, g, b); }
@@ -394,15 +434,17 @@ void CUnlockDisplay::SetMultiColorNumber(int colorIndex)
 
 void CUnlockDisplay::SetDirectLightDir(EVec3 vDir, bool bRelative, int index)
 {
-    if (index < 4)
+    if (index >= ELights::kMaxDirLights)
     {
-        if (index + 1 > m_lights.numDir)
-        {
-            m_lights.numDir = index + 1;
-        }
-        m_bDirectLightIsRelative[index] = bRelative;
-        m_vDirLightTransform[index] = vDir.Normalize();
+        return;
     }
+
+    if (index + 1 > m_lights.numDir)
+    {
+        m_lights.numDir = index + 1;
+    }
+    m_bDirectLightIsRelative[index] = bRelative;
+    m_vDirLightTransform[index] = vDir.Normalize();
 }
 
 bool CUnlockDisplay::GetBedOtherHalfIDs(unsigned int id, unsigned int& outModel, unsigned int& outAnim)
@@ -423,6 +465,7 @@ bool CUnlockDisplay::GetBedOtherHalfIDs(unsigned int id, unsigned int& outModel,
                                       kAnimation_o_bed_double_brass_right_made,
                                       kAnimation_o_bed_double_groovy_right_made,
                                       kAnimation_o_bed_double_mission_ep3_right_made };
+
     for (size_t i = 0; i < kNumBeds; i++)
     {
         if (id == modelsL[i])
@@ -438,5 +481,6 @@ bool CUnlockDisplay::GetBedOtherHalfIDs(unsigned int id, unsigned int& outModel,
             return true;
         }
     }
+
     return false;
 }

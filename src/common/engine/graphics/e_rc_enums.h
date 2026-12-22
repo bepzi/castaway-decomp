@@ -135,6 +135,15 @@ enum EBlendAlpha
 };
 
 #define E_BLEND_SETTINGS(a, b, c, d) ((a) | ((b) << 2) | ((c) << 4) | ((d) << 6))
+#define E_BLEND_GET_A(settings) ((settings) & 3)
+#define E_BLEND_GET_B(settings) (((settings) >> 2) & 3)
+#define E_BLEND_GET_C(settings) (((settings) >> 4) & 3)
+#define E_BLEND_GET_D(settings) ((settings) >> 6)
+
+enum
+{
+    E_BLEND_FIX_SHIFT = 8
+};
 
 enum EStencilWrite
 {
@@ -149,6 +158,14 @@ enum EStencilTest
     E_STENCILTEST_INVDSTALPHA = 1,
     E_STENCILTEST_DSTALPHA = 2,
     E_STENCILTEST_UNKNOWN3 = 3
+};
+
+static const int E_MAX_MODEL_MATRICES = 248;
+
+enum EModelMatrixIndex
+{
+    E_MODELMATRIX_IDENTITY = 254,
+    E_MODELMATRIX_UNSET = 255
 };
 
 enum EDLCommand

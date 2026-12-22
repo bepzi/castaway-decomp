@@ -12,23 +12,30 @@
 #include "common/base/core/e_debug.h"
 #include "common/base/e_standard_macros.h"
 
-const int NamespaceSelector::RESOURCE_TYPES[6] = { kIID_ObjectDataBehaviorTree,
-                                                   kIID_ObjectDataBehaviorConstants,
-                                                   kIID_ITreeTable,
-                                                   kIID_StringSet,
-                                                   kIID_ObjectDataSlotDescList,
-                                                   kIID_SoundInfo };
+static const int kConstantsCacheSize = 3;
+static const int kStringCacheSize = 2;
+static const int kSoundCacheSize = 1;
+
+const int NamespaceSelector::RESOURCE_TYPES[] = { kIID_ObjectDataBehaviorTree,
+                                                  kIID_ObjectDataBehaviorConstants,
+                                                  kIID_ITreeTable,
+                                                  kIID_StringSet,
+                                                  kIID_ObjectDataSlotDescList,
+                                                  kIID_SoundInfo };
 
 NamespaceSelector::~NamespaceSelector() { FlushAllCaches(); }
 
 ObjectDataBehaviorConstants* NamespaceSelector::GetBehaviorConstants(short id)
-{ return (ObjectDataBehaviorConstants*)GetCacheItem(id, m_constantsCache, kIID_ObjectDataBehaviorConstants, 3); }
+{
+    return (ObjectDataBehaviorConstants*)GetCacheItem(id, m_constantsCache, kIID_ObjectDataBehaviorConstants,
+                                                      kConstantsCacheSize);
+}
 
 SoundInfo* NamespaceSelector::GetSoundInfo(short id)
-{ return (SoundInfo*)GetCacheItem(id, m_soundCache, kIID_SoundInfo, 1); }
+{ return (SoundInfo*)GetCacheItem(id, m_soundCache, kIID_SoundInfo, kSoundCacheSize); }
 
 StringSet* NamespaceSelector::GetStringSet(short id)
-{ return (StringSet*)GetCacheItem(id, m_stringCache, kIID_StringSet, 2); }
+{ return (StringSet*)GetCacheItem(id, m_stringCache, kIID_StringSet, kStringCacheSize); }
 
 bool NamespaceSelector::IsCached(short id, eastl::list<NamespaceSelector::DataCache, eastl::allocator>& dataCache)
 {
@@ -68,6 +75,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
             return (*it).data;
         }
     }
+
     if (kCacheType == kIID_StringSet)
     {
         if (m_missingStringSets.find(id) != m_missingStringSets.end())
@@ -75,6 +83,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
             return NULL;
         }
     }
+
     if (kCacheSize == dataCache.size())
     {
         int smallest = INT_MAX;
@@ -88,6 +97,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
                 lit = it;
             }
         }
+
         if (lit != dataCache.end())
         {
             ObjectDataID objID(m_id, id);
@@ -102,12 +112,14 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
                 }
                 return NULL;
             }
+
             (*lit).resID = id;
             (*lit).timesUsed = 1;
             return (*lit).data;
         }
         return NULL;
     }
+
     DataCache cacheItem;
     ObjectDataID objID(m_id, id);
     GetSmartDataFactory().CreateObject(kCacheType, objID, cacheItem.data.AsPPVoidParam());
@@ -121,6 +133,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
         }
         return NULL;
     }
+
     cacheItem.resID = id;
     cacheItem.timesUsed = 1;
     dataCache.push_back(cacheItem);

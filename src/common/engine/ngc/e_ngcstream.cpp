@@ -1,4 +1,5 @@
 #include "common/engine/ngc/stream.h"
+#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/engine/ngc/e_ngcstream.h"
 #include "common/base/e_standard_heap.h"
 #include <revolution/OS.h>
@@ -8,6 +9,10 @@
 #include <math.h>
 
 static const size_t kNumStreams = 2;
+static const unsigned int kStreamBufferSize = 82304;
+static const unsigned int kAdpcmFrameSize = 8;
+static const unsigned int kAdpcmFrameSamples = 14;
+static const int kStreamReadPriority = 1;
 Stream ENGCAudioStreamer_streams[kNumStreams];
 unsigned int next_stream_handle;
 bool ENGCAudioStreamer_old_irq_state;
@@ -31,22 +36,23 @@ ENGCAudioStreamer::ENGCAudioStreamer()
     for (unsigned int i = 0; i < kNumStreams; i++)
     {
         ENGCAudioStreamer_streams[i].state = SS_FREE;
-        ENGCAudioStreamer_streams[i].buffer = MainHeap()->MallocAlignedWrapper(0x14180, 32, 0, 0);
-        ENGCAudioStreamer_streams[i].buffer_length = 0x14180;
-        ENGCAudioStreamer_streams[i].buffer_samples = 0x232A0;
+        ENGCAudioStreamer_streams[i].buffer = MainHeap()->MallocAlignedWrapper(kStreamBufferSize, 32, 0, 0);
+        ENGCAudioStreamer_streams[i].buffer_length = kStreamBufferSize;
+        ENGCAudioStreamer_streams[i].buffer_samples = (kStreamBufferSize / kAdpcmFrameSize) * kAdpcmFrameSamples;
         ENGCAudioStreamer_streams[i].aram_start =
             (unsigned int)AudioHeap()->MallocAlignedWrapper(ENGCAudioStreamer_streams[i].buffer_length, 32, 0, 0);
         ENGCAudioStreamer_streams[i].voice = AXAcquireVoice(31, ENGCAudioStreamer_ax_drop_voice_callback, 0);
-        MIXInitChannel(ENGCAudioStreamer_streams[i].voice, 0, -904, -904, -904, ENGCAudioStreamer_streams[i].pan, 127,
-                       0, 0);
+        MIXInitChannel(ENGCAudioStreamer_streams[i].voice, 0, kMixSilence, kMixSilence, kMixSilence,
+                       ENGCAudioStreamer_streams[i].pan, 127, 0, 0);
     }
+
     next_stream_handle = 0;
     ENGCAudioStreamer_irq_counter = 0;
 }
 
 ENGCAudioStreamer::~ENGCAudioStreamer()
 {
-    for (int i = 1; i >= 0; i--)
+    for (int i = kNumStreams - 1; i >= 0; i--)
     {
         MIXReleaseChannel(ENGCAudioStreamer_streams[i].voice);
         AXFreeVoice(ENGCAudioStreamer_streams[i].voice);
@@ -76,6 +82,7 @@ void ENGCAudioStreamer::Update()
                 {
                     len2 = stream->buffer_samples >> 1;
                 }
+
                 unsigned int blah = stream->buffer_length + stream->aram_start * 2;
                 if (currentPosition >= blah && stream->last_position < blah)
                 {
@@ -83,8 +90,10 @@ void ENGCAudioStreamer::Update()
                 }
                 stream->last_position = currentPosition;
             }
+
             stream_update_handler(NULL, len1, NULL, len2, (unsigned int)stream);
         }
+
         stream++;
     }
 }
@@ -98,7 +107,7 @@ void ENGCAudioStreamer::Pause(unsigned int sh)
         if (ENGCAudioStreamer_streams[i].voice)
         {
             AXSetVoiceState(ENGCAudioStreamer_streams[i].voice, AX_PB_STATE_STOP);
-            MIXSetFader(ENGCAudioStreamer_streams[i].voice, -904);
+            MIXSetFader(ENGCAudioStreamer_streams[i].voice, kMixSilence);
         }
         ENGCAudioStreamer_streams[i].paused = 1;
     }
@@ -131,12 +140,14 @@ unsigned int ENGCAudioStreamer::Allocate(NGCStreamInfo* info, unsigned char vol,
         unsigned int len = init_stream(stream, info, vol, pan);
         ENGCAudioStreamer_enable_IRQ();
         DVDOpen("data/audiostr.arc", &stream->file_info);
-        DVDReadAsyncPrio(&stream->file_info, stream->buffer, len, stream->info->offset, dvd_callback, 1);
+        DVDReadAsyncPrio(&stream->file_info, stream->buffer, len, stream->info->offset, dvd_callback,
+                         kStreamReadPriority);
     }
     else
     {
         ENGCAudioStreamer_enable_IRQ();
     }
+
     info->handle = handle;
     return handle;
 }
@@ -146,6 +157,7 @@ unsigned int ENGCAudioStreamer::AllocateStereo(NGCStreamInfo* info_left, NGCStre
     Stream* stream[2];
     unsigned int sh[2] = { -1, -1 };
     ENGCAudioStreamer_disable_IRQ();
+
     sh[0] = get_free(stream[0]);
     if (sh[0] != -1)
     {
@@ -154,15 +166,17 @@ unsigned int ENGCAudioStreamer::AllocateStereo(NGCStreamInfo* info_left, NGCStre
         {
             stream[0]->child = stream[1];
             stream[1]->parent = stream[0];
+
             unsigned int len_left = init_stream(stream[0], info_left, vol, 0);
             unsigned int len_right = init_stream(stream[1], info_right, vol, 127);
             ENGCAudioStreamer_enable_IRQ();
+
             DVDOpen("audiostr.arc", &stream[0]->file_info);
             DVDReadAsyncPrio(&stream[0]->file_info, stream[0]->buffer, len_left, stream[0]->info->offset, dvd_callback,
-                             1);
+                             kStreamReadPriority);
             DVDOpen("audiostr.arc", &stream[1]->file_info);
             DVDReadAsyncPrio(&stream[1]->file_info, stream[1]->buffer, len_right, stream[1]->info->offset, dvd_callback,
-                             1);
+                             kStreamReadPriority);
         }
         else
         {
@@ -175,6 +189,7 @@ unsigned int ENGCAudioStreamer::AllocateStereo(NGCStreamInfo* info_left, NGCStre
     {
         ENGCAudioStreamer_enable_IRQ();
     }
+
     info_left->handle = sh[0];
     info_right->handle = sh[1];
     return sh[0];
@@ -198,6 +213,7 @@ bool ENGCAudioStreamer::Free(unsigned int sh)
         }
         ret = true;
     }
+
     ENGCAudioStreamer_enable_IRQ();
     return ret;
 }
@@ -234,8 +250,9 @@ void ENGCAudioStreamer::SetVolume(unsigned int sh, unsigned char vol)
 {
     ENGCAudioStreamer_disable_IRQ();
     unsigned int i = get_private_index(sh);
-    bool active = ENGCAudioStreamer_streams[i].state == SS_ACTIVE;
+    bool active = ENGCAudioStreamer_streams[i].state == SS_ACTIVE; // POTENTIAL RETAIL BUG: i can be -1 here
     bool initializing = ENGCAudioStreamer_streams[i].state == SS_INITIAL_FILL;
+
     if (active && ENGCAudioStreamer_streams[i].child)
     {
         active = ENGCAudioStreamer_streams[i].child->state == SS_ACTIVE;
@@ -244,6 +261,7 @@ void ENGCAudioStreamer::SetVolume(unsigned int sh, unsigned char vol)
     {
         active = ENGCAudioStreamer_streams[i].parent->state == SS_ACTIVE;
     }
+
     if (i != -1 && initializing && !ENGCAudioStreamer_streams[i].start_shutdown)
     {
         ENGCAudioStreamer_streams[i].vol = vol;
@@ -256,6 +274,7 @@ void ENGCAudioStreamer::SetVolume(unsigned int sh, unsigned char vol)
             MIXSetFader(ENGCAudioStreamer_streams[i].voice, ENGCAudioStreamer_GetDB(ENGCAudioStreamer_streams[i].vol));
         }
     }
+
     ENGCAudioStreamer_enable_IRQ();
 }
 
@@ -279,36 +298,41 @@ static unsigned int get_free(Stream*& stream)
     unsigned int sh = -1;
     for (unsigned int i = 0; i < kNumStreams; i++)
     {
-        if (ENGCAudioStreamer_streams[i].state == SS_FREE)
+        if (ENGCAudioStreamer_streams[i].state != SS_FREE)
         {
-            unsigned int j = 0;
-            do
+            continue;
+        }
+
+        unsigned int j = 0;
+        do
+        {
+            sh = next_stream_handle++;
+            if (sh == -1)
             {
                 sh = next_stream_handle++;
-                if (sh == -1)
-                {
-                    sh = next_stream_handle++;
-                }
-                for (; j < kNumStreams; j++)
-                {
-                    if (ENGCAudioStreamer_streams[j].state != SS_FREE && sh == ENGCAudioStreamer_streams[j].handle)
-                    {
-                        break;
-                    }
-                }
-            } while (j != 2);
-            if (ENGCAudioStreamer_streams[i].voice)
-            {
-                MIXSetInput(ENGCAudioStreamer_streams[i].voice, -904);
             }
-            ENGCAudioStreamer_streams[i].state = SS_INACTIVE;
-            ENGCAudioStreamer_streams[i].handle = sh;
-            ENGCAudioStreamer_streams[i].child = NULL;
-            ENGCAudioStreamer_streams[i].parent = NULL;
-            stream = &ENGCAudioStreamer_streams[i];
-            break;
+
+            for (; j < kNumStreams; j++)
+            {
+                if (ENGCAudioStreamer_streams[j].state != SS_FREE && sh == ENGCAudioStreamer_streams[j].handle)
+                {
+                    break;
+                }
+            }
+        } while (j != kNumStreams);
+
+        if (ENGCAudioStreamer_streams[i].voice)
+        {
+            MIXSetInput(ENGCAudioStreamer_streams[i].voice, kMixSilence);
         }
+        ENGCAudioStreamer_streams[i].state = SS_INACTIVE;
+        ENGCAudioStreamer_streams[i].handle = sh;
+        ENGCAudioStreamer_streams[i].child = NULL;
+        ENGCAudioStreamer_streams[i].parent = NULL;
+        stream = &ENGCAudioStreamer_streams[i];
+        break;
     }
+
     return sh;
 }
 
@@ -322,12 +346,14 @@ static unsigned int init_stream(Stream* stream, NGCStreamInfo* info, unsigned ch
     stream->pan = pan;
     stream->dvd_pending = 1;
     stream->buffer_index = 1;
-    stream->buffer_length = 0x14180;
-    stream->buffer_samples = (stream->buffer_length / 8) * 14;
-    if (stream->buffer_length > 0x14180)
+
+    stream->buffer_length = kStreamBufferSize;
+    stream->buffer_samples = (stream->buffer_length / kAdpcmFrameSize) * kAdpcmFrameSamples;
+    if (stream->buffer_length > kStreamBufferSize)
     {
-        stream->buffer_length = 0x14180;
+        stream->buffer_length = kStreamBufferSize;
     }
+
     unsigned int update_len = stream->buffer_length >> 1;
     stream->play_offset = update_len;
     unsigned int len = stream->info->length;
@@ -340,18 +366,16 @@ static unsigned int init_stream(Stream* stream, NGCStreamInfo* info, unsigned ch
     {
         len = update_len;
     }
+
     stream->state = SS_INITIAL_FILL;
     return len;
 }
 
 static void ENGCAudioStreamer_enable_IRQ()
 {
-    if (ENGCAudioStreamer_irq_counter)
+    if (ENGCAudioStreamer_irq_counter && --ENGCAudioStreamer_irq_counter == 0)
     {
-        if (--ENGCAudioStreamer_irq_counter == 0)
-        {
-            OSRestoreInterrupts(ENGCAudioStreamer_old_irq_state);
-        }
+        OSRestoreInterrupts(ENGCAudioStreamer_old_irq_state);
     }
 }
 
@@ -375,6 +399,7 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
             break;
         }
     }
+
     Stream* stream = &ENGCAudioStreamer_streams[i];
     stream->dvd_pending = 0;
     if (stream->shutdown_pending)
@@ -384,7 +409,8 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
         stream->state = SS_FREE;
         return;
     }
-    if (DVDGetCommandBlockStatus(&fileInfo->cb) == 0)
+
+    if (DVDGetCommandBlockStatus(&fileInfo->cb) == DVD_STATE_END)
     {
         switch (stream->state)
         {
@@ -401,6 +427,7 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
                         stream->child = NULL;
                     }
                 }
+
                 if (stream->parent)
                 {
                     if (stream->parent->state != SS_STEREOSYNCWAIT)
@@ -413,6 +440,7 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
                         stream->parent = NULL;
                     }
                 }
+
                 if (!activate_stream(stream))
                 {
                     if (stream->child)
@@ -425,6 +453,7 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
                     }
                 }
                 break;
+
             case SS_ACTIVE:
             {
                 unsigned int offset = stream->buffer_index ? 0 : stream->buffer_length >> 1;
@@ -443,9 +472,10 @@ static void dvd_callback(long, DVDFileInfo* fileInfo)
     {
         if (stream->state == SS_ACTIVE && stream->voice)
         {
-            MIXSetFader(stream->voice, -904);
+            MIXSetFader(stream->voice, kMixSilence);
             AXSetVoiceState(stream->voice, AX_PB_STATE_STOP);
         }
+
         DVDClose(&stream->file_info);
         stream->state = SS_FREE;
         if (stream->child)
@@ -466,9 +496,10 @@ static int ENGCAudioStreamer_GetDB(unsigned char vol)
     {
         diff = 0.1f;
     }
+
     float logval = log10(diff);
-    int dbVolume = 904.0f * logval;
-    if (dbVolume > -904)
+    int dbVolume = -kMixSilence * logval;
+    if (dbVolume > kMixSilence)
     {
         dbVolume >>= 2;
     }
@@ -482,9 +513,10 @@ static bool activate_stream(Stream* stream)
     void* ramstart;
     if (stream->voice)
     {
-        MIXSetFader(stream->voice, -904);
+        MIXSetFader(stream->voice, kMixSilence);
         MIXSetPan(stream->voice, stream->pan);
     }
+
     AXPBADDR addr;
     addr.loopFlag = 1;
     addr.format = 0;
@@ -500,6 +532,7 @@ static bool activate_stream(Stream* stream)
     {
         AXSetVoiceAddr(stream->voice, &addr);
     }
+
     AXPBADPCM adpcm;
     memcpy(&adpcm, stream->info->adpcmcoef, sizeof(adpcm.a));
     adpcm.gain = stream->info->gain;
@@ -512,8 +545,9 @@ static bool activate_stream(Stream* stream)
         AXSetVoiceAdpcm(stream->voice, &adpcm);
         AXSetVoiceSrcType(stream->voice, AX_SRC_TYPE_4TAP_16K);
     }
+
     AXPBSRC src;
-    unsigned int srcBits = 65536.0f * (stream->info->frq / 32028.66f);
+    unsigned int srcBits = 65536.0f * (stream->info->frq / kDspSampleRate);
     src.ratioHi = srcBits >> 16;
     src.ratioLo = srcBits;
     src.currentAddressFrac = 0;
@@ -525,21 +559,21 @@ static bool activate_stream(Stream* stream)
     {
         AXSetVoiceSrc(stream->voice, &src);
     }
+
     stream->paused = 0;
     stream->last_position = start + stream->buffer_length;
+    unsigned int aramaddress = stream->aram_start;
+    ramstart = stream->buffer;
+    unsigned int datalen = stream->buffer_length >> 1;
+    ENGCAudioStreamer_disable_IRQ();
+    memcpy((void*)aramaddress, ramstart, datalen);
+    DCFlushRange((void*)aramaddress, datalen);
+    if (ENGCAudioStreamer_arq_callback)
     {
-        unsigned int aramaddress = stream->aram_start;
-        ramstart = stream->buffer;
-        unsigned int datalen = stream->buffer_length >> 1;
-        ENGCAudioStreamer_disable_IRQ();
-        memcpy((void*)aramaddress, ramstart, datalen);
-        DCFlushRange((void*)aramaddress, datalen);
-        if (ENGCAudioStreamer_arq_callback)
-        {
-            ENGCAudioStreamer_arq_callback((unsigned int)stream);
-        }
-        ENGCAudioStreamer_enable_IRQ();
+        ENGCAudioStreamer_arq_callback((unsigned int)stream);
     }
+    ENGCAudioStreamer_enable_IRQ();
+
     return true;
 }
 
@@ -550,6 +584,7 @@ static void stream_data(Stream* stream)
     unsigned int update_len = stream->buffer_length >> 1;
     unsigned int total_update = update_len;
     void* buffer = stream->buffer_index ? (char*)stream->buffer + update_len : stream->buffer;
+
     if (stream->play_offset + update_len > stream->total_length)
     {
         if (stream->total_length > stream->play_offset)
@@ -571,10 +606,11 @@ static void stream_data(Stream* stream)
             update_len = 0;
         }
     }
+
     if (update_len)
     {
         DVDReadAsyncPrio(&stream->file_info, buffer, update_len, stream->info->offset + stream->play_offset,
-                         dvd_callback, 1);
+                         dvd_callback, kStreamReadPriority);
         stream->dvd_pending = 1;
         stream->play_offset += update_len;
     }
@@ -590,20 +626,23 @@ static void stream_data(Stream* stream)
     {
         shutdown_stream(stream);
     }
+
     stream->buffer_index ^= 1;
 }
 
 static void shutdown_stream(Stream* stream)
 {
-    if (!stream->state || stream->shutdown_pending)
+    if (stream->state == SS_FREE || stream->shutdown_pending)
     {
         return;
     }
+
     if (stream->voice)
     {
-        MIXSetFader(stream->voice, -904);
+        MIXSetFader(stream->voice, kMixSilence);
         AXSetVoiceState(stream->voice, AX_PB_STATE_STOP);
     }
+
     if (!stream->dvd_pending)
     {
         DVDClose(&stream->file_info);
@@ -623,10 +662,12 @@ static unsigned int stream_update_handler(void*, unsigned int len1, void*, unsig
         shutdown_stream(stream);
         return 0;
     }
+
     if (len1 + len2 < stream->buffer_samples >> 1)
     {
         return 0;
     }
+
     stream_data(stream);
     return stream->buffer_samples >> 1;
 }
@@ -635,7 +676,7 @@ static unsigned int get_private_index(unsigned int sh)
 {
     for (unsigned int i = 0; i < kNumStreams; i++)
     {
-        if (ENGCAudioStreamer_streams[i].state && ENGCAudioStreamer_streams[i].handle == sh)
+        if (ENGCAudioStreamer_streams[i].state != SS_FREE && ENGCAudioStreamer_streams[i].handle == sh)
         {
             return i;
         }
@@ -645,12 +686,12 @@ static unsigned int get_private_index(unsigned int sh)
 
 static void ENGCAudioStreamer_stream_free(Stream* stream)
 {
-    if (stream->state && !stream->start_shutdown)
+    if (stream->state != SS_FREE && !stream->start_shutdown)
     {
         if (stream->voice)
         {
-            MIXSetFader(stream->voice, -904);
-            MIXSetInput(stream->voice, -904);
+            MIXSetFader(stream->voice, kMixSilence);
+            MIXSetInput(stream->voice, kMixSilence);
         }
         stream->start_shutdown = 1;
     }
@@ -674,46 +715,50 @@ static void ENGCAudioStreamer_arq_callback(unsigned int request)
     Stream* p = (Stream*)request;
     for (unsigned int i = 0; i < kNumStreams; i++)
     {
-        if (&ENGCAudioStreamer_streams[i] == p)
+        if (&ENGCAudioStreamer_streams[i] != p)
         {
-            if (ENGCAudioStreamer_streams[i].child)
-            {
-                if (ENGCAudioStreamer_streams[i].child->state != SS_STEREOACTIVEWAIT)
-                {
-                    ENGCAudioStreamer_streams[i].state = SS_STEREOACTIVEWAIT;
-                    return;
-                }
-                if (!ENGCAudioStreamer_streams[i].paused)
-                {
-                    AXSetVoiceState(ENGCAudioStreamer_streams[i].child->voice, AX_PB_STATE_RUN);
-                }
-                ENGCAudioStreamer_streams[i].child->state = SS_ACTIVE;
-            }
-            if (ENGCAudioStreamer_streams[i].parent)
-            {
-                if (ENGCAudioStreamer_streams[i].parent->state != SS_STEREOACTIVEWAIT)
-                {
-                    ENGCAudioStreamer_streams[i].state = SS_STEREOACTIVEWAIT;
-                    return;
-                }
-                if (!ENGCAudioStreamer_streams[i].paused)
-                {
-                    AXSetVoiceState(ENGCAudioStreamer_streams[i].parent->voice, AX_PB_STATE_RUN);
-                }
-                ENGCAudioStreamer_streams[i].parent->state = SS_ACTIVE;
-            }
-            if (ENGCAudioStreamer_streams[i].voice)
-            {
-                if (!ENGCAudioStreamer_streams[i].paused)
-                {
-                    AXSetVoiceState(ENGCAudioStreamer_streams[i].voice, AX_PB_STATE_RUN);
-                }
-                MIXSetFader(ENGCAudioStreamer_streams[i].voice,
-                            ENGCAudioStreamer_GetDB(ENGCAudioStreamer_streams[i].vol));
-                MIXSetInput(ENGCAudioStreamer_streams[i].voice, 0);
-            }
-            ENGCAudioStreamer_streams[i].state = SS_ACTIVE;
-            return;
+            continue;
         }
+
+        if (ENGCAudioStreamer_streams[i].child)
+        {
+            if (ENGCAudioStreamer_streams[i].child->state != SS_STEREOACTIVEWAIT)
+            {
+                ENGCAudioStreamer_streams[i].state = SS_STEREOACTIVEWAIT;
+                return;
+            }
+            if (!ENGCAudioStreamer_streams[i].paused)
+            {
+                AXSetVoiceState(ENGCAudioStreamer_streams[i].child->voice, AX_PB_STATE_RUN);
+            }
+            ENGCAudioStreamer_streams[i].child->state = SS_ACTIVE;
+        }
+
+        if (ENGCAudioStreamer_streams[i].parent)
+        {
+            if (ENGCAudioStreamer_streams[i].parent->state != SS_STEREOACTIVEWAIT)
+            {
+                ENGCAudioStreamer_streams[i].state = SS_STEREOACTIVEWAIT;
+                return;
+            }
+            if (!ENGCAudioStreamer_streams[i].paused)
+            {
+                AXSetVoiceState(ENGCAudioStreamer_streams[i].parent->voice, AX_PB_STATE_RUN);
+            }
+            ENGCAudioStreamer_streams[i].parent->state = SS_ACTIVE;
+        }
+
+        if (ENGCAudioStreamer_streams[i].voice)
+        {
+            if (!ENGCAudioStreamer_streams[i].paused)
+            {
+                AXSetVoiceState(ENGCAudioStreamer_streams[i].voice, AX_PB_STATE_RUN);
+            }
+            MIXSetFader(ENGCAudioStreamer_streams[i].voice, ENGCAudioStreamer_GetDB(ENGCAudioStreamer_streams[i].vol));
+            MIXSetInput(ENGCAudioStreamer_streams[i].voice, 0);
+        }
+
+        ENGCAudioStreamer_streams[i].state = SS_ACTIVE;
+        return;
     }
 }

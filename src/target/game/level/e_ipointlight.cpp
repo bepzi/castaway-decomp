@@ -37,24 +37,29 @@ void EIPointLight::CalcFullIntensityLightOnPoint(const EVec3& vPoint, float& int
     EVec3 vDelta = vPoint - m_vPos;
     vDelta.z = 0.0f;
     float distance = vDelta.Mag();
+
     intensity = GetIntensity();
     if (intensity == 0.0f)
     {
         intensity = 0.5f;
     }
-    if (distance != 0.0f)
+
+    if (distance == 0.0f)
     {
-        float distanceFactor = 1.0f;
-        if (m_distanceFalloffEnabled)
-        {
-            distanceFactor = m_falloffEndDistance / (4.0f * distance);
-            distanceFactor *= distanceFactor;
-        }
-        intensity = distanceFactor * intensity;
-        if (intensity > 1.0f)
-        {
-            intensity = 1.0f;
-        }
+        return;
+    }
+
+    float distanceFactor = 1.0f;
+    if (m_distanceFalloffEnabled)
+    {
+        distanceFactor = m_falloffEndDistance / (4.0f * distance);
+        distanceFactor *= distanceFactor;
+    }
+
+    intensity = distanceFactor * intensity;
+    if (intensity > 1.0f)
+    {
+        intensity = 1.0f;
     }
 }
 
@@ -66,11 +71,13 @@ void EIPointLight::LightingParameters(EVec3& vDirectionOut,
     radiusOut = m_falloffEndDistance / 4.0f;
     GetPosition(vLightPosOut);
     vLightColorOut = GetIntensity() * GetColor();
+
     EVec3 is = GetIntensityScale();
     if (!(is.x == 0.0f && is.y == 0.0f && is.z == 0.0f) && !(is.x == 1.0f && is.y == 1.0f && is.z == 1.0f))
     {
         vLightColorOut = vLightColorOut.Mult(is);
     }
+
     vDirectionOut = EVec3(0.0f);
 }
 
@@ -80,6 +87,7 @@ void EIPointLight::SetPosition(const EVec3& vPos)
     signed short loc;
     signed short lightLoc;
     GetLocationId(loc, lightLoc);
+
     int x = vPos.x;
     int y = vPos.y;
     if (x != m_xLoc || y != m_yLoc || m_roomId != lightLoc)

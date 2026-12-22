@@ -5,31 +5,39 @@
 #include "common/engine/utility/e_memorycard.h"
 #include "common/engine/wii/e_wiimemorycard.h"
 
+static const int kCacheSizeGranularity = 8 * 1024;
+static const int kEmptySectionSize = 512;
+
 EMC_OpStatus MemoryCardCache::Init(NghLayout* pLayout)
 {
     if (m_systemInitialized)
     {
         return EMC_SUCCESS;
     }
+
     m_pLayout = pLayout;
     m_cacheValid = false;
     m_configValid = false;
     DestroySubsectionCache();
-    unsigned int size = pLayout->GetSubSectionCnt() * 4;
+
+    unsigned int size = pLayout->GetSubSectionCnt() * sizeof(*m_cache);
     m_cache = (char**)MainHeap()->MallocAlignedWrapper(size, 4, 0, 0);
     memset(m_cache, 0, size);
-    size = pLayout->GetSubSectionCnt() * 4;
+
+    size = pLayout->GetSubSectionCnt() * sizeof(*m_cacheSizes);
     m_cacheSizes = (size_t*)MainHeap()->MallocWrapper(size, 0);
     memset(m_cacheSizes, 0, pLayout->GetSubSectionCnt() * sizeof(*m_cacheSizes));
+
     if (m_configCache == NULL)
     {
-        m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, 0x40, 0, 0);
+        m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, kCardBufferAlign, 0, 0);
         if (m_configCache == NULL)
         {
             m_lastError = NotEnoughMemory;
             return EMC_FAILURE;
         }
     }
+
     m_systemInitialized = true;
     m_lastError = NoError;
     return EMC_SUCCESS;
@@ -50,24 +58,28 @@ void MemoryCardCache::Destroy()
 
 void MemoryCardCache::DestroySubsectionCache()
 {
-    if (m_cache != NULL)
+    if (m_cache == NULL)
     {
-        for (unsigned int i = 0; i < m_pLayout->GetSubSectionCnt(); i++)
-        {
-            if (m_cache[i] != NULL)
-            {
-                MainHeap()->Free(m_cache[i]);
-                m_cache[i] = NULL;
-            }
-        }
-        if (m_cacheSizes != NULL)
-        {
-            MainHeap()->Free(m_cacheSizes);
-            m_cacheSizes = NULL;
-        }
-        MainHeap()->Free(m_cache);
-        m_cache = NULL;
+        return;
     }
+
+    for (unsigned int i = 0; i < m_pLayout->GetSubSectionCnt(); i++)
+    {
+        if (m_cache[i] != NULL)
+        {
+            MainHeap()->Free(m_cache[i]);
+            m_cache[i] = NULL;
+        }
+    }
+
+    if (m_cacheSizes != NULL)
+    {
+        MainHeap()->Free(m_cacheSizes);
+        m_cacheSizes = NULL;
+    }
+
+    MainHeap()->Free(m_cache);
+    m_cache = NULL;
 }
 
 bool MemoryCardCache::IsSubSectionCached(const NghLayout* pLayout, unsigned int section, int subSection)
@@ -85,6 +97,7 @@ EMC_OpStatus MemoryCardCache::GetSection(const NghLayout* pLayout, char* buff, u
         m_lastError = CacheInvalid;
         return EMC_FAILURE;
     }
+
     int subSection = pLayout->GetSubSectionNumberForOffset(offset);
     if (m_cache != NULL && (header = (NghResFileSectionHeader*)m_cache[subSection]) != NULL)
     {
@@ -98,6 +111,7 @@ EMC_OpStatus MemoryCardCache::GetSection(const NghLayout* pLayout, char* buff, u
         memcpy(buff, m_cache[subSection], copySize);
         return EMC_SUCCESS;
     }
+
     m_lastError = LoadError;
     return EMC_FAILURE;
 }
@@ -113,39 +127,42 @@ EMC_OpStatus MemoryCardCache::PutSection(const NghLayout* pLayout,
         m_lastError = CacheInvalid;
         return EMC_FAILURE;
     }
+
     int subSection = pLayout->GetSubSectionNumberForOffset(offset);
     int nSection = pLayout->GetSectionNumberForOffset(offset);
     switch (nSection)
     {
-        case 0:
-        case 1:
+        case NghLayout::kLayoutUnknown0:
+        case NghLayout::kLayoutValidation:
             nNewAllocationSize = size;
             break;
-        case 2:
+        case NghLayout::kLayoutHost:
             nNewAllocationSize = pLayout->GetSectionTotalSize(NghLayout::kLayoutHost);
             break;
-        case 3:
-            nNewAllocationSize = EA::RoundUpTo<int, 8192>(size);
+        case NghLayout::kLayoutBoth:
+            nNewAllocationSize = EA::RoundUpTo<int, kCacheSizeGranularity>(size);
             break;
-        case 4:
+        case NghLayout::kLayoutThumb:
             nNewAllocationSize = size;
             break;
-        case 5:
-            nNewAllocationSize = EA::RoundUpTo<int, 8192>(size);
+        case NghLayout::kLayoutHouse:
+            nNewAllocationSize = EA::RoundUpTo<int, kCacheSizeGranularity>(size);
             break;
         default:
             nNewAllocationSize = size;
             break;
     }
+
     if (m_cache[subSection] != NULL && nNewAllocationSize != m_cacheSizes[subSection])
     {
         MainHeap()->Free(m_cache[subSection]);
         m_cache[subSection] = NULL;
         m_cacheSizes[subSection] = 0;
     }
+
     if (m_cache[subSection] == NULL)
     {
-        m_cache[subSection] = (char*)MainHeap()->MallocAlignedWrapper(nNewAllocationSize, 0x40, 0, 0);
+        m_cache[subSection] = (char*)MainHeap()->MallocAlignedWrapper(nNewAllocationSize, kCardBufferAlign, 0, 0);
         m_cacheSizes[subSection] = nNewAllocationSize;
     }
     if (m_cache[subSection] == NULL)
@@ -154,6 +171,7 @@ EMC_OpStatus MemoryCardCache::PutSection(const NghLayout* pLayout,
         m_lastError = NotEnoughMemory;
         return EMC_FAILURE;
     }
+
     memcpy(m_cache[subSection], buff, size);
     m_cacheValid = true;
     return EMC_SUCCESS;
@@ -171,10 +189,12 @@ EMC_OpStatus MemoryCardCache::CacheNghSection(NghLayout* pLayout,
         return PutSection(pLayout, buff, offset,
                           pLayout->GetSubSectionSize(pLayout->GetSubSectionNumberForOffset(offset)));
     }
+
     if (m_sourceIsFile && !bIgnoreEndian)
     {
         pSecHeader->EndianSwap();
     }
+
     unsigned int datasize = pSecHeader->GetSize();
     if (!m_sourceIsFile)
     {
@@ -183,6 +203,7 @@ EMC_OpStatus MemoryCardCache::CacheNghSection(NghLayout* pLayout,
             m_lastError = SaveError;
             return EMC_FAILURE;
         }
+
         EMC_OpStatus verified = EMemoryCard::VerifyChecksum<NghResFileSectionHeader>(pSecHeader, datasize);
         if (verified != EMC_SUCCESS)
         {
@@ -190,6 +211,7 @@ EMC_OpStatus MemoryCardCache::CacheNghSection(NghLayout* pLayout,
             return EMC_FAILURE;
         }
     }
+
     return PutSection(pLayout, buff, offset, datasize);
 }
 
@@ -206,6 +228,7 @@ EMC_OpStatus MemoryCardCache::LoadCacheFromMemoryCard(const MemoryDevicePort_t& 
     unsigned int loadSize;
     NghResFile::RegistryID registryId;
     NghResFile::SectionID sectionId;
+
     m_sourceIsFile = false;
     fileOpened = false;
     errReturn = _pMemoryCard->OpenForIO(NghResFile::s_saveFileName, port);
@@ -213,7 +236,8 @@ EMC_OpStatus MemoryCardCache::LoadCacheFromMemoryCard(const MemoryDevicePort_t& 
     {
         fileOpened = true;
         uMaxWriteSize = pFile->GetLayout()->GetSectionMaxSize();
-        pWriteBuf = ResourceHeap()->MallocAlignedWrapper(uMaxWriteSize, 0x40, 0, 0);
+        pWriteBuf = ResourceHeap()->MallocAlignedWrapper(uMaxWriteSize, kCardBufferAlign, 0, 0);
+
         NghSubSectionIterator iter(pFile->GetLayout());
         offset = 0;
         while ((loadSize = iter.GetCurrSubSectionSize()) != 0)
@@ -223,6 +247,7 @@ EMC_OpStatus MemoryCardCache::LoadCacheFromMemoryCard(const MemoryDevicePort_t& 
             {
                 break;
             }
+
             NghResFile::SaveRecord saveRec;
             if (pFile->GetLayout()->IsOffsetARegistrySubSection(offset, registryId, sectionId))
             {
@@ -230,17 +255,16 @@ EMC_OpStatus MemoryCardCache::LoadCacheFromMemoryCard(const MemoryDevicePort_t& 
                 saveRec.size = loadSize;
                 pFile->SectionLoadViaRegistry(registryId, sectionId, saveRec);
             }
-            else
+            else if (!CacheNghSection(pFile->GetLayout(), (char*)pWriteBuf, offset, loadSize, false))
             {
-                if (!CacheNghSection(pFile->GetLayout(), (char*)pWriteBuf, offset, loadSize, false))
-                {
-                    errReturn = EMC_FAILURE;
-                    break;
-                }
+                errReturn = EMC_FAILURE;
+                break;
             }
+
             offset += loadSize;
             iter.Next();
         }
+
         ResourceHeap()->Free(pWriteBuf);
         if (errReturn == EMC_SUCCESS)
         {
@@ -248,10 +272,12 @@ EMC_OpStatus MemoryCardCache::LoadCacheFromMemoryCard(const MemoryDevicePort_t& 
             pFile->m_nSourceType = SOURCE_CARD;
         }
     }
+
     if (fileOpened)
     {
         _pMemoryCard->CloseForIO(NghResFile::s_saveFileName, port);
     }
+
     if (errReturn != EMC_SUCCESS)
     {
         m_lastError = LoadError;
@@ -274,10 +300,12 @@ EMC_OpStatus MemoryCardCache::LoadConfigFromMemoryCard(const MemoryDevicePort_t&
         errReturn = _pMemoryCard->LoadDataChunkS(NghResFile::s_configFileName, port, s_configCacheSize,
                                                  s_ngcSaveConfigPosition, m_configCache);
     }
+
     if (fileOpened)
     {
         _pMemoryCard->CloseForIO(NghResFile::s_configFileName, port);
     }
+
     if (errReturn != EMC_SUCCESS)
     {
         m_lastError = LoadError;
@@ -300,11 +328,13 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
     unsigned int cardWriteSize;
     NghResFile::RegistryID registryId;
     NghResFile::SectionID sectionId;
+
     if (!m_cacheValid || !m_configValid)
     {
         m_lastError = CacheInvalid;
         return EMC_FAILURE;
     }
+
     fileOpened = false;
     errReturn = _pMemoryCard->CreateFileS(NghResFile::s_saveFileName, port, GetTotalSaveGameSize());
     if (errReturn == EMC_SUCCESS)
@@ -317,7 +347,8 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
             {
                 fileOpened = true;
                 uMaxWriteSize = GetNghResFile()->GetLayout()->GetSectionMaxSize();
-                pWriteBuf = ResourceHeap()->MallocAlignedWrapper(uMaxWriteSize, 0x40, 0, 0);
+                pWriteBuf = ResourceHeap()->MallocAlignedWrapper(uMaxWriteSize, kCardBufferAlign, 0, 0);
+
                 NghSubSectionIterator iter(GetNghResFile()->GetLayout());
                 offset = 0;
                 while ((readSize = iter.GetCurrSubSectionSize()) != 0)
@@ -331,7 +362,7 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
                         cardWriteBuff = saveRec.ptr;
                         usingRegistry = true;
                         cardWriteSize = saveRec.size;
-                        if ((unsigned int)cardWriteBuff & 0x3F)
+                        if ((unsigned int)cardWriteBuff & (kCardBufferAlign - 1))
                         {
                             memcpy(pWriteBuf, cardWriteBuff, cardWriteSize);
                             cardWriteBuff = pWriteBuf;
@@ -339,8 +370,8 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
                     }
                     else if (!GetSection(GetNghResFile()->GetLayout(), (char*)pWriteBuf, offset, readSize))
                     {
-                        cardWriteSize = 0x200;
-                        memset(pWriteBuf, 0, 0x200);
+                        cardWriteSize = kEmptySectionSize;
+                        memset(pWriteBuf, 0, kEmptySectionSize);
                     }
                     else if (offset != 0 &&
                              offset != GetNghResFile()->GetLayout()->GetSectionOffset(NghLayout::kLayoutValidation))
@@ -355,6 +386,7 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
                     {
                         cardWriteSize = 0;
                     }
+
                     if (cardWriteSize != 0)
                     {
                         if (offset != GetNghResFile()->GetLayout()->GetSectionOffset(NghLayout::kLayoutValidation))
@@ -367,21 +399,26 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
                             break;
                         }
                     }
+
                     if (usingRegistry)
                     {
                         GetNghResFile()->SaveCompleteViaRegistry(registryId, sectionId, saveRec);
                     }
+
                     offset += readSize;
                     iter.Next();
                 }
+
                 ResourceHeap()->Free(pWriteBuf);
             }
         }
     }
+
     if (fileOpened)
     {
         _pMemoryCard->CloseForIO(NghResFile::s_saveFileName, port);
     }
+
     if (errReturn == EMC_SUCCESS)
     {
         errReturn = _pMemoryCard->SaveDataChunkS(NghResFile::s_configFileName, port, s_configCacheSize,
@@ -391,6 +428,7 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
             errReturn = GetNghResFile()->ValidateSaveGame(NghResFile::s_saveFileName, port, true);
         }
     }
+
     if (errReturn != EMC_SUCCESS)
     {
         m_lastError = SaveError;
@@ -404,19 +442,21 @@ EMC_OpStatus MemoryCardCache::GetConfig(char* buff, unsigned int size, const Mem
     {
         if (m_configCache == NULL)
         {
-            m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, 0x40, 0, 0);
+            m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, kCardBufferAlign, 0, 0);
             if (m_configCache == NULL)
             {
                 m_lastError = NotEnoughMemory;
                 return EMC_FAILURE;
             }
         }
+
         if (!LoadConfigFromMemoryCard(port))
         {
             m_lastError = CacheInvalid;
             return EMC_FAILURE;
         }
     }
+
     memcpy(buff, m_configCache, size);
     return EMC_SUCCESS;
 }
@@ -428,15 +468,17 @@ EMC_OpStatus MemoryCardCache::PutConfig(const char* buff, unsigned int size)
         m_lastError = CacheInvalid;
         return EMC_FAILURE;
     }
+
     if (m_configCache == NULL)
     {
-        m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, 0x40, 0, 0);
+        m_configCache = (char*)ResourceHeap()->MallocAlignedWrapper(s_configCacheSize, kCardBufferAlign, 0, 0);
         if (m_configCache == NULL)
         {
             m_lastError = NotEnoughMemory;
             return EMC_FAILURE;
         }
     }
+
     memcpy(m_configCache, buff, size);
     m_configValid = true;
     return EMC_SUCCESS;

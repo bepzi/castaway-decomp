@@ -8,17 +8,19 @@ void cXObject::Error(short)
 
 void cXObject::HandleError()
 {
-    if (GetMiscFlag(kMF_HasError))
+    if (!GetMiscFlag(kMF_HasError))
     {
-        if (GetError() == kTreeErrorNone)
-        {
-            SetMiscFlag(kMF_HasError, false);
-        }
-        else
-        {
-            SetMiscFlag(kMF_HasError, false);
-            fModule->CleanupPeople(this);
-            Cleanup(NULL);
-        }
+        return;
+    }
+
+    if (GetError() == kTreeErrorNone)
+    {
+        SetMiscFlag(kMF_HasError, false);
+    }
+    else
+    {
+        SetMiscFlag(kMF_HasError, false);
+        fModule->CleanupPeople(this);
+        Cleanup(NULL);
     }
 }

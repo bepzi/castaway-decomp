@@ -32,6 +32,8 @@ class ActionMenu : public UIObjectBase
 public:
     static const int kNumIMUItems = 12;
     static const int kMenuStackSize = 8;
+    static const int kMaxVisibleItems = 6;
+    static const int kNum2LineMoreItems = 2;
     static const float m_ActionMenuPosition_BottomY;
     static const float m_ActionMenuPosition_ItemWidth;
     static const float m_ActionMenuPosition_ItemHeight;
@@ -88,13 +90,9 @@ public:
     bool IsDPDOverMenu() { return m_bDPDOverMenu; }
     bool IsMenuActive() const
     {
-        if (m_IMUVisible)
+        if (m_IMUVisible && m_IMUUsable && !m_markForClose)
         {
-            if (m_IMUUsable)
-            {
-                if (!m_markForClose)
-                    return true;
-            }
+            return true;
         }
         return false;
     }
@@ -168,7 +166,7 @@ private:
     bool m_bRightArrow_LastSentToApt;
     bool m_bLeftArrow_LastSentToApt;
     bool m_bDPDOverMenu;
-    unsigned char m_inAnInteraction;
+    bool m_inAnInteraction;
     bool m_refreshToZero;
     BString2 m_lastSelectionName;
     int m_harvestCount;

@@ -69,23 +69,34 @@ void InLevelBaseState::Shutdown()
     _gd.SetInLevel(false);
 }
 
+enum GoingToCasStage
+{
+    kGoingToCasPauseGame = 0,
+    kGoingToCasStartLoading = 1,
+    kGoingToCasSaveHouse = 2,
+    kGoingToCasWaitForSave = 3,
+    kGoingToCasKillHouse = 4
+};
+
 void InLevelBaseState::Update(float dt)
 {
-    static int goingToCasStage = 0;
+    static int goingToCasStage = kGoingToCasPauseGame;
 
     StateMachineState::Update(dt);
     _app.m_pGameStateMan->Update();
     if (_gd.m_bQuitGamePlay)
     {
         _gd.m_bQuitGamePlay = false;
-        OwnerReturnFromState(2);
+        OwnerReturnFromState(kReturnSuccess);
         _pApp->SetGameState(GAME_STATE_SINGLE_PLAYER);
     }
+
     int callStateResult = GetStateMachine()->GetReturnVal();
-    if (callStateResult != 0)
+    if (callStateResult != kReturnNone)
     {
         GetStateMachine()->ResetReturnVal();
     }
+
     if (StateMachineFlow::IsFlowRequestPending())
     {
         StateMachineFlow::eGameState flowstaterequest = StateMachineFlow::GetFlowRequest();
@@ -106,6 +117,7 @@ void InLevelBaseState::Update(float dt)
             SAFE_DELETE(m_pCOLTarget);
             SAFE_DELETE(m_pGOLTarget);
             _gd.m_SimSwitcherLockout = false;
+
             if (m_bPauseMenuActive)
             {
                 m_bPauseMenuActive = false;
@@ -123,37 +135,38 @@ void InLevelBaseState::Update(float dt)
                     m_bResumeSimulation = false;
                 }
             }
+
+            InteractorModule::Interactor::InteractorParams params;
+            InteractorModule::Interactor* pActiveInteractor =
+                InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
+                    0, InteractorModule::INVALID_TYPE);
+            if (!pActiveInteractor)
             {
-                InteractorModule::Interactor::InteractorParams params;
-                InteractorModule::Interactor* pActiveInteractor =
-                    InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
-                        0, InteractorModule::INVALID_TYPE);
-                if (!pActiveInteractor)
+                if ((unsigned int)m_InteractorType <= InteractorModule::SIM_INTERACTOR)
                 {
-                    if ((unsigned int)m_InteractorType <= InteractorModule::SIM_INTERACTOR)
-                    {
-                        params.type = m_InteractorType;
-                    }
-                    else
-                    {
-                        params.type = InteractorModule::DIRECT_INTERACTOR;
-                    }
-                    params.iPlayerID = 0;
-                    params.fnNotificationCallBack = NULL;
-                    params.uiCallbackUserData = 0;
-                    InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
+                    params.type = m_InteractorType;
                 }
-                SAFE_DELETE(_gd.m_pM2MTarget);
-                if (!_gd.m_pHUDTarget)
+                else
                 {
-                    _gd.m_pHUDTarget = new HUDTarget();
+                    params.type = InteractorModule::DIRECT_INTERACTOR;
                 }
-                UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
-                if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_StartFire)
-                {
-                    _gd.m_pH2DTarget->m_StartFire = false;
-                    StartFire();
-                }
+                params.iPlayerID = 0;
+                params.fnNotificationCallBack = NULL;
+                params.uiCallbackUserData = 0;
+                InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(&params);
+            }
+
+            SAFE_DELETE(_gd.m_pM2MTarget);
+            if (!_gd.m_pHUDTarget)
+            {
+                _gd.m_pHUDTarget = new HUDTarget();
+            }
+
+            UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+            if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->m_StartFire)
+            {
+                _gd.m_pH2DTarget->m_StartFire = false;
+                StartFire();
             }
             return;
         }
@@ -161,7 +174,7 @@ void InLevelBaseState::Update(float dt)
         {
             switch (goingToCasStage)
             {
-                case 0:
+                case kGoingToCasPauseGame:
                     m_bPauseMenuActive = false;
                     m_bResumeSimulation = false;
                     SAFE_DELETE(_gd.m_pPAZTarget);
@@ -169,7 +182,7 @@ void InLevelBaseState::Update(float dt)
                     GetSimulator()->Pause();
                     goingToCasStage++;
                     _globals.SetStartStallTimer();
-                case 1:
+                case kGoingToCasStartLoading:
                     if (!_globals.m_pG2DTarget->ServiceG2DShutdown())
                     {
                         SavePlayerInteractorState();
@@ -178,7 +191,7 @@ void InLevelBaseState::Update(float dt)
                         _globals.TraceStallTimer("GAMESTATE_WARDROBE goingToCasStage 1");
                     }
                     break;
-                case 2:
+                case kGoingToCasSaveHouse:
                     if (LoadingScreenStateMachine::IsFadedIn())
                     {
                         _globals.TraceStallTimer("GAMESTATE_WARDROBE goingToCasStage 2a");
@@ -189,7 +202,7 @@ void InLevelBaseState::Update(float dt)
                         _globals.TraceStallTimer("GAMESTATE_WARDROBE goingToCasStage 2c");
                     }
                     break;
-                case 3:
+                case kGoingToCasWaitForSave:
                 {
                     eMUResult result =
                         MUStateMachine::MUPollForResult(MUStateMachine::eMURequest_transitionAutoSaveExisting);
@@ -200,7 +213,7 @@ void InLevelBaseState::Update(float dt)
                     }
                     break;
                 }
-                case 4:
+                case kGoingToCasKillHouse:
                     GetObjectModule()->KillAllObjects();
                     _globals.TraceStallTimer("GAMESTATE_WARDROBE goingToCasStage 4a");
                     GetHouse()->SetFamilyToNull();
@@ -208,84 +221,92 @@ void InLevelBaseState::Update(float dt)
                     _app.m_pGameStateMan->KillState();
                     _globals.TraceStallTimer("GAMESTATE_WARDROBE goingToCasStage 4c");
                 default:
-                    goingToCasStage = 0;
+                    goingToCasStage = kGoingToCasPauseGame;
                     StateMachineFlow::AcceptFlowRequest();
                     OwnerCallState(TheSimsStateMachine::kStateInLevelCreateASim);
                     break;
             }
+
             UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
             return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU)
         {
             SAFE_DELETE(_gd.m_pPAZTarget);
-            if (PAZTarget::FlashScreenReady())
+            if (!PAZTarget::FlashScreenReady())
             {
-                bool bLaunchFromLiveMode = true;
-                StateMachineFlow::eGameState currentState = StateMachineFlow::GetCurrentState();
-                switch (currentState)
-                {
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_INVENTORY:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_BUY:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_PERSONAL_INFO:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_OPTIONS:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT_NGH:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_OBJECT_CATALOG:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_PLANS:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_COLLECTIBLES:
-                    case StateMachineFlow::GAMESTATE_PAUSE_MENU_GOALS:
-                        bLaunchFromLiveMode = false;
-                        break;
-                    case StateMachineFlow::GAMESTATE_MEMORY_TARGET:
-                        TRCStateMachine::Monitor(true, 3);
-                        _wiiHomeButton.Enable();
-                        break;
-                }
-                StateMachineFlow::AcceptFlowRequest();
-                InteractorModule::Interactor* pInteractor =
-                    InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
-                        0, InteractorModule::INVALID_TYPE);
-                if (pInteractor)
-                {
-                    pInteractor->ResetInputState();
-                }
-                SAFE_DELETE(_gd.m_pM2MTarget);
-                SAFE_DELETE(m_pPRGTarget);
-                SAFE_DELETE(m_pO2TTarget);
-                SAFE_DELETE(m_pNV5Target);
-                SAFE_DELETE(_gd.m_pPDSTarget);
-                SAFE_DELETE(m_pSVQTarget);
-                SAFE_DELETE(m_pPLNTarget);
-                SAFE_DELETE(m_pCLPTarget);
-                SAFE_DELETE(m_pCOLTarget);
-                SAFE_DELETE(m_pGOLTarget);
-                if (!_gd.m_pPAZTarget)
-                {
-                    _gd.m_pPAZTarget = new PAZTarget(bLaunchFromLiveMode);
-                    _gd.m_SimSwitcherLockout = true;
-                }
-                if (!m_bPauseMenuActive)
-                {
-                    m_bPauseMenuActive = true;
-                    if (_gd.m_pH2DTarget)
-                    {
-                        _gd.m_pH2DTarget->SetPauseMenuActive(true);
-                    }
-                    if (!m_bResumeSimulation)
-                    {
-                        m_bResumeSimulation = true;
-                        UISimulatorSupport::play_sound(kSample_ui_speed_1_to_0);
-                        if (_gd.m_pH2DTarget)
-                        {
-                            H2DTarget::IncPause(true);
-                        }
-                    }
-                    m_InteractorType = InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractorType(0);
-                }
-                UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
                 return;
             }
+
+            bool bLaunchFromLiveMode = true;
+            StateMachineFlow::eGameState currentState = StateMachineFlow::GetCurrentState();
+            switch (currentState)
+            {
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_INVENTORY:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_BUY:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_PERSONAL_INFO:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_OPTIONS:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT_NGH:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_OBJECT_CATALOG:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_PLANS:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_COLLECTIBLES:
+                case StateMachineFlow::GAMESTATE_PAUSE_MENU_GOALS:
+                    bLaunchFromLiveMode = false;
+                    break;
+                case StateMachineFlow::GAMESTATE_MEMORY_TARGET:
+                    TRCStateMachine::Monitor(true, 3);
+                    _wiiHomeButton.Enable();
+                    break;
+            }
+
+            StateMachineFlow::AcceptFlowRequest();
+            InteractorModule::Interactor* pInteractor =
+                InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
+                    0, InteractorModule::INVALID_TYPE);
+            if (pInteractor)
+            {
+                pInteractor->ResetInputState();
+            }
+
+            SAFE_DELETE(_gd.m_pM2MTarget);
+            SAFE_DELETE(m_pPRGTarget);
+            SAFE_DELETE(m_pO2TTarget);
+            SAFE_DELETE(m_pNV5Target);
+            SAFE_DELETE(_gd.m_pPDSTarget);
+            SAFE_DELETE(m_pSVQTarget);
+            SAFE_DELETE(m_pPLNTarget);
+            SAFE_DELETE(m_pCLPTarget);
+            SAFE_DELETE(m_pCOLTarget);
+            SAFE_DELETE(m_pGOLTarget);
+
+            if (!_gd.m_pPAZTarget)
+            {
+                _gd.m_pPAZTarget = new PAZTarget(bLaunchFromLiveMode);
+                _gd.m_SimSwitcherLockout = true;
+            }
+
+            if (!m_bPauseMenuActive)
+            {
+                m_bPauseMenuActive = true;
+                if (_gd.m_pH2DTarget)
+                {
+                    _gd.m_pH2DTarget->SetPauseMenuActive(true);
+                }
+                if (!m_bResumeSimulation)
+                {
+                    m_bResumeSimulation = true;
+                    UISimulatorSupport::play_sound(kSample_ui_speed_1_to_0);
+                    if (_gd.m_pH2DTarget)
+                    {
+                        H2DTarget::IncPause(true);
+                    }
+                }
+                m_InteractorType = InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractorType(0);
+            }
+
+            UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_MAINMENU)
         {
@@ -363,36 +384,42 @@ void InLevelBaseState::Update(float dt)
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_GIVESOCIAL_INVENTORY)
         {
-            if (NV5Target::FlashScreenReady())
+            if (!NV5Target::FlashScreenReady())
             {
-                HandleFlowToIngameDialog();
-                SAFE_DELETE(m_pNV5Target);
-                m_pNV5Target = new NV5Target(NV5_Mode_Give_Social);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            HandleFlowToIngameDialog();
+            SAFE_DELETE(m_pNV5Target);
+            m_pNV5Target = new NV5Target(NV5_Mode_Give_Social);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_CULTIVATABLE_INVENTORY)
         {
-            if (NV5Target::FlashScreenReady())
+            if (!NV5Target::FlashScreenReady())
             {
-                HandleFlowToIngameDialog();
-                SAFE_DELETE(m_pNV5Target);
-                m_pNV5Target = new NV5Target(NV5_Mode_Cultivatable);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            HandleFlowToIngameDialog();
+            SAFE_DELETE(m_pNV5Target);
+            m_pNV5Target = new NV5Target(NV5_Mode_Cultivatable);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_FASTTOOLS_INVENTORY)
         {
-            if (NV5Target::FlashScreenReady())
+            if (!NV5Target::FlashScreenReady())
             {
-                HandleFlowToIngameDialog();
-                SAFE_DELETE(m_pNV5Target);
-                m_pNV5Target = new NV5Target(NV5_Mode_FastTools_Menu);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            HandleFlowToIngameDialog();
+            SAFE_DELETE(m_pNV5Target);
+            m_pNV5Target = new NV5Target(NV5_Mode_FastTools_Menu);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PET_POINTS_CONVERSION)
         {
@@ -429,38 +456,44 @@ void InLevelBaseState::Update(float dt)
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_BUY)
         {
-            if (PCTTarget::FlashScreenReady())
+            if (!PCTTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pPAZTarget);
-                _gd.m_pPDSTarget = new PCTTarget(PCTTarget::kPCTMode_Tools);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pPAZTarget);
+            _gd.m_pPDSTarget = new PCTTarget(PCTTarget::kPCTMode_Tools);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_OBJECT_CATALOG)
         {
-            if (PCTTarget::FlashScreenReady())
+            if (!PCTTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pPAZTarget);
-                _gd.m_pPDSTarget = new PCTTarget(PCTTarget::kPCTMode_ObjectCatalog);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pPAZTarget);
+            _gd.m_pPDSTarget = new PCTTarget(PCTTarget::kPCTMode_ObjectCatalog);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_INVENTORY)
         {
-            if (NV5Target::FlashScreenReady())
+            if (!NV5Target::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pPDSTarget);
-                SAFE_DELETE(_gd.m_pPAZTarget);
-                SAFE_DELETE(m_pNV5Target);
-                m_pNV5Target = new NV5Target(NV5_Mode_Pause_Menu);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pPDSTarget);
+            SAFE_DELETE(_gd.m_pPAZTarget);
+            SAFE_DELETE(m_pNV5Target);
+            m_pNV5Target = new NV5Target(NV5_Mode_Pause_Menu);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_GAME_SUBMENU)
         {
@@ -473,6 +506,7 @@ void InLevelBaseState::Update(float dt)
                 _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
             int savegame_result = UIDB::UIDBGetInt("MEM_result");
             switch (savegame_result)
             {
@@ -497,9 +531,11 @@ void InLevelBaseState::Update(float dt)
                     }
                     break;
                 default:
+                    // POTENTIAL RETAIL BUG: m_pO2TTarget may be NULL
                     m_pO2TTarget->OnSaveGameComplete(false);
                     break;
             }
+
             SAFE_DELETE(_gd.m_pM2MTarget);
             return;
         }
@@ -512,14 +548,16 @@ void InLevelBaseState::Update(float dt)
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_PERSONAL_INFO)
         {
-            if (PERTarget::FlashScreenReady())
+            if (!PERTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pPAZTarget);
-                _gd.m_pPDSTarget = new PERTarget();
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pPAZTarget);
+            _gd.m_pPDSTarget = new PERTarget();
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_SAVE_QUIT)
         {
@@ -539,26 +577,30 @@ void InLevelBaseState::Update(float dt)
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_OPTIONS)
         {
-            if (O2TTarget::FlashScreenReady())
+            if (!O2TTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                SAFE_DELETE(_gd.m_pPAZTarget);
-                m_pO2TTarget = new O2TTarget(flowstaterequest);
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            SAFE_DELETE(_gd.m_pPAZTarget);
+            m_pO2TTarget = new O2TTarget(flowstaterequest);
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_NEIGHBORHOOD)
         {
             SAFE_DELETE(m_pO2TTarget);
             SAFE_DELETE(_gd.m_pPAZTarget);
             StateMachineFlow::AcceptFlowRequest();
+
             cSimulator* pSimulator = GetSimulator();
             Neighborhood* pNeighborhood = GetNeighborhood();
             if (pSimulator && pNeighborhood)
             {
                 pNeighborhood->SetLastTransitionSimulatorTime(pSimulator->GetCurrentGameTime());
             }
+
             _globals.m_bKeepCurrentNGHLoaded = true;
             GetNeighborhood()->SaveHouse(GetNghResFile());
             GetNghResFile()->SaveToMemoryCardCache();
@@ -570,13 +612,15 @@ void InLevelBaseState::Update(float dt)
         {
             SAFE_DELETE(_gd.m_pPAZTarget);
             SAFE_DELETE(m_pCLPTarget);
-            if (CLPTarget::FlashScreenReady())
+            if (!CLPTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                m_pPLNTarget = new PLNTarget();
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            m_pPLNTarget = new PLNTarget();
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
         else if (flowstaterequest == StateMachineFlow::GAMESTATE_PAUSE_MENU_COLLECTIBLES)
         {
@@ -598,13 +642,15 @@ void InLevelBaseState::Update(float dt)
         {
             SAFE_DELETE(_gd.m_pPAZTarget);
             SAFE_DELETE(m_pPLNTarget);
-            if (PLNTarget::FlashScreenReady())
+            if (!PLNTarget::FlashScreenReady())
             {
-                StateMachineFlow::AcceptFlowRequest();
-                m_pCLPTarget = new CLPTarget();
-                _gd.m_SimSwitcherLockout = true;
                 return;
             }
+
+            StateMachineFlow::AcceptFlowRequest();
+            m_pCLPTarget = new CLPTarget();
+            _gd.m_SimSwitcherLockout = true;
+            return;
         }
     }
     else if (_globals.m_pauseMenuLockout &&
@@ -653,11 +699,11 @@ void InLevelBaseState::SavePlayerInteractorState() const
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0, InteractorModule::RAY_INTERACTOR);
     if (pInteractor)
     {
-        _globals._playerInteractorType[0] = 1;
+        _globals._playerInteractorType[0] = InteractorModule::RAY_INTERACTOR;
     }
     else
     {
-        _globals._playerInteractorType[0] = 0;
+        _globals._playerInteractorType[0] = InteractorModule::DIRECT_INTERACTOR;
     }
 }
 

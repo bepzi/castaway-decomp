@@ -26,6 +26,7 @@ void AdultMaleSimAnimator::CreateBoneTranslationTable()
     s_BoneTranslationIds[3] = kAdultNode_Face_Eyelid_Lower_R;
     s_BoneTranslationIds[4] = kAdultNode_Face_Eyelid_Upper_L;
     s_BoneTranslationIds[5] = kAdultNode_Face_Eyelid_Upper_R;
+
     s_BoneTranslationData[0] = EVec3(0.0f, 0.0f, 0.005f);
     s_BoneTranslationData[1] = EVec3(0.0f, 0.0f, 0.005f);
     s_BoneTranslationData[2] = EVec3(0.0f, 0.0f, 0.005f);

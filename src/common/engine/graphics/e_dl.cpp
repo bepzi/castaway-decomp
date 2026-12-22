@@ -4,8 +4,11 @@
 #include "common/base/core/e_allocgroup.h"
 #include "common/base/core/fastallocpool.h"
 
-unsigned char g_dlPoolBuffer[67664];
-ProtectedAllocPool g_poolDL("EDL", (void*)(((unsigned int)g_dlPoolBuffer + 63) & ~63), 104, 650);
+unsigned char g_dlPoolBuffer[kNumPoolDLs * sizeof(EDL) + kPoolBufferAlign];
+ProtectedAllocPool g_poolDL("EDL",
+                            (void*)(((unsigned int)g_dlPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
+                            sizeof(EDL),
+                            kNumPoolDLs);
 
 EDL::EDL(int segmentSize) : m_allocGroup(segmentSize), m_flushableAllocGroup(segmentSize)
 {
@@ -25,6 +28,7 @@ void EDL::Validate()
 {
     m_allocGroup.Validate();
     m_flushableAllocGroup.Validate();
+
     for (NLIteratorPtrType* ti = m_textureRefs.Head(); ti; ti = m_textureRefs.Next(ti))
     {
         ETexture* pTex = m_textureRefs.GetData(ti);
@@ -33,6 +37,7 @@ void EDL::Validate()
             pTex->Validate();
         }
     }
+
     for (NLIteratorPtrType* dli = m_dlRefs.Head(); dli; dli = m_dlRefs.Next(dli))
     {
         EDL* pDL = m_dlRefs.GetData(dli);

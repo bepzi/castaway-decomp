@@ -10,7 +10,7 @@ public:
     EEvent(int maxCount) { m_sema.Create(maxCount, 0); }
     ~EEvent() { m_sema.Destroy(); }
     void Signal() { m_sema.Release(); }
-    void Wait() { m_sema.Acquire(0xFFFFFFFF); }
+    void Wait() { m_sema.Acquire(ESyncObject::kWaitForever); }
 
 protected:
     ESemaphore m_sema;

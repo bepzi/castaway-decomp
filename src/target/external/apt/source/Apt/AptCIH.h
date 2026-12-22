@@ -48,6 +48,8 @@ class EAStringC;
 
 extern unsigned int gNullInput;
 
+static const unsigned int kAptListHeadData = 0xBAADF00D;
+
 class AptCIH : public AptValueGC
 {
 public:

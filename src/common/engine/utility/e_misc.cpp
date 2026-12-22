@@ -21,6 +21,7 @@ bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMi
     {
         return true;
     }
+
     bool correctSideOfMin = false;
     bool correctSideOfMax = false;
     EVec2 testPoints[kNumCorners];
@@ -30,6 +31,7 @@ bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMi
     testPoints[2].y = rectMax.y;
     testPoints[3].x = rectMax.x;
     testPoints[3].y = rectMin.y;
+
     EVec2 pointA = eye;
     float cosTarget = cos(angleRadians);
     float sinTarget = sin(angleRadians);
@@ -39,25 +41,21 @@ bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMi
     sinTarget = -sinTarget;
     pointB.x += cosTarget * target.x - sinTarget * target.y;
     pointB.y += cosTarget * target.y + sinTarget * target.x;
+
     for (int i = 0; i < kNumCorners; i++)
     {
         if (target * (testPoints[i] - eye) > 0.0f)
         {
-            if (!correctSideOfMax)
+            if (!correctSideOfMax && EdgeSide(testPoints[i], eye, pointA) < 0.0f)
             {
-                if (EdgeSide(testPoints[i], eye, pointA) < 0.0f)
-                {
-                    correctSideOfMax = true;
-                }
+                correctSideOfMax = true;
             }
-            if (!correctSideOfMin)
+            if (!correctSideOfMin && EdgeSide(testPoints[i], pointB, eye) < 0.0f)
             {
-                if (EdgeSide(testPoints[i], pointB, eye) < 0.0f)
-                {
-                    correctSideOfMin = true;
-                }
+                correctSideOfMin = true;
             }
         }
     }
+
     return correctSideOfMin && correctSideOfMax;
 }

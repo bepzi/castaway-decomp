@@ -4,6 +4,7 @@
 #include "target/game/simulator/core/reconvector.h"
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/recon.h"
+#include "target/game/simulator/core/simulator.h"
 
 void Family::DestroyInstance(Family* p) { delete p; }
 
@@ -115,22 +116,24 @@ int FamilyImpl::GetFriendCount() { return GetNeighborhood()->GetFamilyFriendsCou
 
 void FamilyImpl::SetFunds(int funds)
 {
-    if (funds <= 999999)
+    if (funds <= cSimulator::MAX_FUNDS)
     {
         m_Funds = funds;
         return;
     }
-    m_Funds = 999999;
+    m_Funds = cSimulator::MAX_FUNDS;
 }
+
+static const int kMaxPetPoints = 999999;
 
 void FamilyImpl::SetPetPoints(int points)
 {
-    if (points <= 999999)
+    if (points <= kMaxPetPoints)
     {
         m_PetPoints = points;
         return;
     }
-    m_PetPoints = 999999;
+    m_PetPoints = kMaxPetPoints;
 }
 
 int FamilyImpl::GetNetWorth() { return GetNeighborhood()->GetFamilyNetWorth(this); }
@@ -168,11 +171,13 @@ void FamilyImpl::DoStream(ReconBuffer* rb, int version)
         SetPetPoints(m_PetPoints);
         rb->ReconInt(&m_PetPoints, 1);
     }
+
     rb->ReconInt(&fHouseValue, 1);
     rb->ReconInt(&fFriendCount, 1);
     rb->ReconInt(&fFlags, 1);
     DoContainerStream(fMembers, fMembers.begin(), rb, version);
     rb->ReconString(fName);
+
     if (rb->IsReading())
     {
         if (GetNeighborhood()->IsFreeplayLot(fHouseNumber))
@@ -184,11 +189,13 @@ void FamilyImpl::DoStream(ReconBuffer* rb, int version)
             GetEORGlobals()->GetNghHouseName(fName);
         }
     }
+
     if (version >= 102)
     {
         mInventory.DoStream(rb, version);
     }
     mInventory.SetFamily(this);
+
     if (version < 115)
     {
         SetHasFinishedCaf(true);
@@ -281,5 +288,6 @@ short FamilyImpl::FindInstancedFamilyMember()
             return obj->GetID();
         }
     }
+
     return 0;
 }

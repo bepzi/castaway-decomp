@@ -7,4 +7,7 @@ enum RCMode
     RC_RETAINED = 1
 };
 
+static const unsigned int kLiveObjectSig = 0x900DBEEF;
+static const unsigned int kDeadObjectSig = 0xDEADBEEF;
+
 #endif

@@ -27,12 +27,14 @@ PPCTarget::PPCTarget()
     m_className = "PPCTarget";
     UIObjectBaseInit();
     InstallUpdate(UIUpdateTable::eHighPriority);
+
     InstallGetVariableCommand("PPC_exists");
     InstallGetVariableCommand("PPC_swf_boxWidth");
     InstallGetVariableCommand("PPC_swf_Type");
     InstallGetVariableCommand("PPC_swf_boxHeight1");
     InstallGetVariableCommand("PPC_swf_boxHeight2");
     InstallGetVariableCommand("PPC_swf_boxHeight3");
+
     InstallSetVariableCommand("PPC_ready");
     InstallSetVariableCommand("PPC_loaded");
     InstallSetVariableCommand("show_callback_PPC");
@@ -43,16 +45,20 @@ PPCTarget::PPCTarget()
     InstallSetVariableCommand("PPC_DPAD_LEFT");
     InstallSetVariableCommand("PPC_X");
     InstallSetVariableCommand("PPC_CANCEL");
+
     InstallGetLocalizableCommand("PPC_Simoleons");
     InstallGetLocalizableCommand("PPC_Petpoints");
+
     Install2DObject("PPC_Taxi", kShader_atmpawsimoleon, 0);
     Install2DObject("PPC_SimoleonsIcon", kShader_simoleon_atm, 0);
     Install2DObject("PPC_PetPointsIcon", kShader_pet_points, 0);
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_PetPointsConversionDialog);
     ShowPPCMenu();
-    UpdateSelectionState(0);
+    UpdateSelectionState(PPC_ADJUSTING);
+
     StackString2<256> strMoney;
-    GetMoneyString(GetSimulatorFunds(), strMoney, kMoneyStringType1);
+    GetMoneyString(GetSimulatorFunds(), strMoney, kMoneyStringWithSymbol);
     UIDB::UIDBSetString("simoleons", strMoney.c_str());
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "ATM Init (PPCTarget::PPCTarget)");
 }
@@ -117,8 +123,9 @@ void PPCTarget::SetVariable(const char* szCommand, const char* szValue)
 
 char* PPCTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(0x20);
+    char* retStr = (char*)SimsAptMalloc(32);
     retStr[0] = 0;
+
     if (!strcmp("PPC_exists", szVar))
     {
         strcpy(retStr, "loaded");
@@ -129,20 +136,21 @@ char* PPCTarget::GetVariable(const char* szVar)
     }
     else if (UIObjectBase::varcmp("PPC_swf_boxWidth", szVar))
     {
-        Sprintf(retStr, "%i", 0x1c0);
+        Sprintf(retStr, "%i", 448);
     }
     else if (UIObjectBase::varcmp("PPC_swf_boxHeight1", szVar))
     {
-        Sprintf(retStr, "%i", 0x180);
+        Sprintf(retStr, "%i", 384);
     }
     else if (UIObjectBase::varcmp("PPC_swf_boxHeight2", szVar))
     {
-        Sprintf(retStr, "%i", 0x28);
+        Sprintf(retStr, "%i", 40);
     }
     else if (UIObjectBase::varcmp("PPC_swf_boxHeight3", szVar))
     {
-        Sprintf(retStr, "%i", 0x80);
+        Sprintf(retStr, "%i", 128);
     }
+
     strlen(retStr);
     return retStr;
 }
@@ -151,6 +159,7 @@ unsigned short* PPCTarget::GetLocalizable(const char* szVar)
 {
     unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (UIObjectBase::varcmp("PPC_Simoleons", szVar))
     {
         UIObjectBase::makeMoneyString(SimoleonsToConvert(), wideStr, false);
@@ -159,9 +168,11 @@ unsigned short* PPCTarget::GetLocalizable(const char* szVar)
     {
         UIObjectBase::makeMoneyString(m_PetPointsToConvert, wideStr, false);
     }
+
     ewcslen(wideStr);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
     ewcslen(wideStr);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -181,6 +192,7 @@ void PPCTarget::Update()
             HidePPCMenu_Begin();
         }
     }
+
     m_InputSpinner.Update(m_ControllerFilterID);
     if (m_SelectionState == PPC_ADJUSTING && m_InputSpinner.GetFramesPressed() == 0)
     {
@@ -194,7 +206,7 @@ bool PPCTarget::OnDpadUp()
     {
         return false;
     }
-    if (m_SelectionState > 0)
+    if (m_SelectionState > PPC_ADJUSTING)
     {
         UpdateSelectionState(m_SelectionState - 1);
     }
@@ -220,6 +232,7 @@ bool PPCTarget::OnDpadLeft()
     {
         return false;
     }
+
     if (m_SelectionState == PPC_ADJUSTING)
     {
         UpdateSwfArrowState(PPC_ARROW_HIT, PPC_ARROW_READY, true);
@@ -228,6 +241,7 @@ bool PPCTarget::OnDpadLeft()
         CapConversionAmount();
         RefreshLocalizables();
     }
+
     return true;
 }
 
@@ -237,6 +251,7 @@ bool PPCTarget::OnDpadRight()
     {
         return false;
     }
+
     if (m_SelectionState == PPC_ADJUSTING)
     {
         UpdateSwfArrowState(PPC_ARROW_READY, PPC_ARROW_HIT, true);
@@ -246,14 +261,16 @@ bool PPCTarget::OnDpadRight()
         CapConversionAmount();
         RefreshLocalizables();
     }
+
     return false;
 }
 
 void PPCTarget::RefreshLocalizables()
 {
     StackString2<256> strMoney;
-    GetMoneyString(GetSimulatorFunds(), strMoney, kMoneyStringType1);
+    GetMoneyString(GetSimulatorFunds(), strMoney, kMoneyStringWithSymbol);
     UIDB::UIDBSetString("simoleons", strMoney.c_str());
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("PPC_Simoleons");
     m_reflow.Reflow_FontSizeOverride(12);
@@ -291,6 +308,7 @@ bool PPCTarget::OnSelect()
     {
         return false;
     }
+
     switch (m_SelectionState)
     {
         case PPC_ADJUSTING:
@@ -308,19 +326,21 @@ bool PPCTarget::OnSelect()
         case PPC_COUNT:
             break;
     }
+
     return true;
 }
 
 void PPCTarget::CommitTransaction()
 {
-    if (m_PetPointsToConvert > 0)
+    if (m_PetPointsToConvert <= 0)
     {
-        UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
-        int simFunds = GetSimulatorFunds();
-        SetSimulatorFunds(simFunds - SimoleonsToConvert());
-        CapConversionAmount();
-        RefreshLocalizables();
+        return;
     }
+    UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+    int simFunds = GetSimulatorFunds();
+    SetSimulatorFunds(simFunds - SimoleonsToConvert());
+    CapConversionAmount();
+    RefreshLocalizables();
 }
 
 void PPCTarget::ShowPPCMenu() { m_PPCActiveNext = true; }
@@ -329,13 +349,15 @@ void PPCTarget::ShowPPCMenu_Begin()
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_warning_dialog);
     m_ControllerFilterID = UIObjectBase::pushAptButtonFilterALL("PPCTarget");
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("PPC");
     m_reflow.Reflow_Visibility(true);
     m_reflow.Reflow_Alpha(0);
     m_reflow.SubmitReflowBlock();
-    m_reflow.OpenTweenBlock("PPC", 0xfa, 0, "show_callback_PPC");
-    m_reflow.Tween_Alpha(0xff);
+
+    m_reflow.OpenTweenBlock("PPC", 250, 0, "show_callback_PPC");
+    m_reflow.Tween_Alpha(255);
     m_reflow.SubmitTweenBlock();
     m_tweenActive = true;
     m_PPCActive = true;
@@ -350,11 +372,13 @@ void PPCTarget::HidePPCMenu_Begin()
         UIObjectBase::popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("PPC");
-    m_reflow.Reflow_Alpha(0xff);
+    m_reflow.Reflow_Alpha(255);
     m_reflow.SubmitReflowBlock();
-    m_reflow.OpenTweenBlock("PPC", 0xfa, 0, "hide_callback_PPC");
+
+    m_reflow.OpenTweenBlock("PPC", 250, 0, "hide_callback_PPC");
     m_reflow.Tween_Alpha(0);
     m_reflow.SubmitTweenBlock();
     m_tweenActive = true;
@@ -365,6 +389,7 @@ void PPCTarget::UpdateSelectionState(int newState)
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_browse);
     m_SelectionState = (PPCSelectionState)newState;
+
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("PPC_SimoleonsSelection");
     m_reflow.Reflow_Visibility(m_SelectionState == PPC_ADJUSTING);
@@ -372,6 +397,7 @@ void PPCTarget::UpdateSelectionState(int newState)
     m_reflow.Reflow_Action(m_SelectionState == PPC_CONVERT ? "Select" : "Unselect");
     m_reflow.Reflow_Id("PPC_button_Cancel");
     m_reflow.Reflow_Action(m_SelectionState == PPC_DONE ? "Select" : "Unselect");
+
     if (m_SelectionState == PPC_ADJUSTING)
     {
         UpdateSwfArrowState(PPC_ARROW_READY, PPC_ARROW_READY, false);
@@ -391,6 +417,7 @@ void PPCTarget::UpdateSwfArrowState(PPCTarget::PPCArrowState leftState,
     {
         m_reflow.OpenReflowBlock();
     }
+
     m_reflow.Reflow_Id("PPC_Minus");
     switch (leftState)
     {
@@ -404,6 +431,7 @@ void PPCTarget::UpdateSwfArrowState(PPCTarget::PPCArrowState leftState,
             m_reflow.Reflow_SwfAnimation("down");
             break;
     }
+
     m_reflow.Reflow_Id("PPC_Plus");
     switch (rightState)
     {
@@ -417,6 +445,7 @@ void PPCTarget::UpdateSwfArrowState(PPCTarget::PPCArrowState leftState,
             m_reflow.Reflow_SwfAnimation("down");
             break;
     }
+
     if (openReflow)
     {
         m_reflow.SubmitReflowBlock();

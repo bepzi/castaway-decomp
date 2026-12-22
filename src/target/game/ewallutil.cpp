@@ -8,6 +8,7 @@
 
 TileWallsSegment s_wallConfigIdMap[kNumTileWallsSegments] = { kBottomLeft, kTopRight, kBottomRight,
                                                               kTopLeft,    kVertDiag, kHorizDiag };
+
 WallTable g_wallTable = {
     { { kModel_wall_straight, kModel_wall_straight_both_extends, kModel_wall_straight_right_extends,
         kModel_wall_straight_left_extends, kModel_wall_straight_right_cap, kModel_wall_straight_left_cap,
@@ -99,11 +100,13 @@ WallTable g_wallTable = {
           ePortalFullLength },
     },
 };
+
 DiagWallTable g_diagWallTable = {
     { kModel_wall_diagonal, kModel_wall_diagonal_both_extends, kModel_wall_diagonal_right_extends,
       kModel_wall_diagonal_left_extends, kModel_wall_diagonal_right_cap, kModel_wall_diagonal_left_cap,
       kModel_wall_diagonal_bothcap, kModel_wall_diagonal_right_extends_cap, kModel_wall_diagonal_left_extends_cap }
 };
+
 EWallSetup g_wallConfigs[kNumTileWallsSegments] = {
     EWallSetup(0.5f, 0.0f, 0.0f),  EWallSetup(0.0f, -0.5f, 2.0f), EWallSetup(0.0f, 0.5f, 2.0f),
     EWallSetup(-0.5f, 0.0f, 0.0f), EWallSetup(0.0f, 0.0f, 2.0f),  EWallSetup(0.0f, 0.0f, 0.0f),
@@ -139,6 +142,7 @@ unsigned int RemapWallShadowId(unsigned int id)
             }
         }
     }
+
     for (int j = 0; j < WallTable::kNumWindows; j++)
     {
         for (int i = 0; i < NUM_WALL_VARIANTS; i++)
@@ -149,6 +153,7 @@ unsigned int RemapWallShadowId(unsigned int id)
             }
         }
     }
+
     // RETAIL BUG: retail has no return here. On the Wii the id, still in
     // r3, comes back; written out so every compiler returns it (same code from mwcc).
     return id;

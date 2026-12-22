@@ -21,6 +21,9 @@ public:
 class UI3D
 {
 public:
+    static const int kNumRecords = 16;
+
+public:
     class UI3DRecord;
     class UI3DRecord
     {

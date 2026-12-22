@@ -39,14 +39,18 @@ void Globs::Startup()
     pObjectFolder = new ObjectFolder;
     pObjectFolder->Init("./", true);
     GetIngredientManager();
+
     pNeighborhood = new Neighborhood;
     pHouse = new House;
     pHouse->Initialize();
+
     pSound = new cSoundPlayer;
     pSound->Initialize();
+
     unsigned int nClockCycleCount = GetClockCycleCount();
     srand(nClockCycleCount);
     SetSRandSeed(nClockCycleCount);
+
     pWeatherManager = new WeatherManager;
     pWeatherManager->Init();
 }
@@ -58,6 +62,7 @@ void Globs::Shutdown()
         pSound->Shutdown();
         SAFE_DELETE(pSound);
     }
+
     SAFE_DELETE(pHouse);
     SAFE_DELETE(pNeighborhood);
     SAFE_DELETE(pNghResFile);

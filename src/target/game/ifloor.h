@@ -31,6 +31,7 @@ class EFloorShdTblNode
 {
 public:
     static const int kNumStripLists = 40;
+    static const int kMaxFloorTiles = 72;
 
 public:
     EFloorShdTblNode();
@@ -41,7 +42,7 @@ public:
     static bool PreviewTable();
 
     static bool m_bTableInited;
-    static EFloorShdTblNode _eFloorOrderTable[72];
+    static EFloorShdTblNode _eFloorOrderTable[kMaxFloorTiles];
     static int _m_nStrips;
     static unsigned int m_grassShaderId;
     static TNodeList<EFloorStripInfo> m_stripsForLighting[kNumStripLists];

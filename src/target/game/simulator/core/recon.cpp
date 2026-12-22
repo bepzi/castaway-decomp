@@ -18,14 +18,19 @@ static Scheme scheme32(6, 11, 21, 32);
 static Scheme schemeVer1(2, 13, 21, 32);
 static FILE* dumpFile;
 
+static const unsigned short kWideStringMark = 0xFFFE;
+static const unsigned short kWideStringMarkSwapped = 0xFEFF;
+
 ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool)
 {
     fData = data;
     fSize = size;
     fPosition = 0;
     fMode = mode;
+
     fUsesStringTable = false;
     fCmprsOn = false;
+
     fStrings = NULL;
     fLastStringIndex = 0;
     fNextMask = 0;
@@ -39,8 +44,10 @@ ReconBuffer::ReconBuffer()
     fSize = 0;
     fPosition = 0;
     fMode = kCounting;
+
     fUsesStringTable = false;
     fCmprsOn = false;
+
     fStrings = NULL;
     fLastStringIndex = 0;
     fNextMask = 0;
@@ -50,11 +57,11 @@ ReconBuffer::ReconBuffer()
 
 ReconBuffer::~ReconBuffer()
 {
-    if (IsWriting())
+    if (IsWriting() && fStrings)
     {
-        if (fStrings)
-            fStrings->Save();
+        fStrings->Save();
     }
+
     StringSet::DestroyInstance(fStrings);
     fStrings = NULL;
 }
@@ -128,6 +135,7 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
     {
         fprintf(dumpFile, "bit %d, %d at %d:%d\n", bitCount, *bitVal, fPosition, fNextMask);
     }
+
     if (fMode == kCounting)
     {
         while (bitCount > 7)
@@ -135,6 +143,7 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
             fPosition++;
             bitCount -= 8;
         }
+
         while (bitCount > 0)
         {
             if (fNextMask == 0)
@@ -151,6 +160,7 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
         unsigned char* dest = (unsigned char*)fData + fPosition - 1;
         unsigned int mask = 1 << (bitCount - 1);
         unsigned int destMask = fNextMask;
+
         while (mask != 0)
         {
             if (destMask == 0)
@@ -158,11 +168,13 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
                 *++dest = 0;
                 destMask = 0x80;
             }
+
             if (*bitVal & mask)
                 *dest |= destMask;
             mask >>= 1;
             destMask >>= 1;
         }
+
         fNextMask = destMask;
         fPosition = dest - (unsigned char*)fData + 1;
     }
@@ -172,6 +184,7 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
         unsigned int mask = 1 << (bitCount - 1);
         unsigned int srcMask = fNextMask;
         *bitVal = 0;
+
         while (mask != 0)
         {
             if (srcMask == 0)
@@ -179,11 +192,13 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
                 srcMask = 0x80;
                 src++;
             }
+
             if (*src & srcMask)
                 *bitVal |= mask;
             mask >>= 1;
             srcMask >>= 1;
         }
+
         fNextMask = srcMask;
         fPosition = src - (unsigned char*)fData + 1;
     }
@@ -214,30 +229,31 @@ void ReconBuffer::Recon8(signed char* value, int numelems)
                 value++;
             }
         }
+        return;
     }
-    else if (fMode == kCounting)
+    if (fMode == kCounting)
     {
         fPosition += numelems;
+        return;
+    }
+
+    char* src;
+    char* dest;
+    if (fMode == kReading)
+    {
+        src = (char*)fData + fPosition;
+        dest = (char*)value;
     }
     else
     {
-        char* src;
-        char* dest;
-        if (fMode == kReading)
-        {
-            src = (char*)fData + fPosition;
-            dest = (char*)value;
-        }
-        else
-        {
-            src = (char*)value;
-            dest = (char*)fData + fPosition;
-        }
-        while (numelems-- > 0)
-        {
-            *dest++ = *src++;
-            fPosition++;
-        }
+        src = (char*)value;
+        dest = (char*)fData + fPosition;
+    }
+
+    while (numelems-- > 0)
+    {
+        *dest++ = *src++;
+        fPosition++;
     }
 }
 
@@ -271,43 +287,44 @@ void ReconBuffer::Recon16(short* value, int numelems)
                 value++;
             }
         }
+        return;
     }
-    else if (fMode == kCounting)
+    if (fMode == kCounting)
     {
         fPosition += numelems * 2;
+        return;
+    }
+
+    char* src;
+    char* dest;
+    if (fMode == kReading)
+    {
+        src = (char*)fData + fPosition;
+        dest = (char*)value;
     }
     else
     {
-        char* src;
-        char* dest;
-        if (fMode == kReading)
+        src = (char*)value;
+        dest = (char*)fData + fPosition;
+    }
+
+    while (numelems-- > 0)
+    {
+        if (fSwizzle)
         {
-            src = (char*)fData + fPosition;
-            dest = (char*)value;
+            dest[0] = src[1];
+            dest[1] = src[0];
+            src += 2;
+            dest += 2;
         }
         else
         {
-            src = (char*)value;
-            dest = (char*)fData + fPosition;
+            dest[0] = src[0];
+            dest[1] = src[1];
+            src += 2;
+            dest += 2;
         }
-        while (numelems-- > 0)
-        {
-            if (fSwizzle)
-            {
-                dest[0] = src[1];
-                dest[1] = src[0];
-                src += 2;
-                dest += 2;
-            }
-            else
-            {
-                dest[0] = src[0];
-                dest[1] = src[1];
-                src += 2;
-                dest += 2;
-            }
-            fPosition += 2;
-        }
+        fPosition += 2;
     }
 }
 
@@ -336,47 +353,48 @@ void ReconBuffer::Recon32(int* value, int numelems)
                 value++;
             }
         }
+        return;
     }
-    else if (fMode == kCounting)
+    if (fMode == kCounting)
     {
         fPosition += numelems * 4;
+        return;
+    }
+
+    char* src;
+    char* dest;
+    if (fMode == kReading)
+    {
+        src = (char*)fData + fPosition;
+        dest = (char*)value;
     }
     else
     {
-        char* src;
-        char* dest;
-        if (fMode == kReading)
+        src = (char*)value;
+        dest = (char*)fData + fPosition;
+    }
+
+    while (numelems-- > 0)
+    {
+        if (fSwizzle)
         {
-            src = (char*)fData + fPosition;
-            dest = (char*)value;
+            dest[0] = src[3];
+            dest[1] = src[2];
+            dest[2] = src[1];
+            dest[3] = src[0];
+            src += 4;
+            dest += 4;
         }
         else
         {
-            src = (char*)value;
-            dest = (char*)fData + fPosition;
+            dest[0] = src[0];
+            dest[1] = src[1];
+            dest[2] = src[2];
+            dest[3] = src[3];
+            src += 4;
+            dest += 4;
         }
-        while (numelems-- > 0)
-        {
-            if (fSwizzle)
-            {
-                dest[0] = src[3];
-                dest[1] = src[2];
-                dest[2] = src[1];
-                dest[3] = src[0];
-                src += 4;
-                dest += 4;
-            }
-            else
-            {
-                dest[0] = src[0];
-                dest[1] = src[1];
-                dest[2] = src[2];
-                dest[3] = src[3];
-                src += 4;
-                dest += 4;
-            }
-            fPosition += 4;
-        }
+        fPosition += 4;
     }
 }
 
@@ -403,47 +421,48 @@ void ReconBuffer::ReconFloat(float* value, int numelems)
                 value++;
             }
         }
+        return;
     }
-    else if (fMode == kCounting)
+    if (fMode == kCounting)
     {
         fPosition += numelems * 4;
+        return;
+    }
+
+    char* src;
+    char* dest;
+    if (fMode == kReading)
+    {
+        src = (char*)fData + fPosition;
+        dest = (char*)value;
     }
     else
     {
-        char* src;
-        char* dest;
-        if (fMode == kReading)
+        src = (char*)value;
+        dest = (char*)fData + fPosition;
+    }
+
+    while (numelems-- > 0)
+    {
+        if (fSwizzle)
         {
-            src = (char*)fData + fPosition;
-            dest = (char*)value;
+            dest[0] = src[3];
+            dest[1] = src[2];
+            dest[2] = src[1];
+            dest[3] = src[0];
+            src += 4;
+            dest += 4;
         }
         else
         {
-            src = (char*)value;
-            dest = (char*)fData + fPosition;
+            dest[0] = src[0];
+            dest[1] = src[1];
+            dest[2] = src[2];
+            dest[3] = src[3];
+            src += 4;
+            dest += 4;
         }
-        while (numelems-- > 0)
-        {
-            if (fSwizzle)
-            {
-                dest[0] = src[3];
-                dest[1] = src[2];
-                dest[2] = src[1];
-                dest[3] = src[0];
-                src += 4;
-                dest += 4;
-            }
-            else
-            {
-                dest[0] = src[0];
-                dest[1] = src[1];
-                dest[2] = src[2];
-                dest[3] = src[3];
-                src += 4;
-                dest += 4;
-            }
-            fPosition += 4;
-        }
+        fPosition += 4;
     }
 }
 
@@ -451,6 +470,7 @@ void ReconBuffer::ReconMark()
 {
     if (fCmprsOn)
         PadBits();
+
     if (fMode != kCounting)
     {
         if (fMode == kWriting)
@@ -467,6 +487,7 @@ void ReconBuffer::ReconMark()
                 if (fSwizzle)
                     Swizzle4(lastMark);
             }
+
             fMarkPos = fPosition;
             signed char* dest = (signed char*)fData + fPosition;
             dest[0] = 0;
@@ -486,6 +507,7 @@ void ReconBuffer::ReconMark()
                 Swizzle4(&fMarkPos);
         }
     }
+
     fPosition += 4;
 }
 
@@ -502,41 +524,44 @@ void ReconBuffer::ReconString(BString& str)
     if (fUsesStringTable)
     {
         int index = ++fLastStringIndex;
-        if (fMode != kCounting)
+        if (fMode == kCounting)
         {
-            if (fMode == kWriting)
-            {
-                fStrings->SetString(index, str.c_str(), -1);
-            }
-            else
-            {
-                const char* cstr = fStrings->GetString(index, -1);
-                str = cstr ? cstr : "";
-            }
+            return;
+        }
+
+        if (fMode == kWriting)
+        {
+            fStrings->SetString(index, str.c_str(), -1);
+        }
+        else
+        {
+            const char* cstr = fStrings->GetString(index, -1);
+            str = cstr ? cstr : "";
+        }
+        return;
+    }
+
+    if (fCmprsOn)
+    {
+        PadBits();
+    }
+
+    if (fMode != kCounting)
+    {
+        if (fMode == kReading)
+        {
+            str = (const char*)fData + fPosition;
+        }
+        else if (fMode == kWriting)
+        {
+            strcpy((char*)fData + fPosition, str.c_str());
         }
     }
-    else
+
+    fPosition += str.length() + 1;
+    if (fPosition & 1)
     {
-        if (fCmprsOn)
-        {
-            PadBits();
-        }
-        if (fMode != kCounting)
-        {
-            if (fMode == kReading)
-            {
-                str = (const char*)fData + fPosition;
-            }
-            else if (fMode == kWriting)
-            {
-                strcpy((char*)fData + fPosition, str.c_str());
-            }
-        }
-        fPosition += str.length() + 1;
-        if (fPosition & 1)
-        {
-            fPosition++;
-        }
+        fPosition++;
     }
 }
 
@@ -545,77 +570,81 @@ void ReconBuffer::ReconString(BString2& str)
     if (fUsesStringTable)
     {
         int index = ++fLastStringIndex;
-        if (fMode != kCounting)
-        {
-            if (fMode == kWriting)
-            {
-                fStrings->SetString(index, str.c_str(), -1);
-            }
-            else
-            {
-                const char* cstr = fStrings->GetString(index, -1);
-                str.assignDebug(cstr ? cstr : "");
-            }
-        }
-    }
-    else
-    {
-        if (fCmprsOn)
-        {
-            PadBits();
-        }
-        if (fPosition & 1)
-        {
-            fPosition = (fPosition + 1) & ~1;
-        }
         if (fMode == kCounting)
         {
+            return;
+        }
+
+        if (fMode == kWriting)
+        {
+            fStrings->SetString(index, str.c_str(), -1);
+        }
+        else
+        {
+            const char* cstr = fStrings->GetString(index, -1);
+            str.assignDebug(cstr ? cstr : "");
+        }
+        return;
+    }
+
+    if (fCmprsOn)
+    {
+        PadBits();
+    }
+    if (fPosition & 1)
+    {
+        fPosition = (fPosition + 1) & ~1;
+    }
+
+    if (fMode == kCounting)
+    {
+        fPosition += (str.length() + 2) * 2;
+    }
+    else if (fMode == kReading)
+    {
+        unsigned short* out = (unsigned short*)((char*)fData + fPosition);
+        if (((unsigned long)out & 1) == 0 && *out == kWideStringMark)
+        {
+            str = out + 1;
             fPosition += (str.length() + 2) * 2;
         }
-        else if (fMode == kReading)
+        else if (((unsigned long)out & 1) == 0 && *out == kWideStringMarkSwapped)
         {
-            unsigned short* out = (unsigned short*)((char*)fData + fPosition);
-            if (((unsigned long)out & 1) == 0 && *out == 0xfffe)
+            str = out + 1;
+            unsigned int strLength = str.length();
+            fPosition += (strLength + 2) * 2;
+            for (unsigned int i = 0; i < strLength; i++)
             {
-                str = out + 1;
-                fPosition += (str.length() + 2) * 2;
-            }
-            else if (((unsigned long)out & 1) == 0 && *out == 0xfeff)
-            {
-                str = out + 1;
-                unsigned int strLength = str.length();
-                fPosition += (strLength + 2) * 2;
-                for (unsigned int i = 0; i < strLength; i++)
-                {
-                    unsigned short curChar = str[i];
-                    unsigned char* pOffset = (unsigned char*)&curChar;
-                    unsigned char pTempValue = pOffset[0];
-                    pOffset[0] = pOffset[1];
-                    pOffset[1] = pTempValue;
-                    str[i] = curChar;
-                }
-            }
-            else
-            {
-                str.assignDebug((const char*)fData + fPosition);
-                fPosition += str.length() + 1;
+                unsigned short curChar = str[i];
+                unsigned char* pOffset = (unsigned char*)&curChar;
+                unsigned char pTempValue = pOffset[0];
+                pOffset[0] = pOffset[1];
+                pOffset[1] = pTempValue;
+                str[i] = curChar;
             }
         }
-        else if (fMode == kWriting)
+        else
         {
-            if (fPosition & 1)
-            {
-                fPosition++;
-            }
-            unsigned short* out = (unsigned short*)((char*)fData + fPosition);
-            *out++ = 0xfffe;
-            ewcscpy(out, str.c_str());
-            fPosition += (str.length() + 2) * 2;
+            str.assignDebug((const char*)fData + fPosition);
+            fPosition += str.length() + 1;
         }
+    }
+    else if (fMode == kWriting)
+    {
         if (fPosition & 1)
         {
             fPosition++;
         }
+
+        unsigned short* out = (unsigned short*)((char*)fData + fPosition);
+        *out++ = kWideStringMark;
+        ewcscpy(out, str.c_str());
+        fPosition += (str.length() + 2) * 2;
+    }
+
+    if (fPosition & 1)
+    {
+        fPosition++;
     }
 }
 
@@ -624,40 +653,43 @@ void ReconBuffer::ReconString(StringBuffer& str)
     if (fUsesStringTable)
     {
         int index = ++fLastStringIndex;
-        if (fMode != kCounting)
+        if (fMode == kCounting)
         {
-            if (fMode == kWriting)
-            {
-                fStrings->SetString(index, str.c_str(), -1);
-            }
-            else
-            {
-                str.copy(fStrings->GetString(index, -1));
-            }
+            return;
+        }
+
+        if (fMode == kWriting)
+        {
+            fStrings->SetString(index, str.c_str(), -1);
+        }
+        else
+        {
+            str.copy(fStrings->GetString(index, -1));
+        }
+        return;
+    }
+
+    if (fCmprsOn)
+    {
+        PadBits();
+    }
+
+    if (fMode != kCounting)
+    {
+        if (fMode == kReading)
+        {
+            str.copy((const char*)fData + fPosition);
+        }
+        else if (fMode == kWriting)
+        {
+            strcpy((char*)fData + fPosition, str.c_str());
         }
     }
-    else
+
+    fPosition += str.length() + 1;
+    if (fPosition & 1)
     {
-        if (fCmprsOn)
-        {
-            PadBits();
-        }
-        if (fMode != kCounting)
-        {
-            if (fMode == kReading)
-            {
-                str.copy((const char*)fData + fPosition);
-            }
-            else if (fMode == kWriting)
-            {
-                strcpy((char*)fData + fPosition, str.c_str());
-            }
-        }
-        fPosition += str.length() + 1;
-        if (fPosition & 1)
-        {
-            fPosition++;
-        }
+        fPosition++;
     }
 }
 
@@ -666,67 +698,70 @@ void ReconBuffer::ReconString(StringBuffer2& str)
     if (fUsesStringTable)
     {
         int index = ++fLastStringIndex;
-        if (fMode != kCounting)
-        {
-            if (fMode == kWriting)
-            {
-                fStrings->SetString(index, str.c_str(), -1);
-            }
-            else
-            {
-                str.assignDebug(fStrings->GetString(index, -1));
-            }
-        }
-    }
-    else
-    {
-        if (fCmprsOn)
-        {
-            PadBits();
-        }
-        if (fPosition & 1)
-        {
-            fPosition = (fPosition + 1) & ~1;
-        }
         if (fMode == kCounting)
         {
+            return;
+        }
+
+        if (fMode == kWriting)
+        {
+            fStrings->SetString(index, str.c_str(), -1);
+        }
+        else
+        {
+            str.assignDebug(fStrings->GetString(index, -1));
+        }
+        return;
+    }
+
+    if (fCmprsOn)
+    {
+        PadBits();
+    }
+    if (fPosition & 1)
+    {
+        fPosition = (fPosition + 1) & ~1;
+    }
+
+    if (fMode == kCounting)
+    {
+        fPosition += (str.length() + 2) * 2;
+    }
+    else if (fMode == kReading)
+    {
+        unsigned short* out = (unsigned short*)((char*)fData + fPosition);
+        if (*out == kWideStringMark)
+        {
+            str.copy(out + 1);
             fPosition += (str.length() + 2) * 2;
         }
-        else if (fMode == kReading)
+        else if (*out == kWideStringMarkSwapped)
         {
-            unsigned short* out = (unsigned short*)((char*)fData + fPosition);
-            if (*out == 0xfffe)
+            str.copy(out + 1);
+            int len = str.length();
+            for (int i = 0; i < len; i++)
             {
-                str.copy(out + 1);
-                fPosition += (str.length() + 2) * 2;
+                str.buffer()[i] = SWAP_U16(str.buffer()[i]);
             }
-            else if (*out == 0xfeff)
-            {
-                str.copy(out + 1);
-                int len = str.length();
-                for (int i = 0; i < len; i++)
-                {
-                    str.buffer()[i] = SWAP_U16(str.buffer()[i]);
-                }
-                fPosition += (len + 2) * 2;
-            }
-            else
-            {
-                str.assignDebug((const char*)fData + fPosition);
-                fPosition += str.length() + 1;
-            }
+            fPosition += (len + 2) * 2;
         }
-        else if (fMode == kWriting)
+        else
         {
-            unsigned short* out = (unsigned short*)((char*)fData + fPosition);
-            *out++ = 0xfffe;
-            ewcscpy(out, str.c_str());
-            fPosition += (str.length() + 2) * 2;
+            str.assignDebug((const char*)fData + fPosition);
+            fPosition += str.length() + 1;
         }
-        if (fPosition & 1)
-        {
-            fPosition++;
-        }
+    }
+    else if (fMode == kWriting)
+    {
+        unsigned short* out = (unsigned short*)((char*)fData + fPosition);
+        *out++ = kWideStringMark;
+        ewcscpy(out, str.c_str());
+        fPosition += (str.length() + 2) * 2;
+    }
+
+    if (fPosition & 1)
+    {
+        fPosition++;
     }
 }
 
@@ -746,11 +781,13 @@ Memory::HandleNode* ReconBuilder::Compact(ReconObject* recon, int version)
         recon->DoStream(&rb, version);
         size = rb.GetPosition();
     }
-    Memory::HandleNode* hmem = Memory::HAlloc_nodbg(size + 12);
+
+    Memory::HandleNode* hmem = Memory::HAlloc_nodbg(size + sizeof(Header));
     if (!hmem)
     {
         return NULL;
     }
+
     unsigned char* data = Memory::HLock(hmem);
     data[0] = 0;
     data[1] = 0;
@@ -758,14 +795,14 @@ Memory::HandleNode* ReconBuilder::Compact(ReconObject* recon, int version)
     data[3] = 0;
     ((Header*)data)->version = version;
     ((Header*)data)->type = recon->GetType();
-    {
-        ReconBuffer rb2(data + 12, size, ReconBuffer::kWriting, false);
-        recon->DoStream(&rb2, version);
-        SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
-        SwapFourByteNumber((unsigned int*)data);
-        SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
-        Memory::HUnlock(hmem);
-    }
+    ReconBuffer rb2(data + sizeof(Header), size, ReconBuffer::kWriting, false);
+    recon->DoStream(&rb2, version);
+
+    SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
+    SwapFourByteNumber((unsigned int*)data);
+    SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
+    Memory::HUnlock(hmem);
+
     return hmem;
 }
 
@@ -777,6 +814,7 @@ int ReconBuilder::Compact(ReconObject* recon, int version, iResFile* pFile, shor
     {
         return -1;
     }
+
     pFile->Add(res, recon->GetType(), id, empty, false);
     int err = pFile->GetError();
     if (err)
@@ -784,6 +822,7 @@ int ReconBuilder::Compact(ReconObject* recon, int version, iResFile* pFile, shor
         Memory::HFree(res);
         return err;
     }
+
     pFile->Write(res);
     err = pFile->GetError();
     if (err)
@@ -791,6 +830,7 @@ int ReconBuilder::Compact(ReconObject* recon, int version, iResFile* pFile, shor
         pFile->Remove(res);
         return err;
     }
+
     return 0;
 }
 
@@ -814,8 +854,9 @@ void ReconBuilder::Reconstitute(ReconObject* recon, Memory::HandleNode* hmem, in
     SwapFourByteNumber((unsigned int*)&headerType);
     SwapFourByteNumber(&headerSwizzle);
     SwapFourByteNumber(&headerVersion);
+
     E_ASSERT(recon->GetType());
-    ReconBuffer rb(data + 12, Memory::HGetSize(hmem), ReconBuffer::kReading, headerSwizzle != 0);
+    ReconBuffer rb(data + sizeof(Header), Memory::HGetSize(hmem), ReconBuffer::kReading, headerSwizzle != 0);
     if (version)
         *version = headerVersion;
     recon->DoStream(&rb, headerVersion);

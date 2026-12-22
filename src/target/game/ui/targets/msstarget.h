@@ -12,6 +12,10 @@ extern unsigned int gMSSMusicIDs[OptionsRecon::kNumMusicGenres][OptionsRecon::kM
 class MSSTarget : public UIObjectBase
 {
 public:
+    static const int kMaxLocNameLength = 16;
+    static const size_t kNumSongFlags = 32;
+
+public:
     virtual ~MSSTarget();
     virtual void SetVariable(const char* varname, const char* varvalue);
     virtual char* GetVariable(const char* varname);
@@ -23,7 +27,7 @@ public:
     bool ResetSelection();
     bool RememberMusicSelections();
     bool CommitMusicSelections();
-    unsigned char get_MSS_entries(char* pResult);
+    bool get_MSS_entries(char* pResult);
     size_t getSongCount(int genre) const;
     bool setIsMusicEnabled(int genre, int song, bool enabled);
     bool getIsMusicEnabled(int genre, int song) const;
@@ -33,9 +37,9 @@ public:
     int m_SelectedGenre;
     int m_SelectedSong;
     unsigned int m_EditBuffer[OptionsRecon::kNumMusicGenres];
-    char m_GetLocGenres[OptionsRecon::kNumMusicGenres][16];
-    char m_GetLocSongs[OptionsRecon::kNumMusicGenres][16][16];
-    char m_GetLocArtists[OptionsRecon::kNumMusicGenres][16][16];
+    char m_GetLocGenres[OptionsRecon::kNumMusicGenres][kMaxLocNameLength];
+    char m_GetLocSongs[OptionsRecon::kNumMusicGenres][OptionsRecon::kMaxSongsPerGenre][kMaxLocNameLength];
+    char m_GetLocArtists[OptionsRecon::kNumMusicGenres][OptionsRecon::kMaxSongsPerGenre][kMaxLocNameLength];
 };
 
 #endif

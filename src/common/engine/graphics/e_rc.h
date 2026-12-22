@@ -14,6 +14,13 @@
 #define E_RC_ALPHA_SCALE 255.0f
 #endif
 
+static const int kFloatsPerPosition = 4;
+static const int kFloatsPerTexCoord = 2; // u, v
+static const int kBytesPerColor = 4;     // r, g, b, a
+static const int kBytesPerNormal = 4;
+static const int kBytesPerWeights = 4;
+static const int kVertexDataAlign = 32; // one cache line
+
 class EDL;
 struct EDLEntry;
 struct EGEPackedParticle;
@@ -52,13 +59,15 @@ private:
     float m_depth;
     float m_radius;
     float m_attenuation;
-    unsigned char m_changed;
+    bool m_changed;
     EVec4 m_fadePlane;
 };
 
 class ERC
 {
 public:
+    static const int kNumMatrixIndices = 4;
+
     virtual ~ERC();
     virtual void Send();
     virtual void TriStrip(const EGEVert* pVerts, int nVerts);
@@ -239,7 +248,7 @@ protected:
     unsigned char m_nOpen;
     int m_lastCommand;
     int m_nSegs;
-    int m_matrixIndices[4];
+    int m_matrixIndices[kNumMatrixIndices];
     bool m_matrixIndicesChanged;
     EMat4* m_matrixList;
     int m_matrixListCount;

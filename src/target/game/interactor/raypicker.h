@@ -18,12 +18,16 @@ class ISimInstance;
 class RayPicker
 {
 public:
+    static const int kTestInterval = 5; // in frames
+
     static const char* GetDumpFileName();
     void SetMultisamplingOn(bool on) { m_bUseMultisampling = on; }
+
     static bool IntersectRayAABB(const EVec3 p, const EVec3& d, const EBound3& a, float& tmin, EVec3& q)
     {
         float maxS = -FLT_MAX;
         float minT = FLT_MAX;
+
         for (int i = 0; i < 3; i++)
         {
             if (fabsf(d[i]) < 0.0001f)
@@ -32,31 +36,33 @@ public:
                 {
                     return false;
                 }
+                continue;
             }
-            else
+
+            float s = (a.vMin[i] - p[i]) / d[i];
+            float t = (a.vMax[i] - p[i]) / d[i];
+            if (s > t)
             {
-                float s = (a.vMin[i] - p[i]) / d[i];
-                float t = (a.vMax[i] - p[i]) / d[i];
-                if (s > t)
-                {
-                    float temp = s;
-                    s = t;
-                    t = temp;
-                }
-                if (s > maxS)
-                    maxS = s;
-                if (t < minT)
-                    minT = t;
-                if (minT < 0.0f || maxS > minT)
-                {
-                    return false;
-                }
+                float temp = s;
+                s = t;
+                t = temp;
+            }
+
+            if (s > maxS)
+                maxS = s;
+            if (t < minT)
+                minT = t;
+            if (minT < 0.0f || maxS > minT)
+            {
+                return false;
             }
         }
+
         tmin = minT;
         q = p + d * (double)minT;
         return true;
     }
+
     RayPicker();
     ~RayPicker();
     void GetColorFromFrameBuffer(ETexture* tex, int x, int y, unsigned char* final_colors);

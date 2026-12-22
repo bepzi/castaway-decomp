@@ -20,6 +20,8 @@ void EDataHeader::Clear()
     m_name = NULL;
 }
 
+static const int kMaxReadTries = 4;
+
 bool EDataHeader::Read(EFile& f, unsigned int signature, unsigned int minVersion, unsigned int maxVersion)
 {
     unsigned int pos = f.Tell();
@@ -32,34 +34,39 @@ bool EDataHeader::Read(EFile& f, unsigned int signature, unsigned int minVersion
         Clear();
         f.Seek(pos, EFile::ST_SET);
         f.Read(data, sizeof(data));
+
         m_nVersion = data[0];
         m_nSignature = data[1];
         m_reserved = data[2];
         int nameLength = data[3];
+
         if (m_nSignature != signature)
         {
-            if (retryCnt < 4)
+            if (retryCnt < kMaxReadTries)
             {
                 continue;
             }
             break;
         }
+
         if (m_nVersion > maxVersion)
         {
-            if (retryCnt < 4)
+            if (retryCnt < kMaxReadTries)
             {
                 continue;
             }
             break;
         }
+
         if (m_nVersion < minVersion)
         {
-            if (retryCnt < 4)
+            if (retryCnt < kMaxReadTries)
             {
                 continue;
             }
             break;
         }
+
         if (nameLength == 0)
         {
             m_name = NULL;
@@ -69,9 +76,11 @@ bool EDataHeader::Read(EFile& f, unsigned int signature, unsigned int minVersion
             m_name = (char*)MainHeap()->MallocWrapper(nameLength, 0);
             f.Read(m_name, nameLength);
         }
+
         f.Read(&m_nSize, sizeof(m_nSize));
         return true;
-    } while (++retryCnt < 4);
+    } while (++retryCnt < kMaxReadTries);
+
     Clear();
     f.Seek(pos, EFile::ST_SET);
     return false;

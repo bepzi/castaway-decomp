@@ -48,6 +48,7 @@ class MSOTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
     static const int kMotiveBoxCount = 4;
+    static const int kReturnStringSize = 128;
 
 public:
     virtual ~MSOTarget();

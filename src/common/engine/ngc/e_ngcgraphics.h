@@ -70,7 +70,8 @@ struct ENgcPerfStat
     unsigned int statid;
     char text[50];
 };
-extern ENgcPerfStat _ngcPerf0Stats[12];
+static const int kNumPerf0Stats = 12;
+extern ENgcPerfStat _ngcPerf0Stats[kNumPerf0Stats];
 extern int _ngcPerf0StatCount;
 extern bool _ngcPerfStatsEnabled;
 extern ENgcGraphics _ngcGfx;

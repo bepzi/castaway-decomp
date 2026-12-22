@@ -26,7 +26,8 @@ void EBoundTreeNode::DeleteTree()
         m_pParent->SafeDelete();
         m_pParent = NULL;
     }
-    for (int i = 0; i < 2; i++)
+
+    for (int i = 0; i < kNumChildren; i++)
     {
         if (m_pChildren[i])
         {
@@ -38,7 +39,7 @@ void EBoundTreeNode::DeleteTree()
 
 void EBoundTreeNode::CreateLeaves()
 {
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < kNumChildren; i++)
     {
         m_pChildren[i] = new EStorable;
     }

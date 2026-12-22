@@ -17,11 +17,12 @@
 #include "target/game/simulator/utility/mhandle.h"
 #include "common/base/e_standard_macros.h"
 
-unsigned char g_rbTreePoolBuffer[564];
+unsigned char g_rbTreePoolBuffer[kBehaviorTreePoolCount * sizeof(ResourceBehaviorTree) + kPoolBufferAlign];
 FastAllocPool g_poolResourceBehaviorTree("ResBehavTree",
-                                         (void*)(((unsigned int)g_rbTreePoolBuffer + 63) & ~63),
-                                         100,
-                                         5);
+                                         (void*)(((unsigned int)g_rbTreePoolBuffer + kPoolBufferAlign - 1) &
+                                                 ~(kPoolBufferAlign - 1)),
+                                         sizeof(ResourceBehaviorTree),
+                                         kBehaviorTreePoolCount);
 
 ObjectDataBehaviorTree::ObjectDataBehaviorTree()
     : mResID(0), mbOwnData(false), mResourceName(""), mpData(NULL), m_objDataID(0, 0)
@@ -30,7 +31,7 @@ ObjectDataBehaviorTree::ObjectDataBehaviorTree()
 
 ObjectDataBehaviorTree::~ObjectDataBehaviorTree() {}
 
-unsigned char ObjectDataBehaviorTree::GetResourceName(StringBuffer& name) const
+bool ObjectDataBehaviorTree::GetResourceName(StringBuffer& name) const
 {
     if (mResourceName.length() == 0)
     {
@@ -52,34 +53,38 @@ signed short ObjectDataBehaviorTree::GetNumNodes() const { return mpData->numNod
 
 unsigned char ObjectDataBehaviorTree::GetType() const { return mpData->type; }
 
+static const int kBehaviorTreeVersion1 = -32767;
+static const int kBehaviorTreeVersion2 = -32766;
+static const int kMaxOldTreeParams = 4;
+
 unsigned char ObjectDataBehaviorTree::GetNumParams() const
 {
-    if (GetStructVersion() >= -0x7ffe)
+    if (GetStructVersion() >= kBehaviorTreeVersion2)
     {
         return mpData->numParams;
     }
-    if (GetStructVersion() == -0x7fff)
+    if (GetStructVersion() == kBehaviorTreeVersion1)
     {
-        unsigned char n = 4;
-        if (mpData->numParams <= 4)
+        unsigned char n = kMaxOldTreeParams;
+        if (mpData->numParams <= kMaxOldTreeParams)
         {
             n = mpData->numParams;
         }
         return n;
     }
-    return 4;
+    return kMaxOldTreeParams;
 }
 
 unsigned char ObjectDataBehaviorTree::GetNumLocals() const
 {
-    if (GetStructVersion() >= -0x7ffe)
+    if (GetStructVersion() >= kBehaviorTreeVersion2)
     {
         return mpData->numLocals;
     }
-    if (GetStructVersion() == -0x7fff)
+    if (GetStructVersion() == kBehaviorTreeVersion1)
     {
-        unsigned char n = 4;
-        if (mpData->numLocals <= 4)
+        unsigned char n = kMaxOldTreeParams;
+        if (mpData->numLocals <= kMaxOldTreeParams)
         {
             n = mpData->numLocals;
         }
@@ -110,12 +115,14 @@ bool ResourceBehaviorTree::LoadFromIndex(unsigned int id, int index)
             return true;
         }
     }
+
     if (mbOwnData)
     {
         SAFE_DEL_REF(m_resource);
         m_resource = NULL;
         mbOwnData = false;
     }
+
     iResFile* file = GetObjectFolder()->GetFileByID(id);
     int edithTreeSetId = file->GetResFileData()->treeSetId;
     if ((m_resource = _edithtreesetman.AddRef(edithTreeSetId, NULL, 0)) != NULL)
@@ -130,6 +137,7 @@ bool ResourceBehaviorTree::LoadFromIndex(unsigned int id, int index)
     {
         mpData = NULL;
     }
+
     if (mpData)
     {
         return true;
@@ -150,12 +158,14 @@ bool ResourceBehaviorTree::LoadFromDataID(const ObjectDataID& id)
             return true;
         }
     }
+
     if (mbOwnData)
     {
         SAFE_DEL_REF(m_resource);
         m_resource = NULL;
         mbOwnData = false;
     }
+
     m_objDataID = id;
     iResFile* file = GetObjectFolder()->GetFileByID(id.GetNamespaceID());
     int edithTreeSetId = file->GetResFileData()->treeSetId;
@@ -169,6 +179,7 @@ bool ResourceBehaviorTree::LoadFromDataID(const ObjectDataID& id)
     {
         mpData = NULL;
     }
+
     if (mpData)
     {
         return true;
@@ -184,6 +195,7 @@ bool ResourceBehaviorTree::GetFromDataID(const ObjectDataID& id)
         m_resource = NULL;
         mbOwnData = false;
     }
+
     NamespaceSelector* ns = GetObjectFolder()->GetNamespaceSelector(id.GetNamespaceID());
     m_resource = ns->GetTreeSetResource();
     m_objDataID = id;
@@ -194,6 +206,7 @@ bool ResourceBehaviorTree::GetFromDataID(const ObjectDataID& id)
         m_resource = (EREdithTreeSet*)_edithtreesetman.GetRef(edithTreeSetId);
         ns->SetTreeSetResource(m_resource);
     }
+
     if (m_resource)
     {
         int treeNumber = id.GetResourceID();
@@ -204,6 +217,7 @@ bool ResourceBehaviorTree::GetFromDataID(const ObjectDataID& id)
     {
         mpData = NULL;
     }
+
     if (mpData)
     {
         return true;
@@ -268,18 +282,22 @@ bool IFFBehaviorTree::LoadFromIndex(unsigned int id, int index)
     {
         return false;
     }
+
     Memory::HandleNode* handle = file->GetByIndex('BHAV', index, NULL);
     if (!handle)
     {
         return false;
     }
+
     mpData = (EdithBehaviorTree*)Memory::HLock(handle);
     mbOwnData = false;
     file->GetName(handle, mResourceName);
+
     short resID = 0;
     file->GetID(handle, &resID);
     SetResID(resID);
     Memory::HUnlock(handle);
+
     m_objDataID.SetNamespaceID(id);
     m_objDataID.SetResourceID(resID);
     return true;
@@ -295,14 +313,17 @@ bool IFFBehaviorTree::LoadFromDataID(const ObjectDataID& id)
     {
         return false;
     }
+
     Memory::HandleNode* handle = file->GetByID('BHAV', id.GetResourceID(), NULL);
     if (!handle)
     {
         return false;
     }
+
     mpData = (EdithBehaviorTree*)Memory::HLock(handle);
     mbOwnData = false;
     file->GetName(handle, mResourceName);
+
     short resID = 0;
     file->GetID(handle, &resID);
     SetResID(resID);
@@ -321,6 +342,7 @@ bool IFFBehaviorTree::SaveDataByID(const ObjectDataID& id)
     {
         return false;
     }
+
     EdithBehaviorTree* pTree = (EdithBehaviorTree*)Memory::HLock(btHand);
     pTree->numLocals = GetNumLocals();
     pTree->numNodes = GetNumNodes();
@@ -329,10 +351,12 @@ bool IFFBehaviorTree::SaveDataByID(const ObjectDataID& id)
     pTree->treeVersion = GetTreeVersion();
     pTree->type = GetType();
     pTree->unused1 = 0;
+
     for (int i = 0; i < GetNumNodes(); i++)
     {
         pTree->nodes[i] = *GetNode(i);
     }
+
     file->Add(btHand, 'BHAV', id.GetResourceID(), mResourceName, false);
     if (!file->GetError())
     {
@@ -340,6 +364,7 @@ bool IFFBehaviorTree::SaveDataByID(const ObjectDataID& id)
         E_ASSERT(file->GetError());
         file->Update();
     }
+
     Memory::HUnlock(btHand);
     return true;
 }
