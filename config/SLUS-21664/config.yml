@@ -113,8 +113,12 @@ segments:
       - [0x38C690, databin, vutext]
       - [0x3918E0, asmtu, text_animation]
       - [0x391F00, data, data]
+      - [0x39EBA4, .data, target/external/apt/source/Apt/AptRand.cpp]
+      - [0x39EBA8, data, data_49EB28]
       - [0x3A6C80, rodata, rodata]
       - [0x40A580, databin, gcc_except_table]
       - { type: bss, vram: 0x50A680, name: bss }
+      - { type: .bss, vram: 0x5299C0, name: target/external/apt/source/Apt/AptRand.cpp }
+      - { type: bss, vram: 0x52A38C, name: bss_52A38C }
   - [0x40A6C8, databin, rest]
   - [0x41024C]

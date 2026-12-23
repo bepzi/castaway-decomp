@@ -13599,3 +13599,6 @@ func_0048BAD0 = 0x48BAD0; // type:func size:0x5D0
 func_0048C0A0 = 0x48C0A0; // type:func size:0x540
 func_0048C5E0 = 0x48C5E0; // type:func size:0x14
 func_00491860 = 0x491860; // type:func size:0x600
+s_RandLeft = 0x49EB24; // size:0x4
+s_RandNext = 0x5299C0; // size:0x4
+s_RandState = 0x5299C8; // size:0x9C4

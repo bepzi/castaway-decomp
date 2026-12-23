@@ -17,6 +17,9 @@ from splat.util import options
 # Where a segment that is never loaded (the section headers after the image) sits while linking.
 UNMAPPED_VRAM = 0x70000000
 
+# Code starts at a multiple of the config's `subalign`; data follows on from the unit before it.
+DATA_ALIGN = 4
+
 
 def write_ldscript(path: Path, entries: list) -> None:
     """Write a linker script that lays the image out in file order.
@@ -36,15 +39,17 @@ def write_ldscript(path: Path, entries: list) -> None:
         vram = top.vram_start
         if vram is None:
             vram = 0 if top.rom_start == 0 else UNMAPPED_VRAM
-        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x}) SUBALIGN({options.opts.subalign})")
+        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x}) SUBALIGN({DATA_ALIGN})")
         lines.append("    {")
         lines.append("        FILL(0x00000000);")
         for entry in sorted(loaded, key=lambda e: e.segment.rom_start):
+            if entry.section_link == ".text":
+                lines.append(f"        . = ALIGN({options.opts.subalign});")
             lines.append(f"        *{object_name(entry)}({entry.section_link});")
         lines.append("    }")
         if bss:
             start = min(e.segment.vram_start for e in bss)
-            lines.append(f"    .{top.name}_bss {start:#x} (NOLOAD) : SUBALIGN({options.opts.subalign})")
+            lines.append(f"    .{top.name}_bss {start:#x} (NOLOAD) : SUBALIGN({DATA_ALIGN})")
             lines.append("    {")
             for entry in sorted(bss, key=lambda e: e.segment.vram_start):
                 lines.append(f"        *{object_name(entry)}({entry.section_link});")
@@ -54,7 +59,14 @@ def write_ldscript(path: Path, entries: list) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="UTF-8")
 
 
+def is_unit_data(entry) -> bool:
+    """Whether this is a unit's .data, .bss, ... section: splat writes it into the unit's own assembly file."""
+    return entry.segment.type.startswith(".")
+
+
 def unit_name(entry) -> str:
+    if is_unit_data(entry):
+        return entry.segment.name
     return entry.src_paths[0].relative_to(options.opts.asm_path).as_posix().removesuffix(".s")
 
 
@@ -70,8 +82,9 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
         use_cache=False,  # the cache does not notice changes to symbols.txt
     )
 
+    # splat adds empty .data, .bss, ... entries to every unit; only those in the config have an address
     linker_entries = [
-        e for e in split.linker_writer.entries if e.segment.type[0] != "." and e.object_path is not None
+        e for e in split.linker_writer.entries if e.object_path is not None and not e.segment.is_auto_segment
     ]
     write_ldscript(build_folder / "ldscript.ld", linker_entries)
 
@@ -88,6 +101,8 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
     }
 
     for entry in linker_entries:
+        if is_unit_data(entry):
+            continue
         name = unit_name(entry)
         obj_path = (build_folder / "obj").as_posix() + object_name(entry)
         config_json["units"].append(

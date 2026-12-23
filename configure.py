@@ -613,9 +613,9 @@ for _lib in config.libs:
         if _obj.name in WIP_SOURCES:
             _obj.options["source"] = _obj.name + ".wip-disabled"
 
-# `Matching` above is about the Wii. The PS2 executable is linked from its split assembly; the units whose source
-# ee-gcc can compile are built as well, for objdiff to compare. Add a unit to PS2_LINKED once the executable still
-# matches with it.
+# `Matching` above is about the Wii. The PS2 executable is linked from its split assembly, except for the units in
+# PS2_LINKED; the units whose source ee-gcc can compile are built as well, for objdiff to compare. To link a unit from
+# source, give it its own .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
 PS2_SOURCES = {
     "common/engine/utility/e_cheatmenu.cpp",
     "target/external/apt/source/Apt/AptRand.cpp",
@@ -623,6 +623,7 @@ PS2_SOURCES = {
     "target/external/apt/source/Apt/AptStageMembers.cpp",
 }
 PS2_LINKED = {
+    "target/external/apt/source/Apt/AptRand.cpp",
 }
 if PS2:
     for _lib in config.libs:

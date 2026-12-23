@@ -1,6 +1,6 @@
+static unsigned int* s_RandNext;
 static unsigned int s_RandState[625];
 static int s_RandLeft = -1;
-static unsigned int* s_RandNext;
 
 #define MT_N 624
 #define MT_M 397
