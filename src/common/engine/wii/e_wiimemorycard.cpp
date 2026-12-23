@@ -4,7 +4,6 @@
 
 #include "common/engine/utility/e_memorycard_enums.h"
 #include "target/game/simulator/core/nghresfile_enums.h"
-#include "common/engine/utility/e_memorycard.h"
 
 #include "common/engine/wii/e_wiimemorycard.h"
 #include "common/engine/core/e_language.h"

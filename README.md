@@ -65,7 +65,7 @@ Building
   git clone https://github.com/bepzi/castaway-decomp.git
   ```
 
-- Copy your game's disc image to `orig/R42E69` or `orig/R42P69`. For the PS2 version, see [below](#playstation-2).
+- Copy your game's disc image to `orig/R42E69` or `orig/R42P69`.
   - Supported formats: ISO (GCM), RVZ, WIA, WBFS, CISO, NFS, GCZ, TGC
   - After the initial build, the disc image can be deleted to save space.
 

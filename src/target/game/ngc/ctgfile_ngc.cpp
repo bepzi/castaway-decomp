@@ -1,8 +1,6 @@
 #include "target/game/simulator/utility/stringbuffer.h"
 #include "target/game/simulator/utility/ctgfile.h"
 
-#include "target/game/simulator/utility/stringbuffer.h"
-#include "target/game/simulator/utility/ctgfile.h"
 #include <stdio.h>
 #include <string.h>
 #include "common/base/ngc/e_ngcfilesystem.h"

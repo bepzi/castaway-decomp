@@ -6,7 +6,6 @@
 #include <revolution/OS/OSThread.h>
 #include <revolution/GX/GXFrameBuf.h>
 
-#include <revolution/GX/GXFrameBuf.h>
 #include "common/base/core/e_allocgroup.h"
 #include "common/engine/graphics/e_movie.h"
 

@@ -1,5 +1,4 @@
 #include "common/base/ngc/e_ngcsemaphore.h"
-#include "common/base/ngc/e_ngcsemaphore.h"
 
 ESemaphore::ESemaphore() : m_id(0), m_maxCount(0) {}
 

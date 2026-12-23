@@ -1,5 +1,4 @@
 #include "common/base/core/e_thread.h"
-#include "common/base/core/e_thread.h"
 #include "common/base/e_standard_heap.h"
 #include <string.h>
 
