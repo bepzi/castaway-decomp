@@ -8,7 +8,6 @@ void PlumbBobOwner::GrabPlumbBob(PlumbBobOwner* me) const
     PlumbBobOwner* owner = PlumbBob::GetCreateOwner();
     if (owner != me)
     {
-        PlumbBob::Instance(owner);
-        PlumbBob::SetOwner(me);
+        PlumbBob::Instance(owner)->SetOwner(me);
     }
 }

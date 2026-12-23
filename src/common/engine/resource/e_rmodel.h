@@ -35,6 +35,7 @@ enum ERModelFlags
     E_RMODEL_HIERARCHICAL = 1 << 0,
     E_RMODEL_WELDABLE = 1 << 1,
     E_RMODEL_DONTFRONTPLANEFADE = 1 << 2,
+    E_RMODEL_ISWALL = 1 << 3,
     E_RMODEL_MORPHTARGET = 1 << 4,
     E_RMODEL_USELATTICE = 1 << 5,
     E_RMODEL_DONTINTERESTFADE = 1 << 6,
@@ -46,9 +47,10 @@ class ERModel : public EResource
 public:
     static const int kMorphTargetsPerRegion = 2;
 
+    E_DECLARE_TYPE(ERModel, EResource);
     void* operator new(size_t size) { return _modelman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p);
-    E_DECLARE_RESOURCE_TYPE(ERModel, EResource);
     virtual ~ERModel();
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();
@@ -64,7 +66,9 @@ public:
     bool DontCull() { return m_mdfData.dontCull; }
     bool IsIntVerts() { return m_mdfData.intVerts; }
     void SetMorphDirtyFlag(bool dirty) { m_morphDirty = dirty; }
+#if defined(EA_PLATFORM_REVOLUTION)
     static void InitializeWhatShouldBeMetaData();
+#endif
     ERModel();
     void LoadFromFile(EFile* s);
     void LoadModel(EFile* s);
@@ -98,6 +102,8 @@ public:
     void BuildDisplayListStripsMorph();
     void CleanMorphTargets(bool bNoReset);
     void FreeAllMorphTargetAndLatticeResource(bool bNoReset);
+    void FreeStripResource();
+    void FreeMorphStripResource();
     void SetLatticeWeight(int latticeIndex, int keyIndex, float weight);
     int GetNumLatticeKeyframes(int latticeIndex);
     int GetNumLattices();
@@ -143,8 +149,10 @@ protected:
     bool m_modelUVTransformed;
     bool m_morphDirty;
 
+#if defined(EA_PLATFORM_REVOLUTION)
 public:
     bool m_shouldFullyAnimate;
+#endif
 };
 
 #endif

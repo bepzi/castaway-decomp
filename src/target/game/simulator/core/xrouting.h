@@ -63,7 +63,7 @@ struct RouteBlockers
 class TileList : public eastl::vector<FTilePt, eastl::allocator>
 {
 public:
-    void FindNearestPoint(FTilePt* inOutPt, int minCnt);
+    void FindNearestPoint(FTilePt* inOutPt, int destNode);
 };
 
 void BuildRoomPartition(unsigned short inRoom, eastl::vector<PenaltyRect, eastl::allocator>* outPartition, bool);

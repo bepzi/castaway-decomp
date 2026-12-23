@@ -13,8 +13,6 @@
 #include "target/game/ui/core/uisupport.h"
 #include "target/game/aptviewer.h"
 #include "target/game/global.h"
-#include "target/game/ui/core/uiaudio.h"
-#include "target/game/ui/core/uiqd.h"
 #include "target/game/wstringutil.h"
 #include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_printf.h"

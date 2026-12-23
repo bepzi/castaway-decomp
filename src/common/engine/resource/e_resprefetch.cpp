@@ -44,7 +44,11 @@ void EResPrefetch::TerminateThread()
 }
 
 static const int kMaxQueuedMsgs = 2048;
+#if defined(EA_PLATFORM_PS2)
+static const int kPrefetchThreadPriority = 96;
+#else
 static const int kPrefetchThreadPriority = 23;
+#endif
 static const int kPrefetchStackSize = 8192;
 
 bool EResPrefetch::Init()
@@ -74,6 +78,9 @@ void EResPrefetch::Shutdown()
     Flush();
     TerminateThread();
     m_msgQueue.Destroy();
+#if defined(EA_PLATFORM_PS2)
+    EThread::Destroy();
+#endif
     m_initOccured = false;
 }
 
@@ -84,26 +91,7 @@ void EResPrefetch::AcquireBuffer(void* pBuff, unsigned int)
     m_pBuffPos = (unsigned char*)pBuff;
 }
 
-void EResPrefetch::ReleasedBuffer(EScratchBuffUser*)
-{
-    m_pResMan = NULL;
-    m_resId = 0;
-    m_resPos = 0;
-    m_resHeadPos = 0;
-    m_resSize = 0;
-    m_nBlocksInRes = 0;
-    m_resFinalBlockSize = 0;
-    m_nBlocksRead = 0;
-    m_pBuffPos = NULL;
-    m_pBuffHead = NULL;
-    m_loadProgress = 0.0f;
-    m_loading = false;
-
-    if (_scratchBuffMan.IsCurrentOwner(this))
-    {
-        _scratchBuffMan.ReleaseBuffer(this);
-    }
-}
+void EResPrefetch::ReleasedBuffer(EScratchBuffUser*) { Reset(); }
 
 #pragma auto_inline off
 void EResPrefetch::DoBegin(EPrefetchMsg* pMsg)
@@ -116,7 +104,7 @@ void EResPrefetch::DoBegin(EPrefetchMsg* pMsg)
         m_resPos = m_resHeadPos = m_pResMan->GetPos(m_resId);
         m_resSize = m_pResMan->GetSize(m_resId);
         m_nBlocksInRes = m_resSize / m_blockSize;
-        m_resFinalBlockSize = m_resSize - m_nBlocksInRes * m_blockSize;
+        m_resFinalBlockSize = m_resSize % m_blockSize;
         m_loading = true;
         m_loadProgress = 0.0f;
     }
@@ -133,8 +121,8 @@ void EResPrefetch::LoadAnotherBlock()
         {
             m_pResMan->ReadData(m_pBuffPos, m_resPos, m_blockSize);
             m_pBuffPos += m_blockSize;
-            m_nBlocksRead++;
             m_resPos += m_blockSize;
+            m_nBlocksRead++;
             m_loadProgress = (float)m_nBlocksRead / (float)m_nBlocksInBuffer;
         }
 

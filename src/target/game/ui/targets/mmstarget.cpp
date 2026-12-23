@@ -6,13 +6,7 @@
 
 MMSTarget::MMSTarget() : m_BackgroundLot(NULL)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MMSTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MMSTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MMSTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &MMSTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &MMSTarget::Draw);
-    m_className = "MMSTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(MMSTarget, "MMSTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallDraw(UIDrawTable::eHighPriority);
     m_BackgroundLot = new CHouseSelectMap;

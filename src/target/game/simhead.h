@@ -39,10 +39,10 @@ public:
     static void ResetShaders();
     void InitHead(cXPerson* pPerson);
 
-    static float _p1head_xoff;
-    static float _p1head_yoff;
-    static float _p2head_xoff;
-    static float _p2head_yoff;
+    static const float _p1head_xoff;
+    static const float _p1head_yoff;
+    static const float _p2head_xoff;
+    static const float _p2head_yoff;
     static ERShader* m_pHeadBorder;
 
 protected:

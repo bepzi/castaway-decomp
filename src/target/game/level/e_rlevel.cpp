@@ -18,8 +18,6 @@
 #include <EASTL/vector.h>
 #include "target/game/level/wallpost.h"
 #include "common/base/core/e_hashtable.h"
-#include "target/game/level/e_bitarray2d.h"
-#include "target/game/animation/sanimator2.h"
 
 #include "common/base/core/e_boundtreenode.h"
 #include <EASTL/algorithm.h>
@@ -27,7 +25,11 @@
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcgraphics.h"
 #include "common/engine/ngc/e_ngcrenderer.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2graphics.h"
+#include "common/engine/ps2/e_ps2shader.h"
 #endif
+#include "common/engine/graphics/e_rendersurface.h"
 #include "common/engine/utility/interestfade.h"
 #include "target/game/simulator/core/object.h"
 #include "common/engine/graphics/e_3dwindow.h"
@@ -44,6 +46,7 @@
 #include "target/game/ifloor.h"
 #include "target/game/level/e_midlotinstance.h"
 #include "target/game/level/e_istaticsubmodel.h"
+#include "target/game/level/pemitter.h"
 #include "common/engine/utility/e_debugmenu.h"
 #include "common/engine/effects/effectsmath.h"
 #include "target/game/level/midlotinstance_factory.h"
@@ -82,6 +85,7 @@ const unsigned int ERLevel::kMidLotObjectResIDs[EMidLotInstance::kMidLotObjectTy
                                                                                          kModel_ispropmicrophone,
                                                                                          kModel_ispapayatreetrunk };
 
+float indoorObjectCullDistance = 30.0f;
 float indoorObjectCullDistanceSq = indoorObjectCullDistance * indoorObjectCullDistance;
 
 static FastAllocPool g_poolOrderTableDataObjects(
@@ -111,12 +115,14 @@ E_IMPLEMENT_TYPE(ERLevel, kLevelVersionCurrent);
 
 EVec3 s_outsideAmbient;
 EVec3 s_outsideDiffuse;
-int ERLevel::m_raycastThisFrame;
-int ERLevel::m_raycastThreshold;
-int ERLevel::m_raycastThrottled;
-int ERLevel::m_raycastDelayed;
-bool ERLevel::m_drawingOrderTable;
-bool ERLevel::m_fillingOrderTable;
+int ERLevel::m_raycastThisFrame = 0;
+int ERLevel::m_raycastThreshold = 0;
+int ERLevel::m_raycastThrottled = 0;
+int ERLevel::m_raycastDelayed = 0;
+bool ERLevel::m_drawingOrderTable = false;
+bool ERLevel::m_fillingOrderTable = false;
+bool gbDrawUI = true;
+bool gbUpdateUI = true;
 float s_outsidePointLightDimmer;
 
 struct OrderTableSortReference
@@ -191,7 +197,9 @@ ERLevel::ERLevel()
     , m_pTilesSimRoutable(NULL)
     , m_pTilesWater(NULL)
     , m_bMidlotInit(false)
+#if defined(EA_PLATFORM_REVOLUTION)
     , m_bShadowMapReadyToUse(false)
+#endif
     , m_lightList(true)
     , m_storableVersion(0)
     , m_orderTableFar(0.0f)
@@ -225,7 +233,6 @@ ERLevel::ERLevel()
     , m_numMidlotInstances(0)
     , m_numVisibleMidlotInstances(0)
     , m_bMidLotObjectsCreated(false)
-    , m_midLotObj(eastl::allocator("EASTL vector"))
 {
     memset(m_roofs, 0, sizeof(m_roofs));
     memset(m_wets, 0, sizeof(m_wets));
@@ -271,10 +278,14 @@ void ERLevel::GetSunLight(EVec3& SunAmb, EDirLight& SunDir)
 void ERLevel::Write(EStream& s)
 {
     EResource::Write(s);
+    int empty[3];
+    empty[0] = 0;
+    empty[1] = 0;
+    empty[2] = 0;
     s << kLevelDataVersionCurrent;
-    s << 0;
-    s << 0;
-    s << 0;
+    s << empty[0];
+    s << empty[1];
+    s << empty[2];
 
     s << m_alwaysUpdatePriorityQueue;
     s << m_numSkySubModels;
@@ -564,6 +575,10 @@ void ERLevel::Load(EFile& s)
     int i;
     switch (m_storableVersion)
     {
+        case kLevelVersionBoundTree:
+        case kLevelVersionUnknown1:
+            break;
+
         case kLevelVersionInstances:
             s >> m_alwaysUpdatePriorityQueue;
             s >> m_numInstances;
@@ -1010,7 +1025,7 @@ void ERLevel::AddWallInstanceToLevel(EInstance* pInstance)
             for (j = m_firstWall; j <= m_lastWall; j++)
             {
                 if (((EIWallPart*)m_instances[j])->GetWallpaperShader() &&
-                    res_id == ((EIWallPart*)m_instances[j])->GetWallpaperShader()->GetResId())
+                    ((EIWallPart*)m_instances[j])->GetWallpaperShader()->GetResId() == res_id)
                 {
                     break;
                 }
@@ -1019,20 +1034,21 @@ void ERLevel::AddWallInstanceToLevel(EInstance* pInstance)
             if (j < m_lastWall)
             {
                 unsigned int model_id = ((EIWallPart*)pInstance)->GetModelId();
-                int i = j;
-                for (; j <= m_lastWall; j++)
+                int i;
+                for (i = j; i <= m_lastWall; i++)
                 {
-                    // POTENTIAL RETAIL BUG: should check j
-                    if (((EIWallPart*)m_instances[i])->GetWallpaperShader() &&
-                        res_id != ((EIWallPart*)m_instances[j])->GetWallpaperShader()->GetResId())
+                    // POTENTIAL RETAIL BUG: should check i
+                    if (((EIWallPart*)m_instances[j])->GetWallpaperShader() &&
+                        ((EIWallPart*)m_instances[i])->GetWallpaperShader()->GetResId() != res_id)
                     {
                         break;
                     }
-                    if (model_id == ((EIWallPart*)m_instances[j])->GetModelId())
+                    if (((EIWallPart*)m_instances[i])->GetModelId() == model_id)
                     {
                         break;
                     }
                 }
+                j = i;
             }
         }
         else
@@ -1111,6 +1127,8 @@ void ERLevel::RemoveInstanceFromRoom(EInstance* pInstance)
     {
         return;
     }
+
+    E_ASSERT(roomIx >= 0 && roomIx <= m_roomCount);
 
     int flags = pInstance->m_instanceFlags;
     if (flags & E_INSTANCE_FLOOR)
@@ -1330,15 +1348,15 @@ void ERLevel::Update()
 
     while (true)
     {
-        while (iAlways && currentPri == TRedBlackTree<unsigned int, EInstance*>::GetKey(iAlways))
+        while (iAlways && TRedBlackTree<unsigned int, EInstance*>::GetKey(iAlways) == currentPri)
         {
             pInst = TRedBlackTree<unsigned int, EInstance*>::GetValue(iAlways);
             RBIteratorPtrType* iNext = ERedBlackTree::Next(iAlways);
-            iAlways = iNext;
             if (!(pInst->m_instanceFlags & E_INSTANCE_NOUPDATE))
             {
                 pInst->Update();
             }
+            iAlways = iNext;
         }
 
         if (!iAlways)
@@ -1439,9 +1457,8 @@ void ERLevel::Draw(ERC* prc)
     int i;
     const EVec3& pos = pWin->GetLookPos();
     EVec3 dir(pWin->GetLookDir());
-    int c;
 
-    for (c = 0; c < m_roomCount; c++)
+    for (int c = 0; c < m_roomCount; c++)
     {
         EIFloor* pfloor = (EIFloor*)m_floorPerRoom[c];
         if (!pfloor)
@@ -1533,10 +1550,11 @@ void ERLevel::Draw(ERC* prc)
         }
 
         float height = 3.0f - pos.z;
-        pfloor->m_occludeHeight = pos.z + height * (len2 / len1);
+        pfloor->m_occludeHeight = len2 / len1 * height + pos.z;
     }
 
     m_numVisibleInstances = 0;
+    int c;
     cXObject* pObj;
     for (i = m_numouterlotinstances; i < m_numInstances; i++)
     {
@@ -1564,71 +1582,69 @@ void ERLevel::Draw(ERC* prc)
         }
 
         pInstance->m_visFlags = pInstance->m_shouldCull ? pInstance->VisibilityTest(*m_dd.pWin) : 0;
-        if ((pInstance->m_shouldCull && (pInstance->m_visFlags & E_VIS_CULLED)) || ObjectShouldBeOccluded(pInstance))
+        if ((!pInstance->m_shouldCull || !(pInstance->m_visFlags & E_VIS_CULLED)) && !ObjectShouldBeOccluded(pInstance))
         {
-            continue;
-        }
+            m_visibleInstances[m_numVisibleInstances] = pInstance;
+            m_numVisibleInstances++;
 
-        m_visibleInstances[m_numVisibleInstances] = pInstance;
-        m_numVisibleInstances++;
-
-        if (!pInstance->m_shouldFrontPlaneFade)
-        {
-            continue;
-        }
-
-        EBound3 bbox(pInstance->GetBounds());
-        if (psimInstance && !psimInstance->GetIsPerson())
-        {
-            float zHeight = psimInstance->GetAdjDrawMatrix()[3].z;
-            bbox.vMin.z += zHeight;
-            bbox.vMax.z += zHeight;
-        }
-
-        if (bbox.vMax.z < 1.0f)
-        {
-            pInstance->m_visFlags &= ~(E_VIS_FADE | E_VIS_NEARCLIP);
-        }
-
-        float rampTime;
-        if (pInstance->m_shouldFrontPlaneFade == eFrontPlaneFadeSmooth)
-        {
-            rampTime = _dt;
-        }
-        else
-        {
-            rampTime = kFrontPlaneInstantRampTime;
-        }
-
-        float alphaMin = 0.0f;
-        if (pInstance->m_visFlags == 0 && pInstance->m_shouldInterestFade == 1 &&
-            bbox.vMax.z > g_pyramidFade.GetExcludeFromFadeHeight() &&
-            !g_pyramidFade.IsOutsideFadeVolume(pInstance, bbox))
-        {
-            pInstance->m_visFlags |= E_VIS_FADE;
-            alphaMin = g_pyramidFade.GetAlphaMin();
-            if (g_pyramidFade.GetInstantFade() == true)
+            if (!pInstance->m_shouldFrontPlaneFade)
             {
-                rampTime = kPyramidInstantRampTime;
+                continue;
             }
-        }
 
-        if (pInstance->m_visFlags & E_VIS_NEARCLIP)
-        {
-            pInstance->SetInstAlpha(pInstance->GetInstAlpha() - kNearClipFadeRate * rampTime);
-        }
-        else if (pInstance->m_visFlags & E_VIS_FADE)
-        {
-            float a = pInstance->GetInstAlpha() - kFadeOutRate * rampTime;
-            if (a < alphaMin)
+            EBound3 bbox(pInstance->GetBounds());
+            if (psimInstance && !psimInstance->GetIsPerson())
             {
-                a = alphaMin;
+                float zHeight = psimInstance->GetAdjDrawMatrix()[3].z;
+                bbox.vMin.z += zHeight;
+                bbox.vMax.z += zHeight;
             }
-            pInstance->SetInstAlpha(a);
-        }
-        else if (pInstance->GetInstAlpha() < 1.0f)
-        {
-            pInstance->SetInstAlpha(kFadeInRate * rampTime + pInstance->GetInstAlpha());
+
+            if (bbox.vMax.z < 1.0f)
+            {
+                pInstance->m_visFlags &= ~(E_VIS_FADE | E_VIS_NEARCLIP);
+            }
+
+            float rampTime;
+            if (pInstance->m_shouldFrontPlaneFade == eFrontPlaneFadeSmooth)
+            {
+                rampTime = _dt;
+            }
+            else
+            {
+                rampTime = kFrontPlaneInstantRampTime;
+            }
+
+            float alphaMin = 0.0f;
+            if (pInstance->m_visFlags == 0 && pInstance->m_shouldInterestFade == 1 &&
+                bbox.vMax.z > g_pyramidFade.GetExcludeFromFadeHeight() &&
+                !g_pyramidFade.IsOutsideFadeVolume(pInstance, bbox))
+            {
+                pInstance->m_visFlags |= E_VIS_FADE;
+                alphaMin = g_pyramidFade.GetAlphaMin();
+                if (g_pyramidFade.GetInstantFade() == true)
+                {
+                    rampTime = kPyramidInstantRampTime;
+                }
+            }
+
+            if (pInstance->m_visFlags & E_VIS_NEARCLIP)
+            {
+                pInstance->SetInstAlpha(pInstance->GetInstAlpha() - kNearClipFadeRate * rampTime);
+            }
+            else if (pInstance->m_visFlags & E_VIS_FADE)
+            {
+                float a = pInstance->GetInstAlpha() - kFadeOutRate * rampTime;
+                if (a < alphaMin)
+                {
+                    a = alphaMin;
+                }
+                pInstance->SetInstAlpha(a);
+            }
+            else if (pInstance->GetInstAlpha() < 1.0f)
+            {
+                pInstance->SetInstAlpha(pInstance->GetInstAlpha() + kFadeInRate * rampTime);
+            }
         }
     }
 
@@ -1662,10 +1678,15 @@ void ERLevel::Draw(ERC* prc)
     for (i = maxReflectionSubModels; i < m_numouterlotinstances; i++)
     {
         EInstance* pInstance = m_instances[i];
-        if (!(pInstance->m_visFlags & E_VIS_CULLED))
+        if (pInstance->m_visFlags & E_VIS_CULLED)
         {
-            pInstance->Draw(m_dd);
+            continue;
         }
+
+        pInstance->Draw(m_dd);
+#if defined(EA_PLATFORM_PS2)
+        EPs2Shader::m_extraGeometryModes = 0;
+#endif
     }
 
     for (c = 0; c < m_numRoofs; c++)
@@ -1673,44 +1694,42 @@ void ERLevel::Draw(ERC* prc)
         EIStaticSubModel* roof = m_roofs[c];
         const EBound3& bbox = roof->GetBounds();
         unsigned int visFlags = m_dd.pWin->Test(bbox);
-        if (visFlags & E_VIS_CULLED)
+        if (!(visFlags & E_VIS_CULLED))
         {
-            continue;
-        }
-
-        float instAlpha = roof->GetInstAlpha();
-        if (visFlags & E_VIS_NEARCLIP)
-        {
-            roof->SetInstAlpha(instAlpha - kNearClipFadeRate * _dt);
-        }
-        else if ((visFlags & E_VIS_FADE) || g_lineFade.IsLineIntersected(bbox) ||
-                 g_lineFade.IsInterestPointInside2D(bbox))
-        {
-            roof->SetInstAlpha(instAlpha - kFadeOutRate * _dt);
-        }
-        else if (instAlpha < 1.0f)
-        {
-            roof->SetInstAlpha(instAlpha + kFadeInRate * _dt);
-        }
-
-        EBoundSphere& bsphere = roof->GetBoundSphere();
-        for (int k = 0; k < 2; k++)
-        {
-            if (pos[k] < bbox.vMin[k])
+            float instAlpha = roof->GetInstAlpha();
+            if (visFlags & E_VIS_NEARCLIP)
             {
-                bsphere.vCenter[k] = bbox.vMin[k];
+                roof->SetInstAlpha(instAlpha - kNearClipFadeRate * _dt);
             }
-            else if (pos[k] > bbox.vMax[k])
+            else if ((visFlags & E_VIS_FADE) || g_lineFade.IsLineIntersected(bbox) ||
+                     g_lineFade.IsInterestPointInside2D(bbox))
             {
-                bsphere.vCenter[k] = bbox.vMax[k];
+                roof->SetInstAlpha(instAlpha - kFadeOutRate * _dt);
             }
-            else
+            else if (instAlpha < 1.0f)
             {
-                bsphere.vCenter[k] = pos[k];
+                roof->SetInstAlpha(instAlpha + kFadeInRate * _dt);
             }
-        }
 
-        roof->Draw(m_dd);
+            EBoundSphere& bsphere = roof->GetBoundSphere();
+            for (int k = 0; k < 2; k++)
+            {
+                if (pos[k] < bbox.vMin[k])
+                {
+                    bsphere.vCenter[k] = bbox.vMin[k];
+                }
+                else if (pos[k] > bbox.vMax[k])
+                {
+                    bsphere.vCenter[k] = bbox.vMax[k];
+                }
+                else
+                {
+                    bsphere.vCenter[k] = pos[k];
+                }
+            }
+
+            roof->Draw(m_dd);
+        }
     }
 
     for (i = 0; i < m_numVisibleInstances; i++)
@@ -1874,17 +1893,17 @@ void ERLevel::Draw(ERC* prc)
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_bShadowMapReadyToUse)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.UseShadowTexture(true);
-#endif
         DrawOuterLotInstancesWithShadow(maxReflectionSubModels, false);
         DrawInstancesWithShadow(m_shadowReceiverList);
-#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.UseShadowTexture(false);
-#endif
     }
+#elif defined(EA_PLATFORM_PS2)
+    DrawShadowCasters(m_shadowCasterList, maxReflectionSubModels, false);
+#endif
 
     while (m_houseObjectList)
     {
@@ -1920,7 +1939,8 @@ void ERLevel::Draw(ERC* prc)
 
     // RETAIL BUG: a black room ambient (night) makes max 0: 1 / 0 is infinity and every channel
     // 0 * inf = NaN, which the particle colours convert to INT_MIN.
-    color *= 1.0f / max;
+    max = 1.0f / max;
+    color *= max;
     Effects::EffectsManager::GetSingleton()->SetAmbientColor(color);
     if (EInstance::GetContext() == 0)
     {
@@ -1933,6 +1953,9 @@ void ERLevel::Draw(ERC* prc)
     m_fillingOrderTable = false;
     DrawOrderTableSlot(m_floorItemsPerRoom[m_roomCount]);
     DrawOrderTable();
+#if defined(EA_PLATFORM_PS2)
+    _ps2Gfx.DrawAlphaPlane(prc);
+#endif
 }
 
 bool ERLevel::ObjectShouldBeOccluded(EInstance* inst)
@@ -1994,6 +2017,7 @@ bool ERLevel::ObjectShouldBeOccluded(EInstance* inst)
     return false;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void ERLevel::DrawToShadowMap(ERC* prc)
 {
     m_bShadowMapReadyToUse = false;
@@ -2068,6 +2092,7 @@ void ERLevel::DrawToShadowMap(ERC* prc)
     }
     PostDrawShadows();
 }
+#endif
 
 static float ShadowFindProjPlane(const EBoundSphere& bSphere, const EVec3& vLightPos, float maxSize)
 {
@@ -2103,17 +2128,17 @@ void ShadowCalculatePlane(ShadowPlane* plane,
     float z = lightPos[2];
     float d = 1.0f - (a * x + b * y + c * z);
 
-    m[0][0] = d + a * x;
+    m[0][0] = a * x + d;
     m[1][0] = b * x;
     m[2][0] = c * x;
     m[3][0] = -x;
     m[0][1] = a * y;
-    m[1][1] = d + b * y;
+    m[1][1] = b * y + d;
     m[2][1] = c * y;
     m[3][1] = -y;
     m[0][2] = a * z;
     m[1][2] = b * z;
-    m[2][2] = d + c * z;
+    m[2][2] = c * z + d;
     m[3][2] = -z;
     m[0][3] = a;
     m[1][3] = b;
@@ -2148,7 +2173,8 @@ void ShadowCalculatePlane(ShadowPlane* plane,
     plane->dropShadow = plane->dropShadow * trans;
 }
 
-ERC* g_pRC;
+static const float kShadowNearPlane = 1.0f;
+static const float kShadowFarPlane = 16777216.0f;
 
 void ERLevel::ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*)
 {
@@ -2157,27 +2183,36 @@ void ERLevel::ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*)
     lightDir.Normalize();
     float lightScreenZ = ShadowFindProjPlane(bSphere, lightPos, 1.9f);
 
-    EMat4 lightProj;
-    lightProj.Id();
-    lightProj[0][0] = lightScreenZ;
-    lightProj[1][1] = lightScreenZ;
-    lightProj[2][3] = -1.0f;
-    lightProj[3][3] = 0.0f;
-    lightProj[2][2] = -5.9604652e-08f;
-    lightProj[3][2] = -1.0000001f;
+    {
+        EMat4 lightProj;
+        lightProj.Id();
+        lightProj[0][0] = lightScreenZ;
+        lightProj[1][1] = lightScreenZ;
+        lightProj[2][3] = -1.0f;
+        lightProj[3][3] = 0.0f;
+#if defined(EA_PLATFORM_PS2)
+        lightProj[2][2] = -(kShadowFarPlane + kShadowNearPlane) / (kShadowFarPlane - kShadowNearPlane);
+        lightProj[3][2] = -2.0f * kShadowFarPlane * kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
+#else
+        lightProj[2][2] = -kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
+        lightProj[3][2] = -kShadowFarPlane * kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
+#endif
 
-    m_shadowWin.m_nearPlane = 1.0f;
-    m_shadowWin.m_fadePlane = 1.0f;
-    m_shadowWin.m_farPlane = 16777216.0f;
-    m_shadowWin.m_mProjection = lightProj;
-    m_shadowWin.ProjectionMatrixChanged();
+        m_shadowWin.m_nearPlane = kShadowNearPlane;
+        m_shadowWin.m_fadePlane = kShadowNearPlane;
+        m_shadowWin.m_farPlane = kShadowFarPlane;
+        m_shadowWin.m_mProjection = lightProj;
+        m_shadowWin.ProjectionMatrixChanged();
+    }
 
     EVec3 lightUp;
-    EVec3 arbitrary(1.0f, 0.0f, 0.0f);
-    EVec3 lightX = lightDir / arbitrary;
-    lightX.Normalize();
-    lightUp = lightDir / lightX;
-    lightUp.Normalize();
+    {
+        EVec3 arbitrary(1.0f, 0.0f, 0.0f);
+        EVec3 lightX = lightDir / arbitrary;
+        lightX.Normalize();
+        lightUp = lightDir / lightX;
+        lightUp.Normalize();
+    }
 
     EMat4 shadowLightWorldView;
     shadowLightWorldView.LookAt(lightPos, bSphere.vCenter, lightUp);
@@ -2189,9 +2224,53 @@ void ERLevel::ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*)
     m_shadowMatrix = plane.dropShadow;
 }
 
+#if defined(EA_PLATFORM_PS2)
+static const int kShadowMapSize = 256;
+
+void ERLevel::DrawShadowCasters(const TNodeList<EInstance*>& list,
+                                int maxReflectionSubModels,
+                                bool skipOuterLotFrustumCulling)
+{
+    ESim* pSelectedSim = NULL;
+    if (_globals._pSelectedSim && _globals._pSelectedSim->GetPerson())
+    {
+        pSelectedSim = _globals._pSelectedSim->GetPerson()->GetESimPerson();
+    }
+    if (!pSelectedSim)
+    {
+        return;
+    }
+
+    ERenderSurfaceDef rsd;
+    rsd.xsize = kShadowMapSize;
+    rsd.ysize = kShadowMapSize;
+    rsd.flags = E_RSD_CLEAR | E_RSD_UNKNOWN8;
+    rsd.format = E_RSD_FORMAT_16BIT;
+    rsd.bgColor = EVec3(0.0f);
+    _ps2Gfx.m_pShadowMapRenderSurface = _pGfx->CreateRenderSurface(rsd);
+
+    for (NLIteratorPtrType* iShadow = list.Head(); iShadow; iShadow = ENodeList::Next(iShadow))
+    {
+        EInstance* pInstance = TNodeList<EInstance*>::GetData(iShadow);
+        if (!pInstance || pInstance != (EInstance*)pSelectedSim->GetShadow())
+        {
+            continue;
+        }
+
+        if (DrawInstanceToShadowTexture(pInstance, true))
+        {
+            DrawOuterLotInstancesWithShadow(maxReflectionSubModels, skipOuterLotFrustumCulling);
+            DrawInstancesWithShadow(m_shadowReceiverList);
+        }
+    }
+
+    _pGfx->Destroy(_ps2Gfx.m_pShadowMapRenderSurface);
+}
+#endif
+
 static const float kShadowLightDistance = 1000.0f;
 
-void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
+inline void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
 {
     float elongation_correction = 0.4f;
     EVec3 lightDir(0.0f, 0.0f, 1.0f);
@@ -2210,8 +2289,17 @@ void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
     m_shadowLightCasterDist = kShadowLightDistance * kShadowLightDistance;
 
     ShadowSetup(m_shadowLightPos, bndSphere, m_dd.prc);
+#if defined(EA_PLATFORM_PS2)
+    m_shadowWin.SetRenderSurface(_ps2Gfx.m_pShadowMapRenderSurface, EWindow::kDefaultRenderSurface);
+#endif
     m_shadowWin.Select(m_dd.prc);
 
+#if defined(EA_PLATFORM_PS2)
+    TRect<float> rect(1.0f, 1.0f, _ps2Gfx.m_pShadowMapRenderSurface->GetXSize() - 2.0f,
+                      _ps2Gfx.m_pShadowMapRenderSurface->GetYSize() - 2.0f);
+    m_dd.prc->Scissor(&rect);
+    m_dd.prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_INVDSTALPHA, 1);
+#else
     m_dd.prc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     m_dd.prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -2219,15 +2307,22 @@ void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
 #endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_LIGHTING);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
+#endif
 }
 
 void ERLevel::PostDrawShadows()
 {
+#if defined(EA_PLATFORM_PS2)
+    m_dd.prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 0);
+    m_dd.pWin->Select(m_dd.prc);
+    m_dd.prc->SetAlpha(1.0f);
+#else
 #if defined(EA_PLATFORM_REVOLUTION)
     _ngcGfx.CopyFrameBufferToShadowTexture(m_dd.prc);
 #endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
+#endif
 }
 
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -2236,11 +2331,11 @@ static const float kOuterLotShadowAlphaBias = 0.2f;
 static const float kOuterLotShadowAlphaBias = 0.3f;
 #endif
 
-void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool skipOuterLotFrustumCulling)
+inline void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool skipOuterLotFrustumCulling)
 {
     m_dd.prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
     m_dd.prc->ZTest(true, E_ZTEST_LEQUAL, 1, 0);
-    m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4, 0);
+    m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_TEXTURE, 0);
 
     float shadowAlpha = m_sunShadowIntensity;
     shadowAlpha += kOuterLotShadowAlphaBias;
@@ -2248,15 +2343,13 @@ void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool s
     for (int i = maxReflectionSubModels; i < m_numouterlotinstances; i++)
     {
         EInstance* pInstance = m_instances[i];
-        if (!skipOuterLotFrustumCulling && (pInstance->m_visFlags & E_VIS_CULLED))
+        if (skipOuterLotFrustumCulling || !(pInstance->m_visFlags & E_VIS_CULLED))
         {
-            continue;
-        }
-
-        EIStaticSubModel* pStaticSubModel = pInstance->GetStaticSubModel();
-        if (pStaticSubModel)
-        {
-            pStaticSubModel->DrawWithShadow(m_dd, m_shadowMatrix, &m_shadowWin, shadowAlpha);
+            EIStaticSubModel* pStaticSubModel = pInstance->GetStaticSubModel();
+            if (pStaticSubModel)
+            {
+                pStaticSubModel->DrawWithShadow(m_dd, m_shadowMatrix, &m_shadowWin, shadowAlpha);
+            }
         }
     }
 
@@ -2265,9 +2358,10 @@ void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool s
 
 void ERLevel::DrawInstancesWithShadow(const TNodeList<EBaseInstance*>& list)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     m_dd.prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
     m_dd.prc->ZTest(true, E_ZTEST_LEQUAL, 1, 0);
-    m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4, 0);
+    m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_TEXTURE, 0);
 
     float shadowAlpha = m_sunShadowIntensity;
     shadowAlpha += 0.2f;
@@ -2290,6 +2384,7 @@ void ERLevel::DrawInstancesWithShadow(const TNodeList<EBaseInstance*>& list)
     }
 
     m_dd.prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+#endif
 }
 
 bool ERLevel::DrawInstanceToShadowTexture(EBaseInstance* pInstance, bool bSim)
@@ -2311,7 +2406,13 @@ bool ERLevel::DrawInstanceToShadowTexture(EBaseInstance* pInstance, bool bSim)
         unsigned int visFlags = m_dd.pWin->Test(bndSphere);
         if (!(visFlags & E_VIS_CULLED))
         {
+#if defined(EA_PLATFORM_PS2)
+            PreDrawShadows(bndSphere);
+#endif
             pInstance->DrawShadow(m_dd);
+#if defined(EA_PLATFORM_PS2)
+            PostDrawShadows();
+#endif
             return true;
         }
     }
@@ -2319,7 +2420,27 @@ bool ERLevel::DrawInstanceToShadowTexture(EBaseInstance* pInstance, bool bSim)
     return false;
 }
 
-void ERLevel::UpdatePerRoomData() { UpdateFloorLighting(); }
+void ERLevel::UpdatePerRoomData()
+{
+#if defined(EA_PLATFORM_PS2)
+    if (m_isFloorLightingCompleted)
+    {
+        return;
+    }
+
+    m_lightGrid.EvaluateFullIntensityLights();
+    UpdateFloorLighting();
+
+    m_lightGrid.EvaluatePointLights();
+    m_lightGrid.EvaluatePortalLights();
+    if (m_lightGrid.IsSetupCompleted())
+    {
+        m_isFloorLightingCompleted = true;
+    }
+#else
+    UpdateFloorLighting();
+#endif
+}
 
 void ERLevel::UpdateWallPosts(cXObject* pDeletedObject) { m_WallPostCollection.UpdateWallPosts(pDeletedObject); }
 
@@ -2366,18 +2487,19 @@ void ERLevel::InsertInOrderTable(EOrderTableData& otd)
 void ERLevel::InsertInDOFForegroundObjectList(EOrderTableData& otd)
 {
     EOrderTableData* pOTD = AllocAndCopyOTD(otd);
-    EOrderTableData* pTail = m_DOFForegroundItems;
-    if (!pTail || otd.sortMode <= pTail->sortMode)
+    if (!m_DOFForegroundItems || otd.sortMode <= m_DOFForegroundItems->sortMode)
     {
-        pOTD->pNext = pTail;
+        pOTD->pNext = m_DOFForegroundItems;
         m_DOFForegroundItems = pOTD;
     }
     else
     {
+        EOrderTableData* pTail = m_DOFForegroundItems;
         while (pTail->pNext && otd.sortMode > pTail->pNext->sortMode)
         {
             pTail = pTail->pNext;
         }
+
         pOTD->pNext = pTail->pNext;
         pTail->pNext = pOTD;
     }
@@ -2484,7 +2606,8 @@ void ERLevel::DrawOrderTable()
     }
     else
     {
-        pSortList = (OrderTableSortReference*)MainHeap()->MallocWrapper(m_orderTable.entries * sizeof(*pSortList), 0);
+        int size = m_orderTable.entries * sizeof(*pSortList);
+        pSortList = (OrderTableSortReference*)MainHeap()->MallocWrapper(size, 0);
         OrderTableSortReference* curRef = pSortList;
         for (otd = m_orderTable.head; otd; otd = otd->pNext)
         {
@@ -2582,6 +2705,21 @@ static void CalcSkyLights(const Level::LightingSkyLight& skyLight, const EVec3& 
     lights.numPoint = 0;
 }
 
+inline void InterpolateToGray(float factor, float intensityMax, EVec3& color, float& intensity)
+{
+    float inv_factor = 1.0f - factor;
+    float gray = factor * CalcColorIntensity(color);
+    color.x = gray + inv_factor * color.x;
+    color.y = gray + inv_factor * color.y;
+    color.z = gray + inv_factor * color.z;
+
+    float target = factor * intensityMax + inv_factor * intensity;
+    if (target < intensity)
+    {
+        intensity = target;
+    }
+}
+
 static void InterpolateToGraySky(float factor, Level::LightingEntry& inOut)
 {
     float fMaxOutsideGloomIntensity = GetWeatherManager()->GetMaxOutsideGloomIntensity();
@@ -2602,36 +2740,6 @@ static void InterpolateToGraySky(float factor, Level::LightingEntry& inOut)
     inOut.outsideShadowAlpha = factor * target + inv_factor * inOut.outsideShadowAlpha;
 }
 
-void InterpolateToGray(float factor, float intensityMax, EVec3& color, float& intensity)
-{
-    float inv_factor = 1.0f - factor;
-    float gray = factor * CalcColorIntensity(color);
-    color.x = gray + inv_factor * color.x;
-    color.y = gray + inv_factor * color.y;
-    color.z = gray + inv_factor * color.z;
-
-    float target = factor * intensityMax + inv_factor * intensity;
-    if (target < intensity)
-    {
-        intensity = target;
-    }
-}
-
-static inline float WeatherClamp01(float v)
-{
-    if (v < 0.0f)
-        return 0.0f;
-    if (v > 1.0f)
-        return 1.0f;
-    return v;
-}
-
-#define WEATHER_CLAMP01(dst, expr)                          \
-    {                                                       \
-        float t_ = (expr);                                  \
-        (dst) = t_ < 0.0f ? 0.0f : (t_ > 1.0f ? 1.0f : t_); \
-    }
-
 static void ApplyWeatherEffects(Level::LightingEntry& inOut)
 {
     float gloomLevel = GetWeatherManager()->GetGloomLevel();
@@ -2643,23 +2751,23 @@ static void ApplyWeatherEffects(Level::LightingEntry& inOut)
     float fLightningLevel = GetWeatherManager()->GetLightningLevel();
     if (fLightningLevel > 0.0f)
     {
-        WEATHER_CLAMP01(inOut.outsideAmbientColor->x, inOut.outsideAmbientColor->x - fLightningLevel);
-        WEATHER_CLAMP01(inOut.outsideAmbientColor->y, inOut.outsideAmbientColor->y - fLightningLevel);
-        WEATHER_CLAMP01(inOut.outsideAmbientColor->z, inOut.outsideAmbientColor->z - fLightningLevel);
-        WEATHER_CLAMP01(inOut.outsideAmbientIntensity, inOut.outsideAmbientIntensity - fLightningLevel);
-        WEATHER_CLAMP01(inOut.sunColor->x, inOut.sunColor->x + fLightningLevel);
-        WEATHER_CLAMP01(inOut.sunColor->y, inOut.sunColor->y + fLightningLevel);
-        WEATHER_CLAMP01(inOut.sunColor->z, inOut.sunColor->z + fLightningLevel);
-        WEATHER_CLAMP01(inOut.sunIntensity, inOut.sunIntensity + fLightningLevel);
-        WEATHER_CLAMP01(inOut.outsideShadowAlpha, inOut.outsideShadowAlpha + fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.ambientColor->x, inOut.skyLight.ambientColor->x - fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.ambientColor->y, inOut.skyLight.ambientColor->y - fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.ambientColor->z, inOut.skyLight.ambientColor->z - fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.ambientIntensity, inOut.skyLight.ambientIntensity - fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.sunColor->x, inOut.skyLight.sunColor->x + fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.sunColor->y, inOut.skyLight.sunColor->y + fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.sunColor->z, inOut.skyLight.sunColor->z + fLightningLevel);
-        WEATHER_CLAMP01(inOut.skyLight.sunIntensity, inOut.skyLight.sunIntensity + fLightningLevel);
+        inOut.outsideAmbientColor->x = ECLAMP(inOut.outsideAmbientColor->x - fLightningLevel, 0.0f, 1.0f);
+        inOut.outsideAmbientColor->y = ECLAMP(inOut.outsideAmbientColor->y - fLightningLevel, 0.0f, 1.0f);
+        inOut.outsideAmbientColor->z = ECLAMP(inOut.outsideAmbientColor->z - fLightningLevel, 0.0f, 1.0f);
+        inOut.outsideAmbientIntensity = ECLAMP(inOut.outsideAmbientIntensity - fLightningLevel, 0.0f, 1.0f);
+        inOut.sunColor->x = ECLAMP(inOut.sunColor->x + fLightningLevel, 0.0f, 1.0f);
+        inOut.sunColor->y = ECLAMP(inOut.sunColor->y + fLightningLevel, 0.0f, 1.0f);
+        inOut.sunColor->z = ECLAMP(inOut.sunColor->z + fLightningLevel, 0.0f, 1.0f);
+        inOut.sunIntensity = ECLAMP(inOut.sunIntensity + fLightningLevel, 0.0f, 1.0f);
+        inOut.outsideShadowAlpha = ECLAMP(inOut.outsideShadowAlpha + fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.ambientColor->x = ECLAMP(inOut.skyLight.ambientColor->x - fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.ambientColor->y = ECLAMP(inOut.skyLight.ambientColor->y - fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.ambientColor->z = ECLAMP(inOut.skyLight.ambientColor->z - fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.ambientIntensity = ECLAMP(inOut.skyLight.ambientIntensity - fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.sunColor->x = ECLAMP(inOut.skyLight.sunColor->x + fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.sunColor->y = ECLAMP(inOut.skyLight.sunColor->y + fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.sunColor->z = ECLAMP(inOut.skyLight.sunColor->z + fLightningLevel, 0.0f, 1.0f);
+        inOut.skyLight.sunIntensity = ECLAMP(inOut.skyLight.sunIntensity + fLightningLevel, 0.0f, 1.0f);
 
         EVec2 v2LightningPitchYaw(GetWeatherManager()->GetLightningPitchYaw());
         inOut.sunPitch = v2LightningPitchYaw.x;
@@ -2799,30 +2907,38 @@ void ERLevel::CreateMidLotObjects()
         if (modelID == kMidLotObjectResIDs[EMidLotInstance::kPalmTree])
         {
             midlottype = EMidLotInstance::kPalmTree;
+#if defined(EA_PLATFORM_REVOLUTION)
             m_midLotObj[i].modelID = kModel_ispalmtreewiitrunk;
             m_midLotObj[i].charID = kCharacter_istreeskeletonwii;
             m_midLotObj[i].animID = kAnimation_o_istreewiiclimbable1;
+#endif
         }
         else if (modelID == kMidLotObjectResIDs[EMidLotInstance::kDateTree])
         {
             midlottype = EMidLotInstance::kDateTree;
+#if defined(EA_PLATFORM_REVOLUTION)
             m_midLotObj[i].modelID = kModel_isdatepalmtreewiitrunk;
             m_midLotObj[i].charID = kCharacter_istreeskeletonwii;
             m_midLotObj[i].animID = kAnimation_o_treeclimbablewii2;
+#endif
         }
         else if (modelID == kMidLotObjectResIDs[EMidLotInstance::kBananaTree])
         {
             midlottype = EMidLotInstance::kBananaTree;
+#if defined(EA_PLATFORM_REVOLUTION)
             m_midLotObj[i].modelID = kModel_isbananatreewiitrunk;
             m_midLotObj[i].charID = kCharacter_istreeskeletonwii;
             m_midLotObj[i].animID = kAnimation_o_istreewiibananapose;
+#endif
         }
         else if (modelID == kMidLotObjectResIDs[EMidLotInstance::kPapayaTree])
         {
             midlottype = EMidLotInstance::kPapayaTree;
+#if defined(EA_PLATFORM_REVOLUTION)
             m_midLotObj[i].modelID = kModel_ispapayatreewiitrunk;
             m_midLotObj[i].charID = kCharacter_istreeskeletonwii;
             m_midLotObj[i].animID = kAnimation_o_istreewiiclimbable1;
+#endif
         }
         else if (modelID == kMidLotObjectResIDs[EMidLotInstance::kBoatType])
         {
@@ -2869,13 +2985,13 @@ void ERLevel::CreateMidLotObjects()
             {
                 midlottype = EMidLotInstance::kPropSim4Pole;
             }
+            else if (animID == kMidLotObjectSim5sPoleAnimID)
+            {
+                midlottype = EMidLotInstance::kPropSim5Pole;
+            }
             else
             {
                 midlottype = EMidLotInstance::kGenericObject;
-                if (animID == kMidLotObjectSim5sPoleAnimID)
-                {
-                    midlottype = EMidLotInstance::kPropSim5Pole;
-                }
             }
         }
 
@@ -2914,7 +3030,9 @@ void ERLevel::GetLightsAtLocation(const EVec3& pos, int roomId, ELights& lights)
     {
         int ix = ids[i];
         if (ix == -1)
-            break;
+        {
+            return;
+        }
 
         const ELightGrid::LightData& l = ld[ix];
         EPointLight& p = lights.point[lights.numPoint];
@@ -3053,10 +3171,11 @@ bool ERLevel::FindOuterLotInteresection(EVec3& ray_pos,
 
     bool bHit = false;
     int start;
-    int end = m_numCollisions;
-    if (end)
+    int end;
+    if (m_numCollisions)
     {
         start = 0;
+        end = m_numCollisions;
     }
     else
     {

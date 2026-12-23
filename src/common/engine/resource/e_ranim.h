@@ -8,16 +8,16 @@
 #include "common/base/core/e_string.h"
 #include "common/base/core/e_bitarray.h"
 #include "common/base/core/e_array.h"
+#include "common/engine/graphics/e_animnodedatapos.h"
+#include "common/engine/graphics/e_morphweightchannelnodedatapos.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/resource/eanimdef.h"
 #include "common/engine/resource/e_resource.h"
 #include "common/base/core/e_vec3.h"
 
 struct EAnimEvent;
-class EAnimNodeDataPos;
 struct EAnimNote;
 class EFile;
-class EMorphWeightChannelNodeDataPos;
 class ETypeInfo;
 class TArrayERAnimAllocator;
 
@@ -94,14 +94,16 @@ public:
 class ERAnim : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERAnim, EResource);
+    E_DECLARE_TYPE(ERAnim, EResource);
     virtual ~ERAnim();
     void* operator new(size_t size) { return _animman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { _animman.Free(p); }
     virtual void Refresh(EFile* pFile);
     ERAnim();
     void LoadFromFile(EFile* s, unsigned int version);
     void Load(EFile* s);
+    void OldLoadFromFile(EFile* s, unsigned int version);
     void OldLoad(EFile* s);
 
     int m_duration;
@@ -121,6 +123,10 @@ public:
     static unsigned long m_allocatedAnims;
 
 private:
+    bool IsExceptionAnim() const;
+    void AddRefNoteSoundEffects();
+    void DelRefNoteSoundEffects();
+
     TArray<EAnimEvent, TArrayERAnimAllocator> m_events;
 };
 

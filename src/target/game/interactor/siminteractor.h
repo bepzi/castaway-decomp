@@ -93,12 +93,12 @@ namespace InteractorModule
         bool IsSimulatorPaused();
         void SetupCamera();
 
-        static float m_closeToSimThreshold;
-        static float s_gravityWellVelocity;
+        static const float m_closeToSimThreshold;
+        static const float s_gravityWellVelocity;
         static EVec3 s_invalidPos;
-        static float s_gravityWellTimeToAct;
-        static float s_distanceToCutAfterSelect2;
-        static float s_rumbleIntensityForWell;
+        static const float s_gravityWellTimeToAct;
+        static const float s_distanceToCutAfterSelect2;
+        static const float s_rumbleIntensityForWell;
 
     private:
         FadeSquare m_fadeSquare[kNumFadeSquares];

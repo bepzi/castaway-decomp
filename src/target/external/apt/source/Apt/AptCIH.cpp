@@ -1,28 +1,21 @@
-#include <cmath>
-#include "target/external/apt/source/Apt/AptObject/AptObject.h"
-#include "target/external/apt/source/Apt/_AptActions.h"
+#include "target/external/apt/source/Apt/AptCIH.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/_AptSet.h"
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/aptcharacter.h"
+#include <cmath>
 #include "target/external/apt/source/Apt/apteventactionset.h"
 #include "target/external/apt/source/Apt/apteventactionblock.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/_AptLoad.h"
 #include "target/external/apt/source/Apt/aptmovieclipinformation.h"
 #include "target/external/apt/source/Apt/Display/AptRenderingContext.h"
 #include "target/external/apt/source/Apt/aptallocatestringparameters.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.inl"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 int AptCIH::emptyAssetString = -1;
+
+static const float kEmptyTextBoxSize = 4.0f;
+static const float kTwipsPerPixel = 20.0f;
+static const float kNoOffset = -1.0e8f;
+static const float kRectLimit = 1e9f;
+static const float kMinSize = 0.0001f;
+static const float kMinScale = 1.1322573f;
 
 struct ClipEventType
 {
@@ -40,10 +33,14 @@ ClipEventType _aClipEvents[_nClipEvents] = {
 AptCIH::~AptCIH()
 {
     ClearCIH(false);
-    if (getZombieState() != 1)
+    if (getZombieState() != AptZombieState_Zombie)
+    {
         AptDisplayListState::remove(this);
+    }
     if (fRot)
+    {
         gpNonGCPoolManager->Deallocate(fRot, sizeof(float));
+    }
 }
 
 void AptCIH::Remove()
@@ -51,7 +48,7 @@ void AptCIH::Remove()
     gpLinker->CancelLoad(this);
     if (gpPool->pFocusButton == this)
     {
-        gpPool->pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(122));
+        gpPool->pFocusButton->Release(APT_SOURCE_LOCATION(122));
         gpPool->pFocusButton = NULL;
     }
 
@@ -70,10 +67,13 @@ void AptCIH::Remove()
     if (getRefCount() > 1)
     {
         AptDisplayListState::remove(this);
-        if (getZombieState() == 0)
+        if (getZombieState() == AptZombieState_None)
+        {
             setIsDefined(false);
+        }
     }
-    Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(151));
+
+    Release(APT_SOURCE_LOCATION(151));
 }
 
 void AptCIH::PreDestroy()
@@ -92,14 +92,17 @@ void AptCIH::DestroyGCPointers()
         pData->DestroyGCPointers();
     }
     if (pParent)
-        pParent->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(208));
+    {
+        pParent->Release(APT_SOURCE_LOCATION(208));
+    }
     pParent = NULL;
+
     AptValue::DestroyGCPointers();
 }
 
 void AptCIH::ClearCIH(const bool bDestroyGC)
 {
-    if (getZombieState() == 1)
+    if (getZombieState() == AptZombieState_Zombie)
     {
         return;
     }
@@ -111,9 +114,14 @@ void AptCIH::ClearCIH(const bool bDestroyGC)
     gpPool->buttonSet.remove(this);
     gpPool->inputSet.remove(this);
     if (gpPool->pOnPress == this)
-        gpPool->pOnPress = (AptValue*)gpUndefinedValue;
+    {
+        gpPool->pOnPress = gpUndefinedValue;
+    }
     if (gpPool->pOnRollOver == this)
-        gpPool->pOnRollOver = (AptValue*)gpUndefinedValue;
+    {
+        gpPool->pOnRollOver = gpUndefinedValue;
+    }
+
     gpPool->listenerSet.remove(this);
     gpPool->removeFromBIL(this);
 
@@ -124,18 +132,21 @@ void AptCIH::ClearCIH(const bool bDestroyGC)
             continue;
         }
 
-        gpPool->apNewInsts[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(278));
+        gpPool->apNewInsts[i]->Release(APT_SOURCE_LOCATION(278));
         gpPool->apNewInsts[i] = gpPool->apNewInsts[gpPool->nNewInsts - 1];
         gpPool->nNewInsts--;
     }
+
     if (isAnimationInst(false))
+    {
         gpPool->removeTimerFunctions(this);
+    }
 
     if (pData)
     {
         if (bDestroyGC == true && isSpriteInst(false))
         {
-            queueClipEvents(AptEventFlag_Unload, 0, 0);
+            queueClipEvents(AptEventFlag_Unload, 0, false);
             AptValue* pOnUnloadFnc = findChild(StringPool::GetString(SC_onUnload), NULL);
             if (pOnUnloadFnc && pOnUnloadFnc->getIsDefined() && pOnUnloadFnc->isScriptFunction())
             {
@@ -151,17 +162,21 @@ void AptCIH::ClearCIH(const bool bDestroyGC)
         SAFE_DELETE(pData);
     }
 
-    setASChanged(0);
-    setHasClass(0);
+    setASChanged(false);
+    setHasClass(false);
 }
 
 void AptCIH::RegisterReferences() const
 {
     AptNativeHash* pNativeHash = getNativeHash();
     if (pParent)
-        AptValue::sReferenceRegistrationCb((AptValue*)this, pParent, "Parent");
+    {
+        AptValue::sReferenceRegistrationCb(this, pParent, "Parent");
+    }
     if (pNativeHash)
+    {
         pNativeHash->RegisterReferences(this);
+    }
 
     if (!isSpriteInstBase(false))
     {
@@ -181,11 +196,15 @@ void AptCIH::RegisterReferences() const
 AptNativeHash* AptCIH::getNativeHash() const
 {
     if (isLevelInst())
+    {
         return NULL;
+    }
     if (pData)
     {
         if ((unsigned int)pData != kAptListHeadData)
+        {
             return pData->GetNativeHash();
+        }
         return NULL;
     }
     return NULL;
@@ -204,7 +223,7 @@ bool AptCIH::objectMemberSet(AptValue* pContext, const EAStringC* pName, AptValu
 void AptCIH::Release(const char* szFuncName, const char* szFileName, int nLineNumber)
 {
     int nRefCount = getRefCount();
-    if (getZombieState() != 1 || nRefCount != 1)
+    if (getZombieState() != AptZombieState_Zombie || nRefCount != 1)
     {
         AptValue::Release(szFuncName, szFileName, nLineNumber);
     }
@@ -231,9 +250,10 @@ void AptCIH::ensureStringAllocated(AptCIH* pParent)
         pTextInst->zID = &emptyAssetString;
         if (pTextInst->eBoxAlignment != AptStringAlignment_None)
         {
-            pTextInst->rBounds.fRight = 4.0f + pTextInst->rBounds.fLeft;
-            pTextInst->rBounds.fBottom = 4.0f + pTextInst->rBounds.fTop;
+            pTextInst->rBounds.fRight = kEmptyTextBoxSize + pTextInst->rBounds.fLeft;
+            pTextInst->rBounds.fBottom = kEmptyTextBoxSize + pTextInst->rBounds.fTop;
         }
+
         pTextInst->fTextWidth = 0.0f;
         pTextInst->fTextHeight = 0.0f;
     }
@@ -248,23 +268,26 @@ void AptCIH::ensureStringAllocated(AptCIH* pParent)
 
         if (pTextInst->pMyTextFormat && pTextInst->pMyTextFormat->nColor != -1)
         {
-            asp.nColour = pTextInst->pMyTextFormat->nColor | 0xFF000000;
+            asp.nColour = pTextInst->pMyTextFormat->nColor | kAptColourAlphaMask;
         }
         else
         {
             asp.nColour = pTextInst->nColour;
         }
+
         asp.nLineOffset = pTextInst->nScroll;
 
         if (pTextInst->pMyTextFormat && !pTextInst->pMyTextFormat->pFontName.IsEmpty())
         {
             asp.szFontName = pTextInst->pMyTextFormat->pFontName.c_str();
         }
+        else if (pChar->text.nFontID >= 0)
+        {
+            asp.szFontName = pParentAnim->apCharacters[pTextInst->nFontID]->font.szName;
+        }
         else
         {
-            asp.szFontName = pChar->text.nFontID >= 0 ?
-                                 (const char*)pParentAnim->apCharacters[pTextInst->nFontID]->font.szName :
-                                 NULL;
+            asp.szFontName = NULL;
         }
 
         asp.szString = pTextInst->mTextValue.c_str();
@@ -272,6 +295,7 @@ void AptCIH::ensureStringAllocated(AptCIH* pParent)
         asp.x1 = pTextInst->rBounds.fRight;
         asp.y0 = pTextInst->rBounds.fTop;
         asp.y1 = pTextInst->rBounds.fBottom;
+
         asp.nBackColor = pTextInst->nBackColor;
         asp.nBorderColor = pTextInst->nBorderColor;
         asp.bBackground = pTextInst->bBackground;
@@ -296,6 +320,7 @@ void AptCIH::ensureStringAllocated(AptCIH* pParent)
             {
                 asp.nFontStyle = pTextInst->pMyTextFormat->nFontStyle;
             }
+
             asp.nIndent = pTextInst->pMyTextFormat->nIndent;
             asp.nLeftMargin = pTextInst->pMyTextFormat->nLeftMargin;
             asp.nRightMargin = pTextInst->pMyTextFormat->nRightMargin;
@@ -347,28 +372,30 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
     if (isSpriteInstBase(false))
     {
         AptCharacterSpriteInstBase* pSpriteInst = getSpriteInstBase();
-        if (pSpriteInst->nIsCustomControl == 0)
+        if (pSpriteInst->nIsCustomControl == AptCustomControl_Unknown)
         {
-            if ((pSpriteInst->GetNativeHash() ? pSpriteInst->GetNativeHash()->Lookup(StringPool::GetString(SC__type)) :
-                                                NULL))
+            AptValue* pType = pSpriteInst->GetNativeHash() ?
+                                  pSpriteInst->GetNativeHash()->Lookup(StringPool::GetString(SC__type)) :
+                                  NULL;
+            if (pType)
             {
-                pSpriteInst->nIsCustomControl = 1;
+                pSpriteInst->nIsCustomControl = AptCustomControl_Yes;
             }
             else
             {
-                pSpriteInst->nIsCustomControl = 2;
+                pSpriteInst->nIsCustomControl = AptCustomControl_No;
             }
         }
 
-        if (pSpriteInst->nIsCustomControl == 1)
+        if (pSpriteInst->nIsCustomControl == AptCustomControl_Yes)
         {
             AptValue* pType = pSpriteInst->GetNativeHash() ?
                                   pSpriteInst->GetNativeHash()->Lookup(StringPool::GetString(SC__type)) :
                                   NULL;
             AptCIH* pRectObject = pSpriteInst->displayList.pState->pHead->pNext;
             AptValue* pTarget =
-                gAptActionInterpreter.getVariable(this, NULL, StringPool::GetString(SC__target), 1, 1, 0);
-            pTarget->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(871));
+                gAptActionInterpreter.getVariable(this, NULL, StringPool::GetString(SC__target), true, true, false);
+            pTarget->AddRef(APT_SOURCE_LOCATION(871));
 
             EAStringC sCustomProp1;
             if (!gAptFuncs.pfnCustomControlUpdate ||
@@ -377,10 +404,11 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
                 sCustomProp1 = urlEncodeCustomRender();
             }
 
-            gAptFuncs.pfnCustomControlRender(
-                pType->c_string()->GetInternalString()->c_str(), pTarget->c_string()->GetInternalString()->c_str(),
-                pRectObject->getShapeInst()->pCharacter->shape.zID, (char*)(const char*)sCustomProp1);
-            pTarget->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(881));
+            gAptFuncs.pfnCustomControlRender(pType->c_string()->GetInternalString()->c_str(),
+                                             pTarget->c_string()->GetInternalString()->c_str(),
+                                             pRectObject->getShapeInst()->pCharacter->shape.zID, sCustomProp1);
+
+            pTarget->Release(APT_SOURCE_LOCATION(881));
         }
         else
         {
@@ -392,6 +420,7 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
         AptMatrix matrix;
         pRenderingContext->getVertexMatrix(&matrix);
         gpPool->appendButtonToBIL(this, &matrix);
+
         AptCharacterButtonInst* pButtonInst = getButtonInst();
         pButtonInst->displayList.render(pRenderingContext, eMaskOperation);
     }
@@ -406,17 +435,20 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
     else if (isStaticTextInst())
     {
         AptCharacterStaticTextInst* pStaticTextInst = getStaticTextInst();
+        int i;
         pRenderingContext->pushVertexMatrix();
         pRenderingContext->appendVertexMatrix(&pStaticTextInst->pCharacter->statictext.matrix);
 
         AptMatrix translate = gIdentityMatrix;
-        float fXOffset = -1.0e8f;
-        float fYOffset = -1.0e8f;
+        float fXOffset = kNoOffset;
+        float fYOffset = kNoOffset;
         float fAdvance = 0.0f;
         float fScale = 1.0f;
-        for (int i = 0; i < pStaticTextInst->pCharacter->statictext.nFontRecords; i++)
+
+        for (i = 0; i < pStaticTextInst->pCharacter->statictext.nFontRecords; i++)
         {
             int j;
+
             pRenderingContext->pushColourTransform();
             pRenderingContext->appendColourTransform(&pStaticTextInst->pCharacter->statictext.aRecords[i].cxform);
 
@@ -427,20 +459,21 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
             {
                 fAdvance = 0.0f;
             }
+
             fXOffset = pStaticTextInst->pCharacter->statictext.aRecords[i].fXOffset;
             fYOffset = pStaticTextInst->pCharacter->statictext.aRecords[i].fYOffset;
             fScale = pStaticTextInst->pCharacter->statictext.aRecords[i].fScale;
 
             for (j = 0; j < pStaticTextInst->pCharacter->statictext.aRecords[i].nGlyphs; j++)
             {
+                translate.tx = fXOffset + fAdvance;
                 translate.ty = fYOffset;
                 translate.a = fScale;
-                translate.tx = fXOffset + fAdvance;
                 translate.d = fScale;
 
                 AptCharacterGlyphEntry* pGlyphEntry = &pStaticTextInst->pCharacter->statictext.aRecords[i].aGlyphs[j];
                 pFont->font.apGlyphs[pGlyphEntry->nIndex]->render(pRenderingContext, eMaskOperation, &translate);
-                fAdvance += pGlyphEntry->nAdvance / 20.0f;
+                fAdvance += pGlyphEntry->nAdvance / kTwipsPerPixel;
             }
 
             pRenderingContext->popColourTransform();
@@ -452,11 +485,11 @@ void AptCIH::render(AptRenderingContext* pRenderingContext,
     {
         AptCharacterMorphInst* pMorphInst = getMorphInst();
         pRenderingContext->pushColourTransform();
-        pRenderingContext->curCXForm.scale[0] = 1.0f - pMorphInst->fRatio;
+        pRenderingContext->curCXForm.scale[AptColourChannel_Alpha] = 1.0f - pMorphInst->fRatio;
         gAptFuncs.pfnSetColourTransform(&pRenderingContext->curCXForm);
         pMorphInst->pCharacter->morph.pStartCharacter->render(pRenderingContext, eMaskOperation, NULL);
 
-        pRenderingContext->curCXForm.scale[0] = pMorphInst->fRatio;
+        pRenderingContext->curCXForm.scale[AptColourChannel_Alpha] = pMorphInst->fRatio;
         gAptFuncs.pfnSetColourTransform(&pRenderingContext->curCXForm);
         pMorphInst->pCharacter->morph.pEndCharacter->render(pRenderingContext, eMaskOperation, NULL);
         pRenderingContext->popColourTransform();
@@ -504,13 +537,14 @@ void AptCIH::_getBoundingRect(AptRenderingContext* pRenderingContext, AptRect* p
 
 void AptCIH::getBoundingRect(AptRect* pRect)
 {
-    pRect->fLeft = 1e9f;
-    pRect->fRight = -1e9f;
-    pRect->fBottom = -1e9f;
-    pRect->fTop = 1e9f;
+    pRect->fLeft = kRectLimit;
+    pRect->fRight = -kRectLimit;
+    pRect->fBottom = -kRectLimit;
+    pRect->fTop = kRectLimit;
     _getBoundingRect(gpRenderingContext, pRect);
 
-    if (pRect->fLeft == 1e9f && pRect->fRight == -1e9f && pRect->fBottom == -1e9f && pRect->fTop == 1e9f)
+    if (pRect->fLeft == kRectLimit && pRect->fRight == -kRectLimit && pRect->fBottom == -kRectLimit &&
+        pRect->fTop == kRectLimit)
     {
         pRect->fLeft = 0.0f;
         pRect->fRight = 0.0f;
@@ -554,6 +588,7 @@ float AptCIH::GetProceduralProperty(AptProceduralProperty eProperty)
             {
                 t2 = -t2;
             }
+
             return t2;
         }
 
@@ -588,13 +623,13 @@ float AptCIH::GetProceduralProperty(AptProceduralProperty eProperty)
         case AptProceduralProperty_Y:
             return matrix.ty;
         case AptProceduralProperty_Alpha:
-            return 100.0f * cxform.scale[0];
+            return 100.0f * cxform.scale[AptColourChannel_Alpha];
         case AptProceduralProperty_Red:
-            return 255.0f * cxform.translate[1];
+            return 255.0f * cxform.translate[AptColourChannel_Red];
         case AptProceduralProperty_Green:
-            return 255.0f * cxform.translate[2];
+            return 255.0f * cxform.translate[AptColourChannel_Green];
         case AptProceduralProperty_Blue:
-            return 255.0f * cxform.translate[3];
+            return 255.0f * cxform.translate[AptColourChannel_Blue];
         case AptProceduralProperty_Visible:
             return mbIsVisible;
     }
@@ -615,7 +650,7 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
             }
             if (fValue == 0.0f)
             {
-                fValue = 0.0001f;
+                fValue = kMinSize;
             }
 
             AptRect rect;
@@ -626,19 +661,21 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
                 break;
             }
 
+            float newValue = 0.0f;
             if (matrix.b == 0.0f && matrix.c == 0.0f)
             {
                 float fScaleScale = fValue / fWidthVal;
-                if (fScaleScale < 0.0001f)
+                if (fScaleScale < kMinSize)
                 {
-                    fScaleScale = 0.0001f;
+                    fScaleScale = kMinSize;
                 }
 
-                float newValue = 100.0f * (matrix.a * fScaleScale);
-                if (newValue < 1.1322573f)
+                newValue = 100.0f * (matrix.a * fScaleScale);
+                if (newValue < kMinScale)
                 {
-                    newValue = 1.1322573f;
+                    newValue = kMinScale;
                 }
+
                 setProceduralProperty(AptProceduralProperty_XScale, newValue, true);
             }
             else
@@ -649,9 +686,9 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
 
                 newValue = matrix.a / c;
                 newValue += (fValue - fWidthVal) / fWidthVal;
-                if (newValue < 1.1322573f)
+                if (newValue < kMinScale)
                 {
-                    newValue = 1.1322573f;
+                    newValue = kMinScale;
                 }
 
                 matrix.a = newValue * c;
@@ -669,7 +706,7 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
             }
             if (fValue == 0.0f)
             {
-                fValue = 0.0001f;
+                fValue = kMinSize;
             }
 
             AptRect rect;
@@ -680,19 +717,21 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
                 break;
             }
 
+            float newValue = 0.0f;
             if (matrix.b == 0.0f && matrix.c == 0.0f)
             {
                 float fScaleScale = fValue / fHeightVal;
-                if (fScaleScale < 0.0001f)
+                if (fScaleScale < kMinSize)
                 {
-                    fScaleScale = 0.0001f;
+                    fScaleScale = kMinSize;
                 }
 
-                float newValue = 100.0f * (matrix.d * fScaleScale);
-                if (newValue < 1.1322573f)
+                newValue = 100.0f * (matrix.d * fScaleScale);
+                if (newValue < kMinScale)
                 {
-                    newValue = 1.1322573f;
+                    newValue = kMinScale;
                 }
+
                 setProceduralProperty(AptProceduralProperty_YScale, newValue, true);
             }
             else
@@ -703,9 +742,9 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
 
                 newValue = matrix.d / c;
                 newValue += (fValue - fHeightVal) / fHeightVal;
-                if (newValue < 1.1322573f)
+                if (newValue < kMinScale)
                 {
-                    newValue = 1.1322573f;
+                    newValue = kMinScale;
                 }
 
                 matrix.d = newValue * c;
@@ -719,6 +758,7 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
             setASChanged(bASChanged);
             if (fValue > 180.0f || fValue < -180.0f)
             {
+                // POTENTIAL RETAIL BUG: the result is not used
                 std::fmod(fValue, 360.0f);
             }
             if (fValue > 180.0f)
@@ -796,21 +836,21 @@ void AptCIH::setProceduralProperty(AptProceduralProperty eProperty, float fValue
             setASChanged(bASChanged);
             if (fValue < 0.0f)
             {
-                cxform.scale[0] = 0.0f;
+                cxform.scale[AptColourChannel_Alpha] = 0.0f;
             }
             else
             {
-                cxform.scale[0] = fValue / 100.0f;
+                cxform.scale[AptColourChannel_Alpha] = fValue / 100.0f;
             }
             break;
         case AptProceduralProperty_Red:
-            cxform.translate[1] = fValue / 255.0f;
+            cxform.translate[AptColourChannel_Red] = fValue / 255.0f;
             break;
         case AptProceduralProperty_Green:
-            cxform.translate[2] = fValue / 255.0f;
+            cxform.translate[AptColourChannel_Green] = fValue / 255.0f;
             break;
         case AptProceduralProperty_Blue:
-            cxform.translate[3] = fValue / 255.0f;
+            cxform.translate[AptColourChannel_Blue] = fValue / 255.0f;
             break;
         case AptProceduralProperty_Visible:
             mbIsVisible = fValue > 0.5;
@@ -837,7 +877,9 @@ int AptCIH::FindAndSetEvents()
 
         pNativeHash->SetEventHandler(_aClipEvents[i].nFlag);
         if (_aClipEvents[i].nFlag & AptEventFlag_KeyMask)
+        {
             iFound = 1;
+        }
     }
 
     return iFound;
@@ -850,7 +892,7 @@ void AptCIH::associateInstToClass()
     {
         return;
     }
-    if (getSpriteInstBase()->bCreatedDynamic != 0)
+    if (getSpriteInstBase()->bCreatedDynamic)
     {
         return;
     }
@@ -858,13 +900,16 @@ void AptCIH::associateInstToClass()
     AptCharacterAnimation* pAnim = &pCharInst->pCharacter->pParentAnim->animation;
     AptCharacter* pCharacter = pCharInst->pCharacter;
 
-    pCharInst->GetNativeHash()->SetPrototype(new AptPrototype());
+    AptPrototype* pPrototype = new AptPrototype();
+    pCharInst->GetNativeHash()->SetPrototype(pPrototype);
+
     AptValue* pMovieClip = gpGlobalGlobalObject->Lookup(StringPool::GetString(SC_MovieClip));
     AptValue* pPrototypeMovieClip = pMovieClip->GetNativeHashVirtual()->GetPrototype();
     pCharInst->GetNativeHash()->Set__Proto__(pPrototypeMovieClip);
 
     int iFound = 0;
     if (pAnim->nExports > 0)
+    {
         for (int i = 0; i < pAnim->nExports; i++)
         {
             if (pCharacter != pAnim->apCharacters[pAnim->aExports[i].nID])
@@ -878,6 +923,7 @@ void AptCIH::associateInstToClass()
                 EAStringC strName(pAnim->aExports[i].szName);
                 pValue1 = gpObjRegistrationHash->Lookup(&strName);
             }
+
             if (!pValue1 || !pValue1->getIsDefined())
             {
                 break;
@@ -891,21 +937,24 @@ void AptCIH::associateInstToClass()
 
             AptScriptFunctionBase* pFuncDef = pValue1->c_scriptfunction();
             tick();
-            setHasClass(1);
+            setHasClass(true);
 
             AptActionSetup oActionSetup;
             void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+
             gAptActionInterpreter.withStack.push(this);
-            SetInCtor(1);
+            SetInCtor(true);
             gAptActionInterpreter.callFunction(this, pFuncDef, 0);
-            SetInCtor(0);
+            SetInCtor(false);
             gAptActionInterpreter.withStack.pop();
             gAptActionInterpreter.stackPop();
+
             gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
 
             iFound = FindAndSetEvents();
             break;
         }
+    }
 
     if (iFound && !gpPool->inputSet.has(this))
     {
@@ -923,14 +972,15 @@ void AptCIH::gotoState(AptCharacterButtonRecordState nNewState)
 
     pButtonInst->nState = nNewState;
     pButtonInst->displayList.clear();
+
     for (int i = 0; i < pButtonInst->pCharacter->button.nButtonRecords; i++)
     {
-        AptCharacterButtonRecord* pRecord = &pButtonInst->pCharacter->button.aButtonRecords[i];
-        if (!(pButtonInst->nState & pRecord->eStates))
+        if (!(pButtonInst->pCharacter->button.aButtonRecords[i].eStates & pButtonInst->nState))
         {
             continue;
         }
 
+        AptCharacterButtonRecord* pRecord = &pButtonInst->pCharacter->button.aButtonRecords[i];
         pButtonInst->displayList.placeObject(NULL, i, pRecord->pCharacter, NULL, this, 0, -1, &pRecord->cxform,
                                              &pRecord->matrix, NULL, 0.0f, NULL);
     }
@@ -940,9 +990,13 @@ void AptCIH::jumpToFrame(int nTargetFrame)
 {
     AptCharacterSpriteInstBase* pSprInstBase = getSpriteInstBase();
     if (nTargetFrame < 0 || nTargetFrame >= pSprInstBase->pCharacter->sprite.movie.nFrames)
+    {
         return;
+    }
     if (nTargetFrame == pSprInstBase->nFrame)
+    {
         return;
+    }
 
     if (nTargetFrame == pSprInstBase->nFrame + 1)
     {
@@ -987,17 +1041,22 @@ int AptCIH::HasEvent(int nEvent)
 bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListenerSet)
 {
     if (isTextInst())
+    {
         return false;
+    }
+
     AptCharacterSpriteInstBase* pSprInstBase = getSpriteInstBase();
     if (!HasEvent(nEventFlags))
+    {
         return false;
+    }
 
     bool bQueuedClipEvent = false;
     if (pSprInstBase->pClipActions)
     {
         for (int i = 0; i < pSprInstBase->pClipActions->nEventActions; i++)
         {
-            if (!(nEventFlags & pSprInstBase->pClipActions->aEventActions[i].nTriggers))
+            if (!(pSprInstBase->pClipActions->aEventActions[i].nTriggers & nEventFlags))
             {
                 continue;
             }
@@ -1008,10 +1067,11 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
                     gpPool->addActionFront(&pSprInstBase->pClipActions->aEventActions[i].actions, this, gNullInput);
                     bQueuedClipEvent = true;
                     break;
+
                 case AptEventFlag_KeyPress:
                 {
                     AptInputType eType = (AptInputType)(input >> kAptInputTypeShift);
-                    if (eType == pSprInstBase->pClipActions->aEventActions[i].nKeyCode)
+                    if (pSprInstBase->pClipActions->aEventActions[i].nKeyCode == eType)
                     {
                         gpPool->addActionFront(&pSprInstBase->pClipActions->aEventActions[i].actions, this, input);
                         bQueuedClipEvent = true;
@@ -1031,11 +1091,13 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
 
                     AptActionSetup oActionSetup;
                     void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+
                     gAptActionInterpreter.thisStack.push(this);
-                    pFunc->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2001));
+                    pFunc->AddRef(APT_SOURCE_LOCATION(2001));
                     gAptActionInterpreter.callFunction(this, pFunc, 0);
-                    pFunc->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2004));
+                    pFunc->Release(APT_SOURCE_LOCATION(2004));
                     gAptActionInterpreter.thisStack.pop();
+
                     gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
                     bQueuedClipEvent = true;
                     break;
@@ -1050,12 +1112,14 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
     }
 
     if (!bFromListenerSet)
+    {
         return bQueuedClipEvent;
+    }
 
     int nEventIndex = 0;
     for (int i = 0; i < _nClipEvents; i++)
     {
-        if (nEventFlags & _aClipEvents[i].nFlag)
+        if (_aClipEvents[i].nFlag & nEventFlags)
         {
             nEventIndex = i;
             break;
@@ -1075,6 +1139,7 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
         {
             gpPool->addFunctionFront(this, pValue, 0, input);
         }
+
         bQueuedClipEvent = true;
     }
     else
@@ -1099,6 +1164,7 @@ bool AptCIH::queueClipEvents(int nEventFlags, unsigned int input, int bFromListe
             {
                 gpPool->addFunctionFront(this, pValue, 0, input);
             }
+
             bQueuedClipEvent = true;
         }
     }
@@ -1128,7 +1194,7 @@ void AptCIH::tick()
                 pSpriteInst->nFrame = 0;
                 goto events;
             }
-            else if (pSpriteInst->nFrame == pSpriteInst->pCharacter->sprite.movie.nFrames)
+            if (pSpriteInst->nFrame == pSpriteInst->pCharacter->sprite.movie.nFrames)
             {
                 jumpToFrame(0);
                 goto events;
@@ -1139,6 +1205,7 @@ void AptCIH::tick()
         {
             pSpriteInst->pCharacter->sprite.movie.doFrameControls(&pSpriteInst->displayList, this, pSpriteInst->nFrame);
         }
+
         if (pSpriteInst->bIsPlaying)
         {
             pSpriteInst->nGotoAnded = -pSpriteInst->nFrame;
@@ -1151,10 +1218,11 @@ void AptCIH::tick()
         {
             queueClipEvents(AptEventFlag_EnterFrame);
         }
+
         if (pSpriteInst->bJustLoaded)
         {
             queueClipEvents(AptEventFlag_Load);
-            pSpriteInst->bJustLoaded = 0;
+            pSpriteInst->bJustLoaded = false;
         }
 
         pSpriteInst->displayList.tick();
@@ -1173,14 +1241,16 @@ AptCIH* AptCIH::getRootAnimation()
     {
         pSprtTmp = pSprtTmp->pParent;
     }
+
     return pSprtTmp;
 }
 
 void AptCIH::decZombieCount()
 {
-    nZombieCounter--;
-    if (!nZombieCounter)
+    if (!--nZombieCounter)
+    {
         AptUpdateZombieVector(false);
+    }
 }
 
 void AptCIH::GetMovieclipInfo(AptMovieclipInformation* pMCInfo)

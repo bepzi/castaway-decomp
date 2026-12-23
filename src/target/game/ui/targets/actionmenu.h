@@ -87,7 +87,9 @@ public:
     virtual unsigned short* GetLocalizable(const char* szVar);
     virtual void Update();
     bool IsMenuAvailable() const { return !m_IMUVisible; }
+#if defined(EA_PLATFORM_REVOLUTION)
     bool IsDPDOverMenu() { return m_bDPDOverMenu; }
+#endif
     bool IsMenuActive() const
     {
         if (m_IMUVisible && m_IMUUsable && !m_markForClose)
@@ -163,9 +165,11 @@ private:
     bool m_flashReady;
     bool m_bRightArrow;
     bool m_bLeftArrow;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bRightArrow_LastSentToApt;
     bool m_bLeftArrow_LastSentToApt;
     bool m_bDPDOverMenu;
+#endif
     bool m_inAnInteraction;
     bool m_refreshToZero;
     BString2 m_lastSelectionName;
@@ -174,10 +178,10 @@ private:
     float m_harvestCountTimer;
 #if defined(EA_PLATFORM_REVOLUTION)
     InteractorModule::WiiMoteToMenuInteractor m_WiiMoteToMenuInteractor;
-#endif
     int m_iScrollOffset;
     ScrollArrowEnableSetting m_ScrollButtonEnable;
     ObjectArrowEnableSetting m_ObjectButtonEnable;
+#endif
 };
 
 #endif

@@ -4,7 +4,7 @@
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"
 
-UIAUDIO* UIAUDIO::s_pInstance;
+UIAUDIO* UIAUDIO::s_pInstance = NULL;
 
 UIAUDIO::UIAUDIO() : m_head(NULL), m_tail(NULL), m_freelist(NULL), m_nextVoice(0)
 {

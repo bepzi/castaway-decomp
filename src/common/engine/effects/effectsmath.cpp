@@ -3,39 +3,16 @@
 namespace Effects
 {
     unsigned int gRandTable2[kRandTable2Size];
-}
-namespace Effects
-{
     unsigned int gPrecomputedRand32Table[PRECOMPUTED_TABLE_SIZE];
-}
-namespace Effects
-{
     const EMat4* gpCurrentMatrix1Ptr;
-}
-namespace Effects
-{
     int gRandIndexk2;
-}
-namespace Effects
-{
-    unsigned int gRand;
-}
-namespace Effects
-{
-    int gPrecomputedTableIndex;
-}
-namespace Effects
-{
+    unsigned int gRand = 0;
+    int gPrecomputedTableIndex = 0;
+
     extern const int kPreComputedTableSize = PRECOMPUTED_TABLE_SIZE;
-}
 
-namespace Effects
-{
     void InitEffectsMath() {}
-} // namespace Effects
 
-namespace Effects
-{
     static const int kSinCosStepsPerQuarter = 18;
 
     static const float kSinCosTable[kSinCosStepsPerQuarter + 2][4] = {
@@ -61,9 +38,7 @@ namespace Effects
         { 0.0f, 0.0f, 0.0f, 0.0f },
     };
     static const float (*s_pSinCosTable)[4] = kSinCosTable;
-} // namespace Effects
-namespace Effects
-{
+
     void SinCosf(float x, float& sinOut, float& cosOut)
     {
         if (x == 0.0f)
@@ -110,10 +85,7 @@ namespace Effects
                 break;
         }
     }
-} // namespace Effects
 
-namespace Effects
-{
     void Mat4SetEulerAngles34(float y, float p, float r, EMat4& dest)
     {
         float cosy;
@@ -236,8 +208,6 @@ namespace Effects
             }
         }
 
-        dest[2][3] = 0.0f;
-        dest[1][3] = 0.0f;
-        dest[0][3] = 0.0f;
+        dest[0][3] = dest[1][3] = dest[2][3] = 0.0f;
     }
 } // namespace Effects

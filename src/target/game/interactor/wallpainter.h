@@ -83,10 +83,10 @@ namespace InteractorModule
         virtual void OnCommandUpdate(InteractorModule::InteractorInputManager::InteractorCommand cmd, float value);
         virtual void PreDraw(InteractorModule::InteractorVisualizer& visualizer);
         virtual void Draw(InteractorModule::InteractorVisualizer& visualizer);
-        bool IsAnchored() const { return m_StateFlags & kStateFlagAnchored; }
-        bool IsValidWallSegment() const { return (m_StateFlags & kStateFlagValidWallSegment) != 0; }
-        bool IsRoomPreview() const { return (m_StateFlags & kStateFlagRoomPreview) != 0; }
-        bool IsSellMode() const { return (m_StateFlags & kStateFlagSellMode) != 0; }
+        bool IsAnchored() const { return (m_StateFlags & kStateFlagAnchored) ? true : false; }
+        bool IsValidWallSegment() const { return (m_StateFlags & kStateFlagValidWallSegment) ? true : false; }
+        bool IsRoomPreview() const { return (m_StateFlags & kStateFlagRoomPreview) ? true : false; }
+        bool IsSellMode() const { return (m_StateFlags & kStateFlagSellMode) ? true : false; }
         float GetCursorRotationAdjustment() const { return m_cursorRotationAdjustment; }
         void SetAnchorPoint(EVec3& v) { m_anchorPoint = v; }
         void SetAnchorPointDrawPos(EVec3& v) { m_anchorPointDrawPos = v; }

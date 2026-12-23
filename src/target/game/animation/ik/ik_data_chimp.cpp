@@ -1,7 +1,6 @@
 #include "target/game/animation/chimp_animator.h"
 #include "target/game/animation/boar_animator.h"
 #include "target/game/animation/ik/ik_data_boar.h"
-
 #include "target/game/animation/ik/ik_data_chimp.h"
 
 void IKDataChimp::ComputeIK(EAnimController* pAC, EMat4& p1) { IKData::ComputeIK(pAC, p1); }

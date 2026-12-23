@@ -47,17 +47,18 @@ public:
     static EMC_OpStatus SaveMemoryCardCacheToCard(const MemoryDevicePort_t& port_);
     static unsigned int GetTotalSaveGameSize();
     MemoryCardCache()
+        : m_configCache(NULL)
+        , m_cache(NULL)
+        , m_cacheSizes(NULL)
+        , m_pLayout(NULL)
+        , m_lastError(NoError)
+        , m_cacheValid(false)
+        , m_configValid(false)
+        , m_systemInitialized(false)
+        , m_sourceIsFile(false)
     {
-        m_configCache = NULL;
-        m_cache = NULL;
-        m_cacheSizes = NULL;
-        m_pLayout = NULL;
-        m_lastError = NoError;
-        m_cacheValid = false;
-        m_configValid = false;
-        m_systemInitialized = false;
-        m_sourceIsFile = false;
     }
+
     ~MemoryCardCache() { Destroy(); }
     void SetSourceIsFile() { m_sourceIsFile = true; }
     bool IsInitialized() { return m_systemInitialized; }

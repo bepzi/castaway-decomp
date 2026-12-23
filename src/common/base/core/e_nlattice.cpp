@@ -21,25 +21,26 @@ ENLattice::~ENLattice()
 
 void ENLattice::Write(EStream& s)
 {
-    s << 0;
+    s << kVersion;
     s.Write(m_szName, sizeof(m_szName));
     s << m_nID;
 
     if (m_processControlPointsArray.GetSize())
     {
-        s << (m_nNumXControlPoints + 2);
-        s << (m_nNumYControlPoints + 2);
-        s << (m_nNumZControlPoints + 2);
+        s << (m_nNumXControlPoints + kNumBorderControlPoints);
+        s << (m_nNumYControlPoints + kNumBorderControlPoints);
+        s << (m_nNumZControlPoints + kNumBorderControlPoints);
         s << m_nKeys;
 
-        int numProcessControlPoints =
-            (m_nNumXControlPoints + 2) * (m_nNumYControlPoints + 2) * (m_nNumZControlPoints + 2);
+        int numProcessControlPoints = (m_nNumXControlPoints + kNumBorderControlPoints) *
+                                      (m_nNumYControlPoints + kNumBorderControlPoints) *
+                                      (m_nNumZControlPoints + kNumBorderControlPoints);
         for (int i = 0; i < m_nKeys; i++)
         {
-            ENLatticePoints* pts = m_processControlPointsArray;
+            ENLatticePoints& pts = m_processControlPointsArray[i];
             for (int j = 0; j < numProcessControlPoints; j++)
             {
-                s << pts[i].m_controlPoints[j];
+                s << pts.m_controlPoints[j];
             }
         }
         return;
@@ -52,10 +53,10 @@ void ENLattice::Write(EStream& s)
 
     for (int i = 0; i < m_nKeys; i++)
     {
-        ENLatticePoints* pts = m_controlPointsArray;
+        ENLatticePoints& pts = m_controlPointsArray[i];
         for (int j = 0; j < m_nNumXControlPoints * m_nNumYControlPoints * m_nNumZControlPoints; j++)
         {
-            s << pts[i].m_controlPoints[j];
+            s << pts.m_controlPoints[j];
         }
     }
 }
@@ -66,7 +67,7 @@ void ENLattice::Read(EStream& s)
     s >> nVersion;
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
             s.Read(m_szName, sizeof(m_szName));
             s >> m_nID;
@@ -75,7 +76,7 @@ void ENLattice::Read(EStream& s)
             s >> m_nNumZControlPoints;
             s >> m_nKeys;
 
-            m_controlPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENLatticePoints& pts = m_controlPointsArray[i];
@@ -114,20 +115,26 @@ void ENLattice::Read(EStream& s)
 
 void ENLattice::ProcessControlPoints()
 {
-    int nSize = (m_nNumXControlPoints + 2) * (m_nNumYControlPoints + 2) * (m_nNumZControlPoints + 2);
+    int nSize = (m_nNumXControlPoints + kNumBorderControlPoints) * (m_nNumYControlPoints + kNumBorderControlPoints) *
+                (m_nNumZControlPoints + kNumBorderControlPoints);
+
     m_processControlPointsArray.SetSize(m_nKeys, 0);
     for (int i = 0; i < m_nKeys; i++)
+    {
         m_processControlPointsArray[i].m_controlPoints.SetSize(nSize, 0);
+    }
 
     for (int i = 0; i < m_nKeys; i++)
     {
-        for (int x = 0; x < m_nNumXControlPoints + 2; x++)
+        for (int x = 0; x < m_nNumXControlPoints + kNumBorderControlPoints; x++)
         {
-            for (int y = 0; y < m_nNumYControlPoints + 2; y++)
+            for (int y = 0; y < m_nNumYControlPoints + kNumBorderControlPoints; y++)
             {
-                for (int z = 0; z < m_nNumZControlPoints + 2; z++)
+                for (int z = 0; z < m_nNumZControlPoints + kNumBorderControlPoints; z++)
                 {
-                    int row = (y + (m_nNumYControlPoints + 2) * x) * (m_nNumZControlPoints + 2), gid = row + z;
+                    int gid = x * (m_nNumZControlPoints + kNumBorderControlPoints) *
+                                  (m_nNumYControlPoints + kNumBorderControlPoints) +
+                              y * (m_nNumZControlPoints + kNumBorderControlPoints) + z;
                     m_processControlPointsArray[i].m_controlPoints[gid] = GetProcessPoint(i, x - 1, y - 1, z - 1);
                 }
             }
@@ -135,7 +142,7 @@ void ENLattice::ProcessControlPoints()
     }
 }
 
-static inline EVec3 ReflectVector(EVec3 d0, EVec3 d1)
+EVec3 ENLattice::ReflectVector(EVec3 d0, EVec3 d1)
 {
     d0 = d0.Normalize();
     EVec3 m = (d0 / d1).Normalize() / d0;
@@ -149,20 +156,34 @@ EVec3 ENLattice::GetProcessPoint(int i, int x, int y, int z)
     int xx = x, yy = y, zz = z;
 
     if (x < 0)
+    {
         x = 0;
+    }
     if (x > m_nNumXControlPoints - 1)
+    {
         x = m_nNumXControlPoints - 1;
-    if (y < 0)
-        y = 0;
-    if (y > m_nNumYControlPoints - 1)
-        y = m_nNumYControlPoints - 1;
-    if (z < 0)
-        z = 0;
-    if (z > m_nNumZControlPoints - 1)
-        z = m_nNumZControlPoints - 1;
+    }
 
-    int row = (y + m_nNumYControlPoints * x) * m_nNumZControlPoints, gid = row + z;
-    EVec3 p = m_controlPointsArray[i].m_controlPoints[gid];
+    if (y < 0)
+    {
+        y = 0;
+    }
+    if (y > m_nNumYControlPoints - 1)
+    {
+        y = m_nNumYControlPoints - 1;
+    }
+
+    if (z < 0)
+    {
+        z = 0;
+    }
+    if (z > m_nNumZControlPoints - 1)
+    {
+        z = m_nNumZControlPoints - 1;
+    }
+
+    int idx = x * m_nNumZControlPoints * m_nNumYControlPoints + y * m_nNumZControlPoints + z;
+    EVec3 p = m_controlPointsArray[i].m_controlPoints[idx];
 
     if (xx != x || yy != y || zz != z)
     {
@@ -262,4 +283,4 @@ EVec3 ENLattice::GetProcessPoint(int i, int x, int y, int z)
     return p;
 }
 
-void ENLatticeCopyPoints(ENLatticePoints& dst, const ENLatticePoints& src) { dst = src; }
+void ENLatticeCopyPoints(ENLatticePoints& dst, ENLatticePoints src) { dst = src; }

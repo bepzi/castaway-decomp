@@ -6,7 +6,7 @@
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec4.h"
 #include "common/engine/effects/fastparticleemitterinitdata.h"
-#include "common/engine/effects/fastparticlebirthdatangc.h"
+#include "common/engine/effects/fastparticlebirthdata.h"
 #include "common/engine/effects/effectsfunctions.h"
 #include "common/engine/effects/effectsmath.h"
 #include "common/engine/resource/reffects_emitter.h"
@@ -43,30 +43,28 @@ namespace Effects
             m_bottomLeft.w = 1.0f;
         }
     };
-} // namespace Effects
-namespace Effects
-{
+
     static unsigned char* gFastParticlePoolBuffer;
-}
-namespace Effects
-{
-    FastAllocPool* gFastParticlePacketsPool;
-}
-namespace Effects
-{
-    static int gsNumberFastParticlePacketsInPool;
-}
+    FastAllocPool* gFastParticlePacketsPool = NULL;
+    static int gsNumberFastParticlePacketsInPool = 0;
+} // namespace Effects
+
 EVec4 Effects::FastParticleEmitter::s_vertArray[s_renderBufferSize];
 EVec2 Effects::FastParticleEmitter::s_texCoordArray[s_renderBufferSize];
 unsigned int Effects::FastParticleEmitter::s_colorArray[s_renderBufferSize];
 int Effects::FastParticleEmitter::s_renderBufferIndex;
+
 namespace Effects
 {
     static EVec4 maxClamp(255.0f);
 }
 
 static const float kAngleUninitialized = 1024.0f;
+#if defined(EA_PLATFORM_PS2)
+static const int kFastParticlePacketsInPool = 666;
+#else
 static const int kFastParticlePacketsInPool = 1424;
+#endif
 
 static const int kUVAnimOffsetMask = 0xFFF;
 
@@ -83,10 +81,14 @@ static const int kRotationStepsPerQuarter = kRotationSteps / 4;
 void Effects::FastParticleEmitter::InitModule()
 {
     InitParticlePool();
+#if defined(EA_PLATFORM_PS2)
+    InitVU1Buffers();
+#else
     for (int i = 0; i < s_renderBufferSize; i++)
     {
         s_vertArray[i].w = 1.0f;
     }
+#endif
 }
 
 Effects::FastParticleEmitter::FastParticleEmitter()
@@ -99,7 +101,9 @@ Effects::FastParticleEmitter::FastParticleEmitter()
     m_firstUsedParticleInPackets = 0;
     m_arrayOfPackets = NULL;
     m_pBinaryResource = NULL;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_pEmitterShader = NULL;
+#endif
     m_nudgeTowardsCamera = 0.0f;
 }
 
@@ -113,7 +117,9 @@ Effects::FastParticleEmitter::FastParticleEmitter(const Effects::Effect::ClientP
     m_firstUsedParticleInPackets = 0;
     m_arrayOfPackets = NULL;
     m_pBinaryResource = NULL;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_pEmitterShader = NULL;
+#endif
     m_nudgeTowardsCamera = 0.0f;
 }
 
@@ -140,10 +146,12 @@ Effects::FastParticleEmitter::~FastParticleEmitter()
     {
         m_pBinaryResource->DelRef();
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_pEmitterShader)
     {
         _pGfx->Destroy(m_pEmitterShader);
     }
+#endif
 }
 
 void Effects::FastParticleEmitter::FreeParticlePackets()
@@ -215,15 +223,10 @@ bool Effects::FastParticleEmitter::SharedInitPart2()
 
     m_systemLifetimeTimer = 0.0f;
     RotateEmitter(0.0f);
-    m_effectToWorld.d[3][0] += m_pEmitterInitData->m_offsetPosition.x;
-    m_effectToWorld.d[3][1] += m_pEmitterInitData->m_offsetPosition.y;
-    m_effectToWorld.d[3][2] += m_pEmitterInitData->m_offsetPosition.z;
+    m_effectToWorld[3] += m_pEmitterInitData->m_offsetPosition;
     ComputeCombinedMatrix();
 
-    m_previousPos.x = m_combinedMatrix.d[3][0];
-    m_previousPos.y = m_combinedMatrix.d[3][1];
-    m_previousPos.z = m_combinedMatrix.d[3][2];
-    m_previousPos.w = m_combinedMatrix.d[3][3];
+    m_previousPos = m_combinedMatrix[3];
 
     m_lastDt = 0.0f;
     m_particlesCreated = 0;
@@ -232,10 +235,7 @@ bool Effects::FastParticleEmitter::SharedInitPart2()
     m_emitterScale = 0.0f;
     m_emitterScaleSpeed = 0.5f;
 
-    m_terrainColor.x = 1.0f;
-    m_terrainColor.y = 1.0f;
-    m_terrainColor.z = 1.0f;
-    m_terrainColor.w = 1.0f;
+    m_terrainColor = 1.0f;
     m_terrainColorSphere.w = m_currRadius;
 
     FreeParticlePackets();
@@ -258,6 +258,10 @@ bool Effects::FastParticleEmitter::SharedInitPart2()
         PreRollParticles();
     }
 
+#if defined(EA_PLATFORM_PS2)
+    m_pParticleBirthData->InitTags(m_pEmitterInitData->m_flags2);
+    InitPacketVifCodes();
+#else
     EShaderDef sd;
     if (m_pTexture)
     {
@@ -309,15 +313,17 @@ bool Effects::FastParticleEmitter::SharedInitPart2()
     {
         m_pEmitterShader->Create(sd);
     }
+#endif
 
     return true;
 }
 
-bool Effects::FastParticleEmitter::PreRollParticles()
+inline bool Effects::FastParticleEmitter::PreRollParticles()
 {
     int nbAddedParticles = 0;
     int iNumBursts;
     float T = 0.0f;
+    float DT = 0.0f;
     bool bInfiniteParticleLifetime = true;
     EVec3 ambientColor(1.0f, 1.0f, 1.0f);
 
@@ -343,7 +349,7 @@ bool Effects::FastParticleEmitter::PreRollParticles()
         {
             int burstParticleCount =
                 (m_burstParticleCountScale *
-                 (m_pEmitterInitData->m_burstParticleCount + m_pEmitterInitData->m_burstParticleCountRange * Rand2f()));
+                 (m_pEmitterInitData->m_burstParticleCount + Rand2f() * m_pEmitterInitData->m_burstParticleCountRange));
             iNumBursts = (m_pEmitterInitData->m_particleReservoir + burstParticleCount - 1) / burstParticleCount;
         }
     }
@@ -356,7 +362,7 @@ bool Effects::FastParticleEmitter::PreRollParticles()
 
     while (iNumBursts > 0 && (m_pEmitterInitData->m_particleLifetime <= 0.0f || T > 0.001f))
     {
-        float DT = UpdateBurst(m_particlesUsedInPackets, T, &nbAddedParticles, ambientColor);
+        DT = UpdateBurst(m_particlesUsedInPackets, T, &nbAddedParticles, ambientColor);
         m_timeToNextBurst = 0.0f;
         if (DT <= 0.0f)
         {
@@ -375,7 +381,7 @@ bool Effects::FastParticleEmitter::PreRollParticles()
     return iNumBursts != 0;
 }
 
-bool Effects::FastParticleEmitter::AllocateParticlePackets(int n)
+inline bool Effects::FastParticleEmitter::AllocateParticlePackets(int n)
 {
     for (int i = 0; i < n; i++)
     {
@@ -456,7 +462,7 @@ float Effects::FastParticleEmitter::UpdateBurst(int currentCount, float T, int* 
     }
 
     int burstParticleCount = (m_burstParticleCountScale * (m_pEmitterInitData->m_burstParticleCount +
-                                                           m_pEmitterInitData->m_burstParticleCountRange * Rand2f()));
+                                                           Rand2f() * m_pEmitterInitData->m_burstParticleCountRange));
     int nbFreeParticles = m_pEmitterInitData->m_maxParticles - currentCount;
     m_timeToNextBurst += actualBurstPeriod;
     if (burstParticleCount > nbFreeParticles)
@@ -482,34 +488,10 @@ float Effects::FastParticleEmitter::UpdateBurst(int currentCount, float T, int* 
 
 static inline void LerpC(EVec4& c, const EVec4& a, const EVec4& b, float t)
 {
-    c.x = a.x + t * (b.x - a.x);
-    c.y = a.y + t * (b.y - a.y);
-    c.z = a.z + t * (b.z - a.z);
-    c.w = a.w + t * (b.w - a.w);
-}
-
-static inline float Bits01(unsigned int bits)
-{
-    union
+    for (int i = 0; i < 4; i++)
     {
-        unsigned int i;
-        float f;
-    } u;
-    u.i = (bits & Effects::kFloatMantissaMask) | Effects::kFloatOneBits;
-    return u.f - 1.0f;
-}
-
-static inline float RandMaskedF()
-{
-    Effects::gPrecomputedTableIndex &= Effects::kPreComputedTableSize - 1;
-    unsigned int random32bitsValue = Effects::gPrecomputedRand32Table[Effects::gPrecomputedTableIndex++];
-    union
-    {
-        unsigned int i;
-        float f;
-    } r;
-    r.i = (random32bitsValue & Effects::kFloatMantissaMask) | Effects::kFloatOneBits;
-    return r.f - 1.0f;
+        c[i] = a[i] + (b[i] - a[i]) * t;
+    }
 }
 
 int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& ambientColor)
@@ -521,7 +503,6 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
     int nbAddedParticles;
     unsigned int partI;
     float fVlen;
-    EVec4 V;
     float tmp;
 
     if (nbParticles < 1)
@@ -535,7 +516,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
     }
 
     uvMirroringOn = 0;
-    if ((int)(unsigned char)m_pEmitterInitData->m_iUVMirroring == 1)
+    if (m_pEmitterInitData->m_iUVMirroring == 1)
     {
         uvMirroringOn = 1 << kABGR1555MirrorUVShift;
     }
@@ -569,14 +550,13 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
             if ((m_pEmitterInitData->m_flags & kEmitterFlagRandomUVAnimOffset) &&
                 !(m_pEmitterInitData->m_flags2 & kEmitterFlag2Ring))
             {
-                int ri = gPrecomputedTableIndex & (kPreComputedTableSize - 1);
-                gPrecomputedTableIndex = ri + 1;
-                *(unsigned int*)&pState->Pos0.x = (*(unsigned int*)&pState->Pos0.x & ~kUVAnimOffsetMask) |
-                                                  (gPrecomputedRand32Table[ri] & kUVAnimOffsetMask);
+                *(unsigned int*)&pState->Pos0.x =
+                    (*(unsigned int*)&pState->Pos0.x & ~kUVAnimOffsetMask) | (Rand2() & kUVAnimOffsetMask);
             }
 
             if (m_pEmitterInitData->m_flags & kEmitterFlagOrientToVelocity)
             {
+                EVec4 V;
                 bool bCalculateOrientation = false;
                 if ((m_pEmitterInitData->m_flags2 & kEmitterFlag2InheritEmitterVelocity) > 0)
                 {
@@ -585,9 +565,9 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                     {
                         tmp = 1.0f / fVlen;
                         bCalculateOrientation = true;
-                        V.x = tmp * pState->Velocity0.x;
-                        V.y = tmp * pState->Velocity0.y;
-                        V.z = tmp * pState->Velocity0.z;
+                        V[0] = pState->Velocity0[0] * tmp;
+                        V[1] = pState->Velocity0[1] * tmp;
+                        V[2] = pState->Velocity0[2] * tmp;
                     }
                 }
                 else
@@ -598,9 +578,9 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                         tmp = 1.0f / fVlen;
                         bCalculateOrientation = true;
                         const EVec3& acceleration = m_pParticleBirthData->m_particleInit.Acceleration;
-                        V.x = tmp * acceleration.x;
-                        V.y = tmp * acceleration.y;
-                        V.z = tmp * acceleration.z;
+                        V[0] = acceleration[0] * tmp;
+                        V[1] = acceleration[1] * tmp;
+                        V[2] = acceleration[2] * tmp;
                     }
                 }
 
@@ -611,7 +591,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                         EMat4* pLookAt = &EWindow::m_pCurrent3DWindow->m_mLookAt;
                         float VX = *(const EVec3*)pLookAt * V;
                         float VY = *(const EVec3*)&(*pLookAt)[2] * V;
-                        pState->Angle0 = -(float)atan2(VX, VY);
+                        pState->Angle0 = -atan2f(VX, VY);
                         if (m_pEmitterInitData->m_flags & kEmitterFlagRandomRotationSpeed)
                         {
                             pState->AngleDelta = -m_pEmitterInitData->m_rotationSpeed;
@@ -625,8 +605,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 }
                 else
                 {
-                    pState->AngleDelta = 0.0f;
-                    pState->Angle0 = 0.0f;
+                    pState->Angle0 = pState->AngleDelta = 0.0f;
                 }
             }
             else
@@ -636,11 +615,11 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                     if (m_pEmitterInitData->m_flags & kEmitterFlagLimitedInitialAngle)
                     {
                         pState->Angle0 = m_pEmitterInitData->m_initialAngle +
-                                         2.0f * m_pEmitterInitData->m_angleLimit * (0.5f - RandMaskedF());
+                                         (0.5f - Rand2f()) * (m_pEmitterInitData->m_angleLimit * 2.0f);
                     }
                     else
                     {
-                        pState->Angle0 = TWO_PI * RandMaskedF();
+                        pState->Angle0 = TWO_PI * Rand2f();
                     }
                 }
                 else
@@ -650,7 +629,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
 
                 if (m_pEmitterInitData->m_flags & kEmitterFlagRandomRotationSpeed)
                 {
-                    float r = RandMaskedF();
+                    float r = Rand2f();
                     if (!(m_pEmitterInitData->m_flags & kEmitterFlagRotationSpeedOneWay))
                     {
                         r = 1.0f - 2.0f * r;
@@ -666,18 +645,18 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
             float scale = m_pEmitterInitData->m_initialSize;
             if (m_pEmitterInitData->m_flags & kEmitterFlagSequential)
             {
-                scale += P * (m_pParticleBirthData->m_particleInit.MaxSize - scale);
+                scale += (m_pParticleBirthData->m_particleInit.MaxSize - scale) * P;
             }
             else if (m_pEmitterInitData->m_flags & kEmitterFlagRandomInitialSize)
             {
-                scale += m_pEmitterInitData->m_initialSizeRange * RandMaskedF();
+                scale += m_pEmitterInitData->m_initialSizeRange * Rand2f();
             }
             pPacket->size0[partI] = scale;
 
             if (m_pEmitterInitData->m_flags & kEmitterFlagRandomAlphaDelta)
             {
-                pPacket->alphaDelta[partI] = m_pParticleBirthData->m_particleInit.RGBA_delta.w +
-                                             m_pEmitterInitData->m_RandomAlphaRange * (1.0f - 2.0f * RandMaskedF());
+                pPacket->alphaDelta[partI] = m_pParticleBirthData->m_particleInit.RGBA_delta[3] +
+                                             m_pEmitterInitData->m_RandomAlphaRange * (1.0f - 2.0f * Rand2f());
             }
             else
             {
@@ -693,27 +672,26 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 color.y *= ambientColor.y;
                 color.z *= ambientColor.z;
                 color *= kABGR1555One;
-                bgr555 = (int)color.x | (((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift));
+                bgr555 = ((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift) | (int)color.x;
                 pPacket->ABGR1555[partI] = uvMirroringOn | bgr555;
             }
             else if (m_pEmitterInitData->m_flags & kEmitterFlagTerrainColor)
             {
                 EVec4 color(m_pEmitterInitData->m_colorMixerRange);
-                color = color.Mult(m_terrainColor);
+                color.Mult(color, m_terrainColor);
                 color += m_pEmitterInitData->m_colorMixerBase;
                 color.x *= ambientColor.x;
                 color.y *= ambientColor.y;
                 color.z *= ambientColor.z;
                 color *= kABGR1555One;
-                bgr555 = (int)color.x | (((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift));
+                bgr555 = ((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift) | (int)color.x;
                 pPacket->ABGR1555[partI] = uvMirroringOn | bgr555;
             }
             else if (m_pEmitterInitData->m_flags & (kEmitterFlagRandomColor | kEmitterFlagRandomGrey))
             {
                 EVec4 color;
-                gPrecomputedTableIndex &= kPreComputedTableSize - 1;
-                unsigned int random32bitsValue = gPrecomputedRand32Table[gPrecomputedTableIndex++];
-                float c = Bits01(random32bitsValue);
+                unsigned int random32bitsValue = Rand2();
+                float c = RandomBitsToFloat(random32bitsValue);
                 const float& colorScale = kABGR1555One;
                 if (m_pEmitterInitData->m_flags & kEmitterFlagRandomGrey)
                 {
@@ -724,20 +702,24 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 else
                 {
                     color.x = c;
-                    color.y = Bits01((random32bitsValue << 8) | (random32bitsValue >> 24));
-                    color.z = Bits01((random32bitsValue << 16) | (random32bitsValue >> 16));
+                    random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+                    c = RandomBitsToFloat(random32bitsValue);
+                    color.y = c;
+                    random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+                    c = RandomBitsToFloat(random32bitsValue);
+                    color.z = c;
                 }
 
-                color = ((EVec3&)color).Mult(m_pEmitterInitData->m_colorMixerRange);
+                color.Mult((EVec3&)color, m_pEmitterInitData->m_colorMixerRange);
                 color += m_pEmitterInitData->m_colorMixerBase;
                 color.x *= ambientColor.x;
                 color.y *= ambientColor.y;
                 color.z *= ambientColor.z;
 
-                color.x = colorScale * color.x;
-                color.y = colorScale * color.y;
-                color.z = colorScale * color.z;
-                bgr555 = (int)color.x | (((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift));
+                color[0] = color[0] * colorScale;
+                color[1] = color[1] * colorScale;
+                color[2] = color[2] * colorScale;
+                bgr555 = ((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift) | (int)color.x;
                 pPacket->ABGR1555[partI] = uvMirroringOn | bgr555;
             }
             else
@@ -746,8 +728,8 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
             }
         }
 
-        current++;
         P += dP;
+        current++;
         if (current == m_maxParticles)
         {
             current = 0;
@@ -797,7 +779,6 @@ void Effects::FastParticleEmitter::InitParticlePool()
 void Effects::FastParticleEmitter::ComputeCombinedMatrix()
 {
     EMat4 T = m_effectToWorld;
-    EVec3 v;
     T.d[3][3] = 1.0f;
     if (!(m_effectFlags & kEffectFlagUseEffectTranslation))
     {
@@ -820,9 +801,11 @@ void Effects::FastParticleEmitter::ComputeCombinedMatrix()
 
     if (*(int*)&m_nudgeTowardsCamera != 0 && EWindow::m_pCurrent3DWindow)
     {
-        v.x = EWindow::m_pCurrent3DWindow->m_lookPos.x - m_combinedMatrix.d[3][0];
-        v.y = EWindow::m_pCurrent3DWindow->m_lookPos.y - m_combinedMatrix.d[3][1];
-        v.z = EWindow::m_pCurrent3DWindow->m_lookPos.z - m_combinedMatrix.d[3][2];
+        const EVec3& lookPos = EWindow::m_pCurrent3DWindow->m_lookPos;
+        EVec3 v;
+        v.x = lookPos.x - m_combinedMatrix.d[3][0];
+        v.y = lookPos.y - m_combinedMatrix.d[3][1];
+        v.z = lookPos.z - m_combinedMatrix.d[3][2];
         v.Normalize();
         v *= m_nudgeTowardsCamera;
         m_combinedMatrix.d[3][0] += v.x;
@@ -856,13 +839,15 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
         return;
     }
 
-    if (m_pEmitterInitData->m_systemLifetime > 0.0f && !(m_runtimeFlags & kRuntimeFlagOneShot) &&
-        !(m_runtimeFlags & kRuntimeFlagEmissionStopped) &&
-        m_systemLifetimeTimer >= m_pEmitterInitData->m_systemLifetime)
+    if (m_pEmitterInitData->m_systemLifetime > 0.0f && !(m_runtimeFlags & kRuntimeFlagOneShot))
     {
-        m_runtimeFlags |= kRuntimeFlagEmissionStopped;
-        m_systemLifetimeTimer = m_pEmitterInitData->m_systemLifetime;
-        Stop();
+        if (!(m_runtimeFlags & kRuntimeFlagEmissionStopped) &&
+            m_systemLifetimeTimer >= m_pEmitterInitData->m_systemLifetime)
+        {
+            m_runtimeFlags |= kRuntimeFlagEmissionStopped;
+            m_systemLifetimeTimer = m_pEmitterInitData->m_systemLifetime;
+            Stop();
+        }
     }
 
     killall = false;
@@ -875,7 +860,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
     {
         if (m_pEmitterInitData->m_radiusDrag > FLT_MIN)
         {
-            m_currRadiusSpeed -= m_pEmitterInitData->m_radiusSpeed * (currentDT / m_pEmitterInitData->m_radiusDrag);
+            m_currRadiusSpeed -= currentDT / m_pEmitterInitData->m_radiusDrag * m_pEmitterInitData->m_radiusSpeed;
             if (m_pEmitterInitData->m_radiusSpeed > 0.0f)
             {
                 if (m_currRadiusSpeed <= 0.0f)
@@ -900,7 +885,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
             float td = 0.1f * m_terrainColorSphere.w;
             d -= m_terrainColorSphere;
             // POTENTIAL RETAIL BUG: ignores d
-            if (((EVec3*)m_combinedMatrix.d[3])->MagSq() > td * td)
+            if (((EVec3&)m_combinedMatrix[3]).MagSq() > td * td)
             {
                 m_runtimeFlags &= ~kRuntimeFlagTerrainColorValid;
             }
@@ -908,11 +893,8 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
 
         if (!(m_runtimeFlags & kRuntimeFlagTerrainColorValid))
         {
-            (EVec3&)m_terrainColorSphere = *(EVec3*)m_combinedMatrix.d[3];
-            m_terrainColor.x = 1.0f;
-            m_terrainColor.y = 1.0f;
-            m_terrainColor.z = 1.0f;
-            m_terrainColor.w = 1.0f;
+            (EVec3&)m_terrainColorSphere = (EVec3&)m_combinedMatrix[3];
+            m_terrainColor = 1.0f;
             m_runtimeFlags |= kRuntimeFlagTerrainColorValid;
         }
     }
@@ -1040,10 +1022,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
         m_runtimeFlags |= kRuntimeFlagEmissionStopped;
     }
 
-    m_previousPos.x = m_combinedMatrix.d[3][0];
-    m_previousPos.y = m_combinedMatrix.d[3][1];
-    m_previousPos.z = m_combinedMatrix.d[3][2];
-    m_previousPos.w = m_combinedMatrix.d[3][3];
+    m_previousPos = m_combinedMatrix[3];
     m_lastDt = currentDT;
     if (m_pEmitterInitData->m_flags & kEmitterFlagWorldSpace)
     {
@@ -1069,46 +1048,18 @@ void Effects::FastParticleEmitter::Stop()
         m_particlesCreated = m_pEmitterInitData->m_particleReservoir;
 }
 
-static inline float RandBitsF(unsigned int v)
+static inline void Vec3AddScaled(EVec3& d, const EVec3& a, float s, const EVec3& b)
 {
-    union
-    {
-        unsigned int i;
-        float f;
-    } r;
-    r.i = (v & Effects::kFloatMantissaMask) | Effects::kFloatOneBits;
-    return r.f - 1.0f;
+    d[0] = a[0] + s * b[0];
+    d[1] = a[1] + s * b[1];
+    d[2] = a[2] + s * b[2];
 }
-
-static inline void AddScaled(EVec3& d, float s, const EVec3& v)
-{
-    float x = d.x;
-    float y = d.y;
-    float z = d.z;
-    d.x = x + s * v.x;
-    d.y = y + s * v.y;
-    d.z = z + s * v.z;
-}
-
-static inline void AddScaled2(EVec3& d, float s, const EVec3& v)
-{
-    float y;
-    float x = d.x;
-    y = d.y;
-    float z = d.z;
-    d.x = x + s * v.x;
-    d.y = y + s * v.y;
-    d.z = z + s * v.z;
-}
-
-static inline void AddF(float& d, float v) { d += v; }
 
 static inline void Rot34(const EMat4& M, const EVec3& s, EVec3& d)
 {
     for (int i = 0; i < 3; i++)
     {
-        float t = M.d[2][i] * s[2] + (M.d[0][i] * s[0] + M.d[1][i] * s[1]);
-        d[i] = t;
+        d[i] = s[0] * M.d[0][i] + s[1] * M.d[1][i] + s[2] * M.d[2][i];
     }
 }
 
@@ -1129,8 +1080,8 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
 
     if (m_pEmitterInitData->m_flags2 & kEmitterFlag2Ring)
     {
-        cosa = cos(PI * (2.0f * P));
-        sina = sin(PI * (2.0f * P));
+        cosa = cosf(PI * (2.0f * P));
+        sina = sinf(PI * (2.0f * P));
         pState->Pos0.Set(m_pEmitterInitData->m_minRadius * cosa, -m_pEmitterInitData->m_minRadius * sina, 0.0f);
         pState->Velocity0.Set(0.0f, 0.0f, 0.0f);
         return;
@@ -1139,7 +1090,8 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
     random32bitsValue = Rand2();
     if (m_pEmitterInitData->m_flags & kEmitterFlagRandomVelocity)
     {
-        vMag = m_pEmitterInitData->m_minVelocity + m_pEmitterInitData->m_diffVelocity * RandBitsF(random32bitsValue);
+        vMag = m_pEmitterInitData->m_minVelocity +
+               m_pEmitterInitData->m_diffVelocity * RandomBitsToFloat(random32bitsValue);
     }
     else
     {
@@ -1148,7 +1100,8 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
 
     if (m_pEmitterInitData->m_flags & kEmitterFlagRandomRadius)
     {
-        a = RandBitsF((random32bitsValue << 16) | (random32bitsValue >> 16));
+        random32bitsValue = (random32bitsValue << 16) | (random32bitsValue >> 16);
+        a = RandomBitsToFloat(random32bitsValue);
         if (m_pEmitterInitData->m_flags & kEmitterFlagRadiusSqrt)
         {
             a = fastsqrtf(a);
@@ -1171,14 +1124,14 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
     }
     else
     {
-        a = m_pEmitterInitData->m_arcAngle * RandBitsF(random32bitsValue);
+        a = RandomBitsToFloat(random32bitsValue) * m_pEmitterInitData->m_arcAngle;
     }
 
     if (m_pEmitterInitData->m_flags2 & kEmitterFlag2RandomDispersionAngle)
     {
+        random32bitsValue = (random32bitsValue << 16) | (random32bitsValue >> 16);
         b = m_pEmitterInitData->m_minDispersionAngle +
-            m_pEmitterInitData->m_diffDispersionAngle *
-                RandBitsF((random32bitsValue << 16) | (random32bitsValue >> 16));
+            m_pEmitterInitData->m_diffDispersionAngle * RandomBitsToFloat(random32bitsValue);
     }
     else if (m_pEmitterInitData->m_flags2 & kEmitterFlag2SequentialDispersionAngle)
     {
@@ -1194,16 +1147,16 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
         float dp = m_pEmitterInitData->m_arcAngle;
         float ds = sinf(m_pEmitterInitData->m_minDispersionAngle + m_pEmitterInitData->m_diffDispersionAngle) -
                    sinf(m_pEmitterInitData->m_minDispersionAngle);
-        float d = fabsf(ds * (dP * dp));
+        float d = fabsf(dP * dp * ds);
         if (d > 1e-12f)
         {
-            float ood = 1.0f / fastsqrtf(FLT_MIN + d);
-            a = ood * (P * ds);
-            b = ood * (P * dp);
-            a = dp * (a - (int)a);
-            b = ds * (b - (int)b) + (float)sin(m_pEmitterInitData->m_minDispersionAngle);
+            float ood = fastinvsqrtf(d + FLT_MIN);
+            a = P * ds * ood;
+            b = P * dp * ood;
+            a = (a - (int)a) * dp;
+            b = sinf(m_pEmitterInitData->m_minDispersionAngle) + (b - (int)b) * ds;
             b = b < -1.0f ? -1.0f : (b > 1.0f ? 1.0f : b);
-            b = asin(b);
+            b = asinf(b);
         }
         else
         {
@@ -1226,9 +1179,10 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
         if (m_pEmitterInitData->m_flags & kEmitterFlagSystemSizeEllipsoid)
         {
             random32bitsValue = Rand2();
-            a = TWO_PI * RandBitsF(random32bitsValue);
+            a = TWO_PI * RandomBitsToFloat(random32bitsValue);
             SinCosf(a, sina, cosa);
-            b = TWO_PI * RandBitsF((random32bitsValue << 16) | (random32bitsValue >> 16));
+            random32bitsValue = (random32bitsValue << 16) | (random32bitsValue >> 16);
+            b = TWO_PI * RandomBitsToFloat(random32bitsValue);
             SinCosf(b, sinb, cosb);
 
             if (m_pEmitterInitData->m_flags & kEmitterFlagSystemSizeFilled)
@@ -1248,9 +1202,9 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
                 }
 
                 x = r * sinb;
-                y = r * cosb;
                 z = x * sina;
-                x *= cosa;
+                x = x * cosa;
+                y = r * cosb;
             }
             else if (m_pEmitterInitData->m_systemSize.z)
             {
@@ -1268,18 +1222,17 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
 
             if (!(m_pEmitterInitData->m_flags2 & kEmitterFlag2RandomDispersionAngle))
             {
-                pState->Velocity0.x = vMag * x;
-                pState->Velocity0.y = -vMag * z;
-                pState->Velocity0.z = vMag * y;
+                pState->Velocity0.Set(vMag * x, -vMag * z, vMag * y);
             }
         }
         else
         {
             random32bitsValue = Rand2();
-            x = RandBitsF(random32bitsValue);
-            y = RandBitsF((random32bitsValue << 8) | (random32bitsValue >> 24));
-            random32bitsValue = (random32bitsValue << 16) | (random32bitsValue >> 16);
-            z = RandBitsF(random32bitsValue);
+            x = RandomBitsToFloat(random32bitsValue);
+            random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+            y = RandomBitsToFloat(random32bitsValue);
+            random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+            z = RandomBitsToFloat(random32bitsValue);
 
             if (m_pEmitterInitData->m_flags & kEmitterFlagSystemSizeHollow)
             {
@@ -1307,25 +1260,27 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
 
             random32bitsValue = Rand2();
             x *= (int)(random32bitsValue & 2) - 1;
-            y *= (float)((int)(((random32bitsValue << 8) | (random32bitsValue >> 24)) & 2) - 1);
-            z *= (float)((int)(((random32bitsValue << 16) | (random32bitsValue >> 16)) & 2) - 1);
+            random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+            y *= (int)(random32bitsValue & 2) - 1;
+            random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
+            z *= (int)(random32bitsValue & 2) - 1;
             if (m_pEmitterInitData->m_flags & kEmitterFlagSequential)
             {
                 y = 2.0f * P - 1.0f;
             }
         }
 
-        pState->Pos0.x += x * m_pEmitterInitData->m_systemSize.x;
-        pState->Pos0.y += -z * m_pEmitterInitData->m_systemSize.y;
-        pState->Pos0.z += y * m_pEmitterInitData->m_systemSize.z;
+        pState->Pos0[0] += m_pEmitterInitData->m_systemSize[0] * x;
+        pState->Pos0[1] += m_pEmitterInitData->m_systemSize[1] * -z;
+        pState->Pos0[2] += m_pEmitterInitData->m_systemSize[2] * y;
     }
 
     if (m_pEmitterInitData->m_flags & kEmitterFlagWorldSpace)
     {
         Rot34(*gpCurrentMatrix1Ptr, pState->Pos0, pState->Pos0);
-        AddF(pState->Pos0.x, gpCurrentMatrix1Ptr->d[3][0]);
-        AddF(pState->Pos0.y, gpCurrentMatrix1Ptr->d[3][1]);
-        AddF(pState->Pos0.z, gpCurrentMatrix1Ptr->d[3][2]);
+        pState->Pos0[0] += (*gpCurrentMatrix1Ptr)[3][0];
+        pState->Pos0[1] += (*gpCurrentMatrix1Ptr)[3][1];
+        pState->Pos0[2] += (*gpCurrentMatrix1Ptr)[3][2];
         Rot34(*gpCurrentMatrix1Ptr, pState->Velocity0, pState->Velocity0);
     }
 
@@ -1337,7 +1292,7 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
             DP = (EVec3&)m_combinedMatrix[3];
             (EVec3&)DP -= (EVec3&)m_previousPos;
             float f = -Rand2f();
-            AddScaled(pState->Pos0, f, DP);
+            Vec3AddScaled(pState->Pos0, pState->Pos0, f, DP);
         }
 
         if (m_pEmitterInitData->m_flags2 & kEmitterFlag2InheritEmitterVelocity)
@@ -1345,7 +1300,8 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
             EVec4 DP;
             DP = (EVec3&)m_combinedMatrix[3];
             (EVec3&)DP -= (EVec3&)m_previousPos;
-            AddScaled2(pState->Velocity0, (m_pEmitterInitData->m_useEmitterVelocity / m_lastDt), DP);
+            Vec3AddScaled(pState->Velocity0, pState->Velocity0, m_pEmitterInitData->m_useEmitterVelocity / m_lastDt,
+                          DP);
         }
     }
 }
@@ -1353,8 +1309,8 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
 float Effects::FastParticleEmitter::DieOnLastFrame_Lifetime(Effects::FastParticlePacket* pPacket, unsigned int i)
 {
     Effects::FastParticleState* pState = &pPacket->state[i];
-    float lifetime = m_pEmitterInitData->m_uvanimPeriod *
-                     (1.0f + (int)(m_pEmitterInitData->m_particleLifetime * m_pEmitterInitData->m_uvanimOOPeriod));
+    float lifetime = m_pEmitterInitData->m_particleLifetime;
+    lifetime = m_pEmitterInitData->m_uvanimPeriod * (1.0f + (int)(lifetime * m_pEmitterInitData->m_uvanimOOPeriod));
 
     if (m_pEmitterInitData->m_flags & kEmitterFlagRandomUVAnimOffset)
     {
@@ -1367,16 +1323,10 @@ float Effects::FastParticleEmitter::DieOnLastFrame_Lifetime(Effects::FastParticl
     return lifetime;
 }
 
-static inline float FpeClamp(const float& v, float lo, const float& hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-static inline void Vec3AddScaled(EVec3& d, const EVec3& a, float s, const EVec3& b)
-{
-    d[0] = a[0] + s * b[0];
-    d[1] = a[1] + s * b[1];
-    d[2] = a[2] + s * b[2];
-}
-
 void Effects::FastParticleEmitter::Render(ERC* prc) { DoSimulationAndRender(prc); }
+
+#if defined(EA_PLATFORM_REVOLUTION)
+static inline float FpeClamp(const float& v, float lo, const float& hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 void Effects::FastParticleEmitter::DoSimulationAndRender(ERC* pRC)
 {
@@ -1687,5 +1637,6 @@ inline void Effects::FastParticleEmitter::RenderQuad(ERC* pRC,
                       NULL, NULL, false);
     }
 }
+#endif
 
 bool Effects::FastParticleEmitter::Accept(Effects::EffectsVisitor& v) { return v.Visit(*this); }

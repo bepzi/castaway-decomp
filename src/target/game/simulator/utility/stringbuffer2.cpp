@@ -1,4 +1,5 @@
 #include "target/game/simulator/utility/stringbuffer2.h"
+#include "common/base/core/e_debug.h"
 #include <string.h>
 #include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_printf.h"
@@ -48,7 +49,7 @@ void StringBuffer2::append(const unsigned short* str, int len)
     {
         fMem[myLen + i] = str[i];
     }
-    capacity();
+    E_ASSERT(myLen + i < capacity());
     fMem[myLen + i] = 0;
 }
 

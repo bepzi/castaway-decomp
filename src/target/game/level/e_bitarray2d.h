@@ -76,7 +76,7 @@ public:
         unsigned char localY = y - m_yOffset;
         unsigned char localX = x - m_xOffset;
         bitMask = 1 << (localX & 7);
-        byteIndex = (localX >> 3) + localY * m_xByteCount;
+        byteIndex = localY * m_xByteCount + (localX >> 3);
     }
 
     unsigned char m_xOffset;

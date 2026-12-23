@@ -61,9 +61,9 @@ public:
     }
     GameTime operator+(const int& rhs) const
     {
-        GameTime result(*this);
-        result.m_nSecondsSinceEpoch += rhs;
-        return result;
+        GameTime newTime(*this);
+        newTime.m_nSecondsSinceEpoch += rhs;
+        return newTime;
     }
     GameTime& operator+=(const int& seconds)
     {

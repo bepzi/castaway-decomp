@@ -28,7 +28,7 @@ inline void EAStringC::DecreaseInternalRefCount(EAStringC::StringDataC* pData)
 {
     if (--pData->m_uRefCount == 0)
     {
-        DeallocateBuffer(pData, pData->m_uMaxSize + 9);
+        DeallocateBuffer(pData, pData->m_uMaxSize + kBufferOverhead);
     }
 }
 
@@ -78,14 +78,18 @@ inline bool EAStringC::operator==(const EAStringC& strText) const
     {
         return true;
     }
-    return memcmp(GetInternalBuffer(), strText.GetInternalBuffer(), uSize) == 0;
+    if (memcmp(GetInternalBuffer(), strText.GetInternalBuffer(), uSize) == 0)
+    {
+        return true;
+    }
+    return false;
 }
 
-inline bool EAStringC::operator!=(const EAStringC& strText) const { return !(*this == strText); }
+inline bool EAStringC::operator!=(const EAStringC& strText) const { return (*this == strText) == false; }
 
 inline bool EAStringC::operator==(const char* const pStrText) const { return strcmp(GetBuffer(), pStrText) == 0; }
 
-inline bool EAStringC::operator!=(const char* pStrText) const { return !(*this == pStrText); }
+inline bool EAStringC::operator!=(const char* pStrText) const { return (*this == pStrText) == false; }
 
 inline void EAStringC::Clear()
 {
@@ -111,7 +115,11 @@ inline bool EAStringC::EqualNoCase(const EAStringC& strText) const
     {
         return true;
     }
-    return stricmp(GetInternalBuffer(), strText.GetInternalBuffer()) == 0;
+    if (stricmp(GetInternalBuffer(), strText.GetInternalBuffer()) == 0)
+    {
+        return true;
+    }
+    return false;
 }
 
 inline int EAStringC::CompareNoCase(const EAStringC& strText) const
@@ -142,11 +150,11 @@ inline void EAStringC::Reserve(int iSize) { ReserveSize(iSize); }
 
 inline void EAStringC::AllocateBuffer(unsigned int uSize)
 {
-    unsigned int uAllocateSize = uSize + 12;
-    uAllocateSize &= ~3;
+    unsigned int uAllocateSize = uSize + kBufferOverhead + (kBufferSizeStep - 1);
+    uAllocateSize &= ~(kBufferSizeStep - 1);
     m_pData = (DebugDataC*)gpNonGCPoolManager->Allocate(uAllocateSize);
     SetInternalRefCount(1);
-    SetInternalMaxSize(uAllocateSize - 9);
+    SetInternalMaxSize(uAllocateSize - kBufferOverhead);
 }
 
 inline void EAStringC::MemInitialize(AptUserFunctions* pCallbacks) { sAptCallbacks = pCallbacks; }
@@ -175,7 +183,7 @@ inline bool EAStringC::IsValid() const { return m_pData != NULL; }
 
 inline unsigned short EAStringC::CalculateHashValue(const char* pStrText)
 {
-    unsigned int uHash = 0x811C9DC5;
+    unsigned int uHash = kHashOffsetBasis;
     int c;
     const char* pStr = pStrText;
     while ((c = *pStr++) != 0)
@@ -184,13 +192,14 @@ inline unsigned short EAStringC::CalculateHashValue(const char* pStrText)
         {
             c += 'a' - 'A';
         }
+
         uHash ^= c;
-        uHash *= 0x01000193;
+        uHash *= kHashPrime;
     }
 
     if ((unsigned short)uHash == 0)
     {
-        return 0x4567;
+        return kHashValueInsteadOfZero;
     }
     return uHash;
 }
@@ -217,7 +226,11 @@ inline int EAStringC::UTF8_GetCharacterSize(const char* pBuffer)
     {
         return 2;
     }
-    return (cChar0 & 0xF0) == 0xE0 ? 3 : 4;
+    if ((cChar0 & 0xF0) == 0xE0)
+    {
+        return 3;
+    }
+    return 4;
 }
 
 inline int EAStringC::UTF8_GetCharacterSize(int iCharacter)
@@ -230,7 +243,11 @@ inline int EAStringC::UTF8_GetCharacterSize(int iCharacter)
     {
         return 2;
     }
-    return iCharacter < 0x10000 ? 3 : 4;
+    if (iCharacter < 0x10000)
+    {
+        return 3;
+    }
+    return 4;
 }
 
 inline char* EAStringC::UTF8_GetBuffer(const char* pBuffer, int iIndex)
@@ -262,6 +279,7 @@ inline int EAStringC::UTF8_GetSize(const char* pBuffer)
         {
             break;
         }
+
         nSize++;
     }
 
@@ -272,27 +290,37 @@ inline int EAStringC::UTF8_GetCharacter(const char* pBuffer)
 {
     int unicode;
     unsigned char cChar0 = pBuffer[0];
+    unsigned char cChar1;
+    unsigned char cChar2;
+    unsigned char cChar3;
+
     if (cChar0 <= 0x7F)
     {
         unicode = cChar0;
     }
     else if ((cChar0 & 0xE0) == 0xC0)
     {
+        cChar1 = pBuffer[1];
         unicode = (cChar0 & 0x1F) << 6;
-        unicode |= pBuffer[1] & 0x3F;
+        unicode |= cChar1 & 0x3F;
     }
     else if ((cChar0 & 0xF0) == 0xE0)
     {
+        cChar1 = pBuffer[1];
+        cChar2 = pBuffer[2];
         unicode = (cChar0 & 0x0F) << 12;
-        unicode |= (pBuffer[1] & 0x3F) << 6;
-        unicode |= pBuffer[2] & 0x3F;
+        unicode |= (cChar1 & 0x3F) << 6;
+        unicode |= cChar2 & 0x3F;
     }
     else
     {
+        cChar1 = pBuffer[1];
+        cChar2 = pBuffer[2];
+        cChar3 = pBuffer[3];
         unicode = (cChar0 & 0x07) << 18;
-        unicode |= (pBuffer[1] & 0x3F) << 12;
-        unicode |= (pBuffer[2] & 0x3F) << 6;
-        unicode |= pBuffer[3] & 0x3F;
+        unicode |= (cChar1 & 0x3F) << 12;
+        unicode |= (cChar2 & 0x3F) << 6;
+        unicode |= cChar3 & 0x3F;
     }
 
     return unicode;
@@ -365,7 +393,11 @@ inline char* EAStringC::UTF8_ReadCharacter(const char* pBuffer, int* pCharacter)
 {
     int unicode;
     unsigned char cChar0 = pBuffer[0];
+    unsigned char cChar1;
+    unsigned char cChar2;
+    unsigned char cChar3;
     const char* pCurrentBuffer;
+
     if (cChar0 <= 0x7F)
     {
         unicode = cChar0;
@@ -373,23 +405,29 @@ inline char* EAStringC::UTF8_ReadCharacter(const char* pBuffer, int* pCharacter)
     }
     else if ((cChar0 & 0xE0) == 0xC0)
     {
+        cChar1 = pBuffer[1];
         unicode = (cChar0 & 0x1F) << 6;
-        unicode |= pBuffer[1] & 0x3F;
+        unicode |= cChar1 & 0x3F;
         pCurrentBuffer = pBuffer + 2;
     }
     else if ((cChar0 & 0xF0) == 0xE0)
     {
+        cChar1 = pBuffer[1];
+        cChar2 = pBuffer[2];
         unicode = (cChar0 & 0x0F) << 12;
-        unicode |= (pBuffer[1] & 0x3F) << 6;
-        unicode |= pBuffer[2] & 0x3F;
+        unicode |= (cChar1 & 0x3F) << 6;
+        unicode |= cChar2 & 0x3F;
         pCurrentBuffer = pBuffer + 3;
     }
     else
     {
+        cChar1 = pBuffer[1];
+        cChar2 = pBuffer[2];
+        cChar3 = pBuffer[3];
         unicode = (cChar0 & 0x07) << 18;
-        unicode |= (pBuffer[1] & 0x3F) << 12;
-        unicode |= (pBuffer[2] & 0x3F) << 6;
-        unicode |= pBuffer[3] & 0x3F;
+        unicode |= (cChar1 & 0x3F) << 12;
+        unicode |= (cChar2 & 0x3F) << 6;
+        unicode |= cChar3 & 0x3F;
         pCurrentBuffer = pBuffer + 4;
     }
 

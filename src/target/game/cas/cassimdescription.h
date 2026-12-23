@@ -70,7 +70,8 @@ public:
     static const char* GetPartDumpFormat();
     virtual ~CasSimDescription() {}
     bool GetFlag(int i) const { return m_nCharacterDescriptionFlags[i]; }
-    virtual Character::eSpecies GetSpecies() const { return (Character::eSpecies)!GetFlag(kCharacterFlagMale); }
+    virtual Character::eSpecies GetSpecies() const
+    { return GetFlag(kCharacterFlagMale) ? Character::kSimMale : Character::kSimFemale; }
     virtual PersistentData::tSimType GetSimType() const { return PersistentData::kAdult; }
     virtual void DoStream(ReconBuffer* r, int, bool bStreamUID);
     virtual void DoStreamTSC5Pet(ReconBuffer* r, int, bool bStreamUID);

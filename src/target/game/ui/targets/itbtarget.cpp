@@ -17,6 +17,8 @@
 
 static const char* const ITB_message_shdr = "ITB_message_shdr";
 
+static const int kFadeOutTime = 250;
+
 ITBTarget::ITBTarget()
 {
     m_ITBLoaded = false;
@@ -25,21 +27,17 @@ ITBTarget::ITBTarget()
     m_displayState = false;
     m_userReadTime = 15.0f;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &ITBTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &ITBTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &ITBTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &ITBTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "ITBTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(ITBTarget, "ITBTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand("ITB_exists");
+
     InstallSetVariableCommand("ITB_hide_callback");
     InstallSetVariableCommand("ITB_show_bubble_callback");
     InstallSetVariableCommand("ITB_show_big_bubble_callback");
     InstallSetVariableCommand("ITB_show_text_callback");
     InstallSetVariableCommand("ITB_finish_text_callback");
+
     InstallGetLocalizableCommand("ITB_text");
 
     Install2DObject("ITB_text_shdr", kShader_tht_bbl_text, 0);
@@ -50,6 +48,7 @@ ITBTarget::ITBTarget()
     m_text = new BString2;
     m_text->assign((const unsigned short*)L"text");
     m_showState = eITBShowState_None;
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_IntroThoughtBalloon);
 }
 
@@ -59,6 +58,7 @@ ITBTarget::~ITBTarget()
     {
         SAFE_DELETE(m_text);
     }
+
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_IntroThoughtBalloon);
     UIObjectBaseClean();
 }
@@ -72,6 +72,7 @@ void ITBTarget::SetVariable(const char* szCommand, const char*)
     else if (strcmp("ITB_show_text_callback", szCommand) == 0)
     {
         m_showState = eITBShowState_FinishText;
+
         UIReflow reflow;
         reflow.OpenTweenBlock("ITB_text", kTweenTime, 0, "NO_CALLBACK");
         reflow.Tween_Alpha(255);
@@ -94,20 +95,22 @@ void ITBTarget::SetVariable(const char* szCommand, const char*)
 
 char* ITBTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
+
     if (strcmp("ITB_exists", szVar) == 0)
     {
         m_ITBLoaded = true;
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* ITBTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strcmp("ITB_text", szVar) == 0)
@@ -115,9 +118,9 @@ unsigned short* ITBTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, m_text->c_str());
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -163,6 +166,7 @@ void ITBTarget::Update()
         reflow.Tween_W(36);
         reflow.Tween_H(36);
         reflow.SubmitTweenBlock();
+
         m_showState = eITBShowState_None;
     }
     else if (m_showState == eITBShowState_BigBubble)
@@ -178,6 +182,7 @@ void ITBTarget::Update()
         reflow.Tween_W(72);
         reflow.Tween_H(72);
         reflow.SubmitTweenBlock();
+
         m_showState = eITBShowState_None;
     }
     else if (m_showState == eITBShowState_Text)
@@ -193,6 +198,7 @@ void ITBTarget::Update()
         reflow.Tween_W(495);
         reflow.Tween_H(205);
         reflow.SubmitTweenBlock();
+
         m_showState = eITBShowState_None;
     }
     else if (m_showState == eITBShowState_FinishText)
@@ -202,6 +208,7 @@ void ITBTarget::Update()
         reflow.Tween_W(378);
         reflow.Tween_H(137);
         reflow.SubmitTweenBlock();
+
         m_showState = eITBShowState_None;
     }
 
@@ -219,9 +226,10 @@ void ITBTarget::Update()
     else if (!m_displayState && m_ITBActive)
     {
         UIReflow reflow;
-        reflow.OpenTweenBlock("ITB", 250, 0, "ITB_hide_callback");
+        reflow.OpenTweenBlock("ITB", kFadeOutTime, 0, "ITB_hide_callback");
         reflow.Tween_Alpha(0);
         reflow.SubmitTweenBlock();
+
         m_tweenActive = true;
     }
 }
@@ -244,9 +252,8 @@ void ITBTarget::UpdateIntroThoughtBalloon()
 
 void ITBTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
 {
-    bool hasMessageShader = (pDialog->body == BString2((const unsigned short*)L" ")) ||
-                            (pDialog->body == BString2((const unsigned short*)L"_"));
-    if (hasMessageShader)
+    if ((pDialog->body == BString2((const unsigned short*)L" ")) ||
+        (pDialog->body == BString2((const unsigned short*)L"_")))
     {
         HideIntroThoughtBalloon();
         m_userReadTime = 0.0f;
@@ -254,8 +261,8 @@ void ITBTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
     else
     {
         m_text->assign(pDialog->body);
-        hasMessageShader = false;
 
+        bool hasMessageShader = false;
         if (pDialog->m_pIconShader)
         {
             Install2DObject(ITB_message_shdr, pDialog->m_pIconShader, 0);
@@ -272,6 +279,7 @@ void ITBTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
 
         UIReflow reflow;
         reflow.ResetFontSizeOverride("ITB_text", 12);
+
         if (hasMessageShader)
         {
             reflow.ResetPosition("ITB_text", 104, 24);

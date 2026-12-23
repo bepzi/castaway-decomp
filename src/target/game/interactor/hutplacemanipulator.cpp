@@ -1,12 +1,10 @@
 #include "target/game/ui/targets/hutio.h"
 #include "common/base/core/e_debug.h"
-
 #include "target/game/interactor/interactor.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/interactor/objectmanipulator.h"
 #include "target/game/interactor/interactorinputmanager.h"
-
 #include "target/game/interactor/hutplacemanipulator.h"
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
@@ -29,6 +27,7 @@ InteractorModule::HutPlaceManipulator::~HutPlaceManipulator() {}
 void InteractorModule::HutPlaceManipulator::Update(float deltaT)
 {
     ObjectManipulator::Update(deltaT);
+
     cXObject* pSavedObject = m_PlacementObject.GetObjectInHand();
     if (!pSavedObject)
     {
@@ -63,12 +62,13 @@ void InteractorModule::HutPlaceManipulator::Update(float deltaT)
         CTilePt oob(cTilePt);
         EVec2 w((float)GetFixedWorld()->GetXSize(), (float)GetFixedWorld()->GetYSize());
         EVec2 c = w / 2.0f;
-        EVec2 p((float)(h_x2 + cTilePt.GetX()), (float)(h_y2 + cTilePt.GetY()));
+        EVec2 p((float)(cTilePt.GetX() + h_x2), (float)(cTilePt.GetY() + h_y2));
 
         EVec2 d = p - c;
         EVec2 n(d);
         n.Normalize();
-        float len = d.Mag() - 1.0f;
+        float len = d.Mag();
+        len -= 1.0f;
 
         bool found = false;
         while (len > 0.0f && !found)
@@ -164,24 +164,28 @@ void InteractorModule::HutPlaceManipulator::OnCommandPressed(
                 CancelSession();
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CW:
             m_bMoveEnabled = true;
             UISimulatorSupport::play_sound(kSample_ui_rotate_object);
             m_PlacementObject.Rotate(InteractorModule::PlacementObject::CCW);
             m_OldSnapPosTile.Set(0, 0);
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CCW:
             m_bMoveEnabled = true;
             UISimulatorSupport::play_sound(kSample_ui_rotate_object);
             m_PlacementObject.Rotate(InteractorModule::PlacementObject::CW);
             m_OldSnapPosTile.Set(0, 0);
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_SHOW_CATALOG:
         {
             CallbackData cbd;
             NotifyClient(CNS_SHOW_CATALOG, cbd, m_params);
             break;
         }
+
         case InteractorModule::InteractorInputManager::EICMD_EXIT_TOOL:
             if (m_PlacementObject.GetObjectInHand())
             {
@@ -326,12 +330,13 @@ void InteractorModule::HutPlaceManipulator::CancelSession()
         {
             screenpt = CalculateArrowPos(pObject->GetISimInstance()->GetObCenter());
         }
-
         SetNewArrowPosition(screenpt);
+
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "HutPlaceManipulator::CancelSession");
     }
 
     m_PlacementObject.Destroy();
+
     if (m_params.m_pHutio)
     {
         m_params.m_pHutio->DeleteHutPlacementObject();

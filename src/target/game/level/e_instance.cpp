@@ -6,6 +6,7 @@
 #include "common/base/core/e_storable.h"
 #include "common/base/core/e_filecommonoperextract.h"
 #include "target/game/level/e_lightgrid.h"
+#include "target/game/level/e_iportalpointlight.h"
 #include "target/game/simulator/core/rooms.h"
 
 E_IMPLEMENT_TYPE(EInstance, 1);
@@ -194,8 +195,7 @@ void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalD
             if (dirMagSq > 0.0f)
             {
                 float intensity = CalcColorIntensity(l.m_color);
-                intensity *= lw[i].m_weight;
-                float factor = l.m_radius * intensity / dirMagSq;
+                float factor = lw[i].m_weight * intensity * l.m_radius / dirMagSq;
                 vTotalDir += dir * factor;
             }
         }
@@ -225,6 +225,9 @@ void EInstance::CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bo
     }
 
     m_pLevel->GetLightsAtLocation(vTargetPos, Room::kOutsideRoomID, lightsOut);
+#if defined(EA_PLATFORM_PS2)
+    POINT_LIGHTS_TO_DIRECTIONAL(lightsOut, vTargetPos);
+#endif
 }
 
 void EInstance::InsertInOrderTable(EOrderTableData& otd) { m_pLevel->InsertInOrderTable(otd); }

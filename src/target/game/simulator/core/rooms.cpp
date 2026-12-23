@@ -16,8 +16,8 @@ public:
     RoomScoreConstants();
 };
 
+RoomManager* RoomManager::sRoomMgr = NULL;
 static float sLightContributionFactor = 30.0f;
-RoomManager* RoomManager::sRoomMgr;
 static float sAreaScoreClip;
 static float sAreaScoreLowLimit;
 static float sAreaScoreRange;
@@ -41,6 +41,8 @@ static RoomScoreConstants sTheClient;
 static const float kMinRoomScore = -100.0f;
 static const float kMaxRoomScore = 100.0f;
 static const float kOverheadLightLevel = 0.8f;
+static const float kDarkLightLevel = 0.01f;
+static const float kLampLightHeight = 5.0f;
 static const int kHalfTilesPerTile = 2;
 static const int kNumDiagonalSides = 2;
 
@@ -89,7 +91,7 @@ RoomManager::RoomManager()
 RoomManager::~RoomManager()
 {
     sRoomMgr = NULL;
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    RoomMap::iterator i;
     for (i = fRooms.begin(); i != fRooms.end(); ++i)
     {
         Room* aRoom = (*i).second;
@@ -102,8 +104,7 @@ RoomManager::~RoomManager()
 
 void RoomManager::RoomScoreChanged(int inRoomID)
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator f =
-        fRooms.find(inRoomID);
+    RoomMap::iterator f = fRooms.find(inRoomID);
     if (f != fRooms.end())
     {
         Room* aRoom = (*f).second;
@@ -114,8 +115,7 @@ void RoomManager::RoomScoreChanged(int inRoomID)
 
 void RoomManager::RoomLightingChanged(int inRoomID)
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator f =
-        fRooms.find(inRoomID);
+    RoomMap::iterator f = fRooms.find(inRoomID);
     if (f != fRooms.end())
     {
         Room* aRoom = (*f).second;
@@ -126,7 +126,7 @@ void RoomManager::RoomLightingChanged(int inRoomID)
 
 void RoomManager::AllRoomsLightingChanged()
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator f;
+    RoomMap::iterator f;
     for (f = fRooms.begin(); f != fRooms.end(); ++f)
     {
         Room* aRoom = (*f).second;
@@ -135,12 +135,13 @@ void RoomManager::AllRoomsLightingChanged()
             aRoom->SetDirty(true);
         }
     }
+
     areRoomsDirty = true;
 }
 
 void RoomManager::AllRoomsScoreChanged()
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator f;
+    RoomMap::iterator f;
     for (f = fRooms.begin(); f != fRooms.end(); ++f)
     {
         Room* aRoom = (*f).second;
@@ -149,6 +150,7 @@ void RoomManager::AllRoomsScoreChanged()
             aRoom->SetDirty(true);
         }
     }
+
     areRoomsDirty = true;
 }
 
@@ -167,9 +169,9 @@ void RoomManager::ComputeRooms()
         fLightsInited = true;
     }
 
-    fRooms.size();
+    E_ASSERT(fRooms.size() > 0);
     int houseArea = 0;
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator i;
+    RoomMap::const_iterator i;
     for (i = fRooms.begin(); !(i == fRooms.end()); ++i)
     {
         Room* aRoom = (*i).second;
@@ -182,8 +184,7 @@ void RoomManager::ComputeRooms()
 
             const eastl::vector<CTilePt, eastl::allocator>& roomList = aRoom->GetTileList();
             const CTilePt* it = roomList.begin();
-            roomList.end();
-            roomList.begin();
+            E_ASSERT(roomList.begin() != roomList.end());
             if (it != roomList.end())
             {
                 aRoom->SetIsPool(false);
@@ -250,26 +251,25 @@ Room* RoomManager::GetRoom(unsigned short inRoomID)
 {
     if (VALIDROOMID(inRoomID))
     {
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i =
-            fRooms.find(inRoomID);
+        RoomMap::iterator i = fRooms.find(inRoomID);
         if (i != fRooms.end())
         {
             Room* aRoom = (*i).second;
             return aRoom;
         }
     }
+
     return NULL;
 }
 
 Room* RoomManager::GetNewRoom(unsigned short inRoomID)
 {
-    VALIDROOMID(inRoomID);
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i =
-        fRooms.find(inRoomID);
+    E_ASSERT(VALIDROOMID(inRoomID));
+    RoomMap::iterator i = fRooms.find(inRoomID);
     if (i != fRooms.end())
     {
         Room* aRoom = (*i).second;
-        aRoom->Used();
+        E_ASSERT(!aRoom->Used());
         aRoom->Clear();
         aRoom->SetUsed(1);
         return aRoom;
@@ -283,6 +283,7 @@ Room* RoomManager::GetNewRoom(unsigned short inRoomID)
         aRoom->SetUsed(1);
         return aRoom;
     }
+
     return NULL;
 }
 
@@ -295,27 +296,21 @@ void RoomManager::UpdateRooms()
     }
 }
 
-void AddDiagonal(
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>& diagonals,
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>::iterator& i,
-    const eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>::
-        iterator& j,
-    const CTilePt& pt,
-    const DiagonalNode& a,
-    const DiagonalNode& b)
+void AddDiagonal(RoomManager::DiagonalMap& diagonals, const CTilePt& pt, const DiagonalNode& a, const DiagonalNode& b)
 {
-    eastl::pair<DiagonalNode, DiagonalNode> n(a, b);
-    i = j;
+    RoomManager::DiagonalPair nodes(a, b);
+    RoomManager::DiagonalMap::iterator i;
+    i = diagonals.find(pt);
+    diagonals.insert(RoomManager::DiagonalMap::value_type(pt, nodes));
+    if (i != diagonals.end())
     {
-        eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v(pt, n);
-        diagonals.insert(v);
+        (*i).second = nodes;
     }
-    diagonals.end();
 }
 
 bool RoomManager::ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRoom, Room::Sides inSide)
 {
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>::iterator i;
+    DiagonalMap::iterator i;
     Room::Sides opposite_side = Room::kRoomNone;
     switch (inSide)
     {
@@ -338,14 +333,13 @@ bool RoomManager::ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRo
     i = fDiagonals.find(inPt);
     if (i == fDiagonals.end())
     {
-        eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v(
-            inPt, eastl::pair<DiagonalNode, DiagonalNode>(DiagonalNode(inRoom, inSide),
-                                                          DiagonalNode(Room::kUnassignedRoomID, opposite_side)));
+        DiagonalMap::value_type v(
+            inPt, DiagonalPair(DiagonalNode(inRoom, inSide), DiagonalNode(Room::kUnassignedRoomID, opposite_side)));
         fDiagonals.insert(v);
     }
     else
     {
-        eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> >& v = *i;
+        DiagonalMap::value_type& v = *i;
         if (v.second.first.mID == inRoom)
         {
             fDiagonals.erase(i);
@@ -365,7 +359,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
                                   Room::Sides* outSide1,
                                   Room::Sides* outSide2)
 {
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>::iterator i;
+    DiagonalMap::iterator i;
     i = fDiagonals.find(inPt);
     if (i == fDiagonals.end())
     {
@@ -373,22 +367,24 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
         *outSide2 = *outSide1 = Room::kRoomNone;
         return false;
     }
-
-    eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v = *i;
-    *outRoom1 = GetRoom(v.second.first.mID);
-    *outSide1 = v.second.first.mSide;
-    if (VALIDROOMID(v.second.second.mID))
-    {
-        *outRoom2 = GetRoom(v.second.second.mID);
-        *outSide2 = v.second.second.mSide;
-    }
     else
     {
-        *outRoom2 = *outRoom1;
-        *outSide2 = *outSide1 = Room::kRoomNone;
-    }
+        DiagonalMap::value_type v = *i;
+        *outRoom1 = GetRoom(v.second.first.mID);
+        *outSide1 = v.second.first.mSide;
+        if (VALIDROOMID(v.second.second.mID))
+        {
+            *outRoom2 = GetRoom(v.second.second.mID);
+            *outSide2 = v.second.second.mSide;
+        }
+        else
+        {
+            *outRoom2 = *outRoom1;
+            *outSide2 = *outSide1 = Room::kRoomNone;
+        }
 
-    return true;
+        return true;
+    }
 }
 
 bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
@@ -397,7 +393,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
                                   Room::Sides* outSide1,
                                   Room::Sides* outSide2)
 {
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator>::iterator i;
+    DiagonalMap::iterator i;
     i = fDiagonals.find(inPt);
     if (i == fDiagonals.end())
     {
@@ -406,7 +402,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
         return false;
     }
 
-    eastl::pair<const CTilePt, eastl::pair<DiagonalNode, DiagonalNode> > v = *i;
+    DiagonalMap::value_type v = *i;
     *outRoom1 = v.second.first.mID;
     *outSide1 = v.second.first.mSide;
     *outRoom2 = v.second.second.mID;
@@ -416,7 +412,7 @@ bool RoomManager::ResolveDiagonal(const CTilePt& inPt,
 
 void RoomManager::ResetRooms()
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    RoomMap::iterator i;
     for (i = fRooms.begin(); i != fRooms.end(); ++i)
     {
         Room* rm = (*i).second;
@@ -425,6 +421,7 @@ void RoomManager::ResetRooms()
             rm->Clear();
         }
     }
+
     fDiagonals.clear();
 }
 
@@ -448,12 +445,12 @@ float RoomManager::GetOutsideAmbientLevel()
             break;
     }
 
-    return ambient * GetLightingParameters()->gTweeks[3];
+    return GetLightingParameters()->gTweeks[3] * ambient;
 }
 
 void RoomManager::ClearRoomPartitions()
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    RoomMap::iterator i;
     for (i = fRooms.begin(); i != fRooms.end(); ++i)
     {
         Room* rm = (*i).second;
@@ -468,24 +465,22 @@ void RoomManager::ResetRoomManager()
         return;
     }
 
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    RoomMap::iterator i;
     for (i = fRooms.begin(); i != fRooms.end(); ++i)
     {
         delete (*i).second;
     }
 
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator> tempRooms;
+    RoomMap tempRooms;
     tempRooms.swap(fRooms);
 }
 
 void RoomManager::SetRoomIntensityScale(int roomId, bool notRoom, float scale)
 {
     RoomManager* pRoomman = GetRoomManager();
-    const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& roomlist =
-        pRoomman->GetRoomCollection();
+    const RoomMap& roomlist = pRoomman->GetRoomCollection();
 
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator roomItr(
-        roomlist.begin());
+    RoomMap::const_iterator roomItr(roomlist.begin());
     for (; roomItr != roomlist.end(); ++roomItr)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
@@ -504,12 +499,10 @@ void RoomManager::SetRoomIntensityScale(int roomId, bool notRoom, float scale)
 void RoomManager::SetRoomIntensityColorScale(int roomId, bool notRoom, int color, float scale)
 {
     RoomManager* pRoomman = GetRoomManager();
-    const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& roomlist =
-        pRoomman->GetRoomCollection();
+    const RoomMap& roomlist = pRoomman->GetRoomCollection();
     EVec3 scaleVect;
 
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator roomItr(
-        roomlist.begin());
+    RoomMap::const_iterator roomItr(roomlist.begin());
     for (; roomItr != roomlist.end(); ++roomItr)
     {
         Room* pRoom = pRoomman->GetRoom(roomItr);
@@ -536,7 +529,7 @@ void RoomManager::ChangeLightingGroup(unsigned short targetRoomID, unsigned shor
     }
 
     unsigned short oldGroup = targetRoom->GetLightingGroup();
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator roomItr;
+    RoomMap::iterator roomItr;
     for (roomItr = fRooms.begin(); roomItr != fRooms.end(); ++roomItr)
     {
         Room* pRoom = (*roomItr).second;
@@ -635,11 +628,11 @@ void Room::ComputeRoom()
     }
 
     float tem = windowAmbient + objAmbient;
-    if (tem < 0.01f)
+    if (tem < kDarkLightLevel)
     {
         tem = 0.0f;
     }
-    else if (tem > 0.9900000002235174)
+    else if (tem > 1.0 - kDarkLightLevel)
     {
         tem = 1.0f;
     }
@@ -679,13 +672,12 @@ void Room::ComputeRoom()
     wallScore *= sWallScoreRange;
     wallScore += sWallScoreLowLimit;
 
-    score = wallScore + (floorScore + (roomImpactScore + (areaScore + lightScore)));
-    fBasicScore = score;
-    if (score < kMinRoomScore)
+    fBasicScore = areaScore + lightScore + roomImpactScore + floorScore + wallScore;
+    if (fBasicScore < kMinRoomScore)
     {
         fBasicScore = kMinRoomScore;
     }
-    else if (score > kMaxRoomScore)
+    else if (fBasicScore > kMaxRoomScore)
     {
         fBasicScore = kMaxRoomScore;
     }
@@ -843,7 +835,7 @@ void Room::CollectObjectStats(ObjectIterator objectIter)
                     FTilePt aPt;
                     object->GetLocation(&aPt);
                     EVec3 position = IsoToWorld(aPt, 0);
-                    position.y += 5.0f;
+                    position.y += kLampLightHeight;
                     fLightPositions.push_back(position);
                 }
             }
@@ -869,7 +861,7 @@ void Room::AbsorbNewRoomList(const eastl::vector<CTilePt, eastl::allocator>& inR
     fRoomList = inRoomList;
     fUsed = 1;
     fDirty = true;
-    fRoomList.size();
+    E_ASSERT(fRoomList.size() > 0);
 }
 
 bool Room::IsTileInRoom(const CTilePt& where)
@@ -899,10 +891,9 @@ bool Room::IsOutside()
 
     if (!fKnowIfOutside)
     {
-        fRoomList.size();
+        E_ASSERT(fRoomList.size() > 0);
         const CTilePt* it = fRoomList.begin();
-        fRoomList.end();
-        fRoomList.begin();
+        E_ASSERT(fRoomList.begin() != fRoomList.end());
         for (; it != fRoomList.end(); it++)
         {
             int id = GetFixedWorld()->GetRoom(*it);
@@ -1004,12 +995,13 @@ unsigned short GetLightRoomID(unsigned short roomId)
             return lightRoom->GetRoomID();
         }
     }
+
     return roomId;
 }
 
 void RoomManager::ResetRoomStyles()
 {
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::iterator i;
+    RoomMap::iterator i;
     for (i = fRooms.begin(); i != fRooms.end(); ++i)
     {
         Room* rm = (*i).second;

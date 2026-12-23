@@ -2,10 +2,10 @@
 #include "common/base/core/e_globalmanagerclient.h"
 
 EGMClientData EGlobalManager::m_clients[kMaxClients];
+bool EGlobalManager::m_startupComplete = false;
 bool EGlobalManager::m_shutdownComplete = true;
-bool EGlobalManager::m_startupComplete;
-int EGlobalManager::m_nClients;
-int EGlobalManager::m_nStartedUpClients;
+int EGlobalManager::m_nClients = 0;
+int EGlobalManager::m_nStartedUpClients = 0;
 
 void EGlobalManager::Register(EGlobalManagerClient* pClient, int priority)
 {

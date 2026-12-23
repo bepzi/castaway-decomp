@@ -156,13 +156,12 @@ void EREdithTreeSet::Load(EFile* pFile, unsigned int)
 
 void* EREdithTreeSet::GetBehaviorTree(int id)
 {
-    unsigned int lowItem;
     if (m_numTrees == 0)
     {
         return NULL;
     }
 
-    lowItem = 0;
+    unsigned int lowItem = 0;
     unsigned int highItem = m_numTrees - 1;
     while (lowItem <= highItem)
     {
@@ -177,7 +176,7 @@ void* EREdithTreeSet::GetBehaviorTree(int id)
             // POTENTIAL RETAIL BUG: wraps if middleItem is 0
             highItem = middleItem - 1;
         }
-        if (id >= m_trees[middleItem].id)
+        else
         {
             lowItem = middleItem + 1;
         }

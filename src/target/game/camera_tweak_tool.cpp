@@ -1,12 +1,13 @@
 #include "target/game/camera_tweak_tool.h"
 #include "target/game/camera.h"
 
-#include "target/game/camera.h"
-
 ESimsCam::CameraParameters TerrainCameraTweakTool::s_defaultCameraParams[ESimsCam::kTotalCameraIdx];
+float WaterCameraTweakTool::s_minShallowWaterTilt = 0.0f;
 float WaterCameraTweakTool::s_minWaterTilt = 21.0f;
 float WaterCameraTweakTool::s_minWaterZoom = 5.0f;
 float WaterCameraTweakTool::s_heightWaterOffset = 0.5f;
+float TerrainCameraTweakTool::kPetPlazaLotSimCamMinZoom = 5.6f;
+float TerrainCameraTweakTool::kPetPlazaLotSimCamMaxZoom = 20.0f;
 float TerrainCameraTweakTool::kHomeLotSimCamMinZoomForHeightOffset = 3.0f;
 float TerrainCameraTweakTool::kZoomBasedHeightOffset = 0.3f;
 float TerrainCameraTweakTool::kHomeLotSimCamMinZoom = 5.0f;
@@ -16,12 +17,13 @@ float TerrainCameraTweakTool::kPetPlazaLotPetCamMaxZoom = 21.5f;
 float TerrainCameraTweakTool::kHomeLotPetCamMinZoom = 2.64f;
 float TerrainCameraTweakTool::kHomeLotPetCamMaxZoom = 15.0f;
 float TerrainCameraTweakTool::kPetCamNearPlaneAtMinZoom = 0.1f;
+float TerrainCameraTweakTool::kTerrainHeightLevel1 = 1.5f;
 float TerrainCameraTweakTool::kTiltForLandStiffness = 6.0f;
 float TerrainCameraTweakTool::kMinimumInterpStiffness = 2.0f;
 float TerrainCameraTweakTool::kMinimumCameraHeight = 1.25f;
+float TerrainCameraTweakTool::kTerrainMulfac = 0.333f;
+float TerrainCameraTweakTool::kMinimumTilt = 0.0f;
 float TerrainCameraTweakTool::kMaximumTilt = 35.0f;
-float WaterCameraTweakTool::s_minShallowWaterTilt;
-float TerrainCameraTweakTool::kMinimumTilt;
 WaterCameraTweakTool _gWaterCameraTweakTool;
 TerrainCameraTweakTool _gTerrainCameraTweakTool;
 

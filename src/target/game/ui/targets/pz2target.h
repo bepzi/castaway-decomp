@@ -16,11 +16,16 @@ struct PAZItemInfo;
 class PAZTarget : public UIObjectBase
 {
 public:
+    static const size_t kLocalizableStringSize = 8192;
+
+public:
     virtual ~PAZTarget();
     virtual void SetVariable(const char* szCommand, const char* szValue);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
+#if defined(EA_PLATFORM_REVOLUTION)
     virtual void Update();
+#endif
     PAZTarget(bool launchMode);
     static bool FlashScreenReady();
 

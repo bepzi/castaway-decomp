@@ -78,14 +78,7 @@ RSPTarget::RSPTarget()
     m_dtAccumulation = 0.0f;
     m_socialHighlight = kNoSocialHighlight;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &RSPTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &RSPTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &RSPTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "RSPTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(RSPTarget, "RSPTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand(RSP_exists);
@@ -128,7 +121,7 @@ RSPTarget::~RSPTarget()
 
 char* RSPTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (strcmp(RSP_hilite, szVar) == 0)
@@ -141,13 +134,13 @@ char* RSPTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* RSPTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strncmp("RSP_rel", szVar, 7) == 0)
@@ -157,7 +150,8 @@ unsigned short* RSPTarget::GetLocalizable(const char* szVar)
         Sscanf(szVar, "RSP_rel%d", &num);
         if (m_records && num < m_displayCount)
         {
-            Sprintf(numStr, "%d", m_records[num].relValue);
+            RSPRecord* rec = &m_records[num];
+            Sprintf(numStr, "%d", rec->relValue);
             UTF8ToUCS2(numStr, strlen(numStr) + 1, wideStr);
         }
         else
@@ -182,9 +176,9 @@ unsigned short* RSPTarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -379,9 +373,9 @@ void RSPTarget::RefreshRelationships()
 
     if (m_recordCount)
     {
+        int n = 0;
         m_records = new RSPRecord[m_recordCount];
 
-        int n = 0;
         for (i = 0; i < (int)relList.size(); i++)
         {
             Neighbor* pNeighbor = relList[i];

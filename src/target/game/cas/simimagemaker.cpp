@@ -21,6 +21,10 @@
 #include "target/game/assets/characters.h"
 #include "common/base/e_standard_macros.h"
 
+static const unsigned int kShadowMapImageSize = 128;
+static const unsigned int kSmallImageSize = 32;
+static const unsigned int kLargeImageSize = 64;
+
 EVec4 CharacterImageMaker::kDefaultBackgroundColor(1.0f, 0.0f, 1.0f, 1.0f);
 EVec3 CharacterImageMaker::kDefaultLightAmbientColor(0.1f, 0.1f, 0.1f);
 EVec3 CharacterImageMaker::kDefaultDirLightColor[ELights::kMaxDirLights] = {
@@ -94,20 +98,20 @@ void CharacterImageMaker::OverrideBackground(unsigned int bgTexId)
 
 void CharacterImageMaker::RenderCharacter(ERC* prc)
 {
-    unsigned int numNodes = m_ac.GetNodeCount();
-    SimRenderer::Render(prc, m_pSimModel, m_ac, m_pSkinShader, m_ac.GetNodeMatrices(), numNodes, true, true, true);
+    SimRenderer::Render(prc, m_pSimModel, m_ac, m_pSkinShader, m_ac.GetNodeMatrices(), m_ac.GetNodeCount(), true, true,
+                        true);
 }
 
 ETexture* CharacterImageMaker::CreateImage(bool bCatalogThumbnail)
 {
     if (m_bUseShadowMapAsRenderSurface)
     {
-        m_width = 128;
-        m_height = 128;
+        m_width = kShadowMapImageSize;
+        m_height = kShadowMapImageSize;
         m_depth = 32;
     }
 
-    if (!m_bUseShadowMapAsRenderSurface && m_width == 32 && m_height == 32)
+    if (!m_bUseShadowMapAsRenderSurface && m_width == kSmallImageSize && m_height == kSmallImageSize)
     {
         return CreateImage32x32(bCatalogThumbnail);
     }
@@ -118,7 +122,9 @@ ETexture* CharacterImageMaker::CreateImage(bool bCatalogThumbnail)
 
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->Rect(EVec2(0, 0), EVec2(1, 1), EVec2(0, 1), EVec2(1, 0), kDefaultBackgroundColor, 0.0f);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->Rect(EVec2(1.01f, 1.01f), EVec2(-0.01f, -0.01f), EVec2(0, 1), EVec2(1, 0), kDefaultBackgroundColor, 0.0f);
+#endif
 
     prc->Lights(&m_lights);
     PoseCharacter(prc);
@@ -133,15 +139,19 @@ ETexture* CharacterImageMaker::CreateImage(bool bCatalogThumbnail)
     td.imageFormat = E_TEX_IMAGE_RGBA;
     td.paletteFormat = E_TEX_PALETTE_NONE;
     td.paletteSize = 0;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.flags |= E_TEXDEF_SWIZZLED;
     if (m_depth == 16)
     {
         td.imageFormat = E_TEX_NGC_RGB5A3;
     }
+#endif
 
     ETexture* pOriginalTexture = _pGfx->CreateTexture(td);
     ERenderSurface* pRenderSurface = window.m_pRenderSurface;
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
+#endif
     pRenderSurface->CopyToTexture(pOriginalTexture);
     prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
     window.SetRenderSurface(NULL, EWindow::kDefaultRenderSurface);
@@ -160,7 +170,7 @@ ETexture* CharacterImageMaker::CreateImage(bool bCatalogThumbnail)
     }
 
     ETexture* pFinalTexture = CopyToFinalImage(pOriginalTexture, bCatalogThumbnail);
-    GFX_SAFE_DESTROY(pOriginalTexture)
+    GFX_SAFE_DESTROY(pOriginalTexture);
     return pFinalTexture;
 }
 
@@ -183,8 +193,9 @@ void CharacterImageMaker::InitWindow(E3DWindow& window, ERC* prc)
         rsd.bgColor = EVec3(0.0f);
         rsd.xsize = m_width;
         rsd.ysize = m_height;
-        rsd.format = m_depth != 16 ? E_RSD_FORMAT_32BIT : E_RSD_FORMAT_16BIT;
+        rsd.format = (m_depth == 16) ? E_RSD_FORMAT_16BIT : E_RSD_FORMAT_32BIT;
         rsd.zformat = 0;
+
         _pGfx->Flush();
         _pGfx->DiscardAllVram();
         pRenderSurface = _pGfx->CreateRenderSurface(rsd);
@@ -206,8 +217,8 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
     int pitchX;
     int pitchY;
     unsigned int nBackgroundDepth = 0;
-    if (m_pBackgroundTexture && (m_width != m_pBackgroundTexture->m_pTexture->GetXSize() ||
-                                 m_height != m_pBackgroundTexture->m_pTexture->GetYSize()))
+    if (m_pBackgroundTexture && (m_pBackgroundTexture->m_pTexture->GetXSize() != m_width ||
+                                 m_pBackgroundTexture->m_pTexture->GetYSize() != m_height))
     {
         SAFE_DEL_REF(m_pBackgroundTexture);
     }
@@ -221,8 +232,12 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
 
     if (m_depth == 8)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         td.imageFormat = E_TEX_NGC_C8_32;
         td.flags |= E_TEXDEF_SWIZZLED;
+#else
+        td.imageFormat = E_TEX_IMAGE_PAL;
+#endif
         td.flags &= ~E_TEXDEF_TILE_MASK;
         td.paletteFormat = E_TEX_PALETTE_RGBA32;
         td.bitsPerPaletteEntry = 32;
@@ -230,10 +245,12 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
     else
     {
         td.imageFormat = E_TEX_IMAGE_RGBA;
+#if defined(EA_PLATFORM_REVOLUTION)
         if (td.bitsPerImagePixel == 16)
         {
             td.imageFormat = E_TEX_NGC_RGB5A3;
         }
+#endif
         td.flags &= ~E_TEXDEF_TILE_MASK;
         td.paletteFormat = E_TEX_PALETTE_NONE;
         td.bitsPerPaletteEntry = 0;
@@ -245,8 +262,10 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
         return NULL;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     pOriginalTexture->ClearSwizzleFlag();
     pFinalTexture->ClearSwizzleFlag();
+#endif
     pOriginalTexture->UpdateBegin(E_TEXUPDATE_READONLY);
     pFinalTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
 
@@ -329,13 +348,13 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
 
         for (i = 0; i < numPixels; i++)
         {
-            colorArray[0] = (pOriginalPixels[i] >> 7) & 0xF8;
-            colorArray[1] = (pOriginalPixels[i] >> 2) & 0xF8;
-            colorArray[2] = (pOriginalPixels[i] << 3) & 0xF8;
+            unsigned char red = colorArray[0] = PIXEL_RED_1555(pOriginalPixels[i]);
+            unsigned char green = colorArray[1] = PIXEL_GREEN_1555(pOriginalPixels[i]);
+            unsigned char blue = colorArray[2] = PIXEL_BLUE_1555(pOriginalPixels[i]);
             colorArray[3] = TextureUtils::s_fullAlphaValue;
 
-            if (colorArray[0] >= BACKGROUND_THRESHOLD_VALUE_16 && colorArray[1] <= kClearPinkMaxGreen16 &&
-                colorArray[2] >= BACKGROUND_THRESHOLD_VALUE_16)
+            if (red >= BACKGROUND_THRESHOLD_VALUE_16 && green <= kClearPinkMaxGreen16 &&
+                blue >= BACKGROUND_THRESHOLD_VALUE_16)
             {
                 if (pBackgroundPixels)
                 {
@@ -378,12 +397,17 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
                 m_pBackgroundTexture->m_pTexture->UpdateEnd();
                 TextureUtils::PostUpdateEnd(m_pBackgroundTexture->m_pTexture, bBackgroundTextureSwizzled);
             }
+
             delete pQuantize;
             return NULL; // POTENTIAL RETAIL BUG: leaks pFinalTexture
         }
 
         unsigned int* pOriginalPixels = (unsigned int*)pOriginalTexture->UpdateMipLevel(0, pitchX, pitchY);
+#if defined(EA_PLATFORM_REVOLUTION)
         unsigned int* pFinalPalette = (unsigned int*)pFinalTexture->UpdatePaletteDeswizzled();
+#else
+        unsigned int* pFinalPalette = (unsigned int*)pFinalTexture->UpdatePalette();
+#endif
         unsigned char* pFinalPixels = (unsigned char*)pFinalTexture->UpdateMipLevel(0, pitchX, pitchY);
 
         for (i = 0; i < numPixels; i++)
@@ -393,7 +417,7 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
         }
 
         pQuantize->Compute();
-        int paletteSize = pQuantize->GetFullPaletteSize();
+        unsigned int paletteSize = pQuantize->GetFullPaletteSize();
         unsigned int color;
         for (i = 0; i < paletteSize; i++)
         {
@@ -403,7 +427,7 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
             pFinalPalette[i] = color;
         }
 
-        unsigned int backgroundEntry = paletteSize;
+        unsigned int backgroundEntry = paletteSize++;
         pFinalPalette[backgroundEntry] = 0;
 
         unsigned int offset;
@@ -413,12 +437,14 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
             {
                 offset = x + y * m_width;
                 TextureUtils::ColorToArray32(pOriginalPixels[offset], colorArray);
+#if defined(EA_PLATFORM_REVOLUTION)
                 if (x == m_width - 1 || y == 0)
                 {
                     colorArray[0] = 0xFF;
                     colorArray[1] = 0;
                     colorArray[2] = 0xFF;
                 }
+#endif
 
                 if (colorArray[0] >= BACKGROUND_THRESHOLD_VALUE && colorArray[1] <= kClearPinkMaxGreen &&
                     colorArray[2] >= BACKGROUND_THRESHOLD_VALUE)
@@ -437,8 +463,10 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
 
     pOriginalTexture->UpdateEnd();
     pFinalTexture->UpdateEnd();
+#if defined(EA_PLATFORM_REVOLUTION)
     pOriginalTexture->SetSwizzleFlag();
     pFinalTexture->SetSwizzleFlag();
+#endif
 
     if (m_pBackgroundTexture)
     {
@@ -454,9 +482,8 @@ static const unsigned char kAlphaThreshold = 32;
 ETexture* CharacterImageMaker::CreateImage32x32(bool bCatalogThumbnail)
 {
     int originalDepth = m_depth;
-    unsigned int clearPink;
 
-    OverrideImageSize(64, 64, 32);
+    OverrideImageSize(kLargeImageSize, kLargeImageSize, 32);
     ETexture* pLargeTexture = CreateImage(bCatalogThumbnail);
     if (!pLargeTexture)
     {
@@ -464,22 +491,23 @@ ETexture* CharacterImageMaker::CreateImage32x32(bool bCatalogThumbnail)
     }
 
     ETextureDef td(pLargeTexture->m_textureDef);
-    td.ysize = 32;
-    td.xsize = 32;
+    td.ysize = kSmallImageSize;
+    td.xsize = kSmallImageSize;
     ETexture* pSmallTexture = _pGfx->CreateTexture(td);
     if (!pSmallTexture)
     {
-        GFX_SAFE_DESTROY(pLargeTexture)
+        GFX_SAFE_DESTROY(pLargeTexture);
         return NULL;
     }
 
+    unsigned int clearPink;
     TextureUtils::ArrayToColor32(kClearPinkArray, &clearPink);
     TextureUtils::CopyTexture32To32Half(pLargeTexture, pSmallTexture, kAlphaThreshold, clearPink);
-    GFX_SAFE_DESTROY(pLargeTexture)
+    GFX_SAFE_DESTROY(pLargeTexture);
 
-    OverrideImageSize(32, 32, originalDepth);
+    OverrideImageSize(kSmallImageSize, kSmallImageSize, originalDepth);
     ETexture* pFinalTexture = CopyToFinalImage(pSmallTexture, bCatalogThumbnail);
-    GFX_SAFE_DESTROY(pSmallTexture)
+    GFX_SAFE_DESTROY(pSmallTexture);
     return pFinalTexture;
 }
 
@@ -546,12 +574,12 @@ void SimImageMaker::SetModel(Character::eBodyPart bodyPart, const EIStaticModel*
 
 void SimImageMaker::SetImageModels(Sim::eImageModelSetType imageModelSetType)
 {
-    Character::eBodyPart bodyParts[Character::kSIM_NUM_BODY_PARTS_TSC6];
     if (!m_pSimModel)
     {
         return;
     }
 
+    Character::eBodyPart bodyParts[Character::kSIM_NUM_BODY_PARTS_TSC6];
     memset(bodyParts, 0, sizeof(bodyParts));
     unsigned int numParts = 0;
     m_pSimModel->GetImageModels(imageModelSetType, bodyParts, Character::kSIM_NUM_BODY_PARTS_TSC6, numParts);
@@ -590,7 +618,6 @@ void SimImageMaker::SetSpecies(Character::eSpecies species)
 
 void SimImageMaker::RenderCharacter(ERC* prc)
 {
-    unsigned int nodeCount = m_ac.GetNodeCount();
     SimRenderer::Render(prc, m_pSimModel, (const EIStaticModel**)m_pModels, m_ac, m_pSkinShader, m_ac.GetNodeMatrices(),
-                        nodeCount);
+                        m_ac.GetNodeCount());
 }

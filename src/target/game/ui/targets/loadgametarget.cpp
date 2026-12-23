@@ -1,7 +1,6 @@
 #include "target/game/ui/targets/m2mtarget.h"
 #include "target/game/ui/targets/tsupport.h"
 #include "target/game/ui/targets/loadgametarget.h"
-#include "target/game/ui/targets/m2mtarget.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/global.h"
 #include "target/game/simsmemcardwrap.h"
@@ -17,6 +16,7 @@
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/core/background.h"
 #include "target/game/aptauxpceorgl.h"
+#include "target/game/ui/core/platformtextids.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/cas/casmediator.h"
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -35,8 +35,10 @@ void LoadGameTarget::SetupCreateASim(int lot, int neighborId)
 
 LoadGameTarget::LoadGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port_, int loadGameFlags_)
     : m_M2MparentTarget(parent)
+#if defined(EA_PLATFORM_REVOLUTION)
     , bCheckingBothSlots(false)
     , bOnOtherSlot(false)
+#endif
     , m_port(port_)
     , m_state(STATE_INITIALIZING)
     , m_bSelectionMade(false)
@@ -48,19 +50,8 @@ LoadGameTarget::LoadGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port
     , m_delayTimer(0.0f)
 {
     m_loadResult = kResultPending;
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIObjectBase::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &LoadGameTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "LoadGameTarget";
-    UIObjectBaseInit();
-
-    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &LoadGameTarget::SelectionCallback);
-    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &LoadGameTarget::ZeroInputCallback);
-    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
-    m_dialogName = "LoadGameTarget";
+    UI_OBJECT_BASE_INIT(LoadGameTarget, "LoadGameTarget");
+    UI_DIALOG_INIT(LoadGameTarget, "LoadGameTarget");
     timeoutEnabled = 0;
     smallDialogFlag = 0;
     positioning = 3;
@@ -99,11 +90,10 @@ void LoadGameTarget::SelectionCallback(int selection)
                 case kSelection3:
                     m_state = STATE_RETURNFAILED;
                     break;
-                case kSelection2:
-                    break;
             }
             break;
 
+#if defined(EA_PLATFORM_REVOLUTION)
         case STATE_WRONGDEVICE:
         case STATE_CARDDAMAGED:
         case STATE_FORMATFAIL:
@@ -325,7 +315,13 @@ void LoadGameTarget::SelectionCallback(int selection)
                     break;
             }
             break;
+#else
+        case STATE_LOADSUCCEEDED:
+            m_loadResult = kResultSucceeded;
+            break;
 
+        case STATE_CARDCORRUPT:
+#endif
         case STATE_NOSAVE:
             m_loadResult = kResultCancelled;
             break;
@@ -388,11 +384,11 @@ void LoadGameTarget::Update()
             return;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_state != STATE_CHECKING && m_state != STATE_DELETE_FILE && m_state != STATE_LOADING &&
         m_state != STATE_FORMATTING && m_state != STATE_LOADSUCCEEDED && m_state != STATE_RETURNFAILED &&
         m_state != STATE_RETURNNOCARD)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
         if (m_curDiskOpenCount != gNumDiskErrors)
         {
             HideDialog();
@@ -400,7 +396,6 @@ void LoadGameTarget::Update()
             m_curDiskOpenCount = gNumDiskErrors;
             return;
         }
-#endif
 
         bool bCardInSlot = false;
         EMC_OpStatus ops = SimsMemCardWrap::IsCardInSlot(m_port.device, bCardInSlot);
@@ -432,6 +427,22 @@ void LoadGameTarget::Update()
         bCheckingBothSlots = false;
         bOnOtherSlot = false;
     }
+#else
+    if (m_state != STATE_CHECKING && m_state != STATE_LOADING && m_state != STATE_FORMATTING &&
+        m_state != STATE_LOADSUCCEEDED && m_state != STATE_RETURNFAILED && m_state != STATE_RETURNNOCARD &&
+        m_state != STATE_LOADFAILED)
+    {
+        bool bCardInSlot = false;
+        SimsMemCardWrap::IsCardInSlot(m_port.device, bCardInSlot);
+        if (!bCardInSlot)
+        {
+            HideDialog();
+            m_bSelectionMade = false;
+            m_state = STATE_MEMCARDREMOVED;
+            return;
+        }
+    }
+#endif
 
     if (!m_bSelectionMade)
     {
@@ -458,8 +469,10 @@ void LoadGameTarget::Update()
 
         case STATE_DELETE_FILE:
             SimsMemCardWrap::DeleteFile(m_port);
+#if defined(EA_PLATFORM_REVOLUTION)
             m_state = STATE_CHECKCARD;
             m_bSelectionMade = true;
+#endif
             break;
         case STATE_LOADCONFIRM:
             SpawnLoadConfirmDialog();
@@ -467,6 +480,9 @@ void LoadGameTarget::Update()
         case STATE_STARTLOAD:
             m_loadGamePass = kLoadGamePassStart;
             m_state = STATE_LOADING;
+#if defined(EA_PLATFORM_PS2)
+            _gd.SetCtrlDisableBit(GameData::kCtrlDisableBitMemCard);
+#endif
             SpawnLoadingDialog();
             break;
         case STATE_LOADING:
@@ -478,6 +494,8 @@ void LoadGameTarget::Update()
         case STATE_LOADFAILED:
             SpawnLoadFailedDialog();
             break;
+
+#if defined(EA_PLATFORM_REVOLUTION)
         case STATE_CARDCORRUPT:
             m_state = STATE_FORMATDECIDE;
             SpawnFormatDecideDialog();
@@ -538,6 +556,7 @@ void LoadGameTarget::Update()
         case STATE_FORMATSUCCESS:
             SpawnFormatSuccessDialog();
             break;
+#endif
     }
 }
 
@@ -545,8 +564,11 @@ int LoadGameTarget::GetResult() { return m_loadResult; }
 
 bool LoadGameTarget::PerformMemoryCardChecks()
 {
+    EMC_OpStatus ops;
+
+#if defined(EA_PLATFORM_REVOLUTION)
     bool bWrongDevice = false;
-    EMC_OpStatus ops = SimsMemCardWrap::IsWrongDevice(m_port.device, bWrongDevice);
+    ops = SimsMemCardWrap::IsWrongDevice(m_port.device, bWrongDevice);
     if (ops == EMC_NOCARD)
     {
         HideDialog();
@@ -559,6 +581,7 @@ bool LoadGameTarget::PerformMemoryCardChecks()
         SpawnWrongDeviceDialog();
         return false;
     }
+#endif
 
     bool bCardDamaged = true;
     ops = SimsMemCardWrap::IsCardDamaged(m_port, bCardDamaged);
@@ -598,12 +621,14 @@ bool LoadGameTarget::PerformMemoryCardChecks()
         m_state = STATE_MEMCARDREMOVED;
         return false;
     }
+
     if (ops == EMC_WRONGCARDTYPE)
     {
         m_state = STATE_CARDCORRUPT;
         SpawnCardCorruptDialog();
         return false;
     }
+
     if (!bCardFormatted)
     {
         if (m_loadGameFlags & kLoadFlagOfferRetry)
@@ -662,12 +687,13 @@ bool LoadGameTarget::PerformMemoryCardChecks()
 
 bool LoadGameTarget::PerformLoad()
 {
-    NghResFile* pFile = NULL;
+    EMC_OpStatus ops = EMC_SUCCESS;
     m_bPerformLoad = true;
+    NghResFile* pFile = NULL;
     NghResFile resFile;
     NghResFile::ResetChecksums();
 
-    EMC_OpStatus ops = SimsMemCardWrap::LoadGame(m_port);
+    ops = SimsMemCardWrap::LoadGame(m_port);
     if (ops != EMC_SUCCESS)
     {
         GetNghResFile()->FlushAllData();
@@ -693,8 +719,7 @@ bool LoadGameTarget::PerformLoad()
         else
         {
             OptionsRecon tempOptions;
-            ops = tempOptions.ReadIn(m_port);
-            if (ops != EMC_SUCCESS)
+            if (tempOptions.ReadIn(m_port) != EMC_SUCCESS)
             {
                 m_bPerformLoad = false;
             }
@@ -716,18 +741,21 @@ void LoadGameTarget::SpawnCheckingDialog(bool amDeleting)
 {
     m_M2MparentTarget->HideWidget();
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("info_checkingdata"));
+#if defined(EA_PLATFORM_REVOLUTION)
             if (amDeleting)
             {
                 body = _globals.GetMemCardString("ngc_info_deletingdata_body");
             }
+#endif
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_info_checkingdata_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("info_checkingdata"));
             break;
     }
 
@@ -749,6 +777,7 @@ void LoadGameTarget::SpawnCheckingDialog(bool amDeleting)
 void LoadGameTarget::SpawnWrongDeviceDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
@@ -786,17 +815,19 @@ void LoadGameTarget::SpawnWrongDeviceDialog()
 void LoadGameTarget::SpawnCardDamagedDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_damaged"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_ok_damaged_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("ok_damaged"));
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_loadGameFlags & kLoadFlagOfferRetry)
     {
         selection0 = _globals.GetMemCardString("retry");
@@ -811,6 +842,12 @@ void LoadGameTarget::SpawnCardDamagedDialog()
         selection2 = _globals.GetMemCardString("cancel");
         number_of_selections = 3;
     }
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
 
     backoutEnabled = 1;
     preselected = kSelection0;
@@ -826,14 +863,15 @@ void LoadGameTarget::SpawnCardDamagedDialog()
 void LoadGameTarget::SpawnCardCorruptDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_corrupt"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_ok_corrupt_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("ok_corrupt"));
             break;
     }
 
@@ -855,17 +893,19 @@ void LoadGameTarget::SpawnCardCorruptDialog()
 void LoadGameTarget::SpawnWrongSaveDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_wrongsavedgame"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_ok_wrongsavedgame_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("ok_wrongsavedgame"));
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_loadGameFlags & kLoadFlagOfferRetry)
     {
         selection0 = _globals.GetMemCardString("ngc_deletefile");
@@ -878,6 +918,12 @@ void LoadGameTarget::SpawnWrongSaveDialog()
         selection1 = _globals.GetMemCardString("ngc_deletefile");
         number_of_selections = 2;
     }
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
 
     backoutEnabled = 1;
     preselected = kSelection0;
@@ -893,14 +939,15 @@ void LoadGameTarget::SpawnWrongSaveDialog()
 void LoadGameTarget::SpawnNoSaveDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_nosavedgame"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_ok_nosavedgame_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("ok_nosavedgame"));
             break;
     }
 
@@ -922,14 +969,19 @@ void LoadGameTarget::SpawnNoSaveDialog()
 void LoadGameTarget::SpawnLoadConfirmDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("yesno_loadgame_confirm_memcard"));
             break;
         case DEVICE_HDD:
+#if defined(EA_PLATFORM_REVOLUTION)
             body = _globals.GetMemCardString("ngc_yesno_loadgame_confirm_memcard_body");
+#else
+            body = _globals.GetMemCardString(HDD_TEXT_ID("yesno_loadgame_confirm"));
+#endif
             break;
     }
 
@@ -951,14 +1003,15 @@ void LoadGameTarget::SpawnLoadConfirmDialog()
 void LoadGameTarget::SpawnLoadingDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("info_loadingdata"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_info_loadingdata_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("info_loadingdata"));
             break;
     }
 
@@ -980,7 +1033,7 @@ void LoadGameTarget::SpawnLoadingDialog()
 void LoadGameTarget::SpawnLoadSucceededDialog()
 {
     HideDialog();
-    body = _globals.GetMemCardString("ngc_ok_loadsuccess_body");
+    body = _globals.GetMemCardString(PLATFORM_TEXT_ID("ok_loadsuccess_body"));
     selection0 = _globals.GetMemCardString("ok");
     selection1 = (const unsigned short*)L"";
     selection2 = (const unsigned short*)L"";
@@ -999,17 +1052,19 @@ void LoadGameTarget::SpawnLoadSucceededDialog()
 void LoadGameTarget::SpawnLoadFailedDialog()
 {
     HideDialog();
+
     switch (GetDevice())
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_loadfailed"));
             break;
         case DEVICE_HDD:
-            body = _globals.GetMemCardString("ngc_ok_loadfailed_body");
+            body = _globals.GetMemCardString(HDD_TEXT_ID("ok_loadfailed"));
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_loadGameFlags & kLoadFlagOfferRetry)
     {
         selection0 = _globals.GetMemCardString("ngc_deletefile");
@@ -1022,6 +1077,12 @@ void LoadGameTarget::SpawnLoadFailedDialog()
         selection1 = _globals.GetMemCardString("ngc_deletefile");
         number_of_selections = 2;
     }
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
 
     backoutEnabled = 1;
     preselected = kSelection0;
@@ -1041,14 +1102,22 @@ void LoadGameTarget::SpawnMemCardRemovedDialog()
     {
         case DEVICE_MEMCARD1:
         case DEVICE_MEMCARD2:
-            body = _globals.GetMemCardString(NULL);
+            body = _globals.GetMemCardString(MEMCARD_TEXT_ID("ok_loadgame_memcardremoved"));
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("cancel");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
+
     backoutEnabled = 1;
     preselected = kSelection0;
     continueType = 0;
@@ -1060,6 +1129,7 @@ void LoadGameTarget::SpawnMemCardRemovedDialog()
 #endif
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void LoadGameTarget::SpawnFormatDecideDialog()
 {
     body = _globals.GetMemCardString(NULL);
@@ -1149,6 +1219,7 @@ void LoadGameTarget::SpawnFormatSuccessDialog()
     continueType = 0;
     SpawnDialog();
 }
+#endif
 
 void LoadGameTarget::BackgroundPerformLoad()
 {
@@ -1182,8 +1253,13 @@ void LoadGameTarget::BackgroundPerformLoad()
         case kLoadGamePassFinish:
             if (m_bPerformLoad)
             {
+#if defined(EA_PLATFORM_REVOLUTION)
                 HideDialog();
                 m_loadResult = kResultSucceeded;
+#else
+                m_state = STATE_LOADSUCCEEDED;
+                m_bSelectionMade = true;
+#endif
             }
             else
             {
@@ -1191,6 +1267,9 @@ void LoadGameTarget::BackgroundPerformLoad()
                 m_state = STATE_LOADFAILED;
                 m_bSelectionMade = true;
             }
+#if defined(EA_PLATFORM_PS2)
+            _gd.ClearCtrlDisableBit(GameData::kCtrlDisableBitMemCard);
+#endif
             m_loadGamePass = kLoadGamePassStart;
             break;
     }

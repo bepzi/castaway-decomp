@@ -2,12 +2,13 @@
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTOBJECT_APTSCRIPTFUNCTION_H
 
 #include "common/base/e_standard_macros.h"
+#include "target/external/apt/source/Apt/AptCIH.h"
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptFrameStack.h"
-
+#include "target/external/apt/source/Apt/_AptActions.h"
 #include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 #include "target/external/apt/source/Apt/AptObject/aptconstantpool.h"
 #include "target/external/apt/source/Apt/AptObject/aptaction_definefunction.h"
-#include "target/external/apt/source/Apt/_AptActions.h"
 #include "target/external/apt/source/Apt/aptregisterparam.h"
 #include "target/external/apt/source/Apt/AptObject/AptObject.h"
 
@@ -19,6 +20,7 @@ struct AptInitParmsT;
 class AptScriptFunctionBase;
 class AptValue;
 class EAStringC;
+
 typedef struct _AptScriptFunctionState
 {
     friend class AptScriptFunctionBase;
@@ -45,13 +47,7 @@ public:
     virtual void SetupBeforeExecution(AptScriptFunctionState* pState, AptValue*);
     virtual void SetArgument(AptValue* pValue, int nIndex) = 0;
     virtual void CleanupAfterExecution(AptScriptFunctionState* pState);
-    virtual void CreatingNestedFunction()
-    {
-        if (!spFrameStack)
-        {
-            CreateFrameStack();
-        }
-    }
+
     bool ExistsInLocalScope(EAStringC* pVarName)
     {
         if (!spFrameStack)
@@ -64,6 +60,7 @@ public:
         }
         return spFrameStack->ExistsInLocalScope(pVarName);
     }
+
     void SetInLocalScope(EAStringC* pVarName, AptValue* pValue)
     {
         if (!spFrameStack)
@@ -72,6 +69,7 @@ public:
         }
         spFrameStack->SetInLocalScope(pVarName, pValue);
     }
+
     bool SetWhereExistsInScopeChain(EAStringC* pVarName, AptValue* pValue)
     {
         if (!spFrameStack)
@@ -84,6 +82,7 @@ public:
         }
         return spFrameStack->SetWhereExistsInScopeChain(pVarName, pValue);
     }
+
     AptValue* GetInScopeChain(EAStringC* pVarName)
     {
         if (!spFrameStack)
@@ -96,6 +95,7 @@ public:
         }
         return spFrameStack->GetInScopeChain(pVarName);
     }
+
     void CreateFrameStack()
     {
         if (mnFrameStackReserve)
@@ -106,17 +106,28 @@ public:
         {
             spFrameStack = new AptFrameStack(mpCreatorScope);
         }
-        spFrameStack->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(214));
+        spFrameStack->AddRef(APT_SOURCE_LOCATION(214));
     }
+
+    virtual void CreatingNestedFunction()
+    {
+        if (!spFrameStack)
+        {
+            CreateFrameStack();
+        }
+    }
+
     static void InitializeStaticData(const AptInitParmsT& aptInitParms);
     static void ShutdownStaticData();
     static void* PushStaticData();
     static void PopStaticData(void* pPushValue);
+
     AptScriptFunctionBase(AptVirtualFunctionTable_Indices eType,
                           AptScriptFunctionBase* pCreatorFunction,
                           AptCIH* pCurCIH,
                           bool bNeedsPrototype);
     AptScriptFunctionBase(AptVirtualFunctionTable_Indices eType, AptScriptFunctionBase* pOrigFunc, AptCIH* pCurCIH);
+
     static AptValue* GetRegisterValue(int nIndex);
     static void SetRegisterValue(int nIndex, AptValue* pValue);
 
@@ -128,7 +139,7 @@ public:
     static AptValue** spRegBlockCurrentFrameBase;
     static int snRegBlockCurrentFrameCount;
     static AptFrameStack* spFrameStack;
-    static int MAX_REGISTERS_IN_FUNCTION;
+    static const int MAX_REGISTERS_IN_FUNCTION;
 
 protected:
     AptFrameStack* mpCreatorScope;
@@ -139,24 +150,28 @@ class AptScriptFunction1 : public AptScriptFunctionBase
 {
 public:
     virtual ~AptScriptFunction1();
-    virtual const char* GetName() const { return (const char*)mpFunction->szName; }
+    virtual const char* GetName() const { return mpFunction->szName; }
     virtual unsigned int GetNumArguments() { return mpFunction->nParams; }
     virtual const unsigned char* GetByteCodeBase() { return (const unsigned char*)(mpFunction + 1); }
     virtual unsigned int GetByteCodeSize() { return mpFunction->nCodeSize; }
     virtual AptConstantPool GetConstantPool() { return mpFunction->constantPool; }
+
     virtual void SetArgument(AptValue* pValue, int nIndex)
     {
         if (!spFrameStack)
         {
             CreateFrameStack();
         }
+
         EAStringC strParam(mpFunction->aszParams[nIndex]);
         spFrameStack->SetInLocalScope(&strParam, pValue);
     }
+
     AptScriptFunction1(AptScriptFunctionBase* pCreatorFunction,
                        const AptAction_DefineFunction* _pFunction,
                        AptCIH* pCIH);
     AptScriptFunction1(AptScriptFunction1* pOrigFunc, AptCIH* pCIH);
+
     virtual AptScriptFunctionBase* Duplicate(AptCIH* pCurCIH) { return new AptScriptFunction1(this, pCurCIH); }
 
 protected:
@@ -167,12 +182,13 @@ class AptScriptFunction2 : public AptScriptFunctionBase
 {
 public:
     virtual ~AptScriptFunction2();
-    virtual const char* GetName() const { return (const char*)mpFunction->szName; }
+    virtual const char* GetName() const { return mpFunction->szName; }
     virtual unsigned int GetNumArguments() { return mpFunction->nParams; }
     virtual const unsigned char* GetByteCodeBase() { return (const unsigned char*)(mpFunction + 1); }
     virtual unsigned int GetByteCodeSize() { return mpFunction->nCodeSize; }
     virtual AptConstantPool GetConstantPool() { return mpFunction->constantPool; }
     virtual void SetupBeforeExecution(AptScriptFunctionState* pState, AptValue* pContext);
+
     virtual void SetArgument(AptValue* pValue, int nIndex)
     {
         if (mpFunction->aszParams[nIndex].nRegister)
@@ -185,14 +201,18 @@ public:
         {
             CreateFrameStack();
         }
+
         EAStringC sName(mpFunction->aszParams[nIndex].szParamName);
         spFrameStack->SetInLocalScope(&sName, pValue);
     }
+
     virtual void CleanupAfterExecution(AptScriptFunctionState* pState);
+
     AptScriptFunction2(AptScriptFunctionBase* pCreatorFunction,
                        const AptAction_DefineFunction2* _pFunction,
                        AptCIH* pCIH);
     AptScriptFunction2(AptScriptFunction2* pOrigFunc, AptCIH* pCIH);
+
     virtual AptScriptFunctionBase* Duplicate(AptCIH* pCurCIH) { return new AptScriptFunction2(this, pCurCIH); }
 
 protected:
@@ -208,6 +228,7 @@ public:
     virtual unsigned int GetByteCodeSize() { return mnByteCodeSize; }
     virtual AptConstantPool GetConstantPool() { return mConstantPool; }
     virtual void SetArgument(AptValue*, int) {}
+
     AptScriptFunctionByteCodeBlock(const unsigned char* pBytecodeBase,
                                    int blockSize,
                                    AptConstantPool constantPool,
@@ -219,7 +240,7 @@ public:
 
 protected:
     const unsigned char* mpByteCodeBase;
-    int mnByteCodeSize;
+    const int mnByteCodeSize;
     const char* mpName;
     AptConstantPool mConstantPool;
 };

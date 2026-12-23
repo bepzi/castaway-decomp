@@ -3,7 +3,7 @@
 #include "common/base/core/fvec3.h"
 #include "target/game/simulator/core/passiveinfluencemap.h"
 #include "target/game/simulator/core/world.h"
-#include "awareness_tweak_tool.h"
+#include "target/game/animation/awareness_tweak_tool.h"
 #include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_resourceman.h"
@@ -12,7 +12,7 @@
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/esim.h"
-#include "sanimator2.h"
+#include "target/game/animation/sanimator2.h"
 #include "common/engine/core/e_engine.h"
 #include "target/game/simulator/core/family.h"
 #include "target/game/simulator/core/inventory.h"
@@ -57,13 +57,13 @@ void AwarenessManager::Init(SAnimator2* pSAnimator, EAnimController* pAC)
     m_pSim = pSAnimator->GetSim();
 
     m_faceRot = EVec3(0.0f);
-    m_timeFromLastAwarenessCheck = AwarenessTweakTool::kAwarenessLookupDelay * (rand() / 32767.0f);
+    m_timeFromLastAwarenessCheck = (rand() / (float)RAND_MAX) * AwarenessTweakTool::kAwarenessLookupDelay;
     m_activeMemoryCategory = ObjectModule::kSimMemoryNone;
     m_awarenessAction = kAwarenessNone;
     m_pAwareOfObject = NULL;
     m_GoalAwarenessDirection = EVec3(0.0f);
-    m_HungerTimer = 0.0f;
     m_PassiveInfluenceSkill = NULL;
+    m_HungerTimer = 0.0f;
     m_pendingAnim = 0;
     m_pendingMemoryAwarenessAnim = 0;
     m_PropId = -1;
@@ -81,13 +81,13 @@ void AwarenessManager::Reset()
     }
 
     m_faceRot = EVec3(0.0f);
-    m_timeFromLastAwarenessCheck = AwarenessTweakTool::kAwarenessLookupDelay * (rand() / 32767.0f);
+    m_timeFromLastAwarenessCheck = (rand() / (float)RAND_MAX) * AwarenessTweakTool::kAwarenessLookupDelay;
     m_activeMemoryCategory = ObjectModule::kSimMemoryNone;
     m_awarenessAction = kAwarenessNone;
     m_pAwareOfObject = NULL;
     m_GoalAwarenessDirection = EVec3(0.0f);
-    m_HungerTimer = 0.0f;
     m_PassiveInfluenceSkill = NULL;
+    m_HungerTimer = 0.0f;
     m_stateFlags &= kStateFlagPlayerControl;
 }
 
@@ -185,9 +185,9 @@ bool AwarenessManager::AwarenessAutoRunCheck(float fRouteDistance) const
     return bRetVal;
 }
 
-void AwarenessManager::SetPlayerControl(bool b)
+void AwarenessManager::SetPlayerControl(bool isPlayerControlled)
 {
-    if (b == true)
+    if (isPlayerControlled == true)
     {
         m_stateFlags |= kStateFlagPlayerControl;
     }
@@ -270,17 +270,18 @@ void AwarenessManager::AwarenessAnimateHeadLeadsMotion(unsigned int userParam,
                                                        ERCharacter* ch,
                                                        EACNodeState* nodes)
 {
-    if (!((AwarenessManager*)userParam) || !track)
-    {
-        return;
-    }
-    if (!(((AwarenessManager*)userParam)->m_stateFlags & kStateFlagTurning))
+    if (!userParam || !track)
     {
         return;
     }
 
     AwarenessManager* pAwarenessManager = (AwarenessManager*)userParam;
-    float deltaTime = pAwarenessManager->m_pauseMultiplier * (_dt * pAwarenessManager->m_timeMultiplier);
+    if (!(pAwarenessManager->m_stateFlags & kStateFlagTurning))
+    {
+        return;
+    }
+
+    float deltaTime = _dt * pAwarenessManager->m_timeMultiplier * pAwarenessManager->m_pauseMultiplier;
 
     EACNodeState* pNodeState = &nodes[pAwarenessManager->m_headBoneIndex];
     EACNodeState newNodeState;
@@ -313,17 +314,18 @@ void AwarenessManager::AwarenessAnimateTorsoLeadsMotion(unsigned int userParam,
                                                         ERCharacter* ch,
                                                         EACNodeState* nodes)
 {
-    if (!((AwarenessManager*)userParam) || !track)
-    {
-        return;
-    }
-    if (!(((AwarenessManager*)userParam)->m_stateFlags & kStateFlagTurning))
+    if (!userParam || !track)
     {
         return;
     }
 
     AwarenessManager* pAwarenessManager = (AwarenessManager*)userParam;
-    float deltaTime = pAwarenessManager->m_pauseMultiplier * (_dt * pAwarenessManager->m_timeMultiplier);
+    if (!(pAwarenessManager->m_stateFlags & kStateFlagTurning))
+    {
+        return;
+    }
+
+    float deltaTime = _dt * pAwarenessManager->m_timeMultiplier * pAwarenessManager->m_pauseMultiplier;
 
     EACNodeState* pNodeState = &nodes[pAwarenessManager->m_torsoBoneIndex];
     EACNodeState newNodeState;
@@ -385,8 +387,7 @@ bool AwarenessManager::SetAwarenessTargetAngle(cXObject* awarenessTargetObject)
             EVec3 lookerHeadPos;
             m_pPerson->GetSAnimator()->GetBonePos(SAnimator::kHeadBoneID, lookerHeadPos);
             float deltaElevation = atan2f(awareLookAtPos[2], distance); // POTENTIAL RETAIL BUG: uses absolute height
-            deltaDir = lookerHeadPos[2] - awareLookAtPos[2];
-            awareLookAtPos[2] = deltaDir;
+            awareLookAtPos[2] = lookerHeadPos[2] - awareLookAtPos[2];
 
             if (fabsf(deltaElevation) <= AwarenessTweakTool::kAwarenessMaxAllowableLookupAngle)
             {
@@ -583,7 +584,7 @@ inline bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
 
 bool AwarenessManager::IsTimeToCheckMemoryAwareness(unsigned int animState)
 {
-    float deltaTime = m_pauseMultiplier * (_dt * m_timeMultiplier);
+    float deltaTime = _dt * m_timeMultiplier * m_pauseMultiplier;
     bool bRetVal = false;
     if (0.0f != deltaTime && m_pAwareOfObject == NULL)
     {
@@ -736,6 +737,7 @@ void AwarenessManager::StartMemoryAwarenessAnimation(AwarenessManager::eAwarenes
 {
     const AnimRef* SkillId;
     EACTrack* pTrack;
+
     getAwarenessSkillID(awarenessAction, category, SkillId);
     if (!SkillId)
     {
@@ -753,6 +755,7 @@ void AwarenessManager::StartMemoryAwarenessAnimation(AwarenessManager::eAwarenes
         {
             _animman.DelRef(SkillId->id, EResourceManager::ENABLE_CACHING);
         }
+
         StartMemoryAwarenessSprite();
         m_stateFlags &= ~kStateFlagMemoryAwarenessAnimPending;
 
@@ -762,6 +765,15 @@ void AwarenessManager::StartMemoryAwarenessAnimation(AwarenessManager::eAwarenes
                                          BlendingTweakTool::kAwarenessBlendTime, NULL);
             m_pAC->SetTrackSpeed(pTrack, m_timeMultiplier);
             pTrack->animDef.endAction = E_ANIMDEF_END_HOLD;
+        }
+        else if (awarenessAction == kAwarenessUpperBodyAction)
+        {
+            pTrack = m_pAC->SetTrackAnim(E_AC_AWARENESS_ANIM_TRACK, SkillId->id, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+            m_pAC->SetTrackSpeed(pTrack, m_timeMultiplier);
+            pTrack->animDef.endAction = E_ANIMDEF_END_HOLD;
+            m_pAC->SetTrackIntensity(pTrack, kAwarenessSmallEpsilon, true);
+            m_pAC->SetTrackBlendSmooth(pTrack, 1.0f, BlendingTweakTool::kAwarenessBlendTime, kBlendSmoothThreshold);
+            m_pAC->SetTrackBlendFactors(pTrack, AdultSimAnimator::s_UpperBodyIndexArray);
         }
         else
         {
@@ -892,7 +904,6 @@ void AwarenessManager::MemoryAwarenessClearAction()
         }
     }
 
-    int isBalloon = 0;
     m_pAwareOfObject = NULL;
     m_stateFlags &= ~kStateFlagToldAwareOfObject;
     m_stateFlags &= ~kStateFlagPassiveInfluenceTarget;
@@ -911,9 +922,10 @@ void AwarenessManager::MemoryAwarenessClearAction()
         return;
     }
 
+    bool isBalloon = false;
     if (slot.GetSpriteID() >= kSpriteEmotionsFear && slot.GetSpriteID() <= kSpriteEmotionsFriend)
     {
-        isBalloon = 1;
+        isBalloon = true;
     }
     if (isBalloon || slot.IsWantIcon())
     {
@@ -921,7 +933,7 @@ void AwarenessManager::MemoryAwarenessClearAction()
     }
 }
 
-bool AwarenessManager::IsMemoryAwarenessAnimDone()
+inline bool AwarenessManager::IsMemoryAwarenessAnimDone()
 {
     eTrackFlags trkFlags = E_AC_AWARENESS_ANIM_TRACK;
     bool bRetVal = false;
@@ -1125,14 +1137,8 @@ void AwarenessManager::PassiveInfluenceAwarenessCheck(unsigned int animState)
         int x = m_pPerson->GetLocation().x.whole >> kTileFracBits;
         int y = m_pPerson->GetLocation().y.whole >> kTileFracBits;
 
-        if (x >= 0)
-        {
-            E_ASSERT(GetFixedWorld()->GetXSize());
-        }
-        if (y >= 0)
-        {
-            E_ASSERT(GetFixedWorld()->GetYSize());
-        }
+        E_ASSERT(x >= 0 && x < GetFixedWorld()->GetXSize());
+        E_ASSERT(y >= 0 && y < GetFixedWorld()->GetYSize());
 
         PassiveInfluencePerson* influenceItem = pInfluenceMap->NotifySimulator(m_pPerson, x, y);
         if (animState == SAnimator2::kAnimStateAWMiddle)
@@ -1206,15 +1212,15 @@ void AwarenessManager::PassiveInfluenceAwarenessCheck(unsigned int animState)
 
     if (m_pAwareOfObject != NULL && (m_stateFlags & kStateFlagPassiveInfluenceTarget))
     {
-        bool valid = GetObjectModule()->IsValidObject(((const AwarenessManager*)this)->m_pAwareOfObject);
-        if (!valid)
+        ObjectModule* pModule = GetObjectModule();
+        if (!pModule->IsValidObject(m_pAwareOfObject))
         {
             StopPassiveInfluenceAnimation();
         }
     }
 }
 
-cXObject* AwarenessManager::GetPlayerObject(int) const { return _globals._pSelectedSim; }
+inline cXObject* AwarenessManager::GetPlayerObject(int) const { return _globals._pSelectedSim; }
 
 float AwarenessManager::GetDeltaAngleToTargetObject(cXObject* awarenessTargetObject)
 {
@@ -1244,7 +1250,7 @@ float AwarenessManager::GetDeltaAngleToTargetObject(cXObject* awarenessTargetObj
     return deltaDir;
 }
 
-void AwarenessManager::getPassiveInfluenceSkillID(signed char skillType, const AnimRef*& skill)
+inline void AwarenessManager::getPassiveInfluenceSkillID(signed char skillType, const AnimRef*& skill)
 {
     int animID = 0;
     switch (skillType)
@@ -1270,7 +1276,7 @@ void AwarenessManager::getPassiveInfluenceSkillID(signed char skillType, const A
     GetMiscAnimRef(m_pPerson, animID, skill, scale);
 }
 
-void AwarenessManager::getAwarenessSkillID(int action, int category, const AnimRef*& skill)
+inline void AwarenessManager::getAwarenessSkillID(int action, int category, const AnimRef*& skill)
 {
     int animID = 0;
     skill = NULL;
@@ -1349,7 +1355,7 @@ void AwarenessManager::getAwarenessSkillID(int action, int category, const AnimR
     }
 }
 
-bool AwarenessManager::shouldAutoCarry()
+inline bool AwarenessManager::shouldAutoCarry()
 {
     bool bRetVal = false;
     if (m_pPerson->GetMotive(kMotiveRain) > 0.0f && m_pSAnimator->GetPortalMode() != SAnimator2::kPortalWalkCrossing &&
@@ -1368,6 +1374,7 @@ void AwarenessManager::startAutoCarry()
     const AnimRef* skill = NULL;
     StdAnimIdx animIndex = kAnimBlank;
     int propID = 0;
+    int index = -1;
     bool scale;
 
     if (m_stateFlags & kStateFlagAutoCarryAnimPending)
@@ -1388,11 +1395,11 @@ void AwarenessManager::startAutoCarry()
     }
     else
     {
-        int index = m_pSAnimator->getIndexOfPropID(kModel_prop_newspaper);
+        index = m_pSAnimator->getIndexOfPropID(kModel_prop_newspaper);
         if (index != -1)
         {
-            propID = kModel_prop_newspaper;
             animIndex = kAnimOverlayHoldPaperLeftHand;
+            propID = kModel_prop_newspaper;
         }
 
         if (index == -1)
@@ -1400,8 +1407,8 @@ void AwarenessManager::startAutoCarry()
             index = m_pSAnimator->getIndexOfPropID(kModel_prop_umbrella_open);
             if (index != -1)
             {
-                propID = kModel_prop_umbrella_open;
                 animIndex = kAnimOverlayHoldUmbrellaLeftHand;
+                propID = kModel_prop_umbrella_open;
             }
         }
 
@@ -1410,16 +1417,16 @@ void AwarenessManager::startAutoCarry()
             InventoryItems* pInventory = m_pPerson->GetNeighbor()->GetFamily()->GetInventory();
             if (pInventory->GetTokenItemCount(kTokenUmbrella))
             {
-                m_pSAnimator->getIndexOfPropID(kModel_prop_umbrella_open);
-                propID = kModel_prop_umbrella_open;
+                index = m_pSAnimator->getIndexOfPropID(kModel_prop_umbrella_open);
                 animIndex = kAnimOverlayHoldUmbrellaLeftHand;
+                propID = kModel_prop_umbrella_open;
                 m_pPerson->SetRainCarry(cXPerson::kRainItemUmbrella);
             }
             else if (pInventory->GetTokenItemCount(kTokenBananaLeaf))
             {
-                m_pSAnimator->getIndexOfPropID(kModel_prop_newspaper);
-                propID = kModel_prop_newspaper;
+                index = m_pSAnimator->getIndexOfPropID(kModel_prop_newspaper);
                 animIndex = kAnimOverlayHoldPaperLeftHand;
+                propID = kModel_prop_newspaper;
                 m_pPerson->SetRainCarry(cXPerson::kRainItemBananaLeaf);
             }
         }
@@ -1457,7 +1464,7 @@ void AwarenessManager::startAutoCarry()
     }
 }
 
-void AwarenessManager::endAutoCarry()
+inline void AwarenessManager::endAutoCarry()
 {
     int index = 0;
     while (index != -1)

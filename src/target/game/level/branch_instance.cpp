@@ -19,6 +19,9 @@
 
 #include "target/game/cas/ezodiac.h"
 #include "target/game/simulator/core/motivecurvemap.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2immediaterc.h"
+#endif
 
 BranchInstance::BranchInstance(MidLotObject* pObj) : EMidLotInstance(pObj, EMidLotInstance::kGenericObject) {}
 
@@ -117,7 +120,14 @@ void BranchInstance::Draw(ERC* prc, TreeInstance* pTree, InstanceData* pInstance
 }
 
 void BranchInstance::DrawDigest(ERC* prc, const DigestGeomShaderPtr* pDigest)
-{ EMidLotInstance::DrawDigest(prc, pDigest); }
+{
+#if defined(EA_PLATFORM_PS2)
+    pDigest->m_pShader->Select(prc, m_instanceData.m_materialColorOverride);
+    ((EPs2ImmediateRC*)prc)->SinglePassDisplayList(pDigest->m_pDL);
+#else
+    EMidLotInstance::DrawDigest(prc, pDigest);
+#endif
+}
 
 void BranchInstance::Draw(ERC* prc, ISimInstance* pTree, InstanceData* pInstanceData)
 {

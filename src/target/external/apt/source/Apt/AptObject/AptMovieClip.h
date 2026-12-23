@@ -7,7 +7,7 @@ class AptMovieClip : public AptObject
 {
 public:
     virtual ~AptMovieClip() {}
-    AptMovieClip() : AptObject(AptVFT_MovieClip, 8) {}
+    AptMovieClip() : AptObject(AptVFT_MovieClip, AptNativeHash::DEFAULT_SIZE) {}
 };
 
 #endif

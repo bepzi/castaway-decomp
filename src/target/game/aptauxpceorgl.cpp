@@ -33,7 +33,6 @@
 #include "target/game/aptstring.h"
 #include "target/game/ui/core/uicore.h"
 #include "common/engine/resource/e_rfont.h"
-#include "target/game/simulator/core/queue.h"
 #include "target/external/apt/include/apt/AptSharedPtr.h"
 #include <EASTL/memory.h>
 #include <EASTL/internal/generic_iterator.h>
@@ -49,44 +48,77 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/timer.h"
 
+#if defined(EA_PLATFORM_PS2)
+#define APT_PLATFORM "PS2"
+#elif defined(EA_PLATFORM_REVOLUTION)
+#define APT_PLATFORM "GC"
+#else
+#define APT_PLATFORM "Unknown"
+#endif
+
+#if defined(EA_PLATFORM_PS2)
+static const float kColorScale = 128.0f;
+static const float kTriangleDepth = 30.0f;
+static const float kCustomControlDepth = 0.0f;
+#else
+static const float kColorScale = 255.0f;
+static const float kTriangleDepth = 20.0f;
+static const float kStencilTriangleDepth = 10.0f;
+static const float kCustomControlDepth = 0.5f;
+static const float kStencilCustomControlDepth = 0.25f;
+#endif
+
+static const int kMaxFlashNameLength = 256;
+static const int kMaxAllocStringLength = 4096;
+static const int kMaxDrawStringLength = 2048;
+
 struct LoadParams
 {
-    char szName[256];
+    char szName[kMaxFlashNameLength];
     AptAuxLayerInfo* pLevel;
     AptSharedPtr<AptFile> pAsyncLoadContext;
     void* pMainData;
     void* pConstTable;
 };
 
-static float colourScale[4];
-static float colourTranslate[4];
-static EMat4 vertexMatrix;
 static const size_t kMaxLevels = 60;
 static const int kMaxTextures = 350;
 static const int kMaxUiObjects = 1;
+static const int kMaxFinishedLoads = 256;
+static const unsigned int kTextureNotLoaded = 0xFFFFFFFF;
+static const int kTextureSlotFree = -1;
+static const int kTextureSlotUsed = 1;
+
+static float colourScale[4];
+static float colourTranslate[4];
+static EMat4 vertexMatrix;
+static bool bAptAuxAsyncFlashLoadQueueEmpty = true;
+static FILE* savedInputsFile;
+static AptSavedInputRecord* gaSavedInputs;
+static int gnSavedInputFileSize;
 static AptAuxLayerInfo gLevelInfo[kMaxLevels];
-static LoadParams* aFinishedLoads[256];
+static LoadParams* aFinishedLoads[kMaxFinishedLoads];
+static int nFinishedLoads = 0;
+static ERC* gPrc;
+static EClock* aptClock = NULL;
+static UIObjectBase* gpUiObjectList[kMaxUiObjects];
+static bool gbFinishedFlashInit = false;
+static const char* gszFlashInitFile = NULL;
 static EVec2 pWXH[kMaxTextures];
 static ERTexture* gpTextures[kMaxTextures];
 static EShader* gpShaders[kMaxTextures];
 static int gTextureSlots[kMaxTextures];
-AllocatedString allocStrings[kMaxAllocStrings];
-static bool bAptAuxAsyncFlashLoadQueueEmpty = true;
-static _FILE* savedInputsFile;
-static AptSavedInputRecord* gaSavedInputs;
-static int gnSavedInputFileSize;
-static int nFinishedLoads;
-static ERC* gPrc;
-static EClock* aptClock;
-static UIObjectBase* gpUiObjectList[kMaxUiObjects];
-static bool gbFinishedFlashInit;
-static const char* gszFlashInitFile;
-int iUseStencil;
-int iUseStencilCCR;
-int _clampAptColorsAt128;
-ERFont* gpFont;
+int iUseStencil = 0;
+int iUseStencilCCR = 0;
+#if defined(EA_PLATFORM_PS2)
+int _clampAptColorsAt128 = 1;
+#else
+int _clampAptColorsAt128 = 0;
+#endif
+ERFont* gpFont = NULL;
 psystem* g_pTextParticleSystem;
 AptViewer* _gpAptViewer;
+AllocatedString allocStrings[kMaxAllocStrings];
 
 bool GetAptAuxAsyncFlashLoadQueueEmpty() { return bAptAuxAsyncFlashLoadQueueEmpty; }
 
@@ -113,6 +145,16 @@ const char* GetAptAuxFlashFolder() { return "flash/"; }
 
 static void command(const char*, const char*) {}
 
+enum AptDebugLevel
+{
+    kAptDebugLevelWarning = 1,
+    kAptDebugLevelError = 2,
+    kAptDebugLevelFatal = 3,
+    kAptDebugLevelBreakpoint = 4,
+    kAptDebugLevelDebug = 5,
+    kAptDebugLevelVerbose = 6
+};
+
 static void setExternVariable(const char* szVariable, const char* szValue)
 {
     char szInitMessage[64];
@@ -127,6 +169,7 @@ static void setExternVariable(const char* szVariable, const char* szValue)
             _gpAptViewer->AllowControllerReading(true);
             AptFlushInputQueue();
         }
+
         return;
     }
 
@@ -143,35 +186,36 @@ static void setExternVariable(const char* szVariable, const char* szValue)
             bool bAssert = false;
             if (strstr(szValue, "[WARNING]"))
             {
-                nLevel = 1;
+                nLevel = kAptDebugLevelWarning;
             }
             else if (strstr(szValue, "[ERROR]"))
             {
-                nLevel = 2;
+                nLevel = kAptDebugLevelError;
             }
             else if (strstr(szValue, "[FATAL]"))
             {
-                nLevel = 3;
+                nLevel = kAptDebugLevelFatal;
                 bAssert = true;
             }
             else if (strstr(szValue, "[BPOINT]"))
             {
-                nLevel = 4;
+                nLevel = kAptDebugLevelBreakpoint;
                 bAssert = true;
             }
             else if (strstr(szValue, "[DEBUG]"))
             {
-                nLevel = 5;
+                nLevel = kAptDebugLevelDebug;
             }
             else if (strstr(szValue, "[VERBOSE]"))
             {
-                nLevel = 6;
+                nLevel = kAptDebugLevelVerbose;
             }
 
             if (bAssert)
             {
                 EA_DEBUG_BREAK();
             }
+
             return;
         }
 
@@ -196,7 +240,7 @@ static void setExternVariable(const char* szVariable, const char* szValue)
         }
     }
 
-    for (int i = 0; i < kMaxUiObjects; i++)
+    for (int i = kMaxUiObjects - 1; i >= 0; i--)
     {
         if (gpUiObjectList[i])
         {
@@ -250,24 +294,25 @@ static AptValue* getExternVariable(const char* szVar)
         char* szString = NULL;
         if (strcmp("_platform", szVar) == 0)
         {
-            szString = (char*)gAptFuncs.pfnMemAlloc(3);
-            Sprintf(szString, "GC");
+            szString = (char*)gAptFuncs.pfnMemAlloc(sizeof(APT_PLATFORM));
+            Sprintf(szString, APT_PLATFORM);
         }
         else if (strcmp("_build", szVar) == 0)
         {
-            szString = (char*)gAptFuncs.pfnMemAlloc(8);
+            szString = (char*)gAptFuncs.pfnMemAlloc(sizeof("release"));
             Sprintf(szString, "release");
         }
         else if (strcmp("_sku", szVar) == 0)
         {
-            szString = (char*)gAptFuncs.pfnMemAlloc(3);
+            szString = (char*)gAptFuncs.pfnMemAlloc(sizeof("us"));
             Sprintf(szString, "us");
         }
         else if (strcmp("_lang", szVar) == 0)
         {
-            // RETAIL BUG: the cases are one above ELanguage, so French reports "en" and German "fr" (retail-bugs.md 29)
+            // POTENTIAL RETAIL BUG: the cases are one above ELanguage
             int lang = _quickdataman.GetCurrentLanguage();
-            szString = (char*)gAptFuncs.pfnMemAlloc(3);
+            szString = (char*)gAptFuncs.pfnMemAlloc(sizeof("en"));
+
             switch (lang)
             {
                 case kAptLanguageFrench:
@@ -301,7 +346,7 @@ static AptValue* getExternVariable(const char* szVar)
         }
         else if (strcmp("_enable_debug", szVar) == 0)
         {
-            szString = (char*)gAptFuncs.pfnMemAlloc(2);
+            szString = (char*)gAptFuncs.pfnMemAlloc(sizeof("0"));
             Sprintf(szString, "0");
         }
 
@@ -314,7 +359,7 @@ static AptValue* getExternVariable(const char* szVar)
     }
 
     char* szString = NULL;
-    for (int i = 0; i < kMaxUiObjects; i++)
+    for (int i = kMaxUiObjects - 1; i >= 0; i--)
     {
         if (!gpUiObjectList[i])
         {
@@ -323,7 +368,9 @@ static AptValue* getExternVariable(const char* szVar)
 
         szString = gpUiObjectList[i]->GetVariable(szVar);
         if (szString)
+        {
             break;
+        }
     }
 
     if (szString)
@@ -342,11 +389,18 @@ void debugSetScreenGrabPending(const char*) {}
 
 void debugAddSavedInput(AptSavedInputRecord*, int) {}
 
+#define RELOCATE_POINTER(type, pointer, pBase)               \
+    if (pointer)                                             \
+    {                                                        \
+        (pointer) = (type)((char*)(pBase) + (int)(pointer)); \
+    }
+
 static void _loadGeometry(const char* pName, AptAuxLayerInfo* pLevel)
 {
-    char szFilename[256];
+    char szFilename[kMaxFlashNameLength];
     strcpy(szFilename, pName);
     strcat(szFilename, ".geo");
+
     AptAuxGeoInfo* pInfo = pLevel->pBigData->GetGeometry(szFilename);
     pLevel->pGEOData = pInfo;
     if (!pInfo)
@@ -354,83 +408,70 @@ static void _loadGeometry(const char* pName, AptAuxLayerInfo* pLevel)
         return;
     }
 
-    if (pInfo->aShapes)
-    {
-        pInfo->aShapes = (AptAuxShape*)((char*)pInfo + (int)pInfo->aShapes);
-    }
-    if (pInfo->remappedTextures)
-    {
-        pInfo->remappedTextures = (AptAuxTexRemap*)((char*)pInfo + (int)pInfo->remappedTextures);
-    }
-    if (pInfo->textureAssets)
-    {
-        pInfo->textureAssets = (char*)pInfo + (int)pInfo->textureAssets;
-    }
+    void* pBase = pLevel->pGEOData;
+    RELOCATE_POINTER(AptAuxShape*, pInfo->aShapes, pBase);
+    RELOCATE_POINTER(AptAuxTexRemap*, pInfo->remappedTextures, pBase);
+    RELOCATE_POINTER(char*, pInfo->textureAssets, pBase);
 
     for (int i = 0; i < pInfo->nShapeIDs; i++)
     {
-        int nID = pInfo->aShapes[i].nID;
-        if (nID >= (int)pLevel->aIDToChar.size())
+        if (pInfo->aShapes[i].nID >= (int)pLevel->aIDToChar.size())
         {
-            pLevel->aIDToChar.resize(nID + 1);
+            pLevel->aIDToChar.resize(pInfo->aShapes[i].nID + 1);
         }
         pLevel->aIDToChar[pInfo->aShapes[i].nID] = AptAuxIDToChar(AptAuxCharacterType_Geometry, &pInfo->aShapes[i]);
 
-        if (pInfo->aShapes[i].apUnits)
-        {
-            pInfo->aShapes[i].apUnits = (AptAuxUnit**)((char*)pInfo + (int)pInfo->aShapes[i].apUnits);
-        }
+        RELOCATE_POINTER(AptAuxUnit**, pInfo->aShapes[i].apUnits, pBase);
+
         for (int j = 0; j < pInfo->aShapes[i].nUnits; j++)
         {
-            if (pInfo->aShapes[i].apUnits[j])
-            {
-                pInfo->aShapes[i].apUnits[j] = (AptAuxUnit*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]);
-            }
-            if (pInfo->aShapes[i].apUnits[j]->prims.pData)
-            {
-                pInfo->aShapes[i].apUnits[j]->prims.pData =
-                    (float*)((char*)pInfo + (int)pInfo->aShapes[i].apUnits[j]->prims.pData);
-            }
+            RELOCATE_POINTER(AptAuxUnit*, pInfo->aShapes[i].apUnits[j], pBase);
+            RELOCATE_POINTER(float*, pInfo->aShapes[i].apUnits[j]->prims.pData, pBase);
         }
     }
 }
 
 static void* loadTexture(void* pUserData, int nID)
 {
+    int i;
     AptAuxLayerInfo* pLevel = (AptAuxLayerInfo*)pUserData;
     void* pLoadedTexture = NULL;
+
     if (pLevel->pGEOData->nRemappedTextures)
     {
         AptAuxTexRemap* scan = pLevel->pGEOData->remappedTextures;
-        for (int i = 0; i < pLevel->pGEOData->nRemappedTextures; i++, scan++)
+        for (i = 0; i < pLevel->pGEOData->nRemappedTextures; i++, scan++)
         {
             if (scan->nOrigID == nID)
             {
+                if (((unsigned int*)pLevel->pGEOData->textureAssets)[scan->nNewID] != kTextureNotLoaded)
+                {
+                    return ((void**)pLevel->pGEOData->textureAssets)[scan->nNewID];
+                }
+
+                pLoadedTexture = &((unsigned int*)pLevel->pGEOData->textureAssets)[scan->nNewID];
                 nID = scan->nNewID;
-                pLoadedTexture = &((int*)pLevel->pGEOData->textureAssets)[nID];
-                if (*(unsigned int*)pLoadedTexture != 0xFFFFFFFF)
-                {
-                    return (void*)(*(unsigned int*)pLoadedTexture);
-                }
-#ifdef FORCE_WII_MATCH
-                else
-                {
-                    0.0f;
-                }
-#endif
                 break;
             }
         }
     }
 
     int texNum = 0;
-    for (int i = 0; i < kMaxTextures; i++)
+    for (i = 0; i < kMaxTextures; i++)
     {
-        if (gTextureSlots[i] == -1)
+        if (gTextureSlots[i] == kTextureSlotFree)
         {
-            gTextureSlots[i] = 1;
+            gTextureSlots[i] = kTextureSlotUsed;
             texNum = i;
             break;
+        }
+    }
+
+    if (_globals.Cheats.m_debugEnableFlashDebugMessages)
+    {
+        for (i = 0; i < kMaxTextures; i++)
+        {
+            E_ASSERT(gTextureSlots[i] == kTextureSlotFree || gTextureSlots[i] == kTextureSlotUsed);
         }
     }
 
@@ -438,6 +479,7 @@ static void* loadTexture(void* pUserData, int nID)
     Sprintf(szBuf, "%03d.tgq", nID);
     int width = 0;
     int height = 0;
+
     gpTextures[texNum] = pLevel->pBigData->GetTexture(szBuf, width, height);
     pWXH[texNum].x = width;
     pWXH[texNum].y = height;
@@ -448,14 +490,15 @@ static void* loadTexture(void* pUserData, int nID)
     sd.sortOffset = 0;
     EShaderRenderPassDef& rpd = sd.rp[0];
     rpd.pTexture = gpTextures[texNum]->m_pTexture;
-    rpd.rasterModes = E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4;
+    rpd.rasterModes = E_RASTER_ALPHABLEND | E_RASTER_TEXTURE;
     rpd.combine = E_COMBINE_MODULATE;
     gpShaders[texNum] = _pGfx->CreateShader(sd);
 
     if (pLoadedTexture)
     {
-        *(int*)pLoadedTexture = texNum;
+        *(unsigned int*)pLoadedTexture = texNum;
     }
+
     return (void*)texNum;
 }
 
@@ -467,8 +510,9 @@ static void freeTexture(void* texture)
         _pGfx->Destroy(gpShaders[nTexID]);
         gpShaders[nTexID] = NULL;
     }
+
     SAFE_DEL_REF(gpTextures[nTexID]);
-    gTextureSlots[nTexID] = -1;
+    gTextureSlots[nTexID] = kTextureSlotFree;
 }
 
 static void bindTexture(void* pUserData, int nID, void* texture)
@@ -568,6 +612,16 @@ static void drawRenderingUnit(void* renderingUnit, AptMaskRenderOperation eMaskO
     }
 }
 
+#if defined(EA_PLATFORM_PS2)
+#define CLEAR_STENCIL(prc)                                                                                    \
+    {                                                                                                         \
+        (prc)->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 0);                                          \
+        EVec4 color(0.0f);                                                                                    \
+        (prc)->Texture(NULL, 0);                                                                              \
+        (prc)->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), color, 0.0f); \
+    }
+#endif
+
 static void customControlRender(char* szType, char* szTarget, void* renderingUnit, const char*)
 {
     if (!renderingUnit)
@@ -578,6 +632,10 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     int len = strlen(szTarget);
     while (--len > 0 && szTarget[len - 1] != '/') {}
     char* useStr = szTarget + len;
+
+#if defined(EA_PLATFORM_PS2)
+    EShader::DirtyShader();
+#endif
 
     float rectListArgs[16];
     EVec2 vTL;
@@ -591,16 +649,17 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     AptAuxShape* pShape = (AptAuxShape*)renderingUnit;
     const EMat4& projection = _gpAptViewer->GetNormalizedProjection();
 
-    fixColorScale[0] = colourScale[1] < 0.0f ? 0.0f : (colourScale[1] > 1.0f ? 1.0f : colourScale[1]);
-    fixColorScale[1] = colourScale[2] < 0.0f ? 0.0f : (colourScale[2] > 1.0f ? 1.0f : colourScale[2]);
-    fixColorScale[2] = colourScale[3] < 0.0f ? 0.0f : (colourScale[3] > 1.0f ? 1.0f : colourScale[3]);
-    fixColorScale[3] = colourScale[0] < 0.0f ? 0.0f : (colourScale[0] > 1.0f ? 1.0f : colourScale[0]);
-    fixColorTranslate[0] = colourTranslate[1] < 0.0f ? 0.0f : (colourTranslate[1] > 1.0f ? 1.0f : colourTranslate[1]);
-    fixColorTranslate[1] = colourTranslate[2] < 0.0f ? 0.0f : (colourTranslate[2] > 1.0f ? 1.0f : colourTranslate[2]);
-    fixColorTranslate[2] = colourTranslate[3] < 0.0f ? 0.0f : (colourTranslate[3] > 1.0f ? 1.0f : colourTranslate[3]);
-    fixColorTranslate[3] = colourTranslate[0] < 0.0f ? 0.0f : (colourTranslate[0] > 1.0f ? 1.0f : colourTranslate[0]);
+    fixColorScale[0] = ECLAMP(colourScale[AptColourChannel_Red], 0.0f, 1.0f);
+    fixColorScale[1] = ECLAMP(colourScale[AptColourChannel_Green], 0.0f, 1.0f);
+    fixColorScale[2] = ECLAMP(colourScale[AptColourChannel_Blue], 0.0f, 1.0f);
+    fixColorScale[3] = ECLAMP(colourScale[AptColourChannel_Alpha], 0.0f, 1.0f);
+    fixColorTranslate[0] = ECLAMP(colourTranslate[AptColourChannel_Red], 0.0f, 1.0f);
+    fixColorTranslate[1] = ECLAMP(colourTranslate[AptColourChannel_Green], 0.0f, 1.0f);
+    fixColorTranslate[2] = ECLAMP(colourTranslate[AptColourChannel_Blue], 0.0f, 1.0f);
+    fixColorTranslate[3] = ECLAMP(colourTranslate[AptColourChannel_Alpha], 0.0f, 1.0f);
 
-    float zValue = 0.5f;
+    float zValue = kCustomControlDepth;
+
     if (pShape->nUnits == 1)
     {
         AptAuxUnit* pUnit = pShape->apUnits[0];
@@ -612,17 +671,24 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             vBR = vTL;
             for (int i = 0; i < 5; i++)
             {
-                float x = p[0];
-                float y = p[1];
-                p += 2;
+                float x = *p++;
+                float y = *p++;
                 if (vTL.x > x)
+                {
                     vTL.x = x;
+                }
                 if (vTL.y > y)
+                {
                     vTL.y = y;
+                }
                 if (vBR.x < x)
+                {
                     vBR.x = x;
+                }
                 if (vBR.y < y)
+                {
                     vBR.y = y;
+                }
             }
 
             tl.Set(vTL.x, vTL.y, 0.0f);
@@ -637,19 +703,22 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     EShader::DirtyShader();
+#endif
+
     bool bCCRMA = false;
-    unsigned char bCCRMS = 0;
-    if (!strcmp(szType, "CCRMA"))
+    bool bCCRMS = false;
+    if (strcmp(szType, "CCRMA") == 0)
     {
         bCCRMA = true;
     }
-    else if (!strcmp(szType, "CCRMS"))
+    else if (strcmp(szType, "CCRMS") == 0)
     {
-        bCCRMS = 1;
+        bCCRMS = true;
     }
 
-    if (!strcmp(szType, "CCR2D") || bCCRMA || bCCRMS)
+    if (strcmp(szType, "CCR2D") == 0 || bCCRMA || bCCRMS)
     {
         UI2D* pUi2d = UI2D::Instance();
         ERShader* pShader = pUi2d->GetShader(useStr);
@@ -658,12 +727,46 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             return;
         }
 
+#if defined(EA_PLATFORM_PS2)
+        if (bCCRMA)
+        {
+            if (!iUseStencil)
+            {
+                CLEAR_STENCIL(gPrc);
+            }
+            gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
+            iUseStencil++;
+        }
+        else if (bCCRMS)
+        {
+            gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 0);
+            iUseStencil--;
+        }
+        else if (iUseStencil)
+        {
+            gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
+        }
+        else
+        {
+            gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
+        }
+
+        EVec4 color(1.0f);
+        color.Mult(color, fixColorScale);
+        color += fixColorTranslate;
+        pShader->Select(gPrc, 0);
+
+        if (!bCCRMA && !bCCRMS)
+        {
+            gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+        }
+#else
         if (bCCRMA)
         {
             gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
             pShader->Select(gPrc, 0);
             gPrc->ZTest(true, E_ZTEST_ALWAYS, 0, 0);
-            zValue = 0.25f;
+            zValue = kStencilCustomControlDepth;
             iUseStencilCCR++;
         }
         else if (bCCRMS)
@@ -671,7 +774,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
             pShader->Select(gPrc, 0);
             gPrc->ZTest(true, E_ZTEST_ALWAYS, 0, 0);
-            zValue = 0.5f;
+            zValue = kCustomControlDepth;
             iUseStencilCCR--;
         }
         else if (iUseStencil || iUseStencilCCR)
@@ -686,7 +789,8 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
             {
                 gPrc->ZTest(true, E_ZTEST_EQUAL, 1, 0);
             }
-            zValue = 0.25f;
+
+            zValue = kStencilCustomControlDepth;
         }
         else
         {
@@ -702,6 +806,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         {
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
         }
+#endif
 
         if (vTL.x != -vBR.x)
         {
@@ -728,18 +833,18 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
 
         float scaleX = projection[0].x;
         float scaleY = projection[1].y;
-        rectListArgs[8] = scaleX * vertexMatrix[0].x;
-        rectListArgs[9] = scaleY * vertexMatrix[0].y;
-        rectListArgs[10] = scaleX * vertexMatrix[3].x + projection[3].x;
+        rectListArgs[8] = vertexMatrix[0].x * scaleX;
+        rectListArgs[9] = vertexMatrix[0].y * scaleY;
+        rectListArgs[10] = vertexMatrix[3].x * scaleX + projection[3].x;
         rectListArgs[11] = 0.0f;
-        rectListArgs[12] = scaleX * vertexMatrix[1].x;
-        rectListArgs[13] = scaleY * vertexMatrix[1].y;
-        rectListArgs[14] = scaleY * vertexMatrix[3].y + projection[3].y;
+        rectListArgs[12] = vertexMatrix[1].x * scaleX;
+        rectListArgs[13] = vertexMatrix[1].y * scaleY;
+        rectListArgs[14] = vertexMatrix[3].y * scaleY + projection[3].y;
         rectListArgs[15] = 0.0f;
 
         gPrc->RectListRot(1, rectListArgs, color, zValue);
     }
-    else if (!strcmp(szType, "CCR3D"))
+    else if (strcmp(szType, "CCR3D") == 0)
     {
         UI3D* pUi3d = UI3D::Instance();
         CUnlockDisplay* pDisplay = pUi3d->GetDisplayObject(useStr);
@@ -751,7 +856,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
         pDisplay->SetDisplayBox(vTransformedTL.x, vTransformedTL.y, vTransformedBR.x, vTransformedBR.y);
         pDisplay->Draw(gPrc);
     }
-    else if (!strcmp(szType, "CCRCB"))
+    else if (strcmp(szType, "CCRCB") == 0)
     {
         vTL = EVec3(vTL) * vertexMatrix;
         vBR = EVec3(vBR) * vertexMatrix;
@@ -819,6 +924,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
     {
         len = strlen(pParameters->szString);
     }
+
     if (len)
     {
         pAllocString->szText = (char*)gAptFuncs.pfnMemAlloc(len + 1);
@@ -833,8 +939,10 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
 
     if (!pAllocString->pParagraph)
     {
-        unsigned short* localString = (unsigned short*)MainHeap()->MallocWrapper(4096 * sizeof(*localString), 0);
+        unsigned short* localString =
+            (unsigned short*)MainHeap()->MallocWrapper(kMaxAllocStringLength * sizeof(*localString), 0);
         localString[0] = 0;
+
         char*& szText = pAllocString->szText;
         if (!strncmp("qd:", szText, 3))
         {
@@ -878,6 +986,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
         AptParagraph* pParagraph = new AptParagraph;
         pParagraph->Build(tl, br, pAllocString->fontSize, vColor, pAllocString->eAlignment, localString);
         pAllocString->pParagraph = pParagraph;
+
         MainHeap()->Free(localString);
 
         int lines = 0;
@@ -885,6 +994,7 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
         {
             lines++;
         }
+
         pParameters->nMaxScroll = lines;
         pParameters->fTextWidth = pAllocString->pParagraph->m_vTextSize.x / SCREEN_WIDTH;
         pParameters->fTextHeight = pAllocString->pParagraph->m_vTextSize.y / SCREEN_HEIGHT;
@@ -896,22 +1006,38 @@ static void* allocateString(AptAllocateStringParameters* pParameters)
 void Debug_DrawTextBox(ERC* prc, EVec2& tl, EVec2& br, int which)
 {
     if (tl.x < 0.0f)
+    {
         tl.x = 0.0f;
+    }
     if (tl.x > 1.0f)
+    {
         tl.x = 1.0f;
+    }
     if (tl.y < 0.0f)
+    {
         tl.y = 0.0f;
+    }
     if (tl.y > 1.0f)
+    {
         tl.y = 1.0f;
+    }
 
     if (br.x < 0.0f)
+    {
         br.x = 0.0f;
+    }
     if (br.x > 1.0f)
+    {
         br.x = 1.0f;
+    }
     if (br.y < 0.0f)
+    {
         br.y = 0.0f;
+    }
     if (br.y > 1.0f)
+    {
         br.y = 1.0f;
+    }
 
     EVec4 color;
     float alpha = 0.25f;
@@ -955,7 +1081,8 @@ void drawStringEor(void* string, AptMaskRenderOperation)
         return;
     }
 
-    strlen(pString->szText);
+    E_ASSERT(strlen(pString->szText) > 0);
+
     EVec4 vColor;
     EVec4 fixColorScale;
     EVec4 fixColorTranslate;
@@ -964,14 +1091,14 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     vColor.z = (pString->nColour & 0xFF) / 255.0f;
     vColor.w = 1.0f;
 
-    fixColorScale[0] = colourScale[1] < 0.0f ? 0.0f : (colourScale[1] > 1.0f ? 1.0f : colourScale[1]);
-    fixColorScale[1] = colourScale[2] < 0.0f ? 0.0f : (colourScale[2] > 1.0f ? 1.0f : colourScale[2]);
-    fixColorScale[2] = colourScale[3] < 0.0f ? 0.0f : (colourScale[3] > 1.0f ? 1.0f : colourScale[3]);
-    fixColorScale[3] = colourScale[0] < 0.0f ? 0.0f : (colourScale[0] > 1.0f ? 1.0f : colourScale[0]);
-    fixColorTranslate[0] = colourTranslate[1] < 0.0f ? 0.0f : (colourTranslate[1] > 1.0f ? 1.0f : colourTranslate[1]);
-    fixColorTranslate[1] = colourTranslate[2] < 0.0f ? 0.0f : (colourTranslate[2] > 1.0f ? 1.0f : colourTranslate[2]);
-    fixColorTranslate[2] = colourTranslate[3] < 0.0f ? 0.0f : (colourTranslate[3] > 1.0f ? 1.0f : colourTranslate[3]);
-    fixColorTranslate[3] = colourTranslate[0] < 0.0f ? 0.0f : (colourTranslate[0] > 1.0f ? 1.0f : colourTranslate[0]);
+    fixColorScale[0] = ECLAMP(colourScale[AptColourChannel_Red], 0.0f, 1.0f);
+    fixColorScale[1] = ECLAMP(colourScale[AptColourChannel_Green], 0.0f, 1.0f);
+    fixColorScale[2] = ECLAMP(colourScale[AptColourChannel_Blue], 0.0f, 1.0f);
+    fixColorScale[3] = ECLAMP(colourScale[AptColourChannel_Alpha], 0.0f, 1.0f);
+    fixColorTranslate[0] = ECLAMP(colourTranslate[AptColourChannel_Red], 0.0f, 1.0f);
+    fixColorTranslate[1] = ECLAMP(colourTranslate[AptColourChannel_Green], 0.0f, 1.0f);
+    fixColorTranslate[2] = ECLAMP(colourTranslate[AptColourChannel_Blue], 0.0f, 1.0f);
+    fixColorTranslate[3] = ECLAMP(colourTranslate[AptColourChannel_Alpha], 0.0f, 1.0f);
 
     vColor.Mult(vColor, fixColorScale);
     vColor += fixColorTranslate;
@@ -1004,12 +1131,18 @@ void drawStringEor(void* string, AptMaskRenderOperation)
         if (iUseStencil)
         {
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
             gPrc->ZTest(true, E_ZTEST_GEQUAL, 1, 0);
+#else
+            gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#endif
         }
         else
         {
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#endif
         }
 
         EMat4 mTransform(vertexMatrix);
@@ -1036,8 +1169,10 @@ void drawStringEor(void* string, AptMaskRenderOperation)
     vCenter.x = vOrigin.x + vSize.x / 2.0f;
     vCenter.y = vOrigin.y + vSize.y / 2.0f;
 
-    unsigned short* outString = (unsigned short*)MainHeap()->MallocWrapper(2048 * sizeof(*outString), 0);
+    unsigned short* outString =
+        (unsigned short*)MainHeap()->MallocWrapper(kMaxDrawStringLength * sizeof(*outString), 0);
     UTF8ToUCS2(pString->szText, strlen(((AllocatedString*)string)->szText) + 1, outString);
+
     EVec2 vPrintArea;
     vPrintArea = gpFont->GetStringSize(outString, NULL, false);
     gpFont->Draw(gPrc, outString, vCenter, E_FAX_CENTER, E_FAY_CENTER, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, false);
@@ -1081,7 +1216,7 @@ void AptAuxCheckFlashLoadingForBeingDone()
         }
 
         LoadParams* pLP = elem.pLP;
-        char szFilename[256];
+        char szFilename[kMaxFlashNameLength];
         pLP->pLevel->pBigData = flash->GetFlashBigData();
         flash->DelRef();
 
@@ -1116,6 +1251,7 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
     LoadParams* pLP = (LoadParams*)MainHeap()->MallocWrapper(sizeof(*pLP), 0);
     memset(pLP, 0, sizeof(*pLP));
     strcpy(pLP->szName, szBaseName);
+
     for (unsigned int i = 0; i < kMaxLevels; i++)
     {
         if (!gLevelInfo[i].bInUse)
@@ -1125,10 +1261,11 @@ void AptAuxPCEorGL_LoadAnimation(const char* szBaseName, AptSharedPtr<AptFile> p
             break;
         }
     }
+
     pLP->pAsyncLoadContext = pAsyncLoadContext;
 
-    char szFilename[256];
-    char szBaseFilename[256];
+    char szFilename[kMaxFlashNameLength];
+    char szBaseFilename[kMaxFlashNameLength];
     const char* pSlash;
     for (pSlash = &pLP->szName[strlen(pLP->szName) - 1]; pSlash >= pLP->szName; pSlash--)
     {
@@ -1167,6 +1304,7 @@ void AptAuxPCEorGL_FinishAsyncLoads()
         MainHeap()->Free(aFinishedLoads[i]);
         aFinishedLoads[i] = NULL;
     }
+
     nFinishedLoads = 0;
 }
 
@@ -1195,29 +1333,29 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
     gAptFuncs.pfnMemAlloc = SimsAptMalloc;
     gAptFuncs.pfnMemFree = SimsAptFreeFunc;
     gAptFuncs.pfnMemFreeSize = NULL;
-    gAptFuncs.pfnLoadAnimation = (void (*)(char*, AptSharedPtr<AptFile>))AptAuxPCEorGL_LoadAnimation;
+    gAptFuncs.pfnLoadAnimation = AptAuxPCEorGL_LoadAnimation;
     gAptFuncs.pfnFreeConstantTable = AptAuxPCEorGL_FreeConstantTable;
     gAptFuncs.pfnFreeAnimation = AptAuxPCEorGL_FreeAnimation;
-    gAptFuncs.pfnAssertFail = (void (*)(char*, char*, unsigned int))myassert;
-    gAptFuncs.pfnCommand = (void (*)(char*, char*))command;
-    gAptFuncs.pfnSetExternVariable = (void (*)(char*, char*))setExternVariable;
-    gAptFuncs.pfnGetExternVariable = (AptValue * (*)(char*)) getExternVariable;
-    gAptFuncs.pfnLoadVariables = (AptValue * (*)(char*)) loadVariables;
+    gAptFuncs.pfnAssertFail = myassert;
+    gAptFuncs.pfnCommand = command;
+    gAptFuncs.pfnSetExternVariable = setExternVariable;
+    gAptFuncs.pfnGetExternVariable = getExternVariable;
+    gAptFuncs.pfnLoadVariables = loadVariables;
     gAptFuncs.pfnLoadVariablesNULL = loadVariablesNULL;
-    gAptFuncs.pfnSendVariables = (void (*)(char*, char*, char*, char*, int))sendVariables;
+    gAptFuncs.pfnSendVariables = sendVariables;
     gAptFuncs.pfnPointHitTest = pointHitTest;
-    gAptFuncs.pfnGetRealTimeClock = (void (*)(AptSysClock*, unsigned char))getRealTimeClock;
-    gAptFuncs.pfnGetBytesTotal = (int (*)(char*, AptGetBytesEnum))getBytesTotal;
-    gAptFuncs.pfnGetBytesLoaded = (int (*)(char*, AptGetBytesEnum))getBytesLoaded;
-    gAptFuncs.pfnDebugPrint = (void (*)(char*, ...))debugPrintStub;
-    gAptFuncs.pfnDebugSetScreenGrabPending = (void (*)(char*))debugSetScreenGrabPending;
+    gAptFuncs.pfnGetRealTimeClock = getRealTimeClock;
+    gAptFuncs.pfnGetBytesTotal = getBytesTotal;
+    gAptFuncs.pfnGetBytesLoaded = getBytesLoaded;
+    gAptFuncs.pfnDebugPrint = debugPrintStub;
+    gAptFuncs.pfnDebugSetScreenGrabPending = debugSetScreenGrabPending;
     gAptFuncs.pfnDebugAddSavedInput = debugAddSavedInput;
     gAptFuncs.pfnLoadTexture = loadTexture;
     gAptFuncs.pfnFreeTexture = freeTexture;
     gAptFuncs.pfnBindTexture = bindTexture;
-    gAptFuncs.pfnLoadSound = (void* (*)(void*, int, char*))loadSound;
+    gAptFuncs.pfnLoadSound = loadSound;
     gAptFuncs.pfnFreeSound = freeSound;
-    gAptFuncs.pfnStartSound = (void (*)(void*, char*))startSound;
+    gAptFuncs.pfnStartSound = startSound;
     gAptFuncs.pfnStartSoundStream = startSoundStream;
     gAptFuncs.pfnLoadRenderingUnit = loadRenderingUnit;
     gAptFuncs.pfnDrawRenderingUnit = drawRenderingUnit;
@@ -1225,7 +1363,7 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
     gAptFuncs.pfnSetColourTransform = setColourTransform;
     gAptFuncs.pfnSetVertexMatrix = setVertexMatrix;
     gAptFuncs.pfnSetBackgroundColour = setBackgroundColour;
-    gAptFuncs.pfnCustomControlRender = (void (*)(char*, char*, void*, char*))customControlRender;
+    gAptFuncs.pfnCustomControlRender = customControlRender;
     gAptFuncs.pfnAllocateString = allocateString;
     gAptFuncs.pfnDrawString = drawStringEor;
     gAptFuncs.pfnDeallocateString = deallocateString;
@@ -1265,7 +1403,7 @@ void AptAuxPCEorGL_Initialize(int nWidth, int nHeight, AptAuxFontList*)
     for (int i = 0; i < kMaxTextures; i++)
     {
         pWXH[i].x = pWXH[i].y = 0.0f;
-        gTextureSlots[i] = -1;
+        gTextureSlots[i] = kTextureSlotFree;
         gpTextures[i] = NULL;
     }
 
@@ -1282,6 +1420,7 @@ void AptAuxPCEorGL_Shutdown()
     {
         MainHeap()->Free(gaSavedInputs);
     }
+
     AptAllocatorShutdown();
 
     memset(allocStrings, 0, sizeof(allocStrings));
@@ -1302,18 +1441,18 @@ static void GetScaledVertexColor(unsigned int* pColor, unsigned int color)
     float g = (1.0f / 255.0f) * ((color >> 8) & 0xFF);
     float b = (1.0f / 255.0f) * (color & 0xFF);
 
-    a *= colourScale[0];
-    r *= colourScale[1];
-    g *= colourScale[2];
-    b *= colourScale[3];
-    a += colourTranslate[0];
-    r += colourTranslate[1];
-    g += colourTranslate[2];
-    b += colourTranslate[3];
-    a *= 255.0f;
-    r *= 255.0f;
-    g *= 255.0f;
-    b *= 255.0f;
+    a *= colourScale[AptColourChannel_Alpha];
+    r *= colourScale[AptColourChannel_Red];
+    g *= colourScale[AptColourChannel_Green];
+    b *= colourScale[AptColourChannel_Blue];
+    a += colourTranslate[AptColourChannel_Alpha];
+    r += colourTranslate[AptColourChannel_Red];
+    g += colourTranslate[AptColourChannel_Green];
+    b += colourTranslate[AptColourChannel_Blue];
+    a *= kAlphaScale;
+    r *= kColorScale;
+    g *= kColorScale;
+    b *= kColorScale;
 
     a = a <= 0.0f ? 0.0f : a;
     r = r <= 0.0f ? 0.0f : r;
@@ -1344,15 +1483,43 @@ static const int kNumTriangleVerts = 3;
 
 static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
 {
-    unsigned int vertexColor[4];
+#if defined(EA_PLATFORM_PS2)
+    gPrc->ModelMatrix(&vertexMatrix);
+    EShader::DirtyShader();
+
+    const float zValue = kTriangleDepth;
+    if (maskOp == AptMaskRenderOperation_Add)
+    {
+        if (!iUseStencil)
+        {
+            CLEAR_STENCIL(gPrc);
+        }
+        gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
+        iUseStencil++;
+    }
+    else if (maskOp == AptMaskRenderOperation_Subtract)
+    {
+        gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 0);
+        iUseStencil--;
+    }
+    else if (iUseStencil)
+    {
+        gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
+    }
+    else
+    {
+        gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
+    }
+    gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#else
     EShader::DirtyShader();
     gPrc->ModelMatrix(&vertexMatrix);
 
-    float zValue = 20.0f;
+    float zValue = kTriangleDepth;
     if (maskOp == AptMaskRenderOperation_Add)
     {
         gPrc->ZTest(true, E_ZTEST_ALWAYS, 0, 0);
-        zValue = 10.0f;
+        zValue = kStencilTriangleDepth;
         gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
         gPrc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
         iUseStencil++;
@@ -1360,22 +1527,28 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
     else if (maskOp == AptMaskRenderOperation_Subtract)
     {
         gPrc->ZTest(true, E_ZTEST_ALWAYS, 0, 0);
-        zValue = 20.0f;
+        zValue = kTriangleDepth;
         gPrc->Stencil(E_STENCILWRITE_ALPHA, E_STENCILTEST_NONE, 1);
         iUseStencil--;
     }
     else if (iUseStencil)
     {
         gPrc->ZTest(true, E_ZTEST_EQUAL, 1, 0);
-        zValue = 10.0f;
+        zValue = kStencilTriangleDepth;
     }
     else
     {
         gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     }
+#endif
 
+    unsigned int vertexColor[4];
     GetScaledVertexColor(vertexColor, pUnit->triSolid.nColour);
     EGEVert verts[kNumTriangleVerts];
+#if defined(EA_PLATFORM_PS2)
+    memset(verts, 0, sizeof(verts));
+#endif
+
     int count = pUnit->prims.nPrims;
     float* p = pUnit->prims.pData;
     while (count > 0)
@@ -1405,8 +1578,12 @@ static void DrawTriSolid(const AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
     {
         gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
     }
+
     gPrc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
+
+#if defined(EA_PLATFORM_REVOLUTION)
     EShader::DirtyShader();
+#endif
 }
 
 static const int kNumTriangleUVIndices = 12;
@@ -1414,43 +1591,55 @@ static int _aptTriangleUVidx[kNumTriangleUVIndices] = { 0, 3, 0, 1, 2, 1, 2, 1, 
 
 static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp)
 {
-    unsigned int vertexColor[4];
-    int count;
     if (maskOp == AptMaskRenderOperation_Add || maskOp == AptMaskRenderOperation_Subtract)
     {
         DrawTriSolid(pUnit, maskOp);
         return;
     }
 
-    int vert = pUnit->triTiled.nTextureID;
-    if (!gpShaders[vert])
+    int nTexID = pUnit->triTiled.nTextureID;
+    if (!gpShaders[nTexID])
     {
         return;
     }
 
     gPrc->ModelMatrix(&vertexMatrix);
-    gpShaders[vert]->Select(gPrc, 0);
+    gpShaders[nTexID]->Select(gPrc, 0);
 
-    float zValue = 20.0f;
+    float zValue = kTriangleDepth;
+#if defined(EA_PLATFORM_PS2)
+    if (iUseStencil)
+    {
+        gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
+    }
+    else
+    {
+        gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
+    }
+    gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#else
     if (iUseStencil)
     {
         gPrc->ZTest(true, E_ZTEST_EQUAL, 1, 0);
-        zValue = 10.0f;
+        zValue = kStencilTriangleDepth;
     }
     else
     {
         gPrc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_UNKNOWN3, 0);
         gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     }
+#endif
 
+    unsigned int vertexColor[4];
     GetScaledVertexColor(vertexColor, pUnit->triTiled.nColour);
     EGEVert verts[kNumTriangleVerts];
-    count = pUnit->prims.nPrims;
+
+    int count = pUnit->prims.nPrims;
     float* p = pUnit->prims.pData;
     int vertexUvNumber = 0;
     while (count > 0)
     {
-        for (vert = 0; vert < kNumTriangleVerts; vert++)
+        for (int vert = 0; vert < kNumTriangleVerts; vert++)
         {
             verts[vert].vModel.x = *p++;
             verts[vert].vModel.y = *p++;
@@ -1471,6 +1660,7 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
         {
             vertexUvNumber = 0;
         }
+
         gPrc->TriStrip(verts, kNumTriangleVerts);
         count--;
     }
@@ -1484,9 +1674,12 @@ void AptAuxPCEorGL_SetRC(ERC* prc) { gPrc = prc; }
 UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
 {
     if (!uiObject)
+    {
         return NULL;
+    }
 
     AptAuxPCEorGL_RemoveUiObject(uiObject);
+
     int i;
     for (i = 0; i < kMaxUiObjects; i++)
     {
@@ -1498,13 +1691,16 @@ UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
     }
 
     if (i)
+    {
         return gpUiObjectList[i - 1];
+    }
+
     return NULL;
 }
 
 bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
 {
-    int i;
+    int i = 0;
     bool bFound = false;
     for (i = 0; i < kMaxUiObjects; i++)
     {
@@ -1529,13 +1725,15 @@ bool AptAuxPCEorGL_RemoveUiObject(const UIObjectBase* uiObject)
 
 void AptAuxPCEorGL_WaitOn(const char* szFile)
 {
-    gszFlashInitFile = szFile;
     gbFinishedFlashInit = false;
+    gszFlashInitFile = szFile;
+
     while (!gbFinishedFlashInit)
     {
         AptAuxCheckFlashLoadingForBeingDone();
         AptUpdate(1);
     }
+
     gszFlashInitFile = NULL;
 }
 
@@ -1571,13 +1769,13 @@ void UCS2ToUTF8(unsigned short* pSrc, int nLen, char* pDst)
         }
         else if (*pSrc <= 0x7FF)
         {
-            *pDst++ = ((*pSrc >> 6) & 0x1F) | 0xC0;
+            *pDst++ = ((*pSrc & 0x7C0) >> 6) | 0xC0;
             *pDst++ = (*pSrc & 0x3F) | 0x80;
         }
         else
         {
-            *pDst++ = (*pSrc >> 12) | 0xE0;
-            *pDst++ = ((*pSrc >> 6) & 0x3F) | 0x80;
+            *pDst++ = ((*pSrc & 0xF000) >> 12) | 0xE0;
+            *pDst++ = ((*pSrc & 0xFC0) >> 6) | 0x80;
             *pDst++ = (*pSrc & 0x3F) | 0x80;
         }
         pSrc++;

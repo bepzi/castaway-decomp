@@ -14,7 +14,7 @@
 
 BG _bg;
 bool BG::s_bBGComplete;
-static bool s_casTargetSkipUI;
+static bool s_casTargetSkipUI = false;
 
 static void BGExec_LoadDefaultNeighborhood()
 {
@@ -71,6 +71,7 @@ static void BGExec_SetCurHouse()
     {
         _globals.SetTransitionType(Globs::kTTViaPortal);
     }
+
     _globals.SetCurHouse(_globals.m_StoryModeMoveIntoHouseNum);
     _bg.End();
 }
@@ -91,6 +92,7 @@ static void BGExec_CASTargetInit()
 {
     int CasMode = UIDB::UIDBGetInt("CAS_mode");
     _gd.PrepCreateAFamilyData(_globals.m_playerFamilyNumber);
+
     switch (CasMode)
     {
         case CasMediator::kCasModeCreateAFamily:

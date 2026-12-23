@@ -5,6 +5,7 @@
 #include "common/base/e_standard_heap.h"
 
 #include "common/base/core/e_nodelist.h"
+#include "common/engine/resource/reffects_attachment.h"
 #include "common/engine/graphics/e_animcontroller.h"
 #include "target/game/level/e_instance.h"
 #include "common/base/core/e_bound3.h"
@@ -76,8 +77,8 @@ public:
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual const EBound3& GetBounds() const { return m_bPos; }
     virtual void GetBoundSphere(EBoundSphere& s) { s = m_instanceData.m_boundSphere; }
-    virtual unsigned int GetInstanceFlags() { return m_instanceFlags; }
     virtual InstanceData* GetInstanceData() { return &m_instanceData; }
+    virtual unsigned int GetInstanceFlags() { return m_instanceFlags; }
     virtual ~EMidLotInstance();
     virtual void Deallocate();
     virtual void SafeDelete();
@@ -95,7 +96,7 @@ public:
     EMat4* GetDrawMatrix() { return &m_mOrient; }
     void SetDrawMatrix(const EMat4& m) { m_mOrient = m; }
     EMidLotInstance::eMidLotObjectType GetObjectType() const { return m_eObjectType; }
-    void SetVisible(bool visible) { m_visMidFlags = !visible; }
+    void SetVisible(bool visible) { m_visMidFlags = visible ? 0 : 1; }
     EMidLotInstance(MidLotObject* mplObj, EMidLotInstance::eMidLotObjectType objectType);
     void MagicCookieInit(unsigned int cookie);
     void SetupModel();

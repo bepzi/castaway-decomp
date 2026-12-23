@@ -19,6 +19,9 @@ public:
     virtual unsigned int Read(unsigned char* buff);
     virtual void Write(EStream& s);
     ENCamera();
+    void Allocate() { m_cameraPointsArray.SetSize(m_nKeys, 0); }
+
+    static const int kVersion = 0;
 
     char m_szName[64];
     int m_nID;

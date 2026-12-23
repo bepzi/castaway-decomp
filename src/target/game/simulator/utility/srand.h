@@ -3,12 +3,7 @@
 
 int GetNextRandomNumber();
 
-inline int SRand(unsigned int lim)
-{
-    if (lim == 0)
-        return 0;
-    return GetNextRandomNumber() % lim;
-}
+inline int SRand(unsigned int lim) { return lim == 0 ? 0 : GetNextRandomNumber() % lim; }
 
 unsigned int GetSRandSeed();
 void SetSRandSeed(unsigned int);

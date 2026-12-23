@@ -1,10 +1,9 @@
 #include "target/game/level/e_ilight.h"
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_typeinfo.h"
-#include "target/game/level/e_iportalpointlight.h"
 
 E_IMPLEMENT_TYPE(EILight, 0);
-bool EILight::m_haveLightsChanged;
+bool EILight::m_haveLightsChanged = false;
 
 EILight::EILight()
 {

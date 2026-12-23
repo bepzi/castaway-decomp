@@ -73,6 +73,27 @@ namespace eastl
 
 
 
+    /// RBTreeGetBlackCount
+    /// Counts the number of black nodes in an red-black tree, from pNode down to the given bottom node.  
+    /// 
+    EASTL_API size_t RBTreeGetBlackCount(const rbtree_node_base* pNodeTop, const rbtree_node_base* pNodeBottom)
+    {
+        size_t nCount = 0;
+
+        for(; pNodeBottom; pNodeBottom = pNodeBottom->mpNodeParent)
+        {
+            if(pNodeBottom->mColor == kRBTreeColorBlack) 
+                ++nCount;
+
+            if(pNodeBottom == pNodeTop) 
+                break;
+        }
+
+        return nCount;
+    }
+
+
+
     /// RBTreeRotateLeft
     /// Does a left rotation about the given node. 
     /// If you want to understand tree rotation, any book on algorithms will

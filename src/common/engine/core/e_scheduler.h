@@ -5,7 +5,16 @@
 
 class EDL;
 class EEvent;
-struct ESchedCommand;
+
+struct ESchedCommand
+{
+    unsigned int command;
+    unsigned int data;
+    unsigned int data2;
+    unsigned int flags;
+    ESchedCommand* pLast;
+    ESchedCommand* pNext;
+};
 
 class EScheduler : public EThread
 {
@@ -23,10 +32,12 @@ public:
     virtual int GetLastRetraceCount() = 0;
 
 private:
+    friend class EEngine;
     friend class ENgcRenderer;
+    friend class EPs2Renderer;
 
-    int m_vblankCount;
-    int m_frameCount;
+    volatile int m_vblankCount;
+    volatile int m_frameCount;
 };
 
 extern EScheduler* _pSched;

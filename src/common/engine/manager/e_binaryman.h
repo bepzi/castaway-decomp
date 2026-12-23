@@ -11,9 +11,9 @@ class EResource;
 class EBinaryManager : public EResourceManager
 {
 public:
+    ERBinary* AddRef(unsigned int id, EFile* pFile, int n) { return (ERBinary*)EResourceManager::AddRef(id, pFile, n); }
     virtual EAHeap* GetHeap();
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
-    ERBinary* AddRef(unsigned int id, EFile* pFile, int n) { return (ERBinary*)EResourceManager::AddRef(id, pFile, n); }
 };
 
 extern EBinaryManager _binaryman;

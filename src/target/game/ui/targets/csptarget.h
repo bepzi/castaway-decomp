@@ -16,10 +16,10 @@ public:
     static const int kNumJobs = 4;
     static const int kNumSkillIcons = 6;
     static const int kNumZodiacIcons = kNumZodiacSigns + 1;
+    static const int kNoTab = -1;
 
     enum eTabs
     {
-        eTabs_None = -1,
         eTabs_Career = 0,
         eTabs_Skills = 1,
         eTabs_Personality = 2
@@ -61,7 +61,7 @@ public:
 
 private:
     bool m_CSPLoaded;
-    CSPTarget::eTabs m_selectedTab;
+    eTabs m_selectedTab;
     unsigned int m_ControllerFilterID;
     int m_jobID;
     bool m_isMale;

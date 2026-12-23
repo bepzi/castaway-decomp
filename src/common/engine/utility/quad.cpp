@@ -6,26 +6,29 @@ bool Quad::IsInQuad(const EVec3* pos) const
     const EVec3* p1 = m_corner;
     for (int i = 0; i < kNumCorners; i++)
     {
-        if (((i + 1) & (kNumCorners - 1)) != 0)
+        if (!((i + 1) & (kNumCorners - 1)))
         {
-            p1++;
+            p1 = m_corner;
         }
         else
         {
-            p1 = m_corner;
+            p1++;
         }
 
         EVec3 line = *p1 - *p0;
         EVec3 perp(line.y, -line.x, 0.0f);
         perp.Normalize();
+
         EVec3 delta = *pos - *p0;
         float dot = perp * delta;
         if (dot >= 0.0f)
         {
             return false;
         }
+
         p0++;
     }
+
     return true;
 }
 
@@ -36,27 +39,29 @@ bool Quad::PinToQuad(EVec3* pos) const
     const EVec3* p1 = m_corner;
     for (int i = 0; i < kNumCorners; i++)
     {
-        if (((i + 1) & (kNumCorners - 1)) != 0)
+        if (!((i + 1) & (kNumCorners - 1)))
         {
-            p1++;
+            p1 = m_corner;
         }
         else
         {
-            p1 = m_corner;
+            p1++;
         }
 
         EVec3 line = *p1 - *p0;
         EVec3 perp(line.y, -line.x, 0.0f);
         perp.Normalize();
+
         EVec3 delta = *pos - *p0;
         float dot = perp * delta;
         if (dot >= 0.0f)
         {
             pinned = true;
-            EVec3 d = perp * -dot;
-            *pos += d;
+            *pos += perp * -dot;
         }
+
         p0++;
     }
+
     return pinned;
 }

@@ -3,7 +3,6 @@
 
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec3.h"
-#include <EASTL/vector.h>
 #include "target/game/simulator/utility/irect.h"
 
 struct FInt;
@@ -45,11 +44,7 @@ struct FInt
         whole &= ~kTileFracMask;
         whole |= frac & kTileFracMask;
     }
-    void SetInteger(int i)
-    {
-        whole &= kTileFracMask;
-        whole |= i << kTileFracBits;
-    }
+    void SetInteger(int i) { whole = (i << kTileFracBits) | (whole & kTileFracMask); }
     float ToFloat() const
     {
         float f = whole;
@@ -138,24 +133,27 @@ public:
         y.SetFrac(kHalfTileFracs);
     }
 
-    EVec2 ToWorldSpace2() const
-    {
-        float fx = x.ToFloat();
-        float fy = y.ToFloat();
-        return EVec2(fy, fx);
-    }
+    EVec2 ToWorldSpace2() const { return EVec2(y.ToFloat(), x.ToFloat()); }
 
     EVec3 ToWorldSpace3() const { return EVec3(y.ToFloat(), x.ToFloat(), 0.0f); }
 
     int GetWholeXDelta(const FTilePt& o) const
     {
         int xdel = x.whole - o.x.whole;
-        return EABS(xdel);
+        if (xdel >= 0)
+        {
+            return xdel;
+        }
+        return -xdel;
     }
     int GetWholeYDelta(const FTilePt& o) const
     {
         int ydel = y.whole - o.y.whole;
-        return EABS(ydel);
+        if (ydel >= 0)
+        {
+            return ydel;
+        }
+        return -ydel;
     }
     void GetWholePoint(IPoint* p) const
     {

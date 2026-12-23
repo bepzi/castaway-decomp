@@ -2,7 +2,7 @@
 #include "target/game/simulator/utility/mhandle.h"
 #include "target/game/simulator/utility/stringbuffer.h"
 
-iResFile* iResFile::sFileList;
+iResFile* iResFile::sFileList = NULL;
 
 void iResFile::Link()
 {
@@ -20,6 +20,7 @@ void iResFile::Unlink()
             *srch = (*srch)->fNextFile;
             return;
         }
+
         srch = &(*srch)->fNextFile;
     }
 }
@@ -57,11 +58,15 @@ int iResFile::Open(const StringBuffer& path, iResFile::OpenFlags openFlags)
     {
         err = Delete(path);
         if (err != kResErrFileNotFound)
+        {
             return err;
+        }
 
         err = Create(path);
         if (err != 0)
+        {
             return err;
+        }
     }
 
     err = Open(path);
@@ -69,8 +74,11 @@ int iResFile::Open(const StringBuffer& path, iResFile::OpenFlags openFlags)
     {
         err = Create(path);
         if (err == 0)
+        {
             err = Open(path);
+        }
     }
+
     return err;
 }
 

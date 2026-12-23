@@ -44,8 +44,6 @@
 #include "target/game/assets/characters.h"
 #include "target/game/assets/models.h"
 
-#define ESIM_MAX(a, b) (((a) > (b)) ? (a) : (b))
-
 static EVec3 _vGhostGreen(0.8f, 1.8f, 0.65f);
 static ELights _ESim_GreenLight;
 EVec3 SkillMeterParams::vSkillMeterColor(0.12f, 0.12f, 1.0f);
@@ -53,14 +51,14 @@ EVec3 SkillMeterParams::vRepairMeterColor(0.25f, 0.6f, 0.25f);
 static EVec3 bigPosVal(1e10f, 1e10f, 1e10f);
 float SkillMeterParams::fBobDur = 0.5f;
 float SkillMeterParams::OuterColorScaler = 1.2f;
+float SkillMeterParams::fBobHeight = 0.0f;
+float SkillMeterParams::fRotateZ = 0.0f;
 float SkillMeterParams::fTranslateZ = 0.3f;
 float SkillMeterParams::bobrange[2] = { -0.012f, 0.012f };
+float SkillMeterParams::fpbobtime = 0.0f;
+int SkillMeterParams::pbobS0 = 0;
 int SkillMeterParams::pbobS1 = 1;
-float SkillMeterParams::fBobHeight;
-float SkillMeterParams::fRotateZ;
-float SkillMeterParams::fpbobtime;
-int SkillMeterParams::pbobS0;
-volatile ESim* ESim::s_changingSim;
+volatile ESim* ESim::s_changingSim = NULL;
 volatile int ESim::s_nNumInitializingSims;
 const float ESim::PLUMBOB_TRANSITION_TIME = 0.3f;
 const float ESim::PLUMBOB_POP_MAXSIZE = 1.5f;
@@ -285,6 +283,7 @@ void ESim::InitAnimation()
     {
         m_AC.Init(kCharacter_mchimp, E_AC_SIM_TYPE, 0);
         m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_s_idle_loop1, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+
         for (unsigned int i = 0; i < ChimpAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(ChimpAnimator::s_lRequiredAnimations[i], NULL, 0);
@@ -294,6 +293,7 @@ void ESim::InitAnimation()
     {
         m_AC.Init(kCharacter_hboar, E_AC_SIM_TYPE, 0);
         m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_h_idle_loop1, E_AC_BLEND_DEFAULT, -1.0f, NULL);
+
         for (unsigned int i = 0; i < BoarAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(BoarAnimator::s_lRequiredAnimations[i], NULL, 0);
@@ -301,10 +301,18 @@ void ESim::InitAnimation()
     }
     else
     {
-        if (IsMale()) {}
-        m_AC.Init(kCharacter_female_adult, E_AC_SIM_TYPE, 0);
+        if (IsMale())
+        {
+            m_AC.Init(kCharacter_female_adult, E_AC_SIM_TYPE, 0);
+        }
+        else
+        {
+            m_AC.Init(kCharacter_female_adult, E_AC_SIM_TYPE, 0);
+        }
+
         EACTrack* pTrack = m_AC.SetTrackAnim(E_AC_IDLE_TRACK, kAnimation_a_idle_wr, E_AC_BLEND_DEFAULT, -1.0f, NULL);
         m_AC.SetTrackPos(pTrack, 0.95f, true);
+
         for (unsigned int i = 0; i < AdultSimAnimator::s_nNumRequiredAnimations; i++)
         {
             _animman.AddRef(AdultSimAnimator::s_lRequiredAnimations[i], NULL, 0);
@@ -427,6 +435,7 @@ bool ESim::ReadModelFromCache()
         delete m_pSimModel;
         m_pSimModel = pSimModel;
     }
+
     m_pSimModel->SetSimDescription(m_pPerson->GetSimDescription());
     return true;
 }
@@ -453,6 +462,7 @@ bool ESim::TryCacheModel(bool bDeleteModel)
 
             SAFE_DELETE(m_pSimModel);
         }
+
         return false;
     }
 
@@ -547,9 +557,9 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             else
             {
-                scaleFactor = 0.0f;
+                m_plumbBobTransitionTime = 0.0f;
                 m_plumbBobState = kHeadMarkerPlumbBobIn;
-                m_plumbBobTransitionTime = scaleFactor;
+                scaleFactor = m_plumbBobTransitionTime;
             }
             break;
 
@@ -561,9 +571,9 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             else if (m_plumbBobTransitionTime < PLUMBOB_TRANSITION_TIME)
             {
-                scaleFactor += (PLUMBOB_POP_MAXSIZE - 1.0f) *
-                               (scaleFactor - (m_plumbBobTransitionTime - PLUMBOB_TRANSITION_TIME * kPopGrowPortion) /
-                                                  (PLUMBOB_TRANSITION_TIME * kPopSettlePortion));
+                scaleFactor = (m_plumbBobTransitionTime - PLUMBOB_TRANSITION_TIME * kPopGrowPortion) /
+                              (PLUMBOB_TRANSITION_TIME * kPopSettlePortion);
+                scaleFactor = 1.0f + (PLUMBOB_POP_MAXSIZE - 1.0f) * (1.0f - scaleFactor);
             }
             else
             {
@@ -581,6 +591,7 @@ float ESim::UpdatePlumbBob(EVec3& vInnerColor, EVec3& vOuterColor)
     {
         vInnerColor = SkillMeterParams::vRepairMeterColor;
     }
+
     vOuterColor = vInnerColor * SkillMeterParams::OuterColorScaler;
     return scaleFactor;
 }
@@ -598,7 +609,7 @@ void ESim::DrawSkillMeter(ERC* prc)
 
 void ESim::SetPlumbBobState(unsigned int plumbBobState)
 {
-    GetPlumbBob();
+    E_ASSERT(GetPlumbBob());
     switch (plumbBobState)
     {
         case kHeadMarkerPlumbBob:
@@ -690,13 +701,17 @@ void ESim::SimOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* p
 
         if (!pThis->m_bSimIsHidden)
         {
+#if defined(EA_PLATFORM_REVOLUTION)
             cXPerson* plumbbobPerson = _globals._pSelectedSim;
             prc->SetVertexMorphingOnOrOff(pThis->GetPerson() == plumbbobPerson);
+#endif
             if (pThis->m_pSimModel)
             {
                 SimRenderer::Render(prc, pThis->m_pSimModel, pThis->m_AC, NULL, pmNodes, nNodes, false, true, true);
             }
+#if defined(EA_PLATFORM_REVOLUTION)
             prc->SetVertexMorphingOnOrOff(true);
+#endif
         }
 
         if (pThis->m_removeMorphResource)
@@ -752,6 +767,8 @@ void ESim::ServiceNpcOrderTableCallback(ELevelDrawData& renderParam, EOrderTable
     renderParam.DirtyShader();
 }
 
+static const float kCurtainHeight = 2.0f;
+
 void ESim::DrawSimAndNpcCommonItems(ERC* prc)
 {
     if (m_curtainModel && m_curtainIsVisible)
@@ -760,7 +777,8 @@ void ESim::DrawSimAndNpcCommonItems(ERC* prc)
         GetOrient(mat);
         mat.PreScale(m_curtainModel->m_scaler);
         float Height = HermiteBlend(m_curtainCurrentHeight, 0.0f, 0.0f);
-        mat.d[3][2] += 2.0f * Height - 2.0f;
+        mat.d[3][2] += kCurtainHeight * Height - kCurtainHeight;
+
         prc->ModelMatrix(&mat);
         m_curtainModel->Draw(prc);
     }
@@ -829,6 +847,7 @@ void ESim::DrawCursorHighLight(ERC* prc, bool bDoAnimation)
     EMat4 mOrient;
     GetOrient(mOrient);
     EVec3& m_vPos = mOrient[3];
+
     m_scaletime += _dt;
     if (!bDoAnimation)
     {
@@ -876,6 +895,7 @@ void ESim::DoAnimation()
     {
         return;
     }
+
     const EMat4& mOrient = GetOrient();
     m_AC.Compute(mOrient);
 }
@@ -896,7 +916,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
         m_nFramesToSyncEntityOnSimInitWiiHack--;
         if (m_nFramesToSyncEntityOnSimInitWiiHack == 0)
         {
-            s_nNumInitializingSims = ESIM_MAX(s_nNumInitializingSims - 1, 0);
+            s_nNumInitializingSims = EMAX(0, s_nNumInitializingSims - 1);
             if (s_nNumInitializingSims == 0)
             {
                 SyncPerEntity(false);
@@ -913,9 +933,9 @@ void ESim::Draw(ELevelDrawData& renderParam)
     if (m_pPerson->IsGreen())
     {
         _ESim_GreenLight.amb.vColor = _vGhostGreen;
+        _ESim_GreenLight.numDir = 0;
+        _ESim_GreenLight.numPoint = 0;
         pLights = &_ESim_GreenLight;
-        pLights->numDir = 0;
-        pLights->numPoint = 0;
         m_propLights = *pLights;
     }
     else
@@ -940,6 +960,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
                 ambColor *= x;
             }
         }
+
         pLights->amb.vColor = ambColor;
 
         float contrast = g_simLightingTuning.m_simContrast;
@@ -947,6 +968,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
         {
             pLights->dir[i].vColor *= contrast;
         }
+
         for (int i = 0; i < pLights->numPoint; i++)
         {
             pLights->point[i].vColor *= contrast;
@@ -962,6 +984,7 @@ void ESim::Draw(ELevelDrawData& renderParam)
         {
             pLights->numDir--;
         }
+
         pLights->dir[pLights->numDir].vDir = vDir;
         pLights->dir[pLights->numDir].vColor = EVec3(g_simLightingTuning.m_simEdgeLightIntensity);
         pLights->numDir++;
@@ -1054,6 +1077,7 @@ void ESim::Update()
     {
         m_instanceAlpha = 1.0f;
     }
+
     m_prevFrameCensorState = currCensorState;
 
     UpdatePlumbBob();
@@ -1067,6 +1091,7 @@ void ESim::Update()
         {
             pShader->DelRef();
         }
+
         m_bCheckThumbnail = false;
     }
 }
@@ -1086,8 +1111,11 @@ unsigned int ESim::VisibilityTest(E3DWindow& win)
         m_AC.CalcTightBoundBox(mOrient, box, NULL);
         return win.Test(box);
     }
+
     return win.Test(m_instanceData.m_boundSphere);
 }
+
+static const float kCurtainSpeed = 2.0f;
 
 void ESim::UpdateShowerCurtain()
 {
@@ -1111,7 +1139,7 @@ void ESim::UpdateShowerCurtain()
         }
         else
         {
-            m_curtainCurrentHeight += 2.0f * (_dt * GetSimulator()->GetSpeedMultiplier());
+            m_curtainCurrentHeight += kCurtainSpeed * (_dt * GetSimulator()->GetSpeedMultiplier());
             if (m_curtainCurrentHeight >= 1.0f)
             {
                 m_curtainCurrentHeight = 1.0f;
@@ -1121,7 +1149,7 @@ void ESim::UpdateShowerCurtain()
     else if (m_curtainIsVisible &&
              (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_END || m_SkinChangeStage == kSIM_SKINCHANGE_STATE_NONE))
     {
-        m_curtainCurrentHeight -= 2.0f * (_dt * GetSimulator()->GetSpeedMultiplier());
+        m_curtainCurrentHeight -= kCurtainSpeed * (_dt * GetSimulator()->GetSpeedMultiplier());
         if (m_curtainCurrentHeight <= 0.0f)
         {
             m_curtainCurrentHeight = 0.0f;
@@ -1136,6 +1164,7 @@ void ESim::UpdateSkinChange()
     {
         m_bUpdateSimModel = false;
     }
+
     if (m_SkinChangeStage == kSIM_SKINCHANGE_STATE_NONE)
     {
         return;
@@ -1166,6 +1195,7 @@ void ESim::UpdateSkinChange()
             {
                 _simsdataman.FlushCommands();
             }
+
             m_queuedOperationInProgress = true;
             _simsdataman.QueueCommand(this, kESimCommandChangeClothing);
         }
@@ -1217,6 +1247,7 @@ void ESim::CreateThumbnail()
 {
     QTimer timer;
     timer.SetLastTime();
+
     if (m_bIsModelLoaded && m_pSimModel)
     {
         SimImageMaker sim(m_pSimModel);
@@ -1339,6 +1370,8 @@ void ESimShadow::DrawShadow(ELevelDrawData& renderParam)
 void ESimShadow::GetShadowCenter(EVec3& pos) const
 { m_pPerson->GetSAnimator()->GetBonePos(SAnimator::kPelvisBoneID, pos); }
 
+static const float kRotationSpeed = 3.0f;
+
 void SkillMeterParams::UpdateBobAndRotation()
 {
     fpbobtime += _gamedt;
@@ -1353,6 +1386,6 @@ void SkillMeterParams::UpdateBobAndRotation()
     float mu = 0.5f * fpbobtime / fBobDur;
     fBobHeight = BlendFloat(mu, bobrange[pbobS0], bobrange[pbobS1]);
 
-    fRotateZ += 3.0f * _gamedt;
+    fRotateZ += kRotationSpeed * _gamedt;
     fRotateZ = fRotateZ < 0.0f ? TWO_PI : (fRotateZ > TWO_PI ? 0.0f : fRotateZ);
 }

@@ -25,15 +25,19 @@ static const unsigned int kModelVersionMin = 57;
 static const unsigned int kModelVersionShadowFlags = 69;
 static const unsigned int kModelVersionMax = 69;
 
+#if defined(EA_PLATFORM_REVOLUTION)
 static eastl::hash_map<unsigned int, bool>* weWantFourBones;
+#endif
 static float _collideAnimMaxRot = ANGLE_DTOR(90.0f);
 E_IMPLEMENT_TYPE(ERModel, 4);
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void ERModel::InitializeWhatShouldBeMetaData()
 {
     weWantFourBones = new eastl::hash_map<unsigned int, bool>;
     (*weWantFourBones)[kModel_ispalmtreeleaf] = true;
 }
+#endif
 
 ERModel::ERModel()
     : m_boundSphere(0.0f)
@@ -46,17 +50,19 @@ ERModel::ERModel()
     , m_userSelectedMorphTargetWeightArray(NULL)
     , m_userSelectedMorphTargetArraySize(0)
     , m_hasAlphaShaders(false)
+    , m_attachColor(0)
+    , m_attachID(-1)
+    , m_numAttachVerts(0)
+    , m_attachmentVerts(NULL)
+    , m_numLightPos(0)
 {
-    m_attachColor = 0;
-    m_attachID = -1;
-    m_numAttachVerts = 0;
-    m_attachmentVerts = NULL;
-    m_numLightPos = 0;
     m_pmScale = NULL;
     m_flags = 0;
     m_modelUVTransformed = false;
     m_morphDirty = true;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_shouldFullyAnimate = false;
+#endif
     m_boundBox.vMin = m_boundBox.vMax = EVec3(0.0f);
     m_localBoundBox.vMin = m_localBoundBox.vMax = EVec3(0.0f);
     memset(m_lightPosition, 0, sizeof(m_lightPosition));
@@ -221,14 +227,44 @@ void ERModel::LoadFromFile(EFile* s)
 
 void ERModel::LoadModel(EFile* s)
 {
-    if (s)
+    if (!s)
     {
-        LoadFromFile(s);
+        return;
     }
+
+    LoadFromFile(s);
+    return;
+
+    // Unused old loader
+    EDataHeader resourceHeader;
+    if (!resourceHeader.Read(*s, 'MODL', kModelVersionMin, kModelVersionMax))
+    {
+        return;
+    }
+
+    SetResSize(resourceHeader.m_nSize);
+    DeallocateScaleMatrix();
+
+    unsigned int size;
+    s->Read(&size, sizeof(size));
+    m_subModels.SetSize(0, 0);
+    m_subModels.SetSize(size, 0);
+    for (int i = 0; i < (int)size; i++)
+    {
+        m_subModels[i].m_pParent = this;
+        m_subModels[i].Read(s, resourceHeader.m_nVersion);
+    }
+
+    s->Read(&m_flags, 1);
+    m_matsInDLs = ReadFlag(s);
+    m_mdfData.intVerts = ReadFlag(s);
+    m_mdfData.drawSorted = ReadFlag(s);
+    FinishLoad(m_flags);
 }
 
 void ERModel::FinishLoad(char flags)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     unsigned int id = GetResId();
     if (weWantFourBones->find(id) != weWantFourBones->end())
     {
@@ -238,11 +274,16 @@ void ERModel::FinishLoad(char flags)
     {
         m_shouldFullyAnimate = false;
     }
+#endif
 
     m_mdfData.hierarchical = (flags & E_RMODEL_HIERARCHICAL) != 0;
     m_mdfData.weldable = (flags & E_RMODEL_WELDABLE) != 0;
     m_mdfData.dontFrontPlaneFade = (flags & E_RMODEL_DONTFRONTPLANEFADE) != 0;
+#if defined(EA_PLATFORM_PS2)
+    m_mdfData.isWall = (flags & E_RMODEL_ISWALL) != 0;
+#else
     m_mdfData.isWall = false;
+#endif
     m_mdfData.morphTarget = (flags & E_RMODEL_MORPHTARGET) != 0;
     m_mdfData.useLattice = (flags & E_RMODEL_USELATTICE) != 0;
     m_mdfData.dontInterestFade = (flags & E_RMODEL_DONTINTERESTFADE) != 0;
@@ -391,7 +432,7 @@ void ERModel::DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates
                 float dist = vPlane.x * mNodes[m_subModels[cSubModel].m_nNode][3].x +
                              vPlane.y * mNodes[m_subModels[cSubModel].m_nNode][3].y +
                              vPlane.z * mNodes[m_subModels[cSubModel].m_nNode][3].z + vPlane.w;
-                sortedSubModels.Insert(dist, (unsigned int)&m_subModels[cSubModel], true);
+                sortedSubModels.Insert(dist, &m_subModels[cSubModel], true);
             }
             else
             {
@@ -405,7 +446,6 @@ void ERModel::DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates
             TFloatTree<ESubModel*>::GetValue(fi)->Draw(prc);
             fi = EFloatTree::Last(fi);
         }
-        sortedSubModels.RemoveAll();
     }
     else
     {
@@ -422,28 +462,19 @@ void ERModel::DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates
     }
 }
 
-inline int ERoundToInt(float f) { return (int)(f + (f < 0.0f ? -0.5f : 0.5f)); }
-
-inline void EGetIntVertPos(EVec3& v, const void* vertPositions, unsigned int cv)
-{
-    const short* ps = (const short*)vertPositions;
-    for (int d = 0; d < 3; d++)
-    {
-        v[d] = (float)ps[cv * 4 + d];
-    }
-}
-
 struct EWeldVert
 {
     EVec3 GetPos(bool intVerts) const
     {
         if (intVerts)
         {
-            short* ps = (short*)pvPos;
-            return EVec3((float)ps[0], (float)ps[1], (float)ps[2]);
+            const short* ps = (const short*)pvPos;
+            return EVec3(ps[0], ps[1], ps[2]);
         }
-        return (*(EVec3*)pvPos);
+
+        return *(EVec3*)pvPos;
     }
+
     void SetPos(const EVec3& v, bool intVerts)
     {
         if (intVerts)
@@ -451,7 +482,9 @@ struct EWeldVert
             short* ps = (short*)pvPos;
             for (int d = 0; d < 3; d++)
             {
-                ps[d] = (short)ERoundToInt(v[d]);
+                float f = v[d];
+                f += f < 0.0f ? -0.5f : 0.5f;
+                ps[d] = (short)f;
             }
         }
         else
@@ -468,6 +501,7 @@ struct EWeldVert
 void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
 {
     static const int kNumModels = 2;
+
     if (!this || !pOther)
     {
         return;
@@ -477,22 +511,22 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
         return;
     }
 
+    weldDistance /= m_scaler;
     bool intVerts = IsIntVerts();
-    weldDistance = weldDistance / m_scaler;
     float wd2 = weldDistance * weldDistance;
     ERModel* pModels[kNumModels];
     pModels[0] = this;
     pModels[1] = pOther;
 
     int longestAxis = 0;
-    float longestAxisLength;
+    float longestAxisLength = 0.0f;
     for (int d = 0; d < 3; d++)
     {
-        float axisLength = m_boundBox.vMax[d] - m_boundBox.vMin[d];
+        float axisLength = m_boundBox.Size(d);
         if (d == 0 || axisLength > longestAxisLength)
         {
-            longestAxis = d;
             longestAxisLength = axisLength;
+            longestAxis = d;
         }
     }
 
@@ -512,22 +546,22 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                     ESMSStrip* pstrip = &psms->GetStrips()[cstrip];
                     for (unsigned int cv = 0; cv < pstrip->nVerts; cv++)
                     {
-                        EWeldVert* pwv = (EWeldVert*)ag.Alloc(sizeof(*pwv), 32);
+                        EWeldVert* pwv = (EWeldVert*)ag.Alloc(sizeof(*pwv), kVertexDataAlign);
                         float longestAxisValue;
                         if (intVerts)
                         {
-                            pwv->pvPos = (short*)pstrip->vertPositions + cv * 4;
-                            longestAxisValue = (float)((const short*)pwv->pvPos)[(unsigned int)longestAxis];
+                            pwv->pvPos = (short*)pstrip->vertPositions + cv * kShortsPerPosition;
+                            longestAxisValue = ((const short*)pwv->pvPos)[(unsigned int)longestAxis];
                         }
                         else
                         {
-                            pwv->pvPos = (float*)pstrip->vertPositions + cv * 4;
+                            pwv->pvPos = (float*)pstrip->vertPositions + cv * kFloatsPerPosition;
                             longestAxisValue = ((const float*)pwv->pvPos)[(unsigned int)longestAxis];
                         }
 
                         if (pstrip->vertNormals)
                         {
-                            pwv->normal = pstrip->vertNormals + cv * 4;
+                            pwv->normal = pstrip->vertNormals + cv * kBytesPerNormal;
                         }
                         else
                         {
@@ -535,7 +569,7 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                         }
 
                         pwv->changed = false;
-                        weldVerts[cm].Insert(longestAxisValue, (unsigned int)pwv, true);
+                        weldVerts[cm].Insert(longestAxisValue, pwv, true);
                     }
                 }
             }
@@ -551,22 +585,19 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
             for (int cstrip = 0; cstrip < psms->GetStrips().GetSize(); cstrip++)
             {
                 ESMSStrip* pstrip = &psms->GetStrips()[cstrip];
-                unsigned int cv = 0;
-                if (pstrip->nVerts == 0)
-                {
-                    continue;
-                }
-
-                for (; cv < pstrip->nVerts; cv++)
+                for (unsigned int cv = 0; cv < pstrip->nVerts; cv++)
                 {
                     EVec3 vPos;
                     if (intVerts)
                     {
-                        EGetIntVertPos(vPos, pstrip->vertPositions, cv);
+                        for (int d = 0; d < 3; d++)
+                        {
+                            vPos[d] = ((const short*)pstrip->vertPositions)[cv * kShortsPerPosition + d];
+                        }
                     }
                     else
                     {
-                        vPos = (*(EVec3*)((float*)pstrip->vertPositions + cv * 4));
+                        vPos = *(EVec3*)((float*)pstrip->vertPositions + cv * kFloatsPerPosition);
                     }
 
                     float axisPos = vPos[longestAxis];
@@ -574,17 +605,19 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                     EVec3 vTotalNormal[kNumModels];
                     int nWelds[kNumModels];
                     FTIteratorPtrType* i[kNumModels];
-                    for (int cnm = 0; cnm < kNumModels; cnm++)
+                    int cnm;
+                    for (cnm = 0; cnm < kNumModels; cnm++)
                     {
                         vTotalPos[cnm] = EVec3(0.0f);
                         vTotalNormal[cnm] = EVec3(0.0f);
                         nWelds[cnm] = 0;
-                        i[cnm] = weldVerts[cnm].Insert(axisPos, 0, true);
+                        i[cnm] = weldVerts[cnm].Insert(axisPos, NULL, true);
 
                         for (FTIteratorPtrType* li = weldVerts[cnm].Last(i[cnm]); li != NULL;
                              li = weldVerts[cnm].Last(li))
                         {
                             float key = weldVerts[cnm].GetKey(li);
+                            E_ASSERT(axisPos - key >= 0.0f);
                             if (axisPos - key > weldDistance)
                             {
                                 break;
@@ -614,6 +647,7 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                              ni = weldVerts[cnm].Next(ni))
                         {
                             float key = weldVerts[cnm].GetKey(ni);
+                            E_ASSERT(key - axisPos >= 0.0f);
                             if (key - axisPos > weldDistance)
                             {
                                 break;
@@ -647,17 +681,18 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
 
                     if (nWelds[0] > 0 && nWelds[1] > 0)
                     {
-                        EVec3 vAveragePos = 0.5f * (vTotalPos[0] / (float)nWelds[0] + vTotalPos[1] / nWelds[1]);
+                        EVec3 vAveragePos = 0.5f * (vTotalPos[0] / nWelds[0] + vTotalPos[1] / nWelds[1]);
                         // RETAIL BUG (possibly intentional): only this model's normals are averaged; vTotalNormal[1] is summed above and never read
                         EVec3 vAverageNormal = vTotalNormal[0] / nWelds[0];
                         vAverageNormal.Normalize();
 
-                        for (int cnm = 0; cnm < kNumModels; cnm++)
+                        for (cnm = 0; cnm < kNumModels; cnm++)
                         {
                             for (FTIteratorPtrType* li = weldVerts[cnm].Last(i[cnm]); li != NULL;
                                  li = weldVerts[cnm].Last(li))
                             {
                                 float key = weldVerts[cnm].GetKey(li);
+                                E_ASSERT(axisPos - key >= 0.0f);
                                 if (axisPos - key > weldDistance)
                                 {
                                     break;
@@ -685,6 +720,7 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                                  ni = weldVerts[cnm].Next(ni))
                             {
                                 float key = weldVerts[cnm].GetKey(ni);
+                                E_ASSERT(key - axisPos >= 0.0f);
                                 if (key - axisPos > weldDistance)
                                 {
                                     break;
@@ -719,12 +755,23 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
             }
         }
     }
-
-    weldVerts[1].RemoveAll();
-    weldVerts[0].RemoveAll();
 }
 
-void ERModel::RebuildAfterWelding() {}
+void ERModel::RebuildAfterWelding()
+{
+#if defined(EA_PLATFORM_PS2)
+    if (!this || !IsWeldable())
+    {
+        return;
+    }
+
+    for (int i = 0; i < m_subModels.GetSize(); i++)
+    {
+        m_subModels[i].BuildDisplayList(IsWeldable(), GetResName(), false, 0.0f, 0.0f);
+    }
+    m_morphDirty = true;
+#endif
+}
 
 void ERModel::AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions)
 {
@@ -981,6 +1028,7 @@ void ERModel::UnregisterUserSelectedMorphTarget(int userSelectedMorphTargetIndex
 void ERModel::PromoteCurrentBrowseMorphTarget(int morphRegionIndex)
 {
     static const int kMaxPromotions = kMorphTargetsPerRegion;
+
     int currentBrowseMorphTargetIndex;
     int promotionIndexArray[kMaxPromotions];
 
@@ -989,8 +1037,12 @@ void ERModel::PromoteCurrentBrowseMorphTarget(int morphRegionIndex)
         return;
     }
 
-    promotionIndexArray[0] = -1;
-    promotionIndexArray[1] = -1;
+    int i;
+    for (i = 0; i < kMaxPromotions; i++)
+    {
+        promotionIndexArray[i] = -1;
+    }
+
     int promotionIndex = 0;
     for (currentBrowseMorphTargetIndex = 0; currentBrowseMorphTargetIndex < m_currentBrowseMorphTargetArraySize;
          currentBrowseMorphTargetIndex++)
@@ -1006,7 +1058,7 @@ void ERModel::PromoteCurrentBrowseMorphTarget(int morphRegionIndex)
         return;
     }
 
-    for (int i = 0; i < kMaxPromotions; i++)
+    for (i = 0; i < kMaxPromotions; i++)
     {
         int userSelectedMorphTargetIndex = morphRegionIndex * kMorphTargetsPerRegion + i;
         currentBrowseMorphTargetIndex = promotionIndexArray[i];
@@ -1022,7 +1074,7 @@ void ERModel::PromoteCurrentBrowseMorphTarget(int morphRegionIndex)
         }
     }
 
-    for (int i = 0; i < m_subModels.GetSize(); i++)
+    for (i = 0; i < m_subModels.GetSize(); i++)
     {
         m_subModels[i].PromoteCurrentBrowseMorphTarget(promotionIndexArray, morphRegionIndex);
     }
@@ -1150,26 +1202,25 @@ void ERModel::CleanMorphTargets(bool bNoReset)
 
 void ERModel::FreeAllMorphTargetAndLatticeResource(bool bNoReset)
 {
-    UnregisterAllMorphTargets();
-    if (!bNoReset)
-    {
-        m_morphDirty = true;
-    }
-
-    MainHeap()->Free(m_userSelectedMorphTargetArray);
-    m_userSelectedMorphTargetArray = NULL;
-    MainHeap()->Free(m_userSelectedMorphTargetWeightArray);
-    m_userSelectedMorphTargetWeightArray = NULL;
-    m_userSelectedMorphTargetArraySize = 0;
-
-    MainHeap()->Free(m_currentBrowseMorphTargetArray);
-    m_currentBrowseMorphTargetArray = NULL;
-    MainHeap()->Free(m_currentBrowseMorphTargetWeightArray);
-    m_currentBrowseMorphTargetWeightArray = NULL;
-    m_currentBrowseMorphTargetArraySize = 0;
-
+    CleanMorphTargets(bNoReset);
     m_latticeList.Deallocate();
     FreeLatticeResource();
+}
+
+void ERModel::FreeStripResource()
+{
+    for (int i = 0; i < m_subModels.GetSize(); i++)
+    {
+        m_subModels[i].FreeStripResource();
+    }
+}
+
+void ERModel::FreeMorphStripResource()
+{
+    for (int i = 0; i < m_subModels.GetSize(); i++)
+    {
+        m_subModels[i].FreeMorphStripResource();
+    }
 }
 
 void ERModel::SetLatticeWeight(int latticeIndex, int keyIndex, float weight)

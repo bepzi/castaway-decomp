@@ -63,7 +63,7 @@ public:
     }
     CASGridTarget(CasMediator& mediator);
     void Initialize();
-    void SubGetLocalizable(const char* szVar, unsigned short* wideStr, int);
+    void SubGetLocalizable(const char* szVar, unsigned short* wideStr, int stringSize);
     bool ConvertUiFocusToBodyPart(unsigned int focus, Character::eBodyPart& bodyPart);
     bool ConvertUiFocusToBodyTextureType(unsigned int focus, Sim::eTattooLocation& tattooLocation);
     Character::eBodyPart GetCurrentUIFocusBodyPart();

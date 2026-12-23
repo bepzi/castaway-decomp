@@ -1,5 +1,6 @@
 #include "target/game/simulator/core/routing.h"
 #include "common/base/core/e_debug.h"
+#include "common/base/e_standard_macros.h"
 #include <limits.h>
 
 enum TerminalNode
@@ -48,6 +49,7 @@ int FindIntersectingRect(const IRect* r, const eastl::vector<PenaltyRect, eastl:
             return i - partition->begin();
         }
     }
+
     return -1;
 }
 
@@ -96,20 +98,21 @@ int SpacePartition::GetIntersectingFreeRect(const IRect* r)
             return i - fFree.begin();
         }
     }
+
     return -1;
 }
 
 const PenaltyRect* SpacePartition::GetIntersectingPartitionRect(const IRect* r)
 {
     static bool use_grid = true;
-    PenaltyRect* final_rect;
     if (use_grid)
     {
         return fParams->m_CollisionGrid->GetIntersectingRect(r);
     }
 
     const PenaltyRect* found = NULL;
-    for (const PenaltyRect* i = fPartition1->begin(); i != fPartition1->end(); ++i)
+    const PenaltyRect* i;
+    for (i = fPartition1->begin(); i != fPartition1->end(); ++i)
     {
         if (r->top < i->bounds.bottom && r->bottom > i->bounds.top && r->left < i->bounds.right &&
             r->right > i->bounds.left)
@@ -117,8 +120,7 @@ const PenaltyRect* SpacePartition::GetIntersectingPartitionRect(const IRect* r)
             found = i;
             if (i->penalty == INT_MAX)
             {
-                final_rect = (PenaltyRect*)i;
-                return final_rect;
+                return i;
             }
         }
     }
@@ -128,7 +130,7 @@ const PenaltyRect* SpacePartition::GetIntersectingPartitionRect(const IRect* r)
         return found;
     }
 
-    for (const PenaltyRect* i = fPartition2->begin(); i != fPartition2->end(); ++i)
+    for (i = fPartition2->begin(); i != fPartition2->end(); ++i)
     {
         if (r->top < i->bounds.bottom && r->bottom > i->bounds.top && r->left < i->bounds.right &&
             r->right > i->bounds.left)
@@ -136,8 +138,7 @@ const PenaltyRect* SpacePartition::GetIntersectingPartitionRect(const IRect* r)
             found = i;
             if (i->penalty == INT_MAX)
             {
-                final_rect = (PenaltyRect*)i;
-                return final_rect;
+                return i;
             }
         }
     }
@@ -156,7 +157,6 @@ ASTNode* SpacePartition::GetNode(int n)
 
 float SpacePartition::EstimateDistanceToGoal(int n)
 {
-    const IRect* goalRect;
     if (n == kStartNode || n == kGoalNode)
     {
         return 0.0f;
@@ -177,7 +177,7 @@ float SpacePartition::EstimateDistanceToGoal(int n)
         return 0.0f;
     }
 
-    goalRect = &(*fParams->goalList)[node->goalNumber].bounds;
+    const IRect* goalRect = &(*fParams->goalList)[node->goalNumber].bounds;
     float delx = (goalRect->left + goalRect->right) / 2 - node->entry.x;
     float dely = (goalRect->top + goalRect->bottom) / 2 - node->entry.y;
     return fastsqrtf(delx * delx + dely * dely);
@@ -187,7 +187,6 @@ float SpacePartition::MeasureDistance(int parent, int child, IPoint* foundEntryP
 {
     ASTNode* n = GetNode(parent);
     ASTNode* s = GetNode(child);
-    const PenaltyRect* goal;
     if (n == NULL || s == NULL)
     {
         return 0.0f;
@@ -200,7 +199,7 @@ float SpacePartition::MeasureDistance(int parent, int child, IPoint* foundEntryP
             return 0.0f;
         }
 
-        goal = &(*fParams->goalList)[s->goalNumber];
+        const PenaltyRect* goal = &(*fParams->goalList)[s->goalNumber];
         *foundEntryPoint = n->entry;
         return goal->penalty;
     }
@@ -305,10 +304,7 @@ int SpacePartition::GetNthSuccessor(int n, int succIndex)
     }
 
     int tableIndex = node->succTableIndex + succIndex;
-    if (tableIndex >= 0)
-    {
-        fSuccessorTable.size();
-    }
+    E_ASSERT(tableIndex >= 0 && tableIndex < fSuccessorTable.size());
     return fSuccessorTable[tableIndex];
 }
 
@@ -323,34 +319,24 @@ void SpacePartition::Clear()
 
 void SpacePartition::Deallocate()
 {
-    {
-        eastl::vector<PenaltyRect, eastl::allocator> temp;
-        temp.swap(fFree);
-    }
-    {
-        eastl::vector<ASTNode, eastl::allocator> temp;
-        temp.swap(fNodeList);
-    }
-    {
-        eastl::vector<int, eastl::allocator> temp;
-        temp.swap(fPreGoalNodes);
-    }
-    {
-        eastl::vector<int, eastl::allocator> temp;
-        temp.swap(fPostStartNodes);
-    }
-    {
-        eastl::vector<int, eastl::allocator> temp;
-        temp.swap(fSuccessorTable);
-    }
+    FREE_VECTOR(PenaltyRect, fFree);
+    FREE_VECTOR(ASTNode, fNodeList);
+    FREE_VECTOR(int, fPreGoalNodes);
+    FREE_VECTOR(int, fPostStartNodes);
+    FREE_VECTOR(int, fSuccessorTable);
 }
 
 static bool IsRectInside(const IRect* a, const IRect* b)
 {
     if (b == NULL)
+    {
         return true;
+    }
     if (a->left >= b->left && a->right <= b->right && a->top >= b->top && a->bottom <= b->bottom)
+    {
         return true;
+    }
+
     return false;
 }
 
@@ -363,12 +349,10 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
     int maxSize = fParams->maxFreeRectSize;
     int iterations = kMaxExpandIterations;
 
-    if (fParams->limitFreeRectSize)
+    if (fParams->limitFreeRectSize &&
+        (prect->bounds.right - prect->bounds.left > maxSize || prect->bounds.bottom - prect->bounds.top > maxSize))
     {
-        if (prect->bounds.right - prect->bounds.left > maxSize || prect->bounds.bottom - prect->bounds.top > maxSize)
-        {
-            return false;
-        }
+        return false;
     }
 
     const PenaltyRect* startPart = GetIntersectingPartitionRect(&prect->bounds);
@@ -379,14 +363,18 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
 
     const IRect* maxBounds = NULL;
     if (startPart)
+    {
         maxBounds = &startPart->bounds;
+    }
 
     int flateSize;
     if (fParams->limitFreeRectSize)
     {
         flateSize = maxSize / 4;
         if (flateSize < 1)
+        {
             flateSize = 1;
+        }
     }
     else
     {
@@ -407,15 +395,12 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
         {
             empCnt = 0;
             iexp[expCnt] += flates[expCnt];
-            if (fParams->limitFreeRectSize)
+            if (fParams->limitFreeRectSize && (prect->bounds.right - prect->bounds.left > maxSize ||
+                                               prect->bounds.bottom - prect->bounds.top > maxSize))
             {
-                if (prect->bounds.right - prect->bounds.left > maxSize ||
-                    prect->bounds.bottom - prect->bounds.top > maxSize)
-                {
-                    iexp[expCnt] -= flates[expCnt];
-                    flates[expCnt] /= 2;
-                    continue;
-                }
+                iexp[expCnt] -= flates[expCnt];
+                flates[expCnt] /= 2;
+                continue;
             }
 
             const PenaltyRect* part = GetIntersectingPartitionRect(&prect->bounds);
@@ -435,7 +420,9 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
         iterations--;
         expCnt = (expCnt + 1) & (kNumRectSides - 1);
         if (iterations == 0)
+        {
             break;
+        }
     }
 
     if (fParams->limitFreeRectRatio)
@@ -449,9 +436,9 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
             float ratio = (float)w / h;
             if (ratio > fParams->maxFreeRectRatio)
             {
-                int nw = h * fParams->maxFreeRectRatio;
-                newExp.right = newExp.left + nw;
-                newExp.Offset((origExp.right + origExp.left) / 2 - (newExp.left + nw / 2), 0);
+                w = h * fParams->maxFreeRectRatio;
+                newExp.right = newExp.left + w;
+                newExp.Offset(-newExp.left - w / 2 + (origExp.right + origExp.left) / 2, 0);
                 if (newExp.left < prect->bounds.left)
                 {
                     newExp.Offset(-newExp.left + prect->bounds.left, 0);
@@ -467,9 +454,9 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
             float ratio = (float)h / w;
             if (ratio > fParams->maxFreeRectRatio)
             {
-                int nh = w * fParams->maxFreeRectRatio;
-                newExp.bottom = newExp.top + nh;
-                newExp.Offset(0, (origExp.bottom + origExp.top) / 2 - (newExp.top + nh / 2));
+                h = w * fParams->maxFreeRectRatio;
+                newExp.bottom = newExp.top + h;
+                newExp.Offset(0, -newExp.top - h / 2 + (origExp.bottom + origExp.top) / 2);
                 if (newExp.top < prect->bounds.top)
                 {
                     newExp.Offset(0, -newExp.top + prect->bounds.top);
@@ -488,6 +475,7 @@ bool SpacePartition::ExpandRect(PenaltyRect* prect)
     {
         return false;
     }
+
     return true;
 }
 
@@ -642,7 +630,10 @@ bool Path::OpenANode()
         for (;;)
         {
             if (fCurNode == -1)
+            {
                 break;
+            }
+
             fReverseNodePath.push_back(fCurNode);
             ASTNode* cur = fSpacePartition.GetNode(fCurNode);
             fCurNode = cur->parent;
@@ -701,14 +692,19 @@ bool Path::OpenANode()
         if (fClosedNodes.ContainsValue(succ))
         {
             if (newg >= s->g)
+            {
                 continue;
+            }
+
             fClosedNodes.RemoveValue(succ);
         }
 
         if (fOpenNodes.ContainsValue(succ))
         {
             if (newg >= s->g)
+            {
                 continue;
+            }
         }
         else
         {
@@ -725,7 +721,9 @@ bool Path::OpenANode()
     fOpenNodes.RemoveValue(fCurNode);
     fClosedNodes.push_back(fCurNode);
     if (fOpenNodes.size() == 0)
+    {
         return true;
+    }
 
     fCurNode = FindSmallestOpenNode();
     return false;
@@ -759,14 +757,18 @@ bool Path::DoOneSmooth()
     int somethingMoved = 0;
     int bumpValue;
     if (numNodes < 2)
+    {
         return true;
+    }
 
     int numPoints = fFinalPath.size();
     do
     {
         bumpValue = kMaxBumpValue / ((fSmoothCount + 1) * (fSmoothCount + 1));
         if (bumpValue < 1)
+        {
             bumpValue = 1;
+        }
 
         for (int ct = 1; ct < numNodes; ct++)
         {
@@ -829,11 +831,16 @@ bool Path::DoOneSmooth()
         }
 
         if (somethingMoved == 0)
+        {
             fSmoothCount++;
+        }
     } while (somethingMoved == 0 && bumpValue > 1);
 
     if (somethingMoved != 0)
+    {
         return false;
+    }
+
     return true;
 }
 
@@ -845,12 +852,11 @@ void SpacePartition::Init(const RoutingParams* params)
     Clear();
 
     {
-        int startRectNumber;
         IPoint s(fParams->begin);
         PenaltyRect prect(s.x, s.y, s.x + 1, s.y + 1, 0);
         ExpandRect(&prect);
         fFree.push_back(prect);
-        startRectNumber = fFree.size() - 1;
+        int startRectNumber = fFree.size() - 1;
 
         ASTNode startNode(-1, startRectNumber, 0);
         fNodeList.push_back(startNode);
@@ -861,9 +867,9 @@ void SpacePartition::Init(const RoutingParams* params)
     for (const PenaltyRect* j = fParams->goalList->begin(); j != fParams->goalList->end(); ++j)
     {
         fPreGoalNodes.push_back(-1);
-        int* thisPreGoal = fPreGoalNodes.end();
+        int* thisPreGoal = fPreGoalNodes.end() - 1;
         fPostStartNodes.push_back(-1);
-        int* thisPostStart = fPostStartNodes.end();
+        int* thisPostStart = fPostStartNodes.end() - 1;
 
         const PenaltyRect* part = GetIntersectingPartitionRect(&j->bounds);
         if (part != NULL && part->penalty == INT_MAX)
@@ -877,18 +883,21 @@ void SpacePartition::Init(const RoutingParams* params)
             PenaltyRect dest(*j);
             dest.penalty = part ? part->penalty : 0;
             if (!ExpandRect(&dest))
+            {
                 continue;
+            }
+
             fFree.push_back(dest);
             newNodeRect = fFree.size() - 1;
         }
 
         ASTNode newPreGoalNode(j - fParams->goalList->begin(), newNodeRect, fFree[newNodeRect].penalty);
         fNodeList.push_back(newPreGoalNode);
-        thisPreGoal[-1] = fNodeList.size() - 1;
+        *thisPreGoal = fNodeList.size() - 1;
 
         ASTNode newPostStartNode(j - fParams->goalList->begin(), fNodeList[kStartNode].rectNumber, j->penalty);
         fNodeList.push_back(newPostStartNode);
-        thisPostStart[-1] = fNodeList.size() - 1;
+        *thisPostStart = fNodeList.size() - 1;
     }
 }
 
@@ -912,7 +921,7 @@ void Path::InitPath(const RoutingParams* params)
 
 int Path::FindSmallestOpenNode()
 {
-    fOpenNodes.size();
+    E_ASSERT(fOpenNodes.size() > 0);
     int nodeRef = fOpenNodes[0];
     ASTNode* node = fSpacePartition.GetNode(nodeRef);
     float smallestf = node->f;
@@ -920,13 +929,15 @@ int Path::FindSmallestOpenNode()
 
     for (const int* i = fOpenNodes.begin() + 1; i != fOpenNodes.end(); ++i)
     {
-        node = fSpacePartition.GetNode(*i);
+        nodeRef = *i;
+        node = fSpacePartition.GetNode(nodeRef);
         if (node->f < smallestf)
         {
             smallest = i - fOpenNodes.begin();
             smallestf = node->f;
         }
     }
+
     return fOpenNodes[smallest];
 }
 

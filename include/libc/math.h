@@ -20,10 +20,15 @@
 extern "C" {
 #endif
 
+extern int errno;
+#pragma errno_name errno
+
 double log10(double);
 #ifdef __cplusplus
 float expf(float);
 float logf(float);
 }
+
+inline float ceil(float x) { return ceilf(x); }
 #endif
 #endif

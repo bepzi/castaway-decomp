@@ -37,7 +37,7 @@ public:
         }
     }
     void clearFlag(int i) { value &= ~(1 << i); }
-    bool testFlag(int i) const { return (value & (1 << i)) != 0; }
+    bool testFlag(int i) const { return ((T)value & ((T)1 << i)) != 0; }
     bool operator[](int i) const;
     operator T() const { return value; }
 

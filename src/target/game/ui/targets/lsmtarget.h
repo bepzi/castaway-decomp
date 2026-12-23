@@ -47,7 +47,9 @@ public:
     static const int kLotCursorInset = 10;
     static const int kInfoFontSize = 12;
     static const int kInfoGadgetPadding = 96;
+    static const int kInfoGadgetHeight = 50;
     static const int kInfoGadgetBkgPadding = 108;
+    static const int kInfoGadgetBkgHeight = 62;
     static const int kInfoGadgetOpenMS = 100;
     static const int kInfoGadgetCloseMS = 125;
     static const int kInfoGadgetCloseDelay = 6;
@@ -105,6 +107,7 @@ public:
     void UpdateAllLotShaders();
     void ResetCursor();
     void SetCursor(unsigned int x, unsigned int y);
+    bool UpdateStickDeflection();
     int GetLotAtCursor(EVec2& pt);
     bool IsValidLot(int lot);
     bool DoesIslandHaveVisibleLot(int island);
@@ -153,7 +156,9 @@ private:
     InteractorModule::CursorMovementTracker m_CursorTracker;
     EVec2 m_CursorPoint;
     bool m_lotHightlightInitialized;
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_directionHighlighted;
+#endif
     float m_CurrentXStickDeflection;
     float m_CurrentYStickDeflection;
     float m_StickDeflectionThreshold;

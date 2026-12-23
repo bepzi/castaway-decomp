@@ -37,7 +37,7 @@ public:
 
 private:
     StackString<kMaxPathLength> msFilename;
-    _FILE* m_pFile;
+    FILE* m_pFile;
 };
 
 CTGFileManager CTGFileManager::sTheMgr;
@@ -179,7 +179,7 @@ CTGFileManager::~CTGFileManager() {}
 CTGFile* CTGFileManager::OpenFile(const char* name, bool bWritable)
 {
     StackString<kMaxPathLength> sName(name);
-    _FILE* pFile = efopen(name, bWritable ? "r+b" : "rb");
+    FILE* pFile = efopen(name, bWritable ? "r+b" : "rb");
     if (pFile)
     {
         CTGFileImpl* f = new CTGFileImpl(NULL, 0, 0, false);
@@ -198,7 +198,7 @@ bool CTGFileManager::DeleteFile(const char*) { return true; }
 
 bool CTGFileManager::FileExists(const char* name)
 {
-    _FILE* pFile = efopen(name, "rb");
+    FILE* pFile = efopen(name, "rb");
     if (pFile)
     {
         efclose(pFile);

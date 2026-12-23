@@ -138,11 +138,15 @@ template <class T, class T2>
 void TArray<T, T2>::SetSize(int size, int allocSize)
 {
     if (!allocSize)
+    {
         allocSize = size;
+    }
 
     int oldSize = m_size;
     if (size < oldSize)
+    {
         Destruct(m_p + size, oldSize - size);
+    }
 
     if (!allocSize)
     {
@@ -176,7 +180,9 @@ void TArray<T, T2>::SetSize(int size, int allocSize)
 
     // POTENTIAL RETAIL BUG: overflows if the allocation failed
     if (size > oldSize)
+    {
         Construct(m_p + oldSize, size - oldSize);
+    }
 }
 
 template <class T, class T2>
@@ -221,7 +227,9 @@ void TArray<T, T2>::Insert(const T* elements, int pos, int count)
     {
         int allocSize = 1;
         while (allocSize < newSize)
+        {
             allocSize <<= 1;
+        }
         SetSize(newSize, allocSize);
     }
     else
@@ -231,7 +239,9 @@ void TArray<T, T2>::Insert(const T* elements, int pos, int count)
     }
 
     if (pos != oldSize)
+    {
         CopyReverse(m_p + pos + count, m_p + pos, oldSize - pos);
+    }
     Copy(m_p + pos, elements, count);
 }
 

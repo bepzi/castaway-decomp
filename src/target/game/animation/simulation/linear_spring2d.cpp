@@ -37,6 +37,8 @@ static const unsigned int kMinLinearIterLimit = 20;
 
 void LinearSpring2D::Update(float dt)
 {
+    unsigned int updateIter = 1;
+
     m_curForce = (TreeManager::GetManager()->GetWindForceMultiplier() * GetWeatherManager()->GetWindSpeed()) *
                  GetWeatherManager()->GetWindDirection();
 
@@ -48,7 +50,7 @@ void LinearSpring2D::Update(float dt)
         kMaxIter *= kMaxIter;
         kMaxIter = kMaxIter > kMinLinearIterLimit ? kMaxIter : kMinLinearIterLimit;
 
-        unsigned int updateIter = MAX_TIME_STEP_INV * dt;
+        updateIter = MAX_TIME_STEP_INV * dt;
         if (updateIter > kMaxIter)
         {
             updateIter = kMaxIter;
@@ -78,6 +80,9 @@ void LinearSpring2D::UpdateAcceleration(float dt)
 
 void LinearSpring2D::UpdateVelocity(float dt, EVec3& oldAcc) { m_vel += 0.5f * dt * (oldAcc + m_acc); }
 
+static const float kMaxDeflectionRatio = 4.0f;
+static const float kUnitAxisTolerance = 0.001f;
+
 void LinearSpring2D::ComputeTipRotationTranslation(float lengthRatio,
                                                    float areaRatio,
                                                    EQuat& rot,
@@ -86,7 +91,7 @@ void LinearSpring2D::ComputeTipRotationTranslation(float lengthRatio,
 {
     float invAreaRatioSq = 1.0f / (areaRatio * areaRatio);
     float ratio = invAreaRatioSq * invAreaRatioSq * (lengthRatio * lengthRatio * lengthRatio);
-    ratio = ratio < 0.0f ? 0.0f : (ratio > 4.0f ? 4.0f : ratio);
+    ratio = ECLAMP(ratio, 0.0f, kMaxDeflectionRatio);
 
     trans = ratio * m_pos;
     trans *= -1.0f;
@@ -96,8 +101,8 @@ void LinearSpring2D::ComputeTipRotationTranslation(float lengthRatio,
     float angle = mulfac * atanf(slope);
 
     EVec3 rotAxis = ComputeRotationAxis();
-    // RETAIL BUG: a spring at rest (no axis) leaves rot unset, and the callers pass an uninitialised quaternion
-    if (fabsf(rotAxis.Mag() - 1.0f) < 0.001f)
+    // POTENTIAL RETAIL BUG: a spring at rest has no axis, so rot stays uninitialised
+    if (fabsf(rotAxis.Mag() - 1.0f) < kUnitAxisTolerance)
     {
         rot = EQuat(rotAxis, angle);
     }

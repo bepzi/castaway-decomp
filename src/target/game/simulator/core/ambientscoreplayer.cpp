@@ -5,7 +5,6 @@
 
 #include "common/base/core/e_vec3.h"
 #include <EASTL/allocator.h>
-#include <EASTL/vector.h>
 #include "target/game/simulator/core/ambientsoundplayer.h"
 #include "common/engine/resource/e_rambientscore.h"
 #include "target/game/simulator/core/ambientscoreplayer.h"
@@ -15,7 +14,6 @@
 #include "target/game/simulator/utility/srand.h"
 #include "target/game/simulator/core/world.h"
 #include "target/game/simulator/core/ctilept.h"
-#include "target/game/simulator/core/globs.h"
 #include "target/game/weather/weather_manager.h"
 #include "target/game/simulator/core/motive_enums.h"
 
@@ -25,8 +23,9 @@
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
 static const int kUpdateIntervalMS = 1000;
+static const int kMaxProbability = 100;
 
-bool AmbientScorePlayer::s_duckAmbient;
+bool AmbientScorePlayer::s_duckAmbient = false;
 
 AmbientScorePlayer::AmbientScorePlayer()
     : m_state(SCORE_STOPPED)
@@ -193,7 +192,12 @@ bool AmbientScorePlayer::Start()
 bool AmbientScorePlayer::Stop()
 {
     m_state = SCORE_STOPPED;
-    return KillAllAmbientSounds();
+    if (!KillAllAmbientSounds())
+    {
+        return false;
+    }
+
+    return true;
 }
 
 bool AmbientScorePlayer::Shutdown()
@@ -339,17 +343,14 @@ bool AmbientScorePlayer::SoundInHearingDistance(const ERAmbientSound* ambientSou
                         return true;
                     }
                 }
-                else
+                else if (it->m_pos.x > ambientSound->m_point1.x - ambientSound->m_radius &&
+                         it->m_pos.x < ambientSound->m_point2.x + ambientSound->m_radius &&
+                         it->m_pos.y > ambientSound->m_point2.y - ambientSound->m_radius &&
+                         it->m_pos.y < ambientSound->m_point1.y + ambientSound->m_radius &&
+                         it->m_pos.z > ambientSound->m_point2.z - ambientSound->m_radius &&
+                         it->m_pos.z < ambientSound->m_point1.z + ambientSound->m_radius)
                 {
-                    if (it->m_pos.x > ambientSound->m_point1.x - ambientSound->m_radius &&
-                        it->m_pos.x < ambientSound->m_point2.x + ambientSound->m_radius &&
-                        it->m_pos.y > ambientSound->m_point2.y - ambientSound->m_radius &&
-                        it->m_pos.y < ambientSound->m_point1.y + ambientSound->m_radius &&
-                        it->m_pos.z > ambientSound->m_point2.z - ambientSound->m_radius &&
-                        it->m_pos.z < ambientSound->m_point1.z + ambientSound->m_radius)
-                    {
-                        return true;
-                    }
+                    return true;
                 }
                 break;
         }
@@ -368,35 +369,51 @@ bool AmbientScorePlayer::SoundAllowedByWeatherState(const ERAmbientSound* ambien
     {
         case ERAmbientSound::kPositionInBoxLightWind:
             if (windLevel != Weather::WIND_LEVEL_LIGHT)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxModerateWind:
             if (windLevel != Weather::WIND_LEVEL_MODERATE)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxHeavyWind:
             if (windLevel != Weather::WIND_LEVEL_HEAVY)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxVeryHeavyWind:
             if (windLevel != Weather::WIND_LEVEL_VERY_HEAVY)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxLightRain:
             if (rainLevel != Weather::RAIN_LEVEL_LIGHT)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxModerateRain:
             if (rainLevel != Weather::RAIN_LEVEL_MODERATE)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxHeavyRain:
             if (rainLevel != Weather::RAIN_LEVEL_HEAVY)
+            {
                 return false;
+            }
             break;
         case ERAmbientSound::kPositionInBoxVeryHeavyRain:
             if (rainLevel != Weather::RAIN_LEVEL_VERY_HEAVY)
+            {
                 return false;
+            }
             break;
 
         default:
@@ -421,16 +438,7 @@ AmbientSoundPlayer* AmbientScorePlayer::AddSoundBasedOnProbability(
     int totalPlayProb,
     bool bForce)
 {
-    bool bUseTotal = totalPlayProb >= 100 || bForce;
-    int randValue;
-    if (bUseTotal)
-    {
-        randValue = SRand(totalPlayProb);
-    }
-    else
-    {
-        randValue = SRand(100);
-    }
+    int randValue = (totalPlayProb >= kMaxProbability || bForce) ? SRand(totalPlayProb) : SRand(kMaxProbability);
     if (randValue > totalPlayProb)
     {
         return NULL;
@@ -442,6 +450,7 @@ AmbientSoundPlayer* AmbientScorePlayer::AddSoundBasedOnProbability(
         {
             return AddNewAmbientSoundPlayer(*it);
         }
+
         randValue -= (*it)->m_probability;
     }
 

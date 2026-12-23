@@ -34,7 +34,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
 
     int* pData = (int*)pBinaryHutData->GetData();
     int dataSize = pBinaryHutData->GetDataSize();
-    int* pDataEnd = (int*)((char*)pData + (dataSize & ~3));
+    int* pDataEnd = pData + dataSize / sizeof(int);
     int* pD = pData;
 
     TNodeList<HRFloorRecord*> floorList(true);
@@ -175,6 +175,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
             pHutRecipe->m_floorList.AddTail(rec);
         }
     }
+
     if (wallList.GetCount() > 0)
     {
         for (NLIteratorPtrType* wit = wallList.Head(); wit != NULL; wit = ENodeList::Next(wit))
@@ -185,6 +186,7 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
             pHutRecipe->m_wallList.AddTail(rec);
         }
     }
+
     if (objectList.GetCount() > 0)
     {
         for (NLIteratorPtrType* oit = objectList.Head(); oit != NULL; oit = ENodeList::Next(oit))

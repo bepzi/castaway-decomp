@@ -30,6 +30,7 @@ inline CFloorArray::CFloorArray(int xSize, int ySize) : cArray<unsigned char>(xS
 
 static const int kMinWorldSize = 8;
 static const int kDefaultWorldSize = 39;
+static const int kBuildingBorder = 2;
 
 static short kFlagLayrerRsrcID = 8;
 static short kExtFloorRsrcID = 11;
@@ -43,8 +44,11 @@ int cFixedWorld::CountFences()
     for (unsigned int i = 0; i < count; i++)
     {
         if (fenceSet.begin()[i])
+        {
             found++;
+        }
     }
+
     return found;
 }
 
@@ -69,7 +73,6 @@ cFixedWorld::~cFixedWorld() { DeleteArrays(); }
 bool cFixedWorld::SetSize(int newXSize, int newYSize, bool bRetainOldData)
 {
     CFloorArray* pNewFloorLayer;
-    cArray<unsigned char>* pNewFlagLayer;
 
     if (fXSize == newXSize && fYSize == newYSize)
     {
@@ -84,7 +87,7 @@ bool cFixedWorld::SetSize(int newXSize, int newYSize, bool bRetainOldData)
     if (bRetainOldData)
     {
         pNewFloorLayer = new CFloorArray(newXSize, newYSize);
-        pNewFlagLayer = new cArray<unsigned char>(newXSize, newYSize);
+        cArray<unsigned char>* pNewFlagLayer = new cArray<unsigned char>(newXSize, newYSize);
         CWallArray* pNewWallLayer = new CWallArray(newXSize, newYSize);
 
         int copyXSize = (fXSize < newXSize) ? fXSize : newXSize;
@@ -160,6 +163,7 @@ int cFixedWorld::Save(iResFile* file, int)
     {
         return err;
     }
+
     return 0;
 }
 
@@ -284,7 +288,7 @@ TileWalls cFixedWorld::GetWall(const CTilePt& inPt)
     {
         return TileWalls();
     }
-    if (!((x >= 0 && x <= m_WallLayer->GetXSize() - 1) == true && (y >= 0 && y <= m_WallLayer->GetYSize() - 1) == true))
+    if ((x >= 0 && x <= m_WallLayer->GetXSize() - 1) == false || (y >= 0 && y <= m_WallLayer->GetYSize() - 1) == false)
     {
         return TileWalls();
     }
@@ -333,7 +337,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kHorizDiag))
     {
-        inWalls.HasWall(kVertDiag);
+        E_ASSERT(!inWalls.HasWall(kVertDiag));
         walls.mSegments = kHorizDiag;
         walls.mDiagonalStyle = inWalls.GetStyle(kHorizDiag);
         walls.mDiagTopLeftPattern = inWalls.GetPattern(kHorizDiag, kTop);
@@ -348,7 +352,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kVertDiag))
     {
-        inWalls.HasWall(kHorizDiag);
+        E_ASSERT(!inWalls.HasWall(kHorizDiag));
         walls.mSegments = kVertDiag;
         walls.mDiagonalStyle = inWalls.GetStyle(kVertDiag);
         walls.mDiagTopLeftPattern = inWalls.GetPattern(kVertDiag, kLeft);
@@ -363,7 +367,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kTopLeft))
     {
-        E_ASSERT(inWalls.HasDiagonal());
+        E_ASSERT(!inWalls.HasDiagonal());
         walls.mSegments |= kTopLeft;
         walls.mTopLeftStyle = inWalls.GetStyle(kTopLeft);
         walls.mTopLeftPattern = inWalls.GetPattern(kTopLeft, kNotSpecified);
@@ -371,7 +375,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
         if (x > 0)
         {
             TileWallStorage& northWest = (*m_WallLayer)[x - 1][y];
-            E_ASSERT(northWest.HasDiagonal());
+            E_ASSERT(!northWest.HasDiagonal());
             northWest.mSegments |= kBottomRight;
         }
     }
@@ -388,7 +392,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kTopRight))
     {
-        E_ASSERT(inWalls.HasDiagonal());
+        E_ASSERT(!inWalls.HasDiagonal());
         walls.mSegments |= kTopRight;
         walls.mTopRightStyle = inWalls.GetStyle(kTopRight);
         walls.mTopRightPattern = inWalls.GetPattern(kTopRight, kNotSpecified);
@@ -396,7 +400,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
         if (y > 0)
         {
             TileWallStorage& northEast = (*m_WallLayer)[x][y - 1];
-            E_ASSERT(northEast.HasDiagonal());
+            E_ASSERT(!northEast.HasDiagonal());
             northEast.mSegments |= kBottomLeft;
         }
     }
@@ -413,7 +417,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kBottomRight))
     {
-        E_ASSERT(inWalls.HasDiagonal());
+        E_ASSERT(!inWalls.HasDiagonal());
         walls.mSegments |= kBottomRight;
         walls.mBottomRightPattern = inWalls.GetPattern(kBottomRight, kNotSpecified);
         if (x < fXSize - 1)
@@ -422,7 +426,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
             southEast.mSegments |= kTopLeft;
             southEast.mTopLeftStyle = inWalls.GetStyle(kBottomRight);
             southEast.mPlacement |= inWalls.GetPlacement(kBottomRight);
-            E_ASSERT(southEast.HasDiagonal());
+            E_ASSERT(!southEast.HasDiagonal());
         }
     }
     else if (walls.mSegments & kBottomRight)
@@ -438,7 +442,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
 
     if (inWalls.HasWall(kBottomLeft))
     {
-        E_ASSERT(inWalls.HasDiagonal());
+        E_ASSERT(!inWalls.HasDiagonal());
         walls.mSegments |= kBottomLeft;
         walls.mBottomLeftPattern = inWalls.GetPattern(kBottomLeft, kNotSpecified);
         if (y < fYSize - 1)
@@ -447,7 +451,7 @@ void cFixedWorld::SetWall(const CTilePt& inLocation, TileWalls inWalls)
             southWest.mSegments |= kTopRight;
             southWest.mTopRightStyle = inWalls.GetStyle(kBottomLeft);
             southWest.mPlacement |= inWalls.GetPlacement(kBottomLeft) << TileWalls::kPlacementBits;
-            E_ASSERT(southWest.HasDiagonal());
+            E_ASSERT(!southWest.HasDiagonal());
         }
     }
     else if (walls.mSegments & kBottomLeft)
@@ -467,9 +471,9 @@ void cFixedWorld::ComputeRooms(int inLevel)
     static const int kNumSides = 4;
     int x;
     int y;
-    eastl::vector<CTilePt, eastl::allocator> sStack(eastl::allocator("EASTL vector"));
+    eastl::vector<CTilePt> sStack;
     sStack.reserve(fXSize * fYSize);
-    eastl::vector<CTilePt, eastl::allocator> sRoomList(eastl::allocator("EASTL vector"));
+    eastl::vector<CTilePt> sRoomList;
     sRoomList.reserve(fXSize * fYSize);
 
     RoomManager* roomManager = RoomManager::GetRoomManager();
@@ -507,6 +511,7 @@ void cFixedWorld::ComputeRooms(int inLevel)
             roomLayer[x][fYSize - 1] = Room::kOutsideRoomID;
             flagLayer[x][fYSize - 1] |= kTileFlagOutside;
         }
+
         for (y = 0; y < fYSize; y++)
         {
             roomLayer[0][y] = Room::kOutsideRoomID;
@@ -529,7 +534,9 @@ void cFixedWorld::ComputeRooms(int inLevel)
                     {
                         roomManager->ResolveDiagonal(CTilePt(x, y, level), &r1, &r2, &s1, &s2);
                         if (r2 != Room::kUnassignedRoomID)
+                        {
                             continue;
+                        }
                     }
 
                     curRoomID = nextRoomID;
@@ -560,7 +567,9 @@ void cFixedWorld::ComputeRooms(int inLevel)
                         bool searchable_dirs[kNumSides] = { true, true, true, true };
                         unsigned short curTileRoom = roomLayer(curTile);
                         if (curTileRoom == nextRoomID)
+                        {
                             continue;
+                        }
 
                         if (curTileRoom == Room::kPendingRoomID)
                         {
@@ -595,18 +604,26 @@ void cFixedWorld::ComputeRooms(int inLevel)
                                 searchable_dirs[kSE] = false;
                                 searchable_dirs[kSW] = false;
                                 if (!roomManager->ProcessDegenerateTile(curTile, nextRoomID, Room::kRoomAbove))
+                                {
                                     roomLayer(curTile) = nextRoomID;
+                                }
                                 else
+                                {
                                     roomLayer(curTile) = Room::kInvalidRoomID;
+                                }
                             }
                             else if (walls.HasWalls(kVertDiag))
                             {
                                 searchable_dirs[kNE] = false;
                                 searchable_dirs[kSE] = false;
                                 if (!roomManager->ProcessDegenerateTile(curTile, nextRoomID, Room::kRoomLeft))
+                                {
                                     roomLayer(curTile) = nextRoomID;
+                                }
                                 else
+                                {
                                     roomLayer(curTile) = Room::kInvalidRoomID;
+                                }
                             }
                         }
                         else if (curTileRoom == Room::kVertDiagRoomID)
@@ -616,18 +633,26 @@ void cFixedWorld::ComputeRooms(int inLevel)
                                 searchable_dirs[kNW] = false;
                                 searchable_dirs[kNE] = false;
                                 if (!roomManager->ProcessDegenerateTile(curTile, nextRoomID, Room::kRoomBelow))
+                                {
                                     roomLayer(curTile) = nextRoomID;
+                                }
                                 else
+                                {
                                     roomLayer(curTile) = Room::kInvalidRoomID;
+                                }
                             }
                             else
                             {
                                 searchable_dirs[kNW] = false;
                                 searchable_dirs[kSW] = false;
                                 if (!roomManager->ProcessDegenerateTile(curTile, nextRoomID, Room::kRoomRight))
+                                {
                                     roomLayer(curTile) = nextRoomID;
+                                }
                                 else
+                                {
                                     roomLayer(curTile) = Room::kInvalidRoomID;
+                                }
                             }
                         }
                         else if (curTileRoom == Room::kInvalidRoomID)
@@ -638,10 +663,14 @@ void cFixedWorld::ComputeRooms(int inLevel)
                             Room::Sides s2;
                             roomManager->ResolveDiagonal(curTile, &r1, &r2, &s1, &s2);
                             if (r2 == nextRoomID)
+                            {
                                 continue;
+                            }
 
                             if (r2 == Room::kUnassignedRoomID)
+                            {
                                 sRoomList.push_back(curTile);
+                            }
 
                             switch (s2)
                             {
@@ -666,24 +695,34 @@ void cFixedWorld::ComputeRooms(int inLevel)
                             }
 
                             if (!roomManager->ProcessDegenerateTile(curTile, nextRoomID, s2))
+                            {
                                 roomLayer(curTile) = nextRoomID;
+                            }
                             else
+                            {
                                 roomLayer(curTile) = Room::kInvalidRoomID;
+                            }
                         }
 
                         TileWallsSegment blockers[kNumSides] = { kBottomLeft, kTopRight, kBottomRight, kTopLeft };
                         for (int dir = 0; dir < kNumSides; dir++)
                         {
                             if (!searchable_dirs[dir])
+                            {
                                 continue;
+                            }
 
                             CTilePt neighbor = curTile + CTilePt((eCTilePtDir)dir, 0);
                             if (OutOfBounds(neighbor))
+                            {
                                 continue;
+                            }
 
                             unsigned short neighborSeed = roomLayer(neighbor);
                             if (neighborSeed == nextRoomID || neighborSeed == Room::kPendingRoomID)
+                            {
                                 continue;
+                            }
 
                             const TileWallStorage& wallsAdj = wallLayer(neighbor);
                             if (wallsAdj.mSegments & blockers[dir])
@@ -764,15 +803,23 @@ void cFixedWorld::ComputeRooms(int inLevel)
 
                                     case Room::kHorizDiagRoomID:
                                         if (incomingSide == Room::kRoomBelow || incomingSide == Room::kRoomRight)
+                                        {
                                             neighborSeed = Room::kPendingRoomID;
+                                        }
                                         else
+                                        {
                                             continue;
+                                        }
                                         break;
                                     case Room::kVertDiagRoomID:
                                         if (incomingSide == Room::kRoomLeft || incomingSide == Room::kRoomAbove)
+                                        {
                                             neighborSeed = Room::kPendingRoomID;
+                                        }
                                         else
+                                        {
                                             continue;
+                                        }
                                         break;
 
                                     case Room::kInvalidRoomID:
@@ -848,43 +895,47 @@ void cFixedWorld::ComputeRooms(int inLevel)
             curTile.Get(&tx, &ty);
             int flags = flagLayer[tx][ty];
             if (flags & kTileFlagRoomSeeded)
+            {
                 continue;
+            }
 
             TileWalls walls = GetWall(curTile);
+            flags |= kTileFlagRoomSeeded | kTileFlagOutside;
             if (walls.HasDiagonalNotFence())
             {
                 int hdiag = walls.HasWall(kHorizDiag);
-                x = tx;
-                int py1 = hdiag ? ty + 1 : ty - 1;
-                y = *(int*)&ty;
-                int pt2y = *(int*)&ty;
-                int pt1x = tx + 1;
-                int pt2x = tx - 1;
-                int py2 = hdiag ? ty - 1 : ty + 1;
+                int pt0x = tx;
+                int pt0y = hdiag ? ty + 1 : ty - 1;
+                int& curX = tx;
+                int& curY = ty;
+                int pt1x = curX + 1;
+                int pt1y = curY;
+                int pt2x = curX - 1;
+                int pt2y = curY;
+                int pt3x = tx;
+                int pt3y = hdiag ? ty - 1 : ty + 1;
 
-                int seeded0 =
-                    (py1 < 1 || py1 > fYSize - 2) ? kTileFlagRoomSeeded : (flagLayer[x][py1] & kTileFlagRoomSeeded);
-                // POTENTIAL RETAIL BUG: tests x, not pt1x
-                int seeded1 =
-                    (x < 1 || x > fXSize - 2) ? kTileFlagRoomSeeded : (flagLayer[pt1x][y] & kTileFlagRoomSeeded);
-                // POTENTIAL RETAIL BUG: tests x, not pt2x
-                int seeded2 =
-                    (x < 1 || x > fXSize - 2) ? kTileFlagRoomSeeded : (flagLayer[pt2x][pt2y] & kTileFlagRoomSeeded);
-                // POTENTIAL RETAIL BUG: tests py1, not py2
-                int seeded3 =
-                    (py1 < 1 || py1 > fYSize - 2) ? kTileFlagRoomSeeded : (flagLayer[x][py2] & kTileFlagRoomSeeded);
+                int seeded0 = (pt0y < 1 || pt0y > fYSize - 2) ? kTileFlagRoomSeeded :
+                                                                (flagLayer[pt0x][pt0y] & kTileFlagRoomSeeded);
+                // POTENTIAL RETAIL BUG: seeded1 and seeded2 test pt0x, seeded3 tests pt0y
+                int seeded1 = (pt0x < 1 || pt0x > fXSize - 2) ? kTileFlagRoomSeeded :
+                                                                (flagLayer[pt1x][pt1y] & kTileFlagRoomSeeded);
+                int seeded2 = (pt0x < 1 || pt0x > fXSize - 2) ? kTileFlagRoomSeeded :
+                                                                (flagLayer[pt2x][pt2y] & kTileFlagRoomSeeded);
+                int seeded3 = (pt0y < 1 || pt0y > fYSize - 2) ? kTileFlagRoomSeeded :
+                                                                (flagLayer[pt3x][pt3y] & kTileFlagRoomSeeded);
 
                 if (seeded0 && !seeded1)
                 {
-                    sStack.push_back(CTilePt(pt1x, y, level));
+                    sStack.push_back(CTilePt(pt1x, pt1y, level));
                 }
                 if (seeded1 && !seeded0)
                 {
-                    sStack.push_back(CTilePt(x, py1, level));
+                    sStack.push_back(CTilePt(pt0x, pt0y, level));
                 }
                 if (seeded2 && !seeded3)
                 {
-                    sStack.push_back(CTilePt(x, py2, level));
+                    sStack.push_back(CTilePt(pt3x, pt3y, level));
                 }
                 if (seeded3 && !seeded2)
                 {
@@ -898,36 +949,47 @@ void cFixedWorld::ComputeRooms(int inLevel)
                     if (!(flagLayer[tx - 1][ty] & kTileFlagRoomSeeded))
                     {
                         if (!walls.HasWallNotFence(kTopLeft) && !wallLayer[tx - 1][ty].HasDiagonalNotFence())
+                        {
                             sStack.push_back(CTilePt(tx - 1, ty, level));
+                        }
                     }
                 }
+
                 if (tx < fXSize - 2)
                 {
                     if (!(flagLayer[tx + 1][ty] & kTileFlagRoomSeeded))
                     {
                         if (!walls.HasWallNotFence(kBottomRight) && !wallLayer[tx + 1][ty].HasDiagonalNotFence())
+                        {
                             sStack.push_back(CTilePt(tx + 1, ty, level));
+                        }
                     }
                 }
+
                 if (ty > 1)
                 {
                     if (!(flagLayer[tx][ty - 1] & kTileFlagRoomSeeded))
                     {
                         if (!walls.HasWallNotFence(kTopRight) && !wallLayer[tx][ty - 1].HasDiagonalNotFence())
+                        {
                             sStack.push_back(CTilePt(tx, ty - 1, level));
+                        }
                     }
                 }
+
                 if (ty < fYSize - 2)
                 {
                     if (!(flagLayer[tx][ty + 1] & kTileFlagRoomSeeded))
                     {
                         if (!walls.HasWallNotFence(kBottomLeft) && !wallLayer[tx][ty + 1].HasDiagonalNotFence())
+                        {
                             sStack.push_back(CTilePt(tx, ty + 1, level));
+                        }
                     }
                 }
             }
 
-            flagLayer[tx][ty] = flags | kTileFlagRoomSeeded | kTileFlagOutside;
+            flagLayer[tx][ty] = flags;
         }
 
         UpdateRoomStyles();
@@ -953,6 +1015,7 @@ bool cFixedWorld::DoCommand(short cmd, int info)
             OffsetWorld(CTilePt(((short*)&info)[1], ((short*)&info)[0], 0));
             return true;
     }
+
     return false;
 }
 
@@ -970,31 +1033,43 @@ void cFixedWorld::OffsetWorld(const CTilePt& inOffset)
         m_RoomLayer->DoOffset(inOffset, 0);
         m_FlagLayer->DoOffset(inOffset, 0);
         m_WallLayer->DoOffset(inOffset, TileWallStorage().Clear());
-    }
 
-    for (int y = 0; y < fYSize; y++)
-    {
-        (*m_WallLayer)[0][y].Clear();
-        (*m_WallLayer)[1][y].mSegments &= ~kTopLeft;
-        (*m_WallLayer)[fXSize - 1][y].Clear();
-        (*m_WallLayer)[fXSize - 2][y].mSegments &= ~kBottomRight;
-    }
-    for (int x = 1; x < fXSize; x++)
-    {
-        (*m_WallLayer)[x][0].Clear();
-        (*m_WallLayer)[x][1].mSegments &= ~kTopRight;
-        (*m_WallLayer)[x][fYSize - 1].Clear();
-        (*m_WallLayer)[x][fYSize - 2].mSegments &= ~kBottomLeft;
+        for (int y = 0; y < fYSize; y++)
+        {
+            (*m_WallLayer)[0][y].Clear();
+            (*m_WallLayer)[1][y].mSegments &= ~kTopLeft;
+            (*m_WallLayer)[fXSize - 1][y].Clear();
+            (*m_WallLayer)[fXSize - 2][y].mSegments &= ~kBottomRight;
+        }
+
+        for (int x = 1; x < fXSize; x++)
+        {
+            (*m_WallLayer)[x][0].Clear();
+            (*m_WallLayer)[x][1].mSegments &= ~kTopRight;
+            (*m_WallLayer)[x][fYSize - 1].Clear();
+            (*m_WallLayer)[x][fYSize - 2].mSegments &= ~kBottomLeft;
+        }
     }
 
     GetHouse()->RefreshHouse();
 }
 
-bool cFixedWorld::OutOfBuildingBounds(const CTilePt& in, bool) const
+bool cFixedWorld::OutOfBuildingBounds(const CTilePt& in, bool diagonal) const
 {
-    int xUpperBound = fXSize - 2;
-    int yUpperBound = fYSize - 2;
-    if (in.mX < 2 || in.mX >= xUpperBound || in.mY < 2 || in.mY >= yUpperBound)
+    int xUpperBound;
+    int yUpperBound;
+    if (diagonal)
+    {
+        xUpperBound = fXSize - kBuildingBorder;
+        yUpperBound = fYSize - kBuildingBorder;
+    }
+    else
+    {
+        xUpperBound = fXSize - kBuildingBorder;
+        yUpperBound = fYSize - kBuildingBorder;
+    }
+
+    if (in.mX < kBuildingBorder || in.mX >= xUpperBound || in.mY < kBuildingBorder || in.mY >= yUpperBound)
     {
         return true;
     }
@@ -1055,8 +1130,10 @@ bool cFixedWorld::IsGrassAt(const CTilePt& in)
         {
             return true;
         }
+
         return false;
     }
+
     return false;
 }
 
@@ -1081,6 +1158,7 @@ unsigned short cFixedWorld::GetRoom(const CTilePt& in)
     {
         return Room::kOutsideRoomID;
     }
+
     return (*m_RoomLayer)(in);
 }
 
@@ -1228,12 +1306,9 @@ unsigned short cFixedWorld::GetRoomIdFromPoint(CTilePt& wherePt)
         {
             room = r1->GetRoomID();
         }
-        else if (walls.HasWall(kHorizDiag))
-        {
-            room = r1->GetRoomID();
-        }
         else
         {
+            E_ASSERT(walls.HasWall(kHorizDiag));
             room = r1->GetRoomID();
         }
     }

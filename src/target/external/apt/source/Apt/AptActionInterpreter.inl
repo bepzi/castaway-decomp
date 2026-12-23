@@ -14,7 +14,7 @@ inline AptValue* AptActionInterpreter::stackAt(int nIndex) const { return stack.
 
 inline void AptActionInterpreter::stackPushIndirect(AptValue* const pValue)
 {
-    AptValue* pPushValue = pValue;
+    AptValue* pPushValue;
     if (pValue->isLookup())
     {
         pPushValue = constantPool.apItems[pValue->c_lookup()->nLookup];
@@ -23,6 +23,10 @@ inline void AptActionInterpreter::stackPushIndirect(AptValue* const pValue)
     {
         int iRegNum = pValue->c_register()->nVal;
         pPushValue = AptScriptFunctionBase::GetRegisterValue(iRegNum);
+    }
+    else
+    {
+        pPushValue = pValue;
     }
     stack.Push(pPushValue);
 }

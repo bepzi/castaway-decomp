@@ -11,10 +11,10 @@
 #include <string.h>
 
 void* _Default2dArrayAlloc(unsigned int size);
+_c2DArray* _c2DArray::sArrayList = NULL;
 void* (*_c2DArray::m_pfnAlloc)(unsigned int) = (void* (*)(unsigned int))_Default2dArrayAlloc;
 void _Default2dArrayFree(void* p);
 void (*_c2DArray::m_pfnFree)(void*) = (void (*)(void*))_Default2dArrayFree;
-_c2DArray* _c2DArray::sArrayList;
 static void (*sCurEntrySwizzle)(void*, int);
 
 static const int kMinRepeatRun = 8;
@@ -153,11 +153,16 @@ void _c2DArray::ClearBytes(signed char value)
     {
         return;
     }
+
     memset(*(void**)fData, value, fxSize * fySize * fEntrySize);
 }
 
 bool _c2DArray::SetSize(int newxSize, int newySize)
 {
+    E_ASSERT(newxSize >= 0);
+    E_ASSERT(newySize >= 0);
+    E_ASSERT(fEntrySize > 0);
+
     if (newySize == fySize && newxSize == fxSize && fData)
     {
         return true;
@@ -176,8 +181,9 @@ bool _c2DArray::SetSize(int newxSize, int newySize)
         return true;
     }
 
-    int dataSize = newxSize * 4 + fEntrySize * (newxSize * newySize);
+    int dataSize = newxSize * newySize * fEntrySize + newxSize * 4;
     fData = GetAllocFn()(dataSize);
+    E_ASSERT(fData);
     if (fData)
     {
         ((char**)fData)[0] = (char*)fData + fxSize * 4;
@@ -226,22 +232,24 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
         while (current < end)
         {
             signed char* test = current;
-            int size = 0;
+            int repCnt = 0;
+            int size;
             bool isRepeatRun;
 
             while (test < end)
             {
-                for (size = 1; test + size < end && test[0] == test[size]; size++) {}
-                if (size >= kMinRepeatRun)
+                for (repCnt = 1; test + repCnt < end && test[repCnt] == test[0]; repCnt++) {}
+                if (repCnt >= kMinRepeatRun)
                 {
                     break;
                 }
 
-                test += size;
+                test += repCnt;
             }
 
             if (test == current)
             {
+                size = repCnt;
                 isRepeatRun = true;
             }
             else
@@ -271,6 +279,7 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
                 signed char dummy = 0;
                 r->Recon8(&dummy, 1);
             }
+
             current += size;
         }
     }
@@ -281,8 +290,9 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
             signed short token;
             r->Recon16(&token, 1);
 
+            bool isRepeatRun = (token & kRepeatRunFlag) != 0;
             unsigned short size = token & kRunLengthMask;
-            if (token & kRepeatRunFlag)
+            if (isRepeatRun)
             {
                 r->Recon8(current, 1);
                 for (int i = 1; i < size; i++)
@@ -300,6 +310,7 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
                 signed char dummy;
                 r->Recon8(&dummy, 1);
             }
+
             current += size;
         }
     }

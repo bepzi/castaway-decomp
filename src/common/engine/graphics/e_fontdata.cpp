@@ -150,26 +150,8 @@ void EFontData::Deallocate()
 
 void EFontData::Write(EStream& s)
 {
-    int baseline;
-    int topline;
-    int sourceImageSize;
-    int defaultSpacing;
-    int verticalSpacing;
-    int spaceWidth = m_spaceWidth;
-    verticalSpacing = m_verticalSpacing;
-    defaultSpacing = m_defaultSpacing;
-    sourceImageSize = m_sourceImageSize;
-    topline = m_topline;
-    baseline = m_baseline;
-
-    EStream& f = s << m_sizeList;
-    f.Write(&baseline, sizeof(baseline));
-    f.Write(&topline, sizeof(topline));
-    f.Write(&sourceImageSize, sizeof(sourceImageSize));
-    f.Write(&defaultSpacing, sizeof(defaultSpacing));
-    f.Write(&verticalSpacing, sizeof(verticalSpacing));
-    f.Write(&spaceWidth, sizeof(spaceWidth));
-    f << m_kerningPairs;
+    s << m_sizeList << m_baseline << m_topline << m_sourceImageSize << m_defaultSpacing << m_verticalSpacing
+      << m_spaceWidth << m_kerningPairs;
 }
 
 void EFontData::Read(EStream& s)
@@ -178,17 +160,9 @@ void EFontData::Read(EStream& s)
     switch (m_typeInfo.m_readVersion)
     {
         case 0:
-        {
-            EStream& f = s >> m_sizeList;
-            f.Read(&m_baseline, sizeof(m_baseline));
-            f.Read(&m_topline, sizeof(m_topline));
-            f.Read(&m_sourceImageSize, sizeof(m_sourceImageSize));
-            f.Read(&m_defaultSpacing, sizeof(m_defaultSpacing));
-            f.Read(&m_verticalSpacing, sizeof(m_verticalSpacing));
-            f.Read(&m_spaceWidth, sizeof(m_spaceWidth));
-            f >> m_kerningPairs;
+            s >> m_sizeList >> m_baseline >> m_topline >> m_sourceImageSize >> m_defaultSpacing >> m_verticalSpacing >>
+                m_spaceWidth >> m_kerningPairs;
             break;
-        }
     }
 }
 
@@ -198,25 +172,8 @@ void EFontData::Load(EFile& s)
     switch (m_typeInfo.m_readVersion)
     {
         case 0:
-        {
-            m_sizeList.RemoveAll();
-            int nSizes;
-            s >> nSizes;
-            while (nSizes--)
-            {
-                EStorable* pSize;
-                s >> pSize;
-                m_sizeList.AddTail((EFontSize*)pSize);
-            }
-
-            s >> m_baseline;
-            s >> m_topline;
-            s >> m_sourceImageSize;
-            s >> m_defaultSpacing;
-            s >> m_verticalSpacing;
-            s >> m_spaceWidth;
-            s >> m_kerningPairs;
+            s >> m_sizeList >> m_baseline >> m_topline >> m_sourceImageSize >> m_defaultSpacing >> m_verticalSpacing >>
+                m_spaceWidth >> m_kerningPairs;
             break;
-        }
     }
 }

@@ -62,7 +62,9 @@ public:
     virtual void* _dyncastimpl(SCID id)
     {
         if (id == SCID_iResFile)
+        {
             return this;
+        }
         return NULL;
     }
     virtual int Create(const StringBuffer&) = 0;

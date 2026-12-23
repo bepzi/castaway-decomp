@@ -4,6 +4,7 @@
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_file.h"
 #include "common/base/core/e_array.h"
+#include "common/base/core/e_buffercopy.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec3.h"
 
@@ -18,7 +19,7 @@ ENCamera::~ENCamera() {}
 
 void ENCamera::Write(EStream& s)
 {
-    int nVersion = 0;
+    int nVersion = kVersion;
     s << nVersion;
     s.Write(m_szName, sizeof(m_szName));
     s << m_nID;
@@ -43,13 +44,13 @@ void ENCamera::Read(EStream& s)
     s >> nVersion;
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
             s.Read(m_szName, sizeof(m_szName));
             s >> m_nID;
             s >> m_nKeys;
 
-            m_cameraPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENCameraPoint& cp = m_cameraPointsArray[i];
@@ -84,13 +85,13 @@ void ENCamera::Read(EFile* s)
     s->Read(&nVersion, sizeof(nVersion));
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
             s->Read(m_szName, sizeof(m_szName));
             s->Read(&m_nID, sizeof(m_nID));
             s->Read(&m_nKeys, sizeof(m_nKeys));
 
-            m_cameraPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENCameraPoint& cp = m_cameraPointsArray[i];
@@ -123,31 +124,27 @@ unsigned int ENCamera::Read(unsigned char* buff)
 {
     unsigned char* start = buff;
     int nVersion;
-    memcpy(&nVersion, buff, sizeof(nVersion));
-    buff += sizeof(nVersion);
+    buff += CopyFromBuffer(nVersion, buff);
 
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
-            memcpy(m_szName, buff, sizeof(m_szName));
-            memcpy(&m_nID, buff + sizeof(m_szName), sizeof(m_nID));
-            memcpy(&m_nKeys, buff + sizeof(m_szName) + sizeof(m_nID), sizeof(m_nKeys));
-            buff += sizeof(m_szName) + sizeof(m_nID) + sizeof(m_nKeys);
+            buff += CopyFromBuffer(m_szName, buff);
+            buff += CopyFromBuffer(m_nID, buff);
+            buff += CopyFromBuffer(m_nKeys, buff);
 
-            m_cameraPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
-                ENCameraPoint* cp = &m_cameraPointsArray[i];
-                memcpy(&cp->m_nTime, buff, sizeof(cp->m_nTime));
-                memcpy(&cp->m_position, buff + offsetof(ENCameraPoint, m_position), sizeof(cp->m_position));
-                memcpy(&cp->m_orientation, buff + offsetof(ENCameraPoint, m_orientation), sizeof(cp->m_orientation));
-                memcpy(&cp->m_fFOV, buff + offsetof(ENCameraPoint, m_fFOV), sizeof(cp->m_fFOV));
-                memcpy(&cp->m_fTargetDistance, buff + offsetof(ENCameraPoint, m_fTargetDistance),
-                       sizeof(cp->m_fTargetDistance));
-                memcpy(&cp->m_fNearRange, buff + offsetof(ENCameraPoint, m_fNearRange), sizeof(cp->m_fNearRange));
-                memcpy(&cp->m_fFarRange, buff + offsetof(ENCameraPoint, m_fFarRange), sizeof(cp->m_fFarRange));
-                buff += sizeof(ENCameraPoint);
+                ENCameraPoint& cp = m_cameraPointsArray[i];
+                buff += CopyFromBuffer(cp.m_nTime, buff);
+                buff += CopyFromBuffer(cp.m_position, buff);
+                buff += CopyFromBuffer(cp.m_orientation, buff);
+                buff += CopyFromBuffer(cp.m_fFOV, buff);
+                buff += CopyFromBuffer(cp.m_fTargetDistance, buff);
+                buff += CopyFromBuffer(cp.m_fNearRange, buff);
+                buff += CopyFromBuffer(cp.m_fFarRange, buff);
             }
 
             char copyName[sizeof(m_szName)];

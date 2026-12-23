@@ -2,9 +2,7 @@
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTOBJECT_APTXML_H
 
 #include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
 #include "target/external/apt/include/apt/AptValue/AptValue.h"
-#include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
 
 class AptNativeFunction;
 class AptValue;
@@ -17,6 +15,7 @@ public:
     virtual void PreDestroy();
     virtual ~AptXml();
     static void CleanNativeFunctions();
+    AptXml();
     AptXml(AptValue* pszSource);
     static AptValue* sMethod_getBytesTotal(AptValue* pThis, int);
     static AptValue* sMethod_getBytesLoaded(AptValue* pThis, int);

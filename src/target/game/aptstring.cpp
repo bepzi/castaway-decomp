@@ -18,8 +18,21 @@
 
 AllocatedString defaultAllocString;
 Queue<LoadingFlashItems, 256> loadingQueue;
-static EVec4 WT_COLOR(0.0f, 0.0625f, 0.53125f, 1.0f);
+static EVec4 WT_COLOR = EVec4(0.0f, 0.0625f, 0.53125f, 1.0f);
 EMat4 AptFormat::s_restoreMatrix;
+
+static const float kBlinkMinAlpha = 0.18f;
+static const float kWaveAngleSpeed = 560.0f;
+static const float kWaveAngleRange = 256.0f;
+static const float kBulgeLettersPerSecond = 15.0f;
+static const float kTipsyTicksPerSecond = 60.0f;
+static const float kRevealLettersPerSecond = 5.0f;
+static const int kNumFontFXPositions = 128;
+
+static const float kTagPercentScale = 2.56f;
+static const float kMinFontTagScale = 0.25f;
+static const int kMaxLineFeeds = 20;
+static const int kMaxHexFieldWidth = 8;
 
 AptFormat::AptFormat(AptWord* pWord)
     : m_bSize(false)
@@ -52,6 +65,7 @@ AptFormat::~AptFormat()
     delete m_pvColor;
     delete m_pvPulseCycle;
     delete m_pvBlinkCycle;
+
     if (m_fontFXdata)
     {
         SAFE_DELETE(m_fontFXdata);
@@ -78,6 +92,7 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
             tmpColor.w *= colourScale->w;
             tmpColor.w += colourTranslate->w;
         }
+
         gpFont->SetColor(tmpColor);
     }
 
@@ -86,20 +101,21 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
         m_pvPulseCycle->z < m_pvPulseCycle->w)
     {
         float realTime = _sysclock.GetSec();
-        const EVec4& cycle = *m_pvPulseCycle;
-        float time = fmodf(realTime, cycle.w);
-        if (time < cycle.x)
+        float time = fmodf(realTime, m_pvPulseCycle->w);
+        if (time < m_pvPulseCycle->x)
         {
             gpFont->SetSize(m_fontSize, 1.0f, true);
         }
-        else if (time < cycle.y)
+        else if (time < m_pvPulseCycle->y)
         {
-            gpFont->SetSize(m_fontSize - (m_fontSize - m_pulseBaseSize) * ((time - cycle.x) / (cycle.y - cycle.x)),
+            gpFont->SetSize(m_fontSize - (time - m_pvPulseCycle->x) / (m_pvPulseCycle->y - m_pvPulseCycle->x) *
+                                             (m_fontSize - m_pulseBaseSize),
                             1.0f, true);
         }
-        else if (time >= cycle.z)
+        else if (time >= m_pvPulseCycle->z)
         {
-            gpFont->SetSize(m_pulseBaseSize + (m_fontSize - m_pulseBaseSize) * ((time - cycle.z) / (cycle.w - cycle.z)),
+            gpFont->SetSize(m_pulseBaseSize + (time - m_pvPulseCycle->z) / (m_pvPulseCycle->w - m_pvPulseCycle->z) *
+                                                  (m_fontSize - m_pulseBaseSize),
                             1.0f, true);
         }
     }
@@ -110,24 +126,25 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
         m_pvBlinkCycle->z < m_pvBlinkCycle->w)
     {
         float realTime = _sysclock.GetSec();
-        const EVec4& cycle = *m_pvBlinkCycle;
-        float time = fmodf(realTime, cycle.w);
-        if (time >= cycle.z)
+        float time = fmodf(realTime, m_pvBlinkCycle->w);
+        if (time >= m_pvBlinkCycle->z)
         {
             blinkColor = gpFont->GetColor();
-            blinkColor.w = 0.18f + 0.82f * ((time - m_pvBlinkCycle->z) / (m_pvBlinkCycle->w - m_pvBlinkCycle->z));
+            blinkColor.w = kBlinkMinAlpha + (1.0f - kBlinkMinAlpha) *
+                                                ((time - m_pvBlinkCycle->z) / (m_pvBlinkCycle->w - m_pvBlinkCycle->z));
             gpFont->SetColor(blinkColor);
         }
-        else if (time >= cycle.y)
+        else if (time >= m_pvBlinkCycle->y)
         {
             blinkColor = gpFont->GetColor();
-            blinkColor.w = 0.18f;
+            blinkColor.w = kBlinkMinAlpha;
             gpFont->SetColor(blinkColor);
         }
-        else if (time >= cycle.x)
+        else if (time >= m_pvBlinkCycle->x)
         {
             blinkColor = gpFont->GetColor();
-            blinkColor.w = 1.0f - 0.82f * ((time - m_pvBlinkCycle->x) / (m_pvBlinkCycle->y - m_pvBlinkCycle->x));
+            blinkColor.w =
+                1.0f - (1.0f - kBlinkMinAlpha) * ((time - m_pvBlinkCycle->x) / (m_pvBlinkCycle->y - m_pvBlinkCycle->x));
             gpFont->SetColor(blinkColor);
         }
     }
@@ -202,9 +219,6 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
 
     switch (m_fontFXdata->effect)
     {
-        case FONTFX_NONE:
-            break;
-
         case FONTFX_RUMBLE:
         {
             realtime = _sysclock.GetSec();
@@ -217,42 +231,47 @@ void AptFormat::Draw(EMat4* trans, const EVec4* colourScale, const EVec4* colour
         }
 
         case FONTFX_WAVE:
-            m_fontFXdata->waveEffect.angle = (int)fmodf(560.0f * (_sysclock.GetSec() - m_timeMarker), 256.0f);
+            m_fontFXdata->waveEffect.angle =
+                (int)fmodf(kWaveAngleSpeed * (_sysclock.GetSec() - m_timeMarker), kWaveAngleRange);
             break;
 
         case FONTFX_BULGE:
         {
             realtime = _sysclock.GetSec();
-            tmpPos = (int)(15.0f * (realtime - m_timeMarker)) % (wordLen * 2);
+            tmpPos = (int)(kBulgeLettersPerSecond * (realtime - m_timeMarker)) % (wordLen * 2);
             if (tmpPos > wordLen - 1)
             {
                 tmpPos = wordLen * 2 - 1 - tmpPos;
             }
-            m_fontFXdata->bulgeEffect.position = (tmpPos < 0x80) ? tmpPos : 0x7F;
+            m_fontFXdata->bulgeEffect.position = (tmpPos < kNumFontFXPositions) ? tmpPos : kNumFontFXPositions - 1;
             break;
         }
 
         case FONTFX_TIPSY:
         {
-            realtime = 60.0f * (_sysclock.GetSec() - m_timeMarker);
+            realtime = kTipsyTicksPerSecond * (_sysclock.GetSec() - m_timeMarker);
             m_fontFXdata->tipsyEffect.timeLo = (int)realtime;
-            m_fontFXdata->tipsyEffect.timeHi = (unsigned int)(int)realtime >> 8;
+            m_fontFXdata->tipsyEffect.timeHi = ((int)realtime >> 8) & 0xFF;
             break;
         }
 
         case FONTFX_REVEAL:
         {
             realtime = _sysclock.GetSec();
-            tmpPos = (int)(m_fontFXdata->revealEffect.speed / 128.0f * (5.0f * (realtime - m_timeMarker)));
+            tmpPos = (int)(kRevealLettersPerSecond * (realtime - m_timeMarker) *
+                           (m_fontFXdata->revealEffect.speed / 128.0f));
             if (tmpPos >= wordLen + m_fontFXdata->revealEffect.pause)
             {
                 m_timeMarker = realtime;
                 tmpPos = 0;
             }
-            m_fontFXdata->revealEffect.position = (tmpPos < 0x80) ? tmpPos : 0x7F;
+            m_fontFXdata->revealEffect.position = (tmpPos < kNumFontFXPositions) ? tmpPos : kNumFontFXPositions - 1;
             break;
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
+        case FONTFX_NONE:
+#endif
         case FONTFX_OUTLINE:
         case FONTFX_LETTER_ROTATE:
         case FONTFX_WORD_ROTATE:
@@ -300,6 +319,7 @@ void AptWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
     EFontMatrixType rotType = E_MATTYPE_APPLYWORD;
     fontFXcommand* fontFXdata = NULL;
     EVec2 vPos(m_vWordPos);
+
     if (m_pFormat)
     {
         if (m_pFormatRestore && (m_pFormat->m_bColor || m_pFormat->m_bBlink))
@@ -316,6 +336,7 @@ void AptWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
         {
             rotType = E_MATTYPE_APPLYCHAR;
         }
+
         fontFXdata = m_pFormat->m_fontFXdata;
     }
 
@@ -338,14 +359,13 @@ void AptWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
 
     if (m_pFormat && m_pFormat->m_bSearchlight)
     {
-        const float& slightAngle = m_pFormat->m_slightAngle;
-        EVec2 sOffset(cosf(slightAngle), sinf(slightAngle));
+        EVec2 sOffset(cosf(m_pFormat->m_slightAngle), sinf(m_pFormat->m_slightAngle));
         sOffset *= 2.0f;
         sOffset.y *= 0.5f;
 
         EMat4 slightMat;
         slightMat.RotateZ(ANGLE_DTOR(45.0f));
-        sOffset = (EVec2&)slightMat.VectorRotate(EVec3(sOffset));
+        sOffset = slightMat.VectorRotate(EVec3(sOffset));
         m_pFormat->m_slightAngle += 4.0f * _dt / sOffset.Mag();
 
         dsOffset.x *= sOffset.x;
@@ -365,6 +385,7 @@ void AptWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
         gpFont->SetColor(shadowColor);
         gpFont->Draw(prc, m_pString, vPos, E_FAX_CENTER, E_FAY_CENTER, NULL, trans, rotType, fontFXdata, false);
         gpFont->SetColor(c);
+
         if (trans)
         {
             trans->d[3][0] -= dsOffset.x;
@@ -381,14 +402,15 @@ void AptWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
         float oldTransY = trans->d[3][1];
         trans->d[3][0] = oldTransX + dsOffset.x;
         trans->d[3][1] = oldTransY + dsOffset.y;
-
         gpFont->Draw(prc, m_pString, vPos, E_FAX_CENTER, E_FAY_CENTER, NULL, trans, rotType, fontFXdata, false);
+
         trans->d[3][0] = oldTransX;
         trans->d[3][1] = oldTransY;
         gpFont->SetColor(c);
     }
 
     gpFont->Draw(prc, m_pString, vPos, E_FAX_CENTER, E_FAY_CENTER, NULL, trans, rotType, fontFXdata, false);
+
     if (m_pFormat && m_pFormatRestore)
     {
         m_pFormatRestore->Draw(trans, colourScale, colourTranslate);
@@ -399,11 +421,13 @@ void AptWord::SetWord(const unsigned short* wordOrLine, int nChar16, EVec2& vPos
 {
     m_vWordPos = vPos;
     unsigned short* oldString = m_pString;
+
     unsigned short* newText = (unsigned short*)MainHeap()->MallocWrapper((nChar16 + 1) * sizeof(*newText), 0);
     ewcsncpy(newText, wordOrLine, nChar16);
     newText[nChar16] = 0;
     m_pString = newText;
     m_vSize = gpFont->GetStringSize(newText, NULL, false);
+
     if (oldString)
     {
         MainHeap()->Free(oldString);
@@ -433,7 +457,9 @@ void AptWord::InsertSpace()
     {
         gpFont->SetSize(m_pFormat->m_fontSize, 1.0f, true);
     }
+
     m_vSize = gpFont->GetStringSize(m_pString, NULL, false);
+
     if (m_pFormatRestore && m_pFormatRestore->m_bSize)
     {
         gpFont->SetSize(m_pFormatRestore->m_fontSize, 1.0f, true);
@@ -490,7 +516,7 @@ void AptShaderWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const
 
     if (colourScale && colourTranslate)
     {
-        color.w = colourTranslate->w + color.w * colourScale->w;
+        color.w = color.w * colourScale->w + colourTranslate->w;
     }
 
     m_vSize.y = gpFont->GetStringSize(BString2::s_empty.c_str(), NULL, false).y;
@@ -498,15 +524,17 @@ void AptShaderWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const
     {
         m_vSize.y = UIButtonImages::GetButtonMinSize(m_buttonIndex);
     }
+
     m_vSize.x = m_vSize.y / GetPixelXSize();
 
     EVec2 vPos(m_vWordPos);
     buttonShader->Select(prc, 0);
+
     rectListArgs[0] = -0.5f * m_vSize.x;
     rectListArgs[1] = -0.5f * m_vSize.y;
     rectListArgs[2] = -rectListArgs[0];
     rectListArgs[3] = -rectListArgs[1];
-    vPos = (EVec2&)((*trans)[0] * (vPos.x - 0.5f * m_spaceWidth) + (*trans)[1] * vPos.y);
+    vPos = (*trans)[0] * (vPos.x - 0.5f * m_spaceWidth) + (*trans)[1] * vPos.y;
 
     rectListArgs[4] = 0.0f;
     rectListArgs[5] = 1.0f;
@@ -518,15 +546,16 @@ void AptShaderWord::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const
     const EMat4& proj = win3D ? win3D->GetNormalizedProjection() : mIdentityTemp;
     rectListArgs[8] = (*trans)[0].x * proj[0].x;
     rectListArgs[9] = (*trans)[0].y * proj[1].y;
-    rectListArgs[10] = (vPos.x + (*trans)[3].x) * proj[0].x + proj[3].x;
+    rectListArgs[10] = ((*trans)[3].x + vPos.x) * proj[0].x + proj[3].x;
     rectListArgs[11] = 0.0f;
     rectListArgs[12] = (*trans)[1].x * proj[0].x;
     rectListArgs[13] = (*trans)[1].y * proj[1].y;
-    rectListArgs[14] = (vPos.y + (*trans)[3].y) * proj[1].y + proj[3].y;
+    rectListArgs[14] = ((*trans)[3].y + vPos.y) * proj[1].y + proj[3].y;
     rectListArgs[15] = 0.0f;
 
     prc->RectListRot(1, rectListArgs, color, 0.0f);
     gpFont->Select(prc);
+
     if (m_pFormat && m_pFormatRestore)
     {
         m_pFormatRestore->Draw(NULL, colourScale, colourTranslate);
@@ -550,7 +579,9 @@ void AptShaderWord::Resize(float restoreSize)
     {
         m_vSize.y = UIButtonImages::GetButtonMinSize(m_buttonIndex);
     }
-    m_vSize.x = m_spaceWidth + m_vSize.y / GetPixelXSize();
+
+    m_vSize.x = m_vSize.y / GetPixelXSize() + m_spaceWidth;
+
     gpFont->SetSize(restoreSize, 1.0f, true);
 }
 
@@ -562,7 +593,7 @@ void AptShaderWord::SetShader(int buttonIndex)
     {
         m_vSize.y = UIButtonImages::GetButtonMinSize(m_buttonIndex);
     }
-    m_vSize.x = m_spaceWidth + m_vSize.y / GetPixelXSize();
+    m_vSize.x = m_vSize.y / GetPixelXSize() + m_spaceWidth;
 }
 
 void AptShaderWord::InsertSpace()
@@ -586,13 +617,13 @@ void AptShaderWord::InsertSpace()
 
 void AptLine::AddWord(AptWord* newWord)
 {
-    AptWord* word = m_pWordList;
-    if (!word)
+    if (!m_pWordList)
     {
         m_pWordList = newWord;
     }
     else
     {
+        AptWord* word = m_pWordList;
         while (word->m_pNext)
         {
             word = word->m_pNext;
@@ -627,9 +658,9 @@ AptWord* AptLine::UnlinkWord(const AptWord* pWord)
 
 void AptLine::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4* colourTranslate)
 {
-    AptWord* word = m_pWordList;
-    if (word)
+    if (m_pWordList)
     {
+        AptWord* word = m_pWordList;
         while (word)
         {
             AptWord* next = word->m_pNext;
@@ -641,9 +672,9 @@ void AptLine::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4
 
 void AptParagraph::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4* colourTranslate)
 {
-    AptLine* line = m_pLineList;
-    if (line)
+    if (m_pLineList)
     {
+        AptLine* line = m_pLineList;
         while (line)
         {
             AptLine* next = line->m_pNext;
@@ -655,13 +686,13 @@ void AptParagraph::Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const 
 
 void AptParagraph::AddLine(AptLine* newLine)
 {
-    AptLine* line = m_pLineList;
-    if (!line)
+    if (!m_pLineList)
     {
         m_pLineList = newLine;
     }
     else
     {
+        AptLine* line = m_pLineList;
         while (line->m_pNext)
         {
             line = line->m_pNext;
@@ -675,9 +706,9 @@ void AptParagraph::AddLine(AptLine* newLine)
 void AptParagraph::Empty()
 {
     m_lineCount = 0;
-    AptLine* line = m_pLineList;
-    if (line)
+    if (m_pLineList)
     {
+        AptLine* line = m_pLineList;
         while (line)
         {
             AptLine* next = line->m_pNext;
@@ -687,6 +718,16 @@ void AptParagraph::Empty()
         m_pLineList = NULL;
     }
 }
+
+#define UNLINK_TAG(line, word, prev, next) \
+    {                                      \
+        if ((prev) == (word))              \
+        {                                  \
+            (prev) = (next);               \
+        }                                  \
+        delete (line)->UnlinkWord(word);   \
+        (word) = (prev);                   \
+    }
 
 void AptParagraph::Build(EVec2& vTL,
                          EVec2& vBR,
@@ -709,7 +750,7 @@ void AptParagraph::Build(EVec2& vTL,
 
     EVec2 vSize;
     vSize.x = vBR.x - vTL.x;
-    // RETAIL BUG: assigns where it meant to subtract; overwrites the caller's vBR.y with vTL.y (nothing reads it)
+    // POTENTIAL RETAIL BUG: assigns where it meant to subtract
     vSize.y = vBR.y = vTL.y;
 
     gpFont->SetSize(m_fontSize, 1.0f, true);
@@ -765,6 +806,7 @@ void AptParagraph::Build(EVec2& vTL,
     AptLine* pWordLine = new AptLine;
     pWordLine->m_pParagraph = this;
     unsigned short* pEnd = ptr + ewcslen(ptr);
+
     while (ptr < pEnd)
     {
         unsigned short* pSpace = ptr;
@@ -774,12 +816,14 @@ void AptParagraph::Build(EVec2& vTL,
         bool linefeed = false;
         bool embedded = false;
         bool endEmbedded = false;
+
         do
         {
             if (*++pSpace == L'\n')
             {
                 linefeed = true;
             }
+
             if (IsSpaceW(*pSpace))
             {
                 space = true;
@@ -835,6 +879,7 @@ void AptParagraph::Build(EVec2& vTL,
         {
             word->AddLineFeed();
         }
+
         ptr += len;
         while (IsSpaceW(*ptr))
         {
@@ -878,21 +923,16 @@ void AptParagraph::Build(EVec2& vTL,
                 *next->m_pFormat->m_pvColor = vColor;
                 *next->m_pFormatRestore->m_pvColor = *m_pvColor;
 
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<FONT_", 5) && ewcslen(word->m_pString) == 9 &&
                      next)
             {
                 float scale = GetWideHexValue(word->m_pString, 6, 2) / 255.0f;
-                scale *= 2.56f;
-                if (scale < 0.25f)
+                scale *= kTagPercentScale;
+                if (scale < kMinFontTagScale)
                 {
-                    scale = 0.25f;
+                    scale = kMinFontTagScale;
                 }
 
                 next->ForceFormat(word);
@@ -901,12 +941,7 @@ void AptParagraph::Build(EVec2& vTL,
                 next->m_pFormat->m_fontSize = m_fontSize * scale;
                 next->m_pFormatRestore->m_fontSize = m_fontSize;
 
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<BUTTON_", 8) &&
                      ewcslen(word->m_pString) == 11)
@@ -953,42 +988,22 @@ void AptParagraph::Build(EVec2& vTL,
                 *next->m_pFormat->m_pvColor = vColor;
                 *next->m_pFormatRestore->m_pvColor = *m_pvColor;
 
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<PULSE_", 7) &&
                      (ewcslen(word->m_pString) == 18 || ewcslen(word->m_pString) == 14) && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<ROCK_", 6) &&
                      ewcslen(word->m_pString) == 13 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<ROTATE_", 8) &&
                      ewcslen(word->m_pString) == 13 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<BLINK_", 7) &&
                      (ewcslen(word->m_pString) == 16 || ewcslen(word->m_pString) == 12) && next)
@@ -1009,7 +1024,7 @@ void AptParagraph::Build(EVec2& vTL,
                     cycle.w = 0.01f + cycle.z;
                 }
 
-                cycle *= 2.56f;
+                cycle *= kTagPercentScale;
                 if (0.0f == cycle.w || 0.0f == cycle.z || 0.0f == cycle.y || 0.0f == cycle.x || cycle.x >= cycle.y ||
                     cycle.y >= cycle.z || cycle.z >= cycle.w)
                 {
@@ -1025,91 +1040,46 @@ void AptParagraph::Build(EVec2& vTL,
                 next->m_pFormat->m_bSize = false;
                 next->m_pFormatRestore->m_bSize = false;
 
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<PARTICLE_", 10) &&
                      ewcslen(word->m_pString) == 13 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<RUMBLE_", 8) &&
                      ewcslen(word->m_pString) == 13 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<WAVE_", 6) &&
                      ewcslen(word->m_pString) == 11 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<OUTLINE_", 9) &&
                      ewcslen(word->m_pString) == 16 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<SEARCHLIGHT_", 13) &&
                      ewcslen(word->m_pString) == 20 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<BULGE_", 7) &&
                      ewcslen(word->m_pString) == 12 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<TIPSY>", 7) && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
             else if (!ewcsncmp(word->m_pString, (const unsigned short*)L"<REVEAL_", 8) &&
                      ewcslen(word->m_pString) == 13 && next)
             {
-                if (prev == word)
-                {
-                    prev = next;
-                }
-                delete pWordLine->UnlinkWord(word);
-                word = prev;
+                UNLINK_TAG(pWordLine, word, prev, next);
             }
         }
     }
@@ -1189,13 +1159,14 @@ void AptParagraph::Build(EVec2& vTL,
             word = next;
         }
 
-        word = line->m_pWordList;
+        AptWord* lineWord = line->m_pWordList;
         float lineWidth = 0.0f;
-        while (word)
+        while (lineWord)
         {
-            lineWidth += word->m_vSize.x;
-            word = word->m_pNext;
+            lineWidth += lineWord->m_vSize.x;
+            lineWord = lineWord->m_pNext;
         }
+
         if (lineWidth > m_vTextSize.x)
         {
             m_vTextSize.x = lineWidth;
@@ -1217,14 +1188,14 @@ void AptParagraph::Build(EVec2& vTL,
             lineStart -= lineWidth / 2.0f;
         }
 
-        word = line->m_pWordList;
-        while (word)
+        lineWord = line->m_pWordList;
+        while (lineWord)
         {
-            AptWord* next = word->m_pNext;
-            float wordWidth = word->m_vSize.x;
-            word->m_vWordPos.x = lineStart + wordWidth / 2.0f;
+            AptWord* next = lineWord->m_pNext;
+            float wordWidth = lineWord->m_vSize.x;
+            lineWord->m_vWordPos.x = lineStart + wordWidth / 2.0f;
             lineStart += wordWidth;
-            word = next;
+            lineWord = next;
         }
 
         lineY += maxLineHeight;
@@ -1233,10 +1204,11 @@ void AptParagraph::Build(EVec2& vTL,
 
         if (lastWordLineFeeds > 0)
         {
-            if (lastWordLineFeeds > 20)
+            if (lastWordLineFeeds > kMaxLineFeeds)
             {
-                lastWordLineFeeds = 20;
+                lastWordLineFeeds = kMaxLineFeeds;
             }
+
             while (lastWordLineFeeds > 1)
             {
                 lineY += vTextSize.y;
@@ -1252,27 +1224,30 @@ void AptParagraph::Build(EVec2& vTL,
 
 int AptParagraph::GetWideHexValue(const unsigned short* str, int offset, int fieldWidth) const
 {
-    unsigned short buf[9];
-    ewcslen(str);
+    unsigned short buf[kMaxHexFieldWidth + 1];
+    int value = 0;
+    int len = ewcslen(str);
+    E_ASSERT(offset + fieldWidth <= len);
     ewcsncpy(buf, str + offset, fieldWidth);
     buf[fieldWidth] = 0;
 
-    int value = 0;
+    value = 0;
     int power = 1;
     for (int pos = fieldWidth - 1; pos >= 0; pos--)
     {
         if (buf[pos] >= L'0' && buf[pos] <= L'9')
         {
-            value += power * (buf[pos] - L'0');
+            value += (buf[pos] - L'0') * power;
         }
         else if (buf[pos] >= L'A' && buf[pos] <= L'F')
         {
-            value += power * (buf[pos] - L'A' + 10);
+            value += (buf[pos] - L'A' + 10) * power;
         }
         else if (buf[pos] >= L'a' && buf[pos] <= L'f')
         {
-            value += power * (buf[pos] - L'a' + 10);
+            value += (buf[pos] - L'a' + 10) * power;
         }
+
         power *= 16;
     }
 

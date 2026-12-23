@@ -49,6 +49,7 @@ public:
     int m_ysize;
 };
 
+#if defined(EA_PLATFORM_REVOLUTION)
 template <>
 inline TArray<EFontPage*, TArrayDefaultAllocator>::TArray()
 {
@@ -56,6 +57,7 @@ inline TArray<EFontPage*, TArrayDefaultAllocator>::TArray()
     m_allocSize = 0;
     m_size = 0;
 }
+#endif
 
 class EFontSize : public EStorable
 {

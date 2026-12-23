@@ -35,7 +35,10 @@ public:
         return m_angleOffset + m_angleScale * m_pData->GetBits(pos, m_nBitsAngle);
     }
     float GetAngleVal(int keyframe)
-    { return ReadAngle(m_startDataPos + keyframe * m_nBitsKeyframe + m_nBitsDeltaTime + m_nBitsBias); }
+    {
+        int pos = m_startDataPos + keyframe * m_nBitsKeyframe + m_nBitsDeltaTime + m_nBitsBias;
+        return ReadAngle(pos);
+    }
 
 protected:
     EBitArray* m_pData;

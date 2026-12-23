@@ -9,7 +9,7 @@
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/simulator/core/treetab.h"
 
-int Interaction::sLastUniqueID;
+int Interaction::sLastUniqueID = 0;
 
 Interaction& Interaction::operator=(const Interaction& interaction)
 {
@@ -175,7 +175,9 @@ Interaction::Interaction(cXPerson* person, cXObject* obj, int treeTabEntryIndex,
 Interaction::~Interaction()
 {
     if (fLocalVars)
+    {
         delete[] fLocalVars;
+    }
 }
 
 void Interaction::SetStackVars(short* stackVars)
@@ -197,8 +199,7 @@ void Interaction::SetLocalVars(short* localVars, int numLocalVars)
     fLocalVars = new short[(numLocalVars + 3) & ~3];
     for (int i = 0; i < fNumLocalVars; i++)
     {
-        fLocalVars[i] = *localVars;
-        localVars++;
+        fLocalVars[i] = localVars[i];
     }
 }
 
@@ -208,6 +209,7 @@ ITreeTableEntry* Interaction::GetEntry() const
     {
         return NULL;
     }
+
     const ITreeTable* ttab = fStackObject->GetTreeTab();
     return ttab->GetEntryByIndex(fTreeTabEntryIndex);
 }
@@ -247,7 +249,7 @@ void Interaction::DoStream(ReconBuffer* r, int version)
 
     if (version < 116)
     {
-        int type = IsJoin();
+        int type = IsJoin() ? 1 : 0;
         r->ReconInt(&type, 1);
         if (type == 1)
         {
@@ -295,4 +297,4 @@ static const int kTextColorShift = 12;
 static const int kTextColorMask = 7;
 
 Interaction::tColor Interaction::GetTextColor() const
-{ return (Interaction::tColor)((fFlags >> kTextColorShift) & kTextColorMask); }
+{ return (Interaction::tColor)((fFlags & (kTextColorMask << kTextColorShift)) >> kTextColorShift); }

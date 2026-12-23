@@ -44,7 +44,9 @@ public:
 
 public:
     static const unsigned short* GetNeighborhoodName(bool bFree);
+#if defined(EA_PLATFORM_REVOLUTION)
     static void ClearButtonIcons();
+#endif
     virtual ~MMUTarget();
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);

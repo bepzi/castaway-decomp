@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/tilewalls.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/eroom_enums.h"
 #include "target/game/interactor/wallpainter_enums.h"
 #include "target/game/simulator/core/ctilept_enums.h"
@@ -59,9 +60,10 @@ TileWalls::TileWalls(const TileWallStorage& in,
 
 void TileWalls::GenerateRotationLookups()
 {
+    int rot;
     int s;
     TileWallsSegment seg;
-    for (int rot = 0; rot < kNumRotations; rot++)
+    for (rot = 0; rot < kNumRotations; rot++)
     {
         memset(sRotateSegmentLookup[rot], 0, sizeof(sRotateSegmentLookup[rot]));
         for (s = 0; s < kNumTileWallsSegments; s++)
@@ -100,6 +102,7 @@ void TileWalls::GenerateRotationLookups()
                         temp = kTopLeft;
                     }
                 }
+
                 sRotateSegmentLookup[rot][seg] = (TileWallsSegment)temp;
             }
         }
@@ -137,20 +140,22 @@ void TileWalls::GenerateRotationLookups()
 
 TileWalls::SheerPlacement TileWalls::GetPlacement(TileWallsSegment inSeg) const
 {
-    HasWall(inSeg);
-    IsSingleWall(inSeg);
+    E_ASSERT(HasWall(inSeg));
+    E_ASSERT(IsSingleWall(inSeg));
     int index = SegmentToIndex(inSeg, kNotSpecified);
     if (index > kStyleIndexBottomLeft)
     {
         return kBoth;
     }
-    return (SheerPlacement)((mPlacement & (kBoth << (index * kPlacementBits))) >> (index * kPlacementBits));
+
+    index *= kPlacementBits;
+    return (SheerPlacement)((mPlacement & (kBoth << index)) >> index);
 }
 
 TileWallsSegment TileWalls::SetPlacement(TileWalls::SheerPlacement inPlc, TileWallsSegment inSeg)
 {
-    HasWall(inSeg);
-    IsSingleWall(inSeg);
+    E_ASSERT(HasWall(inSeg));
+    E_ASSERT(IsSingleWall(inSeg));
     int index = SegmentToIndex(inSeg, kNotSpecified);
     if (index < kStyleIndexHorizDiag)
     {
@@ -197,7 +202,7 @@ void TileWalls::Rotate(int inRot)
 
 bool TileWalls::CanAdd(TileWallsSegment inSeg) const
 {
-    IsSingleWall(inSeg);
+    E_ASSERT(IsSingleWall(inSeg));
     TileWallsSegment total = (TileWallsSegment)(inSeg | mSegments);
     if (((total & kHorizDiag) && total != kHorizDiag) || ((total & kVertDiag) && total != kVertDiag))
     {
@@ -216,12 +221,16 @@ bool TileWalls::CanAdd(TileWallsSegment inSeg) const
         {
             case kBottomLeft:
                 return !mBelowLeftHasDiagonal;
+                break;
             case kBottomRight:
                 return !mBelowRightHasDiagonal;
+                break;
             case kTopLeft:
                 return !mAboveLeftHasDiagonal;
+                break;
             case kTopRight:
                 return !mAboveRightHasDiagonal;
+                break;
         }
     }
 
@@ -266,6 +275,7 @@ TileWallsSegment TileWalls::GetOppositeSegment(TileWallsSegment inSeg)
         case kVertDiag:
             return inSeg;
     }
+
     return kNoWalls;
 }
 
@@ -286,6 +296,7 @@ TileWallsSegment TileWalls::DirToWallSeg(eCTilePtDir inDir)
         case kW:
             return kHorizDiag;
     }
+
     return kTopLeft;
 }
 
@@ -308,6 +319,7 @@ TileWallsSegment TileWalls::GetWallBetween(eCTilePtDir inDir)
         case kW:
             return kVertDiag;
     }
+
     return kNoWalls;
 }
 
@@ -330,6 +342,7 @@ bool TileWalls::GetWallSegsBetweenTiles(CTilePt* tile1, CTilePt* tile2, TileWall
             break;
         }
     }
+
     if (i == kNone)
     {
         return false;
@@ -354,6 +367,7 @@ bool TileWalls::GetWallSegsBetweenTiles(CTilePt* tile1, CTilePt* tile2, TileWall
             seg2 = kTopRight;
             break;
         default:
+            E_ASSERT(false);
             return false;
     }
 
@@ -398,6 +412,7 @@ TileWallsSegment TileWalls::IndexToSegment(int index, DiagonalSideSelector* outS
     {
         *outSel = kNotSpecified;
     }
+
     if (outSel == NULL || segs < kHorizDiag)
     {
         return (TileWallsSegment)segs;
@@ -406,22 +421,21 @@ TileWallsSegment TileWalls::IndexToSegment(int index, DiagonalSideSelector* outS
     if (segs == kHorizDiag)
     {
         *outSel = kTop;
-        return (TileWallsSegment)segs;
     }
-    if (segs == kVertDiag)
+    else if (segs == kVertDiag)
     {
+        segs = kHorizDiag;
         *outSel = kBottom;
-        return kHorizDiag;
     }
-    if (segs == 1 << kPatternIndexVertDiagLeft)
+    else if (segs == 1 << kPatternIndexVertDiagLeft)
     {
+        segs = kVertDiag;
         *outSel = kLeft;
-        return kVertDiag;
     }
-    if (segs == 1 << kPatternIndexVertDiagRight)
+    else if (segs == 1 << kPatternIndexVertDiagRight)
     {
+        segs = kVertDiag;
         *outSel = kRight;
-        return kVertDiag;
     }
     return (TileWallsSegment)segs;
 }
@@ -486,8 +500,8 @@ bool TileWalls::HasDiagonalNotFence() const
 
 WallPattern TileWalls::GetPattern(TileWallsSegment inSeg, DiagonalSideSelector inSel) const
 {
-    IsSingleWall(inSeg);
-    HasWall(inSeg);
+    E_ASSERT(IsSingleWall(inSeg));
+    E_ASSERT(HasWall(inSeg));
     if (inSeg == kHorizDiag && inSel == kNotSpecified)
     {
         inSel = kBottom;
@@ -502,10 +516,7 @@ WallPattern TileWalls::GetPattern(TileWallsSegment inSeg, DiagonalSideSelector i
 TileWallsSegment TileWalls::SetPattern(WallPattern inPattern, TileWallsSegment inSeg, DiagonalSideSelector inSel)
 {
     DiagonalSideSelector outSel;
-    if (inSeg != kAllWalls)
-    {
-        HasWall(inSeg);
-    }
+    E_ASSERT(inSeg == kAllWalls || HasWall(inSeg));
 
     if (inSeg == kHorizDiag && inSel == kNotSpecified)
     {
@@ -518,27 +529,25 @@ TileWallsSegment TileWalls::SetPattern(WallPattern inPattern, TileWallsSegment i
 
     for (unsigned int i = 0; i < kNumPatterns; i++)
     {
-        if ((inSeg & IndexToSegment(i, &outSel)) && outSel == inSel)
+        if ((IndexToSegment(i, &outSel) & inSeg) && outSel == inSel)
         {
             mPatterns[i] = inPattern;
         }
     }
+
     return inSeg;
 }
 
 WallStyle TileWalls::GetStyle(TileWallsSegment inSeg) const
 {
-    IsSingleWall(inSeg);
-    HasWall(inSeg);
+    E_ASSERT(IsSingleWall(inSeg));
+    E_ASSERT(HasWall(inSeg));
     return (WallStyle)mStyles[SegmentToIndex(inSeg, kNotSpecified)];
 }
 
 TileWallsSegment TileWalls::SetStyle(WallStyle inStyle, TileWallsSegment inSeg)
 {
-    if (inSeg != kAllWalls)
-    {
-        HasWall(inSeg);
-    }
+    E_ASSERT(inSeg == kAllWalls || HasWall(inSeg));
     for (unsigned int i = 0; i < kNumTileWallsSegments; i++)
     {
         if (IndexToSegment(i, NULL) & inSeg)
@@ -546,13 +555,14 @@ TileWallsSegment TileWalls::SetStyle(WallStyle inStyle, TileWallsSegment inSeg)
             mStyles[i] = inStyle;
         }
     }
+
     return inSeg;
 }
 
 TileWallsSegment TileWalls::AddWall(TileWallsSegment inSeg)
 {
-    IsSingleWall(inSeg);
-    CanAdd(inSeg);
+    E_ASSERT(IsSingleWall(inSeg));
+    E_ASSERT(CanAdd(inSeg));
     mSegments = (TileWallsSegment)(mSegments | inSeg);
     if (inSeg == kHorizDiag || inSeg == kVertDiag)
     {
@@ -564,8 +574,8 @@ TileWallsSegment TileWalls::AddWall(TileWallsSegment inSeg)
 
 void TileWalls::RemoveWall(TileWallsSegment inSeg)
 {
-    IsSingleWall(inSeg);
-    HasWall(inSeg);
+    E_ASSERT(IsSingleWall(inSeg));
+    E_ASSERT(HasWall(inSeg));
     mSegments = (TileWallsSegment)(mSegments & ~inSeg);
 }
 
@@ -580,15 +590,16 @@ TileWallsSegment TileWalls::First() const
         {
             out <<= 1;
         }
-        IsSingleWall((TileWallsSegment)out);
+        E_ASSERT(IsSingleWall((TileWallsSegment)out));
         return (TileWallsSegment)out;
     }
+
     return kNoWalls;
 }
 
 TileWallsSegment TileWalls::Next(TileWallsSegment inPrevious) const
 {
-    IsSingleWall(inPrevious);
+    E_ASSERT(IsSingleWall(inPrevious));
     int out = inPrevious;
     do
     {
@@ -599,6 +610,7 @@ TileWallsSegment TileWalls::Next(TileWallsSegment inPrevious) const
     {
         return kNoWalls;
     }
+
     return (TileWallsSegment)out;
 }
 

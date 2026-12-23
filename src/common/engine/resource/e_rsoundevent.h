@@ -24,9 +24,10 @@ public:
 class ERSoundEvent : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERSoundEvent, EResource);
+    E_DECLARE_TYPE(ERSoundEvent, EResource);
     virtual ~ERSoundEvent();
     void* operator new(size_t size) { return g_soundeventman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p);
     virtual void Refresh(EFile* pFile);
     int GetEventType() { return m_eventType; }

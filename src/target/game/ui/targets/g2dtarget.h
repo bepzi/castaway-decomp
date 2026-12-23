@@ -23,6 +23,12 @@ enum eG2DState
     eG2DState_UnloadingUI = 6
 };
 
+#define UI_DIALOG_INIT(TYPE, NAME)                                                             \
+    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &TYPE::SelectionCallback);           \
+    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &TYPE::ZeroInputCallback);      \
+    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &TYPE::DialogClosedCallback); \
+    m_dialogName = NAME
+
 class UIDialog
 {
 public:
@@ -120,6 +126,7 @@ public:
     static const int kNoPlayerNumber = -1;
     static const int kNumPlayers = 2;
     static const int kMinFramesDrawn = 45;
+    static const size_t kReturnStringSize = 128;
 
 public:
     virtual ~G2DTarget();
@@ -216,11 +223,11 @@ private:
     InteractorModule::WiiMoteToMenuInteractor m_WiiMoteToMenuInteractor;
     InteractorModule::CursorMovementTracker m_CursorTracker;
     EVec2 m_CursorPoint;
-#endif
     int m_OptionsPosition_TopX;
     int m_OptionsPosition_TopY;
     int m_OptionsPosition_BottomX;
     int m_OptionsPosition_BottomY;
+#endif
 };
 
 void G2DDummyPrintf(const char*, ...);

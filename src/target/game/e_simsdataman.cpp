@@ -1,5 +1,6 @@
 #include "target/game/e_simsdataman.h"
 #include "target/game/esim.h"
+#include "target/game/iobject.h"
 #include "target/game/cas/cassimrenderer.h"
 #include <EASTL/sort.h>
 #include <EASTL/heap.h>
@@ -60,12 +61,13 @@ bool isResInList(eastl::vector<unsigned int, eastl::allocator>& resList, unsigne
     int iSize = resList.size();
     for (int i = 0; i < iSize; i++)
     {
-        if (id == resList[i])
+        if (resList[i] == id)
         {
             result = true;
             break;
         }
     }
+
     return result;
 }
 
@@ -77,7 +79,7 @@ void collectResInfoForSel(ObjSelector* pSel, eastl::vector<unsigned int, eastl::
         return;
     }
 
-    ResFile* pResFile = pSel->GetResFileData();
+    const ResFile* pResFile = pSel->GetResFileData();
     if (!pResFile)
     {
         return;
@@ -102,7 +104,7 @@ void collectResInfoForMultSel(ObjSelector* pSel,
 {
     if (!pSel->GetDefinition()->pResData)
     {
-        ObjectFolder* pFolder = GetObjectFolder();
+        ObjectFolder* const pFolder = GetObjectFolder();
         short masterID = pSel->GetDefinition()->masterID;
         for (ObjSelector* p = pFolder->GetNextSelector(NULL); p; p = pFolder->GetNextSelector(p))
         {
@@ -115,6 +117,7 @@ void collectResInfoForMultSel(ObjSelector* pSel,
                 }
             }
         }
+
         return;
     }
 
@@ -133,13 +136,14 @@ bool ESimsDataManager::compareID(const unsigned int& id1, const unsigned int& id
     unsigned int length2;
     EResourceManager::LookupId(&_datasetman, id1, offs1, length1);
     EResourceManager::LookupId(&_datasetman, id2, offs2, length2);
+
     return offs1 < offs2;
 }
 
 void addRefList(eastl::vector<unsigned int, eastl::allocator>& resList, unsigned int* pTotalCompleted)
 {
     int iSize = resList.size();
-    if (!iSize)
+    if (iSize == 0)
     {
         return;
     }
@@ -229,6 +233,7 @@ float ESimsDataManager::GetLoadProgress()
     {
         return 0.0f;
     }
+
     return (int)m_uTotalCompleted / (float)(int)m_uTotalListSize;
 }
 
@@ -249,12 +254,14 @@ EResource* ESimsDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int 
                 {
                     preload(m_pCurrentSelector);
                 }
+
                 m_pCurrentSelector = NULL;
             }
             else if (uLength <= kESimCommandChangeClothing)
             {
                 ESim* pSim = (ESim*)pFile->Tell();
                 pSim->tProcessCommand(uLength);
+
                 EAutoMutex fmtx(m_dataMutex);
                 pSim->m_iQueueCount--;
             }
@@ -262,6 +269,7 @@ EResource* ESimsDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int 
             {
                 CasSimRenderer* pSimRenderer = (CasSimRenderer*)pFile->Tell();
                 pSimRenderer->ProcessDataManagerCommand(uLength);
+
                 EAutoMutex fmtx(m_dataMutex);
                 pSimRenderer->m_iQueueCount--;
             }
@@ -275,7 +283,8 @@ EResource* ESimsDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int 
 
 void ESimsDataManager::preloadResources(EEvent& event)
 {
-    ReconLoadObject(m_pSaveTable, GetNghResFile(), 'objt', 0, NULL);
+    NghResFile* const pNghFile = GetNghResFile();
+    ReconLoadObject(m_pSaveTable, pNghFile, 'objt', 0, NULL);
     m_uTotalListSize = m_pSaveTable->datasetList.size();
     event.Signal();
     addRefList(m_pSaveTable->datasetList, &m_uTotalCompleted);
@@ -316,6 +325,7 @@ void ESimsDataManager::UnloadSelectorData(ObjSelector* sel, bool)
         {
             _pResLoader->FlushCommandQueue();
         }
+
         undoPreload(sel);
     }
 }
@@ -330,6 +340,7 @@ void ESimsDataManager::undoPreload(ObjSelector* sel)
     eastl::vector<unsigned int, eastl::allocator> resList;
     collectResInfoForMultSel(sel, resList, NULL);
     delRefList(resList);
+
     sel->fActualPreloadState = kNotLoaded;
 }
 
@@ -343,6 +354,7 @@ void ESimsDataManager::preload(ObjSelector* sel)
     eastl::vector<unsigned int, eastl::allocator> resList;
     collectResInfoForMultSel(sel, resList, NULL);
     addRefList(resList, NULL);
+
     sel->fActualPreloadState = kDataLoaded;
 }
 

@@ -1,6 +1,7 @@
-#include "common/base/e_standard_macros.h"
 #ifndef COMMON_ENGINE_UTILITY_E_RPTR_H
 #define COMMON_ENGINE_UTILITY_E_RPTR_H
+
+#include "common/base/e_standard_macros.h"
 
 template <class T>
 class TRPtr

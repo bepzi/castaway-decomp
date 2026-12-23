@@ -248,11 +248,11 @@ class SimBodyPartHead : public SimBodyPart
 public:
     virtual ~SimBodyPartHead() {}
     virtual void Validate();
+    virtual bool IsLayered() const { return true; }
+    virtual bool IsRequiredBodyPart() const { return true; }
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HEAD_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
     { return Character::kSIM_HEAD_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
-    virtual bool IsLayered() const { return true; }
-    virtual bool IsRequiredBodyPart() const { return true; }
     virtual unsigned char GetBodyPartDBIndex() const
     { return Character::kSIM_HEAD_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_FACE; }
@@ -318,10 +318,10 @@ public:
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
     virtual void Validate();
+    virtual bool IsRequiredBodyPart() const { return true; }
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAIR_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
     { return Character::kSIM_HAIR_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN; }
-    virtual bool IsRequiredBodyPart() const { return true; }
     virtual unsigned char GetBodyPartDBIndex() const
     { return Character::kSIM_HAIR_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB; }
     virtual Sim::eTattooLocation GetTattooLocation() const { return Sim::kTATTOO_INVALID_LOCATION; }

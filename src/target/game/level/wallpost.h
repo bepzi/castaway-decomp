@@ -22,7 +22,7 @@ public:
     {
         y = y - m_yOffset;
         x = x - m_xOffset;
-        return x + y * m_xSize;
+        return y * m_xSize + x;
     }
     WallPostInstance* Get(unsigned char x, unsigned char y) const
     {

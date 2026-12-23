@@ -26,7 +26,7 @@ inline void AptString::Destroy()
 {
     mpNext = StringPool::spFirstFree;
     StringPool::spFirstFree = this;
-    if (str.IsEnoughSize(0x21))
+    if (str.IsEnoughSize(kMaxPooledSize))
     {
         str.Clear();
     }

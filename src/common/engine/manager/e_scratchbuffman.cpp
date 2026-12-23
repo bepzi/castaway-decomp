@@ -28,17 +28,17 @@ void EScratchBuffMan::TryAcquireBuffer(EScratchBuffUser* pUser, const char* pfil
 {
     if (pUser == m_pCurrentOwner)
     {
-        pUser->AcquireBuffer(m_pBuffer, 0);
+        pUser->AcquireBuffer(m_pBuffer, kScratchBuffAlreadyOwned);
     }
     if (m_pCurrentOwner)
     {
-        pUser->AcquireBuffer(NULL, 2);
+        pUser->AcquireBuffer(NULL, kScratchBuffOwnedByOther);
     }
 
     m_pCurrentOwner = pUser;
     m_pFile = pfile;
     m_line = line;
-    pUser->AcquireBuffer(m_pBuffer, 1);
+    pUser->AcquireBuffer(m_pBuffer, kScratchBuffAcquired);
 }
 
 bool EScratchBuffMan::ReleaseBuffer(EScratchBuffUser* pUser)

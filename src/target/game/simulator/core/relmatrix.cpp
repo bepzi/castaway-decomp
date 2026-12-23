@@ -3,9 +3,9 @@
 #include "recon.h"
 #include "reconvector.h"
 
-static int numMatricies;
-static int numKeys;
-static int numEntries;
+static int numMatricies = 0;
+static int numKeys = 0;
+static int numEntries = 0;
 
 inline RelMatrixImpl::RelMatrixImpl() {}
 
@@ -61,6 +61,9 @@ void RelMatrixImpl::RemoveArray(int key)
     }
 }
 
+inline RelInt::RelInt(int value) { n = value; }
+inline RelArray::RelArray(int inKey) { key = inKey; }
+
 void RelMatrixImpl::SetArraySize(int key, int numValues)
 {
     RelArray** array = FindArray(key);
@@ -89,15 +92,11 @@ void RelMatrixImpl::SetArraySize(int key, int numValues)
     }
 }
 
-inline RelInt::RelInt(int p0) { n = p0; }
-
 void RelMatrixImpl::CreateNewArray(int key)
 {
     RelArray* newArray = new RelArray(key);
     m_pArray.push_back(newArray);
 }
-
-inline RelArray::RelArray(int inKey) { key = inKey; }
 
 RelArray** RelMatrixImpl::FindArray(int key)
 {
@@ -105,32 +104,32 @@ RelArray** RelMatrixImpl::FindArray(int key)
     for (i = m_pArray.begin(); i != m_pArray.end(); ++i)
     {
         if ((*i)->key == key)
+        {
             break;
+        }
     }
+
     return i;
 }
 
 int RelMatrixImpl::GetValue(int key, int index)
 {
     RelArray** array = FindArray(key);
-    m_pArray.end();
-    if (index >= 0)
-    {
-        (*array)->size();
-    }
+    E_ASSERT(array != m_pArray.end());
+    E_ASSERT(index >= 0 && index < (*array)->size());
     return (**array)[index].n;
 }
 
 void RelMatrixImpl::SetValue(int key, int index, int value)
 {
     RelArray** array = FindArray(key);
-    m_pArray.end();
+    E_ASSERT(array <= m_pArray.end());
     if (array == m_pArray.end() || index >= (*array)->size())
     {
         SetArraySize(key, index + 1);
         array = FindArray(key);
-        m_pArray.end();
-        (*array)->size();
+        E_ASSERT(array != m_pArray.end());
+        E_ASSERT(index < (*array)->size());
     }
 
     if (array && *array && (int)(*array)->size() > index && (**array)[index].n != value)
@@ -157,10 +156,6 @@ void LogRelMatrixStats()
 
 void RelMatrixImpl::DoStream(ReconBuffer* rb, int version)
 {
-    int mver;
-    int writeHUID;
-    int readHUID;
-
     numMatricies++;
     numKeys += CountKeys();
     for (int i = 0; i < CountKeys(); i++)
@@ -168,11 +163,11 @@ void RelMatrixImpl::DoStream(ReconBuffer* rb, int version)
         numEntries += GetArraySize(GetNthKey(i));
     }
 
-    mver = -1;
+    int mver = -1;
     rb->Recon32(&mver, 1);
     if (!rb->IsReading() && version < 84)
     {
-        writeHUID = 0;
+        int writeHUID = 0;
         rb->Recon32(&writeHUID, 1);
     }
 
@@ -180,6 +175,7 @@ void RelMatrixImpl::DoStream(ReconBuffer* rb, int version)
     {
         if (rb->IsReading() && version > 78 && version < 84)
         {
+            int readHUID;
             rb->Recon32(&readHUID, 1);
         }
         DoPtrVectorStream(m_pArray, rb, version);

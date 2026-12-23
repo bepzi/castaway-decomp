@@ -53,8 +53,8 @@ private:
 class ObjTestSim
 {
 public:
-    ObjTestSim(cXPerson*);
-    ObjTestSim(cXPerson*, cXObject* obj);
+    ObjTestSim(cXPerson* person);
+    ObjTestSim(cXPerson* person, cXObject* obj);
     ~ObjTestSim();
     void SetStackObject(cXObject* obj);
     void TestInteraction(Interaction* interaction,

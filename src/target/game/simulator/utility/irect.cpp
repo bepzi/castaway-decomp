@@ -12,6 +12,7 @@ bool IRect::Intersect(const IRect* rect1, const IRect* rect2)
     const IRect* pTop;
     const IRect* pBottom;
     const IRect* pLeft;
+    const IRect* pRight;
 
     if ((rect1->IsEmpty() && rect1->IsContained(rect2)) || (rect2->IsEmpty() && rect2->IsContained(rect1)))
     {
@@ -37,14 +38,15 @@ bool IRect::Intersect(const IRect* rect1, const IRect* rect2)
     if (rect1->left < rect2->left)
     {
         pLeft = rect1;
+        pRight = rect2;
     }
     else
     {
         pLeft = rect2;
-        rect2 = rect1;
+        pRight = rect1;
     }
 
-    if (pTop->bottom <= pBottom->top || pLeft->right <= rect2->left)
+    if (pTop->bottom <= pBottom->top || pLeft->right <= pRight->left)
     {
         top = 0;
         bottom = 0;
@@ -53,11 +55,12 @@ bool IRect::Intersect(const IRect* rect1, const IRect* rect2)
     }
     else
     {
-        left = rect2->left;
+        left = pRight->left;
         top = pBottom->top;
-        right = pLeft->right < rect2->right ? pLeft->right : rect2->right;
+        right = pLeft->right < pRight->right ? pLeft->right : pRight->right;
         bottom = pTop->bottom < pBottom->bottom ? pTop->bottom : pBottom->bottom;
         result = true;
     }
+
     return result;
 }

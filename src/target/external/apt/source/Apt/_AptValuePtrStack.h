@@ -37,11 +37,11 @@ public:
     void push(T* element)
     {
         m_aElements[m_nElements++] = element;
-        element->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(120));
+        element->AddRef(APT_SOURCE_LOCATION(120));
     }
     void pop()
     {
-        m_aElements[m_nElements - 1]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(126));
+        m_aElements[m_nElements - 1]->Release(APT_SOURCE_LOCATION(126));
         m_nElements--;
     }
     T* top() { return at(0); }

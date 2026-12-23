@@ -101,7 +101,7 @@ void cSoundPlayer::KillSourceEvent(int sourceID)
     while (it != m_kill_index && it != m_event_list.end())
     {
         ++next;
-        if (sourceID == (*it).m_objectID)
+        if ((*it).m_objectID == sourceID)
         {
             g_soundeventman.DelRefAsync((*it).m_EventID, EResourceManager::ENABLE_CACHING);
             m_event_list.erase(it);
@@ -166,23 +166,31 @@ void cSoundPlayer::Update()
 
 void cSoundPlayer::SetGameMode(snd::eMode mode)
 {
-    if (m_SoundOn && fInitialized && g_pBoxX && _pApp->m_appState == E_APPSTATE_NORMAL)
+    if (m_SoundOn && fInitialized && g_pBoxX)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
+        if (_pApp->m_appState != E_APPSTATE_NORMAL)
+        {
+            return;
+        }
+
         if (mode == snd::kDiskOpen)
         {
             g_pBoxX->m_soundModeManager.SetMode(snd::kDiskOpen);
+            return;
         }
-        else
-        {
-            g_pBoxX->Event(cBoxX::kSetMusicMode, mode, 0, NULL, 0.0f, false);
-        }
+#endif
+
+        g_pBoxX->Event(cBoxX::kSetMusicMode, mode, 0, NULL, 0.0f, false);
     }
 }
 
 snd::eMode cSoundPlayer::GetGameMode()
 {
     if (g_pBoxX)
+    {
         return (snd::eMode)g_pBoxX->m_soundModeManager.Mode();
+    }
     return snd::kLoad;
 }
 
@@ -226,6 +234,7 @@ void cSoundPlayer::PlayBySource(const char* eventName, short sourceID, int preLo
     {
         return;
     }
+
     unsigned int id = EResourceManager::CalcId(eventName, true);
     PlayBySource(id, sourceID, preLoadMod, isFootStep);
 }
@@ -236,6 +245,7 @@ void cSoundPlayer::PerhapsPlayFootstep(const char* eventName, short sourceID)
     {
         return;
     }
+
     unsigned int id = EResourceManager::CalcId(eventName, true);
     PlayBySource(id, sourceID, -kPreLoadTimeMS, true);
 }

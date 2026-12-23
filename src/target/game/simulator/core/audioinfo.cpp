@@ -69,6 +69,7 @@ bool cAudioInfo::GetObjectPosition(int lInstId, cAudioWorldCoord& outCoord)
         outCoord.mLevel = 1;
         return true;
     }
+
     return false;
 }
 
@@ -97,78 +98,93 @@ int cAudioInfo::GetObjectData(int lInstId, cAudioInfo::DataIdx idx)
                 {
                     return kGenderChild;
                 }
+
                 return person->IsFemale();
             }
+
             return 0;
+
         case kAI_Age:
             if (person)
             {
                 return person->IsAdult();
             }
+
             return 0;
         case kAI_CookingSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) / 10;
             }
+
             return 0;
         case kAI_CleaningSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) / 10;
             }
+
             return 0;
         case kAI_CreativitySkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) / 10;
             }
+
             return 0;
         case kAI_SocialSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) / 10;
             }
+
             return 0;
         case kAI_RepairSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) / 10;
             }
+
             return 0;
         case kAI_GardeningSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataGardeningSkill) / 10;
             }
+
             return 0;
         case kAI_MusicSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataMusicSkill) / 10;
             }
+
             return 0;
         case kAI_LiteracySkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataLiteracySkill) / 10;
             }
+
             return 0;
         case kAI_PhysicalSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) / 10;
             }
+
             return 0;
         case kAI_LogicSkill:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) / 10;
             }
+
             return 0;
         case kAI_Hour:
             E_ASSERT(GetSimulator());
             return GetSimulator()->GetGlobal(cSimulator::kSimGlobalHour);
+
         case kAI_RoomSize:
             if (obj)
             {
@@ -178,48 +194,57 @@ int cAudioInfo::GetObjectData(int lInstId, cAudioInfo::DataIdx idx)
                     return r->GetArea();
                 }
             }
+
             return 100;
+
         case kAI_Mood:
             if (person)
             {
                 return person->GetMotive(kMotiveMood) / 10.0f;
             }
+
             return 0;
         case kAI_Nice:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataNice) / 10;
             }
+
             return 0;
         case kAI_Active:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataActive) / 10;
             }
+
             return 0;
         case kAI_Generous:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataGenerous) / 10;
             }
+
             return 0;
         case kAI_Playful:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataPlayful) / 10;
             }
+
             return 0;
         case kAI_Outgoing:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataOutgoing) / 10;
             }
+
             return 0;
         case kAI_Neat:
             if (person)
             {
                 return n->GetNeighborPersonData(Neighbor::kNeighborDataNeat) / 10;
             }
+
             return 0;
         default:
             return 0;

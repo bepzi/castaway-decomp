@@ -41,6 +41,9 @@
 #include "target/game/aptviewer.h"
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/ui/targets/m2mtarget.h"
+#if defined(EA_PLATFORM_PS2)
+#include "target/game/ui/targets/ps2/boottarget.h"
+#endif
 #ifdef E_LOCALIZATION
 #include "target/game/languagesel.h"
 #endif
@@ -57,9 +60,16 @@ static const float kLicenseEndTime = 3.0f;
 static const float kLicenseFadeRate = 2.0f;
 
 static const float kWarningMinDisplayTime = 1.5f;
+static const float kWristStrapStepTime = 5.0f;
+#if defined(EA_PLATFORM_REVOLUTION)
 static const float kWarningMaxDisplayTime = 20.0f;
 static const float kWarningFadeTime = 0.5f;
-static const float kWristStrapStepTime = 5.0f;
+static const unsigned int kWristStrapStepScreenB = 4;
+#else
+static const float kWarningMaxDisplayTime = 60.0f;
+static const float kWarningFadeTime = 1.0f;
+static const unsigned int kWristStrapStepScreenB = 1;
+#endif
 
 static const float kMaxisLogoDisplayTime = 6.0f;
 static const float kMaxisLogoFadeTime = 1.0f;
@@ -73,6 +83,7 @@ TheSimsNGCLicenseState::TheSimsNGCLicenseState()
 void TheSimsNGCLicenseState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
 
     m_szLicenseText[0] = 'L';
@@ -97,6 +108,9 @@ void TheSimsNGCLicenseState::Startup()
     m_szLicenseText[19] = 'o';
     m_szLicenseText[20] = 0;
     m_fAlpha = 0.0f;
+#else
+    OwnerSetNextState(TheSimsStateMachine::kStateMemCardCheck, 0.0f);
+#endif
 }
 
 void TheSimsNGCLicenseState::Shutdown()
@@ -158,6 +172,10 @@ TheSimsNGCHealthWarningState::TheSimsNGCHealthWarningState()
 void TheSimsNGCHealthWarningState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_PS2)
+    OwnerSetNextState(TheSimsStateMachine::kStateMemCardCheck, 0.0f);
+#endif
+
     m_pLogoWrapper = new Wrapper("");
     m_pLogoWrapper->WrapperStartup(NULL);
 
@@ -214,9 +232,9 @@ void TheSimsNGCHealthWarningState::Startup()
                 _pGfx->GetWiiWideScreen() ? kShader_strapb_16_9_832x456_dutch : kShader_strapb_608x456_dutch;
             break;
     }
-#endif
 
     m_pLogoPane->SetBackgroundShader(m_shaderIdScreenA);
+#endif
 }
 
 void TheSimsNGCHealthWarningState::Shutdown()
@@ -247,7 +265,9 @@ void TheSimsNGCHealthWarningState::Update(float fDeltaSeconds)
     }
     else if (m_fader.IsFadedOut())
     {
-#ifdef E_LOCALIZATION
+#if defined(EA_PLATFORM_PS2)
+        OwnerSetNextState(TheSimsStateMachine::kStateNGCLicense, 0.0f);
+#elif defined(E_LOCALIZATION)
         OwnerSetNextState(TheSimsStateMachine::kStateChooseLanguage, 0.0f);
 #else
         OwnerSetNextState(TheSimsStateMachine::kStateWiiNunchuckRequired, 0.0f);
@@ -272,7 +292,7 @@ void TheSimsNGCHealthWarningState::Update(float fDeltaSeconds)
                 m_pLogoPane->ReleaseBackgroundShader();
                 m_pLogoPane->SetBackgroundShader(m_shaderIdScreenA);
                 break;
-            case 4:
+            case kWristStrapStepScreenB:
             default:
                 m_pLogoPane->ReleaseBackgroundShader();
                 m_pLogoPane->SetBackgroundShader(m_shaderIdScreenB);
@@ -487,16 +507,16 @@ void TheSimsEAMovieState::Startup()
     _gd.SetBlackGraphicsBackgroundColor();
 }
 
-void TheSimsEAMovieState::Update(float p0)
+void TheSimsEAMovieState::Update(float fDeltaSeconds)
 {
-    StateMachineState::Update(p0);
+    StateMachineState::Update(fDeltaSeconds);
     if (_gd.m_pEALTarget->IsDone())
     {
         OwnerSetNextState(TheSimsStateMachine::kStateMaxisLogo, 0.0f);
     }
 }
 
-void TheSimsEAMovieState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void TheSimsEAMovieState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 void TheSimsEAMovieState::Shutdown()
 {
@@ -511,23 +531,55 @@ void TheSimsEAMovieState::Shutdown()
     _gd.SetUglyGraphicsBackgroundColor();
 }
 
-TheSimsMemCardCheckState::TheSimsMemCardCheckState() : StateMachineState(TheSimsStateMachine::kStateMemCardCheck, -1) {}
+TheSimsMemCardCheckState::TheSimsMemCardCheckState() : StateMachineState(TheSimsStateMachine::kStateMemCardCheck, -1)
+{
+#if defined(EA_PLATFORM_PS2)
+    m_pBootTarget = NULL;
+#endif
+}
 
 void TheSimsMemCardCheckState::Startup()
 {
     StateMachineState::Startup();
 #if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
+#else
+    _pCtrlMan->MapPlayerToController(0);
 #endif
+
     _globals.SetUIDrawEnable(true);
     _globals.SetUIUpdateEnable(true);
     _globals._pAptViewer->AllowControllerReading(true);
+#if defined(EA_PLATFORM_REVOLUTION)
     OwnerSetNextState(TheSimsStateMachine::kStateEAMovie, 0.0f);
+#endif
 }
 
-void TheSimsMemCardCheckState::Shutdown() { StateMachineState::Shutdown(); }
+void TheSimsMemCardCheckState::Shutdown()
+{
+#if defined(EA_PLATFORM_PS2)
+    SAFE_DELETE(m_pBootTarget);
+#endif
+    StateMachineState::Shutdown();
+}
 
-void TheSimsMemCardCheckState::Update(float p0) { StateMachineState::Update(p0); }
+void TheSimsMemCardCheckState::Update(float fDeltaSeconds)
+{
+    StateMachineState::Update(fDeltaSeconds);
+#if defined(EA_PLATFORM_PS2)
+    if (m_pBootTarget == NULL)
+    {
+        if (G2DTarget::m_bInitComplete && _globals.m_pG2DTarget != NULL)
+        {
+            m_pBootTarget = new BootTarget();
+        }
+    }
+    else if (m_pBootTarget->IsFinished())
+    {
+        OwnerSetNextState(TheSimsStateMachine::kStateEAMovie, 0.0f);
+    }
+#endif
+}
 
 void TheSimsMemCardCheckState::Draw(ERC* prc)
 {
@@ -652,14 +704,21 @@ void TheSimsSimsIntroMovieState::Shutdown()
 
 void TheSimsSimsIntroMovieState::Update(float fDeltaSeconds)
 {
-    static int frames;
     StateMachineState::Update(fDeltaSeconds);
+#if defined(EA_PLATFORM_REVOLUTION)
+    static int frames;
     frames++;
     if (_pCtrlMan->GetCmdPressedAllCtrl(ECTRL_CMD_START_GAME, NULL, EController::kIgnoreFilters) &&
         frames > kIntroMovieIgnoreInputFrames)
     {
         m_bFadeOut = true;
     }
+#else
+    if (_pCtrlMan->GetController(0)->GetCmdPressed(ECTRL_CMD_JUST_START, EController::kIgnoreFilters))
+    {
+        m_bFadeOut = true;
+    }
+#endif
 
     if (m_bFadeOut && _pActualAudio->AdjustMusicVolume(0.05f))
     {
@@ -849,9 +908,9 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
     }
 }
 
-void TheSimsEnterMainMenuState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void TheSimsEnterMainMenuState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
-void TheSimsEnterMainMenuState::DrawTopmost(ERC* p0) { StateMachineState::DrawTopmost(p0); }
+void TheSimsEnterMainMenuState::DrawTopmost(ERC* prc) { StateMachineState::DrawTopmost(prc); }
 
 void TheSimsMainMenuState::Startup()
 {
@@ -863,7 +922,9 @@ void TheSimsMainMenuState::Startup()
 void TheSimsMainMenuState::Shutdown()
 {
     StateMachineState::Shutdown();
+#if defined(EA_PLATFORM_REVOLUTION)
     _globals._pAptViewer->SetUnmappedControllerRead(-1);
+#endif
     SAFE_DELETE(_gd.m_pMMUTarget);
 }
 
@@ -879,8 +940,12 @@ void TheSimsMainMenuState::Reset()
     _pCtrlMan->UnmapPlayer();
     _globals._pAptViewer->SetUseButtonFilters(false);
     _gpAptViewer->AllowControllerReading(true);
+#if defined(EA_PLATFORM_REVOLUTION)
     _globals.SetListenFlag(false);
     _globals._pAptViewer->SetUnmappedControllerRead(0);
+#else
+    _pCtrlMan->MapPlayerToController(0);
+#endif
     _globals.m_pVibrate->StopAllVibration();
     _gd.SetGameState(GameData::kGameState_MainMenu);
 
@@ -898,6 +963,9 @@ void TheSimsMainMenuState::Reset()
         _gd.m_pMMUTarget = new MMUTarget();
     }
 
+#if defined(EA_PLATFORM_PS2)
+    _gd.m_bIgnoreSecondController = false;
+#endif
     _globals.SetUIDrawEnable(true);
     _globals.SetUIUpdateEnable(true);
     LoadingScreenStateMachine::LoadFinishing();
@@ -968,6 +1036,7 @@ void TheSimsMainMenuState::Update(float fDeltaSeconds)
             _gd.m_pM2MTarget = new M2MTarget();
         }
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_BOOTCHECK_ACCEPTED)
     {
         if (!LoadingScreenStateMachine::LoadInProgress())
@@ -987,6 +1056,7 @@ void TheSimsMainMenuState::Update(float fDeltaSeconds)
         SAFE_DELETE(_gd.m_pM2MTarget);
         _gd.m_pMMUTarget->OnStartGameComplete(false);
     }
+#endif
     else if (StateMachineFlow::GetFlowRequest() == StateMachineFlow::GAMESTATE_MEMORY_TARGET_LOAD_ACCEPTED)
     {
         StateMachineFlow::AcceptFlowRequest();
@@ -1046,7 +1116,7 @@ void TheSimsMainMenuState::LeavingMainMenuCleanup() const
     SAFE_DELETE(_gd.m_pM2MTarget);
 }
 
-void TheSimsMainMenuState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void TheSimsMainMenuState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 #ifdef E_LOCALIZATION
 void TheSimsChooseLanguageState::Startup()

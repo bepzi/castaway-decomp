@@ -193,13 +193,7 @@ void InLevelCreateASimState::Update(float dt)
         _globals.SetUIUpdateEnable(false);
         _globals.SetUIDrawEnable(false);
 
-        bool bAccepted = CASAccepted();
-        int ret = kReturnFailed;
-        if (bAccepted)
-        {
-            ret = kReturnSuccess;
-        }
-        OwnerReturnFromState(ret);
+        OwnerReturnFromState(CASAccepted() ? kReturnSuccess : kReturnFailed);
     }
 }
 
@@ -221,11 +215,12 @@ void PreGameSetupState::Startup()
 
     if (_gd.m_bLoadDefaultNeighborhood == true)
     {
-        _app.SetStartLot(kLotFirstBeach);
-        _gd.SetSelectedFamily(1);
-        _globals.m_playerFamilyNumber = 1;
-        LotManager::Instance()->LotEntered(kLotFirstBeach);
-        UIDB::UIDBSetInt("CAS_lotnumber", kLotFirstBeach);
+        int startLot = kLotFirstBeach;
+        _app.SetStartLot(startLot);
+        _gd.SetSelectedFamily(kPlayerFamilyNumber);
+        _globals.m_playerFamilyNumber = kPlayerFamilyNumber;
+        LotManager::Instance()->LotEntered(startLot);
+        UIDB::UIDBSetInt("CAS_lotnumber", startLot);
 
         Family* pFamily = GetNeighborhood()->GetFamily(kPlayerFamilyNumber);
         if (pFamily == NULL)
@@ -233,16 +228,17 @@ void PreGameSetupState::Startup()
             pFamily = GetNeighborhood()->MakeNewFreePlayFamily(kPlayerFamilyNumber);
         }
 
-        Family* pLotFamily = GetNeighborhood()->GetFamilyInHouse(kLotFirstBeach);
-        if (pLotFamily != NULL && pLotFamily->GetNumber() != 1)
+        Family* pLotFamily = GetNeighborhood()->GetFamilyInHouse(startLot);
+        if (pLotFamily != NULL && pLotFamily->GetNumber() != kPlayerFamilyNumber)
         {
-            HoodManager::EvictFamily(kLotFirstBeach, true);
+            HoodManager::EvictFamily(startLot, true);
             pLotFamily = NULL;
         }
         if (pLotFamily == NULL)
         {
-            HoodManager::MoveInFamily(kLotFirstBeach, pFamily);
+            HoodManager::MoveInFamily(startLot, pFamily);
         }
+
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_CREATEAFAMILY);
     }
     else
@@ -283,7 +279,8 @@ void PreGameSetupState::Update(float dt)
         return;
     }
 
-    switch (StateMachineFlow::GetFlowRequest())
+    StateMachineFlow::eGameState flowStateRequest = StateMachineFlow::GetFlowRequest();
+    switch (flowStateRequest)
     {
         case StateMachineFlow::GAMESTATE_ENTER_LEVEL:
             if (!LoadingScreenStateMachine::LoadInProgress())
@@ -319,7 +316,7 @@ void PreGameSetupState::Update(float dt)
     }
 }
 
-void PreGameSetupState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void PreGameSetupState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 void NeighborhoodState::Startup()
 {
@@ -374,7 +371,8 @@ void NeighborhoodState::Update(float dt)
         Family* pFamily = GetNeighborhood()->GetFamily(selectedFamily);
         if (pFamily)
         {
-            HoodManager::MoveInFamily(_app.GetStartLot(), pFamily);
+            int lot_number = _app.GetStartLot();
+            HoodManager::MoveInFamily(lot_number, pFamily);
         }
 
         _gd.UseConfigOptions();
@@ -384,4 +382,4 @@ void NeighborhoodState::Update(float dt)
     }
 }
 
-void NeighborhoodState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void NeighborhoodState::Draw(ERC* prc) { StateMachineState::Draw(prc); }

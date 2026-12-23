@@ -1,4 +1,5 @@
 #include "common/base/core/e_hashtable.h"
+#include "common/base/core/e_debug.h"
 
 EHashTable::EHashTable(int tableSize) { InitTable(tableSize); }
 
@@ -20,25 +21,30 @@ void EHashTable::ClearTable() { memset(m_table, 0, m_tableSize * sizeof(*m_table
 
 HTIteratorPtrType* EHashTable::Insert(unsigned int key, unsigned int value, bool bAllowDuplicates)
 {
-    EHashTableNode* pNode;
-    unsigned int hash = key % m_tableSize;
+    unsigned int hash = Hash(key);
+    HTIteratorPtrType* i;
     if (bAllowDuplicates)
     {
-        pNode = (EHashTableNode*)InsertNew(hash, key, value);
+        i = InsertNew(hash, key, value);
+    }
+    else if (Find(hash, key))
+    {
+        i = NULL;
     }
     else
     {
-        pNode = (EHashTableNode*)Find(hash, key);
-        pNode = pNode ? NULL : (EHashTableNode*)InsertNew(hash, key, value);
+        i = InsertNew(hash, key, value);
     }
-    return (HTIteratorPtrType*)pNode;
+    return i;
 }
 
 HTIteratorPtrType* EHashTable::InsertNew(unsigned int hash, unsigned int key, unsigned int value)
 {
     EHashTableNode* pNode = (EHashTableNode*)MainHeap()->MallocWrapper(sizeof(*pNode), 0);
     if (!pNode)
+    {
         return NULL;
+    }
 
     pNode->key = key;
     pNode->value = value;
@@ -49,7 +55,7 @@ HTIteratorPtrType* EHashTable::InsertNew(unsigned int hash, unsigned int key, un
     return (HTIteratorPtrType*)pNode;
 }
 
-void EHashTable::Remove(HTIteratorPtrType* i) { Remove(((EHashTableNode*)i)->key % m_tableSize, i); }
+void EHashTable::Remove(HTIteratorPtrType* i) { Remove(Hash(((EHashTableNode*)i)->key), i); }
 
 void EHashTable::Remove(unsigned int index, HTIteratorPtrType* i)
 {
@@ -72,7 +78,7 @@ void EHashTable::Remove(unsigned int index, HTIteratorPtrType* i)
 
 HTIteratorPtrType* EHashTable::Find(unsigned int key, unsigned int* pValue) const
 {
-    EHashTableNode* pNode = m_table[key % m_tableSize];
+    EHashTableNode* pNode = m_table[Hash(key)];
     while (pNode)
     {
         if (pNode->key == key)
@@ -135,9 +141,13 @@ void EHashTable::AutoSizeTable()
     int count = GetSize();
     int tableSize = 1;
     while (tableSize < count)
+    {
         tableSize *= 2;
+    }
     if (tableSize > 1)
+    {
         tableSize--;
+    }
     SetTableSize(tableSize);
 }
 
@@ -148,6 +158,7 @@ void EHashTable::SetTableSize(int tableSize)
         return;
     }
 
+    E_ASSERT(tableSize * sizeof(*m_table) > 0);
     MainHeap()->Free(m_table);
     m_table = NULL;
     InitTable(tableSize);
@@ -155,7 +166,7 @@ void EHashTable::SetTableSize(int tableSize)
     EHashTableNode* pNode = m_list.Head();
     while (pNode)
     {
-        EHashTableNode*& pHead = m_table[pNode->key % m_tableSize];
+        EHashTableNode*& pHead = m_table[Hash(pNode->key)];
         pNode->pEntryNext = pHead;
         pHead = pNode;
         pNode = pNode->pListNext;

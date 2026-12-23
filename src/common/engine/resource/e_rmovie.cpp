@@ -50,12 +50,4 @@ void ERMovie::Update()
     }
 }
 
-bool ERMovie::IsFinished()
-{
-    bool finished = true;
-    if (m_pMovie && !m_pMovie->IsFinished())
-    {
-        finished = false;
-    }
-    return finished;
-}
+bool ERMovie::IsFinished() { return !m_pMovie || m_pMovie->IsFinished(); }

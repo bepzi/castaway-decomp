@@ -75,6 +75,8 @@ public:
         device = DEVICE_PENDING;
         savenum = SAVENUM_PENDING;
     }
+    bool IsHDD() const { return device == DEVICE_HDD; }
+    bool operator==(const MemoryDevicePort_t& port) const { return device == port.device && savenum == port.savenum; }
 
     MemoryDevice_t device;
     MemorySaveNum_t savenum;

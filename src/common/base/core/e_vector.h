@@ -7,14 +7,7 @@ template <class T>
 class VECTOR
 {
 public:
-    int size() const
-    {
-        if (pData)
-        {
-            return ((const int*)pData)[-1];
-        }
-        return 0;
-    }
+    int size() const { return pData ? ((int*)pData)[-1] : 0; }
     const T& operator[](size_t n) const { return begin()[n]; }
     T& operator[](size_t n) { return begin()[n]; }
     const T* begin() const { return pData; }

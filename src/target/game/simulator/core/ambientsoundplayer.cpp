@@ -136,14 +136,18 @@ bool AmbientSoundPlayer::Stop()
 bool AmbientSoundPlayer::Pause()
 {
     if (m_gzSnd)
+    {
         m_gzSnd->Pause();
+    }
     return true;
 }
 
 bool AmbientSoundPlayer::UnPause()
 {
     if (m_gzSnd)
+    {
         m_gzSnd->Unpause();
+    }
     return true;
 }
 
@@ -297,7 +301,9 @@ void AmbientSoundPlayer::UpdateSoundPosition()
     m_curPos.x += m_moveDir.x * _dt;
     m_curPos.y += m_moveDir.y * _dt;
     if (m_ambientSound->m_looping & ERAmbientSound::kFlagLooping)
+    {
         UpdateLoopingSoundPosition();
+    }
 }
 
 void AmbientSoundPlayer::UpdateLoopingSoundPosition()
@@ -395,6 +401,7 @@ void AmbientSoundPlayer::UpdateLoopingSoundPosition()
         case ERAmbientSound::kPositionPoint:
         case ERAmbientSound::kPositionNearestAmbientObject:
             break;
+
         case ERAmbientSound::kPositionNearListener:
         case ERAmbientSound::kPositionNearListenerOutside:
             if (m_ambientScorePlayer->GetListenerInfos()->size())
@@ -515,7 +522,14 @@ void AmbientSoundPlayer::UpdatePanAndVolume()
 
     if (AmbientScorePlayer::s_duckAmbient)
     {
-        newVol = cTrack::s_superDuckEnabled ? 0 : newVol / 2;
+        if (cTrack::s_superDuckEnabled)
+        {
+            newVol = 0;
+        }
+        else
+        {
+            newVol /= 2;
+        }
     }
 
     if (m_ambientSound->m_looping & ERAmbientSound::kFlagMuffledOutsideRoom)
@@ -530,6 +544,7 @@ void AmbientSoundPlayer::UpdatePanAndVolume()
                 break;
             }
         }
+
         if (!listenerInRoom)
         {
             newVol = (unsigned int)(kMuffledVolumeScale * newVol);
@@ -555,18 +570,6 @@ void AmbientSoundPlayer::UpdateSoundVolume()
 
 const ERAmbientSound* AmbientSoundPlayer::GetAmbientSound() const { return m_ambientSound; }
 
-bool AmbientSoundPlayer::IsFinished()
-{
-    bool bFinished = true;
-    if (m_gzSnd && m_gzSnd->IsPlaying())
-        bFinished = false;
-    return bFinished;
-}
+bool AmbientSoundPlayer::IsFinished() { return !m_gzSnd || !m_gzSnd->IsPlaying(); }
 
-bool AmbientSoundPlayer::IsValid() const
-{
-    bool bValid = false;
-    if (m_ambientScorePlayer && m_ambientSound)
-        bValid = true;
-    return bValid;
-}
+bool AmbientSoundPlayer::IsValid() const { return m_ambientScorePlayer && m_ambientSound; }

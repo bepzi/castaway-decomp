@@ -1,7 +1,8 @@
 #ifndef COMMON_ENGINE_UTILITY_E_KEYBOARD_H
 #define COMMON_ENGINE_UTILITY_E_KEYBOARD_H
 
-struct EKeyboardEvent;
+struct EKeyboardEvent
+{ int m_unknown0[6]; };
 
 class EKeyboard
 {

@@ -9,8 +9,6 @@
 
 #include <EASTL/allocator.h>
 #include <EASTL/functional.h>
-#include <EASTL/map.h>
-#include <EASTL/utility.h>
 #include "target/game/simulator/objectdata/ismartdatafactory.h"
 #include "target/game/simulator/objectdata/objectdataid.h"
 #include "target/game/simulator/objectdata/objectdatafactory.h"
@@ -26,7 +24,7 @@
 
 static const unsigned int kIID_Default = 0x0BCF7843;
 
-SmartDataFactory* gpSmartDataFactoryInstance;
+SmartDataFactory* gpSmartDataFactoryInstance = NULL;
 
 ISmartDataFactory& GetSmartDataFactory()
 {
@@ -37,7 +35,7 @@ ISmartDataFactory& GetSmartDataFactory()
     return *gpSmartDataFactoryInstance;
 }
 
-SmartDataFactory::SmartDataFactory() : mResourceProviderMap(eastl::allocator("EASTL map")), mRefCount(0) {}
+SmartDataFactory::SmartDataFactory() : mRefCount(0) {}
 
 SmartDataFactory::~SmartDataFactory() {}
 
@@ -253,8 +251,6 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
                 case kFromIFF:
                     pNewObject = new IFFBehavior;
                     break;
-                case kFromDatabase:
-                    break;
                 case kFromResource:
                     pNewObject = new ResourceBehavior;
                     break;
@@ -266,8 +262,6 @@ bool SmartDataFactory::CreateObjectFromProvider(unsigned int riid,
             {
                 case kFromIFF:
                     pNewObject = new IFFBehaviorTree;
-                    break;
-                case kFromDatabase:
                     break;
                 case kFromResource:
                     pNewObject = new ResourceBehaviorTree;

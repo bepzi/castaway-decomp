@@ -355,8 +355,8 @@ private:
     CASTargetTSC6::CASUIScreenState m_currentScreenState;
     CASTargetTSC6::eCASDialogNavOptions m_DialogNavOption;
     CasEventMorphCharacter::eMorphRegion m_prevMorphRegion;
-    bool m_bPreviousCpuSmoothSkinsSetting;
 #if defined(EA_PLATFORM_REVOLUTION)
+    bool m_bPreviousCpuSmoothSkinsSetting;
     InteractorModule::WiiMoteToGridInteractor m_WiiMoteToGridInteractor;
     InteractorModule::CursorMovementTracker m_CursorTracker;
     EVec2 m_CursorPoint;

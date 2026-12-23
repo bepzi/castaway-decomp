@@ -12,6 +12,7 @@ CCollisionGrid::CCollisionGrid()
 {
     m_BucketSize = g_CollisionBucketSize;
     m_WorldSize = g_CollisionGridSize;
+    m_BucketsPerSide = 0;
     m_Buckets = NULL;
     m_bInitialized = false;
     m_BucketsPerSide = m_WorldSize / m_BucketSize;
@@ -51,7 +52,8 @@ void CCollisionGrid::ClearAllBuckets()
     {
         for (int y = 0; y < m_BucketsPerSide; y++)
         {
-            m_Buckets[y + x * m_BucketsPerSide].m_PenaltyRectList.clear();
+            CBucket* current_bucket = &m_Buckets[x * m_BucketsPerSide + y];
+            current_bucket->m_PenaltyRectList.clear();
         }
     }
 }
@@ -59,28 +61,38 @@ void CCollisionGrid::ClearAllBuckets()
 void CCollisionGrid::AddRectsToBuckets(const eastl::vector<PenaltyRect, eastl::allocator>& rects)
 {
     PenaltyRect* current = NULL;
+    int x_start = 0;
+
     for (const PenaltyRect* i = rects.begin(); i != rects.end(); i++)
     {
         current = (PenaltyRect*)i;
-        int x_start = i->bounds.left / m_BucketSize;
+        x_start = i->bounds.left / m_BucketSize;
         int x_end = i->bounds.right / m_BucketSize;
         int y_start = i->bounds.top / m_BucketSize;
         int y_end = i->bounds.bottom / m_BucketSize;
 
         if (x_start < 0)
+        {
             x_start = 0;
+        }
         if (x_end < 0)
+        {
             x_end = 0;
+        }
         if (y_start < 0)
+        {
             y_start = 0;
+        }
         if (y_end < 0)
+        {
             y_end = 0;
+        }
 
         for (int x = x_start; x <= x_end; x++)
         {
             for (int y = y_start; y <= y_end; y++)
             {
-                int index = y + x * m_BucketsPerSide;
+                int index = x * m_BucketsPerSide + y;
                 int num_buckets = m_BucketsPerSide * m_BucketsPerSide;
                 if (index < 0 || index >= num_buckets)
                 {
@@ -105,20 +117,28 @@ PenaltyRect* CCollisionGrid::GetIntersectingRect(const IRect* rect)
     CBucket* current_bucket;
 
     if (x_start < 0)
+    {
         x_start = 0;
+    }
     if (x_end < 0)
+    {
         x_end = 0;
+    }
     if (y_start < 0)
+    {
         y_start = 0;
+    }
     if (y_end < 0)
+    {
         y_end = 0;
+    }
 
     PenaltyRect* final_rect = NULL;
     for (x = x_start; x <= x_end; x++)
     {
         for (y = y_start; y <= y_end; y++)
         {
-            int index = y + x * m_BucketsPerSide;
+            int index = x * m_BucketsPerSide + y;
             int num_buckets = m_BucketsPerSide * m_BucketsPerSide;
             if (index < 0 || index >= num_buckets)
             {
@@ -135,6 +155,7 @@ PenaltyRect* CCollisionGrid::GetIntersectingRect(const IRect* rect)
                     {
                         return *i;
                     }
+
                     final_rect = *i;
                 }
             }
@@ -155,7 +176,8 @@ bool CCollisionGrid::PointIsWithinImpassableRect(FTilePt* pt)
     }
 
     int column = x / m_BucketSize;
-    int index = y / m_BucketSize + column * m_BucketsPerSide;
+    int row = y / m_BucketSize;
+    int index = column * m_BucketsPerSide + row;
     if (index >= m_BucketsPerSide * m_BucketsPerSide)
     {
         return true;

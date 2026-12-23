@@ -21,6 +21,8 @@ public:
     AptValueWithHash(AptVirtualFunctionTable_Indices eType, int nHashSize) : AptValueGC(eType), mNativeHash(nHashSize)
     {
     }
+    AptHashItem* GetFirstItem() { return mNativeHash.GetFirstItem(); }
+    AptHashItem* GetNextItem(AptHashItem* pItem) { return mNativeHash.GetNextItem(pItem); }
 
 protected:
     AptNativeHash mNativeHash;
@@ -29,7 +31,12 @@ protected:
 class AptPrototype : public AptValueWithHash
 {
 public:
-    virtual AptValue* objectMemberLookup(AptValue* pContext, const EAStringC* pName) const
+    AptPrototype() : AptValueWithHash(AptVFT_Prototype, AptNativeHash::DEFAULT_SIZE)
+    {
+        mp__constructor__ = NULL;
+        SetAllowDelayedDeletion(false);
+    }
+    virtual AptValue* objectMemberLookup(AptValue* const pContext, const EAStringC* const pName) const
     {
         if (pName->Equal("__constructor__"))
         {
@@ -46,14 +53,6 @@ public:
         }
         return AptValue::objectMemberSet(pContext, pName, pValue);
     }
-    virtual void DestroyGCPointers();
-    virtual void RegisterReferences() const;
-    virtual ~AptPrototype() {}
-    AptPrototype() : AptValueWithHash(AptVFT_Prototype, 8)
-    {
-        mp__constructor__ = NULL;
-        SetAllowDelayedDeletion(false);
-    }
     AptValue* GetSuperConstructor() const { return mp__constructor__; }
 
     void SetSuperConstructor(AptValue* pNew)
@@ -62,13 +61,17 @@ public:
         mp__constructor__ = pNew;
         if (pNew)
         {
-            pNew->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(218));
+            pNew->AddRef(APT_SOURCE_LOCATION(218));
         }
         if (pOldSuperConstructor)
         {
-            pOldSuperConstructor->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(219));
+            pOldSuperConstructor->Release(APT_SOURCE_LOCATION(219));
         }
     }
+
+    virtual void DestroyGCPointers();
+    virtual void RegisterReferences() const;
+    virtual ~AptPrototype() {}
 
 private:
     AptValue* mp__constructor__;
@@ -77,26 +80,27 @@ private:
 class AptObject : public AptValueWithHash
 {
 public:
-    virtual int getHasClass() const { return mbHasClass; }
-    virtual void setHasClass(int bHasClass) { mbHasClass = bHasClass != 0; }
-    virtual AptValue* objectMemberLookup(AptValue*, const EAStringC* pName) const;
-    virtual void DestroyGCPointers();
-    virtual void RegisterReferences() const;
-    virtual ~AptObject() {}
     AptObject(AptVirtualFunctionTable_Indices eType, int nHashSize) : AptValueWithHash(eType, nHashSize)
     {
         mnImplementedObjects = 0;
-        mbHasClass = 0;
-        mbIsInMainInst = 0;
+        mbHasClass = false;
+        mbIsInMainInst = false;
     }
+    virtual void setHasClass(int bHasClass) { mbHasClass = bHasClass != 0; }
+    virtual int getHasClass() const { return mbHasClass; }
     void setInMainInst(int bInMainInst) { mbIsInMainInst = bInMainInst != 0; }
     int getInMainInst() const { return mbIsInMainInst; }
     void Set(const EAStringC* pKey, AptValue* pValue) { mNativeHash.Set(pKey, pValue); }
-    void Set__Proto__(AptValue* pValue) { mNativeHash.Set__Proto__(pValue); }
     AptValue* Lookup(const EAStringC* pKey) const { return mNativeHash.Lookup(pKey); }
+    void Set__Proto__(AptValue* pValue) { mNativeHash.Set__Proto__(pValue); }
+    void SetPrototype(AptValue* pValue) { mNativeHash.SetPrototype(pValue); }
+    virtual AptValue* objectMemberLookup(AptValue*, const EAStringC* pName) const;
+    virtual void DestroyGCPointers();
+    virtual void RegisterReferences() const;
     void SetImplementedObjects(AptArray* paImplementedObjects, int nNumObjects);
     AptArray* GetImplementedObjects(int* pnNumObjects) const;
     bool DoesImplementObject(AptValue* pPrototype) const;
+    virtual ~AptObject() {}
 
 protected:
     unsigned int mnImplementedObjects : 8;

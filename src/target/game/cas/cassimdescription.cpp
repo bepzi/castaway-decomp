@@ -23,6 +23,7 @@
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/quickdatas.h"
 #include "common/base/core/e_debug.h"
+#include "common/base/core/e_math.h"
 
 static const int kMaxAspirationValue = 11;
 
@@ -147,6 +148,7 @@ void CasSimDescription::ClearSim(bool bMale, bool bClearClothingItemsOnly, bool 
     {
         beginIndex = Character::kSIM_CLOTHING_BEGIN_TSC6;
     }
+
     for (unsigned char bodyPart = beginIndex; bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END; bodyPart++)
     {
         m_pBodyPart[bodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN]->SetToDefault(bMale);
@@ -159,14 +161,14 @@ void CasSimDescription::ClearSim(bool bMale, bool bClearClothingItemsOnly, bool 
 
     BodyType() = Sim::kBODYTYPE_NORMAL;
     SkinColor() = 0;
-    int nGenderIndex = !bMale;
+    int nGenderIndex = bMale ? Character::kSimMale : Character::kSimFemale;
     m_nSkinDegradationState = 0;
     m_nCurrentSkinHitPoints = m_pBodyPartTypeInfoTable->skinHitPoints;
 
-    m_nTattooIndex[Sim::kTATTOO_ARM] = s_nudeTattooIndex[Sim::kTATTOO_ARM][nGenderIndex];
-    m_nTattooIndex[Sim::kTATTOO_TORSO] = s_nudeTattooIndex[Sim::kTATTOO_TORSO][nGenderIndex];
-    m_nTattooIndex[Sim::kTATTOO_LOWER_BODY] = s_nudeTattooIndex[Sim::kTATTOO_LOWER_BODY][nGenderIndex];
-    m_nTattooIndex[Sim::kTATTOO_FACE] = s_nudeTattooIndex[Sim::kTATTOO_FACE][nGenderIndex];
+    for (int i = 0; i < Sim::kNUM_TATTOO_LOCATIONS_TSC6; i++)
+    {
+        m_nTattooIndex[i] = s_nudeTattooIndex[i][nGenderIndex];
+    }
 
     Character::eSpecies species = GetSpecies();
     const LatticeParam* pLatticeParam = LatticeParam::Instance();
@@ -183,10 +185,11 @@ void CasSimDescription::ClearSim(bool bMale, bool bClearClothingItemsOnly, bool 
             pMorphTargetParam->GetMorphValNormal(species, (Sim::eMorphTargetRegion)i);
     }
 
-    for (int i = 0; i < kNumPersonalityTraits; i++)
+    for (unsigned int i = 0; i < kNumPersonalityTraits; i++)
     {
         m_nPersonalityVal[i] = zodiacPersonalityValues[0][i];
     }
+
     m_nArchetype = 0;
 }
 
@@ -238,6 +241,7 @@ void CasSimDescription::CopyFrom(const CasSimDescription& srcSimDesc)
     {
         PersonalityValue((PersonalityEnum)i) = srcSimDesc.GetPersonalityValue((PersonalityEnum)i);
     }
+
     Archetype() = srcSimDesc.GetArchetype();
 }
 
@@ -268,10 +272,13 @@ void CasSimDescription::DoStream(ReconBuffer* r, int, bool bStreamUID)
     }
 
     r->Recon8(&m_nVersion, 1);
-    if (m_nVersion < kCharDescVersionCurrent && m_nVersion < kCharDescVersionTSC6)
+    if (m_nVersion < kCharDescVersionCurrent)
     {
-        DoStreamTSC5(r);
-        return;
+        if (m_nVersion < kCharDescVersionTSC6)
+        {
+            DoStreamTSC5(r);
+            return;
+        }
     }
 
     r->Recon16((short*)m_firstName, kMaxNameLength);
@@ -389,11 +396,13 @@ void CasSimDescription::DoStreamTSC5(ReconBuffer* r)
     {
         r->Recon8(&bogusInt8, 1);
     }
+
     r->ReconBool(&bogusBool);
     for (int i = 0; i < 5; i++)
     {
         r->Recon8(&bogusInt8, 1);
     }
+
     r->Recon8(&bogusInt8, 1);
 
     if (m_nVersion >= 2)
@@ -500,7 +509,8 @@ void CasSimDescription::Verify()
 {
     char szErr[512];
     bool bNameContainsNullChar = false;
-    for (unsigned int nameArrayIndex = 0; nameArrayIndex < kMaxNameLength; nameArrayIndex++)
+    unsigned int nameArrayIndex = 0;
+    for (nameArrayIndex = 0; nameArrayIndex < kMaxNameLength; nameArrayIndex++)
     {
         if (m_firstName[nameArrayIndex] == 0)
         {
@@ -508,6 +518,7 @@ void CasSimDescription::Verify()
             break;
         }
     }
+
     if (!bNameContainsNullChar)
     {
         AssertWithInfo("first name is not null-terminated");
@@ -516,7 +527,7 @@ void CasSimDescription::Verify()
     }
 
     bNameContainsNullChar = false;
-    for (unsigned int nameArrayIndex = 0; nameArrayIndex < kMaxNameLength; nameArrayIndex++)
+    for (nameArrayIndex = 0; nameArrayIndex < kMaxNameLength; nameArrayIndex++)
     {
         if (m_lastName[nameArrayIndex] == 0)
         {
@@ -524,6 +535,7 @@ void CasSimDescription::Verify()
             break;
         }
     }
+
     if (!bNameContainsNullChar)
     {
         AssertWithInfo("last name is not null-terminated");
@@ -581,8 +593,9 @@ void CasSimDescription::Verify()
         }
     }
 
+    unsigned int personalityIndex;
     bool bPersonalityIsValid = true;
-    for (unsigned int personalityIndex = 0; personalityIndex < kNumPersonalityTraits; personalityIndex++)
+    for (personalityIndex = 0; personalityIndex < kNumPersonalityTraits; personalityIndex++)
     {
         if (m_nPersonalityVal[personalityIndex] > kMaxPersonalityValue)
         {
@@ -593,11 +606,12 @@ void CasSimDescription::Verify()
             break;
         }
     }
+
     if (!bPersonalityIsValid)
     {
-        for (int i = 0; i < kNumPersonalityTraits; i++)
+        for (personalityIndex = 0; personalityIndex < kNumPersonalityTraits; personalityIndex++)
         {
-            m_nPersonalityVal[i] = zodiacPersonalityValues[0][i];
+            m_nPersonalityVal[personalityIndex] = zodiacPersonalityValues[0][personalityIndex];
         }
     }
 
@@ -617,14 +631,15 @@ void CasSimDescription::AssertWithInfo(const char* error) const
 
     char* strOffset = fullMsg + strlen(error);
     *strOffset++ = ' ';
+    unsigned int i;
     // POTENTIAL RETAIL BUG: reads before the bounds check
-    for (unsigned int i = 0; m_firstName[i] != 0 && i < kMaxNameLength; i++)
+    for (i = 0; m_firstName[i] != 0 && i < kMaxNameLength; i++)
     {
         *strOffset++ = m_firstName[i];
     }
 
     *strOffset++ = ' ';
-    for (unsigned int i = 0; m_lastName[i] != 0 && i < kMaxNameLength; i++)
+    for (i = 0; m_lastName[i] != 0 && i < kMaxNameLength; i++)
     {
         *strOffset++ = m_lastName[i];
     }
@@ -839,6 +854,9 @@ unsigned int CasSimDescription::GetTattooTextureInfo(Sim::eSimPartsMapLocation l
             textureInfo->nReflectionMaskID = 0;
             return 1;
 
+        case Sim::kSIMPARTS_MAP_LL:
+            break;
+
         case Sim::kSIMPARTS_MAP_LR:
             textureInfo->bodyPart = m_bodyPartLowerBody.GetType();
             textureInfo->destRect = m_bodyPartLowerBody.GetLayoutMapRect();
@@ -921,7 +939,8 @@ unsigned int CasSimDescription::GetValidTattooIndexes(Sim::eTattooLocation tatto
     bool bIsMale = GetFlag(kCharacterFlagMale);
     unsigned char numOptions = m_pBodyData->tattoos[tattooTextureIndex].size();
     bool bUseArchetype = CasUtils::UseArchetype();
-    unsigned char nNudeIndex = s_nudeTattooIndex[tattooTextureIndex][!bIsMale];
+    unsigned char nNudeIndex =
+        s_nudeTattooIndex[tattooTextureIndex][bIsMale ? Character::kSimMale : Character::kSimFemale];
 
     if (nNudeIndex < numOptions)
     {
@@ -953,25 +972,20 @@ unsigned int CasSimDescription::GetValidTattooIndexes(Sim::eTattooLocation tatto
             continue;
         }
 
-        if (bUseArchetype && !_globals.Cheats.m_cheatEnableClothingCatalog &&
-            !(pTattooSetData->flags & Sim::kBodyPartFlagInCatalog))
+        if ((!bUseArchetype || _globals.Cheats.m_cheatEnableClothingCatalog ||
+             (pTattooSetData->flags & Sim::kBodyPartFlagInCatalog)) &&
+            (bUseArchetype || (short)(((pTattooSetData->flags & Sim::kBodyPartFlagRequirementMask) >>
+                                       Sim::kBodyPartFlagRequirementShift) *
+                                      Neighbor::kSkillPointsPerLevel) <= nCurrentCreativitySkill))
         {
-            continue;
+            Sim::ClothingSetIndexInfo info;
+            info.m_nClothingSetIndex = i;
+            info.m_nClothingItemInstanceID = 0;
+            info.m_nFlags = Sim::ClothingSetIndexInfo::kFlagUndeletable;
+            info.m_nIconTextureID = pTattooSetData->textureIcon;
+            l.push_back(info);
+            numParts++;
         }
-        if (!bUseArchetype && (signed short)(((pTattooSetData->flags >> Sim::kBodyPartFlagRequirementShift) &
-                                              Sim::kBodyPartFlagRequirementMask) *
-                                             100) > nCurrentCreativitySkill)
-        {
-            continue;
-        }
-
-        Sim::ClothingSetIndexInfo info;
-        info.m_nClothingSetIndex = i;
-        info.m_nClothingItemInstanceID = 0;
-        info.m_nFlags = Sim::ClothingSetIndexInfo::kFlagUndeletable;
-        info.m_nIconTextureID = pTattooSetData->textureIcon;
-        l.push_back(info);
-        numParts++;
     }
 
     return numParts;
@@ -979,7 +993,7 @@ unsigned int CasSimDescription::GetValidTattooIndexes(Sim::eTattooLocation tatto
 
 void CasSimDescription::Randomize(Character::eSpecies species, bool bPreserveName, bool bRandomizeClothing)
 {
-    bool bMale;
+    bool bMale = false;
     unsigned short savedFirstName[kMaxNameLength];
     unsigned short savedLastName[kMaxNameLength];
     switch (species)
@@ -1008,7 +1022,8 @@ void CasSimDescription::Randomize(Character::eSpecies species, bool bPreserveNam
         ClearSim(bMale, false, true);
     }
 
-    SkinColor() = rand() % kNumSkinColors;
+    int nNumSkinColors = kNumSkinColors;
+    SkinColor() = rand() % nNumSkinColors;
     m_bodyPartHair.SetToRandom(100);
     m_bodyPartFacialFeature.SetToRandom(50);
 
@@ -1032,14 +1047,15 @@ void CasSimDescription::Randomize(Character::eSpecies species, bool bPreserveNam
     {
         BodyType() = Sim::kBODYTYPE_SKINNY;
     }
+
     SetBodyTypeMorphValues();
 
     for (unsigned int i = Sim::kMORPH_TARGET_REGION_SIM_START; i <= Sim::kMORPH_TARGET_REGION_SIM_END; i++)
     {
         Sim::eMorphTargetRegion morphRegion = (Sim::eMorphTargetRegion)i;
         float fBlendedMorphVal =
-            MorphTargetParam::Instance()->GetMorphValStart(GetSpecies(), morphRegion) +
-            MorphTargetParam::Instance()->GetMorphValRange(GetSpecies(), morphRegion) * Effects::Rand2f();
+            MorphTargetParam::Instance()->GetMorphValRange(GetSpecies(), morphRegion) * Effects::Rand2f() +
+            MorphTargetParam::Instance()->GetMorphValStart(GetSpecies(), morphRegion);
         SetMorphTargetValue(morphRegion, fBlendedMorphVal);
     }
 
@@ -1050,7 +1066,7 @@ void CasSimDescription::Randomize(Character::eSpecies species, bool bPreserveNam
 void CasSimDescription::ChoosePersonalityTraits()
 {
     unsigned char randomSign = rand() % kNumZodiacSigns;
-    for (int i = 0; i < kNumPersonalityTraits; i++)
+    for (unsigned char i = 0; i < kNumPersonalityTraits; i++)
     {
         m_nPersonalityVal[i] = zodiacPersonalityValues[randomSign][i];
     }
@@ -1149,8 +1165,6 @@ char* CasSimDescription::GetBodyPartName(Character::eBodyPart bodyPart) const
 unsigned char CasSimDescription::GetBodyPartIndex(Character::eBodyPart bodyPart) const
 { return CasUtils::GetBodyPartIndex(bodyPart); }
 
-#define WRAP_INDEX(v, max) (((v) < 0) ? (max) : (((v) > (max)) ? 0 : (v)))
-
 unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter& event, bool bNext)
 {
     signed char modifier = 1;
@@ -1191,14 +1205,14 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
             curIndex = m_pBodyPart[bodyPartIndex]->ModelCodeIndex();
             maxIndex = m_pBodyPart[bodyPartIndex]->GetNumPossibleModelCodes() - 1;
 
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + modifier, maxIndex);
+            unsigned char curTempIndex = EWRAP(curIndex + modifier, 0, maxIndex);
             const Sim::BodyPartGeometryTSC6* pClothingSetData = m_pBodyPart[bodyPartIndex]->GetClothingSetData();
             while (pClothingSetData && curTempIndex != curIndex &&
                    curIndex != SimBodyPartHair::kHairBottomModelCodeIndex)
             {
                 if (curTempIndex == SimBodyPartHair::kHairBottomModelCodeIndex)
                 {
-                    curTempIndex = WRAP_INDEX(curTempIndex + modifier, maxIndex);
+                    curTempIndex = EWRAP(curTempIndex + modifier, 0, maxIndex);
                     continue;
                 }
 
@@ -1210,7 +1224,7 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
                     return curTempIndex;
                 }
 
-                curTempIndex = WRAP_INDEX(curTempIndex + modifier, maxIndex);
+                curTempIndex = EWRAP(curTempIndex + modifier, 0, maxIndex);
             }
 
             return curIndex;
@@ -1246,7 +1260,7 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
             signed short nDyesInInventory[Sim::kDYE_COLOR_COUNT];
             pInventory->GetDyesInInventory(nDyesInInventory);
 
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + modifier, maxIndex);
+            unsigned char curTempIndex = EWRAP(curIndex + modifier, 0, maxIndex);
             while (curTempIndex != curIndex)
             {
                 signed short nDyesRequired[Sim::kDYE_COLOR_COUNT];
@@ -1260,12 +1274,13 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
                         bHasDyes = false;
                     }
                 }
+
                 if (bHasDyes)
                 {
                     return curTempIndex;
                 }
 
-                curTempIndex = WRAP_INDEX(curTempIndex + modifier, maxIndex);
+                curTempIndex = EWRAP(curTempIndex + modifier, 0, maxIndex);
             }
 
             break;
@@ -1285,14 +1300,15 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
                 m_pBodyPart[bodyPartIndex]->GetNumPossibleStyles(m_pBodyPart[bodyPartIndex]->ModelCodeIndex()) - 1;
 
             const Sim::BodyPartGeometryTSC6* pClothingSetData = m_pBodyPart[bodyPartIndex]->GetClothingSetData();
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + modifier, maxIndex);
+            unsigned char curTempIndex = EWRAP(curIndex + modifier, 0, maxIndex);
             while (pClothingSetData && curTempIndex != curIndex)
             {
                 if (pClothingSetData->models[curTempIndex] != 0)
                 {
                     return curTempIndex;
                 }
-                curTempIndex = WRAP_INDEX(curTempIndex + modifier, maxIndex);
+
+                curTempIndex = EWRAP(curTempIndex + modifier, 0, maxIndex);
             }
 
             return curIndex;
@@ -1320,16 +1336,14 @@ unsigned char CasSimDescription::GetAdjacentIndex(const CasEventChangeCharacter&
             break;
     }
 
-    maxIndex =
-        curIndex + modifier < minIndex ? maxIndex : (curIndex + modifier > maxIndex ? minIndex : curIndex + modifier);
-    return maxIndex;
+    return EWRAP(curIndex + modifier, minIndex, maxIndex);
 }
 
 void CasSimDescription::HandleEventChangeCharacter(const CasEventChangeCharacter& event,
                                                    unsigned char& oldIndex,
                                                    unsigned char& newIndex)
 {
-    static unsigned char snInitialTextureIndex;
+    static unsigned char snInitialTextureIndex = 0;
     oldIndex = 0;
     newIndex = 0;
     signed short nClothingItemInstanceID = 0;
@@ -1589,14 +1603,14 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
 
             maxIndex = m_pBodyPart[bodyPartIndex]->GetNumPossibleModelCodes() - 1;
             unsigned char maxTempIndex = maxIndex - 1;
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + 1, maxIndex);
+            unsigned char curTempIndex = EWRAP(curIndex + 1, 0, maxIndex);
             const Sim::BodyPartGeometryTSC6* pClothingSetData = m_pBodyPart[bodyPartIndex]->GetClothingSetData();
             while (pClothingSetData && curTempIndex != curIndex &&
                    curIndex != SimBodyPartHair::kHairBottomModelCodeIndex)
             {
                 if (curTempIndex == SimBodyPartHair::kHairBottomModelCodeIndex)
                 {
-                    curTempIndex = WRAP_INDEX(curTempIndex + 1, maxIndex);
+                    curTempIndex = EWRAP(curTempIndex + 1, 0, maxIndex);
                     continue;
                 }
 
@@ -1608,7 +1622,7 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
                     maxTempIndex--;
                 }
 
-                curTempIndex = WRAP_INDEX(curTempIndex + 1, maxIndex);
+                curTempIndex = EWRAP(curTempIndex + 1, 0, maxIndex);
             }
 
             maxIndex = maxTempIndex + 1;
@@ -1643,7 +1657,7 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
                 pInventory->GetDyesInInventory(nDyesInInventory);
 
                 unsigned char curIndex = m_pBodyPart[bodyPartIndex]->TextureIndex();
-                unsigned char curTempIndex = WRAP_INDEX(curIndex + 1, maxIndex);
+                unsigned char curTempIndex = EWRAP(curIndex + 1, 0, maxIndex);
                 const Sim::BodyPartGeometryTSC6* pClothingSetData = m_pBodyPart[bodyPartIndex]->GetClothingSetData();
                 while (pClothingSetData && curTempIndex != curIndex)
                 {
@@ -1658,12 +1672,13 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
                             bHasDyes = false;
                         }
                     }
+
                     if (!bHasDyes)
                     {
                         maxTempIndex--;
                     }
 
-                    curTempIndex = WRAP_INDEX(curTempIndex + 1, maxIndex);
+                    curTempIndex = EWRAP(curTempIndex + 1, 0, maxIndex);
                 }
             }
 
@@ -1694,14 +1709,15 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
             }
 
             unsigned char maxTempIndex = maxIndex;
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + 1, maxIndex);
+            unsigned char curTempIndex = EWRAP(curIndex + 1, 0, maxIndex);
             while (pClothingSetData && curTempIndex != curIndex)
             {
                 if (pClothingSetData->models[curTempIndex] == 0)
                 {
                     maxTempIndex--;
                 }
-                curTempIndex = WRAP_INDEX(curTempIndex + 1, maxIndex);
+
+                curTempIndex = EWRAP(curTempIndex + 1, 0, maxIndex);
             }
 
             maxIndex = maxTempIndex + 1;
@@ -1717,12 +1733,19 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
             maxIndex =
                 m_pBodyPart[bodyPartIndex]->GetNumPossibleStyles(m_pBodyPart[bodyPartIndex]->ModelCodeIndex()) - 1;
             const Sim::BodyPartGeometryTSC6* pClothingSetData = m_pBodyPart[bodyPartIndex]->GetClothingSetData();
-            unsigned char curTempIndex = WRAP_INDEX(curIndex + 1, maxIndex);
+            unsigned char maxTempIndex = maxIndex;
+            unsigned char curTempIndex = EWRAP(curIndex + 1, 0, maxIndex);
             while (pClothingSetData && curTempIndex != curIndex)
             {
-                E_ASSERT(pClothingSetData->models[curTempIndex] != 0);
-                curTempIndex = WRAP_INDEX(curTempIndex + 1, maxIndex);
+                if (pClothingSetData->models[curTempIndex] == 0)
+                {
+                    maxTempIndex--;
+                }
+
+                curTempIndex = EWRAP(curTempIndex + 1, 0, maxIndex);
             }
+
+            maxIndex = maxTempIndex + 1;
             // POTENTIAL RETAIL BUG: missing break
         }
 
@@ -1758,15 +1781,8 @@ bool CasSimDescription::ChangeToCostume(const char* szCostumeName)
         return false;
     }
 
-    const VECTOR<char*>* pNames;
-    if (GetFlag(kCharacterFlagMale))
-    {
-        pNames = &pCostumeData->maleClothingSets;
-    }
-    else
-    {
-        pNames = &pCostumeData->femaleClothingSets;
-    }
+    const VECTOR<char*>* pNames =
+        GetFlag(kCharacterFlagMale) ? &pCostumeData->maleClothingSets : &pCostumeData->femaleClothingSets;
 
     for (unsigned char bodyPart = Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
          bodyPart <= Character::kSIM_BODY_PARTS_TSC6_END_DB; bodyPart++)
@@ -1877,6 +1893,7 @@ unsigned char CasSimDescription::GetClothingSetUIIndex(Character::eBodyPart body
     {
         return 0;
     }
+
     return m_pBodyPart[bodyPartIndex]->GetClothingSetUIIndex();
 }
 
@@ -1913,6 +1930,7 @@ bool CasSimDescription::WearClothingItem(unsigned char bodyPartIndex, short nNei
     {
         pClothingItem = (ClothingItem*)pItem;
     }
+
     if (!pClothingItem)
     {
         return false;
@@ -1982,14 +2000,13 @@ BitFlags<unsigned int> CasSimDescription::ApplyDamage(short nNeighborID,
             unsigned char nNumStyles =
                 m_pBodyPart[bodyPartIndex]->GetNumValidStyles(m_pBodyPart[bodyPartIndex]->ModelCodeIndex());
             int nCurrentTotalState = nNumStyles * nNumStates -
-                                     (m_pBodyPart[bodyPartIndex]->DegradationState() +
-                                      nNumStates * m_pBodyPart[bodyPartIndex]->StyleIndex()) -
+                                     (m_pBodyPart[bodyPartIndex]->StyleIndex() * nNumStates +
+                                      m_pBodyPart[bodyPartIndex]->DegradationState()) -
                                      1;
-            int nClampedState = nCurrentTotalState < 0 ? 0 : nCurrentTotalState;
-
+            int nClampedState = EMAX(nCurrentTotalState, 0);
             int nHitPointsPerDegradationState = m_pBodyPart[bodyPartIndex]->GetHitPointsPerDegradationState();
-            nTotalClothingHitPoints = nTotalClothingHitPoints + m_pBodyPart[bodyPartIndex]->GetCurrentHitPoints() +
-                                      nHitPointsPerDegradationState * nClampedState;
+            nTotalClothingHitPoints +=
+                nHitPointsPerDegradationState * nClampedState + m_pBodyPart[bodyPartIndex]->GetCurrentHitPoints();
         }
 
         simDamageResult.setMask(m_pBodyPart[bodyPartIndex]->ApplyDamage(damage, nArmorMultiplier));
@@ -2003,9 +2020,7 @@ BitFlags<unsigned int> CasSimDescription::ApplyDamage(short nNeighborID,
             nDamageReduction = nArmorMultiplier * 2;
         }
 
-        signed short nActualSkinDamage = damage.nAmount[Weather::kDAMAGE_TYPE_SUN] - nDamageReduction < 0 ?
-                                             0 :
-                                             damage.nAmount[Weather::kDAMAGE_TYPE_SUN] - nDamageReduction;
+        signed short nActualSkinDamage = EMAX(damage.nAmount[Weather::kDAMAGE_TYPE_SUN] - nDamageReduction, 0);
         while (nActualSkinDamage > 0)
         {
             if (m_nCurrentSkinHitPoints - nActualSkinDamage <= 0)
@@ -2033,8 +2048,7 @@ BitFlags<unsigned int> CasSimDescription::ApplyDamage(short nNeighborID,
             }
             else
             {
-                m_nCurrentSkinHitPoints =
-                    m_nCurrentSkinHitPoints - nActualSkinDamage < 0 ? 0 : m_nCurrentSkinHitPoints - nActualSkinDamage;
+                m_nCurrentSkinHitPoints = EMAX(m_nCurrentSkinHitPoints - nActualSkinDamage, 0);
                 nActualSkinDamage = 0;
             }
         }

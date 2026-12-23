@@ -15,7 +15,7 @@ ClothingItem::ClothingItem(short nID, bool bMale)
     m_bMale = bMale;
     m_bIsDamaged = false;
 
-    const ClothingItems* pClothingItemLookup = InventoryItems::GetClothingItemLookupFromID(nID);
+    const ClothingItems* pClothingItemLookup = InventoryItems::GetClothingItemLookupFromID(m_nID);
     if (pClothingItemLookup)
     {
         m_bodyPart = CasUtils::GetBodyPartByName(pClothingItemLookup->bodyPart);
@@ -59,6 +59,7 @@ void ClothingItem::CopyFromSimBodyPart(SimBodyPart* pSimBodyPart)
     {
         return;
     }
+
     m_nClothingSetIndex = pSimBodyPart->GetClothingSetIndex();
     m_nStyleIndex = pSimBodyPart->StyleIndex();
     m_nTextureIndex = pSimBodyPart->TextureIndex();
@@ -75,6 +76,7 @@ const Sim::BodyPartTypeInfoTSC6* ClothingItem::GetBodyPartTypeInfo() const
     {
         return NULL;
     }
+
     unsigned char bodyPartIndex = CasUtils::GetBodyPartIndex(m_bodyPart);
     return &pBodyPartTypeInfoTable->bodyPartTypeInfo[bodyPartIndex];
 }
@@ -91,11 +93,12 @@ const ClothingItems* ClothingItem::GetClothingItemLookup() const
 CatalogToken* ClothingItem::GetCatalogToken() const
 {
     const ClothingItems* pClothingItemLookup = GetClothingItemLookup();
-    if (pClothingItemLookup)
+    if (!pClothingItemLookup)
     {
-        return pClothingItemLookup->catalogToken;
+        return NULL;
     }
-    return NULL;
+
+    return pClothingItemLookup->catalogToken;
 }
 
 bool ClothingItem::IsDyable()
@@ -118,7 +121,12 @@ bool ClothingItem::IsDyable()
         return false;
     }
 
-    return pClothingSetData->textureVariations.size() > 1;
+    if (pClothingSetData->textureVariations.size() > 1)
+    {
+        return true;
+    }
+
+    return false;
 }
 
 unsigned int ClothingItem::GetSmallIconID()
@@ -232,5 +240,6 @@ signed short ClothingItem::FindClothingItemID(const char* szBodyPartName, const 
             return pClothingItemsTable->pData[i].tokenID;
         }
     }
+
     return 0;
 }

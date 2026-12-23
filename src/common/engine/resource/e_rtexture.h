@@ -6,7 +6,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 #include "common/engine/resource/e_resource.h"
-#include "common/engine/manager/e_textureman.h"
+#include "common/engine/graphics/e_texture.h"
 
 class EFile;
 class ETexture;
@@ -15,13 +15,14 @@ class ETypeInfo;
 class ERTexture : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERTexture, EResource);
+    E_DECLARE_TYPE(ERTexture, EResource);
     virtual ~ERTexture();
     void operator delete(void* p);
     virtual void Load(EFile& s);
     virtual bool IsSafeToDelete();
     virtual void Refresh(EFile* pFile);
     void* operator new(size_t size) { return _textureman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     ERTexture();
     void Attach(ETexture* pTexture);
     void Deallocate();

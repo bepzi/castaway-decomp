@@ -67,8 +67,7 @@ extern BString2 _sThe3TextNGC;
 extern BString2 _sButton1NGC;
 extern BString2 _sButton2NGC;
 extern BString2 _sButton3NGC;
-static const int kFloatStrBuffSize = 32;
-extern unsigned short __floatstrbuff[kFloatStrBuffSize];
+extern BString2 _sR2ButtPS2;
 void GetTimeString(int hours, int mins, const unsigned short*, StackString2<256>& outStr);
 
 #endif

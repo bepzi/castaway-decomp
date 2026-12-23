@@ -3,6 +3,7 @@
 
 #include "common/base/core/e_locstring.h"
 #include "common/base/core/e_string.h"
+#include "target/game/eorhouse.h"
 #include "target/game/simulator/core/globs.h"
 
 class AptViewer;
@@ -106,6 +107,9 @@ public:
 protected:
     unsigned int m_id;
 };
+
+#define GAME_VERSION "1.00"
+#define CHEAT_VERSION "1.05"
 
 struct ECheatVariables
 {
@@ -250,13 +254,16 @@ public:
     Globs::TransitionType GetTransitionType() const { return m_TransitionType; }
     bool IsTransitionLoad(Globs::TransitionType type)
     {
+        bool isLoad = true;
         switch (type)
         {
             case Globs::kTTViaPortal:
             case Globs::kTTViaMap:
                 return true;
+            default:
+                return false;
         }
-        return false;
+        return isLoad;
     }
     bool IsTransitionLoad() { return IsTransitionLoad(m_TransitionType); }
     void SetPreviousLot(int lot) { m_PreviousLot = lot; }
@@ -304,6 +311,7 @@ public:
     ELocString GetWantFearCategoryString(int categoryId, int itemId);
     RelationshipTable* GetRelationshipTableRow(unsigned int guid);
     ELocString GetMemCardString(const char* pRef);
+    size_t ConvertToShiftJIS(const unsigned short* src, unsigned short* dst, size_t dstSize) const;
     void GetNghFamilyName(BString2& name) const;
     void GetNghHouseName(BString2& name);
     int GetWallIndex(const WallTile* pTile) const;
@@ -435,8 +443,8 @@ public:
 private:
     signed short m_nTransitionSelectedNeighborID;
 
-    static int kFirstPlayerCheat;
-    static int kInitialCheatValue;
+    static const int kFirstPlayerCheat;
+    static const int kInitialCheatValue;
 };
 
 void OrientObjectInstance(cXObject* pObj);

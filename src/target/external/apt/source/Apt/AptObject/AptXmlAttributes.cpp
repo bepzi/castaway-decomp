@@ -1,14 +1,12 @@
 #include "target/external/apt/source/Apt/AptObject/AptXmlAttributes.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/game/AptXmlInterfaces.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/game/AptXmlInterfaces.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 AptXmlAttributes::~AptXmlAttributes() { pIXmlNode = NULL; }
 
 AptXmlAttributes::AptXmlAttributes(AptVirtualFunctionTable_Indices eType, IAptXmlNode* pIXmlNodeParam)
-    : AptObject(eType, 8)
+    : AptObject(eType, AptNativeHash::DEFAULT_SIZE)
 { pIXmlNode = pIXmlNodeParam; }
 
 void AptXmlAttributes::PreDestroy() { pIXmlNode = NULL; }

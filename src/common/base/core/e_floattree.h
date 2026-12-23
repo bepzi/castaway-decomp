@@ -40,6 +40,7 @@ class EFloatTree
 {
 public:
     EFloatTree();
+    ~EFloatTree() { RemoveAll(); }
     void RotateLeft(EFloatTreeNode* x);
     void RotateRight(EFloatTreeNode* x);
     void InsertFixup(EFloatTreeNode* x);
@@ -65,6 +66,9 @@ template <class T>
 class TFloatTree : public EFloatTree
 {
 public:
+    FTIteratorPtrType* Insert(float key, T value, bool bAllowDuplicates)
+    { return EFloatTree::Insert(key, (unsigned int)value, bAllowDuplicates); }
+    void Remove(FTIteratorPtrType* i) { EFloatTree::Remove(i); }
     static T GetValue(FTIteratorPtrType* i) { return (T)((EFloatTreeNode*)i)->value; }
 };
 

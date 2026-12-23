@@ -8,7 +8,7 @@ EAHeap* ETextureManager::GetHeap() { return TextureHeap(); }
 
 EResource* ETextureManager::AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id)
 {
-    ERTexture* pTexture = ::new (_textureman.Alloc(sizeof(ERTexture), 8)) ERTexture;
+    ERTexture* pTexture = new ERTexture;
     pTexture->SetResId(id);
     pTexture->Load(*pFile);
     return pTexture;

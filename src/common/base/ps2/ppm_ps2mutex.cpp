@@ -2,6 +2,9 @@
 #include "common/base/ps2/e_ps2interrupt.h"
 #include <eekernel.h>
 
+static const int kMaxSemaphoreCount = 10000;
+static const unsigned int kSemaphoreOption = 0x69696969;
+
 struct PPMMutexPS2
 {
     int mSemaId;
@@ -12,19 +15,16 @@ struct PPMMutexPS2
 
 void* PPMMutexCreate(void* pMutexData)
 {
-    if (pMutexData)
-    {
-        PPMMutexPS2* const pMutex = (PPMMutexPS2*)pMutexData;
-        pMutex->mnLockCount = 0;
-        pMutex->mOwnerThreadId = 0;
-        pMutex->mnWaitCount = 0;
+    PPMMutexPS2* const pMutex = (PPMMutexPS2*)pMutexData;
+    pMutex->mnLockCount = 0;
+    pMutex->mOwnerThreadId = 0;
+    pMutex->mnWaitCount = 0;
 
-        SemaParam param;
-        param.maxCount = 10000;
-        param.initCount = 0;
-        param.option = 0x69696969;
-        pMutex->mSemaId = CreateSema(&param);
-    }
+    SemaParam param;
+    param.maxCount = kMaxSemaphoreCount;
+    param.initCount = 0;
+    param.option = kSemaphoreOption;
+    pMutex->mSemaId = CreateSema(&param);
     return pMutexData;
 }
 
@@ -43,21 +43,20 @@ int PPMMutexLock(void* pMutex)
     if (pMutexPS2->mnLockCount && pMutexPS2->mOwnerThreadId == threadId)
     {
         pMutexPS2->mnLockCount++;
+        return pMutexPS2->mnLockCount;
     }
-    else
+
+    DisableInterrupts();
+    while (pMutexPS2->mnLockCount)
     {
-        DisableInterrupts();
-        while (pMutexPS2->mnLockCount)
-        {
-            pMutexPS2->mnWaitCount++;
-            EnableInterrupts();
-            WaitSema(pMutexPS2->mSemaId);
-            DisableInterrupts();
-        }
-        pMutexPS2->mOwnerThreadId = threadId;
-        pMutexPS2->mnLockCount++;
+        pMutexPS2->mnWaitCount++;
         EnableInterrupts();
+        WaitSema(pMutexPS2->mSemaId);
+        DisableInterrupts();
     }
+    pMutexPS2->mOwnerThreadId = threadId;
+    pMutexPS2->mnLockCount++;
+    EnableInterrupts();
     return pMutexPS2->mnLockCount;
 }
 
@@ -77,7 +76,8 @@ int PPMMutexUnlock(void* pMutex)
     {
         EnableInterrupts();
     }
+
     return nReturnValue;
 }
 
-int PPMMutexGetLockCount(const void* pMutex) { return ((const PPMMutexPS2*)pMutex)->mnLockCount; }
+int PPMMutexGetLockCount(const void* pMutex) { return ((PPMMutexPS2*)pMutex)->mnLockCount; }

@@ -38,11 +38,16 @@ static EThreadMutex g_eventMutex;
 float g_social_duck = 0.45f;
 float g_cam_height = 2.0f;
 float g_cam_dist = 3.0f;
-bool g_bBoxXIsInitted;
+bool g_bBoxXIsInitted = false;
 cBoxX* g_pBoxX;
 
 static const int kMaxPlayingTracks = 24;
 static const int kNumLoadMusicTracks = 10;
+static const float kRangeStepsPerWorldUnit = 4.0f;
+static const float kMinSoundRadius = 2.0f;
+static const float kMinFalloffDistance = 2.0f;
+static const float kMinAudibleVolume = 0.001f;
+static const float kCASMusicVolumeScale = 0.65f;
 
 enum FadeInDoneFlag
 {
@@ -58,6 +63,7 @@ bool BoxxGlobalGetSourceParamValue(int lSourceId, int lField, int* plValue)
     {
         return false;
     }
+
     int lParmVal = cAudioInfo::GetObjectData(lSourceId, (cAudioInfo::DataIdx)lField);
     *plValue = lParmVal;
     return true;
@@ -162,7 +168,9 @@ void cBoxX::Update(unsigned int)
 void cBoxX::UpdateGameMode()
 {
     if (g_bBoxXIsInitted)
+    {
         m_soundModeManager.Update();
+    }
 }
 
 bool cBoxX::GetSurroundVol(const AmbientScorePlayer* asp,
@@ -255,13 +263,13 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
         return false;
     }
 
-    if (minRad < 2.0f)
+    if (minRad < kMinSoundRadius)
     {
-        minRad = 2.0f;
+        minRad = kMinSoundRadius;
     }
-    if (maxRad < 2.0f + minRad)
+    if (maxRad < kMinFalloffDistance + minRad)
     {
-        maxRad = 2.0f + minRad;
+        maxRad = kMinFalloffDistance + minRad;
     }
 
     ESimsCam* cam = _gd.GetPlayerCamera();
@@ -284,7 +292,7 @@ bool cBoxX::GetSurroundVol(EVec3& sndPos,
                 myTargetID = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataSocialTargetID);
             }
 
-            if (myTargetID && myTargetID != objID && objID != _globals._pSelectedSim->GetID())
+            if (myTargetID && myTargetID != objID && _globals._pSelectedSim->GetID() != objID)
             {
                 lVol += (int)(L * g_social_duck);
                 rVol += (int)(R * g_social_duck);
@@ -366,7 +374,7 @@ bool cBoxX::CalculateSurroundVol(const EVec3& listenPos,
             sndVol = 1.0f;
         }
 
-        if (sndVol >= 0.001f)
+        if (sndVol >= kMinAudibleVolume)
         {
             EVec2 trans(eyeDir.x, eyeDir.y);
             trans.Normalize();
@@ -433,11 +441,11 @@ bool cBoxX::GetInstanceSurroundVol(int lInstId,
     }
 
     EVec3 objPos(acWorld.mX, acWorld.mY, acWorld.mZ);
-    float minRad = minRange / 4.0f;
-    float maxRad = maxRange / 4.0f;
+    float minRad = minRange / kRangeStepsPerWorldUnit;
+    float maxRad = maxRange / kRangeStepsPerWorldUnit;
     if (maxRad <= minRad)
     {
-        maxRad = 2.0f + minRad;
+        maxRad = kMinFalloffDistance + minRad;
     }
 
     cXObject* object = GetObjectModule()->GetObjectFromID(lInstId);
@@ -466,6 +474,7 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
         lrVol = kFullVolume;
         return false;
     }
+
     if (_gd.m_pLiveMode && _gd.m_pLiveMode->m_bSettingUp)
     {
         return false;
@@ -479,19 +488,19 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
     }
 
     EVec3 objPos(acWorld.mX, acWorld.mY, 0.0f);
-    float minRad = track->GetMinRange() / 4.0f;
-    float maxRad = track->GetMaxRange() / 4.0f;
+    float minRad = track->GetMinRange() / kRangeStepsPerWorldUnit;
+    float maxRad = track->GetMaxRange() / kRangeStepsPerWorldUnit;
     if (maxRad <= minRad)
     {
         maxRad = 1.0f + minRad;
     }
-    if (minRad < 2.0f)
+    if (minRad < kMinSoundRadius)
     {
-        minRad = 2.0f;
+        minRad = kMinSoundRadius;
     }
-    if (maxRad < 2.0f + minRad)
+    if (maxRad < kMinFalloffDistance + minRad)
     {
-        maxRad = 2.0f + minRad;
+        maxRad = kMinFalloffDistance + minRad;
     }
 
     ESimsCam* cam = _gd.GetPlayerCamera();
@@ -524,7 +533,7 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
                 }
             }
 
-            if (sndVol >= 0.001f)
+            if (sndVol >= kMinAudibleVolume)
             {
                 lrVol += (int)(kFullVolume * sndVol);
             }
@@ -616,6 +625,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
         {
             return false;
         }
+
         KillSource(lSourceId);
         return true;
     }
@@ -636,7 +646,9 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             {
                 return true;
             }
+
             KillSource(lSourceId);
+
         case kSndobPlay:
         {
             if (!sndEvent)
@@ -725,6 +737,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
         case kSndobCancelNote:
             _pActualAudio->StopMusic();
             break;
+
         case kKillAll:
             g_pHitMan->GetSoundCache()->KillAll();
             GetSoundPlayer()->KillAllEvent();
@@ -735,6 +748,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             }
             UpdateAllSndobVolPan();
             break;
+
         case kPause:
             Pause();
             break;
@@ -759,6 +773,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
         case kUnpauseAmbient:
             UnpauseAmbient();
             break;
+
         case kEnableSound:
             m_bSoundEnabled = iArg1 != 0;
             if (!m_bSoundEnabled)
@@ -766,6 +781,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
                 g_pHitMan->GetSoundCache()->KillAll();
             }
             break;
+
         case kSetMusicMode:
         {
             int prevMode = m_soundModeManager.Mode();
@@ -773,6 +789,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             SetAmbientScore(prevMode);
             break;
         }
+
         case kSetOldFXVolume:
         {
             int lVolume = iArg1 * kFullVolume / OptionsRecon::kMaxVolume;
@@ -783,6 +800,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             }
             break;
         }
+
         case kSetMusicVolume:
             g_pHitMan->ControlGroup(kGroupMusic)->SetVolume(iArg1 * kFullVolume / OptionsRecon::kMaxVolume);
             _pActualAudio->SetMusicVolume(iArg1 / (float)OptionsRecon::kMaxVolume);
@@ -809,8 +827,12 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             break;
         }
         case kSetSFXVolume:
-            g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(iArg1 * kFullVolume / OptionsRecon::kMaxVolume);
+        {
+            int lVolume = iArg1 * kFullVolume / OptionsRecon::kMaxVolume;
+            g_pHitMan->ControlGroup(kGroupSfx)->SetVolume(lVolume);
             break;
+        }
+
         case kSetAmbientVolume:
         {
             int lVolume = iArg1 * kFullVolume / OptionsRecon::kMaxVolume;
@@ -820,6 +842,7 @@ bool cBoxX::Event(int lEventNum, int iArg1, int lSourceId, ERSoundEvent* sndEven
             }
             break;
         }
+
         case kGetAmbientVolume:
             if (m_pAmbientScorePlayer)
             {
@@ -856,6 +879,7 @@ void cBoxX::SetAmbientScore(int prevMode)
                 m_pAmbientScorePlayer->SetPause(m_ambientPauseCount != 0);
             }
             break;
+
         case snd::kDiskOpen:
             if (prevMode == snd::kLive || prevMode == snd::kCAS)
             {
@@ -880,13 +904,17 @@ void cBoxX::SetAmbientScore(int prevMode)
 void cBoxX::SetAmbientScoreVolume(int vol)
 {
     if (m_pAmbientScorePlayer)
+    {
         m_pAmbientScorePlayer->SetVolume(vol);
+    }
 }
 
 int cBoxX::GetAmbientScoreVolume()
 {
     if (m_pAmbientScorePlayer)
+    {
         return m_pAmbientScorePlayer->GetVolume();
+    }
     return 0;
 }
 
@@ -902,6 +930,7 @@ cBoxX::InstanceMap::iterator cBoxX::FindSndobInstancePair(ERSoundEvent* sndEvent
             return it;
         }
     }
+
     return m_InstanceIdFromSndobId.end();
 }
 
@@ -1130,7 +1159,9 @@ void cBoxX::PauseSFX()
 void cBoxX::UnpauseSFX()
 {
     if (m_sfxPauseCount)
+    {
         m_sfxPauseCount--;
+    }
     if (!m_sfxPauseCount)
     {
         g_pHitMan->GetSoundCache()->UnpauseGroup(kGroupNone);
@@ -1143,13 +1174,17 @@ void cBoxX::PauseAmbient()
 {
     m_ambientPauseCount++;
     if (m_pAmbientScorePlayer)
+    {
         m_pAmbientScorePlayer->SetPause(true);
+    }
 }
 
 void cBoxX::UnpauseAmbient()
 {
     if (m_ambientPauseCount)
+    {
         m_ambientPauseCount--;
+    }
     if (!m_ambientPauseCount && m_pAmbientScorePlayer)
     {
         m_pAmbientScorePlayer->SetPause(false);
@@ -1166,7 +1201,9 @@ void cBoxX::PauseMusic()
 void cBoxX::UnpauseMusic()
 {
     if (m_musicPauseCount)
+    {
         m_musicPauseCount--;
+    }
     if (!m_musicPauseCount)
     {
         g_pHitMan->GetSoundCache()->UnpauseGroup(kGroupMusic);
@@ -1231,19 +1268,19 @@ void cSoundModeManager::Unpause()
 
 void cSoundModeManager::FadeOutMusic(unsigned int fadeMusicDelta)
 {
-    m_fadeMusicDelta = fadeMusicDelta;
     m_fadeOutMusic = true;
+    m_fadeMusicDelta = fadeMusicDelta;
 }
 
 void cSoundModeManager::FadeOutSFX(unsigned int fadeSFXDelta)
 {
-    m_fadeSFXDelta = fadeSFXDelta;
     m_fadeOutSFX = true;
+    m_fadeSFXDelta = fadeSFXDelta;
 }
 
 void cSoundModeManager::SetMode(int lMode)
 {
-    static int sfx_vol;
+    static int sfx_vol = 0;
     if (lMode == m_lMode)
     {
         return;
@@ -1262,7 +1299,7 @@ void cSoundModeManager::SetMode(int lMode)
 
     int oldMode = m_lMode;
     m_lMode = lMode;
-    if (lMode == snd::kLoad || lMode == snd::kLive || lMode == snd::kDiskOpen)
+    if (m_lMode == snd::kLoad || m_lMode == snd::kLive || m_lMode == snd::kDiskOpen)
     {
         if (m_fadeOutMusic)
         {
@@ -1270,7 +1307,7 @@ void cSoundModeManager::SetMode(int lMode)
             _pActualAudio->Flush(true);
             m_fadeOutMusic = false;
         }
-        else if (oldMode == snd::kBuildBuy && lMode == snd::kLive)
+        else if (oldMode == snd::kBuildBuy && m_lMode == snd::kLive)
         {
             FadeOutMusic(kModeChangeFadeDelta);
         }
@@ -1351,7 +1388,7 @@ void cSoundModeManager::UpdateMusicVolume()
                 _pActualAudio->SetMusicVolume(kFrontendMusicVolumeScale * (curVol / (float)kFullVolume));
                 break;
             case snd::kCAS:
-                _pActualAudio->SetMusicVolume(0.65f * (curVol / (float)kFullVolume));
+                _pActualAudio->SetMusicVolume(kCASMusicVolumeScale * (curVol / (float)kFullVolume));
                 break;
             default:
                 _pActualAudio->SetMusicVolume(curVol / (float)kFullVolume);
@@ -1478,7 +1515,11 @@ void cSoundModeManager::UpdateLoadMusic()
                 char sfxFile[64];
                 Sprintf(sfxFile, "%s%d", sfxFileBase, trackNum);
                 m_loadSfxResId = EResourceManager::CalcId(sfxFile, true);
+#if defined(EA_PLATFORM_PS2)
+                _pAudiosampleman->AddRefAsync(m_loadSfxResId);
+#else
                 _pAudiosampleman->AddRef(m_loadSfxResId, NULL, 0);
+#endif
             }
         }
         else if (!m_loadSfxRes)
@@ -1524,6 +1565,12 @@ static const int kLastBuildBuyTrack = 4;
 static const int kFirstCASTrack = 5;
 static const int kLastCASTrack = kNumFrontEndTracks - 1;
 
+#if defined(EA_PLATFORM_PS2)
+static const float kFrontEndMusicVolume = 0.5f;
+#else
+static const float kFrontEndMusicVolume = 1.0f;
+#endif
+
 static char* s_frontEndTracks[kNumFrontEndTracks] = { "music_menu_theme_loop", "music_menu_BB_loop1",
                                                       "music_menu_BB_loop2",   "music_menu_BB_loop3",
                                                       "music_menu_BB_loop4",   "music_menu_CAF_loop1",
@@ -1533,11 +1580,14 @@ static char* s_frontEndTracks[kNumFrontEndTracks] = { "music_menu_theme_loop", "
 char* cSoundModeManager::GetFrontEndMusicTrack(bool bCurrent)
 {
     if (bCurrent)
+    {
         return s_frontEndTracks[m_curFrontEndTrack];
+    }
     return s_frontEndTracks[0];
 }
 
-void cSoundModeManager::StartFrontEndMusic(bool bCurrent) { StartMusicTrack(GetFrontEndMusicTrack(bCurrent), 1.0f); }
+void cSoundModeManager::StartFrontEndMusic(bool bCurrent)
+{ StartMusicTrack(GetFrontEndMusicTrack(bCurrent), kFrontEndMusicVolume); }
 
 void cSoundModeManager::StartMusicTrack(const char* trackName, float volumeScalar)
 {
@@ -1626,8 +1676,6 @@ void cSoundModeManager::Update()
                 StartBuildBuyMusic();
                 break;
             case snd::kLive:
-            case snd::kLoad:
-            case snd::kDiskOpen:
                 break;
         }
     }

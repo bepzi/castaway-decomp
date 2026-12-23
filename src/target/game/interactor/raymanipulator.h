@@ -20,6 +20,9 @@ namespace InteractorModule
     struct InteractorInfo;
 }
 
+static const int kWallAngleStep = 45; // in degrees
+static const float kDiagonalTolerance = 0.001f;
+
 namespace InteractorModule
 {
     class RayManipulator : public InteractorModule::BlueprintInteractor

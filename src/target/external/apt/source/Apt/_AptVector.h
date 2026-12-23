@@ -6,6 +6,12 @@
 
 struct StringAsVectorPolicy : public EA::String::DefaultPolicy
 {
+    enum
+    {
+        kSmallStringSize = 1,
+        kUseLargeString = true
+    };
+
     static float GrowthFactor() { return 2.0f; }
     template <class T>
     static T* ReAlloc(const T* ptr, int oldNum, int newNum)

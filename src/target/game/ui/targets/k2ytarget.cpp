@@ -15,8 +15,8 @@
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
 
+unsigned short* K2YTarget::m_currentEntryPtr = NULL;
 unsigned short* EmptyString = (unsigned short*)L" ";
-unsigned short* K2YTarget::m_currentEntryPtr;
 
 static const int kMaxKeyboardWorkItems = 10;
 static const int kKeyboardScratchStringSize = 20;
@@ -52,18 +52,11 @@ K2YTarget::KeyboardInputItem::~KeyboardInputItem() {}
 K2YTarget::K2YTarget()
     : m_screenLoaded(false)
 #if defined(EA_PLATFORM_REVOLUTION)
-    , m_WiiMoteToGridInteractor(52, "k2ySel", 0, 0)
+    , m_WiiMoteToGridInteractor(52, "k2ySel", NULL, NULL)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &K2YTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &K2YTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &K2YTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &K2YTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "K2YTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(K2YTarget, "K2YTarget");
 
     m_Mode = eK2yboardMode_EnteringText;
     m_workItems = NULL;
@@ -73,15 +66,18 @@ K2YTarget::K2YTarget()
     m_Initialized = false;
 
     InstallCommandsAndTests();
+
 #if defined(EA_PLATFORM_REVOLUTION)
     m_CursorTracker.SetEdgeFuzziness(8);
-#endif
     _gpAptViewer->AnalogOnlyNavigation(true);
+#endif
 }
 
 void K2YTarget::InstallCommandsAndTests()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallUpdate(UIUpdateTable::eHighPriority);
+#endif
 
     InstallGetVariableCommand("K2Y_exists");
     InstallGetVariableCommand("K2Y_name_length");
@@ -105,15 +101,19 @@ void K2YTarget::InstallCommandsAndTests()
     InstallGetLocalizableCommand("K2Y_first_name");
     InstallGetLocalizableCommand("K2Y_last_name");
 
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("K2Y_rgKey");
+#endif
     InstallSetVariableCommand("K2Y_back");
     InstallSetVariableCommand("K2Y_add");
     InstallSetVariableCommand("K2Y_space");
     InstallSetVariableCommand("K2Y_enter");
     InstallSetVariableCommand("K2Y_exit");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("K2Y_rgOffSetX");
     InstallSetVariableCommand("K2Y_rgOffSetY");
     InstallSetVariableCommand("K2Y_Rollover");
+#endif
 
     InstallAudio("K2Y_UI_BROWSE_KBD_SAMPLE", kSample_ui_browse_kbd);
     InstallAudio("K2Y_UI_BACK_SAMPLE", kSample_ui_back);
@@ -142,9 +142,9 @@ K2YTarget::~K2YTarget()
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "K2YTarget::~K2YTarget");
     }
-#endif
 
     _gpAptViewer->AnalogOnlyNavigation(false);
+#endif
 }
 
 void K2YTarget::CleanupRouterString()
@@ -185,6 +185,7 @@ void K2YTarget::CleanupEntry()
                 m_workItems[i].m_TitleLookup = NULL;
             }
         }
+
         SAFE_DELETE_ARR(m_workItems);
     }
 
@@ -220,21 +221,20 @@ void K2YTarget::InvokeRouterCancelCommand()
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void K2YTarget::Update()
 {
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
         EVec2 dummy(0.0f);
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
-#endif
 }
+#endif
 
 void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
 {
-    const unsigned short* pChar;
     if (!m_Initialized)
     {
         return;
@@ -258,15 +258,11 @@ void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
     }
     else if (strcmp("K2Y_add", szCommand) == 0)
     {
-        pChar = _globals.GetNewUIString(szParams, NULL);
-        if (pChar && m_currentEntryPtr)
+        const unsigned short* pChar = _globals.GetNewUIString(szParams, NULL);
+        if (pChar && m_currentEntryPtr && ewcslen(m_currentEntryPtr) < GetCurrentMaxLength())
         {
-            unsigned int maxLen = GetCurrentMaxLength();
-            if (ewcslen(m_currentEntryPtr) < maxLen)
-            {
-                ewcscat(m_currentEntryPtr, pChar);
-                UIAUDIO::Instance()->PlaySound(kSample_ui_select);
-            }
+            ewcscat(m_currentEntryPtr, pChar);
+            UIAUDIO::Instance()->PlaySound(kSample_ui_select);
         }
     }
     else if (strcmp("K2Y_space", szCommand) == 0)
@@ -279,11 +275,10 @@ void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
     }
     else if (strcmp("K2Y_enter", szCommand) == 0)
     {
-        int next = m_currentWorkItem + 1;
-        if (next < m_numWorkItems)
+        if (m_currentWorkItem + 1 < m_numWorkItems)
         {
-            m_currentWorkItem = next;
-            m_currentEntryPtr = m_workItems[next].m_ScratchSpaceString;
+            m_currentWorkItem++;
+            m_currentEntryPtr = m_workItems[m_currentWorkItem].m_ScratchSpaceString;
         }
         else
         {
@@ -297,9 +292,8 @@ void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         if (m_currentWorkItem > 0)
         {
-            int prev = m_currentWorkItem - 1;
-            m_currentWorkItem = prev;
-            m_currentEntryPtr = m_workItems[prev].m_ScratchSpaceString;
+            m_currentWorkItem--;
+            m_currentEntryPtr = m_workItems[m_currentWorkItem].m_ScratchSpaceString;
         }
         else
         {
@@ -321,7 +315,6 @@ void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_WiiMoteToGridInteractor.SetYOffset(AtoI(szParams));
     }
-#endif
     else if (strcmp("K2Y_Rollover", szCommand) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -329,14 +322,12 @@ void K2YTarget::SetVariable(const char* szCommand, const char* szParams)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* K2YTarget::GetVariable(const char* szVar)
 {
-    char* pStr;
-    int keybits;
     char* retStr = (char*)SimsAptMalloc(kKeyboardReturnStringSize);
-    int i = 0;
     retStr[0] = 0;
 
     if (strcmp("K2Y_exists", szVar) == 0)
@@ -353,7 +344,8 @@ char* K2YTarget::GetVariable(const char* szVar)
     }
     else if (strcmp("K2Y_name_length", szVar) == 0)
     {
-        Snprintf(retStr, kKeyboardReturnStringSize, "%d", ewcslen(m_currentEntryPtr));
+        int len = ewcslen(m_currentEntryPtr);
+        Snprintf(retStr, kKeyboardReturnStringSize, "%d", len);
     }
     else if (strcmp("K2Y_get_max_length", szVar) == 0)
     {
@@ -362,22 +354,25 @@ char* K2YTarget::GetVariable(const char* szVar)
     else if (strcmp("K2Y_at_maximum_length", szVar) == 0)
     {
         int maxed = 0;
-        unsigned int maxLen = GetCurrentMaxLength();
-        if (ewcslen(m_currentEntryPtr) + 1 > maxLen)
+        if (ewcslen(m_currentEntryPtr) + 1 > GetCurrentMaxLength())
         {
             maxed = 1;
         }
+
         Snprintf(retStr, kKeyboardReturnStringSize, "%d", maxed);
     }
     else if (strncmp("K2Y_kb", szVar, 6) == 0)
     {
         int kb = 0;
         int row = 0;
-        ((char*)szVar)[7] = 0;
-        Sscanf(szVar + 6, "%d", &kb);
+
+        char* pStr = (char*)szVar + 6;
+        pStr[1] = 0;
+        Sscanf(pStr, "%d", &kb);
         Sscanf(szVar + 11, "%d", &row);
 
-        keybits = GetKeybits(kb, row);
+        int keybits = GetKeybits(kb, row);
+        int i;
         for (i = 0; i < kNumKeyboardKeysPerRow; i++)
         {
             int bit = keybits & 1;
@@ -402,17 +397,16 @@ char* K2YTarget::GetVariable(const char* szVar)
         }
     }
 
-    int len = strlen(retStr);
+    E_ASSERT(strlen(retStr) < kKeyboardReturnStringSize);
     retStr[kKeyboardReturnStringSize - 1] = 0;
     return retStr;
 }
 
 unsigned short* K2YTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr;
-    unsigned short* outString;
-    wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
+
     if (!m_Initialized)
     {
         return wideStr;
@@ -420,10 +414,9 @@ unsigned short* K2YTarget::GetLocalizable(const char* szVar)
 
     if (strcmp("K2Y_title", szVar) == 0)
     {
-        const char* title = m_workItems[m_currentWorkItem].m_TitleLookup;
-        if (title)
+        if (m_workItems[m_currentWorkItem].m_TitleLookup)
         {
-            ewcscpy(wideStr, _globals.GetNewUIString(title, NULL));
+            ewcscpy(wideStr, _globals.GetNewUIString(m_workItems[m_currentWorkItem].m_TitleLookup, NULL));
         }
     }
     else if (strcmp("K2Y_current_entry", szVar) == 0)
@@ -439,11 +432,11 @@ unsigned short* K2YTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, _globals.GetNewUIString("k2y_last_name", NULL));
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
-    outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
+    unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
     return outString;
@@ -472,6 +465,7 @@ int K2YTarget::GetKeybits(int kb, int row)
         Snprintf(temp, kKeyboardKeyNameSize, "%2.2d", i);
         temp[kKeyboardKeyNameSize - 1] = 0;
         strcat(useName, temp);
+
         key = _globals.GetNewUIString(useName, NULL);
 
         retVal <<= 1;
@@ -515,26 +509,26 @@ void K2YTarget::StartUp(K2YTarget::KeyboardWorkOrder* workOrder, int numOrders, 
             m_workItems[i].m_MaxStringLength = CalculateMaxLengthFromEnum(K2Y_GENERIC_NAME);
         }
 
-        char* title = workOrder->m_TitleLookup;
+        char* title = workOrder[i].m_TitleLookup;
         m_workItems[i].m_TitleLookup = (char*)SimsAptMalloc(strlen(title) + 1);
         strcpy(m_workItems[i].m_TitleLookup, title);
 
         m_workItems[i].m_ScratchSpaceString =
             (unsigned short*)SimsAptMalloc(kKeyboardScratchStringSize * sizeof(*m_workItems[i].m_ScratchSpaceString));
-        if (ewcslen(workOrder->m_DefaultText) < kKeyboardScratchStringSize - 1)
+        if (ewcslen(workOrder[i].m_DefaultText) < kKeyboardScratchStringSize - 1)
         {
-            ewcscpy(m_workItems[i].m_ScratchSpaceString, workOrder->m_DefaultText);
+            ewcscpy(m_workItems[i].m_ScratchSpaceString, workOrder[i].m_DefaultText);
         }
         else
         {
             ewcscpy(m_workItems[i].m_ScratchSpaceString, EmptyString);
         }
 
-        m_workItems[i].m_DestinationString = workOrder->m_DestinationString;
-        workOrder++;
+        m_workItems[i].m_DestinationString = workOrder[i].m_DestinationString;
     }
 
     m_currentEntryPtr = m_workItems[0].m_ScratchSpaceString;
+
     if (!m_screenLoaded)
     {
         _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_K2Y);
@@ -543,6 +537,7 @@ void K2YTarget::StartUp(K2YTarget::KeyboardWorkOrder* workOrder, int numOrders, 
     }
 
     m_Initialized = true;
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -586,6 +581,7 @@ unsigned int K2YTarget::CalculateMaxLengthFromEnum(K2YTarget::K2Y_INPUT_MAXIMUM 
                 return 15;
         }
     }
+
     return 15;
 }
 

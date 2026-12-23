@@ -12,7 +12,7 @@ EAHeap* EQuickdataManager::GetHeap() { return ResourceHeap(); }
 
 EResource* EQuickdataManager::AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id)
 {
-    ERQuickdata* pData = ::new (_quickdataman.Alloc(sizeof(ERQuickdata), 8)) ERQuickdata;
+    ERQuickdata* pData = new ERQuickdata;
     pData->SetResId(id);
     unsigned int uOffs = pFile->Tell();
     pData->Load(pFile, m_iLanguage);

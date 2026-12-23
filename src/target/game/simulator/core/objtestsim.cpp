@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/objtestsim.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/treetab.h"
 #include "target/game/simulator/core/interaction.h"
@@ -14,20 +15,20 @@
 
 TTabScratchEntry sCheckTreeAds;
 TTabScratchEntry* ObjTestSim::sCheckTreeModEntry = (&sCheckTreeAds);
-ObjTestSim* ObjTestSim::sMenuBuilder;
+ObjTestSim* ObjTestSim::sMenuBuilder = NULL;
 InteractionList* ObjTestSim::sMenu;
 Interaction* ObjTestSim::sInteraction;
 
-ObjTestSim::ObjTestSim(cXPerson* p0)
+ObjTestSim::ObjTestSim(cXPerson* person)
 {
-    fPerson = p0;
+    fPerson = person;
     fStackObject = NULL;
     fStashed = NULL;
 }
 
-ObjTestSim::ObjTestSim(cXPerson* p0, cXObject* obj)
+ObjTestSim::ObjTestSim(cXPerson* person, cXObject* obj)
 {
-    fPerson = p0;
+    fPerson = person;
     fStackObject = NULL;
     fStashed = NULL;
     SetStackObject(obj);
@@ -181,6 +182,7 @@ void ObjTestSim::TestInteraction(Interaction* interaction,
                                                  stackLocals);
                 }
             }
+
             if (avail && checkTreeID && bRunCheckTree)
             {
                 avail = person->RunCheckTree(stackObj->GetBehavior(), stackObj->GetID(), checkTreeID, stackLocals);
@@ -189,7 +191,7 @@ void ObjTestSim::TestInteraction(Interaction* interaction,
             if (interaction->GetDebugOverride())
             {
                 avail = true;
-                person->GetData(cXObject::kObjDataCheckTreeResult);
+                E_ASSERT(person->GetData(cXObject::kObjDataCheckTreeResult));
                 person->SetData(cXObject::kObjDataCheckTreeResult, 0);
             }
         }
@@ -351,6 +353,7 @@ void ObjTestSim::MakeNewMenuItem(const unsigned short* name,
     {
         newInteraction.SetLocalVars(elem->GetLocals(), elem->fNumLocalVars);
     }
+
     sMenu->push_back(newInteraction);
 }
 
@@ -379,7 +382,7 @@ void ObjTestSim::AppendInteractionsForAuto(InteractionList& intVector)
             continue;
         }
 
-        bool allowedForType;
+        bool allowedForType = false;
         switch (fPerson->GetSimType())
         {
             case PersistentData::kAdult:
@@ -451,11 +454,9 @@ void InteractionList::push_back(cXPerson* person, cXPerson* otherPerson)
 
 void InteractionList::remove(const InteractionList::iterator& removeEntry)
 {
-    Interaction* newHead;
-    Interaction* node = m_pFirst;
-    if (node == (Interaction*)removeEntry)
+    if (m_pFirst == (Interaction*)removeEntry)
     {
-        newHead = m_pFirst->m_pNextItem;
+        Interaction* newHead = m_pFirst->m_pNextItem;
         delete m_pFirst;
         m_pFirst = newHead;
         if (m_pLast == (Interaction*)removeEntry)
@@ -465,6 +466,7 @@ void InteractionList::remove(const InteractionList::iterator& removeEntry)
         return;
     }
 
+    Interaction* node = m_pFirst;
     while (node && node->m_pNextItem != (Interaction*)removeEntry)
     {
         node = node->m_pNextItem;
@@ -496,6 +498,7 @@ void InteractionList::clear()
         node = node->m_pNextItem;
         delete tmp;
     }
+
     m_pLast = NULL;
     m_pFirst = NULL;
 }

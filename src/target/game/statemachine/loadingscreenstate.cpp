@@ -10,7 +10,7 @@
 #endif
 #include "common/base/e_standard_macros.h"
 
-LoadingScreenStateMachine* LoadingScreenStateMachine::s_pSM;
+LoadingScreenStateMachine* LoadingScreenStateMachine::s_pSM = NULL;
 
 void LoadingScreenWaitingForLoadState::Update(float fDeltaSeconds)
 {
@@ -161,15 +161,7 @@ void LoadingScreenStateMachine::DeleteIris()
 
 bool LoadingScreenStateMachine::IsReadyToLoad() const { return m_startLoad; }
 
-bool LoadingScreenStateMachine::IsLoading() const
-{
-    bool loading = false;
-    if (GetCurStateId() != kStateWaitingForLoad || m_startLoad)
-    {
-        loading = true;
-    }
-    return loading;
-}
+bool LoadingScreenStateMachine::IsLoading() const { return GetCurStateId() != kStateWaitingForLoad || m_startLoad; }
 
 void LoadingScreenStateMachine::StartLoad(CLoadingScreen::eLoadingScreenMode eMode, const char* pLoadMessage)
 {

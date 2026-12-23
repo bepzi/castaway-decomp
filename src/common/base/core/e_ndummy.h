@@ -13,6 +13,7 @@ class TArrayDefaultAllocator;
 class ENDummy
 {
 public:
+    static const int kVersion = 0;
     static const int MAX_NAME_SIZE = 64;
 
 public:
@@ -22,6 +23,7 @@ public:
     virtual unsigned int Read(unsigned char* buff);
     virtual void Write(EStream& s);
     ENDummy();
+    void Allocate() { m_dummyPointsArray.SetSize(m_nKeys, 0); }
 
     char m_szName[MAX_NAME_SIZE];
     int m_nID;

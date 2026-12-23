@@ -242,6 +242,12 @@ public:
         kFlagAllowBusyObjects = 1 << 0
     };
 
+    enum What
+    {
+        kStackObject = 0,
+        kTileInFrontOfStackObject = 1
+    };
+
     bool GetAllowBusyObjects() const { return (flags & kFlagAllowBusyObjects) != 0; }
 
     unsigned char what;
@@ -369,6 +375,13 @@ class CompleteGoalParam
 {
 public:
     static const int kOldPrimMask = 0x3;
+
+    enum Operation
+    {
+        kOperationOpen = 1,
+        kOperationSatisfy = 2,
+        kOperationComplete = 3
+    };
 
     enum Flag
     {
@@ -507,10 +520,10 @@ public:
     static const int kIconTypeShift = 1;
     static const int kIconTypeMask = 0x7;
     static const int kResultTempShift = 4;
-    static const int kResultTempMask = 0x7;
+    static const int kResultTempMask = 0x7 << kResultTempShift;
 
 public:
-    int GetResultTemp() const { return (flags >> kResultTempShift) & kResultTempMask; }
+    int GetResultTemp() const { return (flags & kResultTempMask) >> kResultTempShift; }
     int GetIconType() const { return (flags >> kIconTypeShift) & kIconTypeMask; }
     unsigned char GetIconIndex() const { return iconIndex; }
     bool IsUsingSemiGlobalStrings() const { return (flags & kFlagSemiGlobalStrings) != 0; }
@@ -667,7 +680,8 @@ public:
 enum PrimitiveWho
 {
     kWhoMe = 0,
-    kWhoStackObj = 1
+    kWhoStackObj = 1,
+    kWhoUnknown2 = 2
 };
 
 struct Find5WorstMotivesParam
@@ -712,6 +726,13 @@ public:
     unsigned char specialCondition;
     unsigned char relObjLocal;
     unsigned char flags;
+};
+
+enum RoutingSlotParamType
+{
+    kRoutingSlotParamStackVar = 0,
+    kRoutingSlotParamLiteral = 1,
+    kRoutingSlotParamGlobal = 2
 };
 
 class FollowSimsParam
@@ -972,7 +993,7 @@ public:
     };
 
     signed char GetDecParam() { return decAndSyncParam & 0xff; }
-    signed char GetSyncObject() { return (decAndSyncParam >> 8) & 0xff; }
+    signed char GetSyncObject() { return (decAndSyncParam & 0xff00) >> 8; }
     int GetBackwards() const { return flags & kFlagBackwards; }
     bool GetUsesStackVarForAnimID() const { return (flags & kFlagUsesStackVarForAnimID) != 0; }
     bool GetUseAlgorithmicSelection() const { return (flags & kFlagUseAlgorithmicSelection) != 0; }
@@ -1318,6 +1339,8 @@ public:
 class PlaySoundParam
 {
 public:
+    static const int kFlagsNotSet = 0xFF;
+
     enum Flag
     {
         kFlagLooped = 1 << 0,
@@ -1476,17 +1499,11 @@ public:
     };
 
     unsigned char GetRoomEffect() const { return m_roomEffect; }
-
     bool GetFlagNotRoom() const { return (m_flags & kFlagNotRoom) != 0; }
-
     bool GetFlagUseTargetRoom() const { return (m_flags & kFlagUseTargetRoom) != 0; }
-
     signed char GetParm0Owner() const { return m_parm0Owner; }
-
     signed short GetParm0Data() const { return m_parm0Data; }
-
     signed char GetParm1Owner() const { return m_parm1Owner; }
-
     signed short GetParm1Data() const { return m_parm1Data; }
 
     unsigned char m_roomEffect;
@@ -1500,6 +1517,13 @@ public:
 class SetBalloonParam
 {
 public:
+    static const int kIndexMask = 0xFF;
+    static const int kGroupShift = 8;
+    static const int kGroupMask = 0xFF << kGroupShift;
+    static const int kTypeMask = 0xFF;
+    static const int kLocalNumShift = 1;
+    static const int kLocalNumMask = 0x7E0;
+
     enum Flag
     {
         kFlagShowWhenInactive = 1 << 8,
@@ -1522,9 +1546,9 @@ public:
         kObjectIconLocal = 2
     };
 
-    int GetIndex() const { return indexAndGroup & 0xff; }
-    int GetGroup() const { return (indexAndGroup >> 8) & 0xff; }
-    int GetType() const { return flagsAndType & 0xff; }
+    int GetIndex() const { return indexAndGroup & kIndexMask; }
+    int GetGroup() const { return (indexAndGroup & kGroupMask) >> kGroupShift; }
+    int GetType() const { return flagsAndType & kTypeMask; }
     bool GetShowWhenInactive() const { return (flagsAndType & kFlagShowWhenInactive) != 0; }
     bool GetShowNotSign() const { return (flagsAndType & kFlagShowNotSign) != 0; }
     bool GetReverse() const { return (flagsAndType & kFlagReverse) != 0; }
@@ -1532,8 +1556,7 @@ public:
     bool GetOffsetByTemp0() const { return (flagsAndType & kFlagOffsetByTemp0) != 0; }
     bool GetBlinkOption() const { return (flagsAndType & kFlagBlinkOption) != 0; }
     bool GetOverStackObject() const { return (flags2 & kFlag2OverStackObject) != 0; }
-
-    signed short GetLocalNum() const { return (flags2 >> 1) & 0x3f0; }
+    signed short GetLocalNum() const { return (flags2 & kLocalNumMask) >> kLocalNumShift; }
 
     signed short flags2;
     signed short indexAndGroup;
@@ -1557,13 +1580,12 @@ public:
     bool GetClearAll() const { return (flags & kFlagClearAll) != 0; }
     bool IsInfluence() const { return (flags & (kFlagInfluenceOnMe | kFlagInfluenceOnStackObject)) != 0; }
     bool IsInfluenceOnMe() const { return (flags & kFlagInfluenceOnMe) != 0; }
-
     bool IsInfluenceOnStackObject() const { return (flags & kFlagInfluenceOnStackObject) != 0; }
 
     signed char GetFlagsInTypedMotiveIncFormat()
     {
-        signed char retval = (flags & kAffectFlagsMask) / (1 << kAffectFlagsShift);
-        return retval;
+        signed char retval = flags & kAffectFlagsMask;
+        return retval / (1 << kAffectFlagsShift);
     }
 
     unsigned char deltaOwner;
@@ -1604,9 +1626,22 @@ public:
     };
 
     int GetSearchType() const { return flags & kSearchTypeMask; }
-    int GetTargetOwner() const { return (flags & kFlagUseTarget) ? targOwner : kOwnerStackObjID; }
-
-    int GetTargetData() const { return (flags & kFlagUseTarget) ? targData : 0; }
+    int GetTargetOwner() const
+    {
+        if (flags & kFlagUseTarget)
+        {
+            return targOwner;
+        }
+        return kOwnerStackObjID;
+    }
+    int GetTargetData() const
+    {
+        if (flags & kFlagUseTarget)
+        {
+            return targData;
+        }
+        return 0;
+    }
 
     bool GetSkipNonLeads() const { return (flags & kFlagSkipNonLeads) != 0; }
 
@@ -1784,6 +1819,7 @@ public:
         kTransReleaseToGame = 2,
         kTransInterpToGame = 3
     };
+
     enum DummyType
     {
         kDummyNone = 0,
@@ -1791,6 +1827,9 @@ public:
         kDummySimFrame = 9,
         kDummyNamed = 10
     };
+
+    static const int kFirstNoiseType = 2;
+
     enum Flag
     {
         kFlagEnableCancel = 1 << 0,
@@ -1800,8 +1839,9 @@ public:
         kFlagDummyOnStackObject = 1 << 4,
         kFlagReturnAfterStart = 1 << 5,
         kFlagTestCameraFree = 1 << 6,
-        kFlagNoLetterBox = 1 << 7,
+        kFlagNoLetterBox = 1 << 7
     };
+
     enum Flag01
     {
         kFlag01DisableCancel = 1 << 0,
@@ -1809,10 +1849,9 @@ public:
         kFlag01AllowRayInteractor = 1 << 2,
         kFlag01HeightFromTemp0 = 1 << 3,
         kFlag01MirroredToTemp1 = 1 << 4,
-        kFlag01HoldAtEnd = 1 << 5,
+        kFlag01HoldAtEnd = 1 << 5
     };
 
-public:
     signed char transType;
     signed char animID2Player;
     signed char dummyType;

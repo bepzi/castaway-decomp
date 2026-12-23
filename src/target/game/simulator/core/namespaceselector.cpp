@@ -54,7 +54,7 @@ void NamespaceSelector::FlushAllCaches()
 {
     m_constantsCache.clear();
     m_stringCache.clear();
-    eastl::map<int, int, eastl::less<int>, eastl::allocator> tempStringSets(eastl::allocator("EASTL map"));
+    eastl::map<int, int, eastl::less<int> > tempStringSets;
     tempStringSets.swap(m_missingStringSets);
     m_soundCache.clear();
     if (m_treeSetResource)
@@ -73,7 +73,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
     for (eastl::list<NamespaceSelector::DataCache, eastl::allocator>::iterator it = dataCache.begin();
          it != dataCache.end(); it++)
     {
-        if (id == (*it).resID)
+        if ((*it).resID == id)
         {
             (*it).timesUsed++;
             return (*it).data;
@@ -88,7 +88,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
         }
     }
 
-    if (kCacheSize == dataCache.size())
+    if (dataCache.size() == kCacheSize)
     {
         int smallest = INT_MAX;
         eastl::list<NamespaceSelector::DataCache, eastl::allocator>::iterator lit = dataCache.end();
@@ -114,6 +114,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
                     m_missingStringSets[id]++;
                     E_ASSERT(m_missingStringSets[id] > 1);
                 }
+
                 return NULL;
             }
 
@@ -121,6 +122,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
             (*lit).timesUsed = 1;
             return (*lit).data;
         }
+
         return NULL;
     }
 
@@ -135,6 +137,7 @@ IObjectDataResource* NamespaceSelector::GetCacheItem(
             m_missingStringSets[id]++;
             E_ASSERT(m_missingStringSets[id] > 1);
         }
+
         return NULL;
     }
 

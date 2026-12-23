@@ -4,6 +4,7 @@
 #include "target/game/level/pmatrix4.h"
 #include "target/game/level/pvector4.h"
 
+class ERC;
 struct LL;
 struct LLNode;
 class PVector4;
@@ -49,5 +50,9 @@ struct pemitter
     psystem* pParentPSystem;
     float fScale;
 };
+
+extern int g_nParticleSprites;
+extern ERC* g_pRC;
+extern PVector4* g_pParticleVectors;
 
 #endif

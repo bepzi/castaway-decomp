@@ -33,9 +33,7 @@ void ERQuickdata::Reload(EFile* pFile)
 
 void ERQuickdata::Load(EFile* pFile, int iLanguage)
 {
-    _quickdataman.Free(m_pImage);
-    m_pImage = NULL;
-    m_uImageSize = 0;
+    reset();
     m_pImage = (QD_IMAGE*)ReloadXImage(pFile, NULL, m_uImageSize, iLanguage);
     if (m_pImage)
     {
@@ -48,21 +46,30 @@ int ERQuickdata::getTableIndex(int iMinIndex, int iMaxIndex, const char* pName)
 {
     if (pName)
     {
-        if (iMaxIndex - iMinIndex < 0)
+        int iCmp = iMaxIndex - iMinIndex;
+        if (iCmp < 0)
+        {
             return -1;
-        if (iMaxIndex - iMinIndex == 0)
+        }
+        if (iCmp == 0)
         {
             if (strcmp(pName, m_pImage->table[iMinIndex].pName) == 0)
+            {
                 return iMinIndex;
+            }
             return -1;
         }
 
-        int iMiddle = iMinIndex + (iMaxIndex - iMinIndex) / 2;
-        int iCmp = strcmp(pName, m_pImage->table[iMiddle].pName);
+        int iMiddle = iMinIndex + iCmp / 2;
+        iCmp = strcmp(pName, m_pImage->table[iMiddle].pName);
         if (iCmp == 0)
+        {
             return iMiddle;
+        }
         if (iCmp > 0)
+        {
             return getTableIndex(iMiddle + 1, iMaxIndex, pName);
+        }
         return getTableIndex(iMinIndex, iMiddle - 1, pName);
     }
     return -1;
@@ -76,7 +83,9 @@ void* ERQuickdata::getTable(const char* pName)
     {
         int i = getTableIndex(0, m_pImage->uNumTables - 1, pName);
         if (i >= 0)
+        {
             result = &m_pImage->table[i];
+        }
     }
     return result;
 }
@@ -85,21 +94,30 @@ int ERQuickdata::getRowIndex(int iMinIndex, int iMaxIndex, const char* pName, co
 {
     if (pName && ppRowNames)
     {
-        if (iMaxIndex - iMinIndex < 0)
+        int iCmp = iMaxIndex - iMinIndex;
+        if (iCmp < 0)
+        {
             return -1;
-        if (iMaxIndex - iMinIndex == 0)
+        }
+        if (iCmp == 0)
         {
             if (strcmp(pName, ppRowNames[iMinIndex]) == 0)
+            {
                 return iMinIndex;
+            }
             return -1;
         }
 
-        int iMiddle = iMinIndex + (iMaxIndex - iMinIndex) / 2;
-        int iCmp = strcmp(pName, ppRowNames[iMiddle]);
+        int iMiddle = iMinIndex + iCmp / 2;
+        iCmp = strcmp(pName, ppRowNames[iMiddle]);
         if (iCmp == 0)
+        {
             return iMiddle;
+        }
         if (iCmp > 0)
+        {
             return getRowIndex(iMiddle + 1, iMaxIndex, pName, ppRowNames);
+        }
         return getRowIndex(iMinIndex, iMiddle - 1, pName, ppRowNames);
     }
     return -1;
@@ -117,7 +135,9 @@ void* ERQuickdata::getRow(const void* _pTable, const char* pName)
             int rowSize = pTable->uRowSize ? pTable->uRowSize : 1;
             int i = getRowIndex(0, pTable->uNumRows - 1, pName, ppRowNames);
             if (i >= 0)
+            {
                 result = (char*)pTable->pData + i * rowSize;
+            }
         }
     }
     return result;
@@ -195,7 +215,7 @@ void* ERQuickdata::findRow(const void* pData, unsigned int* pIndex)
         const unsigned int uRowSize = getRowSize(i);
         unsigned int diff = (unsigned int)pData - (unsigned int)m_pImage->table[i].pData;
         unsigned int uRowIndex = diff / uRowSize;
-        if (diff - uRowIndex * uRowSize == 0)
+        if (diff % uRowSize == 0)
         {
             result = &m_pImage->table[i];
             *pIndex = uRowIndex;
@@ -215,10 +235,10 @@ public:
             unsigned int n = m_uFileEntries < kBufferEntries ? m_uFileEntries : kBufferEntries;
             if (n)
             {
-                unsigned int uRead = m_pFile->Read(m_uBuffer, n * sizeof(*m_uBuffer)) / sizeof(*m_uBuffer);
+                n = m_pFile->Read(m_uBuffer, n * sizeof(*m_uBuffer)) / sizeof(*m_uBuffer);
                 m_uBufferIndex = 0;
-                m_uBufferEntries = uRead;
-                m_uFileEntries -= uRead;
+                m_uBufferEntries = n;
+                m_uFileEntries -= n;
             }
         }
 
@@ -253,7 +273,7 @@ enum EFixupType
 };
 
 static const int kFixupTypeBits = 2;
-static const int kFixupTypeMask = 3;
+static const unsigned int kFixupTypeMask = 3;
 
 static bool applyFixups(void* pImage,
                         unsigned int uDiff,
@@ -264,7 +284,7 @@ static bool applyFixups(void* pImage,
     bool result = false;
     U32Reader reader;
     memset(&reader, 0, sizeof(reader));
-    if (pFile->Seek(uBaseOffs + directory.uOffsFixup, EFile::ST_SET) == uBaseOffs + directory.uOffsFixup)
+    if (uBaseOffs + directory.uOffsFixup == pFile->Seek(uBaseOffs + directory.uOffsFixup, EFile::ST_SET))
     {
         reader.m_pFile = pFile;
         reader.m_uFileEntries = directory.uFixupSize / sizeof(unsigned int);
@@ -280,20 +300,20 @@ static bool applyFixups(void* pImage,
                 case kFixupPointerArray:
                 {
                     unsigned int counter = offs >> kFixupTypeBits;
-                    pPtr = (unsigned int*)((char*)pImage + reader.Read()) + counter;
-                    while (pPtr--, counter--)
+                    pPtr = (unsigned int*)((char*)pImage + reader.Read());
+                    while (counter-- > 0)
                     {
-                        *pPtr += uDiff;
+                        pPtr[counter] += uDiff;
                     }
                     break;
                 }
                 case kFixupTwoPointers:
-                    pPtr = (unsigned int*)((unsigned long)pPtr & ~kFixupTypeMask);
+                    pPtr = (unsigned int*)((unsigned int)pPtr & ~kFixupTypeMask);
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;
                     break;
                 case kFixupThreePointers:
-                    pPtr = (unsigned int*)((unsigned long)pPtr & ~kFixupTypeMask);
+                    pPtr = (unsigned int*)((unsigned int)pPtr & ~kFixupTypeMask);
                     pPtr[2] += uDiff;
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;
@@ -357,6 +377,7 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
             }
             i++;
         } while (i < iExtraImagesInFile);
+
         uAllocSize = ((uAllocSize + 3) & ~3) + uExImageSize;
     }
     else

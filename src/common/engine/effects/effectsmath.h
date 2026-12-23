@@ -1,7 +1,21 @@
 #ifndef COMMON_ENGINE_EFFECTS_EFFECTSMATH_H
 #define COMMON_ENGINE_EFFECTS_EFFECTSMATH_H
+
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec3.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/effects/ps2/effectsmathps2.h"
+#else
+// Maps the low 23 bits of a random number to [0, 1).
+#define RANDOM_BITS_TO_FLOAT(f, bits)                          \
+    union                                                      \
+    {                                                          \
+        unsigned int asInt;                                    \
+        float asFloat;                                         \
+    } one;                                                     \
+    one.asInt = ((bits) & kFloatMantissaMask) | kFloatOneBits; \
+    (f) = one.asFloat - 1.0f
+#endif
 
 #define PRECOMPUTED_TABLE_SIZE 128
 
@@ -29,50 +43,30 @@ namespace Effects
         dest[1] = a * mat[0][1] + b * mat[1][1];
         dest[2] = a * mat[0][2] + b * mat[1][2];
     }
-} // namespace Effects
-namespace Effects
-{
+
     void InitEffectsMath();
-}
-namespace Effects
-{
     void SinCosf(float x, float& sinOut, float& cosOut);
-}
-namespace Effects
-{
     void Mat4SetEulerAngles34(float y, float p, float r, EMat4& dest);
-}
-namespace Effects
-{
+
     static const int kRandTable2Size = 20;
     static const int kRandTable2Lag = 3;
     static const unsigned int kFloatMantissaMask = 0x7FFFFF;
     static const unsigned int kFloatOneBits = 0x3F800000;
-    extern unsigned int gRandTable2[kRandTable2Size];
-} // namespace Effects
-namespace Effects
-{
+
+    inline float RandomBitsToFloat(unsigned int bits)
+    {
+        float f;
+        RANDOM_BITS_TO_FLOAT(f, bits);
+        return f;
+    }
+
     extern unsigned int gPrecomputedRand32Table[PRECOMPUTED_TABLE_SIZE];
-}
-namespace Effects
-{
     extern const EMat4* gpCurrentMatrix1Ptr;
-}
-namespace Effects
-{
+    extern unsigned int gRandTable2[kRandTable2Size];
     extern int gRandIndexk2;
-}
-namespace Effects
-{
     extern unsigned int gRand;
-}
-namespace Effects
-{
     extern int gPrecomputedTableIndex;
-}
-namespace Effects
-{
     extern const int kPreComputedTableSize;
-}
+} // namespace Effects
 
 #endif

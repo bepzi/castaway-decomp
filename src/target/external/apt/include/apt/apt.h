@@ -45,6 +45,7 @@ struct AptInitParmsT
     bool bPrintZombieDump;
 };
 
+class AptExtObject;
 struct AptFile;
 struct AptSavedInputRecord;
 class IAptXmlImpl;
@@ -60,6 +61,10 @@ void AptAddToInputQueue(AptInputType eInput, AptInputState eState, AptInputContr
 void AptRender();
 void AptGetAnimationSize(int* pnWidth, int* pnHeight);
 void AptCallFunction(const char* szName, char* szReturnValue, const char* szObject, int nNumParams, ...);
+void AptSetInternalVariable(const char* szName, const char* szValue);
+void AptGetInternalVariable(const char* szName, char* szValue);
+void AptUnRegisterExtension(AptExtObject* pExtension);
+void AptUnRegisterExtension(const char* szName);
 void AptCompleteAnimationAsyncLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstTable, void* pUserData);
 void AptPartialGarbageCollection();
 void AptAllocatorInitialize(size_t, size_t, size_t, size_t);

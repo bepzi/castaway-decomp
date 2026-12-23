@@ -24,11 +24,15 @@ bool CUnlockDisplayObjectSim::ServiceDataReady()
 {
     bool rc = true;
     if (!m_pESim || !m_pAC || m_animationID == 0)
+    {
         rc = false;
+    }
     m_pESim->UpdateQueuedOperation(); // POTENTIAL RETAIL BUG: m_pESim may be NULL
     bool queueBusy = m_pESim->HasQueuedOperation();
     if (queueBusy)
+    {
         rc = false;
+    }
     return rc;
 }
 

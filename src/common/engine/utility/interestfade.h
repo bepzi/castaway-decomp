@@ -37,6 +37,7 @@ public:
     };
 
     static const int kMidLotInstance = -1;
+    static const int kMaxExcludedInstances = 2;
 
 public:
     void SetExcludeFromFadeHeight(float f) { m_excludeFromFadeHeight = f; }
@@ -54,7 +55,7 @@ public:
     bool IsOutsideFadeVolume(EInstance* instance, const EBound3& bounds) const;
     void SetEnabled(bool b);
 
-    void* m_excludeFromFade[2];
+    void* m_excludeFromFade[kMaxExcludedInstances];
 
 private:
     ECullPlane m_planeRight;

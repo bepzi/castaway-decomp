@@ -25,11 +25,7 @@ public:
     void DeleteTree();
     void CreateLeaves();
     static bool IsBoundTreeNode(EStorable* p) { return p->IsExactType(&m_typeInfo); }
-    EBoundTreeNode() : m_pParent(NULL)
-    {
-        m_pChildren[1] = NULL;
-        m_pChildren[0] = NULL;
-    }
+    EBoundTreeNode();
 
     EBound3 m_b;
     EBoundTreeNode* m_pParent;

@@ -94,6 +94,7 @@ public:
 class EIFloor : public EInstance
 {
 public:
+    void* operator new(size_t, void* p) { return p; }
     E_DECLARE_TYPE(EIFloor, EInstance);
     virtual ~EIFloor() { Cleanup(); }
     virtual void Update() {}
@@ -113,7 +114,6 @@ public:
     static void UnloadCeilingShader();
     void Cleanup();
     static bool TestCreateFloors();
-    void* operator new(size_t, void* p) { return p; }
 
 protected:
     unsigned int m_roomID;
@@ -137,6 +137,7 @@ public:
 };
 
 void EvaluateFloorLights(const ELightGrid& lightGrid, int roomId, EVec3& ambLight, EVec3& dirLight);
+#if defined(EA_PLATFORM_REVOLUTION)
 void EvaluateFloorColors(EShader* shader,
                          const EVec3& ambLight,
                          const EVec3& dirLight,
@@ -160,6 +161,14 @@ void LightStripVertices(const EFloorStripInfo& strip,
                         const EVec3& inColor,
                         unsigned int* outColor);
 void LightStripVertex(const EVec3& a, const EVec3& b, const EVec3& c, unsigned int* out);
+#else
+void EvaluateLightAtVertices(int roomId,
+                             const ELightGrid& lightGrid,
+                             const ELightGrid::LightData* lights,
+                             EFloorVertexSpan* spans,
+                             int numSpans,
+                             EVec4* outBuffer);
+#endif
 extern EVec3 _mFloorVecZero;
 extern EVec3 _hlcolor;
 extern FastAllocPool* g_eIFloorAllocPool;

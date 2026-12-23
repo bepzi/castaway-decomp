@@ -8,10 +8,11 @@
 #include "target/game/statemachine/inlevel.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #if defined(EA_PLATFORM_REVOLUTION)
-#include "target/game/statemachine/trcstate.h" // sets the function order
+#include "target/game/statemachine/trcstate.h"
 #endif
 #include "target/game/statemachine/livemode.h"
 #include "target/game/gamedata.h"
+#include "common/base/e_standard_macros.h"
 #include <EASTL/algorithm.h>
 #include <EASTL/memory.h>
 #include <EASTL/internal/generic_iterator.h>
@@ -44,25 +45,23 @@ void StateMachine::Update(float fDeltaSeconds)
         return;
 
     m_fDeltaSeconds = fDeltaSeconds;
-    StateMachineState* pCurState;
     bool bSwitchedState = false;
     m_status.AddToSecondsInCurState(fDeltaSeconds);
 
     if (m_pPendingCall != NULL)
     {
-        if (m_pPendingCall != NULL)
+        while (m_pPendingCall != NULL)
         {
+            StateMachineState* pNewState = m_pPendingCall;
+            m_pPendingCall = NULL;
+
+            StateMachineState* pLastState = m_status.m_pCurState;
+            PushStatus();
+            m_status.StatusReset();
+            m_status.SetCallingState(pLastState);
+            SetState(pNewState);
+            m_iReturnVal = kReturnNone;
             bSwitchedState = true;
-            while ((pCurState = m_pPendingCall) != NULL)
-            {
-                m_pPendingCall = NULL;
-                StateMachineState* pLastState = m_status.m_pCurState;
-                PushStatus();
-                m_status.StatusReset();
-                m_status.SetCallingState(pLastState);
-                SetState(pCurState);
-                m_iReturnVal = kReturnNone;
-            }
         }
     }
 
@@ -175,8 +174,7 @@ void StateMachine::DeleteAllStates()
         *stateIter = NULL;
     }
 
-    eastl::vector<StateMachineState*> temp;
-    temp.swap(m_stateList);
+    FREE_VECTOR(StateMachineState*, m_stateList);
 }
 
 float StateMachine::GetTimeInState() const { return m_status.GetSecondsInCurState(); }
@@ -270,7 +268,8 @@ void StateMachineStatus::AddToSecondsBeforeNextState(float fSeconds)
 {
     if (m_fSecondsBeforeNextState > 0.0f)
     {
-        if ((m_fSecondsBeforeNextState += fSeconds) < 0.0f)
+        m_fSecondsBeforeNextState += fSeconds;
+        if (m_fSecondsBeforeNextState < 0.0f)
         {
             m_fSecondsBeforeNextState = 0.0f;
         }

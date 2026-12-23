@@ -24,6 +24,7 @@ struct TGA_INFO
 {
     static const int kImageTypeTrueColor = 2;
     static const int kHeaderSize = 18;
+    static const int kFooterSize = 26;
 
     ~TGA_INFO() {}
     TGA_INFO()
@@ -79,6 +80,7 @@ public:
     bool WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail);
     bool WriteSDF(bool bCatalogThumbnail);
     bool WriteFile(const char* szFileName, void* pData, unsigned int nDataLen);
+    TGA_INFO& GetInfo() { return m_info; }
 
 private:
     EString m_fileName;

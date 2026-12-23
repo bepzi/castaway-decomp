@@ -1,7 +1,8 @@
 #ifndef TARGET_GAME_EORHOUSE_H
 #define TARGET_GAME_EORHOUSE_H
 
-#include "target/game/level/e_rlevel_enums.h"
+#include "target/game/level/e_rlevel.h"
+#include "target/game/eroom.h"
 #include "target/game/level/e_instance.h"
 #include "common/engine/core/e_ordertabledata.h"
 #include "common/base/core/e_vec2.h"

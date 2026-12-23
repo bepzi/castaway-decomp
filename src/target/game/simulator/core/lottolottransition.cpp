@@ -9,10 +9,21 @@
 #include "target/game/simulator/objectdata/resourceids.h"
 
 LotToLotTransition::Transition LotToLotTransition::m_Transitions[kNumTransitions];
-bool LotToLotTransition::m_Initialized;
+bool LotToLotTransition::m_Initialized = false;
 
 bool LotToLotTransition::Transition::IsAvailable()
 { return LotManager::Instance()->HasTransitionBeenUsed(m_TransitionID); }
+
+#define LOAD_TRANSITION_VALUES(constants, constantsID, member)                                             \
+    {                                                                                                      \
+        ConsoleAutoRefCount<ObjectDataBehaviorConstants> constants(ns->GetBehaviorConstants(constantsID)); \
+        E_ASSERT(constants != NULL);                                                                       \
+        for (unsigned char transitionID = 1; transitionID < constants->CountValues(); transitionID++)      \
+        {                                                                                                  \
+            Transition& t = m_Transitions[transitionID - 1];                                               \
+            t.member = constants->GetValue(transitionID);                                                  \
+        }                                                                                                  \
+    }
 
 void LotToLotTransition::Initialize()
 {
@@ -39,83 +50,18 @@ void LotToLotTransition::Initialize()
         }
     }
 
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcDestinationLotID(
-            ns->GetBehaviorConstants(kTransitionDestinationLotID));
-        E_ASSERT(bcDestinationLotID != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcDestinationLotID->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_DestinationLotID = bcDestinationLotID->GetValue(transitionID);
-        }
-    }
+    LOAD_TRANSITION_VALUES(bcDestinationLotID, kTransitionDestinationLotID, m_DestinationLotID);
+    LOAD_TRANSITION_VALUES(bcTimeCost, kTransitionTimeCostID, m_TimeCost);
+    LOAD_TRANSITION_VALUES(bcHygieneCost, kTransitionHygieneCostID, m_HygieneCost);
+    LOAD_TRANSITION_VALUES(bcEnergyCost, kTransitionEnergyCostID, m_EnergyCost);
+    LOAD_TRANSITION_VALUES(bcEnergyRequirement, kTransitionEnergyRequirementID, m_EnergyRequirement);
+    LOAD_TRANSITION_VALUES(bcBodySkillRequirement, kTransitionBodySkillRequirementID, m_BodySkillRequirement);
+    LOAD_TRANSITION_VALUES(bcMinBodyForDiscount, kTransitionMinBodyForDiscountID, m_MinBodyForDiscount);
+    LOAD_TRANSITION_VALUES(bcEnergyCostDiscount, kTransitionEnergyCostDiscountID, m_EnergyCostDiscount);
 
+    for (int i = 0; i < kNumTransitions; i++)
     {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcTimeCost(ns->GetBehaviorConstants(kTransitionTimeCostID));
-        E_ASSERT(bcTimeCost != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcTimeCost->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_TimeCost = bcTimeCost->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcHygieneCost(
-            ns->GetBehaviorConstants(kTransitionHygieneCostID));
-        E_ASSERT(bcHygieneCost != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcHygieneCost->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_HygieneCost = bcHygieneCost->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcEnergyCost(
-            ns->GetBehaviorConstants(kTransitionEnergyCostID));
-        E_ASSERT(bcEnergyCost != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcEnergyCost->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_EnergyCost = bcEnergyCost->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcEnergyRequirement(
-            ns->GetBehaviorConstants(kTransitionEnergyRequirementID));
-        E_ASSERT(bcEnergyRequirement != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcEnergyRequirement->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_EnergyRequirement = bcEnergyRequirement->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcBodySkillRequirement(
-            ns->GetBehaviorConstants(kTransitionBodySkillRequirementID));
-        E_ASSERT(bcBodySkillRequirement != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcBodySkillRequirement->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_BodySkillRequirement = bcBodySkillRequirement->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcMinBodyForDiscount(
-            ns->GetBehaviorConstants(kTransitionMinBodyForDiscountID));
-        E_ASSERT(bcMinBodyForDiscount != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcMinBodyForDiscount->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_MinBodyForDiscount = bcMinBodyForDiscount->GetValue(transitionID);
-        }
-    }
-
-    {
-        ConsoleAutoRefCount<ObjectDataBehaviorConstants> bcEnergyCostDiscount(
-            ns->GetBehaviorConstants(kTransitionEnergyCostDiscountID));
-        E_ASSERT(bcEnergyCostDiscount != NULL);
-        for (unsigned char transitionID = 1; transitionID < bcEnergyCostDiscount->CountValues(); transitionID++)
-        {
-            m_Transitions[transitionID - 1].m_EnergyCostDiscount = bcEnergyCostDiscount->GetValue(transitionID);
-        }
+        E_ASSERT(m_Transitions[i].m_TransitionID == i + 1);
     }
 }
 
@@ -133,8 +79,8 @@ void LotToLotTransition::UpdateAvailability(Neighbor* neighbor)
 
     for (int transitionIndex = 0; transitionIndex < kNumTransitions; transitionIndex++)
     {
-        m_Transitions[transitionIndex].m_IsAvailableToAutonomy =
-            LotManager::Instance()->IsTransitionOpen(m_Transitions[transitionIndex].m_TransitionID, true);
+        Transition& t = m_Transitions[transitionIndex];
+        t.m_IsAvailableToAutonomy = LotManager::Instance()->IsTransitionOpen(t.m_TransitionID, true);
     }
 }
 
@@ -171,21 +117,22 @@ bool LotToLotTransition::BuildTransitionList(unsigned char sourceLot,
     eastl::intrusive_list<LotNode> nlOpen;
     for (unsigned char i = 0; i < kNumLots; i++)
     {
-        lotNodes[i].m_LotID = i + 1;
-        lotNodes[i].m_TransitionIndexCount = 0;
-        lotNodes[i].m_TransitionID = 0;
-        lotNodes[i].m_SourceLotID = 0;
-        lotNodes[i].m_CostFunction = 0;
-        lotNodes[i].m_EnergyCost = 0;
+        LotNode& node = lotNodes[i];
+        node.m_LotID = i + 1;
+        node.m_TransitionIndexCount = 0;
+        node.m_TransitionID = 0;
+        node.m_SourceLotID = 0;
+        node.m_CostFunction = 0;
+        node.m_EnergyCost = 0;
 
-        if (sourceLot == lotNodes[i].m_LotID)
+        if (lotNodes[i].m_LotID == sourceLot)
         {
-            lotNodes[i].m_Status = LotNode::kStatusOpen;
-            nlOpen.push_front(lotNodes[i]);
+            node.m_Status = LotNode::kStatusOpen;
+            nlOpen.push_front(node);
         }
         else
         {
-            lotNodes[i].m_Status = LotNode::kStatusUnvisited;
+            node.m_Status = LotNode::kStatusUnvisited;
         }
     }
 
@@ -252,6 +199,7 @@ bool LotToLotTransition::BuildTransitionList(unsigned char sourceLot,
                     pTransitions[r] = tmp;
                 }
             }
+
             return true;
         }
 
@@ -289,9 +237,9 @@ bool LotToLotTransition::BuildTransitionList(unsigned char sourceLot,
                 transEnergyCost = t.m_EnergyCost;
             }
 
-            int costFunction = h + b->m_CostFunction + 1;
-            const float motiveWeight = 0.3f;
-            costFunction += (int)((float)transEnergyCost + motiveWeight * t.m_TimeCost);
+            int costFunction = b->m_CostFunction + 1 + h;
+            float motiveWeight = transEnergyCost + 0.3f * t.m_TimeCost;
+            costFunction += (int)motiveWeight;
 
             if (l->m_Status == LotNode::kStatusOpen)
             {

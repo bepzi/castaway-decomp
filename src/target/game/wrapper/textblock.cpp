@@ -74,6 +74,7 @@ void TextBlock::DrawWrappedText(ERC* prc, EVec2& vPos, float fBottomY, float fAl
     pStrCur = m_pText;
     unsigned short sLine[kMaxLineLength];
     EVec2 vNewStrW;
+    int nCharsInWord;
     int iSkippedLines = 0;
     EVec2 vCurTextPos(vPos);
 
@@ -109,8 +110,8 @@ void TextBlock::DrawWrappedText(ERC* prc, EVec2& vPos, float fBottomY, float fAl
             *pBuffPos = *pStrCur;
             if (*pStrCur == L'\n')
             {
-                bGotLine = true;
                 pStrCur++;
+                bGotLine = true;
                 continue;
             }
 
@@ -125,7 +126,7 @@ void TextBlock::DrawWrappedText(ERC* prc, EVec2& vPos, float fBottomY, float fAl
             fWordW += fLastWw;
             if (fWidth > 0.0f && m_pFont->GetStringSize(sLine, NULL, true).x > fWidth)
             {
-                int nCharsInWord = i - cPos0;
+                nCharsInWord = i - cPos0;
                 bGotLine = true;
                 iLineCnt++;
                 if (nCharsInWord != 0)
@@ -173,7 +174,7 @@ void TextBlock::DrawWrappedText(ERC* prc, EVec2& vPos, float fBottomY, float fAl
             if (prc != NULL)
             {
                 EFontAlignX xAlign = E_FAX_LEFT;
-                if (!(m_flags & kFlagLeftJustify))
+                if ((m_flags & kFlagLeftJustify) == 0)
                 {
                     xAlign = E_FAX_CENTER;
                 }
@@ -246,7 +247,7 @@ void TextBlock::DrawText(ERC* prc, float fAlpha)
     }
 
     EVec2 vPos(vTopLeft);
-    if (!(m_flags & kFlagLeftJustify))
+    if ((m_flags & kFlagLeftJustify) == 0)
     {
         vPos.x = vCenter.x;
     }

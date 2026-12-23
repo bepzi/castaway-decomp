@@ -1,8 +1,8 @@
 #include "target/game/simulator/core/commander.h"
 
-Commander* Commander::sList;
-int Commander::sId;
-Globs* globs;
+Commander* Commander::sList = NULL;
+int Commander::sId = 0;
+Globs* globs = NULL;
 
 Commander::Commander()
 {
@@ -19,7 +19,7 @@ Commander::~Commander()
         if (*remove == this)
         {
             *remove = (*remove)->fNext;
-            break;
+            return;
         }
     }
 }
@@ -29,15 +29,15 @@ bool Commander::DoCommand(short, int) { return false; }
 bool GlobalDispatch(short command, int info)
 {
     bool respondedTo = false;
-    Commander* next = Commander::sList;
-    while (next)
+    Commander* next;
+    for (Commander* cmd = Commander::sList; cmd; cmd = next)
     {
-        Commander* cmd = next;
         next = cmd->fNext;
         if (cmd->DoCommand(command, info))
         {
             respondedTo = true;
         }
     }
+
     return respondedTo;
 }

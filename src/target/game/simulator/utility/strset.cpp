@@ -1,7 +1,7 @@
 #include "target/game/simulator/utility/strset.h"
 #include "target/game/simulator/utility/strsetimpl.h"
 
-unsigned short* QuickStringSet::s_nullPointer;
+unsigned short* QuickStringSet::s_nullPointer = NULL;
 
 StringSet* QuickStringSet::CreateInstance() { return new QuickStringSet; }
 

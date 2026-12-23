@@ -61,6 +61,13 @@ const float WeatherManager::LIGHTNING_CHANCE_TO_INCREASE = 0.25f;
 const float WeatherManager::SUN_MOON_DISTANCE = 100.0f;
 const float WeatherManager::SUN_MOON_MAX_HEIGHT = 50.0f;
 
+static const int kSaveVersionWeatherState = 130;
+static const float kMinRainBlendForLightning = 0.75f;
+static const int kMinLightningPitch = -64;
+static const int kLightningPitchRange = 31;
+static const int kLightningYawRange = 95;
+static const int kThunderDelayOffset = -400;
+
 WeatherManager::WeatherManager()
     : m_pWeatherQData(NULL)
     , m_pWeatherStateTable(NULL)
@@ -283,7 +290,7 @@ void WeatherManager::DoStream(ReconBuffer* r, int version)
         }
     }
 
-    if (version < 130)
+    if (version < kSaveVersionWeatherState)
     {
         return;
     }
@@ -342,16 +349,8 @@ void WeatherManager::SetWeatherState(const char* szName, int nSequenceNumber, bo
         m_pPreviousWeatherSequence = m_pCurrentWeatherSequence;
         m_pCurrentWeatherState = tempData;
 
-        if (nSequenceNumber < 0)
-        {
-            nSequenceNumber = 0;
-        }
-        else if (nSequenceNumber > m_pCurrentWeatherState->sequences.size() - 1)
-        {
-            nSequenceNumber = m_pCurrentWeatherState->sequences.size() - 1;
-        }
-        m_nCurrentSequenceNumber = nSequenceNumber;
-        m_pCurrentWeatherSequence = &m_pCurrentWeatherState->sequences[nSequenceNumber];
+        m_nCurrentSequenceNumber = ECLAMP(nSequenceNumber, 0, m_pCurrentWeatherState->sequences.size() - 1);
+        m_pCurrentWeatherSequence = &m_pCurrentWeatherState->sequences[m_nCurrentSequenceNumber];
         m_currentSequenceStartTime = m_nCurrentTime;
 
         SetRainLevel(m_pCurrentWeatherSequence->rainLevel);
@@ -620,7 +619,7 @@ WeatherManager::WeatherEvent* WeatherManager::GetLastWeatherEvent()
     {
         return NULL;
     }
-    return &m_weatherEvents[(m_nNumWeatherEvents + m_nWeatherEventListHead - 1) % MAX_WEATHER_EVENTS];
+    return &m_weatherEvents[(m_nWeatherEventListHead + (m_nNumWeatherEvents - 1)) % MAX_WEATHER_EVENTS];
 }
 
 WeatherManager::WeatherEvent* WeatherManager::GetWeatherEvent(int index)
@@ -739,8 +738,8 @@ void WeatherManager::GetDamageEvents(WeatherManager::WeatherEvent* pWeatherEvent
                 {
                     fMult = pLevelData->weatherDamageMultiplier[i];
                 }
-                fDamagePerHour[i] += fMult * pWindLevelData->damagePerHour[i];
-                fDamagePerHour[i] += fMult * pRainLevelData->damagePerHour[i];
+                fDamagePerHour[i] += pWindLevelData->damagePerHour[i] * fMult;
+                fDamagePerHour[i] += pRainLevelData->damagePerHour[i] * fMult;
             }
             break;
         }
@@ -859,7 +858,7 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
                                                           (fRandomNumber / m_fLightningRateMultiplier));
 
         fRandomNumber = Effects::Rand2f();
-        if (m_fRainBlend > 0.75f && fRandomNumber < m_pCurrentWeatherSequence->lightningChance)
+        if (m_fRainBlend > kMinRainBlendForLightning && fRandomNumber < m_pCurrentWeatherSequence->lightningChance)
         {
             TriggerLightningEffect();
         }
@@ -886,7 +885,8 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
         if (m_pCurrentLevelData)
         {
             m_nextEarthquakeCheckTime = m_nCurrentTime + m_pCurrentLevelData->earthquakeCheckInterval;
-            if (Effects::Rand2f() < m_pCurrentLevelData->earthquakeChance)
+            float fRandomNumber = Effects::Rand2f();
+            if (fRandomNumber < m_pCurrentLevelData->earthquakeChance)
             {
                 TriggerEarthquakeEffect();
             }
@@ -927,7 +927,6 @@ void WeatherManager::Update(const GameTime& nCurrentGameTime)
 
 void WeatherManager::Draw(ERC* prc)
 {
-    float fSpeedMultiplier;
     if (m_nWeatherFlags[kFlagSuspended])
     {
         return;
@@ -949,6 +948,7 @@ void WeatherManager::Draw(ERC* prc)
             -LIGHTNING_DECREASE_PER_FRAME / 2.0f + 0.5f * (-LIGHTNING_DECREASE_PER_FRAME * Effects::Rand2f());
         float fNoise = Effects::Rand2f();
 
+        float fSpeedMultiplier;
         if (GetSimulator() && !IsForceRain())
         {
             fSpeedMultiplier = GetSimulator()->GetSpeedMultiplier();
@@ -963,34 +963,27 @@ void WeatherManager::Draw(ERC* prc)
             fChange = -fChange / 2.0f;
         }
 
-        m_fCurrentLightningLevel = (m_fCurrentLightningLevel + fChange * fSpeedMultiplier < 0.0f) ?
-                                       0.0f :
-                                   (m_fCurrentLightningLevel + fChange * fSpeedMultiplier > 1.0f) ?
-                                       1.0f :
-                                       m_fCurrentLightningLevel + fChange * fSpeedMultiplier;
+        m_fCurrentLightningLevel = ECLAMP(m_fCurrentLightningLevel + fChange * fSpeedMultiplier, 0.0f, 1.0f);
     }
 }
 
 void WeatherManager::ChooseNewWeatherState()
 {
+    if (!m_pWeatherQData || !m_pWeatherStateTable)
+    {
+        return;
+    }
+
     signed short nCurrentYear;
     signed short nCurrentMonth;
     signed short nCurrentDay;
     signed short nCurrentHour;
     signed short nCurrentMinute;
     signed short nCurrentSecond;
-    signed short nMonthIndex;
-    int nRandomNumber;
-
-    if (!m_pWeatherQData || !m_pWeatherStateTable)
-    {
-        return;
-    }
-
     m_nCurrentTime.GetTimeParts(nCurrentYear, nCurrentMonth, nCurrentDay, nCurrentHour, nCurrentMinute, nCurrentSecond);
-    nMonthIndex = (nCurrentMonth - GameTime::EpochMonth < 0) ? 0 : nCurrentMonth - GameTime::EpochMonth;
-    nRandomNumber = rand() % m_nTotalWeights[nMonthIndex];
 
+    signed short nMonthIndex = (nCurrentMonth - GameTime::EpochMonth < 0) ? 0 : nCurrentMonth - GameTime::EpochMonth;
+    int nRandomNumber = rand() % m_nTotalWeights[nMonthIndex];
     int nCurrentWeight = 0;
     for (int i = 0; m_pWeatherStateTable->uNumRows; i++) // POTENTIAL RETAIL BUG: missing i <
     {
@@ -1005,7 +998,6 @@ void WeatherManager::ChooseNewWeatherState()
 
 void WeatherManager::TriggerLightningEffect()
 {
-    char szRowName[64];
     if (m_nCurrentLevelFlags[Level::kLevelFlagLightningDisabled])
     {
         return;
@@ -1013,10 +1005,11 @@ void WeatherManager::TriggerLightningEffect()
 
     float fIntensity = 0.5f + 0.5f * Effects::Rand2f();
     m_fCurrentLightningLevel = fIntensity;
-    m_v2LightningPitchYaw.x = rand() % 31 - 64;
-    m_v2LightningPitchYaw.y = rand() % 95;
+    m_v2LightningPitchYaw.x = rand() % kLightningPitchRange + kMinLightningPitch;
+    m_v2LightningPitchYaw.y = rand() % kLightningYawRange;
 
-    int nThunderDelay = rand() % MAX_THUNDER_DELAY - 400;
+    int nThunderDelay = rand() % MAX_THUNDER_DELAY + kThunderDelayOffset;
+    char szRowName[64];
     if (nThunderDelay < MAX_NEAR_THUNDER_DELAY)
     {
         Sprintf(szRowName, "thunder-near");
@@ -1035,7 +1028,6 @@ void WeatherManager::TriggerLightningEffect()
 
 void WeatherManager::TriggerEarthquakeEffect()
 {
-    float fRandomNumber;
     if (m_nCurrentLevelFlags[Level::kLevelFlagEarthquakeDisabled] || !GetSimulator())
     {
         return;
@@ -1053,7 +1045,8 @@ void WeatherManager::TriggerEarthquakeEffect()
     {
         if (m_pWorldData && m_pWorldData->earthquakeDamage.size() > i)
         {
-            m_fAccumulatedDamage[i] += Effects::Rand2f() * m_pWorldData->earthquakeDamage[i];
+            float fRandomNumber = Effects::Rand2f() * m_pWorldData->earthquakeDamage[i];
+            m_fAccumulatedDamage[i] += fRandomNumber;
         }
     }
 
@@ -1097,11 +1090,7 @@ void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
     m_fCurrentFogIntensity = fPreviousFogIntensity + fFogIntensityDelta * fInterpolationFactor;
     if (m_pCurrentLevelData)
     {
-        m_fCurrentFogIntensity = (m_fCurrentFogIntensity + m_pCurrentLevelData->levelFogIntensity < 0.0f) ?
-                                     0.0f :
-                                 (m_fCurrentFogIntensity + m_pCurrentLevelData->levelFogIntensity > 1.0f) ?
-                                     1.0f :
-                                     m_fCurrentFogIntensity + m_pCurrentLevelData->levelFogIntensity;
+        m_fCurrentFogIntensity = ECLAMP(m_fCurrentFogIntensity + m_pCurrentLevelData->levelFogIntensity, 0.0f, 1.0f);
     }
 
     if (m_pRain)
@@ -1148,14 +1137,12 @@ void WeatherManager::ChangeWind()
     else
     {
         float fDeltaSpeedRange = m_pWindLevelData->maxDeltaSpeed;
-        float fDeltaSpeed = -fDeltaSpeedRange + fDeltaSpeedRange * (2.0f * Effects::Rand2f());
+        float fDeltaSpeed = -fDeltaSpeedRange + (2.0f * Effects::Rand2f()) * fDeltaSpeedRange;
         m_fWindSpeed += fDeltaSpeed;
-        m_fWindSpeed = (m_fWindSpeed < m_pWindLevelData->minSpeed) ? m_pWindLevelData->minSpeed :
-                       (m_fWindSpeed > m_pWindLevelData->maxSpeed) ? m_pWindLevelData->maxSpeed :
-                                                                     m_fWindSpeed;
+        m_fWindSpeed = ECLAMP(m_fWindSpeed, m_pWindLevelData->minSpeed, m_pWindLevelData->maxSpeed);
 
         float fDeltaDirectionRange = m_pWindLevelData->maxDeltaDirectionSide;
-        float fDeltaDirection = -fDeltaDirectionRange + fDeltaDirectionRange * (2.0f * Effects::Rand2f());
+        float fDeltaDirection = -fDeltaDirectionRange + (2.0f * Effects::Rand2f()) * fDeltaDirectionRange;
         EMat4 mat;
         mat.RotateZ(fDeltaDirection);
         m_v3WindDirection = mat.VectorRotate(m_v3WindDirection);
@@ -1232,7 +1219,6 @@ void WeatherManager::UpdateWindyPlantAssetLoad()
 
 void WeatherManager::StartWindyPlantAnimation()
 {
-    WindyPlantInfo* iter;
     if (!m_nWeatherFlags[kFlagWindyPlantAnimLoaded])
     {
         return;
@@ -1249,7 +1235,7 @@ void WeatherManager::StartWindyPlantAnimation()
         return;
     }
 
-    for (iter = m_windyPlants.begin(); iter != m_windyPlants.end(); iter++)
+    for (WindyPlantInfo* iter = m_windyPlants.begin(); iter != m_windyPlants.end(); iter++)
     {
         EMidLotInstance* pMidLotInstance = iter->pMidLotInstance;
         EACTrack* pTrack = pMidLotInstance->GetAnimController().SetTrackAnim(
@@ -1370,12 +1356,7 @@ void WeatherManager::UpdateSunMoon()
     int nSecondsSinceSunrise = m_nCurrentTime - m_sunriseTime;
     if (nTotalSecondsOfDaylight > 0)
     {
-        float fPercentOfTraversalComplete = ((float)nSecondsSinceSunrise / nTotalSecondsOfDaylight < 0.0f) ?
-                                                0.0f :
-                                            ((float)nSecondsSinceSunrise / nTotalSecondsOfDaylight > 1.0f) ?
-                                                1.0f :
-                                                (float)nSecondsSinceSunrise / nTotalSecondsOfDaylight;
-
+        float fPercentOfTraversalComplete = ECLAMP((float)nSecondsSinceSunrise / nTotalSecondsOfDaylight, 0.0f, 1.0f);
         m_fSunPhi = HALF_PI - HALF_PI * sinf(PI * fPercentOfTraversalComplete);
         if (fPercentOfTraversalComplete < 0.5f)
         {
@@ -1391,12 +1372,7 @@ void WeatherManager::UpdateSunMoon()
     int nSecondsSinceMoonrise = m_nCurrentTime - m_moonriseTime;
     if (nTotalSecondsOfMoonlight > 0)
     {
-        float fPercentOfTraversalComplete = ((float)nSecondsSinceMoonrise / nTotalSecondsOfMoonlight < 0.0f) ?
-                                                0.0f :
-                                            ((float)nSecondsSinceMoonrise / (float)nTotalSecondsOfMoonlight > 1.0f) ?
-                                                1.0f :
-                                                (float)nSecondsSinceMoonrise / (float)nTotalSecondsOfMoonlight;
-
+        float fPercentOfTraversalComplete = ECLAMP((float)nSecondsSinceMoonrise / nTotalSecondsOfMoonlight, 0.0f, 1.0f);
         m_fMoonPhi = HALF_PI - HALF_PI * sinf(PI * fPercentOfTraversalComplete);
         if (fPercentOfTraversalComplete < 0.5f)
         {
@@ -1420,8 +1396,8 @@ void WeatherManager::UpdateSunMoon()
 
     Effects::SinCosf(m_fSunTheta, sin_theta, cos_theta);
     Effects::SinCosf(m_fSunPhi, sin_phi, cos_phi);
-    m_sunPos.x = fXOffset + cos_theta * (SUN_MOON_DISTANCE * sin_phi);
-    m_sunPos.y = fYOffset + sin_theta * (SUN_MOON_DISTANCE * sin_phi);
+    m_sunPos.x = SUN_MOON_DISTANCE * sin_phi * cos_theta + fXOffset;
+    m_sunPos.y = SUN_MOON_DISTANCE * sin_phi * sin_theta + fYOffset;
     m_sunPos.z = SUN_MOON_MAX_HEIGHT * cos_phi;
     if (m_pCurrentLevelData)
     {
@@ -1433,8 +1409,8 @@ void WeatherManager::UpdateSunMoon()
 
     Effects::SinCosf(m_fMoonTheta, sin_theta, cos_theta);
     Effects::SinCosf(m_fMoonPhi, sin_phi, cos_phi);
-    m_moonPos.x = fXOffset + cos_theta * (SUN_MOON_DISTANCE * sin_phi);
-    m_moonPos.y = fYOffset + sin_theta * (SUN_MOON_DISTANCE * sin_phi);
+    m_moonPos.x = SUN_MOON_DISTANCE * sin_phi * cos_theta + fXOffset;
+    m_moonPos.y = SUN_MOON_DISTANCE * sin_phi * sin_theta + fYOffset;
     m_moonPos.z = SUN_MOON_MAX_HEIGHT * cos_phi;
     if (m_pCurrentLevelData)
     {
@@ -1469,8 +1445,8 @@ void WeatherManager::CalculateSunData(short nCurrentYear, short nCurrentMonth, s
         return;
     }
 
-    float fSunriseTime = m_fSunriseAdd + pLightingSequence->entries[pLightingSequence->sunriseIndex].timeInHours;
-    float fSunsetTime = m_fSunsetAdd + pLightingSequence->entries[pLightingSequence->sunsetIndex].timeInHours;
+    float fSunriseTime = pLightingSequence->entries[pLightingSequence->sunriseIndex].timeInHours + m_fSunriseAdd;
+    float fSunsetTime = pLightingSequence->entries[pLightingSequence->sunsetIndex].timeInHours + m_fSunsetAdd;
     int nSunriseSeconds = fSunriseTime * GameTime::SecondsInAnHour;
     m_sunriseTime.SetTime(nCurrentYear, nCurrentMonth, nCurrentDay, GameTime::EpochHour, GameTime::EpochMinute,
                           GameTime::EpochSecond);

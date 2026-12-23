@@ -19,7 +19,7 @@ class Behavior : public IConsoleUnknown
 {
 public:
     static const char* GetErrorName();
-    static const char* GetTreeScopeName(bool bPrimitive);
+    static const char* GetTreeScopeName(short treeClass);
     static const char* GetMissingNodeName();
     virtual ~Behavior();
     virtual void Init(Language* pLanguage, ObjSelector* pOwner);

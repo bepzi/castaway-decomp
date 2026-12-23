@@ -8,6 +8,7 @@
 #include "target/game/simulator/qdata/objdefinition.h"
 #include "target/game/simulator/utility/mhandle.h"
 #include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/utility/swizzle.h"
 #include "common/base/e_standard_macros.h"
 
 ObjectDataObjDefinition::ObjectDataObjDefinition()
@@ -114,7 +115,7 @@ bool ObjectDataObjDefinition::SaveToIFFFile(unsigned int fileID, short id, Strin
     ObjDefinition* objDef = (ObjDefinition*)Memory::HLock(btHand);
     *objDef = *mpData;
 
-    file->Add(btHand, 'OBJD', id, name, false);
+    file->Add(btHand, 'OBJD', id, name, !kIsBigEndian);
     int err = file->GetError();
     if (err == 0)
     {

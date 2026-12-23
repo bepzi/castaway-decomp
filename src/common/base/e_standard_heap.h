@@ -70,6 +70,11 @@ public:
     void Free(void* pAddress);
     static void AllocatorAssertionFailureFunction(const char*, void*);
     bool Init(void* core, size_t coreSize) { return m_baseHeap.Init(core, coreSize); }
+    void SetMallocFailureFunction(bool (*pFunction)(EA::Allocator::GeneralAllocator*, size_t, size_t, void*),
+                                  void* pContext)
+    { m_baseHeap.SetMallocFailureFunction(pFunction, pContext); }
+    void SetAssertionFailureFunction(void (*pFunction)(const char*, void*), void* pContext)
+    { m_baseHeap.SetAssertionFailureFunction(pFunction, pContext); }
 
 private:
     EAHeap m_baseHeap;

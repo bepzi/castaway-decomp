@@ -104,7 +104,9 @@ namespace InteractorModule
         bool m_simSwitcherMode;
         int m_simSwitcherCountDown;
         bool m_bCursorPointsToGround;
+#if defined(EA_PLATFORM_REVOLUTION)
         bool m_bCameraSetup;
+#endif
 
     public:
         EVec3 m_CameraRotationPoint;
@@ -112,19 +114,19 @@ namespace InteractorModule
         EVec2 m_CursorPoint;
         EVec2 m_CameraDelta;
 
-        static float s_beamStartGrowTime;
-        static float s_beamGrowDuration;
-        static float m_closeToSimThreshold;
+        static const float s_beamStartGrowTime;
+        static const float s_beamGrowDuration;
+        static const float m_closeToSimThreshold;
         static EVec3 s_invalidPos;
-        static float s_distanceToCutAfterSelect2;
+        static const float s_distanceToCutAfterSelect2;
         static InteractorModule::RayInteractor* m_SingletonRayInteractor;
         static float m_FloorPosScaleFactor;
         static float m_CameraSpeedScaleFactor;
         static float m_ScreenWidth;
         static float m_ScreenHeight;
-        static unsigned short m_TextureWidth;
-        static unsigned short m_TextureHeight;
-        static unsigned char m_TextureDepth;
+        static const unsigned short m_TextureWidth;
+        static const unsigned short m_TextureHeight;
+        static const unsigned char m_TextureDepth;
         static float m_sCameraPanningSpeed;
         static float m_LotScaleFactor;
         static float m_sMinimumCameraTurnRadius;

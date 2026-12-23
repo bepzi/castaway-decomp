@@ -51,11 +51,13 @@ CasSimState::~CasSimState()
 void CasSimState::HandleEventInitCharacter(const CasEventInitCharacter& event)
 {
     CasSimDescription& simDesc = event.GetSimDescription();
-    if (m_CharId == event.getId())
+    if (m_CharId != event.getId())
     {
-        m_pStoredDescription->CopyFrom(simDesc);
-        m_pDescription->CopyFrom(simDesc);
+        return;
     }
+
+    m_pStoredDescription->CopyFrom(simDesc);
+    m_pDescription->CopyFrom(simDesc);
 }
 
 void CasSimState::HandleEventResetCharacter(const CasEventResetCharacter& event)
@@ -112,6 +114,7 @@ void CasSimState::HandleEventResetCharacter(const CasEventResetCharacter& event)
                 {
                     pCurrentClothingItem->SetNeighborID(0);
                 }
+
                 if (pOriginalClothingItem)
                 {
                     pOriginalClothingItem->SetNeighborID(nNeighborID);

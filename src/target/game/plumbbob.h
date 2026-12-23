@@ -117,22 +117,27 @@ public:
         {
             s_pPlumbBob = new PlumbBob();
             if (s_pPlumbBob)
+            {
                 s_pPlumbBob->SetPlayerColor();
+            }
         }
     }
     static PlumbBob* Instance(const PlumbBobOwner* me)
     {
         CreateInstance();
-        PlumbBob* p = s_pPlumbBob;
-        if (p && p->m_pOwner == me)
-            return p;
+        if (s_pPlumbBob && s_pPlumbBob->m_pOwner == me)
+        {
+            return s_pPlumbBob;
+        }
         return NULL;
     }
     static PlumbBobOwner* GetCreateOwner()
     {
         CreateInstance();
         if (s_pPlumbBob)
+        {
             return s_pPlumbBob->m_pOwner;
+        }
         return NULL;
     }
 
@@ -140,7 +145,9 @@ public:
     {
         CreateInstance();
         if (s_pPlumbBob)
+        {
             s_pPlumbBob->m_pOwner = owner;
+        }
     }
 
     static PlumbBob* GetPlumbob() { return s_pPlumbBob ? s_pPlumbBob : NULL; }

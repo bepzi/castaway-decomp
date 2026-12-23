@@ -9,15 +9,9 @@ class EVec3;
 namespace Effects
 {
     class Effect;
-}
-namespace Effects
-{
     class EffectsVisitor;
-}
-namespace Effects
-{
     class FastParticleEmitter;
-}
+} // namespace Effects
 class NLIteratorPtrType;
 class REffectsEmitter;
 

@@ -407,10 +407,9 @@ void ERTQuantize4D::MColormap(ERTQ4Node* node)
     }
 
     float unique = node->number_unique;
-    for (int i = 0; i < 4; i++)
-    {
-        m_colormap[m_nColors][i] = node->vTotalColor[i] / unique;
-    }
+    // clang-format off
+    for (int i = 0; i < 4; i++) { m_colormap[m_nColors][i] = node->vTotalColor[i] / unique; }
+    // clang-format on
     node->color_number = m_nColors++;
 }
 

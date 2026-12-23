@@ -39,7 +39,7 @@ enum GridColor
 
 unsigned int InteractorModule::BluePrintGrid::m_Palette[kNumColors];
 bool InteractorModule::BluePrintGrid::m_bGridModeHasChanged = true;
-cXObject* InteractorModule::BluePrintGrid::m_pObjectInHand;
+cXObject* InteractorModule::BluePrintGrid::m_pObjectInHand = NULL;
 
 const unsigned char InteractorModule::BluePrintGrid::m_Colors[kNumColors][4] = {
     { 0x00, 0x00, 0x00, 0x00 }, { 0xFF, 0x00, 0x00, 0x3F }, { 0x00, 0xFF, 0x00, 0x3F }, { 0x00, 0x00, 0xFF, 0x3F },
@@ -61,8 +61,10 @@ InteractorModule::BluePrintGrid::BluePrintGrid()
 {
     cFixedWorld* world = GetFixedWorld();
     char resourceName[24];
+
     m_xSize = world->GetYSize() - 1;
     m_ySize = world->GetXSize() - 1;
+
     m_xCount = ceilf(m_xSize / (float)kGridSegmentSize);
     m_yCount = ceilf(m_ySize / (float)kGridSegmentSize);
     m_segmentCount = m_xCount * m_yCount;
@@ -95,6 +97,7 @@ InteractorModule::BluePrintGrid::~BluePrintGrid()
     {
         SAFE_DELETE_ARR(m_gridSegments);
     }
+
     m_segmentCount = 0;
     m_xCount = 0;
     m_yCount = 0;
@@ -102,13 +105,13 @@ InteractorModule::BluePrintGrid::~BluePrintGrid()
 
 void InteractorModule::BluePrintGrid::InitializeShader(ERShader* pShader, char* resourceName)
 {
-    unsigned char color[4];
     for (int i = 0; i < kNumColors; i++)
     {
+        unsigned char color[4];
         color[0] = m_Colors[i][0];
         color[1] = m_Colors[i][1];
         color[2] = m_Colors[i][2];
-        color[3] = (unsigned char)((float)TextureUtils::s_fullAlphaValue * ((float)m_Colors[i][3] / 255.0));
+        color[3] = (unsigned char)((float)m_Colors[i][3] / 255.0 * (float)TextureUtils::s_fullAlphaValue);
         TextureUtils::ArrayToColor32(color, &m_Palette[i]);
     }
 
@@ -116,7 +119,9 @@ void InteractorModule::BluePrintGrid::InitializeShader(ERShader* pShader, char* 
     td.name = resourceName;
     td.ysize = kGridSegmentSize;
     td.xsize = kGridSegmentSize;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.flags |= E_TEXDEF_SWIZZLED;
+#endif
     td.bitsPerImagePixel = 32;
     td.imageFormat = E_TEX_IMAGE_RGBA;
     ETexture* pTexture = _pGfx->CreateTexture(td);
@@ -144,8 +149,8 @@ void InteractorModule::BluePrintGrid::BuildTextures()
     }
 
     m_bGridModeHasChanged = false;
-    cFixedWorld* world = GetFixedWorld();
 
+    cFixedWorld* world = GetFixedWorld();
     bool isMultiTile = m_pObjectInHand->IsMultiTile();
     if (!isMultiTile)
     {
@@ -189,6 +194,7 @@ void InteractorModule::BluePrintGrid::BuildTextures()
                 {
                     paletteIndex = kGridColorNone;
                 }
+
                 destPixels[(tileY - 1) * destWidth + (tileX - 1)] = m_Palette[paletteIndex];
             }
         }
@@ -217,10 +223,11 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
         int lotId = _globals._pCurHouse->GetLotNum();
         float k_z = InteractorVisualizer::s_gridDrawOffset[lotId - 1];
 
-        float w = ((r - l) + 1.0f) / (float)kGridSegmentSize;
-        float h = ((b - t) + 1.0f) / (float)kGridSegmentSize;
+        float w = (r - l + 1.0f) / kGridSegmentSize;
+        float h = (b - t + 1.0f) / kGridSegmentSize;
 
         pSeg->GetERShader()->Select(rc, 0);
+
         EGEVert v[4];
         v[0].color[0] = 0xFF;
         v[0].color[1] = 0xFF;
@@ -228,20 +235,23 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
         v[0].color[3] = 0x80;
         v[0].normal[0] = 0;
         v[0].normal[1] = 0;
-        v[0].normal[2] = 0x7F;
-        v[0].normal[3] = 0xFF;
+        v[0].normal[2] = InteractorVisualizer::kNormalOne;
+        v[0].normal[3] = InteractorVisualizer::kNormalW;
         v[0].tc = EVec2(w, 0.0f);
         v[0].vModel.Set(1.0f + r, t, k_z, 1.0f);
 
         v[1] = v[0];
         v[1].tc = EVec2(0.0f, 0.0f);
         v[1].vModel.Set(l, t, k_z, 1.0f);
+
         v[2] = v[0];
         v[2].tc = EVec2(w, h);
         v[2].vModel.Set(1.0f + r, 1.0f + b, k_z, 1.0f);
+
         v[3] = v[0];
         v[3].tc = EVec2(0.0f, h);
         v[3].vModel.Set(l, 1.0f + b, k_z, 1.0f);
+
         rc->TriStrip(v, 4);
     }
 }

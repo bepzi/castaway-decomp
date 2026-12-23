@@ -13,7 +13,6 @@
 #include <EASTL/functional.h>
 #include <EASTL/map.h>
 #include <EASTL/utility.h>
-#include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/core/wallstyles_enums.h"
 #include "target/game/simulator/core/xprimitives.h"
 
@@ -137,10 +136,10 @@ private:
 
 struct DiagonalNode
 {
-    DiagonalNode(unsigned short p0, Room::Sides p1)
+    DiagonalNode(unsigned short id, Room::Sides side)
     {
-        mID = p0;
-        mSide = p1;
+        mID = id;
+        mSide = side;
     }
 
     unsigned short mID;
@@ -150,10 +149,14 @@ struct DiagonalNode
 class RoomManager
 {
 public:
+    typedef eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator> RoomMap;
+    typedef eastl::pair<DiagonalNode, DiagonalNode> DiagonalPair;
+    typedef eastl::map<CTilePt, DiagonalPair, eastl::less<CTilePt>, eastl::allocator> DiagonalMap;
+
     unsigned short GetMaxRoomId()
     {
         unsigned short maxId = 0;
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator i;
+        RoomMap::const_iterator i;
         for (i = fRooms.begin(); !(i == fRooms.end()); ++i)
         {
             Room* aRoom = (*i).second;
@@ -164,7 +167,9 @@ public:
 
             unsigned short cand = (*i).first;
             if (cand > maxId)
+            {
                 maxId = cand;
+            }
         }
         return maxId;
     }
@@ -175,17 +180,16 @@ public:
         if (r)
         {
             if (r->IsOutside())
+            {
                 return fOutdoorScore;
+            }
             return r->BasicScore();
         }
         return 0.0f;
     }
 
-    const eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>& GetRoomCollection() const
-    { return fRooms; }
-    Room* GetRoom(
-        eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator>::const_iterator it) const
-    { return (*it).second; }
+    const RoomMap& GetRoomCollection() const { return fRooms; }
+    Room* GetRoom(RoomMap::const_iterator it) const { return (*it).second; }
     static RoomManager* GetRoomManager() { return sRoomMgr; }
 
     RoomManager();
@@ -224,8 +228,8 @@ public:
     static RoomManager* sRoomMgr;
 
 private:
-    eastl::map<unsigned short, Room*, eastl::less<unsigned short>, eastl::allocator> fRooms;
-    eastl::map<CTilePt, eastl::pair<DiagonalNode, DiagonalNode>, eastl::less<CTilePt>, eastl::allocator> fDiagonals;
+    RoomMap fRooms;
+    DiagonalMap fDiagonals;
     bool areRoomsDirty;
     bool fLightsInited;
     float fOutdoorScore;

@@ -30,4 +30,15 @@ extern bool g_bTreeAssert;
 #define TREE_ERROR_IF(condition, error) TREE_ERROR_RETURN_IF(condition, error, kError)
 #define TREE_STOP_IF(condition, error) TREE_ERROR_RETURN_IF(condition, error, kNA_StopSim)
 
+#define TREE_SIM_ERROR_IF(treeSim, condition, error) \
+    do                                               \
+    {                                                \
+        if (condition)                               \
+        {                                            \
+            g_bTreeAssert = true;                    \
+            (treeSim).fError = error;                \
+            (treeSim).Error(error);                  \
+        }                                            \
+    } while (0)
+
 #endif

@@ -1,33 +1,25 @@
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/AptObject/AptObject.h"
 #include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptArrayMembers.h"
 #include <stdlib.h>
 #include <string.h>
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptNativeFunction* AptArray::psMethod_concat;
-AptNativeFunction* AptArray::psMethod_join;
-AptNativeFunction* AptArray::psMethod_pop;
-AptNativeFunction* AptArray::psMethod_push;
-AptNativeFunction* AptArray::psMethod_shift;
-AptNativeFunction* AptArray::psMethod_unshift;
+AptNativeFunction* AptArray::psMethod_concat = NULL;
+AptNativeFunction* AptArray::psMethod_join = NULL;
+AptNativeFunction* AptArray::psMethod_pop = NULL;
+AptNativeFunction* AptArray::psMethod_push = NULL;
+AptNativeFunction* AptArray::psMethod_shift = NULL;
+AptNativeFunction* AptArray::psMethod_unshift = NULL;
 EAStringC strFieldName;
-static AptValue* gpfnScriptSortFunctionFunction;
-static AptCIH* gpfnScriptSortFunctionContext;
-AptNativeFunction* AptArray::psMethod_sort;
-AptNativeFunction* AptArray::psMethod_sortOn;
-AptNativeFunction* AptArray::psMethod_reverse;
-AptNativeFunction* AptArray::psMethod_splice;
-AptNativeFunction* AptArray::psMethod_slice;
+static AptValue* gpfnScriptSortFunctionFunction = NULL;
+static AptCIH* gpfnScriptSortFunctionContext = NULL;
+AptNativeFunction* AptArray::psMethod_sort = NULL;
+AptNativeFunction* AptArray::psMethod_sortOn = NULL;
+AptNativeFunction* AptArray::psMethod_reverse = NULL;
+AptNativeFunction* AptArray::psMethod_splice = NULL;
+AptNativeFunction* AptArray::psMethod_slice = NULL;
 
-AptArray::AptArray() : AptObject(AptVFT_Array, 8)
+AptArray::AptArray() : AptObject(AptVFT_Array, AptNativeHash::DEFAULT_SIZE)
 {
     mnCapacity = 0;
     mpValues = NULL;
@@ -38,17 +30,17 @@ AptArray::~AptArray() {}
 
 void AptArray::CleanNativeFunctions()
 {
-    APT_RELEASE_NATIVE(psMethod_concat, SOURCE_LINE(95));
-    APT_RELEASE_NATIVE(psMethod_join, SOURCE_LINE(96));
-    APT_RELEASE_NATIVE(psMethod_pop, SOURCE_LINE(97));
-    APT_RELEASE_NATIVE(psMethod_push, SOURCE_LINE(98));
-    APT_RELEASE_NATIVE(psMethod_shift, SOURCE_LINE(99));
-    APT_RELEASE_NATIVE(psMethod_unshift, SOURCE_LINE(100));
-    APT_RELEASE_NATIVE(psMethod_reverse, SOURCE_LINE(101));
-    APT_RELEASE_NATIVE(psMethod_sort, SOURCE_LINE(102));
-    APT_RELEASE_NATIVE(psMethod_splice, SOURCE_LINE(103));
-    APT_RELEASE_NATIVE(psMethod_slice, SOURCE_LINE(104));
-    APT_RELEASE_NATIVE(psMethod_sortOn, SOURCE_LINE(105));
+    APT_RELEASE_NATIVE(psMethod_concat, 95);
+    APT_RELEASE_NATIVE(psMethod_join, 96);
+    APT_RELEASE_NATIVE(psMethod_pop, 97);
+    APT_RELEASE_NATIVE(psMethod_push, 98);
+    APT_RELEASE_NATIVE(psMethod_shift, 99);
+    APT_RELEASE_NATIVE(psMethod_unshift, 100);
+    APT_RELEASE_NATIVE(psMethod_reverse, 101);
+    APT_RELEASE_NATIVE(psMethod_sort, 102);
+    APT_RELEASE_NATIVE(psMethod_splice, 103);
+    APT_RELEASE_NATIVE(psMethod_slice, 104);
+    APT_RELEASE_NATIVE(psMethod_sortOn, 105);
 }
 
 void AptArray::DestroyGCPointers()
@@ -56,12 +48,13 @@ void AptArray::DestroyGCPointers()
     AptObject::DestroyGCPointers();
     for (int i = 0; i < mnLength; i++)
     {
-        if (!mpValues[i])
+        AptValue* pValue = mpValues[i];
+        if (!pValue)
         {
             continue;
         }
 
-        mpValues[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(138));
+        pValue->Release(APT_SOURCE_LOCATION(138));
         mpValues[i] = NULL;
     }
 
@@ -81,7 +74,7 @@ void AptArray::RegisterReferences() const
     {
         if (GetAt(i))
         {
-            AptValue::sReferenceRegistrationCb((AptValue*)this, GetAt(i), "Element");
+            AptValue::sReferenceRegistrationCb(this, GetAt(i), "Element");
         }
     }
 }
@@ -94,21 +87,22 @@ void AptArray::_reserve(int nSize)
         return;
     }
 
-    for (int n = nSize - 1; n; n >>= 1)
+    for (nSize--; nSize; nSize >>= 1)
     {
         nCapSize++;
     }
-    nSize = (1 << nCapSize) < 8 ? 8 : 1 << nCapSize;
+    nCapSize = (1 << nCapSize) < kMinCapacity ? kMinCapacity : 1 << nCapSize;
 
-    AptValue** _aArray = (AptValue**)gpNonGCPoolManager->Allocate(nSize * sizeof(*_aArray));
-    memset(_aArray, 0, nSize * sizeof(*_aArray));
+    AptValue** _aArray = (AptValue**)gpNonGCPoolManager->Allocate(nCapSize * sizeof(*_aArray));
+    memset(_aArray, 0, nCapSize * sizeof(*_aArray));
+
     if (mpValues)
     {
         memcpy(_aArray, mpValues, mnCapacity * sizeof(*_aArray));
         gpNonGCPoolManager->Deallocate(mpValues, mnCapacity * sizeof(AptValue*));
     }
     mpValues = _aArray;
-    mnCapacity = nSize;
+    mnCapacity = nCapSize;
 }
 
 void AptArray::set(int nIndex, AptValue* pValue)
@@ -117,6 +111,7 @@ void AptArray::set(int nIndex, AptValue* pValue)
     {
         return;
     }
+
     _reserve(nIndex + 1);
     SetAt(nIndex, pValue);
     mnLength = nIndex + 1 > mnLength ? nIndex + 1 : mnLength;
@@ -128,6 +123,7 @@ AptValue* AptArray::get(int nIndex)
     {
         return gpUndefinedValue;
     }
+
     AptValue* pValue = GetAt(nIndex);
     if (!pValue)
     {
@@ -136,9 +132,15 @@ AptValue* AptArray::get(int nIndex)
     return pValue;
 }
 
+void AptArray::setLength(int nLength)
+{
+    _reserve(nLength);
+    mnLength = nLength;
+}
+
 void AptArray::toString(EAStringC& sBuf, const char* szSeparator)
 {
-    sBuf = EAStringC("");
+    sBuf = "";
     for (int i = 0; i < mnLength; i++)
     {
         AptValue* pValue = GetAt(i);
@@ -166,29 +168,29 @@ AptValue* AptArray::objectMemberLookup(AptValue* const pContext, const AptNative
             case ArrayMember_length:
                 return AptInteger::Create(mnLength);
             case ArrayMember_concat:
-                APT_NATIVE_METHOD(psMethod_concat, sMethod_concat, SOURCE_LINE(414));
+                APT_NATIVE_METHOD(psMethod_concat, sMethod_concat, 414);
             case ArrayMember_join:
-                APT_NATIVE_METHOD(psMethod_join, sMethod_join, SOURCE_LINE(418));
+                APT_NATIVE_METHOD(psMethod_join, sMethod_join, 418);
             case ArrayMember_toString:
-                APT_NATIVE_METHOD(psMethod_join, sMethod_join, SOURCE_LINE(424));
+                APT_NATIVE_METHOD(psMethod_join, sMethod_join, 424);
             case ArrayMember_pop:
-                APT_NATIVE_METHOD(psMethod_pop, sMethod_pop, SOURCE_LINE(428));
+                APT_NATIVE_METHOD(psMethod_pop, sMethod_pop, 428);
             case ArrayMember_push:
-                APT_NATIVE_METHOD(psMethod_push, sMethod_push, SOURCE_LINE(432));
+                APT_NATIVE_METHOD(psMethod_push, sMethod_push, 432);
             case ArrayMember_shift:
-                APT_NATIVE_METHOD(psMethod_shift, sMethod_shift, SOURCE_LINE(436));
+                APT_NATIVE_METHOD(psMethod_shift, sMethod_shift, 436);
             case ArrayMember_unshift:
-                APT_NATIVE_METHOD(psMethod_unshift, sMethod_unshift, SOURCE_LINE(440));
+                APT_NATIVE_METHOD(psMethod_unshift, sMethod_unshift, 440);
             case ArrayMember_reverse:
-                APT_NATIVE_METHOD(psMethod_reverse, sMethod_reverse, SOURCE_LINE(444));
+                APT_NATIVE_METHOD(psMethod_reverse, sMethod_reverse, 444);
             case ArrayMember_sort:
-                APT_NATIVE_METHOD(psMethod_sort, sMethod_sort, SOURCE_LINE(448));
+                APT_NATIVE_METHOD(psMethod_sort, sMethod_sort, 448);
             case ArrayMember_splice:
-                APT_NATIVE_METHOD(psMethod_splice, sMethod_splice, SOURCE_LINE(452));
+                APT_NATIVE_METHOD(psMethod_splice, sMethod_splice, 452);
             case ArrayMember_slice:
-                APT_NATIVE_METHOD(psMethod_slice, sMethod_slice, SOURCE_LINE(456));
+                APT_NATIVE_METHOD(psMethod_slice, sMethod_slice, 456);
             case ArrayMember_sortOn:
-                APT_NATIVE_METHOD(psMethod_sortOn, sMethod_sortOn, SOURCE_LINE(460));
+                APT_NATIVE_METHOD(psMethod_sortOn, sMethod_sortOn, 460);
         }
     }
 
@@ -213,16 +215,12 @@ static int _isIndex(const char* szName)
     return 1;
 }
 
-bool AptArray::objectMemberSet(AptValue* const pContext, const EAStringC* const pName, AptValue* pValue)
+bool AptArray::objectMemberSet(AptValue* const pContext, const EAStringC* const pName, AptValue* const pValue)
 {
     if (_isIndex(pName->c_str()))
     {
         int nNum = atoi(pName->c_str());
-        if (!pValue)
-        {
-            pValue = gpUndefinedValue;
-        }
-        pContext->c_array()->set(nNum, pValue);
+        pContext->c_array()->set(nNum, !pValue ? gpUndefinedValue : pValue);
         return true;
     }
     return false;
@@ -301,6 +299,7 @@ AptValue* AptArray::sMethod_pop(AptValue* pThis, int)
             pArray->mpValues[pArray->mnLength] = NULL;
         }
     }
+
     return pRet;
 }
 
@@ -313,6 +312,7 @@ AptValue* AptArray::sMethod_push(AptValue* pThis, int nParams)
         {
             pArray->set(pArray->mnLength, gAptActionInterpreter.stackAt(i));
         }
+
         return AptInteger::Create(pArray->mnLength);
     }
     return gpUndefinedValue;
@@ -335,6 +335,7 @@ AptValue* AptArray::sMethod_shift(AptValue* pThis, int)
             pArray->mpValues[pArray->mnLength] = NULL;
         }
     }
+
     return pRet;
 }
 
@@ -385,7 +386,7 @@ int AptArray::scriptFunctionSortFunc(const void* a, const void* b)
     void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
     gAptActionInterpreter.stackPush(pB);
     gAptActionInterpreter.stackPush(pA);
-    gAptActionInterpreter.callFunction((AptValue*)gpfnScriptSortFunctionContext, gpfnScriptSortFunctionFunction, 2);
+    gAptActionInterpreter.callFunction(gpfnScriptSortFunctionContext, gpfnScriptSortFunctionFunction, 2);
 
     int nResult = gAptActionInterpreter.stackAt(0)->toInteger();
     gAptActionInterpreter.stackPop();
@@ -409,6 +410,7 @@ AptValue* AptArray::sMethod_sort(AptValue* pThis, int nParams)
             qsort(pArray->mpValues, pArray->mnLength, sizeof(AptValue*), scriptFunctionSortFunc);
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -455,6 +457,7 @@ AptValue* AptArray::sMethod_sortOn(AptValue* pThis, int nParams)
             strFieldName.Clear();
         }
     }
+
     return gpUndefinedValue;
 }
 
@@ -470,6 +473,7 @@ AptValue* AptArray::sMethod_reverse(AptValue* pThis, int)
             pArray->mpValues[i] = pArray->mpValues[pArray->mnLength - i - 1];
             pArray->mpValues[pArray->mnLength - i - 1] = pTemp;
         }
+
         return pThis;
     }
     return gpUndefinedValue;
@@ -508,7 +512,7 @@ AptValue* AptArray::sMethod_splice(AptValue* pThis, int nParams)
                 AptValue* pValue = pArray->GetAt(nStart + i);
                 if (pValue)
                 {
-                    pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(885));
+                    pValue->Release(APT_SOURCE_LOCATION(885));
                 }
             }
 
@@ -575,6 +579,7 @@ AptValue* AptArray::sMethod_slice(AptValue* pThis, int nParams)
                 nEnd = pArray->mnLength;
             }
         }
+
         if (nStart > nEnd || nStart < 0 || nEnd < 0)
         {
             return gpUndefinedValue;
@@ -585,6 +590,7 @@ AptValue* AptArray::sMethod_slice(AptValue* pThis, int nParams)
         {
             pNewArray->set(pNewArray->mnLength, pArray->GetAt(i));
         }
+
         return pNewArray;
     }
 

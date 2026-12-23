@@ -15,8 +15,7 @@ struct HashIterator
     {
         if (node)
         {
-            node = node->pNextHash;
-            if (!node)
+            if ((node = node->pNextHash) == NULL)
             {
                 i++;
             }

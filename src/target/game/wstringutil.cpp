@@ -6,6 +6,8 @@
 #include "target/game/wstringutil.h"
 
 static const unsigned short kBracketNotFound = 0xffff;
+static const int kFloatStrBuffSize = 32;
+extern unsigned short __floatstrbuff[kFloatStrBuffSize];
 
 bool SubstituteString(const unsigned short* formatString,
                       const unsigned short* searchString,
@@ -15,6 +17,7 @@ bool SubstituteString(const unsigned short* formatString,
     StackString2<256> buff(formatString);
     int formatLen = buff.length();
     int searchLen = ewcslen(searchString);
+
     outBuff.erase();
 
     unsigned short lbrack = buff.find(_sLbrack.c_str(), 0);
@@ -42,11 +45,13 @@ bool SubstituteString(const unsigned short* formatString,
             {
                 outBuff.append(buff.c_str(), lbrack);
             }
+
             outBuff.append(substring, -1);
             if (rbrack + 1 < formatLen)
             {
                 outBuff.append(buff.AddrAt(rbrack + 1), -1);
             }
+
             done = true;
         }
         else
@@ -80,21 +85,25 @@ void GetTimeString(int hours, int mins, const unsigned short*, StackString2<256>
 
     bool b24HrTime = true;
     bool usePM = false;
+
     if (szTimeFormat.find(_sAM_PMLookup.c_str(), 0) != -1)
     {
         if (hours >= 12)
         {
             usePM = true;
         }
-        hours = hours % 12;
+
+        hours %= 12;
         if (hours == 0)
         {
             hours = 12;
         }
+
         b24HrTime = false;
     }
 
     outStr.erase();
+
     __floatstrbuff[0] = 0;
     IntToWString(mins, __floatstrbuff, kFloatStrBuffSize, 2);
     SubstituteString(szTimeFormat.c_str(), _sMinLookup.c_str(), __floatstrbuff, outStr);
@@ -129,30 +138,43 @@ void GetTimeString(int hours, int mins, const unsigned short*, StackString2<256>
 
 void GetMoneyString(int amount, StackString2<256>& outStr, MoneyStringType type)
 {
-    const unsigned short* pRawString;
     bool bNegative = false;
+    const unsigned short* pRawString;
+
     if (amount < 0)
     {
-        amount = ((amount >> 31) ^ amount) - (amount >> 31);
+        amount = EABS(amount);
         bNegative = true;
     }
-    amount = amount < 0 ? 0 : (amount > cSimulator::MAX_FUNDS ? cSimulator::MAX_FUNDS : amount);
+
+    amount = ECLAMP(amount, 0, cSimulator::MAX_FUNDS);
 
     switch (type)
     {
         default:
         case kMoneyStringWithSymbol:
-            pRawString = amount < 1000 ? _globals.GetNewUIString("money_less_than_1000", NULL) :
-                                         _globals.GetNewUIString("money_greater_than_999", NULL);
+        {
+            const unsigned short* pString = amount < 1000 ? _globals.GetNewUIString("money_less_than_1000", NULL) :
+                                                            _globals.GetNewUIString("money_greater_than_999", NULL);
+            pRawString = pString;
             break;
+        }
         case kMoneyStringNoSymbol:
-            pRawString = amount < 1000 ? _globals.GetNewUIString("money_less_than_1000_no_symbol", NULL) :
-                                         _globals.GetNewUIString("money_greater_than_999_no_symbol", NULL);
+        {
+            const unsigned short* pString = amount < 1000 ?
+                                                _globals.GetNewUIString("money_less_than_1000_no_symbol", NULL) :
+                                                _globals.GetNewUIString("money_greater_than_999_no_symbol", NULL);
+            pRawString = pString;
             break;
+        }
         case kMoneyStringPetPoints:
-            pRawString = amount < 1000 ? _globals.GetNewUIString("money_less_than_1000_as_petpoints", NULL) :
-                                         _globals.GetNewUIString("money_greater_than_999_as_petpoints", NULL);
+        {
+            const unsigned short* pString = amount < 1000 ?
+                                                _globals.GetNewUIString("money_less_than_1000_as_petpoints", NULL) :
+                                                _globals.GetNewUIString("money_greater_than_999_as_petpoints", NULL);
+            pRawString = pString;
             break;
+        }
     }
 
     if (pRawString != NULL)
@@ -161,6 +183,7 @@ void GetMoneyString(int amount, StackString2<256>& outStr, MoneyStringType type)
         {
             int thou = amount / 1000;
             int hund = amount % 1000;
+
             __floatstrbuff[0] = 0;
             IntToWString(thou, __floatstrbuff, kFloatStrBuffSize, 0);
 
@@ -172,6 +195,7 @@ void GetMoneyString(int amount, StackString2<256>& outStr, MoneyStringType type)
                 CopyCharStrToWString("-", negStr, kFloatStrBuffSize);
                 tempStr.append(negStr, -1);
             }
+
             tempStr.append(pRawString, -1);
             SubstituteString(tempStr.c_str(), _s1000s.c_str(), __floatstrbuff, outStr);
 
@@ -188,6 +212,7 @@ void GetMoneyString(int amount, StackString2<256>& outStr, MoneyStringType type)
             {
                 IntToWString(hund, __floatstrbuff, kFloatStrBuffSize, 1);
             }
+
             SubstituteString(outStr.c_str(), _s100s.c_str(), __floatstrbuff, outStr);
             __floatstrbuff[0] = 0;
         }
@@ -248,6 +273,9 @@ BString2 _sThe3TextNGC;
 BString2 _sButton1NGC;
 BString2 _sButton2NGC;
 BString2 _sButton3NGC;
+#if defined(EA_PLATFORM_PS2)
+BString2 _sR2ButtPS2;
+#endif
 unsigned short __floatstrbuff[kFloatStrBuffSize];
 
 namespace simstd

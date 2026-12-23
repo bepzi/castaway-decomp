@@ -74,7 +74,14 @@ public:
         kSimGlobalCount
     };
 
+    static const int kGamePlatformPS2 = 2;
     static const int kGamePlatformWii = 4;
+#if defined(EA_PLATFORM_PS2)
+    static const int kCurrentGamePlatform = kGamePlatformPS2;
+#elif defined(EA_PLATFORM_REVOLUTION)
+    static const int kCurrentGamePlatform = kGamePlatformWii;
+#endif
+    static const int kCurrentGameEdition = 3;
 
     enum PauseFlag
     {

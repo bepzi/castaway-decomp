@@ -10,6 +10,8 @@
 #include "common/base/core/e_nodelist.h"
 #include "common/base/core/e_redblacktree.h"
 #include "target/game/level/e_lightgrid.h"
+#include "target/game/level/e_rleveltuning.h"
+#include "target/game/level/e_ilight.h"
 #include "common/base/core/fastallocpool.h"
 #include "common/base/e_standard_heap.h"
 #include "target/game/level/e_rlevel.h"
@@ -42,9 +44,16 @@
 static const int kFloorVertexSize = 16;
 static const int kMaxFloorStrips = 400;
 
+static const float kFloorColorScale = 128.0f;
+static const int kMaxFloorColor = 255;
+static const int kFloorVertexAlpha = 0x80;
+
+static const float kCeilingHeight = 3.0f;
+static const float kMinFloorAlpha = 0.05f;
+static const float kFloorMipMapBias = 0.2f;
+
 enum FloorStripColBits
 {
-    kFloorStripColMask = 0x3F,
     kFloorStripDiagLower = 0x40,
     kFloorStripDiagUpper = 0x80,
     kFloorStripDiagMask = kFloorStripDiagLower | kFloorStripDiagUpper
@@ -54,13 +63,17 @@ EVec3 _mFloorVecZero;
 TRedBlackTree<unsigned int, EIFloor*> EIFloor::m_floors;
 EFloorShdTblNode EFloorShdTblNode::_eFloorOrderTable[kMaxFloorTiles];
 TNodeList<EFloorStripInfo> EFloorShdTblNode::m_stripsForLighting[kNumStripLists];
+#if defined(EA_PLATFORM_REVOLUTION)
 static EVec3 _lightingBuffer[ELightGrid::kGridSize * ELightGrid::kGridSize];
-FastAllocPool* g_eIFloorAllocPool;
-void* g_pFloorAllocPoolBuffer;
-unsigned int EIFloor::m_nAlloced;
-ERShader* EIFloor::m_sCeilingShader;
-bool EFloorShdTblNode::m_bTableInited;
-bool EIFloor::m_bRebuildFloors;
+#else
+static EVec4 _lightingBuffer[ELightGrid::kGridSize * ELightGrid::kGridSize];
+#endif
+FastAllocPool* g_eIFloorAllocPool = NULL;
+void* g_pFloorAllocPoolBuffer = NULL;
+unsigned int EIFloor::m_nAlloced = 0;
+ERShader* EIFloor::m_sCeilingShader = NULL;
+bool EFloorShdTblNode::m_bTableInited = false;
+bool EIFloor::m_bRebuildFloors = false;
 E_IMPLEMENT_TYPE(EIFloor, 0);
 EVec3 _hlcolor(1.0f, 1.0f, 0.65f);
 
@@ -125,6 +138,9 @@ void EvaluateFloorLights(const ELightGrid& lightGrid, int roomId, EVec3& ambLigh
         ambLight = EVec3(0.0f);
     }
 
+#if defined(EA_PLATFORM_PS2)
+    rd = lightGrid.GetRoomData(Room::kOutsideRoomID);
+#endif
     int nIndexOfStrongestDirectional = rd->GetStrongestDirectionalLightIndex();
     if (nIndexOfStrongestDirectional >= 0)
     {
@@ -138,6 +154,7 @@ void EvaluateFloorLights(const ELightGrid& lightGrid, int roomId, EVec3& ambLigh
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void EvaluateFloorColors(EShader* shader,
                          const EVec3& ambLight,
                          const EVec3& dirLight,
@@ -153,11 +170,11 @@ void EvaluateFloorColors(EShader* shader,
     ambDirColor.x = ambDirColor.x + mat->vDiffuseColor.x * dirLight.x;
     ambDirColor.y = ambDirColor.y + mat->vDiffuseColor.y * dirLight.y;
     ambDirColor.z = ambDirColor.z + mat->vDiffuseColor.z * dirLight.z;
-    ambDirColor *= 128.0f;
+    ambDirColor *= kFloorColorScale;
 
-    pointMaterial.x = 128.0f * mat->vDiffuseColor.x;
-    pointMaterial.y = 128.0f * mat->vDiffuseColor.y;
-    pointMaterial.z = 128.0f * mat->vDiffuseColor.z;
+    pointMaterial.x = kFloorColorScale * mat->vDiffuseColor.x;
+    pointMaterial.y = kFloorColorScale * mat->vDiffuseColor.y;
+    pointMaterial.z = kFloorColorScale * mat->vDiffuseColor.z;
 }
 
 void EvaluateLightAtVertices(int roomId,
@@ -167,11 +184,9 @@ void EvaluateLightAtVertices(int roomId,
                              int numSpans,
                              EVec3* outBuffer)
 {
-    int i;
-    int row;
-    for (i = 0; i < numSpans; i++)
+    for (int i = 0; i < numSpans; i++)
     {
-        row = spans[i].m_row;
+        int row = spans[i].m_row;
         int begin = spans[i].m_start;
         int end = spans[i].m_end;
         int base = row * ELightGrid::kGridSize;
@@ -229,13 +244,6 @@ void LightVertex(const EVec3& xyz,
     *outColor = totalColor;
 }
 
-#if defined(EA_PLATFORM_PS2)
-float NGCFastInvSqrt(float x)
-{
-    __asm__ __volatile__("rsqrt.s %0, %1, %0" : "=f"(x) : "f"(1.0f), "0"(x));
-    return x;
-}
-#elif defined(EA_PLATFORM_REVOLUTION)
 float NGCFastInvSqrt(register float x)
 {
     asm {
@@ -243,9 +251,6 @@ float NGCFastInvSqrt(register float x)
     }
     return x;
 }
-#else
-float NGCFastInvSqrt(float x) { return 1.0f / sqrtf(x); }
-#endif
 
 void EIFloor::DoLightingCalculation()
 {
@@ -271,15 +276,11 @@ void EIFloor::DoLightingCalculation()
                                (unsigned int*)((char*)strip->m_vertexData +
                                                ((strip->m_numVertices * kFloorVertexSize + kVertexDataAlign - 1) &
                                                 -kVertexDataAlign)));
-#if defined(EA_PLATFORM_REVOLUTION)
             DCFlushRangeNoSync(strip->m_vertexData, strip->m_vertexDataSize);
-#endif
         }
     }
 
-#if defined(EA_PLATFORM_REVOLUTION)
     PPCSync();
-#endif
 }
 
 void LightStripVertices(const EFloorStripInfo& strip,
@@ -292,12 +293,13 @@ void LightStripVertices(const EFloorStripInfo& strip,
     int dt0 = strip.GetCol0();
     int dt1 = strip.GetCol1();
     int col0 = dt0 & ~kFloorStripDiagMask;
+    int col1 = dt1 & ~kFloorStripDiagMask;
     int diag0 = dt0 & kFloorStripDiagMask;
     int diag1 = dt1 & kFloorStripDiagMask;
 
     int lower = col0 + row * ELightGrid::kGridSize;
     int upper = lower + ELightGrid::kGridSize;
-    int nBlocks = (dt1 & kFloorStripColMask) - col0 + 2;
+    int nBlocks = col1 - col0 + 2;
     if (diag0)
     {
         nBlocks--;
@@ -326,11 +328,7 @@ void LightStripVertices(const EFloorStripInfo& strip,
 
     if (diag1)
     {
-        if (diag1 == kFloorStripDiagLower)
-        {
-            upper = lower;
-        }
-        LightStripVertex(lightBuffer[upper], ambDirColor, inColor, outColor);
+        LightStripVertex(lightBuffer[diag1 == kFloorStripDiagLower ? lower : upper], ambDirColor, inColor, outColor);
     }
 }
 
@@ -340,11 +338,251 @@ void LightStripVertex(const EVec3& a, const EVec3& b, const EVec3& c, unsigned i
     int x = b.x + a.x * c.x;
     int y = b.y + a.y * c.y;
     int z = b.z + a.z * c.z;
-    comp[0] = x < 255 ? x : 255;
-    comp[1] = y < 255 ? y : 255;
-    comp[2] = z < 255 ? z : 255;
-    comp[3] = 0x80;
+    comp[0] = x < kMaxFloorColor ? x : kMaxFloorColor;
+    comp[1] = y < kMaxFloorColor ? y : kMaxFloorColor;
+    comp[2] = z < kMaxFloorColor ? z : kMaxFloorColor;
+    comp[3] = kFloorVertexAlpha;
 }
+#else
+static inline void LightVertex(const EVec3& xyz,
+                               int roomId,
+                               const ELightGrid& lightGrid,
+                               const ELightGrid::LightData* pLights,
+                               EVec4* outColor)
+{
+    EVec4 totalColor(0.0f);
+    const signed short* lightIds = lightGrid.GetLightsAtLocation(xyz, roomId);
+    for (int l = 0; l < ELightGrid::VertexData::kMaxLightsPerRoom; l++)
+    {
+        int ix = lightIds[l];
+        if (ix == -1)
+        {
+            break;
+        }
+
+        const ELightGrid::LightData* pLight = &pLights[ix];
+        EVec3 pos(pLight->m_position);
+        float radius = pLight->m_radius;
+        EVec4 color(pLight->m_color);
+        color.w = 0.0f;
+
+        EVec3 v2l;
+        v2l.x = pos.x - xyz[0];
+        v2l.y = pos.y - xyz[1];
+        v2l.z = pos.z;
+        float dot = v2l * v2l;
+        float inv_len = fastinvsqrtf(dot);
+
+        float angleFactor = pos.z * inv_len;
+        angleFactor = EFABS(angleFactor);
+
+        float distanceFactor = radius * inv_len;
+        distanceFactor = distanceFactor * distanceFactor;
+        distanceFactor = (distanceFactor < 1.0f) ? distanceFactor : 1.0f;
+
+        float factor = angleFactor * distanceFactor;
+        if (roomId != Room::kOutsideRoomID)
+        {
+            EILight* light = pLight->m_light;
+            if (light->GetLightType() == ePortalLight)
+            {
+                short otherRoom;
+                short otherLightRoom;
+                light->GetOtherSide(otherRoom, otherLightRoom);
+                if (otherLightRoom == Room::kOutsideRoomID)
+                {
+                    color.x = color.y = color.z = 0.0f;
+                    color.w = light->GetIntensity();
+                }
+            }
+        }
+        totalColor += factor * color;
+    }
+
+    totalColor.w += lightGrid.GetRoomData(roomId)->m_diffuseIntensity;
+    *outColor = totalColor;
+}
+
+static inline bool HasUpperWall(const CTilePt& pt)
+{
+    TileWalls walls = Globs::pFixedWorld->GetWall(pt);
+    for (TileWallsSegment seg = walls.First(); seg != kNoWalls; seg = walls.Next(seg))
+    {
+        if (seg & (kTopLeft | kTopRight | kVertDiag))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline void DarkenCorners(const EVec3& pos, EVec4* outBuffer, int index)
+{
+    CTilePt pt(pos.y, pos.x, 1);
+    TileWalls walls = Globs::pFixedWorld->GetWall(pt);
+    float scaler = g_levelLightingTuning.m_dirtyCornerScaler;
+    for (TileWallsSegment seg = walls.First(); seg != kNoWalls; seg = walls.Next(seg))
+    {
+        if (seg & (kTopLeft | kVertDiag))
+        {
+            outBuffer[index] *= scaler;
+        }
+        else if (seg & kTopRight)
+        {
+            outBuffer[index] *= scaler;
+            CTilePt nextRow(pos.y + 1.0f, pos.x, 1);
+            bool isOpen = !HasUpperWall(nextRow);
+            if (isOpen)
+            {
+                index += ELightGrid::kGridSize;
+                outBuffer[index] *= scaler;
+            }
+        }
+        else if (seg & kHorizDiag)
+        {
+            CTilePt nextRow(pos.y + 1.0f, pos.x, 1);
+            bool isOpen = !HasUpperWall(nextRow);
+            if (isOpen)
+            {
+                index += ELightGrid::kGridSize;
+                outBuffer[index] *= scaler;
+            }
+        }
+    }
+}
+
+void EvaluateLightAtVertices(int roomId,
+                             const ELightGrid& lightGrid,
+                             const ELightGrid::LightData* lights,
+                             EFloorVertexSpan* spans,
+                             int numSpans,
+                             EVec4* outBuffer)
+{
+    for (int i = 0; i < numSpans; i++)
+    {
+        const EFloorVertexSpan& span = spans[i];
+        int row = span.m_row;
+        int begin = span.m_start;
+        int end = span.m_end;
+        int base = row * ELightGrid::kGridSize;
+
+        EVec3 pos;
+        pos.y = row;
+        for (int x = begin; x <= end; x++)
+        {
+            pos.x = x;
+            LightVertex(pos, roomId, lightGrid, lights, &outBuffer[x + base]);
+        }
+    }
+
+    for (int i = 0; i < numSpans; i++)
+    {
+        const EFloorVertexSpan& span = spans[i];
+        int row = span.m_row;
+        int begin = span.m_start;
+        int end = span.m_end;
+        int base = row * ELightGrid::kGridSize;
+
+        EVec3 pos;
+        pos.y = row;
+        for (int x = begin; x <= end; x++)
+        {
+            pos.x = x;
+            int index = x + base;
+            if (roomId != Room::kOutsideRoomID)
+            {
+                DarkenCorners(pos, outBuffer, index);
+            }
+        }
+    }
+}
+
+static inline void LightStripVertex(const EVec4& color, unsigned int* outColor)
+{
+    unsigned char* out = (unsigned char*)outColor;
+    int components[4];
+    components[0] = color.x * kFloorColorScale;
+    components[1] = color.y * kFloorColorScale;
+    components[2] = color.z * kFloorColorScale;
+    components[3] = color.w * kFloorColorScale;
+    out[0] = components[0] <= kMaxFloorColor ? components[0] : kMaxFloorColor;
+    out[1] = components[1] <= kMaxFloorColor ? components[1] : kMaxFloorColor;
+    out[2] = components[2] <= kMaxFloorColor ? components[2] : kMaxFloorColor;
+    out[3] = components[3] <= kMaxFloorColor ? components[3] : kMaxFloorColor;
+}
+
+static inline void LightStripVertices(const EFloorStripInfo& strip, const EVec4* lightBuffer, unsigned int* outColor)
+{
+    int row = strip.GetRow();
+    int dt0 = strip.GetCol0();
+    int dt1 = strip.GetCol1();
+    int col0 = dt0 & ~kFloorStripDiagMask;
+    int col1 = dt1 & ~kFloorStripDiagMask;
+    int diag0 = dt0 & kFloorStripDiagMask;
+    int diag1 = dt1 & kFloorStripDiagMask;
+
+    int lower = row * ELightGrid::kGridSize + col0;
+    int upper = lower + ELightGrid::kGridSize;
+    int nBlocks = col1 - col0 + 2;
+    if (diag0)
+    {
+        nBlocks--;
+    }
+    if (diag1)
+    {
+        nBlocks--;
+    }
+
+    if (diag0)
+    {
+        int index = diag0 == kFloorStripDiagLower ? lower : upper;
+        LightStripVertex(lightBuffer[index], outColor);
+        outColor++;
+        lower++;
+        upper++;
+    }
+
+    for (int k = 0; k < nBlocks; k++)
+    {
+        LightStripVertex(lightBuffer[lower], outColor);
+        lower++;
+        outColor++;
+        LightStripVertex(lightBuffer[upper], outColor);
+        upper++;
+        outColor++;
+    }
+
+    if (diag1)
+    {
+        int index = diag1 == kFloorStripDiagLower ? lower : upper;
+        LightStripVertex(lightBuffer[index], outColor);
+    }
+}
+
+void EIFloor::DoLightingCalculation()
+{
+    EVec3 ambLight;
+    EVec3 dirLight;
+    const ELightGrid& lightGrid = m_pLevel->m_lightGrid;
+    int lightRoomID = GetLightRoomID(m_roomID);
+    EvaluateFloorLights(lightGrid, lightRoomID, ambLight, dirLight);
+
+    const ELightGrid::LightData* pointLights = lightGrid.GetLights();
+    EvaluateLightAtVertices(lightRoomID, lightGrid, pointLights, m_vertexSpans, m_numVertexSpans, _lightingBuffer);
+
+    for (EFloorTileGroup* curr = m_tileGroups; curr != NULL; curr = curr->m_next)
+    {
+        for (int i = 0; i < curr->m_numStrips; i++)
+        {
+            const EFloorTileStrip* strip = &curr->m_strips[i];
+            LightStripVertices(strip->m_strip, _lightingBuffer,
+                               (unsigned int*)((char*)strip->m_vertexData +
+                                               ((strip->m_numVertices * kFloorVertexSize + kVertexDataAlign - 1) &
+                                                -kVertexDataAlign)));
+        }
+    }
+}
+#endif
 
 void EFloorShdTblNode::EmptyTable()
 {
@@ -374,9 +612,19 @@ EIFloor::EIFloor()
 void EIFloor::Draw(ELevelDrawData& renderParam)
 {
     ERC* prc = renderParam.prc;
+#if defined(EA_PLATFORM_PS2)
+    Room* room = GetRoomManager()->GetRoom(m_roomID);
+    const ELightGrid& lightGrid = m_pLevel->m_lightGrid;
+    EVec3 ambLight;
+    EVec3 dirLight;
+    EvaluateFloorLights(lightGrid, GetLightRoomID(m_roomID), ambLight, dirLight);
+    prc->LightsRadiosity(ambLight, dirLight, room->GetPointLightDimmer());
+    renderParam.DirtyLights();
+#endif
+
     for (EFloorTileGroup* curr = m_tileGroups; curr != NULL; curr = curr->m_next)
     {
-        EShader* shader;
+        EShader* shader = NULL;
         float alpha = 1.0f;
         EMat4 offsetMatrix;
         offsetMatrix.Id();
@@ -386,7 +634,7 @@ void EIFloor::Draw(ELevelDrawData& renderParam)
             if (curr->m_isCeiling)
             {
                 alpha = m_ceilingOpacity;
-                offsetMatrix.Translate(0.0f, 0.0f, 3.0f);
+                offsetMatrix.Translate(0.0f, 0.0f, kCeilingHeight);
             }
             else
             {
@@ -398,10 +646,15 @@ void EIFloor::Draw(ELevelDrawData& renderParam)
             shader = curr->m_shaderResource->GetShader();
         }
 
-        if (alpha > 0.05f)
+#if defined(EA_PLATFORM_PS2)
+        shader->Select(prc, 0);
+#endif
+        if (alpha > kMinFloorAlpha)
         {
+#if defined(EA_PLATFORM_REVOLUTION)
             shader->Select(prc, 0);
             prc->DisableGeometryModes(E_GEOMETRY_LIGHTING);
+#endif
 
             if (_globals._pCurHouse && shader->GetShaderDef() &&
                 E_BLEND_GET_A(shader->GetShaderDef()->rp[0].blendSettings) == E_BLEND_DST &&
@@ -417,11 +670,20 @@ void EIFloor::Draw(ELevelDrawData& renderParam)
             }
 
             renderParam.ModelMatrix(&offsetMatrix);
+#if defined(EA_PLATFORM_REVOLUTION)
             EDL* dl = curr->m_dl;
-            prc->SetMipMap(0.2f, 0);
+            prc->SetMipMap(kFloorMipMapBias, 0);
             prc->DisplayList(dl);
+#else
+            prc->SetMipMap(kFloorMipMapBias, 0);
+            prc->DisplayList(curr->m_dl);
+#endif
         }
     }
+
+#if defined(EA_PLATFORM_PS2)
+    renderParam.DirtyShader();
+#endif
 }
 
 void EIFloor::DrawStencil(ELevelDrawData& renderParam, int stencilValue)
@@ -456,16 +718,20 @@ unsigned int EIFloor::VisibilityTest(E3DWindow& win) { return win.Test(m_boundin
 
 void* EIFloor::operator new(size_t)
 {
+    EIFloor* p;
     if (g_eIFloorAllocPool)
     {
-        EIFloor* p = (EIFloor*)g_eIFloorAllocPool->Alloc();
+        p = (EIFloor*)g_eIFloorAllocPool->Alloc();
         if (p)
         {
             m_nAlloced++;
         }
-        return p;
     }
-    return NULL;
+    else
+    {
+        p = NULL;
+    }
+    return p;
 }
 
 void EIFloor::operator delete(void* p)
@@ -474,10 +740,12 @@ void EIFloor::operator delete(void* p)
     {
         return;
     }
+
     if (p)
     {
         m_nAlloced--;
     }
+
     g_eIFloorAllocPool->Free(p);
 }
 
@@ -601,10 +869,12 @@ bool EFloorShdTblNode::PreviewTable()
 
 EFloorTileGroup::~EFloorTileGroup()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     for (int i = 0; i < m_numStrips; i++)
     {
         _pGfx->FreeVertexData(m_strips[i].m_vertexData);
     }
+#endif
     _pGfx->Destroy(m_dl);
     m_shaderResource->DelRef();
 }

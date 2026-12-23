@@ -9,7 +9,7 @@ class EDebugMenuItem;
 class CheatMenuParams
 {
 public:
-    CheatMenuParams() : m_cheatCount(0) {}
+    CheatMenuParams();
     ~CheatMenuParams();
     void Add(EDebugMenuItem& item);
     void Remove(EDebugMenuItem& item);

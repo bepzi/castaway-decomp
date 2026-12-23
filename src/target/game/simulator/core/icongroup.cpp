@@ -48,13 +48,9 @@ IconGroup::~IconGroup()
 
 signed short IconGroup::GetSpriteID(int index)
 {
-    if (fMap)
+    if (fMap && fMap->fSpriteBaseID != -1)
     {
-        signed short base = fMap->fSpriteBaseID;
-        if (base != -1)
-        {
-            return base + (signed short)index;
-        }
+        return fMap->fSpriteBaseID + (signed short)index;
     }
 
     if (fGroup == kGroupOldStyle && index >= 0 && index < kNumOldStyleSprites)

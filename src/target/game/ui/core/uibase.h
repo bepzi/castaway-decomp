@@ -4,6 +4,7 @@
 #include "target/game/interactor/interactorinputmanager_enums.h"
 #include "target/game/ui/core/callback.hpp"
 #include "common/base/core/e_vec2.h"
+#include "common/engine/graphics/e_rc.h"
 #include "target/game/ui/core/uidraw.h"
 #include "target/game/ui/core/uiupdate.h"
 #include "target/game/aptauxpceorgl.h"
@@ -23,6 +24,15 @@ class UIUserDrawCBTable;
 
 struct structDrawCBparams;
 
+#define UI_OBJECT_BASE_INIT(TYPE, NAME)                                                                            \
+    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &TYPE::GetVariable);                 \
+    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &TYPE::SetVariable);               \
+    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &TYPE::GetLocalizable); \
+    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &TYPE::Update);                                           \
+    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &TYPE::Draw);                                         \
+    m_className = NAME;                                                                                            \
+    UIObjectBaseInit()
+
 class UIObjectBase
 {
 public:
@@ -30,6 +40,9 @@ public:
     static const float SAFE_TOP;
     static const float SAFE_RIGHT;
     static const float SAFE_BOTTOM;
+
+    static const size_t kReturnStringSize = 32;
+    static const size_t kLocalizableStringSize = 4096;
 
 public:
     virtual ~UIObjectBase() {}

@@ -129,7 +129,9 @@ public:
     int GetScreenYSize() { return m_yScreen; }
     void SetScreenXOffset(int x) { m_xOffset = x; }
     void SetScreenYOffset(int y) { m_yOffset = y; }
+    void SetAllowWireframe(bool allow) { m_allowWireframe = allow; }
     EGraphics();
+    EDL* AllocateDL(RCMode mode);
     void DeallocateDL(EDL* pDL, RCMode mode);
     void ComputeViewport(EViewport& vp, const TRect<float>& rect);
     void LoadSystemFont();
@@ -155,6 +157,7 @@ protected:
     int m_nRenderContexts;
 
     friend class ENgcRC;
+    friend class EPs2ImmediateRC;
     friend class ERC;
 
     EMat4 m_mNormalMap;
@@ -187,15 +190,35 @@ int GetWidescreenOffset();
 
 extern EGraphics* _pGfx;
 
-#define GFX_SAFE_DESTROY(p)               \
-    if (p)                                \
-    {                                     \
-        if (_pGfx->NeedFlushToDestroy(p)) \
-        {                                 \
-            _pGfx->Flush();               \
-        }                                 \
-        _pGfx->Destroy(p);                \
-        p = NULL;                         \
-    }
+#if defined(EA_PLATFORM_REVOLUTION)
+#define GFX_SAFE_DESTROY(p)                   \
+    do                                        \
+    {                                         \
+        if (p)                                \
+        {                                     \
+            if (_pGfx->NeedFlushToDestroy(p)) \
+            {                                 \
+                _pGfx->Flush();               \
+            }                                 \
+            _pGfx->Destroy(p);                \
+            p = NULL;                         \
+        }                                     \
+    } while (0)
+#else
+#define GFX_SAFE_DESTROY(p)                                  \
+    do                                                       \
+    {                                                        \
+        if (p)                                               \
+        {                                                    \
+            bool bNeedsFlush = _pGfx->NeedFlushToDestroy(p); \
+            _pGfx->Destroy(p);                               \
+            if (bNeedsFlush)                                 \
+            {                                                \
+                _pGfx->Flush();                              \
+            }                                                \
+            p = NULL;                                        \
+        }                                                    \
+    } while (0)
+#endif
 
 #endif

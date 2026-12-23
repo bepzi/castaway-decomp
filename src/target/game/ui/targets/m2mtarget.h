@@ -45,6 +45,7 @@ class M2MTarget : public UIObjectBase, private UIDialog
 public:
     static const int MAX_SS_ITEMS = 8;
     static const int kNumMemCardSlots = 2;
+    static const size_t kReturnStringSize = 128;
 
     enum WidgetState
     {
@@ -94,6 +95,7 @@ public:
         kModeSaveNoCardDialog = 15,
         kModeSave = 16
     };
+
     enum NoSpaceType
     {
         NOSPACE = 0,

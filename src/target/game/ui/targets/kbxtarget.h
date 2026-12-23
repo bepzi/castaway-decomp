@@ -27,6 +27,9 @@ class Neighbor;
 class KBXTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
+    static const size_t kReturnStringSize = 128;
+
+public:
     virtual ~KBXTarget();
     virtual void SetVariable(const char* zCommand, const char* zValue);
     virtual char* GetVariable(const char*);

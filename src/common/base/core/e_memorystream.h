@@ -43,6 +43,18 @@ public:
         unsigned char* p = m_blocks[(int)i / kBlockSize];
         return p[i & (kBlockSize - 1)];
     }
+    unsigned char* CopyData()
+    {
+        unsigned char* p = (unsigned char*)MainHeap()->MallocWrapper(m_pos, 0);
+        if (p)
+        {
+            for (unsigned int i = 0; i < m_pos; i++)
+            {
+                p[i] = (*this)[i];
+            }
+        }
+        return p;
+    }
     void WriteRange(EStream& s, int offset, int size) const
     {
         while (size)

@@ -55,6 +55,7 @@ const char* PRG_CLOSE_MENU = "PRG_Close_Screen";
 int GetMaxedCareers()
 {
     int numMaxed = 0;
+
     Family* family = GetNeighborhood()->GetFamily(_gd.GetSelectedFamily());
     if (!family)
     {
@@ -75,6 +76,7 @@ int GetMaxedCareers()
 int GetFamilyTotalPromotions()
 {
     Family* pFamily = GetNeighborhood()->GetFamily(_gd.GetSelectedFamily());
+
     int total = 0;
     for (int i = 0; i < PRGTarget::kNumCareers; i++)
     {
@@ -91,6 +93,7 @@ int GetFamilyTotalPromotions()
 int GetIndividualTotalSkillPoints()
 {
     Neighbor* n = _gd.GetPlayer()->GetSelectedNeighbor();
+
     int result = 0;
     if (n)
     {
@@ -109,17 +112,18 @@ int GetIndividualTotalSkillPoints()
 int GetIndividualMaxedSkills()
 {
     Neighbor* n = _gd.GetPlayer()->GetSelectedNeighbor();
+
     int result = 0;
     if (n)
     {
-        int a = n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) == Neighbor::kMaxSkillPoints;
-        int b = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) == Neighbor::kMaxSkillPoints;
-        int c = n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) == Neighbor::kMaxSkillPoints;
-        int d = n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) == Neighbor::kMaxSkillPoints;
-        int e = n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) == Neighbor::kMaxSkillPoints;
-        int f = n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) == Neighbor::kMaxSkillPoints;
-        int g = n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) == Neighbor::kMaxSkillPoints;
-        result = b + a + c + d + e + f + g;
+        result =
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill) == Neighbor::kMaxSkillPoints ? 1 : 0) +
+            (n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill) == Neighbor::kMaxSkillPoints ? 1 : 0);
     }
 
     return result;
@@ -152,14 +156,8 @@ static const char* const PRG_TabIcon0 = "PRG_TabIcon0";
 PRGTarget::PRGTarget(bool load_flash)
 {
     m_bPRGLoaded = false;
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PRGTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PRGTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PRGTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
 
-    m_className = "PRGTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(PRGTarget, "PRGTarget");
 
     InstallGetVariableCommand(PRG_exists);
     InstallGetVariableCommand(PRG_Sections);
@@ -204,6 +202,7 @@ PRGTarget::PRGTarget(bool load_flash)
     InstallGetLocalizableCommand(PRG_StatVal12);
 
     Install2DObject(PRG_TabIcon0, kShader_cat_stats, 0);
+
     InstallAudio("PRG_SndCancel", kSample_ui_cancel);
 
     if (load_flash)
@@ -221,10 +220,12 @@ PRGTarget::~PRGTarget()
         popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     if (m_bPRGLoaded)
     {
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_PRGTarget);
     }
+
     UIObjectBaseClean();
 }
 
@@ -251,7 +252,7 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
         szVar++;
     }
 
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     *wideStr = 0;
 
     if (strcmp("PRG_Text", szVar) == 0)
@@ -269,9 +270,11 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
     else if (strcmp("PRG_aspiration_value", szVar) == 0)
     {
         int totalScore = GetNeighborhood()->GetTotalAspirationPoints();
+
         StackString2<256> monStr;
         GetMoneyString(totalScore, monStr, kMoneyStringNoSymbol);
-        ewcscpy(wideStr, monStr.c_str());
+        const unsigned short* w_monStr = monStr.c_str();
+        ewcscpy(wideStr, w_monStr);
     }
     else if (strcmp("PRG_overall_title", szVar) == 0)
     {
@@ -283,6 +286,7 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
         int n = 0;
         Sscanf(szVar, "PRG_Section%d", &n);
         n += m_SkipSections;
+
         switch (n)
         {
             case kSectionIndividual:
@@ -327,12 +331,13 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
     }
     else if (strcmp("PRG_HelpButton", szVar) == 0)
     {
-        ewcscpy(wideStr, _globals.GetNewUIString("callout_help", NULL));
+        const unsigned short* name = _globals.GetNewUIString("callout_help", NULL);
+        ewcscpy(wideStr, name);
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -342,7 +347,7 @@ unsigned short* PRGTarget::GetLocalizable(const char* szVar)
 
 char* PRGTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
 
     if (varcmp(PRG_Sections, szVar))
@@ -366,7 +371,7 @@ char* PRGTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 

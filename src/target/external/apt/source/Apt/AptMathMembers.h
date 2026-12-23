@@ -50,16 +50,19 @@ public:
             50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50,
             50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
 MathMembers* MathMembersIndex::in_word_set(const char* str, unsigned int len)
 {
     static MathMembers wordlist[] = {
-        { "pow", 15 },    { "floor", 13 }, { "cos", 2 },   { "ceil", 11 }, { "round", 4 }, { "exp", 12 },
-        { "random", 16 }, { "max", 6 },    { "sqrt", 17 }, { "abs", 7 },   { "acos", 8 },  { "sin", 1 },
-        { "atan2", 3 },   { "log", 14 },   { "min", 5 },   { "tan", 18 },  { "asin", 9 },  { "atan", 10 },
+        { "pow", MathMember_pow },       { "floor", MathMember_floor }, { "cos", MathMember_cos },
+        { "ceil", MathMember_ceil },     { "round", MathMember_round }, { "exp", MathMember_exp },
+        { "random", MathMember_random }, { "max", MathMember_max },     { "sqrt", MathMember_sqrt },
+        { "abs", MathMember_abs },       { "acos", MathMember_acos },   { "sin", MathMember_sin },
+        { "atan2", MathMember_atan2 },   { "log", MathMember_log },     { "min", MathMember_min },
+        { "tan", MathMember_tan },       { "asin", MathMember_asin },   { "atan", MathMember_atan },
     };
     static signed char lookup[] = {
         -1, -1, -1, 0,  -1, 1,  -1, -1, 2,  3,  4,  -1, -1, 5,  -1, -1, 6,  -1, 7,  8,  -1, -1, -1, 9,  10,
@@ -76,7 +79,9 @@ MathMembers* MathMembersIndex::in_word_set(const char* str, unsigned int len)
             {
                 const char* s = wordlist[index].szName;
                 if (*str == *s && !strcmp(str + 1, s + 1))
+                {
                     return &wordlist[index];
+                }
             }
             else if (index < -18)
             {
@@ -87,7 +92,9 @@ MathMembers* MathMembersIndex::in_word_set(const char* str, unsigned int len)
                 {
                     const char* s = wordptr->szName;
                     if (*str == *s && !strcmp(str + 1, s + 1))
+                    {
                         return wordptr;
+                    }
                     wordptr++;
                 }
             }

@@ -723,7 +723,7 @@ namespace eastl
     #endif
 
 
-    inline unsigned long first_bit(unsigned char c)
+    inline size_t first_bit(unsigned char c)
     {
         if(c & 0x01) return 0;
         if(c & 0x02) return 1;
@@ -737,21 +737,21 @@ namespace eastl
     }
 
     template <typename T>
-    inline unsigned long first_bit_in_word(T w)
+    inline size_t first_bit_in_word(T w)
     {
         if(w)
         {
-            unsigned long i = 0;
+            size_t byte_index = 0;
             while(w)
             {
-                const unsigned char c = (unsigned char)w;
-                if(c)
-                    return i + first_bit(c);
+                const unsigned char this_byte = (unsigned char)w;
+                if(this_byte)
+                    return byte_index + first_bit(this_byte);
                 w >>= 1;
-                ++i;
+                ++byte_index;
             }
         }
-        return (unsigned long)-1;
+        return (size_t)-1;
     }
 
 

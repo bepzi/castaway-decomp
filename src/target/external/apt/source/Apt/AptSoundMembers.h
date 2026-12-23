@@ -35,15 +35,25 @@ public:
             12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
             12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
 SoundMembers* SoundMembersIndex::in_word_set(const char* str, unsigned int len)
 {
     static SoundMembers wordlist[] = {
-        { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 }, { "stop", 3 }, { "start", 2 },
-        { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 }, { "", 0 },     { "attachSound", 1 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "stop", SoundMember_stop },
+        { "start", SoundMember_start },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "attachSound", SoundMember_attachSound },
     };
 
     if (len <= 11 && len >= 4)
@@ -53,7 +63,9 @@ SoundMembers* SoundMembersIndex::in_word_set(const char* str, unsigned int len)
         {
             const char* s = wordlist[key].szName;
             if (*str == *s && !strcmp(str + 1, s + 1))
+            {
                 return &wordlist[key];
+            }
         }
     }
 

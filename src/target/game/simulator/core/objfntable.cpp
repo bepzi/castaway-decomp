@@ -127,7 +127,9 @@ bool ObjFnTableQuickData::SetResourceName(const StringBuffer&) { return false; }
 bool ObjFnTableQuickData::QueryInterface(unsigned int iid, void** ppvObject)
 {
     if (!ppvObject)
+    {
         return false;
+    }
 
     switch (iid)
     {
@@ -149,7 +151,9 @@ unsigned int ObjFnTableQuickData::AddRef() { return ++mRefCount; }
 unsigned int ObjFnTableQuickData::Release()
 {
     if (--mRefCount != 0)
+    {
         return mRefCount;
+    }
     delete this;
     return 0;
 }

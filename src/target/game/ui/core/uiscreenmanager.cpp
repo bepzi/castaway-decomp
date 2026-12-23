@@ -84,28 +84,22 @@ UIScreenData UIScreenManager::UIScreenDataTable[75] = {
     { UIScreenID_LAST, UISuspensionRule_None, false, 0, 0 },
 };
 
-int UIScreenManager::m_groupNumber;
+int UIScreenManager::m_groupNumber = 0;
 
 UIScreenManager::UIScreenManager()
 #if defined(EA_PLATFORM_REVOLUTION)
     : m_currentFocusNumber(0)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIObjectBase::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIScreenManager::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIScreenManager::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "UIScreenManager";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(UIScreenManager, "UIScreenManager");
 
     InstallSetVariableCommand("USM_screen_unloaded");
     Install2DObject("USM_maskAdd", kShader_ui_alpha_mask, 0);
     Install2DObject("USM_maskSub", kShader_ui_alpha_mask, 0);
     InstallUpdate(UIUpdateTable::eHighPriority);
 
-    for (int i = 0; i < kMaxActiveScreens; i++)
+    int i;
+    for (i = 0; i < kMaxActiveScreens; i++)
     {
         m_activeScreens[i].id = UIScreenID_None;
         m_activeScreens[i].active = UIScreenState_None;
@@ -116,7 +110,7 @@ UIScreenManager::UIScreenManager()
         m_activeScreens[i].weSuspendedThisGroup = 0;
     }
 
-    for (int i = 0; i < kLoadQueueSize; i++)
+    for (i = 0; i < kLoadQueueSize; i++)
     {
         m_loadQueue[i] = UIScreenID_None;
     }
@@ -127,15 +121,15 @@ UIScreenManager::~UIScreenManager() { UIObjectBaseClean(); }
 UIScreenData* UIScreenManager::FindDataByID(UIScreenID id) const
 {
     UIScreenData* pData = NULL;
-    UIScreenData* pEntry = UIScreenDataTable;
+    int i = 0;
     do
     {
-        if (id == pEntry->screenId)
+        if (UIScreenDataTable[i].screenId == id)
         {
-            pData = pEntry;
+            pData = &UIScreenDataTable[i];
         }
-        pEntry++;
-    } while (!pData && pEntry->screenId != UIScreenID_LAST);
+        i++;
+    } while (!pData && UIScreenDataTable[i].screenId != UIScreenID_LAST);
     return pData;
 }
 
@@ -197,11 +191,15 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
             UIScreenID hidden[UIScreenID_LAST];
             for (index = UIScreenID_MainMenu, hiddenindex = 0; index < UIScreenID_LAST; index++)
             {
-                if ((UIScreenID)index != UIScreenID_InventoryScreen &&
-                    ((UIScreenID)index >= UIScreenID_InventoryScreen || (UIScreenID)index >= UIScreenID_PDACatalog ||
-                     (UIScreenID)index < UIScreenID_MixIngredients))
+                switch (index)
                 {
-                    hidden[hiddenindex++] = (UIScreenID)index;
+                    case UIScreenID_MixIngredients:
+                    case UIScreenID_Recipes:
+                    case UIScreenID_InventoryScreen:
+                        break;
+                    default:
+                        hidden[hiddenindex++] = (UIScreenID)index;
+                        break;
                 }
             }
             hidden[hiddenindex] = UIScreenID_LAST;
@@ -242,8 +240,8 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
         {
             if (m_loadQueue[i] == UIScreenID_None)
             {
-                m_loadQueue[i] = id;
                 bDone = true;
+                m_loadQueue[i] = id;
             }
             else if (m_loadQueue[i] == id)
             {
@@ -384,20 +382,20 @@ int UIScreenManager::SuspendScreenList(const UIScreenID* screenlist)
             continue;
         }
 
-        const UIScreenID* p = screenlist;
+        int j = 0;
         bool found = false;
         bool done = false;
         do
         {
-            if (*p >= UIScreenID_LAST)
+            if (screenlist[j] >= UIScreenID_LAST)
             {
                 done = true;
             }
-            if (*p == m_activeScreens[i].id)
+            if (screenlist[j] == m_activeScreens[i].id)
             {
                 found = true;
             }
-            p++;
+            j++;
         } while (!found && !done);
 
         if (found)
@@ -456,7 +454,7 @@ int UIScreenManager::FindRecordIndexByID(UIScreenID id) const
 
     if (!found)
     {
-        return -1;
+        i = -1;
     }
     return i;
 }
@@ -467,8 +465,7 @@ bool UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
     UIScreenData* pData = FindDataByID(id);
     if (pData)
     {
-        const char** ppLayout = pData->ppLayout;
-        if (!ppLayout)
+        if (!pData->ppLayout)
         {
             if (pData->pFlashInterfaceName)
             {
@@ -482,6 +479,7 @@ bool UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
         }
         else
         {
+            const char** ppLayout = pData->ppLayout;
             bool fail = false;
             do
             {
@@ -547,6 +545,7 @@ void UIScreenManager::SetVariable(const char* szVariable, const char* szParams)
 
     UIScreenData* pData;
     bool found = false;
+    int index = -1;
     bool failure = false;
     int i = 0;
     do
@@ -572,7 +571,7 @@ void UIScreenManager::SetVariable(const char* szVariable, const char* szParams)
         return;
     }
 
-    int index = FindRecordIndexByID(pData->screenId);
+    index = FindRecordIndexByID(pData->screenId);
     if (index != -1)
     {
         UIManagedScreenRecord* pRec = &m_activeScreens[index];

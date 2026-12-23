@@ -23,15 +23,15 @@ namespace Effects
         m_parentTransform = m;
         if (!(m_effectFlags & kEffectFlagUseParentOrientation))
         {
-            m_parentTransform[0][0] = 1.0f;
-            m_parentTransform[0][1] = 0.0f;
-            m_parentTransform[0][2] = 0.0f;
-            m_parentTransform[1][0] = 0.0f;
-            m_parentTransform[1][1] = 1.0f;
-            m_parentTransform[1][2] = 0.0f;
-            m_parentTransform[2][0] = 0.0f;
-            m_parentTransform[2][1] = 0.0f;
-            m_parentTransform[2][2] = 1.0f;
+            m_parentTransform.d[0][0] = 1.0f;
+            m_parentTransform.d[0][1] = 0.0f;
+            m_parentTransform.d[0][2] = 0.0f;
+            m_parentTransform.d[1][0] = 0.0f;
+            m_parentTransform.d[1][1] = 1.0f;
+            m_parentTransform.d[1][2] = 0.0f;
+            m_parentTransform.d[2][0] = 0.0f;
+            m_parentTransform.d[2][1] = 0.0f;
+            m_parentTransform.d[2][2] = 1.0f;
         }
     }
 } // namespace Effects

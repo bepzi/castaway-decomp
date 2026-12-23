@@ -52,7 +52,7 @@ void EQuat::FromMat4(const EMat4& m)
     float& z = this->z;
     float& w = this->w;
 
-    float fTrace = m.d[2][2] + (m.d[0][0] + m.d[1][1]);
+    float fTrace = m.d[0][0] + m.d[1][1] + m.d[2][2];
     if (fTrace > 0.0f)
     {
         float fRoot = fastsqrtf(1.0f + fTrace);
@@ -66,9 +66,13 @@ void EQuat::FromMat4(const EMat4& m)
 
     int i = 0;
     if (m.d[1][1] > m.d[0][0])
+    {
         i = 1;
+    }
     if (m.d[2][2] > m.d[i][i])
+    {
         i = 2;
+    }
 
     int j = s_iNext[i];
     int k = s_iNext[j];
@@ -84,7 +88,7 @@ void EQuat::FromMat4(const EMat4& m)
 
 static inline void GetAxisAngle(const EQuat& q, EVec3& vRotAxis, float& rotAngle)
 {
-    float fSqrLength = q.z * q.z + (q.x * q.x + q.y * q.y);
+    float fSqrLength = q.x * q.x + q.y * q.y + q.z * q.z;
     if (fSqrLength < 5.0e-07f)
     {
         rotAngle = 0.0f;
@@ -92,7 +96,7 @@ static inline void GetAxisAngle(const EQuat& q, EVec3& vRotAxis, float& rotAngle
         return;
     }
 
-    rotAngle = 2.0f * (float)acos(q.w);
+    rotAngle = 2.0f * acosf(q.w);
     float fInvLength = 1.0f / fastsqrtf(fSqrLength);
     vRotAxis.x = q.x * fInvLength;
     vRotAxis.y = q.y * fInvLength;
@@ -110,17 +114,20 @@ float EQuat::ExtractAxisRotation(const EVec3& vAxis) const
 
 EQuat& EQuat::SetEuler(float rotX, float rotY, float rotZ)
 {
-    float sinAngleX = sin(0.5f * rotX);
-    float cosAngleX = cos(0.5f * rotX);
-    float sinAngleY = sin(0.5f * rotY);
-    float cosAngleY = cos(0.5f * rotY);
-    float sinAngleZ = sin(0.5f * rotZ);
-    float cosAngleZ = cos(0.5f * rotZ);
+    float sinAngleX;
+    float cosAngleX;
+    float sinAngleY;
+    float cosAngleY;
+    float sinAngleZ;
+    float cosAngleZ;
+    SinCos(0.5f * rotX, sinAngleX, cosAngleX);
+    SinCos(0.5f * rotY, sinAngleY, cosAngleY);
+    SinCos(0.5f * rotZ, sinAngleZ, cosAngleZ);
 
-    x = cosAngleZ * (sinAngleX * cosAngleY) - sinAngleZ * (cosAngleX * sinAngleY);
-    y = cosAngleZ * (cosAngleX * sinAngleY) + sinAngleZ * (sinAngleX * cosAngleY);
-    z = sinAngleZ * (cosAngleX * cosAngleY) - cosAngleZ * (sinAngleX * sinAngleY);
-    w = cosAngleZ * (cosAngleX * cosAngleY) + sinAngleZ * (sinAngleX * sinAngleY);
+    x = sinAngleX * cosAngleY * cosAngleZ - cosAngleX * sinAngleY * sinAngleZ;
+    y = cosAngleX * sinAngleY * cosAngleZ + sinAngleX * cosAngleY * sinAngleZ;
+    z = cosAngleX * cosAngleY * sinAngleZ - sinAngleX * sinAngleY * cosAngleZ;
+    w = cosAngleX * cosAngleY * cosAngleZ + sinAngleX * sinAngleY * sinAngleZ;
     return *this;
 }
 
@@ -162,40 +169,40 @@ EQuat& EQuat::Slerp(float u, const EQuat& qA, EQuat qB)
     }
     else
     {
-        float theta = acos(dot);
-        float sinTheta = sin(theta);
-        float invSinTheta = 1.0f / sinTheta;
-        *this = qA * (invSinTheta * (float)sin((1.0f - u) * theta)) + qB * (invSinTheta * (float)sin(u * theta));
+        float theta = acosf(dot);
+        float invSinTheta = 1.0f / sinf(theta);
+        *this = qA * (sinf((1.0f - u) * theta) * invSinTheta) + qB * (sinf(u * theta) * invSinTheta);
     }
 
     return *this;
 }
 
-static inline void SlerpNoFlip(EQuat& qOut, float u, const EQuat& qA, const EQuat& qB)
+EQuat& EQuat::SlerpNoFlip(float u, const EQuat& qA, const EQuat& qB)
 {
     if (u == 0.0f)
     {
-        qOut = qA;
-        return;
+        *this = qA;
     }
-    if (u == 1.0f)
+    else if (u == 1.0f)
     {
-        qOut = qB;
-        return;
+        *this = qB;
     }
-
-    float dot = qA.w * qB.w + (qA.z * qB.z + (qA.x * qB.x + qA.y * qB.y));
-    if (dot >= kMaxSlerpDot)
+    else
     {
-        qOut.Lerp(u, qA, qB);
-        qOut.Normalize();
-        return;
+        float dot = qA.Dot(qB);
+        if (dot >= kMaxSlerpDot)
+        {
+            Lerp(u, qA, qB);
+            Normalize();
+        }
+        else
+        {
+            float theta = acosf(dot);
+            float invSinTheta = 1.0f / sinf(theta);
+            *this = qA * (sinf((1.0f - u) * theta) * invSinTheta) + qB * (sinf(u * theta) * invSinTheta);
+        }
     }
-
-    float theta = acos(dot);
-    float sinTheta = sin(theta);
-    float invSinTheta = 1.0f / sinTheta;
-    qOut = qA * (invSinTheta * (float)sin((1.0f - u) * theta)) + qB * (invSinTheta * (float)sin(u * theta));
+    return *this;
 }
 
 EQuat& EQuat::Scale(float u, const EQuat& q)
@@ -212,7 +219,7 @@ EQuat& EQuat::Scale(float u, const EQuat& q)
     {
         EQuat qId;
         qId.Id();
-        SlerpNoFlip(*this, u, qId, q);
+        SlerpNoFlip(u, qId, q);
         Slerp(u, qId, q);
     }
     return *this;
@@ -220,8 +227,8 @@ EQuat& EQuat::Scale(float u, const EQuat& q)
 
 EQuat& EQuat::Set(const EVec3& vAxis, float angle)
 {
-    float sinAngle = sin(0.5f * angle);
-    float cosAngle = cos(0.5f * angle);
+    float sinAngle = sinf(0.5f * angle);
+    float cosAngle = cosf(0.5f * angle);
     x = vAxis.x * sinAngle;
     y = vAxis.y * sinAngle;
     z = vAxis.z * sinAngle;

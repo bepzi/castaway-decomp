@@ -142,7 +142,9 @@ inline EFloatTreeNode* FindKeyOrParent(EFloatTreeNode* pCurrent, float key)
     while (pCurrent != (EFloatTreeNode*)&EFloatTree::m_sentinel)
     {
         if (key == pCurrent->key)
+        {
             return pCurrent;
+        }
 
         pParent = pCurrent;
         if (key < pCurrent->key)
@@ -195,7 +197,9 @@ FTIteratorPtrType* EFloatTree::Insert(float key, unsigned int value, bool bAllow
 
     EFloatTreeNode* p = FindKeyOrParent(m_pRoot, key);
     if (p && p->key == key)
+    {
         return NULL;
+    }
     return InsertAt(p, key, value);
 }
 
@@ -203,7 +207,9 @@ FTIteratorPtrType* EFloatTree::InsertAt(EFloatTreeNode* pParent, float key, unsi
 {
     EFloatTreeNode* x = new EFloatTreeNode;
     if (!x)
+    {
         return NULL;
+    }
 
     x->pParent = pParent;
     x->pLeft = (EFloatTreeNode*)&m_sentinel;

@@ -7,11 +7,8 @@
 #include "common/base/core/fastallocpool.h"
 namespace Effects
 {
-    static bool l_bIsInitialized;
-}
+    static bool l_bIsInitialized = false;
 
-namespace Effects
-{
     bool InitializeEffectsSystem()
     {
         if (!l_bIsInitialized)
@@ -23,10 +20,7 @@ namespace Effects
         }
         return false;
     }
-} // namespace Effects
 
-namespace Effects
-{
     bool ShutdownEffectsSystem()
     {
         if (l_bIsInitialized)

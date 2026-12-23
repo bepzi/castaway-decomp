@@ -43,7 +43,7 @@ class CLPTarget : public UIObjectBase
 {
 public:
     static const int kNumIcons = 7;
-    static const int kReturnStringSize = 128;
+    static const size_t kReturnStringSize = 128;
 
 public:
     virtual ~CLPTarget();

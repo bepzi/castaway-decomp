@@ -9,9 +9,9 @@ public:
     virtual ~PropTableImpl();
     virtual int Load(unsigned int fileID, short resID);
     virtual signed short GetID();
+    virtual int CountEntries() const;
     virtual PropRef* GetEntry(int entryNum);
     virtual char* GetEntryName(int);
-    virtual int CountEntries() const;
     PropTableImpl();
 
     const PropRefTable* m_pPropRefTable;

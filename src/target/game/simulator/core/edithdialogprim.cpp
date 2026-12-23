@@ -33,10 +33,7 @@ static const int kThoughtBalloonTimeoutMS = 10000;
 
 EdithDialogPrimitive::EdithDialogPrimitive()
 {
-    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &EdithDialogPrimitive::SelectionCallback);
-    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::ZeroInputCallback);
-    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
-    m_dialogName = "EdithDialogPrimitive";
+    UI_DIALOG_INIT(EdithDialogPrimitive, "EdithDialogPrimitive");
     m_DialogResult = 0;
 }
 
@@ -95,6 +92,7 @@ void EdithDialogPrimitive::ResetDialogParameters()
     selection0 = BString2();
     selection1 = BString2();
     selection2 = BString2();
+
     if (m_pIconShader)
     {
         m_pIconShader->DelRef();
@@ -110,6 +108,7 @@ void EdithDialogPrimitive::ResetDialogParameters()
         m_pIconBackgroundShader->DelRef();
         m_pIconBackgroundShader = NULL;
     }
+
     m_iconHeight = 0;
     m_iconWidth = 0;
     m_timeoutMS = kNoTimeout;
@@ -122,14 +121,14 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
 {
     bool bResult;
     ObjSelector* textSel = NULL;
-    unsigned int fileID;
+    unsigned int fileID = kInvalidNamespaceID;
     if (param->IsUsingSemiGlobalStrings())
     {
-        fileID = elem ? elem->fBehavior->GetSemiGlobalNamespaceID() : -1;
+        fileID = elem ? elem->fBehavior->GetSemiGlobalNamespaceID() : kInvalidNamespaceID;
     }
     else
     {
-        fileID = elem ? elem->fBehavior->GetNamespaceID() : -1;
+        fileID = elem ? elem->fBehavior->GetNamespaceID() : kInvalidNamespaceID;
     }
 
     ConsoleAutoRefCount<StringSet> dialogStrings(NULL);
@@ -137,6 +136,7 @@ bool EdithDialogPrimitive::SetDialog(StackElem* elem,
     dialogStrings->LoadLocRes(fileID, kDialogStringsID);
 
     ResetDialogParameters();
+
     AssignString(dialogStrings, body, param->messageStr, NULL, true);
     if (!body.empty())
     {
@@ -378,5 +378,6 @@ bool EdithDialogPrimitive::DoPlanThoughtBalloon(int shaderID, int timeoutMS)
     {
         _gd.m_pH2DTarget->SpawnIntroThoughtBalloon(this);
     }
+
     return true;
 }

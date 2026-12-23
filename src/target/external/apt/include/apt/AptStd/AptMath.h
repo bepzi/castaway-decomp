@@ -20,14 +20,6 @@ public:
         float vy;
         float vz;
         float vw;
-        Vec4_t& operator=(const Vec4_t& o)
-        {
-            vx = o.vx;
-            vy = o.vy;
-            vz = o.vz;
-            vw = o.vw;
-            return *this;
-        }
     };
     struct ClipTransform_t
     {

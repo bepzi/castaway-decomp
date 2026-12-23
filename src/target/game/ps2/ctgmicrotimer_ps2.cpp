@@ -52,17 +52,17 @@ unsigned int GetTimeDate()
         return 0;
     }
 
-    clock.second = FromBCD(clock.second);
-    clock.minute = FromBCD(clock.minute);
     clock.hour = FromBCD(clock.hour);
-    clock.day = FromBCD(clock.day);
-    clock.month = FromBCD(clock.month);
+    clock.minute = FromBCD(clock.minute);
     clock.year = FromBCD(clock.year);
+    clock.month = FromBCD(clock.month);
+    clock.day = FromBCD(clock.day);
+    clock.second = FromBCD(clock.second);
 
     unsigned int result = clock.year << kTimeDateYearShift;
     result |= (clock.month & kTimeDateMonthMask) << kTimeDateMonthShift;
     result |= (clock.day & kTimeDateDayMask) << kTimeDateDayShift;
-    result |= (clock.second + clock.minute * 60 + clock.hour * 3600) & kTimeDateSecondsMask;
+    result |= (clock.hour * 3600 + clock.minute * 60 + clock.second) & kTimeDateSecondsMask;
     return result;
 }
 

@@ -1,7 +1,5 @@
-#include "target/external/apt/include/apt/AptValueGCAllocator.h"
-#include "target/external/apt/include/apt/DogmaAllocator.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 #include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 unsigned char AptValueGC_PoolManager::snOffsetToStoreNext;
 unsigned char AptValueGC_PoolManager::snOffsetToStoreSize;
@@ -9,18 +7,23 @@ unsigned char AptValueGC_PoolManager::snOffsetToStorePrev;
 unsigned char AptValueGC_PoolManager::snMinAllocation;
 unsigned int AptValueGC_PoolManager::snMaxAllocation;
 
+static const unsigned int kFreeItemPrevOffset = 2 * sizeof(unsigned int);
+static const unsigned int kFreeItemSize = 3 * sizeof(unsigned int);
+static const unsigned int kNoSizeYet = 1000000;
+
 AptValueGC* AptValueGC_PoolManager::AllocateAptValueGC(size_t nSize)
 {
-    _AptValueGC_MemItem* pItem = (_AptValueGC_MemItem*)Allocate(nSize);
-    pItem->SetIsAllocated(snOffsetToStoreSize, true);
-    return (AptValueGC*)pItem;
+    AptValueGC* pValue = (AptValueGC*)Allocate(nSize);
+    ((_AptValueGC_MemItem*)pValue)->SetIsAllocated(snOffsetToStoreSize, true);
+    return pValue;
 }
 
 void AptValueGC_PoolManager::DeallocateAptValueGC(AptValueGC* pValue, size_t nSize)
 {
-    if (Deallocate(pValue, nSize))
+    _AptValueGC_MemItem* pItem = (_AptValueGC_MemItem*)pValue;
+    if (Deallocate(pItem, nSize))
     {
-        ((_AptValueGC_MemItem*)pValue)->SetIsAllocated(snOffsetToStoreSize, false);
+        pItem->SetIsAllocated(snOffsetToStoreSize, false);
     }
 }
 
@@ -93,11 +96,12 @@ void AptValueGC_PoolManager::StaticInitialize()
 {
     unsigned int maxSizeSoFar;
 
-    snOffsetToStoreNext = 0;
-    snOffsetToStoreSize = 4;
-    snOffsetToStorePrev = 8;
+    // A free item has its size where an AptValue has mbIsAllocated.
+    snOffsetToStoreNext = offsetof(AptValue, mnValueData) == 0 ? 4 : 0;
+    snOffsetToStoreSize = offsetof(AptValue, mnValueData);
+    snOffsetToStorePrev = kFreeItemPrevOffset;
 
-    unsigned int minSizeSoFar = 1000000;
+    unsigned int minSizeSoFar = kNoSizeYet;
     maxSizeSoFar = 0;
     for (int i = 1; i < AptVFT_NumVFTs; i++)
     {
@@ -112,9 +116,9 @@ void AptValueGC_PoolManager::StaticInitialize()
     }
 
     snMaxAllocation = 0;
-    if (minSizeSoFar < 12)
+    if (minSizeSoFar < kFreeItemSize)
     {
-        minSizeSoFar = 12;
+        minSizeSoFar = kFreeItemSize;
     }
     snMinAllocation = minSizeSoFar;
 }

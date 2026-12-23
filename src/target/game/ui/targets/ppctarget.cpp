@@ -19,13 +19,7 @@ PPCTarget::PPCTarget()
     , m_ControllerFilterID(0)
     , m_PetPointsToConvert(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PPCTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PPCTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PPCTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &PPCTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "PPCTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(PPCTarget, "PPCTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand("PPC_exists");
@@ -123,7 +117,7 @@ void PPCTarget::SetVariable(const char* szCommand, const char* szValue)
 
 char* PPCTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (!strcmp("PPC_exists", szVar))
@@ -151,13 +145,13 @@ char* PPCTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%i", 128);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* PPCTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (UIObjectBase::varcmp("PPC_Simoleons", szVar))
@@ -169,9 +163,9 @@ unsigned short* PPCTarget::GetLocalizable(const char* szVar)
         UIObjectBase::makeMoneyString(m_PetPointsToConvert, wideStr, false);
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -283,8 +277,7 @@ void PPCTarget::RefreshLocalizables()
 
 void PPCTarget::CapConversionAmount()
 {
-    int funds = GetSimulatorFunds();
-    if (SimoleonsToConvert() > funds)
+    if (SimoleonsToConvert() > GetSimulatorFunds())
     {
         m_PetPointsToConvert = GetSimulatorFunds() / UISimulatorSupport::GetSimoleonsPerPetPoint();
         UIAUDIO::Instance()->PlaySound(kSample_ui_error);

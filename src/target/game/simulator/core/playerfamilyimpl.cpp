@@ -44,6 +44,7 @@ bool PlayerFamilyImpl::GetStatRef(int stat, const short** ref)
         *ref = NULL;
         return false;
     }
+
     *ref = &m_stats[stat];
     return true;
 }

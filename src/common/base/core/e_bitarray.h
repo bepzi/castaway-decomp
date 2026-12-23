@@ -2,6 +2,8 @@
 #define COMMON_BASE_CORE_E_BITARRAY_H
 
 static const int kNumFloatBits = 32;
+static const int kNumKeyframeCountBits = 20;
+static const int kNumBitCountBits = 5;
 
 inline float BitsToFloat(unsigned int bits) { return *(float*)&bits; }
 
@@ -14,11 +16,22 @@ enum ESplineControl
 class EBitArray
 {
 public:
+    enum
+    {
+        kElementShift = 5,
+        kBitsPerElement = 1 << kElementShift,
+        kBitsPerByte = 8,
+        kDefaultGrowBy = 4096
+    };
+
+public:
     virtual ~EBitArray() { Deallocate(); }
     virtual void* AllocateMemory(unsigned long size);
     virtual void FreeMemory(void* ptr);
     EBitArray();
     void Deallocate();
+    void SetBit(unsigned int pos, bool bit);
+    void ClearBit(unsigned int pos) { SetBit(pos, false); }
     void SetGrowBy(int growBy);
     void SetSize(int size, int allocSize);
     void Trim();
@@ -29,29 +42,27 @@ public:
         {
             return false;
         }
-        return (m_p[pos >> 5] & (1 << (pos & 31))) != 0;
+
+        unsigned int bit = pos % kBitsPerElement;
+        return (m_p[pos / kBitsPerElement] & (1 << bit)) != 0;
     }
     unsigned int GetBits(int pos, int nBits) const
     {
         if (nBits)
         {
-            int bit = pos & 31;
+            int bit = pos & (kBitsPerElement - 1);
             int end = pos + nBits;
-            unsigned int lastWord = (unsigned int)(end - 1) >> 5;
-            int word = pos >> 5;
+            unsigned int lastWord = (unsigned int)(end - 1) / kBitsPerElement;
+            int word = pos >> kElementShift;
 
             if (word == lastWord)
             {
                 unsigned int mask = (1 << nBits) - 1;
-                if (mask)
-                {
-                    return (m_p[word] >> bit) & mask;
-                }
-                return m_p[word];
+                return mask ? (m_p[word] >> bit) & mask : m_p[word];
             }
 
-            unsigned int mask = (1 << (end & 31)) - 1;
-            return ((mask & m_p[lastWord]) << (32 - bit)) | (m_p[word] >> bit);
+            unsigned int mask = (1 << (end & (kBitsPerElement - 1))) - 1;
+            return ((m_p[lastWord] & mask) << (kBitsPerElement - bit)) | (m_p[word] >> bit);
         }
         return 0;
     }
@@ -62,7 +73,7 @@ public:
             unsigned int n = nBits - 1;
             if (GetBit(pos + n))
             {
-                return GetBits(pos, n) | ~((1 << n) - 1);
+                return ~((1 << n) - 1) | GetBits(pos, n);
             }
             return GetBits(pos, n);
         }

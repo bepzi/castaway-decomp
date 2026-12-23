@@ -1,34 +1,26 @@
 #include "target/external/apt/source/Apt/AptObject/AptXml.h"
-#include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
 #include "target/game/AptXmlInterfaces.h"
-#include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
 #include "target/external/apt/source/Apt/AptXmlMembers.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptNativeFunction* AptXml::psMethod_getBytesTotal;
-AptNativeFunction* AptXml::psMethod_getBytesLoaded;
-AptNativeFunction* AptXml::psMethod_load;
-AptNativeFunction* AptXml::psMethod_parseXml;
+AptNativeFunction* AptXml::psMethod_getBytesTotal = NULL;
+AptNativeFunction* AptXml::psMethod_getBytesLoaded = NULL;
+AptNativeFunction* AptXml::psMethod_load = NULL;
+AptNativeFunction* AptXml::psMethod_parseXml = NULL;
 
 AptXml::~AptXml() {}
 
 void AptXml::CleanNativeFunctions()
 {
-    APT_RELEASE_NATIVE(psMethod_getBytesTotal, SOURCE_LINE(81));
-    APT_RELEASE_NATIVE(psMethod_getBytesLoaded, SOURCE_LINE(82));
-    APT_RELEASE_NATIVE(psMethod_load, SOURCE_LINE(84));
-    APT_RELEASE_NATIVE(psMethod_parseXml, SOURCE_LINE(85));
+    APT_RELEASE_NATIVE(psMethod_getBytesTotal, 81);
+    APT_RELEASE_NATIVE(psMethod_getBytesLoaded, 82);
+    APT_RELEASE_NATIVE(psMethod_load, 84);
+    APT_RELEASE_NATIVE(psMethod_parseXml, 85);
 }
+
+AptXml::AptXml() : AptXmlNode(AptVFT_Xml, NULL) {}
 
 AptXml::AptXml(AptValue* pszSource) : AptXmlNode(AptVFT_Xml, NULL)
 {
@@ -98,17 +90,17 @@ AptValue* AptXml::objectMemberLookup(AptValue* const pContext, const AptNativeSt
             }
 
             case XmlMember_getBytesTotal:
-                APT_NATIVE_METHOD(psMethod_getBytesTotal, sMethod_getBytesTotal, SOURCE_LINE(242));
+                APT_NATIVE_METHOD(psMethod_getBytesTotal, sMethod_getBytesTotal, 242);
             case XmlMember_getBytesLoaded:
-                APT_NATIVE_METHOD(psMethod_getBytesLoaded, sMethod_getBytesLoaded, SOURCE_LINE(246));
+                APT_NATIVE_METHOD(psMethod_getBytesLoaded, sMethod_getBytesLoaded, 246);
             case XmlMember_ignoreWhite:
                 return AptBoolean::Create(pIXml->isIgnoreWhite());
             case XmlMember_load:
-                APT_NATIVE_METHOD(psMethod_load, sMethod_load, SOURCE_LINE(254));
+                APT_NATIVE_METHOD(psMethod_load, sMethod_load, 254);
             case XmlMember_loaded:
                 return AptBoolean::Create(pIXml->isLoaded());
             case XmlMember_parseXml:
-                APT_NATIVE_METHOD(psMethod_parseXml, sMethod_parseXml, SOURCE_LINE(264));
+                APT_NATIVE_METHOD(psMethod_parseXml, sMethod_parseXml, 264);
             case XmlMember_status:
                 return AptInteger::Create(pIXml->status());
         }
@@ -161,8 +153,7 @@ AptValue* AptXml::sMethod_load(AptValue* pThis, int nArgs)
         {
             EAStringC sBuf;
             pUrl->toString(sBuf);
-            AptXmlNode* pXml = pThis->c_xml();
-            IAptXml* pIXml = (IAptXml*)pXml->pIXmlNode;
+            IAptXml* pIXml = (IAptXml*)pThis->c_xml()->pIXmlNode;
             if (pIXml)
             {
                 pIXml->load(sBuf.ConstRawPtr());

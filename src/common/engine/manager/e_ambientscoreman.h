@@ -11,11 +11,11 @@ class EResource;
 class EAmbientScoreManager : public EResourceManager
 {
 public:
+    ERAmbientScore* AddRef(const char* name, EFile* pFile, int n)
+    { return (ERAmbientScore*)EResourceManager::AddRef(name, pFile, n); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
-    ERAmbientScore* AddRef(const char* name, EFile* pFile, int n)
-    { return (ERAmbientScore*)EResourceManager::AddRef(name, pFile, n); }
 };
 
 extern EAmbientScoreManager g_ambientscoreman;

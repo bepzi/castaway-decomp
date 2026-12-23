@@ -14,13 +14,13 @@
 #include "target/game/esim.h"
 #include "target/game/unlockdisplay.h"
 #include "target/game/scrollingtextbox.h"
+#include "target/game/ui/targets/tsupport.h"
 #include "target/game/aptstring.h"
 #include "target/game/loadingscreen.h"
 #include "target/game/AptXmlInterfaces.h"
 #include "target/game/cheats.h"
 #include "target/game/plumbbob.h"
 #include "target/game/simhead.h"
-#include "target/game/iobject.h"
 #include <cstring>
 #include <string.h>
 #include "common/engine/manager/e_quickdataman.h"
@@ -28,12 +28,12 @@
 #include "common/base/core/e_rect.h"
 #include "common/engine/graphics/e_window.h"
 #include "target/game/statemachine/gamestate.h"
-#include "target/game/ui/targets/tsupport.h"
 #include "common/engine/manager/e_resourceman.h"
 #include "common/engine/manager/e_modelman.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/manager/e_textureman.h"
 #include "common/base/core/e_file.h"
+#include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/graphics/e_renderer.h"
 #include "common/base/core/e_vec4.h"
 #include "common/engine/graphics/e_shader.h"
@@ -47,7 +47,6 @@
 #include "target/game/weather/weather_manager.h"
 #include "target/game/ui/core/uiambient.h"
 #include "target/game/ui/core/uiaudio.h"
-#include "target/game/camera.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/aptviewer.h"
@@ -76,7 +75,6 @@
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_soundeventman.h"
 #include "common/engine/manager/e_audiosampleman.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/timeofday.h"
@@ -92,7 +90,11 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
-#if defined(EA_PLATFORM_REVOLUTION)
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/core/e_audio.h"
+#include "common/engine/ps2/e_ps2engine.h"
+#include "common/engine/ps2/e_ps2graphics.h"
+#elif defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/ui/targets/trctarget.h"
 #include "common/engine/wii/e_wiictrlmanager.h"
 #include "common/engine/ngc/e_ngcengine.h"
@@ -107,6 +109,7 @@ static const int kNghNameLength = 16;
 static const float kHomeButtonEnableDelay = 2.4f;
 static const float kRebootHoldTime = 3.0f;
 static const float kMaxCheatButtonGapMS = 1000.0f;
+static const int kMaxScreenShotNameLength = 256;
 
 char ESimsApp::m_nameOfNgh[kNghNameLength];
 PlayerCheats g_playerCheats;
@@ -114,7 +117,7 @@ char rebootName[256];
 ESimsApp _app;
 int ESimsApp::s_startLot = 1;
 float gRebootTimer;
-int aProfile;
+volatile int aProfile = 0;
 
 void ESimsApp::SetStartLot(int lot) const
 {
@@ -146,16 +149,20 @@ void ESimsApp::SetNghName(const char* name) const
 
 void ESimsApp::parseCommandLine()
 {
-    int argc;
-    const char** argv;
+    int argc = m_nArgc;
+    const char** argv = m_ppszArgv;
     int i;
+    const char* pArg;
     char* nextSpace;
     char* nextNextSpace;
     int eatArgCnt;
 
-    argv = m_ppszArgv;
-    argc = m_nArgc;
     rebootName[0] = 0;
+    for (int argIndex = 0; argIndex < argc; argIndex++)
+    {
+        E_ASSERT(argv[argIndex]);
+    }
+
     if (!argv)
     {
         return;
@@ -177,9 +184,9 @@ void ESimsApp::parseCommandLine()
 
     for (i = 0; i < argc;)
     {
-        const char* pArg = *argv++;
+        pArg = *argv++;
         i++;
-        for (;;)
+        while (true)
         {
             nextSpace = std::strchr((char*)pArg, ' ');
             nextNextSpace = NULL;
@@ -284,13 +291,22 @@ void ESimsApp::Shutdown()
     {
         delete m_pFullWindow;
     }
+
     _levelman.Shutdown();
 }
 
 struct LocalizationShaders
 { unsigned int shader; };
 
-const char* ESimsApp::GetBuildVersion() { return "Wii The Sims 2 Console Build B.08.09.0"; }
+#if defined(EA_PLATFORM_PS2)
+#define BUILD_PLATFORM "PS2"
+#elif defined(EA_PLATFORM_REVOLUTION)
+#define BUILD_PLATFORM "Wii"
+#else
+#define BUILD_PLATFORM "Unknown"
+#endif
+
+const char* ESimsApp::GetBuildVersion() { return BUILD_PLATFORM " The Sims 2 Console Build B.08.09.0"; }
 
 int ESimsApp::GetDefaultLanguage() const
 {
@@ -309,14 +325,16 @@ void ESimsApp::Init()
 #if defined(EA_PLATFORM_REVOLUTION)
     _wiiHomeButton.Init();
     _wiiHomeButton.Disable(0, 0);
-#endif
     ERModel::InitializeWhatShouldBeMetaData();
+#endif
     InitManagerArcOffsets1();
     _quickdataman.SetCurrentLanguage(GetDefaultLanguage());
     ShowInitialDisplay();
 
     _shaderman.AddRef(kShader_s2c_bg_gradient, NULL, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
     _shaderman.AddRef(kShader_feetportal1_wii, NULL, 0);
+#endif
     _levelman.Init("levels");
     InitManagerArcOffsets2();
     _datasetman.AddRef("introload", NULL, 0);
@@ -327,6 +345,7 @@ void ESimsApp::Init()
     QTimer timer;
     int nAddRefIndex = 0;
     float fResManAddRefTimes[4];
+
     timer.SetLastTime();
     g_effectsAttachmentMan.AddRefAll();
     fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
@@ -342,8 +361,8 @@ void ESimsApp::Init()
     timer.SetLastTime();
     g_soundeventman.AddRefAll();
     fResManAddRefTimes[nAddRefIndex++] = timer.LastTime();
-    timer.SetLastTime();
 
+    timer.SetLastTime();
     SetNghName("DEFAULT.NGH");
     g_playerCheats.StartClock();
     if (!_globals.m_pWhiteShader)
@@ -367,6 +386,7 @@ void ESimsApp::Init()
                     GetNghResFile()->RegisterSection(NghResFile::UIxxRegistryID, SerializeUIGameData::Save,
                                                      SerializeUIGameData::Load, SerializeUIGameData::SaveComplete);
             }
+
             SerializeUIGameData::AllocateLoadBuffers();
         }
     }
@@ -380,7 +400,11 @@ void ESimsApp::Init()
     {
         m_pFullWindow->SetClip(TRect<float>(0.0f, 0.0f, 1.0f, 1.0f));
     }
+
     initContinue();
+#if defined(EA_PLATFORM_PS2)
+    InstallPowerOffCallback();
+#endif
 
 #ifdef E_LOCALIZATION
     const ERQTable<LocalizationShaders>* pLocalizationShaderTable;
@@ -409,11 +433,13 @@ void ESimsApp::InitManagerArcOffsets1()
     {
         _modelman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _shaderman.GetArchiveFile();
     if (pFile)
     {
         _shaderman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _textureman.GetArchiveFile();
     if (pFile)
     {
@@ -428,66 +454,79 @@ void ESimsApp::InitManagerArcOffsets2()
     {
         _levelman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = g_ambientscoreman.GetArchiveFile();
     if (pFile)
     {
         g_ambientscoreman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _quickdataman.GetArchiveFile();
     if (pFile)
     {
         _quickdataman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _datasetman.GetArchiveFile();
     if (pFile)
     {
         _datasetman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _animman.GetArchiveFile();
     if (pFile)
     {
         _animman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = g_soundeventman.GetArchiveFile();
     if (pFile)
     {
         g_soundeventman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _pAudiosampleman->GetArchiveFile();
     if (pFile)
     {
         _pAudiosampleman->SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _characterman.GetArchiveFile();
     if (pFile)
     {
         _characterman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _binaryman.GetArchiveFile();
     if (pFile)
     {
         _binaryman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _edithtreesetman.GetArchiveFile();
     if (pFile)
     {
         _edithtreesetman.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = g_effectsAttachmentMan.GetArchiveFile();
     if (pFile)
     {
         g_effectsAttachmentMan.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = g_effectsEmitterMan.GetArchiveFile();
     if (pFile)
     {
         g_effectsEmitterMan.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = g_effectsSequencerMan.GetArchiveFile();
     if (pFile)
     {
         g_effectsSequencerMan.SetDiscOffset(pFile->GetLSN());
     }
+
     pFile = _flashman.GetArchiveFile();
     if (pFile)
     {
@@ -495,6 +534,66 @@ void ESimsApp::InitManagerArcOffsets2()
     }
 }
 
+#if defined(EA_PLATFORM_PS2)
+static const float kInitialLogoScale = 0.1f;
+static const float kFullLogoScale = 0.99f;
+static const float kLogoGrowthPerFrame = 0.3f;
+static const float kLogoHalfWidth = 0.3f;
+static const float kLogoAspectRatio = 1.4f;
+
+void ESimsApp::ShowInitialDisplay()
+{
+    ERShader* pBg = _shaderman.AddRef(kShader_s2c_bg_gradient, NULL, 0);
+    ERShader* pLogo = _shaderman.AddRef(kShader_s2cpets_logo_eng, NULL, 0);
+    EWindow win;
+    float scale = kInitialLogoScale;
+
+    for (int fullSizeFramesLeft = 1; fullSizeFramesLeft >= 0;)
+    {
+        _pEngine->PreFrameUpdate();
+        ERC* prc = _pGfx->Open(RC_IMMEDIATE);
+        win.Select(prc);
+
+        if (pBg)
+        {
+            pBg->Select(prc, 0);
+            prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                      EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+        }
+        if (pLogo)
+        {
+            pLogo->Select(prc, 0);
+            float width = scale * kLogoHalfWidth;
+            float height = scale * (kLogoHalfWidth / kLogoAspectRatio);
+            prc->Rect(EVec2(0.5f - width, 0.5f - height), EVec2(width + 0.5f, height + 0.5f), EVec2(0.0f, 1.0f),
+                      EVec2(1.0f, 0.0f), EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+        }
+
+        _pGfx->Close(prc);
+
+        if (scale < kFullLogoScale)
+        {
+            scale += (1.0f - scale) * kLogoGrowthPerFrame;
+        }
+        else
+        {
+            scale = 1.0f;
+            fullSizeFramesLeft--;
+        }
+
+        _pEngine->PostFrameUpdate();
+    }
+
+    if (pBg)
+    {
+        pBg->DelRef();
+    }
+    if (pLogo)
+    {
+        pLogo->DelRef();
+    }
+}
+#else
 void ESimsApp::ShowInitialDisplay()
 {
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -550,6 +649,7 @@ void ESimsApp::ShowInitialDisplay()
             prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                       EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
         }
+
         GetCurrentRenderer()->EndFullScenePass(i);
     }
 
@@ -560,6 +660,7 @@ void ESimsApp::ShowInitialDisplay()
         pBg->DelRef();
     }
 }
+#endif
 
 void ESimsApp::initContinue()
 {
@@ -626,6 +727,7 @@ void ESimsApp::UpdateGame() const
     {
         StateMachineManager::UpdateMachines(_dt);
     }
+
     _gd.CopyrightUpdate(_dt);
 }
 
@@ -677,8 +779,12 @@ void ESimsApp::UpdateAudio() const
     {
         GetSoundPlayer()->Update();
     }
+
     UIAUDIO::Instance()->Update();
     UIAMBIENT::Instance()->Update();
+#if defined(EA_PLATFORM_PS2)
+    _pActualAudio->Update();
+#endif
 }
 
 static void DrawGame(ERC* prc)
@@ -699,15 +805,20 @@ static void DrawGame(ERC* prc)
 
     if (_gd.m_bPreDrawStatus && _globals.IsUIDrawEnabled())
     {
-        if (!_globals.m_pCameraDirector || !_globals.m_pCameraDirector->IsInControl() ||
-            !_globals.m_pCameraDirector->GetLetterBox()
-#if defined(EA_PLATFORM_REVOLUTION)
-            || !_globals.m_pTRCTarget || _globals.m_pTRCTarget->IsShowing()
-#endif
-        )
+        if (_globals.m_pCameraDirector && _globals.m_pCameraDirector->IsInControl() &&
+            _globals.m_pCameraDirector->GetLetterBox())
         {
-            _globals._pAptViewer->Draw(prc);
+#if defined(EA_PLATFORM_REVOLUTION)
+            if (_globals.m_pTRCTarget && !_globals.m_pTRCTarget->IsShowing())
+            {
+                return;
+            }
+#else
+            return;
+#endif
         }
+
+        _globals._pAptViewer->Draw(prc);
     }
 }
 
@@ -719,17 +830,16 @@ void ESimsApp::UpdateDraw()
 #endif
 
     ERC* prc = m_prc = _pGfx->Open(RC_IMMEDIATE);
+
+#if defined(EA_PLATFORM_REVOLUTION)
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
         bool prevVal = _ngcRenderer.ForceDisableFullSceneAA(true);
-#endif
         pLevel->DrawToShadowMap(prc);
-#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.ForceDisableFullSceneAA(prevVal);
-#endif
     }
+#endif
 
     int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
     for (int i = 0; i < numOfFullScenePasses; i++)
@@ -766,6 +876,25 @@ void ESimsApp::UpdateDraw()
     if (m_takeBigScreenshot)
     {
         _pGfx->EndFrame();
+
+#if defined(EA_PLATFORM_PS2)
+        char fn[kMaxScreenShotNameLength];
+        for (int i = 0;; i++)
+        {
+            Sprintf(fn, "screenshot%d.tga", i);
+            EFile* pFile;
+            _eorFileSys.Create(pFile, fn, "r", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
+            if (!pFile)
+            {
+                break;
+            }
+
+            _eorFileSys.Destroy(pFile);
+        }
+
+        _ps2Gfx.BeginScreenShot(fn, m_screenShotTilesX, m_screenShotTilesY);
+#endif
+
         for (int y = m_screenShotTilesY - 1; y >= 0; y--)
         {
             for (int x = 0; x < m_screenShotTilesX; x++)
@@ -780,11 +909,21 @@ void ESimsApp::UpdateDraw()
                 _pGfx->Close(prc);
                 _pGfx->EndFrame();
 
-                char fn[256];
+#if defined(EA_PLATFORM_PS2)
+                _ps2Gfx.CaptureScreenShotTile(NULL, x, 0, m_screenShotTilesX, 1, false);
+#else
+                char fn[kMaxScreenShotNameLength];
                 Sprintf(fn, "screenshot-x%dy%d.raw", x + 1, y + 1);
                 _pGfx->GetScreenShot(fn);
+#endif
             }
+#if defined(EA_PLATFORM_PS2)
+            _ps2Gfx.WriteScreenShotRow(m_screenShotTilesX, m_screenShotTilesY);
+#endif
         }
+#if defined(EA_PLATFORM_PS2)
+        _ps2Gfx.EndScreenShot();
+#endif
 
         EWindow::ScaleForScreenshot(true, 1, 1, 0, 0);
         _pGfx->BeginFrame();
@@ -823,10 +962,16 @@ void ESimsApp::UpdateReset() const
 
 void ESimsApp::Update()
 {
-    if (m_bOkayToMapController1 && !_pCtrlMan->GetPlayerMapped() && _globals.TryAutoMapPlayer() != -1)
+#if defined(EA_PLATFORM_REVOLUTION)
+    if (m_bOkayToMapController1 && !_pCtrlMan->GetPlayerMapped())
     {
-        _globals._pAptViewer->SetUnmappedControllerRead(-1);
+        int mappedController = _globals.TryAutoMapPlayer();
+        if (mappedController != -1)
+        {
+            _globals._pAptViewer->SetUnmappedControllerRead(-1);
+        }
     }
+#endif
 
     ProfileHook();
     UpdateCheats();
@@ -835,7 +980,9 @@ void ESimsApp::Update()
     UpdateAudio();
     UpdateShaders(0.0f);
     UpdateDraw();
+#if defined(EA_PLATFORM_REVOLUTION)
     UpdateReset();
+#endif
 }
 
 void ESimsApp::PostFrameUpdate()
@@ -881,6 +1028,7 @@ bool PlayerCheats::Capture(EController* pCtrl)
     {
         m_bPurgeButtons = true;
     }
+
     if (m_bPurgeButtons)
     {
         PurgeBtnMemory();
@@ -896,7 +1044,7 @@ bool PlayerCheats::Capture(EController* pCtrl)
         }
 
         int memStart = m_currentBtnIndex;
-        while (m_currentBtnIndex != GetNextIndex(memStart))
+        while (GetNextIndex(memStart) != m_currentBtnIndex)
         {
             if (!m_btnMemory[memStart].btn || !_globals.GetPlayerCheatsSequence(iPlayerCheat, 0))
             {
@@ -904,9 +1052,8 @@ bool PlayerCheats::Capture(EController* pCtrl)
             }
 
             bool bSuccess = false;
-            int numCheatBtn = 0;
             int memCur = memStart;
-            while (true)
+            for (int numCheatBtn = 0; numCheatBtn <= EGlobal::kCheatLength; numCheatBtn++)
             {
                 if (!_globals.GetPlayerCheatsSequence(iPlayerCheat, numCheatBtn) ||
                     numCheatBtn == EGlobal::kCheatLength)
@@ -915,16 +1062,12 @@ bool PlayerCheats::Capture(EController* pCtrl)
                     break;
                 }
 
-                if (m_btnMemory[memCur].btn != _globals.GetPlayerCheatsSequence(iPlayerCheat, numCheatBtn))
+                if (_globals.GetPlayerCheatsSequence(iPlayerCheat, numCheatBtn) != m_btnMemory[memCur].btn)
                 {
                     break;
                 }
 
                 GetNextIndex(memCur);
-                if (++numCheatBtn > EGlobal::kCheatLength)
-                {
-                    break;
-                }
             }
 
             if (bSuccess)
@@ -959,7 +1102,7 @@ bool PlayerCheats::IsSingleButton(unsigned short mask) const
     bool bOneBitSet = false;
     for (int power = 0; power < 16; power++)
     {
-        if (!(mask & (1 << power)))
+        if ((mask & (1 << power)) == 0)
         {
             continue;
         }
@@ -970,7 +1113,8 @@ bool PlayerCheats::IsSingleButton(unsigned short mask) const
         }
         else
         {
-            return false;
+            bOneBitSet = false;
+            break;
         }
     }
 

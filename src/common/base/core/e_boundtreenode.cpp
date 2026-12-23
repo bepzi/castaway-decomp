@@ -7,6 +7,12 @@ E_IMPLEMENT_TYPE(EBoundTreeNode, 0);
 
 E_IMPLEMENT_TYPE_STREAMING(EBoundTreeNode)
 
+EBoundTreeNode::EBoundTreeNode() : m_pParent(NULL)
+{
+    m_pChildren[1] = NULL;
+    m_pChildren[0] = NULL;
+}
+
 void EBoundTreeNode::Write(EStream& s) { s << m_b << m_pParent << m_pChildren[0] << m_pChildren[1]; }
 
 void EBoundTreeNode::Read(EStream& s)

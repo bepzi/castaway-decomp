@@ -82,8 +82,10 @@ public:
     virtual void ZeroInputCallback();
     virtual void Hide();
     virtual int GetResult();
+#if defined(EA_PLATFORM_REVOLUTION)
     static void RestoreMusic();
     static void PauseMusic();
+#endif
     SaveGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port_, int saveGameFlags_);
     bool PerformMemoryCardChecks();
     void SpawnCheckingDialog();
@@ -110,9 +112,11 @@ public:
 
 private:
     M2MTarget* m_M2MparentTarget;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bCheckingBothSlots;
     bool m_bOnOtherSlot;
     unsigned int m_curDiskOpenCount;
+#endif
     MemoryDevicePort_t m_port;
     SaveGameTarget::SaveState m_state;
     bool m_bSelectionMade;

@@ -108,7 +108,9 @@ void OwnableItem::SetupOwnershipInfo(cXObject* obj)
         oi.mId = relations->GetNthKey(i);
         oi.mPoints = relations->GetValue(oi.mId, kPetOwnershipMatrixIndex);
         if (oi.mPoints > 0)
+        {
             AddOwner(oi);
+        }
     }
 }
 
@@ -129,7 +131,9 @@ void OwnableItem::AddOwner(OwnableItem::OwnerInfo& oi)
 signed short OwnableItem::GetOwnerID() const
 {
     if (mOwners.empty())
+    {
         return 0;
+    }
     return mOwners[0].mId;
 }
 
@@ -139,7 +143,9 @@ signed short OwnableItem::GetOwnershipPoints(short ownerID) const
     for (i = mOwners.begin(); i != mOwners.end(); i++)
     {
         if (i->mId == ownerID)
+        {
             return i->mPoints;
+        }
     }
     return 0;
 }

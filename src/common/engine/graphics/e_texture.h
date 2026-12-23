@@ -33,8 +33,10 @@ public:
     unsigned int GetBitsPerImagePixel() { return m_textureDef.bitsPerImagePixel; }
     unsigned int GetXSize() { return m_textureDef.xsize; }
     unsigned int GetYSize() { return m_textureDef.ysize; }
+    unsigned int GetBitsPerPaletteEntry() { return m_textureDef.bitsPerPaletteEntry; }
     unsigned int GetPaletteFormat() { return m_textureDef.paletteFormat; }
     unsigned int GetPaletteSize() { return m_textureDef.paletteSize; }
+    const char* GetImageFormatName();
     ETexture();
 
     ETextureDef m_textureDef;

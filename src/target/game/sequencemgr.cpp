@@ -17,7 +17,57 @@
 #include "target/game/assets/models.h"
 #include "target/game/assets/samples.h"
 
+const float SequenceManager::kFadeOutTime = 3.0f;
+const float SequenceManager::kFadeInTime = 0.75f;
+const float SequenceManager::kDefaultStageDuration = 0.0f;
+EVec3 SequenceManager::kDefaultStageCameraPos(-4.593f, -5.875f, 1.0f);
+EVec3 SequenceManager::kDefaultStageCameraLookAt(0.0f, 0.0f, 0.0f);
+EVec3 SequenceManager::kDebugOffset(15.0f, 50.0f, 0.0f);
+EVec3 SequenceManager::kDefaultOffset(0.0f, 0.0f, 454.0f);
+EVec3 SequenceManager::kCatamaranOffset(16.0f, 61.0f, 0.0f);
+
 const float SequenceManager::kCatDuration[eSEQUENCE_CAT_COUNT] = { 2.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 7.0f };
+
+EVec3 SequenceManager::kCatSequenceSimLocs[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(-4.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f),
+      EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f) },
+    { EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f),
+      EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+};
+
+char* SequenceManager::kCatSequenceSimAnimations[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
+    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-EndGame-pushBoat", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-seeBoat-alt-sim0", "a-seeBoat-alt-sim1", "a-seeBoat-alt-sim2", "a-seeBoat-alt-sim3", "a-seeBoat-alt-sim4",
+      "a-seeBoat-alt-sim5" },
+    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-SeeBoat-sim0", "a-SeeBoat-sim1", "a-SeeBoat-sim2", "a-SeeBoat-sim3", "a-SeeBoat-sim4", "a-SeeBoat-sim5" },
+    { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+};
+
+EVec3 SequenceManager::kCatCameraPos[eSEQUENCE_CAT_COUNT] = {
+    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-5.0f, -5.0f, 1.0f),
+    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
+    EVec3(-0.138f, -3.293f, 2.0f),
+};
+
+EVec3 SequenceManager::kCatCameraLookAt[eSEQUENCE_CAT_COUNT] = {
+    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.957f), EVec3(0.0f, 0.0f, 1.0f),
+    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
+    EVec3(-0.106f, -0.356f, 1.757f),
+};
+
 const unsigned int SequenceManager::kCatBackgroundOpening[eASSET_COUNT] = { 0 };
 const unsigned int SequenceManager::kCatBackgroundPushing[eASSET_COUNT] = { kCharacter_endgame_scene4,
                                                                             kModel_endgame_scene4,
@@ -41,7 +91,49 @@ const unsigned int SequenceManager::kCatSamples[eSEQUENCE_CAT_COUNT] = {
     kSample_snapshot_end_cat_scene5
 };
 
+EVec3 SequenceManager::kCatamaranLocator(-3.0f, 0.0f, 0.0f);
+
 const float SequenceManager::kRadioDuration[eSEQUENCE_RADIO_COUNT] = { 2.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 7.0f };
+
+EVec3 SequenceManager::kRadioSequenceSimLocs[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+    { EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f),
+      EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f) },
+    { EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f),
+      EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f) },
+    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
+      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
+};
+
+char* SequenceManager::kRadioSequenceSimAnimations[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
+    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-Wave-sim1", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-SeeBoat-sim0", "a-SeeBoat-sim1", "a-SeeBoat-sim2", "a-SeeBoat-sim3", "a-SeeBoat-sim4", "a-SeeBoat-sim5" },
+    { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+    { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
+};
+
+EVec3 SequenceManager::kRadioCameraPos[eSEQUENCE_RADIO_COUNT] = {
+    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
+    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
+    EVec3(-0.138f, -3.293f, 2.0f),
+};
+
+EVec3 SequenceManager::kRadioCameraLookAt[eSEQUENCE_RADIO_COUNT] = {
+    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
+    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
+    EVec3(-0.106f, -0.356f, 1.757f),
+};
+
 const unsigned int SequenceManager::kRadioBackgroundOpening[eASSET_COUNT] = { 0 };
 const unsigned int SequenceManager::kRadioBackgroundInterior[eASSET_COUNT] = { kCharacter_endgame_scene2,
                                                                                kModel_endgame_scene2,
@@ -84,99 +176,7 @@ const unsigned int SequenceManager::kCommonModelBills3[eASSET_COUNT] = { kCharac
 const unsigned int SequenceManager::kCommonModelBills4[eASSET_COUNT] = { kCharacter_ispropbills, kModel_ispropbills,
                                                                          kAnimation_o_paybills_bill_table_pose4 };
 
-char* SequenceManager::kCatSequenceSimAnimations[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
-    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-EndGame-pushBoat", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-seeBoat-alt-sim0", "a-seeBoat-alt-sim1", "a-seeBoat-alt-sim2", "a-seeBoat-alt-sim3", "a-seeBoat-alt-sim4",
-      "a-seeBoat-alt-sim5" },
-    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-SeeBoat-sim0", "a-SeeBoat-sim1", "a-SeeBoat-sim2", "a-SeeBoat-sim3", "a-SeeBoat-sim4", "a-SeeBoat-sim5" },
-    { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-};
-
-char* SequenceManager::kRadioSequenceSimAnimations[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
-    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-Wave-sim1", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-SeeBoat-sim0", "a-SeeBoat-sim1", "a-SeeBoat-sim2", "a-SeeBoat-sim3", "a-SeeBoat-sim4", "a-SeeBoat-sim5" },
-    { "a-arriveHome", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-    { "a-paybills-pose", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01", "adult-idle-01" },
-};
-
-EVec3 SequenceManager::kDefaultStageCameraPos(-4.593f, -5.875f, 1.0f);
-EVec3 SequenceManager::kDefaultStageCameraLookAt(0.0f, 0.0f, 0.0f);
-EVec3 SequenceManager::kDebugOffset(15.0f, 50.0f, 0.0f);
-EVec3 SequenceManager::kDefaultOffset(0.0f, 0.0f, 454.0f);
-EVec3 SequenceManager::kCatamaranOffset(16.0f, 61.0f, 0.0f);
-
-EVec3 SequenceManager::kCatSequenceSimLocs[eSEQUENCE_CAT_COUNT][kMaxSimsPerFamily] = {
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(-4.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f),
-      EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f) },
-    { EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f),
-      EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-};
-
-EVec3 SequenceManager::kCatCameraPos[eSEQUENCE_CAT_COUNT] = {
-    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-5.0f, -5.0f, 1.0f),
-    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
-    EVec3(-0.138f, -3.293f, 2.0f),
-};
-
-EVec3 SequenceManager::kCatCameraLookAt[eSEQUENCE_CAT_COUNT] = {
-    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.957f), EVec3(0.0f, 0.0f, 1.0f),
-    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
-    EVec3(-0.106f, -0.356f, 1.757f),
-};
-EVec3 SequenceManager::kCatamaranLocator(-3.0f, 0.0f, 0.0f);
-
-EVec3 SequenceManager::kRadioSequenceSimLocs[eSEQUENCE_RADIO_COUNT][kMaxSimsPerFamily] = {
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-    { EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f),
-      EVec3(0.5f, -1.0f, 0.0f), EVec3(0.5f, -1.0f, 0.0f) },
-    { EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f),
-      EVec3(-2.0f, -3.0f, 0.0f), EVec3(-2.0f, -3.0f, 0.0f) },
-    { EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f),
-      EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 0.0f, 0.0f) },
-};
-
-EVec3 SequenceManager::kRadioCameraPos[eSEQUENCE_RADIO_COUNT] = {
-    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
-    EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f), EVec3(-0.138f, -2.493f, 1.757f),
-    EVec3(-0.138f, -3.293f, 2.0f),
-};
-
-EVec3 SequenceManager::kRadioCameraLookAt[eSEQUENCE_RADIO_COUNT] = {
-    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
-    EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f), EVec3(-0.106f, -0.356f, 1.757f),
-    EVec3(-0.106f, -0.356f, 1.757f),
-};
-
-float indoorObjectCullDistance = 30.0f;
-bool gbDrawUI = true;
-bool gbUpdateUI = true;
-SequenceManager* SequenceManager::s_pSequenceManager;
-
-const float SequenceManager::kFadeOutTime = 3.0f;
-const float SequenceManager::kFadeInTime = 0.75f;
+SequenceManager* SequenceManager::s_pSequenceManager = NULL;
 
 SequenceManager::SequenceManager()
     : m_eCurrentSequence(eSEQUENCE_NONE)
@@ -936,7 +936,7 @@ void SequenceManager::SetBackgroundShaderState(unsigned int iModelIndex)
 {
     if (m_pBackgroundInstance[iModelIndex])
     {
-        m_pBackgroundInstance[iModelIndex]->GetInstanceData();
+        E_ASSERT(m_pBackgroundInstance[iModelIndex]->GetInstanceData());
     }
 }
 
@@ -964,7 +964,7 @@ void SequenceManager::PositionBackgroundModel(unsigned int iModelIndex)
 
 unsigned int SequenceManager::GetCatBackgroundResourceID(unsigned int iSlide, SequenceManager::eAssetIndex eAsset)
 {
-    // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
+    // POTENTIAL RETAIL BUG: should be < eASSET_COUNT
     if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (iSlide)
@@ -992,7 +992,7 @@ unsigned int SequenceManager::GetCatBackgroundResourceID(unsigned int iSlide, Se
 
 unsigned int SequenceManager::GetRadioBackgroundResourceID(unsigned int iSlide, SequenceManager::eAssetIndex eAsset)
 {
-    // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
+    // POTENTIAL RETAIL BUG: should be < eASSET_COUNT
     if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (iSlide)
@@ -1097,13 +1097,16 @@ void SequenceManager::LoadCatamaranModel()
         return;
     }
 
+    unsigned int iCharID = kCharacter_isportalcatamaran;
+    unsigned int iModelID = kModel_isportalcatamaran;
+    unsigned int iAnimID = kAnimation_o_endgame_pushboat_boatpose;
     ReleaseCatamaranModel();
     m_catamaranObjectData.fScale = EVec3(1.0f);
     m_catamaranObjectData.fRotation = EVec3(0.0f);
     m_catamaranObjectData.fTransform = EVec3(0.0f);
-    m_catamaranObjectData.animID = kAnimation_o_endgame_pushboat_boatpose;
-    m_catamaranObjectData.charID = kCharacter_isportalcatamaran;
-    m_catamaranObjectData.modelID = kModel_isportalcatamaran;
+    m_catamaranObjectData.charID = iCharID;
+    m_catamaranObjectData.modelID = iModelID;
+    m_catamaranObjectData.animID = iAnimID;
 
     if (m_catamaranObjectData.charID != 0)
     {
@@ -1308,7 +1311,7 @@ void SequenceManager::SetCommonModelShaderState(SequenceManager::eCommonModels e
 {
     if (m_pCommonInstances[eType])
     {
-        m_pCommonInstances[eType]->GetInstanceData();
+        E_ASSERT(m_pCommonInstances[eType]->GetInstanceData());
     }
 }
 
@@ -1368,7 +1371,7 @@ void SequenceManager::RenderCommonModels(ERC* prc)
 unsigned int SequenceManager::GetCommonModelResourceID(SequenceManager::eCommonModels eType,
                                                        SequenceManager::eAssetIndex eAsset)
 {
-    // RETAIL BUG: <= for <, so eASSET_COUNT reads the word after the table.
+    // POTENTIAL RETAIL BUG: should be < eASSET_COUNT
     if (eAsset >= eASSET_CHARACTER && eAsset <= eASSET_COUNT)
     {
         switch (eType)

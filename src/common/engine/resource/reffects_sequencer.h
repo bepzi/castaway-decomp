@@ -12,7 +12,7 @@ class ETypeInfo;
 class REffectsSequencer : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(REffectsSequencer, EResource);
+    E_DECLARE_TYPE(REffectsSequencer, EResource);
     virtual ~REffectsSequencer();
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();

@@ -3,8 +3,7 @@
 #include "common/engine/resource/e_resource.h"
 #include "common/base/e_standard_heap.h"
 
-int _lastCtrlUpdate;
-unsigned int gUnsafeToFreeResourceEncountered;
+unsigned int gUnsafeToFreeResourceEncountered = 0;
 
 static const int kResourcesToFreeWhenFull = 5;
 static const int kMaxDeletesPerCall = 256;
@@ -76,16 +75,8 @@ unsigned int FreeResourceManager::MakeSpaceExceptInThisHeap(EAHeap* myHeap, int 
     m_resMutex->Acquire(ESyncObject::kWaitForever);
     m_mutex.Acquire(ESyncObject::kWaitForever);
 
-    int count = m_numEntries;
-    if (max < count)
-    {
-        count = max;
-    }
-    int n = kMaxDeletesPerCall;
-    if (count < kMaxDeletesPerCall)
-    {
-        n = count;
-    }
+    int n = max < m_numEntries ? max : m_numEntries;
+    n = n < kMaxDeletesPerCall ? n : kMaxDeletesPerCall;
 
     EResource* delList[kMaxDeletesPerCall];
     int i;
@@ -94,9 +85,9 @@ unsigned int FreeResourceManager::MakeSpaceExceptInThisHeap(EAHeap* myHeap, int 
         EResource* res = m_entries[i];
         if ((myHeap && (bool)myHeap->FindCoreBlockForAddress(res) == true) || !res->IsSafeToDelete())
         {
-            EResource* last = m_entries[n - 1];
+            res = m_entries[n - 1];
             m_entries[n - 1] = m_entries[i];
-            m_entries[i] = last;
+            m_entries[i] = res;
             n--;
             i--;
             gUnsafeToFreeResourceEncountered++;

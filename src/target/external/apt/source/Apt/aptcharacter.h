@@ -64,7 +64,7 @@ struct AptCharacterButtonSound
 struct AptActionConditionBlock
 {
     static const int kKeyPressShift = 9;
-    static const int kKeyPressMask = 0x7F;
+    static const int kKeyPressMask = 0x7F << kKeyPressShift;
 
     int nConditions;
     AptActionBlock actions;
@@ -172,7 +172,5 @@ struct AptCharacter
         AptCharacterStaticText statictext;
     };
 };
-
-#include "target/external/apt/source/Apt/_AptLoad.h"
 
 #endif

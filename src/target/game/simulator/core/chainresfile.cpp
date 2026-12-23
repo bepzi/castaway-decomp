@@ -32,12 +32,17 @@ void ChainResFile::RemoveFile(const iResFile* file)
                 fFiles[ct].file = NULL;
                 found = true;
             }
+
             if (found)
             {
                 if (ct < kMaxFiles - 1)
+                {
                     fFiles[ct] = fFiles[ct + 1];
+                }
                 else
+                {
                     fFiles[ct].file = NULL;
+                }
             }
         }
     } while (found);
@@ -64,8 +69,10 @@ iResFile* ChainResFile::GetFile(short index)
             found = fFiles[_ct].file;
             break;
         }
+
         ct++;
     }
+
     return found;
 }
 
@@ -77,8 +84,11 @@ int ChainResFile::Close()
     {
         int temErr = fFiles[_ct].file->Close();
         if (temErr)
+        {
             err = temErr;
+        }
     }
+
     return err;
 }
 
@@ -90,8 +100,11 @@ int ChainResFile::CloseForReopen()
     {
         int temErr = fFiles[_ct].file->CloseForReopen();
         if (temErr)
+        {
             err = temErr;
+        }
     }
+
     return err;
 }
 
@@ -103,8 +116,11 @@ int ChainResFile::Reopen()
     {
         int temErr = fFiles[_ct].file->Reopen();
         if (temErr)
+        {
             err = temErr;
+        }
     }
+
     return err;
 }
 
@@ -114,15 +130,15 @@ void ChainResFile::Update()
     iResFile::SetError(0);
     for (int _ct = 0; _ct < kMaxFiles && fFiles[_ct].file; _ct++)
     {
-        if (!fFiles[_ct].file->Writable())
+        if (fFiles[_ct].file->Writable())
         {
-            continue;
+            fFiles[_ct].file->Update();
+            int temErr = fFiles[_ct].file->GetError();
+            if (temErr && !err)
+            {
+                err = temErr;
+            }
         }
-
-        fFiles[_ct].file->Update();
-        int temErr = fFiles[_ct].file->GetError();
-        if (temErr && !err)
-            err = temErr;
     }
 
     iResFile::SetError(err);
@@ -134,7 +150,9 @@ bool ChainResFile::Writable()
     for (int _ct = 0; _ct < kMaxFiles && fFiles[_ct].file; _ct++)
     {
         if (fFiles[_ct].file->Writable())
+        {
             return true;
+        }
     }
     return false;
 }
@@ -145,7 +163,9 @@ bool ChainResFile::ValidFile()
     for (int _ct = 0; _ct < kMaxFiles && fFiles[_ct].file; _ct++)
     {
         if (fFiles[_ct].file->ValidFile())
+        {
             return true;
+        }
     }
     return false;
 }
@@ -160,8 +180,11 @@ char ChainResFile::GetLanguage(Memory::HandleNode* res)
         lang = fFiles[_ct].file->GetLanguage(res);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
+
     return lang;
 }
 
@@ -217,7 +240,9 @@ int ChainResFile::GetIndType(short index)
     eastl::vector<int, eastl::allocator> typeVec;
     BuildTypeVector(typeVec);
     if (index > 0 && index <= (int)typeVec.size())
+    {
         return typeVec[index - 1];
+    }
     return 0;
 }
 
@@ -234,6 +259,7 @@ signed short ChainResFile::Count(int type)
             return 0;
         }
     }
+
     return total;
 }
 
@@ -246,12 +272,18 @@ Memory::HandleNode* ChainResFile::GetByIDAndLanguage(int type, short id, char la
     {
         res = fFiles[_ct].file->GetByIDAndLanguage(type, id, langCode, Swizzler);
         if (res)
+        {
             break;
+        }
+
         iResFile::SetError(fFiles[_ct].file->GetError());
     }
 
     if (res)
+    {
         iResFile::SetError(0);
+    }
+
     return res;
 }
 
@@ -267,12 +299,18 @@ Memory::HandleNode* ChainResFile::GetByName(int type, const StringBuffer& name, 
     {
         res = fFiles[_ct].file->GetByName(type, name, Swizzler);
         if (res)
+        {
             break;
+        }
+
         iResFile::SetError(fFiles[_ct].file->GetError());
     }
 
     if (res)
+    {
         iResFile::SetError(0);
+    }
+
     return res;
 }
 
@@ -299,11 +337,16 @@ Memory::HandleNode* ChainResFile::GetByIndex(int type, short index, void (*Swizz
 
         index = index - curCount;
         if (index < 1)
+        {
             break;
+        }
     }
 
     if (res)
+    {
         iResFile::SetError(0);
+    }
+
     return res;
 }
 
@@ -316,7 +359,9 @@ void ChainResFile::GetName(Memory::HandleNode* res, StringBuffer& name)
         fFiles[_ct].file->GetName(res, name);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -330,8 +375,11 @@ int ChainResFile::GetResType(Memory::HandleNode* res)
         theType = fFiles[_ct].file->GetResType(res);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
+
     return theType;
 }
 
@@ -344,7 +392,9 @@ void ChainResFile::GetID(Memory::HandleNode* res, short* id)
         fFiles[_ct].file->GetID(res, id);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -362,6 +412,7 @@ bool ChainResFile::IsLittleEndian(Memory::HandleNode* res)
             return isLittleEndian;
         }
     }
+
     return false;
 }
 
@@ -374,7 +425,9 @@ void ChainResFile::GetIndex(Memory::HandleNode* res, short* index)
         fFiles[_ct].file->GetIndex(res, index);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -382,7 +435,9 @@ void ChainResFile::FindUniqueName(int resType, StringBuffer& name)
 {
     iResFile::SetError(0);
     if (name.length() == 0)
+    {
         name.append("anonymous 0", -1);
+    }
     for (int _ct = 0; _ct < kMaxFiles && fFiles[_ct].file; _ct++)
     {
         fFiles[_ct].file->FindUniqueName(resType, name);
@@ -392,9 +447,12 @@ void ChainResFile::FindUniqueName(int resType, StringBuffer& name)
 signed short ChainResFile::FindUniqueID(int rType)
 {
     iResFile::SetError(0);
-    if (fFiles[0].file)
-        return fFiles[0].file->FindUniqueID(rType);
-    return 0;
+    if (!fFiles[0].file)
+    {
+        return 0;
+    }
+
+    return fFiles[0].file->FindUniqueID(rType);
 }
 
 void ChainResFile::Detach(Memory::HandleNode* res)
@@ -406,7 +464,9 @@ void ChainResFile::Detach(Memory::HandleNode* res)
         fFiles[_ct].file->Detach(res);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -421,7 +481,9 @@ void ChainResFile::SetID(Memory::HandleNode* res, short id)
         fFiles[_ct].file->SetID(res, id);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -448,9 +510,12 @@ void ChainResFile::AddWithLanguage(Memory::HandleNode* theHandle,
             Detach(oldRes);
             oldRes = GetByIDAndLanguage(rType, rID, langCode, NULL);
         }
+
         Remove(oldRes);
         if (iResFile::GetError())
+        {
             return;
+        }
     }
 
     iResFile::SetError(kResErrNoWritableFile);
@@ -470,7 +535,9 @@ void ChainResFile::AddWithLanguage(Memory::HandleNode* theHandle,
         if (fFiles[_ct].prohibited)
         {
             if (typeFound)
+            {
                 allowed = false;
+            }
         }
         else if (!typeFound)
         {
@@ -504,7 +571,9 @@ void ChainResFile::Write(Memory::HandleNode* res)
         fFiles[_ct].file->Write(res);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -522,7 +591,9 @@ void ChainResFile::Remove(Memory::HandleNode* res)
         fFiles[_ct].file->Remove(res);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -540,7 +611,9 @@ void ChainResFile::SetInfo(Memory::HandleNode* res, short id, const StringBuffer
         fFiles[_ct].file->SetInfo(res, id, name, langCode);
         iResFile::SetError(fFiles[_ct].file->GetError());
         if (!fFiles[_ct].file->GetError())
+        {
             break;
+        }
     }
 }
 
@@ -582,24 +655,33 @@ void ChainResFile::AddExclusiveType(const iResFile* file, unsigned int type)
 
 bool ChainResFile::TypeWritable(unsigned int type)
 {
-    ChainMemberFile* f = fFiles;
-    for (int ct = 0; ct < kMaxFiles; ct++, f++)
+    for (int ct = 0; ct < kMaxFiles; ct++)
     {
+        ChainMemberFile* f = &fFiles[ct];
         if (!f->file)
+        {
             break;
+        }
 
         bool hasType = false;
         for (unsigned int* i = f->types.begin(); i != f->types.end(); i++)
         {
             if (*i == type)
+            {
                 hasType = true;
+            }
         }
 
         if (hasType && !f->prohibited && f->file->Writable())
+        {
             return true;
+        }
         if (!hasType && f->prohibited && f->file->Writable())
+        {
             return true;
+        }
     }
+
     return false;
 }
 

@@ -8,6 +8,7 @@
 #include "target/game/fader.h"
 
 class BackgroundPane;
+class BootTarget;
 class ERC;
 class ERFont;
 class LanguageSel;
@@ -155,6 +156,11 @@ public:
     virtual void Update(float);
     virtual void Draw(ERC* prc);
     TheSimsMemCardCheckState();
+
+#if defined(EA_PLATFORM_PS2)
+private:
+    BootTarget* m_pBootTarget;
+#endif
 };
 
 class TheSimsEAMovieState : public StateMachineState

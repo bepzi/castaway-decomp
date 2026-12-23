@@ -3,7 +3,6 @@
 
 #include "target/external/apt/include/apt/AptSharedPtr.h"
 #include "target/external/apt/source/Apt/AptDisplayList_enums.h"
-#include "target/game/aptauxpceorgl.h"
 
 struct AptAllocateStringParameters;
 struct AptCXForm;
@@ -13,6 +12,14 @@ struct AptSavedInputRecord;
 struct AptSysClock;
 class AptValue;
 
+enum AptGetBytesEnum
+{
+    AptGetBytesEnum_MovieClip = 0,
+    AptGetBytesEnum_Sound = 1,
+    AptGetBytesEnum_XML = 2,
+    AptGetBytesEnum_LoadVars = 3
+};
+
 struct AptUserFunctions
 {
     AptUserFunctions();
@@ -20,27 +27,27 @@ struct AptUserFunctions
     void* (*pfnMemAlloc)(size_t);
     void (*pfnMemFree)(void*);
     void (*pfnMemFreeSize)(void*, size_t);
-    void (*pfnAssertFail)(char*, char*, unsigned int);
+    void (*pfnAssertFail)(const char*, const char*, unsigned int);
     void (*pfnSetBackgroundColour)(unsigned int);
-    void (*pfnDebugPrint)(char*, ...);
+    void (*pfnDebugPrint)(const char*, ...);
     void (*pfnDebugAddSavedInput)(AptSavedInputRecord*, int);
-    void (*pfnDebugSetScreenGrabPending)(char*);
-    void (*pfnLoadAnimation)(char*, AptSharedPtr<AptFile>);
+    void (*pfnDebugSetScreenGrabPending)(const char*);
+    void (*pfnLoadAnimation)(const char*, AptSharedPtr<AptFile>);
     void (*pfnFreeAnimation)(void*);
     void (*pfnFreeConstantTable)(void*);
-    void (*pfnLoadAnimationCompleted)(char*, char*);
-    void (*pfnCommand)(char*, char*);
-    AptValue* (*pfnLoadVariables)(char*);
+    void (*pfnLoadAnimationCompleted)(const char*, const char*);
+    void (*pfnCommand)(const char*, const char*);
+    AptValue* (*pfnLoadVariables)(const char*);
     AptValue* (*pfnLoadVariablesNULL)(void);
-    void (*pfnSetExternVariable)(char*, char*);
-    AptValue* (*pfnGetExternVariable)(char*);
-    void (*pfnSendVariables)(char*, char*, char*, char*, int);
+    void (*pfnSetExternVariable)(const char*, const char*);
+    AptValue* (*pfnGetExternVariable)(const char*);
+    void (*pfnSendVariables)(const char*, const char*, const char*, const char*, int);
     void* (*pfnAllocateString)(AptAllocateStringParameters*);
     void (*pfnDeallocateString)(void*, unsigned int);
     void (*pfnDrawString)(void*, AptMaskRenderOperation);
-    void* (*pfnLoadSound)(void*, int, char*);
+    void* (*pfnLoadSound)(void*, int, const char*);
     void (*pfnFreeSound)(void*);
-    void (*pfnStartSound)(void*, char*);
+    void (*pfnStartSound)(void*, const char*);
     void (*pfnStartSoundStream)(void*, int);
     void* (*pfnLoadTexture)(void*, int);
     void (*pfnFreeTexture)(void*);
@@ -50,13 +57,13 @@ struct AptUserFunctions
     void (*pfnSetVertexMatrix)(AptMatrix*);
     void (*pfnSetColourTransform)(AptCXForm*);
     void (*pfnDrawRenderingUnit)(void*, AptMaskRenderOperation);
-    void (*pfnCustomControlRender)(char*, char*, void*, char*);
+    void (*pfnCustomControlRender)(char*, char*, void*, const char*);
     bool (*pfnCustomControlUpdate)(void*);
     int (*pfnPointHitTest)(float, float, void*);
-    void (*pfnGetRealTimeClock)(AptSysClock*, unsigned char);
-    int (*pfnGetBytesTotal)(char*, AptGetBytesEnum);
-    int (*pfnGetBytesLoaded)(char*, AptGetBytesEnum);
-    void (*pfnUninitializedVarAccess)(char*);
+    void (*pfnGetRealTimeClock)(AptSysClock*, bool);
+    int (*pfnGetBytesTotal)(const char*, AptGetBytesEnum);
+    int (*pfnGetBytesLoaded)(const char*, AptGetBytesEnum);
+    void (*pfnUninitializedVarAccess)(const char*);
     float (*pfnGetStageHeight)(void);
     float (*pfnGetStageWidth)(void);
     void (*pfnCustomSavedInputHandler)(void*, unsigned int);

@@ -1,6 +1,15 @@
 #include "common/engine/resource/e_resprefetchfile.h"
-#include "common/engine/resource/e_resprefetchfile.h"
 #include "common/base/core/e_file.h"
+
+EResPrefetchFile::EResPrefetchFile()
+{
+    m_pStreamPos = NULL;
+    m_pResMan = NULL;
+    m_pStream = NULL;
+    m_streamSize = 0;
+    m_diskPosHead = 0;
+    m_diskPos = 0;
+}
 
 EResPrefetchFile::~EResPrefetchFile()
 {
@@ -16,14 +25,15 @@ void EResPrefetchFile::Destroy() {}
 
 size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
 {
-    size_t bytesRead;
+    size_t bytesRead = 0;
     if (nSize == 0)
     {
         return 0;
     }
 
+    unsigned char* pOffsetPos = m_pStreamPos + nSize;
     unsigned char* pFirstAfterEnd = (unsigned char*)m_pStream + m_streamSize;
-    if (m_pStreamPos + nSize >= pFirstAfterEnd)
+    if (pOffsetPos >= pFirstAfterEnd)
     {
         size_t bytesLeftInBuffer = pFirstAfterEnd - m_pStreamPos;
         size_t bytesFromDisk = nSize - bytesLeftInBuffer;
@@ -34,18 +44,11 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
         }
         else
         {
-            unsigned char* dst = (unsigned char*)pBuf;
-            bytesRead = 0;
-            while (bytesRead < bytesLeftInBuffer)
-            {
-                *dst++ = *m_pStreamPos++;
-                m_diskPos++;
-                bytesRead++;
-            }
+            bytesRead = CopyFromStream(pBuf, bytesLeftInBuffer);
 
             if (bytesFromDisk != 0)
             {
-                // POTENTIAL RETAIL BUG: overwrites pBuf, not dst
+                // POTENTIAL RETAIL BUG: overwrites the start of pBuf, which was just filled
                 m_pResMan->ReadData(pBuf, m_diskPos, bytesFromDisk);
                 bytesRead += bytesFromDisk;
             }
@@ -54,14 +57,7 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
     }
     else
     {
-        unsigned char* dst = (unsigned char*)pBuf;
-        bytesRead = 0;
-        while (bytesRead < nSize)
-        {
-            *dst++ = *m_pStreamPos++;
-            m_diskPos++;
-            bytesRead++;
-        }
+        bytesRead = CopyFromStream(pBuf, nSize);
     }
 
     return bytesRead;

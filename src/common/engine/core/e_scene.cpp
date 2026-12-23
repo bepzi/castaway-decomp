@@ -16,11 +16,12 @@ protected:
 };
 
 EScene _scene;
-EScene* _pScene;
+EScene* _pScene = NULL;
 
 EScene::EScene()
 {
     _pScene = this;
+
     ELights l;
     l.numDir = 1;
     l.numPoint = 0;
@@ -47,11 +48,14 @@ void EScene::SetLights(ELights* pLights)
     if (pLights)
     {
         m_lights.amb = pLights->amb;
-        for (int i = 0; i < numDir; i++)
+
+        int i;
+        for (i = 0; i < numDir; i++)
         {
             m_lights.dir[i] = pLights->dir[i];
         }
-        for (int i = 0; i < numPoint; i++)
+
+        for (i = 0; i < numPoint; i++)
         {
             m_lights.point[i] = pLights->point[i];
         }

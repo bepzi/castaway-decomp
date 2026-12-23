@@ -25,6 +25,7 @@ namespace InteractorModule
         {
             return false;
         }
+
         signed short mvflags = pObject->GetData(cXObject::kObjDataMovementFlags);
         return (mvflags & kMovementFlagNotCloneable) == 0;
     }
@@ -59,7 +60,7 @@ InteractorModule::ObjectManipulator::ObjectManipulatorParams::ObjectManipulatorP
 
 InteractorModule::ObjectManipulator::ObjectManipulator()
     : m_gravityWell(0.0f)
-    , m_gravityWellDist2(3.4e+38f)
+    , m_gravityWellDist2(kMaxGravityWellDist2)
     , m_IsCursorModelEnabled(true)
     , m_GrabOffset(0.0f)
     , m_UseOffsetGrabMath(true)
@@ -78,17 +79,15 @@ void InteractorModule::ObjectManipulator::OnCreate()
 void InteractorModule::ObjectManipulator::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
-static const int kObjectManipulatorButtonCount = 8;
-static const int kObjectManipulatorStickCount = 4;
-
 void InteractorModule::ObjectManipulator::OnStart(const InteractorModule::Interactor::InteractorParams* pParams)
 {
     m_playerId = pParams->iPlayerID;
     m_IsInventoryMode = ((const ObjectManipulatorParams*)pParams)->m_IsInventoryMode;
     m_OldSnapPosTile.Set(-1, -1);
 
-    InteractorInputManager::ButtonSemantic butSems[kObjectManipulatorButtonCount] = {
+    InteractorInputManager::ButtonSemantic butSems[] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
+#if defined(EA_PLATFORM_REVOLUTION)
         { ECTRL_CMD_PAUSE, InteractorInputManager::EICMD_ACCEPT_2 },
         { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
         { ECTRL_CMD_VIEW_ACTION_TEXT, InteractorInputManager::EICMD_ACCEPT_3 },
@@ -96,18 +95,32 @@ void InteractorModule::ObjectManipulator::OnStart(const InteractorModule::Intera
         { ECTRL_CMD_CURSOR_ROOM_PREVIEW, InteractorInputManager::EICMD_SHOW_CATALOG },
         { ECTRL_CMD_CONTROLLER_CURSOR_X, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X },
         { ECTRL_CMD_CONTROLLER_CURSOR_Y, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y }
+#else
+        { ECTRL_ADD_ITEM_TO_INVENTORY, InteractorInputManager::EICMD_ACCEPT_2 },
+        { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
+        { ECTRL_CMD_UNDO, InteractorInputManager::EICMD_UNDO },
+        { ECTRL_CMD_CLONE, InteractorInputManager::EICMD_CLONE },
+        { ECTRL_CMD_CURSOR_ROTATE_LEFT, InteractorInputManager::EICMD_CURSOR_ROTATE_CW },
+        { ECTRL_CMD_CURSOR_ROTATE_RIGHT, InteractorInputManager::EICMD_CURSOR_ROTATE_CCW },
+        { ECTRL_CMD_OPEN_XAM_REL, InteractorInputManager::EICMD_ACCEPT_3 },
+        { ECTRL_CMD_CURSOR_ROOM_PREVIEW, InteractorInputManager::EICMD_SHOW_CATALOG },
+        { ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, InteractorInputManager::EICMD_CURSOR_NAV_UP },
+        { ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, InteractorInputManager::EICMD_CURSOR_NAV_DOWN },
+        { ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, InteractorInputManager::EICMD_CURSOR_NAV_LEFT },
+        { ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, InteractorInputManager::EICMD_CURSOR_NAV_RIGHT }
+#endif
     };
 
-    InteractorInputManager::StickSemantic stickSems[kObjectManipulatorStickCount] = {
+    InteractorInputManager::StickSemantic stickSems[] = {
         { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
         { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
         { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
         { E_STICK_RIGHT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y }
     };
 
-    InteractorManager::GetInputManager()->OpenSession(
-        pParams->iPlayerID, this, kObjectManipulatorButtonCount, butSems, kObjectManipulatorStickCount, stickSems,
-        m_szControllerFilterDebugName, EController::kDefaultFilterPriority);
+    InteractorManager::GetInputManager()->OpenSession(pParams->iPlayerID, this, EAArrayCount(butSems), butSems,
+                                                      EAArrayCount(stickSems), stickSems, m_szControllerFilterDebugName,
+                                                      EController::kDefaultFilterPriority);
     SetCameraFilter(m_playerId);
 
     m_extents.x = 1.0f;
@@ -245,6 +258,7 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
             {
                 _gd.m_pHUDTarget->CloseMenu(false);
             }
+
             if (BlueprintInteractor::m_blueprintMode)
             {
                 EnterBlueprintMode(false);
@@ -255,12 +269,14 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
                 ResetCursor();
                 ResetGrab();
             }
+
             BlueprintInteractor::m_lastBlueprintMode = BlueprintInteractor::m_blueprintMode;
         }
 
         if (GetIsBlueprintModeEnabled())
         {
             Interactor::Update(deltaT);
+
             bool bTileMove = false;
             if (fabsf(m_StickInputValueRead[kMoveStick].x) == kStickOneTile)
             {
@@ -292,9 +308,19 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
         {
             m_pCamera->SetMode(ESimsCam::CAM_MODE_RAY_INTERACTOR);
             ParseControls();
-            if (handObject && !m_bStickCentered[kCameraStick])
+
+            if (handObject)
             {
-                GradualCenterToObject();
+                if (!m_bStickCentered[kCameraStick])
+                {
+                    GradualCenterToObject();
+                }
+#if defined(EA_PLATFORM_PS2)
+                else if (m_bStickCentered[kMoveStick] == true && !m_bJustPickedUpObject)
+                {
+                    LockCursorToObject();
+                }
+#endif
             }
 
             RayManipulator::Update(deltaT);
@@ -311,11 +337,13 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
             int xSize;
             int ySize;
             mtObjStart->GetNumTiles(xSize, ySize);
+
             int xOffset = mtObjStart->GetDef()->subIndex >> 8;
             int yOffset = mtObjStart->GetDef()->subIndex & 0xFF;
 
             FTileRect rect;
             rect.Set(-xOffset, -yOffset, xSize - xOffset, ySize - yOffset);
+
             FTilePt tileCenter;
             tileCenter.x.whole = -kHalfTileFracs;
             tileCenter.y.whole = -kHalfTileFracs;
@@ -339,17 +367,20 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
             {
                 m_pos.y = 1.0f + (m_pos.y - minX);
             }
+
             if (maxX > GetFixedWorld()->GetXSize() - 1)
             {
                 m_pos.y = ((m_pos.y - maxX) + GetFixedWorld()->GetXSize()) - 1.0f;
             }
+
             if (minY < 1)
             {
                 m_pos.x = 1.0f + (m_pos.x - minY);
             }
+
             if (maxY > GetFixedWorld()->GetYSize() - 1)
             {
-                m_pos.x = ((m_pos.x - (float)maxY) + (float)GetFixedWorld()->GetYSize()) - 1.0f;
+                m_pos.x = ((m_pos.x - maxY) + GetFixedWorld()->GetYSize()) - 1.0f;
             }
         }
         else
@@ -358,16 +389,16 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
             {
                 m_pos.y = 1.0f;
             }
-            else if (m_pos.y >= (float)(GetFixedWorld()->GetXSize() - 1))
+            else if (m_pos.y >= GetFixedWorld()->GetXSize() - 1)
             {
-                m_pos.y = (float)(GetFixedWorld()->GetXSize() - 2);
+                m_pos.y = GetFixedWorld()->GetXSize() - 2;
             }
 
             if (m_pos.x < 1.0f)
             {
                 m_pos.x = 1.0f;
             }
-            else if (m_pos.x >= (GetFixedWorld()->GetYSize() - 1))
+            else if (m_pos.x >= GetFixedWorld()->GetYSize() - 1)
             {
                 m_pos.x = GetFixedWorld()->GetYSize() - 2;
             }
@@ -383,6 +414,7 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
         if (m_OldSnapPosTile != snapPosTile && bMoveEnabled)
         {
             m_OldSnapPosTile = snapPosTile;
+
             bool bWasPlaced = false;
             if (!GetFixedWorld()->OutOfBounds(CTilePt(snapPosTile, 0)))
             {
@@ -391,10 +423,12 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
                 {
                     placeData.m_bOrientToContainer = true;
                 }
+
                 if (m_PlacementObject.IsLegalToPlaceAtLocation(snapPosTile, placeData))
                 {
                     bWasPlaced = true;
                 }
+
                 m_PlacementObject.Place(snapPosTile, placeData);
             }
             else
@@ -434,9 +468,11 @@ bool InteractorModule::ObjectManipulator::ResetGrab()
     objcenter.z = 0.0f;
 
     const FTilePt& objectftilept = pObject->GetLocation();
-    EVec3 objectpos(objectftilept.y.ToFloat(), objectftilept.x.ToFloat(), 0.0f);
-    EVec3 newoffset = objectpos - objcenter;
-    UpdateObjectGrabOffset(newoffset);
+    {
+        EVec3 objectpos(objectftilept.y.ToFloat(), objectftilept.x.ToFloat(), 0.0f);
+        EVec3 newoffset = objectpos - objcenter;
+        UpdateObjectGrabOffset(newoffset);
+    }
 
     m_pos = objcenter;
     m_pCamera->SetTarget(GetPos());
@@ -448,6 +484,9 @@ bool InteractorModule::ObjectManipulator::ResetGrab()
     return true;
 }
 
+static const float kGrabOffsetDecay = 0.9f;
+static const float kCameraCenterRate = 0.25f;
+
 bool InteractorModule::ObjectManipulator::GradualCenterToObject()
 {
     cXObject* pObject = m_PlacementObject.GetObjectInHand();
@@ -456,9 +495,9 @@ bool InteractorModule::ObjectManipulator::GradualCenterToObject()
         return false;
     }
 
-    EVec3 newOffset = m_GrabOffset * 0.9f;
+    EVec3 newOffset = m_GrabOffset * kGrabOffsetDecay;
     UpdateObjectGrabOffset(newOffset);
-    m_FloorOffset *= 0.9f;
+    m_FloorOffset *= kGrabOffsetDecay;
     LockCursorToObject();
 
     EVec3 cameraTarget(m_pCamera->GetTarget());
@@ -466,7 +505,7 @@ bool InteractorModule::ObjectManipulator::GradualCenterToObject()
     float k_z = InteractorVisualizer::s_gridDrawOffset[lotId - 1];
     EVec3 objCenter = pObject->GetISimInstance()->GetObCenter();
     objCenter.z = k_z;
-    m_pCamera->SetTarget(cameraTarget * 0.75f + objCenter * 0.25f);
+    m_pCamera->SetTarget(cameraTarget * (1.0f - kCameraCenterRate) + objCenter * kCameraCenterRate);
     return true;
 }
 
@@ -477,11 +516,14 @@ bool InteractorModule::ObjectManipulator::LockCursorToObject()
     {
         return false;
     }
+
     EVec3 cursorFocus = m_pos - m_GrabOffset;
     EVec2 screenpt = CalculateArrowPos(cursorFocus);
     SetNewArrowPosition(screenpt);
     return true;
 }
+
+static const float kCursorBoundHalfSize = 0.5f;
 
 void InteractorModule::ObjectManipulator::UpdateObjectHighlights(EIObjectMan* objMan)
 {
@@ -509,8 +551,8 @@ void InteractorModule::ObjectManipulator::UpdateObjectHighlights(EIObjectMan* ob
             objMan->GetObjects(allObjects);
 
             EBound3 cursorBound;
-            cursorBound.vMax.Set(0.5f + m_pos.x, 0.5f + m_pos.y, 10.0f);
-            cursorBound.vMin.Set(m_pos.x - 0.5f, m_pos.y - 0.5f, 0.0f);
+            cursorBound.vMax.Set(kCursorBoundHalfSize + m_pos.x, kCursorBoundHalfSize + m_pos.y, kCursorBoundHeight);
+            cursorBound.vMin.Set(m_pos.x - kCursorBoundHalfSize, m_pos.y - kCursorBoundHalfSize, 0.0f);
 
             ISimInstance* instance;
             bool shouldHighlight;
@@ -555,6 +597,7 @@ void InteractorModule::ObjectManipulator::UpdateOverlapIntersection(
         center.z = pOverlapData->m_pBound->vMax.z;
         EVec3 delta = center - m_pos;
         delta.z = 0.0f;
+
         float dist2 = delta.MagSq();
         if (dist2 < m_gravityWellDist2)
         {
@@ -566,7 +609,7 @@ void InteractorModule::ObjectManipulator::UpdateOverlapIntersection(
     {
         m_gravityWell = m_pos;
         m_gravityWell.z = 0.0f;
-        m_gravityWellDist2 = 3.4e38f;
+        m_gravityWellDist2 = kMaxGravityWellDist2;
     }
 }
 
@@ -598,11 +641,13 @@ void InteractorModule::GrabManipulator::OnStart(const InteractorModule::Interact
     m_params = *(const GrabManipulatorParams*)pParams;
     m_szControllerFilterDebugName = "GrabManipulator";
     ObjectManipulator::OnStart(pParams);
+
     SetBaseCursorState(CURTarget::kCursorState_Grab);
     if (m_params.m_UseStartPos)
     {
         m_pos = m_params.m_StartPos;
     }
+
     m_PlacementObject.Initialize();
 }
 
@@ -659,6 +704,7 @@ void InteractorModule::GrabManipulator::OnCommandPressed(
             BlueprintInteractor::m_blueprintMode = !BlueprintInteractor::m_blueprintMode;
             UISimulatorSupport::play_sound(kSample_ui_mode_change);
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_NAV_UP:
             if (AllowCursorNavigate())
             {
@@ -709,6 +755,7 @@ void InteractorModule::GrabManipulator::OnCommandPressed(
         case InteractorModule::InteractorInputManager::EICMD_UNDO:
             OnUndoButton();
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CLONE:
             if (!m_params.m_IsInventoryMode && !m_PlacementObject.ObjectIsInHand())
             {
@@ -716,17 +763,32 @@ void InteractorModule::GrabManipulator::OnCommandPressed(
                 TryGrabbingWorldObject();
             }
             break;
+
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CW:
-            if (!IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_RIGHT) && m_PlacementObject.GetObjectInHand())
+            if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_RIGHT))
+            {
+#if defined(EA_PLATFORM_PS2)
+                OnUndoButton();
+#endif
+            }
+            else if (m_PlacementObject.GetObjectInHand())
             {
                 UISimulatorSupport::play_sound(kSample_ui_rotate_object);
                 m_PlacementObject.Rotate(PlacementObject::CCW);
                 m_OldSnapPosTile.Set(0, 0);
             }
             break;
+#if defined(EA_PLATFORM_REVOLUTION)
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_4:
+#endif
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CCW:
-            if (!IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_LEFT) && m_PlacementObject.GetObjectInHand())
+            if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_LEFT))
+            {
+#if defined(EA_PLATFORM_PS2)
+                OnUndoButton();
+#endif
+            }
+            else if (m_PlacementObject.GetObjectInHand())
             {
                 UISimulatorSupport::play_sound(kSample_ui_rotate_object);
                 m_PlacementObject.Rotate(PlacementObject::CW);
@@ -849,20 +911,25 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObject()
                 case 0:
                     UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
                     return;
+
                 case 1:
                     if (!pObject)
                     {
                         return;
                     }
+
                     TryGrabbingWorldObjectFromId(pObject->GetID());
                     return;
                 default:
                     break;
             }
         }
+
         UISimulatorSupport::CreateGrabObjectMenu(objList);
     }
 }
+
+static const int kRefocusSafeFrames = 3;
 
 void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objectId)
 {
@@ -881,7 +948,7 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objec
         if (!m_UseOffsetGrabMath)
         {
             m_RefocusingOnSelectedObject = true;
-            m_RefocusSafeFramesCountdown = 3;
+            m_RefocusSafeFramesCountdown = kRefocusSafeFrames;
             ESimsCam* pCamera = CameraManager::GetSingleton()->GetCamera();
             pCamera->SetTarget(objorigin);
         }
@@ -903,10 +970,11 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objec
             float hit_dist = FLT_MAX;
 
             bool failed = false;
-            if (!SimInstanceHitAABB(-ray_dir, cam_pos + ray_dir * 1000.0f, instance, hit_pos, hit_dist))
+            if (!SimInstanceHitAABB(-ray_dir, cam_pos + ray_dir * kMaxRayLength, instance, hit_pos, hit_dist))
             {
                 failed = true;
             }
+
             if (!SimInstanceHitAABB(ray_dir, cam_pos, instance, hit_pos2, hit_dist))
             {
                 failed = true;
@@ -946,6 +1014,7 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objec
         {
             return;
         }
+
         pSrcSelector = pSrcSelector->GetMasterSelector();
         if (!pSrcSelector)
         {
@@ -981,6 +1050,7 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objec
                     {
                         break;
                     }
+
                     m_PlacementObject.Rotate(InteractorModule::PlacementObject::CW);
                 }
 
@@ -1106,6 +1176,7 @@ void InteractorModule::GrabManipulator::DropCurrentObject()
         {
             m_params.m_pFireMarshall->UpdateFireCode();
         }
+
         m_params.m_IsCloneMode = false;
     }
     else if (objectInHand)
@@ -1120,6 +1191,7 @@ void InteractorModule::GrabManipulator::TryRemoveCurrentObjectFromWorld()
     {
         ResetInputState();
         m_CameraDelta.Set(0.0f);
+
         CallbackData cbd(m_params.m_IsCloneMode);
         cbd.m_pCurrentObject = m_PlacementObject.GetObjectInHand();
         cbd.m_bAddToInventorySuccessful = false;
@@ -1137,6 +1209,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
     {
         return false;
     }
+
     if (m_UndoRedoCommand.m_CommandID == kUndoRedoNone)
     {
         return false;
@@ -1192,6 +1265,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
             {
                 m_UndoRedoCommand.m_ObjectID = pObject->GetID();
             }
+
             placer.Drop(NULL);
             break;
         }
@@ -1260,7 +1334,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
 
                 placer.GrabExistingObjectInstanceFromId(command.m_ObjectID);
                 placer.Destroy();
-                SetSimulatorFunds(command.m_Price + GetSimulatorFunds());
+                SetSimulatorFunds(GetSimulatorFunds() + command.m_Price);
                 UISimulatorSupport::play_sound(kSample_ui_sell_item);
             }
             break;
@@ -1284,6 +1358,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
                 m_UndoRedoCommand.m_ObjectID = pObject->GetID();
                 pObject->SetWasPlacedByPlayer(true);
             }
+
             placer.Drop(NULL);
 
             pInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
@@ -1313,6 +1388,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
                 {
                     pInventory->AddObjectItem(pObject);
                 }
+
                 placer.GrabExistingObjectInstanceFromId(command.m_ObjectID);
                 placer.Destroy();
             }
@@ -1324,6 +1400,7 @@ bool InteractorModule::GrabManipulator::OnUndoButton()
     }
 
     UISimulatorSupport::play_sound(kSample_ui_cancel);
+
     CallbackData cbd(m_params.m_IsCloneMode);
     NotifyClient(InteractorModule::Interactor::CNS_EVENT_UNDO, cbd, m_params);
     return true;
@@ -1336,6 +1413,7 @@ bool InteractorModule::GrabManipulator::CanPickupObject(cXObject* pObject)
     {
         return false;
     }
+
     return true;
 }
 
@@ -1366,11 +1444,13 @@ void InteractorModule::PlaceManipulator::OnStart(const InteractorModule::Interac
     if (!BlueprintInteractor::m_blueprintMode)
     {
         RayManipulator::Update(0.1f);
+
         ESimsCam* pSimsCam = _gd.GetPlayerCamera();
         if (pSimsCam)
         {
             m_pos = pSimsCam->GetTarget();
         }
+
         ClampPosToWorld(m_pos);
     }
 
@@ -1380,7 +1460,8 @@ void InteractorModule::PlaceManipulator::OnStart(const InteractorModule::Interac
     }
 
     SetBaseCursorState(CURTarget::kCursorState_Place);
-    StartPlacement((const PlaceManipulatorParams*)pParams);
+    const PlaceManipulatorParams* pPlaceManipulatorParams = (const PlaceManipulatorParams*)pParams;
+    StartPlacement(pPlaceManipulatorParams);
 }
 
 void InteractorModule::PlaceManipulator::OnCommandPressed(
@@ -1528,6 +1609,7 @@ void InteractorModule::PlaceManipulator::StartPlacement(
                 {
                     break;
                 }
+
                 m_PlacementObject.Rotate(PlacementObject::CW);
             }
         }
@@ -1540,6 +1622,7 @@ void InteractorModule::PlaceManipulator::StartPlacement(
 void InteractorModule::PlaceManipulator::TryPlacingCurrentObject()
 {
     m_UndoRedoCommand.Erase();
+
     cXObject* pSavedObject = m_PlacementObject.GetObjectInHand();
     if (!pSavedObject)
     {
@@ -1560,6 +1643,7 @@ void InteractorModule::PlaceManipulator::TryPlacingCurrentObject()
         {
             m_UndoRedoCommand.m_CommandID = kUndoRedoBuyObject;
         }
+
         m_UndoRedoCommand.m_ObjectID = pSavedObject->GetID();
         m_UndoRedoCommand.m_ObjectDir = saveddirection;
         m_UndoRedoCommand.m_ObjectPos = pSavedObject->GetLocation();
@@ -1586,6 +1670,7 @@ void InteractorModule::PlaceManipulator::TryPlacingCurrentObject()
             SetIsCursorModelEnabled(true);
             EVec2 screenpt = CalculateArrowPos(pSavedObject->GetISimInstance()->GetObCenter());
             SetNewArrowPosition(screenpt);
+
             if (m_CURRefID)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PlaceManipulator::TryPlacingCurrentObject");
@@ -1618,6 +1703,7 @@ void InteractorModule::PlaceManipulator::CancelSession()
         {
             screenpt = CalculateArrowPos(pObject->GetISimInstance()->GetObCenter());
         }
+
         SetNewArrowPosition(screenpt);
         if (m_CURRefID)
         {
@@ -1632,6 +1718,7 @@ void InteractorModule::PlaceManipulator::CancelSession()
     }
 
     SetIsCursorModelEnabled(true);
+
     if (BlueprintInteractor::m_blueprintMode)
     {
         ExitBlueprintMode();
@@ -1659,6 +1746,7 @@ bool InteractorModule::PlacementObject::SetObjectColor(cXObject* pObject, unsign
     }
 
     pObject->SetColorIndex(colorindex);
+
     cXMTObject* pMTObject = pObject->GetMTObject();
     if (!pMTObject)
     {
@@ -1674,6 +1762,7 @@ bool InteractorModule::PlacementObject::SetObjectColor(cXObject* pObject, unsign
             pISimInstance->ModifyColor(colorindex);
         }
     }
+
     return true;
 }
 
@@ -1699,6 +1788,7 @@ bool InteractorModule::PlacementObject::CreateNewPlacementObjectFromGuid(unsigne
         m_bOverrideLocation = m_ObjInHand->GetLocation();
         RecomputeLightingGrid(m_ObjInHand);
     }
+
     return m_ObjInHand != NULL;
 }
 
@@ -1718,11 +1808,10 @@ bool InteractorModule::PlacementObject::GrabExistingObjectInstanceFromId(short o
             UpdateAllObjectsInWorldAfterFirstPickupOrFinalPlace(m_ObjInHand);
             return true;
         }
-        else if (pObject)
-        {
-            pObject->UserCanPickup();
-        }
+
+        E_ASSERT(pObject && pObject->UserCanPickup());
     }
+
     return false;
 }
 
@@ -1747,6 +1836,7 @@ void InteractorModule::PlacementObject::CreateGridObject(const FTilePt& location
         {
             pMTObject->UserPickup(false);
         }
+
         if (m_pGridObjLead)
         {
             m_pGridObjLead->Reset(true);
@@ -1765,14 +1855,13 @@ void InteractorModule::PlacementObject::CreateGridObject(const FTilePt& location
         {
             pObjectInHand->UserPickup(false);
         }
+
         if (m_pGridObjLead)
         {
             m_pGridObjLead->Reset(true);
         }
 
-        m_pGridObjLead->fLevelOff = 0;
-        m_pGridObjLead->fYOff = 0;
-        m_pGridObjLead->fXOff = 0;
+        m_pGridObjLead->fXOff = m_pGridObjLead->fYOff = m_pGridObjLead->fLevelOff = 0;
 
         if (m_pGridObjLead->CanPlace(location, 1, NULL, 0))
         {
@@ -1785,6 +1874,7 @@ void InteractorModule::PlacementObject::CreateGridObject(const FTilePt& location
     {
         curObj->SetMiscFlag(cXObject::kMF_Initialized, true);
     }
+
     GlobalDispatch(kCommandObjectCreated, m_pGridObjLead->GetID());
 }
 
@@ -1813,6 +1903,7 @@ bool InteractorModule::PlacementObject::InitializeGridObject(cXMTObject* pGridOb
     {
         return false;
     }
+
     pGridObject->Initialize();
     GetEORGlobals()->AllocInstance(pGridObject);
     return true;
@@ -1825,6 +1916,7 @@ void InteractorModule::PlacementObject::AssignOffsetsToGridObject(cXMTObject* pL
     {
         return;
     }
+
     if (!pObjectInHandLead->IsMultiTile())
     {
         return;
@@ -1832,6 +1924,7 @@ void InteractorModule::PlacementObject::AssignOffsetsToGridObject(cXMTObject* pL
 
     cXMTObject* pLead = pObjectInHandLead->GetMTObject();
     pLead->AssignOffsets();
+
     for (cXMTObject* pGridObject = pLeadGridObject; pGridObject; pGridObject = pGridObject->fMultiNext)
     {
         if (pLead)
@@ -1852,6 +1945,7 @@ void InteractorModule::PlacementObject::Pickup()
         m_ObjInHand->Pickup();
         Globs::s_handlingPlacementObject = false;
     }
+
     if (m_pGridObjLead && m_pGridObjLead->IsInWorld())
     {
         m_pGridObjLead->Pickup();
@@ -1865,6 +1959,7 @@ bool InteractorModule::PlacementObject::IsLegalToPlaceAtLocation(FTilePt& locati
     {
         return false;
     }
+
     Pickup();
     return InteractorModule::IsLegalToPlaceAtLocation(m_ObjInHand, location, &placeData);
 }
@@ -1908,6 +2003,7 @@ bool InteractorModule::PlacementObject::Drop(InteractorModule::PlacementData* pP
         ClearDrawOverride();
         return true;
     }
+
     UISimulatorSupport::play_sound(kSample_ui_out_of_bounds);
     return false;
 }
@@ -1915,13 +2011,7 @@ bool InteractorModule::PlacementObject::Drop(InteractorModule::PlacementData* pP
 void InteractorModule::PlacementObject::Initialize() { ClearDrawOverride(); }
 
 bool InteractorModule::PlacementObject::CanObjectBeDestroyed()
-{
-    if (!m_ObjInHand)
-    {
-        return false;
-    }
-    return InteractorModule::CanObjectBeDestroyed(m_ObjInHand);
-}
+{ return m_ObjInHand ? InteractorModule::CanObjectBeDestroyed(m_ObjInHand) : false; }
 
 bool InteractorModule::PlacementObject::Destroy()
 {
@@ -1939,6 +2029,7 @@ bool InteractorModule::PlacementObject::Destroy()
     {
         DestroyGridObject(m_pGridObjLead);
     }
+
     return bWasDestroyed;
 }
 
@@ -1965,6 +2056,7 @@ void InteractorModule::PlacementObject::Reset()
     {
         DestroyGridObject(m_pGridObjLead);
     }
+
     m_ObjInHand = NULL;
     ClearDrawOverride();
 }
@@ -1995,6 +2087,7 @@ void InteractorModule::PlacementObject::Rotate(InteractorModule::PlacementObject
     {
         return;
     }
+
     if (!m_pGridObjLead)
     {
         return;
@@ -2004,26 +2097,12 @@ void InteractorModule::PlacementObject::Rotate(InteractorModule::PlacementObject
     if (dirToRotate == CCW)
     {
         theta -= 2;
-        if (theta < 0)
-        {
-            theta = kTileDirectionWest;
-        }
-        else
-        {
-            theta = (theta > kTileDirectionWest) ? kTileDirectionNorth : theta;
-        }
+        theta = (theta < 0) ? kTileDirectionWest : ((theta > kTileDirectionWest) ? kTileDirectionNorth : theta);
     }
     else if (dirToRotate == CW)
     {
         theta += 2;
-        if (theta < 0)
-        {
-            theta = kTileDirectionWest;
-        }
-        else
-        {
-            theta = (theta > kTileDirectionWest) ? kTileDirectionNorth : theta;
-        }
+        theta = (theta < 0) ? kTileDirectionWest : ((theta > kTileDirectionWest) ? kTileDirectionNorth : theta);
     }
 
     if (theta == m_ObjInHand->GetData(cXObject::kObjDataDirection))
@@ -2037,6 +2116,7 @@ void InteractorModule::PlacementObject::Rotate(InteractorModule::PlacementObject
     {
         m_ObjInHand->Pickup();
     }
+
     if (m_pGridObjLead->IsInWorld())
     {
         m_pGridObjLead->Pickup();
@@ -2044,18 +2124,18 @@ void InteractorModule::PlacementObject::Rotate(InteractorModule::PlacementObject
 
     for (int rotCount = 0; rotCount < kTileDirectionCount; rotCount++)
     {
-        if (theta == m_ObjInHand->GetData(cXObject::kObjDataDirection))
+        if (m_ObjInHand->GetData(cXObject::kObjDataDirection) == theta)
         {
             break;
         }
 
         m_ObjInHand->Turn(1);
         m_pGridObjLead->Turn(1);
+
         if (m_ObjInHand->IsMultiTile())
         {
             cXObject* pLeadObject = InteractorModule::GetLeadObjectImpl(m_ObjInHand);
-            cXMTObject* srch = pLeadObject->GetMTObject();
-            for (; srch; srch = srch->fMultiNext)
+            for (cXMTObject* srch = pLeadObject->GetMTObject(); srch; srch = srch->fMultiNext)
             {
                 for (int slotCnt = srch->CountObjectSlots() - 1; slotCnt >= 0; slotCnt--)
                 {
@@ -2127,8 +2207,8 @@ void InteractorModule::PlacementObject::ResetLocation()
     {
         if (m_ObjInHand->IsMultiTile())
         {
-            for (cXMTObject* mtobj = m_ObjInHand->GetMTObject()->GetFirstMultiTileObject(); mtobj;
-                 mtobj = mtobj->GetNextMultiTileObject())
+            cXMTObject* mtobj = m_ObjInHand->GetMTObject();
+            for (mtobj = mtobj->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
             {
                 mtobj->EnableSim(true);
                 mtobj->SetHilite(mtobj->GetHilite() & ~1);

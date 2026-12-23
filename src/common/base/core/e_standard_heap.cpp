@@ -107,16 +107,20 @@ FPHeap* AptHeap()
 }
 
 const unsigned int EAHeap::s_poolBlocks[AllocPoolManager<ProtectedAllocPool>::kNumPools] = {
+#if defined(EA_PLATFORM_PS2)
+    6000, 12000, 12000, 12000, 2400, 6400, 2800, 4200, 2000, 1000, 200, 600, 35, 1200, 150, 1200
+#else
     6500, 11000, 20000, 13000, 1300, 6000, 4000, 3700, 1200, 700, 200, 2000, 35, 2000, 500, 2500
+#endif
 };
+unsigned int EAHeap::s_WarnHeapFullCount = 0;
+unsigned int EAHeap::s_WarnHeapFullFirstSize = 0;
+double EAHeap::s_WarnHeapFullFirstTime = 0.0;
+unsigned int EAHeap::s_WarnHeapFullFirstThread = 0;
+unsigned int EAHeap::s_WarnHeapFullLastSize = 0;
+double EAHeap::s_WarnHeapFullLastTime = 0.0;
+unsigned int EAHeap::s_WarnHeapFullLastThread = 0;
 unsigned char EAHeap::s_nNextHeapID = 1;
-unsigned int EAHeap::s_WarnHeapFullCount;
-unsigned int EAHeap::s_WarnHeapFullFirstSize;
-double EAHeap::s_WarnHeapFullFirstTime;
-unsigned int EAHeap::s_WarnHeapFullFirstThread;
-unsigned int EAHeap::s_WarnHeapFullLastSize;
-double EAHeap::s_WarnHeapFullLastTime;
-unsigned int EAHeap::s_WarnHeapFullLastThread;
 AllocPoolManager<ProtectedAllocPool>* EAHeap::s_protectedPoolManager;
 
 void EAHeap::InitializeHeapStatics()
@@ -140,6 +144,10 @@ void EAHeap::InitializeHeapStatics()
     AnimationHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, AnimationHeap());
     FlashesHeap()->SetMallocFailureFunction(FlashesHeapFreeMemory, NULL);
     FlashesHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, FlashesHeap());
+#if defined(EA_PLATFORM_PS2)
+    DMAHeap()->SetMallocFailureFunction(ModelHeapFreeMemory, NULL);
+    DMAHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, DMAHeap());
+#endif
 
     static AllocPoolManager<ProtectedAllocPool> protectedPoolManager;
     s_protectedPoolManager = &protectedPoolManager;
@@ -148,8 +156,8 @@ void EAHeap::InitializeHeapStatics()
 
 void FPHeap::InitializeHeapStatics()
 {
-    AptHeap()->m_baseHeap.SetMallocFailureFunction(AptHeapFreeMemory, NULL);
-    AptHeap()->m_baseHeap.SetAssertionFailureFunction(AllocatorAssertionFailureFunction, AptHeap());
+    AptHeap()->SetMallocFailureFunction(AptHeapFreeMemory, NULL);
+    AptHeap()->SetAssertionFailureFunction(AllocatorAssertionFailureFunction, AptHeap());
 }
 
 EAHeap::EAHeap(const char* name, void* core, size_t coreSize, EAHeap* parent, EAHeap* sibling)
@@ -349,12 +357,12 @@ void EAHeap::WarnHeapFull(size_t nSize)
     if (s_WarnHeapFullCount == 1)
     {
         s_WarnHeapFullFirstSize = nSize;
-        s_WarnHeapFullFirstTime = _pClockMan->GetSec(&_sysclock);
+        s_WarnHeapFullFirstTime = _sysclock.GetSec();
         s_WarnHeapFullFirstThread = EThread::GetCurrentThreadId();
     }
 
     s_WarnHeapFullLastSize = nSize;
-    s_WarnHeapFullLastTime = _pClockMan->GetSec(&_sysclock);
+    s_WarnHeapFullLastTime = _sysclock.GetSec();
     s_WarnHeapFullLastThread = EThread::GetCurrentThreadId();
 
     warnHeapFullMutex.Release();

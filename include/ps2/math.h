@@ -36,6 +36,7 @@ float fmodf(float, float);
 double pow(double, double);
 float powf(float, float);
 double modf(double, double*);
+float modff(float, float*);
 double nan(const char*);
 double sqrt(double);
 float sqrtf(float);

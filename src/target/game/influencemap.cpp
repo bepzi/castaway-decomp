@@ -101,7 +101,9 @@ void InfluenceMap::CalculateAffectedArea(cXObject* obj, const ITreeTableEntry* e
     {
         activationArea.Rotate(obj->GetData(cXObject::kObjDataDirection));
     }
-    activationArea += obj->GetLocation();
+
+    const FTilePt& location = obj->GetLocation();
+    activationArea += location;
 
     if (activationArea.left.whole < 0)
     {
@@ -178,12 +180,10 @@ void InfluenceMap::AddObjectEntry(cXObject* obj, const ITreeTableEntry* entry)
 
     const FTilePt& entryOrigin = obj->GetLocation();
     EVec2 gameWorldLocation;
-    float fy = entryOrigin.y.whole;
-    fy *= 1.0f / kFracsPerTile;
-    gameWorldLocation.x = fy;
-    float fx = entryOrigin.x.whole;
-    fx *= 1.0f / kFracsPerTile;
-    gameWorldLocation.y = fx;
+    gameWorldLocation.x = entryOrigin.y.whole;
+    gameWorldLocation.x *= 1.0f / kFracsPerTile;
+    gameWorldLocation.y = entryOrigin.x.whole;
+    gameWorldLocation.y *= 1.0f / kFracsPerTile;
 
     EVec2 affectedTile;
     EVec2 junkResult;

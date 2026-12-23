@@ -1,38 +1,9 @@
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptStageMembers.h"
 #include <string.h>
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-StageMembers* StageMembersIndex::in_word_set(const char* str, unsigned int len)
-{
-    static unsigned char lengthtable[] = {
-        5, 6, 9, 5, 11, 14,
-    };
-    static StageMembers wordlist[] = {
-        { "align", 1 }, { "height", 2 },        { "scaleMode", 4 },
-        { "width", 3 }, { "addListener", 100 }, { "removeListener", 101 },
-    };
-    static signed char lookup[] = {
-        -1, -1, -1, -1, -1, 0, 1, -1, -1, 2, 3, 4, -1, -1, 5,
-    };
-
-    if (len <= 14 && len >= 5)
-    {
-        int key = hash(str, len);
-        if (key <= 14 && key >= 0)
-        {
-            int index = lookup[key];
-            if (index >= 0 && len == lengthtable[index])
-            {
-                const char* s = wordlist[index].szName;
-                if (*str == *s && !memcmp(str + 1, s + 1, len - 1))
-                    return &wordlist[index];
-            }
-        }
-    }
-
-    return NULL;
-}
-
-unsigned int StageMembersIndex::hash(const char* str, unsigned int len)
+inline unsigned int StageMembersIndex::hash(const char* str, unsigned int len)
 {
     unsigned char asso_values[] = {
         15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
@@ -65,4 +36,41 @@ unsigned int StageMembersIndex::hash(const char* str, unsigned int len)
     }
 
     return hval;
+}
+
+StageMembers* StageMembersIndex::in_word_set(const char* str, unsigned int len)
+{
+    static unsigned char lengthtable[] = {
+        5, 6, 9, 5, 11, 14,
+    };
+    static StageMembers wordlist[] = {
+        { "align", StageMember_align },
+        { "height", StageMember_height },
+        { "scaleMode", StageMember_scaleMode },
+        { "width", StageMember_width },
+        { "addListener", StageMember_addListener },
+        { "removeListener", StageMember_removeListener },
+    };
+    static signed char lookup[] = {
+        -1, -1, -1, -1, -1, 0, 1, -1, -1, 2, 3, 4, -1, -1, 5,
+    };
+
+    if (len <= 14 && len >= 5)
+    {
+        int key = hash(str, len);
+        if (key <= 14 && key >= 0)
+        {
+            int index = lookup[key];
+            if (index >= 0 && len == lengthtable[index])
+            {
+                const char* s = wordlist[index].szName;
+                if (*str == *s && !memcmp(str + 1, s + 1, len - 1))
+                {
+                    return &wordlist[index];
+                }
+            }
+        }
+    }
+
+    return NULL;
 }

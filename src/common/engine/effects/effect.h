@@ -10,10 +10,7 @@ class EVec3;
 namespace Effects
 {
     class EffectsVisitor;
-}
 
-namespace Effects
-{
     enum EffectFlag
     {
         kEffectFlagPersistent = 1 << 1,

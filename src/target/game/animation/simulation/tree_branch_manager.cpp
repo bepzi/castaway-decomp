@@ -21,9 +21,27 @@
 #include "target/game/assets/characters.h"
 #include "target/game/assets/models.h"
 
-TreeBranchManager* TreeBranchManager::s_pTreeBranchManager;
-const float TreeBranchManager::DEFAULT_MAX_ANGULAR_VELOCITY = 2.0f;
+#if defined(EA_PLATFORM_REVOLUTION)
+static const unsigned int kBranchDefaultPoseAnim = kAnimation_o_istreeleafwiidefaultpose;
+static const unsigned int kPalmBranchCharacter = kCharacter_ispalmtreewiileaf;
+static const unsigned int kBananaBranchCharacter = kCharacter_isbananatreewiileaf;
+static const unsigned int kPalmBranchModel = kModel_ispalmtreewiileaf;
+static const unsigned int kDateBranchModel = kModel_isdatepalmtreewiileaf;
+static const unsigned int kPapayaBranchModel = kModel_ispapayatreewiileaf;
+static const unsigned int kBananaBranchModel = kModel_isbananatreewiileaf;
+#else
+static const unsigned int kBranchDefaultPoseAnim = kAnimation_o_istreeleaf1;
+static const unsigned int kPalmBranchCharacter = kCharacter_ispalmtreeleaf;
+static const unsigned int kBananaBranchCharacter = kCharacter_isbananatreeleaf;
+static const unsigned int kPalmBranchModel = kModel_ispalmtreeleaf;
+static const unsigned int kDateBranchModel = kModel_isdatepalmtreeleaf;
+static const unsigned int kPapayaBranchModel = kModel_ispapayatreeleaf;
+static const unsigned int kBananaBranchModel = kModel_isbananatreeleaf;
+#endif
+
+TreeBranchManager* TreeBranchManager::s_pTreeBranchManager = NULL;
 const float TreeBranchManager::DEFAULT_WIND_FORCE_MULTIPLICATION_FACTOR = 10.0f;
+const float TreeBranchManager::DEFAULT_MAX_ANGULAR_VELOCITY = 2.0f;
 
 TreeBranchManager::TreeBranchManager()
 {
@@ -145,7 +163,7 @@ void TreeBranchManager::ComputeMidLotData()
         for (unsigned int i = 0; i < WindTree::kTotalBranchOrientations; i++)
         {
             MidLotObject& obj = m_BranchData[j][i];
-            obj.animID = kAnimation_o_istreeleafwiidefaultpose;
+            obj.animID = kBranchDefaultPoseAnim;
             obj.charID = GetBranchCharID((WindTree::eBranchAnimControllers)j);
             obj.modelID = GetBranchModelID((WindTree::eBranchAnimControllers)j);
             obj.fScale = EVec3(1.0f, 1.0f, 1.0f);
@@ -163,11 +181,11 @@ unsigned int TreeBranchManager::GetBranchCharID(WindTree::eBranchAnimControllers
     switch (controller)
     {
         case WindTree::kPalmBranchController:
-            return kCharacter_ispalmtreewiileaf;
+            return kPalmBranchCharacter;
         case WindTree::kBananaBranchController:
-            return kCharacter_isbananatreewiileaf;
+            return kBananaBranchCharacter;
     }
-    return kCharacter_ispalmtreewiileaf;
+    return kPalmBranchCharacter;
 }
 
 unsigned int TreeBranchManager::GetBranchModelID(WindTree::eBranchAnimControllers controller)
@@ -175,11 +193,11 @@ unsigned int TreeBranchManager::GetBranchModelID(WindTree::eBranchAnimController
     switch (controller)
     {
         case WindTree::kPalmBranchController:
-            return kModel_ispalmtreewiileaf;
+            return kPalmBranchModel;
         case WindTree::kBananaBranchController:
-            return kModel_isbananatreewiileaf;
+            return kBananaBranchModel;
     }
-    return kModel_ispalmtreewiileaf;
+    return kPalmBranchModel;
 }
 
 unsigned int TreeBranchManager::GetPalmBranchModelID(WindTree::ePalmBranchType type)
@@ -187,13 +205,13 @@ unsigned int TreeBranchManager::GetPalmBranchModelID(WindTree::ePalmBranchType t
     switch (type)
     {
         case WindTree::kPalmBranchTypePalm:
-            return kModel_ispalmtreewiileaf;
+            return kPalmBranchModel;
         case WindTree::kPalmBranchTypeDate:
-            return kModel_isdatepalmtreewiileaf;
+            return kDateBranchModel;
         case WindTree::kPalmBranchTypePapaya:
-            return kModel_ispapayatreewiileaf;
+            return kPapayaBranchModel;
     }
-    return kModel_ispalmtreewiileaf;
+    return kPalmBranchModel;
 }
 
 void TreeBranchManager::InitAddtionalPalmBranchInstances()
@@ -251,11 +269,15 @@ void TreeBranchManager::BuildBranchDigests(unsigned int idx)
     }
 }
 
+static const float kMinLightDistance = 0.000001f;
+static const float kMaxInvLightDistance = 1000000.0f;
+
 void TreeBranchManager::DoLightingCalculations(unsigned int idx)
 {
     ELights& lightsOut = m_AdditionalBranchInstances[idx].m_lights;
     EVec3 vTargetPos = m_AdditionalBranchInstances[idx].m_boundSphere.vCenter;
     const ELightGrid::RoomData* rd = m_pLevel->m_lightGrid.GetRoomData(Room::kOutsideRoomID);
+
     if (rd->m_ambient.m_light)
     {
         lightsOut.amb.vColor = rd->m_ambient.m_color;
@@ -276,6 +298,33 @@ void TreeBranchManager::DoLightingCalculations(unsigned int idx)
     }
 
     m_pLevel->GetLightsAtLocation(vTargetPos, Room::kOutsideRoomID, lightsOut);
+
+#if defined(EA_PLATFORM_PS2)
+    int numDir = lightsOut.numDir;
+    for (int i = 0; i < lightsOut.numPoint && numDir < ELights::kMaxDirLights; i++)
+    {
+        const EPointLight& pl = lightsOut.point[i];
+
+        EVec3 vDir = vTargetPos - pl.vPos;
+        float dist = vDir.Mag();
+        float invDist = dist > kMinLightDistance ? 1.0f / dist : kMaxInvLightDistance;
+
+        vDir *= invDist;
+
+        float intensity = pl.radius * invDist;
+        if (intensity > 1.0f)
+        {
+            intensity = 1.0f;
+        }
+        intensity *= intensity;
+
+        lightsOut.dir[numDir].vDir = vDir;
+        lightsOut.dir[numDir++].vColor = pl.vColor * intensity;
+    }
+
+    lightsOut.numDir = numDir;
+    lightsOut.numPoint = 0;
+#endif
 }
 
 void TreeBranchManager::AssignRandomBranches(TreeInstance* pTree)
@@ -309,14 +358,15 @@ void TreeBranchManager::AssignRandomBranches(TreeInstance* pTree)
             break;
     }
 
-    randNum[0] += firstOffset;
-    randNum[1] += firstOffset + WindTree::kBranchUp_CCW90;
-    randNum[2] += firstOffset + WindTree::kBranchUp_CCW180;
-    randNum[3] += firstOffset + WindTree::kBranchUp_CCW270;
-    randNum[4] += secondOffset;
-    randNum[5] += secondOffset + WindTree::kBranchUp_CCW90;
-    randNum[6] += secondOffset + WindTree::kBranchUp_CCW180;
-    randNum[7] += secondOffset + WindTree::kBranchUp_CCW270;
+    for (unsigned int i = 0; i < NUM_BRANCH_QUADRANTS; i++)
+    {
+        randNum[i] += firstOffset + i * WindTree::kBranchUp_CCW90;
+    }
+
+    for (unsigned int i = NUM_BRANCH_QUADRANTS; i < NUM_RANDOM_BRANCHES; i++)
+    {
+        randNum[i] += secondOffset + (i - NUM_BRANCH_QUADRANTS) * WindTree::kBranchUp_CCW90;
+    }
 
     unsigned int branchCtrlIdx = GetBranchControllerForStyle((WindTree::eBranchStyle)pTree->GetTreeType());
     for (unsigned int i = 0; i < NUM_RANDOM_BRANCHES; i++)
@@ -366,14 +416,15 @@ void TreeBranchManager::AssignRandomBranches(ISimInstance* pTree)
             break;
     }
 
-    randNum[0] += firstOffset;
-    randNum[1] += firstOffset + WindTree::kBranchUp_CCW90;
-    randNum[2] += firstOffset + WindTree::kBranchUp_CCW180;
-    randNum[3] += firstOffset + WindTree::kBranchUp_CCW270;
-    randNum[4] += secondOffset;
-    randNum[5] += secondOffset + WindTree::kBranchUp_CCW90;
-    randNum[6] += secondOffset + WindTree::kBranchUp_CCW180;
-    randNum[7] += secondOffset + WindTree::kBranchUp_CCW270;
+    for (unsigned int i = 0; i < NUM_BRANCH_QUADRANTS; i++)
+    {
+        randNum[i] += firstOffset + i * WindTree::kBranchUp_CCW90;
+    }
+
+    for (unsigned int i = NUM_BRANCH_QUADRANTS; i < NUM_RANDOM_BRANCHES; i++)
+    {
+        randNum[i] += secondOffset + (i - NUM_BRANCH_QUADRANTS) * WindTree::kBranchUp_CCW90;
+    }
 
     unsigned int branchCtrlIdx = GetBranchControllerForStyle((WindTree::eBranchStyle)pTree->GetTreeType());
     for (unsigned int i = 0; i < NUM_RANDOM_BRANCHES; i++)
@@ -400,8 +451,12 @@ static const float kBranchPitchAngle = 30.0f;
 
 EVec3 TreeBranchManager::GetBranchCompositeEulerRotation(WindTree::eBranchOrientation branch)
 {
-    WindTree::eBranchPitch ePitch = (WindTree::eBranchPitch)((unsigned int)branch % WindTree::kTotalBranchPitches);
-    float radYaw = ANGLE_DTOR((float)((unsigned int)branch / WindTree::kTotalBranchPitches * kBranchYawStep));
+    E_ASSERT(branch < WindTree::kTotalBranchOrientations);
+
+    unsigned int pitchIdx = (unsigned int)branch % WindTree::kTotalBranchPitches;
+    unsigned int yawIdx = (unsigned int)branch / WindTree::kTotalBranchPitches;
+    WindTree::eBranchPitch ePitch = (WindTree::eBranchPitch)pitchIdx;
+    float radYaw = ANGLE_DTOR((float)(yawIdx * kBranchYawStep));
 
     float rotY = 0.0f;
     switch (ePitch)
@@ -415,12 +470,16 @@ EVec3 TreeBranchManager::GetBranchCompositeEulerRotation(WindTree::eBranchOrient
         case WindTree::kBranchDown:
             rotY = ANGLE_DTOR(kBranchPitchAngle);
             break;
+        default:
+            E_ASSERT(false);
+            break;
     }
 
     EMat4 rotMat;
     rotMat.RotateY(rotY);
     rotMat.PostRotateZ(radYaw);
-    return rotMat.ToEulerXYZ();
+    EVec3 eulerRot = rotMat.ToEulerXYZ();
+    return eulerRot;
 }
 
 EVec3 TreeBranchManager::GetBranchDirection(WindTree::eBranchOrientation branch)
@@ -430,6 +489,7 @@ EVec3 TreeBranchManager::GetBranchDirection(WindTree::eBranchOrientation branch)
     rotQ.SetEuler(eulerRot.x, eulerRot.y, eulerRot.z);
     EMat4 rotMat;
     rotQ.ToMat4(rotMat);
+
     EVec3 dir(1.0f, 0.0f, 0.0f);
     dir = dir * rotMat;
     return dir;
@@ -490,55 +550,57 @@ void TreeBranchManager::Draw(ERC* prc)
         for (unsigned int i = 0; i < WindTree::kTotalBranchOrientations; i++)
         {
             BranchInstance* pBranchInstance = m_pBranchInstances[j][i];
-            eastl::list<TreeInstance*, eastl::allocator>::iterator iter;
-            eastl::list<TreeInstance*, eastl::allocator>::iterator iterBegin;
-            eastl::list<TreeInstance*, eastl::allocator>::iterator iterEnd;
-            iterBegin = m_TreeBranchAssociation[j][i].GetMopList().begin();
-            iterEnd = m_TreeBranchAssociation[j][i].GetMopList().end();
-            for (iter = iterBegin; iter != iterEnd; ++iter)
             {
-                TreeInstance* pTree = *iter;
-                EVec3 tipPos = pTree->GetTreeTipPos();
-                EVec3 deltaPos = tipPos - m_lastPosition[j][i];
-                pBranchInstance->UpdateDrawPosition(deltaPos);
-                m_lastPosition[j][i] = tipPos;
-
-                unsigned int visFlags = pBranchInstance->VisibilityTest(*pWin);
-                if (visFlags & E_VIS_CULLED)
+                eastl::list<TreeInstance*, eastl::allocator>::iterator iter;
+                eastl::list<TreeInstance*, eastl::allocator>::iterator iterBegin;
+                eastl::list<TreeInstance*, eastl::allocator>::iterator iterEnd;
+                iterBegin = m_TreeBranchAssociation[j][i].GetMopList().begin();
+                iterEnd = m_TreeBranchAssociation[j][i].GetMopList().end();
+                for (iter = iterBegin; iter != iterEnd; ++iter)
                 {
-                    continue;
-                }
+                    TreeInstance* pTree = *iter;
+                    EVec3 tipPos = pTree->GetTreeTipPos();
+                    EVec3 deltaPos = tipPos - m_lastPosition[j][i];
+                    pBranchInstance->UpdateDrawPosition(deltaPos);
+                    m_lastPosition[j][i] = tipPos;
 
-                float instAlpha = pTree->GetInstAlpha();
-                pBranchInstance->SetInstAlpha(instAlpha);
-                switch (pTree->GetBranchStyle())
-                {
-                    case WindTree::kPalmBranch:
-                    case WindTree::kBananaBranch:
-                        pBranchInstance->Draw(prc, pTree, NULL);
-                        break;
-                    case WindTree::kDateBranch:
-                        pBranchInstance->Draw(prc, pTree,
-                                              &m_AdditionalBranchInstances[WindTree::kPalmBranchTypeDate - 1]);
-                        break;
-                    case WindTree::kPapayaBranch:
-                        pBranchInstance->Draw(prc, pTree,
-                                              &m_AdditionalBranchInstances[WindTree::kPalmBranchTypePapaya - 1]);
-                        break;
-                    default:
-                        pBranchInstance->Draw(prc, pTree, NULL);
-                        break;
+                    unsigned int visFlags = pBranchInstance->VisibilityTest(*pWin);
+                    if (visFlags & E_VIS_CULLED)
+                    {
+                        continue;
+                    }
+
+                    float instAlpha = pTree->GetInstAlpha();
+                    pBranchInstance->SetInstAlpha(instAlpha);
+                    switch (pTree->GetBranchStyle())
+                    {
+                        case WindTree::kPalmBranch:
+                        case WindTree::kBananaBranch:
+                            pBranchInstance->Draw(prc, pTree, NULL);
+                            break;
+                        case WindTree::kDateBranch:
+                            pBranchInstance->Draw(prc, pTree,
+                                                  &m_AdditionalBranchInstances[WindTree::kPalmBranchTypeDate - 1]);
+                            break;
+                        case WindTree::kPapayaBranch:
+                            pBranchInstance->Draw(prc, pTree,
+                                                  &m_AdditionalBranchInstances[WindTree::kPalmBranchTypePapaya - 1]);
+                            break;
+                        default:
+                            pBranchInstance->Draw(prc, pTree, NULL);
+                            break;
+                    }
                 }
             }
 
-            eastl::list<ISimInstance*, eastl::allocator>::iterator iter2;
-            eastl::list<ISimInstance*, eastl::allocator>::iterator iterBegin2;
-            eastl::list<ISimInstance*, eastl::allocator>::iterator iterEnd2;
-            iterBegin2 = m_TreeBranchAssociation[j][i].GetEdithObjList().begin();
-            iterEnd2 = m_TreeBranchAssociation[j][i].GetEdithObjList().end();
-            for (iter2 = iterBegin2; iter2 != iterEnd2; ++iter2)
+            eastl::list<ISimInstance*, eastl::allocator>::iterator iter;
+            eastl::list<ISimInstance*, eastl::allocator>::iterator iterBegin;
+            eastl::list<ISimInstance*, eastl::allocator>::iterator iterEnd;
+            iterBegin = m_TreeBranchAssociation[j][i].GetEdithObjList().begin();
+            iterEnd = m_TreeBranchAssociation[j][i].GetEdithObjList().end();
+            for (iter = iterBegin; iter != iterEnd; ++iter)
             {
-                ISimInstance* pTree = *iter2;
+                ISimInstance* pTree = *iter;
                 EVec3 tipPos = pTree->GetLastNodePos();
                 EVec3 deltaPos = tipPos - m_lastPosition[j][i];
                 pBranchInstance->UpdateDrawPosition(deltaPos);

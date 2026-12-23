@@ -16,8 +16,6 @@ struct AptControl;
 struct AptEventActionSet;
 struct AptMatrix;
 struct AptMovieclipInformation;
-struct AptPseudoCIH_t;
-struct AptPseudoData_t;
 class AptValue;
 struct AptnCXForm;
 class EAStringC;
@@ -30,6 +28,7 @@ struct AptDisplayListState
     AptCIH* insert(AptCIH* pPrev, AptCIH* pNewItem);
     AptCIH* insert(int nDepth, AptVirtualFunctionTable_Indices eType, AptCharacterInst* pInst);
     AptCIH* insert(int nDepth, AptCIH* pItem);
+    AptCIH* remove(int nDepth);
     static AptCIH* remove(AptCIH* pItem);
     void GetMovieclipInfo(AptMovieclipInformation* pMCInfo);
     AptDisplayListState();
@@ -39,31 +38,17 @@ struct AptDisplayListState
     AptCIH* pHead;
 };
 
-struct AptPseudoCIH_t
-{
-    ~AptPseudoCIH_t();
-    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
-    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
-    AptPseudoCIH_t(AptControl* pNewControl, int nFrame, int nNewDepth, AptCharacter* pNewCharacter);
-
-    AptControl* pControl;
-    AptPseudoData_t* pControlInfo;
-    AptPseudoCIH_t* pNext;
-    AptPseudoCIH_t* pPrev;
-    int nDepth;
-};
-
 struct AptPseudoData_t
 {
+    AptPseudoData_t(AptControl* pNewControl, int nFrame, AptCharacter* pNewCharacter);
     ~AptPseudoData_t()
     {
         pCharacter = NULL;
         matrix = NULL;
         ncxform = NULL;
     }
-    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
-    AptPseudoData_t(AptControl* pNewControl, int nFrame, AptCharacter* pNewCharacter);
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
+    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
 
     AptCharacter* pCharacter;
     AptMatrix* matrix;
@@ -75,21 +60,32 @@ struct AptPseudoData_t
     int nClipDepth : 16;
 };
 
-inline AptPseudoCIH_t::~AptPseudoCIH_t()
+struct AptPseudoCIH_t
 {
-    pControl = NULL;
-    pNext = NULL;
-    pPrev = NULL;
-    if (pControlInfo)
+    AptPseudoCIH_t(AptControl* pNewControl, int nFrame, int nNewDepth, AptCharacter* pNewCharacter);
+    ~AptPseudoCIH_t()
     {
-        SAFE_DELETE(pControlInfo);
+        pControl = NULL;
+        pNext = NULL;
+        pPrev = NULL;
+        if (pControlInfo)
+        {
+            SAFE_DELETE(pControlInfo);
+        }
     }
-}
+    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
+    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
+
+    AptControl* pControl;
+    AptPseudoData_t* pControlInfo;
+    AptPseudoCIH_t* pNext;
+    AptPseudoCIH_t* pPrev;
+    int nDepth;
+};
 
 class AptPseudoDisplayList
 {
 public:
-    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
     AptPseudoDisplayList(AptCIH* pParent)
     {
         pHead = new AptPseudoCIH_t(NULL, 0, 0, NULL);
@@ -101,6 +97,7 @@ public:
         delete pHead;
     }
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
+    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
     void ClearList();
     void FindInst(int nDepth, AptPseudoCIH_t** ppPrev, AptPseudoCIH_t** ppItem);
     void Insert(AptPseudoCIH_t* pItem);

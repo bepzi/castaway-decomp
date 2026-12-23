@@ -5,8 +5,13 @@
 #include <EABase/eabase.h>
 #include "common/base/e_standard_heap.h"
 
+#include "common/base/core/e_debug.h"
 #include "common/base/core/e_vec3.h"
 #include "common/base/core/e_vec4.h"
+
+#if defined(EA_PLATFORM_PS2)
+#include <eetypes.h>
+#endif
 
 #if defined(EA_PLATFORM_REVOLUTION)
 #define E_MATRIX_ALIGNMENT 8
@@ -31,6 +36,19 @@ public:
     operator float*() { return &d[0][0]; }
     EVec4& operator[](int i) { return *(EVec4*)d[i]; }
     const EVec4& operator[](int i) const { return *(const EVec4*)d[i]; }
+
+    float& operator()(int i, int j)
+    {
+        E_ASSERT(i >= 0 && i < 4 && j >= 0 && j < 4);
+        return ((float*)this)[i * 4 + j];
+    }
+
+    float operator()(int i, int j) const
+    {
+        E_ASSERT(i >= 0 && i < 4 && j >= 0 && j < 4);
+        return ((const float*)this)[i * 4 + j];
+    }
+
     EMat4 operator*(const EMat4& m) const { return EMat4(*this, m); }
 
     EMat4 operator*=(const EMat4& m)
@@ -41,26 +59,28 @@ public:
 
     EVec3 VectorRotate(const EVec3& v) const
     {
-        return EVec3(v.x * d[0][0] + v.y * d[1][0] + v.z * d[2][0], v.x * d[0][1] + v.y * d[1][1] + v.z * d[2][1],
-                     v.x * d[0][2] + v.y * d[1][2] + v.z * d[2][2]);
+        EVec3 r(v.x * d[0][0] + v.y * d[1][0] + v.z * d[2][0], v.x * d[0][1] + v.y * d[1][1] + v.z * d[2][1],
+                v.x * d[0][2] + v.y * d[1][2] + v.z * d[2][2]);
+        return r;
     }
 
     EMat4& Translate(float x, float y, float z) { return Translate(EVec3(x, y, z)); }
     EMat4& Scale(float x, float y, float z) { return Scale(EVec3(x, y, z)); }
     EMat4& Scale(float f) { return Scale(EVec3(f)); }
     EMat4& PostTranslate(float x, float y, float z) { return PostTranslate(EVec3(x, y, z)); }
+    EMat4& PreTranslate(float x, float y, float z) { return PreTranslate(EVec3(x, y, z)); }
     EMat4& PreScale(float x, float y, float z) { return PreScale(EVec3(x, y, z)); }
     EMat4& PostScale(float x, float y, float z) { return PostScale(EVec3(x, y, z)); }
     bool Invert()
     {
-        EMat4 mTemp(*this);
+        EMat4 mTemp = *this;
         return Invert(mTemp);
     }
     void SwapXY()
     {
-        for (int i = 0; i < 4; i++)
+        float* pRow = d[0];
+        for (int i = 0; i < 4; i++, pRow += 4)
         {
-            float* pRow = d[i];
             float temp = pRow[0];
             pRow[0] = pRow[1];
             pRow[1] = temp;
@@ -68,26 +88,40 @@ public:
     }
     EVec3 operator*(const EVec3& v) const
     {
-        return EVec3(d[3][0] + (v.z * d[2][0] + (v.x * d[0][0] + v.y * d[1][0])),
-                     d[3][1] + (v.z * d[2][1] + (v.x * d[0][1] + v.y * d[1][1])),
-                     d[3][2] + (v.z * d[2][2] + (v.x * d[0][2] + v.y * d[1][2])));
+        return EVec3(v.x * d[0][0] + v.y * d[1][0] + v.z * d[2][0] + d[3][0],
+                     v.x * d[0][1] + v.y * d[1][1] + v.z * d[2][1] + d[3][1],
+                     v.x * d[0][2] + v.y * d[1][2] + v.z * d[2][2] + d[3][2]);
     }
+#if defined(EA_PLATFORM_PS2)
+    void Copy(const EMat4& m)
+    {
+        ((u_long128*)d)[0] = ((const u_long128*)m.d)[0];
+        ((u_long128*)d)[1] = ((const u_long128*)m.d)[1];
+        ((u_long128*)d)[2] = ((const u_long128*)m.d)[2];
+        ((u_long128*)d)[3] = ((const u_long128*)m.d)[3];
+    }
+#endif
     EMat4& operator=(const EMat4& m)
     {
-        ((int64_t*)d)[0] = ((const int64_t*)m.d)[0];
-        ((int64_t*)d)[1] = ((const int64_t*)m.d)[1];
-        ((int64_t*)d)[2] = ((const int64_t*)m.d)[2];
-        ((int64_t*)d)[3] = ((const int64_t*)m.d)[3];
-        ((int64_t*)d)[4] = ((const int64_t*)m.d)[4];
-        ((int64_t*)d)[5] = ((const int64_t*)m.d)[5];
-        ((int64_t*)d)[6] = ((const int64_t*)m.d)[6];
-        ((int64_t*)d)[7] = ((const int64_t*)m.d)[7];
+#if defined(EA_PLATFORM_PS2)
+        Copy(m);
+#else
+        ((long long*)d)[0] = ((const long long*)m.d)[0];
+        ((long long*)d)[1] = ((const long long*)m.d)[1];
+        ((long long*)d)[2] = ((const long long*)m.d)[2];
+        ((long long*)d)[3] = ((const long long*)m.d)[3];
+        ((long long*)d)[4] = ((const long long*)m.d)[4];
+        ((long long*)d)[5] = ((const long long*)m.d)[5];
+        ((long long*)d)[6] = ((const long long*)m.d)[6];
+        ((long long*)d)[7] = ((const long long*)m.d)[7];
+#endif
         return *this;
     }
     void Mult4x4(const EMat4& a, const EMat4& b);
     EMat4& PreScale(float s);
     EMat4& PreScale(const EVec3& v);
     EMat4& PreTranslate(const EVec3& v);
+    EMat4& Set(float f);
     void GetColumn(int i, EVec3& v);
     void SetColumn(int i, const EVec3& v)
     {
@@ -107,6 +141,7 @@ public:
     EMat4& RotateY(float angle);
     EMat4& RotateZ(float angle);
     bool Invert(const EMat4& m);
+    void InvertOrthonormal(const EMat4& m);
     EMat4& Rotate(const EVec3& vAxis, float angle);
     EMat4& PostRotateX(float angle);
     EMat4& PostRotateY(float angle);
@@ -157,7 +192,12 @@ inline EVec4& operator*=(EVec4& vLeft, const EMat4& m)
     vLeft = vLeft * m;
     return vLeft;
 }
+
 EStream& operator<<(EStream& s, const EMat4& m);
 EStream& operator>>(EStream& s, EMat4& m);
+
+#if defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2mat4.h"
+#endif
 
 #endif

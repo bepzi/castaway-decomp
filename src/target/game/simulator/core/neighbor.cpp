@@ -32,9 +32,12 @@ int Neighbor::sRelationshipLevelMin[Rel_NumTypes];
 int Neighbor::sRelationshipLevelMax[Rel_NumTypes];
 int Neighbor::sCrushMemoryThreshold;
 int Neighbor::sLoverMemoryThreshold;
-const int Neighbor::kMasterBit = 1;
-const int Neighbor::kMineBit = 1;
-const int Neighbor::kPackBit = 2;
+const int Neighbor::kLoveBit = 0x1;
+const int Neighbor::kMasterBit = 0x1;
+const int Neighbor::kMineBit = 0x1;
+const int Neighbor::kPackBit = 0x2;
+const int Neighbor::kMarriageBit = 0x10;
+const int Neighbor::kParentBit = 0x20;
 namespace Interests
 {
     static const int kNumInterestCutoffs = 4;
@@ -57,10 +60,11 @@ namespace Interests
             interestIndexes[i] = sInterestMap[i];
         }
 
-        numInterestsPerCategory[0] = 3;
-        numInterestsPerCategory[1] = 3;
-        numInterestsPerCategory[3] = 3;
-        numInterestsPerCategory[2] = 5;
+        for (i = 0; i < kNumInterestCutoffs; i++)
+        {
+            numInterestsPerCategory[i] = kNumInterests / kNumInterestCutoffs;
+        }
+        numInterestsPerCategory[2] += kNumInterests % kNumInterestCutoffs;
 
         int nCurrentIndex = 0;
         for (i = 0; i < kNumInterestCutoffs; i++)
@@ -68,18 +72,18 @@ namespace Interests
             for (j = 0; j < numInterestsPerCategory[i]; j++)
             {
                 int base = (i > 0 ? kInterestCutoffs[i - 1] + 1 : 0);
-                interestLevels[nCurrentIndex++] =
-                    base + SRand(kInterestCutoffs[i] - (i > 0 ? kInterestCutoffs[i - 1] : -1));
+                int range = kInterestCutoffs[i] - (i > 0 ? kInterestCutoffs[i - 1] : -1);
+                interestLevels[nCurrentIndex++] = SRand(range) + base;
             }
         }
 
         for (nHighIndex = kNumInterests, i = 0; i < kNumInterests; nHighIndex--, i++)
         {
-            j = SRand(nHighIndex);
-            neighborPersonData[interestIndexes[j]] = interestLevels[i];
-            if (j < nHighIndex - 1)
+            nCurrentIndex = SRand(nHighIndex);
+            neighborPersonData[interestIndexes[nCurrentIndex]] = interestLevels[i];
+            if (nCurrentIndex < nHighIndex - 1)
             {
-                interestIndexes[j] = interestIndexes[nHighIndex - 1];
+                interestIndexes[nCurrentIndex] = interestIndexes[nHighIndex - 1];
             }
         }
     }
@@ -114,6 +118,7 @@ void ENeighborhoodCustomChar::CopyFromNeighborData(Neighbor* pNeighbor, int nSta
     {
         return;
     }
+
     for (int i = nStartField; i <= nEndField; i++)
     {
         m_neighborData[i] = pNeighbor->GetNeighborPersonData(i);
@@ -126,6 +131,7 @@ void ENeighborhoodCustomChar::CopyToNeighborData(Neighbor* pNeighbor, int nStart
     {
         return;
     }
+
     for (int i = nStartField; i <= nEndField; i++)
     {
         pNeighbor->SetNeighborPersonData(i, m_neighborData[i]);
@@ -295,6 +301,7 @@ Family* Neighbor::GetFamily()
             return result;
         }
     }
+
     return NULL;
 }
 
@@ -349,7 +356,7 @@ bool Neighbor::RelCountsAsRel(tRelationshipType level, tRelationshipType type)
         case Rel_LikeUnused:
             return false;
         case Rel_Friend:
-            return (unsigned)(level - Rel_Friend) <= Rel_Lover - Rel_Friend;
+            return level == Rel_Friend || level == Rel_BestFriend || level == Rel_Crush || level == Rel_Lover;
         case Rel_BestFriend:
             return level == Rel_BestFriend;
         case Rel_Crush:
@@ -357,12 +364,13 @@ bool Neighbor::RelCountsAsRel(tRelationshipType level, tRelationshipType type)
         case Rel_Lover:
             return level == Rel_Lover;
     }
+
     return false;
 }
 
 int Neighbor::CalculateRelationshipLevel(int relValue, int memoryFullValue)
 {
-    static bool initialized;
+    static bool initialized = false;
     if (!initialized)
     {
         GatherRelationshipLevelValues();
@@ -384,8 +392,11 @@ int Neighbor::CalculateRelationshipLevel(int relValue, int memoryFullValue)
     {
         if (type != Rel_LikeUnused && relValue >= sRelationshipLevelMin[type] &&
             relValue <= sRelationshipLevelMax[type])
+        {
             return type;
+        }
     }
+
     return Rel_Neutral;
 }
 
@@ -459,7 +470,9 @@ int Neighbor::CountRelationshipsOfType(tRelationshipType relTypeToTest, bool sim
 signed short Neighbor::GetFriendCount()
 {
     if (m_relationshipDirty)
+    {
         RecalculateRelationshipData();
+    }
     return fFriendCount;
 }
 
@@ -467,7 +480,9 @@ int Neighbor::GetMiscRelFlags(signed short otherNeighborID) const
 {
     int arraySize = fRelations->GetArraySize(otherNeighborID);
     if (arraySize > kRelVarMiscFlags)
+    {
         return fRelations->GetValue(otherNeighborID, kRelVarMiscFlags);
+    }
     return 0;
 }
 
@@ -480,28 +495,36 @@ bool Neighbor::GetMiscRelFlag(const Neighbor* pOther, int flag) const
 bool Neighbor::IsMarriedTo(Neighbor* pOtherNeighbor) const
 {
     if (pOtherNeighbor && !IsPet() && !pOtherNeighbor->IsPet())
+    {
         return GetMiscRelFlag(pOtherNeighbor, kMarriageBit);
+    }
     return false;
 }
 
 bool Neighbor::IsMasterTo(Neighbor* pDog) const
 {
     if (pDog && pDog->IsDog() && !IsPet())
+    {
         return pDog->GetMiscRelFlag(this, kMasterBit);
+    }
     return false;
 }
 
 bool Neighbor::IsMineTo(Neighbor* pCat) const
 {
     if (pCat && pCat->IsCat() && !IsPet())
+    {
         return pCat->GetMiscRelFlag(this, kMineBit);
+    }
     return false;
 }
 
 bool Neighbor::IsPackTo(Neighbor* pDog) const
 {
     if (pDog && pDog->IsDog())
+    {
         return pDog->GetMiscRelFlag(this, kPackBit);
+    }
     return false;
 }
 
@@ -512,6 +535,7 @@ bool Neighbor::GetRelationship(const Neighbor* pOther, int& value) const
         value = 0;
         return false;
     }
+
     int key = pOther->GetID();
     return GetRelationshipById(key, value);
 }
@@ -524,6 +548,7 @@ bool Neighbor::GetRelationshipById(int otherNeighborId, int& value) const
         value = 0;
         return false;
     }
+
     value = fRelations->GetValue(otherNeighborId, kRelVarValue);
     return true;
 }
@@ -571,7 +596,7 @@ void Neighbor::LoadFromCharacter(ENeighborhoodCustomChar& data)
         fSelector->GetSimDescription()->CopyFrom(srcSimDesc);
     }
 
-    SetNeighborPersonData(kNeighborDataGender, !srcSimDesc.GetFlag(kCharacterFlagMale));
+    SetNeighborPersonData(kNeighborDataGender, srcSimDesc.GetFlag(kCharacterFlagMale) ? Sim::kMale : Sim::kFemale);
     fSelector->SetThumbnail(data.GetThumbnailTexture());
 }
 
@@ -600,10 +625,7 @@ void Neighbor::SaveToCharacter(ENeighborhoodCustomChar& data)
     {
         data.SetThumbnailTexture(thumbShader->GetShader()->GetTexture(0));
     }
-    if (thumbShader)
-    {
-        thumbShader->DelRef();
-    }
+    SAFE_DEL_REF(thumbShader);
 }
 
 void Neighbor::ResetInterests()
@@ -745,6 +767,7 @@ int Neighbor::TranslasteToOldNeighborPersonDataIndex(int idx, bool)
         case kNeighborDataSimType:
             return 68;
     }
+
     return -1;
 }
 
@@ -754,19 +777,26 @@ bool Neighbor::UpdateSimModel(BitFlags<unsigned int> simDamageResult)
 {
     CasSimDescription* pSimDesc = GetSelector()->GetSimDescription();
     if (!pSimDesc)
+    {
         return false;
+    }
 
     cXPerson* pPerson = GetPerson();
     if (!pPerson)
+    {
         return false;
+    }
 
     ESim* pESim = pPerson->GetESimPerson();
     if (!pESim)
+    {
         return false;
+    }
 
     if (simDamageResult[Sim::kDegRepResultDegradationStateChanged] || simDamageResult[Sim::kDegRepResultStyleChanged])
     {
         pESim->UpdateSimModel();
     }
+
     return true;
 }

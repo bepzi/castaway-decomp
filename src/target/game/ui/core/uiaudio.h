@@ -1,6 +1,7 @@
-#include "common/base/e_standard_macros.h"
 #ifndef TARGET_GAME_UI_CORE_UIAUDIO_H
 #define TARGET_GAME_UI_CORE_UIAUDIO_H
+
+#include "common/base/e_standard_macros.h"
 
 class EResource;
 struct EVoice;

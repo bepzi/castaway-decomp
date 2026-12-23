@@ -1,23 +1,24 @@
 #include "common/engine/graphics/e_window.h"
 #include "common/base/core/e_version.h"
 #include "common/base/core/e_vec3.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2immediaterc.h"
+#endif
 
-EVec3 EWindow::m_globalScale(1.0f, 1.0f, 1.0f);
-EVec3 EWindow::m_globalOffset(0.0f, 0.0f, 0.0f);
-EWindow* EWindow::m_pCurrentWindow;
+EVec3 EWindow::m_globalScale = EVec3(1.0f, 1.0f, 1.0f);
+EVec3 EWindow::m_globalOffset = EVec3(0.0f, 0.0f, 0.0f);
+EWindow* EWindow::m_pCurrentWindow = NULL;
 #ifdef E_VIDEO_PAL
 extern const int _iVideoMode = E_VIDEO_MODE_PAL;
 #else
 extern const int _iVideoMode = E_VIDEO_MODE_NTSC;
 #endif
-E3DWindow* EWindow::m_pCurrent3DWindow;
+E3DWindow* EWindow::m_pCurrent3DWindow = NULL;
 
 EWindow::EWindow()
 {
     TRect<float> rUnit(0, 0, 1, 1);
-    m_rClipIn = rUnit;
-    m_rIn = rUnit;
-    m_rOut = rUnit;
+    m_rOut = m_rIn = m_rClipIn = rUnit;
     m_outputRectNeedsSetting = true;
     CalcWindowMat();
     CalcClip();
@@ -119,6 +120,9 @@ void EWindow::Select(ERC* prc)
     TRect<float> pScissorRect;
     if (!m_pRenderSurface)
     {
+#if defined(EA_PLATFORM_PS2)
+        _ps2ImmediateRC.SetMipBias(m_globalScale.x);
+#endif
         if (rOrigOut == rOrigClipOutClamped)
         {
             TRect<float> rScreen;

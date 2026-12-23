@@ -143,7 +143,7 @@ public:
     int GetNextUnusedFamilyNum();
     Family* GetFamilyByIndex(int index);
     Family* MakeNewFreePlayFamily(int nFamilyNum);
-    Family* BaseMakeNewFamily(bool bFreePlay, int newNumber);
+    Family* BaseMakeNewFamily(bool bFreePlay, int number);
     int RemoveFamily(Family* f);
     int AddToFamily(Neighbor* n, Family* f);
     int RemoveFromFamily(Neighbor* n, bool bSilent);
@@ -192,12 +192,5 @@ private:
     LotHelper m_LotHelper;
     GameTime m_lastTransitionSimulatorTime;
 };
-
-extern float gArchValueMultiplier;
-extern int gNewFamilyStartHour;
-extern float gPerfectFriendCount;
-extern float gHouseSizeWeight;
-extern int gMoneyForNewFamily;
-extern float gYardScoreMultiplier;
 
 #endif

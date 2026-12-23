@@ -18,14 +18,13 @@ UIRouter::~UIRouter() { _globals._pAptViewer->NewRemoveMessageHandler(this); }
 
 char* UIRouter::GetVariable(const char* szVar)
 {
-    char useString[kCommandNameSize];
-
     int len = strlen(szVar);
     if (len == 0)
     {
         return NULL;
     }
 
+    char useString[kCommandNameSize];
     len = (len < kCommandNameSize) ? len : kCommandNameSize - 1;
     strncpy(useString, szVar, len + 1);
     if (len == kCommandNameSize - 1)
@@ -47,14 +46,13 @@ char* UIRouter::GetVariable(const char* szVar)
 
 void UIRouter::SetVariable(const char* szCommand, const char* szParams)
 {
-    char useString[kCommandNameSize];
-
     int len = strlen(szCommand);
     if (len == 0)
     {
         return;
     }
 
+    char useString[kCommandNameSize];
     len = (len < kCommandNameSize) ? len : kCommandNameSize - 1;
     strncpy(useString, szCommand, len + 1);
     if (len == kCommandNameSize - 1)

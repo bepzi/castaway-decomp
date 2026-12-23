@@ -28,6 +28,7 @@
 #include "target/game/esim.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/interactor/interactorutils.h"
+#include "target/game/simulator/qdata/animref.h"
 #include "target/game/assets/animations.h"
 #include "target/game/assets/characters.h"
 
@@ -35,15 +36,58 @@ NewControlParms ESimsCam::s_newControlParms;
 SimsCameraParameters ESimsCam::s_params;
 const float ESimsCam::CAMERA_DPAD_ROTATION_DELTA = 90.0f;
 ESimsCam::CameraMode ESimsCam::m_modeDef = ESimsCam::CAM_MODE_TRACK_SIM;
-static unsigned char old_camera_mode;
+static bool old_camera_mode = false;
 
 static const float kUseDefaultRotAng = 3.4e38f;
+static const float kMaxValidLookAtHeight = 5000.0f;
 static const float kCameraMaxTimeStep = 0.25f;
+#if defined(EA_PLATFORM_PS2)
+static const float kInterpolateTolerance = 0.01f;
+#else
 static const float kInterpolateTolerance = 0.0001f;
+#endif
+static const float kZoomInterpolateTolerance = 0.0001f;
+static const float kLiveModeInterpToleranceSq = 0.01f;
+static const float kMinLookAtSlope = 0.001f;
+static const float kMinPitchDistance = 1.0e-05f;
 static const float kMinEyeStiffness = 0.25f;
 static const float kMaxEyeStiffness = 7.5f;
 static const float kCloseUpNearPlane = 0.15f;
+#if defined(EA_PLATFORM_REVOLUTION)
+static const float kFarPlane = 2000.0f;
+static const float kFarPlaneOverride = 50000.0f;
+#else
+static const float kFarPlane = 1000.0f;
+#endif
+
+static const float kMinPanAngle = 0.5f;
+static const float kPanFollowScale = 0.01f;
+static const float kMaxCursorFollowAngle = 1.5f;
+static const float kBlueprintRotateThreshold = 0.9f;
+static const float kBlueprintZoomThreshold = 0.5f;
+static const float kStraightDownTilt = 89.98f;
+static const float kStationaryCameraSpeed = 0.1f;
+
 static const unsigned int kMaxZoomTiltSteps = 6;
+static const float kMinLegalZoom = 1.0f;
+static const float kMinRayInteractorZoom = 4.0f;
+static const float kMinRayInteractorHeightRatio = 0.85f;
+
+static const float kBelowTerrainHeightScale = 1.5f;
+static const float kBelowTerrainStiffnessScale = 5.0f;
+static const float kSimOnWaterHeightOffset = 1.75f;
+static const float kWaterHeightBlendRate = 0.05f;
+static const float kGroundHeightBlendRate = 0.5f;
+static const float kMinTrackLookAtHeight = 0.4f;
+
+static const float kSocialModeTargetPointZOffset = 0.5f;
+static const float kSocialModeMaxNearPlane = 0.6f;
+static const float kSocialModeMinNearPlane = 0.5f;
+static const float kGameCameraInterpZoom = 5.0f;
+static const float kCancelInterpSpeed = 5.0f;
+static const float kCancelStickThreshold = 0.2f;
+static const float kAnimHoldTime = 5.0f;
+static const float kLetterBoxBarHeight = 0.2f;
 static const float kDirectorMinAnimFov = 15.0f;
 static const float kDirectorMaxAnimFov = 80.0f;
 static const float kDirectorDefaultFov = 45.0f;
@@ -57,6 +101,7 @@ bool IsUsingSpecifiedInteractor(InteractorModule::InteractorType iType)
     {
         return false;
     }
+
     InteractorModule::Interactor* pRequestedInteractor =
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0, iType);
     return pActiveInteractor == pRequestedInteractor;
@@ -177,11 +222,13 @@ namespace
         {
             return;
         }
+
         MotionBlur* mbObj = fem->MotionBlurObject();
         if (!mbObj)
         {
             return;
         }
+
         mbObj->SetFadeOutTime(0.3f);
         mbObj->Enable(false);
     }
@@ -238,7 +285,7 @@ SimsCameraParameters::SimsCameraParameters()
     , m_maxCursorSpeed(10.0f)
     , m_minFov(55.0f)
     , m_maxFov(65.0f)
-    , m_farPlane(2000.0f)
+    , m_farPlane(kFarPlane)
     , m_minNearPlane(1.0f)
     , m_maxNearPlane(1.5f)
     , m_rotateSpeed0(70.0f)
@@ -271,45 +318,45 @@ SimsCameraParameters::SimsCameraParameters()
 
     m_noiseOn[CAMERA_NOISE_SETTING_RUNNING] = false;
     m_vNoise[CAMERA_NOISE_SETTING_RUNNING] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_RUNNING] = 2;
     m_noiseTransScale[CAMERA_NOISE_SETTING_RUNNING] = 3.0f;
+    m_noisePriority[CAMERA_NOISE_SETTING_RUNNING] = 2;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_RUNNING] = false;
 
     m_noiseOn[CAMERA_NOISE_SETTING_NOCONTROL] = false;
     m_vNoise[CAMERA_NOISE_SETTING_NOCONTROL] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_NOCONTROL] = 2;
     m_noiseTransScale[CAMERA_NOISE_SETTING_NOCONTROL] = 0.05f;
+    m_noisePriority[CAMERA_NOISE_SETTING_NOCONTROL] = 2;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_NOCONTROL] = false;
 
     m_noiseOn[CAMERA_NOISE_SETTING_CONTROL] = false;
     m_vNoise[CAMERA_NOISE_SETTING_CONTROL] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_CONTROL] = 2;
     m_noiseTransScale[CAMERA_NOISE_SETTING_CONTROL] = 0.05f;
+    m_noisePriority[CAMERA_NOISE_SETTING_CONTROL] = 2;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_CONTROL] = false;
 
     m_noiseOn[CAMERA_NOISE_SETTING_PRIMITVE_0] = false;
     m_vNoise[CAMERA_NOISE_SETTING_PRIMITVE_0] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_0] = 3;
     m_noiseTransScale[CAMERA_NOISE_SETTING_PRIMITVE_0] = 10.0f;
+    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_0] = 3;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_PRIMITVE_0] = false;
 
     m_noiseOn[CAMERA_NOISE_SETTING_PRIMITVE_1] = false;
     m_vNoise[CAMERA_NOISE_SETTING_PRIMITVE_1] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_1] = 3;
     m_noiseTransScale[CAMERA_NOISE_SETTING_PRIMITVE_1] = 0.05f;
+    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_1] = 3;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_PRIMITVE_1] = false;
 
     // POTENTIAL RETAIL BUG: should be PRIMITVE_3
     m_noiseOn[CAMERA_NOISE_SETTING_PRIMITVE_1] = false;
     m_vNoise[CAMERA_NOISE_SETTING_PRIMITVE_1] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_1] = 3;
     m_noiseTransScale[CAMERA_NOISE_SETTING_PRIMITVE_1] = 0.05f;
+    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_1] = 3;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_PRIMITVE_1] = false;
 
     m_noiseOn[CAMERA_NOISE_SETTING_PRIMITVE_2] = false;
     m_vNoise[CAMERA_NOISE_SETTING_PRIMITVE_2] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
-    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_2] = 3;
     m_noiseTransScale[CAMERA_NOISE_SETTING_PRIMITVE_2] = 0.05f;
+    m_noisePriority[CAMERA_NOISE_SETTING_PRIMITVE_2] = 3;
     m_useNoiseAnim[CAMERA_NOISE_SETTING_PRIMITVE_2] = false;
 }
 
@@ -325,6 +372,7 @@ void SimsCameraParameters::Validate()
     {
         m_petCamMaxZoom = TerrainCameraTweakTool::kHomeLotPetCamMaxZoom;
     }
+
     m_degTiltAngDef = GetMinTilt();
     m_zoomDef = GetMinZoom();
 }
@@ -420,10 +468,10 @@ ESimsCam::ESimsCam() : m_ControllerFilterId(0)
     m_noiseCameraAnim[CAMERA_NOISE_SETTING_CONTROL] = kAnimation_cam_noise_control;
 
     m_ac.Init(kCharacter_cam_base, E_AC_CAMERA_TYPE, 0);
-    m_actualParamsInitialized = false;
     m_TargetTerrainOffset = 0.0f;
     m_CameraTerrainOffset = 0.0f;
     m_camSpeed = 0.0f;
+    m_actualParamsInitialized = false;
     m_alignCameraWithPlayerMotion = true;
     m_interpolatingToOrFromSocialModeCamera = false;
     m_interpolatingFromLotIntroCamera = false;
@@ -499,10 +547,10 @@ void ESimsCam::SetTarget(const EVec3& v) { m_TargetParams.m_vLookAt = v; }
 
 float ESimsCam::GetFarPlane() const
 {
-#if defined(EA_PLATFORM_PS2)
-    return m_params->m_farPlane;
+#if defined(EA_PLATFORM_REVOLUTION)
+    return kFarPlaneOverride;
 #else
-    return 50000.0f;
+    return m_params->m_farPlane;
 #endif
 }
 
@@ -627,6 +675,7 @@ void ESimsCam::FollowPlayerInteractor()
 
     EVec3 vPos(pInteractor->GetPos());
     vPos.z = 0.0f;
+
     if (m_mode == CAM_MODE_BLUEPRINT_MODE)
     {
         int curXTile = floorf(vPos.x);
@@ -668,10 +717,12 @@ void ESimsCam::FollowPlayerInteractor()
         {
             vPos.z = elevation;
         }
+
         if (vPos.z < k_z)
         {
             vPos.z = k_z;
         }
+
         m_TargetParams.m_vLookAt = vPos;
     }
     else if (!m_cursorQuad.IsInQuad(&vPos))
@@ -694,7 +745,7 @@ void ESimsCam::FollowPlayerInteractor()
 void ESimsCam::Update()
 {
     m_params->Validate();
-    if (EABS(m_ActualParams.m_vLookAt.z) > 5000.0f)
+    if (EABS(m_ActualParams.m_vLookAt.z) > kMaxValidLookAtHeight)
     {
         m_ActualParams.m_vLookAt.z = 0.0f;
     }
@@ -800,9 +851,7 @@ void ESimsCam::ApplyZoom(float zoom)
 {
     float maxZFact = m_params->GetMaxZoom();
     m_TargetParams.m_zoom -= zoom;
-    m_TargetParams.m_zoom = (m_TargetParams.m_zoom < m_params->GetMinZoom()) ?
-                                m_params->GetMinZoom() :
-                                ((m_TargetParams.m_zoom > maxZFact) ? maxZFact : m_TargetParams.m_zoom);
+    m_TargetParams.m_zoom = ECLAMP(m_TargetParams.m_zoom, m_params->GetMinZoom(), maxZFact);
     if (m_mode != CAM_MODE_BLUEPRINT_MODE)
     {
         m_TargetParams.m_degTiltAng = CalcTiltFromZoom(m_TargetParams.m_zoom);
@@ -882,6 +931,7 @@ bool ESimsCam::HandlePlayerRotation()
         m_playerPan = angleDelta;
         return true;
     }
+
     return false;
 }
 
@@ -890,12 +940,12 @@ bool ESimsCam::HandleRotation()
     static bool blueprintCamReset = true;
     float cMag = ReadControllerRotation();
     float mag = cMag;
-    mag *= (mag < 0.0f) ? -mag : mag;
+    mag *= EFABS(mag);
 
-    float speed;
+    float speed = m_params->m_rotateSpeed0;
     if (fabsf(mag) > m_params->m_rotateSpeed1Threshold * m_params->m_rotateSpeed1Threshold)
     {
-        speed = 0.0f;
+        speed = m_params->m_rotateSpeed1;
     }
 
     float mulPlayerRotationFactor = 1.0f;
@@ -903,7 +953,7 @@ bool ESimsCam::HandleRotation()
     {
         if (_globals.m_pOptionsRecon->m_blCameraInvertRotationDC)
         {
-            speed = 0.0f;
+            speed = -speed;
         }
         if (!old_camera_mode)
         {
@@ -917,14 +967,19 @@ bool ESimsCam::HandleRotation()
     }
     else if (_globals.m_pOptionsRecon->m_blCameraInvertRotation)
     {
-        speed = 0.0f;
+        speed = -speed;
     }
 
+#if defined(EA_PLATFORM_PS2)
+    float pan = mag * _dt * speed + m_playerPan;
+#else
     float pan = 0.0f;
     if (_dt > 0.0f)
     {
         pan = cMag + m_playerPan;
     }
+#endif
+
     if (EABS(mag) > 0.0f)
     {
         pan *= mulPlayerRotationFactor;
@@ -932,7 +987,7 @@ bool ESimsCam::HandleRotation()
     m_playerPan = 0.0f;
 
     float absolutepan = fabsf(pan);
-    if (absolutepan > 0.5f)
+    if (absolutepan > kMinPanAngle)
     {
         if (m_mode == CAM_MODE_BLUEPRINT_MODE)
         {
@@ -941,16 +996,9 @@ bool ESimsCam::HandleRotation()
                 return false;
             }
 
-            if (fabsf(mag) >= 0.9f)
+            if (fabsf(mag) >= kBlueprintRotateThreshold)
             {
-                if (pan < 0.0f)
-                {
-                    pan = -90.0f;
-                }
-                else
-                {
-                    pan = 90.0f;
-                }
+                pan = (pan < 0.0f) ? -CAMERA_DPAD_ROTATION_DELTA : CAMERA_DPAD_ROTATION_DELTA;
                 blueprintCamReset = false;
             }
             else
@@ -967,13 +1015,9 @@ bool ESimsCam::HandleRotation()
             EVec3 CursorToEye = m_TargetParams.m_vLookAt - GetCursorPos();
             float dist = CursorToEye.Mag();
             float angle = dist / m_vEye.z;
-            if (angle < 1.5f)
+            if (angle < kMaxCursorFollowAngle)
             {
-                if (pan < 0.0f)
-                {
-                    pan = -pan;
-                }
-                m_TargetParams.m_vLookAt -= (0.01f * pan) * CursorToEye;
+                m_TargetParams.m_vLookAt -= (EFABS(pan) * kPanFollowScale) * CursorToEye;
             }
         }
 
@@ -993,7 +1037,7 @@ bool ESimsCam::HandleZoom()
     static float delta = 0.1f;
     float zoom = ReadControllerZoom();
 #if defined(EA_PLATFORM_PS2)
-    if (m_mode == CAM_MODE_BLUEPRINT_MODE && fabsf(zoom) < 0.5f)
+    if (m_mode == CAM_MODE_BLUEPRINT_MODE && fabsf(zoom) < kBlueprintZoomThreshold)
     {
         return false;
     }
@@ -1003,15 +1047,17 @@ bool ESimsCam::HandleZoom()
     ApplyZoom(zoom);
 
     if (PointOffScreen(GetCursorPos()) && !_globals.m_pCameraDirector->IsInSocialModePlayerControlledCameraMode() &&
-        m_mode != CAM_MODE_RAY_INTERACTOR && zoom > 0.0f)
+        m_mode != CAM_MODE_RAY_INTERACTOR)
     {
-        EVec3 CursorToEye = m_TargetParams.m_vLookAt - GetCursorPos();
-        float dist = CursorToEye.Mag();
-        float angle = dist / m_vEye.z;
-        if (angle < 1.5f)
+        if (zoom > 0.0f)
         {
-            zoom = EFABS(zoom);
-            m_TargetParams.m_vLookAt -= (delta * zoom) * CursorToEye;
+            EVec3 CursorToEye = m_TargetParams.m_vLookAt - GetCursorPos();
+            float dist = CursorToEye.Mag();
+            float angle = dist / m_vEye.z;
+            if (angle < kMaxCursorFollowAngle)
+            {
+                m_TargetParams.m_vLookAt -= (EFABS(zoom) * delta) * CursorToEye;
+            }
         }
     }
 
@@ -1199,7 +1245,7 @@ void ESimsCam::CalcEyePositionBluePrintMode(EVec3& vEye, const ESimsCam::CameraP
     vEyeNew = mRot * vEyeNew;
     vEye = vEyeNew;
 
-    if (camParams.m_degTiltAng >= 89.98f)
+    if (camParams.m_degTiltAng >= kStraightDownTilt)
     {
         EMat4 mRotZ;
         mRotZ.Id();
@@ -1287,7 +1333,7 @@ bool ESimsCam::AdjustEyePositionForNoCameraZone(EVec3& vEye, EVec3& vLookAt, boo
         }
         else
         {
-            float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+            float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
             float oldHeight = m_vEye.z;
             InterpolateSmooth(&m_vEye, vEye, kMaxEyeStiffness, dt);
             m_vEye.z = oldHeight;
@@ -1366,17 +1412,17 @@ void ESimsCam::FindLegalCameraPosition(EVec3& vEye, EVec3& vLookAt)
     float tilt;
     float heightOfCam = 0.0f;
     FindZoomTiltFromHorizontalDistance((1.0f - hitT) * hzDistance, zoom, tilt);
-    if (zoom < 1.0f)
+    if (zoom < kMinLegalZoom)
     {
-        zoom = 1.0f;
+        zoom = kMinLegalZoom;
     }
 
     if (m_mode == CAM_MODE_RAY_INTERACTOR)
     {
-        if (zoom < 4.0f)
+        if (zoom < kMinRayInteractorZoom)
         {
-            zoom = 4.0f;
-            heightOfCam = 0.85f * zoom;
+            zoom = kMinRayInteractorZoom;
+            heightOfCam = kMinRayInteractorHeightRatio * zoom;
         }
         else
         {
@@ -1393,14 +1439,15 @@ void ESimsCam::FindLegalCameraPosition(EVec3& vEye, EVec3& vLookAt)
     EVec3 vLookAtToEye = -1.0f * vEyeToLookAt;
     vLookAtToEye.z = heightOfCam;
 
-    float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+    float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
     EVec3 newEye = vLookAt + vLookAtToEye;
     float isCameraCloseToGround = 0.0f;
+
     if (IsCameraCloseToGround(newEye))
     {
         if (m_CameraTerrainOffset > newEye.z && m_CameraTerrainOffset > 0.0f)
         {
-            newEye.z = m_CameraTerrainOffset + 1.5f * TerrainCameraTweakTool::kMinimumCameraHeight;
+            newEye.z = m_CameraTerrainOffset + kBelowTerrainHeightScale * TerrainCameraTweakTool::kMinimumCameraHeight;
         }
         else if (m_CameraTerrainOffset > 0.0f)
         {
@@ -1416,11 +1463,11 @@ void ESimsCam::FindLegalCameraPosition(EVec3& vEye, EVec3& vLookAt)
     {
         newEye.z = TerrainCameraTweakTool::kMinimumCameraHeight;
     }
+
     newEye.z += GetZoomBasedHeightOffset(zoom);
 
     float distance = (m_vEye - newEye).Mag();
-    float stiffnessXY =
-        distance < kMinEyeStiffness ? kMinEyeStiffness : (distance > kMaxEyeStiffness ? kMaxEyeStiffness : distance);
+    float stiffnessXY = ECLAMP(distance, kMinEyeStiffness, kMaxEyeStiffness);
     InterpolateSmooth(&m_vEye, newEye, stiffnessXY, dt);
 
     if (isCameraCloseToGround)
@@ -1490,15 +1537,15 @@ float ESimsCam::GetZoomBasedHeightOffset(float zoom)
 
 void ESimsCam::InterpolateSmoothCameraHeight(EVec3& vEye, float oldEyeHeight, ESimsCam::CameraParameters& camParams)
 {
-    float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+    float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
     if (IsCameraCloseToGround(vEye))
     {
         float updatedHeight = oldEyeHeight;
         float stiffness = TerrainCameraTweakTool::kMinimumInterpStiffness;
         if (m_CameraTerrainOffset > vEye.z)
         {
-            vEye.z = m_CameraTerrainOffset + 1.5f * TerrainCameraTweakTool::kMinimumCameraHeight;
-            stiffness *= 5.0f;
+            vEye.z = m_CameraTerrainOffset + kBelowTerrainHeightScale * TerrainCameraTweakTool::kMinimumCameraHeight;
+            stiffness *= kBelowTerrainStiffnessScale;
         }
         else if (m_CameraTerrainOffset > 0.0f)
         {
@@ -1506,12 +1553,13 @@ void ESimsCam::InterpolateSmoothCameraHeight(EVec3& vEye, float oldEyeHeight, ES
         }
         else if (IsSimOnWater(0))
         {
-            float mulFac = 0.05f * dt;
-            vEye.z = mulFac * (1.75f + TerrainCameraTweakTool::kMinimumCameraHeight) + (1.0f - mulFac) * oldEyeHeight;
+            float mulFac = kWaterHeightBlendRate * dt;
+            vEye.z = mulFac * (kSimOnWaterHeightOffset + TerrainCameraTweakTool::kMinimumCameraHeight) +
+                     (1.0f - mulFac) * oldEyeHeight;
         }
         else
         {
-            float mulFac = 0.5f * dt;
+            float mulFac = kGroundHeightBlendRate * dt;
             vEye.z = mulFac * TerrainCameraTweakTool::kMinimumCameraHeight + (1.0f - mulFac) * oldEyeHeight;
         }
 
@@ -1527,10 +1575,10 @@ void ESimsCam::InterpolateSmoothCameraHeight(EVec3& vEye, float oldEyeHeight, ES
         {
             float mulFac = camParams.m_degTiltAng + TerrainCameraTweakTool::kMinimumInterpStiffness -
                            WaterCameraTweakTool::s_minShallowWaterTilt;
-            stiffness = mulFac < TerrainCameraTweakTool::kMinimumInterpStiffness ?
-                            TerrainCameraTweakTool::kMinimumInterpStiffness :
-                            mulFac;
-            vEye.z = dt * (1.75f + TerrainCameraTweakTool::kMinimumCameraHeight) + (1.0f - dt) * oldEyeHeight;
+            stiffness = mulFac;
+            stiffness = EMAX(stiffness, TerrainCameraTweakTool::kMinimumInterpStiffness);
+            vEye.z = dt * (kSimOnWaterHeightOffset + TerrainCameraTweakTool::kMinimumCameraHeight) +
+                     (1.0f - dt) * oldEyeHeight;
         }
         else if (camParams.m_degTiltAng < TerrainCameraTweakTool::kTiltForLandStiffness)
         {
@@ -1611,6 +1659,7 @@ void ESimsCam::ResetPos(float rotAng)
     }
 
     SetZoom(m_params->m_zoomDef);
+
     InteractorModule::Interactor* pInteractor =
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0, InteractorModule::INVALID_TYPE);
     if (pInteractor)
@@ -1657,6 +1706,7 @@ void ESimsCam::FollowSimStiff()
                 static EVec2 defaultPosition(5, 5);
                 newSimPos = defaultPosition;
             }
+
             if (pPerson->IsPet())
             {
                 m_params->m_cameraZoomState = CAMERAZOOM_PET;
@@ -1673,7 +1723,7 @@ void ESimsCam::FollowSimStiff()
     {
         return;
     }
-    if (m_camSpeed < 0.1f && IsInDeadZone(EVec3(newSimPos)))
+    if (m_camSpeed < kStationaryCameraSpeed && IsInDeadZone(EVec3(newSimPos)))
     {
         return;
     }
@@ -1852,7 +1902,7 @@ void ESimsCam::UpdateTrackSimCameraState(SAnimator2*, cXPerson* person, EVec3)
 void ESimsCam::TransitionToCameraParams(ESimsCam::eCameraParamIdx eCamParamMinIdx,
                                         ESimsCam::eCameraParamIdx eCamParamMaxIdx)
 {
-    float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+    float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
     bool bMinTilt = InterpolateSmooth(&m_params->m_minTilt, GetDefaultCameraParam(eCamParamMinIdx).m_degTiltAng,
                                       TerrainCameraTweakTool::kMinimumInterpStiffness, dt);
     bool bMaxTilt = InterpolateSmooth(&m_params->m_maxTilt, GetDefaultCameraParam(eCamParamMaxIdx).m_degTiltAng,
@@ -1861,6 +1911,7 @@ void ESimsCam::TransitionToCameraParams(ESimsCam::eCameraParamIdx eCamParamMinId
                                       TerrainCameraTweakTool::kMinimumInterpStiffness, dt);
     bool bMaxZoom = InterpolateSmooth(&m_params->m_maxZoom, GetDefaultCameraParam(eCamParamMaxIdx).m_zoom,
                                       TerrainCameraTweakTool::kMinimumInterpStiffness, dt);
+
     if (bMinTilt && bMaxTilt && bMinZoom && bMaxZoom)
     {
         m_eTrackSimCameraState = (eTrackSimCameraState)(m_eTrackSimCameraState - 1);
@@ -1933,14 +1984,14 @@ void ESimsCam::InterpolateActualCameraParamsToTarget(float deltaTime)
 
     if (m_interpolatingToOrFromSocialModeCamera || m_interpolatingFromLotIntroCamera)
     {
-        if (fabsf(m_ActualParams.m_zoom - m_TargetParams.m_zoom) < kInterpolateTolerance)
+        if (fabsf(m_ActualParams.m_zoom - m_TargetParams.m_zoom) < kZoomInterpolateTolerance)
         {
             m_interpolatingToOrFromSocialModeCamera = false;
             m_interpolatingFromLotIntroCamera = false;
             TurnOffMotionBlur(_globals.m_pCameraDirector->GetFrameEffectsManager());
         }
     }
-    else if (fabsf((m_ActualParams.m_vLookAt - m_TargetParams.m_vLookAt).MagSq()) < 0.01f)
+    else if (fabsf((m_ActualParams.m_vLookAt - m_TargetParams.m_vLookAt).MagSq()) < kLiveModeInterpToleranceSq)
     {
         m_interpolatingInLivemode = false;
     }
@@ -2002,16 +2053,11 @@ void ESimsCam::CenterOnSelectedSim()
 
                         float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
                         float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
-                        m_TargetParams.m_vLookAt[0] =
-                            (m_TargetParams.m_vLookAt[0] < 1.0f) ?
-                                1.0f :
-                                ((m_TargetParams.m_vLookAt[0] > xSize) ? xSize : m_TargetParams.m_vLookAt[0]);
-                        m_TargetParams.m_vLookAt[1] =
-                            (m_TargetParams.m_vLookAt[1] < 1.0f) ?
-                                1.0f :
-                                ((m_TargetParams.m_vLookAt[1] > ySize) ? ySize : m_TargetParams.m_vLookAt[1]);
+                        m_TargetParams.m_vLookAt[0] = ECLAMP(m_TargetParams.m_vLookAt[0], 1.0f, xSize);
+                        m_TargetParams.m_vLookAt[1] = ECLAMP(m_TargetParams.m_vLookAt[1], 1.0f, ySize);
                     }
                 }
+
                 m_lastCursorPosition = vPos;
                 okToLockOnPlayer = false;
             }
@@ -2030,6 +2076,7 @@ void ESimsCam::CenterOnSelectedSim()
                         m_TargetParams.m_vLookAt += delta;
                     }
                 }
+
                 m_lastCursorPosition = vPos;
             }
         }
@@ -2053,6 +2100,7 @@ void ESimsCam::CenterOnSelectedSim()
             {
                 m_mode = m_lastMode;
             }
+
             return;
         }
     }
@@ -2214,6 +2262,7 @@ void ESimsCam::ValidateCursorPosition(EVec3* pos)
         temp = m_cursorQuad.GetCorner(E_QUAD_UPPER_LEFT);
         temp.z = 0.0f;
         m_cursorQuad.SetCorner(E_QUAD_UPPER_LEFT, temp);
+
         temp = m_cursorQuad.GetCorner(E_QUAD_LOWER_RIGHT) +
                GetCursorLimitDepth() * m_cursorQuad.GetCorner(E_QUAD_UPPER_RIGHT);
         m_cursorQuad.SetCorner(E_QUAD_UPPER_RIGHT, temp);
@@ -2319,10 +2368,10 @@ void ESimsCam::SetWinPos(E3DWindow& win)
                         {
                             EVec3 pos;
                             sAnimator->GetBonePos(SAnimator::kHeadBoneID, pos);
-                            float ratio = m_params->GetLookatHeight();
-                            ratio = 1.0f - (m_params->GetLookatHeight() - pos.z) / ratio;
-                            m_TargetParams.m_vLookAt.z =
-                                0.4f > ratio * m_params->GetLookatHeight() ? 0.4f : ratio * m_params->GetLookatHeight();
+                            float ratio = 1.0f - (m_params->GetLookatHeight() - pos.z) / m_params->GetLookatHeight();
+                            m_TargetParams.m_vLookAt.z = kMinTrackLookAtHeight > m_params->GetLookatHeight() * ratio ?
+                                                             kMinTrackLookAtHeight :
+                                                             m_params->GetLookatHeight() * ratio;
                         }
                     }
                     else
@@ -2331,7 +2380,7 @@ void ESimsCam::SetWinPos(E3DWindow& win)
                     }
                 }
 
-                float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+                float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
                 InterpolateActualCameraParamsToTarget(dt);
                 CalcAndAdjustEyePosition(m_vEye, m_ActualParams);
             }
@@ -2342,13 +2391,13 @@ void ESimsCam::SetWinPos(E3DWindow& win)
             }
             else if (m_mode == CAM_MODE_RAY_INTERACTOR)
             {
-                float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+                float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
                 InterpolateActualCameraParamsToTarget(dt);
                 CalcEyePositionRayInteractorMode(m_vEye, m_ActualParams);
             }
             else
             {
-                float dt = _dt < 0.0f ? 0.0f : (_dt > kCameraMaxTimeStep ? kCameraMaxTimeStep : _dt);
+                float dt = ECLAMP(_dt, 0.0f, kCameraMaxTimeStep);
                 InterpolateActualCameraParamsToTarget(dt);
                 CalcEyePosition(m_vEye, m_ActualParams);
             }
@@ -2382,7 +2431,7 @@ void ESimsCam::SetWinPos(E3DWindow& win)
 float ESimsCam::CalcPitch(const EVec3& vec)
 {
     float hyp = vec.Mag();
-    if (hyp < 1.0e-05f)
+    if (hyp < kMinPitchDistance)
     {
         return 0.0f;
     }
@@ -2566,18 +2615,26 @@ void ESimsCam::SetActiveNoiseSetting(CameraNoiseSetting noiseSetting)
     if (noiseSetting == CAMERA_NOISE_OFF || _gd.IsAuthorMode())
     {
         m_activeNoiseSetting = CAMERA_NOISE_OFF;
+        return;
     }
-    else if (m_activeNoiseSetting == CAMERA_NOISE_OFF ||
-             m_params->m_noisePriority[noiseSetting] >= m_params->m_noisePriority[m_activeNoiseSetting])
+
+    if (m_activeNoiseSetting != CAMERA_NOISE_OFF &&
+        m_params->m_noisePriority[noiseSetting] < m_params->m_noisePriority[m_activeNoiseSetting])
     {
-        m_activeNoiseSetting = noiseSetting;
-        if (m_params->m_useNoiseAnim[noiseSetting] && m_noiseCameraAnim[noiseSetting] &&
-            m_ac.GetTrackAnimId(E_AC_IDLE_TRACK) != m_noiseCameraAnim[m_activeNoiseSetting])
-        {
-            m_ac.StopAllTracks();
-            m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_noiseCameraAnim[m_activeNoiseSetting], E_AC_BLEND_DEFAULT, -1.0f,
-                              NULL);
-        }
+        return;
+    }
+
+    m_activeNoiseSetting = noiseSetting;
+    if (!m_params->m_useNoiseAnim[noiseSetting])
+    {
+        return;
+    }
+
+    if (m_noiseCameraAnim[noiseSetting] &&
+        m_ac.GetTrackAnimId(E_AC_IDLE_TRACK) != m_noiseCameraAnim[m_activeNoiseSetting])
+    {
+        m_ac.StopAllTracks();
+        m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_noiseCameraAnim[m_activeNoiseSetting], E_AC_BLEND_DEFAULT, -1.0f, NULL);
     }
 }
 
@@ -2742,7 +2799,7 @@ float ESimsCam::ReadControllerZoom()
     }
 
     return fRet;
-#elif defined(EA_PLATFORM_PS2)
+#else
     return pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_Y, m_ControllerFilterId);
 #endif
 }
@@ -2766,7 +2823,7 @@ float ESimsCam::ReadControllerRotation()
         fRet = -fRet;
     }
     return fRet;
-#elif defined(EA_PLATFORM_PS2)
+#else
     return pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_X, m_ControllerFilterId);
 #endif
 }
@@ -2774,6 +2831,7 @@ float ESimsCam::ReadControllerRotation()
 float ESimsCam::ReadPlayerControllerRotationX()
 {
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+#if defined(EA_PLATFORM_REVOLUTION)
     float fRet = 0.0f;
     bool bL = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_LEFT, m_ControllerFilterId);
     bool bR = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_RIGHT, m_ControllerFilterId);
@@ -2785,7 +2843,11 @@ float ESimsCam::ReadPlayerControllerRotationX()
     {
         fRet = 1.0f;
     }
+
     return fRet;
+#else
+    return pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_X, m_ControllerFilterId);
+#endif
 }
 
 ESimsCam::CameraParameters& ESimsCam::GetDefaultCameraParam(ESimsCam::eCameraParamIdx idx)
@@ -2823,6 +2885,7 @@ void CameraDirector::Reset()
     m_simToWorldMatrix.Id();
     m_worldToSimMatrix.Id();
     m_simsCam = NULL;
+
     m_interpTotalTime = 0.0f;
     m_interpStartTime = 0.0f;
     m_interpOn = false;
@@ -2830,6 +2893,7 @@ void CameraDirector::Reset()
     m_interpolationDestinationFOV = 0.0f;
     m_dummyMat = NULL;
     m_dummyOffsetMat = NULL;
+
     m_relativeAnim = false;
     m_pAnimRef = NULL;
     m_fAnimInterval = 0.0f;
@@ -2837,6 +2901,7 @@ void CameraDirector::Reset()
     m_animStartRecal = true;
     m_letterbox = false;
     m_animFrame = 0.0f;
+
     m_cancelState = CAMDIR_CANCELSTATE_NONACTIVE;
     m_recalCancelCam = false;
     m_flags = 0;
@@ -2874,14 +2939,15 @@ void CameraDirector::InitSimsCamera()
     m_simsMinNearPlane = m_simsCam->m_params->m_minNearPlane;
     m_simsTiltAng = m_simsCam->GetTilt();
 
-    m_targetPointZOffset = 0.5f;
-    m_simsCam->m_params->m_maxNearPlane = 0.6f;
-    m_simsCam->m_params->m_minNearPlane = 0.5f;
+    m_targetPointZOffset = kSocialModeTargetPointZOffset;
+    m_simsCam->m_params->m_maxNearPlane = kSocialModeMaxNearPlane;
+    m_simsCam->m_params->m_minNearPlane = kSocialModeMinNearPlane;
 }
 
 void CameraDirector::InitCurrentCamera()
 {
     InitSimsCamera();
+
     m_interpolationDestinationMat.Id();
     m_interpolationDestinationFOV = 0.0f;
     m_dummyMat = NULL;
@@ -2916,14 +2982,16 @@ void CameraDirector::ReleaseCurrentCamera()
     m_interpTotalTime = 0.0f;
     m_interpStartTime = 0.0f;
     m_interpOn = false;
+
     m_animFrame = 0.0f;
     m_animStartRecal = true;
     m_pAnimRef = NULL;
     m_fAnimInterval = 0.0f;
     m_fAnimDuration = 0.0f;
+
     m_interpolationDestinationMat.Id();
-    m_dummyMat = NULL;
     m_interpolationDestinationFOV = 0.0f;
+    m_dummyMat = NULL;
     m_dummyOffsetMat = NULL;
 
     ForceDisableHud(false);
@@ -3000,8 +3068,8 @@ void CameraDirector::SetCameraCut(ENCamera* camera)
         return;
     }
 
-    m_animStartRecal = false;
     m_animFrame = 0.0f;
+    m_animStartRecal = false;
 
     if (!camera)
     {
@@ -3103,8 +3171,8 @@ void CameraDirector::SetCameraInterp(ENCamera* camera, float speed, CamDirInterp
         return;
     }
 
-    m_animStartRecal = false;
     m_animFrame = 0.0f;
+    m_animStartRecal = false;
 
     if (!camera)
     {
@@ -3197,11 +3265,9 @@ void CameraDirector::SetUpInterpCamera(float speed, CamDirInterpType interpType)
         distTarget = (EVec3&)targetMat[3];
         float tdist = (distSource - distTarget).Mag();
 
-        qdist = (qdist >= tdist) ? qdist : tdist;
-        m_interpTotalTime = (1.0f / speed) * qdist;
-        float interptime = (1.0f / speed) * fabsf(m_interpolationStartFOV - targetFOV);
-        interptime = (interptime >= m_interpTotalTime) ? interptime : m_interpTotalTime;
-        m_interpTotalTime = interptime;
+        m_interpTotalTime = ((qdist >= tdist) ? qdist : tdist) * (1.0f / speed);
+        float interptime = fabsf(m_interpolationStartFOV - targetFOV) * (1.0f / speed);
+        m_interpTotalTime = (interptime >= m_interpTotalTime) ? interptime : m_interpTotalTime;
     }
     else
     {
@@ -3275,7 +3341,9 @@ bool CameraDirector::InterpToGameCamera(float, CamDirInterpType)
     }
 
     float currZoom = m_simsCam->GetZoom();
-    currZoom = 5.0f;
+#if defined(EA_PLATFORM_REVOLUTION)
+    currZoom = kGameCameraInterpZoom;
+#endif
     m_simsCam->SetZoom(currZoom);
 
     TurnOnMotionBlur(GetFrameEffectsManager());
@@ -3297,6 +3365,7 @@ bool CameraDirector::InterpToCancelCamera(float speed, CamDirInterpType interpTy
     {
         return false;
     }
+
     CalcCancelCam();
     m_recalCancelCam = recalCancelCam;
     SetUpInterpCamera(speed, interpType);
@@ -3406,8 +3475,8 @@ bool CameraDirector::CheckCancelled()
     {
         pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     }
-    if (pCtrl && (pCtrl->StickMoved(E_STICK_LEFT, 0.2f, m_ctrlFilterId) ||
-                  pCtrl->StickMoved(E_STICK_RIGHT, 0.2f, m_ctrlFilterId)))
+    if (pCtrl && (pCtrl->StickMoved(E_STICK_LEFT, kCancelStickThreshold, m_ctrlFilterId) ||
+                  pCtrl->StickMoved(E_STICK_RIGHT, kCancelStickThreshold, m_ctrlFilterId)))
     {
         return true;
     }
@@ -3438,7 +3507,7 @@ bool CameraDirector::Interp()
         EVec3 srcEyePt((EVec3&)m_interpolationStartMat[3]);
         EVec3 srcLookAtDir((EVec3&)(-m_interpolationStartMat[2]));
         float srcT;
-        if (fabsf(srcLookAtDir[2]) > 0.001f)
+        if (fabsf(srcLookAtDir[2]) > kMinLookAtSlope)
         {
             srcT = (m_targetPointZOffset - srcEyePt[2]) / srcLookAtDir[2];
         }
@@ -3451,7 +3520,7 @@ bool CameraDirector::Interp()
         EVec3 dstEyePt((EVec3&)targetMat[3]);
         EVec3 dstLookAtDir((EVec3&)(-targetMat[2]));
         float dstT;
-        if (fabsf(dstLookAtDir[2]) > 0.001f)
+        if (fabsf(dstLookAtDir[2]) > kMinLookAtSlope)
         {
             dstT = (m_targetPointZOffset - dstEyePt[2]) / dstLookAtDir[2];
         }
@@ -3464,7 +3533,7 @@ bool CameraDirector::Interp()
         EVec3 interpTargetPt = srcTargetPt + (dstTargetPt - srcTargetPt) * delta;
         interpMat.BlendQuat(delta, m_interpolationStartMat, targetMat);
         EVec3 interpLookAtDir((EVec3&)(-interpMat[2]));
-        float interpT = srcT + delta * (dstT - srcT);
+        float interpT = srcT + (dstT - srcT) * delta;
         EVec3 interpEyePt = interpTargetPt - interpT * interpLookAtDir;
         interpMat[3] = interpEyePt;
         status = true;
@@ -3477,7 +3546,7 @@ bool CameraDirector::Interp()
     if (delta < 1.0f && m_interpolationStartFOV != m_interpolationDestinationFOV)
     {
         status = true;
-        interpFOV = m_interpolationStartFOV + delta * (m_interpolationDestinationFOV - m_interpolationStartFOV);
+        interpFOV = m_interpolationStartFOV + (m_interpolationDestinationFOV - m_interpolationStartFOV) * delta;
     }
     else
     {
@@ -3504,6 +3573,7 @@ void CameraDirector::SetFOV(float fov)
     {
         m_simsCam->m_params->m_minFov = fovDeg;
     }
+
     m_simsCam->SetFov(fovDeg);
 }
 
@@ -3528,6 +3598,7 @@ bool CameraDirector::StartAnim(int resId, bool relative, bool holdAtEnd)
     }
 
     m_ac.SetTrackFrame(E_AC_MAIN_TRACK, m_animFrame, true);
+
     EVec3 vEye;
     EVec3 vTarget;
     EVec3 vUp;
@@ -3550,7 +3621,7 @@ bool CameraDirector::StartAnim(int resId, bool relative, bool holdAtEnd)
     m_relativeAnim = relative;
     m_cameraMode = CAMDIR_MODE_ANIMATE;
     m_pendingCameraMode = holdAtEnd ? CAMDIR_MODE_HOLD : CAMDIR_MODE_LOCK;
-    m_holdTImer = 5.0f;
+    m_holdTImer = kAnimHoldTime;
     m_fAnimInterval = 0.0f;
     m_fAnimDuration = 0.0f;
     DisableControls();
@@ -3563,6 +3634,7 @@ bool CameraDirector::StartAnim(const AnimRef* pAnimRef, bool relative, bool hold
     {
         return false;
     }
+
     m_pAnimRef = pAnimRef;
     return true;
 }
@@ -3572,7 +3644,7 @@ void CameraDirector::Update()
     if (IsInControl() && CheckCancelled() && m_cameraMode != CAMDIR_MODE_INTERP_CANCEL)
     {
         m_cancelState = CAMDIR_CANCELSTATE_TRIGGERED;
-        InterpToCancelCamera(5.0f, CAMDIR_INTERPTYPE_SPEED, false);
+        InterpToCancelCamera(kCancelInterpSpeed, CAMDIR_INTERPTYPE_SPEED, false);
     }
 
     switch (m_cameraMode)
@@ -3651,8 +3723,8 @@ void CameraDirector::Update()
                 {
                     m_ac.StopAllTracks();
                 }
-                m_pAnimRef = NULL;
                 m_animFrame = 0.0f;
+                m_pAnimRef = NULL;
             }
             break;
 
@@ -3762,14 +3834,16 @@ void CameraDirector::Draw(ERC* prc)
     if (IsInControl() && m_letterbox)
     {
         prc->Texture(NULL, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
         prc->Texture(NULL, 1);
-        prc->DisableGeometryModes(E_GEOMETRY_UNKNOWN5);
+#endif
+        prc->DisableGeometryModes(E_GEOMETRY_SECONDPASS);
         prc->SetAlpha(1.0f);
         prc->SetRasterModes(0, 0);
         prc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
-        prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 0.2f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+        prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, kLetterBoxBarHeight), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(0.0f, 0.0f, 0.0f, 1.0f), 0.0f);
-        prc->Rect(EVec2(0.0f, 0.8f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+        prc->Rect(EVec2(0.0f, 1.0f - kLetterBoxBarHeight), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(0.0f, 0.0f, 0.0f, 1.0f), 0.0f);
     }
 }

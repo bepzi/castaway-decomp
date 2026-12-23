@@ -23,6 +23,18 @@
 #include "target/game/assets/skeleton_enums.h"
 #include <float.h>
 
+#if defined(EA_PLATFORM_REVOLUTION)
+static const int kRayManipulatorCursorLeft = -50;
+static const int kRayManipulatorCursorRight = SCREEN_WIDTH + 20;
+static const int kRayManipulatorCursorTop = -35;
+static const int kRayManipulatorCursorBottom = SCREEN_HEIGHT + 20;
+#else
+static const int kRayManipulatorCursorLeft = 128;
+static const int kRayManipulatorCursorRight = SCREEN_WIDTH - 128;
+static const int kRayManipulatorCursorTop = 128;
+static const int kRayManipulatorCursorBottom = SCREEN_HEIGHT - 128;
+#endif
+
 InteractorModule::RayManipulator::RayManipulator()
     : m_RayIntersectPos(EVec3(0.0f, 0.0f, -1.0f))
     , m_LastSelectedRayIntersectPos(EVec3(0.0f, 0.0f, -1.0f))
@@ -40,7 +52,10 @@ InteractorModule::RayManipulator::RayManipulator()
     , m_cameraPanningSpeed(10.0f)
     , m_LotScaleFactor(0.1f)
     , m_MinimumCameraTurnRadius(6.0f)
-    , m_CursorTracker(-50, 660, -35, 468)
+    , m_CursorTracker(kRayManipulatorCursorLeft,
+                      kRayManipulatorCursorRight,
+                      kRayManipulatorCursorTop,
+                      kRayManipulatorCursorBottom)
     , m_FloorOffset(0.0f)
 {
     Initialize();
@@ -61,19 +76,28 @@ void InteractorModule::RayManipulator::ParseControls()
 {
     m_bStickCentered[kCameraStick] = false;
     m_bStickCentered[kMoveStick] = false;
+
     if (fabsf(m_StickInputValueRead[kMoveStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
         fabsf(m_StickInputValueRead[kMoveStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    {
         m_bStickCentered[kMoveStick] = true;
+    }
+
     if (fabsf(m_StickInputValueRead[kCameraStick].x) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold &&
         fabsf(m_StickInputValueRead[kCameraStick].y) < ESimsCam::s_newControlParms.m_cursorOffSimThreshold)
+    {
         m_bStickCentered[kCameraStick] = true;
+    }
 }
 
 void InteractorModule::RayManipulator::Update(float dt)
 {
     Interactor::Update(dt);
+
     if (m_bResetArrow)
+    {
         ResetCursor();
+    }
 
     CastRay();
     CalculateCameraRotationPoint();
@@ -87,7 +111,15 @@ void InteractorModule::RayManipulator::Update(float dt)
     m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bIsPanningMode,
                            EVec2(0.0f));
 #endif
-    CURTarget::Instance()->SetCursorState(m_BaseCursorState);
+
+    if (m_bIsPanningMode && !kHasControllerCursor)
+    {
+        CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Panning);
+    }
+    else
+    {
+        CURTarget::Instance()->SetCursorState(m_BaseCursorState);
+    }
 
     UpdateCameraPosition();
     UpdateInteractorOnFloorPosition();
@@ -121,7 +153,7 @@ void InteractorModule::RayManipulator::CastRay()
 
     EVec3 cam_pos(win->m_lookPos);
     EVec3 hit_pos;
-    float tBest = 1000.0f;
+    float tBest = kMaxRayLength;
 
     float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
     float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
@@ -144,7 +176,8 @@ void InteractorModule::RayManipulator::CalculateCameraRotationPoint()
 
     float cam_zoom_ratio = m_pCamera->GetCurZoomRatio();
     cam_zoom_ratio += 1.0f;
-    float distance_in_front_of_cam = 2.0f * ((1.0f / cam_zoom_ratio) * m_MinimumCameraTurnRadius);
+    cam_zoom_ratio = 1.0f / cam_zoom_ratio;
+    float distance_in_front_of_cam = 2.0f * (cam_zoom_ratio * m_MinimumCameraTurnRadius);
     m_CameraRotationPoint = GetPositionAlongCamZ(distance_in_front_of_cam);
     ClampPosToLot(m_CameraRotationPoint, NULL);
 }
@@ -172,12 +205,14 @@ EVec3 InteractorModule::RayManipulator::GetPositionAlongCamZ(float dist)
 {
     E3DWindow* win = _globals.GetWin();
     if (!win)
+    {
         return EVec3(0.0f, 0.0f, 0.0f);
+    }
 
     EVec3 cam_pos(win->m_lookPos);
     EMat4 cam_matrix(win->m_mLookAtPos);
     EVec3 camera_z_axis;
-    camera_z_axis = (EVec3&)cam_matrix[2];
+    camera_z_axis = cam_matrix[2];
     camera_z_axis = -camera_z_axis;
     camera_z_axis.z = 0.0f;
 
@@ -189,12 +224,12 @@ EVec3 InteractorModule::RayManipulator::GetPositionAlongCamZ(float dist)
 
 void InteractorModule::RayManipulator::UpdateCameraPosition()
 {
-    float f_delta_y;
     E3DWindow* win = _globals.GetWin();
     if (!win)
     {
         return;
     }
+
     if (!m_pCamera)
     {
         return;
@@ -202,13 +237,14 @@ void InteractorModule::RayManipulator::UpdateCameraPosition()
 
     float cam_acc = m_cameraPanningSpeed * _dt;
     float f_delta_x = m_CameraDelta.x * cam_acc;
-    f_delta_y = -(m_CameraDelta.y * cam_acc);
+    float f_delta_y = m_CameraDelta.y * cam_acc;
+    f_delta_y = -f_delta_y;
 
     EMat4 cam_matrix(win->m_mLookAtPos);
     EVec3 camera_x_axis;
     EVec3 camera_z_axis;
-    camera_x_axis = (EVec3&)cam_matrix[0];
-    camera_z_axis = (EVec3&)cam_matrix[2];
+    camera_x_axis = cam_matrix[0];
+    camera_z_axis = cam_matrix[2];
 
     float scale_factor = GetCameraSpeedScaledByZoom();
     EVec3 delta_x_axis;
@@ -222,8 +258,11 @@ void InteractorModule::RayManipulator::UpdateCameraPosition()
     EVec3 camera_target_look_at(m_pCamera->GetTarget());
     camera_target_look_at += final_offset;
     ClampPosToLot(camera_target_look_at, NULL);
+
     if (m_bStickCentered[kMoveStick] != true || m_bStickCentered[kCameraStick])
+    {
         m_pCamera->SetTarget(camera_target_look_at);
+    }
 }
 
 float InteractorModule::RayManipulator::GetCameraSpeedScaledByZoom()
@@ -275,8 +314,8 @@ bool InteractorModule::RayManipulator::SimInstanceHitAABB(const EVec3& ray_dir,
             instance->GetPos(sim_pos);
         }
 
-        EVec3 min_corner(sim_pos.x - 0.5f, sim_pos.y - 0.5f, sim_pos.z - 0.5f);
-        EVec3 max_corner(0.5f + sim_pos.x, 0.5f + sim_pos.y, 0.5f + sim_pos.z);
+        EVec3 min_corner(sim_pos.x - kSimPickHalfSize, sim_pos.y - kSimPickHalfSize, sim_pos.z - kSimPickHalfSize);
+        EVec3 max_corner(kSimPickHalfSize + sim_pos.x, kSimPickHalfSize + sim_pos.y, kSimPickHalfSize + sim_pos.z);
         currentBounds.vMin = min_corner;
         currentBounds.vMax = max_corner;
     }
@@ -293,9 +332,9 @@ bool InteractorModule::RayManipulator::SimInstanceHitAABB(const EVec3& ray_dir,
     }
 
     currentBounds.CalcBoundSphere(sphere);
-    if (sphere.radius < 1.0f)
+    if (sphere.radius < kMinPickRadius)
     {
-        sphere.radius = 1.0f;
+        sphere.radius = kMinPickRadius;
     }
     currentBounds.Compute(sphere);
     bool obj_hit = RayPicker::IntersectRayAABB(cam_pos, ray_dir, currentBounds, out_hit_dist, out_hit_pos);
@@ -304,8 +343,9 @@ bool InteractorModule::RayManipulator::SimInstanceHitAABB(const EVec3& ray_dir,
 
 bool InteractorModule::RayManipulator::RaySceneObjectsIntersectTest(EIObjectMan* objMan)
 {
-    static int frame_number;
-    frame_number = (frame_number + 1) % RayPicker::kTestInterval;
+    static int frame_number = 0;
+    frame_number++;
+    frame_number %= RayPicker::kTestInterval;
     if (frame_number != 0)
     {
         return false;
@@ -319,6 +359,7 @@ bool InteractorModule::RayManipulator::RaySceneObjectsIntersectTest(EIObjectMan*
     {
         return false;
     }
+
     if (!m_pCamera)
     {
         return false;
@@ -339,6 +380,7 @@ bool InteractorModule::RayManipulator::RaySceneObjectsIntersectTest(EIObjectMan*
     {
         ISimInstance* instance = TNodeList<ISimInstance*>::GetData(i);
         instance->SetHighlight(kCursFlagHighlightPlayer1, false);
+
         float hit_dist = FLT_MAX;
         bool obj_hit = SimInstanceHitAABB(ray_dir, cam_pos, instance, hit_pos, hit_dist);
 
@@ -368,6 +410,7 @@ bool InteractorModule::RayManipulator::RaySceneObjectsIntersectTest(EIObjectMan*
     bool rayPickerHitFloor = false;
     m_RayPicker.CreateImageMultiSampled(m_RayHitObjectList, m_CursorPoint.x, m_CursorPoint.y, m_vNearestWalls,
                                         m_FinalObjectsHitByRay, rayPickerHitFloor, rayPickerHitWall);
+
     if (m_FinalObjectsHitByRay.empty())
     {
         m_bObjectHighlighted = false;
@@ -413,8 +456,9 @@ EInstance* InteractorModule::RayManipulator::FindClosestWall(EVec3& hit_point, b
 {
     if (!force)
     {
-        static int frame_number;
-        frame_number = (frame_number + 1) % RayPicker::kTestInterval;
+        static int frame_number = 0;
+        frame_number++;
+        frame_number %= RayPicker::kTestInterval;
         if (frame_number != 0)
         {
             hit_point = m_PreviousWallHitPos;
@@ -474,6 +518,7 @@ EVec3 InteractorModule::RayManipulator::GetWallCorner(EInstance* instance, const
     {
         corner = bbox_max;
     }
+
     corner.z = 0.0f;
     return corner;
 }
@@ -492,20 +537,21 @@ EVec2 InteractorModule::RayManipulator::CalculateArrowPos(const EVec3& world_pos
     {
         screen_loc.x = m_ScreenWidth / 2.0f;
         screen_loc.y = m_ScreenHeight / 2.0f;
-    }
-    else
-    {
-        screen_loc.x = screen_loc.x * m_ScreenWidth;
-        screen_loc.x = eastl::min(screen_loc.x, m_ScreenWidth);
-        screen_loc.y = screen_loc.y * m_ScreenHeight;
-        screen_loc.y = eastl::min(screen_loc.y, m_ScreenHeight);
+        return screen_loc;
     }
 
+    screen_loc.x *= m_ScreenWidth;
+    screen_loc.x = eastl::min(screen_loc.x, m_ScreenWidth);
+    screen_loc.y *= m_ScreenHeight;
+    screen_loc.y = eastl::min(screen_loc.y, m_ScreenHeight);
     return screen_loc;
 }
 
 EVec2 InteractorModule::RayManipulator::GetArrowPos()
-{ return EVec2(m_CursorPoint.x / m_ScreenWidth, m_CursorPoint.y / m_ScreenHeight); }
+{
+    EVec2 screen_pos(m_CursorPoint.x / m_ScreenWidth, m_CursorPoint.y / m_ScreenHeight);
+    return screen_pos;
+}
 
 bool InteractorModule::RayManipulator::IsCmdDown(unsigned int ectrlcmd) const
 {
@@ -531,7 +577,14 @@ bool InteractorModule::RayManipulator::IsCmdDown(unsigned int ectrlcmd) const
     return pCtrl->GetCmdDown(ectrlcmd, filterId);
 }
 
-bool InteractorModule::RayManipulator::AllowCursorNavigate() const { return (m_blueprintMode | m_bIsPanningMode) != 0; }
+bool InteractorModule::RayManipulator::AllowCursorNavigate() const
+{
+    bool allowed = m_blueprintMode;
+#if defined(EA_PLATFORM_REVOLUTION)
+    allowed |= m_bIsPanningMode;
+#endif
+    return allowed;
+}
 
 void InteractorModule::RayManipulator::GetInteractorInfo(InteractorModule::InteractorInfo& info)
 {

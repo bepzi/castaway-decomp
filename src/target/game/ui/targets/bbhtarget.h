@@ -54,6 +54,7 @@ public:
     static const int kNumSwfIcons = 5;
     static const int kFadeDurationMS = 100;
     static const int kMoneyFontSize = 12;
+    static const size_t kLocalizableStringSize = 8192;
 
 public:
     static void SetHouseNum(int houseNum);
@@ -65,7 +66,9 @@ public:
     BBHTarget(bool inventory);
     void SetCurrentPriceAndShaderID(BBHPriceInfo* priceInfo, unsigned int shaderID);
     void SetCurrentPrice(int price, int count, int unitPrice);
+#if defined(EA_PLATFORM_REVOLUTION)
     void ReflowWiiWidgets(bool isGrabMode, bool isRemovable, bool isSwitch);
+#endif
     void ReflowPriceWidgets();
     void ReflowToolNameGadget(unsigned short* text);
     void SetCurrentShader(unsigned int shaderId);
@@ -101,7 +104,6 @@ private:
     UIReflow reflow;
 };
 
-extern const int ToolStates[2][BBHTarget::eBBHMode_COUNT][BBHTarget::kNumSwfIcons];
 enum eBBHIconState
 {
     eBBHIcon_Blueprint = 0,

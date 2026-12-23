@@ -5,7 +5,6 @@
 #include "target/game/cas/simbodypart_enums.h"
 #include "target/game/cas/simmodel_enums.h"
 #include "target/game/ui/targets/cas_archetype_target_enums.h"
-#include "common/base/core/e_string.h"
 
 class ClothingItem;
 class InventoryItems;
@@ -45,6 +44,7 @@ public:
                                                    const char* szClothingSetName);
     static unsigned char GetNumSkinColors();
     static unsigned char GetNumTattooTextures(bool bMale, Sim::eTattooLocation tattooLocation);
+    static const char* GetTattooTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex);
     static EString GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex);
     static unsigned int GetNoneIconTextureID();
     static bool UseArchetype();
@@ -55,8 +55,8 @@ public:
                                                             unsigned char nIndex,
                                                             ClothingItem* pItem);
     static EString GetArchetypeCostumeName(Sim::eArchetype archetype);
-    static unsigned int GetGameStateTextureID(unsigned int id, bool bFlag);
-    static unsigned int GetGameStateTextureID(const char* szBaseName, bool bFlag);
+    static unsigned int GetGameStateTextureID(unsigned int id, bool bInGame);
+    static unsigned int GetGameStateTextureID(const char* szBaseName, bool bInGame);
 };
 
 #endif

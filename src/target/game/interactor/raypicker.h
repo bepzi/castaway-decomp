@@ -15,6 +15,9 @@ class ETexture;
 class EVec3;
 class ISimInstance;
 
+static const float kMaxRayLength = 1000.0f;
+static const float kMinPickRadius = 1.0f;
+
 class RayPicker
 {
 public:
@@ -49,9 +52,13 @@ public:
             }
 
             if (s > maxS)
+            {
                 maxS = s;
+            }
             if (t < minT)
+            {
                 minT = t;
+            }
             if (minT < 0.0f || maxS > minT)
             {
                 return false;

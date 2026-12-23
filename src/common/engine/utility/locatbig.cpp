@@ -13,17 +13,43 @@ enum BigType
     kBigTypeBIGDigit = 3
 };
 
-inline int BIG_type(const void* pBig)
+static const unsigned int kMagicC0FB = 0xC0FB;
+static const int kEntriesOffsetC0FB = 6;
+static const int kEntriesOffsetBIG = 16;
+static const int kInfoSize = 8;
+
+inline unsigned int BIG_getsize(const void* p, int size)
+{
+    if (size == 1)
+    {
+        return BIG_BYTE(p, 0);
+    }
+    else if (size == 2)
+    {
+        return (BIG_BYTE(p, 0) << 8) | BIG_BYTE(p, 1);
+    }
+    else if (size == 3)
+    {
+        return (BIG_BYTE(p, 0) << 16) | (BIG_BYTE(p, 1) << 8) | BIG_BYTE(p, 2);
+    }
+    else if (size == 4)
+    {
+        return (BIG_BYTE(p, 0) << 24) | (BIG_BYTE(p, 1) << 16) | (BIG_BYTE(p, 2) << 8) | BIG_BYTE(p, 3);
+    }
+
+    return 0;
+}
+
+static int BIG_type(const void* pBig)
 {
     int type = kBigTypeNone;
-    if ((unsigned int)((BIG_BYTE(pBig, 0) << 8) | BIG_BYTE(pBig, 1)) == 0xC0FB)
+    if (BIG_getsize(pBig, 2) == kMagicC0FB)
     {
         type = kBigTypeC0FB;
     }
     else
     {
-        unsigned int magic =
-            (BIG_BYTE(pBig, 0) << 24) | (BIG_BYTE(pBig, 1) << 16) | (BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3);
+        unsigned int magic = BIG_getsize(pBig, 4);
         if (magic == 'BIGF')
         {
             type = kBigTypeBIGF;
@@ -33,24 +59,8 @@ inline int BIG_type(const void* pBig)
             type = kBigTypeBIGDigit;
         }
     }
-    return type;
-}
 
-inline int BIG_headersize(const void* pBig)
-{
-    int size = 0;
-    switch (BIG_type(pBig))
-    {
-        case kBigTypeC0FB:
-            size = ((BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3)) + 4;
-            break;
-        case kBigTypeBIGF:
-        case kBigTypeBIGDigit:
-            size = (BIG_BYTE(pBig, 12) << 24) | (BIG_BYTE(pBig, 13) << 16) | (BIG_BYTE(pBig, 14) << 8) |
-                   BIG_BYTE(pBig, 15);
-            break;
-    }
-    return size;
+    return type;
 }
 
 int BIG_sizeofheader(const void* pBig)
@@ -59,79 +69,49 @@ int BIG_sizeofheader(const void* pBig)
     switch (BIG_type(pBig))
     {
         case kBigTypeC0FB:
-            size = ((BIG_BYTE(pBig, 2) << 8) | BIG_BYTE(pBig, 3)) + 4;
+            size = BIG_getsize((const unsigned char*)pBig + 2, 2) + 4;
             break;
+
         case kBigTypeBIGF:
         case kBigTypeBIGDigit:
-            size = (BIG_BYTE(pBig, 12) << 24) | (BIG_BYTE(pBig, 13) << 16) | (BIG_BYTE(pBig, 14) << 8) |
-                   BIG_BYTE(pBig, 15);
+            size = BIG_getsize((const unsigned char*)pBig + 12, 4);
             break;
     }
+
     return size;
 }
 
 static int BIG_debuginfo(const void* bigfileptr, int* version, unsigned int* datestamp)
 {
     int infosize = 0;
-    const char* venomptr = (const char*)bigfileptr + BIG_headersize(bigfileptr);
-    if (((venomptr[-8] >= 'A' && venomptr[-8] <= 'Z') || (venomptr[-8] >= 'a' && venomptr[-8] <= 'z')) &&
-        venomptr[-7] >= '0' && venomptr[-7] <= '9' && venomptr[-6] >= '0' && venomptr[-6] <= '9' &&
-        venomptr[-5] >= '0' && venomptr[-5] <= '9')
+    const char* venomptr = (const char*)bigfileptr + BIG_sizeofheader(bigfileptr) - kInfoSize;
+
+    if (((venomptr[0] >= 'A' && venomptr[0] <= 'Z') || (venomptr[0] >= 'a' && venomptr[0] <= 'z')) &&
+        (venomptr[1] >= '0' && venomptr[1] <= '9') && (venomptr[2] >= '0' && venomptr[2] <= '9') &&
+        (venomptr[3] >= '0' && venomptr[3] <= '9'))
     {
-        infosize = 8;
+        infosize = kInfoSize;
         if (version)
         {
-            *version = (venomptr[-7] - '0') * 100 + (venomptr[-6] - '0') * 10 + (venomptr[-5] - '0');
+            *version = (venomptr[1] - '0') * 100 + (venomptr[2] - '0') * 10 + (venomptr[3] - '0');
         }
         if (datestamp)
         {
-            *datestamp = (BIG_BYTE(venomptr, -4) << 24) | (BIG_BYTE(venomptr, -3) << 16) |
-                         (BIG_BYTE(venomptr, -2) << 8) | BIG_BYTE(venomptr, -1);
+            *datestamp = BIG_getsize(venomptr + 4, 4);
         }
     }
+
     return infosize;
 }
 
-inline unsigned int BIG_getsize(const unsigned char* p, int size)
+inline uint64_t BIG_getoffset(const unsigned char* p, int size)
 {
-    unsigned int value;
-    if (size == 1)
-    {
-        value = p[0];
-    }
-    else if (size == 2)
-    {
-        value = (p[0] << 8) | p[1];
-    }
-    else if (size == 3)
-    {
-        value = (p[0] << 16) | (p[1] << 8) | p[2];
-    }
-    else if (size == 4)
-    {
-        const unsigned char* q = p;
-        value = (q[0] << 24) | (q[1] << 16) | (q[2] << 8) | q[3];
-    }
-    else
-    {
-        value = 0;
-    }
-    return value;
-}
-
-inline unsigned int BIG_getoffset(const unsigned char* p, int size)
-{
-    unsigned int value;
     if (size <= 4)
     {
-        value = BIG_getsize(p, size);
+        return BIG_getsize(p, size);
     }
-    else
-    {
-        uint64_t big = ((uint64_t)BIG_getsize(p, size - 4) << 32) | BIG_getsize(p + (size - 4), 4);
-        value = (unsigned int)big;
-    }
-    return value;
+
+    return ((uint64_t)BIG_getsize(p, size - 4) << 32) | BIG_getsize(p + (size - 4), 4);
 }
 
 inline int BIG_stricmp(const char* a, const char* b)
@@ -139,10 +119,11 @@ inline int BIG_stricmp(const char* a, const char* b)
     int d = tolower(*a) - tolower(*b);
     while (d == 0 && *a)
     {
-        a++;
         b++;
+        a++;
         d = tolower(*a) - tolower(*b);
     }
+
     return d;
 }
 
@@ -150,13 +131,16 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
 {
     int i = 0;
     int infosize = BIG_debuginfo(bigfileptr, NULL, NULL);
-    const unsigned char* bigentry = (const unsigned char*)bigfileptr + 16;
+    const unsigned char* bigentry = (const unsigned char*)bigfileptr + kEntriesOffsetBIG;
     int sizeofoffset = 4;
     int sizeoflen = 4;
-    unsigned char* hend = (unsigned char*)bigfileptr + BIG_headersize(bigfileptr) - infosize;
+    unsigned char* hend = (unsigned char*)bigfileptr + BIG_sizeofheader(bigfileptr) - infosize;
 
     switch (BIG_type(bigfileptr))
     {
+        case kBigTypeBIGF:
+            break;
+
         case kBigTypeBIGDigit:
             sizeofoffset = ((const char*)bigfileptr)[3] - '0';
             sizeoflen = sizeofoffset;
@@ -165,8 +149,9 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 sizeoflen = 4;
             }
             break;
+
         case kBigTypeC0FB:
-            bigentry = (const unsigned char*)bigfileptr + 6;
+            bigentry = (const unsigned char*)bigfileptr + kEntriesOffsetC0FB;
             sizeofoffset = 3;
             sizeoflen = 3;
             break;
@@ -191,6 +176,7 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 {
                     *entrynum = i;
                 }
+
                 return (char*)bigentryname;
             }
 
@@ -213,6 +199,7 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
                 {
                     *entrysize = BIG_getsize(bigentry + sizeofoffset, sizeoflen);
                 }
+
                 return (char*)bigentryname;
             }
 
@@ -229,6 +216,7 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
     {
         *entrysize = 0;
     }
+
     return NULL;
 }
 
@@ -241,13 +229,14 @@ int BIG_count(const void* pBig)
     switch (BIG_type(pBig))
     {
         case kBigTypeC0FB:
-            count = (BIG_BYTE(pBig, 4) << 8) | BIG_BYTE(pBig, 5);
+            count = BIG_getsize((const unsigned char*)pBig + 4, 2);
             break;
+
         case kBigTypeBIGF:
         case kBigTypeBIGDigit:
-            count =
-                (BIG_BYTE(pBig, 8) << 24) | (BIG_BYTE(pBig, 9) << 16) | (BIG_BYTE(pBig, 10) << 8) | BIG_BYTE(pBig, 11);
+            count = BIG_getsize((const unsigned char*)pBig + 8, 4);
             break;
     }
+
     return count;
 }

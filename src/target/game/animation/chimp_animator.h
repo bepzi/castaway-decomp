@@ -53,7 +53,7 @@ public:
     ChimpAnimator();
     static void InitStaticAnimationElements();
     int SelectRandomIdleSit(bool bForce);
-    int SelectRandomIdleStand(bool b);
+    int SelectRandomIdleStand(bool bForce);
     bool IsCurrentlySitting();
     bool IsInSitToStandTransition(bool& transComplete);
 

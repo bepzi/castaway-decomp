@@ -99,14 +99,7 @@ static bool make_number_string(int number, unsigned short* pDst)
 
 CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded(false)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CSPTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CSPTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CSPTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "CSPTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CSPTarget, "CSPTarget");
     m_ControllerFilterID = pushAptButtonFilterALL("CSPTarget");
 
     InstallGetVariableCommand(CSP_exists);
@@ -172,7 +165,8 @@ CSPTarget::CSPTarget(CSPTarget::eTabs currentTab, bool load_flash) : m_CSPLoaded
     InstallAudio("CSP_SndCancel", kSample_ui_close);
     InstallAudio("CSP_Browse", kSample_ui_browse);
 
-    m_selectedTab = eTabs_None;
+    m_selectedTab = (eTabs)kNoTab;
+
     cXPerson* person = _globals._pSelectedSim;
     Neighbor* n = person ? person->GetNeighbor() : NULL;
     if (n)
@@ -197,10 +191,12 @@ CSPTarget::~CSPTarget()
         popAptButtonFilter(m_ControllerFilterID);
         m_ControllerFilterID = 0;
     }
+
     if (m_CSPLoaded)
     {
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_PDACareerSkillsPersonality);
     }
+
     UIObjectBaseClean();
 }
 
@@ -223,7 +219,7 @@ void CSPTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* CSPTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
 
     if (varcmp(CSP_HasJob, szVar))
@@ -246,6 +242,7 @@ char* CSPTarget::GetVariable(const char* szVar)
         {
             val = Neighbor::kMaxSkillLevel;
         }
+
         Sprintf(retStr, "%i", val);
     }
     else if (strncmp("CSP_TraitVal", szVar, 12) == 0)
@@ -274,7 +271,7 @@ char* CSPTarget::GetVariable(const char* szVar)
     }
     else if (varcmp(CSP_CancelEnabled, szVar))
     {
-        Sprintf(retStr, "%d", !m_helpDialog.m_enabled);
+        Sprintf(retStr, "%d", m_helpDialog.m_enabled ? 0 : 1);
     }
     else if (varcmp(CSP_exists, szVar))
     {
@@ -282,13 +279,13 @@ char* CSPTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* CSPTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     *wideStr = 0;
 
     if (varcmp(CSP_JobName, szVar))
@@ -390,6 +387,7 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
     {
         int skillId = -1;
         Sscanf(szVar, "CSP_SkillName%i", &skillId);
+
         switch (skillId)
         {
             case eSkills_Body:
@@ -424,17 +422,18 @@ unsigned short* CSPTarget::GetLocalizable(const char* szVar)
         {
             val = Neighbor::kMaxSkillLevel;
         }
+
         make_number_string(val, wideStr);
     }
     else if (varcmp(CSP_ZodiacSignName, szVar))
     {
-        m_zodiacSignStr.length();
+        E_ASSERT(m_zodiacSignStr.length() < kLocalizableStringSize);
         ewcscpy(wideStr, m_zodiacSignStr.c_str());
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -528,23 +527,30 @@ void CSPTarget::SetupSkills(const Neighbor* n)
 {
     int skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataPhysicalSkill);
     m_skillValues[eSkills_Body] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataSocialSkill);
     m_skillValues[eSkills_Charisma] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCookingSkill);
     m_skillValues[eSkills_Cooking] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCleaningSkill);
     m_skillValues[eSkills_Cleaning] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataCreativitySkill);
     m_skillValues[eSkills_Creativity] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataLogicSkill);
     m_skillValues[eSkills_Logic] = skillNum / Neighbor::kSkillPointsPerLevel;
+
     skillNum = n->GetNeighborPersonData(Neighbor::kNeighborDataRepairSkill);
     m_skillValues[eSkills_Mechanical] = skillNum / Neighbor::kSkillPointsPerLevel;
 }
 
 void CSPTarget::SetupPersonality(Neighbor* n)
 {
-    m_zodiacSign = ComputeZodiacSign(n->GetNeighborPersonDataArray());
+    short* neighborPersonData = n->GetNeighborPersonDataArray();
+    m_zodiacSign = ComputeZodiacSign(neighborPersonData);
     m_zodiacSignStr = GetZodiacName(m_zodiacSign);
 
     if (m_zodiacSign >= 0 && m_zodiacSign < kNumZodiacIcons)
@@ -562,11 +568,10 @@ void CSPTarget::SetupPersonality(Neighbor* n)
     m_zodiacValues[kPersonalityNeat] = n->GetNeighborPersonData(Neighbor::kNeighborDataNeat);
     m_zodiacValues[kPersonalityActive] = n->GetNeighborPersonData(Neighbor::kNeighborDataActive);
 
-    m_zodiacValues[kPersonalityOutgoing] /= Neighbor::kPersonalityPointsPerLevel;
-    m_zodiacValues[kPersonalityNice] /= Neighbor::kPersonalityPointsPerLevel;
-    m_zodiacValues[kPersonalityPlayful] /= Neighbor::kPersonalityPointsPerLevel;
-    m_zodiacValues[kPersonalityNeat] /= Neighbor::kPersonalityPointsPerLevel;
-    m_zodiacValues[kPersonalityActive] /= Neighbor::kPersonalityPointsPerLevel;
+    for (int i = 0; i < kNumPersonalityTraits; i++)
+    {
+        m_zodiacValues[i] /= Neighbor::kPersonalityPointsPerLevel;
+    }
 }
 
 void CSPTarget::onHelpDialogSelection(int) {}

@@ -14,4 +14,9 @@ struct LL
     void (*pFreeCB)(void*);
 };
 
+extern "C" void LLCreate(LL** ppLL, const char* sName, void (*pFreeCB)(void*));
+extern "C" void LLDestroy(LL** ppLL);
+extern "C" void LLDeleteNode(LL* pLL, LLNode* pNode);
+extern "C" void LLRemoveNode(LL* pList, LLNode* pNode);
+
 #endif

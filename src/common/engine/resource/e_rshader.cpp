@@ -1,4 +1,5 @@
 #include "common/engine/resource/e_rshader.h"
+#include "common/base/core/e_buffercopy.h"
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_dataheader.h"
 #include "common/engine/manager/e_textureman.h"
@@ -26,15 +27,13 @@ static const int kLocalizedStateIdx = 1;
 static const int kTimeStatesPerHour = 4;
 static const int kMinutesPerTimeState = 60 / kTimeStatesPerHour;
 
+unsigned int* _localizationShaders = NULL;
+unsigned int _localizationShadersCount = 0;
 unsigned int _shaderVersion = kShaderVersionMax;
-unsigned int* _localizationShaders;
-unsigned int _localizationShadersCount;
 TLinkedList<ERShaderUpdate, offsetof(ERShaderUpdate, pLast), offsetof(ERShaderUpdate, pNext)> ERShader::s_updateList;
 EMutex ERShader::s_updateListMutex;
-unsigned char ERShader::m_defaultShaderState;
+unsigned char ERShader::m_defaultShaderState = 0;
 E_IMPLEMENT_TYPE(ERShader, 2);
-
-static inline EMutex* UpdateListMutex() { return &ERShader::s_updateListMutex; }
 
 ERShader::ERShader()
     : m_pShader(NULL)
@@ -56,75 +55,9 @@ ERShader::ERShader()
 {
 }
 
-inline MultiShaderInfo::~MultiShaderInfo()
-{
-    if (shaderStateIdxList)
-    {
-        _shaderman.Free(shaderStateIdxList);
-        shaderStateIdxList = NULL;
-    }
-    if (shaderIdList)
-    {
-        _shaderman.Free(shaderIdList);
-        shaderIdList = NULL;
-    }
-}
-
 inline void ERShader::operator delete(void* p) { _shaderman.Free(p); }
 
-inline void MultiShaderInfo::Allocate()
-{
-    if (shaderStateIdxList)
-    {
-        _shaderman.Free(shaderStateIdxList);
-        shaderStateIdxList = NULL;
-    }
-    if (shaderIdList)
-    {
-        _shaderman.Free(shaderIdList);
-        shaderIdList = NULL;
-    }
-
-    if (shaderCount)
-    {
-        shaderStateIdxList = (unsigned char*)_shaderman.Alloc(shaderCount, 8);
-        shaderIdList = (unsigned int*)_shaderman.Alloc(shaderCount * sizeof(*shaderIdList), 8);
-    }
-}
-
 inline void* ERShaderUpdate::operator new(size_t size) { return _shaderman.Alloc(size, 8); }
-
-inline void* ShaderInterpolationParams::operator new(size_t size) { return _shaderman.Alloc(size, 16); }
-inline void ShaderInterpolationParams::operator delete(void* p) { _shaderman.Free(p); }
-
-inline ShaderInterpolationParams::ShaderInterpolationParams(int count)
-{
-    alphaTestThreshold.SetSize(count, 0);
-    blendFix.SetSize(count, 0);
-    mipMapShift.SetSize(count, 0);
-    for (int i = 0; i < count; i++)
-    {
-        alphaTestThreshold[i] = 0.0f;
-        mipMapShift[i] = 0.0f;
-        blendFix[i] = 0;
-    }
-}
-
-inline ShaderInterpolationParams::ShaderInterpolationParams(EShader* pShader)
-{
-    alphaTestThreshold.SetSize(pShader->GetShaderDef()->nRenderPasses, 0);
-    blendFix.SetSize(pShader->GetShaderDef()->nRenderPasses, 0);
-    mipMapShift.SetSize(pShader->GetShaderDef()->nRenderPasses, 0);
-    for (int i = 0; i < pShader->GetShaderDef()->nRenderPasses; i++)
-    {
-        alphaTestThreshold[i] = pShader->GetShaderDef()->rp[i].alphaTestThreshold;
-        blendFix[i] = pShader->GetShaderDef()->rp[i].blendFix;
-        mipMapShift[i] = pShader->GetShaderDef()->rp[i].mipmapShift;
-    }
-
-    mat.vAmbientColor = pShader->GetMaterial()->vAmbientColor;
-    mat.vDiffuseColor = pShader->GetMaterial()->vDiffuseColor;
-}
 
 ERShader::~ERShader() { Deallocate(); }
 
@@ -442,6 +375,7 @@ void ERShader::CreateEShaderForTexture(ETexture* pTexture)
 
     EShader* pCustomShdr = _pGfx->CreateShader(sd);
     m_pShader = pCustomShdr;
+    SetResName("Custom ERShader");
 
     if (!m_rtextureList.GetSize())
     {
@@ -450,6 +384,7 @@ void ERShader::CreateEShaderForTexture(ETexture* pTexture)
     }
 
     m_rtextureList[0] = new ERTexture;
+    m_rtextureList[0]->SetResName("Custom ERTexture");
     m_rtextureList[0]->SetResId(nNextID++);
     if (pTexture)
     {
@@ -626,7 +561,7 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
     int i;
 
     m_shaderFlags |= E_RSHADER_MULTISHADER;
-    memcpy(&mulShaderType, ptr, sizeof(mulShaderType));
+    ptr += CopyFromBuffer(mulShaderType, ptr);
     m_multisi.type = (TMultiShaderDef)mulShaderType;
     switch (m_multisi.type)
     {
@@ -641,21 +576,17 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
             break;
     }
 
-    memcpy(&m_multisi.blendInDuration, ptr + sizeof(mulShaderType), sizeof(m_multisi.blendInDuration));
-    memcpy(&m_multisi.shaderCount, ptr + sizeof(mulShaderType) + sizeof(m_multisi.blendInDuration),
-           sizeof(m_multisi.shaderCount));
-    ptr += sizeof(mulShaderType) + sizeof(m_multisi.blendInDuration) + sizeof(m_multisi.shaderCount);
+    ptr += CopyFromBuffer(m_multisi.blendInDuration, ptr);
+    ptr += CopyFromBuffer(m_multisi.shaderCount, ptr);
 
     m_multisi.Allocate();
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        memcpy(&m_multisi.shaderStateIdxList[i], ptr, sizeof(m_multisi.shaderStateIdxList[i]));
-        ptr += sizeof(m_multisi.shaderStateIdxList[i]);
+        ptr += CopyFromBuffer(m_multisi.shaderStateIdxList[i], ptr);
     }
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        memcpy(&m_multisi.shaderIdList[i], ptr, sizeof(m_multisi.shaderIdList[i]));
-        ptr += sizeof(m_multisi.shaderIdList[i]);
+        ptr += CopyFromBuffer(m_multisi.shaderIdList[i], ptr);
     }
 
     if (m_multisi.shaderCount)
@@ -686,7 +617,7 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
             unsigned int i;
             for (i = 0; i < _localizationShadersCount; i++)
             {
-                if (_localizationShaders[i] == GetResId())
+                if (GetResId() == _localizationShaders[i])
                 {
                     break;
                 }
@@ -842,9 +773,12 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
     bool isMultiShader = false;
     SetResSize(resourceHeader.m_nSize);
     E_ASSERT(resourceHeader.GetName());
-    if (resourceHeader.m_reserved && resourceHeader.m_reserved == kHeaderMultiShader)
+    if (resourceHeader.m_reserved)
     {
-        isMultiShader = true;
+        if (resourceHeader.m_reserved == kHeaderMultiShader)
+        {
+            isMultiShader = true;
+        }
     }
 
     if (resourceHeader.m_nVersion != _shaderVersion)
@@ -986,13 +920,27 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
             }
         }
     }
+
     MainHeap()->Free(buffer);
+    buffer = NULL;
+    ptr = NULL;
 
     bool needTransform = false;
     for (int crp = 0; crp < sd.nRenderPasses; crp++)
     {
         EShaderRenderPassDef* rpd = sd.rp + crp;
-        if (rpd->vScrollSpeed.x != 0.0f || rpd->vScrollSpeed.y != 0.0f)
+#if defined(EA_PLATFORM_PS2)
+        if (rpd->textureGen == E_TEXGEN_UV0 && crp == 1)
+        {
+            rpd->textureGen = E_TEXGEN_UV0_TRANSFORMED;
+        }
+        if (rpd->textureGen == E_TEXGEN_UV1)
+        {
+            rpd->textureGen = E_TEXGEN_UV1_TRANSFORMED;
+        }
+#endif
+
+        if (sd.rp[crp].vScrollSpeed.x != 0.0f || sd.rp[crp].vScrollSpeed.y != 0.0f)
         {
             sd.shaderFlags |= E_SHADER_SCROLL;
             rpd->passFlags |= E_PASS_SCROLL;
@@ -1054,54 +1002,54 @@ void ERShader::DoLoad(EFile& s, EShaderDef& sd)
         }
     }
 
+#if !defined(EA_PLATFORM_PS2)
     for (int i = 0; i < sd.nRenderPasses; i++)
     {
         sd.rp[i].blendFix = sd.rp[i].blendFix * 2 < 0xFF ? sd.rp[i].blendFix * 2 : 0xFF;
     }
+#endif
+}
+
+static inline unsigned int CopyEMaterial(EMaterial& mat, char* ptr)
+{
+    char unused1[12];
+    float unused2;
+
+    char* start = ptr;
+    ptr += CopyFromBuffer(mat.vDiffuseColor, ptr);
+    ptr += CopyFromBuffer(mat.vAmbientColor, ptr);
+    ptr += CopyFromBuffer(unused1, ptr);
+    ptr += CopyFromBuffer(unused2, ptr);
+    return ptr - start;
 }
 
 char* ERShader::CopyShedData(EShaderDef& sd, char* ptr)
 {
-    float unused2;
-    char unused1[12];
-
-    memcpy(&sd.nRenderPasses, ptr, sizeof(sd.nRenderPasses));
-    ptr += sizeof(sd.nRenderPasses);
-    memcpy(&sd.sortOffset, ptr, sizeof(sd.sortOffset));
-    ptr += sizeof(sd.sortOffset);
-    memcpy(&sd.shaderFlags, ptr, sizeof(sd.shaderFlags));
-    ptr += sizeof(sd.shaderFlags);
-    memcpy(&sd.geometryModes, ptr, sizeof(sd.geometryModes));
-    ptr += sizeof(sd.geometryModes);
-    memcpy(&sd.mat.vDiffuseColor, ptr, sizeof(sd.mat.vDiffuseColor));
-    ptr += sizeof(sd.mat.vDiffuseColor);
-    memcpy(&sd.mat.vAmbientColor, ptr, sizeof(sd.mat.vAmbientColor));
-    ptr += sizeof(sd.mat.vAmbientColor);
-    memcpy(unused1, ptr, sizeof(unused1));
-    ptr += sizeof(unused1);
-    memcpy(&unused2, ptr, sizeof(unused2));
-    ptr += sizeof(unused2);
+    ptr += CopyFromBuffer(sd.nRenderPasses, ptr);
+    ptr += CopyFromBuffer(sd.sortOffset, ptr);
+    ptr += CopyFromBuffer(sd.shaderFlags, ptr);
+    ptr += CopyFromBuffer(sd.geometryModes, ptr);
+    ptr += CopyEMaterial(sd.mat, ptr);
 
     sd.rp.SetSize(sd.nRenderPasses, 0);
     for (unsigned int i = 0; i < sd.nRenderPasses; i++)
     {
-        memcpy(&sd.rp[i].pTexture, ptr, sizeof(sd.rp[i].pTexture));
-        memcpy(&sd.rp[i].rasterModes, ptr + 4, sizeof(sd.rp[i].rasterModes));
-        memcpy(&sd.rp[i].passFlags, ptr + 6, sizeof(sd.rp[i].passFlags));
-        memcpy(&sd.rp[i].alphaTestThreshold, ptr + 7, sizeof(sd.rp[i].alphaTestThreshold));
-        memcpy(&sd.rp[i].mipmapShift, ptr + 11, sizeof(sd.rp[i].mipmapShift));
-        memcpy(&sd.rp[i].blendSettings, ptr + 15, sizeof(sd.rp[i].blendSettings));
-        memcpy(&sd.rp[i].blendFix, ptr + 16, sizeof(sd.rp[i].blendFix));
-        memcpy(&sd.rp[i].combine, ptr + 17, sizeof(sd.rp[i].combine));
-        memcpy(&sd.rp[i].textureGen, ptr + 18, sizeof(sd.rp[i].textureGen));
-        memcpy(&sd.rp[i].projection, ptr + 19, sizeof(sd.rp[i].projection));
-        memcpy(&sd.rp[i].textureCount, ptr + 20, sizeof(sd.rp[i].textureCount));
-        memcpy(&sd.rp[i].framesPerTexture, ptr + 21, sizeof(sd.rp[i].framesPerTexture));
-        memcpy(&sd.rp[i].sequenceCount, ptr + 22, sizeof(sd.rp[i].sequenceCount));
-        memcpy(&sd.rp[i].vScrollSpeed, ptr + 24, sizeof(sd.rp[i].vScrollSpeed));
-        memcpy(&sd.rp[i].vUVScale, ptr + 32, sizeof(sd.rp[i].vUVScale));
-        memcpy(&sd.rp[i].vUVOffset, ptr + 40, sizeof(sd.rp[i].vUVOffset));
-        ptr += 48;
+        ptr += CopyFromBuffer(sd.rp[i].pTexture, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].rasterModes, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].passFlags, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].alphaTestThreshold, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].mipmapShift, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].blendSettings, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].blendFix, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].combine, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].textureGen, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].projection, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].textureCount, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].framesPerTexture, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].sequenceCount, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].vScrollSpeed, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].vUVScale, ptr);
+        ptr += CopyFromBuffer(sd.rp[i].vUVOffset, ptr);
 
         sd.rp[i].ppTextureList = NULL;
         sd.rp[i].sequenceIdxList = NULL;
@@ -1119,9 +1067,9 @@ void ERShader::AddToUpdateList()
 
     m_pUpdate = new ERShaderUpdate;
     m_pUpdate->pRShader = this;
-    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateListMutex.Lock();
     s_updateList.AddTail(m_pUpdate);
-    UpdateListMutex()->Release();
+    s_updateListMutex.Unlock();
 }
 
 void ERShader::RemoveFromUpdateList()
@@ -1131,9 +1079,9 @@ void ERShader::RemoveFromUpdateList()
         return;
     }
 
-    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateListMutex.Lock();
     s_updateList.Remove(m_pUpdate);
-    UpdateListMutex()->Release();
+    s_updateListMutex.Unlock();
     _shaderman.Free(m_pUpdate);
     m_pUpdate = NULL;
 }
@@ -1198,12 +1146,12 @@ bool ERShader::HasCommonTexture(ERShader* pA, ERShader* pB)
     {
         return false;
     }
-    if (pA->GetShader()->m_sd.nRenderPasses != pB->GetShader()->m_sd.nRenderPasses)
+    if (pA->GetNumRenderPasses() != pB->GetNumRenderPasses())
     {
         return false;
     }
 
-    unsigned int numRP = pA->GetShader()->m_sd.nRenderPasses;
+    unsigned int numRP = pA->GetNumRenderPasses();
     for (unsigned int i = 0; i < numRP; i++)
     {
         if (pA->m_rtextureIdList[i] != pB->m_rtextureIdList[i])
@@ -1258,19 +1206,19 @@ void ERShader::BlendCurrentShader(float ratio)
     {
         GetShader()->SetAlphaTestThreshold(
             m_pInterpParams->alphaTestThreshold[i] +
-                ratio * (incomingSD->rp[i].alphaTestThreshold - m_pInterpParams->alphaTestThreshold[i]),
+                (incomingSD->rp[i].alphaTestThreshold - m_pInterpParams->alphaTestThreshold[i]) * ratio,
             i);
         GetShader()->m_sd.rp[i].mipmapShift =
-            m_pInterpParams->mipMapShift[i] + ratio * (incomingSD->rp[i].mipmapShift - m_pInterpParams->mipMapShift[i]);
+            m_pInterpParams->mipMapShift[i] + (incomingSD->rp[i].mipmapShift - m_pInterpParams->mipMapShift[i]) * ratio;
         GetShader()->m_sd.rp[i].blendFix =
-            m_pInterpParams->blendFix[i] + (int)(ratio * (incomingSD->rp[i].blendFix - m_pInterpParams->blendFix[i]));
+            m_pInterpParams->blendFix[i] + (int)((incomingSD->rp[i].blendFix - m_pInterpParams->blendFix[i]) * ratio);
     }
 }
 
 void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
 {
     _shaderman.m_dataMutex.Acquire(ESyncObject::kWaitForever);
-    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateListMutex.Lock();
 
     eastl::vector<ERShader*> shaderVector;
     shaderVector.reserve(s_updateList.GetSize());
@@ -1283,7 +1231,7 @@ void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
         }
     }
 
-    UpdateListMutex()->Release();
+    s_updateListMutex.Unlock();
     _shaderman.m_dataMutex.Release();
 
     ERShader** it;
@@ -1302,7 +1250,7 @@ void ERShader::UpdateAll(float deltaTime, int hr, int minute, int weather)
 void ERShader::InitDayNightShaders(int hr, int minute)
 {
     _shaderman.m_dataMutex.Acquire(ESyncObject::kWaitForever);
-    UpdateListMutex()->Acquire(ESyncObject::kWaitForever);
+    s_updateListMutex.Lock();
 
     eastl::vector<ERShader*> shaderVector;
     shaderVector.reserve(s_updateList.GetSize());
@@ -1312,7 +1260,7 @@ void ERShader::InitDayNightShaders(int hr, int minute)
         shaderVector.push_back(psu->pRShader);
     }
 
-    UpdateListMutex()->Release();
+    s_updateListMutex.Unlock();
     _shaderman.m_dataMutex.Release();
 
     ERShader** it;
@@ -1339,11 +1287,14 @@ void ERShader::SetDayNightShaderToClosestTime(int hr, int minute)
     int idx = 0;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        if (m_multisi.shaderStateIdxList[i] > timeStateId)
+        if (m_multisi.shaderStateIdxList[i] <= timeStateId)
+        {
+            idx = i;
+        }
+        else
         {
             break;
         }
-        idx = i;
     }
 
     // POTENTIAL RETAIL BUG: never picks the last state

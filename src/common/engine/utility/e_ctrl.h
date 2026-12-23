@@ -7,6 +7,7 @@ class EVec2;
 
 enum EButton
 {
+    E_BTN_L2 = 1 << 0,
     E_BTN_Z = 1 << 1,
     E_BTN_L = 1 << 2,
     E_BTN_R = 1 << 3,

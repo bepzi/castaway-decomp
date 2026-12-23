@@ -16,7 +16,7 @@ ObjectTypeAttrBlock::ObjectTypeAttrBlock(int guid, int numAttr)
     else
     {
         fNumAttr = 0;
-        fAttr = 0;
+        fAttr = NULL;
     }
     Clear();
 }

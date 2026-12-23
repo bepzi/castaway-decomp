@@ -4,7 +4,6 @@
 #include "common/base/core/e_dataheader.h"
 #include "common/engine/resource/e_rsoundevent.h"
 #include "common/engine/manager/e_soundeventman.h"
-#include "common/engine/resource/e_rsoundtrackdata.h"
 #include "common/engine/manager/e_audiosampleman.h"
 #include "common/base/core/e_typeinfo.h"
 #include "common/base/e_standard_macros.h"
@@ -126,14 +125,14 @@ void ERSoundEvent::AddRefSoundsEffects()
     int jmax = m_hitlists.GetSize();
     for (j = 0; j < jmax; j++)
     {
-        TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>* t = &m_hitlists[j];
+        TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>& list = m_hitlists[j];
         int k;
-        int kmax = t->GetSize();
+        int kmax = list.GetSize();
         for (k = 0; k < kmax; k++)
         {
-            if ((*t)[k].m_sampleID)
+            if (list[k].m_sampleID)
             {
-                _pAudiosampleman->AddRef((*t)[k].m_sampleID, NULL, 0);
+                _pAudiosampleman->AddRef(list[k].m_sampleID, NULL, 0);
             }
         }
     }

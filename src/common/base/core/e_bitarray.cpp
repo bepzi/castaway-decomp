@@ -1,5 +1,6 @@
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_bitarray.h"
+#include "common/base/core/bittricks.h"
 #include "common/base/e_standard_heap.h"
 #include <string.h>
 
@@ -8,7 +9,7 @@ EBitArray::EBitArray()
     m_p = NULL;
     m_allocSize = 0;
     m_size = 0;
-    SetGrowBy(4096);
+    SetGrowBy(kDefaultGrowBy);
 }
 
 void* EBitArray::AllocateMemory(unsigned long size) { return MainHeap()->MallocWrapper(size, 0); }
@@ -23,13 +24,30 @@ void EBitArray::Deallocate()
     m_size = 0;
 }
 
-void EBitArray::SetGrowBy(int growBy) { m_growBy = (growBy + 31) & ~31; }
+void EBitArray::SetBit(unsigned int pos, bool bit)
+{
+    unsigned int mask = 1 << (pos % kBitsPerElement);
+    unsigned int& element = m_p[pos / kBitsPerElement];
+    if (bit)
+    {
+        element |= mask;
+    }
+    else
+    {
+        element &= ~mask;
+    }
+}
+
+void EBitArray::SetGrowBy(int growBy) { m_growBy = EA::RoundUpTo<unsigned int, kBitsPerElement>(growBy); }
 
 void EBitArray::SetSize(int size, int allocSize)
 {
     if (allocSize == 0)
+    {
         allocSize = size;
-    allocSize = (allocSize + 31) & ~31;
+    }
+    allocSize = EA::RoundUpTo<unsigned int, kBitsPerElement>(allocSize);
+
     if (allocSize == 0)
     {
         Deallocate();
@@ -43,15 +61,14 @@ void EBitArray::SetSize(int size, int allocSize)
             // POTENTIAL RETAIL BUG: bounds are swapped
             for (int i = size; i < m_size; i++)
             {
-                m_p[(unsigned int)i >> 5] &= ~(1 << (i & 31));
+                ClearBit(i);
             }
         }
         m_size = size;
         return;
     }
 
-    int copySize;
-    int heapAllocSize = allocSize / 8;
+    int heapAllocSize = allocSize / kBitsPerByte;
     unsigned int* pNew = (unsigned int*)AllocateMemory(heapAllocSize);
     if (!pNew)
     {
@@ -60,13 +77,11 @@ void EBitArray::SetSize(int size, int allocSize)
 
     if (m_p)
     {
-        copySize = heapAllocSize;
-        int oldHeapAllocSize = ((unsigned int)(m_size + 31) >> 5) * sizeof(*m_p);
-        if (oldHeapAllocSize < heapAllocSize)
-            copySize = oldHeapAllocSize;
-        memcpy(pNew, m_p, copySize);
+        int oldHeapAllocSize = EA::RoundUpTo<unsigned int, kBitsPerElement>(m_size) / kBitsPerByte;
+        int copyBytes = oldHeapAllocSize < heapAllocSize ? oldHeapAllocSize : heapAllocSize;
+        memcpy(pNew, m_p, copyBytes);
         MainHeap()->Free(m_p);
-        memset((char*)pNew + copySize, 0, heapAllocSize - copySize);
+        memset((char*)pNew + copyBytes, 0, heapAllocSize - copyBytes);
     }
     else
     {
@@ -92,4 +107,4 @@ void EBitArray::Trim()
     }
 }
 
-int EBitArray::GetElementCount() const { return (unsigned int)(m_size + 31) >> 5; }
+int EBitArray::GetElementCount() const { return (unsigned int)(m_size + kBitsPerElement - 1) / kBitsPerElement; }

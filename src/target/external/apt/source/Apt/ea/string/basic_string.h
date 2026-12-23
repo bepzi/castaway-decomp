@@ -30,7 +30,7 @@ namespace EA
         } // namespace Impl
 
         template <class Encoding, class Policy>
-        class BasicString : public Impl::UseCapacity<1>
+        class BasicString : public Impl::UseCapacity<Policy::kSmallStringSize>
         {
         public:
             typedef typename Encoding::value_type T;
@@ -127,7 +127,7 @@ namespace EA
             { return Policy::ReAlloc(p, oldNum, newNum); }
             void operator delete(void* p) { ReAllocRaw((const char*)p, 0, 0); }
 
-            BasicString() : Impl::UseCapacity<1>(0), mString(mSmallString) {}
+            BasicString() : Impl::UseCapacity<Policy::kSmallStringSize>(0), mString(mSmallString) {}
 
             ~BasicString()
             {
@@ -172,11 +172,11 @@ namespace EA
 
                 if (otherDoingSmallString || doingSmallString)
                 {
-                    T s[2];
-                    s[1] = T();
-                    Policy::Copy(mSmallString, mSmallString + 2, s);
-                    Policy::Copy(other.mSmallString, other.mSmallString + 2, mSmallString);
-                    Policy::Copy(s, s + 2, other.mSmallString);
+                    T s[Policy::kSmallStringSize + 1];
+                    s[Policy::kSmallStringSize] = T();
+                    Policy::Copy(mSmallString, mSmallString + Policy::kSmallStringSize + 1, s);
+                    Policy::Copy(other.mSmallString, other.mSmallString + Policy::kSmallStringSize + 1, mSmallString);
+                    Policy::Copy(s, s + Policy::kSmallStringSize + 1, other.mSmallString);
                 }
             }
             DbgIterator Begin() { return DbgIteratorFactory(mString, mString + mSize).Begin(); }
@@ -189,9 +189,15 @@ namespace EA
                     return;
                 }
 
-                if (capacity <= 1)
+                if (capacity <= Policy::kSmallStringSize)
                 {
                     Capacity(capacity);
+                    return;
+                }
+
+                if (!Policy::kUseLargeString)
+                {
+                    Policy::Assert(false, "No large string violation");
                     return;
                 }
 
@@ -224,7 +230,8 @@ namespace EA
                 {
                     if (at == End())
                     {
-                        Policy::Copy(begin, end, mString + mSize);
+                        T* pDest = mString + mSize;
+                        Policy::Copy(begin, end, pDest);
                         mString[newSize] = T();
                     }
                     else
@@ -252,7 +259,7 @@ namespace EA
 
         private:
             T* mString;
-            T mSmallString[2];
+            T mSmallString[Policy::kSmallStringSize + 1];
         };
     } // namespace String
 } // namespace EA

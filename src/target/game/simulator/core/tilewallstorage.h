@@ -8,17 +8,28 @@
 class TileWallStorage
 {
 public:
-    bool HasDiagonal() const { return (mSegments & (kHorizDiag | kVertDiag)) != 0; }
+    bool HasDiagonal() const
+    {
+        if (mSegments & (kHorizDiag | kVertDiag))
+        {
+            return true;
+        }
+        return false;
+    }
     bool HasDiagonalFence() const
     {
         if ((mSegments & (kHorizDiag | kVertDiag)) && IsFenceStyle((WallStyle)mDiagonalStyle))
+        {
             return true;
+        }
         return false;
     }
     bool HasDiagonalNotFence() const
     {
         if ((mSegments & (kHorizDiag | kVertDiag)) && !IsFenceStyle((WallStyle)mDiagonalStyle))
+        {
             return true;
+        }
         return false;
     }
     bool HasWalls(TileWallsSegment inSeg) const { return (inSeg & mSegments) == inSeg; }

@@ -70,14 +70,7 @@ R2LTarget::R2LTarget()
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &R2LTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &R2LTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &R2LTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &R2LTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "R2LTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(R2LTarget, "R2LTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
     m_ControllerFilterID = pushAptButtonFilterALL("R2LTarget");
 
@@ -88,17 +81,20 @@ R2LTarget::R2LTarget()
     InstallSetVariableCommand(R2L_Hi);
     InstallSetVariableCommand(R2L_ShadMax);
     InstallSetVariableCommand(R2L_ShowHelp);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("R2L_rgKey");
     InstallSetVariableCommand("R2L_rgOffSetX");
     InstallSetVariableCommand("R2L_rgOffSetY");
     InstallSetVariableCommand("R2L_rgSizeX");
     InstallSetVariableCommand("R2L_rgSizeY");
+#endif
 
     InstallGetLocalizableCommand(R2L_FullName);
     InstallGetLocalizableCommand(R2L_Description);
     InstallGetLocalizableCommand(R2L_RelationshipValue);
     InstallGetLocalizableCommand(R2L_RelationshipLevel);
     InstallGetLocalizableCommand(R2L_Title);
+
     for (int i = 0; i < kNumGridItems; i++)
     {
         m_gridItems[i] = 0;
@@ -121,10 +117,10 @@ R2LTarget::R2LTarget()
     SetupRelationships();
     m_relationshipLevel = Rel_Neutral;
 
+#if defined(EA_PLATFORM_REVOLUTION)
     _gpAptViewer->AnalogOnlyNavigation(true);
     UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
 
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "R2LTarget::R2LTarget");
@@ -148,10 +144,11 @@ R2LTarget::~R2LTarget()
     }
 
     UIObjectBaseClean();
+
+#if defined(EA_PLATFORM_REVOLUTION)
     _gpAptViewer->AnalogOnlyNavigation(false);
     UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
 
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "R2LTarget::~R2LTarget");
@@ -172,9 +169,10 @@ void R2LTarget::SetVariable(const char* szCommand, const char* szParams)
         int grid = 0;
         int item = 0;
         Sscanf(szParams, "%d,%d", &grid, &item);
-        if (item >= 0 && item < m_recordCount && grid >= 0 && grid < kNumGridItems)
+        if (item >= 0 && item < m_recordCount && (grid >= 0 && grid < kNumGridItems))
         {
             m_gridItems[grid] = item;
+
             R2LRecord* rec = &m_records[item];
             rec->pNeighbor->GetSelector()->GetThumbnail(&rec->shader);
             if (rec->shader)
@@ -194,6 +192,7 @@ void R2LTarget::SetVariable(const char* szCommand, const char* szParams)
             {
                 relationshipLevel = myNeighbor->CalculateRelationshipLevel(rec->pNeighbor);
             }
+
             if (relationshipLevel >= 0 && relationshipLevel < Rel_NumTypes)
             {
                 Install2DObject(R2L_gLevelTable[grid], R2L_IconHappyFaceShaders[relationshipLevel], 0);
@@ -240,7 +239,7 @@ void R2LTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* R2LTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (varcmp(R2L_TotInv, szVar))
@@ -252,24 +251,26 @@ char* R2LTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* R2LTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strncmp("R2L_gVal", szVar, 8) == 0)
     {
         int grid = 0;
         Sscanf(szVar, "R2L_gVal%d", &grid);
+
         int item = m_gridItems[grid];
         if (item >= 0 && item < m_recordCount)
         {
             unsigned short numStr[32];
-            if (makeNumberString(m_records[item].relValue, numStr) == true)
+            R2LRecord* record = &m_records[item];
+            if (makeNumberString(record->relValue, numStr) == true)
             {
                 ewcscpy(wideStr, numStr);
             }
@@ -286,7 +287,7 @@ unsigned short* R2LTarget::GetLocalizable(const char* szVar)
             R2LRecord* record = &m_records[m_selectedRecord];
             BString2 fullName = record->firstName + L' ';
             fullName += record->lastName;
-            fullName.length();
+            E_ASSERT(fullName.length() < kLocalizableStringSize);
             ewcscpy(wideStr, fullName.c_str());
         }
     }
@@ -359,9 +360,9 @@ unsigned short* R2LTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, _globals.GetPDAString("header_relationships"));
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -400,16 +401,21 @@ int sort_records_by_name(const void* recordAsVoid1, const void* recordAsVoid2)
     {
         return 1;
     }
+
+    int result;
     if (r1InFamily && r2InFamily)
     {
-        return record1->pNeighbor->GetID() - record2->pNeighbor->GetID();
+        result = record1->pNeighbor->GetID() - record2->pNeighbor->GetID();
+    }
+    else
+    {
+        result = ewcscmp(record1->firstName.c_str(), record2->firstName.c_str());
+        if (result == 0)
+        {
+            result = ewcscmp(record1->lastName.c_str(), record2->lastName.c_str());
+        }
     }
 
-    int result = ewcscmp(record1->firstName.c_str(), record2->firstName.c_str());
-    if (result == 0)
-    {
-        result = ewcscmp(record1->lastName.c_str(), record2->lastName.c_str());
-    }
     return result;
 }
 
@@ -430,6 +436,7 @@ void R2LTarget::SpawnSummaryDialog() {}
 void R2LTarget::SetupRelationships()
 {
     m_recordCount = 0;
+
     cXPerson* pPerson = _globals._pSelectedSim;
     if (!pPerson)
     {
@@ -438,6 +445,7 @@ void R2LTarget::SetupRelationships()
 
     eastl::vector<Neighbor*, eastl::allocator> relList;
     HoodManager::GetRelatedPeople(0, pPerson, &relList);
+
     Neighborhood& hood = *GetNeighborhood();
     Neighbor* pSelf = hood.FindNeighborByGUID(pPerson->GetDef()->guid);
 
@@ -447,35 +455,40 @@ void R2LTarget::SetupRelationships()
         m_recordCount++;
     }
 
+    int recordIndex = 0;
     if (m_records)
     {
         delete[] m_records;
     }
+
     m_records = new R2LRecord[m_recordCount];
 
     for (i = 0; i < (int)relList.size(); i++)
     {
         Neighbor* pNeighbor = relList[i];
-        if (!pSelf->GetRelationship(pNeighbor, m_records[i].relValue))
+        if (!pSelf->GetRelationship(pNeighbor, m_records[recordIndex].relValue))
         {
-            m_records[i].relValue = 0;
+            m_records[recordIndex].relValue = 0;
         }
 
-        m_records[i].guid = pNeighbor->GetGUID();
-        m_records[i].firstName = pNeighbor->GetSelector()->GetUserName();
-        m_records[i].lastName = pNeighbor->GetSelector()->GetUserLastName();
-        m_records[i].pNeighbor = pNeighbor;
-        m_records[i].shader = NULL;
-        m_records[i].m_bIsMarried = pSelf->IsMarriedTo(pNeighbor);
+        m_records[recordIndex].guid = pNeighbor->GetGUID();
+        m_records[recordIndex].firstName = pNeighbor->GetSelector()->GetUserName();
+        m_records[recordIndex].lastName = pNeighbor->GetSelector()->GetUserLastName();
+        m_records[recordIndex].pNeighbor = pNeighbor;
+        m_records[recordIndex].shader = NULL;
+        m_records[recordIndex].m_bIsMarried = pSelf->IsMarriedTo(pNeighbor);
         if (pNeighbor)
         {
-            m_records[i].m_bIsMaster = pNeighbor->IsMasterTo(pSelf);
-            m_records[i].m_bIsMine = pNeighbor->IsMineTo(pSelf);
-            m_records[i].m_bIsPack = pNeighbor->IsPackTo(pSelf);
+            m_records[recordIndex].m_bIsMaster = pNeighbor->IsMasterTo(pSelf);
+            m_records[recordIndex].m_bIsMine = pNeighbor->IsMineTo(pSelf);
+            m_records[recordIndex].m_bIsPack = pNeighbor->IsPackTo(pSelf);
         }
+
+        recordIndex++;
     }
 
     qsort(m_records, m_recordCount, sizeof(R2LRecord), sort_records_by_name);
+
     if (m_recordCount > 0)
     {
         ChangeSelection(0);
@@ -496,6 +509,7 @@ void R2LTarget::ChangeSelection(int newSelection)
     {
         pRelTab = _globals.GetRelationshipTableRow(m_records[newSelection].guid);
     }
+
     if (pRelTab)
     {
         m_description = pRelTab->description;
@@ -510,6 +524,7 @@ void R2LTarget::ChangeSelection(int newSelection)
     {
         rec = &m_records[m_selectedRecord];
         m_relationshipValue = rec->relValue;
+
         Neighbor* myNeighbor = _gd.GetPlayer()->GetSelectedNeighbor();
         if (myNeighbor && rec->pNeighbor)
         {
@@ -517,15 +532,15 @@ void R2LTarget::ChangeSelection(int newSelection)
         }
         else
         {
-            m_relationshipLevel = Rel_None;
+            m_relationshipLevel = (tRelationshipType)Rel_None;
         }
     }
     else
     {
-        m_relationshipLevel = Rel_None;
+        m_relationshipLevel = (tRelationshipType)Rel_None;
     }
 
-    if (m_relationshipLevel == Rel_None)
+    if ((int)m_relationshipLevel == Rel_None)
     {
         Install2DObject(R2L_RelationshipLevelIcon, kShader_empty, 0);
     }
@@ -560,6 +575,7 @@ void R2LTarget::ChangeSelection(int newSelection)
                 bShaderInstalled = true;
             }
         }
+
         if (!bShaderInstalled)
         {
             Install2DObject(R2L_Person2D, kShader_empty, 0);

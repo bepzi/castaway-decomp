@@ -29,8 +29,13 @@ public:
     static const int kDefaultLightNumPoint = 0;
     static const unsigned char kClearPinkArray[4];
     static const unsigned char kCatalogBackgroundColorArray[4];
+#if defined(EA_PLATFORM_PS2)
+    static const unsigned char BACKGROUND_THRESHOLD_VALUE = 0xFD;
+    static const unsigned char BACKGROUND_THRESHOLD_VALUE_16 = 0xF8;
+#else
     static const unsigned char BACKGROUND_THRESHOLD_VALUE = 0xA2;
     static const unsigned char BACKGROUND_THRESHOLD_VALUE_16 = 200;
+#endif
     static const unsigned char FURCARD_BACKGROUND_THRESHOLD_VALUE = 0x80;
     static const unsigned char ONE_MINUS_FURCARD_BACKGROUND_THRESHOLD_VALUE = 0x7F;
 

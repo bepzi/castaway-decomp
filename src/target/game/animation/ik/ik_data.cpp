@@ -15,11 +15,11 @@ IKData::IKData() : m_originalBindPoseAngle(0.0f), m_targetAngle(0.0f), m_origina
     m_boneIdx[kEndBone] = 0;
 }
 
-void IKData::Init(unsigned int a, unsigned int b, unsigned int c)
+void IKData::Init(unsigned int rootBoneIdx, unsigned int midBoneIdx, unsigned int endBoneIdx)
 {
-    m_boneIdx[kRootBone] = a;
-    m_boneIdx[kMidBone] = b;
-    m_boneIdx[kEndBone] = c;
+    m_boneIdx[kRootBone] = rootBoneIdx;
+    m_boneIdx[kMidBone] = midBoneIdx;
+    m_boneIdx[kEndBone] = endBoneIdx;
 }
 
 unsigned int IKData::GetIKBoneIdx(IKData::eIKBoneIndices idx) const
@@ -76,9 +76,8 @@ void IKData::ComputeBoneInfo(EAnimController* pAC)
     pAC->CalcNodeBindPose(m_boneIdx[kEndBone], m_bindPose[kEndBone]);
     pAC->CalcNodeBindPoseInv(m_boneIdx[kEndBone], m_bindPoseInv[kEndBone]);
 
-    float internalBoneAngle = ((rootToMid.MagSq() + midToEnd.MagSq()) - rootToEnd.MagSq()) /
-                              (2.0f * m_boneLength[kRootBone] * m_boneLength[kMidBone]);
-    m_originalBindPoseAngle = PI - acosf(internalBoneAngle);
+    m_originalBindPoseAngle = PI - acosf(((rootToMid.MagSq() + midToEnd.MagSq()) - rootToEnd.MagSq()) /
+                                         (2.0f * m_boneLength[kRootBone] * m_boneLength[kMidBone]));
     m_originalMidPosInRoot = midBindPose[3] * m_bindPoseInv[kRootBone];
     m_bIsBoneInfoCached = true;
 }
@@ -94,6 +93,7 @@ void IKData::PreRotateMatrixWithQuatNoTrans(EMat4& mat, EQuat& quat)
 {
     EVec4 tmpTrans(mat[3]);
     mat[3] = EVec4(0.0f, 0.0f, 0.0f, 1.0f);
+
     EMat4 rotM;
     quat.ToMat4(rotM);
     mat = rotM * mat;
@@ -104,6 +104,7 @@ void IKData::UpdateBoneInAnimController(EAnimController* pAC, unsigned int boneI
 {
     EMat4& nodeMatrix = pAC->GetNodeMatrix(boneIdx);
     nodeMatrix = bindPoseInv * updMat;
+
     float modelScaler = pAC->GetModelScaler();
     if (modelScaler != 1.0f)
     {
@@ -189,25 +190,25 @@ void IKData::ComputeIK(EAnimController* pAC, EMat4&)
 
     float cosBoneAngle = ((rootToMidLengthSq + midToEndLengthSq) - targetFromRoot.MagSq()) /
                          (2.0f * m_boneLength[kRootBone] * m_boneLength[kMidBone]);
-    cosBoneAngle = cosBoneAngle < -1.0f ? -1.0f : (cosBoneAngle > 1.0f ? 1.0f : cosBoneAngle);
+    cosBoneAngle = ECLAMP(cosBoneAngle, -1.0f, 1.0f);
     float boneAngle = acosf(cosBoneAngle);
     float midBoneRotation = PI - boneAngle;
-    rootToMidLengthSq = m_originalBindPoseAngle - midBoneRotation;
+    midBoneRotation = m_originalBindPoseAngle - midBoneRotation;
 
     float sinBoneAngle = (m_boneLength[kMidBone] * sinf(boneAngle)) / rootToTargetLength;
-    sinBoneAngle = sinBoneAngle < -1.0f ? -1.0f : (sinBoneAngle > 1.0f ? 1.0f : sinBoneAngle);
+    sinBoneAngle = ECLAMP(sinBoneAngle, -1.0f, 1.0f);
     float alpha = asinf(sinBoneAngle);
 
     EVec3 axisOfSwivel(targetInRootSpace);
     axisOfSwivel.Normalize();
-    EVec3 center = (m_boneLength[kRootBone] * cosf(alpha)) * axisOfSwivel;
+    EVec3 center = (cosf(alpha) * m_boneLength[kRootBone]) * axisOfSwivel;
 
     EVec3 arbitAxis(midInRootSpace);
     arbitAxis.Normalize();
     float arbitSwivelAxisDotProd = arbitAxis * axisOfSwivel;
     EVec3 axisNormalToSwivel = arbitAxis - arbitSwivelAxisDotProd * axisOfSwivel;
     axisNormalToSwivel.Normalize();
-    EVec3 midPosInRootSpace = center + (m_boneLength[kRootBone] * sinf(alpha)) * axisNormalToSwivel;
+    EVec3 midPosInRootSpace = center + (sinf(alpha) * m_boneLength[kRootBone]) * axisNormalToSwivel;
 
     EVec3 rootToMid(midPosInRootSpace);
     rootToMid.Normalize();
@@ -220,6 +221,6 @@ void IKData::ComputeIK(EAnimController* pAC, EMat4&)
     EVec3 normalToPlaneMid = localMidBoneInv.VectorRotate(normalToPlane);
 
     EQuat rootQ(normalToPlane, angleFromGoalToOrigElbow);
-    EQuat midQ(normalToPlaneMid, rootToMidLengthSq);
+    EQuat midQ(normalToPlaneMid, midBoneRotation);
     ComputeIKBoneOrient(pAC, rootQ, midQ);
 }

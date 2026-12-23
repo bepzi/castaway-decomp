@@ -21,15 +21,7 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CASPersonalTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CASPersonalTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASPersonalTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASPersonalTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &CASPersonalTarget::Draw);
-
-    m_className = "CASPersonalTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CASPersonalTarget, "CASPersonalTarget");
 
     InstallSetVariableCommand("CAS_subnav");
     InstallGetLocalizableCommand("CAS_ScreenTitle");
@@ -52,12 +44,14 @@ CASPersonalTarget::CASPersonalTarget(CasMediator& mediator, bool bLoadPersonalit
     InstallSetVariableCommand("CAS_cpr_exportDone");
     InstallSetVariableCommand("CAS_cpr_animate");
     InstallSetVariableCommand("CAS_cap_aspVal");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("CAS_cpr_rgKey");
     InstallSetVariableCommand("CAS_cpr_rgOffSetX");
     InstallSetVariableCommand("CAS_cpr_rgOffSetY");
     InstallSetVariableCommand("CAS_cpr_rgSizeX");
     InstallSetVariableCommand("CAS_cpr_rgSizeY");
     InstallSetVariableCommand("CAS_cpr_Rollover");
+#endif
 
     InstallGetLocalizableCommand("CAS_cpr_signName0");
     InstallGetLocalizableCommand("CAS_cpr_signName1");
@@ -201,7 +195,6 @@ void CASPersonalTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
     }
-#endif
     else if (strcmp("CAS_cpr_Rollover", szCommand) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -209,6 +202,7 @@ void CASPersonalTarget::SetVariable(const char* szCommand, const char* szParams)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 void CASPersonalTarget::Update()
@@ -235,25 +229,45 @@ void CASPersonalTarget::HandlePersonalityAnimation(const char* szParams)
 signed short CASPersonalTarget::ConvertFromPersonalityTextToEnum(const char* personalityStr)
 {
     if (varcmp("Sloppy", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimSloppy;
+    }
     if (varcmp("Neat", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimNeat;
+    }
     if (varcmp("Shy", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimShy;
+    }
     if (varcmp("Outgoing", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimOutgoing;
+    }
     if (varcmp("Lazy", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimLazy;
+    }
     if (varcmp("Active", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimActive;
+    }
     if (varcmp("Serious", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimSerious;
+    }
     if (varcmp("Playful", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimPlayful;
+    }
     if (varcmp("Grouchy", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimGrouchy;
+    }
     if (varcmp("Nice", personalityStr))
+    {
         return CasSimRenderer::kPersonalityAnimNice;
+    }
     return CasSimRenderer::kPersonalityAnimActive;
 }
 
@@ -303,13 +317,13 @@ char* CASPersonalTarget::GetVariable(const char* szVar)
     }
 
     retStr[CASTargetTSC6::kCAS_UI_STRING_SIZE - 1] = 0;
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < CASTargetTSC6::kCAS_UI_STRING_SIZE);
     return retStr;
 }
 
 unsigned short* CASPersonalTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096];
+    unsigned short widestring[kLocalizableStringSize];
     widestring[0] = 0;
 
     if (*szVar == '0' || *szVar == '1')
@@ -360,12 +374,11 @@ unsigned short* CASPersonalTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    unsigned short* pResultString;
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
-    pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
+    unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
 }

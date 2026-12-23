@@ -12,6 +12,15 @@ public:
 private:
     friend class HDDThread;
 
+    bool IsCurrent()
+    {
+        if (m_manager && m_name)
+        {
+            return m_upToDate;
+        }
+        return false;
+    }
+
     bool IsNamed(const char* name)
     {
         if (!name || !m_name)
@@ -64,10 +73,10 @@ public:
 
 private:
     ArcFileInfo m_arcInfo[kMaxArcFiles];
-    bool m_doDelete;
-    bool m_doCopy;
-    bool m_doFormat;
-    bool m_doTest;
+    volatile bool m_doDelete;
+    volatile bool m_doCopy;
+    volatile bool m_doFormat;
+    volatile bool m_doTest;
     unsigned int m_readSpeed[7];
     unsigned int m_writeSpeed[7];
     unsigned int m_sceReadSpeed[7];

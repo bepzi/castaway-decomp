@@ -25,9 +25,12 @@
 #include "common/engine/core/e_engine.h"
 #include "common/base/e_standard_macros.h"
 
-PassiveInfluenceMap* PassiveInfluenceMap::s_passiveInfluenceMap;
-PassiveInfluenceSystem* PassiveInfluenceSystem::s_passiveInfluenceSystem;
-short PassiveInfluencePortal::lotToDisplayTextFor;
+static const int kDefaultLockoutTicks = 30;
+static const float kReferenceFrameTime = 0.0333f;
+
+PassiveInfluenceMap* PassiveInfluenceMap::s_passiveInfluenceMap = NULL;
+PassiveInfluenceSystem* PassiveInfluenceSystem::s_passiveInfluenceSystem = NULL;
+short PassiveInfluencePortal::lotToDisplayTextFor = 0;
 
 PassiveInfluenceMap::PassiveInfluenceMap(int xSize, int ySize)
 {
@@ -57,7 +60,8 @@ void PassiveInfluenceMap::AddItemToMap(PassiveInfluenceItem* pItem)
     {
         int x = tv[tile].x;
         int y = tv[tile].y;
-        m_map[x * m_ySize + y].push_back(pItem);
+        eastl::vector<PassiveInfluenceItem*, eastl::allocator>& pVec = m_map[x * m_ySize + y];
+        pVec.push_back(pItem);
     }
 }
 
@@ -79,8 +83,7 @@ void PassiveInfluenceMap::RemoveItemFromMap(PassiveInfluenceItem* pItem)
         }
     }
 
-    eastl::vector<TilePt, eastl::allocator> temp;
-    temp.swap(tv);
+    FREE_VECTOR(TilePt, tv);
 }
 
 eastl::vector<PassiveInfluenceItem*, eastl::allocator>* PassiveInfluenceMap::GetListForTile(int x, int y)
@@ -99,8 +102,7 @@ void PassiveInfluenceMap::EmptyMap()
         for (int y = 0; y < m_ySize; y++)
         {
             eastl::vector<PassiveInfluenceItem*, eastl::allocator>& pVec = m_map[x * m_ySize + y];
-            eastl::vector<PassiveInfluenceItem*, eastl::allocator> temp;
-            temp.swap(pVec);
+            FREE_VECTOR(PassiveInfluenceItem*, pVec);
         }
     }
 }
@@ -135,7 +137,7 @@ bool PassiveInfluenceMap::CheckObjectInfluence(PassiveInfluenceTarget* pTarget)
                 continue;
             }
 
-            eastl::list<eastl::pair<cXObject*, int>, eastl::allocator>::iterator lockout;
+            PassiveInfluenceItem::LockoutList::iterator lockout;
             for (lockout = pTarget->m_lockoutList.begin(); lockout != pTarget->m_lockoutList.end(); lockout++)
             {
                 if ((*lockout).first == pObject->GetObject())
@@ -143,6 +145,7 @@ bool PassiveInfluenceMap::CheckObjectInfluence(PassiveInfluenceTarget* pTarget)
                     break;
                 }
             }
+
             if (lockout != pTarget->m_lockoutList.end())
             {
                 continue;
@@ -154,8 +157,6 @@ bool PassiveInfluenceMap::CheckObjectInfluence(PassiveInfluenceTarget* pTarget)
 
     return true;
 }
-
-static const int kDefaultLockoutTicks = 30;
 
 bool PassiveInfluenceMap::ApplyInfluence(PassiveInfluenceObject* pObject, PassiveInfluenceTarget* pTarget)
 {
@@ -174,7 +175,7 @@ bool PassiveInfluenceMap::ApplyInfluence(PassiveInfluenceObject* pObject, Passiv
         {
             lockout = kDefaultLockoutTicks;
         }
-        pTarget->m_lockoutList.push_back(eastl::pair<cXObject*, int>(pObject->GetObject(), lockout));
+        pTarget->m_lockoutList.push_back(PassiveInfluenceItem::LockoutEntry(pObject->GetObject(), lockout));
         return true;
     }
 
@@ -233,8 +234,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
     int type = flags & kPassiveInfluenceKindMask;
     if (type == kPassiveInfluenceKindPerson)
     {
-        for (eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator it = m_personList.begin();
-             it != m_personList.end(); it++)
+        for (PersonList::iterator it = m_personList.begin(); it != m_personList.end(); it++)
         {
             if ((*it)->m_pObj == pObj)
             {
@@ -258,8 +258,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
     }
     else if (type == kPassiveInfluenceKindObject)
     {
-        for (eastl::list<PassiveInfluenceObject*, eastl::allocator>::iterator it = m_objectList.begin();
-             it != m_objectList.end(); it++)
+        for (ObjectList::iterator it = m_objectList.begin(); it != m_objectList.end(); it++)
         {
             if ((*it)->m_pObj == pObj)
             {
@@ -282,8 +281,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
     }
     else if (type == kPassiveInfluenceKindMovable)
     {
-        for (eastl::list<PassiveInfluenceMovable*, eastl::allocator>::iterator it = m_movableList.begin();
-             it != m_movableList.end(); it++)
+        for (MovableList::iterator it = m_movableList.begin(); it != m_movableList.end(); it++)
         {
             if ((*it)->m_pObj == pObj)
             {
@@ -301,8 +299,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
     {
         if (lockoutID != 0)
         {
-            for (eastl::list<PassiveInfluencePortal*, eastl::allocator>::iterator it = m_portalList.begin();
-                 it != m_portalList.end(); it++)
+            for (PortalList::iterator it = m_portalList.begin(); it != m_portalList.end(); it++)
             {
                 if ((*it)->m_pObj == pObj)
                 {
@@ -312,7 +309,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
                         return false;
                     }
 
-                    eastl::list<eastl::pair<cXObject*, int>, eastl::allocator>::iterator lockout;
+                    PassiveInfluenceItem::LockoutList::iterator lockout;
                     for (lockout = (*it)->m_lockoutList.begin(); lockout != (*it)->m_lockoutList.end(); lockout++)
                     {
                         if ((*lockout).first == lockoutObject)
@@ -321,7 +318,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
                         }
                     }
 
-                    (*it)->m_lockoutList.push_back(eastl::pair<cXObject*, int>(lockoutObject, -1));
+                    (*it)->m_lockoutList.push_back(PassiveInfluenceItem::LockoutEntry(lockoutObject, -1));
                     return true;
                 }
             }
@@ -329,8 +326,7 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
             return false;
         }
 
-        for (eastl::list<PassiveInfluencePortal*, eastl::allocator>::iterator it = m_portalList.begin();
-             it != m_portalList.end(); it++)
+        for (PortalList::iterator it = m_portalList.begin(); it != m_portalList.end(); it++)
         {
             if ((*it)->m_pObj == pObj)
             {
@@ -370,15 +366,17 @@ bool PassiveInfluenceSystem::AddObjectToMap(cXObject* pObj,
 
 bool PassiveInfluenceSystem::RemoveObjectFromMap(cXObject* pObj)
 {
-    eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator personItr = m_personList.begin();
+    PersonList::iterator personItr = m_personList.begin();
     while (personItr != m_personList.end())
     {
         if ((*personItr)->m_pObj == pObj)
         {
             break;
         }
+
         personItr++;
     }
+
     if (personItr != m_personList.end())
     {
         PassiveInfluenceMap::s_passiveInfluenceMap->RemoveItemFromMap(*personItr);
@@ -387,15 +385,17 @@ bool PassiveInfluenceSystem::RemoveObjectFromMap(cXObject* pObj)
         delete instancePtr;
     }
 
-    eastl::list<PassiveInfluenceObject*, eastl::allocator>::iterator objItr = m_objectList.begin();
+    ObjectList::iterator objItr = m_objectList.begin();
     while (objItr != m_objectList.end())
     {
         if ((*objItr)->m_pObj == pObj)
         {
             break;
         }
+
         objItr++;
     }
+
     if (objItr != m_objectList.end())
     {
         PassiveInfluenceMap::s_passiveInfluenceMap->RemoveItemFromMap(*objItr);
@@ -404,15 +404,17 @@ bool PassiveInfluenceSystem::RemoveObjectFromMap(cXObject* pObj)
         delete instancePtr;
     }
 
-    eastl::list<PassiveInfluenceMovable*, eastl::allocator>::iterator movableItr = m_movableList.begin();
+    MovableList::iterator movableItr = m_movableList.begin();
     while (movableItr != m_movableList.end())
     {
         if ((*movableItr)->m_pObj == pObj)
         {
             break;
         }
+
         movableItr++;
     }
+
     if (movableItr != m_movableList.end())
     {
         PassiveInfluenceMovable* instancePtr = *movableItr;
@@ -420,15 +422,17 @@ bool PassiveInfluenceSystem::RemoveObjectFromMap(cXObject* pObj)
         delete instancePtr;
     }
 
-    eastl::list<PassiveInfluencePortal*, eastl::allocator>::iterator portalItr = m_portalList.begin();
+    PortalList::iterator portalItr = m_portalList.begin();
     while (portalItr != m_portalList.end())
     {
         if ((*portalItr)->m_pObj == pObj)
         {
             break;
         }
+
         portalItr++;
     }
+
     if (portalItr != m_portalList.end())
     {
         PassiveInfluencePortal* instancePtr = *portalItr;
@@ -445,58 +449,61 @@ bool PassiveInfluenceSystem::RemoveObjectFromMap(cXObject* pObj)
 
 void PassiveInfluenceSystem::MoveObjectInWorld(cXObject* pObj)
 {
-    eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator personInf = m_personList.begin();
+    PersonList::iterator personInf = m_personList.begin();
     while (personInf != m_personList.end())
     {
         if ((*personInf)->m_pObj == pObj)
         {
             break;
         }
+
         personInf++;
     }
+
     if (personInf != m_personList.end())
     {
         PassiveInfluenceMap::s_passiveInfluenceMap->RemoveItemFromMap(*personInf);
         PassiveInfluenceMap::s_passiveInfluenceMap->AddItemToMap(*personInf);
     }
 
-    eastl::list<PassiveInfluenceObject*, eastl::allocator>::iterator objInf = m_objectList.begin();
+    ObjectList::iterator objInf = m_objectList.begin();
     while (objInf != m_objectList.end())
     {
         if ((*objInf)->m_pObj == pObj)
         {
             break;
         }
+
         objInf++;
     }
+
     if (objInf != m_objectList.end())
     {
         PassiveInfluenceMap::s_passiveInfluenceMap->RemoveItemFromMap(*objInf);
         PassiveInfluenceMap::s_passiveInfluenceMap->AddItemToMap(*objInf);
     }
 
-    eastl::list<PassiveInfluenceTarget*, eastl::allocator>::iterator target = m_targetList.begin();
+    TargetList::iterator target = m_targetList.begin();
     while (target != m_targetList.end())
     {
         if ((*target)->m_pObj == pObj)
         {
             break;
         }
+
         target++;
     }
+
     if (target != m_targetList.end())
     {
         if (pObj->IsInWorld())
         {
-            {
-                eastl::vector<TilePt, eastl::allocator> temp;
-                temp.swap((*target)->m_TileVector);
-            }
+            FREE_VECTOR(TilePt, (*target)->m_TileVector);
             PassiveInfluenceMap::s_passiveInfluenceMap->CalculateTargetArea(*target);
         }
         else
         {
-            eastl::list<PassiveInfluenceTarget*, eastl::allocator>::iterator remove_target = target;
+            TargetList::iterator remove_target = target;
             target++;
             PassiveInfluenceTarget* objectPtr = *remove_target;
             m_targetList.erase(remove_target);
@@ -522,7 +529,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
     if (m_portalList.size() != 0)
     {
         bool bTextHandled = false;
-        eastl::list<PassiveInfluencePortal*, eastl::allocator>::iterator itr = m_portalList.begin();
+        PortalList::iterator itr = m_portalList.begin();
         for (; itr != m_portalList.end(); ++itr)
         {
             PassiveInfluencePortal* item = *itr;
@@ -538,7 +545,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
             int triggerRadius = item->GetTriggerRadius();
             int textRadius = item->GetTextRadius();
 
-            eastl::list<eastl::pair<cXObject*, int>, eastl::allocator>::iterator lockout;
+            PassiveInfluenceItem::LockoutList::iterator lockout;
             lockout = item->m_lockoutList.begin();
             for (; lockout != item->m_lockoutList.end(); lockout++)
             {
@@ -547,6 +554,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
                     break;
                 }
             }
+
             if (lockout != item->m_lockoutList.end())
             {
                 if (dist > textRadius && dist > triggerRadius)
@@ -572,7 +580,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
                     lockout = portalObj->GetTemp(0);
                     if (lockout != 0)
                     {
-                        item->m_lockoutList.push_back(eastl::pair<cXObject*, int>(person, lockout));
+                        item->m_lockoutList.push_back(PassiveInfluenceItem::LockoutEntry(person, lockout));
                         if (_globals._pSelectedSim && _globals._pSelectedSim == person)
                         {
                             PassiveInfluencePortal::lotToDisplayTextFor = 0;
@@ -672,7 +680,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
         return pStrongest;
     }
 
-    eastl::list<PassiveInfluenceMovable*, eastl::allocator>::iterator itr = m_movableList.begin();
+    MovableList::iterator itr = m_movableList.begin();
     for (; itr != m_movableList.end(); ++itr)
     {
         PassiveInfluenceMovable* item = *itr;
@@ -685,7 +693,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
 
         FTilePt loc(person->GetLocation());
         int dist = loc.SquareDist(movableObj->GetLocation());
-        if (dist > item->GetRadius() * (item->GetRadius() * kFracsPerTileSquared))
+        if (dist > item->GetRadius() * kFracsPerTileSquared * item->GetRadius())
         {
             continue;
         }
@@ -710,7 +718,7 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
                         MFJH->GetRelations().GetValue(person->GetNeighborID(), Neighbor::kRelVarValue) / 100.0f;
                     if (relationship > 0.0f && mood > 0.0f)
                     {
-                        float increment = relationship * (mood * item->m_motiveEffects[j].incPerTick);
+                        float increment = item->m_motiveEffects[j].incPerTick * mood * relationship;
                         motivesUsed[index]++;
                         motivesCumulative[index] += increment;
 
@@ -750,34 +758,37 @@ PassiveInfluencePerson* PassiveInfluenceSystem::NotifySimulator(cXPerson* person
 
     for (int i = 0; i < kMotiveCount; i++)
     {
-        if (motivesUsed[i] != 0)
+        if (motivesUsed[i] == 0)
         {
-            float motive = person->GetMotive(i);
-            motivesCumulative[i] = motivesCumulative[i] / motivesUsed[i];
-            motivesCumulative[i] = motivesCumulative[i] * ((_dt * GetSimulator()->GetSpeedMultiplier()) / 0.0333f);
+            continue;
+        }
 
-            if (motivesCumulative[i] > 0.0f)
-            {
-                if (motive + motivesCumulative[i] < motivesLimitMax[i])
-                {
-                    motive += motivesCumulative[i];
-                    if (motive > motivesLimitMax[i])
-                    {
-                        motive = motivesLimitMax[i];
-                    }
-                }
-            }
-            else if (motive + motivesCumulative[i] > motivesLimitMin[i])
+        float motive = person->GetMotive(i);
+        motivesCumulative[i] = motivesCumulative[i] / motivesUsed[i];
+        motivesCumulative[i] =
+            motivesCumulative[i] * ((_dt * GetSimulator()->GetSpeedMultiplier()) / kReferenceFrameTime);
+
+        if (motivesCumulative[i] > 0.0f)
+        {
+            if (motive + motivesCumulative[i] < motivesLimitMax[i])
             {
                 motive += motivesCumulative[i];
-                if (motive < motivesLimitMin[i])
+                if (motive > motivesLimitMax[i])
                 {
-                    motive = motivesLimitMin[i];
+                    motive = motivesLimitMax[i];
                 }
             }
-
-            person->SetMotive(i, motive);
         }
+        else if (motive + motivesCumulative[i] > motivesLimitMin[i])
+        {
+            motive += motivesCumulative[i];
+            if (motive < motivesLimitMin[i])
+            {
+                motive = motivesLimitMin[i];
+            }
+        }
+
+        person->SetMotive(i, motive);
     }
 
     return pStrongest;
@@ -831,16 +842,16 @@ bool PassiveInfluenceSystem::CheckObjects(int ticksToCheck)
         return false;
     }
 
-    eastl::list<PassiveInfluenceTarget*, eastl::allocator>::iterator target = m_targetList.begin();
-    for (; target != m_targetList.end(); target++)
+    TargetList::iterator target = m_targetList.begin();
+    while (target != m_targetList.end())
     {
-        eastl::list<eastl::pair<cXObject*, int>, eastl::allocator>::iterator lockout = (*target)->m_lockoutList.begin();
+        PassiveInfluenceItem::LockoutList::iterator lockout = (*target)->m_lockoutList.begin();
         while (lockout != (*target)->m_lockoutList.end())
         {
             (*lockout).second -= ticksToCheck;
             if ((*lockout).second <= 0)
             {
-                eastl::list<eastl::pair<cXObject*, int>, eastl::allocator>::iterator remove_lockout = lockout;
+                PassiveInfluenceItem::LockoutList::iterator remove_lockout = lockout;
                 lockout++;
                 (*target)->m_lockoutList.erase(remove_lockout);
             }
@@ -859,7 +870,7 @@ bool PassiveInfluenceSystem::CheckObjects(int ticksToCheck)
                 return true;
             }
 
-            eastl::list<PassiveInfluenceTarget*, eastl::allocator>::iterator remove_target = target;
+            TargetList::iterator remove_target = target;
             target++;
             PassiveInfluenceTarget* instancePtr = *remove_target;
             m_targetList.erase(remove_target);
@@ -871,6 +882,8 @@ bool PassiveInfluenceSystem::CheckObjects(int ticksToCheck)
         {
             return true;
         }
+
+        target++;
     }
 
     return true;
@@ -888,30 +901,34 @@ bool PassiveInfluenceSystem::SetInfluenceMotiveDelta(cXObject* pObj,
     motiveInc.limit = limit;
     motiveInc.typeToAffectFlags = flags;
 
-    eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator personItr = m_personList.begin();
+    PersonList::iterator personItr = m_personList.begin();
     while (personItr != m_personList.end())
     {
         if ((*personItr)->m_pObj == pObj)
         {
             break;
         }
+
         personItr++;
     }
+
     if (personItr != m_personList.end())
     {
         (*personItr)->m_motiveEffects.push_back(motiveInc);
         return true;
     }
 
-    eastl::list<PassiveInfluenceMovable*, eastl::allocator>::iterator movableItr = m_movableList.begin();
+    MovableList::iterator movableItr = m_movableList.begin();
     while (movableItr != m_movableList.end())
     {
         if ((*movableItr)->m_pObj == pObj)
         {
             break;
         }
+
         movableItr++;
     }
+
     if (movableItr != m_movableList.end())
     {
         (*movableItr)->m_motiveEffects.push_back(motiveInc);
@@ -923,30 +940,34 @@ bool PassiveInfluenceSystem::SetInfluenceMotiveDelta(cXObject* pObj,
 
 void PassiveInfluenceSystem::ClearInfluenceMotiveDeltas(cXObject* pObj)
 {
-    eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator personItr = m_personList.begin();
+    PersonList::iterator personItr = m_personList.begin();
     while (personItr != m_personList.end())
     {
         if ((*personItr)->m_pObj == pObj)
         {
             break;
         }
+
         personItr++;
     }
+
     if (personItr != m_personList.end())
     {
         (*personItr)->m_motiveEffects.clear();
         return;
     }
 
-    eastl::list<PassiveInfluenceMovable*, eastl::allocator>::iterator movableItr = m_movableList.begin();
+    MovableList::iterator movableItr = m_movableList.begin();
     while (movableItr != m_movableList.end())
     {
         if ((*movableItr)->m_pObj == pObj)
         {
             break;
         }
+
         movableItr++;
     }
+
     if (movableItr != m_movableList.end())
     {
         (*movableItr)->m_motiveEffects.clear();
@@ -955,15 +976,17 @@ void PassiveInfluenceSystem::ClearInfluenceMotiveDeltas(cXObject* pObj)
 
 bool PassiveInfluenceSystem::SetSkillNameID(cXObject* pObj, const AnimRef* skillID)
 {
-    eastl::list<PassiveInfluencePerson*, eastl::allocator>::iterator it = m_personList.begin();
+    PersonList::iterator it = m_personList.begin();
     while (it != m_personList.end())
     {
         if ((*it)->m_pObj == pObj)
         {
             break;
         }
+
         it++;
     }
+
     if (it == m_personList.end())
     {
         return false;
@@ -1074,8 +1097,8 @@ void PassiveInfluenceMap::FilledArc_Polygon(int shape,
 
     for (; i != 0; i--)
     {
-        vertList[vCount].x = 0.5f + (xPos + radius * cosf(3.14159f * angle / 180.0f));
-        vertList[vCount].y = 0.5f + (yPos + radius * sinf(3.14159f * angle / 180.0f));
+        vertList[vCount].x = radius * cosf(3.14159f * angle / 180.0f) + xPos + 0.5f;
+        vertList[vCount].y = radius * sinf(3.14159f * angle / 180.0f) + yPos + 0.5f;
         vCount++;
         angle -= 60;
     }
@@ -1162,8 +1185,8 @@ void PassiveInfluenceMap::FilledArc(int shape, int radius, int angle, int xPos, 
 
         FilledArc_Line(xLeft, xRight, yLine, pItem);
         xLeft += dLeft;
-        yLine++;
         xRight += dRight;
+        yLine++;
     }
 }
 
@@ -1191,16 +1214,16 @@ void PassiveInfluenceMap::CalculateAffectedArea(PassiveInfluenceItem* pItem)
     if (pItem->GetType() == PassiveInfluenceItem::kItemTypePerson)
     {
         searchDir = originObject->GetData(cXObject::kObjDataDirection);
-        areaType = ((PassiveInfluencePerson*)pItem)->m_areaType;
-        searchAngle = DirToDegreeTable[searchDir & TILE_DIRECTION_MASK];
         searchDist = ((PassiveInfluencePerson*)pItem)->m_areaSize;
+        searchAngle = DirToDegreeTable[searchDir & TILE_DIRECTION_MASK];
+        areaType = ((PassiveInfluencePerson*)pItem)->m_areaType;
     }
     else if (pItem->GetType() == PassiveInfluenceItem::kItemTypeObject)
     {
         searchDir = originObject->GetData(cXObject::kObjDataDirection);
-        areaType = ((PassiveInfluenceObject*)pItem)->m_areaType;
-        searchAngle = DirToDegreeTable[searchDir & TILE_DIRECTION_MASK];
         searchDist = ((PassiveInfluenceObject*)pItem)->m_areaSize;
+        searchAngle = DirToDegreeTable[searchDir & TILE_DIRECTION_MASK];
+        areaType = ((PassiveInfluenceObject*)pItem)->m_areaType;
     }
 
     switch (areaType)

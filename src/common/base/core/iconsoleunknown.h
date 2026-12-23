@@ -5,27 +5,11 @@ template <class T>
 class ConsoleAutoRefCount
 {
 public:
-    ConsoleAutoRefCount(T* p = 0) : mpData(p)
-    {
-        if (p)
-        {
-            p->AddRef();
-        }
-    }
-    ConsoleAutoRefCount(const ConsoleAutoRefCount& other) : mpData(other.mpData)
-    {
-        if (mpData)
-        {
-            mpData->AddRef();
-        }
-    }
-    ~ConsoleAutoRefCount()
-    {
-        if (mpData)
-        {
-            mpData->Release();
-        }
-    }
+    // clang-format off
+    ConsoleAutoRefCount(T* p = 0) : mpData(p) { if (p) { p->AddRef(); } }
+    ConsoleAutoRefCount(const ConsoleAutoRefCount& other) : mpData(other.mpData) { if (mpData) { mpData->AddRef(); } }
+    ~ConsoleAutoRefCount() { if (mpData) { mpData->Release(); } }
+    // clang-format on
 
     ConsoleAutoRefCount& operator=(T* pData)
     {

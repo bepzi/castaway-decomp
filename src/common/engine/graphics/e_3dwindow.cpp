@@ -8,6 +8,8 @@
 #include "common/base/core/e_boundsphere.h"
 #include "common/engine/utility/quad.h"
 
+inline void dummyTrace(const char*, ...) {}
+
 static const float kMaxFadePlane = 3.2f;
 static const float kMinRaySlope = 0.1736f;
 
@@ -42,11 +44,15 @@ void E3DWindow::SetProjection(float fovYDegrees, float aspect, float nearPlane, 
     ProjectionMatrixChanged();
 }
 
-static inline EMat4 MatMult(const EMat4& a, const EMat4& b)
+inline void E3DWindow::CalcNormalizedProjection()
 {
-    EMat4 r;
-    r.Mult4x4(a, b);
-    return r;
+    m_mProjectionNormalized = m_mProjection;
+    m_mProjectionNormalized[0] *= 0.5f;
+    m_mProjectionNormalized[1] *= -0.5f;
+    m_mProjectionNormalized[3].x *= 0.5f;
+    m_mProjectionNormalized[3].x += 0.5f;
+    m_mProjectionNormalized[3].y *= -0.5f;
+    m_mProjectionNormalized[3].y += 0.5f;
 }
 
 void E3DWindow::SetOrthoProjectionForUIHD(float left,
@@ -66,10 +72,10 @@ void E3DWindow::SetOrthoProjectionForUIHD(float left,
     EMat4 mat2;
     mProj.Ortho(left, right, bottom, top, nearPlane, farPlane);
 
-    mat = mat2.Scale(EVec3(scale_x, scale_y, scale_z));
-    mProj = MatMult(mat, mProj);
-    mat = mat2.Scale(EVec3(scale_x_correction, scale_y_correction, 1.0f));
-    mProj = MatMult(mProj, mat);
+    mat = mat2.Scale(scale_x, scale_y, scale_z);
+    mProj = mat * mProj;
+    mat = mat2.Scale(scale_x_correction, scale_y_correction, 1.0f);
+    mProj = mProj * mat;
 
     m_fovY = 0.0f;
     m_aspectRatio = (right - left) / (bottom - top);
@@ -80,19 +86,7 @@ void E3DWindow::SetOrthoProjectionForUIHD(float left,
     m_mProjection = mProj;
     ProjectionMatrixChanged();
 
-    m_mProjectionNormalized = m_mProjection;
-    m_mProjectionNormalized._00 *= 0.5f;
-    m_mProjectionNormalized._01 *= 0.5f;
-    m_mProjectionNormalized._02 *= 0.5f;
-    m_mProjectionNormalized._03 *= 0.5f;
-    m_mProjectionNormalized._10 *= -0.5f;
-    m_mProjectionNormalized._11 *= -0.5f;
-    m_mProjectionNormalized._12 *= -0.5f;
-    m_mProjectionNormalized._13 *= -0.5f;
-    m_mProjectionNormalized._30 *= 0.5f;
-    m_mProjectionNormalized._30 += 0.5f;
-    m_mProjectionNormalized._31 *= -0.5f;
-    m_mProjectionNormalized._31 += 0.5f;
+    CalcNormalizedProjection();
 }
 
 void E3DWindow::SetOrthoProjection(float left, float right, float bottom, float top, float nearPlane, float farPlane)
@@ -109,19 +103,7 @@ void E3DWindow::SetOrthoProjection(float left, float right, float bottom, float 
     m_mProjection = mProj;
     ProjectionMatrixChanged();
 
-    m_mProjectionNormalized = m_mProjection;
-    m_mProjectionNormalized._00 *= 0.5f;
-    m_mProjectionNormalized._01 *= 0.5f;
-    m_mProjectionNormalized._02 *= 0.5f;
-    m_mProjectionNormalized._03 *= 0.5f;
-    m_mProjectionNormalized._10 *= -0.5f;
-    m_mProjectionNormalized._11 *= -0.5f;
-    m_mProjectionNormalized._12 *= -0.5f;
-    m_mProjectionNormalized._13 *= -0.5f;
-    m_mProjectionNormalized._30 *= 0.5f;
-    m_mProjectionNormalized._30 += 0.5f;
-    m_mProjectionNormalized._31 *= -0.5f;
-    m_mProjectionNormalized._31 += 0.5f;
+    CalcNormalizedProjection();
 }
 
 void E3DWindow::SetLookAt(const EMat4& mLookAt)
@@ -152,6 +134,13 @@ void E3DWindow::CalcViewport()
     CalcViewportStructures();
 }
 
+void E3DWindow::CalcViewportInput()
+{
+    OutToIn(m_rViewportOut.left, m_rViewportOut.top, m_rViewportIn.left, m_rViewportIn.top);
+    OutToIn(m_rViewportOut.right, m_rViewportOut.bottom, m_rViewportIn.right, m_rViewportIn.bottom);
+    CalcViewportStructures();
+}
+
 static inline void CalcBoxOffsets(const EVec3& v, unsigned char* nearOffsets, unsigned char* farOffsets)
 {
     for (int i = 0; i < 3; i++)
@@ -178,18 +167,19 @@ void E3DWindow::CalcViewportStructures()
     EVec4 vcam;
     EVec3 off(m_vpIn.vOffset.x, m_vpIn.vOffset.y, m_vpIn.vOffset.z);
     EVec3 scale(1.0f / m_vpIn.vScale.x, 1.0f / m_vpIn.vScale.y, 1.0f / m_vpIn.vScale.z);
-    EA_ALIGNED(EVec3, v, 4);
-    float d;
 
-    vcam = EVec4(scale.x * (m_rClipIn.left - off.x), scale.y * (m_rClipIn.top - off.y), scale.z * (z - off.z), 1.0f);
+    vcam = EVec4((m_rClipIn.left - off.x) * scale.x, (m_rClipIn.top - off.y) * scale.y, (z - off.z) * scale.z, 1.0f);
     m_corners[E_VIEW_UPPER_LEFT] = vcam * m_mProjectionInv;
-    vcam = EVec4(scale.x * (m_rClipIn.right - off.x), scale.y * (m_rClipIn.top - off.y), scale.z * (z - off.z), 1.0f);
+    vcam = EVec4((m_rClipIn.right - off.x) * scale.x, (m_rClipIn.top - off.y) * scale.y, (z - off.z) * scale.z, 1.0f);
     m_corners[E_VIEW_UPPER_RIGHT] = vcam * m_mProjectionInv;
-    vcam = EVec4(scale.x * (m_rClipIn.left - off.x), scale.y * (m_rClipIn.bottom - off.y), scale.z * (z - off.z), 1.0f);
+    vcam = EVec4((m_rClipIn.left - off.x) * scale.x, (m_rClipIn.bottom - off.y) * scale.y, (z - off.z) * scale.z, 1.0f);
     m_corners[E_VIEW_LOWER_LEFT] = vcam * m_mProjectionInv;
     vcam =
-        EVec4(scale.x * (m_rClipIn.right - off.x), scale.y * (m_rClipIn.bottom - off.y), scale.z * (z - off.z), 1.0f);
+        EVec4((m_rClipIn.right - off.x) * scale.x, (m_rClipIn.bottom - off.y) * scale.y, (z - off.z) * scale.z, 1.0f);
     m_corners[E_VIEW_LOWER_RIGHT] = vcam * m_mProjectionInv;
+
+    EA_ALIGNED(EVec3, v, 4);
+    float d;
 
     if (m_frustumType != E_FRUSTUM_UPPER_RIGHT)
     {
@@ -301,7 +291,11 @@ int E3DWindow::Test(const EBoundSphere& bs)
         return E_VIS_CULLED;
     }
 
-    return dScreen > m_farPlane + rad;
+    if (dScreen > m_farPlane + rad)
+    {
+        return E_VIS_CULLED;
+    }
+    return 0;
 }
 
 int E3DWindow::Test(const EBound3& box)
@@ -480,27 +474,15 @@ void E3DWindow::Select(ERC* prc)
     EWindow::Select(prc);
     m_rViewportOut = m_rOut;
     OutputCoordinatesChanged();
-    OutToIn(m_rViewportOut.left, m_rViewportOut.top, m_rViewportIn.left, m_rViewportIn.top);
-    OutToIn(m_rViewportOut.right, m_rViewportOut.bottom, m_rViewportIn.right, m_rViewportIn.bottom);
-    CalcViewportStructures();
+    CalcViewportInput();
     prc->Viewport(&m_vpOut);
     prc->ViewMatrix(&m_mLookAt, 0, 0.0f);
     prc->ProjectionMatrix(&m_mProjection);
 }
 
-void E3DWindow::InputCoordinatesChanged()
-{
-    OutToIn(m_rViewportOut.left, m_rViewportOut.top, m_rViewportIn.left, m_rViewportIn.top);
-    OutToIn(m_rViewportOut.right, m_rViewportOut.bottom, m_rViewportIn.right, m_rViewportIn.bottom);
-    CalcViewportStructures();
-}
+void E3DWindow::InputCoordinatesChanged() { CalcViewportInput(); }
 
-void E3DWindow::OutputCoordinatesChanged()
-{
-    InToOut(m_rViewportIn.left, m_rViewportIn.top, m_rViewportOut.left, m_rViewportOut.top);
-    InToOut(m_rViewportIn.right, m_rViewportIn.bottom, m_rViewportOut.right, m_rViewportOut.bottom);
-    CalcViewportStructures();
-}
+void E3DWindow::OutputCoordinatesChanged() { CalcViewport(); }
 
 bool E3DWindow::TransformToScreen(const EVec3& vWorld, EVec2& vScreenOut)
 {
@@ -508,8 +490,10 @@ bool E3DWindow::TransformToScreen(const EVec3& vWorld, EVec2& vScreenOut)
     if (vEye.w > 0.0f)
     {
         float q = 1.0f / vEye.w;
-        vScreenOut.x = m_vpIn.vOffset[0] + q * vEye.x * m_vpIn.vScale[0];
-        vScreenOut.y = m_vpIn.vOffset[1] + q * vEye.y * m_vpIn.vScale[1];
+        for (int i = 0; i < 2; i++)
+        {
+            vScreenOut[i] = vEye[i] * q * m_vpIn.vScale[i] + m_vpIn.vOffset[i];
+        }
         return true;
     }
     return false;
@@ -521,10 +505,16 @@ bool E3DWindow::TransformToScreen(const EVec3& vWorld, EVec3& vScreenOut, float 
     if (vEye.w > 0.0f)
     {
         float q = 1.0f / vEye.w;
-        vScreenOut.x = m_vpIn.vOffset[0] + q * vEye.x * m_vpIn.vScale[0];
-        vScreenOut.y = m_vpIn.vOffset[1] + q * vEye.y * m_vpIn.vScale[1];
-        float z = zOffset + vEye.z;
-        vScreenOut.z = q * z;
+        for (int i = 0; i < 2; i++)
+        {
+            vScreenOut[i] = vEye[i] * q * m_vpIn.vScale[i] + m_vpIn.vOffset[i];
+        }
+
+#if defined(EA_PLATFORM_PS2)
+        vScreenOut.z = (vEye[2] + zOffset) * q * 0.5f + 0.5f;
+#else
+        vScreenOut.z = (vEye[2] + zOffset) * q;
+#endif
         return true;
     }
     return false;
@@ -548,7 +538,7 @@ bool E3DWindow::TransformToWorld(const EVec2& vScreen, EVec3& vWorldOut)
     float right;
     float bottom;
     GetFOVLengths(&right, &bottom);
-    vWorldOut = m_mLookAtPos[0] * (right * vView.x) + m_mLookAtPos[1] * (bottom * vView.y) - m_mLookAtPos[2];
+    vWorldOut = m_mLookAtPos[0] * (vView[0] * right) + m_mLookAtPos[1] * (vView[1] * bottom) - m_mLookAtPos[2];
     vWorldOut.Normalize();
     return true;
 }
@@ -569,22 +559,20 @@ void E3DWindow::SetFrustumType(int type)
     CalcViewportStructures();
 }
 
-void dummyTrace(const char*, ...) {}
-
-static inline void FlatCorner(EVec3& out, const EVec3& eye, const EVec3& pos, float z)
+inline void E3DWindow::GetFlatCornerAtZ(float z, EVec3& out, const EVec3& corner)
 {
     EVec3 dir;
-    dir = eye - pos;
+    dir = m_lookPos - corner;
     dir.z = 0.0f;
     dir.Normalize();
     out = -dir;
     out.z = z - 1.0f;
 }
 
-static inline void CornerAtZ(EVec3& out, EVec3& eye, const EVec3& pos, float z)
+void E3DWindow::GetCornerAtZ(float z, EVec3& out, const EVec3& corner)
 {
     EVec3 dir;
-    dir = eye - pos;
+    dir = m_lookPos - corner;
     dir.Normalize();
 
     if (dir.z < kMinRaySlope)
@@ -596,7 +584,7 @@ static inline void CornerAtZ(EVec3& out, EVec3& eye, const EVec3& pos, float z)
     }
     else
     {
-        out = eye + ((z - eye[2]) / dir.z) * dir;
+        out = m_lookPos + ((z - m_lookPos[2]) / dir.z) * dir;
         out.z = z;
     }
 }
@@ -608,25 +596,25 @@ void E3DWindow::Get3DQuadFromScreenAtZ(float z, Quad* quad)
 
     TransformToWorld(EVec2(1.0f, 0.0f), corner);
     corner += m_lookPos;
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     dummyTrace("UR=");
     quad->SetCorner(E_QUAD_UPPER_RIGHT, temp);
 
     TransformToWorld(EVec2(0.0f, 0.0f), corner);
     corner += m_lookPos;
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     dummyTrace("UL=");
     quad->SetCorner(E_QUAD_UPPER_LEFT, temp);
 
     TransformToWorld(EVec2(0.0f, 1.0f), corner);
     corner += m_lookPos;
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     dummyTrace("LL=");
     quad->SetCorner(E_QUAD_LOWER_LEFT, temp);
 
     TransformToWorld(EVec2(1.0f, 1.0f), corner);
     corner += m_lookPos;
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     dummyTrace("LR=");
     quad->SetCorner(E_QUAD_LOWER_RIGHT, temp);
 
@@ -645,10 +633,11 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     screenPos.x = 0.5f + width;
     screenPos.y = trap[E_TRAP_TOP];
     TransformToWorld(screenPos, corner);
+    // POTENTIAL RETAIL BUG: ignores the result
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("UR=");
-    FlatCorner(temp, m_lookPos, corner, z);
+    GetFlatCornerAtZ(z, temp, corner);
     quad->SetCorner(E_QUAD_UPPER_RIGHT, temp);
 
     screenPos.x = 0.5f - width;
@@ -656,7 +645,7 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("UL=");
-    FlatCorner(temp, m_lookPos, corner, z);
+    GetFlatCornerAtZ(z, temp, corner);
     quad->SetCorner(E_QUAD_UPPER_LEFT, temp);
 
     width = 0.5f * trap[E_TRAP_BOTTOM_WIDTH];
@@ -666,7 +655,7 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("LL=");
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     quad->SetCorner(E_QUAD_LOWER_LEFT, temp);
 
     screenPos.x = 0.5f + width;
@@ -674,7 +663,7 @@ void E3DWindow::Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* qua
     m_mLookAtPos.VectorRotate(corner);
     corner += m_lookPos;
     dummyTrace("LR=");
-    CornerAtZ(temp, m_lookPos, corner, z);
+    GetCornerAtZ(z, temp, corner);
     quad->SetCorner(E_QUAD_LOWER_RIGHT, temp);
 
     dummyTrace("quad=");

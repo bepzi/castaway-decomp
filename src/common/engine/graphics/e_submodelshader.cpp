@@ -5,6 +5,8 @@
 #include "common/engine/ngc/e_ngcrc.h"
 #include <revolution/GX.h>
 #include <revolution/GD.h>
+#elif defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2retainedrc.h"
 #endif
 #include "common/engine/graphics/e_shader.h"
 #include "common/engine/manager/e_shaderman.h"
@@ -30,6 +32,66 @@ enum ESubModelShaderCommand
 };
 
 static const float kRayTriEpsilon = 0.00001f;
+static const int kVertexSkipDraw = 0x8000;
+static const int kVertexMatrixMask = 3;
+static const int kQwordsPerMatrix = 4;
+
+static inline void* AllocModelData(int size) { return _modelman.Alloc(size, 16); }
+
+#if defined(EA_PLATFORM_PS2)
+static bool _disableStripDLs = false;
+
+static inline void* AllocVertexData(int size, const char*, int, const char*)
+{ return _modelman.Alloc(size, kVertexDataAlign); }
+static inline void FreeVertexData(void* p) { _modelman.Free(p); }
+
+static inline int ReadData(void* pDest, const unsigned char* pData, int size)
+{
+    memcpy(pDest, pData, size);
+    return size;
+}
+
+static inline unsigned char ReadByte(const unsigned char* pData)
+{
+    unsigned char value;
+    memcpy(&value, pData, 1);
+    return value;
+}
+
+static inline unsigned char ReadCommand(const unsigned char* pData)
+{
+    unsigned short command;
+    memcpy(&command, pData, 1);
+    return command;
+}
+
+// The fourth component holds the skip-draw bit and the matrix index
+template <class T>
+static inline void ConvertPositionFlags(ESMSStrip* pStrip, bool weighting)
+{
+    for (unsigned int i = 0; i < pStrip->nVerts; i++)
+    {
+        T flags = ((T*)pStrip->vertPositions)[i * 4 + 3];
+        if (weighting)
+        {
+            flags = (flags & kVertexSkipDraw) | ((flags & kVertexMatrixMask) * kQwordsPerMatrix);
+        }
+        ((T*)pStrip->vertPositions)[i * 4 + 3] = flags;
+    }
+}
+
+#else
+static inline void* AllocVertexData(int size, const char*, int, const char*) { return _pGfx->AllocVertexData(size); }
+static inline void FreeVertexData(void* p) { _pGfx->FreeVertexData(p); }
+
+static inline void GetVertexPosition(EVec3& v, const short* pPositions, int offset)
+{
+    v.x = kModelFixedToFloat * pPositions[offset + 0];
+    v.y = kModelFixedToFloat * pPositions[offset + 1];
+    v.z = kModelFixedToFloat * pPositions[offset + 2];
+}
+
+#endif
 
 void RaycastLastHit::ExtractVertexData(RaycastLastHit first,
                                        RaycastLastHit second,
@@ -49,66 +111,72 @@ void RaycastLastHit::ExtractVertexData(RaycastLastHit first,
         return;
     }
 
-    unsigned short* pIndicies = NULL;
-    unsigned int indexStride = 0;
-    signed short* pPositions = NULL;
     ESubModelShader* pSms1 = &pLevelModel->GetInstanceData()
                                   ->m_pModel->m_subModels[first.iSubModel]
                                   .m_subModelShaders[first.iSubModelShader];
     ESubModelShader* pSms2 = &pLevelModel->GetInstanceData()
                                   ->m_pModel->m_subModels[second.iSubModel]
                                   .m_subModelShaders[second.iSubModelShader];
-    unsigned int offset = 0;
-    unsigned short idx[kNumTriangleVerts];
 
-    pIndicies = pSms1->m_strips[first.iStrip].vertIndices;
+#if defined(EA_PLATFORM_PS2)
+    unsigned int offset = (first.iVert - 2) * kShortsPerPosition;
+    const short* pPositions = (const short*)pSms1->m_strips[first.iStrip].vertPositions;
+    firstVerts[0].x = kModelFixedToFloat * pPositions[offset];
+    firstVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
+    firstVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
+    firstVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+    firstVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+    firstVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+    firstVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+    firstVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+    firstVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
+
+    offset = (second.iVert - 2) * kShortsPerPosition;
+    pPositions = (const short*)pSms2->m_strips[second.iStrip].vertPositions;
+    secondVerts[0].x = kModelFixedToFloat * pPositions[offset];
+    secondVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
+    secondVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
+    secondVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+    secondVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+    secondVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+    secondVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+    secondVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+    secondVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
+#else
+    unsigned short* pIndicies = pSms1->m_strips[first.iStrip].vertIndices;
+    unsigned int indexStride = pSms1->m_strips[first.iStrip].indexStride;
+    const short* pPositions = (const short*)pSms1->m_strips[first.iStrip].vertPositions;
     // POTENTIAL RETAIL BUG: extra * 4
-    offset = (first.iVert - 2) * 4;
-    indexStride = pSms1->m_strips[first.iStrip].indexStride;
-    pPositions = (signed short*)pSms1->m_strips[first.iStrip].vertPositions;
+    unsigned int offset = (first.iVert - 2) * 4;
+    unsigned short idx[kNumTriangleVerts];
     idx[0] = pIndicies[offset * indexStride];
     idx[1] = pIndicies[(offset + 1) * indexStride];
     idx[2] = pIndicies[(offset + 2) * indexStride];
-
-    firstVerts[0].x = kModelFixedToFloat * pPositions[idx[0] * 4 + 0];
-    firstVerts[0].y = kModelFixedToFloat * pPositions[idx[0] * 4 + 1];
-    firstVerts[0].z = kModelFixedToFloat * pPositions[idx[0] * 4 + 2];
-    firstVerts[1].x = kModelFixedToFloat * pPositions[idx[1] * 4 + 0];
-    firstVerts[1].y = kModelFixedToFloat * pPositions[idx[1] * 4 + 1];
-    firstVerts[1].z = kModelFixedToFloat * pPositions[idx[1] * 4 + 2];
-    firstVerts[2].x = kModelFixedToFloat * pPositions[idx[2] * 4 + 0];
-    firstVerts[2].y = kModelFixedToFloat * pPositions[idx[2] * 4 + 1];
-    firstVerts[2].z = kModelFixedToFloat * pPositions[idx[2] * 4 + 2];
+    GetVertexPosition(firstVerts[0], pPositions, idx[0] * kShortsPerPosition);
+    GetVertexPosition(firstVerts[1], pPositions, idx[1] * kShortsPerPosition);
+    GetVertexPosition(firstVerts[2], pPositions, idx[2] * kShortsPerPosition);
 
     pIndicies = pSms2->m_strips[second.iStrip].vertIndices;
     offset = second.iVert - 2;
-    // RETAIL BUG: the second triangle's index stride is read from the second shader's strip number
-    // first.iStrip, the first hit's strip, not second.iStrip. Nothing is known to show.
+    // POTENTIAL RETAIL BUG: stride of the first hit's strip
     indexStride = pSms2->m_strips[first.iStrip].indexStride;
-    pPositions = (signed short*)pSms2->m_strips[second.iStrip].vertPositions;
+    pPositions = (const short*)pSms2->m_strips[second.iStrip].vertPositions;
     idx[0] = pIndicies[offset * indexStride];
     idx[1] = pIndicies[(offset + 1) * indexStride];
     idx[2] = pIndicies[(offset + 2) * indexStride];
-
-    secondVerts[0].x = kModelFixedToFloat * pPositions[idx[0] * 4 + 0];
-    secondVerts[0].y = kModelFixedToFloat * pPositions[idx[0] * 4 + 1];
-    secondVerts[0].z = kModelFixedToFloat * pPositions[idx[0] * 4 + 2];
-    secondVerts[1].x = kModelFixedToFloat * pPositions[idx[1] * 4 + 0];
-    secondVerts[1].y = kModelFixedToFloat * pPositions[idx[1] * 4 + 1];
-    secondVerts[1].z = kModelFixedToFloat * pPositions[idx[1] * 4 + 2];
-    secondVerts[2].x = kModelFixedToFloat * pPositions[idx[2] * 4 + 0];
-    secondVerts[2].y = kModelFixedToFloat * pPositions[idx[2] * 4 + 1];
-    secondVerts[2].z = kModelFixedToFloat * pPositions[idx[2] * 4 + 2];
+    GetVertexPosition(secondVerts[0], pPositions, idx[0] * kShortsPerPosition);
+    GetVertexPosition(secondVerts[1], pPositions, idx[1] * kShortsPerPosition);
+    GetVertexPosition(secondVerts[2], pPositions, idx[2] * kShortsPerPosition);
+#endif
 }
 
 int RaycastLastHit::CoincidenceTest(RaycastLastHit first, RaycastLastHit second, EVec3* shared, ERLevel* level)
 {
     int coincidence = 0;
-    EVec3 firstVerts[kNumTriangleVerts];
-    EVec3 secondVerts[kNumTriangleVerts];
-
     if (first.bReallyHit && second.bReallyHit)
     {
+        EVec3 firstVerts[kNumTriangleVerts];
+        EVec3 secondVerts[kNumTriangleVerts];
         ExtractVertexData(first, second, firstVerts, secondVerts, level);
         for (int i = 0; i < kNumTriangleVerts; i++)
         {
@@ -116,10 +184,9 @@ int RaycastLastHit::CoincidenceTest(RaycastLastHit first, RaycastLastHit second,
             {
                 if (firstVerts[i] == secondVerts[j])
                 {
-                    shared->x = firstVerts[i].x;
-                    shared->y = firstVerts[i].y;
-                    shared->z = firstVerts[i].z;
-                    shared++;
+                    shared[coincidence].x = firstVerts[i].x;
+                    shared[coincidence].y = firstVerts[i].y;
+                    shared[coincidence].z = firstVerts[i].z;
                     coincidence++;
                 }
             }
@@ -182,50 +249,58 @@ bool ESubModelShader::TryIncrementSubResources()
 
 void ESubModelShader::DeallocateStripData(ESMSStrip* pStrip, bool bNotPositions)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     if (pStrip->pOther)
     {
         pStrip->vertIndices = NULL;
     }
     if (pStrip->pOther)
     {
-        _pGfx->FreeVertexData(pStrip->pOther);
+        FreeVertexData(pStrip->pOther);
     }
     pStrip->pOther = NULL;
+#else
+    if (pStrip->pOther)
+    {
+        MainHeap()->Free(pStrip->pOther);
+        pStrip->pOther = NULL;
+    }
+#endif
 
     if (pStrip->vertTcs)
     {
-        _pGfx->FreeVertexData(pStrip->vertTcs);
+        FreeVertexData(pStrip->vertTcs);
     }
     if (pStrip->vertNormals)
     {
-        _pGfx->FreeVertexData(pStrip->vertNormals);
+        FreeVertexData(pStrip->vertNormals);
     }
     if (pStrip->vertColors)
     {
-        _pGfx->FreeVertexData(pStrip->vertColors);
+        FreeVertexData(pStrip->vertColors);
     }
     if (pStrip->vertWeights)
     {
-        _pGfx->FreeVertexData(pStrip->vertWeights);
+        FreeVertexData(pStrip->vertWeights);
     }
 
     if (!bNotPositions)
     {
         if (pStrip->vertIndices)
         {
-            _pGfx->FreeVertexData(pStrip->vertIndices);
+            FreeVertexData(pStrip->vertIndices);
         }
         pStrip->vertIndices = NULL;
 
         if (pStrip->vertFlags)
         {
-            _pGfx->FreeVertexData(pStrip->vertFlags);
+            FreeVertexData(pStrip->vertFlags);
         }
         pStrip->vertFlags = NULL;
 
         if (pStrip->vertPositions)
         {
-            _pGfx->FreeVertexData(pStrip->vertPositions);
+            FreeVertexData(pStrip->vertPositions);
         }
         pStrip->vertPositions = NULL;
     }
@@ -234,7 +309,7 @@ void ESubModelShader::DeallocateStripData(ESMSStrip* pStrip, bool bNotPositions)
     {
         if (pStrip->vertMorphDeltas[i])
         {
-            _pGfx->FreeVertexData(pStrip->vertMorphDeltas[i]);
+            FreeVertexData(pStrip->vertMorphDeltas[i]);
         }
         pStrip->vertMorphDeltas[i] = NULL;
     }
@@ -264,12 +339,26 @@ void ESubModelShader::DeallocateDisplayList(bool bFlush)
     {
         return;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (bFlush && _pGfx->NeedFlushToDestroy(m_pDL))
     {
         _pGfx->Flush();
     }
     _pGfx->Destroy(m_pDL);
     m_pDL = NULL;
+#else
+    bool needFlush = false;
+    if (bFlush)
+    {
+        needFlush = _pGfx->NeedFlushToDestroy(m_pDL);
+    }
+    _pGfx->Destroy(m_pDL);
+    m_pDL = NULL;
+    if (needFlush)
+    {
+        _pGfx->Flush();
+    }
+#endif
 }
 
 void ESubModelShader::FreeStripResource(bool bNotPositions)
@@ -294,10 +383,10 @@ void ESubModelShader::FreeMorphStripResource()
         pStrip->vertTcs = NULL;
         pStrip->vertWeights = NULL;
         pStrip->vertNormals = NULL;
-        pStrip->vertMorphDeltas[0] = NULL;
-        pStrip->vertMorphDeltas[1] = NULL;
-        pStrip->vertMorphDeltas[2] = NULL;
-        pStrip->vertMorphDeltas[3] = NULL;
+        for (int j = 0; j < ESMSStrip::kNumMorphTargets; j++)
+        {
+            pStrip->vertMorphDeltas[j] = NULL;
+        }
         DeallocateStripData(pStrip, false);
     }
     m_stripsMorph.Deallocate();
@@ -332,13 +421,49 @@ void ESubModelShader::FreeLatticeResource()
 
 #pragma push
 #pragma auto_inline off
-unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength, ERC* prc, ESMSStrip* pStrip, bool, bool, bool)
+unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength,
+                                                ERC* prc,
+                                                ESMSStrip* pStrip,
+                                                bool,
+                                                bool wallMode,
+                                                bool)
 {
     bool dualTexCoords = (m_flags & E_SMS_DUAL_TEXCOORDS) ? true : false;
     bool vertexIntensity = (m_flags & E_SMS_VERTEX_INTENSITY) ? true : false;
 
     if (stripLength >= 3)
     {
+#if defined(EA_PLATFORM_PS2)
+        if (m_flags & E_SMS_FIXED_POINT)
+        {
+            if (wallMode)
+            {
+                ((EPs2RetainedRC*)prc)
+                    ->TriStrip(pStrip->nVerts, (const short*)pStrip->vertPositions, (const short*)pStrip->vertTcs,
+                               pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
+                               true, false);
+            }
+            else if (pStrip->pOther && !_disableStripDLs)
+            {
+                ((EPs2RetainedRC*)prc)
+                    ->TriStripDLRef(pStrip->pOther, pStrip->nVerts, (const short*)pStrip->vertPositions,
+                                    (const short*)pStrip->vertTcs, pStrip->vertColors, pStrip->vertNormals,
+                                    pStrip->vertWeights, pStrip->vertMorphDeltas, dualTexCoords);
+            }
+            else
+            {
+                prc->TriStrip(pStrip->nVerts, (const short*)pStrip->vertPositions, (const short*)pStrip->vertTcs,
+                              pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
+                              dualTexCoords);
+            }
+        }
+        else
+        {
+            prc->TriStrip(pStrip->nVerts, (const float*)pStrip->vertPositions, (const float*)pStrip->vertTcs,
+                          pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
+                          dualTexCoords);
+        }
+#else
 #if defined(EA_PLATFORM_REVOLUTION)
         if (m_flags & E_SMS_INDEXED)
         {
@@ -372,6 +497,7 @@ unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength, ERC* p
                              pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
                              dualTexCoords);
         }
+#endif
 
         return pStrip->nVerts - 2;
     }
@@ -396,39 +522,135 @@ void ESubModelShader::CreateVertexMorphRCPrimitive(unsigned int stripLength, ERC
 
 #pragma push
 #pragma auto_inline off
-void ESubModelShader::ReadPositions(EFile* s, ESMSStrip* pStrip, bool)
+void ESubModelShader::ReadPositions(EFile* s, ESMSStrip* pStrip, bool weighting)
 {
     if (m_flags & E_SMS_FIXED_POINT)
     {
-        pStrip->vertPositions = _pGfx->AllocVertexData(pStrip->nVerts << 3);
+        pStrip->vertPositions = AllocVertexData(pStrip->nVerts << 3, __FILE__, __LINE__, "Vertex Positions");
         s->Read(pStrip->vertPositions, pStrip->nVerts << 3);
         EStoreDataCache(pStrip->vertPositions, pStrip->nVerts << 3);
+#if defined(EA_PLATFORM_PS2)
+        ConvertPositionFlags<unsigned short>(pStrip, weighting);
+#endif
         return;
     }
 
-    pStrip->vertPositions = _pGfx->AllocVertexData(pStrip->nVerts * (kFloatsPerPosition * sizeof(float)));
+    pStrip->vertPositions =
+        AllocVertexData(pStrip->nVerts * (kFloatsPerPosition * sizeof(float)), __FILE__, __LINE__, "Vertex Positions");
     s->Read(pStrip->vertPositions, pStrip->nVerts * (kFloatsPerPosition * sizeof(float)));
     // POTENTIAL RETAIL BUG: stores half the positions
     EStoreDataCache(pStrip->vertPositions, pStrip->nVerts << 3);
+#if defined(EA_PLATFORM_PS2)
+    ConvertPositionFlags<unsigned int>(pStrip, weighting);
+#endif
 }
 
-void ESubModelShader::ReadNormalsOld(EFile* s, ESMSStrip* pStrip)
+#if defined(EA_PLATFORM_PS2)
+int ESubModelShader::ReadPositions(const unsigned char* pData, ESMSStrip* pStrip, bool weighting)
 {
-    if (!(m_flags & E_SMS_NORMALS))
+    const unsigned char* pStart = pData;
+    if (m_flags & E_SMS_FIXED_POINT)
+    {
+        pStrip->vertPositions = AllocVertexData(pStrip->nVerts << 3, __FILE__, __LINE__, "Vertex Positions");
+        pData += ReadData(pStrip->vertPositions, pData, pStrip->nVerts << 3);
+        ConvertPositionFlags<unsigned short>(pStrip, weighting);
+    }
+    else
+    {
+        pStrip->vertPositions = AllocVertexData(pStrip->nVerts * (kFloatsPerPosition * sizeof(float)), __FILE__,
+                                                __LINE__, "Vertex Positions");
+        pData += ReadData(pStrip->vertPositions, pData, pStrip->nVerts * (kFloatsPerPosition * sizeof(float)));
+        ConvertPositionFlags<unsigned int>(pStrip, weighting);
+    }
+    return pData - pStart;
+}
+#endif
+
+inline void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
+{
+    if (!(m_flags & E_SMS_TEXCOORDS))
     {
         return;
     }
 
-    pStrip->vertNormals = (signed char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerNormal);
+    int compSize = (m_flags & E_SMS_DUAL_TEXCOORDS) ? 4 : 2;
+    int nComps = (m_flags & E_SMS_FIXED_POINT) ? 2 : 4;
+    unsigned int size = pStrip->nVerts * compSize * nComps;
+
+    pStrip->vertTcs = AllocVertexData(size, __FILE__, __LINE__, "Vertex Texcoords");
+    s->Read(pStrip->vertTcs, size);
+    EStoreDataCache(pStrip->vertTcs, size);
+}
+
+#if defined(EA_PLATFORM_PS2)
+inline int ESubModelShader::ReadTexCoords(const unsigned char* pData, ESMSStrip* pStrip)
+{
+    const unsigned char* pStart = pData;
+    if (m_flags & E_SMS_TEXCOORDS)
+    {
+        int compSize = (m_flags & E_SMS_DUAL_TEXCOORDS) ? 4 : 2;
+        int nComps = (m_flags & E_SMS_FIXED_POINT) ? 2 : 4;
+        unsigned int size = pStrip->nVerts * compSize * nComps;
+
+        pStrip->vertTcs = AllocVertexData(size, __FILE__, __LINE__, "Vertex Texcoords");
+        pData += ReadData(pStrip->vertTcs, pData, size);
+    }
+    return pData - pStart;
+}
+#endif
+
+inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
+{
+    if (!(m_flags & E_SMS_COLORS))
+    {
+        return;
+    }
+
+    pStrip->vertColors =
+        (unsigned char*)AllocVertexData(pStrip->nVerts * kBytesPerColor, __FILE__, __LINE__, "Vertex Colors");
+    s->Read(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
+
+#if defined(EA_PLATFORM_REVOLUTION)
+    unsigned char* c = pStrip->vertColors;
+    for (int i = 0; i < (int)pStrip->nVerts; i++)
+    {
+        c[3] = 0xFF;
+        c += 4;
+    }
+#endif
+
+    EStoreDataCache(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
+}
+
+#if defined(EA_PLATFORM_PS2)
+inline int ESubModelShader::ReadColors(const unsigned char* pData, ESMSStrip* pStrip)
+{
+    const unsigned char* pStart = pData;
+    if (m_flags & E_SMS_COLORS)
+    {
+        pStrip->vertColors =
+            (unsigned char*)AllocVertexData(pStrip->nVerts * kBytesPerColor, __FILE__, __LINE__, "Vertex Colors");
+        pData += ReadData(pStrip->vertColors, pData, pStrip->nVerts * kBytesPerColor);
+    }
+    return pData - pStart;
+}
+#endif
+
+void ESubModelShader::ReadNormalsOld(EFile* s, ESMSStrip* pStrip)
+{
+    if (!HasNormals())
+    {
+        return;
+    }
+
+    pStrip->vertNormals =
+        (signed char*)AllocVertexData(pStrip->nVerts * kBytesPerNormal, __FILE__, __LINE__, "Vertex Normals");
     for (unsigned int i = 0; i < pStrip->nVerts; i++)
     {
         signed char n[4];
         s->Read(n, 3);
         n[3] = 127;
-        pStrip->vertNormals[i * 4 + 0] = n[0];
-        pStrip->vertNormals[i * 4 + 1] = n[1];
-        pStrip->vertNormals[i * 4 + 2] = n[2];
-        pStrip->vertNormals[i * 4 + 3] = n[3];
+        pStrip->SetNormal(i, n);
     }
 
     EStoreDataCache(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
@@ -441,7 +663,8 @@ void ESubModelShader::ReadWeights(EFile* s, ESMSStrip* pStrip, bool weighting)
         return;
     }
 
-    pStrip->vertWeights = (unsigned char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerWeights);
+    pStrip->vertWeights =
+        (unsigned char*)AllocVertexData(pStrip->nVerts * kBytesPerWeights, __FILE__, __LINE__, "Vertex Weights");
     s->Read(pStrip->vertWeights, pStrip->nVerts * kBytesPerWeights);
     if (pStrip->cMatrices)
     {
@@ -449,16 +672,12 @@ void ESubModelShader::ReadWeights(EFile* s, ESMSStrip* pStrip, bool weighting)
     }
 
     bool matrixUsed[ESMSStrip::kNumMatrixIndices] = { false };
-    unsigned int c = 0;
-    if (pStrip->nVerts)
+    for (unsigned int c = 0; c < pStrip->nVerts; c++)
     {
-        for (; c < pStrip->nVerts; c++)
-        {
-            matrixUsed[0] = (bool)(matrixUsed[0] | (pStrip->vertWeights[c * 4 + 0] != 0));
-            matrixUsed[1] = (bool)(matrixUsed[1] | (pStrip->vertWeights[c * 4 + 1] != 0));
-            matrixUsed[2] = (bool)(matrixUsed[2] | (pStrip->vertWeights[c * 4 + 2] != 0));
-            matrixUsed[3] = (bool)(matrixUsed[3] | (pStrip->vertWeights[c * 4 + 3] != 0));
-        }
+        matrixUsed[0] |= (pStrip->vertWeights[c * 4 + 0] != 0);
+        matrixUsed[1] |= (pStrip->vertWeights[c * 4 + 1] != 0);
+        matrixUsed[2] |= (pStrip->vertWeights[c * 4 + 2] != 0);
+        matrixUsed[3] |= (pStrip->vertWeights[c * 4 + 3] != 0);
     }
 
     for (int d = 0; d < ESMSStrip::kNumMatrixIndices; d++)
@@ -471,13 +690,47 @@ void ESubModelShader::ReadWeights(EFile* s, ESMSStrip* pStrip, bool weighting)
     }
 }
 
+#if defined(EA_PLATFORM_PS2)
+int ESubModelShader::ReadWeights(const unsigned char* pData, ESMSStrip* pStrip, bool weighting)
+{
+    const unsigned char* pStart = pData;
+    if (weighting)
+    {
+        pStrip->vertWeights =
+            (unsigned char*)AllocVertexData(pStrip->nVerts * kBytesPerWeights, __FILE__, __LINE__, "Vertex Weights");
+        pData += ReadData(pStrip->vertWeights, pData, pStrip->nVerts * kBytesPerWeights);
+        if (!pStrip->cMatrices)
+        {
+            bool matrixUsed[ESMSStrip::kNumMatrixIndices] = { false };
+            for (unsigned int c = 0; c < pStrip->nVerts; c++)
+            {
+                matrixUsed[0] |= (pStrip->vertWeights[c * 4 + 0] != 0);
+                matrixUsed[1] |= (pStrip->vertWeights[c * 4 + 1] != 0);
+                matrixUsed[2] |= (pStrip->vertWeights[c * 4 + 2] != 0);
+                matrixUsed[3] |= (pStrip->vertWeights[c * 4 + 3] != 0);
+            }
+
+            for (int d = 0; d < ESMSStrip::kNumMatrixIndices; d++)
+            {
+                if (matrixUsed[d])
+                {
+                    pStrip->mIndices[pStrip->cMatrices] = d;
+                    pStrip->cMatrices++;
+                }
+            }
+        }
+    }
+    return pData - pStart;
+}
+#endif
+
 void ESubModelShader::ReadMorphDeltas(EFile* s, ESMSStrip* pStrip)
 {
     int numMorphDeltas = pStrip->nVerts << 2;
     int arraySize = pStrip->nVerts << 3;
     for (int i = 0; i < ESMSStrip::kNumMorphTargets; i++)
     {
-        pStrip->vertMorphDeltas[i] = (signed short*)_pGfx->AllocVertexData(arraySize);
+        pStrip->vertMorphDeltas[i] = (signed short*)AllocVertexData(arraySize, __FILE__, __LINE__, "Morph Deltas");
         s->Read(pStrip->vertMorphDeltas[i], arraySize);
     }
 
@@ -508,6 +761,49 @@ void ESubModelShader::ReadMorphDeltas(EFile* s, ESMSStrip* pStrip)
         pStrip->vertMorphDeltas[3][i + 2] = temp;
     }
 }
+
+#if defined(EA_PLATFORM_PS2)
+int ESubModelShader::ReadMorphDeltas(const unsigned char* pData, ESMSStrip* pStrip)
+{
+    const unsigned char* pStart = pData;
+    int numMorphDeltas = pStrip->nVerts << 2;
+    int arraySize = pStrip->nVerts << 3;
+    for (int i = 0; i < ESMSStrip::kNumMorphTargets; i++)
+    {
+        pStrip->vertMorphDeltas[i] = (signed short*)AllocVertexData(arraySize, __FILE__, __LINE__, "Morph Deltas");
+        pData += ReadData(pStrip->vertMorphDeltas[i], pData, arraySize);
+    }
+
+    for (int i = 0; i < numMorphDeltas; i += 4)
+    {
+        signed short temp = pStrip->vertMorphDeltas[0][i + 1];
+        pStrip->vertMorphDeltas[0][i + 1] = pStrip->vertMorphDeltas[1][i + 0];
+        pStrip->vertMorphDeltas[1][i + 0] = temp;
+
+        temp = pStrip->vertMorphDeltas[0][i + 2];
+        pStrip->vertMorphDeltas[0][i + 2] = pStrip->vertMorphDeltas[2][i + 0];
+        pStrip->vertMorphDeltas[2][i + 0] = temp;
+
+        temp = pStrip->vertMorphDeltas[0][i + 3];
+        pStrip->vertMorphDeltas[0][i + 3] = pStrip->vertMorphDeltas[3][i + 0];
+        pStrip->vertMorphDeltas[3][i + 0] = temp;
+
+        temp = pStrip->vertMorphDeltas[1][i + 2];
+        pStrip->vertMorphDeltas[1][i + 2] = pStrip->vertMorphDeltas[2][i + 1];
+        pStrip->vertMorphDeltas[2][i + 1] = temp;
+
+        temp = pStrip->vertMorphDeltas[1][i + 3];
+        pStrip->vertMorphDeltas[1][i + 3] = pStrip->vertMorphDeltas[3][i + 1];
+        pStrip->vertMorphDeltas[3][i + 1] = temp;
+
+        temp = pStrip->vertMorphDeltas[2][i + 3];
+        pStrip->vertMorphDeltas[2][i + 3] = pStrip->vertMorphDeltas[3][i + 2];
+        pStrip->vertMorphDeltas[3][i + 2] = temp;
+    }
+
+    return pData - pStart;
+}
+#endif
 
 void ESubModelShader::OptimizeStripsForMemory(ESubModelShader* pShader,
                                               ESMSStrip* pStrip,
@@ -839,6 +1135,20 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
     if (m_flags & E_SMS_INDEXED)
     {
         unsigned char indexStride;
+#if defined(EA_PLATFORM_PS2)
+        s->Read(&pStrip->nIndices, sizeof(pStrip->nIndices));
+        s->Read(&indexStride, 1);
+        stripLength = pStrip->nIndices;
+
+        pStrip->vertIndices = (unsigned short*)AllocVertexData(stripLength << 1, __FILE__, __LINE__, "Vertex Indices");
+        s->Read(pStrip->vertIndices, pStrip->nIndices << 1);
+        if (modelVersion >= 63)
+        {
+            pStrip->vertFlags =
+                (unsigned short*)AllocVertexData(pStrip->nIndices << 1, __FILE__, __LINE__, "Vertex Flags");
+            s->Read(pStrip->vertFlags, pStrip->nIndices << 1);
+        }
+#else
         unsigned int dlsize = 0;
         unsigned int dlIndexOffset = 0;
 
@@ -866,6 +1176,7 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
             pStrip->vertFlags = (unsigned short*)_pGfx->AllocVertexData(stripLength << 1);
             s->Read(pStrip->vertFlags, stripLength << 1);
         }
+#endif
     }
     else
     {
@@ -876,56 +1187,91 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
 }
 #pragma pop
 
-inline void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
-{
-    if (!(m_flags & E_SMS_TEXCOORDS))
-    {
-        return;
-    }
-
-    int compSize = (m_flags & E_SMS_DUAL_TEXCOORDS) ? 4 : 2;
-    int nComps = (m_flags & E_SMS_FIXED_POINT) ? 2 : 4;
-    unsigned int size = nComps * (pStrip->nVerts * compSize);
-
-    pStrip->vertTcs = _pGfx->AllocVertexData(size);
-    s->Read(pStrip->vertTcs, size);
-    EStoreDataCache(pStrip->vertTcs, size);
-}
-
-inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
-{
-    if (!(m_flags & E_SMS_COLORS))
-    {
-        return;
-    }
-
-    pStrip->vertColors = (unsigned char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerColor);
-    s->Read(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
-
-    unsigned char* c = pStrip->vertColors;
-    for (int i = 0; i < (int)pStrip->nVerts; i++)
-    {
-        c[3] = 0xFF;
-        c += 4;
-    }
-
-    EStoreDataCache(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
-}
-
 inline void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
 {
-    if (!(m_flags & E_SMS_NORMALS))
+    if (!HasNormals())
     {
         return;
     }
 
-    pStrip->vertNormals = (signed char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerNormal);
+    pStrip->vertNormals =
+        (signed char*)AllocVertexData(pStrip->nVerts * kBytesPerNormal, __FILE__, __LINE__, "Vertex Normals");
     for (unsigned int i = 0; i < pStrip->nVerts; i++)
     {
         s->Read(&pStrip->vertNormals[i * kBytesPerNormal], kBytesPerNormal);
     }
     EStoreDataCache(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
 }
+
+#if defined(EA_PLATFORM_PS2)
+inline int ESubModelShader::ReadNormalsOld(const unsigned char* pData, ESMSStrip* pStrip)
+{
+    const unsigned char* pStart = pData;
+    if (m_flags & E_SMS_NORMALS)
+    {
+        pStrip->vertNormals =
+            (signed char*)AllocVertexData(pStrip->nVerts * kBytesPerNormal, __FILE__, __LINE__, "Vertex Normals");
+        for (unsigned int i = 0; i < pStrip->nVerts; i++)
+        {
+            signed char n[4];
+            pData += ReadData(n, pData, 3);
+            n[3] = 127;
+            pStrip->vertNormals[i * kBytesPerNormal + 0] = n[0];
+            pStrip->vertNormals[i * kBytesPerNormal + 1] = n[1];
+            pStrip->vertNormals[i * kBytesPerNormal + 2] = n[2];
+            pStrip->vertNormals[i * kBytesPerNormal + 3] = n[3];
+        }
+    }
+    return pData - pStart;
+}
+
+inline int ESubModelShader::ReadNormals(const unsigned char* pData, ESMSStrip* pStrip)
+{
+    const unsigned char* pStart = pData;
+    if (m_flags & E_SMS_NORMALS)
+    {
+        pStrip->vertNormals =
+            (signed char*)AllocVertexData(pStrip->nVerts * kBytesPerNormal, __FILE__, __LINE__, "Vertex Normals");
+        for (unsigned int i = 0; i < pStrip->nVerts; i++)
+        {
+            pData += ReadData(&pStrip->vertNormals[i * kBytesPerNormal], pData, kBytesPerNormal);
+        }
+    }
+    return pData - pStart;
+}
+
+inline unsigned int ESubModelShader::ReadIndices(const unsigned char* pData,
+                                                 ESMSStrip* pStrip,
+                                                 int modelVersion,
+                                                 int* pSize)
+{
+    const unsigned char* pStart = pData;
+    unsigned int stripLength = pStrip->nVerts;
+    if (m_flags & E_SMS_INDEXED)
+    {
+        unsigned char indexStride;
+        pData += ReadData(&pStrip->nIndices, pData, sizeof(pStrip->nIndices));
+        pData += ReadData(&indexStride, pData, 1);
+        stripLength = pStrip->nIndices;
+
+        pStrip->vertIndices = (unsigned short*)AllocVertexData(stripLength << 1, __FILE__, __LINE__, "Vertex Indices");
+        pData += ReadData(pStrip->vertIndices, pData, pStrip->nIndices << 1);
+        if (modelVersion >= 63)
+        {
+            pStrip->vertFlags =
+                (unsigned short*)AllocVertexData(pStrip->nIndices << 1, __FILE__, __LINE__, "Vertex Flags");
+            pData += ReadData(pStrip->vertFlags, pData, pStrip->nIndices << 1);
+        }
+    }
+    else
+    {
+        pStrip->nIndices = 0;
+    }
+
+    *pSize = pData - pStart;
+    return stripLength;
+}
+#endif
 
 void ESubModelShader::Read(EFile* s, int modelVersion)
 {
@@ -994,6 +1340,7 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
                     ReadNormals(s, pStrip);
                 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
                 if (!pStrip->vertColors && pStrip->vertNormals)
                 {
                     pStrip->vertColors = (unsigned char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerColor);
@@ -1001,6 +1348,7 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
                     EStoreDataCache(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
                     m_flags |= E_SMS_VERTEX_INTENSITY;
                 }
+#endif
 
                 ReadWeights(s, pStrip, weighting);
                 if (modelVersion > 59 && (m_flags & E_SMS_MORPH_DELTAS))
@@ -1009,6 +1357,17 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
                 }
 
                 pStrip->stripLength = ReadIndices(s, pStrip, modelVersion);
+#if defined(EA_PLATFORM_PS2)
+                pStrip->pOther = NULL;
+                if (modelVersion >= 65)
+                {
+                    unsigned int otherSize;
+                    s->Read(&otherSize, sizeof(otherSize));
+                    pStrip->pOther =
+                        (unsigned char*)MainHeap()->MallocAlignedWrapper(otherSize, kVertexDataAlign, 0, 0);
+                    s->Read(pStrip->pOther, otherSize);
+                }
+#endif
                 currentStrip++;
                 pStrip++;
                 if (currentStrip >= nStrips)
@@ -1037,8 +1396,150 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
             }
 
             case E_SMS_COMMAND_BEGIN_WEIGHTED:
-                setWeighted = 1;
                 nModeChanges++;
+                setWeighted = 1;
+                if (pStrip)
+                {
+                    pStrip->weighted = 1;
+                }
+            case E_SMS_COMMAND_BEGIN_WEIGHTS:
+                weighting = true;
+                break;
+
+            case E_SMS_COMMAND_END_WEIGHTED:
+                nModeChanges++;
+                setWeighted = 0;
+                if (pStrip)
+                {
+                    pStrip->weighted = 0;
+                }
+            case E_SMS_COMMAND_END_WEIGHTS:
+                weighting = false;
+                break;
+
+            case E_SMS_COMMAND_END:
+                done = true;
+                break;
+        }
+    } while (!done);
+
+    if (nStrips == 1 && nMatrices == 0 && nModeChanges == 0)
+    {
+        m_flags |= E_SMS_SINGLE_MATRIX;
+    }
+    if (m_flags & E_SMS_VERTEX_INTENSITY)
+    {
+        m_flags |= E_SMS_COLORS;
+    }
+}
+
+#if defined(EA_PLATFORM_PS2)
+int ESubModelShader::Read(const unsigned char* pData, int modelVersion)
+{
+    const unsigned char* pStart = pData;
+    Deallocate();
+    pData += ReadData(&m_flags, pData, sizeof(m_flags));
+    unsigned int shaderId;
+    pData += ReadData(&shaderId, pData, sizeof(shaderId));
+    m_pRShader = _shaderman.AddRef(shaderId, NULL, 0);
+    m_shaderId = shaderId;
+
+    unsigned int nStrips;
+    pData += ReadData(&nStrips, pData, sizeof(nStrips));
+    m_strips.SetSize(nStrips, 0);
+    memset(m_strips, 0, nStrips * sizeof(ESMSStrip));
+
+    for (unsigned int cStrip = 0; cStrip < nStrips; cStrip++)
+    {
+        ReadByte(pData);
+        pData++;
+    }
+
+    pData += ReadData(&m_textureDensity, pData, sizeof(m_textureDensity));
+    if (modelVersion > 65)
+    {
+        pData += ReadData(&m_treeAABB.vMin, pData, sizeof(m_treeAABB.vMin));
+        pData += ReadData(&m_treeAABB.vMax, pData, sizeof(m_treeAABB.vMax));
+        pData += ReadData(&m_depth, pData, sizeof(m_depth));
+        pData += ReadData(&m_quadrant, pData, sizeof(m_quadrant));
+        pData += ReadData(&m_xscale, pData, sizeof(m_xscale));
+        pData += ReadData(&m_yscale, pData, sizeof(m_yscale));
+    }
+    if (modelVersion > 67)
+    {
+        pData += ReadData(&m_offset, pData, sizeof(m_offset));
+    }
+
+    bool done = false;
+    int nMatrices = 0;
+    int nModeChanges = 0;
+    bool weighting = false;
+    unsigned char setWeighted = 0;
+    ESMSStrip* pStrip = nStrips ? &m_strips[0] : NULL;
+    unsigned int currentStrip = 0;
+    // POTENTIAL RETAIL BUG: NULL without strips
+    pStrip->weighted = 0;
+
+    do
+    {
+        unsigned char command = ReadCommand(pData);
+        pData++;
+        switch (command)
+        {
+            case E_SMS_COMMAND_STRIP:
+            {
+                pData += ReadData(&pStrip->nVerts, pData, sizeof(pStrip->nVerts));
+                pData += ReadPositions(pData, pStrip, weighting);
+                pData += ReadTexCoords(pData, pStrip);
+                pData += ReadColors(pData, pStrip);
+                if (modelVersion <= 57)
+                {
+                    pData += ReadNormalsOld(pData, pStrip);
+                }
+                else
+                {
+                    pData += ReadNormals(pData, pStrip);
+                }
+
+                pData += ReadWeights(pData, pStrip, weighting);
+                if (modelVersion > 59 && (m_flags & E_SMS_MORPH_DELTAS))
+                {
+                    pData += ReadMorphDeltas(pData, pStrip);
+                }
+
+                int size;
+                pStrip->stripLength = ReadIndices(pData, pStrip, modelVersion, &size);
+                pData += size;
+                currentStrip++;
+                pStrip++;
+                if (currentStrip >= nStrips)
+                {
+                    pStrip = NULL;
+                }
+                if (pStrip)
+                {
+                    pStrip->weighted = setWeighted;
+                }
+                break;
+            }
+
+            case E_SMS_COMMAND_MATRIX:
+            {
+                unsigned short sourcePos;
+                unsigned char bufferPos;
+                pData += ReadData(&sourcePos, pData, sizeof(sourcePos));
+                pData += ReadData(&bufferPos, pData, 1);
+
+                nMatrices++;
+                pStrip->mIndices[bufferPos] = sourcePos;
+                pStrip->cMatrices++;
+                pStrip->matricesDL = true;
+                break;
+            }
+
+            case E_SMS_COMMAND_BEGIN_WEIGHTED:
+                nModeChanges++;
+                setWeighted = 1;
                 if (pStrip)
                 {
                     pStrip->weighted = 1;
@@ -1072,11 +1573,12 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
     {
         m_flags |= E_SMS_COLORS;
     }
+
+    return pData - pStart;
 }
+#endif
 
 void ESubModelShader::DrawWireFrame(ERC*) {}
-
-static inline void* GfxAllocVertexData(size_t size) { return _pGfx->AllocVertexData(size); }
 
 #pragma push
 #pragma auto_inline off
@@ -1095,13 +1597,17 @@ void ESubModelShader::AllocateStripsMorph()
     {
         numVerts = m_strips[i].nVerts;
         m_stripsMorph[i].vertPositions = NULL;
+#if defined(EA_PLATFORM_PS2)
+        m_stripsMorph[i].pOther = NULL;
+#endif
         if (m_flags & E_SMS_FIXED_POINT)
         {
-            m_stripsMorph[i].vertPositions = GfxAllocVertexData(numVerts << 3);
+            m_stripsMorph[i].vertPositions = AllocVertexData(numVerts << 3, __FILE__, __LINE__, "Vertex Positions");
         }
         else
         {
-            m_stripsMorph[i].vertPositions = GfxAllocVertexData(numVerts * (kFloatsPerPosition * sizeof(float)));
+            m_stripsMorph[i].vertPositions = AllocVertexData(numVerts * (kFloatsPerPosition * sizeof(float)), __FILE__,
+                                                             __LINE__, "Vertex Positions");
         }
     }
 }
@@ -1233,9 +1739,10 @@ bool ESubModelShader::BuildDisplayListStripsMorph()
                                   kModelFixedToFloat * dstVertList[2]);
 
                 vertDst = vertSrc + vertDelta;
-                dstVertList[0] = (signed short)(kModelFloatToFixed * vertDst[0]);
-                dstVertList[1] = (signed short)(kModelFloatToFixed * vertDst[1]);
-                dstVertList[2] = kModelFloatToFixed * vertDst[2];
+                for (int k = 0; k < 3; k++)
+                {
+                    dstVertList[k] = kModelFloatToFixed * vertDst[k];
+                }
                 dstVertList[3] = srcVertList[3];
             }
             else
@@ -1246,9 +1753,10 @@ bool ESubModelShader::BuildDisplayListStripsMorph()
                 vertDelta = EVec3(dstVertList[0], dstVertList[1], dstVertList[2]);
 
                 vertDst = vertSrc + vertDelta;
-                dstVertList[0] = vertDst[0];
-                dstVertList[1] = vertDst[1];
-                dstVertList[2] = vertDst[2];
+                for (int k = 0; k < 3; k++)
+                {
+                    dstVertList[k] = vertDst[k];
+                }
                 dstVertList[3] = srcVertList[3];
             }
         }
@@ -1265,12 +1773,11 @@ bool ESubModelShader::BuildDisplayListStripsMorph()
         int nTris = 0;
         ERC* prc = _pGfx->Open(RC_RETAINED);
         prc->m_rcName = "ESubModelShader::BuildDisplayListStripsMorph";
+#if defined(EA_PLATFORM_REVOLUTION)
         for (c = 0; c < m_stripsMorph.GetSize(); c++)
         {
             CreateVertexMorphRCPrimitive(m_stripsMorph[c].stripLength, prc, &m_stripsMorph[c]);
         }
-
-#if defined(EA_PLATFORM_REVOLUTION)
         ((ENgcRC*)prc)->VertexMorphAndSyncCacheEnd();
 #endif
         for (c = 0; c < m_stripsMorph.GetSize(); c++)
@@ -1310,9 +1817,10 @@ bool ESubModelShader::ApplyMorphTargetsToStripsMorph(float* currentBrowseMorphTa
             if (m_flags & E_SMS_FIXED_POINT)
             {
                 signed short* dstVertList = &((signed short*)m_stripsMorph[i].vertPositions)[j * 4];
-                vertDst[0] = kModelFixedToFloat * dstVertList[0];
-                vertDst[1] = kModelFixedToFloat * dstVertList[1];
-                vertDst[2] = kModelFixedToFloat * dstVertList[2];
+                for (k = 0; k < 3; k++)
+                {
+                    vertDst[k] = kModelFixedToFloat * dstVertList[k];
+                }
 
                 for (k = 0; k < m_currentBrowseMorphTargetArraySize; k++)
                 {
@@ -1342,16 +1850,18 @@ bool ESubModelShader::ApplyMorphTargetsToStripsMorph(float* currentBrowseMorphTa
                     vertDst += Weighted(vertDelta, userSelectedMorphTargetWeightArray[k]);
                 }
 
-                dstVertList[0] = (signed short)(kModelFloatToFixed * vertDst[0]);
-                dstVertList[1] = (signed short)(kModelFloatToFixed * vertDst[1]);
-                dstVertList[2] = kModelFloatToFixed * vertDst[2];
+                for (k = 0; k < 3; k++)
+                {
+                    dstVertList[k] = kModelFloatToFixed * vertDst[k];
+                }
             }
             else
             {
                 float* dstVertList = &((float*)m_stripsMorph[i].vertPositions)[j * 4];
-                vertDst[0] = dstVertList[0];
-                vertDst[1] = dstVertList[1];
-                vertDst[2] = dstVertList[2];
+                for (k = 0; k < 3; k++)
+                {
+                    vertDst[k] = dstVertList[k];
+                }
 
                 for (k = 0; k < m_currentBrowseMorphTargetArraySize; k++)
                 {
@@ -1379,9 +1889,10 @@ bool ESubModelShader::ApplyMorphTargetsToStripsMorph(float* currentBrowseMorphTa
                     vertDst += Weighted(vertDelta, userSelectedMorphTargetWeightArray[k]);
                 }
 
-                dstVertList[0] = vertDst[0];
-                dstVertList[1] = vertDst[1];
-                dstVertList[2] = vertDst[2];
+                for (k = 0; k < 3; k++)
+                {
+                    dstVertList[k] = vertDst[k];
+                }
             }
         }
     }
@@ -1396,7 +1907,7 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
         return false;
     }
 
-    int* idList = (int*)_modelman.Alloc(volumeList->GetSize() * sizeof(*idList), 16);
+    int* idList = (int*)AllocModelData(volumeList->GetSize() * sizeof(*idList));
     if (m_latticeList)
     {
         for (int i = 0; i < m_numVolumes; i++)
@@ -1424,7 +1935,7 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
             for (int j = 0; j < (int)m_strips[i].nVerts; j++)
             {
                 if (m_strips[i].vertColors[j * 4] &&
-                    (unsigned char)(*volumeList)[h].GetId() == m_strips[i].vertColors[j * 4] * 2)
+                    m_strips[i].vertColors[j * 4] * 2 == (unsigned char)(*volumeList)[h].GetId())
                 {
                     found = true;
                     break;
@@ -1446,7 +1957,7 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
         return false;
     }
 
-    m_latticeList = (_LatticeNode*)_modelman.Alloc(m_numVolumes * sizeof(*m_latticeList), 16);
+    m_latticeList = (_LatticeNode*)AllocModelData(m_numVolumes * sizeof(*m_latticeList));
     memset(m_latticeList, 0, m_numVolumes * sizeof(*m_latticeList));
 
     for (int i = 0; i < m_numVolumes; i++)
@@ -1476,7 +1987,7 @@ void ESubModelShader::AllocateLatticeParameterVerts()
 
             for (int k = 0; k < m_numVolumes; k++)
             {
-                if ((unsigned char)m_latticeList[k].lattice->GetId() == m_strips[i].vertColors[j * 4] * 2)
+                if (m_strips[i].vertColors[j * 4] * 2 == (unsigned char)m_latticeList[k].lattice->GetId())
                 {
                     m_latticeList[k].numVerts++;
                     break;
@@ -1495,7 +2006,7 @@ void ESubModelShader::AllocateLatticeParameterVerts()
         if (m_latticeList[i].numVerts)
         {
             m_latticeList[i].vertList =
-                (_UVWNode*)_modelman.Alloc(m_latticeList[i].numVerts * sizeof(*m_latticeList[i].vertList), 16);
+                (_UVWNode*)AllocModelData(m_latticeList[i].numVerts * sizeof(*m_latticeList[i].vertList));
             memset(m_latticeList[i].vertList, 0, m_latticeList[i].numVerts * sizeof(*m_latticeList[i].vertList));
             m_latticeList[i].numVerts = 0;
         }
@@ -1593,9 +2104,10 @@ void ESubModelShader::ApplyLatticesToStripsMorph()
                                   kModelFixedToFloat * vertDstList[2]);
 
                 vertDelta = vertDelta + (vertNew - vertSrc);
-                vertDstList[0] = kModelFloatToFixed * vertDelta[0];
-                vertDstList[1] = kModelFloatToFixed * vertDelta[1];
-                vertDstList[2] = kModelFloatToFixed * vertDelta[2];
+                for (int k = 0; k < 3; k++)
+                {
+                    vertDstList[k] = kModelFloatToFixed * vertDelta[k];
+                }
             }
             else
             {
@@ -1605,9 +2117,10 @@ void ESubModelShader::ApplyLatticesToStripsMorph()
                 vertDelta = EVec3(vertDstList[0], vertDstList[1], vertDstList[2]);
 
                 vertDelta = vertDelta + (vertNew - vertSrc);
-                vertDstList[0] = vertDelta[0];
-                vertDstList[1] = vertDelta[1];
-                vertDstList[2] = vertDelta[2];
+                for (int k = 0; k < 3; k++)
+                {
+                    vertDstList[k] = vertDelta[k];
+                }
             }
         }
     }
@@ -1615,6 +2128,9 @@ void ESubModelShader::ApplyLatticesToStripsMorph()
 
 void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
 {
+#if defined(EA_PLATFORM_PS2)
+    bool weldable = pD->pMdfData->weldable;
+#endif
     bool wallMode = pD->pMdfData->isWall;
     float minX = pD->minX;
     float maxX = pD->maxX;
@@ -1633,16 +2149,16 @@ void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
     if (m_pRShader->GetShader())
     {
         useUnoptimizedFlexRenderer = m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_UV0 &&
-                                     m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_UNKNOWN2 &&
+                                     m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_NORMAL &&
                                      m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_REFLECTION;
     }
 
     prc->EnableColorModulation(useUnoptimizedFlexRenderer);
+#if defined(EA_PLATFORM_REVOLUTION)
     for (c = 0; c < m_strips.GetSize(); c++)
     {
         CreateVertexMorphRCPrimitive(m_strips[c].stripLength, prc, &m_strips[c]);
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     ((ENgcRC*)prc)->VertexMorphAndSyncCacheEnd();
 #endif
 
@@ -1658,7 +2174,8 @@ void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
 
         if (wallMode)
         {
-            unsigned char* vertWeights = (unsigned char*)_pGfx->AllocVertexData(m_strips[c].nVerts * kBytesPerWeights);
+            unsigned char* vertWeights = (unsigned char*)AllocVertexData(m_strips[c].nVerts * kBytesPerWeights,
+                                                                         __FILE__, __LINE__, "Vertex Weights");
             for (unsigned int i = 0; i < m_strips[c].nVerts; i++)
             {
                 float x = ((const short*)m_strips[c].vertPositions)[i * 4];
@@ -1682,16 +2199,33 @@ void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
 
             if (m_strips[c].vertWeights)
             {
-                _pGfx->FreeVertexData(m_strips[c].vertWeights);
+                FreeVertexData(m_strips[c].vertWeights);
             }
             m_strips[c].vertWeights = vertWeights;
         }
 
         nTris += CreateRCPrimitive(m_strips[c].stripLength, prc, &m_strips[c], true, wallMode, true);
+#if defined(EA_PLATFORM_PS2)
+        if (m_strips[c].pOther)
+        {
+            MainHeap()->Free(m_strips[c].pOther);
+            m_strips[c].pOther = NULL;
+        }
+#endif
     }
 
     prc->EnableColorModulation(false);
     m_pDL = _pGfx->Close(prc);
+
+#if defined(EA_PLATFORM_PS2)
+    if (!weldable)
+    {
+        for (int i = 0; i < m_strips.GetSize(); i++)
+        {
+            DeallocateStripData(&m_strips[i], true);
+        }
+    }
+#endif
 
     EShader* pShader = m_pRShader->GetShader();
     if (pShader)
@@ -1700,7 +2234,7 @@ void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
     }
 }
 
-void ESubModelShader::BuildDisplayList(bool, const char* owner, bool wallMode, float minX, float maxX)
+void ESubModelShader::BuildDisplayList(bool keepStripData, const char* owner, bool wallMode, float minX, float maxX)
 {
     int nTris;
     if (m_pDL)
@@ -1716,7 +2250,7 @@ void ESubModelShader::BuildDisplayList(bool, const char* owner, bool wallMode, f
     if (m_pRShader->GetShader())
     {
         useUnoptimizedFlexRenderer = m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_UV0 &&
-                                     m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_UNKNOWN2 &&
+                                     m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_NORMAL &&
                                      m_pRShader->GetShader()->m_sd.rp[0].textureGen != E_TEXGEN_REFLECTION;
     }
 
@@ -1733,7 +2267,8 @@ void ESubModelShader::BuildDisplayList(bool, const char* owner, bool wallMode, f
 
         if (wallMode)
         {
-            unsigned char* vertWeights = (unsigned char*)_pGfx->AllocVertexData(m_strips[c].nVerts * kBytesPerWeights);
+            unsigned char* vertWeights = (unsigned char*)AllocVertexData(m_strips[c].nVerts * kBytesPerWeights,
+                                                                         __FILE__, __LINE__, "Vertex Weights");
             for (unsigned int i = 0; i < m_strips[c].nVerts; i++)
             {
                 float x = ((const short*)m_strips[c].vertPositions)[i * 4];
@@ -1757,7 +2292,7 @@ void ESubModelShader::BuildDisplayList(bool, const char* owner, bool wallMode, f
 
             if (m_strips[c].vertWeights)
             {
-                _pGfx->FreeVertexData(m_strips[c].vertWeights);
+                FreeVertexData(m_strips[c].vertWeights);
             }
             m_strips[c].vertWeights = vertWeights;
         }
@@ -1767,6 +2302,16 @@ void ESubModelShader::BuildDisplayList(bool, const char* owner, bool wallMode, f
 
     prc->EnableColorModulation(false);
     m_pDL = _pGfx->Close(prc);
+
+#if defined(EA_PLATFORM_PS2)
+    if (!keepStripData)
+    {
+        for (int i = 0; i < m_strips.GetSize(); i++)
+        {
+            DeallocateStripData(&m_strips[i], true);
+        }
+    }
+#endif
 }
 
 void ESubModelShader::GetMinMaxX(float* pMin, float* pMax)
@@ -1806,6 +2351,7 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
     float translate_x = translate.x;
     float translate_y = translate.y;
     bool dualUVs;
+    bool fixedPoint;
 
     if (m_shaderId == shaderId)
     {
@@ -1826,7 +2372,8 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
         uvSize = 4;
     }
 
-    if (m_flags & E_SMS_FIXED_POINT)
+    fixedPoint = (m_flags & E_SMS_FIXED_POINT) != 0;
+    if (fixedPoint)
     {
         for (int stripIdx = 0; stripIdx < m_strips.GetSize(); stripIdx++)
         {
@@ -1843,11 +2390,11 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
                 if (bTranslate)
                 {
                     u = tcs[vertIdx * uvSize] * kModelFixedToFloat;
-                    u = translate_x + scale_x * u;
+                    u = scale_x * u + translate_x;
                     tcs[vertIdx * uvSize] = kModelFloatToFixed * u;
 
                     v = tcs[vertIdx * uvSize + 1] * kModelFixedToFloat;
-                    v = translate_y + scale_y * v;
+                    v = scale_y * v + translate_y;
                     tcs[vertIdx * uvSize + 1] = kModelFloatToFixed * v;
                 }
                 else
@@ -1864,11 +2411,11 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
                 if (dualUVs)
                 {
                     float u2 = tcs[vertIdx * uvSize + 2] * kModelFixedToFloat;
-                    u2 = translate_x + scale_x * u2;
+                    u2 = scale_x * u2 + translate_x;
                     tcs[vertIdx * uvSize + 2] = kModelFloatToFixed * u2;
 
                     float v2 = tcs[vertIdx * uvSize + 3] * kModelFixedToFloat;
-                    v2 = translate_y + scale_y * v2;
+                    v2 = scale_y * v2 + translate_y;
                     tcs[vertIdx * uvSize + 3] = kModelFloatToFixed * v2;
                 }
             }
@@ -1891,11 +2438,11 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
                 if (bTranslate)
                 {
                     u = tcs[vertIdx * uvSize];
-                    u = translate_x + scale_x * u;
+                    u = scale_x * u + translate_x;
                     tcs[vertIdx * uvSize] = u;
 
                     v = tcs[vertIdx * uvSize + 1];
-                    v = translate_y + scale_y * v;
+                    v = scale_y * v + translate_y;
                     tcs[vertIdx * uvSize + 1] = v;
                 }
                 else
@@ -1912,11 +2459,11 @@ void ESubModelShader::TransformModelUV(const EVec2& scale,
                 if (dualUVs)
                 {
                     float u2 = tcs[vertIdx * uvSize + 2];
-                    u2 = translate_x + scale_x * u2;
+                    u2 = scale_x * u2 + translate_x;
                     tcs[vertIdx * uvSize + 2] = u2;
 
                     float v2 = tcs[vertIdx * uvSize + 3];
-                    v2 = translate_y + scale_y * v2;
+                    v2 = scale_y * v2 + translate_y;
                     tcs[vertIdx * uvSize + 3] = v2;
                 }
             }
@@ -2041,8 +2588,32 @@ bool ESubModelShader::RaycastIntersectionStripLast(ESMSStrip* pStrip,
         return false;
     }
 
+    bool bFixedPoint = (m_flags & E_SMS_FIXED_POINT) != 0;
     bool bIndexed = (m_flags & E_SMS_INDEXED) != 0;
-    if ((m_flags & E_SMS_FIXED_POINT) && bIndexed)
+#if defined(EA_PLATFORM_PS2)
+    if (bFixedPoint && !bIndexed)
+    {
+        signed short* pPositions = (signed short*)pStrip->vertPositions;
+        int offset = (lastHit->iVert - 2) * kShortsPerPosition;
+
+        EVec3 Vs[RaycastLastHit::kNumTriangleVerts];
+        Vs[0].x = kModelFixedToFloat * pPositions[offset];
+        Vs[0].y = kModelFixedToFloat * pPositions[offset + 1];
+        Vs[0].z = kModelFixedToFloat * pPositions[offset + 2];
+        Vs[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+        Vs[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+        Vs[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+        Vs[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+        Vs[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+        Vs[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
+
+        if (_RayTriIntersection(ray_pos, ray_dir, Vs[0], Vs[1], Vs[2], hit_dist, hit_pos, true))
+        {
+            return true;
+        }
+    }
+#else
+    if (bFixedPoint && bIndexed)
     {
         unsigned short* pIndicies = pStrip->vertIndices;
         signed short* pPositions = (signed short*)pStrip->vertPositions;
@@ -2055,21 +2626,22 @@ bool ESubModelShader::RaycastIntersectionStripLast(ESMSStrip* pStrip,
         idx[2] = pIndicies[(offset + 2) * indexStride];
 
         EVec3 Vs[RaycastLastHit::kNumTriangleVerts];
-        Vs[0].x = kModelFixedToFloat * pPositions[idx[0] * 4];
-        Vs[0].y = kModelFixedToFloat * pPositions[idx[0] * 4 + 1];
-        Vs[0].z = kModelFixedToFloat * pPositions[idx[0] * 4 + 2];
-        Vs[1].x = kModelFixedToFloat * pPositions[idx[1] * 4];
-        Vs[1].y = kModelFixedToFloat * pPositions[idx[1] * 4 + 1];
-        Vs[1].z = kModelFixedToFloat * pPositions[idx[1] * 4 + 2];
-        Vs[2].x = kModelFixedToFloat * pPositions[idx[2] * 4];
-        Vs[2].y = kModelFixedToFloat * pPositions[idx[2] * 4 + 1];
-        Vs[2].z = kModelFixedToFloat * pPositions[idx[2] * 4 + 2];
+        Vs[0].x = kModelFixedToFloat * pPositions[idx[0] * kShortsPerPosition];
+        Vs[0].y = kModelFixedToFloat * pPositions[idx[0] * kShortsPerPosition + 1];
+        Vs[0].z = kModelFixedToFloat * pPositions[idx[0] * kShortsPerPosition + 2];
+        Vs[1].x = kModelFixedToFloat * pPositions[idx[1] * kShortsPerPosition];
+        Vs[1].y = kModelFixedToFloat * pPositions[idx[1] * kShortsPerPosition + 1];
+        Vs[1].z = kModelFixedToFloat * pPositions[idx[1] * kShortsPerPosition + 2];
+        Vs[2].x = kModelFixedToFloat * pPositions[idx[2] * kShortsPerPosition];
+        Vs[2].y = kModelFixedToFloat * pPositions[idx[2] * kShortsPerPosition + 1];
+        Vs[2].z = kModelFixedToFloat * pPositions[idx[2] * kShortsPerPosition + 2];
 
         if (_RayTriIntersection(ray_pos, ray_dir, Vs[0], Vs[1], Vs[2], hit_dist, hit_pos, true))
         {
             return true;
         }
     }
+#endif
 
     return false;
 }
@@ -2083,8 +2655,57 @@ bool ESubModelShader::RaycastIntersectionStrip(ESMSStrip* pStrip,
                                                RaycastLastHit* lastHit)
 {
     bool bHit = false;
+    bool bFixedPoint = (m_flags & E_SMS_FIXED_POINT) != 0;
     bool bIndexed = (m_flags & E_SMS_INDEXED) != 0;
-    if ((m_flags & E_SMS_FIXED_POINT) && bIndexed)
+#if defined(EA_PLATFORM_PS2)
+    if (bFixedPoint && !bIndexed)
+    {
+        signed short* pPositions = (signed short*)pStrip->vertPositions;
+        unsigned int nVerts = pStrip->nVerts;
+
+        EVec3 Verts[RaycastLastHit::kNumTriangleVerts];
+        Verts[0].x = kModelFixedToFloat * pPositions[0];
+        Verts[0].y = kModelFixedToFloat * pPositions[1];
+        Verts[0].z = kModelFixedToFloat * pPositions[2];
+        Verts[1].x = kModelFixedToFloat * pPositions[kShortsPerPosition];
+        Verts[1].y = kModelFixedToFloat * pPositions[kShortsPerPosition + 1];
+        Verts[1].z = kModelFixedToFloat * pPositions[kShortsPerPosition + 2];
+
+        for (unsigned int iVert = 2; iVert < nVerts; iVert++)
+        {
+            unsigned int iCur = iVert % RaycastLastHit::kNumTriangleVerts;
+            Verts[iCur].x = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition];
+            Verts[iCur].y = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 1];
+            Verts[iCur].z = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 2];
+
+            int flags = pPositions[iVert * kShortsPerPosition + 3];
+            if (flags & kVertexSkipDraw)
+            {
+                continue;
+            }
+
+            if (!_RayTriIntersection(ray_pos, ray_dir, Verts[(iVert - 2) % RaycastLastHit::kNumTriangleVerts],
+                                     Verts[(iVert - 1) % RaycastLastHit::kNumTriangleVerts], Verts[iCur], hit_dist,
+                                     hit_pos, true))
+            {
+                continue;
+            }
+
+            bHit = true;
+            if (lastHit)
+            {
+                lastHit->iVert = iVert;
+                lastHit->polyFlags = flags;
+            }
+
+            if (bFirst)
+            {
+                return true;
+            }
+        }
+    }
+#else
+    if (bFixedPoint && bIndexed)
     {
         unsigned short* pIndicies = pStrip->vertIndices;
         signed short* pPositions = (signed short*)pStrip->vertPositions;
@@ -2093,19 +2714,22 @@ bool ESubModelShader::RaycastIntersectionStrip(ESMSStrip* pStrip,
         unsigned int indexStride = pStrip->indexStride;
 
         EVec3 Verts[RaycastLastHit::kNumTriangleVerts];
-        Verts[0].x = kModelFixedToFloat * pPositions[pIndicies[0] * 4];
-        Verts[0].y = kModelFixedToFloat * pPositions[pIndicies[0] * 4 + 1];
-        Verts[0].z = kModelFixedToFloat * pPositions[pIndicies[0] * 4 + 2];
-        Verts[1].x = kModelFixedToFloat * pPositions[pIndicies[indexStride] * 4];
-        Verts[1].y = kModelFixedToFloat * pPositions[pIndicies[indexStride] * 4 + 1];
-        Verts[1].z = kModelFixedToFloat * pPositions[pIndicies[indexStride] * 4 + 2];
+        Verts[0].x = kModelFixedToFloat * pPositions[pIndicies[0] * kShortsPerPosition];
+        Verts[0].y = kModelFixedToFloat * pPositions[pIndicies[0] * kShortsPerPosition + 1];
+        Verts[0].z = kModelFixedToFloat * pPositions[pIndicies[0] * kShortsPerPosition + 2];
+        Verts[1].x = kModelFixedToFloat * pPositions[pIndicies[indexStride] * kShortsPerPosition];
+        Verts[1].y = kModelFixedToFloat * pPositions[pIndicies[indexStride] * kShortsPerPosition + 1];
+        Verts[1].z = kModelFixedToFloat * pPositions[pIndicies[indexStride] * kShortsPerPosition + 2];
 
         for (unsigned int iVert = 2; iVert < nIndicies; iVert++)
         {
             unsigned short idx = pIndicies[iVert * indexStride];
-            Verts[iVert % RaycastLastHit::kNumTriangleVerts].x = kModelFixedToFloat * pPositions[idx * 4];
-            Verts[iVert % RaycastLastHit::kNumTriangleVerts].y = kModelFixedToFloat * pPositions[idx * 4 + 1];
-            Verts[iVert % RaycastLastHit::kNumTriangleVerts].z = kModelFixedToFloat * pPositions[idx * 4 + 2];
+            Verts[iVert % RaycastLastHit::kNumTriangleVerts].x =
+                kModelFixedToFloat * pPositions[idx * kShortsPerPosition];
+            Verts[iVert % RaycastLastHit::kNumTriangleVerts].y =
+                kModelFixedToFloat * pPositions[idx * kShortsPerPosition + 1];
+            Verts[iVert % RaycastLastHit::kNumTriangleVerts].z =
+                kModelFixedToFloat * pPositions[idx * kShortsPerPosition + 2];
 
             if (!_RayTriIntersection(ray_pos, ray_dir, Verts[(iVert - 2) % RaycastLastHit::kNumTriangleVerts],
                                      Verts[(iVert - 1) % RaycastLastHit::kNumTriangleVerts],
@@ -2130,6 +2754,7 @@ bool ESubModelShader::RaycastIntersectionStrip(ESMSStrip* pStrip,
             }
         }
     }
+#endif
 
     return bHit;
 }

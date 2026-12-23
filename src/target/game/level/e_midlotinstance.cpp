@@ -20,6 +20,9 @@
 #include "target/game/simulator/core/rooms.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_rc.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2shader.h"
+#endif
 
 EVec3 EMidLotInstance::s_vDistantPointToForceSkySortOrder(1000000.0f);
 
@@ -84,7 +87,7 @@ void EMidLotInstance::MagicCookieInit(unsigned int cookie)
             break;
         default:
             m_eObjectType = (EMidLotInstance::eMidLotObjectType)(cookie & 0xff);
-            m_eObjectStyle = (EMidLotInstance::eMidLotObjectStyle)((cookie >> 8) & 0xff);
+            m_eObjectStyle = (EMidLotInstance::eMidLotObjectStyle)((cookie & 0xff00) >> 8);
             m_nFlags = cookie >> 16;
             break;
     }
@@ -149,7 +152,7 @@ void EMidLotInstance::BuildDigests()
     {
         m_instanceData.m_pDigest = (DigestGeomShaderPtr*)MainHeap()->MallocWrapper(
             m_instanceData.m_nDigest * sizeof(*m_instanceData.m_pDigest), 0);
-        m_bMatsInDL = m_instanceData.m_pModel->AreMatsInDLs();
+        m_bMatsInDL = m_instanceData.m_pModel->AreMatsInDLs() ? 1 : 0;
         DigestGeomShaderPtr* digest = m_instanceData.m_pDigest;
 
         for (int cSubModel = 0; cSubModel < m_instanceData.m_pModel->m_subModels.GetSize(); cSubModel++)
@@ -361,7 +364,7 @@ void EMidLotInstance::DoAnimation()
     }
 }
 
-void EMidLotInstance::DrawSetup(ERC* prc, InstanceData* pInstanceData)
+inline void EMidLotInstance::DrawSetup(ERC* prc, InstanceData* pInstanceData)
 {
     if (m_pObjectData->charID != 0)
     {
@@ -535,6 +538,9 @@ void EMidLotInstance::DrawWithShadow(ELevelDrawData& renderParam, EMat4& shadowM
 
     renderParam.prc->Lights(&m_instanceData.m_lights);
     EShader::SetShadowAlpha(shadowAlpha);
+#if defined(EA_PLATFORM_PS2)
+    EPs2Shader::SetupShadowPass(renderParam.prc);
+#endif
     renderParam.prc->Texture(_pGfx->GetShadowMapTexture(), 0);
     renderParam.prc->TextureMatrix(&shadowMatrix, E_TCSRC_POSITION, false, false, 0);
 
@@ -596,8 +602,6 @@ void EMidLotInstance::FreezeAnimation() { m_bFreezeAnimation = true; }
 
 void EMidLotInstance::LightingCalculation()
 {
-    const ELightGrid::LightData* pLd;
-    EDirLight* pDir;
     const DigestGeomShaderPtr* pDigest = m_instanceData.m_pDigest;
     ELights& lightsOut = m_instanceData.m_lights;
 
@@ -623,16 +627,19 @@ void EMidLotInstance::LightingCalculation()
         }
 
         lightsOut.numDir = 0;
-        pLd = rd->m_directional;
-        pDir = lightsOut.dir;
-        for (int i = 0; i < rd->m_nNumDirectional; pLd++, pDir++, i++)
+        for (int i = 0; i < rd->m_nNumDirectional; i++)
         {
-            pDir->vColor = pLd->m_color;
-            pDir->vDir = pLd->m_position;
+            const ELightGrid::LightData& l = rd->m_directional[i];
+            EDirLight& d = lightsOut.dir[i];
+            d.vColor = l.m_color;
+            d.vDir = l.m_position;
             lightsOut.numDir++;
         }
 
         m_pLevel->GetLightsAtLocation(vTargetPos, Room::kOutsideRoomID, lightsOut);
+#if defined(EA_PLATFORM_PS2)
+        POINT_LIGHTS_TO_DIRECTIONAL(lightsOut, vTargetPos);
+#endif
     }
 }
 

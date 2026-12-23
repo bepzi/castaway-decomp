@@ -477,8 +477,7 @@ void WrapperPaneBase::DeleteItemList()
         pItem->Shutdown();
         delete pItem;
     }
-    eastl::vector<PaneItem*, eastl::allocator> temp;
-    temp.swap(m_itemList);
+    FREE_VECTOR(PaneItem*, m_itemList);
 }
 
 const char* WrapperPaneBase::GetCreateButtonName() { return "createButton"; }
@@ -594,10 +593,7 @@ void Wrapper::WrapperShutdown()
         delete pPane;
     }
 
-    {
-        eastl::vector<WrapperPaneBase*, eastl::allocator> temp;
-        temp.swap(m_paneList);
-    }
+    FREE_VECTOR(WrapperPaneBase*, m_paneList);
 
     if (m_pMsgHandler != NULL)
     {
@@ -617,7 +613,9 @@ void Wrapper::WrapperDraw(ERC* prc)
 {
     WrapperPaneBase** paneIter;
     bool bAnyVisiblePanes = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#endif
 
     for (paneIter = m_paneList.begin(); paneIter != m_paneList.end(); ++paneIter)
     {

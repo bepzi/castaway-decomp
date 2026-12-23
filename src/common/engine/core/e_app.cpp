@@ -14,11 +14,17 @@
 #include "common/engine/ngc/e_ngcengine.h"
 #endif
 
-static const int kApplicationThreadPriority = 24;
 static const int kMaxArgs = 100;
 static const int kMaxArgLength = 512;
+#if defined(EA_PLATFORM_PS2)
+static const int kApplicationThreadPriority = 97;
+#elif defined(EA_PLATFORM_REVOLUTION)
+static const int kApplicationThreadPriority = 24;
+#else
+static const int kApplicationThreadPriority = 0;
+#endif
 
-EApp* _pApp;
+EApp* _pApp = NULL;
 
 EApp::EApp()
 {
@@ -45,8 +51,12 @@ void EApp::SetupPaths()
         m_pUnknownPath = pUnknownPath;
     }
 #endif
+
     if (!m_pRootPath)
+    {
         m_pRootPath = new EString;
+    }
+
     const char* pPath = GetArg("-rp");
     if (pPath)
     {
@@ -68,6 +78,12 @@ void EApp::Main()
     EORDbgTrace("  sizeof(int)       = %d\n", sizeof(int));
     EORDbgTrace("  sizeof(float)     = %d\n", sizeof(float));
     EORDbgTrace("  sizeof(double)    = %d\n", sizeof(double));
+#if defined(EA_PLATFORM_PS2)
+    if (sizeof(double) != 4)
+    {
+        EORDbgTrace("sizeof( double )!=4, when compile switch EA_SINGLE_PRECISION_DOUBLE is enabled\n");
+    }
+#endif
 
     _pApp->SetupPaths();
     if (!_pEngine->Init())
@@ -80,6 +96,7 @@ void EApp::Main()
     {
         SystemUpdate();
     }
+
     Shutdown();
     _pEngine->ShutdownThreads(true);
 }
@@ -117,6 +134,7 @@ void EApp::SystemUpdate()
             bWasInError = false;
             break;
     }
+
     if (bWasInError || ENgcEngine::IsResetting())
     {
         return;
@@ -126,13 +144,20 @@ void EApp::SystemUpdate()
     if (m_appState == E_APPSTATE_MOVIEPLAY && m_appNextState != E_APPSTATE_MOVIEPLAY)
     {
         _pGfx->Flush();
+#if defined(EA_PLATFORM_REVOLUTION)
         _pEngine->ExitMovieMode();
+#endif
+
         if (m_pRMovie)
         {
             m_pRMovie->Stop();
             _movieman.DelRef(m_pRMovie, EResourceManager::ENABLE_CACHING);
             m_pRMovie = NULL;
         }
+
+#if defined(EA_PLATFORM_PS2)
+        _pEngine->ExitMovieMode();
+#endif
         CleanupAfterMovie();
     }
 
@@ -140,6 +165,7 @@ void EApp::SystemUpdate()
     {
         _pActualAudio->StopMusic();
         SetupForMovie();
+
         m_pRMovie = (ERMovie*)_movieman.AddRef(m_uNextMovieID, NULL, 0);
         if (m_pRMovie)
         {
@@ -151,15 +177,18 @@ void EApp::SystemUpdate()
         {
             m_appNextState = E_APPSTATE_NORMAL;
         }
+
         m_uNextMovieID = 0;
     }
 
     m_appState = m_appNextState;
+
     _pEngine->PreFrameUpdate();
     if (m_pRMovie)
     {
         m_pRMovie->Update();
     }
+
     Update();
     _pEngine->PostFrameUpdate();
     PostFrameUpdate();
@@ -174,13 +203,15 @@ void EApp::SystemUpdate()
 
 void EApp::PlayMovie(unsigned int movieID, int x, int y)
 {
-    if (movieID)
+    if (!movieID)
     {
-        m_uNextMovieID = movieID;
-        m_appNextState = E_APPSTATE_NEXTMOVIEPLAY;
-        m_MovieX = x;
-        m_MovieY = y;
+        return;
     }
+
+    m_uNextMovieID = movieID;
+    m_appNextState = E_APPSTATE_NEXTMOVIEPLAY;
+    m_MovieX = x;
+    m_MovieY = y;
 }
 
 void EApp::StopMovie() { m_appNextState = E_APPSTATE_NORMAL; }
@@ -219,6 +250,7 @@ void EApp::SetArgs(int nArgc, char** ppszArgv)
         {
             strcat(szArgumentString, " ");
         }
+
         // POTENTIAL RETAIL BUG: overflows szArgumentString
         strcat(szArgumentString, ppszArgv[c]);
 

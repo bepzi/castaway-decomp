@@ -30,6 +30,7 @@ public:
     void DrawGeometry(ERC* prc);
     void DrawAsShadow(ERC* prc);
     void DrawWireFrame(ERC* prc);
+    void BuildDisplayList(bool keepStripData, const char* owner, bool wallMode, float minX, float maxX);
     void BuildDisplayList(ESMBuildDisplayListData* pDataExchange);
     void GetMinMaxX(float* minX, float* maxX);
     bool BuildDisplayListStripsMorph();
@@ -43,6 +44,8 @@ public:
     void UnregisterUserSelectedMorphTarget(int userSelectedMorphTargetIndex);
     void PromoteCurrentBrowseMorphTarget(int* currentBrowseMorphTargetIndexArray, int morphRegionIndex);
     void CreateLatticeParameterVerts(TArray<BSplineVolume, TArrayERModelAllocator>* volumeList);
+    void FreeStripResource();
+    void FreeMorphStripResource();
     void FreeLatticeResource();
     bool HasModifiableColor();
     void TransformModelUV(const EVec2& scale,

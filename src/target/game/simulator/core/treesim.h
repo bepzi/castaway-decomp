@@ -110,14 +110,14 @@ public:
     virtual bool GetLastTransition();
     virtual bool GetLastResult() { return fLastResult; }
     virtual ISimInstance* GetISimInstance();
-    virtual bool HasMainTreeSim() { return !fNoMainTreeSim; }
+    virtual bool HasMainTreeSim() { return fNoMainTreeSim == false; }
     virtual void SetNoMainTreeSim(bool noMainTreeSim) { fNoMainTreeSim = noMainTreeSim; }
     void setObject(cXObject* object) { m_pObject = object; }
     void setPerson(cXPerson* person) { m_pPerson = person; }
     TreeSim();
     void Reset(Behavior* startBehavior, short startTreeID);
     bool Gosub(Behavior* pTransfer, const short* inStack, short treeID);
-    void RunOneTickTree(Behavior* b, short a, short c, short* d);
+    void RunOneTickTree(Behavior* behavior, short stackObjectID, short treeID, short* locals);
     NodeAction DoNodeAction(StackElem* elem);
     NodeAction DoNodeActionNormal(StackElem* elem, BehaviorNode* node);
     NodeAction DoNodeActionPrimitive(StackElem* elem, BehaviorNode* node);

@@ -26,10 +26,11 @@ static const int kDefaultLotValue = 8500;
 static const short kOldGameStartYear = 1997;
 static const float kMaxFrameMilliseconds = 66.67f;
 static const int kSimGlobalHighUnit = 10000;
+static const int kListenerFilterPriority = 150;
 
-static bool bSkipATimeAdvance;
-const float cSimulator::SPEED_MULTIPLIER_REGULAR = 1.0f;
+static bool bSkipATimeAdvance = false;
 const float cSimulator::REAL_TIME_MILLISECONDS_PER_TICK = 42.0f;
+const float cSimulator::SPEED_MULTIPLIER_REGULAR = 1.0f;
 const float cSimulator::SPEED_MULTIPLIER_MOSTLY_SLOW = 0.5f;
 const float cSimulator::SPEED_MULTIPLIER_MOSTLY_FAST = 5.0f;
 const float cSimulator::SPEED_MULTIPLIER_VERY_FAST = 30.0f;
@@ -85,11 +86,11 @@ void cSimulator::Init()
     m_nSimGlobals[kSimGlobalLanguage] = _quickdataman.GetCurrentLanguage();
     m_nSimGlobals[kSimGlobalPaused] = kPauseFlagPaused;
     m_nSimGlobals[kSimGlobalFreeWillOverride] = -1;
-    m_nSimGlobals[kSimGlobalGamePlatform] = kGamePlatformWii;
+    m_nSimGlobals[kSimGlobalGamePlatform] = kCurrentGamePlatform;
 
     fRandSeed = GetSRandSeed();
     SetSpeed(kSpeedMed);
-    m_nSimGlobals[kSimGlobalGameEdition] = 3;
+    m_nSimGlobals[kSimGlobalGameEdition] = kCurrentGameEdition;
     m_passiveInfluenceSystem = new PassiveInfluenceSystem;
 
     bInListenerCallback = false;
@@ -103,13 +104,12 @@ void cSimulator::Init()
 }
 
 static const int kDummyBufSize = 8;
+static const int kNumDummyBufs = 5;
 
 void cSimulator::DoStream(ReconBuffer* r, int version)
 {
-    signed short paused;
-    int dummyPetPoints;
     bIsLoading = true;
-    paused = m_nSimGlobals[kSimGlobalPaused];
+    signed short paused = m_nSimGlobals[kSimGlobalPaused];
     m_speedMultiplier = 0.0f;
     signed short freeWillOverride = m_nSimGlobals[kSimGlobalFreeWillOverride];
     signed short flags = m_nSimGlobals[kSimGlobalDebugFlags];
@@ -126,6 +126,7 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
             m_nSimGlobals[kSimGlobalMinute] = GameTime::GameStartMinute;
             m_nSimGlobals[kSimGlobalSecond] = GameTime::GameStartSecond;
         }
+
         m_currentGameTime = GameTime::Now();
     }
 
@@ -136,7 +137,7 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
     }
     m_nSimGlobals[kSimGlobalDebugFlags] = flags;
     m_nSimGlobals[kSimGlobalLanguage] = _quickdataman.GetCurrentLanguage();
-    m_nSimGlobals[kSimGlobalGamePlatform] = kGamePlatformWii;
+    m_nSimGlobals[kSimGlobalGamePlatform] = kCurrentGamePlatform;
 
     r->Recon32(&m_fTicks, 1);
     if (r->IsReading())
@@ -152,7 +153,7 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
     r->Recon32(&m_Funds, 1);
     if (version >= 101)
     {
-        dummyPetPoints = 0;
+        int dummyPetPoints = 0;
         r->Recon32(&dummyPetPoints, 1);
     }
 
@@ -181,7 +182,7 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
         int dummyBuf[kDummyBufSize];
         r->Recon32(&version, 1);
         r->ReconInt(dummyBuf, kDummyBufSize);
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < kNumDummyBufs; i++)
         {
             r->Recon32(&version, 1);
             r->ReconInt(dummyBuf, kDummyBufSize);
@@ -192,8 +193,8 @@ void cSimulator::DoStream(ReconBuffer* r, int version)
     {
         if (version < 64 || !IsValidSpeed(m_nSimGlobals[kSimGlobalSavedSpeed]))
         {
-            m_nSimGlobals[kSimGlobalSavedSpeed] = 0;
-            m_nSimGlobals[kSimGlobalSpeed] = 0;
+            m_nSimGlobals[kSimGlobalSavedSpeed] = kSpeedMed;
+            m_nSimGlobals[kSimGlobalSpeed] = kSpeedMed;
         }
         SetSpeed((SimSpeed)m_nSimGlobals[kSimGlobalSavedSpeed]);
         m_nSimGlobals[kSimGlobalDaysInMonth] = GameTime::DaysInAMonth;
@@ -225,6 +226,7 @@ bool cSimulator::DoCommand(short cmd, int param)
         default:
             return false;
     }
+
     return true;
 }
 
@@ -302,16 +304,7 @@ void cSimulator::Simulate()
 
 bool cSimulator::TickAllObjects()
 {
-    cXObject* obj;
-    bool stopped = true;
-    if (!IsPausedAtAll())
-    {
-        bool engaged = GetMode() != kSimMode && m_nSimGlobals[kSimGlobalHouseNum] != 0;
-        if (!engaged)
-        {
-            stopped = false;
-        }
-    }
+    bool stopped = IsPausedAtAll() || (GetMode() != kSimMode && m_nSimGlobals[kSimGlobalHouseNum] != 0);
 
     if (_gd.IsBuildBuyMode() && !fInsideBuildMode)
     {
@@ -336,7 +329,7 @@ bool cSimulator::TickAllObjects()
 
     for (; fCurObjectID <= maxID; fCurObjectID++)
     {
-        obj = GetObjectModule()->GetObjectFromID(fCurObjectID);
+        cXObject* obj = GetObjectModule()->GetObjectFromID(fCurObjectID);
         if (!obj)
         {
             continue;
@@ -363,6 +356,7 @@ bool cSimulator::TickAllObjects()
                 obj->HandleError();
                 return false;
             }
+
             GetObjectModule()->SetSimFlag(fCurObjectID, ObjectModule::kSF_HasError, false);
         }
 
@@ -491,13 +485,12 @@ void cSimulator::CheckForGameTimeChangeThresholds(bool hourChanged, bool bRecomp
 
 void cSimulator::ApplyInitalObjectDepreciation()
 {
-    ObjectModule* objModule;
     if (GetGlobal(kSimGlobalDepreciationOff))
     {
         return;
     }
 
-    objModule = GetObjectModule();
+    ObjectModule* objModule = GetObjectModule();
     if (!objModule)
     {
         return;
@@ -522,7 +515,6 @@ void cSimulator::ApplyInitalObjectDepreciation()
 
 void cSimulator::PreLoadLotDataset(int lot)
 {
-    char housepredataset[64];
     if (!lot)
     {
         return;
@@ -538,6 +530,7 @@ void cSimulator::PreLoadLotDataset(int lot)
     }
 
     m_DatasetLoaded = lot;
+    char housepredataset[64];
     Sprintf(housepredataset, "housepre%02d", lot);
     _datasetman.AddRefAsync(housepredataset);
     Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
@@ -548,12 +541,12 @@ void cSimulator::PreLoadLotDataset(int lot)
 
 void cSimulator::PostDelRefLotDataset()
 {
-    char housepredataset[64];
     if (!m_DatasetLoaded)
     {
         return;
     }
 
+    char housepredataset[64];
     Sprintf(housepredataset, "housepre%02d", m_DatasetLoaded);
     _datasetman.DelRefAsync(housepredataset, EResourceManager::DISABLE_CACHING);
     Sprintf(housepredataset, "housepre%02db", m_DatasetLoaded);
@@ -596,6 +589,7 @@ float cSimulator::TranslateSpeedToFloat(cSimulator::SimSpeed speed)
         case kSpeedVeryFast:
             return SPEED_MULTIPLIER_VERY_FAST;
     }
+
     return SPEED_MULTIPLIER_REGULAR;
 }
 
@@ -643,7 +637,6 @@ bool cSimulator::AddListener(unsigned short listenerID,
                              ECTRL_CMD command,
                              unsigned short callbackParam)
 {
-    ListenPacket newPacket;
     for (unsigned int i = 0; i < listenerEvents.size(); i++)
     {
         if (listenerEvents[i].listenerID == listenerID && listenerEvents[i].simID == simID &&
@@ -653,6 +646,7 @@ bool cSimulator::AddListener(unsigned short listenerID,
         }
     }
 
+    ListenPacket newPacket;
     newPacket.listenerID = listenerID;
     newPacket.simID = simID;
     newPacket.command = command;
@@ -660,9 +654,12 @@ bool cSimulator::AddListener(unsigned short listenerID,
     newPacket.bActive = false;
     newPacket.bMarkedForDelete = false;
 
-    if (simID == listenerSelectedSimID && !TurnOnEvent(newPacket))
+    if (simID == listenerSelectedSimID)
     {
-        return false;
+        if (!TurnOnEvent(newPacket))
+        {
+            return false;
+        }
     }
 
     listenerEvents.push_back(newPacket);
@@ -780,6 +777,7 @@ void cSimulator::ListenForInputs()
                 TurnOnEvent(listenerEvents[i]);
             }
         }
+
         bListenerFilterPaused = false;
     }
 
@@ -917,7 +915,7 @@ void cSimulator::CheckForEvent(cSimulator::ListenPacket& packet)
         return;
     }
 
-    obj->GetFnTable()->GetTreeID(kOEP_listenForInput);
+    E_ASSERT(obj->GetFnTable()->GetTreeID(kOEP_listenForInput));
     valueArray[0] = packet.callbackParam;
     bInListenerCallback = true;
     obj->RunTree(kOEP_listenForInput, packet.simID, valueArray);
@@ -934,7 +932,7 @@ void cSimulator::StartListenerFilter()
     EController* pCtrl = GetPlayersController();
     if (pCtrl)
     {
-        listenerFilterID = pCtrl->AddFilter(0, "ListenForInput", 150);
+        listenerFilterID = pCtrl->AddFilter(0, "ListenForInput", kListenerFilterPriority);
         bListenerFilterActive = true;
     }
 }

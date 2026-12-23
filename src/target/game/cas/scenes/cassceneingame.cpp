@@ -15,10 +15,17 @@ EVec3 CasSceneInGame::kMirrorClothingCorners[EMirrorPortal::kMaxCorners] = {
 const unsigned int CasSceneInGame::CAS_INGAME_ROOM_ID = kModel_casroom_02;
 const float CasSceneInGame::kMirrorCornerOffset = 0.006f;
 const float CasSceneInGame::kSceneFOV = 45.0f;
+#if defined(EA_PLATFORM_PS2)
+const float CasSceneInGame::kSceneNearPlaneDistance = 0.1f;
+const float CasSceneInGame::kSceneFarPlaneDistance = 50.0f;
+const float CasSceneInGame::kMirrorFOV = 45.0f;
+const float CasSceneInGame::kMirrorNearPlaneDistance = 0.0f;
+#else
 const float CasSceneInGame::kSceneNearPlaneDistance = 0.65f;
 const float CasSceneInGame::kSceneFarPlaneDistance = 10000.0f;
 const float CasSceneInGame::kMirrorFOV = 35.0f;
 const float CasSceneInGame::kMirrorNearPlaneDistance = 0.001f;
+#endif
 const float CasSceneInGame::kMirrorFarPlaneDistance = 5.0f;
 
 CasSceneInGame::CasSceneInGame()
@@ -159,16 +166,21 @@ void CasSceneInGame::DrawRoom(ERC* prc, const EMat4& transform)
     }
 }
 
-bool CasSceneInGame::GetMirrorCorners(EVec3* p) const
+bool CasSceneInGame::GetMirrorCorners(EVec3* pCorners) const
 {
-    if (!p)
+    if (!pCorners)
+    {
         return false;
-    memcpy(p, kMirrorClothingCorners, sizeof(kMirrorClothingCorners));
+    }
+
+    memcpy(pCorners, kMirrorClothingCorners, sizeof(kMirrorClothingCorners));
     return true;
 }
 
 void CasSceneInGame::SetMirrorProjectionParams(float fov, float nearPlane, float farPlane)
 {
     if (m_pMirrorPortal)
+    {
         m_pMirrorPortal->SetProjectionParams(fov, nearPlane, farPlane);
+    }
 }

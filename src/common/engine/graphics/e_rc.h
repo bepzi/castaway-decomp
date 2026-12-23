@@ -6,20 +6,26 @@
 #include "common/base/core/e_rect.h"
 #include "common/engine/graphics/e_graphics_enums.h"
 #include "common/engine/graphics/e_rc_enums.h"
+#include "common/engine/graphics/e_texture.h"
 #include "common/base/core/e_string.h"
 
 #if defined(EA_PLATFORM_PS2)
 static const float kAlphaScale = 127.0f;
+static const int kVertexDataAlign = 16; // one quadword
+#elif defined(EA_PLATFORM_REVOLUTION)
+static const float kAlphaScale = 255.0f;
+static const int kVertexDataAlign = 32; // one cache line
 #else
 static const float kAlphaScale = 255.0f;
+static const int kVertexDataAlign = 16;
 #endif
 
 static const int kFloatsPerPosition = 4;
+static const int kShortsPerPosition = 4;
 static const int kFloatsPerTexCoord = 2; // u, v
 static const int kBytesPerColor = 4;     // r, g, b, a
 static const int kBytesPerNormal = 4;
 static const int kBytesPerWeights = 4;
-static const int kVertexDataAlign = 32; // one cache line
 
 class EDL;
 struct EDLEntry;
@@ -266,6 +272,7 @@ protected:
 
 private:
     friend class EGraphics;
+    friend class EPs2Graphics;
 };
 
 #endif

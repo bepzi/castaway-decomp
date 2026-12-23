@@ -30,7 +30,9 @@ unsigned short* ewcscpy(unsigned short* out, const unsigned short* in)
 {
     unsigned short* result = out;
     while (*in)
+    {
         *out++ = *in++;
+    }
     *out = 0;
     return result;
 }
@@ -93,7 +95,7 @@ unsigned short* ewcsstr(const unsigned short* s, const unsigned short* pattern)
     {
         if (ewcsncmp(ptr, pattern, iPatternLen) == 0)
         {
-            return (unsigned short*)ptr;
+            break;
         }
         ptr++;
     }

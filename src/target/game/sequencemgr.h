@@ -231,7 +231,7 @@ private:
     bool m_bPauseSequence;
     bool m_bCameraResetNeeded;
 
-    static float kDefaultStageDuration;
+    static const float kDefaultStageDuration;
     static EVec3 kDefaultStageCameraPos;
     static EVec3 kDefaultStageCameraLookAt;
     static EVec3 kDefaultOffset;
@@ -248,6 +248,5 @@ private:
     static EVec3 kRadioCameraLookAt[eSEQUENCE_RADIO_COUNT];
     static SequenceManager* s_pSequenceManager;
 };
-extern float indoorObjectCullDistance;
 
 #endif

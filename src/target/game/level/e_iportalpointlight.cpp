@@ -14,7 +14,7 @@ E_IMPLEMENT_TYPE(EIPortalPointLight, 0);
 float EIPortalPointLight::GetLumina() const
 {
     float innerRadius = 0.25f * m_falloffEndDistance;
-    return innerRadius * (innerRadius * GetIntensity());
+    return GetIntensity() * innerRadius * innerRadius;
 }
 
 EIPortalPointLight::EIPortalPointLight()
@@ -128,7 +128,16 @@ void EIPortalPointLight::Update()
     EVec3 vNewPos = portalMatrix * vLocalPos;
 
     GetLocationId(thisLocation, thisLightLoc);
-    int ix = thisLightLoc != Room::kOutsideRoomID;
+    int ix;
+    if (thisLightLoc != Room::kOutsideRoomID)
+    {
+        ix = 1;
+    }
+    else
+    {
+        ix = 0;
+    }
+
     switch (m_pPortalObject->GetPortalType())
     {
         case ePortalStandardWindow:

@@ -19,6 +19,14 @@ class EVec3;
 class EVec4
 {
 public:
+    void Set(float fx, float fy, float fz, float fw)
+    {
+        x = fx;
+        y = fy;
+        z = fz;
+        w = fw;
+    }
+
     EVec4(const EVec3& v, float fw) { Set(v.x, v.y, v.z, fw); }
     EVec4() {}
     EVec4(float f) { x = y = z = w = f; }
@@ -106,6 +114,9 @@ public:
 
     EVec4 operator*(float scaler) const { return EVec4(x * scaler, y * scaler, z * scaler, w * scaler); }
 
+    EVec4 operator/(const EVec4& v) const
+    { return EVec4(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x, 1.0f); }
+
     EVec4& operator-=(const EVec4& v)
     {
         x -= v.x;
@@ -128,6 +139,11 @@ public:
         *this = a.Mult(b);
         return *this;
     }
+    EVec4& Mult(const EVec3& a, const EVec3& b)
+    {
+        *this = a.Mult(b);
+        return *this;
+    }
     EVec4& operator/=(float f)
     {
         float invScaler = 1.0f / f;
@@ -140,6 +156,8 @@ public:
     bool operator==(const EVec3& v) const { return x == v.x && y == v.y && z == v.z && 1.0f == w; }
 
     bool operator!=(const EVec3& v) const { return x != v.x || y != v.y || z != v.z || 1.0f != w; }
+
+    bool operator!=(const EVec4& v) const { return x != v.x || y != v.y || z != v.z || w != v.w; }
 
     float MagSq() const { return x * x + y * y + z * z + w * w; }
 
@@ -155,19 +173,23 @@ public:
         return *this;
     }
 
+    EVec4& Normalize2()
+    {
+        float mag = ((EVec2*)this)->Mag();
+        if (0.0f != mag)
+        {
+            *(EVec2*)this /= mag;
+        }
+        z = 0.0f;
+        w = 1.0f;
+        return *this;
+    }
+
     EVec4& Normalize3()
     {
         ((EVec3*)this)->Normalize();
         w = 1.0f;
         return *this;
-    }
-
-    void Set(float fx, float fy, float fz, float fw)
-    {
-        x = fx;
-        y = fy;
-        z = fz;
-        w = fw;
     }
 
     void Set(float f) { x = y = z = w = f; }

@@ -234,7 +234,7 @@ namespace eastl
             typedef ListNodeBase                     base_node_type; // We use ListNodeBase instead of ListNode<T> because we don't want to create a T.
         #endif
 
-        static const size_type kAlignment       = EASTL_ALIGN_OF(T);
+        static const size_type kAlignment       = __alignof__(T);
         static const size_type kAlignmentOffset = 0;   // offsetof(node_type, mValue);
 
     protected:
@@ -478,14 +478,22 @@ namespace eastl
     inline void ListNodeBase::splice(ListNodeBase* first, ListNodeBase* last)
     {
         // We assume that [first, last] are not within our list.
+        EASTL_COMPILER_BARRIER();
         last->mpPrev->mpNext  = this;
+        EASTL_COMPILER_BARRIER();
         first->mpPrev->mpNext = last;
+        EASTL_COMPILER_BARRIER();
         this->mpPrev->mpNext  = first;
 
+        EASTL_COMPILER_BARRIER();
         ListNodeBase* const pTemp = this->mpPrev;
+        EASTL_COMPILER_BARRIER();
         this->mpPrev  = last->mpPrev;
+        EASTL_COMPILER_BARRIER();
         last->mpPrev  = first->mpPrev;
+        EASTL_COMPILER_BARRIER();
         first->mpPrev = pTemp;
+        EASTL_COMPILER_BARRIER();
     }
 
 
@@ -505,17 +513,25 @@ namespace eastl
 
     inline void ListNodeBase::insert(ListNodeBase* pNext)
     {
+        EASTL_COMPILER_BARRIER();
         mpNext = pNext;
+        EASTL_COMPILER_BARRIER();
         mpPrev = pNext->mpPrev;
+        EASTL_COMPILER_BARRIER();
         pNext->mpPrev->mpNext = this;
+        EASTL_COMPILER_BARRIER();
         pNext->mpPrev = this;
+        EASTL_COMPILER_BARRIER();
     }
 
 
     inline void ListNodeBase::remove()
     {
+        EASTL_COMPILER_BARRIER();
         mpPrev->mpNext = mpNext;
+        EASTL_COMPILER_BARRIER();
         mpNext->mpPrev = mpPrev;
+        EASTL_COMPILER_BARRIER();
     }
 
 

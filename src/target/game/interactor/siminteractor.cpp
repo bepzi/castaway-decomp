@@ -36,10 +36,17 @@
 #include "target/game/assets/samples.h"
 
 EVec3 InteractorModule::SimInteractor::s_invalidPos(-1000.0f);
+const float InteractorModule::SimInteractor::s_gravityWellVelocity = 30.0f;
+const float InteractorModule::SimInteractor::m_closeToSimThreshold = 0.0625f;
+const float InteractorModule::SimInteractor::s_gravityWellTimeToAct = 2.0f;
+const float InteractorModule::SimInteractor::s_distanceToCutAfterSelect2 = 9.0f;
+const float InteractorModule::SimInteractor::s_rumbleIntensityForWell = 0.15f;
 const float InteractorModule::SimInteractor::s_beamStartGrowTime = 0.5f;
 const float InteractorModule::SimInteractor::s_beamGrowDuration = 1.0f;
 
 static const float kFadeSquareTime = 0.5f;
+static const float kFadeSquareInitGrowth = 4.0f;
+static const float kFadeSquareMinScale = 0.5f;
 
 FadeSquare::FadeSquare()
 {
@@ -107,6 +114,7 @@ void FadeSquare::Draw(ERC* pERC, EVec3& color)
     ELights lightList;
     lightList.numDir = 1;
     lightList.numPoint = 0;
+
     ESimsCam* pCam = _globals.GetCam();
     lightList.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
     float swapTmp = lightList.dir[0].vDir.x;
@@ -122,15 +130,16 @@ void FadeSquare::Draw(ERC* pERC, EVec3& color)
     orient.PostTranslate(m_pos);
     if (m_initEffect)
     {
-        orient.PreScale(m_model->m_scaler * (1.0f + 4.0f * m_time));
+        orient.PreScale(m_model->m_scaler * (1.0f + kFadeSquareInitGrowth * m_time));
     }
     else
     {
-        orient.PreScale(m_model->m_scaler * (0.5f + m_time));
+        orient.PreScale(m_model->m_scaler * (kFadeSquareMinScale + m_time));
     }
 
     pERC->Lights(&lightList);
     pERC->ModelMatrix(&orient);
+
     if (m_initEffect)
     {
         pERC->SetAlpha(kFadeSquareTime - m_time);
@@ -139,6 +148,7 @@ void FadeSquare::Draw(ERC* pERC, EVec3& color)
     {
         pERC->SetAlpha(m_time);
     }
+
     m_model->Draw(pERC);
 }
 
@@ -151,7 +161,7 @@ InteractorModule::SimInteractor::SimInteractor()
     , m_savePlumbBobShadowId(-1)
     , m_pPlumbBob(NULL)
     , m_gravityWell(0.0f)
-    , m_gravityWellDist2(3.4e+38f)
+    , m_gravityWellDist2(kMaxGravityWellDist2)
     , m_gravityWellLast(0.0f)
     , m_lastGravityWellInfluence(0.0f)
     , m_gravityObject(NULL)
@@ -175,20 +185,19 @@ void InteractorModule::SimInteractor::OnCreate()
 void InteractorModule::SimInteractor::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
-static const int kSimInteractorButtonCount = 5;
-static const int kSimInteractorStickCount = 4;
-
 void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor::InteractorParams* params)
 {
-    InteractorInputManager::ButtonSemantic butSems[kSimInteractorButtonCount] = {
+    InteractorInputManager::ButtonSemantic butSems[] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
         { ECTRL_CMD_CHANGE_CONTROL_MODE, InteractorInputManager::EICMD_CHANGE_CONTROL_MODE },
         { ECTRL_CMD_SWITCH_SIM_LEFT, InteractorInputManager::EICMD_SWITCH_SIM_PREV },
+#if defined(EA_PLATFORM_REVOLUTION)
         { ECTRL_CMD_CONTROLLER_CURSOR_X, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X },
         { ECTRL_CMD_CONTROLLER_CURSOR_Y, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y }
+#endif
     };
 
-    InteractorInputManager::StickSemantic stickSems[kSimInteractorStickCount] = {
+    InteractorInputManager::StickSemantic stickSems[] = {
         { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
         { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
         { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
@@ -196,8 +205,8 @@ void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor
     };
 
     m_playerId = params->iPlayerID;
-    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, kSimInteractorButtonCount, butSems,
-                                                      kSimInteractorStickCount, stickSems, "SimInteractor",
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, EAArrayCount(butSems), butSems,
+                                                      EAArrayCount(stickSems), stickSems, "SimInteractor",
                                                       EController::kDefaultFilterPriority);
 
     SetupCamera();
@@ -218,6 +227,7 @@ void InteractorModule::SimInteractor::OnStart(const InteractorModule::Interactor
     {
         m_fadeSquare[i].StopDraw();
     }
+
     m_nextFadeSquare = 0;
     m_time = 0.0f;
 }
@@ -258,7 +268,8 @@ void InteractorModule::SimInteractor::Update(float dt)
 {
     Interactor::Update(dt);
     ParseControls();
-    if (m_time < 1000.0f)
+
+    if (m_time < kMaxInteractorTime)
     {
         m_time += _dt;
     }
@@ -273,18 +284,20 @@ void InteractorModule::SimInteractor::Update(float dt)
     GetPersonPosition(&selectedSimPos, pPerson, false, true);
     FTilePt simTile(selectedSimPos.y, selectedSimPos.x);
     simTile.CenterOnTile();
-    bool bInWorld = !m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0));
 
-    if (bInWorld && m_pPlumbBob)
+    if (!m_bPlumbBobParticlesInitialized && !GetFixedWorld()->OutOfBounds(CTilePt(simTile, 0)))
     {
-        m_bPlumbBobParticlesInitialized = true;
-        if (m_pos == s_invalidPos)
+        if (m_pPlumbBob)
         {
-            m_pos = selectedSimPos;
-            m_pos.z = 0.0f;
-            EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
-            m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, true);
-            m_fadeSquare[m_nextFadeSquare].StartFade();
+            m_bPlumbBobParticlesInitialized = true;
+            if (m_pos == s_invalidPos)
+            {
+                m_pos = selectedSimPos;
+                m_pos.z = 0.0f;
+                EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
+                m_fadeSquare[m_nextFadeSquare].StartDraw(centerOfSquare, true);
+                m_fadeSquare[m_nextFadeSquare].StartFade();
+            }
         }
     }
 
@@ -301,6 +314,7 @@ void InteractorModule::SimInteractor::Update(float dt)
     {
         m_pPlumbBob->ClearFrameUpdateCount();
     }
+
     for (int i = 0; i < kNumFadeSquares; i++)
     {
         m_fadeSquare[i].Update(_dt);
@@ -320,6 +334,7 @@ void InteractorModule::SimInteractor::Update(float dt)
                 EVec3 testPos(m_pos);
                 MoveCursorAlongCameraTargetVector(testPos, m_StickInputValueRead[kMoveStick], m_pCamera,
                                                   m_pCamera->GetCursorSpeed());
+
                 if (IsPosOutsideWorld(testPos))
                 {
                     m_StickInputValueRead[kMoveStick].x = 0.0f;
@@ -336,6 +351,7 @@ void InteractorModule::SimInteractor::Update(float dt)
                 case FOLLOWING_SIM:
                     m_state = FREE_MOVE;
                     break;
+
                 case FREE_MOVE:
                 {
                     EVec2 vecToSimPos2D(selectedSimPos.x, selectedSimPos.y);
@@ -343,18 +359,21 @@ void InteractorModule::SimInteractor::Update(float dt)
                     vecToSimPos2D -= curPos2D;
                     float dist = vecToSimPos2D.MagSq();
 
-                    if (dist <= 0.0625f)
+                    if (dist <= m_closeToSimThreshold)
                     {
                         m_gravityWell.z = selectedSimPos.z;
                     }
+
                     float dz = m_gravityWell.z - m_pos.z;
                     m_pos.z = m_pos.z + dz * ESimsCam::s_newControlParms.m_gravityWellZFactor;
+
                     m_pPlumbBob->SetState(PlumbBob::PLUMB_BOB_MOTION_MOVE_TO_TARGET);
                     m_pPlumbBob->SetTargetPos(&selectedSimPos);
 
                     if ((int)m_lastPos.x != (int)m_pos.x || (int)m_lastPos.y != (int)m_pos.y)
                     {
                         m_fadeSquare[m_nextFadeSquare].StartFade();
+
                         EVec3 centerOfSquare(0.5f + (int)m_pos.x, 0.5f + (int)m_pos.y, kFadeSquareHeight);
                         for (int i = 0; i < kNumFadeSquares; i++)
                         {
@@ -376,6 +395,7 @@ void InteractorModule::SimInteractor::Update(float dt)
                     }
                     break;
                 }
+
                 case WAITING_FOR_MENU:
                     if (!m_bStickCentered[kMoveStick])
                     {
@@ -387,8 +407,8 @@ void InteractorModule::SimInteractor::Update(float dt)
 
         if (m_bSetupCutToSimWasRequested)
         {
-            m_bSetupCutToSimWasRequested = false;
             m_timeToSnap = 0.0f;
+            m_bSetupCutToSimWasRequested = false;
             ImmediatelyCutCursorAndCameraToPos(selectedSimPos);
         }
     }
@@ -402,14 +422,21 @@ void InteractorModule::SimInteractor::Update(float dt)
     {
         m_pPlumbBob->Update(m_playerId);
         m_pPlumbBob->GetExtents(m_extents);
-        E_ASSERT(m_pPlumbBob->GetParticleVisibility());
-        IsSimulatorPaused();
+        if (m_pPlumbBob->GetParticleVisibility())
+        {
+            E_ASSERT(!IsSimulatorPaused());
+        }
+        else
+        {
+            E_ASSERT(IsSimulatorPaused());
+        }
     }
 
     if (!m_simSwitcherMode)
     {
         return;
     }
+
     if (!_gd.m_pH2DTarget)
     {
         return;
@@ -577,7 +604,9 @@ void InteractorModule::SimInteractor::OnCommandPressed(InteractorModule::Interac
         {
             if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV)
             {
+#if defined(EA_PLATFORM_REVOLUTION)
                 m_bSetupCutToSimWasRequested = true;
+#endif
                 m_simSwitcherMode = true;
                 m_simSwitcherCountDown = kSimSwitcherPressFrames;
                 _gd.m_pH2DTarget->ActivateSimSwitcher();
@@ -585,9 +614,10 @@ void InteractorModule::SimInteractor::OnCommandPressed(InteractorModule::Interac
             else
             {
                 _globals.AdvanceSelectedPerson();
-                if (_globals._pSelectedSim)
+                player = _globals._pSelectedSim;
+                if (player)
                 {
-                    const FTilePt& simPos = _globals._pSelectedSim->GetLocation();
+                    const FTilePt& simPos = player->GetLocation();
                     EVec3 newInteractorPos;
                     newInteractorPos.x = simPos.y.whole / (float)kFracsPerTile;
                     newInteractorPos.y = simPos.x.whole / (float)kFracsPerTile;
@@ -613,6 +643,7 @@ void InteractorModule::SimInteractor::OnCommandReleased(InteractorModule::Intera
         {
             m_state = FREE_MOVE;
         }
+
         ResetSnapTimer();
     }
     else if (cmd == InteractorInputManager::EICMD_ACCEPT_2)
@@ -711,6 +742,7 @@ float InteractorModule::SimInteractor::GetSelectionRadius()
     {
         radius = 0.0f;
     }
+
     return radius;
 }
 
@@ -722,6 +754,7 @@ void InteractorModule::SimInteractor::UpdateOverlapIntersection(InteractorModule
         center.z = pOverlapData->m_pBound->vMax.z;
         EVec3 delta = center - m_pos;
         delta.z = 0.0f;
+
         float dist2 = delta.MagSq();
         if (dist2 < m_gravityWellDist2)
         {
@@ -738,7 +771,7 @@ void InteractorModule::SimInteractor::UpdateOverlapIntersection(InteractorModule
         m_gravityWellBound.vMax.Set(0.0f);
         m_gravityWell = m_pos;
         m_gravityWell.z = 0.0f;
-        m_gravityWellDist2 = 3.4e38f;
+        m_gravityWellDist2 = kMaxGravityWellDist2;
     }
 }
 
@@ -808,15 +841,13 @@ void InteractorModule::SimInteractor::UpdateObjectHighlights(EIObjectMan* objMan
     {
         TNodeList<ISimInstance*> allObjects(true);
         objMan->GetObjects(allObjects);
-        NLIteratorPtrType* i;
-        ISimInstance* instance;
-        for (i = allObjects.Head(); i; i = ENodeList::Next(i))
+        for (NLIteratorPtrType* i = allObjects.Head(); i; i = ENodeList::Next(i))
         {
-            instance = TNodeList<ISimInstance*>::GetData(i);
+            ISimInstance* instance = TNodeList<ISimInstance*>::GetData(i);
 
             EBound3 cursorBound;
             float radius = GetSelectionRadius();
-            cursorBound.vMax.Set(m_pos.x + radius, m_pos.y + radius, 10.0f);
+            cursorBound.vMax.Set(m_pos.x + radius, m_pos.y + radius, kCursorBoundHeight);
             cursorBound.vMin.Set(m_pos.x - radius, m_pos.y - radius, 0.0f);
 
             const EBound3& mBound = instance->GetBounds();
@@ -858,5 +889,6 @@ bool InteractorModule::SimInteractor::ChooseAction(Interaction* pAction)
     {
         return false;
     }
+
     return pAction->GetPerson()->AddAction(pAction);
 }

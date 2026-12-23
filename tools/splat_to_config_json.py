@@ -10,6 +10,7 @@
 import argparse
 from pathlib import Path
 import json
+import re
 import splat
 import splat.scripts.split as split
 from splat.util import options
@@ -17,8 +18,17 @@ from splat.util import options
 # Where a segment that is never loaded (the section headers after the image) sits while linking.
 UNMAPPED_VRAM = 0x70000000
 
-# Code starts at a multiple of the config's `subalign`; data follows on from the unit before it.
-DATA_ALIGN = 4
+# The alignments a section can have. GNU as gives every section of a split unit the largest one, so the linker script
+# overrides it with the smallest and aligns each section as its address in the game shows.
+MIN_ALIGN = 4
+MAX_ALIGN = 16
+
+# A function that still has its address for a name, as splat writes it.
+FUNCTION_BLOCK = re.compile(
+    r"^glabel (?P<name>func_[0-9A-F]{8})\n(?P<code>.*?)^endlabel (?P=name)\n", re.MULTILINE | re.DOTALL
+)
+INSTRUCTION = re.compile(r"/\* \w+ [0-9A-F]{8} ([0-9A-F]{8}) \*/\s+(\S+)")
+JUMP = re.compile(r"(j|jr|b\w*)$")
 
 
 def write_ldscript(path: Path, entries: list) -> None:
@@ -39,24 +49,29 @@ def write_ldscript(path: Path, entries: list) -> None:
         vram = top.vram_start
         if vram is None:
             vram = 0 if top.rom_start == 0 else UNMAPPED_VRAM
-        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x}) SUBALIGN({DATA_ALIGN})")
+        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x}) SUBALIGN({MIN_ALIGN})")
         lines.append("    {")
         lines.append("        FILL(0x00000000);")
         for entry in sorted(loaded, key=lambda e: e.segment.rom_start):
-            if entry.section_link == ".text":
-                lines.append(f"        . = ALIGN({options.opts.subalign});")
-            lines.append(f"        *{object_name(entry)}({entry.section_link});")
+            lines += section_lines(entry)
         lines.append("    }")
         if bss:
             start = min(e.segment.vram_start for e in bss)
-            lines.append(f"    .{top.name}_bss {start:#x} (NOLOAD) : SUBALIGN({DATA_ALIGN})")
+            lines.append(f"    .{top.name}_bss {start:#x} (NOLOAD) : SUBALIGN({MIN_ALIGN})")
             lines.append("    {")
             for entry in sorted(bss, key=lambda e: e.segment.vram_start):
-                lines.append(f"        *{object_name(entry)}({entry.section_link});")
+                lines += section_lines(entry)
             lines.append("    }")
     lines += ["    /DISCARD/ :", "    {", "        *(.reginfo .mdebug* .pdr .comment .MIPS.* .gnu* .note*);", "    }", "}"]
     lines.append(f"INCLUDE {options.opts.undefined_syms_auto_path.as_posix()}")
     path.write_text("\n".join(lines) + "\n", encoding="UTF-8")
+
+
+def section_lines(entry) -> list[str]:
+    align = MAX_ALIGN
+    while (entry.segment.vram_start or 0) % align:
+        align //= 2
+    return [f"        . = ALIGN({align});", f"        *{object_name(entry)}({entry.section_link});"]
 
 
 def is_unit_data(entry) -> bool:
@@ -64,14 +79,41 @@ def is_unit_data(entry) -> bool:
     return entry.segment.type.startswith(".")
 
 
+def is_second_code_section(entry) -> bool:
+    """Whether this is code that a unit has outside .text. It is named after the unit and the section."""
+    return entry.segment.linker_section is not None
+
+
 def unit_name(entry) -> str:
-    if is_unit_data(entry):
-        return entry.segment.name
+    if is_unit_data(entry) or is_second_code_section(entry):
+        return entry.segment.name.removesuffix(entry.section_link)
     return entry.src_paths[0].relative_to(options.opts.asm_path).as_posix().removesuffix(".s")
 
 
 def object_name(entry) -> str:
     return "/" + unit_name(entry).removesuffix(".cpp").removesuffix(".c") + ".o"
+
+
+def append_code_section(unit_path: Path, section_path: Path) -> None:
+    """Add a second code section to its unit's assembly file, which splat only does for data."""
+    text = section_path.read_text(encoding="UTF-8")
+    with unit_path.open("a", encoding="UTF-8") as f:
+        f.write("\n" + text[text.index(".section") :])
+
+
+def drop_leftover_labels(asm_path: Path) -> None:
+    """Take the labels off what the original linker left of the unused functions it stripped.
+
+    It cleared a function in steps of eight bytes, so one with an odd number of instructions kept its last instruction,
+    followed by a nop. splat takes a run of these for a function, which no source could match.
+    """
+    text = asm_path.read_text(encoding="UTF-8")
+    asm_path.write_text(FUNCTION_BLOCK.sub(lambda m: m[0] if is_function(m) else m["code"], text), encoding="UTF-8")
+
+
+def is_function(block: re.Match) -> bool:
+    words = INSTRUCTION.findall(block["code"])
+    return any(word != "00000000" for word, _ in words[1::2]) or any(JUMP.match(name) for _, name in words)
 
 
 def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, list[Path]]:
@@ -100,10 +142,17 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
         "links": [],
     }
 
+    asm_paths = {}
     for entry in linker_entries:
         if is_unit_data(entry):
             continue
         name = unit_name(entry)
+        if is_second_code_section(entry):
+            append_code_section(asm_paths[name], entry.src_paths[0])
+            continue
+        asm_paths[name] = entry.src_paths[0]
+        if entry.segment.type == "asmtu":
+            drop_leftover_labels(entry.src_paths[0])
         obj_path = (build_folder / "obj").as_posix() + object_name(entry)
         config_json["units"].append(
             {

@@ -1,10 +1,10 @@
 #include "common/base/core/e_string.h"
+#include "common/base/core/e_path.h"
 #include "common/base/core/e_storage.h"
-#include "common/base/stdio/ea_printf.h"
+#include "common/base/stdio/ea_vprintf.h"
 #include <string.h>
-#include <stdarg.h>
 
-char EString::m_null[1];
+char EString::m_null[1] = { 0 };
 
 EString::EString(const char* szSource1, const char* szSource2)
 {
@@ -50,7 +50,9 @@ static inline bool IsDelimiter(char c, const char* szDelimiters)
     for (; *szDelimiters; szDelimiters++)
     {
         if (c == *szDelimiters)
+        {
             bFound = true;
+        }
     }
     return bFound;
 }
@@ -61,11 +63,15 @@ bool EString::GetNextTokenInString(const char* szDelimiters, unsigned int& nStar
     {
         const char* szCurrentTokenPointer = m_p + nStartPos;
         while (IsDelimiter(*szCurrentTokenPointer, szDelimiters))
+        {
             szCurrentTokenPointer++;
+        }
 
         const char* szStartPtr = szCurrentTokenPointer;
         while (*szCurrentTokenPointer && !IsDelimiter(*szCurrentTokenPointer, szDelimiters))
+        {
             szCurrentTokenPointer++;
+        }
 
         if (szStartPtr == szCurrentTokenPointer)
         {
@@ -124,6 +130,32 @@ EString& EString::operator=(const char* szSource)
 
 int EString::GetLength() const { return strlen(m_p); }
 
+inline void EString::Reserve(int nLength)
+{
+    if (nLength)
+    {
+        int nCurLength = GetLength();
+        if (nLength <= nCurLength)
+        {
+            return;
+        }
+
+        char* p = AllocBuffer(nLength + 1);
+        if (!p)
+        {
+            return;
+        }
+
+        memcpy(p, m_p, nCurLength + 1);
+        Deallocate(m_p);
+        m_p = p;
+    }
+    else
+    {
+        Empty();
+    }
+}
+
 EString& EString::MakeUpper()
 {
     for (char* c = m_p; *c; c++)
@@ -153,11 +185,15 @@ int EString::Compare(const char* sz) const
     if (*m_p == 0)
     {
         if (sz == NULL || *sz == 0)
+        {
             return 0;
+        }
         return -1;
     }
     if (sz == NULL || *sz == 0)
+    {
         return 1;
+    }
     return strcmp(m_p, sz);
 }
 
@@ -166,18 +202,24 @@ int EString::CompareNoCase(const char* sz) const
     if (*m_p == 0)
     {
         if (sz == NULL || *sz == 0)
+        {
             return 0;
+        }
         return -1;
     }
     if (sz == NULL || *sz == 0)
+    {
         return 1;
+    }
     return stricmp(m_p, sz);
 }
 
 EString EString::Mid(int nFirst, int count) const
 {
     if (count == -1)
+    {
         return EString(m_p + nFirst);
+    }
     return EString(m_p + nFirst).Left(count);
 }
 
@@ -219,25 +261,22 @@ EStream& operator>>(EStream& s, EString& d)
     return s;
 }
 
-static inline char* ExtractFilenameC(char* szBuffer, const char* szSource)
-{
-    if (szBuffer != szSource)
-        strcpy(szBuffer, szSource);
-    for (char* p = strchr(szBuffer, '\\'); p; p = strchr(p, '\\'))
-        *p = '/';
-
-    char* pSlash = strrchr(szBuffer, '/');
-    if (!pSlash && !(pSlash = strrchr(szBuffer, ':')))
-    {
-        return szBuffer;
-    }
-    return strcpy(szBuffer, szSource + (pSlash - szBuffer) + 1);
-}
-
 EString EString::ExtractFilename() const
 {
     char szBuffer[kMaxFileNameLength];
-    return EString(ExtractFilenameC(szBuffer, m_p));
+    return EString(::ExtractFilename(szBuffer, m_p));
+}
+
+void EString::AppendSlash()
+{
+    char szBuffer[kMaxFileNameLength];
+    *this = ::AppendSlash(szBuffer, m_p);
+}
+
+EString& EString::MakeLegalFilename()
+{
+    ::MakeLegalFilename(m_p, m_p);
+    return *this;
 }
 
 EString& EString::MakeLegalSymbolName()
@@ -256,42 +295,50 @@ EString& EString::MakeLegalSymbolName()
     return *this;
 }
 
-inline void EString::Reserve(int nLength)
+void EString::ForwardToBackSlashes()
 {
-    if (nLength)
+    for (char* p = m_p; *p; p++)
     {
-        int nCurLength = GetLength();
-        if (nLength <= nCurLength)
+        if (*p == '/')
         {
-            return;
+            *p = '\\';
         }
-
-        char* p = AllocBuffer(nLength + 1);
-        if (!p)
-        {
-            return;
-        }
-
-        memcpy(p, m_p, nCurLength + 1);
-        if (m_p != m_null)
-        {
-            FreeBuffer(m_p);
-        }
-        m_p = p;
     }
-    else
+}
+
+void EString::ForwardToBackSlashes(char* sz)
+{
+    for (; *sz; sz++)
     {
-        Empty();
+        if (*sz == '/')
+        {
+            *sz = '\\';
+        }
+    }
+}
+
+void EString::BackToForwardSlashes(char* sz)
+{
+    for (; *sz; sz++)
+    {
+        if (*sz == '\\')
+        {
+            *sz = '/';
+        }
     }
 }
 
 char* const EString::Format(const char* pszFormat, ...)
 {
-    va_list argList;
+    DECLARE_VA_LIST(argList);
     va_start(argList, pszFormat);
     int nLength = Vsnprintf(NULL, 0, pszFormat, argList);
+    va_end(argList);
+
     Reserve(nLength);
+
     va_start(argList, pszFormat);
     Vsprintf(m_p, pszFormat, argList);
+    va_end(argList);
     return m_p;
 }

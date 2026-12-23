@@ -3,7 +3,6 @@
 
 #include "common/engine/effects/effectsvisitor.h"
 #include "target/game/level/e_instance.h"
-#include "common/engine/effects/effectsvisitor.h"
 #include "common/engine/effects/effect.h"
 #include "common/engine/effects/effectsmanager.h"
 #include "common/engine/core/e_ordertabledata.h"

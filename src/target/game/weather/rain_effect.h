@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 #include "common/base/e_standard_heap.h"
+#include "common/engine/graphics/e_rc.h"
+#include "common/engine/resource/e_rshader.h"
 
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec2.h"
@@ -11,8 +13,6 @@
 class EMidLotInstance;
 class ERAnim;
 class ERC;
-class ERCharacter;
-class ERModel;
 
 static const float kRainBlendDuration = 2.0f;
 

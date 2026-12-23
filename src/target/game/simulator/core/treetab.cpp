@@ -11,6 +11,8 @@ float gVisLowAttenuation = 0.002f;
 float gVisModerateAttenuation = 0.02f;
 float gVisHighAttenuation = 0.1f;
 
+static const float kDefaultAttenuation = 0.02f;
+
 float CalculateAttenuationValue(bool visitor, int attenuation, float customValue)
 {
     if (visitor)
@@ -28,7 +30,7 @@ float CalculateAttenuationValue(bool visitor, int attenuation, float customValue
             case ITreeTableEntry::kHigh:
                 return gVisHighAttenuation;
             default:
-                return 0.02f;
+                return kDefaultAttenuation;
         }
     }
 
@@ -45,7 +47,7 @@ float CalculateAttenuationValue(bool visitor, int attenuation, float customValue
         case ITreeTableEntry::kHigh:
             return gHighAttenuation;
         default:
-            return 0.02f;
+            return kDefaultAttenuation;
     }
 }
 
@@ -106,11 +108,7 @@ IMPLEMENT_CONSOLE_UNKNOWN(TTabScratchEntry, kIID_ITreeTableEntry)
 int TreeTable::GetIndexOfResource(short resID) const
 {
     const TreeTableEntry* pEntry = FindRes(fEntries.begin(), fEntries.end(), resID);
-    if (pEntry)
-    {
-        return pEntry - fEntries.begin();
-    }
-    return -1;
+    return pEntry ? pEntry - fEntries.begin() : -1;
 }
 
 int TreeTable::GetIndexByTreeID(short checkTreeID, short actionTreeID) const
@@ -124,6 +122,7 @@ int TreeTable::GetIndexByTreeID(short checkTreeID, short actionTreeID) const
             return cnt;
         }
     }
+
     return -1;
 }
 

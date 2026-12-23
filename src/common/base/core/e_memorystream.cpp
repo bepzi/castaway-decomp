@@ -62,7 +62,9 @@ EMemoryWriteStream::~EMemoryWriteStream() { m_blocks.FreeAll(); }
 int EMemoryWriteStream::Write(const void* pSrc, int size)
 {
     if (size == 0)
+    {
         return 0;
+    }
 
     if (m_pos + size > m_blocks.GetSize() * kBlockSize)
     {
@@ -75,9 +77,13 @@ int EMemoryWriteStream::Write(const void* pSrc, int size)
             {
                 pSeg = (unsigned char*)MainHeap()->MallocWrapper(kBlockSize, 0);
                 if (pSeg)
+                {
                     m_blocks.Add(pSeg);
+                }
                 else
+                {
                     return written;
+                }
             }
             pSeg[offset] = ((unsigned char*)pSrc)[i];
             m_pos++;

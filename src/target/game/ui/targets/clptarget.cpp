@@ -29,7 +29,7 @@
 #include "common/base/e_standard_macros.h"
 #include "common/engine/graphics/e_graphics.h"
 
-int CLPTarget::CLPLastIndex;
+int CLPTarget::CLPLastIndex = 0;
 static const char* const tsc5_catalog_sections_ready = "tsc5_catalog_sections_ready";
 static const char* const BBS_Hilite = "BBS_Hilite";
 static const char* const BBS_Hit = "BBS_Hit";
@@ -104,13 +104,7 @@ CLPTarget::CLPTarget()
 #endif
 {
     m_currentCell = CLPLastIndex;
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CLPTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CLPTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CLPTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CLPTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "CLPTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CLPTarget, "CLPTarget");
 
     InstallGetVariableCommand("CLP_ItemCount");
     InstallGetVariableCommand("CLP_SelectedCell");
@@ -119,10 +113,12 @@ CLPTarget::CLPTarget()
     InstallSetVariableCommand(BBS_Hilite);
     InstallSetVariableCommand(BBS_Hit);
     InstallSetVariableCommand(BBS_Cancel);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("BBS_rgKey");
     InstallSetVariableCommand("BBS_rgOffSetX");
     InstallSetVariableCommand("BBS_rgOffSetY");
     InstallSetVariableCommand("BBS_Rollover");
+#endif
 
     InstallGetVariableCommand(BBS_exists);
     InstallGetVariableCommand(BBS_iniSelect);
@@ -156,14 +152,13 @@ CLPTarget::CLPTarget()
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CLPTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
-#else
-    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CLPTarget::CLPTarget");
-#endif
-
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+#else
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CLPTarget::CLPTarget");
+#endif
 }
 
 CLPTarget::~CLPTarget()
@@ -262,7 +257,6 @@ void CLPTarget::SetVariable(const char* szVar, const char* zValue)
         {
             m_WiiMoteToGridInteractor.SetYOffset(AtoI(zValue));
         }
-#endif
         else if (!strcmp("BBS_Rollover", szVar))
         {
             if (_globals.m_pOptionsRecon->m_bRumble)
@@ -270,6 +264,7 @@ void CLPTarget::SetVariable(const char* szVar, const char* zValue)
                 _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
             }
         }
+#endif
     }
 }
 
@@ -306,13 +301,13 @@ char* CLPTarget::GetVariable(const char* szVar)
         strcpy(pResultString, "0");
     }
 
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kReturnStringSize);
     return pResultString;
 }
 
 unsigned short* CLPTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     unsigned short* pResultString;
 
     if (varcmp("BBS_title", szVar))
@@ -332,9 +327,9 @@ unsigned short* CLPTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -370,4 +365,10 @@ void CLPTarget::Update()
 }
 
 bool CLPTarget::FlashScreenReady()
-{ return !_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_BuildBuySections); }
+{
+    if (_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_BuildBuySections))
+    {
+        return false;
+    }
+    return true;
+}

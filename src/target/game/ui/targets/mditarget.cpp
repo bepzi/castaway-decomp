@@ -12,6 +12,14 @@
 #include "common/engine/core/e_engine.h"
 #include "target/game/assets/shaders.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
+static const float kBodyX = 59.0f;
+static const float kBodyWidth = 323.0f;
+#else
+static const float kBodyX = 24.0f;
+static const float kBodyWidth = 428.0f;
+#endif
+
 MDITarget::MDITarget()
 {
     m_pHead = NULL;
@@ -21,14 +29,7 @@ MDITarget::MDITarget()
     m_tweenActive = false;
     m_displayState = false;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MDITarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MDITarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MDITarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &MDITarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "MDITarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(MDITarget, "MDITarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand("MDI_exists");
@@ -37,10 +38,13 @@ MDITarget::MDITarget()
     InstallGetVariableCommand("MDI_swf_boxHeight1");
     InstallGetVariableCommand("MDI_swf_boxHeight2");
     InstallGetVariableCommand("MDI_swf_boxHeight3");
+
     InstallSetVariableCommand("MDI_show_callback");
     InstallSetVariableCommand("MDI_hide_callback");
+
     InstallGetLocalizableCommand("MDI_title");
     InstallGetLocalizableCommand("MDI_body");
+
     Install2DObject("MDI_icon_shdr", kShader_empty, 0);
     Install2DObject("MDI_icon_bg_shdr", kShader_empty, 0);
 
@@ -72,7 +76,7 @@ void MDITarget::SetVariable(const char* szCommand, const char*)
 
 char* MDITarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (strcmp("MDI_exists", szVar) == 0)
@@ -101,13 +105,13 @@ char* MDITarget::GetVariable(const char* szVar)
         Sprintf(retStr, "0");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* MDITarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strcmp("MDI_body", szVar) == 0)
@@ -125,9 +129,9 @@ unsigned short* MDITarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -176,6 +180,7 @@ void MDITarget::Update()
             ModelessDialog* p = m_pHead;
             m_pHead = p->m_pNext;
             delete p;
+
             if (m_pHead)
             {
                 SetupModelessDialog();
@@ -211,8 +216,10 @@ bool MDITarget::IsDuplicate(const UIDialog* pDialog)
         {
             rc = true;
         }
+
         record = record->m_pNext;
     }
+
     return rc;
 }
 
@@ -225,6 +232,7 @@ void MDITarget::SpawnModelessDialog(UIDialog* pDialog)
 
     ModelessDialog* record = new ModelessDialog;
     m_count++;
+
     record->m_body = pDialog->body;
     record->m_title = pDialog->title;
     record->m_pNext = NULL;
@@ -261,6 +269,7 @@ void MDITarget::SpawnModelessDialog(UIDialog* pDialog)
     {
         record->m_timer = 2;
     }
+
     if (pDialog->m_addToFront)
     {
         record->m_textReadTimeFactor = 0.2f;
@@ -290,14 +299,14 @@ void MDITarget::AddToList(MDITarget::ModelessDialog* dlg, bool front)
     }
     else
     {
-        ModelessDialog* record = m_pHead;
         m_count = 1;
-        if (!record)
+        if (!m_pHead)
         {
             m_pHead = dlg;
             return;
         }
 
+        ModelessDialog* record = m_pHead;
         m_count = 2;
         while (record->m_pNext)
         {
@@ -320,6 +329,7 @@ void MDITarget::DeleteAllModelessDialogs()
         delete m_pHead;
         m_pHead = next;
     }
+
     m_count = 0;
 }
 
@@ -360,17 +370,18 @@ void MDITarget::SetupModelessDialog()
     UIReflow r;
     r.OpenReflowBlock();
     r.Reflow_Id("MDI");
-    r.Reflow_X(132);
+    r.Reflow_X(kDialogX);
     r.Reflow_Id("MDI_title");
     r.Reflow_FontSizeOverride(kFontSize);
     r.Reflow_Id("MDI_body");
     r.Reflow_FontSizeOverride(kFontSize);
 
-    EVec2 vIconPos(8.0f + (59.0f - 0.5f * vIconBGBox.x), 67.0f);
-    EVec2 vBodyBox(323.0f, 94.0f);
-    EVec2 vBodyPos(59.0f, 24.0f);
+    EVec2 vIconPos(8.0f + (kBodyX - 0.5f * vIconBGBox.x), 67.0f);
+    EVec2 vBodyBox(kBodyWidth, 94.0f);
+    EVec2 vBodyPos(kBodyX, 24.0f);
     EVec2 vTitleBox(0.0f, 0.0f);
     EVec2 vTitlePos(vBodyPos);
+
     if (m_pHead->m_title.length() != 0)
     {
         vTitleBox.x = vBodyBox.x;
@@ -391,18 +402,22 @@ void MDITarget::SetupModelessDialog()
 
     float backdropHeight = paragraph.GetParagraphHeight();
     float width = paragraph.GetPrintWidth();
+
     float dtime = width * backdropHeight;
     if (dtime < kMinTextReadTimeMS)
     {
         dtime = kMinTextReadTimeMS;
     }
+
     dtime *= m_pHead->m_textReadTimeFactor;
 
     if (m_pHead->m_timer > 2)
     {
         m_pHead->m_timer = 2;
     }
+
     m_pHead->m_timer = m_pHead->m_timer * (int)dtime;
+
     if (_globals.Cheats.m_debugSequenceLots)
     {
         m_pHead->m_timer = 500;
@@ -421,6 +436,7 @@ void MDITarget::SetupModelessDialog()
     EVec2 vBackdropBox((float)kBoxWidth, 16.0f + (24.0f + backdropHeight));
     vIconPos.y = (22.0f + 0.5f * vIconBGBox.y) - 8.0f;
     vBackdropBox.y -= 64.0f;
+
     unsigned int yMiddleHeight = vBackdropBox.y;
     yMiddleHeight += yMiddleHeight & 1;
 
@@ -447,6 +463,7 @@ void MDITarget::SetupModelessDialog()
     r.Reflow_W((unsigned int)vBodyBox.x);
 
     m_boxHeight = (unsigned int)(2.0f + (float)(yMiddleHeight + 64));
+
     r.Reflow_Id("MDI");
     r.Reflow_Visibility(true);
     r.Reflow_Id("MDI_swf");

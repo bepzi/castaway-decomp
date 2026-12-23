@@ -5,6 +5,12 @@
 #include "globs.h"
 #include "target/game/simulator/qdata/propref.h"
 
+inline signed short PropTableImpl::GetID() { return m_pPropRefTable->resID; }
+
+inline int PropTableImpl::CountEntries() const { return m_pPropRefTable->size(); }
+
+inline char* PropTableImpl::GetEntryName(int) { return NULL; }
+
 PropTable* PropTable::CreateInstance() { return new PropTableImpl; }
 
 void PropTable::DestroyInstance(PropTable* p) { delete p; }
@@ -33,9 +39,3 @@ PropRef* PropTableImpl::GetEntry(int entryNum)
     }
     return NULL;
 }
-
-signed short PropTableImpl::GetID() { return m_pPropRefTable->resID; }
-
-int PropTableImpl::CountEntries() const { return m_pPropRefTable->size(); }
-
-char* PropTableImpl::GetEntryName(int) { return NULL; }

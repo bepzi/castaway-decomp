@@ -22,10 +22,6 @@
 #include "common/base/stdio/ea_printf.h"
 #include "common/base/e_standard_macros.h"
 
-float InteractorModule::WiiMoteToMenuInteractor::m_BottomCursorLimit;
-float InteractorModule::WiiMoteToMenuInteractor::m_TopCursorLimit;
-InteractorModule::BluePrintGrid* InteractorModule::Interactor::s_pBPG;
-
 InteractorModule::CursorMovementTracker::CursorMovementTracker(int left, int right, int top, int bottom)
     : m_MaxCursorSpeed(400.0f)
     , m_CurrentCursorSpeed(0.0f)
@@ -94,10 +90,12 @@ float InteractorModule::CursorMovementTracker::GetEdgeInfluence(int fuzzyStart, 
 {
     float inf = (pos - fuzzyStart) / (float)(edge - fuzzyStart);
     inf = eastl::min(inf, 1.0f);
-    return eastl::max(inf, 0.0f);
+    inf = eastl::max(inf, 0.0f);
+    return inf;
 }
 
 static const int kMaxCursorStep = 50; // in pixels per frame
+static const float kCursorAcceleration = 800.0f;
 
 void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromJoystick()
 {
@@ -106,10 +104,10 @@ void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromJoystick()
         return;
     }
 
-    float input_dx;
-    float input_dy;
+    float input_dx = 0.0f;
+    float input_dy = 0.0f;
     float delta_t = _dt;
-    float acceleration = 800.0f;
+    float acceleration = kCursorAcceleration;
 
     if (m_CurrentCursorSpeed < 0.0f)
     {
@@ -122,19 +120,23 @@ void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromJoystick()
 
     input_dx = m_StickInput.x;
     input_dy = m_StickInput.y;
+
     EVec2 input_buffer(m_StickInput);
     float stickInputMagnitude = input_buffer.Mag();
     float cursorSpeedFactor = eastl::min(stickInputMagnitude, 1.0f);
 
     float adjustedMaxCursorSpeed = m_MaxCursorSpeed * cursorSpeedFactor;
-    float offset_factor = m_CurrentCursorSpeed + 0.5f * acceleration * delta_t;
+
+    float offset_factor = 0.5f * acceleration * delta_t + m_CurrentCursorSpeed;
     offset_factor = eastl::min(offset_factor, adjustedMaxCursorSpeed);
+
     m_CurrentCursorSpeed += acceleration * delta_t;
     m_CurrentCursorSpeed = eastl::min(m_CurrentCursorSpeed, adjustedMaxCursorSpeed);
 
-    int screen_dx = eastl::min((int)(input_dx * (offset_factor * delta_t)), (int)kMaxCursorStep);
-    int screen_dy = eastl::min((int)(input_dy * (offset_factor * delta_t)), (int)kMaxCursorStep);
+    int screen_dx = eastl::min((int)(offset_factor * delta_t * input_dx), (int)kMaxCursorStep);
+    int screen_dy = eastl::min((int)(offset_factor * delta_t * input_dy), (int)kMaxCursorStep);
     UpdateCurrentFuzzyEdgeInfluence(screen_dx, screen_dy);
+
     screen_dx = (int)(screen_dx * (1.0f - m_CurrentFuzzyEdgeInfluence));
     screen_dy = screen_dy * (1.0f - m_CurrentFuzzyEdgeInfluence);
 
@@ -267,6 +269,7 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
     CURTarget::Instance()->SetPosition(m_CurrentPixelX, m_CurrentPixelY);
     clearOutput.x = m_CurrentPixelX;
     clearOutput.y = m_CurrentPixelY;
+
 #if defined(EA_PLATFORM_REVOLUTION)
     UpdateCursorAlpha();
 
@@ -280,6 +283,7 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
         int x = m_CurrentPixelX < 0 ? 0 : m_CurrentPixelX;
         clearOutput.x = x < SCREEN_WIDTH ? x : SCREEN_WIDTH;
     }
+
     int y = m_CurrentPixelY < 0 ? 0 : m_CurrentPixelY;
     clearOutput.y = y < kMaxCursorY ? y : kMaxCursorY;
 
@@ -315,6 +319,10 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
         }
     }
 }
+
+#if defined(EA_PLATFORM_REVOLUTION)
+float InteractorModule::WiiMoteToMenuInteractor::m_BottomCursorLimit;
+float InteractorModule::WiiMoteToMenuInteractor::m_TopCursorLimit;
 
 InteractorModule::WiiMoteToMenuInteractor::WiiMoteToMenuInteractor()
     : m_nWiiMoteMenuSelect(0), m_vBoundingBox(0.0f, 0.0f, 0.0f, 0.0f)
@@ -373,6 +381,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::IsCursorInBoundingBox(EControlle
     {
         return false;
     }
+
     EVec2 controllerCursorPosition;
     pCtrl->GetControllerCursorPosition(&controllerCursorPosition);
     return InBoundingBox(controllerCursorPosition);
@@ -464,7 +473,6 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
     EVec2 controllerCursorPosition;
     pCtrl->GetControllerCursorPosition(&controllerCursorPosition);
 
-#if defined(EA_PLATFORM_REVOLUTION)
     if (menuItemCount != 0 && controllerCursorPosition != EVec2(0.0f) && !_globals.Cheats.m_StopReadingDPD)
     {
         unsigned int selectedItem;
@@ -543,7 +551,6 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
             *outNewSelectedItem = selectedItem;
         }
     }
-#endif
 
     return retVal;
 }
@@ -726,10 +733,13 @@ void InteractorModule::WiiMoteToGridInteractor::AddKey(const char* keyData)
     m_KeyPositions[m_keyAddIndex].bValid = true;
     m_keyAddIndex++;
 }
+#endif
 
 InteractorModule::UndoRedoCommand::UndoRedoCommand() { Erase(); }
 
 void InteractorModule::UndoRedoCommand::Erase() { memset(this, 0, sizeof(*this)); }
+
+InteractorModule::BluePrintGrid* InteractorModule::Interactor::s_pBPG = NULL;
 
 InteractorModule::Interactor::Interactor()
     : m_playerId(0)
@@ -826,14 +836,18 @@ void InteractorModule::Interactor::ResetInputState()
     m_bStickCentered[kMoveStick] = true;
 }
 
+static const float kMinSelectionRadius = 0.35f;
+static const float kMaxSelectionRadius = 1.0f;
+
 float InteractorModule::Interactor::GetSelectionRadius()
 {
     ESimsCam* pCam = CameraManager::GetSingleton()->GetCamera();
     if (pCam)
     {
         float mu = pCam->GetCurZoomRatio();
-        return BlendFloat(mu, 0.35f, 1.0f);
+        return BlendFloat(mu, kMinSelectionRadius, kMaxSelectionRadius);
     }
+
     return 0.0f;
 }
 
@@ -865,14 +879,20 @@ void InteractorModule::Interactor::SetBaseCursorState(CURTarget::CursorState bas
 void InteractorModule::Interactor::SetBaseCursorStateAndHighlight(CURTarget::CursorState state, bool highlight)
 {
     m_BaseCursorState = state;
-    if (!BlockInteractorUpdate())
+    if (!kHasControllerCursor || !BlockInteractorUpdate())
+    {
         CURTarget::Instance()->SetCursorHighlight(highlight);
+    }
 }
 
 bool InteractorModule::Interactor::BlockInteractorUpdate()
 {
     bool menuAvail =
         _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuAvailable();
+#if defined(EA_PLATFORM_REVOLUTION)
     bool paused = _gd.m_pH2DTarget && _gd.m_pH2DTarget->GetPauseMenuActive();
     return paused || !menuAvail || _gd.m_SimSwitcherLockout;
+#else
+    return !menuAvail || _gd.m_SimSwitcherLockout;
+#endif
 }

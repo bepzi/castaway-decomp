@@ -32,10 +32,10 @@ public:
     virtual void Reload();
     virtual void DrawRoom(ERC* prc, const EMat4& transform);
     virtual const char* const GetSceneName() const { return "ingame"; }
+    virtual unsigned int GetRoomModelId() const { return CasSceneInGame::CAS_INGAME_ROOM_ID; }
     virtual RoomId GetRoomID() const { return ROOM_INGAME; }
     virtual char* const GetAmbientScoreName() const { return "scoreCAS"; }
-    virtual bool GetMirrorCorners(EVec3* p) const;
-    virtual unsigned int GetRoomModelId() const { return CasSceneInGame::CAS_INGAME_ROOM_ID; }
+    virtual bool GetMirrorCorners(EVec3* pCorners) const;
     virtual void DoFirstUpdate();
     CasSceneInGame();
     void SetMirrorProjectionParams(float fov, float nearPlane, float farPlane);

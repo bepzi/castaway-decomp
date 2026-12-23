@@ -1,6 +1,4 @@
 #include "target/game/gameeffectsmanager.h"
-#include "common/engine/effects/effectsvisitor.h"
-#include "target/game/level/e_instance.h"
 
 #include "common/engine/effects/effectsvisitor.h"
 #include "common/engine/effects/effect.h"
@@ -13,17 +11,16 @@
 class EffectsPreRenderVisitor : public Effects::EffectsVisitor
 {
 public:
-    virtual ~EffectsPreRenderVisitor();
+    EffectsPreRenderVisitor() {}
     virtual bool Visit(Effects::Effect&) { return true; }
     virtual bool Visit(Effects::FastParticleEmitter& emitter);
     virtual bool Visit(Effects::EffectsSequencer&) { return true; }
-    EffectsPreRenderVisitor();
 
     static EInstance s_DaveRemoveTheSuck;
 };
 
 EInstance EffectsPreRenderVisitor::s_DaveRemoveTheSuck;
-GameEffectsManager* GameEffectsManager::s_pSingleton;
+GameEffectsManager* GameEffectsManager::s_pSingleton = NULL;
 
 bool EffectsPreRenderVisitor::Visit(Effects::FastParticleEmitter& emitter)
 {
@@ -45,6 +42,7 @@ bool EffectsPreRenderVisitor::Visit(Effects::FastParticleEmitter& emitter)
     {
         otd.pvPos = params.m_pSortPos;
     }
+
     otd.sortOffset = params.m_sortOffset;
     otd.pInstance = &s_DaveRemoveTheSuck;
     otd.pfnCallback = GameEffectsManager::RenderCB;
@@ -76,6 +74,7 @@ GameEffectsManager* GameEffectsManager::GetSingleton()
     {
         s_pSingleton = new GameEffectsManager;
     }
+
     return s_pSingleton;
 }
 
@@ -84,10 +83,6 @@ void GameEffectsManager::PreRender() const
     EffectsPreRenderVisitor visitor;
     Effects::EffectsManager::GetSingleton()->ForEachActiveEffect(visitor);
 }
-
-inline EffectsPreRenderVisitor::~EffectsPreRenderVisitor() {}
-
-inline EffectsPreRenderVisitor::EffectsPreRenderVisitor() {}
 
 void GameEffectsManager::RenderCB(ELevelDrawData& renderParam, EOrderTableData* otd)
 {

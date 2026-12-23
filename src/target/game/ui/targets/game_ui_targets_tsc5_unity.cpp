@@ -1,4 +1,7 @@
 #include "target/game/ui/targets/actionmenu.cpp"
+#if defined(EA_PLATFORM_PS2)
+#include "target/game/ui/targets/ps2/boottarget.cpp"
+#endif
 #include "target/game/ui/targets/houseselectmap.cpp"
 #include "target/game/ui/targets/hudtarget.cpp"
 #include "target/game/ui/targets/loadgametarget.cpp"

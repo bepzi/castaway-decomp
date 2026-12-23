@@ -1,18 +1,10 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.inl"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 EAStringC StringPool::saConstant[SC_LAST];
-AptString** StringPool::spPool;
-int StringPool::spPoolSize;
-AptString* StringPool::spFirstFree;
+AptString** StringPool::spPool = NULL;
+int StringPool::spPoolSize = 0;
+AptString* StringPool::spFirstFree = NULL;
 
 void StringPool::Initialize(int iSize)
 {
@@ -24,184 +16,184 @@ void StringPool::Initialize(int iSize)
         }
     }
 
-    saConstant[SC___proto__] = EAStringC("__proto__");
-    saConstant[SC__alpha] = EAStringC("_alpha");
-    saConstant[SC__currentframe] = EAStringC("_currentframe");
-    saConstant[SC__down] = EAStringC("_down");
-    saConstant[SC__droptarget] = EAStringC("_droptarget");
-    saConstant[SC__focusrect] = EAStringC("_focusrect");
-    saConstant[SC__framesloaded] = EAStringC("_framesloaded");
-    saConstant[SC__global] = EAStringC("_global");
-    saConstant[SC__height] = EAStringC("_height");
-    saConstant[SC__highquality] = EAStringC("_highquality");
-    saConstant[SC__left] = EAStringC("_left");
-    saConstant[SC__name] = EAStringC("_name");
-    saConstant[SC__quality] = EAStringC("_quality");
-    saConstant[SC__right] = EAStringC("_right");
-    saConstant[SC__rotation] = EAStringC("_rotation");
-    saConstant[SC__soundbuftime] = EAStringC("_soundbuftime");
-    saConstant[SC__target] = EAStringC("_target");
-    saConstant[SC__totalframes] = EAStringC("_totalframes");
-    saConstant[SC__type] = EAStringC("_type");
-    saConstant[SC__up] = EAStringC("_up");
-    saConstant[SC__url] = EAStringC("_url");
-    saConstant[SC__visible] = EAStringC("_visible");
-    saConstant[SC__width] = EAStringC("_width");
-    saConstant[SC__x] = EAStringC("_x");
-    saConstant[SC__xmouse] = EAStringC("_xmouse");
-    saConstant[SC__xscale] = EAStringC("_xscale");
-    saConstant[SC__y] = EAStringC("_y");
-    saConstant[SC__ymouse] = EAStringC("_ymouse");
-    saConstant[SC__yscale] = EAStringC("_yscale");
-    saConstant[SC_aa] = EAStringC("aa");
-    saConstant[SC_ab] = EAStringC("ab");
-    saConstant[SC_abs] = EAStringC("abs");
-    saConstant[SC_acos] = EAStringC("acos");
-    saConstant[SC_Array] = EAStringC("Array");
-    saConstant[SC_asin] = EAStringC("asin");
-    saConstant[SC_atan] = EAStringC("atan");
-    saConstant[SC_atan2] = EAStringC("atan2");
-    saConstant[SC_ba] = EAStringC("ba");
-    saConstant[SC_bb] = EAStringC("bb");
-    saConstant[SC_Boolean] = EAStringC("boolean");
-    saConstant[SC_ceil] = EAStringC("ceil");
-    saConstant[SC_center] = EAStringC("center");
-    saConstant[SC_charAt] = EAStringC("charAt");
-    saConstant[SC_charCodeAt] = EAStringC("charCodeAt");
-    saConstant[SC_Color] = EAStringC("Color");
-    saConstant[SC_concat] = EAStringC("concat");
-    saConstant[SC_contentType] = EAStringC("contentType");
-    saConstant[SC_controller] = EAStringC("controller");
-    saConstant[SC_cos] = EAStringC("cos");
-    saConstant[SC_Date] = EAStringC("Date");
-    saConstant[SC_Error] = EAStringC("Error");
-    saConstant[SC_exp] = EAStringC("exp");
-    saConstant[SC_false] = EAStringC("false");
-    saConstant[SC_floor] = EAStringC("floor");
-    saConstant[SC_fromCharCode] = EAStringC("fromCharCode");
-    saConstant[SC_Function] = EAStringC("function");
-    saConstant[SC_fXAxisValue] = EAStringC("fXAxisValue");
-    saConstant[SC_fYAxisValue] = EAStringC("fYAxisValue");
-    saConstant[SC_ga] = EAStringC("ga");
-    saConstant[SC_gb] = EAStringC("gb");
-    saConstant[SC_getBytesLoaded] = EAStringC("getBytesLoaded");
-    saConstant[SC_getBytesTotal] = EAStringC("getBytesTotal");
-    saConstant[SC_getDate] = EAStringC("getDate");
-    saConstant[SC_getDay] = EAStringC("getDay");
-    saConstant[SC_getFullYear] = EAStringC("getFullYear");
-    saConstant[SC_getHours] = EAStringC("getHours");
-    saConstant[SC_getMilliseconds] = EAStringC("getMilliseconds");
-    saConstant[SC_getMinutes] = EAStringC("getMinutes");
-    saConstant[SC_getMonth] = EAStringC("getMonth");
-    saConstant[SC_getRGB] = EAStringC("getRGB");
-    saConstant[SC_getSeconds] = EAStringC("getSeconds");
-    saConstant[SC_getTime] = EAStringC("getTime");
-    saConstant[SC_getTimezoneOffset] = EAStringC("getTimezoneOffset");
-    saConstant[SC_getTransform] = EAStringC("getTransform");
-    saConstant[SC_getUTCDate] = EAStringC("getUTCDate");
-    saConstant[SC_getUTCDay] = EAStringC("getUTCDay");
-    saConstant[SC_getUTCFullYear] = EAStringC("getUTCFullYear");
-    saConstant[SC_getUTCHours] = EAStringC("getUTCHours");
-    saConstant[SC_getUTCMilliseconds] = EAStringC("getUTCMilliseconds");
-    saConstant[SC_getUTCMinutes] = EAStringC("getUTCMinutes");
-    saConstant[SC_getUTCMonth] = EAStringC("getUTCMonth");
-    saConstant[SC_getUTCSeconds] = EAStringC("getUTCSeconds");
-    saConstant[SC_getYear] = EAStringC("getYear");
-    saConstant[SC_indexOf] = EAStringC("indexOf");
-    saConstant[SC_join] = EAStringC("join");
-    saConstant[SC_lastIndexOf] = EAStringC("lastIndexOf");
-    saConstant[SC_left] = EAStringC("left");
-    saConstant[SC_length] = EAStringC("length");
-    saConstant[SC_load] = EAStringC("load");
-    saConstant[SC_loaded] = EAStringC("loaded");
-    saConstant[SC_LoadVars] = EAStringC("LoadVars");
-    saConstant[SC_log] = EAStringC("log");
-    saConstant[SC_max] = EAStringC("max");
-    saConstant[SC_min] = EAStringC("min");
-    saConstant[SC_MovieClip] = EAStringC("movieclip");
-    saConstant[SC_NodeName] = EAStringC("NodeName");
-    saConstant[SC_NodeValue] = EAStringC("NodeValue");
-    saConstant[SC_none] = EAStringC("none");
-    saConstant[SC_null] = EAStringC("null");
-    saConstant[SC_Number] = EAStringC("number");
-    saConstant[SC_Object] = EAStringC("object");
-    saConstant[SC_onData] = EAStringC("onData");
-    saConstant[SC_onDragOut] = EAStringC("onDragOut");
-    saConstant[SC_onDragOver] = EAStringC("onDragOver");
-    saConstant[SC_onEnterFrame] = EAStringC("onEnterFrame");
-    saConstant[SC_onKeyDown] = EAStringC("onKeyDown");
-    saConstant[SC_onKeyUp] = EAStringC("onKeyUp");
-    saConstant[SC_onLoad] = EAStringC("onLoad");
-    saConstant[SC_onMouseDown] = EAStringC("onMouseDown");
-    saConstant[SC_onMouseMove] = EAStringC("onMouseMove");
-    saConstant[SC_onMouseUp] = EAStringC("onMouseUp");
-    saConstant[SC_onMouseWheel] = EAStringC("onMouseWheel");
-    saConstant[SC_onPress] = EAStringC("onPress");
-    saConstant[SC_onRelease] = EAStringC("onRelease");
-    saConstant[SC_onReleaseOutside] = EAStringC("onReleaseOutside");
-    saConstant[SC_onRollOut] = EAStringC("onRollOut");
-    saConstant[SC_onRollOver] = EAStringC("onRollOver");
-    saConstant[SC_onUnload] = EAStringC("onUnload");
-    saConstant[SC_pop] = EAStringC("pop");
-    saConstant[SC_pow] = EAStringC("pow");
-    saConstant[SC_prototype] = EAStringC("prototype");
-    saConstant[SC_push] = EAStringC("push");
-    saConstant[SC_ra] = EAStringC("ra");
-    saConstant[SC_random] = EAStringC("random");
-    saConstant[SC_rb] = EAStringC("rb");
-    saConstant[SC_reverse] = EAStringC("reverse");
-    saConstant[SC_right] = EAStringC("right");
-    saConstant[SC_round] = EAStringC("round");
-    saConstant[SC_send] = EAStringC("send");
-    saConstant[SC_sendAndLoad] = EAStringC("sendAndLoad");
-    saConstant[SC_setDate] = EAStringC("setDate");
-    saConstant[SC_setFullYear] = EAStringC("setFullYear");
-    saConstant[SC_setHours] = EAStringC("setHours");
-    saConstant[SC_setMilliseconds] = EAStringC("setMilliseconds");
-    saConstant[SC_setMinutes] = EAStringC("setMinutes");
-    saConstant[SC_setMonth] = EAStringC("setMonth");
-    saConstant[SC_setRGB] = EAStringC("setRGB");
-    saConstant[SC_setSeconds] = EAStringC("setSeconds");
-    saConstant[SC_setTime] = EAStringC("setTime");
-    saConstant[SC_setTransform] = EAStringC("setTransform");
-    saConstant[SC_setUTCDate] = EAStringC("setUTCDate");
-    saConstant[SC_setUTCFullYear] = EAStringC("setUTCFullYear");
-    saConstant[SC_setUTCHours] = EAStringC("setUTCHours");
-    saConstant[SC_setUTCMilliseconds] = EAStringC("setUTCMilliseconds");
-    saConstant[SC_setUTCMinutes] = EAStringC("setUTCMinutes");
-    saConstant[SC_setUTCMonth] = EAStringC("setUTCMonth");
-    saConstant[SC_setUTCSeconds] = EAStringC("setUTCSeconds");
-    saConstant[SC_setYear] = EAStringC("setYear");
-    saConstant[SC_shift] = EAStringC("shift");
-    saConstant[SC_sin] = EAStringC("sin");
-    saConstant[SC_slice] = EAStringC("slice");
-    saConstant[SC_sort] = EAStringC("sort");
-    saConstant[SC_sortOn] = EAStringC("sortOn");
-    saConstant[SC_Sound] = EAStringC("Sound");
-    saConstant[SC_splice] = EAStringC("splice");
-    saConstant[SC_split] = EAStringC("split");
-    saConstant[SC_sqrt] = EAStringC("sqrt");
-    saConstant[SC_String] = EAStringC("string");
-    saConstant[SC_substr] = EAStringC("substr");
-    saConstant[SC_substring] = EAStringC("substring");
-    saConstant[SC_super] = EAStringC("super");
-    saConstant[SC_tan] = EAStringC("tan");
-    saConstant[SC_target] = EAStringC("target");
-    saConstant[SC_TextFormat] = EAStringC("TextFormat");
-    saConstant[SC_this] = EAStringC("this");
-    saConstant[SC_toLowerCase] = EAStringC("toLowerCase");
-    saConstant[SC_toString] = EAStringC("toString");
-    saConstant[SC_toUpperCase] = EAStringC("toUpperCase");
-    saConstant[SC_true] = EAStringC("true");
-    saConstant[SC_Undefined] = EAStringC("undefined");
-    saConstant[SC_undefKey] = EAStringC("undefKey");
-    saConstant[SC_unshift] = EAStringC("unshift");
-    saConstant[SC_UTC] = EAStringC("UTC");
-    saConstant[SC_xMax] = EAStringC("xMax");
-    saConstant[SC_xMin] = EAStringC("xMin");
-    saConstant[SC_XML] = EAStringC("XML");
-    saConstant[SC_yMax] = EAStringC("yMax");
-    saConstant[SC_yMin] = EAStringC("yMin");
+    saConstant[SC___proto__] = "__proto__";
+    saConstant[SC__alpha] = "_alpha";
+    saConstant[SC__currentframe] = "_currentframe";
+    saConstant[SC__down] = "_down";
+    saConstant[SC__droptarget] = "_droptarget";
+    saConstant[SC__focusrect] = "_focusrect";
+    saConstant[SC__framesloaded] = "_framesloaded";
+    saConstant[SC__global] = "_global";
+    saConstant[SC__height] = "_height";
+    saConstant[SC__highquality] = "_highquality";
+    saConstant[SC__left] = "_left";
+    saConstant[SC__name] = "_name";
+    saConstant[SC__quality] = "_quality";
+    saConstant[SC__right] = "_right";
+    saConstant[SC__rotation] = "_rotation";
+    saConstant[SC__soundbuftime] = "_soundbuftime";
+    saConstant[SC__target] = "_target";
+    saConstant[SC__totalframes] = "_totalframes";
+    saConstant[SC__type] = "_type";
+    saConstant[SC__up] = "_up";
+    saConstant[SC__url] = "_url";
+    saConstant[SC__visible] = "_visible";
+    saConstant[SC__width] = "_width";
+    saConstant[SC__x] = "_x";
+    saConstant[SC__xmouse] = "_xmouse";
+    saConstant[SC__xscale] = "_xscale";
+    saConstant[SC__y] = "_y";
+    saConstant[SC__ymouse] = "_ymouse";
+    saConstant[SC__yscale] = "_yscale";
+    saConstant[SC_aa] = "aa";
+    saConstant[SC_ab] = "ab";
+    saConstant[SC_abs] = "abs";
+    saConstant[SC_acos] = "acos";
+    saConstant[SC_Array] = "Array";
+    saConstant[SC_asin] = "asin";
+    saConstant[SC_atan] = "atan";
+    saConstant[SC_atan2] = "atan2";
+    saConstant[SC_ba] = "ba";
+    saConstant[SC_bb] = "bb";
+    saConstant[SC_Boolean] = "boolean";
+    saConstant[SC_ceil] = "ceil";
+    saConstant[SC_center] = "center";
+    saConstant[SC_charAt] = "charAt";
+    saConstant[SC_charCodeAt] = "charCodeAt";
+    saConstant[SC_Color] = "Color";
+    saConstant[SC_concat] = "concat";
+    saConstant[SC_contentType] = "contentType";
+    saConstant[SC_controller] = "controller";
+    saConstant[SC_cos] = "cos";
+    saConstant[SC_Date] = "Date";
+    saConstant[SC_Error] = "Error";
+    saConstant[SC_exp] = "exp";
+    saConstant[SC_false] = "false";
+    saConstant[SC_floor] = "floor";
+    saConstant[SC_fromCharCode] = "fromCharCode";
+    saConstant[SC_Function] = "function";
+    saConstant[SC_fXAxisValue] = "fXAxisValue";
+    saConstant[SC_fYAxisValue] = "fYAxisValue";
+    saConstant[SC_ga] = "ga";
+    saConstant[SC_gb] = "gb";
+    saConstant[SC_getBytesLoaded] = "getBytesLoaded";
+    saConstant[SC_getBytesTotal] = "getBytesTotal";
+    saConstant[SC_getDate] = "getDate";
+    saConstant[SC_getDay] = "getDay";
+    saConstant[SC_getFullYear] = "getFullYear";
+    saConstant[SC_getHours] = "getHours";
+    saConstant[SC_getMilliseconds] = "getMilliseconds";
+    saConstant[SC_getMinutes] = "getMinutes";
+    saConstant[SC_getMonth] = "getMonth";
+    saConstant[SC_getRGB] = "getRGB";
+    saConstant[SC_getSeconds] = "getSeconds";
+    saConstant[SC_getTime] = "getTime";
+    saConstant[SC_getTimezoneOffset] = "getTimezoneOffset";
+    saConstant[SC_getTransform] = "getTransform";
+    saConstant[SC_getUTCDate] = "getUTCDate";
+    saConstant[SC_getUTCDay] = "getUTCDay";
+    saConstant[SC_getUTCFullYear] = "getUTCFullYear";
+    saConstant[SC_getUTCHours] = "getUTCHours";
+    saConstant[SC_getUTCMilliseconds] = "getUTCMilliseconds";
+    saConstant[SC_getUTCMinutes] = "getUTCMinutes";
+    saConstant[SC_getUTCMonth] = "getUTCMonth";
+    saConstant[SC_getUTCSeconds] = "getUTCSeconds";
+    saConstant[SC_getYear] = "getYear";
+    saConstant[SC_indexOf] = "indexOf";
+    saConstant[SC_join] = "join";
+    saConstant[SC_lastIndexOf] = "lastIndexOf";
+    saConstant[SC_left] = "left";
+    saConstant[SC_length] = "length";
+    saConstant[SC_load] = "load";
+    saConstant[SC_loaded] = "loaded";
+    saConstant[SC_LoadVars] = "LoadVars";
+    saConstant[SC_log] = "log";
+    saConstant[SC_max] = "max";
+    saConstant[SC_min] = "min";
+    saConstant[SC_MovieClip] = "movieclip";
+    saConstant[SC_NodeName] = "NodeName";
+    saConstant[SC_NodeValue] = "NodeValue";
+    saConstant[SC_none] = "none";
+    saConstant[SC_null] = "null";
+    saConstant[SC_Number] = "number";
+    saConstant[SC_Object] = "object";
+    saConstant[SC_onData] = "onData";
+    saConstant[SC_onDragOut] = "onDragOut";
+    saConstant[SC_onDragOver] = "onDragOver";
+    saConstant[SC_onEnterFrame] = "onEnterFrame";
+    saConstant[SC_onKeyDown] = "onKeyDown";
+    saConstant[SC_onKeyUp] = "onKeyUp";
+    saConstant[SC_onLoad] = "onLoad";
+    saConstant[SC_onMouseDown] = "onMouseDown";
+    saConstant[SC_onMouseMove] = "onMouseMove";
+    saConstant[SC_onMouseUp] = "onMouseUp";
+    saConstant[SC_onMouseWheel] = "onMouseWheel";
+    saConstant[SC_onPress] = "onPress";
+    saConstant[SC_onRelease] = "onRelease";
+    saConstant[SC_onReleaseOutside] = "onReleaseOutside";
+    saConstant[SC_onRollOut] = "onRollOut";
+    saConstant[SC_onRollOver] = "onRollOver";
+    saConstant[SC_onUnload] = "onUnload";
+    saConstant[SC_pop] = "pop";
+    saConstant[SC_pow] = "pow";
+    saConstant[SC_prototype] = "prototype";
+    saConstant[SC_push] = "push";
+    saConstant[SC_ra] = "ra";
+    saConstant[SC_random] = "random";
+    saConstant[SC_rb] = "rb";
+    saConstant[SC_reverse] = "reverse";
+    saConstant[SC_right] = "right";
+    saConstant[SC_round] = "round";
+    saConstant[SC_send] = "send";
+    saConstant[SC_sendAndLoad] = "sendAndLoad";
+    saConstant[SC_setDate] = "setDate";
+    saConstant[SC_setFullYear] = "setFullYear";
+    saConstant[SC_setHours] = "setHours";
+    saConstant[SC_setMilliseconds] = "setMilliseconds";
+    saConstant[SC_setMinutes] = "setMinutes";
+    saConstant[SC_setMonth] = "setMonth";
+    saConstant[SC_setRGB] = "setRGB";
+    saConstant[SC_setSeconds] = "setSeconds";
+    saConstant[SC_setTime] = "setTime";
+    saConstant[SC_setTransform] = "setTransform";
+    saConstant[SC_setUTCDate] = "setUTCDate";
+    saConstant[SC_setUTCFullYear] = "setUTCFullYear";
+    saConstant[SC_setUTCHours] = "setUTCHours";
+    saConstant[SC_setUTCMilliseconds] = "setUTCMilliseconds";
+    saConstant[SC_setUTCMinutes] = "setUTCMinutes";
+    saConstant[SC_setUTCMonth] = "setUTCMonth";
+    saConstant[SC_setUTCSeconds] = "setUTCSeconds";
+    saConstant[SC_setYear] = "setYear";
+    saConstant[SC_shift] = "shift";
+    saConstant[SC_sin] = "sin";
+    saConstant[SC_slice] = "slice";
+    saConstant[SC_sort] = "sort";
+    saConstant[SC_sortOn] = "sortOn";
+    saConstant[SC_Sound] = "Sound";
+    saConstant[SC_splice] = "splice";
+    saConstant[SC_split] = "split";
+    saConstant[SC_sqrt] = "sqrt";
+    saConstant[SC_String] = "string";
+    saConstant[SC_substr] = "substr";
+    saConstant[SC_substring] = "substring";
+    saConstant[SC_super] = "super";
+    saConstant[SC_tan] = "tan";
+    saConstant[SC_target] = "target";
+    saConstant[SC_TextFormat] = "TextFormat";
+    saConstant[SC_this] = "this";
+    saConstant[SC_toLowerCase] = "toLowerCase";
+    saConstant[SC_toString] = "toString";
+    saConstant[SC_toUpperCase] = "toUpperCase";
+    saConstant[SC_true] = "true";
+    saConstant[SC_Undefined] = "undefined";
+    saConstant[SC_undefKey] = "undefKey";
+    saConstant[SC_unshift] = "unshift";
+    saConstant[SC_UTC] = "UTC";
+    saConstant[SC_xMax] = "xMax";
+    saConstant[SC_xMin] = "xMin";
+    saConstant[SC_XML] = "XML";
+    saConstant[SC_yMax] = "yMax";
+    saConstant[SC_yMin] = "yMin";
 
     spPool = (AptString**)gpNonGCPoolManager->Allocate(iSize * sizeof(*spPool));
     memset(spPool, 0, iSize * sizeof(*spPool));
@@ -216,16 +208,11 @@ void StringPool::Teardown()
         AptString* pString;
         AptString* pNextString;
         bool bRemoved = false;
-        pString = spPool[i];
-        if (pString)
+        for (pString = spPool[i]; pString; pString = pNextString)
         {
+            pNextString = pString->GetNext();
+            pString->Release(APT_SOURCE_LOCATION(311));
             bRemoved = true;
-            while (pString)
-            {
-                pNextString = pString->GetNext();
-                pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(311));
-                pString = pNextString;
-            }
         }
 
         if (bRemoved)
@@ -234,7 +221,7 @@ void StringPool::Teardown()
         }
     }
 
-    gpNonGCPoolManager->Deallocate(spPool, spPoolSize * 4);
+    gpNonGCPoolManager->Deallocate(spPool, spPoolSize * sizeof(*spPool));
     spPoolSize = 0;
 
     for (i = 0; i < SC_LAST; i++)
@@ -248,10 +235,11 @@ AptString* StringPool::GetFromPool(const char* const pText)
     const unsigned short uHash = EAStringC::CalculateHashValue(pText);
     const unsigned short uIndex = uHash % spPoolSize;
     AptString* pString = spPool[uIndex];
+
     while (pString)
     {
         EAStringC* pNativeString = pString->GetInternalString();
-        if (uHash == pNativeString->GetHashValue() && pNativeString->Equal(pText))
+        if (pNativeString->GetHashValue() == uHash && pNativeString->Equal(pText))
         {
             const unsigned int iCurrentGCRoot = pString->getGCRoot();
             if (iCurrentGCRoot != AptValue::MAX_GCROOT)
@@ -264,18 +252,18 @@ AptString* StringPool::GetFromPool(const char* const pText)
     }
 
     pString = AptString::Create();
-    pString->str = EAStringC(pText);
+    pString->str = pText;
     pString->str.CalculateHashValue();
     pString->SetNext(spPool[uIndex]);
     spPool[uIndex] = pString;
-    pString->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(464));
+    pString->AddRef(APT_SOURCE_LOCATION(464));
     pString->incGCRoot();
     return pString;
 }
 
 void StringPool::RemoveFromPool(AptString* const pString)
 {
-    const unsigned int iCurrentGCRoot = pString->getGCRoot();
+    unsigned int iCurrentGCRoot = pString->getGCRoot();
     if (iCurrentGCRoot == AptValue::MAX_GCROOT)
     {
         return;
@@ -292,7 +280,7 @@ void StringPool::RemoveFromPool(AptString* const pString)
     if (pLocalString == pString)
     {
         spPool[uHash] = pString->GetNext();
-        pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(583));
+        pString->Release(APT_SOURCE_LOCATION(583));
         return;
     }
 
@@ -301,18 +289,16 @@ void StringPool::RemoveFromPool(AptString* const pString)
         pLocalString = pLocalString->GetNext();
     }
     pLocalString->SetNext(pString->GetNext());
-    pString->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(594));
+    pString->Release(APT_SOURCE_LOCATION(594));
 }
 
 void StringPool::ClearTemporaryPool()
 {
-    AptString* pString = spFirstFree;
-    while (pString)
+    while (spFirstFree)
     {
-        AptString* pNext = pString->mpNext;
-        pString->DestroyGCPointers();
+        AptString* pNext = spFirstFree->mpNext;
+        spFirstFree->DestroyGCPointers();
         delete spFirstFree;
         spFirstFree = pNext;
-        pString = pNext;
     }
 }

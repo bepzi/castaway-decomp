@@ -114,6 +114,7 @@ public:
     const ELightGrid::LightData* GetLights() const { return m_lights; }
     void SetOutdated(bool outdated) { m_isOutdated = outdated; }
     ELights* GetOuterLotLights() { return &m_outerLotLights; }
+    bool IsSetupCompleted() const { return m_isSetupCompleted; }
     void EvaluatePointLights() { EvaluatePointLights(m_pointLightsBegin, m_pointLightsEnd); }
     void EvaluatePortalLights() { EvaluatePortalLights(m_portalLightsBegin, m_portalLightsEnd); }
     ELightGrid();
@@ -121,6 +122,7 @@ public:
     void Update(const TNodeList<EILight*>& lights, EInstance**, int, int numRooms);
     float ConnectPortalLights(ELightGrid::RoomData* rd);
     void EvaluatePointLights(int begin, int end);
+    void EvaluateFullIntensityLights();
     void AddLightsToVertices();
     void EvaluateLights();
     void EvaluateOuterLotLights();

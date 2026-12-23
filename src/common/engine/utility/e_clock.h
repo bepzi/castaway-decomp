@@ -13,6 +13,7 @@ public:
 
 protected:
     friend class ENgcClockMan;
+    friend class EPs2ClockMan;
 
     int64_t m_lastTime;
 #if defined(EA_PLATFORM_REVOLUTION)

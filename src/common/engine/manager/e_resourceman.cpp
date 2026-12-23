@@ -18,6 +18,8 @@
 #include <string.h>
 #include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/manager/e_soundeventman.h"
+#include "common/engine/manager/e_ambientscoreman.h"
+#include "common/engine/manager/e_audiosampleman.h"
 #include "common/engine/manager/e_modelman.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_shaderman.h"
@@ -67,8 +69,10 @@ void EResourceManager::Init(const char* dataType)
     {
         m_resourceMap.SetCapacity(800, m_dataType);
         m_nManagerType = kManagerTypeShaders;
+#if defined(EA_PLATFORM_REVOLUTION)
         m_resIdTranslation.insert(
             eastl::pair<const unsigned int, unsigned int>(kShader_feetportal1, kShader_feetportal1_wii));
+#endif
     }
     else if (!strcmp("textures", m_dataType))
     {
@@ -235,6 +239,15 @@ void EResourceManager::CloseArchiveFile()
     }
 }
 
+int EResourceManager::GetIndexCount() const
+{
+    if (IsIndexExtended())
+    {
+        return m_pIndex[1];
+    }
+    return m_pIndex[0];
+}
+
 #pragma auto_inline off
 int EResourceManager::BinarySearch(unsigned int id, EResIndexWord* ids, int count)
 {
@@ -242,65 +255,43 @@ int EResourceManager::BinarySearch(unsigned int id, EResIndexWord* ids, int coun
     {
         int left = 0;
         int right = count - 1;
-        int mid;
         while (left < right)
         {
-            mid = (left + right) >> 1;
-            if (*(EResIndexWord*)((char*)ids + mid * 4) < id)
+            int mid = (left + right) >> 1;
+            if (ids[mid] < id)
             {
                 left = mid + 1;
             }
-            if (ids[mid] >= id)
+            else
             {
                 right = mid;
             }
         }
-
-        mid = -1;
-        if (id == ids[left])
-        {
-            mid = left;
-        }
-        return mid;
+        return ids[left] == id ? left : -1;
     }
     return -1;
 }
 #pragma auto_inline reset
 
+int EResourceManager::FindInIndex(unsigned int id) const { return BinarySearch(id, GetIndexIds(), GetIndexCount()); }
+
 bool EResourceManager::LookupId(unsigned int id, unsigned int& posOut, unsigned int& lengthOut)
 {
     if (m_pIndex)
     {
-        int count;
-        EResIndexWord* ids = IndexIds(count);
-        int index = BinarySearch(id, ids, count);
+        int index = FindInIndex(id);
         if (index != -1)
         {
             if (m_pIndex)
             {
-                ids = IndexIds(count);
-                EResIndexWord* pRecord = ids + count + index * 2;
-                posOut = pRecord[0];
-                lengthOut = pRecord[1];
+                const ResourceIndexEntry& entry = GetIndexEntries()[index];
+                posOut = entry.m_pos;
+                lengthOut = entry.m_len;
             }
             return true;
         }
     }
     return false;
-}
-
-static inline void ReadIndexRecord(EResIndexWord* pIndex, int cur, EResourceManager::ResourceIndexRecord& rec)
-{
-    if (pIndex)
-    {
-        bool bExtended = pIndex[0] == 0;
-        int n = bExtended ? pIndex[1] : pIndex[0];
-        EResIndexWord* pRecord =
-            (EResIndexWord*)((char*)pIndex + (bExtended ? sizeof(EResourceManager::ResourceIndexHeader) : 4) +
-                             (cur * 8 + n * 4));
-        rec.m_pos = pRecord[0];
-        rec.m_len = pRecord[1];
-    }
 }
 
 void EResourceManager::AddRefAll()
@@ -311,15 +302,12 @@ void EResourceManager::AddRefAll()
     }
 
     eastl::vector<ResourceIndexRecord> tempArray;
-    int count;
-    IndexIds(count);
+    int count = GetIndexCount();
     tempArray.reserve(count);
     for (int cur = 0; cur < count; cur++)
     {
         ResourceIndexRecord rec;
-        int n;
-        rec.m_id = IndexIds(n)[cur];
-        ReadIndexRecord(m_pIndex, cur, rec);
+        GetIndexRecord(cur, rec);
         tempArray.push_back(rec);
     }
 
@@ -338,15 +326,12 @@ void EResourceManager::AddDelRefAll()
     }
 
     eastl::vector<ResourceIndexRecord> tempArray;
-    int count;
-    IndexIds(count);
+    int count = GetIndexCount();
     tempArray.reserve(count);
     for (int cur = 0; cur < count; cur++)
     {
         ResourceIndexRecord rec;
-        int n;
-        rec.m_id = IndexIds(n)[cur];
-        ReadIndexRecord(m_pIndex, cur, rec);
+        GetIndexRecord(cur, rec);
         tempArray.push_back(rec);
     }
 
@@ -365,12 +350,10 @@ void EResourceManager::DelRefAll()
         return;
     }
 
-    int count;
-    IndexIds(count);
+    int count = GetIndexCount();
     for (int cur = 0; cur < count; cur++)
     {
-        int n;
-        DelRef(IndexIds(n)[cur], ENABLE_CACHING);
+        DelRef(GetIndexIds()[cur], ENABLE_CACHING);
     }
 }
 
@@ -382,11 +365,10 @@ EResource* EResourceManager::GetRef(unsigned int id)
         return NULL;
     }
 
+    EAutoMutex lock(m_dataMutex);
     EResource* pResource;
-    bool isLoaded;
-    EAutoMutex mutex(m_dataMutex);
-    isLoaded = m_resourceMap.Find(id, &pResource);
-    if (isLoaded && pResource->GetNumRefs() != 0)
+    bool isLoaded = m_resourceMap.Find(id, &pResource);
+    if (isLoaded && pResource->IsReferenced())
     {
         return pResource;
     }
@@ -687,14 +669,14 @@ void EResourceManager::Detach(EResource* pResource)
 unsigned int EResourceManager::GetPos(unsigned int id)
 {
     unsigned int pos = 0;
-    unsigned int length;
+    unsigned int length = 0;
     LookupId(id, pos, length);
     return pos;
 }
 
 unsigned int EResourceManager::GetSize(unsigned int id)
 {
-    unsigned int pos;
+    unsigned int pos = 0;
     unsigned int length = 0;
     LookupId(id, pos, length);
     return length;
@@ -727,16 +709,11 @@ EAHeap* EResourceManager::GetHeap() { return ResourceHeap(); }
 
 unsigned int EResourceManager::MakeSpace()
 {
-    unsigned int nBytesFreed;
     if (m_freeResourceManager.GetUnreferencedResourceCount())
     {
-        nBytesFreed = m_freeResourceManager.MakeSpace(kResourcesToFree);
+        return m_freeResourceManager.MakeSpace(kResourcesToFree);
     }
-    else
-    {
-        nBytesFreed = 0;
-    }
-    return nBytesFreed;
+    return 0;
 }
 
 bool EResourceManager::FreeOverFlowUnreferencedResources()
@@ -788,6 +765,10 @@ bool AudioHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size
     do
     {
         freed = g_soundeventman.MakeSpace();
+#if defined(EA_PLATFORM_PS2)
+        freed += _pAudiosampleman->MakeSpace();
+        freed += g_ambientscoreman.MakeSpace();
+#endif
         totalFreed += freed;
     } while (freed && totalFreed < failSize);
     return totalFreed != 0;
@@ -849,9 +830,11 @@ inline int EResourceMap::FindIndex(unsigned int id)
 {
     int lo = 0;
     int hi = m_numEntries;
+    int mid = 0;
+
     while (lo < hi)
     {
-        int mid = (lo + hi) >> 1;
+        mid = (lo + hi) >> 1;
         if (id > m_entries[mid].id)
         {
             lo = mid + 1;
@@ -865,6 +848,7 @@ inline int EResourceMap::FindIndex(unsigned int id)
             return mid;
         }
     }
+
     return lo;
 }
 
@@ -980,7 +964,7 @@ bool EResourceMap::Remove(unsigned int id)
 {
     int i = FindIndex(id);
     // POTENTIAL RETAIL BUG: missing bounds check
-    if (id != m_entries[i].id)
+    if (m_entries[i].id != id)
     {
         return false;
     }

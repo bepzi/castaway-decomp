@@ -1,6 +1,7 @@
 #ifndef TARGET_EXTERNAL_APT_INCLUDE_APT_APTVALUEGCALLOCATOR_H
 #define TARGET_EXTERNAL_APT_INCLUDE_APT_APTVALUEGCALLOCATOR_H
 
+#include <EABase/eabase.h>
 #include <stddef.h>
 #include "target/external/apt/include/apt/DogmaAllocator.h"
 #include "target/external/apt/source/Apt/AptUserFunctions.h"
@@ -42,13 +43,20 @@ public:
 
 struct _AptValueGC_MemItem
 {
+    // The size is written over both fields
+#if defined(EA_SYSTEM_LITTLE_ENDIAN)
+    static const int kSizeShift = 1;
+#else
+    static const int kSizeShift = 0;
+#endif
+
     bool IsAllocated(unsigned int nOffsetToSize)
     {
         if (nOffsetToSize == 4)
         {
             return Type1.bIsAllocated;
         }
-        else if (nOffsetToSize == 0)
+        if (nOffsetToSize == 0)
         {
             return Type2.bIsAllocated;
         }
@@ -69,11 +77,11 @@ struct _AptValueGC_MemItem
     {
         if (nOffsetToSize == 4)
         {
-            return Type1.nSize;
+            return Type1.nSize << kSizeShift;
         }
-        else if (nOffsetToSize == 0)
+        if (nOffsetToSize == 0)
         {
-            return Type2.nSize;
+            return Type2.nSize << kSizeShift;
         }
         return 0;
     }

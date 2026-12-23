@@ -33,7 +33,12 @@ namespace CommonSense
                     return *this;
                 }
 
-                void operator++() { mRep = mRep->mNext; }
+                Iterator& operator++()
+                {
+                    mRep = mRep->mNext;
+                    return *this;
+                }
+
                 Iterator operator++(int)
                 {
                     Iterator tmp(*this);
@@ -69,11 +74,10 @@ namespace CommonSense
             }
             void PopFront()
             {
-                Node* pNode = mHead;
-                if (pNode)
+                if (mHead)
                 {
-                    Node* newhead = pNode->mNext;
-                    delete pNode;
+                    Node* newhead = mHead->mNext;
+                    delete mHead;
                     mHead = newhead;
                 }
             }
@@ -82,33 +86,32 @@ namespace CommonSense
             Iterator End() { return Iterator(0); }
             void EraseAfter(Iterator& it)
             {
-                Node* pNode = it.mRep;
-                Node* pVictim = pNode->mNext;
-                if (pVictim)
+                Node* pVictim = it.mRep->mNext;
+                if (it.mRep->mNext)
                 {
-                    pNode->mNext = pVictim->mNext;
+                    it.mRep->mNext = it.mRep->mNext->mNext;
                 }
                 delete pVictim;
             }
 
             void Erase(Iterator& it)
             {
-                Node* tmp = mHead;
-                if (it.mRep == tmp)
+                if (it.mRep == mHead)
                 {
                     PopFront();
                     return;
                 }
 
+                Node* tmp = mHead;
                 while (tmp && tmp->mNext != it.mRep)
                 {
                     tmp = tmp->mNext;
                 }
 
                 Node* pVictim = tmp->mNext;
-                if (pVictim)
+                if (tmp->mNext)
                 {
-                    tmp->mNext = pVictim->mNext;
+                    tmp->mNext = tmp->mNext->mNext;
                 }
                 delete pVictim;
             }

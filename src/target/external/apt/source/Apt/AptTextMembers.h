@@ -82,32 +82,32 @@ TextMembers* TextMembersIndex::in_word_set(const char* str, unsigned int len)
         { "", 0 },
         { "", 0 },
         { "", 0 },
-        { "text", 12 },
+        { "text", TextMember_text },
         { "", 0 },
-        { "border", 4 },
-        { "hscroll", 6 },
-        { "maxChars", 8 },
-        { "textWidth", 15 },
-        { "textHeight", 14 },
-        { "length", 7 },
-        { "_height", 19 },
-        { "variable", 17 },
-        { "maxscroll", 9 },
-        { "background", 2 },
-        { "borderColor", 5 },
-        { "mouseWheelEnabled", 21 },
-        { "autoSize", 1 },
-        { "multiline", 10 },
-        { "backgroundColor", 3 },
-        { "scroll", 11 },
+        { "border", TextMember_border },
+        { "hscroll", TextMember_hscroll },
+        { "maxChars", TextMember_maxChars },
+        { "textWidth", TextMember_textWidth },
+        { "textHeight", TextMember_textHeight },
+        { "length", TextMember_length },
+        { "_height", TextMember_height },
+        { "variable", TextMember_variable },
+        { "maxscroll", TextMember_maxscroll },
+        { "background", TextMember_background },
+        { "borderColor", TextMember_borderColor },
+        { "mouseWheelEnabled", TextMember_mouseWheelEnabled },
+        { "autoSize", TextMember_autoSize },
+        { "multiline", TextMember_multiline },
+        { "backgroundColor", TextMember_backgroundColor },
+        { "scroll", TextMember_scroll },
         { "", 0 },
-        { "wordWrap", 18 },
-        { "textColor", 13 },
+        { "wordWrap", TextMember_wordWrap },
+        { "textColor", TextMember_textColor },
         { "", 0 },
-        { "_width", 20 },
+        { "_width", TextMember_width },
         { "", 0 },
         { "", 0 },
-        { "type", 16 },
+        { "type", TextMember_type },
     };
 
     if (len <= 17 && len >= 4)
@@ -117,7 +117,9 @@ TextMembers* TextMembersIndex::in_word_set(const char* str, unsigned int len)
         {
             const char* s = wordlist[key].szName;
             if (*str == *s && !strcmp(str + 1, s + 1))
+            {
                 return &wordlist[key];
+            }
         }
     }
 

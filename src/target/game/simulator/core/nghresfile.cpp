@@ -10,8 +10,11 @@
 #include "common/base/e_standard_heap.h"
 #include "common/engine/resource/e_resloader.h"
 #include "common/base/core/e_platformfilesystem.h"
+#include "common/base/core/e_sleep.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngctextureutil.h"
+#elif defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
 #endif
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/e_string.h"
@@ -28,16 +31,19 @@ static const int kNumSimsPerFamily = 6;
 static const int kHouseHeaderReadSize = 1024;
 static const int kNumNghHostEntries = 1;
 static const int kNumHostEntriesPerHouse = 2;
+static const int kOpenRetryDelayMS = 10;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+const char* NghResFile::s_saveFileName = "SaveGame";
+#else
+const char* NghResFile::s_saveFileName = "TSC5SV";
+const char* NghResFile::s_configFileName = "Config";
+#endif
 
 const int NghResFile::s_nghIndex[kNghResCount] = { 'NGBH', 'NBRS', 'TATT', 'FAMI' };
 const int NghResFile::s_houseIndex[kHouseResCount] = { 'SIMI', 'HOUS', 'Arry', 'objt', 'ObjM', 'DUMP' };
+const int NghResFile::s_userIndex[kUserResCount] = { 'User', 'thmb' };
 const char NghResFile::s_ValidationValue[] = "VALID SAVE GAME";
-
-#if defined(EA_PLATFORM_PS2)
-const char* NghResFile::s_saveFileName = "TSC5SV";
-#else
-const char* NghResFile::s_saveFileName = "SaveGame";
-#endif
 
 NghSection NghResFile::s_nghSectionLayout11[7] = {
     { 1, 16384, 0, 0, NghResFile::RegistryNullId, NghResFile::SectionNullId },
@@ -72,20 +78,16 @@ NghLayout s_nghLayout10(NghLayout::kVersion10,
                         1,
                         kNumSimsPerFamily);
 
+#if defined(EA_PLATFORM_REVOLUTION)
+const char* NghResFile::s_configFileName = NghResFile::s_saveFileName;
+#endif
+
+unsigned int NghResFile::m_uBothSectionChecksum = 0;
+unsigned int NghResFile::m_uLastBothSectionChecksum = 0;
 unsigned int NghResFile::s_nNumThumbnails = kNumThumbnails;
 unsigned int NghResFile::s_nNumHouses = kLotCount;
 unsigned int NghResFile::s_nNumModifiableFamilies = kNumModifiableFamilies;
 unsigned int NghResFile::s_nNumSimsPerFamily = kNumSimsPerFamily;
-
-#if defined(EA_PLATFORM_REVOLUTION)
-const char* NghResFile::s_configFileName = NghResFile::s_saveFileName;
-#else
-const char* NghResFile::s_configFileName = "Config";
-#endif
-
-unsigned int NghResFile::m_uBothSectionChecksum;
-unsigned int NghResFile::m_uLastBothSectionChecksum;
-const int NghResFile::s_userIndex[kUserResCount] = { 'User', 'thmb' };
 
 NghResFile::NghResFile() : m_nSourceType(SOURCE_DISK)
 {
@@ -147,7 +149,9 @@ int NghResFile::GetNghIndex(int id)
     for (int i = 0; i < kNghResCount; i++)
     {
         if (id == s_nghIndex[i])
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -157,7 +161,9 @@ int NghResFile::GetHouseIndex(int id)
     for (int i = 0; i < kHouseResCount; i++)
     {
         if (id == s_houseIndex[i])
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -167,7 +173,9 @@ int NghResFile::GetUserIndex(int id)
     for (int i = 0; i < kUserResCount; i++)
     {
         if (id == s_userIndex[i])
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -240,7 +248,9 @@ Memory::HandleNode* NghResFile::GetByID(int type, short id, void (*)(void*, int)
     for (NghResFileWriteInfo* pNode = *ppList; pNode; pNode = pNode->pNext)
     {
         if (pNode->resIndex == id)
+        {
             return pNode->handle;
+        }
     }
     return NULL;
 }
@@ -260,8 +270,10 @@ Memory::HandleNode* NghResFile::GetByIndex(int type, short index, void (*)(void*
             m_pLastGetByIndexNode = pNode;
             return pNode->handle;
         }
+
         pNode = pNode->pNext, count++;
     }
+
     return NULL;
 }
 
@@ -290,11 +302,15 @@ void NghResFile::Add(Memory::HandleNode* theHandle, int rType, short rID, const 
     NghResFileWriteInfo** ppList = FindListByResType(rType);
     NghResFileWriteInfo* pNode = *ppList;
     NghResFileWriteInfo* pPrev = NULL;
-    for (; pNode; pNode = pNode->pNext)
+    while (pNode)
     {
         if (pNode->resIndex == rID)
+        {
             break;
+        }
+
         pPrev = pNode;
+        pNode = pNode->pNext;
     }
 
     if (!pNode)
@@ -303,13 +319,13 @@ void NghResFile::Add(Memory::HandleNode* theHandle, int rType, short rID, const 
         {
             if (pPrev)
             {
-                pPrev->pNext = new NghResFileWriteInfo;
-                pNode = pPrev->pNext;
+                pNode = new NghResFileWriteInfo;
+                pPrev->pNext = pNode;
             }
             else
             {
-                *ppList = new NghResFileWriteInfo;
-                pNode = *ppList;
+                pNode = new NghResFileWriteInfo;
+                *ppList = pNode;
             }
             pNode->resIndex = rID;
             pNode->handle = theHandle;
@@ -491,6 +507,7 @@ NghResFile::NghResFileWriteInfo** NghResFile::FindListByResType(unsigned int typ
     {
         result = &m_ppUserWriteInfo[index];
     }
+
     return result;
 }
 
@@ -504,7 +521,7 @@ void NghResFile::WriteList(char* pDest,
                            unsigned int& uEntryOffset)
 {
     NghResFileWriteInfo* pNode = *FindListByResType(uResType);
-    for (; pNode; pNode = pNode->pNext)
+    while (pNode)
     {
         if (pNode->handle)
         {
@@ -513,27 +530,38 @@ void NghResFile::WriteList(char* pDest,
             *pStartOffsetArray++ = uDataOffset;
             memcpy(pDest + uDataOffset, Memory::HLock(pNode->handle), Memory::HGetSize(pNode->handle));
             Memory::HUnlock(pNode->handle);
-
             uDataOffset += Memory::HGetSize(pNode->handle);
             *pChunkLengthArray++ = Memory::HGetSize(pNode->handle);
             *pResIndexArray++ = pNode->resIndex;
             uEntryOffset += kRES_ENTRY_SIZE;
         }
+        pNode = pNode->pNext;
     }
 }
 
 bool NghResFile::IsSectionLoaded(unsigned int uSecType) const
 {
     bool bLoaded = false;
+    unsigned int i;
     switch (uSecType)
     {
         case kSectionHost:
             if (m_ppNghWriteInfo[kNghResTATT] == NULL)
             {
+                for (i = 0; i < s_nNumHouses; i++)
+                {
+                    E_ASSERT(m_ppHouseWriteInfo[i] != NULL);
+                }
+
                 bLoaded = false;
             }
             else
             {
+                for (i = 0; i < s_nNumHouses; i++)
+                {
+                    E_ASSERT(m_ppHouseWriteInfo[i] != NULL);
+                }
+
                 bLoaded = true;
             }
             break;
@@ -552,10 +580,11 @@ bool NghResFile::IsSectionLoaded(unsigned int uSecType) const
         case kSectionThumb:
             bLoaded = m_ppUserWriteInfo[kUserResthmb] != NULL;
             break;
+
         case kSectionHouse:
             bLoaded = AreHouseContentsLoaded(GetCurrentHouse());
-            break;
     }
+
     return bLoaded;
 }
 
@@ -838,6 +867,7 @@ EMC_OpStatus NghResFile::IsSaveGameValid(const char* fileName, const MemoryDevic
 
 EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
 {
+    char* pEntryBase;
     if (IsSectionLoaded(kSectionHost))
     {
         return EMC_SUCCESS;
@@ -856,8 +886,8 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
     {
         // POTENTIAL RETAIL BUG: DecompressSection can return NULL
         NghResFileSectionHeader* pSecHeader = DecompressSection((NghResFileSectionHeader*)pMemoryBlock, bIgnoreEndian);
-        char* pEntryBase = (char*)pSecHeader + pSecHeader->m_uSize;
         unsigned int uEntries = pSecHeader->m_uNumEntries;
+        pEntryBase = (char*)pSecHeader + pSecHeader->m_uSize;
         unsigned int* pTableResArray = GetTableResArray(pEntryBase);
         unsigned int* pStartOffsetArray = GetStartOffsetArray(pEntryBase, uEntries);
         unsigned int* pChunkLengthArray = GetChunkLengthArray(pEntryBase, uEntries);
@@ -871,13 +901,15 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+            if (!bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
                 SwapFourByteNumber(&uChunkLength);
                 SwapTwoByteNumber(&resIndex);
             }
+#endif
 
             Memory::HandleNode* handle = Memory::HAlloc_nodbg(uChunkLength);
             memcpy(Memory::HLock(handle), (char*)pSecHeader + uStartOffset, uChunkLength);
@@ -904,13 +936,15 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
                 unsigned int uChunkLength = *pChunkLengthArray++;
                 unsigned short resIndex = *pResIndexArray++;
 
-                if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+                if (!bIgnoreEndian)
                 {
                     SwapFourByteNumber((unsigned int*)&type);
                     SwapFourByteNumber(&uStartOffset);
                     SwapFourByteNumber(&uChunkLength);
                     SwapTwoByteNumber(&resIndex);
                 }
+#endif
 
                 if (m_bConvertingFromV10ToV11)
                 {
@@ -946,7 +980,7 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
                             uChunkLength = uChunkLength_HOUSBuffer;
                         }
 
-                        uStartOffset_Buffer = uStartOffset_Buffer + uChunkLength + 2;
+                        uStartOffset_Buffer += uChunkLength + 2;
                         uStartOffset = uStartOffset_Buffer;
                     }
                 }
@@ -1006,13 +1040,15 @@ EMC_OpStatus NghResFile::ReadBothSection(void* pSource, bool bIgnoreEndian)
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+            if (!bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
                 SwapFourByteNumber(&uChunkLength);
                 SwapTwoByteNumber(&resIndex);
             }
+#endif
 
             Memory::HandleNode* handle = Memory::HAlloc_nodbg(uChunkLength);
             memcpy(Memory::HLock(handle), (char*)pSecHeader + uStartOffset, uChunkLength);
@@ -1045,7 +1081,9 @@ unsigned short NghResFile::GetResIDFromThumbGUID(unsigned int guid) const
     for (unsigned int i = 0; i < s_nNumThumbnails; i++)
     {
         if (m_pThumbGUID[i] == guid)
+        {
             return i + 1;
+        }
     }
     return 0;
 }
@@ -1072,14 +1110,16 @@ EMC_OpStatus NghResFile::ReadThumbSection(void* pSource, bool bIgnoreEndian)
 
     for (int i = 0; i < iCount; i++)
     {
+        unsigned int uSectionOffset;
         errReturn = EMC_SUCCESS;
         if (pSource)
         {
-            pMemoryBlock = (char*)pSource + i * uSectionSize;
+            uSectionOffset = i * uSectionSize;
+            pMemoryBlock = (char*)pSource + uSectionOffset;
         }
         else
         {
-            unsigned int uSectionOffset = i * uSectionSize + m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb);
+            uSectionOffset = m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb) + i * uSectionSize;
             pMemoryBlock = ReadSection(uSectionOffset, uSectionSize, bIgnoreEndian, errReturn);
         }
 
@@ -1142,9 +1182,13 @@ EMC_OpStatus NghResFile::ReadThumbSubSection(void* pMemoryBlock, int nIndex, boo
 
 EMC_OpStatus NghResFile::WriteHostSection(void* pMemoryBlock)
 {
+    unsigned int uSize = 0;
+    unsigned int uEntries = 0;
     int iNumEntries = 0;
-    unsigned int uSize = (CalculateDataSizeForList(*FindListByResType('TATT'), iNumEntries) + 3) & ~3;
-    unsigned int uEntries = iNumEntries;
+
+    uSize += CalculateDataSizeForList(*FindListByResType('TATT'), iNumEntries);
+    uSize = (uSize + 3) & ~3;
+    uEntries += iNumEntries;
 
     unsigned int uCurrentHouse = GetCurrentHouse();
     for (unsigned int i = 0; i < s_nNumHouses; i++)
@@ -1196,10 +1240,10 @@ EMC_OpStatus NghResFile::WriteHostSection(void* pMemoryBlock)
     char* pDest = (char*)MainHeap()->MallocAlignedWrapper(hostSectionSize, MemoryCardCache::kCardBufferAlign, 0, 0);
     memset(pDest, 0, hostSectionSize);
 
+    int uCompressedSize = 0;
     char* pCompressDest = pDest + pSecHeader->m_uSize;
-    int uCompressedSize =
-        LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize,
-                               (unsigned char*)pCompressDest, hostSectionSize - pSecHeader->m_uSize);
+    uCompressedSize = LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize,
+                                             (unsigned char*)pCompressDest, hostSectionSize - pSecHeader->m_uSize);
     if (uCompressedSize > 0)
     {
         pSecHeader->m_uCompressedDataSize = uCompressedSize;
@@ -1215,7 +1259,7 @@ EMC_OpStatus NghResFile::WriteHostSection(void* pMemoryBlock)
         return EMC_DATACORRUPTED;
     }
 
-    EMC_OpStatus errReturn;
+    EMC_OpStatus errReturn = EMC_FAILURE;
     if (pMemoryBlock)
     {
         memcpy(pMemoryBlock, pDest, hostSectionSize);
@@ -1286,10 +1330,10 @@ EMC_OpStatus NghResFile::WriteBothSection(void* pMemoryBlock)
     char* pDest = (char*)MainHeap()->MallocAlignedWrapper(bothSectionSize, MemoryCardCache::kCardBufferAlign, 0, 0);
     memset(pDest, 0, bothSectionSize);
 
+    int uCompressedSize = 0;
     unsigned char* pCompressDest = (unsigned char*)pDest + pSecHeader->m_uSize;
-    int uCompressedSize =
-        LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize, pCompressDest,
-                               bothSectionSize - pSecHeader->m_uSize);
+    uCompressedSize = LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize,
+                                             pCompressDest, bothSectionSize - pSecHeader->m_uSize);
     if (uCompressedSize > 0)
     {
         pSecHeader->m_uCompressedDataSize = uCompressedSize;
@@ -1311,7 +1355,7 @@ EMC_OpStatus NghResFile::WriteBothSection(void* pMemoryBlock)
         return EMC_DATACORRUPTED;
     }
 
-    EMC_OpStatus errReturn;
+    EMC_OpStatus errReturn = EMC_FAILURE;
     if (pMemoryBlock)
     {
         memcpy(pMemoryBlock, pDest, bothSectionSize);
@@ -1441,7 +1485,7 @@ EMC_OpStatus NghResFile::WriteThumbSubSection(void* pMemoryBlock,
         MainHeap()->Free(pSecHeader);
     }
 
-    EMC_OpStatus errReturn;
+    EMC_OpStatus errReturn = EMC_FAILURE;
     if (pMemoryBlock)
     {
         memcpy(pMemoryBlock, pDest, thumbChunkSize);
@@ -1450,7 +1494,7 @@ EMC_OpStatus NghResFile::WriteThumbSubSection(void* pMemoryBlock,
     else
     {
         errReturn = GetMemoryCardCache()->PutSection(
-            m_pLayout, pDest, nIndex * thumbChunkSize + m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb),
+            m_pLayout, pDest, m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb) + nIndex * thumbChunkSize,
             ((NghResFileSectionHeader*)pDest)->GetSize());
     }
 
@@ -1482,8 +1526,8 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             _eorFileSys.Create(pFile, m_sSourceFilePath.c_str(), "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
             if (pFile)
             {
-                if (uSectionSize ==
-                    _pResLoader->ReadData(pFile, pMemoryBlock, uSectionOffset, uSectionSize, true, NULL))
+                if (_pResLoader->ReadData(pFile, pMemoryBlock, uSectionOffset, uSectionSize, true, NULL) ==
+                    uSectionSize)
                 {
                     errReturn = EMC_SUCCESS;
                 }
@@ -1555,6 +1599,7 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
                 }
                 break;
             }
+
             default:
                 return EMC_DATACORRUPTED;
         }
@@ -1574,13 +1619,15 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+            if (!bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
                 SwapFourByteNumber(&uChunkLength);
                 SwapTwoByteNumber(&resIndex);
             }
+#endif
 
             Memory::HandleNode* handle = Memory::HAlloc_nodbg(uChunkLength);
             memcpy(Memory::HLock(handle), pHeaderCopy + uStartOffset, uChunkLength);
@@ -1663,10 +1710,10 @@ EMC_OpStatus NghResFile::SaveHouseContents(unsigned int uHouseNum, void* pMemory
     WriteList((char*)pSecHeader, 'DUMP', pTableResArray, pStartOffsetArray, pChunkLengthArray, pResIndexArray,
               uDataOffset, uEntryOffset);
 
+    int uCompressedSize = 0;
     char* pCompressDest = pDest + pSecHeader->m_uSize;
-    int uCompressedSize =
-        LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize,
-                               (unsigned char*)pCompressDest, houseChunkSize - pSecHeader->m_uSize);
+    uCompressedSize = LZSSCompressor::Encode((unsigned char*)pSecHeader + pSecHeader->m_uSize, pSecHeader->m_uDataSize,
+                                             (unsigned char*)pCompressDest, houseChunkSize - pSecHeader->m_uSize);
     if (uCompressedSize > 0)
     {
         pSecHeader->m_uCompressedDataSize = uCompressedSize;
@@ -1683,7 +1730,8 @@ EMC_OpStatus NghResFile::SaveHouseContents(unsigned int uHouseNum, void* pMemory
     }
 
     unsigned int uWriteSize = ((NghResFileSectionHeader*)pDest)->GetSize();
-    EMC_OpStatus errReturn;
+    EMC_OpStatus errReturn = EMC_FAILURE;
+    unsigned int uOffset = 0;
     if (pMemoryBlock)
     {
         memcpy(pMemoryBlock, pDest, houseChunkSize);
@@ -1691,7 +1739,7 @@ EMC_OpStatus NghResFile::SaveHouseContents(unsigned int uHouseNum, void* pMemory
     }
     else
     {
-        unsigned int uOffset = m_pLayout->GetSectionOffset(NghLayout::kLayoutHouse) + (uHouseNum - 1) * houseChunkSize;
+        uOffset = m_pLayout->GetSectionOffset(NghLayout::kLayoutHouse) + (uHouseNum - 1) * houseChunkSize;
         errReturn = GetMemoryCardCache()->PutSection(m_pLayout, pDest, uOffset, uWriteSize);
     }
 
@@ -1721,7 +1769,14 @@ void NghResFile::FlushAllHouseContents()
 }
 
 bool NghResFile::AreHouseContentsLoaded(unsigned int house) const
-{ return m_ppHouseWriteInfo[house - 1][kHouseResArry] != NULL; }
+{
+    if (m_ppHouseWriteInfo[house - 1][kHouseResArry] == NULL)
+    {
+        return false;
+    }
+
+    return true;
+}
 
 void NghResFile::SetLayout(NghLayout* pLayout)
 {
@@ -1758,12 +1813,10 @@ void NghResFile::SetLayout(NghLayout* pLayout)
     for (unsigned int i = 0; i < nNewNumHouses; i++)
     {
         m_ppHouseWriteInfo[i] = new NghResFileWriteInfo*[kHouseResCount];
-        m_ppHouseWriteInfo[i][kHouseResSIMI] = NULL;
-        m_ppHouseWriteInfo[i][kHouseResHOUS] = NULL;
-        m_ppHouseWriteInfo[i][kHouseResArry] = NULL;
-        m_ppHouseWriteInfo[i][kHouseResobjt] = NULL;
-        m_ppHouseWriteInfo[i][kHouseResObjM] = NULL;
-        m_ppHouseWriteInfo[i][kHouseResDUMP] = NULL;
+        for (int j = 0; j < kHouseResCount; j++)
+        {
+            m_ppHouseWriteInfo[i][j] = NULL;
+        }
     }
 
     m_pLayout = pLayout;
@@ -1784,7 +1837,12 @@ int NghResFile::SaveToFileInMemoryBlocks(const char* szFileName)
     GetDefaultNghPath(szFileName, nghName);
 
     EFile* pFile = NULL;
+#if defined(EA_PLATFORM_PS2)
+    FlushCache(WRITEBACK_DCACHE);
+    if (_eorFileSys.Create(pFile, nghName.c_str(), "wb", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
+#else
     if (_eorFileSys.Create(pFile, nghName.c_str(), "w", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
+#endif
     {
         unsigned int nMaxSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutHost);
         unsigned int nSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutBoth);
@@ -1871,6 +1929,9 @@ int NghResFile::SaveToFileInMemoryBlocks(const char* szFileName)
         }
 
         _eorFileSys.Destroy(pFile);
+#if defined(EA_PLATFORM_PS2)
+        FlushCache(WRITEBACK_DCACHE);
+#endif
         if (_eorFileSys.Create(pFile, nghName.c_str(), "ab", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
         {
             memset(pMem, 0, nMaxSectionSize);
@@ -1911,10 +1972,22 @@ int NghResFile::LoadFromFile(const char* fileName)
 
     EFile* pDefaultNghFile;
     _eorFileSys.Create(pDefaultNghFile, nghName.c_str(), "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
+#if defined(EA_PLATFORM_PS2)
+    if (pDefaultNghFile == NULL)
+    {
+        ESleep sleeper;
+        while (pDefaultNghFile == NULL)
+        {
+            sleeper.Sleep(kOpenRetryDelayMS);
+            _eorFileSys.Create(pDefaultNghFile, nghName.c_str(), "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
+        }
+    }
+#else
     if (pDefaultNghFile == NULL)
     {
         return -1;
     }
+#endif
 
     GetEORGlobals()->BeginSaveGame();
     m_sSourceFilePath.copy(nghName.c_str());
@@ -1926,9 +1999,8 @@ int NghResFile::LoadFromFile(const char* fileName)
     FlushSection(kSectionHost);
     unsigned int hostSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutHost);
     fileBuffer = new unsigned char[hostSectionSize];
-    if (hostSectionSize != _pResLoader->ReadData(pDefaultNghFile, fileBuffer,
-                                                 m_pLayout->GetSectionOffset(NghLayout::kLayoutHost), hostSectionSize,
-                                                 true, NULL))
+    if (_pResLoader->ReadData(pDefaultNghFile, fileBuffer, m_pLayout->GetSectionOffset(NghLayout::kLayoutHost),
+                              hostSectionSize, true, NULL) != hostSectionSize)
     {
         GetEORGlobals()->EndSaveGame();
         m_sSourceFilePath.erase();
@@ -1949,9 +2021,8 @@ int NghResFile::LoadFromFile(const char* fileName)
     FlushSection(kSectionBoth);
     unsigned int bothSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutBoth);
     fileBuffer = new unsigned char[bothSectionSize];
-    if (bothSectionSize != _pResLoader->ReadData(pDefaultNghFile, fileBuffer,
-                                                 m_pLayout->GetSectionOffset(NghLayout::kLayoutBoth), bothSectionSize,
-                                                 true, NULL))
+    if (_pResLoader->ReadData(pDefaultNghFile, fileBuffer, m_pLayout->GetSectionOffset(NghLayout::kLayoutBoth),
+                              bothSectionSize, true, NULL) != bothSectionSize)
     {
         GetEORGlobals()->EndSaveGame();
         m_sSourceFilePath.erase();
@@ -1972,9 +2043,8 @@ int NghResFile::LoadFromFile(const char* fileName)
     FlushSection(kSectionThumb);
     unsigned int thumbSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutThumb);
     fileBuffer = new unsigned char[thumbSectionSize];
-    if (thumbSectionSize != _pResLoader->ReadData(pDefaultNghFile, fileBuffer,
-                                                  m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb),
-                                                  thumbSectionSize, true, NULL))
+    if (_pResLoader->ReadData(pDefaultNghFile, fileBuffer, m_pLayout->GetSectionOffset(NghLayout::kLayoutThumb),
+                              thumbSectionSize, true, NULL) != thumbSectionSize)
     {
         GetEORGlobals()->EndSaveGame();
         m_sSourceFilePath.erase();
@@ -2002,46 +2072,56 @@ EMC_OpStatus NghResFile::SaveToMemoryCardCache()
 {
     GetEORGlobals()->BeginSaveGame();
     StackString<kMaxPathLength> sOldSourceFilePath(m_sSourceFilePath);
-    unsigned int uCurrentHouse = GetCurrentHouse();
-    m_sSourceFilePath.copy(s_saveFileName);
 
-    EMC_OpStatus errReturn = WriteHostSection(NULL);
-    if (errReturn == EMC_SUCCESS)
+    EMC_OpStatus errReturn;
+    do
     {
-        errReturn = WriteBothSection(NULL);
-        if (errReturn == EMC_SUCCESS)
+        unsigned int uCurrentHouse = GetCurrentHouse();
+        m_sSourceFilePath.copy(s_saveFileName);
+        errReturn = WriteHostSection(NULL);
+        if (errReturn != EMC_SUCCESS)
         {
-            errReturn = WriteThumbSection(NULL);
-            if (errReturn == EMC_SUCCESS)
+            break;
+        }
+
+        errReturn = WriteBothSection(NULL);
+        if (errReturn != EMC_SUCCESS)
+        {
+            break;
+        }
+
+        errReturn = WriteThumbSection(NULL);
+        if (errReturn != EMC_SUCCESS)
+        {
+            break;
+        }
+
+        unsigned int i;
+        for (i = 0; i < s_nNumHouses; i++)
+        {
+            unsigned int uHouseNum = i + 1;
+            if (!AreHouseContentsLoaded(uHouseNum))
             {
-                unsigned int i;
-                for (i = 0; i < s_nNumHouses; i++)
-                {
-                    unsigned int uHouseNum = i + 1;
-                    if (!AreHouseContentsLoaded(uHouseNum))
-                    {
-                        continue;
-                    }
+                continue;
+            }
 
-                    errReturn = SaveHouseContents(uHouseNum, NULL);
-                    if (errReturn != EMC_SUCCESS)
-                    {
-                        break;
-                    }
+            errReturn = SaveHouseContents(uHouseNum, NULL);
+            if (errReturn != EMC_SUCCESS)
+            {
+                break;
+            }
 
-                    if (uHouseNum != uCurrentHouse)
-                    {
-                        FlushHouseContents(uHouseNum);
-                    }
-                }
-
-                if (i == s_nNumHouses)
-                {
-                    m_nSourceType = SOURCE_CARD;
-                }
+            if (uHouseNum != uCurrentHouse)
+            {
+                FlushHouseContents(uHouseNum);
             }
         }
-    }
+
+        if (i == s_nNumHouses)
+        {
+            m_nSourceType = SOURCE_CARD;
+        }
+    } while (0);
 
     GetEORGlobals()->EndSaveGame();
     if (errReturn != EMC_SUCCESS)
@@ -2054,19 +2134,19 @@ EMC_OpStatus NghResFile::SaveToMemoryCardCache()
 
 unsigned int NghResFile::ReadNghVersion(EFile* pFile) const
 {
+    unsigned int nHeaderSize = sizeof(NghResFileSectionHeader);
     unsigned int nFileStartLocation = pFile->Tell();
     unsigned int nHostSectionOffset = s_nghLayout11.GetSectionOffset(NghLayout::kLayoutHost);
     pFile->Seek(nHostSectionOffset, EFile::ST_SET);
 
-    void* buf = ResourceHeap()->MallocWrapper(sizeof(NghResFileSectionHeader), 0);
+    void* buf = ResourceHeap()->MallocWrapper(nHeaderSize, 0);
     unsigned int nNghVersion = 0;
-    if (pFile->Read(buf, sizeof(NghResFileSectionHeader)) == sizeof(NghResFileSectionHeader))
+    if (pFile->Read(buf, nHeaderSize) == nHeaderSize)
     {
         nNghVersion = ((NghResFileSectionHeader*)buf)->m_uVersion;
-        if (kIsBigEndian)
-        {
-            Swizzle4(&nNghVersion);
-        }
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+        Swizzle4(&nNghVersion);
+#endif
     }
 
     ResourceHeap()->Free(buf);
@@ -2081,6 +2161,17 @@ EMC_OpStatus NghResFile::CopyDefaultNghToCache(const char* inFileName)
 
     EFile* pDefaultNghFile;
     _eorFileSys.Create(pDefaultNghFile, nghName.c_str(), "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
+#if defined(EA_PLATFORM_PS2)
+    if (pDefaultNghFile == NULL)
+    {
+        ESleep sleeper;
+        while (pDefaultNghFile == NULL)
+        {
+            sleeper.Sleep(kOpenRetryDelayMS);
+            _eorFileSys.Create(pDefaultNghFile, nghName.c_str(), "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
+        }
+    }
+#endif
     EMC_OpStatus errReturn;
 
     // POTENTIAL RETAIL BUG: pDefaultNghFile can be NULL
@@ -2157,7 +2248,11 @@ EMC_OpStatus NghResFile::CopyDefaultNghToCache_Version11(EFile* pFile)
             case NghLayout::kLayoutHost:
             {
                 ReadHostSection(pWriteBuf, false);
-                WriteHostSection(pWriteBuf);
+                if (kIsBigEndian)
+                {
+                    WriteHostSection(pWriteBuf);
+                }
+
                 errReturn = GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf,
                                                                   s_nghLayout11.GetSectionOffset(iter.GetCurrSection()),
                                                                   uWriteSize, true);
@@ -2167,7 +2262,11 @@ EMC_OpStatus NghResFile::CopyDefaultNghToCache_Version11(EFile* pFile)
             case NghLayout::kLayoutBoth:
             {
                 ReadBothSection(pWriteBuf, false);
-                WriteBothSection(pWriteBuf);
+                if (kIsBigEndian)
+                {
+                    WriteBothSection(pWriteBuf);
+                }
+
                 GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf,
                                                       s_nghLayout11.GetSectionOffset(iter.GetCurrSection()), uWriteSize,
                                                       true);
@@ -2177,9 +2276,11 @@ EMC_OpStatus NghResFile::CopyDefaultNghToCache_Version11(EFile* pFile)
             case NghLayout::kLayoutThumb:
             {
                 ReadThumbSubSection(pWriteBuf, iter.GetCurrSubSection(), false);
+#if defined(EA_SYSTEM_BIG_ENDIAN)
                 unsigned int nThumbDataSize = 0;
                 unsigned int nThumbCompressedSize = 0;
                 WriteThumbSubSection(pWriteBuf, iter.GetCurrSubSection(), nThumbDataSize, nThumbCompressedSize);
+#endif
 
                 unsigned int nWriteOffset = s_nghLayout11.GetSectionOffset(iter.GetCurrSection()) +
                                             iter.GetCurrSubSection() * iter.GetCurrSubSectionSize();
@@ -2190,12 +2291,15 @@ EMC_OpStatus NghResFile::CopyDefaultNghToCache_Version11(EFile* pFile)
             case NghLayout::kLayoutHouse:
             {
                 unsigned int nCurrHouse = iter.GetCurrSubSection();
-                LoadHouseContents(nCurrHouse + 1, pWriteBuf, false);
-                SaveHouseContents(nCurrHouse + 1, pWriteBuf);
-                FlushHouseContents(nCurrHouse + 1);
+                if (kIsBigEndian)
+                {
+                    LoadHouseContents(nCurrHouse + 1, pWriteBuf, false);
+                    SaveHouseContents(nCurrHouse + 1, pWriteBuf);
+                    FlushHouseContents(nCurrHouse + 1);
+                }
 
                 unsigned int nWriteOffset = s_nghLayout11.GetSectionOffset(iter.GetCurrSection()) +
-                                            nCurrHouse * s_nghLayout11.GetSubSectionSize(iter.GetCurrSection());
+                                            s_nghLayout11.GetSubSectionSize(iter.GetCurrSection()) * nCurrHouse;
                 errReturn = GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf, nWriteOffset,
                                                                   uWriteSize, true);
                 break;
@@ -2336,7 +2440,7 @@ EMC_OpStatus NghResFile::ConvertDefaultNghToVersion11(EFile* pFile)
                 for (unsigned int i = 0; i < kNumThumbnails; i++)
                 {
                     unsigned int nWriteOffset =
-                        i * nSubSectionSize + s_nghLayout11.GetSectionOffset(iter.GetCurrSection());
+                        s_nghLayout11.GetSectionOffset(iter.GetCurrSection()) + i * nSubSectionSize;
                     GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf + nSubSectionSize * i,
                                                           nWriteOffset, nSubSectionSize, true);
                 }
@@ -2362,7 +2466,7 @@ EMC_OpStatus NghResFile::ConvertDefaultNghToVersion11(EFile* pFile)
                 FlushHouseContents(nCurrHouse + 1);
 
                 unsigned int nWriteOffset = s_nghLayout11.GetSectionOffset(iter.GetCurrSection()) +
-                                            nCurrHouse * s_nghLayout11.GetSubSectionSize(iter.GetCurrSection());
+                                            s_nghLayout11.GetSubSectionSize(iter.GetCurrSection()) * nCurrHouse;
                 errReturn = GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf, nWriteOffset,
                                                                   uWriteSize, true);
 
@@ -2371,7 +2475,7 @@ EMC_OpStatus NghResFile::ConvertDefaultNghToVersion11(EFile* pFile)
                     for (nCurrHouse = kVersion10NumHouses - 1; nCurrHouse < kVersion11NumHouses; nCurrHouse++)
                     {
                         unsigned int nWriteOffset = s_nghLayout11.GetSectionOffset(iter.GetCurrSection()) +
-                                                    nCurrHouse * s_nghLayout11.GetSubSectionSize(iter.GetCurrSection());
+                                                    s_nghLayout11.GetSubSectionSize(iter.GetCurrSection()) * nCurrHouse;
                         errReturn = GetMemoryCardCache()->CacheNghSection(&s_nghLayout11, (char*)pWriteBuf,
                                                                           nWriteOffset, uWriteSize, true);
                     }
@@ -2404,7 +2508,7 @@ EMC_OpStatus NghResFile::ConvertDefaultNghToVersion11(EFile* pFile)
     {
         FlushHouseData(i);
         FlushHouseContents(i);
-        CopyHouse(i, *this, i - 1);
+        CopyHouse(i, *this, kVersion10NumHouses);
     }
 
     m_nSourceType = storeSourceType;
@@ -2417,25 +2521,35 @@ EMC_OpStatus NghResFile::LoadFromMemoryCardCache()
 {
     GetEORGlobals()->BeginSaveGame();
     m_sSourceFilePath.copy(s_saveFileName);
-    m_nSourceType = SOURCE_CARD;
 
-    FlushSection(kSectionHost);
-    EMC_OpStatus errReturn = ReadHostSection(NULL, false);
-    if (errReturn == EMC_SUCCESS)
+    EMC_OpStatus errReturn;
+    do
     {
+        m_nSourceType = SOURCE_CARD;
+        FlushSection(kSectionHost);
+        errReturn = ReadHostSection(NULL, false);
+        if (errReturn != EMC_SUCCESS)
+        {
+            break;
+        }
+
         FlushSection(kSectionBoth);
         errReturn = ReadBothSection(NULL, false);
-        if (errReturn == EMC_SUCCESS)
+        if (errReturn != EMC_SUCCESS)
         {
-            FlushSection(kSectionThumb);
-            errReturn = ReadThumbSection(NULL, false);
-            if (errReturn == EMC_SUCCESS)
-            {
-                FlushAllHouseContents();
-                m_nSourceType = SOURCE_CARD;
-            }
+            break;
         }
-    }
+
+        FlushSection(kSectionThumb);
+        errReturn = ReadThumbSection(NULL, false);
+        if (errReturn != EMC_SUCCESS)
+        {
+            break;
+        }
+
+        FlushAllHouseContents();
+        m_nSourceType = SOURCE_CARD;
+    } while (0);
 
     GetEORGlobals()->EndSaveGame();
     _pCtrlMan->Flush();
@@ -2488,7 +2602,7 @@ EMC_OpStatus NghResFile::CopyHouse(int dstHouseNum, NghResFile& srcFile, int src
                 Memory::HIsOwner(pNode->handle);
             }
 
-            Add(pNode->handle, s_houseIndex[i], pNode->resIndex, dummy, false);
+            Add(pNode->handle, s_houseIndex[i], pNode->resIndex, dummy, !kIsBigEndian);
             pNode->handle = Memory::HDuplicate_nodbg(pNode->handle);
         }
     }
@@ -2564,7 +2678,9 @@ bool NghResFile::RegisterSection(NghResFile::RegistryID id,
     for (RegistryNode* iter = m_registry.begin(); iter < m_registry.end(); iter++)
     {
         if ((int)iter->id == (int)id)
+        {
             return false;
+        }
     }
 
     m_registry.push_back(RegistryNode(id, saveSection, loadSection, saveComplete));
@@ -2583,6 +2699,7 @@ bool NghResFile::FindNodeInRegistry(NghResFile::RegistryID id, NghResFile::Regis
             break;
         }
     }
+
     return found;
 }
 
@@ -2630,14 +2747,16 @@ void NghResFile::ResetChecksums()
 int NghLayout::GetSectionNumberForOffset(unsigned int offset) const
 {
     int sOffset = offset;
-    int section = 0;
-    while (m_section[section].m_subSectionSize != 0)
+    int section;
+    for (section = 0; m_section[section].m_subSectionSize != 0; section++)
     {
         sOffset -= m_section[section].m_sectionSize;
         if (sOffset < 0)
-            return section;
-        section++;
+        {
+            break;
+        }
     }
+
     return section;
 }
 
@@ -2651,13 +2770,19 @@ int NghLayout::GetSubSectionNumberForOffset(unsigned int offset) const
         {
             sOffset -= m_section[s].m_subSectionSize;
             if (sOffset < 0)
+            {
                 break;
+            }
+
             subSection++;
         }
 
         if (sOffset < 0)
-            return subSection;
+        {
+            break;
+        }
     }
+
     return subSection;
 }
 
@@ -2672,7 +2797,10 @@ bool NghLayout::IsOffsetARegistrySubSection(unsigned int offset,
     while (iter.GetCurrOffset() != offset)
     {
         if (iter.GetCurrSubSectionSize() == 0)
+        {
             break;
+        }
+
         iter.Next();
     }
 
@@ -2735,10 +2863,10 @@ int ThumbnailCompresser::Encode(unsigned char* inBuffer, int inBufferLen, unsign
 {
     if (inBufferLen >= (int)GetNghResFile()->GetLayout()->GetSubSectionSize(NghLayout::kLayoutThumb))
     {
-        outBuffer[0] = kTHUMB_COMPRESSED;
+        *outBuffer++ = kTHUMB_COMPRESSED;
 
         ThumbNailImageFormat* pThumbnail = (ThumbNailImageFormat*)inBuffer;
-        ThumbNailCompressedImageFormat* pDest = (ThumbNailCompressedImageFormat*)(outBuffer + 1);
+        ThumbNailCompressedImageFormat* pDest = (ThumbNailCompressedImageFormat*)outBuffer;
 
         memcpy(pDest->header, pThumbnail->header, sizeof(pDest->header));
         memcpy(pDest->image, pThumbnail->image, sizeof(pDest->image));
@@ -2747,15 +2875,19 @@ int ThumbnailCompresser::Encode(unsigned char* inBuffer, int inBufferLen, unsign
         for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
         {
             unsigned int paletteEntry = pThumbnail->paletteEntry[i];
-            pDest->paletteEntry[i][0] = (paletteEntry >> 8) & 0xFF;
-            pDest->paletteEntry[i][1] = (paletteEntry >> 16) & 0xFF;
-            pDest->paletteEntry[i][2] = paletteEntry >> 24;
+            int firstByte = ThumbNailImageFormat::kFirstColorByte;
+            for (int byte = firstByte; byte < firstByte + ThumbNailImageFormat::kNumColors; byte++)
+            {
+                int shift = byte * ThumbNailImageFormat::kBitsPerColor;
+                pDest->paletteEntry[i][byte - firstByte] =
+                    (paletteEntry & (ThumbNailImageFormat::kColorMask << shift)) >> shift;
+            }
 
             int j = i / 8;
             int k = i % 8;
-            if ((paletteEntry & 0xFF) != 0)
+            if ((paletteEntry & (ThumbNailImageFormat::kColorMask << ThumbNailImageFormat::kAlphaShift)) != 0)
             {
-                pDest->alphaMap[j] |= (1 << k);
+                pDest->alphaMap[j] |= 1 << k;
             }
         }
 
@@ -2787,8 +2919,10 @@ int ThumbnailCompresser::Decode(unsigned char* inBuffer, int inBufferLen, unsign
 
     if (inBuffer[0] == kTHUMB_COMPRESSED)
     {
+        inBuffer++;
+
         ThumbNailImageFormat* pThumbnail = (ThumbNailImageFormat*)outBuffer;
-        ThumbNailCompressedImageFormat* pCompressedSrc = (ThumbNailCompressedImageFormat*)(inBuffer + 1);
+        ThumbNailCompressedImageFormat* pCompressedSrc = (ThumbNailCompressedImageFormat*)inBuffer;
 
         memcpy(pThumbnail->header, pCompressedSrc->header, sizeof(pThumbnail->header));
         memcpy(pThumbnail->image, pCompressedSrc->image, sizeof(pThumbnail->image));
@@ -2796,14 +2930,18 @@ int ThumbnailCompresser::Decode(unsigned char* inBuffer, int inBufferLen, unsign
         for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
         {
             unsigned int paletteEntry = 0;
-            paletteEntry |= pCompressedSrc->paletteEntry[i][0] << 8;
-            paletteEntry |= pCompressedSrc->paletteEntry[i][1] << 16;
-            paletteEntry |= pCompressedSrc->paletteEntry[i][2] << 24;
+            int firstByte = ThumbNailImageFormat::kFirstColorByte;
+            for (int j = firstByte; j < firstByte + ThumbNailImageFormat::kNumColors; j++)
+            {
+                paletteEntry |= pCompressedSrc->paletteEntry[i][j - firstByte]
+                                << (j * ThumbNailImageFormat::kBitsPerColor);
+            }
 
             if (pCompressedSrc->alphaMap[i / 8] & (1 << (i % 8)))
             {
-                paletteEntry |= 0xFF;
+                paletteEntry |= ThumbNailImageFormat::kOpaqueAlpha << ThumbNailImageFormat::kAlphaShift;
             }
+
             pThumbnail->paletteEntry[i] = paletteEntry;
         }
 

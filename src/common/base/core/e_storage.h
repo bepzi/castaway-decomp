@@ -41,13 +41,18 @@ protected:
 
 inline EStream& operator<<(EStream& s, const bool& d)
 {
-    unsigned char v = d;
+    unsigned char v = d ? 1 : 0;
     s.Write(&v, 1);
     return s;
 }
 class EInstance;
 inline EStream& operator<<(EStream& s, int d);
 inline EStream& operator>>(EStream& s, int& d);
+inline EStream& operator<<(EStream& s, char d)
+{
+    s.Write(&d, 1);
+    return s;
+}
 inline EStream& operator<<(EStream& s, unsigned char d)
 {
     s.Write(&d, 1);

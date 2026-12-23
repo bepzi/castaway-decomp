@@ -95,17 +95,18 @@ unsigned char CasUtils::GetBodyPartIndex(Character::eBodyPart bodyPart)
     {
         return bodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN;
     }
+
     if (bodyPart >= Character::kSIM_GLASSES_S2C && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
     {
         Character::eBodyPart equivalentBodyPart = GetS2CEquivalentBodyPart(bodyPart);
         return equivalentBodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN;
     }
+
     return Character::kSIM_UNUSED_BODY_PART_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN;
 }
 
 unsigned char CasUtils::GetBodyPartDBIndex(Character::eBodyPart bodyPart)
 {
-    Character::eBodyPart equivalentBodyPart = bodyPart;
     if (bodyPart >= Character::kSIM_HEAD_TSC6 && bodyPart <= Character::kSIM_ADDON_LOWER_BODY_TSC6)
     {
         return bodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
@@ -113,18 +114,21 @@ unsigned char CasUtils::GetBodyPartDBIndex(Character::eBodyPart bodyPart)
 
     if (bodyPart >= Character::kSIM_GLASSES_S2C && bodyPart <= Character::kSIM_VEST_SCARF_S2C)
     {
-        equivalentBodyPart = GetS2CEquivalentBodyPart(bodyPart);
+        Character::eBodyPart equivalentBodyPart = GetS2CEquivalentBodyPart(bodyPart);
         if (equivalentBodyPart >= Character::kSIM_HEAD_TSC6 &&
             equivalentBodyPart <= Character::kSIM_ADDON_LOWER_BODY_TSC6)
         {
             return equivalentBodyPart - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
         }
+
+        bodyPart = equivalentBodyPart;
     }
 
-    if (equivalentBodyPart == Character::kSIM_SLEEVES_TSC6)
+    if (bodyPart == Character::kSIM_SLEEVES_TSC6)
     {
         return Character::kSIM_TORSO_TSC6 - Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB;
     }
+
     return Character::kINVALID_BODY_PART;
 }
 
@@ -185,17 +189,19 @@ Character::eBodyPart CasUtils::GetS2CEquivalentBodyPart(Character::eBodyPart bod
         case Character::kSIM_VEST_SCARF_S2C:
             return Character::kSIM_UNUSED_BODY_PART_TSC6;
     }
+
     return Character::kSIM_UNUSED_BODY_PART_TSC6;
 }
 
 const char* CasUtils::GetBodyPartName(Character::eBodyPart bodyPart)
 {
     const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = GetBodyPartTypeInfoTable();
-    if (pBodyPartTypeInfoTable)
+    if (!pBodyPartTypeInfoTable)
     {
-        return pBodyPartTypeInfoTable->bodyPartTypeInfo[GetBodyPartIndex(bodyPart)].name;
+        return "";
     }
-    return "";
+
+    return pBodyPartTypeInfoTable->bodyPartTypeInfo[GetBodyPartIndex(bodyPart)].name;
 }
 
 Character::eBodyPart CasUtils::GetBodyPartByName(const char* szBodyPartName)
@@ -212,6 +218,7 @@ Character::eBodyPart CasUtils::GetBodyPartByName(const char* szBodyPartName)
             }
         }
     }
+
     return Character::kSIM_UNUSED_BODY_PART_TSC6;
 }
 
@@ -245,21 +252,34 @@ unsigned char CasUtils::GetClothingSetIndexByName(bool bMale,
 unsigned char CasUtils::GetNumSkinColors()
 {
     const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = GetBodyPartTypeInfoTable();
-    if (pBodyPartTypeInfoTable)
+    if (!pBodyPartTypeInfoTable)
     {
-        return pBodyPartTypeInfoTable->skinColors.size();
+        return 0;
     }
-    return 0;
+
+    return pBodyPartTypeInfoTable->skinColors.size();
 }
 
 unsigned char CasUtils::GetNumTattooTextures(bool bMale, Sim::eTattooLocation tattooLocation)
 {
     const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
-    if (pBodyData)
+    if (!pBodyData)
     {
-        return pBodyData->tattoos[(unsigned char)tattooLocation].size();
+        return 0;
     }
-    return 0;
+
+    return pBodyData->tattoos[(unsigned char)tattooLocation].size();
+}
+
+const char* CasUtils::GetTattooTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex)
+{
+    const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
+    if (nIndex >= (unsigned char)pBodyData->tattoos[(unsigned char)tattooLocation].size())
+    {
+        return NULL;
+    }
+
+    return pBodyData->tattoos[(unsigned char)tattooLocation][nIndex].setName;
 }
 
 static const int kTattooTypeInfoIndex = 15;
@@ -268,8 +288,7 @@ EString CasUtils::GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tatt
 {
     EString strTattooIconName;
     const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
-    const VECTOR<Sim::BodyPartTextureTSC6>& tattoos = pBodyData->tattoos[(unsigned char)tattooLocation];
-    if (nIndex >= (unsigned char)tattoos.size())
+    if (nIndex >= (unsigned char)pBodyData->tattoos[(unsigned char)tattooLocation].size())
     {
         return strTattooIconName;
     }
@@ -280,11 +299,16 @@ EString CasUtils::GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tatt
         return strTattooIconName;
     }
 
-    const char* szGender = bMale ? pBodyPartTypeInfoTable->typeCode[Character::kSimMale] :
-                                   pBodyPartTypeInfoTable->typeCode[Character::kSimFemale];
-    const Sim::BodyPartStyleInfoTSC6& style =
-        pBodyPartTypeInfoTable->bodyPartTypeInfo[kTattooTypeInfoIndex].models[0].styles[(unsigned char)tattooLocation];
-    strTattooIconName.Format("%s_tt_%s_%s_1%s", szGender, tattoos[nIndex].setName, style.styleCode, "_ICON");
+    strTattooIconName.Format("%s_tt_%s_%s_1%s",
+                             bMale ? pBodyPartTypeInfoTable->typeCode[Character::kSimMale] :
+                                     pBodyPartTypeInfoTable->typeCode[Character::kSimFemale],
+                             pBodyData->tattoos[(unsigned char)tattooLocation][nIndex].setName,
+                             pBodyPartTypeInfoTable->bodyPartTypeInfo[kTattooTypeInfoIndex]
+                                 .models[0]
+                                 .styles[(unsigned char)tattooLocation]
+                                 .styleCode,
+                             "_ICON");
+
     return strTattooIconName;
 }
 
@@ -312,37 +336,46 @@ bool CasUtils::UseArchetype()
                 break;
         }
     }
+
     return bUsingArchetype;
 }
 
 signed short CasUtils::GetCASNeighborID()
 {
     int nNeighborID = 0;
-    if (_gd.m_pCAFTarget != NULL || _gd.m_pCharacterTarget != NULL)
+    if (_gd.m_pCAFTarget || _gd.m_pCharacterTarget)
     {
         nNeighborID = UIDB::UIDBGetInt("CAS_neighborID");
     }
+
     return nNeighborID;
 }
 
 InventoryItems* CasUtils::GetCASInventory()
 {
-    if (UseArchetype())
-    {
-        return InventoryItems::GetInitialFamilyInventory();
-    }
-
-    signed short nNeighborID = GetCASNeighborID();
-    if (nNeighborID <= 0)
-    {
-        return InventoryItems::GetInitialFamilyInventory();
-    }
-
-    InventoryItems* pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
-    if (pInventory == NULL)
+    InventoryItems* pInventory;
+    bool bUsingArchetype = UseArchetype();
+    if (bUsingArchetype)
     {
         pInventory = InventoryItems::GetInitialFamilyInventory();
     }
+    else
+    {
+        signed short nNeighborID = GetCASNeighborID();
+        if (nNeighborID <= 0)
+        {
+            pInventory = InventoryItems::GetInitialFamilyInventory();
+        }
+        else
+        {
+            pInventory = InventoryItems::GetInventoryByNeighborID(nNeighborID);
+            if (pInventory == NULL)
+            {
+                pInventory = InventoryItems::GetInitialFamilyInventory();
+            }
+        }
+    }
+
     return pInventory;
 }
 
@@ -416,10 +449,11 @@ EString CasUtils::GetArchetypeCostumeName(Sim::eArchetype archetype)
             strName = "doctor";
             break;
     }
+
     return strName;
 }
 
-unsigned int CasUtils::GetGameStateTextureID(unsigned int id, bool bFlag)
+unsigned int CasUtils::GetGameStateTextureID(unsigned int id, bool bInGame)
 {
     if (_globals.Cheats.m_display_game_assets_in_cas)
     {
@@ -428,14 +462,15 @@ unsigned int CasUtils::GetGameStateTextureID(unsigned int id, bool bFlag)
             return EChecksum::ComputeSymbol("_GAME", id);
         }
     }
-    else if (id != 0 && bFlag != false)
+    else if (id != 0 && bInGame)
     {
         return EChecksum::ComputeSymbol("_GAME", id);
     }
+
     return id;
 }
 
-unsigned int CasUtils::GetGameStateTextureID(const char* szBaseName, bool bFlag)
+unsigned int CasUtils::GetGameStateTextureID(const char* szBaseName, bool bInGame)
 {
     if (_globals.Cheats.m_display_game_assets_in_cas)
     {
@@ -443,11 +478,13 @@ unsigned int CasUtils::GetGameStateTextureID(const char* szBaseName, bool bFlag)
         strName.Format("%s%s", szBaseName, "_GAME");
         return EResourceManager::CalcId(strName.c_str(), true);
     }
-    if (bFlag)
+
+    if (bInGame)
     {
         EString strName;
         strName.Format("%s%s", szBaseName, "_GAME");
         return EResourceManager::CalcId(strName.c_str(), true);
     }
+
     return EResourceManager::CalcId(szBaseName, true);
 }

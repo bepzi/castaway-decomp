@@ -15,7 +15,7 @@ inline AptValue::AptValue(AptVirtualFunctionTable_Indices eType)
     SetAllowDelayedDeletion(true);
     mnID = snCurrentAllocationNumber++;
 
-    if (eType == AptVFT_Prototype || (unsigned int)(eType - AptVFT_ScriptFunction1) <= 1)
+    if (eType == AptVFT_Prototype || eType == AptVFT_ScriptFunction1 || eType == AptVFT_ScriptFunction2)
     {
         ClearReleaseAtEnd();
     }
@@ -45,7 +45,7 @@ inline AptValue::~AptValue() {}
 
 inline bool AptValue::GetMaxRefCountHit() const { return mValueBitfield.mnMaxRefCountHit; }
 
-inline void AptValue::SetMaxRefCountHit(bool bHit) { mValueBitfield.mnMaxRefCountHit = bHit; }
+inline void AptValue::SetMaxRefCountHit(bool bHit) { mValueBitfield.mnMaxRefCountHit = bHit ? 1 : 0; }
 
 inline unsigned int AptValue::getRefCount() const { return mValueBitfield.mnReferenceCount; }
 
@@ -69,27 +69,25 @@ inline void AptValue::setRefCount(unsigned int nRefCount)
 
 inline void AptValue::setVtblIndex(AptVirtualFunctionTable_Indices eType) { mValueBitfield.meValueType = eType; }
 
-inline void AptValue::setIsDefined(bool bDefined) { mValueBitfield.mbIsDefined = bDefined; }
+inline void AptValue::setIsDefined(bool bDefined) { mValueBitfield.mbIsDefined = bDefined ? 1 : 0; }
 
-inline void AptValue::setGCMark(bool bMark) { mValueBitfield.mbHasRegisterReferenceMark = bMark; }
+inline void AptValue::setGCMark(bool bMark) { mValueBitfield.mbHasRegisterReferenceMark = bMark ? 1 : 0; }
 
 inline void AptValue::setGCRoot(unsigned int nGCRoot) { mValueBitfield.mnGCRootCount = nGCRoot; }
 
 inline void AptValue::incGCRoot()
 {
-    unsigned int nGCRoot = mValueBitfield.mnGCRootCount;
-    if (nGCRoot < MAX_GCROOT)
+    if (mValueBitfield.mnGCRootCount < MAX_GCROOT)
     {
-        mValueBitfield.mnGCRootCount = nGCRoot + 1;
+        mValueBitfield.mnGCRootCount++;
     }
 }
 
 inline void AptValue::decGCRoot()
 {
-    unsigned int nGCRoot = mValueBitfield.mnGCRootCount;
-    if (nGCRoot)
+    if (mValueBitfield.mnGCRootCount)
     {
-        mValueBitfield.mnGCRootCount = nGCRoot - 1;
+        mValueBitfield.mnGCRootCount--;
     }
 }
 
@@ -155,6 +153,8 @@ inline bool AptValue::isXml() const { return getVtblIndex() == AptVFT_Xml; }
 
 inline bool AptValue::isXmlAttributes() const { return getVtblIndex() == AptVFT_XmlAttributes; }
 
+inline bool AptValue::isExtension() const { return getVtblIndex() == AptVFT_Extension; }
+
 inline bool AptValue::isNone() const { return getVtblIndex() == AptVFT_None; }
 
 inline bool AptValue::isUndefined() const { return !getIsDefined(); }
@@ -189,7 +189,13 @@ inline bool AptValue::isArray() const { return getVtblIndex() == AptVFT_Array &&
 
 inline bool AptValue::isSound() const { return getVtblIndex() == AptVFT_Sound && !isUndefined(); }
 
+inline bool AptValue::isMath() const { return getVtblIndex() == AptVFT_Math && !isUndefined(); }
+
 inline bool AptValue::isKey() const { return getVtblIndex() == AptVFT_Key && !isUndefined(); }
+
+inline bool AptValue::isGlobal() const { return getVtblIndex() == AptVFT_Global && !isUndefined(); }
+
+inline bool AptValue::isScriptColour() const { return getVtblIndex() == AptVFT_ScriptColour && !isUndefined(); }
 
 inline bool AptValue::isCIH(bool bUndefOK) const
 {
@@ -200,6 +206,12 @@ inline bool AptValue::isCIH(bool bUndefOK) const
 inline bool AptValue::isObject() const { return getVtblIndex() == AptVFT_Object && !isUndefined(); }
 
 inline bool AptValue::isPrototype() const { return getVtblIndex() == AptVFT_Prototype && !isUndefined(); }
+
+inline bool AptValue::isDate() const { return getVtblIndex() == AptVFT_Date && !isUndefined(); }
+
+inline bool AptValue::isMouse() const { return getVtblIndex() == AptVFT_Mouse && !isUndefined(); }
+
+inline bool AptValue::isLoadVars() const { return getVtblIndex() == AptVFT_LoadVars && !isUndefined(); }
 
 inline bool AptValue::isTextFormat() const { return getVtblIndex() == AptVFT_TextFormat && !isUndefined(); }
 

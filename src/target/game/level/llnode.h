@@ -5,8 +5,10 @@ struct LLNode
 {
     enum UsrFlag
     {
-        kUsrFlagKeepData = 1 << 30,
-        kUsrFlagNotPooled = 1 << 31,
+        kUsrFlagKeepDataShift = 30,
+        kUsrFlagNotPooledShift = 31,
+        kUsrFlagKeepData = 1 << kUsrFlagKeepDataShift,
+        kUsrFlagNotPooled = 1 << kUsrFlagNotPooledShift
     };
 
     LLNode* pNext;

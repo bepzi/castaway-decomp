@@ -12,17 +12,25 @@ Physics::~Physics() {}
 const char* Physics::GetMoveTraceFormat(int index)
 {
     if (index == 0)
+    {
         return "PhysicsMove:\n";
+    }
     if (index == 1)
+    {
         return "    vel=%f,%f,%f - %f\n";
+    }
     if (index == 2)
+    {
         return "    overshot, landed\n";
+    }
     return "    close enough %f<%f, landed\n";
 }
 
 const char* Physics::GetGravitateTraceFormat(int index)
 {
     if (index == 0)
+    {
         return "PhysicsGravitate:\n";
+    }
     return "  delta=%f,%f,%f - %f\n";
 }

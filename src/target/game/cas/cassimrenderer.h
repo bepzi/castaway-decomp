@@ -70,6 +70,8 @@ public:
         kPersonalityAnimNice = 9
     };
 
+    static const int kThumbnailSize = 32;
+    static const int kThumbnailDepth = 8;
     static const int CAS_IDLE_FIDGET_MAX = 100;
     static const int CAS_IDLE_FIDGET_MAX_A = 15;
     static const int CAS_IDLE_FIDGET_MAX_B = 30;

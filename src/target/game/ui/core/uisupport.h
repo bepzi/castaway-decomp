@@ -32,7 +32,7 @@ public:
         kButtonPlatformPS2 = 0,
         kButtonPlatformPS2CircleAccept = 1,
         kButtonPlatformXBox = 2,
-        kButtonPlatformWii = 3
+        kButtonPlatformNintendo = 3
     };
 
 public:

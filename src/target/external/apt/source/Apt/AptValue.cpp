@@ -1,36 +1,12 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "common/base/core/e_debug.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
 #include <stdio.h>
+#include <stdlib.h>
 #include <cmath>
 #include <string.h>
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/external/apt/include/apt/AptValue/AptValue.h"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.inl"
-#include "target/external/apt/source/Apt/AptObject/AptObject.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
-#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/Display/AptRenderingContext.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/source/Apt/Display/aptcxform.h"
-#include "target/external/apt/source/Apt/aptmatrix.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 #include "target/external/apt/source/Apt/AptObjects.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 AptMatrix gIdentityMatrix;
 AptCXForm gIdentityCXForm;
@@ -52,11 +28,10 @@ AptValue* gpGlobalObjectPrototype;
 AptValue* gpGlobalMovieclipPrototype;
 AptNativeHash* gpObjRegistrationHash;
 AptNativeFunction* gpObjRegistrationFunc;
-bool AptValue::sbSuspendRefcountDeletions;
-void (*AptValue::sReferenceRegistrationCb)(AptValue*, AptValue*, char*);
-unsigned int AptValue::snCurrentAllocationNumber;
-AptPrototype* gpObjectPrototype;
-AptValue* gpTrackThisObject;
+bool AptValue::sbSuspendRefcountDeletions = false;
+void (*AptValue::sReferenceRegistrationCb)(const AptValue*, AptValue*, const char*) = NULL;
+unsigned int AptValue::snCurrentAllocationNumber = 0;
+AptPrototype* gpObjectPrototype = NULL;
 
 int AptValue::toInteger() const
 {
@@ -179,7 +154,7 @@ void AptValue::toString(EAStringC& sBuf) const
             break;
         case AptVFT_Integer:
             sprintf(szTemp, "%d", ((AptInteger*)this)->GetInt());
-            sBuf = EAStringC(szTemp);
+            sBuf = szTemp;
             break;
 
         case AptVFT_Float:
@@ -193,7 +168,7 @@ void AptValue::toString(EAStringC& sBuf) const
             {
                 sprintf(szTemp, "%f", pF->GetFloat());
             }
-            sBuf = EAStringC(szTemp);
+            sBuf = szTemp;
             break;
         }
 
@@ -204,16 +179,16 @@ void AptValue::toString(EAStringC& sBuf) const
             break;
         }
         case AptVFT_Sound:
-            sBuf = EAStringC("[sound]");
+            sBuf = "[sound]";
             break;
         case AptVFT_NativeFunction:
             sprintf(szTemp, "[native function 0x%08x]", c_nativefunction()->pFunc);
-            sBuf = EAStringC(szTemp);
+            sBuf = szTemp;
             break;
         case AptVFT_ScriptFunction1:
         case AptVFT_ScriptFunction2:
         case AptVFT_ScriptFunctionByteCodeBlock:
-            sBuf = EAStringC("[function]");
+            sBuf = "[function]";
             break;
         case AptVFT_Math:
         case AptVFT_Key:
@@ -224,15 +199,15 @@ void AptValue::toString(EAStringC& sBuf) const
         case AptVFT_LoadVars:
         case AptVFT_TextFormat:
         case AptVFT_Stage:
-            sBuf = EAStringC("[object Object]");
+            sBuf = "[object Object]";
             break;
         case AptVFT_XmlNode:
         case AptVFT_Xml:
         case AptVFT_XmlAttributes:
-            sBuf = EAStringC("[object]");
+            sBuf = "[object]";
             break;
         case AptVFT_Prototype:
-            sBuf = EAStringC("[object (prototype)]");
+            sBuf = "[object (prototype)]";
             break;
         case AptVFT_Date:
         {
@@ -241,25 +216,25 @@ void AptValue::toString(EAStringC& sBuf) const
             break;
         }
         case AptVFT_MovieClip:
-            sBuf = EAStringC("[MovieClip]");
+            sBuf = "[MovieClip]";
             break;
         case AptVFT_Register:
-            sBuf = EAStringC("[Register]");
+            sBuf = "[Register]";
             break;
         case AptVFT_Lookup:
-            sBuf = EAStringC("[Lookup]");
+            sBuf = "[Lookup]";
             break;
         case AptVFT_Extern:
-            sBuf = EAStringC("[Extern]");
+            sBuf = "[Extern]";
             break;
         case AptVFT_FrameStack:
-            sBuf = EAStringC("[FrameStack]");
+            sBuf = "[FrameStack]";
             break;
         case AptVFT_Extension:
-            sBuf = EAStringC("[Extension]");
+            sBuf = "[Extension]";
             break;
         case AptVFT_GlobalExtension:
-            sBuf = EAStringC("[GlobalExtension]");
+            sBuf = "[GlobalExtension]";
             break;
         case AptVFT_Error:
             sBuf = ((AptError*)this)->msMessage;
@@ -273,7 +248,7 @@ void AptValue::toString(EAStringC& sBuf) const
             break;
         default:
             sprintf(szTemp, "[Type=0x%X]", getVtblIndex());
-            sBuf = EAStringC(szTemp);
+            sBuf = szTemp;
             break;
     }
 }
@@ -298,7 +273,7 @@ static AptValue* _gObjRegistrationFunc(AptValue*, int nParams)
 
         if (!gpObjRegistrationHash)
         {
-            gpObjRegistrationHash = new AptNativeHash(8);
+            gpObjRegistrationHash = new AptNativeHash(AptNativeHash::DEFAULT_SIZE);
         }
         if (pParam2->isNone())
         {
@@ -433,7 +408,7 @@ static void _constructBuiltInObjects()
 
     gpObjRegistrationFunc = new AptNativeFunction(_gObjRegistrationFunc);
     gpObjRegistrationFunc->setGCRoot(1);
-    gpObjRegistrationFunc->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(713));
+    gpObjRegistrationFunc->AddRef(APT_SOURCE_LOCATION(713));
     gpValuesToRelease->ReleaseValues();
 }
 
@@ -444,30 +419,35 @@ void AptValueInitialize()
     gpExternValue = new AptExtern();
 
     gpGlobalMathObject = new AptMathObj();
-    gpGlobalMathObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(732));
+    gpGlobalMathObject->AddRef(APT_SOURCE_LOCATION(732));
+
     gpGlobalKeyObject = new AptKey();
-    gpGlobalKeyObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(735));
+    gpGlobalKeyObject->AddRef(APT_SOURCE_LOCATION(735));
+
     gpGlobalStageObject = new AptStage();
-    gpGlobalStageObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(743));
+    gpGlobalStageObject->AddRef(APT_SOURCE_LOCATION(743));
+
     gpGlobalGlobalObject = new AptGlobal();
-    gpGlobalGlobalObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(747));
+    gpGlobalGlobalObject->AddRef(APT_SOURCE_LOCATION(747));
+
     gpGlobalExtensionObject = new AptGlobalExtensionObject();
-    gpGlobalExtensionObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(749));
+    gpGlobalExtensionObject->AddRef(APT_SOURCE_LOCATION(749));
+
     gpGlobalStringObject = AptString::Create();
     gpGlobalStringObject->setGCRoot(1);
-    gpGlobalStringObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(754));
+    gpGlobalStringObject->AddRef(APT_SOURCE_LOCATION(754));
 
     gpObjRegistrationHash = NULL;
     _constructBuiltInObjects();
 
-    gIdentityCXForm.scale[0] = 1.0f;
-    gIdentityCXForm.scale[1] = 1.0f;
-    gIdentityCXForm.scale[2] = 1.0f;
-    gIdentityCXForm.scale[3] = 1.0f;
-    gIdentityCXForm.translate[0] = 0.0f;
-    gIdentityCXForm.translate[1] = 0.0f;
-    gIdentityCXForm.translate[2] = 0.0f;
-    gIdentityCXForm.translate[3] = 0.0f;
+    gIdentityCXForm.scale[AptColourChannel_Alpha] = 1.0f;
+    gIdentityCXForm.scale[AptColourChannel_Red] = 1.0f;
+    gIdentityCXForm.scale[AptColourChannel_Green] = 1.0f;
+    gIdentityCXForm.scale[AptColourChannel_Blue] = 1.0f;
+    gIdentityCXForm.translate[AptColourChannel_Alpha] = 0.0f;
+    gIdentityCXForm.translate[AptColourChannel_Red] = 0.0f;
+    gIdentityCXForm.translate[AptColourChannel_Green] = 0.0f;
+    gIdentityCXForm.translate[AptColourChannel_Blue] = 0.0f;
 
     gIdentityMatrix.a = 1.0f;
     gIdentityMatrix.b = 0.0f;
@@ -478,25 +458,31 @@ void AptValueInitialize()
 
     gpCBsetInterval = new AptNativeFunction(AptActionInterpreter::cbCallMethod_setInterval);
     gpCBsetInterval->setGCRoot(1);
-    gpCBsetInterval->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(781));
+    gpCBsetInterval->AddRef(APT_SOURCE_LOCATION(781));
+
     gpCBclearInterval = new AptNativeFunction(AptActionInterpreter::cbCallMethod_clearInterval);
     gpCBclearInterval->setGCRoot(1);
-    gpCBclearInterval->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(784));
+    gpCBclearInterval->AddRef(APT_SOURCE_LOCATION(784));
+
     gpCBisNaN = new AptNativeFunction(AptActionInterpreter::cbCallMethod_isNaN);
     gpCBisNaN->setGCRoot(1);
-    gpCBisNaN->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(787));
+    gpCBisNaN->AddRef(APT_SOURCE_LOCATION(787));
+
     gpCBunescape = new AptNativeFunction(AptActionInterpreter::cbCallMethod_unescape);
     gpCBunescape->setGCRoot(1);
-    gpCBunescape->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(790));
+    gpCBunescape->AddRef(APT_SOURCE_LOCATION(790));
+
     gpCBescape = new AptNativeFunction(AptActionInterpreter::cbCallMethod_escape);
     gpCBescape->setGCRoot(1);
-    gpCBescape->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(793));
+    gpCBescape->AddRef(APT_SOURCE_LOCATION(793));
+
     gpCBboolean = new AptNativeFunction(AptActionInterpreter::cbCallMethod_boolean);
     gpCBboolean->setGCRoot(1);
-    gpCBboolean->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(796));
+    gpCBboolean->AddRef(APT_SOURCE_LOCATION(796));
+
     gpASSetPropFlags = new AptNativeFunction(AptActionInterpreter::cbCallMethod_ASSetPropFlags);
     gpASSetPropFlags->setGCRoot(1);
-    gpASSetPropFlags->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(801));
+    gpASSetPropFlags->AddRef(APT_SOURCE_LOCATION(801));
 
     memset(gAptActionInterpreter.apRegisters, 0, sizeof(gAptActionInterpreter.apRegisters));
     gpValuesToRelease->ReleaseValues();
@@ -510,49 +496,62 @@ void AptValueShutdown(int)
         SAFE_DELETE(gpObjRegistrationHash);
     }
 
-    ((AptValue*)gpGlobalExtensionObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalExtensionObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(825));
+    gpGlobalExtensionObject->DestroyGCPointers();
+    gpGlobalExtensionObject->Release(APT_SOURCE_LOCATION(825));
     gpGlobalExtensionObject = NULL;
-    ((AptValue*)gpGlobalGlobalObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalGlobalObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(828));
+
+    gpGlobalGlobalObject->DestroyGCPointers();
+    gpGlobalGlobalObject->Release(APT_SOURCE_LOCATION(828));
     gpGlobalGlobalObject = NULL;
-    ((AptValue*)gpGlobalMathObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalMathObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(836));
+
+    gpGlobalMathObject->DestroyGCPointers();
+    gpGlobalMathObject->Release(APT_SOURCE_LOCATION(836));
     gpGlobalMathObject = NULL;
-    ((AptValue*)gpGlobalKeyObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalKeyObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(840));
+
+    gpGlobalKeyObject->DestroyGCPointers();
+    gpGlobalKeyObject->Release(APT_SOURCE_LOCATION(840));
     gpGlobalKeyObject = NULL;
-    ((AptValue*)gpGlobalStageObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalStageObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(850));
+
+    gpGlobalStageObject->DestroyGCPointers();
+    gpGlobalStageObject->Release(APT_SOURCE_LOCATION(850));
     gpGlobalStageObject = NULL;
-    ((AptValue*)gpGlobalStringObject)->DestroyGCPointers();
-    ((AptValue*)gpGlobalStringObject)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(855));
+
+    gpGlobalStringObject->DestroyGCPointers();
+    gpGlobalStringObject->Release(APT_SOURCE_LOCATION(855));
     gpGlobalStringObject = NULL;
+
     delete gpRenderingContext;
 
-    ((AptValue*)gpCBsetInterval)->DestroyGCPointers();
-    ((AptValue*)gpCBsetInterval)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(861));
+    gpCBsetInterval->DestroyGCPointers();
+    gpCBsetInterval->Release(APT_SOURCE_LOCATION(861));
     gpCBsetInterval = NULL;
-    ((AptValue*)gpCBclearInterval)->DestroyGCPointers();
-    ((AptValue*)gpCBclearInterval)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(864));
+
+    gpCBclearInterval->DestroyGCPointers();
+    gpCBclearInterval->Release(APT_SOURCE_LOCATION(864));
     gpCBclearInterval = NULL;
-    ((AptValue*)gpCBisNaN)->DestroyGCPointers();
-    ((AptValue*)gpCBisNaN)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(867));
+
+    gpCBisNaN->DestroyGCPointers();
+    gpCBisNaN->Release(APT_SOURCE_LOCATION(867));
     gpCBisNaN = NULL;
-    ((AptValue*)gpCBunescape)->DestroyGCPointers();
-    ((AptValue*)gpCBunescape)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(870));
+
+    gpCBunescape->DestroyGCPointers();
+    gpCBunescape->Release(APT_SOURCE_LOCATION(870));
     gpCBunescape = NULL;
-    ((AptValue*)gpCBescape)->DestroyGCPointers();
-    ((AptValue*)gpCBescape)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(873));
+
+    gpCBescape->DestroyGCPointers();
+    gpCBescape->Release(APT_SOURCE_LOCATION(873));
     gpCBescape = NULL;
-    ((AptValue*)gpCBboolean)->DestroyGCPointers();
-    ((AptValue*)gpCBboolean)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(876));
+
+    gpCBboolean->DestroyGCPointers();
+    gpCBboolean->Release(APT_SOURCE_LOCATION(876));
     gpCBboolean = NULL;
-    ((AptValue*)gpASSetPropFlags)->DestroyGCPointers();
-    ((AptValue*)gpASSetPropFlags)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(880));
+
+    gpASSetPropFlags->DestroyGCPointers();
+    gpASSetPropFlags->Release(APT_SOURCE_LOCATION(880));
     gpASSetPropFlags = NULL;
-    ((AptValue*)gpObjRegistrationFunc)->DestroyGCPointers();
-    ((AptValue*)gpObjRegistrationFunc)->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(884));
+
+    gpObjRegistrationFunc->DestroyGCPointers();
+    gpObjRegistrationFunc->Release(APT_SOURCE_LOCATION(884));
     gpObjRegistrationFunc = NULL;
 }
 
@@ -670,15 +669,19 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     while (pNativeHash)
                     {
                         AptValue* pTempValue = pNativeHash->Get__Proto__();
-                        if (!pTempValue)
+                        if (pTempValue)
+                        {
+                            if (pTempValue == pValue)
+                            {
+                                return pWithStkTop;
+                            }
+
+                            pNativeHash = pTempValue->GetNativeHashVirtual();
+                        }
+                        else
                         {
                             break;
                         }
-                        if (pTempValue == pValue)
-                        {
-                            return pWithStkTop;
-                        }
-                        pNativeHash = pTempValue->GetNativeHashVirtual();
                     }
                 }
 
@@ -686,15 +689,19 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                 while (pNativeHash)
                 {
                     AptValue* pValue1 = pNativeHash->Get__Proto__();
-                    if (!pValue1)
+                    if (pValue1)
+                    {
+                        if (pValue1 == pValue)
+                        {
+                            return this;
+                        }
+
+                        pNativeHash = pValue1->GetNativeHashVirtual();
+                    }
+                    else
                     {
                         break;
                     }
-                    if (pValue1 == pValue)
-                    {
-                        return this;
-                    }
-                    pNativeHash = pValue1->GetNativeHashVirtual();
                 }
 
                 return gAptActionInterpreter.thisStack.top();
@@ -727,19 +734,19 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                 break;
 
             case Object_global:
-                return (AptValue*)gpGlobalGlobalObject;
+                return gpGlobalGlobalObject;
             case Object_Key:
-                return (AptValue*)gpGlobalKeyObject;
+                return gpGlobalKeyObject;
             case Object_Mouse:
-                return (AptValue*)gpUndefinedValue;
+                return gpUndefinedValue;
             case Object_Math:
-                return (AptValue*)gpGlobalMathObject;
+                return gpGlobalMathObject;
             case Object_String:
-                return (AptValue*)gpGlobalStringObject;
+                return gpGlobalStringObject;
             case Object_Stage:
-                return (AptValue*)gpGlobalStageObject;
+                return gpGlobalStageObject;
             case Object_extern:
-                return (AptValue*)gpExternValue;
+                return gpExternValue;
 
             case Object_super:
             {
@@ -755,7 +762,11 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                             pNativeHash = pValue->GetNativeHashVirtual();
                             if (pNativeHash)
                             {
-                                return pNativeHash->Get__Proto__();
+                                pValue = pNativeHash->Get__Proto__();
+                                if (pValue)
+                                {
+                                    return pValue;
+                                }
                             }
                         }
                         return pValue;
@@ -798,7 +809,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
                     }
                 }
 
-                return (AptValue*)gpUndefinedValue;
+                return gpUndefinedValue;
             }
 
             case Object_parent:
@@ -835,7 +846,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
             case Object_level23:
             case Object_level24:
             {
-                int nLevel = atoi(pName->c_str() + 6);
+                int nLevel = atoi(pName->c_str() + sizeof("_level") - 1);
                 return _AptGetAnimationAtLevel(nLevel);
             }
         }
@@ -863,11 +874,14 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
         }
 
         AptValue* pProto = pNativeHash->Get__Proto__();
-        if (!pProto)
+        if (pProto)
+        {
+            pNativeHash = pProto->GetNativeHashVirtual();
+        }
+        else
         {
             break;
         }
-        pNativeHash = pProto->GetNativeHashVirtual();
     }
 
     AptValue* pRet = gpGlobalExtensionObject->Lookup(pName);
@@ -875,6 +889,7 @@ AptValue* AptValue::findChild(const EAStringC* pName, AptValue* pContext)
     {
         pRet = gpGlobalGlobalObject->Lookup(pName);
     }
+
     return pRet;
 }
 
@@ -894,19 +909,23 @@ int AptValue::isMCInParentChain() const
     while (pNativeHash)
     {
         AptValue* pValue = pNativeHash->Get__Proto__();
-        if (!pValue)
+        if (pValue)
+        {
+            if (pValue == pPrototypeMovieClip)
+            {
+                return 1;
+            }
+            if (pValue == pPrototypeObject)
+            {
+                return 0;
+            }
+
+            pNativeHash = pValue->GetNativeHashVirtual();
+        }
+        else
         {
             break;
         }
-        if (pValue == pPrototypeMovieClip)
-        {
-            return 1;
-        }
-        if (pValue == pPrototypeObject)
-        {
-            return 0;
-        }
-        pNativeHash = pValue->GetNativeHashVirtual();
     }
 
     return 0;
@@ -937,7 +956,10 @@ bool AptValue::CanCreateScriptObject() const
     }
 }
 
+int gnUnknown1 = 0;
+int gnUnknown2 = 0;
 AptVirtualFunctionTable_Indices gVftTrackThisType = AptVFT_NumVFTs;
+AptValue* gpTrackThisObject = NULL;
 
 void AptValue::AddRef(const char*, const char*, int)
 {
@@ -947,6 +969,7 @@ void AptValue::AddRef(const char*, const char*, int)
         EAStringC temp;
         toString(temp);
     }
+
     setRefCount(getRefCount() + 1);
 }
 
@@ -960,8 +983,9 @@ void AptValue::Release(const char*, const char*, int)
         toString(temp);
     }
 
-    setRefCount(nRefCount - 1);
-    if (nRefCount - 1 != 0)
+    nRefCount--;
+    setRefCount(nRefCount);
+    if (nRefCount != 0)
     {
         return;
     }

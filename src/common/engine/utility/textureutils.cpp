@@ -11,7 +11,11 @@
 #include "common/engine/graphics/e_texture_enums.h"
 #include <string.h>
 
+#if defined(EA_PLATFORM_PS2)
+const unsigned char TextureUtils::s_fullAlphaValue = 128;
+#else
 const unsigned char TextureUtils::s_fullAlphaValue = 255;
+#endif
 
 bool TextureUtils::LoadTexture(unsigned int nResID, ETexture* pDest, float* pTintColor)
 {
@@ -31,33 +35,32 @@ bool TextureUtils::LoadTexture(unsigned int nResID, ETexture* pDest, float* pTin
         return false;
     }
 
-    ETexture* pSrc = pRes->m_pTexture;
-    if (pSrc == NULL)
+    if (pRes->m_pTexture == NULL)
     {
         // POTENTIAL RETAIL BUG: missing DelRef
         return false;
     }
-    if (pSrc == pDest)
+    if (pRes->m_pTexture == pDest)
     {
         pRes->DelRef();
         return false;
     }
 
-    if (pSrc->m_textureDef.bitsPerImagePixel == 32 && pDest->m_textureDef.bitsPerImagePixel == 32)
+    if (pRes->m_pTexture->GetBitsPerImagePixel() == 32 && pDest->GetBitsPerImagePixel() == 32)
     {
-        bRet = CopyTexture32To32(pSrc, pDest, pTintColor);
+        bRet = CopyTexture32To32(pRes->m_pTexture, pDest, pTintColor);
     }
-    else if (pSrc->m_textureDef.bitsPerImagePixel == 8 && pDest->m_textureDef.bitsPerImagePixel == 32)
+    else if (pRes->m_pTexture->GetBitsPerImagePixel() == 8 && pDest->GetBitsPerImagePixel() == 32)
     {
-        bRet = CopyTexture8To32(pSrc, pDest, pTintColor);
+        bRet = CopyTexture8To32(pRes->m_pTexture, pDest, pTintColor);
     }
-    else if (pSrc->m_textureDef.bitsPerImagePixel == 32 && pDest->m_textureDef.bitsPerImagePixel == 8)
+    else if (pRes->m_pTexture->GetBitsPerImagePixel() == 32 && pDest->GetBitsPerImagePixel() == 8)
     {
-        bRet = CopyTexture32To8(pSrc, pDest);
+        bRet = CopyTexture32To8(pRes->m_pTexture, pDest);
     }
-    else if (pSrc->m_textureDef.bitsPerImagePixel == 8 && pDest->m_textureDef.bitsPerImagePixel == 8)
+    else if (pRes->m_pTexture->GetBitsPerImagePixel() == 8 && pDest->GetBitsPerImagePixel() == 8)
     {
-        bRet = CopyTexture8To8(pSrc, pDest);
+        bRet = CopyTexture8To8(pRes->m_pTexture, pDest);
     }
 
     pRes->DelRef();
@@ -78,8 +81,13 @@ ETexture* TextureUtils::CreateTexture8(char* name,
     td.paletteSize = 256;
     td.paletteFormat = E_TEX_PALETTE_RGBA32;
     td.bitsPerPaletteEntry = 32;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.imageFormat = E_TEX_NGC_C8_32;
     td.flags |= E_TEXDEF_KEEP_COPY | E_TEXDEF_SWIZZLED;
+#else
+    td.imageFormat = E_TEX_IMAGE_PAL;
+    td.flags |= E_TEXDEF_KEEP_COPY;
+#endif
     ETexture* pTexture = _pGfx->CreateTexture(td);
 
     if (srcPalette != NULL)
@@ -87,21 +95,11 @@ ETexture* TextureUtils::CreateTexture8(char* name,
         bool bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pTexture);
         int pitchX;
         int pitchY;
-        unsigned int* destPalette;
         pTexture->UpdateBegin(E_TEXUPDATE_READWRITE);
         pTexture->UpdateMipLevel(0, pitchX, pitchY);
 
-        if (pTexture->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
-        {
-            destPalette = (unsigned int*)pTexture->UpdatePaletteDeswizzled();
-        }
-        else
-        {
-            destPalette = (unsigned int*)pTexture->UpdatePalette();
-        }
-
-        memcpy(destPalette, srcPalette,
-               pTexture->m_textureDef.paletteSize * ((unsigned int)pTexture->m_textureDef.bitsPerPaletteEntry >> 3));
+        void* destPalette = GetPalette(pTexture);
+        memcpy(destPalette, srcPalette, pTexture->GetPaletteSize() * (pTexture->GetBitsPerPaletteEntry() >> 3));
         pTexture->UpdateEnd();
         PostUpdateEnd(pTexture, bSrcTextureSwizzled);
     }
@@ -128,13 +126,13 @@ bool TextureUtils::CopyTexture32To8(ETexture* pSrc, ETexture* pDest)
     {
         return false;
     }
-    if (pSrc->m_textureDef.bitsPerImagePixel != 32 || pDest->m_textureDef.bitsPerImagePixel != 8)
+    if (pSrc->GetBitsPerImagePixel() != 32 || pDest->GetBitsPerImagePixel() != 8)
     {
         return false;
     }
 
     pQuantizer = new ERTQuantize4D;
-    if (!pQuantizer->Init(255, pDest->m_textureDef.xsize << 9, NULL, NULL, true))
+    if (!pQuantizer->Init(255, pDest->GetXSize() << 9, NULL, NULL, true))
     {
         delete pQuantizer;
         return false;
@@ -155,41 +153,39 @@ bool TextureUtils::CopyTexture32To8(ETexture* pSrc, ETexture* pDest)
     unsigned int* srcPixels = (unsigned int*)pSrc->UpdateMipLevel(0, pitchX, pitchY);
     for (y = 0; y < srcHeight; y++)
     {
+        unsigned int srcOffset = y * srcWidth;
         for (x = 0; x < srcWidth; x++)
         {
-            color = srcPixels[y * srcWidth + x];
+            color = srcPixels[srcOffset + x];
             ColorToArray32(color, colorArray);
             pQuantizer->AddPixel(colorArray);
         }
     }
+
     pQuantizer->Compute();
 
     bool bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
     pDest->UpdateBegin(E_TEXUPDATE_DISCARD);
     unsigned char* destPixels = (unsigned char*)pDest->UpdateMipLevel(0, pitchX, pitchY);
-    if (pDest->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
-    {
-        palette = (unsigned int*)pDest->UpdatePaletteDeswizzled();
-    }
-    else
-    {
-        palette = (unsigned int*)pDest->UpdatePalette();
-    }
+    palette = GetPalette(pDest);
 
     unsigned int paletteSize = pQuantizer->GetPaletteSize();
     for (y = 0; y < paletteSize; y++)
     {
         pQuantizer->GetPaletteEntry(y, colorArray);
-        ArrayToColor32(colorArray, &palette[y]);
+        ArrayToColor32(colorArray, &color);
+        palette[y] = color;
     }
 
     for (y = 0; y < destHeight; y++)
     {
+        unsigned int srcOffset = y * srcWidth;
+        unsigned int destOffset = y * destWidth;
         for (x = 0; x < srcWidth; x++)
         {
-            color = srcPixels[y * srcWidth + x];
+            color = srcPixels[srcOffset + x];
             ColorToArray32(color, colorArray);
-            destPixels[y * destWidth + x] = pQuantizer->GetClosestColor(colorArray);
+            destPixels[destOffset + x] = pQuantizer->GetClosestColor(colorArray);
         }
     }
 
@@ -217,37 +213,31 @@ bool TextureUtils::CopyTexture8To32(ETexture* pSrc, ETexture* pDest, float* pTin
     {
         return false;
     }
-    if (pSrc->m_textureDef.bitsPerImagePixel != 8 || pDest->m_textureDef.bitsPerImagePixel != 32)
+    if (pSrc->GetBitsPerImagePixel() != 8 || pDest->GetBitsPerImagePixel() != 32)
     {
         return false;
     }
 
     bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pSrc);
     bool bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
-    unsigned int destWidth = pDest->m_textureDef.xsize;
+    unsigned int destWidth = pDest->GetXSize();
 
     pSrc->UpdateBegin(E_TEXUPDATE_READONLY);
     unsigned char* srcPixels = (unsigned char*)pSrc->UpdateMipLevel(0, pitchX, pitchY);
-    unsigned int* palette;
-    if (pSrc->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
-    {
-        palette = (unsigned int*)pSrc->UpdatePaletteDeswizzled();
-    }
-    else
-    {
-        palette = (unsigned int*)pSrc->UpdatePalette();
-    }
+    unsigned int* palette = GetPalette(pSrc);
 
     pDest->UpdateBegin(E_TEXUPDATE_DISCARD);
     unsigned int* destPixels = (unsigned int*)pDest->UpdateMipLevel(0, pitchX, pitchY);
-    unsigned int srcWidth = pSrc->m_textureDef.xsize;
-    unsigned int srcHeight = pSrc->m_textureDef.ysize;
+    unsigned int srcWidth = pSrc->GetXSize();
+    unsigned int srcHeight = pSrc->GetYSize();
 
     for (y = 0; y < srcHeight; y++)
     {
+        unsigned int srcOffset = y * srcWidth;
+        unsigned int destOffset = y * destWidth;
         for (unsigned int x = 0; x < srcWidth; x++)
         {
-            color = palette[srcPixels[y * srcWidth + x]];
+            color = palette[srcPixels[srcOffset + x]];
             if (pTintColor != NULL)
             {
                 unsigned char colorArray[4];
@@ -257,7 +247,8 @@ bool TextureUtils::CopyTexture8To32(ETexture* pSrc, ETexture* pDest, float* pTin
                 colorArray[2] = colorArray[2] * pTintColor[2];
                 ArrayToColor32(colorArray, &color);
             }
-            destPixels[y * destWidth + x] = color;
+
+            destPixels[destOffset + x] = color;
         }
     }
 
@@ -274,7 +265,7 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     bool bDestTextureSwizzled;
     int pitchX;
     int pitchY;
-    unsigned int x;
+    unsigned int destOffset;
     unsigned int srcWidth;
 
     if (pSrc == NULL || pDest == NULL)
@@ -285,16 +276,16 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     {
         return false;
     }
-    if (pSrc->m_textureDef.bitsPerImagePixel != 32 || pDest->m_textureDef.bitsPerImagePixel != 32)
+    if (pSrc->GetBitsPerImagePixel() != 32 || pDest->GetBitsPerImagePixel() != 32)
     {
         return false;
     }
 
     bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pSrc);
     bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
-    srcWidth = pSrc->m_textureDef.xsize;
-    unsigned int srcHeight = pSrc->m_textureDef.ysize;
-    unsigned int destWidth = pDest->m_textureDef.xsize;
+    srcWidth = pSrc->GetXSize();
+    unsigned int srcHeight = pSrc->GetYSize();
+    unsigned int destWidth = pDest->GetXSize();
 
     pSrc->UpdateBegin(E_TEXUPDATE_READONLY);
     unsigned int* srcPixels = (unsigned int*)pSrc->UpdateMipLevel(0, pitchX, pitchY);
@@ -305,16 +296,18 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     {
         for (unsigned int y = 0; y < srcHeight; y++)
         {
-            for (x = 0; x < srcWidth; x++)
+            unsigned int srcOffset = y * srcWidth;
+            destOffset = y * destWidth;
+            for (unsigned int x = 0; x < srcWidth; x++)
             {
-                unsigned int color = srcPixels[y * srcWidth + x];
+                unsigned int color = srcPixels[srcOffset + x];
                 unsigned char colorArray[4];
                 ColorToArray32(color, colorArray);
                 colorArray[0] = colorArray[0] * pTintColor[2];
                 colorArray[1] = colorArray[1] * pTintColor[1];
                 colorArray[2] = colorArray[2] * pTintColor[0];
                 ArrayToColor32(colorArray, &color);
-                destPixels[y * destWidth + x] = color;
+                destPixels[destOffset + x] = color;
             }
         }
     }
@@ -322,8 +315,11 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     {
         for (unsigned int y = 0; y < srcHeight; y++)
         {
-            x = y * destWidth;
-            memcpy(destPixels + x, srcPixels + y * srcWidth, srcWidth * 4);
+            unsigned int srcOffset = y * srcWidth;
+            destOffset = y * destWidth;
+            unsigned int* destRow = destPixels + destOffset;
+            unsigned int* srcRow = srcPixels + srcOffset;
+            memcpy(destRow, srcRow, srcWidth * sizeof(unsigned int));
         }
     }
 
@@ -351,16 +347,16 @@ bool TextureUtils::CopyTexture8To8(ETexture* pSrc, ETexture* pDest)
     {
         return false;
     }
-    if (pSrc->m_textureDef.bitsPerImagePixel != 8 || pDest->m_textureDef.bitsPerImagePixel != 8)
+    if (pSrc->GetBitsPerImagePixel() != 8 || pDest->GetBitsPerImagePixel() != 8)
     {
         return false;
     }
 
     bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pSrc);
     bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
-    srcWidth = pSrc->m_textureDef.xsize;
-    unsigned int srcHeight = pSrc->m_textureDef.ysize;
-    unsigned int destWidth = pDest->m_textureDef.xsize;
+    srcWidth = pSrc->GetXSize();
+    unsigned int srcHeight = pSrc->GetYSize();
+    unsigned int destWidth = pDest->GetXSize();
 
     pSrc->UpdateBegin(E_TEXUPDATE_READONLY);
     unsigned int* srcPixels = (unsigned int*)pSrc->UpdateMipLevel(0, pitchX, pitchY);
@@ -371,26 +367,9 @@ bool TextureUtils::CopyTexture8To8(ETexture* pSrc, ETexture* pDest)
         memcpy((unsigned char*)destPixels + y * destWidth, (unsigned char*)srcPixels + y * srcWidth, srcWidth);
     }
 
-    unsigned int* srcPalette;
-    unsigned int* destPalette;
-    if (pSrc->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
-    {
-        srcPalette = (unsigned int*)pSrc->UpdatePaletteDeswizzled();
-    }
-    else
-    {
-        srcPalette = (unsigned int*)pSrc->UpdatePalette();
-    }
-    if (pDest->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
-    {
-        destPalette = (unsigned int*)pDest->UpdatePaletteDeswizzled();
-    }
-    else
-    {
-        destPalette = (unsigned int*)pDest->UpdatePalette();
-    }
-    memcpy(destPalette, srcPalette,
-           pSrc->m_textureDef.paletteSize * ((unsigned int)pSrc->m_textureDef.bitsPerPaletteEntry >> 3));
+    void* srcPalette = GetPalette(pSrc);
+    void* destPalette = GetPalette(pDest);
+    memcpy(destPalette, srcPalette, pSrc->GetPaletteSize() * (pSrc->GetBitsPerPaletteEntry() >> 3));
 
     pDest->UpdateEnd();
     PostUpdateEnd(pDest, bDestTextureSwizzled);
@@ -405,6 +384,7 @@ bool TextureUtils::CopyTexture32To32Half(ETexture* pSrc,
                                          unsigned int nReplacementColor)
 {
     bool bSrcTextureSwizzled;
+    bool bDestTextureSwizzled;
     int pitchX;
     int pitchY;
     unsigned int srcHeight;
@@ -418,22 +398,22 @@ bool TextureUtils::CopyTexture32To32Half(ETexture* pSrc,
     {
         return false;
     }
-    if (pSrc->m_textureDef.bitsPerImagePixel != 32 || pDest->m_textureDef.bitsPerImagePixel != 32)
+    if (pSrc->GetBitsPerImagePixel() != 32 || pDest->GetBitsPerImagePixel() != 32)
     {
         return false;
     }
-    if (pSrc->m_textureDef.xsize != (unsigned int)(pDest->m_textureDef.xsize * 2) ||
-        pSrc->m_textureDef.ysize != (unsigned int)(pDest->m_textureDef.ysize * 2))
+    if (pSrc->GetXSize() != (unsigned int)(pDest->GetXSize() * 2) ||
+        pSrc->GetYSize() != (unsigned int)(pDest->GetYSize() * 2))
     {
         return false;
     }
 
     bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pSrc);
-    bool bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
+    bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
     unsigned int index = 0;
-    srcHeight = pSrc->m_textureDef.ysize;
-    destWidth = pDest->m_textureDef.xsize;
-    unsigned int destHeight = pDest->m_textureDef.ysize;
+    srcHeight = pSrc->GetYSize();
+    destWidth = pDest->GetXSize();
+    unsigned int destHeight = pDest->GetYSize();
 
     pSrc->UpdateBegin(E_TEXUPDATE_READONLY);
     pDest->UpdateBegin(E_TEXUPDATE_DISCARD);
@@ -447,11 +427,14 @@ bool TextureUtils::CopyTexture32To32Half(ETexture* pSrc,
         unsigned int* row2 = GetNextRow(largePixels, j * 2, srcHeight);
         for (unsigned int i = 0; i < destWidth; i++)
         {
-            unsigned int newPixel = AveragePixels(row1, row2, i * 2);
-            if ((newPixel & 0xFF) < nAlphaThreshold)
+            int x1 = i * 2;
+            int x2 = x1 + 1;
+            unsigned int newPixel = AveragePixels(row1[x1], row1[x2], row2[x1], row2[x2]);
+            if (PIXEL_ALPHA(newPixel) < nAlphaThreshold)
             {
                 newPixel = nReplacementColor;
             }
+
             smallPixels[index++] = newPixel;
         }
     }
@@ -476,11 +459,11 @@ void TextureUtils::VerticalFlip(ETexture* pSrc)
     pSrc->UpdateBegin(E_TEXUPDATE_READWRITE);
     unsigned char* pixels = (unsigned char*)pSrc->UpdateMipLevel(0, pitchX, pitchY);
 
-    unsigned int rowSize = (unsigned int)(pSrc->m_textureDef.xsize * pSrc->m_textureDef.bitsPerImagePixel) >> 3;
+    unsigned int rowSize = (unsigned int)(pSrc->GetXSize() * pSrc->GetBitsPerImagePixel()) >> 3;
     unsigned char* rowSwap = (unsigned char*)MainHeap()->MallocWrapper(rowSize, 0);
     unsigned char* row1 = pixels;
-    unsigned char* row2 = pixels + rowSize * (pSrc->m_textureDef.ysize - 1);
-    int rowCount = (unsigned int)pSrc->m_textureDef.ysize >> 1;
+    unsigned char* row2 = pixels + (pSrc->GetYSize() - 1) * rowSize;
+    int rowCount = (unsigned int)pSrc->GetYSize() >> 1;
     while (rowCount-- != 0)
     {
         memcpy(rowSwap, row1, rowSize);
@@ -513,9 +496,9 @@ void TextureUtils::MakeTextureSepiaTone(ETexture* pSrc)
     unsigned char* origPixels8 = (unsigned char*)rawPixels;
     unsigned char origColorArray[4];
     unsigned char sepiaColorArray[4];
-    unsigned int nWidth = pSrc->m_textureDef.xsize;
-    unsigned int nHeight = pSrc->m_textureDef.ysize;
-    unsigned int nDepth = pSrc->m_textureDef.bitsPerImagePixel;
+    unsigned int nWidth = pSrc->GetXSize();
+    unsigned int nHeight = pSrc->GetYSize();
+    unsigned int nDepth = pSrc->GetBitsPerImagePixel();
 
     for (unsigned int y = 0; y < nHeight; y++)
     {
@@ -526,15 +509,17 @@ void TextureUtils::MakeTextureSepiaTone(ETexture* pSrc)
             {
                 ColorToArray8(origPixels8[offset], origColorArray);
                 ConvertColorArrayToSepia(origColorArray, sepiaColorArray);
-                origPixels8[offset] = (sepiaColorArray[0] << 6) | (sepiaColorArray[1] << 4) |
-                                      (sepiaColorArray[2] << 2) | sepiaColorArray[3];
+                unsigned char color;
+                ArrayToColor8(sepiaColorArray, &color);
+                origPixels8[offset] = color;
             }
             else if (nDepth == 16)
             {
-                ColorToArray16(origPixels16[offset], origColorArray);
+                ColorToArray4444(origPixels16[offset], origColorArray);
                 ConvertColorArrayToSepia(origColorArray, sepiaColorArray);
-                origPixels16[offset] = (sepiaColorArray[0] << 12) | (sepiaColorArray[1] << 8) |
-                                       (sepiaColorArray[2] << 4) | sepiaColorArray[3];
+                unsigned short color;
+                ArrayToColor4444(sepiaColorArray, &color);
+                origPixels16[offset] = color;
             }
             else if (nDepth == 32)
             {
@@ -555,7 +540,11 @@ static const int kSepiaBlueDecrease = 56;
 
 void TextureUtils::ConvertColorArrayToSepia(const unsigned char* in, unsigned char* out)
 {
-    unsigned char tVal = (unsigned char)(0.299 * in[0] + 0.587 * in[1] + 0.114 * in[2]);
+    unsigned char red = in[0];
+    unsigned char green = in[1];
+    unsigned char blue = in[2];
+    unsigned char tVal = 0.299 * red + 0.587 * green + 0.114 * blue;
+
     out[0] = tVal > 255 - kSepiaRedIncrease ? 255 : tVal + kSepiaRedIncrease;
     out[1] = tVal < kSepiaGreenDecrease ? 0 : tVal - kSepiaGreenDecrease;
     out[2] = tVal < kSepiaBlueDecrease ? 0 : tVal - kSepiaBlueDecrease;
@@ -575,6 +564,7 @@ bool TextureUtils::PrepareTextureForUpdateBegin(ETexture* pTexture)
         bSwizzled = true;
         pTexture->ClearSwizzleFlag();
     }
+
     return bSwizzled;
 }
 
@@ -593,32 +583,35 @@ unsigned int TextureUtils::BlendPixels32(unsigned int oldPixel, unsigned int new
     {
         case 0:
             return oldPixel;
-        case 255:
+        case s_fullAlphaValue:
             return newPixel;
     }
 
-    unsigned int newTemp = alpha * (newPixel >> 24);
-    unsigned int oldTemp = (oldPixel >> 24) * (255 - alpha);
-    unsigned int blendTemp = (newTemp + oldTemp) / 255;
+    unsigned int newTemp = alpha * PIXEL_RED(newPixel);
+    unsigned int oldTemp = (s_fullAlphaValue - alpha) * PIXEL_RED(oldPixel);
+    unsigned int blendTemp = (newTemp + oldTemp) / s_fullAlphaValue;
     unsigned char red = blendTemp;
 
-    newTemp = alpha * ((newPixel >> 16) & 0xFF);
-    oldTemp = ((oldPixel >> 16) & 0xFF) * (255 - alpha);
-    blendTemp = (newTemp + oldTemp) / 255;
+    newTemp = alpha * PIXEL_GREEN(newPixel);
+    oldTemp = (s_fullAlphaValue - alpha) * PIXEL_GREEN(oldPixel);
+    blendTemp = (newTemp + oldTemp) / s_fullAlphaValue;
     unsigned char green = blendTemp;
 
-    newTemp = alpha * ((newPixel >> 8) & 0xFF);
-    oldTemp = ((oldPixel >> 8) & 0xFF) * (255 - alpha);
-    blendTemp = (newTemp + oldTemp) / 255;
+    newTemp = alpha * PIXEL_BLUE(newPixel);
+    oldTemp = (s_fullAlphaValue - alpha) * PIXEL_BLUE(oldPixel);
+    blendTemp = (newTemp + oldTemp) / s_fullAlphaValue;
     unsigned char blue = blendTemp;
 
     if (keepAlpha)
     {
-        newTemp = alpha | (blue << 8) | (green << 16) | (red << 24);
+        newTemp = (alpha << kPixelAlphaShift) | (blue << kPixelBlueShift) | (green << kPixelGreenShift) |
+                  (red << kPixelRedShift);
     }
     else
     {
-        newTemp = (red << 24) | (green << 16) | (blue << 8) | 0xFF;
+        newTemp = (s_fullAlphaValue << kPixelAlphaShift) | (blue << kPixelBlueShift) | (green << kPixelGreenShift) |
+                  (red << kPixelRedShift);
     }
+
     return newTemp;
 }

@@ -33,6 +33,18 @@ EFixedString& EFixedString::MakeCopy(const char* szSource)
     return *this;
 }
 
+EFixedString& EFixedString::MakeUpper()
+{
+    for (char* c = m_p; *c; c++)
+    {
+        if (*c >= 'a' && *c <= 'z')
+        {
+            *c -= 'a' - 'A';
+        }
+    }
+    return *this;
+}
+
 int EFixedString::FindNoCase(const char* szString) const
 {
     int searchLen = strlen(szString);
@@ -52,19 +64,21 @@ int EFixedString::FindNoCase(const char* szString) const
         }
 
         if (match)
+        {
             return i;
+        }
     }
     return -1;
 }
 
-void EFixedString::Remove(EFixedString& temp, char c)
+void EFixedString::Remove(EFixedString& scratch, char c)
 {
     if (Find(c) == -1)
     {
         return;
     }
 
-    char* szTemp = temp.m_p;
+    char* szTemp = scratch.m_p;
     char* szThis = m_p;
     while (*szThis)
     {
@@ -75,7 +89,7 @@ void EFixedString::Remove(EFixedString& temp, char c)
         szThis++;
     }
     *szTemp = 0;
-    MakeCopy(temp.m_p);
+    *this = scratch;
 }
 
 void EFixedString::ExtractExtension(EFixedString& ret) const
@@ -88,16 +102,23 @@ void EFixedString::ExtractExtension(EFixedString& ret) const
         return;
     }
 
-    ret.MakeCopy(&m_p[dot + 1]);
+    int start = dot + 1;
+    ret.MakeCopy(&m_p[start]);
 }
 
 bool EFixedString::CharsEqualNoCase(char a, char b)
 {
     if (a == b)
+    {
         return true;
+    }
     if (a >= 'a' && a <= 'z' && b >= 'A' && b <= 'Z')
+    {
         return a - ('a' - 'A') == b;
+    }
     if (b >= 'a' && b <= 'z' && a >= 'A' && a <= 'Z')
+    {
         return b - ('a' - 'A') == a;
+    }
     return false;
 }

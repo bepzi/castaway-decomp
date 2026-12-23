@@ -24,10 +24,10 @@ public:
         TabPage()
         {
             unlocked = false;
-            goalState[0] = UISimulatorSupport::kGoalStateUnused;
-            goalState[1] = UISimulatorSupport::kGoalStateUnused;
-            goalState[2] = UISimulatorSupport::kGoalStateUnused;
-            goalState[3] = UISimulatorSupport::kGoalStateUnused;
+            for (int i = 0; i < kNumGoals; i++)
+            {
+                goalState[i] = UISimulatorSupport::kGoalStateUnused;
+            }
         }
 
         int goalState[kNumGoals];
@@ -60,7 +60,9 @@ public:
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
+#if defined(EA_PLATFORM_REVOLUTION)
     virtual void Update();
+#endif
     GOLTarget();
     void ChangeTab(int tabNum);
     void UpdateGoalShaders();

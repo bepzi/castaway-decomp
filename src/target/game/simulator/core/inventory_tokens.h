@@ -242,7 +242,7 @@ struct InventoryTokens
     bool GetDescription(ELocString& desc) const;
     unsigned int GetLargeShaderSymbol(bool fromInventory) const;
     unsigned int GetSmallShaderSymbol(bool fromInventory) const;
-    signed short GetHarvestTool() const;
+    int GetHarvestTool() const;
 
     int GUID;
     int flags;

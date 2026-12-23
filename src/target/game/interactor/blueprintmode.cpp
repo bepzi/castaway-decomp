@@ -9,14 +9,14 @@
 #include "common/base/e_standard_macros.h"
 
 EVec3 InteractorModule::BlueprintInteractor::m_vUp(0.0f, 0.0f, 1.0f);
-bool InteractorModule::BlueprintInteractor::m_blueprintMode;
-bool InteractorModule::BlueprintInteractor::m_lastBlueprintMode;
-bool InteractorModule::BlueprintInteractor::m_blueprintModeChangeInteractor;
-float InteractorModule::BlueprintInteractor::m_lastTilt;
-float InteractorModule::BlueprintInteractor::m_lastMaxZoom;
-unsigned int InteractorModule::BlueprintInteractor::m_lastCamMode;
-float InteractorModule::BlueprintInteractor::m_lastZoom;
-float InteractorModule::BlueprintInteractor::m_lastRotAng;
+bool InteractorModule::BlueprintInteractor::m_blueprintMode = false;
+bool InteractorModule::BlueprintInteractor::m_lastBlueprintMode = false;
+bool InteractorModule::BlueprintInteractor::m_blueprintModeChangeInteractor = false;
+float InteractorModule::BlueprintInteractor::m_lastTilt = 0.0f;
+float InteractorModule::BlueprintInteractor::m_lastMaxZoom = 0.0f;
+unsigned int InteractorModule::BlueprintInteractor::m_lastCamMode = 0;
+float InteractorModule::BlueprintInteractor::m_lastZoom = 0.0f;
+float InteractorModule::BlueprintInteractor::m_lastRotAng = 0.0f;
 
 static const float kBlueprintMaxZoom = 40.0f;
 static const float kBlueprintZoom = 25.0f;
@@ -24,7 +24,7 @@ static const float kBlueprintTilt = 90.0f; // in degrees
 
 void InteractorModule::BlueprintInteractor::EnterBlueprintMode(bool bReapply)
 {
-    if (m_pCamera == NULL)
+    if (!m_pCamera)
     {
         m_pCamera = CameraManager::GetSingleton()->GetCamera();
     }
@@ -71,8 +71,7 @@ void InteractorModule::BlueprintInteractor::EnterBlueprintMode(bool bReapply)
     m_pCamera->AlignCameraToWorld();
     SnapPositionToTile(m_pos, m_pos, IM_SNAP_CENTER);
 
-    m_lastBlueprintMode = true;
-    m_blueprintMode = true;
+    m_blueprintMode = m_lastBlueprintMode = true;
     CURTarget::Instance()->DelVisibilityRef(m_blueprintCURRefId, "BlueprintInteractor::EnterBlueprintMode");
     g_heightFade.SetCeilingForceInvisible(true);
 
@@ -82,7 +81,7 @@ void InteractorModule::BlueprintInteractor::EnterBlueprintMode(bool bReapply)
 
 void InteractorModule::BlueprintInteractor::ExitBlueprintMode()
 {
-    if (m_pCamera == NULL)
+    if (!m_pCamera)
     {
         m_pCamera = CameraManager::GetSingleton()->GetCamera();
     }
@@ -98,8 +97,7 @@ void InteractorModule::BlueprintInteractor::ExitBlueprintMode()
     m_pCamera->SetZoom(m_lastZoom);
     m_pCamera->SetUp(m_vUp);
 
-    m_lastBlueprintMode = false;
-    m_blueprintMode = false;
+    m_blueprintMode = m_lastBlueprintMode = false;
     m_blueprintModeChangeInteractor = false;
 
     if (m_blueprintCURRefId != 0)
@@ -141,7 +139,6 @@ void InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy()
     }
 
     g_heightFade.SetCeilingForceInvisible(false);
-    m_lastBlueprintMode = false;
-    m_blueprintMode = false;
+    m_blueprintMode = m_lastBlueprintMode = false;
     m_blueprintModeChangeInteractor = false;
 }

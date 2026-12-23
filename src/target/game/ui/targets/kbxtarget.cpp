@@ -19,7 +19,7 @@
 #include "common/base/core/e_locstring.h"
 #include "common/base/e_standard_macros.h"
 
-Neighbor* KBXTarget::m_spNeighbor;
+Neighbor* KBXTarget::m_spNeighbor = NULL;
 static const char* const KBXTargetName = "KBXTarget";
 
 KBXTarget::KBXTarget()
@@ -28,14 +28,7 @@ KBXTarget::KBXTarget()
     m_bInitialized = false;
     m_pK2YTarget = NULL;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &KBXTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &KBXTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &KBXTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &KBXTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = KBXTargetName;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(KBXTarget, KBXTargetName);
 
     InstallSetVariableCommand("K2Y_done");
     m_ControllerFilterID0 = pushAptButtonFilterALL(KBXTargetName);
@@ -80,15 +73,15 @@ void KBXTarget::SetVariable(const char* zCommand, const char* zValue)
 
 char* KBXTarget::GetVariable(const char*)
 {
-    char* pResultString = (char*)SimsAptMalloc(128);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
     memset(pResultString, 0, 128);
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kReturnStringSize);
     return pResultString;
 }
 
 unsigned short* KBXTarget::GetLocalizable(const char*)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     return NULL;
 }
 

@@ -47,13 +47,15 @@ void GoalUnlock::DoStream(ReconBuffer* rb, int version)
 void GoalUnlock::ClearGoalsAndUnlocks()
 {
     memset(m_goalAndUnlockVars, 0, sizeof(m_goalAndUnlockVars));
+
+    signed char initialStatus = kUnlockStatusOpen;
     for (int i = kGoalVars; i < kTutorialVars; i++)
     {
-        m_goalAndUnlockVars[i] = kUnlockStatusOpen;
+        m_goalAndUnlockVars[i] = initialStatus;
     }
     for (int i = kMiscGoalVars; i < kSaveValidVar; i++)
     {
-        m_goalAndUnlockVars[i] = kUnlockStatusOpen;
+        m_goalAndUnlockVars[i] = initialStatus;
     }
 
     SetStatus(kUnlockTypePage, kPageFindYourCrew, kUnlockStatusUnused);
@@ -119,12 +121,13 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
             {
                 return -1;
             }
+
             return ID - 1;
 
         case kUnlockTypePage:
         {
-            int bookID = ID / 10;
-            int pageID = ID % 10;
+            int bookID = ID / kPageIDsPerBook;
+            int pageID = ID % kPageIDsPerBook;
             if (bookID < 1 || bookID > kNumBooks)
             {
                 return -1;
@@ -134,7 +137,7 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
                 return -1;
             }
 
-            return (bookID - 1) * kNumPagesPerBook + pageID + (kPageVars - 1);
+            return (bookID - 1) * kNumPagesPerBook + (kPageVars - 1) + pageID;
         }
 
         case kUnlockTypeGoal:
@@ -144,14 +147,14 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
                 return ID - (kFirstMiscGoalID - kMiscGoalVars);
             }
 
-            int bookID = ID / 100;
-            int pageID = (ID % 100) / 10;
-            long goalID = ID % 10;
+            int bookID = ID / kGoalIDsPerBook;
+            int pageID = (ID % kGoalIDsPerBook) / kGoalIDsPerPage;
+            int goalID = ID % kGoalIDsPerPage;
             if (bookID < 1 || bookID > kNumBooks)
             {
                 return -1;
             }
-            if (1 > pageID || pageID > kNumPagesPerBook)
+            if (pageID < 1 || pageID > kNumPagesPerBook)
             {
                 return -1;
             }
@@ -160,13 +163,17 @@ int GoalUnlock::GetUnlockIndex(IGoalUnlock::UnlockType type, short id)
                 return -1;
             }
 
-            return (pageID - 1) * kNumGoalsPerPage + (bookID - 1) * (kNumPagesPerBook * kNumGoalsPerPage) +
-                   (kGoalVars - 1) + goalID;
+            int book = bookID - 1;
+            int page = pageID - 1;
+            int goal = goalID - 1;
+
+            return kGoalVars + book * (kNumPagesPerBook * kNumGoalsPerPage) + page * kNumGoalsPerPage + goal;
         }
 
         case kUnlockTypeTutorial:
-            return ID / 8 + kTutorialVars;
+            return ID / kTutorialsPerVar + kTutorialVars;
     }
+
     return -1;
 }
 
@@ -191,10 +198,11 @@ int GoalUnlock::GetUnlockIndex(int book, int page, int goal)
         {
             return book;
         }
-        return book * kNumPagesPerBook + page + kPageVars;
+
+        return kPageVars + book * kNumPagesPerBook + page;
     }
 
-    return book * (kNumPagesPerBook * kNumGoalsPerPage) + page * kNumGoalsPerPage + kGoalVars + goal;
+    return kGoalVars + book * (kNumPagesPerBook * kNumGoalsPerPage) + page * kNumGoalsPerPage + goal;
 }
 
 bool GoalUnlock::IsUsed(IGoalUnlock::UnlockType type, short ID)
@@ -230,7 +238,8 @@ bool GoalUnlock::IsLocked(IGoalUnlock::UnlockType type, short ID)
     }
     if (type == kUnlockTypeTutorial)
     {
-        return (m_goalAndUnlockVars[index] & (unsigned char)(1 << (ID % 8))) == 0;
+        unsigned char mask = 1 << (ID % kTutorialsPerVar);
+        return (m_goalAndUnlockVars[index] & mask) == 0;
     }
     return m_goalAndUnlockVars[index] == kUnlockStatusLocked;
 }
@@ -244,7 +253,8 @@ bool GoalUnlock::IsUnlocked(IGoalUnlock::UnlockType type, short ID)
     }
     if (type == kUnlockTypeTutorial)
     {
-        return (m_goalAndUnlockVars[index] & (unsigned char)(1 << (ID % 8))) > 0;
+        unsigned char mask = 1 << (ID % kTutorialsPerVar);
+        return (m_goalAndUnlockVars[index] & mask) > 0;
     }
     return m_goalAndUnlockVars[index] > kUnlockStatusLocked;
 }
@@ -266,10 +276,18 @@ bool GoalUnlock::IsCompleted(IGoalUnlock::UnlockType type, short ID)
     {
         return false;
     }
+
     if (type == kUnlockTypeTutorial)
     {
-        return ((unsigned char)m_goalAndUnlockVars[index] & (unsigned char)(1 << (ID % 8))) > 0;
+        unsigned char mask = 1 << (ID % kTutorialsPerVar);
+        return ((unsigned char)m_goalAndUnlockVars[index] & mask) > 0;
     }
+
+    if (type == kUnlockTypeGoal)
+    {
+        return m_goalAndUnlockVars[index] == kUnlockStatusCompleted;
+    }
+
     return m_goalAndUnlockVars[index] == kUnlockStatusCompleted;
 }
 
@@ -280,6 +298,10 @@ bool GoalUnlock::IsCompleted(int book, int page, int goal)
     {
         return false;
     }
+    if (goal >= 0)
+    {
+        return m_goalAndUnlockVars[index] == kUnlockStatusCompleted;
+    }
     return m_goalAndUnlockVars[index] == kUnlockStatusCompleted;
 }
 
@@ -287,13 +309,20 @@ signed short GoalUnlock::GetStatus(IGoalUnlock::UnlockType type, short ID)
 {
     if (type == kUnlockTypeTutorial)
     {
-        return IsCompleted(type, ID);
+        if (IsCompleted(type, ID))
+        {
+            return kUnlockStatusOpen;
+        }
+
+        return kUnlockStatusLocked;
     }
+
     int index = GetUnlockIndex(type, ID);
     if (index == -1)
     {
         return kUnlockStatusUnused;
     }
+
     return m_goalAndUnlockVars[index];
 }
 
@@ -305,6 +334,7 @@ void GoalUnlock::SetStatus(IGoalUnlock::UnlockType type, short ID, short status)
         {
             GrantUnlock(type, ID);
         }
+
         return;
     }
 
@@ -325,7 +355,8 @@ void GoalUnlock::GrantUnlock(IGoalUnlock::UnlockType type, short ID)
 
     if (type == kUnlockTypeTutorial)
     {
-        m_goalAndUnlockVars[index] |= (short)(1 << (ID % 8));
+        short mask = 1 << (ID % kTutorialsPerVar);
+        m_goalAndUnlockVars[index] |= mask;
     }
     else if (type == kUnlockTypeGoal)
     {

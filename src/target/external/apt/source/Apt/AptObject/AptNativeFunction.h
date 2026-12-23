@@ -10,25 +10,27 @@ class AptNativeFunction : public AptObject
 {
 public:
     virtual ~AptNativeFunction() {}
-    AptNativeFunction(AptValue* (*_pFunc)(AptValue*, int)) : AptObject(AptVFT_NativeFunction, 8) { pFunc = _pFunc; }
+    AptNativeFunction(AptValue* (*_pFunc)(AptValue*, int))
+        : AptObject(AptVFT_NativeFunction, AptNativeHash::DEFAULT_SIZE)
+    { pFunc = _pFunc; }
 
     AptValue* (*pFunc)(AptValue*, int);
 };
 
-#define APT_NATIVE_METHOD(pMethod, func, line)                \
-    if (!pMethod)                                             \
-    {                                                         \
-        pMethod = new AptNativeFunction(func);                \
-        pMethod->setGCRoot(1);                                \
-        pMethod->AddRef(__PRETTY_FUNCTION__, __FILE__, line); \
-    }                                                         \
+#define APT_NATIVE_METHOD(pMethod, func, line)      \
+    if (!pMethod)                                   \
+    {                                               \
+        pMethod = new AptNativeFunction(func);      \
+        pMethod->setGCRoot(1);                      \
+        pMethod->AddRef(APT_SOURCE_LOCATION(line)); \
+    }                                               \
     return pMethod
 
-#define APT_RELEASE_NATIVE(p, line)                      \
-    if (p)                                               \
-    {                                                    \
-        p->Release(__PRETTY_FUNCTION__, __FILE__, line); \
-        p = 0;                                           \
+#define APT_RELEASE_NATIVE(p, line)            \
+    if (p)                                     \
+    {                                          \
+        p->Release(APT_SOURCE_LOCATION(line)); \
+        p = NULL;                              \
     }
 
 #endif

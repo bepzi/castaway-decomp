@@ -25,6 +25,7 @@
 #include "target/game/simulator/core/nghresfile.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/quickresfile.h"
+#include "target/game/level/e_bitarray2d.h"
 #include "target/game/esim.h"
 #include "target/game/global.h"
 #include "target/game/relationshiptable.h"
@@ -54,6 +55,7 @@ enum RatingSkillFlag
 
 static const int kBytesPerPaletteEntry = 4;
 static const int kPs2OpaqueAlpha = 0x80;
+static const int kWordsPerRow = ThumbNailImageFormat::kImageSize / sizeof(unsigned int);
 
 ObjSelector::ObjSelector()
     : fFile(NULL)
@@ -137,6 +139,7 @@ signed short ObjSelector::GetEffectiveTreeTableID()
         ObjSelector* master = GetMasterSelector();
         return master->GetDefinition()->treeTableID;
     }
+
     return 0;
 }
 
@@ -182,7 +185,9 @@ ELocString ObjSelector::GetSelectorCatalogShortName()
 const BString2& ObjSelector::GetUserName() const
 {
     if (fUserName)
+    {
         return *fUserName;
+    }
     static BString2 empty;
     return empty;
 }
@@ -199,7 +204,9 @@ void ObjSelector::SetUserName(const BString2& newName)
 const BString2& ObjSelector::GetUserLastName() const
 {
     if (fUserLastName)
+    {
         return *fUserLastName;
+    }
     static BString2 empty;
     return empty;
 }
@@ -240,6 +247,7 @@ int ObjSelector::GetNpcShaderId(int guid, CasSimDescription* pDesc, bool preferL
     {
         return relTableRow->largeHead;
     }
+
     return relTableRow->smallHead;
 }
 
@@ -339,6 +347,7 @@ bool ObjSelector::GetThumbnail(ERShader** ppShader)
         fThumbnailShader->AddRef();
         return true;
     }
+
     return false;
 }
 
@@ -482,6 +491,7 @@ int ObjSelector::GetCatalogRating(int which)
         case kCatalogRatingSkillCleaning:
             return (GetDefinition()->ratingSkillFlags & kRatingSkillFlagCleaning) != 0;
     }
+
     return 0;
 }
 
@@ -496,6 +506,7 @@ ObjFnTable* ObjSelector::GetFnTable()
             mpFnTable->BuildFromOldEntries(GetDefinition());
         }
     }
+
     return mpFnTable;
 }
 
@@ -545,6 +556,7 @@ int ObjSelector::CountTypeAttributes()
     {
         return 0;
     }
+
     return block->GetNumAttr();
 }
 
@@ -561,6 +573,7 @@ signed short* ObjSelector::GetTypeAttributes()
     {
         return NULL;
     }
+
     return block->GetAttr();
 }
 
@@ -631,27 +644,31 @@ AnimTable* ObjSelector::GetAnimTable(tNewAnimTableIndex index)
 {
     if (!fAnimTables[index])
     {
+        short resourceID = index + kAnimTableBaseID;
         fAnimTables[index] = AnimTable::CreateInstance();
-        if (fAnimTables[index]->Load(GetNamespaceID(), index + kAnimTableBaseID))
+        if (fAnimTables[index]->Load(GetNamespaceID(), resourceID))
         {
             AnimTable::DestroyInstance(fAnimTables[index]);
             fAnimTables[index] = NULL;
         }
     }
+
     return fAnimTables[index];
 }
 
 AnimTable* ObjSelector::GetSemiAnimTable(tNewAnimTableIndex index)
 {
-    if (!fSemiAnimTables[index] && GetSemiNamespaceID() != 0xFFFFFFFF)
+    if (!fSemiAnimTables[index] && GetSemiNamespaceID() != kInvalidNamespaceID)
     {
+        short resourceID = index + kAnimTableBaseID;
         fSemiAnimTables[index] = AnimTable::CreateInstance();
-        if (fSemiAnimTables[index]->Load(GetSemiNamespaceID(), index + kAnimTableBaseID))
+        if (fSemiAnimTables[index]->Load(GetSemiNamespaceID(), resourceID))
         {
             AnimTable::DestroyInstance(fSemiAnimTables[index]);
             fSemiAnimTables[index] = NULL;
         }
     }
+
     return fSemiAnimTables[index];
 }
 
@@ -668,6 +685,7 @@ tNewAnimTableIndex ObjSelector::GetNewAnimTableIndex(PersistentData::tSimType si
         case PersistentData::kBoar:
             return kBoarAnimTableID;
     }
+
     return kAdultAnimTableID;
 }
 
@@ -701,6 +719,7 @@ void ThumbnailLoader::DoStream(ReconBuffer* r, int)
             pShader->DelRef();
         }
     }
+
     if (!pTexture)
     {
         return;
@@ -721,6 +740,7 @@ void ThumbnailLoader::DoStream(ReconBuffer* r, int)
     signed char* pData = (signed char*)pTexture->UpdateMipLevel(0, pitchX, pitchY);
     r->Recon8(pData, ThumbNailImageFormat::kImageSize * ThumbNailImageFormat::kImageSize);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (pTexture->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
     {
         pData = (signed char*)pTexture->UpdatePaletteDeswizzled();
@@ -729,8 +749,19 @@ void ThumbnailLoader::DoStream(ReconBuffer* r, int)
     {
         pData = (signed char*)pTexture->UpdatePalette();
     }
+#else
+    pData = (signed char*)pTexture->UpdatePalette();
+#endif
     r->Recon8(pData, ThumbNailImageFormat::kNumPaletteEntries * kBytesPerPaletteEntry);
 
+#if defined(EA_PLATFORM_PS2)
+    unsigned char* pix = (unsigned char*)pData;
+    for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
+    {
+        pix[3] = pix[3] < kPs2OpaqueAlpha ? pix[3] : kPs2OpaqueAlpha;
+        pix += kBytesPerPaletteEntry;
+    }
+#else
     if (r->IsReading())
     {
         bool bSourceWasPs2 = true;
@@ -742,6 +773,7 @@ void ThumbnailLoader::DoStream(ReconBuffer* r, int)
                 bSourceWasPs2 = false;
                 break;
             }
+
             pix += kBytesPerPaletteEntry;
         }
 
@@ -750,11 +782,12 @@ void ThumbnailLoader::DoStream(ReconBuffer* r, int)
             for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
             {
                 int alpha = ((unsigned char*)pData)[3] * 2 - 1;
-                pData[3] = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
+                pData[3] = ECLAMP(alpha, 0, 255);
                 pData += kBytesPerPaletteEntry;
             }
         }
     }
+#endif
 
     pTexture->UpdateEnd();
     TextureUtils::PostUpdateEnd(pTexture, bTextureSwizzled);
@@ -774,7 +807,11 @@ ETexture* ThumbnailLoader::CreateEmptyThumbnail()
     td.bitsPerPaletteEntry = 32;
     td.paletteSize = ThumbNailImageFormat::kNumPaletteEntries;
     td.flags |= E_TEXDEF_KEEP_COPY;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.imageFormat = E_TEX_NGC_C8_32;
+#else
+    td.imageFormat = E_TEX_IMAGE_PAL;
+#endif
     td.paletteFormat = E_TEX_PALETTE_RGBA32;
     td.name = "*thumbnail2*";
 
@@ -785,33 +822,41 @@ ETexture* ThumbnailLoader::CreateEmptyThumbnail()
     int pitchY;
     signed char* pData = (signed char*)pTexture->UpdateMipLevel(0, pitchX, pitchY);
 
-    for (int i = 0; i < ThumbNailImageFormat::kImageSize / 2; i++)
+    int i;
+    for (i = 0; i < ThumbNailImageFormat::kImageSize / 2; i++)
     {
-        for (int j = 0; j < 4; j++)
+        unsigned int* pRow = (unsigned int*)pData;
+        int j;
+        for (j = 0; j < kWordsPerRow / 2; j++)
         {
-            ((int*)pData)[j] = 0;
+            pRow[j] = 0;
         }
-        for (int j = 4; j < 8; j++)
+        for (j = kWordsPerRow / 2; j < kWordsPerRow; j++)
         {
-            ((int*)pData)[j] = -1;
+            pRow[j] = 0xFFFFFFFF;
         }
         pData += pitchX;
     }
 
-    for (int i = 0; i < ThumbNailImageFormat::kImageSize / 2; i++)
+    for (i = ThumbNailImageFormat::kImageSize / 2; i < ThumbNailImageFormat::kImageSize; i++)
     {
-        for (int j = 0; j < 4; j++)
+        unsigned int* pRow = (unsigned int*)pData;
+        for (int j = 0; j < kWordsPerRow / 2; j++)
         {
-            ((int*)pData)[j] = -1;
+            pRow[j] = 0xFFFFFFFF;
         }
-        for (int j = 4; j < 8; j++)
+        for (int j = kWordsPerRow / 2; j < kWordsPerRow; j++)
         {
-            ((int*)pData)[j] = 0;
+            pRow[j] = 0;
         }
         pData += pitchX;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     pData = (signed char*)pTexture->UpdatePaletteDeswizzled();
+#else
+    pData = (signed char*)pTexture->UpdatePalette();
+#endif
     memset(pData, 0x55, ThumbNailImageFormat::kNumPaletteEntries * kBytesPerPaletteEntry);
     ((int*)pData)[0] = 0xFF;
     ((int*)pData)[ThumbNailImageFormat::kNumPaletteEntries - 1] = 0xFF0000;

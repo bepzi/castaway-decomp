@@ -13,6 +13,7 @@
 #include "target/game/simulator/core/objselector.h"
 #include "target/game/simulator/core/inventory.h"
 #include "target/game/simulator/core/inventory_tokens.h"
+#include "common/base/core/e_debug.h"
 #include "common/base/core/e_locstring.h"
 #include "common/engine/core/e_engine.h"
 #include "target/game/camera.h"
@@ -21,9 +22,7 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
-short KFTTarget::m_planCrafted;
-int KFTTarget::m_lastMode;
-int KFTTarget::m_lastIndex;
+short KFTTarget::m_planCrafted = 0;
 static const char* const KFT_exists = "KFT_exists";
 static const char* const KFT_SelectedCell = "KFT_SelectedCell";
 static const char* const KFT_ResourceBoxCount = "KFT_ResourceBoxCount";
@@ -134,6 +133,8 @@ KFTTarget::KFTModeShader KFTTarget::ModeShaderTable[eKFTType_cardinal] = {
     { eKFTType_ropeBridge, kShader_cat_misc },
     { eKFTType_none, kShader_main_plans },
 };
+int KFTTarget::m_lastMode = 0;
+int KFTTarget::m_lastIndex = 0;
 
 KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     : m_gridShaderTable("KFT_item%s", kNumGridCells, 2)
@@ -148,7 +149,6 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     , m_ptsNameTable("KFT_PTSName%s", KFTRecord::kPlaceToolSkillCount, 1)
     , m_filterId(0)
     , m_currentCell(0)
-    , m_records(eastl::allocator("EASTL vector"))
     , m_HelpIndex(0)
     , m_bInToolMode(false)
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -157,7 +157,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
 #endif
 {
     m_parent = parent;
-    m_records.reserve(32);
+    m_records.reserve(kMaxRecords);
     m_mode = mode;
     m_object = PLNTarget::m_object;
     m_planCrafted = 0;
@@ -168,13 +168,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     }
     m_lastMode = mode;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &KFTTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &KFTTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &KFTTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &KFTTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = KFTTargetName;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(KFTTarget, KFTTargetName);
 
     int i;
     for (i = 0; i < KFTRecord::kResourceBoxCount; i++)
@@ -214,6 +208,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     InstallSetVariableCommand(KFT_ScrollCB);
     InstallSetVariableCommand(KFT_ShadMax);
     InstallSetVariableCommand(KFT_ShadToItem);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("KFT_rgKey");
     InstallSetVariableCommand("KFT_rgOffSetX");
     InstallSetVariableCommand("KFT_rgOffSetY");
@@ -221,6 +216,7 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     InstallSetVariableCommand("KFT_rgSizeX");
     InstallSetVariableCommand("KFT_rgSizeY");
     InstallSetVariableCommand(KFT_Hover);
+#endif
 
     InstallGetLocalizableCommand(KFT_ScreenTitle);
     InstallGetLocalizableCommand(KFT_PlanName);
@@ -379,7 +375,7 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
                     bool found = false;
                     for (int i = 0; i < kNumHuts && !found; i++)
                     {
-                        if (pRec->id == HutDataTable[i].planId)
+                        if (HutDataTable[i].planId == pRec->id)
                         {
                             placementOk = _gd.GetMemoryMeterWin()->TestPlacementCostOK(
                                 HutDataTable[i].objectCount, HutDataTable[i].nodesCount, HutDataTable[i].RAMCount);
@@ -443,7 +439,9 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
             m_lastIndex = m_currentCell;
         }
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp(KFT_Hover, szVar)) {}
+#endif
     else if (varcmp(KFT_ScrollCB, szVar)) {}
     else if (varcmp(KFT_ShadMax, szVar))
     {
@@ -494,7 +492,6 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(zValue));
     }
-#endif
     else if (strcmp("KFT_Rollover", szVar) == 0)
     {
         if (!InToolMode() && _globals.m_pOptionsRecon->m_bRumble)
@@ -502,6 +499,7 @@ void KFTTarget::SetVariable(const char* szVar, const char* zValue)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* KFTTarget::GetVariable(const char* szVar)
@@ -638,14 +636,14 @@ char* KFTTarget::GetVariable(const char* szVar)
 
     if (bTestSize)
     {
-        strlen(pResultString);
+        E_ASSERT(strlen(pResultString) < kReturnStringSize);
     }
     return pResultString;
 }
 
 unsigned short* KFTTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     if (varcmp(KFT_ScreenTitle, szVar))
     {
         ewcscpy(widestring, _globals.GetPDAString("header_crafting"));
@@ -734,9 +732,9 @@ unsigned short* KFTTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -971,7 +969,7 @@ bool KFTTarget::AddRecord(const Plan* pPlanData)
 
     KFTRecord* pRec = new KFTRecord();
     m_records.push_back(pRec);
-    m_records.size();
+    E_ASSERT(m_records.size() <= kMaxRecords);
 
     char str[1028];
     InventoryItems* pFamilyInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
@@ -1237,7 +1235,7 @@ void KFTInteractorManager::EnterHutPlacementMode(int planId)
 
     for (int i = 0; i < KFTTarget::kNumHuts; i++)
     {
-        if (planId != KFTTarget::HutDataTable[i].planId)
+        if (KFTTarget::HutDataTable[i].planId != planId)
         {
             continue;
         }

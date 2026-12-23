@@ -12,28 +12,26 @@
 
 void WallPostCollection::Initialize()
 {
-    if (m_Initialized)
+    if (!m_Initialized)
     {
-        return;
-    }
+        m_Initialized = true;
+        m_WallPostResId[kPostFence][kPostMakeshift] = kModel_postmakeshiftfence;
+        m_WallPostResId[kPostFence][kPostSurvival] = kModel_postsurvivalfence;
+        m_WallPostResId[kPostFence][kPostDurable] = kModel_postdurablefence;
+        m_WallPostResId[kPostFence][kPostStylish] = kModel_poststylishfence;
+        m_WallPostResId[kPostWall][kPostMakeshift] = kModel_postmakeshiftwall;
+        m_WallPostResId[kPostWall][kPostSurvival] = kModel_postsurvivalwall;
+        m_WallPostResId[kPostWall][kPostDurable] = kModel_postdurablewall;
+        m_WallPostResId[kPostWall][kPostStylish] = kModel_poststylishwall;
+        m_WallPostResId[kPostRoof][kPostMakeshift] = kModel_postmakeshiftroof;
+        m_WallPostResId[kPostRoof][kPostSurvival] = kModel_postsurvivalroof;
+        m_WallPostResId[kPostRoof][kPostDurable] = kModel_postdurableroof;
+        m_WallPostResId[kPostRoof][kPostStylish] = kModel_poststylishroof;
 
-    m_Initialized = true;
-    m_WallPostResId[kPostFence][kPostMakeshift] = kModel_postmakeshiftfence;
-    m_WallPostResId[kPostFence][kPostSurvival] = kModel_postsurvivalfence;
-    m_WallPostResId[kPostFence][kPostDurable] = kModel_postdurablefence;
-    m_WallPostResId[kPostFence][kPostStylish] = kModel_poststylishfence;
-    m_WallPostResId[kPostWall][kPostMakeshift] = kModel_postmakeshiftwall;
-    m_WallPostResId[kPostWall][kPostSurvival] = kModel_postsurvivalwall;
-    m_WallPostResId[kPostWall][kPostDurable] = kModel_postdurablewall;
-    m_WallPostResId[kPostWall][kPostStylish] = kModel_poststylishwall;
-    m_WallPostResId[kPostRoof][kPostMakeshift] = kModel_postmakeshiftroof;
-    m_WallPostResId[kPostRoof][kPostSurvival] = kModel_postsurvivalroof;
-    m_WallPostResId[kPostRoof][kPostDurable] = kModel_postdurableroof;
-    m_WallPostResId[kPostRoof][kPostStylish] = kModel_poststylishroof;
-
-    if (!m_Data)
-    {
-        Allocate();
+        if (!m_Data)
+        {
+            Allocate();
+        }
     }
 }
 
@@ -91,7 +89,7 @@ void WallPostCollection::SetPost(const EVec3& pos,
             requestedHeight = pWpi->GetHeight();
         }
 
-        if (requestedHeight == pWpi->GetHeight() && requestedStyle == pWpi->GetStyle())
+        if (pWpi->GetHeight() == requestedHeight && pWpi->GetStyle() == requestedStyle)
         {
             pWpi->m_pObject = obj;
             return;
@@ -150,15 +148,7 @@ void WallPostCollection::FindRoofBounds(cXObject* obj, EBound3& bounds)
 
 void WallPostCollection::FindWallBounds(cXObject* obj, EBound3& bounds)
 {
-    bool isWall = false;
-    if (obj->IsStructure() || obj->IsDoor() || obj->IsGate())
-    {
-        isWall = true;
-    }
-    if (!isWall)
-    {
-        E_ASSERT(obj->IsWindow());
-    }
+    E_ASSERT(obj->IsStructure() || obj->IsDoor() || obj->IsGate() || obj->IsWindow());
 
     signed short dir = obj->GetData(cXObject::kObjDataDirection);
     float posX = obj->GetLocation().y.ToFloat();

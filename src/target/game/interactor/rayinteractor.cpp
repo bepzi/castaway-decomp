@@ -17,13 +17,37 @@
 #include "target/game/assets/skeleton_enums.h"
 
 EVec3 InteractorModule::RayInteractor::s_invalidPos(-1000.0f);
+const float InteractorModule::RayInteractor::m_closeToSimThreshold = 0.0625f;
+const float InteractorModule::RayInteractor::s_distanceToCutAfterSelect2 = 9.0f;
+const float InteractorModule::RayInteractor::s_beamStartGrowTime = 0.5f;
+const float InteractorModule::RayInteractor::s_beamGrowDuration = 1.0f;
+const unsigned short InteractorModule::RayInteractor::m_TextureWidth = 128;
+const unsigned short InteractorModule::RayInteractor::m_TextureHeight = 64;
+const unsigned char InteractorModule::RayInteractor::m_TextureDepth = 32;
+InteractorModule::RayInteractor* InteractorModule::RayInteractor::m_SingletonRayInteractor = NULL;
 float InteractorModule::RayInteractor::m_CameraSpeedScaleFactor = 2.0f;
 float InteractorModule::RayInteractor::m_ScreenWidth = SCREEN_WIDTH;
 float InteractorModule::RayInteractor::m_ScreenHeight = SCREEN_HEIGHT;
 float InteractorModule::RayInteractor::m_sCameraPanningSpeed = 10.0f;
 float InteractorModule::RayInteractor::m_LotScaleFactor = 0.1f;
 float InteractorModule::RayInteractor::m_sMinimumCameraTurnRadius = 6.0f;
-InteractorModule::RayInteractor* InteractorModule::RayInteractor::m_SingletonRayInteractor;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+static const int kRayInteractorCursorLeft = -50;
+static const int kRayInteractorCursorRight = SCREEN_WIDTH + 20;
+static const int kRayInteractorCursorTop = -35;
+static const int kRayInteractorCursorBottom = SCREEN_HEIGHT + 20;
+#else
+static const int kRayInteractorCursorLeft = 40;
+static const int kRayInteractorCursorRight = SCREEN_WIDTH - 40;
+static const int kRayInteractorCursorTop = 40;
+static const int kRayInteractorCursorBottom = 358;
+#endif
+
+static const float kMaxGroundHeight = 2.0f;
+static const float kRayFloorHeight = 0.05f;
+static const float kPickRadiusGrowth = 0.2f;
+static const float kMinPickAlpha = 0.5f;
 
 InteractorModule::RayInteractor::RayInteractor()
     : m_time(0.0f)
@@ -36,14 +60,14 @@ InteractorModule::RayInteractor::RayInteractor()
     , m_bSquareKeyPressed(false)
     , m_bResetArrow(false)
     , m_bObjectHighlighted(false)
-    , m_RayHitObjectList(eastl::allocator("EASTL vector"))
-    , m_FinalObjectsHitByRay(eastl::allocator("EASTL vector"))
     , m_NearestWall(NULL)
-    , m_vNearestWalls(eastl::allocator("EASTL vector"))
     , m_RayDirectionLast(0.0f)
     , m_simSwitcherMode(false)
     , m_simSwitcherCountDown(0)
-    , m_CursorTracker(-50, 660, -35, 468)
+    , m_CursorTracker(kRayInteractorCursorLeft,
+                      kRayInteractorCursorRight,
+                      kRayInteractorCursorTop,
+                      kRayInteractorCursorBottom)
     , m_CursorPoint(0.0f, 0.0f)
     , m_CameraDelta(0.0f, 0.0f)
 {
@@ -59,6 +83,7 @@ InteractorModule::RayInteractor::~RayInteractor()
     {
         _gd.m_pH2DTarget->DeactivateSimSwitcher();
     }
+
     m_SingletonRayInteractor = NULL;
 }
 
@@ -68,21 +93,20 @@ void InteractorModule::RayInteractor::OnCreate()
 void InteractorModule::RayInteractor::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
-static const int kRayInteractorButtonCount = 6;
-static const int kRayInteractorStickCount = 4;
-
 void InteractorModule::RayInteractor::OnStart(const InteractorModule::Interactor::InteractorParams*)
 {
-    InteractorInputManager::ButtonSemantic butSems[kRayInteractorButtonCount] = {
+    InteractorInputManager::ButtonSemantic butSems[] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
         { ECTRL_CMD_OPEN_XAM_BASE, InteractorInputManager::EICMD_ACCEPT_3 },
         { ECTRL_CMD_CHANGE_CONTROL_MODE, InteractorInputManager::EICMD_CHANGE_CONTROL_MODE },
         { ECTRL_CMD_SWITCH_SIM_LEFT, InteractorInputManager::EICMD_SWITCH_SIM_PREV },
+#if defined(EA_PLATFORM_REVOLUTION)
         { ECTRL_CMD_CONTROLLER_CURSOR_X, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X },
         { ECTRL_CMD_CONTROLLER_CURSOR_Y, InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y }
+#endif
     };
 
-    InteractorInputManager::StickSemantic stickSems[kRayInteractorStickCount] = {
+    InteractorInputManager::StickSemantic stickSems[] = {
         { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
         { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
         { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
@@ -90,11 +114,13 @@ void InteractorModule::RayInteractor::OnStart(const InteractorModule::Interactor
     };
 
     m_playerId = 0;
-    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, kRayInteractorButtonCount, butSems,
-                                                      kRayInteractorStickCount, stickSems, "RayInteractor",
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, EAArrayCount(butSems), butSems,
+                                                      EAArrayCount(stickSems), stickSems, "RayInteractor",
                                                       EController::kDefaultFilterPriority);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     m_bCameraSetup = false;
+#endif
     SetupCamera();
     m_pos = s_invalidPos;
     ResetInputState();
@@ -186,10 +212,12 @@ void InteractorModule::RayInteractor::Update(float delta)
         ResetCursor();
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!m_bCameraSetup)
     {
         SetupCamera();
     }
+#endif
 
     CastRay();
     CalculateCameraRotationPoint();
@@ -200,22 +228,19 @@ void InteractorModule::RayInteractor::Update(float delta)
     {
         m_bSquareKeyPressed = false;
     }
+
     if (IsSimulatorPaused())
     {
         m_bSquareKeyPressed = false;
     }
 
-    bool menuUp = _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu;
-    if (menuUp)
-    {
-        E_ASSERT(_gd.m_pH2DTarget->m_pActionMenu->IsMenuAvailable());
-    }
-    if (_gd.m_pH2DTarget)
-    {
-        E_ASSERT(_gd.m_pH2DTarget->GetPauseMenuActive());
-    }
+#if defined(EA_PLATFORM_REVOLUTION)
+    bool menuAvail =
+        _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuAvailable();
+    bool paused = _gd.m_pH2DTarget && _gd.m_pH2DTarget->GetPauseMenuActive();
+#endif
 
-    if (!BlockInteractorUpdate() && !m_simSwitcherMode)
+    if (!kHasControllerCursor || (!BlockInteractorUpdate() && !m_simSwitcherMode))
     {
 #if defined(EA_PLATFORM_REVOLUTION)
         m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bSquareKeyPressed,
@@ -224,6 +249,7 @@ void InteractorModule::RayInteractor::Update(float delta)
         m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bSquareKeyPressed,
                                EVec2(0.0f));
 #endif
+
         if (m_bSquareKeyPressed)
         {
             CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Panning);
@@ -242,7 +268,7 @@ void InteractorModule::RayInteractor::Update(float delta)
     UpdateCameraPosition();
     UpdateInteractorOnFloorPosition();
 
-    if (m_time < 1000.0f)
+    if (m_time < kMaxInteractorTime)
     {
         m_time += _dt;
     }
@@ -272,13 +298,9 @@ void InteractorModule::RayInteractor::Update(float delta)
             {
                 forceReleaseSimSwitcher = true;
             }
-            else if (m_simSwitcherCountDown > 0)
+            else if (m_simSwitcherCountDown > 0 && --m_simSwitcherCountDown == 0)
             {
-                m_simSwitcherCountDown--;
-                if (m_simSwitcherCountDown == 0)
-                {
-                    forceReleaseSimSwitcher = true;
-                }
+                forceReleaseSimSwitcher = true;
             }
 
             if (forceReleaseSimSwitcher)
@@ -339,6 +361,7 @@ void InteractorModule::RayInteractor::Update(float delta)
                 case FOLLOWING_SIM:
                     m_state = FREE_MOVE;
                     break;
+
                 case FREE_MOVE:
                 {
                     EVec2 vecToSimPos2D(selectedSimPos.x, selectedSimPos.y);
@@ -355,6 +378,7 @@ void InteractorModule::RayInteractor::Update(float delta)
                     }
                     break;
                 }
+
                 case WAITING_FOR_MENU:
                     if (!m_bStickCentered[kMoveStick])
                     {
@@ -380,8 +404,14 @@ void InteractorModule::RayInteractor::Update(float delta)
     {
         m_pPlumbBob->Update(m_playerId);
         m_pPlumbBob->GetExtents(m_extents);
-        E_ASSERT(m_pPlumbBob->GetParticleVisibility());
-        IsSimulatorPaused();
+        if (m_pPlumbBob->GetParticleVisibility())
+        {
+            E_ASSERT(!IsSimulatorPaused());
+        }
+        else
+        {
+            E_ASSERT(IsSimulatorPaused());
+        }
     }
 }
 
@@ -408,6 +438,7 @@ bool InteractorModule::RayInteractor::CurrentHitPointisValid() const
     {
         return false;
     }
+
     return m_RayIntersectPos.z >= 0.0f;
 }
 
@@ -430,6 +461,7 @@ void InteractorModule::RayInteractor::OnCommandRepeated(InteractorModule::Intera
     if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherCountDown < kSimSwitcherRepeatFrames)
     {
         m_simSwitcherCountDown = kSimSwitcherRepeatFrames;
+
         bool doSwitch = true;
         CameraDirector* camDir = _globals.m_pCameraDirector;
         if (camDir && camDir->IsInControl())
@@ -547,7 +579,9 @@ void InteractorModule::RayInteractor::OnCommandPressed(InteractorModule::Interac
 
         if (doSwitch && _gd.m_pH2DTarget && !_gd.m_SimSwitcherLockout && !m_simSwitcherMode)
         {
+#if defined(EA_PLATFORM_REVOLUTION)
             m_bSetupCutToSimWasRequested = true;
+#endif
             m_simSwitcherMode = true;
             m_simSwitcherCountDown = kSimSwitcherPressFrames;
             _gd.m_pH2DTarget->ActivateSimSwitcher();
@@ -571,6 +605,7 @@ void InteractorModule::RayInteractor::OnCommandReleased(InteractorModule::Intera
         {
             m_state = FREE_MOVE;
         }
+
         ResetSnapTimer();
     }
     else if (cmd == InteractorInputManager::EICMD_ACCEPT_2) {}
@@ -646,8 +681,7 @@ void InteractorModule::RayInteractor::ResetInputState()
 
 void InteractorModule::RayInteractor::ResetCursor()
 {
-    float half = 0.5f;
-    m_CursorTracker.SetCursor(m_ScreenWidth * half, m_ScreenHeight * half);
+    m_CursorTracker.SetCursor(m_ScreenWidth / 2.0f, m_ScreenHeight / 2.0f);
     m_bResetArrow = false;
     m_CursorTracker.Reset();
 }
@@ -665,6 +699,7 @@ float InteractorModule::RayInteractor::GetSelectionRadius()
     {
         radius = 0.0f;
     }
+
     return radius;
 }
 
@@ -723,7 +758,10 @@ void InteractorModule::RayInteractor::SetupCamera()
     {
         return;
     }
+
+#if defined(EA_PLATFORM_REVOLUTION)
     m_bCameraSetup = true;
+#endif
     pCam->SetMode(ESimsCam::CAM_MODE_RAY_INTERACTOR);
 }
 
@@ -733,6 +771,7 @@ bool InteractorModule::RayInteractor::ChooseAction(Interaction* pAction)
     {
         return false;
     }
+
     return pAction->GetPerson()->AddAction(pAction);
 }
 
@@ -751,7 +790,7 @@ void InteractorModule::RayInteractor::CastRay()
 
     EVec3 cam_pos(win->m_lookPos);
     EVec3 hit_pos;
-    float tBest = 1000.0f;
+    float tBest = kMaxRayLength;
 
     float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
     float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
@@ -760,7 +799,7 @@ void InteractorModule::RayInteractor::CastRay()
     worldBB.vMax = EVec3(xSize, ySize, xSize);
 
     RayPicker::IntersectRayAABB(cam_pos, ray_dir, worldBB, tBest, hit_pos);
-    if (hit_pos.z > 2.0f)
+    if (hit_pos.z > kMaxGroundHeight)
     {
         m_bCursorPointsToGround = false;
     }
@@ -769,14 +808,15 @@ void InteractorModule::RayInteractor::CastRay()
         m_bCursorPointsToGround = true;
     }
 
-    hit_pos.z = 0.05f;
+    hit_pos.z = kRayFloorHeight;
     m_RayIntersectPos = hit_pos;
 }
 
 bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* objMan)
 {
-    static int frame_number;
-    frame_number = (frame_number + 1) % RayPicker::kTestInterval;
+    static int frame_number = 0;
+    frame_number++;
+    frame_number %= RayPicker::kTestInterval;
     if (frame_number != 0)
     {
         return false;
@@ -859,8 +899,8 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
                 instance->GetPos(sim_pos);
             }
 
-            EVec3 min_corner(sim_pos.x - 0.5f, sim_pos.y - 0.5f, sim_pos.z - 0.5f);
-            EVec3 max_corner(0.5f + sim_pos.x, 0.5f + sim_pos.y, 0.5f + sim_pos.z);
+            EVec3 min_corner(sim_pos.x - kSimPickHalfSize, sim_pos.y - kSimPickHalfSize, sim_pos.z - kSimPickHalfSize);
+            EVec3 max_corner(kSimPickHalfSize + sim_pos.x, kSimPickHalfSize + sim_pos.y, kSimPickHalfSize + sim_pos.z);
             mBound.vMin = min_corner;
             mBound.vMax = max_corner;
         }
@@ -871,19 +911,21 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
 
         EBoundSphere sphere;
         mBound.CalcBoundSphere(sphere);
-        if (sphere.radius < 1.0f)
+        if (sphere.radius < kMinPickRadius)
         {
-            sphere.radius = 1.0f;
+            sphere.radius = kMinPickRadius;
         }
         else
         {
-            sphere.radius += 0.2f * sphere.radius;
+            sphere.radius += kPickRadiusGrowth * sphere.radius;
         }
+
         mBound.Compute(sphere);
 
         float hit_dist = FLT_MAX;
         EVec3 hit_pos;
         bool obj_hit = RayPicker::IntersectRayAABB(cam_pos, ray_dir, mBound, hit_dist, hit_pos);
+        E_ASSERT(hit_dist >= 0.0f);
 
         instance->SetHighlight(kCursFlagHighlightPlayer1, false);
         float near_plane = m_pCamera->GetNearPlane();
@@ -893,18 +935,20 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
             alpha = instance->GetInstAlpha();
         }
 
-        if (obj_hit && hit_dist != 0.0f && !instance->IsHidden() && hit_dist > near_plane && alpha > 0.5f)
+        if (obj_hit && hit_dist != 0.0f && !instance->IsHidden() && hit_dist > near_plane && alpha > kMinPickAlpha)
         {
             bool addToCollisionView = false;
             if (instance->GetBounds().vMax.z < g_pyramidFade.GetExcludeFromFadeHeight())
             {
                 addToCollisionView = true;
             }
+
             cXObject* testOb = instance->GetXOb();
             if (testOb && testOb->HasZeroExtent())
             {
                 addToCollisionView = false;
             }
+
             if (instance->HasInteractions() == true)
             {
                 addToCollisionView = true;
@@ -917,7 +961,7 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
         }
 
         if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && !instance->IsHidden() &&
-            hit_dist > near_plane && alpha > 0.5f)
+            hit_dist > near_plane && alpha > kMinPickAlpha)
         {
             nearest_distance = hit_dist;
         }
@@ -950,15 +994,16 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
         SetBaseCursorStateAndHighlight(cursorState, false);
         if (cursorState == CURTarget::kCursorState_Arrow && _globals._pSelectedSim)
         {
-            ISimInstance* selInst = _globals._pSelectedSim->GetISimInstance();
+            ISimInstance* instance = _globals._pSelectedSim->GetISimInstance();
             if (m_playerId == 0)
             {
-                selInst->SetHighlight(kCursFlagHighlightPlayer1, true);
+                instance->SetHighlight(kCursFlagHighlightPlayer1, true);
             }
             else
             {
-                selInst->SetHighlight(kCursFlagHighlightPlayer2, true);
+                instance->SetHighlight(kCursFlagHighlightPlayer2, true);
             }
+
             m_bObjectHighlighted = true;
         }
 
@@ -1014,6 +1059,7 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
                 {
                     max_speed_set = true;
                 }
+
                 m_bObjectHighlighted = false;
             }
         }
@@ -1025,7 +1071,6 @@ bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* 
 
 void InteractorModule::RayInteractor::UpdateCameraPosition()
 {
-    float f_delta_y;
     E3DWindow* win = _globals.GetWin();
     if (!win)
     {
@@ -1040,7 +1085,8 @@ void InteractorModule::RayInteractor::UpdateCameraPosition()
 
     float cam_acc = m_sCameraPanningSpeed * _dt;
     float f_delta_x = m_CameraDelta.x * cam_acc;
-    f_delta_y = -(m_CameraDelta.y * cam_acc);
+    float f_delta_y = m_CameraDelta.y * cam_acc;
+    f_delta_y = -f_delta_y;
 
     EMat4 cam_matrix(win->m_mLookAtPos);
     EVec3 camera_x_axis;
@@ -1128,7 +1174,8 @@ void InteractorModule::RayInteractor::CalculateCameraRotationPoint()
 
     float cam_zoom_ratio = pCamera->GetCurZoomRatio();
     cam_zoom_ratio += 1.0f;
-    float distance_in_front_of_cam = 2.0f * ((1.0f / cam_zoom_ratio) * m_sMinimumCameraTurnRadius);
+    cam_zoom_ratio = 1.0f / cam_zoom_ratio;
+    float distance_in_front_of_cam = 2.0f * (cam_zoom_ratio * m_sMinimumCameraTurnRadius);
     m_CameraRotationPoint = GetPositionAlongCamZ(distance_in_front_of_cam);
     ClampPosToLot(m_CameraRotationPoint, NULL);
 }

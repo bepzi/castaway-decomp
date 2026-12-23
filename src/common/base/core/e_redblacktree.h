@@ -1,6 +1,8 @@
 #ifndef COMMON_BASE_CORE_E_REDBLACKTREE_H
 #define COMMON_BASE_CORE_E_REDBLACKTREE_H
 
+#include "common/base/e_standard_macros.h"
+
 #include <stddef.h>
 #include "common/base/core/e_linkedlist.h"
 
@@ -69,7 +71,7 @@ public:
     RBIteratorPtrType* Find(K key, V* pValue) const
     { return ERedBlackTree::Find((unsigned int)key, (unsigned int*)pValue); }
     RBIteratorPtrType* Insert(K key, V value, bool b)
-    { return ERedBlackTree::Insert((unsigned int)key, (unsigned int)value, b); }
+    { return ERedBlackTree::Insert((unsigned int)key, *(unsigned int*)&value, b); }
     void Remove(RBIteratorPtrType* i) { ERedBlackTree::Remove(i); }
     bool Remove(K key) { return ERedBlackTree::Remove((unsigned int)key); }
     V& operator[](K key) { return (V&)ERedBlackTree::operator[]((unsigned int)key); }
@@ -80,7 +82,7 @@ public:
         {
             RBIteratorPtrType* next = Next(i);
             V v = GetValue(i);
-            delete v;
+            SAFE_DELETE(v);
             i = next;
         }
         RemoveAll();

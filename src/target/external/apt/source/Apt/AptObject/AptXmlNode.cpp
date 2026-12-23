@@ -1,26 +1,19 @@
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
 #include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptObject/AptXmlAttributes.h"
 #include "target/game/AptXmlInterfaces.h"
-#include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
 #include "target/external/apt/source/Apt/AptXmlMembers.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptNativeFunction* AptXmlNode::psMethod_appendChild;
-AptNativeFunction* AptXmlNode::psMethod_cloneNode;
-AptNativeFunction* AptXmlNode::psMethod_hasChildNodes;
-AptNativeFunction* AptXmlNode::psMethod_insertBefore;
-AptNativeFunction* AptXmlNode::psMethod_removeNode;
-AptNativeFunction* AptXmlNode::psMethod_toString;
+AptNativeFunction* AptXmlNode::psMethod_appendChild = NULL;
+AptNativeFunction* AptXmlNode::psMethod_cloneNode = NULL;
+AptNativeFunction* AptXmlNode::psMethod_hasChildNodes = NULL;
+AptNativeFunction* AptXmlNode::psMethod_insertBefore = NULL;
+AptNativeFunction* AptXmlNode::psMethod_removeNode = NULL;
+AptNativeFunction* AptXmlNode::psMethod_toString = NULL;
 
-AptXmlNode::AptXmlNode(AptVirtualFunctionTable_Indices eType, IAptXmlNode* pIXmlNodeParam) : AptObject(eType, 8)
+AptXmlNode::AptXmlNode(AptVirtualFunctionTable_Indices eType, IAptXmlNode* pIXmlNodeParam)
+    : AptObject(eType, AptNativeHash::DEFAULT_SIZE)
 {
     pIXmlNode = pIXmlNodeParam;
     paChildNodes = NULL;
@@ -36,12 +29,12 @@ AptXmlNode::~AptXmlNode()
 
 void AptXmlNode::CleanNativeFunctions()
 {
-    APT_RELEASE_NATIVE(psMethod_appendChild, SOURCE_LINE(118));
-    APT_RELEASE_NATIVE(psMethod_cloneNode, SOURCE_LINE(119));
-    APT_RELEASE_NATIVE(psMethod_hasChildNodes, SOURCE_LINE(120));
-    APT_RELEASE_NATIVE(psMethod_insertBefore, SOURCE_LINE(121));
-    APT_RELEASE_NATIVE(psMethod_removeNode, SOURCE_LINE(122));
-    APT_RELEASE_NATIVE(psMethod_toString, SOURCE_LINE(123));
+    APT_RELEASE_NATIVE(psMethod_appendChild, 118);
+    APT_RELEASE_NATIVE(psMethod_cloneNode, 119);
+    APT_RELEASE_NATIVE(psMethod_hasChildNodes, 120);
+    APT_RELEASE_NATIVE(psMethod_insertBefore, 121);
+    APT_RELEASE_NATIVE(psMethod_removeNode, 122);
+    APT_RELEASE_NATIVE(psMethod_toString, 123);
 }
 
 bool AptXmlNode::objectMemberSet(AptValue* const pContext, const EAStringC* const pName, AptValue* const pValue)
@@ -87,7 +80,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
         switch (pProp->nIndex)
         {
             case XmlMember_appendChild:
-                APT_NATIVE_METHOD(psMethod_appendChild, sMethod_appendChild, SOURCE_LINE(206));
+                APT_NATIVE_METHOD(psMethod_appendChild, sMethod_appendChild, 206);
 
             case XmlMember_attributes:
             {
@@ -125,7 +118,8 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                     int iArrIndex = 0;
                     while (pChildNode)
                     {
-                        paChildNodes->set(iArrIndex++, new AptXmlNode(AptVFT_XmlNode, pChildNode));
+                        AptXmlNode* pNode = new AptXmlNode(AptVFT_XmlNode, pChildNode);
+                        paChildNodes->set(iArrIndex++, pNode);
                         pChildNode = pXmlNode->pIXmlNode->getNextChildNode();
                     }
 
@@ -134,7 +128,7 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 return gpUndefinedValue;
 
             case XmlMember_cloneNode:
-                APT_NATIVE_METHOD(psMethod_cloneNode, sMethod_cloneNode, SOURCE_LINE(267));
+                APT_NATIVE_METHOD(psMethod_cloneNode, sMethod_cloneNode, 267);
 
             case XmlMember_firstChild:
                 if (pXmlNode->pIXmlNode)
@@ -154,9 +148,9 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 return gpUndefinedValue;
 
             case XmlMember_hasChildNodes:
-                APT_NATIVE_METHOD(psMethod_hasChildNodes, sMethod_hasChildNodes, SOURCE_LINE(293));
+                APT_NATIVE_METHOD(psMethod_hasChildNodes, sMethod_hasChildNodes, 293);
             case XmlMember_insertBefore:
-                APT_NATIVE_METHOD(psMethod_insertBefore, sMethod_insertBefore, SOURCE_LINE(297));
+                APT_NATIVE_METHOD(psMethod_insertBefore, sMethod_insertBefore, 297);
 
             case XmlMember_lastChild:
                 if (pXmlNode->pIXmlNode)
@@ -265,9 +259,9 @@ AptValue* AptXmlNode::objectMemberLookup(AptValue* const pContext, const AptNati
                 return gpUndefinedValue;
 
             case XmlMember_removeNode:
-                APT_NATIVE_METHOD(psMethod_removeNode, sMethod_removeNode, SOURCE_LINE(430));
+                APT_NATIVE_METHOD(psMethod_removeNode, sMethod_removeNode, 430);
             case XmlMember_toString:
-                APT_NATIVE_METHOD(psMethod_toString, sMethod_toString, SOURCE_LINE(434));
+                APT_NATIVE_METHOD(psMethod_toString, sMethod_toString, 434);
         }
     }
 

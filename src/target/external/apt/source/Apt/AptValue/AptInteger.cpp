@@ -1,7 +1,7 @@
-#include "target/external/apt/include/apt/AptValue/AptInteger.h"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptInteger* AptInteger::spFirstFree;
+AptInteger* AptInteger::spFirstFree = NULL;
 
 void AptInteger::ClearPool()
 {

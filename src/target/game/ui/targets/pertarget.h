@@ -13,7 +13,6 @@
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/uisimulatorsupport.h"
 #include "target/game/ui/core/uibase.h"
-#include "target/game/ui/targets/uisimulatorsupport.h"
 
 class CSPTarget;
 class PRGTarget;

@@ -17,6 +17,7 @@ private:
     friend class ENgcScheduler;
     friend class ENgcRC;
     friend class ENgcRenderer;
+    friend class EPs2RetainedRC;
 
 public:
     virtual ~EDL();
@@ -37,14 +38,22 @@ protected:
     int m_nVerts;
     int m_stripSum;
     int m_nStrips;
+#if defined(EA_PLATFORM_PS2)
+    int m_microProgram;
+    int m_vertexFlags;
+    int m_unknown68;
+#endif
 
 public:
     int m_matricesUsed;
 };
 
+#if defined(EA_PLATFORM_PS2)
+static const int kNumPoolDLs = 2;
+#else
 static const int kNumPoolDLs = 650;
+#endif
 
-extern unsigned char g_dlPoolBuffer[kNumPoolDLs * sizeof(EDL) + kPoolBufferAlign];
 extern ProtectedAllocPool g_poolDL;
 
 #endif

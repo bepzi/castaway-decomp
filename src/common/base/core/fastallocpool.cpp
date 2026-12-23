@@ -18,20 +18,16 @@ void FastAllocPool::Init(void* pPool, int blockSize, int numBlocks)
     m_blockSize = blockSize;
     unsigned int alignBits = blockSize | ((unsigned int)pPool & 0xFFFFFF);
     m_alignment = alignBits & ~(alignBits - 1);
-    m_end = (char*)pPool + blockSize * numBlocks - 1;
+    char* p = (char*)pPool;
+    m_end = p + blockSize * numBlocks - 1;
     m_freeList = NULL;
 
-    AllocBlock* p = (AllocBlock*)pPool;
-    union
-    {
-        char* pc;
-        AllocBlock* pBlock;
-    } walk;
-    walk.pBlock = p;
+    AllocBlock* pBlock = (AllocBlock*)p;
     for (unsigned int i = 0; i < m_poolBlocks; i++)
     {
-        Free(p);
-        p = (AllocBlock*)(walk.pc += blockSize);
+        Free(pBlock);
+        p += blockSize;
+        pBlock = (AllocBlock*)p;
     }
 }
 

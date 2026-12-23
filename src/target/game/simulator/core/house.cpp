@@ -64,6 +64,7 @@ void House::SetLotSize(int xSize, int ySize)
     {
         return;
     }
+
     GetObjectModule()->KillObjectsOutsideBounds(0, 0, xSize, ySize);
     if (GetFixedWorld()->SetSize(xSize, ySize, true))
     {
@@ -84,6 +85,7 @@ int House::LoadFile(iResFile* file, int* pVersion)
         ReconLoadObject(GetSimulator(), file, 'SIMI', 0, NULL);
         version = 0;
     }
+
     GetSimulator()->SetGlobal(cSimulator::kSimGlobalGameEdition, gameEdition);
 
     fHouseDesc = "";
@@ -169,6 +171,7 @@ bool House::DoCommand(short command, int info)
         case kCommandSetLotSize:
             SetLotSize(info >> 16, info & 0xFFFF);
             break;
+
         case kCommandObjectCreated:
         {
             cXObject* obj = GetObjectModule()->GetObjectFromID(info);
@@ -178,6 +181,7 @@ bool House::DoCommand(short command, int info)
             }
             break;
         }
+
         default:
             return false;
     }

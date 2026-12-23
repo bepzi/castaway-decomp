@@ -69,50 +69,50 @@ public:
             58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58,
             58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58, 58,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
 DateMembers* DateMembersIndex::in_word_set(const char* str, unsigned int len)
 {
     static DateMembers wordlist[] = {
-        { "UTC", 37 },
-        { "setHours", 22 },
-        { "setMinutes", 24 },
-        { "setSeconds", 26 },
-        { "setUTCHours", 30 },
-        { "setYear", 35 },
-        { "setUTCMinutes", 32 },
-        { "setUTCSeconds", 34 },
-        { "setMilliseconds", 23 },
-        { "setFullYear", 21 },
-        { "setUTCMilliseconds", 31 },
-        { "setUTCFullYear", 29 },
-        { "getDay", 2 },
-        { "getHours", 4 },
-        { "getUTCDay", 12 },
-        { "getMinutes", 6 },
-        { "getSeconds", 8 },
-        { "getUTCHours", 14 },
-        { "getYear", 19 },
-        { "getUTCMinutes", 16 },
-        { "getUTCSeconds", 18 },
-        { "getMilliseconds", 5 },
-        { "getFullYear", 3 },
-        { "getUTCMilliseconds", 15 },
-        { "getUTCFullYear", 13 },
-        { "setDate", 20 },
-        { "setTime", 27 },
-        { "setMonth", 25 },
-        { "setUTCDate", 28 },
-        { "setUTCMonth", 33 },
-        { "toString", 36 },
-        { "getDate", 1 },
-        { "getTime", 9 },
-        { "getMonth", 7 },
-        { "getUTCDate", 11 },
-        { "getUTCMonth", 17 },
-        { "getTimezoneOffset", 10 },
+        { "UTC", DateMember_UTC },
+        { "setHours", DateMember_setHours },
+        { "setMinutes", DateMember_setMinutes },
+        { "setSeconds", DateMember_setSeconds },
+        { "setUTCHours", DateMember_setUTCHours },
+        { "setYear", DateMember_setYear },
+        { "setUTCMinutes", DateMember_setUTCMinutes },
+        { "setUTCSeconds", DateMember_setUTCSeconds },
+        { "setMilliseconds", DateMember_setMilliseconds },
+        { "setFullYear", DateMember_setFullYear },
+        { "setUTCMilliseconds", DateMember_setUTCMilliseconds },
+        { "setUTCFullYear", DateMember_setUTCFullYear },
+        { "getDay", DateMember_getDay },
+        { "getHours", DateMember_getHours },
+        { "getUTCDay", DateMember_getUTCDay },
+        { "getMinutes", DateMember_getMinutes },
+        { "getSeconds", DateMember_getSeconds },
+        { "getUTCHours", DateMember_getUTCHours },
+        { "getYear", DateMember_getYear },
+        { "getUTCMinutes", DateMember_getUTCMinutes },
+        { "getUTCSeconds", DateMember_getUTCSeconds },
+        { "getMilliseconds", DateMember_getMilliseconds },
+        { "getFullYear", DateMember_getFullYear },
+        { "getUTCMilliseconds", DateMember_getUTCMilliseconds },
+        { "getUTCFullYear", DateMember_getUTCFullYear },
+        { "setDate", DateMember_setDate },
+        { "setTime", DateMember_setTime },
+        { "setMonth", DateMember_setMonth },
+        { "setUTCDate", DateMember_setUTCDate },
+        { "setUTCMonth", DateMember_setUTCMonth },
+        { "toString", DateMember_toString },
+        { "getDate", DateMember_getDate },
+        { "getTime", DateMember_getTime },
+        { "getMonth", DateMember_getMonth },
+        { "getUTCDate", DateMember_getUTCDate },
+        { "getUTCMonth", DateMember_getUTCMonth },
+        { "getTimezoneOffset", DateMember_getTimezoneOffset },
     };
     static signed char lookup[] = {
         -1, -1, -1,  0,  -1,  -1,  -35, -2, 1,   -1, -44, 4,  5,   -84, -1, 8,   9,  -1,  10, 11,
@@ -130,7 +130,9 @@ DateMembers* DateMembersIndex::in_word_set(const char* str, unsigned int len)
             {
                 const char* s = wordlist[index].szName;
                 if (*str == *s && !strcmp(str + 1, s + 1))
+                {
                     return &wordlist[index];
+                }
             }
             else if (index < -37)
             {
@@ -141,7 +143,9 @@ DateMembers* DateMembersIndex::in_word_set(const char* str, unsigned int len)
                 {
                     const char* s = wordptr->szName;
                     if (*str == *s && !strcmp(str + 1, s + 1))
+                    {
                         return wordptr;
+                    }
                     wordptr++;
                 }
             }

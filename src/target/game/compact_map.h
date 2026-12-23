@@ -20,8 +20,8 @@ namespace simstd
         typedef const value_type* const_iterator;
         typedef size_t size_type;
 
-        compact_map() : _M_t(Allocator(NULL)) {}
-        compact_map(const compact_map& __x) : _M_t(__x._M_t) {}
+        compact_map() : _M_t(Allocator(NULL)), _M_key_compare() {}
+        compact_map(const compact_map& __x) : _M_t(__x._M_t), _M_key_compare(__x._M_key_compare) {}
 
         compact_map& operator=(const compact_map& __x)
         {

@@ -4,8 +4,12 @@
 #include "common/base/core/e_filesystem.h"
 #include "common/base/core/e_platformfilesystem.h"
 #include "common/base/e_standard_heap.h"
+#include "common/base/stdio/ea_printf.h"
 #include <string.h>
 #include <stdlib.h>
+#if defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
+#endif
 
 static inline bool IsWhiteSpace(char c) { return c == ' ' || c == '\t'; }
 
@@ -34,6 +38,10 @@ ConfigReader::~ConfigReader()
 bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
 {
     EFile* pFile = NULL;
+#if defined(EA_PLATFORM_PS2)
+    FlushCache(WRITEBACK_DCACHE);
+#endif
+
     if (!_eorFileSys.Create(pFile, szFilename, "r", (EFile::DeviceType)nDevice, EFile::AM_UNSPECIFIED, 0))
     {
         return false;
@@ -50,6 +58,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
     size_t nNumRead = pFile->Read(pszBuffer, nLen);
     pszBuffer[nLen] = 0;
     _eorFileSys.Destroy(pFile);
+
     if (nNumRead != nLen)
     {
         MainHeap()->Free(pszBuffer);
@@ -83,11 +92,13 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
                     nCurrentSectionIndex++;
                 }
                 break;
+
             case ';':
             case '\r':
             case '\n':
                 AdvanceToNextLine(pCurPos);
                 break;
+
             default:
                 if (nCurrentSectionIndex == INVALID_INDEX)
                 {
@@ -99,6 +110,7 @@ bool ConfigReader::Init(const char* szFilename, unsigned int nDevice)
                         nCurrentSectionIndex = 0;
                     }
                 }
+
                 AddItem(pCurPos, nCurrentSectionIndex);
                 break;
         }
@@ -150,12 +162,14 @@ bool ConfigReader::AddSection(char*& pCurPos)
         *m_szNextDataLocation = 0;
         m_szNextDataLocation++;
     }
+
     if (!szSectionName || *pCurPos != ']')
     {
         return false;
     }
 
     AdvanceToNextLine(pCurPos);
+
     Section* pSection = new Section;
     if (pSection)
     {
@@ -163,6 +177,7 @@ bool ConfigReader::AddSection(char*& pCurPos)
         m_lSectionList.push_back(pSection);
         return true;
     }
+
     return false;
 }
 
@@ -175,12 +190,13 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
     quotedIdentifier = *pStartPos == '"';
     if (quotedIdentifier)
     {
-        pCurPos++;
         pStartPos++;
+        pCurPos++;
         while (*pCurPos != 0 && *pCurPos != '"')
         {
             pCurPos++;
         }
+
         pQuotedIdentifierEnd = pCurPos;
     }
 
@@ -204,6 +220,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         {
             nLen = pCurPos - pStartPos;
         }
+
         memcpy(m_szNextDataLocation, pStartPos, nLen);
         item.m_szItemName = m_szNextDataLocation;
         m_szNextDataLocation += nLen;
@@ -217,6 +234,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
         pCurPos++;
     }
     AdvancePastWhiteSpace(pCurPos);
+
     bool bHasQuotes = false;
     if (*pCurPos == '"')
     {
@@ -229,12 +247,13 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
     {
         pCurPos++;
     }
+
     size_t nLen = pCurPos - pStartPos;
     while (nLen != 0 && IsWhiteSpace(pStartPos[nLen - 1]))
     {
         nLen--;
     }
-    if (bHasQuotes && nLen != 0 && pStartPos[nLen - 1] == '"')
+    if (bHasQuotes && nLen != 0 && *(pStartPos + nLen - 1) == '"')
     {
         nLen--;
     }
@@ -252,6 +271,7 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
     {
         m_lSectionList[nSectionIndex]->m_lItemList.push_back(item);
     }
+
     AdvanceToNextLine(pCurPos);
 }
 
@@ -260,15 +280,18 @@ int ConfigReader::GetItemIndex(int nSectionIndex, const char* szItemName)
     if (szItemName && *szItemName && nSectionIndex >= 0 && nSectionIndex < (int)m_lSectionList.size())
     {
         int nItemIndex = 0;
+        Item item;
         for (Item* iter = m_lSectionList[nSectionIndex]->m_lItemList.begin();
              iter != m_lSectionList[nSectionIndex]->m_lItemList.end(); ++iter, ++nItemIndex)
         {
-            if (strnicmp(iter->m_szItemName, szItemName, MAX_LINE_LEN) == 0)
+            item = *iter;
+            if (strnicmp(item.m_szItemName, szItemName, MAX_LINE_LEN) == 0)
             {
                 return nItemIndex;
             }
         }
     }
+
     return INVALID_INDEX;
 }
 
@@ -279,6 +302,7 @@ char* ConfigReader::GetValue(int nSectionIndex, int nItemIndex)
     {
         return m_lSectionList[nSectionIndex]->m_lItemList[nItemIndex].m_szItemValue;
     }
+
     return NULL;
 }
 
@@ -300,6 +324,7 @@ bool ConfigReader::GetBoolValue(int nSectionIndex, int nItemIndex, bool& bValue)
         bValue = false;
         return true;
     }
+
     return false;
 }
 
@@ -311,14 +336,14 @@ bool ConfigReader::GetFloatValue(int nSectionIndex, int nItemIndex, float& fValu
         return false;
     }
 
+#if defined(EA_PLATFORM_PS2)
+    fValue = AtoF(szValue);
+    return true;
+#else
     char* szStopScanChar = NULL;
     fValue = (float)strtod(szValue, &szStopScanChar);
-    bool ret = true;
-    if (szStopScanChar && *szStopScanChar)
-    {
-        ret = false;
-    }
-    return ret;
+    return !szStopScanChar || !*szStopScanChar;
+#endif
 }
 
 bool ConfigReader::GetIntValue(int nSectionIndex, int nItemIndex, int& nValue)
@@ -331,10 +356,5 @@ bool ConfigReader::GetIntValue(int nSectionIndex, int nItemIndex, int& nValue)
 
     char* szStopScanChar = NULL;
     nValue = strtol(szValue, &szStopScanChar, 0);
-    bool ret = true;
-    if (szStopScanChar && *szStopScanChar)
-    {
-        ret = false;
-    }
-    return ret;
+    return !szStopScanChar || !*szStopScanChar;
 }

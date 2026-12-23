@@ -10,7 +10,7 @@
 
 IngredientManager* GetIngredientManager()
 {
-    static IngredientManager* spIngredientManager;
+    static IngredientManager* spIngredientManager = NULL;
     if (spIngredientManager == NULL)
     {
         spIngredientManager = new IngredientManager;
@@ -54,6 +54,7 @@ bool IngredientManager::GetIngredientTypes(const IngredientType** dst, size_t co
         {
             break;
         }
+
         dst[i] = &pIngredientTypeTable->pData[i];
     }
 
@@ -132,7 +133,7 @@ bool IngredientManager::make_ingredient_type_array(short a, short b, short c, sh
 
     types[0] = types[1] = types[2] = types[3] = 0;
     types[0] = a;
-    if (a != b)
+    if (types[0] != b)
     {
         types[1] = b;
     }
@@ -161,6 +162,7 @@ const IngredientToken* IngredientManager::FindIngredientToken(short id) const
             return &currToken;
         }
     }
+
     return NULL;
 }
 
@@ -171,11 +173,12 @@ const FoodResult* IngredientManager::FindFoodResult(short id) const
     size_t count = pFoodResultTable->uNumRows;
     for (size_t index = 0; index < count; index++)
     {
-        if (id == pFoodResultTable->pData[index].m_ID)
+        if (pFoodResultTable->pData[index].m_ID == id)
         {
             return &pFoodResultTable->pData[index];
         }
     }
+
     return NULL;
 }
 
@@ -238,6 +241,7 @@ unsigned int IngredientToken::GetLargeShaderSymbol() const
             return m_CatalogToken->m_SmallIconID;
         }
     }
+
     return kShader_rel_friend;
 }
 
@@ -254,5 +258,6 @@ unsigned int IngredientToken::GetSmallShaderSymbol() const
             return m_CatalogToken->m_LargeIconID;
         }
     }
+
     return kShader_rel_friend;
 }

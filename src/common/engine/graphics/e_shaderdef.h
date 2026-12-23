@@ -12,16 +12,22 @@ class TArrayDefaultAllocator;
 
 struct EShaderRenderPassDef
 {
+#if defined(EA_PLATFORM_PS2)
+    static const int kFullBlendFix = 0x7F;
+#else
+    static const int kFullBlendFix = 0xFF;
+#endif
+
     void MakeDefault()
     {
         pTexture = NULL;
         ppTextureList = NULL;
         sequenceIdxList = NULL;
 
-        rasterModes = E_RASTER_UNKNOWN3;
+        rasterModes = E_RASTER_GOURAUD;
         passFlags = E_PASS_ZTEST | E_PASS_ZWRITE;
         blendSettings = E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
-        blendFix = 0xFF;
+        blendFix = kFullBlendFix;
         combine = E_COMBINE_MODULATE;
         textureGen = E_TEXGEN_UV0;
         projection = 0;

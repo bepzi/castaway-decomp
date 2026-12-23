@@ -13,7 +13,6 @@
 #include "common/base/e_standard_macros.h"
 
 static LightingParameters sLightingParameters;
-int Globs::iSaveFileVersion = 130;
 cSimulator* Globs::pSimulator;
 ObjectFolder* Globs::pObjectFolder;
 ObjectModule* Globs::pObjectModule;
@@ -22,11 +21,12 @@ House* Globs::pHouse;
 cSoundPlayer* Globs::pSound;
 Neighborhood* Globs::pNeighborhood;
 RoomManager* Globs::pRoomManager;
-NghResFile* Globs::pNghResFile;
+NghResFile* Globs::pNghResFile = NULL;
 WeatherManager* Globs::pWeatherManager;
 EGlobal* Globs::pEORGlobals;
 ECheatVariables* Globs::pEORCheats;
-bool Globs::s_handlingPlacementObject;
+bool Globs::s_handlingPlacementObject = false;
+int Globs::iSaveFileVersion = 130;
 LightingParameters* Globs::pLightingParameters;
 
 LightingParameters::LightingParameters() { memset(this, 0, sizeof(*this)); }

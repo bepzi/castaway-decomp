@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/motivecurve.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/utility/tautoptr.h"
 #include "target/game/simulator/utility/strset.h"
 
@@ -7,8 +8,7 @@ void MotiveCurveSet::LoadFromFile(unsigned int fileID, short id)
     AUTOPTR<StringSet> newPoints;
     newPoints.CreateInstance();
     newPoints->LoadRes(fileID, id);
-    size();
-    newPoints->Count(-1);
+    E_ASSERT(newPoints->Count(-1) == size());
 
     for (int strCnt = 1; strCnt <= size(); strCnt++)
     {

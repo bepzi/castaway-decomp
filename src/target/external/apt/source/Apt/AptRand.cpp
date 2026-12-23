@@ -1,3 +1,6 @@
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
+
 static unsigned int* s_RandNext;
 static unsigned int s_RandState[625];
 static int s_RandLeft = -1;

@@ -11,21 +11,6 @@ ERCharacter::ERCharacter() {}
 
 ERCharacter::~ERCharacter() {}
 
-inline EFile& operator>>(EFile& s, ECharacterNode& node)
-{
-    s >> node.nParentIndex;
-    s >> node.childIndices;
-    s.Read(&node.vPivot, sizeof(node.vPivot));
-    s.Read(&node.qLocal, sizeof(node.qLocal));
-    unsigned char b;
-    s.Read(&b, 1);
-    node.localRotIsIdentity = b != 0;
-    s.Read(&node.mLocalRot, sizeof(node.mLocalRot));
-    s.Read(&node.mInvLocalRot, sizeof(node.mInvLocalRot));
-    s >> node.name;
-    return s;
-}
-
 inline EFile& operator>>(EFile& s, TArray<ECharacterNode, TArrayERCharacterAllocator>& a)
 {
     int n;

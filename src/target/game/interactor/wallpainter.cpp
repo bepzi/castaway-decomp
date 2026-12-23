@@ -57,12 +57,10 @@ void InteractorModule::WallPainter::OnCreate()
 void InteractorModule::WallPainter::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
-static const int kWallPainterButtonCount = 7;
-static const int kWallPainterStickCount = 4;
-
+static const int kUnlimitedSegments = -1;
 void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::InteractorParams* pParams)
 {
-    InteractorInputManager::ButtonSemantic butSems[kWallPainterButtonCount] = {
+    InteractorInputManager::ButtonSemantic butSems[] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
         { ECTRL_CMD_CANCEL, InteractorInputManager::EICMD_CANCEL },
         { ECTRL_CMD_UNDO, InteractorInputManager::EICMD_UNDO },
@@ -72,7 +70,7 @@ void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::
         { ECTRL_CMD_CURSOR_ROOM_PREVIEW, InteractorInputManager::EICMD_ACCEPT_3 }
     };
 
-    InteractorInputManager::StickSemantic stickSems[kWallPainterStickCount] = {
+    InteractorInputManager::StickSemantic stickSems[] = {
         { E_STICK_LEFT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CURSOR_TRANSLATE_X },
         { E_STICK_LEFT, E_STICK_AXIS_Y, InteractorInputManager::EICMD_CURSOR_TRANSLATE_Y },
         { E_STICK_RIGHT, E_STICK_AXIS_X, InteractorInputManager::EICMD_CAMERA_TRANSLATE_X },
@@ -81,8 +79,8 @@ void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::
 
     m_playerId = pParams->iPlayerID;
     m_StateFlags = 0;
-    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, kWallPainterButtonCount, butSems,
-                                                      kWallPainterStickCount, stickSems, "WallPainter",
+    InteractorManager::GetInputManager()->OpenSession(m_playerId, this, EAArrayCount(butSems), butSems,
+                                                      EAArrayCount(stickSems), stickSems, "WallPainter",
                                                       EController::kDefaultFilterPriority);
     SetCameraFilter(m_playerId);
 
@@ -94,8 +92,8 @@ void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::
 
     m_StickInputValueRead[kMoveStick] = EVec2(0.0f);
     m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
-    m_pCamera = NULL;
     m_cursorRotationAdjustment = 0.0f;
+    m_pCamera = NULL;
 
     m_params = *(const WallPainterParams*)pParams;
     m_paperTileType = m_params.m_paperData.wallTile;
@@ -119,6 +117,7 @@ void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::
     }
 
     pResourceSet->AddShader(m_paperTileType->shaderID);
+
     if (BlueprintInteractor::m_blueprintMode)
     {
         ExitBlueprintMode();
@@ -153,8 +152,8 @@ void InteractorModule::WallPainter::CommitTransaction(
 {
     CallbackData cbd;
     cbd.m_itemID = m_params.m_paperData.id;
-    // RETAIL BUG: -1 is WallManipulator's UNLIMITED_STOCK; this class's is INT_MAX, so the -1 tests never hold.
-    if (m_segmentsThatRemainToBeBuilt == -1)
+    // POTENTIAL RETAIL BUG: never true, UNLIMITED_STOCK isn't -1 here
+    if (m_segmentsThatRemainToBeBuilt == kUnlimitedSegments)
     {
         cbd.m_numChangeInNumSegments = 0;
     }
@@ -183,6 +182,7 @@ void InteractorModule::WallPainter::CommitTransaction(
 void InteractorModule::WallPainter::HandleFinalizeRequest()
 {
     m_patternSellList.clear();
+
     bool bDidSucceed = false;
     if (IsValidWallSegment())
     {
@@ -201,6 +201,7 @@ void InteractorModule::WallPainter::HandleFinalizeRequest()
     }
 
     m_StateFlags &= ~(kStateFlagRoomPreview | kStateFlagFinalizeRequested);
+
     if (bDidSucceed)
     {
         m_anchorPoint = m_pos;
@@ -277,7 +278,8 @@ void InteractorModule::WallPainter::ValidateWallSegment()
             {
                 bIsValid = true;
             }
-            else if (m_affectedWalls <= m_segmentsThatRemainToBeBuilt || m_segmentsThatRemainToBeBuilt == -1)
+            else if (m_affectedWalls <= m_segmentsThatRemainToBeBuilt ||
+                     m_segmentsThatRemainToBeBuilt == kUnlimitedSegments)
             {
                 bIsValid = true;
             }
@@ -286,6 +288,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
     else
     {
         EVec3 vDragDir;
+        float testDifference;
         EVec3 vStart(m_anchorPoint);
         EVec3 vEnd(m_snapPos);
         int whichSide = GetVisibleSideOfWall(m_pCamera, vStart, vEnd, NULL) == 0;
@@ -294,11 +297,9 @@ void InteractorModule::WallPainter::ValidateWallSegment()
         vDragDir[2] = 0.0f;
         vDragDir = vDragDir.Normalize();
 
-        float ay = EABS(vDragDir.y);
-        float ax = EABS(vDragDir.x);
-        float testDifference = ax - ay;
+        testDifference = EABS(vDragDir.x) - EABS(vDragDir.y);
         testDifference = EABS(testDifference);
-        if (vDragDir.x == 0.0f || vDragDir.y == 0.0f || testDifference < 0.001f)
+        if (vDragDir.x == 0.0f || vDragDir.y == 0.0f || testDifference < kDiagonalTolerance)
         {
             bIsValid = true;
         }
@@ -321,6 +322,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                     DiagonalSideSelector side = kNotSpecified;
                     EorGetAdjacentTile(segment, whichSide, side, curTile, endTile);
 
+                    int level = 1;
                     while (!gWorld->OutOfBounds(curTile) && !(curTile == endTile))
                     {
                         walls = gWorld->GetWall(curTile);
@@ -342,7 +344,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                             }
                         }
 
-                        if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != -1 &&
+                        if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != kUnlimitedSegments &&
                             m_affectedWalls > m_segmentsThatRemainToBeBuilt)
                         {
                             bIsValid = false;
@@ -350,7 +352,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                         }
 
                         curTile += CTilePt::sDirections[tileDir];
-                        curTile.mLevel = 1;
+                        curTile.mLevel = level;
                     }
 
                     if (m_affectedWalls == 0)
@@ -398,6 +400,7 @@ void InteractorModule::WallPainter::UpdateStickState()
 void InteractorModule::WallPainter::Update(float delta)
 {
     m_patternSellList.clear();
+
     RayManipulator::Update(delta);
     UpdateStickState();
     m_cursorRotationAdjustment = 0.0f;
@@ -427,6 +430,7 @@ void InteractorModule::WallPainter::Update(float delta)
     {
         cursorHighlight = true;
     }
+
     CURTarget::Instance()->SetCursorHighlight(cursorHighlight);
 
     if (m_StateFlags & kStateFlagAnchored)
@@ -442,7 +446,7 @@ void InteractorModule::WallPainter::Update(float delta)
             TileWalls walls;
             cFixedWorld* gWorld = GetFixedWorld();
 
-            for (deg = 0; deg < 360; deg += 45)
+            for (deg = 0; deg < 360; deg += kWallAngleStep)
             {
                 float rad = ANGLE_DTOR(deg);
                 testpos.x = m_anchorPoint.x + cosf(rad) * rawmag;
@@ -522,6 +526,7 @@ void InteractorModule::WallPainter::Update(float delta)
     {
         HandleFinalizeRequest();
     }
+
     if (m_StateFlags & kStateFlagSwapRequested)
     {
         HandleSwapRequest();
@@ -574,14 +579,18 @@ void InteractorModule::WallPainter::OnCommandPressed(InteractorModule::Interacto
             break;
 
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_3:
-            if (!(m_StateFlags & kStateFlagAnchored) && !(m_StateFlags & kStateFlagRoomPreview))
+            if (!(m_StateFlags & kStateFlagAnchored))
             {
-                // POTENTIAL RETAIL BUG: never true here
-                if (m_StateFlags & kStateFlagAnchored)
+                if (!(m_StateFlags & kStateFlagRoomPreview))
                 {
-                    m_StateFlags |= kStateFlagSaveHoldPos;
+                    // POTENTIAL RETAIL BUG: never true here
+                    if (m_StateFlags & kStateFlagAnchored)
+                    {
+                        m_StateFlags |= kStateFlagSaveHoldPos;
+                    }
+
+                    m_StateFlags |= kStateFlagRoomPreview;
                 }
-                m_StateFlags |= kStateFlagRoomPreview;
             }
             break;
 
@@ -608,6 +617,7 @@ void InteractorModule::WallPainter::OnCommandPressed(InteractorModule::Interacto
                 SnapPositionToTile(pos0, pos0, IM_SNAP_CORNER);
                 EVec3 pos1(bounds.vMax);
                 SnapPositionToTile(pos1, pos1, IM_SNAP_CORNER);
+
                 int visibleside = GetVisibleSideOfWall(CameraManager::GetSingleton()->GetCamera(), pos0, pos1, NULL);
 
                 CTilePt ctilept0;
@@ -649,6 +659,7 @@ void InteractorModule::WallPainter::OnCommandPressed(InteractorModule::Interacto
                 m_params.m_paperData.wallTile = _globals.GetWallSet()[paperpattern];
                 m_segmentsThatRemainToBeBuilt = m_params.m_segmentsThatCanBeBuilt =
                     CalculateAvailableItemCount(m_params.m_paperData.wallTile->cost);
+
                 m_StateFlags = (m_StateFlags | kStateFlagBuyMode) & ~kStateFlagSellMode;
 
                 InteractorResourceSet* pResourceSet =
@@ -711,8 +722,6 @@ void InteractorModule::WallPainter::OnCommandReleased(InteractorModule::Interact
 {
     switch (cmd)
     {
-        case InteractorModule::InteractorInputManager::EICMD_ACCEPT_1:
-            break;
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_TRANSLATE_X:
             m_StickInputValueRead[kMoveStick].x = 0.0f;
             break;
@@ -806,9 +815,7 @@ void InteractorModule::WallPainter::CountWallsInRoomSelection()
 
         TileWalls walls = gWorld->GetWall(*i);
         TileWallsSegment aSeg;
-        DiagonalSideSelector aSel[2];
-        aSel[0] = kNotSpecified;
-        aSel[1] = kNotSpecified;
+        DiagonalSideSelector aSel[2] = { kNotSpecified, kNotSpecified };
         // POTENTIAL RETAIL BUG: can overflow aSel
         int sel_count = 0;
 
@@ -830,7 +837,7 @@ void InteractorModule::WallPainter::CountWallsInRoomSelection()
 
                 if (room_mgr->ResolveDiagonal(*i, &r1, &r2, &s1, &s2))
                 {
-                    if (r1 && room == r1->GetRoomID())
+                    if (r1 && r1->GetRoomID() == room)
                     {
                         if (s1 == Room::kRoomRight)
                         {
@@ -850,7 +857,7 @@ void InteractorModule::WallPainter::CountWallsInRoomSelection()
                         }
                     }
 
-                    if (r2 && r2 != r1 && room == r2->GetRoomID())
+                    if (r2 && r2 != r1 && r2->GetRoomID() == room)
                     {
                         if (s2 == Room::kRoomRight)
                         {
@@ -942,7 +949,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
     const CTilePt* i;
     WallPattern pattern = (WallPattern)_globals.GetWallIndex(m_paperTileType);
 
-    bool bUnlimited = _globals.Cheats.m_cheatEnableFreeItems || m_segmentsThatRemainToBeBuilt == -1;
+    bool bUnlimited = _globals.Cheats.m_cheatEnableFreeItems || m_segmentsThatRemainToBeBuilt == kUnlimitedSegments;
     if (!bUnlimited && m_affectedWalls > m_segmentsThatRemainToBeBuilt && !(m_StateFlags & kStateFlagSellMode))
     {
         return false;
@@ -970,9 +977,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
         {
             TileWalls walls = gWorld->GetWall(thePt);
             TileWallsSegment aSeg;
-            DiagonalSideSelector aSel[2];
-            aSel[0] = kNotSpecified;
-            aSel[1] = kNotSpecified;
+            DiagonalSideSelector aSel[2] = { kNotSpecified, kNotSpecified };
             // POTENTIAL RETAIL BUG: can overflow aSel
             int sel_count = 0;
 
@@ -988,7 +993,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
 
                     if (room_mgr->ResolveDiagonal(wherePt, &r1, &r2, &s1, &s2))
                     {
-                        if (r1 && room == r1->GetRoomID())
+                        if (r1 && r1->GetRoomID() == room)
                         {
                             if (s1 == Room::kRoomRight)
                             {
@@ -1008,7 +1013,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
                             }
                         }
 
-                        if (r2 && r2 != r1 && room == r2->GetRoomID())
+                        if (r2 && r2 != r1 && r2->GetRoomID() == room)
                         {
                             if (s2 == Room::kRoomRight)
                             {
@@ -1078,8 +1083,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
     else
     {
         int count = EABS(m_segmentsThatRemainToBeBuilt - m_params.m_segmentsThatCanBeBuilt);
-        int cost = (m_params.m_paperData.wallTile ? m_params.m_paperData.wallTile->cost : 0);
-        int price = count * cost;
+        int price = count * (m_params.m_paperData.wallTile ? m_params.m_paperData.wallTile->cost : 0);
         m_UndoRedoCommand.m_CommandID = kUndoRedoPaintWallpaper;
         m_UndoRedoCommand.m_Price = price;
     }
@@ -1099,8 +1103,7 @@ bool InteractorModule::WallPainter::FinalizePaperForLine()
     if (ret == true)
     {
         int count = EABS(m_segmentsThatRemainToBeBuilt - m_params.m_segmentsThatCanBeBuilt);
-        int cost = (m_params.m_paperData.wallTile ? m_params.m_paperData.wallTile->cost : 0);
-        int price = count * cost;
+        int price = count * (m_params.m_paperData.wallTile ? m_params.m_paperData.wallTile->cost : 0);
 
         m_UndoRedoCommand.m_CommandID = kUndoRedoPaintWallpaper;
         m_UndoRedoCommand.m_Price = price;
@@ -1110,6 +1113,7 @@ bool InteractorModule::WallPainter::FinalizePaperForLine()
         _globals.RecalcHouse();
         GetHouse()->ComputeAndStoreLotData();
     }
+
     return ret;
 }
 
@@ -1128,6 +1132,7 @@ bool InteractorModule::WallPainter::FinalizeSellPaperForLine()
         _globals.RecalcHouse();
         GetHouse()->ComputeAndStoreLotData();
     }
+
     return ret;
 }
 
@@ -1144,6 +1149,7 @@ bool InteractorModule::WallPainter::SubmitPaperLine(const EVec2& v0,
 
     ConvertVertsToTiles(EVec3(v0), EVec3(v1), c0, c1);
     ForcePointDir(c0, c1);
+
     eCTilePtDir tileDir = CTilePt::GetTileDirection(c0, c1);
     if (tileDir == kNone)
     {
@@ -1156,13 +1162,13 @@ bool InteractorModule::WallPainter::SubmitPaperLine(const EVec2& v0,
     DiagonalSideSelector side = kNotSpecified;
     EorGetAdjacentTile(theSeg, whichSide, side, inTile, endPoint);
 
-    if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != -1 &&
+    if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != kUnlimitedSegments &&
         m_affectedWalls > m_segmentsThatRemainToBeBuilt && !_globals.Cheats.m_cheatEnableFreeItems)
     {
         return false;
     }
 
-    if (m_segmentsThatRemainToBeBuilt != -1 && bBuyMode == true)
+    if (m_segmentsThatRemainToBeBuilt != kUnlimitedSegments && bBuyMode == true)
     {
         m_segmentsThatRemainToBeBuilt -= m_affectedWalls;
     }
@@ -1196,6 +1202,7 @@ bool InteractorModule::WallPainter::SubmitPaperLine(const EVec2& v0,
         inTile = inTile + CTilePt::sDirections[tileDir];
         inTile.mLevel = 1;
         done = gWorld->OutOfBounds(inTile) || inTile == endPoint;
+
         nwallsadded++;
         if (nwallsadded >= gWorld->GetMaxSize())
         {
@@ -1219,6 +1226,7 @@ void InteractorModule::WallPainter::SendBuildItemCountChangeEvent(int segementsL
     {
         cbd.m_IsArmed = true;
     }
+
     NotifyClient(InteractorModule::Interactor::CNS_EVENT_AVAILABLE_BUILD_ITEM_COUNT_CHANGED, cbd, m_params);
 }
 
@@ -1284,11 +1292,13 @@ bool InteractorModule::WallPainter::OnUndoButton()
             GetFixedWorld()->UndoWallChanges();
             SetSimulatorFunds(GetSimulatorFunds() - command.m_Price);
             break;
+
         default:
             return false;
     }
 
     UISimulatorSupport::play_sound(kSample_ui_cancel);
+
     CallbackData cbd;
     NotifyClient(InteractorModule::Interactor::CNS_EVENT_UNDO, cbd, m_params);
     return true;
@@ -1296,15 +1306,16 @@ bool InteractorModule::WallPainter::OnUndoButton()
 
 int InteractorModule::WallPainter::CalculateAvailableItemCount(int priceperitem)
 {
+    int result;
     if (_globals.Cheats.m_cheatEnableFreeItems)
     {
-        return UNLIMITED_STOCK;
+        result = UNLIMITED_STOCK;
+    }
+    else
+    {
+        int funds = GetSimulatorFunds();
+        result = priceperitem != 0 ? funds / priceperitem : UNLIMITED_STOCK;
     }
 
-    int funds = GetSimulatorFunds();
-    if (priceperitem != 0)
-    {
-        return funds / priceperitem;
-    }
-    return UNLIMITED_STOCK;
+    return result;
 }

@@ -17,9 +17,10 @@ public:
     static const int kMaxResources = 8;
 
 public:
-    E_DECLARE_RESOURCE_TYPE(RParticle, EResource);
+    E_DECLARE_TYPE(RParticle, EResource);
     virtual ~RParticle();
     void* operator new(size_t size) { return _particleman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p);
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();

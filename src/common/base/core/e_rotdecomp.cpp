@@ -1,12 +1,15 @@
 #include <stddef.h>
 #include "common/base/core/e_rotdecomp.h"
 #include "common/base/core/e_math.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2quat.h"
+#endif
 #include <float.h>
 
 static const int kNumPoolRotDecomps = 1050;
 
 unsigned char g_rbDecompPoolRotBuffer[kNumPoolRotDecomps * sizeof(ERotDecomp) + kPoolBufferAlign];
-ProtectedAllocPool g_poolRotAnimDecompObjects(NULL,
+ProtectedAllocPool g_poolRotAnimDecompObjects("RotAnimDeComp",
                                               (void*)(((unsigned int)g_rbDecompPoolRotBuffer + kPoolBufferAlign - 1) &
                                                       ~(kPoolBufferAlign - 1)),
                                               sizeof(ERotDecomp),
@@ -15,10 +18,14 @@ ProtectedAllocPool g_poolRotAnimDecompObjects(NULL,
 void ERotDecomp::Init(EBitArray* pData, int pos)
 {
     m_pData = pData;
-    m_nKeyframes = pData->GetBits(pos, 20);
-    m_nBitsDeltaTime = m_pData->GetBits(pos + 20, 5);
+    int currentDataPos = pos;
+    m_nKeyframes = m_pData->GetBits(currentDataPos, kNumKeyframeCountBits);
+    currentDataPos += kNumKeyframeCountBits;
+    m_nBitsDeltaTime = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
 
-    m_nBitsBias = m_pData->GetBits(pos + 25, 5);
+    m_nBitsBias = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
     if (m_nBitsBias)
     {
         m_biasScale = 1.0f / ((1 << (m_nBitsBias - 1)) - 1);
@@ -28,21 +35,22 @@ void ERotDecomp::Init(EBitArray* pData, int pos)
         m_biasScale = 0.0f;
     }
 
-    int k = m_pData->GetBits(pos + 30, 5);
-    m_nBitsQuat = k;
+    m_nBitsQuat = m_pData->GetBits(currentDataPos, kNumBitCountBits);
     if (m_nBitsQuat == 0)
     {
         m_nBitsQuat = kNumFloatBits;
     }
+    currentDataPos += kNumBitCountBits;
     m_quatScale = 1.0f / ((1 << (m_nBitsQuat - 1)) - 1);
 
-    m_startDataPos = pos + 35;
-    m_nBitsKeyframe = m_nBitsDeltaTime + m_nBitsBias + 2 + m_nBitsQuat * 3;
+    m_startDataPos = currentDataPos;
+    m_nBitsKeyframe = m_nBitsDeltaTime + 1 + m_nBitsBias + m_nBitsQuat * 3 + 1;
 
     m_nFrames = 0;
-    for (k = 0; k < m_nKeyframes; k++)
+    for (int k = 0; k < m_nKeyframes; k++)
     {
-        m_nFrames += m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+        int delta = m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+        m_nFrames += delta;
     }
 
     Reset();
@@ -139,9 +147,6 @@ EQuat ERotDecomp::GetFrame(float frame)
     float u = (frame - fCurrentSplineStartFrame) / (fCurrentSplineEndFrame - fCurrentSplineStartFrame);
 
     EQuat qOut;
-    EQuat q0;
-    EQuat q1;
-    EQuat q2;
 
     if (!m_qnContinuous && !m_qnp1Continuous)
     {
@@ -149,10 +154,17 @@ EQuat ERotDecomp::GetFrame(float frame)
     }
     else
     {
+#if defined(EA_PLATFORM_PS2)
+        VU0CubicNlerp(qOut, m_qn, m_bn, m_anp1, m_qnp1, u);
+#else
+        EQuat q0;
+        EQuat q1;
+        EQuat q2;
         q0.Lerp(u, m_bn, m_anp1);
         q1.Lerp(u, m_qn, q0);
         q2.Lerp(u, q0, m_qnp1);
         qOut.Lerp(u, q1, q2).Normalize();
+#endif
     }
 
     return qOut;
@@ -178,9 +190,9 @@ void ERotDecomp::LastSegment(float)
     m_currentSplineEndFrame = m_currentSplineStartFrame;
     int lastTimePos = m_startDataPos + (m_currentKeyframe + 1) * m_nBitsKeyframe;
     m_currentSplineStartFrame -= m_pData->GetBits(lastTimePos, m_nBitsDeltaTime) + 1;
-    int kf = m_currentKeyframe;
-    GetQ(E_SPLINE_CONTROL_B, kf, m_bn);
-    GetQ(E_SPLINE_CONTROL_A, kf + 1, m_anp1);
+    int nextKeyframe = m_currentKeyframe + 1;
+    GetQ(E_SPLINE_CONTROL_B, m_currentKeyframe, m_bn);
+    GetQ(E_SPLINE_CONTROL_A, nextKeyframe, m_anp1);
     m_qnp1 = m_qn;
     m_qnp1Continuous = m_qnContinuous;
     m_qn = ReadQ(m_currentKeyframe, m_qnContinuous);
@@ -219,7 +231,15 @@ void ERotDecomp::ReadAllQs()
 {
     m_qn = ReadQ(m_currentKeyframe, m_qnContinuous);
     GetQ(E_SPLINE_CONTROL_B, m_currentKeyframe, m_bn);
-    int nextKeyframe = (m_currentKeyframe + 1 < m_nKeyframes - 1) ? m_currentKeyframe + 1 : m_nKeyframes - 1;
+    int nextKeyframe;
+    if (m_currentKeyframe + 1 < m_nKeyframes - 1)
+    {
+        nextKeyframe = m_currentKeyframe + 1;
+    }
+    else
+    {
+        nextKeyframe = m_nKeyframes - 1;
+    }
     m_qnp1 = ReadQ(nextKeyframe, m_qnp1Continuous);
     GetQ(E_SPLINE_CONTROL_A, nextKeyframe, m_anp1);
 }
@@ -235,7 +255,8 @@ void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
 
         while (currentKeyframe > keyframe)
         {
-            currentTime -= m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+            int delta = m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+            currentTime -= delta;
             currentPos -= m_nBitsKeyframe;
             currentKeyframe--;
         }
@@ -266,19 +287,20 @@ void ERotDecomp::GetQuatVal(int dataPos, EQuat& q)
 {
     if (m_nBitsQuat != kNumFloatBits)
     {
-        q.x = m_quatScale * m_pData->GetSignedBits(dataPos, m_nBitsQuat);
-        q.y = m_quatScale * m_pData->GetSignedBits(dataPos + m_nBitsQuat, m_nBitsQuat);
-        q.z = m_quatScale * m_pData->GetSignedBits(dataPos + m_nBitsQuat * 2, m_nBitsQuat);
+        q[0] = m_quatScale * m_pData->GetSignedBits(dataPos, m_nBitsQuat);
+        q[1] = m_quatScale * m_pData->GetSignedBits(dataPos + m_nBitsQuat, m_nBitsQuat);
+        q[2] = m_quatScale * m_pData->GetSignedBits(m_nBitsQuat * 2 + dataPos, m_nBitsQuat);
     }
     else
     {
-        q.x = BitsToFloat(m_pData->GetBits(dataPos, kNumFloatBits));
-        q.y = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat, kNumFloatBits));
-        q.z = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat * 2, kNumFloatBits));
+        q[0] = BitsToFloat(m_pData->GetBits(dataPos, kNumFloatBits));
+        q[1] = BitsToFloat(m_pData->GetBits(dataPos + m_nBitsQuat, kNumFloatBits));
+        q[2] = BitsToFloat(m_pData->GetBits(m_nBitsQuat * 2 + dataPos, kNumFloatBits));
     }
 
-    float w = 1.0f - (q.z * q.z + (q.x * q.x + q.y * q.y));
-    bool bNegative = m_pData->GetBit(dataPos + m_nBitsQuat * 3);
+    float w = 1.0f - (q.x * q.x + q.y * q.y + q.z * q.z);
+    dataPos += m_nBitsQuat * 3;
+    bool bNegative = m_pData->GetBit(dataPos);
 
     if (w > 0.0f)
     {
@@ -343,6 +365,10 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
     }
     adjust /= d1 + d2;
 
+#if defined(EA_PLATFORM_PS2)
+    VU0DoubleNlerp(qOut, *qn, *qn_1, *qn1, 0.5f * -(1.0f + kn.bias), 0.5f * (1.0f - kn.bias), 0.5f,
+                   -2.0f * (f * adjust));
+#else
     EQuat g1;
     EQuat g2;
     EQuat t;
@@ -351,6 +377,7 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
     g2.Lerp(0.5f * (1.0f - kn.bias), *qn, *qn1).Normalize();
     t.Lerp(0.5f, g1, g2).Normalize();
     qOut.Lerp(-2.0f * (f * adjust), *qn, t).Normalize();
+#endif
 }
 
 ERotKeyframe* ERotDecomp::GetCachedKeyFrame(int index)

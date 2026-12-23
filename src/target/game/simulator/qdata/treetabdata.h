@@ -72,7 +72,7 @@ public:
     static const int kAvailableToBoars = 1 << 19;
 
     static const int kManualOnlyAutonomy = 100;
-    static const unsigned int kActivationSubtileMask = 0xF;
+    static const unsigned int kSubtilesPerTile = 16;
     static const unsigned int kActivationExtentMask = 0x3F;
 
 public:
@@ -130,8 +130,8 @@ public:
     int GetFlags() const { return fFlags; }
     void GetActivationSubtile(unsigned char& x, unsigned char& y) const
     {
-        x = activationInfo & kActivationSubtileMask;
-        y = (activationInfo >> 4) & kActivationSubtileMask;
+        x = activationInfo % kSubtilesPerTile;
+        y = (activationInfo / kSubtilesPerTile) % kSubtilesPerTile;
     }
     void GetActivationExtents(unsigned char& a, unsigned char& b, unsigned char& c, unsigned char& d) const
     {

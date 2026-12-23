@@ -1,21 +1,9 @@
-#include "target/external/apt/source/Apt/CommonSense/SingleList/SingleList.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/include/apt/AptSharedPtr.h"
-#include "target/external/apt/source/Apt/_AptLoad.h"
-#include "target/external/apt/source/Apt/aptconstfile.h"
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/aptimport.h"
-#include <string.h>
-#include "target/external/apt/source/Apt/ea/string/basic_string.h"
-#include "target/external/apt/source/Apt/_AptVector.h"
-#include "target/external/apt/source/Apt/ea/string/default_policy.h"
 #include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/aptconstfile.h"
+#include <string.h>
 #include "target/external/apt/source/Apt/aptsavedinputrecord.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
 #include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 bool AptFileNameCompare(const char* str1, const char* str2)
 {
@@ -30,41 +18,37 @@ bool AptFileNameCompare(const char* str1, const char* str2)
         return false;
     }
 
-    for (int i = 0; i < nlen1; str1++, str2++, i++)
+    for (int i = 0; i < nlen1; i++)
     {
-        char cChar2 = *str2;
-        char cChar1 = *str1;
-        if (cChar1 == cChar2)
+        if (str1[i] != str2[i])
         {
-            continue;
-        }
+            char cChar1 = str1[i];
+            char cChar2 = str2[i];
+            if (cChar1 >= 'a' && cChar1 <= 'z')
+            {
+                cChar1 = cChar1 - ('a' - 'A');
+            }
+            else if (cChar1 == '\\')
+            {
+                cChar1 = '/';
+            }
 
-        int nChar1 = cChar1;
-        if (nChar1 >= 'a' && nChar1 <= 'z')
-        {
-            nChar1 = (char)(nChar1 - ('a' - 'A'));
-        }
-        else if (nChar1 == '\\')
-        {
-            nChar1 = '/';
-        }
-        if ((char)nChar1 == cChar2)
-        {
-            continue;
-        }
+            if (cChar1 != cChar2)
+            {
+                if (cChar2 >= 'a' && cChar2 <= 'z')
+                {
+                    cChar2 = cChar2 - ('a' - 'A');
+                }
+                else if (cChar2 == '\\')
+                {
+                    cChar2 = '/';
+                }
 
-        int nChar2 = cChar2;
-        if (nChar2 >= 'a' && nChar2 <= 'z')
-        {
-            nChar2 = (char)(nChar2 - ('a' - 'A'));
-        }
-        else if (nChar2 == '\\')
-        {
-            nChar2 = '/';
-        }
-        if ((char)nChar1 != (char)nChar2)
-        {
-            return false;
+                if (cChar1 != cChar2)
+                {
+                    return false;
+                }
+            }
         }
     }
 
@@ -73,8 +57,7 @@ bool AptFileNameCompare(const char* str1, const char* str2)
 
 AptSharedPtr<AptFile> AptLoader::findFile(const EAStringC& sFilename)
 {
-    typedef CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy>::Iterator Iterator;
-    for (Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
+    for (FileList::Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
     {
         if (AptFileNameCompare((*i)->GetName(), sFilename.c_str()) == true)
         {
@@ -86,26 +69,24 @@ AptSharedPtr<AptFile> AptLoader::findFile(const EAStringC& sFilename)
 
 AptLoader::~AptLoader()
 {
-    typedef CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy>::Iterator Iterator;
     while (!mFiles.Empty())
     {
-        Iterator i = mFiles.Begin();
+        FileList::Iterator i = mFiles.Begin();
         CancelPreloadedAnimation((*i)->GetName());
     }
 }
 
 void AptLoader::Invalidate(AptFile* pFile)
 {
-    typedef CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy>::Iterator Iterator;
     if (*mFiles.Begin() == pFile)
     {
         mFiles.PopFront();
         return;
     }
 
-    for (Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
+    for (FileList::Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
     {
-        Iterator next(i);
+        FileList::Iterator next(i);
         ++next;
         if (next != mFiles.End() && *next == pFile)
         {
@@ -146,7 +127,7 @@ bool AptLoader::AllImportsAvailable(AptSharedPtr<AptFile> f)
     bool bReady = true;
     for (int j = 0; j < f->GetMainCharacter()->animation.nImports; j++)
     {
-        if (!IsLoaded(EAStringC(f->GetMainCharacter()->animation.aImports[j].szFile)))
+        if (!IsLoaded(f->GetMainCharacter()->animation.aImports[j].szFile))
         {
             bReady = false;
             break;
@@ -161,43 +142,42 @@ void AptLoader::Update()
     do
     {
         bMovedToResolved = false;
-        for (CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy>::Iterator i = mFiles.Begin();
-             i != mFiles.End(); ++i)
+        for (FileList::Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
         {
             AptSharedPtr<AptFile> f(*i);
-        restart:
-            AptFile::State state = f->GetState();
-            if (state == AptFile::Queued)
+            for (;;)
             {
-                f->setState(AptFile::WaitingForData);
-                gAptFuncs.pfnLoadAnimation(f->GetName().ConstRawPtr(), f);
-            }
-            else if (state == AptFile::WaitingForData)
-            {
-                goto next;
-            }
-            else if (state == AptFile::WaitingForImports)
-            {
-                if (AllImportsAvailable(f))
+                AptFile::State state = f->GetState();
+                if (state == AptFile::Queued)
                 {
-                    f->setState(AptFile::Resolved);
-                    bMovedToResolved = true;
-                    f->GetMainCharacter()->animation.Link(f->GetMainCharacter(), f->GetUserData());
-                    notify(f);
+                    f->setState(AptFile::WaitingForData);
+                    gAptFuncs.pfnLoadAnimation(f->GetName().ConstRawPtr(), f);
                 }
-                else
+                else if (state == AptFile::WaitingForData)
                 {
-                    goto next;
+                    break;
                 }
-            }
-            else if (state == AptFile::Resolved || state == AptFile::Zombie)
-            {
-                goto next;
-            }
+                else if (state == AptFile::WaitingForImports)
+                {
+                    if (AllImportsAvailable(f))
+                    {
+                        f->setState(AptFile::Resolved);
+                        bMovedToResolved = true;
+                        f->GetMainCharacter()->animation.Link(f->GetMainCharacter(), f->GetUserData());
+                        notify(f);
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                else if (state == AptFile::Resolved || state == AptFile::Zombie)
+                {
+                    break;
+                }
 
-            i = mFiles.Begin();
-            goto restart;
-        next:;
+                i = mFiles.Begin();
+            }
         }
     } while (bMovedToResolved);
 }
@@ -213,7 +193,7 @@ void AptLoader::CompleteLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstT
     AptConstFile* pConstFile = (AptConstFile*)pConstTable;
     if (pConstFile->pMainCharacter)
     {
-        pConstFile->pMainCharacter = (AptCharacter*)((char*)pBase + (int)pConstFile->pMainCharacter);
+        pConstFile->pMainCharacter = (AptCharacter*)(pBase + (int)pConstFile->pMainCharacter);
     }
 
     pConstFile->pMainCharacter->animation.Resolve(pData, pConstFile, pUserData);
@@ -244,16 +224,16 @@ void AptLoader::CancelPreloadedAnimation(const EAStringC& name)
             gAptFuncs.pfnFreeAnimation(f->GetUserData());
         }
     }
-    else if ((unsigned)(state - AptFile::WaitingForImports) <= 2)
+    else if (state == AptFile::WaitingForImports || state == AptFile::Resolved || state == AptFile::Zombie)
     {
         for (int j = 0; j < f->GetMainCharacter()->animation.nImports; j++)
         {
-            AptSharedPtr<AptFile> fTemp = findFile(EAStringC(f->GetMainCharacter()->animation.aImports[j].szFile));
+            AptSharedPtr<AptFile> fTemp = findFile(f->GetMainCharacter()->animation.aImports[j].szFile);
             if (fTemp)
             {
                 if (!gpLinker->isFileImported(fTemp))
                 {
-                    CancelPreloadedAnimation(EAStringC(f->GetMainCharacter()->animation.aImports[j].szFile));
+                    CancelPreloadedAnimation(f->GetMainCharacter()->animation.aImports[j].szFile);
                 }
             }
         }
@@ -262,20 +242,30 @@ void AptLoader::CancelPreloadedAnimation(const EAStringC& name)
     f.Dispose();
 }
 
-AptSharedPtr<AptLinkerThingy> AptRetargetLinkerThingy(AptLinker* pLinker,
-                                                      AptLinkerThingy* pThingy,
-                                                      AptSharedPtr<AptFile> f)
+void AptLinker::ReloadFiles()
 {
-    typedef CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator Iterator;
-    AptCIH* pTarget = pThingy->GetTarget();
-    Iterator i = pLinker->findThingy(pTarget);
-    Iterator j(i);
-    if (!(j == pLinker->mThingys.End()))
+    for (ThingyList::Iterator i = mThingys.Begin(); i != mThingys.End(); ++i)
     {
-        pLinker->mThingys.PushFront(*j);
-        pLinker->mThingys.Erase(j);
+        AptSharedPtr<AptLinkerThingy> thingy(*i);
+        AptSharedPtr<AptFile> f = gpLoader->Load(thingy->mFile->GetName());
+        AptCIH* pTarget = thingy->GetTarget();
+        ThingyList::Iterator j = findThingy(pTarget);
+        if (j == mThingys.End())
+        {
+            if (f)
+            {
+                mThingys.PushFront(AptSharedPtr<AptLinkerThingy>(new AptLinkerThingy(f, pTarget)));
+            }
+        }
+        else
+        {
+            mThingys.Erase(j);
+            if (f)
+            {
+                mThingys.PushFront(AptSharedPtr<AptLinkerThingy>(new AptLinkerThingy(f, pTarget)));
+            }
+        }
     }
-    return AptSharedPtr<AptLinkerThingy>(new AptLinkerThingy(f, pTarget));
 }
 
 struct AptSavedInputRecordCheckpoint : public AptSavedInputRecord
@@ -290,15 +280,12 @@ void AptLinker::Update()
     }
 
     int nOrigLength = mLoadedFilesWaitingForLink.Size();
-    EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy>::DbgIterator i =
-        mLoadedFilesWaitingForLink.Begin();
+    FileVector::DbgIterator i = mLoadedFilesWaitingForLink.Begin();
     while (i != mLoadedFilesWaitingForLink.End())
     {
         bool flag = false;
         AptSharedPtr<AptFile> f(*i);
-        for (CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator j =
-                 mThingys.Begin();
-             j != mThingys.End(); j++)
+        for (ThingyList::Iterator j = mThingys.Begin(); j != mThingys.End(); j++)
         {
             AptSharedPtr<AptLinkerThingy> thingy(*j);
             if (thingy->GetFile() == f && !thingy->IsAttachedToMovie())
@@ -313,10 +300,10 @@ void AptLinker::Update()
 
                 pTarget->ClearCIH(true);
                 pTarget->setVtblIndex(AptVFT_CharacterAnimationInst);
-                pTarget->pData = (AptCharacterInst*)pAnim;
+                pTarget->pData = pAnim;
                 pTarget->setIsDefined(true);
                 pTarget->getSpriteInstBase()->nFrame = -1;
-                pTarget->getSpriteInstBase()->bJustLoaded = 1;
+                pTarget->getSpriteInstBase()->bJustLoaded = true;
                 pTarget->tick();
                 thingy->SetAttachedToMovie(true);
 
@@ -327,13 +314,13 @@ void AptLinker::Update()
 
                 if (gbSavedInputsEnabled)
                 {
+                    AptSavedInputRecordCheckpoint inputRecord;
                     const EAStringC& sName = f->GetName();
                     int nLength = sName.Size();
-                    AptSavedInputRecordCheckpoint inputRecord;
                     inputRecord.nTick = gnCurTick;
-                    inputRecord.szBuf[0] = 6;
+                    inputRecord.szBuf[0] = AptSavedInputMarker_Checkpoint;
                     strcpy(&inputRecord.szBuf[1], sName.ConstRawPtr());
-                    gAptFuncs.pfnDebugAddSavedInput(&inputRecord, nLength + 6);
+                    gAptFuncs.pfnDebugAddSavedInput(&inputRecord, sizeof(AptSavedInputRecord) + nLength + 2);
                 }
 
                 if (nOrigLength != mLoadedFilesWaitingForLink.Size())
@@ -359,7 +346,7 @@ void AptLinker::Update()
 
     if (nOrigLength > 0)
     {
-        EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy> tmp;
+        FileVector tmp;
         mLoadedFilesWaitingForLink.Swap(tmp);
         gpPool->runActions();
     }
@@ -367,9 +354,7 @@ void AptLinker::Update()
 
 void AptLinker::Notify(AptSharedPtr<AptFile> f)
 {
-    EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy>::DbgIterator i =
-        mLoadedFilesWaitingForLink.Begin();
-    for (; i != mLoadedFilesWaitingForLink.End(); ++i)
+    for (FileVector::DbgIterator i = mLoadedFilesWaitingForLink.Begin(); i != mLoadedFilesWaitingForLink.End(); ++i)
     {
         if (*i == f)
         {
@@ -381,8 +366,8 @@ void AptLinker::Notify(AptSharedPtr<AptFile> f)
 
 void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
 {
-    typedef CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator Iterator;
-    AptValue* pTarget = gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &sTarget, 1, 1, 0);
+    AptValue* pTarget =
+        gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &sTarget, true, true, false);
     if (!pTarget || !pTarget->isCIH(false))
     {
         return;
@@ -405,9 +390,9 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
 
     AptCIH* pCIH = pTarget->c_cih(false);
     pCIH->ClearCIH(true);
-    if (pCIH->getZombieState() == 1)
+    if (pCIH->getZombieState() == AptZombieState_Zombie)
     {
-        Iterator j = findThingy(pCIH);
+        ThingyList::Iterator j = findThingy(pCIH);
         AptSharedPtr<AptLinkerThingy> thingy(*j);
         AptFile* pFileTemp = thingy->GetFile().Get();
         if (pFileTemp->GetState() != AptFile::Zombie)
@@ -436,12 +421,12 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
                 pNew->pNext->pPrev = pNew;
             }
 
-            pCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(729));
+            pCIH->AddRef(APT_SOURCE_LOCATION(729));
             pNew->pParent->getSpriteInstBase()->displayList.placeObject(pNew, pNew->nDepth, NULL, &pNew->mMyName,
-                                                                        pNew->pParent, 1, -1, &pNew->cxform,
+                                                                        pNew->pParent, true, -1, &pNew->cxform,
                                                                         &pNew->matrix, NULL, 0.0f, NULL);
             pCIH->setIsDefined(true);
-            pNew->pParent->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(742));
+            pNew->pParent->Release(APT_SOURCE_LOCATION(742));
             pCIH->pParent = NULL;
         }
         else
@@ -460,7 +445,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
             }
         }
 
-        pNew->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(759));
+        pNew->AddRef(APT_SOURCE_LOCATION(759));
         pCIH->setGCRoot(1);
         pCIH = pNew;
     }
@@ -469,7 +454,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
     pCIH->pData = NULL;
     pCIH->setIsDefined(true);
 
-    Iterator thingy = findThingy(pCIH);
+    ThingyList::Iterator thingy = findThingy(pCIH);
     if (thingy == mThingys.End())
     {
         if (f != 0)
@@ -489,8 +474,7 @@ void AptLinker::Load(const AptNativeString& sFilename, EAStringC sTarget)
 
 void AptLinker::CancelLoad(AptCIH* pTarget)
 {
-    CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator i =
-        findThingy(pTarget);
+    ThingyList::Iterator i = findThingy(pTarget);
     if (i != mThingys.End())
     {
         mThingys.Erase(i);

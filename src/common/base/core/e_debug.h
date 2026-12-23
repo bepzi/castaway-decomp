@@ -20,7 +20,8 @@
         }                     \
     } while (0)
 #else
-#define E_ASSERT(e) ((void)(e))
+#define E_ASSERT(e) \
+    if ((e) == false) {}
 #endif
 
 #endif

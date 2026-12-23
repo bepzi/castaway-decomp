@@ -367,8 +367,8 @@ if PS2:
         "-DEASTL_STD_ITERATOR_CATEGORY_ENABLED=0",
         "-DEASTL_DEBUGPARAMS_LEVEL=2",
     ]
-    cflags_ea = ["-O3", "-fshort-double", "-fno-builtin", *cflags_ps2]
-    cflags_apt = ["-O2", *cflags_ps2]
+    cflags_ea = ["-O3", "-fshort-double", "-fshort-wchar", "-fno-builtin", *cflags_ps2]
+    cflags_apt = ["-O2", "-mvu0-use-vf0-vf31", *cflags_ps2]
 
 # mwld version; also the default `mw_version` for every object that does not
 # override it: `GC/3.0a5.2`, the compiler of EA's code.
@@ -430,6 +430,20 @@ EA_INLINE_FLAGS = {
 }
 
 
+PS2_WORKING_DIR = {
+    "game": "src/target/game",
+    "engine": "src/common/engine",
+    "base": "src/common/base",
+    "eastl": "src/common/Eastl/1.03.00/source",
+}
+PS2_INCLUDE_DIRS = {
+    "game": ["../..", "../../common/EASTL/1.03.00/include", "../../../include/ps2"],
+    "engine": ["../..", "../../common/EASTL/1.03.00/include", "../../../include/ps2"],
+    "base": ["../..", "../EASTL/1.03.00/include", "../../../include/ps2"],
+    "eastl": ["../Include", "../../../../../include/ps2/g++", "../../../../../include/ps2"],
+}
+
+
 def EaLib(lib_name: str, subsystem: str, objects: List[Object]) -> Dict[str, Any]:
     area = subsystem.split("_")[0]
     categories = ["ea", area]
@@ -440,6 +454,8 @@ def EaLib(lib_name: str, subsystem: str, objects: List[Object]) -> Dict[str, Any
         "mw_version": EA_MW_VERSION,
         "cflags": cflags_ea if PS2 else [*cflags_ea, *EA_INLINE_FLAGS[area]],
         "sn_as": PS2,
+        "working_dir": PS2_WORKING_DIR[area] if PS2 else None,
+        "include_dirs": PS2_INCLUDE_DIRS[area] if PS2 else None,
         "progress_category": categories,
         "objects": objects,
     }
@@ -616,7 +632,47 @@ for _lib in config.libs:
 # PS2_LINKED; the others are compiled as well, for objdiff to compare. To link a unit from source, give it its own
 # .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
 PS2_LINKED = {
+    "common/Eastl/1.03.00/source/fixed_pool.cpp",
+    "common/Eastl/1.03.00/source/hashtable.cpp",
+    "common/Eastl/1.03.00/source/red_black_tree.cpp",
+    "common/engine/utility/e_cheatmenu.cpp",
+    "target/external/apt/source/Apt/AptActionInterpreter.cpp",
+    "target/external/apt/source/Apt/AptAnimation.cpp",
+    "target/external/apt/source/Apt/AptArray.cpp",
+    "target/external/apt/source/Apt/AptCharacter.cpp",
+    "target/external/apt/source/Apt/AptDate.cpp",
+    "target/external/apt/source/Apt/ps2/AptFastStack.cpp",
+    "target/external/apt/source/Apt/AptGC.cpp",
+    "target/external/apt/source/Apt/AptLoad.cpp",
+    "target/external/apt/source/Apt/AptMath.cpp",
+    "target/external/apt/source/Apt/AptMiscObjects.cpp",
+    "target/external/apt/source/Apt/AptMovie.cpp",
+    "target/external/apt/source/Apt/AptNativeHash.cpp",
+    "target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp",
+    "target/external/apt/source/Apt/AptObject/AptObject.cpp",
+    "target/external/apt/source/Apt/AptObject/AptScriptColour.cpp",
+    "target/external/apt/source/Apt/AptObject/AptScriptFunction.cpp",
+    "target/external/apt/source/Apt/AptObject/AptXml.cpp",
+    "target/external/apt/source/Apt/AptObject/AptXmlAttributes.cpp",
+    "target/external/apt/source/Apt/AptObject/AptXmlNode.cpp",
     "target/external/apt/source/Apt/AptRand.cpp",
+    "target/external/apt/source/Apt/AptRenderingContext.cpp",
+    "target/external/apt/source/Apt/AptSound.cpp",
+    "target/external/apt/source/Apt/AptSpriteMembers.cpp",
+    "target/external/apt/source/Apt/AptStageMembers.cpp",
+    "target/external/apt/source/Apt/AptString.cpp",
+    "target/external/apt/source/Apt/AptTextFormat.cpp",
+    "target/external/apt/source/Apt/AptValue.cpp",
+    "target/external/apt/source/Apt/AptValue/AptBoolean.cpp",
+    "target/external/apt/source/Apt/AptValue/AptFloat.cpp",
+    "target/external/apt/source/Apt/AptValue/AptInteger.cpp",
+    "target/external/apt/source/Apt/AptValue/AptValueVector.cpp",
+    "target/external/apt/source/Apt/AptValueFactory.cpp",
+    "target/external/apt/source/Apt/AptValueGCAllocator.cpp",
+    "target/external/apt/source/Apt/AptXmlMembers.cpp",
+    "target/external/apt/source/Apt/DogmaAllocator.cpp",
+    "target/external/apt/source/Apt/string/EAString.cpp",
+    "target/external/apt/source/Apt/string/StringPool.cpp",
 }
 if PS2:
     # EA's code that only the PS2 has. What it replaces (ngc/, wii/) is not in the PS2 split.
@@ -624,7 +680,10 @@ if PS2:
         Object(Matching, "common/base/ps2/base_ps2_unity.cpp"),
     ]))
     config.libs.append(EaLib("ps2", "engine", [
-        Object(Matching, "common/engine/ps2/engine_ps2_unity.cpp"),  # no source yet
+        Object(Matching, "common/engine/ps2/engine_ps2_unity.cpp"),
+    ]))
+    config.libs.append(AptLib([
+        Object(Matching, "target/external/apt/source/Apt/ps2/AptFastStack.cpp"),
     ]))
     for _lib in config.libs:
         for _obj in _lib["objects"]:
@@ -692,6 +751,7 @@ if PS2:
         "libgcc",
         "libcdvd",
         "libm",
+        "multistream",
         "sony_libs",
         # The ELF file's own headers and tables
         "data/elf_header",

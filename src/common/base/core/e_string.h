@@ -60,7 +60,12 @@ public:
 
     EString& Convert(int value);
     EString ExtractFilename() const;
+    void AppendSlash();
+    EString& MakeLegalFilename();
     EString& MakeLegalSymbolName();
+    void ForwardToBackSlashes();
+    static void ForwardToBackSlashes(char* sz);
+    static void BackToForwardSlashes(char* sz);
     char* const Format(const char* pszFormat, ...);
     void Reserve(int nLength);
     EString operator+(const EString& s) const { return EString(m_p, s.m_p); }
@@ -73,6 +78,8 @@ private:
     char* m_p;
 };
 
+inline bool operator==(const char* sz, const EString& s) { return s.Compare(sz) == 0; }
+inline bool operator<(const char* sz, const EString& s) { return s.Compare(sz) > 0; }
 inline EString operator+(const char* sz, const EString& s) { return EString(sz, s); }
 
 EStream& operator<<(EStream& s, const EString& d);

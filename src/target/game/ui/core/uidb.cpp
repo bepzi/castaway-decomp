@@ -7,9 +7,7 @@
 #include "target/game/ui/core/uidraw.h"
 #include "target/game/uidbdata.h"
 
-#include "target/game/uidbdata.h"
 #include <string.h>
-#include "target/game/ui/core/uibase.h"
 
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/targets/ingtarget.h"
@@ -20,7 +18,7 @@
 #include "common/base/stdio/ea_printf.h"
 
 UIDBData s_UIDBTable[UIDB::kNumUIDBRecords];
-bool UIDB::s_UIDBInitialized;
+bool UIDB::s_UIDBInitialized = false;
 
 void UIDB::UIDBInit()
 {
@@ -283,17 +281,18 @@ void UIDB::UIDBShutdown()
 {
     for (int i = 0; i < kNumUIDBRecords; i++)
     {
-        if (s_UIDBTable[i].type != UIDBData::eUIDBString)
+        UIDBData* record = &s_UIDBTable[i];
+        if (record->type != UIDBData::eUIDBString)
         {
             continue;
         }
 
-        if (s_UIDBTable[i].sdata)
+        if (record->sdata)
         {
-            MainHeap()->Free(s_UIDBTable[i].sdata);
-            s_UIDBTable[i].sdata = NULL;
+            MainHeap()->Free(record->sdata);
+            record->sdata = NULL;
         }
-        s_UIDBTable[i].type = UIDBData::eUIDBNone;
+        record->type = UIDBData::eUIDBNone;
     }
     s_UIDBInitialized = false;
 }
@@ -421,14 +420,7 @@ UIDBData* UIDB::UIDBFindRecord(const char* nameString, UIDBData::eUIDBDataType t
 
 UIDBTarget::UIDBTarget()
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIDBTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIDBTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "UIDBTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(UIDBTarget, "UIDBTarget");
 
     InstallGetVariableCommand("uidb:");
     InstallSetVariableCommand("uidb:");
@@ -505,7 +497,7 @@ char* UIDBTarget::GetVariable(const char* szVar)
         return NULL;
     }
 
-    char* szString = (char*)SimsAptMalloc(32);
+    char* szString = (char*)SimsAptMalloc(kReturnStringSize);
     szString[0] = 0;
 
     char type[kTypeSize];
@@ -534,8 +526,8 @@ char* UIDBTarget::GetVariable(const char* szVar)
         }
     }
 
-    t = strlen(type);
-    n = strlen(name);
+    E_ASSERT(strlen(type) < kTypeSize);
+    E_ASSERT(strlen(name) < kNameSize);
 
     if (type[0] == UIDBData::eUIDBInt)
     {

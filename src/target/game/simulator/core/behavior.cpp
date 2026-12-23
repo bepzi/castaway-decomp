@@ -10,6 +10,7 @@
 #include "target/game/simulator/objectdata/behaviortree.h"
 #include "common/engine/resource/resfile.h"
 #include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/core/chainresfile.h"
 #include "target/game/simulator/core/language.h"
 #include "target/game/simulator/core/motive.h"
 #include <EASTL/allocator.h>
@@ -25,7 +26,7 @@
 #include "common/base/e_standard_macros.h"
 
 eastl::vector<ObjectDataBehaviorTree*, eastl::allocator> Behavior::s_cachedTrees;
-int Behavior::s_cacheTreesRefCount;
+int Behavior::s_cacheTreesRefCount = 0;
 
 static const int kNumCachedTrees = 3;
 
@@ -51,8 +52,7 @@ Behavior::~Behavior()
             }
         }
 
-        eastl::vector<ObjectDataBehaviorTree*, eastl::allocator> temp;
-        temp.swap(s_cachedTrees);
+        FREE_VECTOR(ObjectDataBehaviorTree*, s_cachedTrees);
     }
 
     s_cacheTreesRefCount = 0;
@@ -92,8 +92,8 @@ bool Behavior::GetNodeRef(short treeID, short nodeNum, BehaviorNode** ppNode)
     ObjectDataBehaviorTree* tree = NULL;
     int currentNamespace = GetResFileID(treeID);
     ObjectDataID currentID(currentNamespace, treeID);
-    unsigned int i;
 
+    unsigned int i;
     for (i = 0; i < s_cachedTrees.size(); i++)
     {
         if (s_cachedTrees[i]->m_objDataID == currentID)
@@ -117,6 +117,7 @@ bool Behavior::GetNodeRef(short treeID, short nodeNum, BehaviorNode** ppNode)
         {
             return false;
         }
+
         while (i != 0)
         {
             s_cachedTrees[i] = s_cachedTrees[i - 1];
@@ -167,7 +168,7 @@ unsigned int Behavior::GetResFileID(short treeID)
 {
     if (treeID < kGlobalBaseID || treeID > kSemiGlobalMaxID)
     {
-        return -1;
+        return kInvalidNamespaceID;
     }
     if (treeID <= kGlobalMaxID)
     {
@@ -181,7 +182,7 @@ unsigned int Behavior::GetResFileID(short treeID)
     {
         return fOwner->GetSemiNamespaceID();
     }
-    return -1;
+    return kInvalidNamespaceID;
 }
 
 signed short Behavior::GetBaseID(short treeClass)
@@ -241,12 +242,14 @@ int Behavior::GetCumulativeTreeVersion(short inTreeID)
     {
         short treeID = open[open.size() - 1];
         open.pop_back();
+
         if (eastl::find(closed.begin(), closed.end(), treeID) != closed.end())
         {
             continue;
         }
 
         closed.push_back(treeID);
+
         if (!GetTree(treeID, tree.AsPPTypeParam(), true))
         {
             continue;
@@ -283,7 +286,7 @@ int Behavior::GetCumulativeTreeVersion(short inTreeID)
 bool Behavior::GetTree(short treeID, ObjectDataBehaviorTree** ppTree, bool doLoad)
 {
     unsigned int fileID = GetResFileID(treeID);
-    if (fileID == 0xFFFFFFFF)
+    if (fileID == kInvalidNamespaceID)
     {
         return false;
     }
@@ -331,8 +334,9 @@ void Behavior::Init(Language* pLanguage, ObjSelector* pOwner)
     {
         for (int i = 0; i < kNumCachedTrees; i++)
         {
-            ObjectDataBehaviorTree* tree = new ResourceBehaviorTree();
-            tree->AddRef();
+            ResourceBehaviorTree* pTree = new ResourceBehaviorTree();
+            ObjectDataBehaviorTree* tree = pTree;
+            pTree->AddRef();
             s_cachedTrees.push_back(tree);
         }
     }
@@ -454,7 +458,7 @@ IFFBehavior::~IFFBehavior() {}
 
 int IFFBehavior::CountTrees(short treeClass)
 {
-    unsigned int fileID = 0xFFFFFFFF;
+    unsigned int fileID = kInvalidNamespaceID;
     switch (treeClass)
     {
         case kTreeClassGlobal:
@@ -468,7 +472,7 @@ int IFFBehavior::CountTrees(short treeClass)
             break;
     }
 
-    if (fileID == 0xFFFFFFFF)
+    if (fileID == kInvalidNamespaceID)
     {
         return 0;
     }
@@ -477,7 +481,7 @@ int IFFBehavior::CountTrees(short treeClass)
 
 bool IFFBehavior::GetTreeByIndex(int index, short treeClass, ObjectDataBehaviorTree** ppTree)
 {
-    unsigned int fileID = 0xFFFFFFFF;
+    unsigned int fileID = kInvalidNamespaceID;
     switch (treeClass)
     {
         case kTreeClassGlobal:
@@ -491,7 +495,7 @@ bool IFFBehavior::GetTreeByIndex(int index, short treeClass, ObjectDataBehaviorT
             break;
     }
 
-    if (fileID == 0xFFFFFFFF)
+    if (fileID == kInvalidNamespaceID)
     {
         return false;
     }
@@ -523,7 +527,7 @@ signed short IFFBehavior::GetTreeIDByName(const char* name)
     for (int i = 0; i < kNumTreeClasses; i++)
     {
         unsigned int fileID = GetResFileID(GetBaseID(classes[i]));
-        if (fileID == 0xFFFFFFFF)
+        if (fileID == kInvalidNamespaceID)
         {
             continue;
         }
@@ -550,11 +554,20 @@ IMPLEMENT_CONSOLE_UNKNOWN(IFFBehavior, kIID_Behavior)
 
 const char* Behavior::GetMissingNodeName() { return "non-existent node"; }
 
-const char* Behavior::GetTreeScopeName(bool bPrimitive)
+const char* Behavior::GetTreeScopeName(short treeClass)
 {
-    if (bPrimitive)
-        return "Primitives";
-    return "Semi-global";
+    switch (treeClass)
+    {
+        case kTreeClassPrimitive:
+            return "Primitives";
+        case kTreeClassGlobal:
+            return "Global";
+        case kTreeClassPrivate:
+            return "Private";
+        case kTreeClassSemiGlobal:
+            return "Semi-global";
+    }
+    return "unknown";
 }
 
 const char* Behavior::GetErrorName() { return "***error***"; }

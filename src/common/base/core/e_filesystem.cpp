@@ -12,23 +12,18 @@ EFileSystem::EFileSystem() : EGlobalManagerClient(3)
     m_hddSaveStatus = HDD_STAT_NO_DRIVER;
 }
 
-EFileSystem::~EFileSystem()
-{
-    if (!EGlobalManager::m_shutdownComplete)
-        EGlobalManager::Shutdown();
-}
+EFileSystem::~EFileSystem() { ShutdownGlobalManager(); }
 
 void EFileSystem::ManagedShutdown() { m_creators.Deallocate(); }
 
 #pragma auto_inline off
-EFileSystem::FileCreator::FileCreator(
-    EFile* (*pfnCreator)(EFile*, const char*, const char*, EFile::DeviceType, EFile::AccessMode, unsigned int),
-    EFile::DeviceType eDevice,
-    EFile::IOMode eMode,
-    EFile::AccessMode eAccess,
-    const char* pszExt)
+EFileSystem::FileCreator::FileCreator(EFileCreatorFn pfnCreator,
+                                      EFile::DeviceType eDevice,
+                                      EFile::IOMode eMode,
+                                      EFile::AccessMode eAccess,
+                                      const char* pszExt)
 {
-    m_creatorCB = (EFile * (*)(EFile*, char*, char*, EFile::DeviceType, EFile::AccessMode, unsigned int)) pfnCreator;
+    m_creatorCB = (CreatorFn)pfnCreator;
     m_device = eDevice;
     m_ioMode = eMode;
     m_accMode = eAccess;
@@ -40,7 +35,9 @@ EFileSystem::FileCreator::FileCreator(
     if (pszExt)
     {
         if (*pszExt == '.')
+        {
             pszExt++;
+        }
         strncpy(m_ext, pszExt, sizeof(m_ext) - 1);
         m_ext[sizeof(m_ext) - 1] = 0;
     }
@@ -75,6 +72,8 @@ EFileSystem::CreatorFn EFileSystem::FindCreator(EFile::DeviceType eDevice,
     return NULL;
 }
 
+static inline EFile::IOMode RemoveModeFlags(int mode, int flags) { return (EFile::IOMode)(mode & ~flags); }
+
 bool EFileSystem::Access(const char* pszFileName,
                          const char* pszMode,
                          EFile::DeviceType eDevice,
@@ -98,7 +97,7 @@ bool EFileSystem::Access(const char* pszFileName,
             eDevice = m_eDefaultDeviceType;
         }
 
-        eMode = (EFile::IOMode)(eMode & ~EFile::IOM_APPEND);
+        eMode = RemoveModeFlags(eMode, EFile::IOM_APPEND);
         TString<kMaxFileNameLength> filename(pszFileName);
         pfnCreator = FindCreator(eDevice, eMode, EFile::AM_CHECK_ACCESS, filename.ExtractExtension());
         pFile = NULL;
@@ -140,7 +139,7 @@ bool EFileSystem::Create(EFile*& pFile,
             eDevice = m_eDefaultDeviceType;
         }
 
-        eMode = (EFile::IOMode)(eMode & ~EFile::IOM_APPEND);
+        eMode = RemoveModeFlags(eMode, EFile::IOM_APPEND);
         TString<kMaxFileNameLength> filename(pszFileName);
         pfnCreator = FindCreator(eDevice, eMode, eAccess, filename.ExtractExtension());
         pFile = NULL;
@@ -163,7 +162,9 @@ bool EFileSystem::Init(EFile::DeviceType eDefaultType)
     if (!m_initialized)
     {
         if (!EGlobalManager::m_startupComplete)
+        {
             EGlobalManager::Startup();
+        }
         m_eDefaultDeviceType = eDefaultType;
         m_initialized = true;
         return true;
@@ -177,7 +178,11 @@ bool EFileSystem::InitHDD(bool, const char*) { return false; }
 
 bool EFileSystem::HDDInitialized() { return m_hddStatus == HDD_STAT_READY; }
 
+HDDStatusFlags EFileSystem::GetHDDStatus() { return m_hddStatus; }
+
 bool EFileSystem::HDDTmpInitialized() { return m_hddTmpStatus == HDD_STAT_READY; }
+
+bool EFileSystem::HDDSaveInitialized() { return m_hddSaveStatus == HDD_STAT_READY; }
 
 bool EFileSystem::HDDIsUnformatted() { return false; }
 
@@ -191,7 +196,9 @@ bool EFileSystem::RegisterFileCreator(EFile::DeviceType eDevice,
     for (int cur = 0; cur < m_creators.GetSize(); cur++)
     {
         if (creator == m_creators[cur])
+        {
             return true;
+        }
     }
     m_creators.Add(creator);
     return true;
@@ -201,13 +208,21 @@ bool EFileSystem::ParseMode(const char* pszMode, EFile::IOMode& eMode)
 {
     int mymode = EFile::IOM_MODE_NULL;
     if (strchr(pszMode, 'r'))
+    {
         mymode |= EFile::IOM_READ;
+    }
     if (strchr(pszMode, 'w'))
+    {
         mymode |= EFile::IOM_WRITE | EFile::IOM_DESTROY;
+    }
     if (strchr(pszMode, 'a'))
+    {
         mymode |= EFile::IOM_WRITE_APPEND;
+    }
     if (strchr(pszMode, '+'))
+    {
         mymode |= EFile::IOM_READ_WRITE;
+    }
     eMode = (EFile::IOMode)mymode;
     return true;
 }

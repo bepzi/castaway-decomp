@@ -7,6 +7,7 @@
 #include <EASTL/functional.h>
 #include "common/engine/utility/qtimer.h"
 #include "target/game/global.h"
+#include "target/game/eorhouse.h"
 #include "target/game/cheats.h"
 #include "target/game/statemachine/gamestate.h"
 #include "common/engine/utility/e_vibrate.h"
@@ -57,7 +58,8 @@ QTimer GameData::s_frameTimer;
 float GameData::s_fStageDelta[kMaxStages];
 float GameData::s_fStageDeltaRecip[kMaxStages];
 float GameData::s_fStageDeltaActual[kMaxStages];
-static unsigned short _sNoCtrlMessageBuff[80];
+static const int kNoCtrlMessageBuffSize = 80;
+static unsigned short _sNoCtrlMessageBuff[kNoCtrlMessageBuffSize];
 int GameData::s_iStage;
 int GameData::s_iStageCntMax;
 const float* GameData::s_pStageDelta;
@@ -72,6 +74,9 @@ GameData::GameData()
     , m_bDrawBlackOneFrame(false)
     , m_bWasCtrlOneUnplugged(false)
     , m_bWasCtrlTwoUnplugged(false)
+#if defined(EA_PLATFORM_PS2)
+    , m_bIgnoreSecondController(true)
+#endif
     , m_pCharacterTarget(NULL)
     , m_pHUDTarget(NULL)
     , m_pH2DTarget(NULL)
@@ -205,6 +210,7 @@ void GameData::PrepareSimData(int neighborId, int nSlotIndex)
         {
             familyNum = 1;
         }
+
         Family* family = GetNeighborhood()->GetFamily(familyNum);
         const FamilyMember* member = family->GetIndexedMember(nSlotIndex);
         neighbor = GetNeighborhood()->FindNeighborByGUID(member->GetGUID());
@@ -213,6 +219,7 @@ void GameData::PrepareSimData(int neighborId, int nSlotIndex)
     {
         neighbor = GetNeighborhood()->FindNeighborByID(neighborId);
     }
+
     if (!neighbor)
     {
         return;
@@ -222,8 +229,8 @@ void GameData::PrepareSimData(int neighborId, int nSlotIndex)
     ENeighborhoodCustomChar& customChar = m_pFamilyConstructData->m_simCustomData[nSlotIndex];
     if (neighbor->GetSelector() && neighbor->GetSelector()->GetSimDescription())
     {
-        customChar.GetCustomSimDescription().ClearSim(
-            neighbor->GetSelector()->GetSimDescription()->GetFlag(kCharacterFlagMale), false, true);
+        CasSimDescription* pSimDesc = neighbor->GetSelector()->GetSimDescription();
+        customChar.GetCustomSimDescription().ClearSim(pSimDesc->GetFlag(kCharacterFlagMale), false, true);
     }
 
     neighbor->SaveToCharacter(m_pFamilyConstructData->m_simCustomData[nSlotIndex]);
@@ -239,6 +246,7 @@ void GameData::ReplaceSimData(int neighborId, bool, int nSimNum, int nSlotIndex)
         {
             familyNum = 1;
         }
+
         Family* family = GetNeighborhood()->GetFamily(familyNum);
         const FamilyMember* member = family->GetIndexedMember(nSlotIndex);
         neighbor = GetNeighborhood()->FindNeighborByGUID(member->GetGUID());
@@ -272,8 +280,9 @@ void GameData::PlayerEnterHouse()
 
     if (iHouseNum < 1 || iHouseNum > (int)NghResFile::GetNumHouses())
     {
-        iHouseNum = 1;
+        iHouseNum = kLotFirstBeach;
     }
+
     _globals.m_StoryModeMoveIntoHouseNum = iHouseNum;
     GetNeighborhood()->SetNeighborhoodVar(Neighborhood::kNeighborhoodVarMoveIntoHouseNum, iHouseNum);
 
@@ -386,12 +395,14 @@ int GameData::CreateAFamilyAddFamilyMember(Family* family, bool bIsPet) const
 
 bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
 {
-    int nStartingLots[kMaxSimsPerFamily] = { 1, 7, 11, 14, 17, 17 };
+    int nStartingLots[kMaxSimsPerFamily] = { kLotFirstBeach, kLotWestBeach,         kLotWestRiverPlains,
+                                             kLotEastBeach,  kLotSouthVolcanoBeach, kLotSouthVolcanoBeach };
     eastl::vector<ENeighborhoodCustomChar*> sims;
     if (nPrimarySimIndex < kMaxSimsPerFamily && m_pFamilyConstructData->m_simCustomData[nPrimarySimIndex].IsSimInSlot())
     {
         sims.push_back(&m_pFamilyConstructData->m_simCustomData[nPrimarySimIndex]);
     }
+
     for (int i = 0; i < kMaxSimsPerFamily; i++)
     {
         if (m_pFamilyConstructData->m_simCustomData[i].IsSimInSlot() && i != nPrimarySimIndex)
@@ -406,6 +417,7 @@ bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
     ENeighborhoodCustomChar* pPrevSimCustomData = NULL;
     int nIndex = 0;
     bool bPreviousFamilyWasDeleted = false;
+
     for (iter = sims.begin(); iter != sims.end(); iter++)
     {
         ENeighborhoodCustomChar* pSimCustomData = *iter;
@@ -423,6 +435,7 @@ bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
             pSimCustomData->GetFamily()->RemoveAllMembers();
             bPreviousFamilyWasDeleted = true;
         }
+
         if (!pSimCustomData->GetFamily())
         {
             return false;
@@ -447,6 +460,7 @@ bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
             {
                 pSimCustomData->SetNeighborData(i, 0);
             }
+
             for (int i = Neighbor::kNeighborDataJobID; i <= Neighbor::kNeighborDataUnknown35; i++)
             {
                 pSimCustomData->SetNeighborData(i, 0);
@@ -505,7 +519,7 @@ bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
         SaveSimDescriptionToNeighbor(pNeighbor, srcSimDesc);
 
         bool bIsMale = srcSimDesc.GetFlag(kCharacterFlagMale);
-        pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataGender, !bIsMale);
+        pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataGender, bIsMale ? 0 : 1);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataAspiration, Neighbor::kNeighborDataActive);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataPlayful, Neighbor::kNeighborDataNeat);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataCleaningSkill,
@@ -533,6 +547,7 @@ bool GameData::StoreCreateAFamilyDataNewGame(int nPrimarySimIndex)
         {
             iHouseNum = _app.GetStartLot();
         }
+
         pNeighborhood->MoveIn(pFamily, iHouseNum, true);
 
         nIndex++;
@@ -566,18 +581,19 @@ bool GameData::StoreCreateAFamilyDataExistingGame()
     }
 
     pFamily->SetName(m_pFamilyConstructData->m_pFamilyName);
+
     bool found;
+    int GUID = 0; // POTENTIAL RETAIL BUG: shadowed below, stays 0
     eastl::vector<Neighbor*> deletelist;
     int nNumFamilyMembers = pFamily->CountMembers();
     for (int i = 0; i < nNumFamilyMembers; i++)
     {
         found = false;
-        int GUID = 0; // POTENTIAL RETAIL BUG: shadowed below, stays 0
         for (unsigned int j = 0; j < NghResFile::GetNumSimsPerFamily(); j++)
         {
             int GUID = pFamily->GetIndexedMember(i)->GetGUID();
             if (m_pFamilyConstructData->m_simCustomData[j].IsSimInSlot() &&
-                GUID == m_pFamilyConstructData->m_simCustomData[j].GetGUID())
+                m_pFamilyConstructData->m_simCustomData[j].GetGUID() == GUID)
             {
                 found = true;
             }
@@ -596,6 +612,7 @@ bool GameData::StoreCreateAFamilyDataExistingGame()
             GetNeighborhood()->RemoveFromFamily(*iter, false);
             GetNeighborhood()->DeleteCharacter(*iter);
         }
+
         deletelist.clear();
     }
 
@@ -626,6 +643,7 @@ bool GameData::StoreCreateAFamilyDataExistingGame()
             {
                 pSimCustomData->SetNeighborData(i, 0);
             }
+
             for (int i = Neighbor::kNeighborDataJobID; i <= Neighbor::kNeighborDataUnknown35; i++)
             {
                 pSimCustomData->SetNeighborData(i, 0);
@@ -679,7 +697,7 @@ bool GameData::StoreCreateAFamilyDataExistingGame()
         SaveSimDescriptionToNeighbor(pNeighbor, srcSimDesc);
 
         bool bIsMale = srcSimDesc.GetFlag(kCharacterFlagMale);
-        pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataGender, !bIsMale);
+        pNeighbor->SetNeighborPersonData(Neighbor::kNeighborDataGender, bIsMale ? 0 : 1);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataAspiration, Neighbor::kNeighborDataActive);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataPlayful, Neighbor::kNeighborDataNeat);
         pSimCustomData->CopyToNeighborData(pNeighbor, Neighbor::kNeighborDataCleaningSkill,
@@ -763,15 +781,16 @@ bool GameData::SaveCreateAFamily(bool bNewGame, int nPrimarySimIndex)
 
 bool GameData::SystemPreUpdate()
 {
-    signed char i;
-
     if (_globals.m_pVibrate != NULL)
     {
-        _globals.m_pVibrate->IsControllerReady(0);
-        _globals.m_pVibrate->IsControllerReady(1);
+        E_ASSERT(_globals.m_pVibrate->IsControllerReady(0));
+        E_ASSERT(_globals.m_pVibrate->IsControllerReady(1));
     }
 
     m_bDrawBlackOneFrame = false;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+    signed char i;
     if (_pCtrlMan->GetPlayerMapped())
     {
         if ((_pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex())->GetStatus() &
@@ -802,9 +821,9 @@ bool GameData::SystemPreUpdate()
     {
         m_bWasCtrlOneUnplugged = false;
     }
+
     m_bWasCtrlTwoUnplugged = false;
 
-#if defined(EA_PLATFORM_REVOLUTION)
     int status = ENgcEngine::NgcDvdGetDriveStatus();
     switch (status)
     {
@@ -814,21 +833,196 @@ bool GameData::SystemPreUpdate()
         case DVD_STATE_RETRY:
             return false;
     }
-#endif
 
     if (_globals.m_pCheats != NULL)
     {
         _globals.m_pCheats->Update();
     }
-
     return true;
+#else
+    bool bConnected = _pCtrlMan->GetPlayerMapped() ?
+                          (_pCtrlMan->GetController(0)->GetStatus() & EController::kStatusConnectedMask) ==
+                              EController::kStatusConnectedMask :
+                          true;
+    if (m_bWasCtrlOneUnplugged && bConnected)
+    {
+        if (_globals.m_pVibrate != NULL)
+        {
+            _globals.m_pVibrate->Disable();
+            _globals.m_pVibrate->Enable();
+        }
+
+        _gpAptViewer->AllowControllerReading(true);
+    }
+
+    m_bWasCtrlOneUnplugged = !bConnected;
+
+    if (bConnected || HasCtrlDisableBits())
+    {
+        return true;
+    }
+
+    _gpAptViewer->AllowControllerReading(false);
+    return false;
+#endif
 }
 
 float GameData::GetEighteen() { return 18.0f; }
 
-bool GameData::SystemPreDraw(ERC*)
+static const float kNoCtrlFontSize = 18.0f;
+
+static void DrawNoCtrlMessage(ERC* prc, const unsigned short* szMessage)
 {
-#if defined(EA_PLATFORM_REVOLUTION)
+    _globals.m_pWhiteShader->Select(prc, 0);
+    prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+              EVec4(63.0f / 128.0f, 75.0f / 128.0f, 123.0f / 128.0f, 0.99f), 0.0f);
+
+    ERFont* pFont = _globals.m_pFont;
+    EVec2 vBorder(0.01f);
+    pFont->SetSize(kNoCtrlFontSize, 1.0f, true);
+    pFont->Select(prc);
+
+    EVec2 vPos(0.5f, 0.25f);
+    float startX = vPos.x;
+    float lineSpacing = pFont->GetLineSpacing(NULL, true);
+    EVec2 vTL(UIObjectBase::SAFE_LEFT, UIObjectBase::SAFE_TOP);
+    EVec2 vBR(UIObjectBase::SAFE_RIGHT, UIObjectBase::SAFE_BOTTOM);
+    float maxWidth = vBR.x - vTL.x - vBorder.x * 12.0f;
+
+    const unsigned short* pText = szMessage;
+    while (*pText)
+    {
+        memset(_sNoCtrlMessageBuff, 0, sizeof(_sNoCtrlMessageBuff));
+        int length = 0;
+        unsigned short* pDest = _sNoCtrlMessageBuff;
+        bool bLineDone = false;
+        int lastSpace = 0;
+
+        while (*pText && !bLineDone)
+        {
+            *pDest = *pText;
+            if (*pText == L'\n')
+            {
+                pText++;
+                bLineDone = true;
+            }
+            else
+            {
+                if (IsSpaceW(*pText))
+                {
+                    lastSpace = length;
+                }
+
+                if (pFont->GetStringSize(_sNoCtrlMessageBuff, NULL, true).x > maxWidth)
+                {
+                    int overhang = length - lastSpace;
+                    bLineDone = true;
+                    if (overhang != 0)
+                    {
+                        if (length == overhang)
+                        {
+                            overhang = 0;
+                            pText--;
+                        }
+
+                        length -= overhang;
+                        pText -= overhang;
+                        _sNoCtrlMessageBuff[length] = 0;
+                    }
+                    else
+                    {
+                        _sNoCtrlMessageBuff[length] = 0;
+                    }
+
+                    length--;
+                }
+
+                length++;
+                pDest++;
+                pText++;
+                if (length >= kNoCtrlMessageBuffSize - 2)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (bLineDone || _sNoCtrlMessageBuff[0])
+        {
+            _sNoCtrlMessageBuff[length] = 0;
+            pFont->SetColor(_WHITE);
+            pFont->DrawDs(prc, _sNoCtrlMessageBuff, vPos, E_FAX_CENTER, E_FAY_TOP, &vPos, 2.0f, 1.0f, true);
+
+            vPos.x = startX;
+            vPos.y += lineSpacing;
+        }
+    }
+}
+
+bool GameData::SystemPreDraw(ERC* prc)
+{
+#if defined(EA_PLATFORM_PS2)
+    bool bConnected = _pCtrlMan->GetPlayerMapped() ?
+                          (_pCtrlMan->GetController(0)->GetStatus() & EController::kStatusConnectedMask) ==
+                              EController::kStatusConnectedMask :
+                          true;
+
+    if (bConnected || HasCtrlDisableBits())
+    {
+        if (m_bDrawBlackOneFrame)
+        {
+            _app.m_pFullWindow->Select(prc);
+            if (_globals.m_pBlackShader != NULL)
+            {
+                _globals.m_pBlackShader->Select(prc, 0);
+                prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), EVec4(1.0f), 0.0f);
+                _pGfx->Flush();
+                return false;
+            }
+        }
+
+        if (!_gd.m_bPreDrawStatus)
+        {
+            if (Globs::pSound != NULL)
+            {
+                Globs::pSound->ResumeSounds();
+            }
+            if (_pActualAudio != NULL)
+            {
+                _pActualAudio->ResumeMusic();
+            }
+        }
+
+        return true;
+    }
+
+    if (_app.IsMoviePlaying())
+    {
+        return false;
+    }
+
+    if (_globals.m_pVibrate != NULL)
+    {
+        _globals.m_pVibrate->StopAllVibration();
+    }
+
+    _app.m_pFullWindow->Select(prc);
+    DrawNoCtrlMessage(prc, _globals.GetNewUIString("ctrl_0_pulled_ps2", NULL));
+
+    if (_gd.m_bPreDrawStatus)
+    {
+        if (Globs::pSound != NULL)
+        {
+            Globs::pSound->PauseSounds();
+        }
+        if (_pActualAudio != NULL)
+        {
+            _pActualAudio->PauseMusic();
+        }
+    }
+
+    return false;
+#elif defined(EA_PLATFORM_REVOLUTION)
     int status = ENgcEngine::NgcDvdGetDriveStatus();
     switch (status)
     {
@@ -867,11 +1061,28 @@ void GameData::SystemPostDraw(ERC* prc) const
               EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), EVec4(1.0f, 0.0f, 0.0f, 0.33f), 0.0f);
 }
 
+bool GameData::HasCtrlDisableBits() const { return m_bCtrlDisableBits != 0; }
+
+void GameData::SetCtrlDisableBit(int bit) { m_bCtrlDisableBits |= 1 << bit; }
+
+void GameData::ClearCtrlDisableBit(int bit) { m_bCtrlDisableBits &= ~(1 << bit); }
+
 void GameData::GotoLiveMode() const
 {
     _gd.m_bInGamePlay = false;
     _app.m_pGameStateMan->SetState(EGameStateId(EGameStateId::kLiveMode));
 }
+
+static const float kSlowFrameTime = 1.0f / 30.0f;
+static const float kCopyrightFadeInSpeed = 2.0f;
+static const float kCopyrightFontSize = 12.0f;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+static const float kCopyrightTextY = 0.825f;
+static const float kLicenseTextY = 0.875f;
+#else
+static const float kCopyrightTextY = 0.875f;
+#endif
 
 bool GameData::CopyrightUpdate(float fDeltaTime)
 {
@@ -879,14 +1090,14 @@ bool GameData::CopyrightUpdate(float fDeltaTime)
     if (m_copyrightFlags & kCopyrightFadingMask)
     {
         float fAlpha = m_copyrightAlpha;
-        if (fDeltaTime > 1.0f / 30.0f)
+        if (fDeltaTime > kSlowFrameTime)
         {
-            fDeltaTime = 1.0f / 30.0f;
+            fDeltaTime = kSlowFrameTime;
         }
 
         if (m_copyrightFlags & kCopyrightFlagFadeIn)
         {
-            fDeltaTime *= 2.0f;
+            fDeltaTime *= kCopyrightFadeInSpeed;
             fAlpha += fDeltaTime;
             if (fAlpha >= 1.0f)
             {
@@ -920,16 +1131,20 @@ void GameData::CopyrightDraw(ERC* prc)
     if (m_copyrightAlpha > 0.0f)
     {
         ERFont* pFont = _globals.m_pFont;
-        if (pFont)
+        if (!pFont)
         {
-            pFont->SetColor(_WHITE);
-            pFont->SetSize(12.0f, 1.0f, true);
-            pFont->Select(prc);
-            pFont->DrawDs(prc, _globals.GetNewUIString("copyright_string", NULL), EVec2(0.5f, 0.825f), E_FAX_CENTER,
-                          E_FAY_TOP, NULL, 1.0f, m_copyrightAlpha, true);
-            pFont->DrawDs(prc, s_NintendoLicenseText, EVec2(0.5f, 0.875f), E_FAX_CENTER, E_FAY_TOP, NULL, 1.0f,
-                          m_copyrightAlpha, true);
+            return;
         }
+
+        pFont->SetColor(_WHITE);
+        pFont->SetSize(kCopyrightFontSize, 1.0f, true);
+        pFont->Select(prc);
+        pFont->DrawDs(prc, _globals.GetNewUIString("copyright_string", NULL), EVec2(0.5f, kCopyrightTextY),
+                      E_FAX_CENTER, E_FAY_TOP, NULL, 1.0f, m_copyrightAlpha, true);
+#if defined(EA_PLATFORM_REVOLUTION)
+        pFont->DrawDs(prc, s_NintendoLicenseText, EVec2(0.5f, kLicenseTextY), E_FAX_CENTER, E_FAY_TOP, NULL, 1.0f,
+                      m_copyrightAlpha, true);
+#endif
     }
 }
 
@@ -957,6 +1172,8 @@ unsigned int GameData::GetLocalizedSims2Logo() const
             return kShader_s2cpets_logo_por;
         case kLanguageItalian:
             return kShader_s2cpets_logo_ita;
+        case kLanguageDefault:
+        case kLanguageEnglish:
         case kLanguageGreek:
         default:
             return kShader_s2cpets_logo_eng;
@@ -991,8 +1208,14 @@ unsigned int GameData::GetLocalizedEAMovie() const
             return kMovie_ea_games_pal;
         case kLanguageGreek:
             return kMovie_ea_games_pal;
+        case kLanguageDefault:
+        case kLanguageEnglish:
         default:
-            return (_iVideoMode == E_VIDEO_MODE_PAL) ? kMovie_ea_games_pal : kMovie_ea_games;
+            if (_iVideoMode == E_VIDEO_MODE_PAL)
+            {
+                return kMovie_ea_games_pal;
+            }
+            return kMovie_ea_games;
     }
 }
 
@@ -1052,6 +1275,7 @@ void GameData::StageInitTiming(const float* pStageDelta, int iStageCnt) const
         {
             fDeltaRecip = 1.0f / fStageDelta;
         }
+
         s_fStageDeltaRecip[i] = fDeltaRecip;
         s_fStageDeltaActual[i] = 0.0f;
     }
@@ -1081,7 +1305,7 @@ void GameData::StageEndFrame(const char*, int iOldStage, int iNewStage) const
 
     float fTime = s_frameTimer.Time();
     fTime = s_frameTimer.LastTime();
-    if (fTime > 1.0f / 30.0f && fTime > s_fWorstIterationTime)
+    if (fTime > kSlowFrameTime && fTime > s_fWorstIterationTime)
     {
         s_fWorstIterationTime = fTime;
         s_iWorstIterationStageStart = iOldStage;
@@ -1094,8 +1318,8 @@ void GameData::StageEndFrame(const char*, int iOldStage, int iNewStage) const
     }
 
     float fDelta = s_stageTimer.Time();
-    fDelta = s_stageTimer.LastTime();
-    s_fStageDeltaActual[iOldStage] = fDelta;
+    fTime = s_stageTimer.LastTime();
+    s_fStageDeltaActual[iOldStage] = fTime;
     s_stageTimer.SetLastTime();
     s_iStage = iNewStage;
 }
@@ -1108,10 +1332,14 @@ void GameData::StageEnd(const char*, const char* tableLabel, bool bLoadFinishing
         _globals.SetUIDrawEnable(true);
         LoadingScreenStateMachine::LoadFinishing();
     }
+
     StageOutputActualTimes(tableLabel);
 }
 
-void GameData::StageOutputActualTimes(const char*) const {}
+void GameData::StageOutputActualTimes(const char*) const
+{
+    for (int i = 0; i < s_iStage; i++) {}
+}
 
 bool GameData::GotoXamMode(int hudMode, int lotNum, int temp3) const
 {
@@ -1139,6 +1367,7 @@ bool GameData::GotoXamMode(int hudMode, int lotNum, int temp3) const
     {
         nIngredientMode = kModeMixIngredientsGroup;
     }
+
     UIDB::UIDBSetInt("ING_Mode", nIngredientMode);
     UIDB::UIDBSetInt("ING_FoodID", lotNum);
 
@@ -1167,9 +1396,8 @@ bool GameData::CustomUiMode(int mode) const
         case kCustomUIKeyboard:
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_INGAME_KEYBOARD);
             break;
-        case kCustomUICrafting:
-            break;
     }
+
     return true;
 }
 
@@ -1187,6 +1415,7 @@ int GameData::SetBuildBuyPlayer(int player)
             m_BuildBuyPlayer = -1;
             break;
     }
+
     return previous;
 }
 

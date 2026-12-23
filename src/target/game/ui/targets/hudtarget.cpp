@@ -1,4 +1,5 @@
 #include "target/game/ui/targets/hudtarget.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/motivecurve.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectfolder.h"
@@ -32,8 +33,6 @@
 #include "target/game/simulator/core/objectsim.h"
 #include "target/game/simulator/core/xprimitives.h"
 
-ERFont* HUDTarget::m_pFont;
-
 bool StartFire()
 {
     ObjSelector* const pFireSel = GetObjectFolder()->GetSelectorByGUID(kGUID_efx_fire);
@@ -48,7 +47,8 @@ bool StartFire()
     do
     {
         int x = rand() % xsize;
-        signed short objid = GetObjectModule()->GetTileObjectID(CTilePt(x, rand() % ysize, 1));
+        int y = rand() % ysize;
+        signed short objid = GetObjectModule()->GetTileObjectID(CTilePt(x, y, 1));
         cXObject* pObj = GetObjectModule()->GetObjectFromID(objid);
         if (pObj && pObj->CanBurn())
         {
@@ -78,23 +78,16 @@ unsigned int GetTutorialLocks(int stage)
     };
 
     unsigned int tutorialLocks = 0;
-    int idx = stage + 1;
-    if (idx < kNumTutorialLockStages)
+    if (stage + 1 < kNumTutorialLockStages)
     {
-        tutorialLocks = tutorialLockTable[idx];
+        tutorialLocks = tutorialLockTable[stage + 1];
     }
     return tutorialLocks;
 }
 
 HUDTarget::HUDTarget() : m_pHudMotiveCurveArray(NULL)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &HUDTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &HUDTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &HUDTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &HUDTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "HUDTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(HUDTarget, "HUDTarget");
 
     m_clockFrames = 1;
     m_hudMode = 0;
@@ -226,7 +219,7 @@ char* HUDTarget::GetVariable(const char* szVar) { return GetPlayerVariable(szVar
 
 char* HUDTarget::GetPlayerVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
 
     if (strncmp("HUD_tutorial", szVar, 12) == 0)
@@ -275,7 +268,7 @@ char* HUDTarget::GetPlayerVariable(const char* szVar)
         }
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -283,7 +276,7 @@ unsigned short* HUDTarget::GetLocalizable(const char* szVar) { return GetPlayerL
 
 unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     *wideStr = 0;
 
     if (strcmp("HUD_modeless_dialog_title", szVar) == 0)
@@ -321,8 +314,7 @@ unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
 
         if (houseName)
         {
-            ELocString loc = _globals.HouseNameText(houseName);
-            const unsigned short* name = loc;
+            const unsigned short* name = _globals.HouseNameText(houseName);
             if (name)
             {
                 ewcscpy(wideStr, name);
@@ -330,9 +322,9 @@ unsigned short* HUDTarget::GetPlayerLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -435,6 +427,8 @@ void HUDTarget::UpdateTutorialLocks()
     }
 }
 
+ERFont* HUDTarget::m_pFont = NULL;
+
 void HUDTarget::Update()
 {
     UpdateTutorialLocks();
@@ -484,7 +478,7 @@ void HUDTarget::AddMenu(cXObject* pObj, const BString2& strName, unsigned int sh
 {
     if (m_pH2DTarget->m_pActionMenu)
     {
-        IsMenuAvailable();
+        E_ASSERT(IsMenuAvailable());
         m_pH2DTarget->m_pActionMenu->AddMenu(pObj, strName, shaderID, pShader);
     }
 }
@@ -499,7 +493,7 @@ void HUDTarget::AddMenuItem(cXObject* pObj,
 {
     if (m_pH2DTarget->m_pActionMenu)
     {
-        IsMenuAvailable();
+        E_ASSERT(IsMenuAvailable());
         m_pH2DTarget->m_pActionMenu->AddMenuItem(pObj, pAction, strName, shaderID, pShader, bDisabled);
     }
 }
@@ -528,7 +522,7 @@ void HUDTarget::CompleteMenu()
 {
     if (m_pH2DTarget->m_pActionMenu)
     {
-        IsMenuAvailable();
+        E_ASSERT(IsMenuAvailable());
         m_pH2DTarget->m_pActionMenu->CompleteMenu();
     }
 }
@@ -538,13 +532,13 @@ bool HUDTarget::ShowMenu(bool dcObjectChange)
     bool rc = false;
     if (m_pH2DTarget->m_pActionMenu)
     {
-        IsMenuAvailable();
+        E_ASSERT(IsMenuAvailable());
         rc = m_pH2DTarget->m_pActionMenu->ShowMenu(dcObjectChange);
     }
     return rc;
 }
 
-bool HUDTarget::IsMenuAvailable() const
+inline bool HUDTarget::IsMenuAvailable() const
 {
     bool rc = false;
     if (m_pH2DTarget->m_pActionMenu)
@@ -576,9 +570,8 @@ bool HUDTarget::RequestHUD(short hudMode, short jobLevel, short playerNum)
         m_jobActivePlayerNum = playerNum;
     else
         m_jobActivePlayerNum = 0;
-    unsigned short mode = hudMode;
-    m_hudMode = mode;
-    m_hudJobLevel = mode ? jobLevel : 0;
+    m_hudMode = hudMode;
+    m_hudJobLevel = m_hudMode ? jobLevel : 0;
 
     Sprintf(strPlayerNum, "%d", m_jobActivePlayerNum);
     Sprintf(strHudMode, "%d", m_hudMode);
@@ -630,7 +623,7 @@ bool HUDTarget::ApplyMotiveCurveArray(unsigned int namespaceID, short curveTable
 
     m_pHudMotiveCurveArray = new MotiveCurveTable(m_hudJobLevel + 2, 8);
     m_pHudMotiveCurveArray->LoadFromFile(namespaceID, curveTable);
-    m_pHudMotiveCurveArray->size();
+    E_ASSERT(m_pHudMotiveCurveArray->size() == m_hudJobLevel + 2);
     return true;
 }
 

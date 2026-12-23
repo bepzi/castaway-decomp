@@ -1,6 +1,6 @@
 #include "target/game/ui/core/uiupdate.h"
 
-UIUpdateTable* UIUpdateTable::s_pInstance;
+UIUpdateTable* UIUpdateTable::s_pInstance = NULL;
 
 UIUpdateTable::UIUpdateTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
@@ -52,8 +52,7 @@ void UIUpdateTable::AddRecord(UIUpdateTable::UpdateTablePriority priority, CBFun
     newRecord->entry.ftor = &ftor;
     newRecord->entry.name = name;
 
-    UpdateTableRecord* record = m_head;
-    if (!record)
+    if (!m_head)
     {
         m_head = newRecord;
         newRecord->prev = NULL;
@@ -62,6 +61,7 @@ void UIUpdateTable::AddRecord(UIUpdateTable::UpdateTablePriority priority, CBFun
         return;
     }
 
+    UpdateTableRecord* record = m_head;
     bool done = false;
     do
     {
@@ -89,6 +89,7 @@ void UIUpdateTable::AddRecord(UIUpdateTable::UpdateTablePriority priority, CBFun
             newRecord->next = NULL;
             done = true;
         }
+
         record = record->next;
     } while (!done && record);
 }

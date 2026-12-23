@@ -1,7 +1,8 @@
 #include "common/base/core/e_growpool.h"
 
 static const int kSegmentSize = 4096;
-static const int kSegmentDataSize = kSegmentSize - 2 * (int)sizeof(void*);
+static const int kSegmentAlignment = 16;
+static const int kSegmentDataSize = kSegmentSize - (int)sizeof(EGrowPoolSegment);
 static const int kMaxSegmentBlockSize = kSegmentDataSize / 2;
 
 EGrowPool::EGrowPool() { Init(); }
@@ -15,6 +16,40 @@ void EGrowPool::Init()
     m_blockSize = 0;
 }
 
+void* EGrowPool::AllocFromNewSegment()
+{
+    void* pObj;
+    if (m_blockSize > kMaxSegmentBlockSize)
+    {
+        pObj = MainHeap()->MallocAlignedWrapper(m_blockSize, kSegmentAlignment, 0, 0);
+    }
+    else
+    {
+        EGrowPoolSegment* pSeg =
+            (EGrowPoolSegment*)MainHeap()->MallocAlignedWrapper(kSegmentSize, kSegmentAlignment, 0, 0);
+        if (pSeg)
+        {
+            pSeg->pNext = m_pSegHead;
+            m_pSegHead = pSeg;
+
+            int nTs = kSegmentDataSize / m_blockSize;
+            pObj = (char*)pSeg + kSegmentSize - nTs * m_blockSize;
+            for (int i = 1; i < nTs; i++)
+            {
+                EGrowPoolObject* pFreeObj = (EGrowPoolObject*)((char*)pSeg + kSegmentSize - i * m_blockSize);
+                pFreeObj->pNext = m_pFreeObjHead;
+                m_pFreeObjHead = pFreeObj;
+            }
+        }
+        else
+        {
+            pObj = NULL;
+        }
+    }
+
+    return pObj;
+}
+
 void EGrowPool::Reset()
 {
     if (m_blockSize > kMaxSegmentBlockSize)
@@ -24,19 +59,16 @@ void EGrowPool::Reset()
     }
 
     m_pFreeObjHead = NULL;
-    void* pSeg = m_pSegHead;
+    EGrowPoolSegment* pSeg = m_pSegHead;
     while (pSeg)
     {
-        void* pNextSeg = *(void**)pSeg;
+        EGrowPoolSegment* pNextSeg = pSeg->pNext;
         MainHeap()->Free(pSeg);
         pSeg = pNextSeg;
     }
     m_pSegHead = NULL;
 }
 
-#define SEG_NEXT(p) (*(void**)(p))
-#define SEG_FREE(p) (((void**)(p))[1])
-#define OBJ_NEXT(p) (*(void**)(p))
 void EGrowPool::FreeUnusedSegments()
 {
     if (m_blockSize == 0)
@@ -48,122 +80,120 @@ void EGrowPool::FreeUnusedSegments()
     {
         while (m_pFreeObjHead)
         {
-            void* pFree = m_pFreeObjHead;
+            EGrowPoolObject* pFree = m_pFreeObjHead;
             if (pFree)
             {
-                m_pFreeObjHead = OBJ_NEXT(pFree);
+                m_pFreeObjHead = pFree->pNext;
                 MainHeap()->Free(pFree);
             }
         }
         return;
     }
 
-    void* pHighestUnalignedSeg = NULL;
-    void* pSeg = m_pSegHead;
+    EGrowPoolSegment* pHighestUnalignedSeg = NULL;
+    EGrowPoolSegment* pSeg = m_pSegHead;
     while (pSeg)
     {
         if (((unsigned int)pSeg & (kSegmentSize - 1)) && pSeg > pHighestUnalignedSeg)
         {
             pHighestUnalignedSeg = pSeg;
         }
-        SEG_FREE(pSeg) = NULL;
-        pSeg = SEG_NEXT(pSeg);
+        pSeg->pFreeObjHead = NULL;
+        pSeg = pSeg->pNext;
     }
 
     void* pLowestAlignedAddress = (char*)pHighestUnalignedSeg + kSegmentSize;
-    void* pUnalignedSegHead = NULL;
-    void* pUnalignedSegTail = NULL;
-    void* pAlignedSegHead = NULL;
+    EGrowPoolSegment* pUnalignedSegHead = NULL;
+    EGrowPoolSegment* pUnalignedSegTail = NULL;
+    EGrowPoolSegment* pAlignedSegHead = NULL;
 
     pSeg = m_pSegHead;
     while (pSeg)
     {
-        void* NextpSeg = SEG_NEXT(pSeg);
+        EGrowPoolSegment* pNextSeg = pSeg->pNext;
         if (pSeg >= pLowestAlignedAddress)
         {
-            SEG_NEXT(pSeg) = pAlignedSegHead;
+            pSeg->pNext = pAlignedSegHead;
             pAlignedSegHead = pSeg;
         }
         else
         {
-            SEG_NEXT(pSeg) = pUnalignedSegHead;
+            pSeg->pNext = pUnalignedSegHead;
             pUnalignedSegHead = pSeg;
             if (!pUnalignedSegTail)
             {
                 pUnalignedSegTail = pSeg;
             }
         }
-        pSeg = NextpSeg;
+        pSeg = pNextSeg;
     }
 
-    void* pObj = m_pFreeObjHead;
+    EGrowPoolObject* pObj = m_pFreeObjHead;
     while (pObj)
     {
-        void* pNext = OBJ_NEXT(pObj);
+        EGrowPoolObject* pNext = pObj->pNext;
         if (pObj >= pLowestAlignedAddress)
         {
-            pSeg = (void*)((unsigned int)pObj & ~(kSegmentSize - 1));
+            pSeg = (EGrowPoolSegment*)((unsigned int)pObj & ~(kSegmentSize - 1));
         }
         else
         {
             pSeg = pUnalignedSegHead;
             while (pSeg)
             {
-                if (pObj >= pSeg && pObj < (char*)pSeg + kSegmentSize)
+                if ((char*)pObj >= (char*)pSeg && (char*)pObj < (char*)pSeg + kSegmentSize)
                 {
                     break;
                 }
-                pSeg = SEG_NEXT(pSeg);
+                pSeg = pSeg->pNext;
             }
         }
 
-        OBJ_NEXT(pObj) = SEG_FREE(pSeg);
-        SEG_FREE(pSeg) = pObj;
+        pObj->pNext = pSeg->pFreeObjHead;
+        pSeg->pFreeObjHead = pObj;
         pObj = pNext;
     }
 
-    void* pAllSegsHead = pAlignedSegHead;
+    EGrowPoolSegment* pAllSegsHead = pAlignedSegHead;
     if (pUnalignedSegTail)
     {
-        SEG_NEXT(pUnalignedSegTail) = pAllSegsHead;
+        pUnalignedSegTail->pNext = pAllSegsHead;
         pAllSegsHead = pUnalignedSegHead;
     }
 
+    pSeg = pAllSegsHead;
     m_pFreeObjHead = NULL;
     m_pSegHead = NULL;
     int nTs = kSegmentDataSize / m_blockSize;
 
-    while (pAllSegsHead)
+    while (pSeg)
     {
-        void* pNextSeg = SEG_NEXT(pAllSegsHead);
+        EGrowPoolSegment* pNextSeg = pSeg->pNext;
         int nFree = 0;
-        pObj = SEG_FREE(pAllSegsHead);
+        pObj = pSeg->pFreeObjHead;
         while (pObj)
         {
             nFree++;
-            pObj = OBJ_NEXT(pObj);
+            pObj = pObj->pNext;
         }
 
         if (nFree == nTs)
         {
-            MainHeap()->Free(pAllSegsHead);
+            MainHeap()->Free(pSeg);
         }
         else
         {
-            pObj = SEG_FREE(pAllSegsHead);
+            pObj = pSeg->pFreeObjHead;
             while (pObj)
             {
-                void* pNextObj = OBJ_NEXT(pObj);
-                OBJ_NEXT(pObj) = m_pFreeObjHead;
+                EGrowPoolObject* pNextObj = pObj->pNext;
+                pObj->pNext = m_pFreeObjHead;
                 m_pFreeObjHead = pObj;
                 pObj = pNextObj;
             }
-            SEG_NEXT(pAllSegsHead) = m_pSegHead;
-            m_pSegHead = pAllSegsHead;
+            pSeg->pNext = m_pSegHead;
+            m_pSegHead = pSeg;
         }
-        pAllSegsHead = pNextSeg;
+        pSeg = pNextSeg;
     }
 }
-#undef SEG_NEXT
-#undef SEG_FREE
-#undef OBJ_NEXT

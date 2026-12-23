@@ -48,6 +48,13 @@
         }                   \
     } while (0)
 
+#define FREE_VECTOR(type, vec)    \
+    do                            \
+    {                             \
+        eastl::vector<type> temp; \
+        temp.swap(vec);           \
+    } while (0)
+
 inline float ANGLE_DTOR(float deg) { return (PI / 180.0f) * deg; }
 inline float ANGLE_RTOD(float rad) { return (180.0f / PI) * rad; }
 inline unsigned short SWAP_U16(unsigned short v) { return (v >> 8) | (v << 8); }

@@ -1,8 +1,7 @@
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptGlobal* gpGlobalGlobalObject;
+AptGlobal* gpGlobalGlobalObject = NULL;
 
 AptValue* AptGlobal::objectMemberLookup(AptValue*, const EAStringC* const pName) const
 {

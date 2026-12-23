@@ -22,6 +22,7 @@ public:
     MotiveConstantsClient();
 };
 
+static bool sConstantsUpdated = false;
 float kAspirationPointToMeterRatio = 1.0f;
 float firstIslandDecayRate = 0.5f;
 
@@ -42,7 +43,6 @@ static const float kDaysPerMotiveTick = 1.0f / (24 * kMotiveTicksPerHour);
 static const float kMinMotive = -100.0f;
 static const float kMaxMotive = 100.0f;
 
-static bool sConstantsUpdated;
 static float totalEnergyShift;
 static int wakeHours;
 static float sleepHours;
@@ -122,6 +122,7 @@ void Motives::Init()
         ConstantsClient* cc = GetMotiveConstantsClient();
         cc->UpdateConstants();
     }
+
     for (int count = 0; count < kMotiveCount; count++)
     {
         Motive[count] = 0.0f;
@@ -138,6 +139,7 @@ void Motives::SetPerson(cXPerson* person) { m_Person = person; }
 void Motives::Sim()
 {
     int sleepOffset = 0;
+    float decayRate = 1.0f;
     IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
 
     if (Motive[kMotiveSleepState] < 0.0f)
@@ -147,7 +149,7 @@ void Motives::Sim()
     // RETAIL BUG (possibly): page 3 of 0..2 is rejected, so this is never true
     else if (unlocks->IsCompleted(2, 3, 2))
     {
-        float decayRate = 0.0f;
+        decayRate = firstIslandDecayRate;
     }
 
     Motive[kMotiveEnergy] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateEnergy];
@@ -155,33 +157,30 @@ void Motives::Sim()
     {
         if (Motive[kMotiveHunger] <= -90.0f)
         {
-            Motive[kMotiveHunger] =
-                Motive[kMotiveHunger] + 0.1f * (kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger]);
+            Motive[kMotiveHunger] += 0.1f * (kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger]);
         }
         else
         {
-            Motive[kMotiveHunger] =
-                Motive[kMotiveHunger] + kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
+            Motive[kMotiveHunger] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
         }
     }
     else
     {
-        float weatherEffect = Motive[kMotiveHunger] + kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
-        Motive[kMotiveHunger] = weatherEffect;
-        if (weatherEffect <= -75.0f)
+        Motive[kMotiveHunger] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHunger];
+        if (Motive[kMotiveHunger] <= -75.0f)
         {
             Motive[kMotiveHunger] = -75.0f;
         }
     }
 
-    float rainMod = 0.0f;
-    float windMod = 0.0f;
     Motive[kMotiveHygiene] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateHygiene];
     Motive[kMotiveBladder] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateBladder];
     Motive[kMotiveSocial] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateSocial];
     Motive[kMotiveFun] += kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateFun];
     float comfortDecay = kDaysPerMotiveTick * m_DecayRates[sleepOffset + kDecayRateComfort];
 
+    float rainMod = 0.0f;
+    float windMod = 0.0f;
     if (GetWeatherManager()->IsRaining())
     {
         rainMod = GetWeatherManager()->GetRainLevel();
@@ -234,19 +233,22 @@ void Motives::Sim()
         }
     }
 
+    float weatherEffect = rainMod + windMod;
     Motive[kMotiveRain] = rainMod;
+
     float clothingComfort = 0.0f;
-    Motive[kMotiveComfort] += clothingComfort + (comfortDecay + comfortDecay * (rainMod + windMod));
+    Motive[kMotiveComfort] += clothingComfort + (comfortDecay + comfortDecay * weatherEffect);
 
     unsigned short currentRoom = m_Person->GetCurrentRoom();
     if (currentRoom != Room::kInvalidRoomID)
     {
-        Motive[kMotiveRoom] = RoomManager::GetRoomManager()->GetRoomEnvironmentScore(currentRoom);
+        float roomScore = RoomManager::GetRoomManager()->GetRoomEnvironmentScore(currentRoom);
+        Motive[kMotiveRoom] = roomScore;
     }
 
     if (Motive[kMotiveAspiration] > -80.0f)
     {
-        Motive[kMotiveAspiration] = Motive[kMotiveAspiration] - (aspirationDec / kMotiveTicksPerHour) / 5.0f;
+        Motive[kMotiveAspiration] -= (aspirationDec / kMotiveTicksPerHour) / 5.0f;
     }
 
     Cleanup();

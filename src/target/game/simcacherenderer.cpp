@@ -3,7 +3,6 @@
 #include "common/engine/utility/qtimer.h"
 
 #include "common/engine/graphics/e_animcontroller.h"
-#include "common/base/core/e_vec3.h"
 #include "target/game/simrenderer.h"
 #include "common/base/core/e_mat4.h"
 #include "target/game/sequencemgr.h"
@@ -46,7 +45,9 @@ CachedSimRenderer::CachedSimRenderer(SimModelTSC6* pSimModel) : m_pSimModel(pSim
     m_index = 0;
     m_bUseBoneRendering = false;
     if (m_pSimModel)
+    {
         SetupAnimController();
+    }
 }
 
 CachedSimRenderer::~CachedSimRenderer() {}
@@ -97,7 +98,9 @@ void CachedSimRenderer::Render(ERC* prc)
 void CachedSimRenderer::GetBoneOrientation(int index, EMat4& orient)
 {
     if (index < m_AC.GetNodeCount())
+    {
         m_AC.CalcNodeOrient(index, orient);
+    }
 }
 
 void CachedSimRenderer::SetIndex(unsigned int index) { m_index = index; }

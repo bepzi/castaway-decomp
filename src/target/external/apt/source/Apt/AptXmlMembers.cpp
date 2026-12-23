@@ -1,103 +1,9 @@
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptXmlMembers.h"
 #include <string.h>
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-XmlMembers* XmlMemberIndex::in_word_set(const char* str, unsigned int len)
-{
-    static XmlMembers wordlist[] = {
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "send", 110 },
-        { "", 0 },
-        { "status", 112 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "nextSibling", 9 },
-        { "insertBefore", 7 },
-        { "getBytesTotal", 104 },
-        { "getBytesLoaded", 105 },
-        { "", 0 },
-        { "appendChild", 1 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "firstChild", 5 },
-        { "sendAndLoad", 111 },
-        { "", 0 },
-        { "", 0 },
-        { "cloneNode", 4 },
-        { "childNodes", 3 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "attributes", 2 },
-        { "ignoreWhite", 106 },
-        { "", 0 },
-        { "", 0 },
-        { "lastChild", 8 },
-        { "load", 107 },
-        { "", 0 },
-        { "loaded", 108 },
-        { "hasChildNodes", 6 },
-        { "", 0 },
-        { "", 0 },
-        { "removeNode", 15 },
-        { "", 0 },
-        { "createElement", 101 },
-        { "createTextNode", 102 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "parseXml", 109 },
-        { "nodeType", 11 },
-        { "", 0 },
-        { "", 0 },
-        { "contentType", 100 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "docTypeDecl", 103 },
-        { "", 0 },
-        { "toString", 16 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "nodeName", 10 },
-        { "", 0 },
-        { "parentNode", 13 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "nodeValue", 12 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "", 0 },
-        { "previousSibling", 14 },
-    };
-
-    if (len <= 15 && len >= 4)
-    {
-        int key = hash(str, len);
-        if (key <= 76 && key >= 0)
-        {
-            const char* s = wordlist[key].szName;
-            if (*str == *s && !strcmp(str + 1, s + 1))
-                return &wordlist[key];
-        }
-    }
-
-    return NULL;
-}
-
-unsigned int XmlMemberIndex::hash(const char* str, unsigned int len)
+inline unsigned int XmlMemberIndex::hash(const char* str, unsigned int len)
 {
     unsigned char asso_values[] = {
         77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77, 77,
@@ -130,4 +36,102 @@ unsigned int XmlMemberIndex::hash(const char* str, unsigned int len)
     }
 
     return hval;
+}
+
+XmlMembers* XmlMemberIndex::in_word_set(const char* str, unsigned int len)
+{
+    static XmlMembers wordlist[] = {
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "send", XmlMember_send },
+        { "", 0 },
+        { "status", XmlMember_status },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "nextSibling", XmlMember_nextSibling },
+        { "insertBefore", XmlMember_insertBefore },
+        { "getBytesTotal", XmlMember_getBytesTotal },
+        { "getBytesLoaded", XmlMember_getBytesLoaded },
+        { "", 0 },
+        { "appendChild", XmlMember_appendChild },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "firstChild", XmlMember_firstChild },
+        { "sendAndLoad", XmlMember_sendAndLoad },
+        { "", 0 },
+        { "", 0 },
+        { "cloneNode", XmlMember_cloneNode },
+        { "childNodes", XmlMember_childNodes },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "attributes", XmlMember_attributes },
+        { "ignoreWhite", XmlMember_ignoreWhite },
+        { "", 0 },
+        { "", 0 },
+        { "lastChild", XmlMember_lastChild },
+        { "load", XmlMember_load },
+        { "", 0 },
+        { "loaded", XmlMember_loaded },
+        { "hasChildNodes", XmlMember_hasChildNodes },
+        { "", 0 },
+        { "", 0 },
+        { "removeNode", XmlMember_removeNode },
+        { "", 0 },
+        { "createElement", XmlMember_createElement },
+        { "createTextNode", XmlMember_createTextNode },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "parseXml", XmlMember_parseXml },
+        { "nodeType", XmlMember_nodeType },
+        { "", 0 },
+        { "", 0 },
+        { "contentType", XmlMember_contentType },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "docTypeDecl", XmlMember_docTypeDecl },
+        { "", 0 },
+        { "toString", XmlMember_toString },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "nodeName", XmlMember_nodeName },
+        { "", 0 },
+        { "parentNode", XmlMember_parentNode },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "nodeValue", XmlMember_nodeValue },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "previousSibling", XmlMember_previousSibling },
+    };
+
+    if (len <= 15 && len >= 4)
+    {
+        int key = hash(str, len);
+        if (key <= 76 && key >= 0)
+        {
+            const char* s = wordlist[key].szName;
+            if (*str == *s && !strcmp(str + 1, s + 1))
+            {
+                return &wordlist[key];
+            }
+        }
+    }
+
+    return NULL;
 }

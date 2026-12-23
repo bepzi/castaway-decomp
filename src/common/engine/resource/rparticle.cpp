@@ -75,12 +75,11 @@ void RParticle::DelRefSubResources()
             continue;
         }
 
-        unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
-        EResource* pRes = (EResource*)*resId;
+        EResource* pRes = *(EResource**)pInfo->TableInfo[i].sName;
         unsigned int id = pRes->GetResId();
         pRes->DelRef();
         m_pResource[i] = NULL;
-        *resId = id;
+        *(unsigned int*)pInfo->TableInfo[i].sName = id;
     }
 }
 
@@ -117,15 +116,18 @@ void RParticle::AddRefSubResources()
 
 bool RParticle::TryIncrementSubResources()
 {
-    unsigned int* resId;
+    unsigned int* resId = NULL;
     pemitterinfo* pInfo = (pemitterinfo*)m_pData;
+
     if (m_pData)
     {
         if (pInfo->nFlags & PEMITTERINFO_FLAG_MODEL)
         {
             resId = (unsigned int*)pInfo->TableInfo[0].sName;
             if (!_modelman.TryIncrementResource(*resId, &m_pResource[0]))
+            {
                 return false;
+            }
             *resId = (unsigned int)m_pResource[0];
         }
         else if (pInfo->nFlags & PEMITTERINFO_FLAG_MODELS)
@@ -154,7 +156,9 @@ bool RParticle::TryIncrementSubResources()
         {
             resId = (unsigned int*)pInfo->TableInfo[0].sName;
             if (!_shaderman.TryIncrementResource(*resId, &m_pResource[0]))
+            {
                 return false;
+            }
             *resId = (unsigned int)m_pResource[0];
         }
     }
@@ -200,9 +204,14 @@ void RParticle::Load(EFile* pFile, unsigned int)
         unsigned int iResId = AtoI(pInfo->sTexName);
         EResource** pResource = (EResource**)pInfo->sTexName;
         if (iResId)
+        {
             m_pResource[0] = _modelman.AddRef(iResId, NULL, 0);
+        }
         else
+        {
             m_pResource[0] = NULL;
+        }
+
         *pResource = m_pResource[0];
         pResource = (EResource**)pInfo->TableInfo[0].sName;
         *pResource = m_pResource[0];
@@ -215,9 +224,14 @@ void RParticle::Load(EFile* pFile, unsigned int)
             unsigned int iResId = AtoI(pInfo->TableInfo[i].sName);
             EResource** pResource = (EResource**)pInfo->TableInfo[i].sName;
             if (iResId)
+            {
                 m_pResource[i] = _modelman.AddRef(iResId, NULL, 0);
+            }
             else
+            {
                 m_pResource[i] = NULL;
+            }
+
             *pResource = m_pResource[i];
         }
     }
@@ -227,9 +241,14 @@ void RParticle::Load(EFile* pFile, unsigned int)
         unsigned int iResId = AtoI(pInfo->sTexName);
         EResource** pResource = (EResource**)pInfo->sTexName;
         if (iResId)
+        {
             m_pResource[0] = _shaderman.AddRef(iResId, NULL, 0);
+        }
         else
+        {
             m_pResource[0] = NULL;
+        }
+
         *pResource = m_pResource[0];
         pResource = (EResource**)pInfo->TableInfo[0].sName;
         *pResource = m_pResource[0];
@@ -264,10 +283,9 @@ void RParticle::Refresh(EFile* pFile)
         MainHeap()->Free(buffer);
     }
 
-    unsigned int* p = (unsigned int*)pInfo->TableInfo[0].sName;
     for (int i = 0; i < m_iResource; i++)
     {
-        *p = (unsigned int)m_pResource[i];
-        p += sizeof(_ptableinfo) / sizeof(*p);
+        unsigned int* resId = (unsigned int*)pInfo->TableInfo[i].sName;
+        *resId = (unsigned int)m_pResource[i];
     }
 }

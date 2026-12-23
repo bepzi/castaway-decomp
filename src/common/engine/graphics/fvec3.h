@@ -14,6 +14,7 @@ public:
         z = 0;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     FVec3& operator=(const FVec3& v)
     {
         x = v.x;
@@ -21,6 +22,7 @@ public:
         z = v.z;
         return *this;
     }
+#endif
 
     EVec3 GetEVec3();
     float Convert(T v);
@@ -33,7 +35,7 @@ public:
         z = Convert(fz);
     }
 
-    void SetAll(T v) { x = y = z = v; }
+    void SetAll(float f) { x = y = z = Convert(f); }
 
     void SetEVec3(const EVec3& v)
     {
@@ -45,11 +47,11 @@ public:
 private:
     union
     {
-        T d[3];
+        T d[3] EA_PACKED;
         struct
-        { T x, y, z; };
+        { T x, y, z; } EA_PACKED;
     };
-};
+} __attribute__((packed));
 
 template <class T>
 EVec3 FVec3<T>::GetEVec3()

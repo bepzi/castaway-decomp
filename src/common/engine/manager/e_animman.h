@@ -14,10 +14,10 @@ class EffectsAttachmentManager;
 class EAnimManager : public EResourceManager
 {
 public:
+    ERAnim* AddRef(unsigned int id, EFile* pFile, int n) { return (ERAnim*)EResourceManager::AddRef(id, pFile, n); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
-    ERAnim* AddRef(unsigned int id, EFile* pFile, int n) { return (ERAnim*)EResourceManager::AddRef(id, pFile, n); }
 };
 
 extern EAnimManager _animman;

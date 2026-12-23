@@ -1,11 +1,6 @@
-#include "target/external/apt/source/Apt/AptTextFormatMembers.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/AptTextFormatMembers.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 AptValue* AptTextFormat::objectMemberLookup(AptValue* pContext, const EAStringC* const pName) const
 {
@@ -256,7 +251,7 @@ bool AptTextFormat::objectMemberSet(AptValue* pContext, const EAStringC* const p
                 }
                 else
                 {
-                    // RETAIL BUG: ^ toggles the underline bit where italic's branch clears it.
+                    // POTENTIAL RETAIL BUG: toggles the bit, the italic branch clears it
                     nFontStyle |= AptFontStyle_UnderlineSet;
                     nFontStyle ^= AptFontStyle_Underline;
                 }

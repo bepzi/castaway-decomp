@@ -1,6 +1,7 @@
 #ifndef COMMON_ENGINE_RESOURCE_E_RQUICKDATA_H
 #define COMMON_ENGINE_RESOURCE_E_RQUICKDATA_H
 
+#include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/resource/e_resource.h"
 
 class EFile;
@@ -12,6 +13,7 @@ class ERQuickdata : public EResource
 {
 public:
     virtual ~ERQuickdata();
+    void* operator new(size_t size) { return _quickdataman.Alloc(size, 8); }
     void operator delete(void* p);
     ERQuickdata();
     void reset();

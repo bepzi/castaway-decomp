@@ -74,10 +74,7 @@ bool HelpDialog::SpawnHelpDialog(const char* titleid,
     positioning = 3;
     timeoutEnabled = 1;
 
-    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &HelpDialog::SelectionCallback);
-    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::ZeroInputCallback);
-    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
-    m_dialogName = "Help Dialog";
+    UI_DIALOG_INIT(HelpDialog, "Help Dialog");
 
     SpawnDialog();
     ResetConfigVariables();
@@ -116,10 +113,7 @@ bool SimpleOkDialog::SpawnSimpleOkDialog(const unsigned short* titleText, const 
     title = titleText;
     body = bodyText;
 
-    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &SimpleOkDialog::SelectionCallback);
-    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::ZeroInputCallback);
-    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
-    m_dialogName = "Simple Ok Dialog";
+    UI_DIALOG_INIT(SimpleOkDialog, "Simple Ok Dialog");
 
     SpawnDialog();
     return true;

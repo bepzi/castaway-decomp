@@ -96,6 +96,7 @@ public:
 
 public:
     E_DECLARE_TYPE(EIWallPart, EIStaticModel);
+    void* operator new(size_t, void* p) { return p; }
     virtual ~EIWallPart();
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual void Draw(ELevelDrawData&);
@@ -103,7 +104,6 @@ public:
     virtual void SetOrient(const EMat4& mat);
     virtual void RealizeShaderTuning() {}
     virtual bool IsOpaque();
-    void* operator new(size_t, void* p) { return p; }
     bool IsDiagonal() const { return (m_seg & (kHorizDiag | kVertDiag)) != 0; }
     static bool isDiagonal(TileWallsSegment s) { return (s & (kHorizDiag | kVertDiag)) != 0; }
     bool IsDown() { return m_mode[GetContext()] == kDown; }
@@ -165,13 +165,13 @@ class EIFenceWall : public EIWallPart
 {
 public:
     E_DECLARE_ALIGNED_TYPE(EIFenceWall, EIWallPart);
+    EIFenceWall() { m_nInstances++; }
     virtual ~EIFenceWall();
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual void Draw(ELevelDrawData&);
     virtual bool IsOpaque() { return false; }
     static float GetFenceMeterValue();
     EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style);
-    EIFenceWall() { m_nInstances++; }
 
     static int m_nInstances;
 };

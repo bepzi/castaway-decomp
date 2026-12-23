@@ -1,20 +1,27 @@
+#include "common/base/e_standard_macros.h"
+#include "common/base/core/e_event.h"
 #include "common/base/core/e_msgqueue.h"
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_thread.h"
-#include "common/engine/core/backgroundcmd.h"
-
 #include "common/engine/core/background.h"
+#include "common/engine/core/backgroundcmd.h"
 
 Background* _pBackground;
 
-#include "common/base/core/e_event.h"
+Background::~Background() {}
 
 class BackgroundImpl : public Background, private EThread
 {
 public:
     static const int kMaxQueuedCommands = 32;
-    static const int kBackgroundThreadPriority = 25;
     static const int kBackgroundStackSize = 0x8000;
+#if defined(EA_PLATFORM_PS2)
+    static const int kBackgroundThreadPriority = 98;
+#elif defined(EA_PLATFORM_REVOLUTION)
+    static const int kBackgroundThreadPriority = 25;
+#else
+    static const int kBackgroundThreadPriority = 0;
+#endif
 
     BackgroundImpl()
     {
@@ -24,7 +31,7 @@ public:
     virtual void Init();
     virtual void Shutdown();
     virtual void TerminateThread();
-    virtual bool IsCallingThread();
+    virtual bool IsCallingThread() { return EThread::IsCallingThread(); }
     virtual void Update();
     virtual void Flush();
     virtual void ExecuteRoutine(void (*pRoutine)(void));
@@ -40,8 +47,6 @@ public:
 
 BackgroundImpl _background;
 
-Background::~Background() {}
-
 BackgroundImpl::~BackgroundImpl() {}
 
 void BackgroundImpl::Shutdown()
@@ -51,6 +56,10 @@ void BackgroundImpl::Shutdown()
     m_msgQueue.Destroy();
     m_bInitialized = false;
     _pBackground = NULL;
+
+#if defined(EA_PLATFORM_PS2)
+    EThread::Destroy();
+#endif
 }
 
 void BackgroundImpl::TerminateThread()
@@ -98,14 +107,13 @@ void BackgroundImpl::Flush()
     }
 
     EEvent flushEvent(1);
+
     BackgroundCmd* pCmd = new BackgroundCmd;
     pCmd->m_cmd = kBackCmdFlush;
     pCmd->m_pFlushEvent = &flushEvent;
     m_msgQueue.Send((unsigned int)pCmd, true);
     flushEvent.Wait();
 }
-
-bool BackgroundImpl::IsCallingThread() { return EThread::IsCallingThread(); }
 
 void BackgroundImpl::Main()
 {
@@ -121,26 +129,30 @@ void BackgroundImpl::Main()
         switch (pCmd->m_cmd)
         {
             case kBackCmdTerminate:
-                delete pCmd;
+                SAFE_DELETE(pCmd);
                 return;
+
             case kBackCmdFlush:
                 pCmd->m_pFlushEvent->Signal();
-                delete pCmd;
+                SAFE_DELETE(pCmd);
                 break;
+
             case kBackCmdExecRoutine:
                 if (pCmd->m_pRoutine)
                 {
                     pCmd->m_pRoutine();
                 }
-                delete pCmd;
+                SAFE_DELETE(pCmd);
                 break;
+
             case kBackCmdExecArgRoutine:
                 if (pCmd->m_pArgRoutine)
                 {
                     pCmd->m_pArgRoutine(pCmd->m_pArg);
                 }
-                delete pCmd;
+                SAFE_DELETE(pCmd);
                 break;
+
             default:
                 break;
         }

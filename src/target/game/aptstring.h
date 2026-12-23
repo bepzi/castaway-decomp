@@ -127,11 +127,7 @@ class AptLine
 {
 public:
     virtual ~AptLine();
-    AptLine()
-    {
-        m_pNext = NULL;
-        m_pWordList = NULL;
-    }
+    AptLine() : m_pNext(NULL), m_pWordList(NULL) {}
     void AddWord(AptWord* newWord);
     AptWord* UnlinkWord(const AptWord* pWord);
     void Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4* colourTranslate);
@@ -143,9 +139,9 @@ public:
 
 inline AptLine::~AptLine()
 {
-    AptWord* word = m_pWordList;
-    if (word)
+    if (m_pWordList)
     {
+        AptWord* word = m_pWordList;
         while (word)
         {
             AptWord* next = word->m_pNext;
@@ -207,7 +203,6 @@ struct AllocatedString
 };
 
 static const int kMaxAllocStrings = 250;
-extern AllocatedString allocStrings[kMaxAllocStrings];
 extern ERFont* gpFont;
 extern AllocatedString defaultAllocString;
 

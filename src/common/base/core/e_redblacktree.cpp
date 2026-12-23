@@ -133,7 +133,9 @@ unsigned int& ERedBlackTree::operator[](unsigned int key)
 {
     ERedBlackTreeNode* pParent = FindKeyOrParent(key);
     if (pParent && pParent->key == key)
+    {
         return pParent->value;
+    }
     RBIteratorPtrType* i = InsertAt(pParent, key, 0);
     return ((ERedBlackTreeNode*)i)->value;
 }
@@ -145,7 +147,9 @@ ERedBlackTreeNode* ERedBlackTree::FindKeyOrParent(unsigned int key) const
     while (pCurrent != &m_sentinel)
     {
         if (key == pCurrent->key)
+        {
             return pCurrent;
+        }
 
         pParent = pCurrent;
         pCurrent = key < pCurrent->key ? pCurrent->pLeft : pCurrent->pRight;
@@ -187,7 +191,9 @@ RBIteratorPtrType* ERedBlackTree::Insert(unsigned int key, unsigned int value, b
 
     ERedBlackTreeNode* p = FindKeyOrParent(key);
     if (p && p->key == key)
+    {
         return NULL;
+    }
     return InsertAt(p, key, value);
 }
 
@@ -195,7 +201,9 @@ RBIteratorPtrType* ERedBlackTree::InsertAt(ERedBlackTreeNode* pParent, unsigned 
 {
     ERedBlackTreeNode* x = new ERedBlackTreeNode;
     if (!x)
+    {
         return NULL;
+    }
 
     x->pParent = pParent;
     x->pLeft = &m_sentinel;
@@ -410,7 +418,9 @@ RBIteratorPtrType* ERedBlackTree::Find(unsigned int key, unsigned int* pValue) c
         if (key == pCurrent->key)
         {
             if (pValue)
+            {
                 *pValue = pCurrent->value;
+            }
             return (RBIteratorPtrType*)pCurrent;
         }
 
@@ -444,7 +454,7 @@ void ERedBlackTree::SetValues(const ERedBlackTree& s, bool allowDuplicates)
         unsigned int value = GetValue(i);
         if (allowDuplicates)
         {
-            InsertAt(FindParent(m_pRoot, key), key, value);
+            Insert(key, value, true);
         }
         else
         {

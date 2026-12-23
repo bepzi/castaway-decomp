@@ -12,7 +12,7 @@ class AptGlobalExtensionObject : public AptObject
 public:
     virtual ~AptGlobalExtensionObject() {}
     AptValue* Lookup(const EAStringC* pKey);
-    AptGlobalExtensionObject() : AptObject(AptVFT_GlobalExtension, 8) { setGCRoot(1); }
+    AptGlobalExtensionObject() : AptObject(AptVFT_GlobalExtension, AptNativeHash::DEFAULT_SIZE) { setGCRoot(1); }
 };
 
 extern AptGlobalExtensionObject* gpGlobalExtensionObject;

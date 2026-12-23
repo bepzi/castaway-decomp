@@ -19,12 +19,14 @@ SimTexturePart::~SimTexturePart() { Deallocate(); }
 
 void SimTexturePart::Init(SimModelTSC6* pSimModel, Sim::eSimPartsMapLocation nQuadrantNumber, const char* szName)
 {
-    if (pSimModel)
+    if (!pSimModel)
     {
-        m_pSimModel = pSimModel;
-        m_strQuadrantName = szName;
-        m_nQuadrantNumber = nQuadrantNumber;
+        return;
     }
+
+    m_pSimModel = pSimModel;
+    m_strQuadrantName = szName;
+    m_nQuadrantNumber = nQuadrantNumber;
 }
 
 void SimTexturePart::GetSkinTextureDef(ETextureDef& td, bool bHighRes)
@@ -33,8 +35,13 @@ void SimTexturePart::GetSkinTextureDef(ETextureDef& td, bool bHighRes)
     td.ysize = (bHighRes ? gSimPartsMapSizeMultiplier_CAS : gSimPartsMapSizeMultiplier_Game) * Sim::kLayoutMapSize;
     td.bitsPerImagePixel = 8;
     td.paletteSize = 256;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.imageFormat = E_TEX_NGC_C8_32;
     td.flags = (td.flags | E_TEXDEF_SWIZZLED) & ~E_TEXDEF_TILE_MASK;
+#else
+    td.imageFormat = E_TEX_IMAGE_PAL;
+    td.flags |= E_TEXDEF_KEEP_COPY;
+#endif
     td.paletteFormat = E_TEX_PALETTE_RGBA32;
     td.bitsPerPaletteEntry = 32;
 }
@@ -42,6 +49,7 @@ void SimTexturePart::GetSkinTextureDef(ETextureDef& td, bool bHighRes)
 void SimTexturePart::Create(const char* szBaseName, bool bHighRes)
 {
     Deallocate();
+
     ETextureDef td;
     GetSkinTextureDef(td, bHighRes);
 
@@ -59,7 +67,7 @@ void SimTexturePart::Create(const char* szBaseName, bool bHighRes)
         EString strNewName(szBaseName);
         unsigned int nFreeUnreferencedResourcesCount = 0;
 
-        for (;;)
+        do
         {
             if (nResIDDuplicateIndex >= kTextureDuplicateIndexLimit)
             {
@@ -68,19 +76,20 @@ void SimTexturePart::Create(const char* szBaseName, bool bHighRes)
                     nFreeUnreferencedResourcesCount++;
                     break;
                 }
+
                 _textureman.FreeUnreferencedResources();
-                nResIDDuplicateIndex = kFirstTextureDuplicateIndex;
                 nFreeUnreferencedResourcesCount++;
+                nResIDDuplicateIndex = kFirstTextureDuplicateIndex;
             }
 
             strNewName.Format("%s%i", szBaseName, nResIDDuplicateIndex++);
             nResID = simDesc.GetCompositeTextureID(strNewName.c_str(), (Sim::eSimPartsMapLocation)m_nQuadrantNumber);
-            if (!_textureman.IsLoaded(nResID))
-                break;
-        }
+        } while (_textureman.IsLoaded(nResID));
 
         if (nFreeUnreferencedResourcesCount > 1)
+        {
             return;
+        }
 
         m_strCompositeTextureName =
             simDesc.GetCompositeTextureName(strNewName.c_str(), (Sim::eSimPartsMapLocation)m_nQuadrantNumber);
@@ -96,13 +105,13 @@ void SimTexturePart::Create(const char* szBaseName, bool bHighRes)
     m_pTexture = new ERTexture();
     if (m_pTexture == NULL)
     {
-        GFX_SAFE_DESTROY(pTexture)
+        GFX_SAFE_DESTROY(pTexture);
         return;
     }
 
     m_pTexture->Attach(pTexture);
-    m_pTexture->SetResSize(td.paletteSize * ((unsigned int)td.bitsPerPaletteEntry >> 3) +
-                           ((unsigned int)td.bitsPerImagePixel >> 3) * (td.xsize * td.ysize));
+    m_pTexture->SetResSize(td.xsize * td.ysize * (td.bitsPerImagePixel / 8) +
+                           td.paletteSize * (td.bitsPerPaletteEntry / 8));
 
     _textureman.AddResource(m_pTexture, nResID);
 }
@@ -114,13 +123,19 @@ void SimTexturePart::Composite()
     {
         unsigned int nResID = CasUtils::GetGameStateTextureID(m_strCompositeTextureName.c_str(), !m_bHighRes);
         if (skinCompositor.CreateSkinQuadrantPrecomposited(m_pTexture, nResID, m_bHighRes))
+        {
             return;
+        }
     }
 
     if (m_bHighRes)
+    {
         skinCompositor.CreateSkinQuadrantHiRes(m_pTexture, m_nQuadrantNumber, m_pSimModel->GetSimDescriptionRef());
+    }
     else
+    {
         skinCompositor.CreateSkinQuadrantLoRes(m_pTexture, m_nQuadrantNumber, m_pSimModel->GetSimDescriptionRef());
+    }
 }
 
 void SimTexturePart::Deallocate()

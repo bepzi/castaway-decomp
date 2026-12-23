@@ -51,14 +51,7 @@ MODTarget::MODTarget()
     m_warningMotive = -1;
     m_lastWarningMotive = -1;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MODTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MODTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MODTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &MODTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "MODTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(MODTarget, "MODTarget");
     m_soundLockTimer = 0;
     InstallUpdate(UIUpdateTable::eHighPriority);
 
@@ -91,7 +84,7 @@ void MODTarget::SetVariable(const char*, const char*) {}
 
 char* MODTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (UIObjectBase::varcmp(HUD_meter, szVar))
@@ -122,13 +115,13 @@ char* MODTarget::GetVariable(const char* szVar)
         SetDpadIcons(eSidePanelIcon_None);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* MODTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strcmp(HUD_warning_text, szVar) == 0)
@@ -143,9 +136,9 @@ unsigned short* MODTarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -205,9 +198,14 @@ bool MODTarget::GetIsCloudy()
 {
     bool cloudy = false;
     Weather::CloudLevel cloudLevel = GetWeatherManager()->GetCloudLevel();
-    if (cloudLevel != Weather::CLOUD_LEVEL_NORMAL && cloudLevel >= 0 && cloudLevel < Weather::NUM_CLOUD_LEVELS)
+    switch (cloudLevel)
     {
-        cloudy = true;
+        case Weather::CLOUD_LEVEL_NORMAL:
+            break;
+        case Weather::CLOUD_LEVEL_OVERCAST:
+        case Weather::CLOUD_LEVEL_STORMY:
+            cloudy = true;
+            break;
     }
     return cloudy;
 }
@@ -249,47 +247,42 @@ void MODTarget::DrawMoodHeadCallback(ERC* prc, structDrawCBparams* params)
         return;
     }
 
-    ESim* pPerson1 = _globals._pSelectedSim ? _globals._pSelectedSim->GetESimPerson() : NULL;
-    ESims3DHead* head = pPerson1 ? pPerson1->GetSimHead() : NULL;
+    cXPerson* pPerson1 = _globals._pSelectedSim;
+    ESim* pSim = pPerson1 ? pPerson1->GetESimPerson() : NULL;
+    ESims3DHead* head = pSim ? pSim->GetSimHead() : NULL;
     if (head)
     {
         head->Draw(prc, params);
     }
 
     int houseNumber = PassiveInfluencePortal::lotToDisplayTextFor;
-    if (houseNumber <= 0)
+    if (houseNumber > 0 && houseNumber <= kLotCount - 1)
     {
-        return;
+        BString2 houseNameString;
+        char* houseName = GetHouseNameText(houseNumber);
+        houseNameString.assign(_globals.HouseNameText(houseName));
+
+        AptParagraph paragraph;
+        EVec4 vColor(0.99f, 0.99f, 0.51f, 1.0f);
+        float fontSize = 20.0f;
+        EVec2 vTL(60.0f, 224.0f - fontSize / 2.0f);
+        EVec2 vBR(580.0f, 224.0f + fontSize / 2.0f);
+        paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Center, houseNameString.c_str());
+
+        EMat4 mat;
+        mat.Id();
+        _globals.m_pFont->SetColor(vColor);
+        EVec4 vColorScale(1.0f);
+        EVec4 vColorTranslate(0.0f);
+
+        static ERFont* pFont = NULL;
+        if (!pFont)
+        {
+            pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
+        }
+        pFont->Select(prc);
+        paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
     }
-    if (houseNumber > kLotCount - 1)
-    {
-        return;
-    }
-
-    BString2 houseNameString;
-    char* houseName = GetHouseNameText(houseNumber);
-    houseNameString.assign(_globals.HouseNameText(houseName));
-
-    AptParagraph paragraph;
-    EVec4 vColor(0.99f, 0.99f, 0.51f, 1.0f);
-    float fontSize = 20.0f;
-    EVec2 vTL(60.0f, 224.0f - fontSize / 2.0f);
-    EVec2 vBR(580.0f, 224.0f + fontSize / 2.0f);
-    paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Center, houseNameString.c_str());
-
-    EMat4 mat;
-    mat.Id();
-    _globals.m_pFont->SetColor(vColor);
-    EVec4 vColorScale(1.0f);
-    EVec4 vColorTranslate(0.0f);
-
-    static ERFont* pFont = NULL;
-    if (!pFont)
-    {
-        pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
-    }
-    pFont->Select(prc);
-    paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
 }
 
 void MODTarget::ShowMood()

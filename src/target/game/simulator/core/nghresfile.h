@@ -373,6 +373,21 @@ struct ThumbNailImageFormat
     static const int kImageSize = 32;
     static const int kNumImageWords = kImageSize * kImageSize / 4;
     static const int kNumPaletteEntries = 256;
+    static const int kNumColors = 3;
+    static const int kBitsPerColor = 8;
+    static const int kColorMask = 0xFF;
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    static const int kFirstColorByte = 1;
+    static const int kAlphaShift = 0;
+#else
+    static const int kFirstColorByte = 0;
+    static const int kAlphaShift = 24;
+#endif
+#if defined(EA_PLATFORM_PS2)
+    static const unsigned int kOpaqueAlpha = 0x80;
+#else
+    static const unsigned int kOpaqueAlpha = 0xFF;
+#endif
 
     unsigned int header[3];
     unsigned int image[kNumImageWords];
@@ -383,7 +398,7 @@ struct ThumbNailCompressedImageFormat
 {
     unsigned int header[3];
     unsigned int image[ThumbNailImageFormat::kNumImageWords];
-    unsigned char paletteEntry[ThumbNailImageFormat::kNumPaletteEntries][3];
+    unsigned char paletteEntry[ThumbNailImageFormat::kNumPaletteEntries][ThumbNailImageFormat::kNumColors];
     unsigned char alphaMap[ThumbNailImageFormat::kNumPaletteEntries / 8];
 };
 

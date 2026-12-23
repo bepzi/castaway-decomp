@@ -80,6 +80,7 @@ public:
 
     void GetCorners(EVec3* pCorners) const;
     void Add(EVec3* pPoints, int n);
+    void Add(EVec3* pPoints, int n, const EMat4& m);
     EVec3 Average(const EVec3* pPoints, int n) const;
     void Compute(const EBound3& b, const EMat4& m);
     void CalcBoundSphere(EBoundSphere& bsOut);
@@ -98,6 +99,8 @@ public:
     }
 
     EVec3 Center() const { return 0.5f * (vMin + vMax); }
+
+    float Size(int axis) const { return (&vMax.x)[axis] - (&vMin.x)[axis]; }
 
     float Width() const { return vMax[0] - vMin[0]; }
 

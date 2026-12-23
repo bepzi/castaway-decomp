@@ -19,6 +19,7 @@ public:
     void assign_str(const char* s, size_t slen);
     int compare_str(size_t pos, const char* str, size_t slen, size_t strlen) const;
     BString();
+    BString(const BString& str, size_t pos = 0, size_t n = -1);
     BString(const char* s);
     ~BString();
 

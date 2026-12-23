@@ -35,14 +35,14 @@ public:
     void Push(T* element)
     {
         m_aElements[m_nElements++] = element;
-        element->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(138));
+        element->AddRef(APT_SOURCE_LOCATION(138));
     }
     void PushNoInc(T* pValue) { m_aElements[m_nElements++] = pValue; }
     void Pop()
     {
         if (m_nElements > 0)
         {
-            m_aElements[m_nElements - 1]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(160));
+            m_aElements[m_nElements - 1]->Release(APT_SOURCE_LOCATION(160));
             m_nElements--;
         }
     }
@@ -55,7 +55,7 @@ public:
 
         for (int iLoop = 1; iLoop <= nItems; iLoop++)
         {
-            m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(180));
+            m_aElements[m_nElements - iLoop]->Release(APT_SOURCE_LOCATION(180));
         }
         m_nElements -= nItems;
     }
@@ -73,10 +73,10 @@ public:
             return;
         }
 
-        element->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(211));
+        element->AddRef(APT_SOURCE_LOCATION(211));
         for (int iLoop = 1; iLoop <= nItems; iLoop++)
         {
-            m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(220));
+            m_aElements[m_nElements - iLoop]->Release(APT_SOURCE_LOCATION(220));
         }
         m_aElements[m_nElements - nItems] = element;
         m_nElements -= nItems - 1;
@@ -87,7 +87,7 @@ public:
         {
             for (int iLoop = 1; iLoop <= nItems; iLoop++)
             {
-                m_aElements[m_nElements - iLoop]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(251));
+                m_aElements[m_nElements - iLoop]->Release(APT_SOURCE_LOCATION(251));
             }
             m_nElements -= nItems;
         }

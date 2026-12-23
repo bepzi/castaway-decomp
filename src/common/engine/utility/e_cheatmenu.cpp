@@ -3,6 +3,8 @@
 
 CheatMenuParams CheatMenuParams::s_cheatMenuParams;
 
+CheatMenuParams::CheatMenuParams() : m_cheatCount(0) {}
+
 CheatMenuParams::~CheatMenuParams() {}
 
 void CheatMenuParams::Add(EDebugMenuItem& item)

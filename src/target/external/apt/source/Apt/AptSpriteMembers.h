@@ -1,6 +1,8 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT_APTSPRITEMEMBERS_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTSPRITEMEMBERS_H
 
+#include "target/external/apt/source/Apt/_Apt_enums.h"
+
 struct SpriteMembers
 {
     char* szName;
@@ -85,6 +87,28 @@ enum SpriteMemberId
     SpriteMember_onSetFocus = 216,
     SpriteMember_onUnload = 217,
     SpriteMember_onMouseWheel = 218,
+};
+
+static const int aSpriteGperfToActionFlag[] = {
+    AptEventFlag_Data,
+    AptEventFlag_DragOut,
+    AptEventFlag_DragOver,
+    AptEventFlag_EnterFrame,
+    AptEventFlag_KeyDown,
+    AptEventFlag_KeyUp,
+    -1,
+    AptEventFlag_Load,
+    AptEventFlag_MouseDown,
+    AptEventFlag_MouseMove,
+    AptEventFlag_MouseUp,
+    AptEventFlag_Press,
+    AptEventFlag_Release,
+    AptEventFlag_ReleaseOutside,
+    AptEventFlag_RollOut,
+    AptEventFlag_RollOver,
+    -1,
+    AptEventFlag_Unload,
+    AptEventFlag_MouseWheel,
 };
 
 class SpriteMembersIndex

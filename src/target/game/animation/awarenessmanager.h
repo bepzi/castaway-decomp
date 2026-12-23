@@ -95,7 +95,7 @@ public:
     void handleAwarenessAnimations(unsigned int animState);
     static void SetIsRaining(bool newVal);
     bool AwarenessAutoRunCheck(float fRouteDistance) const;
-    void SetPlayerControl(bool b);
+    void SetPlayerControl(bool isPlayerControlled);
     static void AwarenessAnimateHeadLeadsMotion(unsigned int userParam,
                                                 EACTrack* track,
                                                 const EMat4& mat,

@@ -31,6 +31,7 @@ float FloatConstantsQuickData::Get(const char* name, float defaultValue, bool)
             }
         }
     }
+
     return defaultValue;
 }
 
@@ -84,12 +85,14 @@ const FloatConstantItem* FloatConstantsQuickData::findItem(const FloatConstantIt
     {
         return NULL;
     }
+
     if (iCmp == 1)
     {
         if (strcmp(begin->fName, name) == 0)
         {
             return begin;
         }
+
         return NULL;
     }
 
@@ -103,6 +106,7 @@ const FloatConstantItem* FloatConstantsQuickData::findItem(const FloatConstantIt
     {
         return findItem(middle + 1, end, name);
     }
+
     return findItem(begin, middle, name);
 }
 
@@ -145,7 +149,10 @@ unsigned int FloatConstantsQuickData::AddRef() { return ++mRefCount; }
 unsigned int FloatConstantsQuickData::Release()
 {
     if (--mRefCount != 0)
+    {
         return mRefCount;
+    }
+
     delete this;
     return 0;
 }

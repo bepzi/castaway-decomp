@@ -148,12 +148,12 @@ public:
         kRelVarMemory = 2
     };
 
-    static const int kLoveBit = 1;
+    static const int kLoveBit;
     static const int kMasterBit;
     static const int kMineBit;
     static const int kPackBit;
-    static const int kMarriageBit = 0x10;
-    static const int kParentBit = 0x20;
+    static const int kMarriageBit;
+    static const int kParentBit;
 
 public:
     void* operator new(size_t size) { return MainHeap()->CallocWrapper(1, size, 0); }

@@ -20,12 +20,12 @@ unsigned int ERenderSurface::GetYSize() { return m_rsd.ysize; }
 
 void ERenderSurface::SetFlags(unsigned int p0) { m_rsd.flags = p0; }
 
-void ERenderSurface::GetOutputRect(TRect<float>& r)
+bool ERenderSurface::SetSizeAndFormat(int xsize, int ysize, int format)
 {
-    float h = m_rsd.ysize - 1;
-    float w = m_rsd.xsize - 1;
-    r.left = 0.0f;
-    r.top = 0.0f;
-    r.right = w;
-    r.bottom = h;
+    m_rsd.xsize = xsize;
+    m_rsd.ysize = ysize;
+    m_rsd.format = format;
+    return true;
 }
+
+void ERenderSurface::GetOutputRect(TRect<float>& r) { r.Set(0.0f, 0.0f, m_rsd.xsize - 1, m_rsd.ysize - 1); }

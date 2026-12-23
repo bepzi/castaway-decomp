@@ -100,6 +100,9 @@ struct SlotDescList : public VECTOR<SlotDescriptor>
 class QuickDataSlotDescList : public ObjectDataSlotDescList
 {
 public:
+    QuickDataSlotDescList() { mRefCount = 0; }
+    virtual ~QuickDataSlotDescList() {}
+
     virtual bool AddSlot(SlotDescriptor&) { return false; }
     virtual bool RemoveSlot(int) { return false; }
     virtual int GetNumSlots() { return m_list.size(); }
@@ -114,8 +117,6 @@ public:
     virtual bool SaveDataByID(const ObjectDataID&) { return false; }
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeQuickData; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }
-    virtual ~QuickDataSlotDescList() {}
-    QuickDataSlotDescList() { mRefCount = 0; }
 
 private:
     SlotDescList m_list;
@@ -125,6 +126,9 @@ private:
 class IFFSlotDescList : public ObjectDataSlotDescList
 {
 public:
+    IFFSlotDescList() { mRefCount = 0; }
+    virtual ~IFFSlotDescList() {}
+
     virtual bool AddSlot(SlotDescriptor& slot);
     virtual bool RemoveSlot(int index);
     virtual int GetNumSlots() { return m_list.size(); }
@@ -139,8 +143,6 @@ public:
     virtual bool SaveDataByID(const ObjectDataID& id);
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeIFF; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int id, int index);
-    virtual ~IFFSlotDescList() {}
-    IFFSlotDescList() { mRefCount = 0; }
 
 private:
     SlotDescriptorList m_list;
@@ -198,7 +200,7 @@ private:
 class SlotLoader
 {
 public:
-    SlotLoader(unsigned int);
+    SlotLoader(unsigned int fileID);
     bool Load(short id,
               eastl::vector<ObjectSlot, eastl::allocator>* objectSlots,
               eastl::vector<RoutingSlot, eastl::allocator>* routingSlots,
@@ -388,16 +390,40 @@ public:
     RoutingSlot(const SlotDescriptor* sd);
     void AllowDirection(int dir);
     void SetFacingDirection(int dir);
-    void SetDistances(int, int, int);
+    void SetDistances(int minDist, int maxDist, int optimalDist);
     void SetTileDistances(float minDist, float maxDist, float optimalDist);
     float GetXOffset(int index) const;
     float GetYOffset(int index) const;
     int GetSnapTargetSlot() const { return snapTargetSlot; }
     bool Absolute() const { return (rsFlags & kRSFlagAbsolute) != 0; }
     bool IsTS2RoutingSlot() const { return (rsFlags & kRSFlagTS2RoutingSlot) != 0; }
-    bool IsDirectionAllowed(int dir) const { return (rsFlags & (1 << dir)) != 0; }
-    bool IsAnyRotationAllowed() const { return (rsFlags & kRSFlagAnyRotation) != 0; }
-    bool GetIgnoreRooms() const { return (rsFlags & kRSFlagIgnoreRooms) != 0; }
+    bool IsDirectionAllowed(int dir) const
+    {
+        if (rsFlags & (1 << dir))
+        {
+            return true;
+        }
+        return false;
+    }
+
+    bool IsAnyRotationAllowed() const
+    {
+        if (rsFlags & kRSFlagAnyRotation)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    bool GetIgnoreRooms() const
+    {
+        if (rsFlags & kRSFlagIgnoreRooms)
+        {
+            return true;
+        }
+        return false;
+    }
+
     void SetIgnoreRooms(bool b)
     {
         rsFlags &= ~kRSFlagIgnoreRooms;
@@ -406,7 +432,15 @@ public:
             rsFlags |= kRSFlagIgnoreRooms;
         }
     }
-    bool SnapsToDirection() const { return (rsFlags & kRSFlagSnapsToDirection) != 0; }
+
+    bool SnapsToDirection() const
+    {
+        if (rsFlags & kRSFlagSnapsToDirection)
+        {
+            return true;
+        }
+        return false;
+    }
 
     int GetSnapDirection() const
     {

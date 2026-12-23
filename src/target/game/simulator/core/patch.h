@@ -22,6 +22,8 @@ class cSoundCache;
 class cTrack;
 class TArrayERSoundEventAllocator;
 
+typedef TArray<SndEvtHitPatch, TArrayERSoundEventAllocator> HitPatchList;
+
 class TrackDataReader
 {
 public:
@@ -99,7 +101,9 @@ public:
     bool Update()
     {
         if (m_bRunning)
+        {
             m_lElapsed++;
+        }
         return true;
     }
     unsigned int GetElapsedTime() const { return m_lElapsed; }
@@ -115,6 +119,10 @@ class cHitMan
 public:
     static const int kMinSequenceGroup = -10;
     static const int kMaxSequenceGroup = 1024;
+
+    typedef eastl::list<cTrack*, eastl::allocator> TrackList;
+    typedef eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator> ControlGroupMap;
+    typedef eastl::map<cTrack*, int, eastl::less<cTrack*>, eastl::allocator> DuckMap;
 
 public:
     bool RegisterSourceDataRequestHandler(bool (*pfn)(int, int, int*));
@@ -133,20 +141,20 @@ public:
     void DuckMapSetSndobPri(cTrack* pSndob, int lPri);
     int DuckMapMaxPri();
     void DuckMapRemoveAll();
-    eastl::list<cTrack*, eastl::allocator>& ActiveTrackList() { return m_TrackUpdateList; }
+    TrackList& ActiveTrackList() { return m_TrackUpdateList; }
     int NumActiveTracks() const { return m_TrackUpdateList.size(); }
     cHitTimer* Timer() { return &m_Timer; }
-    unsigned int Random(int lMax, int lMin) const { return lMin + SRand(lMax - lMin); }
+    unsigned int Random(int lMax, int lMin) const { return SRand(lMax - lMin) + lMin; }
     cSoundCache* GetSoundCache() { return m_pSoundCache; }
 
 protected:
-    eastl::list<cTrack*, eastl::allocator> m_TrackUpdateList;
-    eastl::list<cTrack*, eastl::allocator>::iterator m_itUpdate;
+    TrackList m_TrackUpdateList;
+    TrackList::iterator m_itUpdate;
     cHitTimer m_Timer;
     bool m_bCallbackEnabled;
-    eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator> m_ControlGroupMap;
+    ControlGroupMap m_ControlGroupMap;
     bool (*m_pfnHandleSourceDataFieldRequest)(int, int, int*);
-    eastl::map<cTrack*, int, eastl::less<cTrack*>, eastl::allocator> m_DuckMap;
+    DuckMap m_DuckMap;
     cSoundCache* m_pSoundCache;
     ERSoundEvent* m_alSequenceGroupTrackId[kMaxSequenceGroup - kMinSequenceGroup + 1];
 };
@@ -289,7 +297,7 @@ private:
     int m_lSource;
     bool m_bIsPaused;
     cSamplePatch* m_pCurrentPatch;
-    TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>* m_pCurrentList;
+    HitPatchList* m_pCurrentList;
     unsigned int m_lTimeNextCommand;
     TrackDataReader m_tdrPlayPos;
     TrackDataReader m_tdrLoopPos;

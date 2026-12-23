@@ -64,8 +64,7 @@ struct SyncSoundChannel
 class SyncAudio
 {
 public:
-    static const size_t kCommandQueueSize = 6;
-
+    static const int kCommandQueueSize = 6;
     static const int kNumChannels = 12;
 
     enum SyncCommand

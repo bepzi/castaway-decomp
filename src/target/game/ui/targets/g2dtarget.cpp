@@ -23,11 +23,12 @@
 #include "common/base/core/e_debug.h"
 
 static const char* const G2D_loaded = "G2D_loaded";
-char* G2D_buttonN_Table[sReflowMemory::kNumButtons] = { "G2D_button0", "G2D_button1", "G2D_button2" };
+bool G2DTarget::m_bInitComplete = false;
 unsigned int g_g2dDialogTimeout = 60000;
-bool G2DTarget::m_bInitComplete;
+char* G2D_buttonN_Table[sReflowMemory::kNumButtons] = { "G2D_button0", "G2D_button1", "G2D_button2" };
 const float G2DTarget::G2D_DIALOG_TIMEOUT_AUTOTEST = 0.5f;
 
+static const float kG2DTitleFontSize = 14.0f;
 static const float kG2DBodyFontSize = 12.0f;
 static const float kG2DOptionHeight = 30.0f;
 
@@ -47,24 +48,18 @@ G2DTarget::G2DTarget()
     , m_dialogState(eG2DState_None)
 #if defined(EA_PLATFORM_REVOLUTION)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
-#endif
     , m_OptionsPosition_TopX(0)
     , m_OptionsPosition_TopY(0)
     , m_OptionsPosition_BottomX(0)
     , m_OptionsPosition_BottomY(0)
+#endif
 {
 #if defined(EA_PLATFORM_REVOLUTION)
     m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &G2DTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &G2DTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &G2DTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &G2DTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "G2DTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(G2DTarget, "G2DTarget");
 
     InstallGetVariableCommand("G2D_exists");
     InstallGetVariableCommand("G2D_swf_boxWidth");
@@ -128,12 +123,13 @@ G2DTarget::~G2DTarget()
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_G2D);
         _gd.m_SimSwitcherLockout = false;
     }
+
     UIObjectBaseClean();
 }
 
 char* G2DTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(128);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (strcmp("G2D_exists", szVar) == 0)
@@ -166,7 +162,7 @@ char* G2DTarget::GetVariable(const char* szVar)
         G2DDummyPrintf("G2DTarget::GetVariable - {%s} not found\n", szVar);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -174,7 +170,7 @@ void G2DDummyPrintf(const char*, ...) {}
 
 unsigned short* G2DTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strncmp("G2D_sel", szVar, 7) == 0)
@@ -216,9 +212,9 @@ unsigned short* G2DTarget::GetLocalizable(const char* szVar)
         G2DDummyPrintf("G2DTarget::GetLocalizable - {%s} not found\n", szVar);
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -230,7 +226,11 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
 {
     if (strcmp("G2D_X_BUTTON", szCommand) == 0)
     {
-        if (CheckPlayerInput(szParams) && m_selection < m_numberOfSelections && m_dialogState == eG2DState_Visible)
+        if (CheckPlayerInput(szParams) &&
+#if defined(EA_PLATFORM_REVOLUTION)
+            m_selection < m_numberOfSelections &&
+#endif
+            m_dialogState == eG2DState_Visible)
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_accept);
             HideDialogRunCallbacks();
@@ -238,8 +238,11 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
     }
     else if (strcmp("G2D_SELECT_BUTTON", szCommand) == 0)
     {
-        if (CheckPlayerInput(szParams) && m_selection < m_numberOfSelections && m_dialogState == eG2DState_Visible &&
-            m_bUseSelectButton)
+        if (CheckPlayerInput(szParams) &&
+#if defined(EA_PLATFORM_REVOLUTION)
+            m_selection < m_numberOfSelections &&
+#endif
+            m_dialogState == eG2DState_Visible && m_bUseSelectButton)
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_accept);
             HideDialogRunCallbacks();
@@ -283,7 +286,9 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             int save = m_selection;
             m_nDialogTimer = m_originalTimerValue;
-            m_selection = (save + 1) % m_numberOfSelections;
+            m_selection = save + 1;
+            m_selection = m_selection % m_numberOfSelections;
+
             if (save != m_selection)
             {
                 ReflowButtonSelection();
@@ -295,7 +300,13 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_G2DFlashLoaded = true;
         PushAptButtonFilters();
+
+#if defined(EA_PLATFORM_PS2)
+        m_memoryOfDisableAnalogNavigation = UIDB::UIDBGetInt("DisableAnalogNavigation");
+        UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
+#endif
         SetupWidgets();
+
         reflow.OpenReflowBlock();
         reflow.Reflow_Id("G2D");
         reflow.Reflow_Visibility(true);
@@ -311,14 +322,19 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
         m_WiiMoteToMenuInteractor.SetBoundingBox_Int(&m_CursorTracker, m_OptionsPosition_TopX, m_OptionsPosition_TopY,
                                                      m_OptionsPosition_BottomX, m_OptionsPosition_BottomY);
 #endif
+
         m_dialogState = eG2DState_ShowTweening;
     }
     else if (varcmp("G2D_ready", szCommand)) {}
     else if (strcmp("G2D_show_callback", szCommand) == 0)
     {
         m_dialogState = eG2DState_Visible;
+
+#if defined(EA_PLATFORM_REVOLUTION)
         m_memoryOfDisableAnalogNavigation = UIDB::UIDBGetInt("DisableAnalogNavigation");
         UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
+#endif
+
         if (m_numberOfSelections == 0)
         {
             ExecuteZeroInputCallback();
@@ -333,11 +349,12 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
 
 void G2DTarget::ReflowButtonSelection()
 {
-    int sel[sReflowMemory::kNumButtons];
     reflow.OpenReflowBlock();
+
+    int sel[sReflowMemory::kNumButtons];
     for (int i = 0; i < sReflowMemory::kNumButtons; i++)
     {
-        sel[i] = (i - m_selection) == 0 ? 1 : 0;
+        sel[i] = m_selection == i ? 1 : 0;
     }
 
     for (int i = 0; i < sReflowMemory::kNumButtons; i++)
@@ -349,6 +366,7 @@ void G2DTarget::ReflowButtonSelection()
             reflow.Reflow_Action(sel[i] ? "Select" : "Unselect");
         }
     }
+
     reflow.SubmitReflowBlock();
 }
 
@@ -399,6 +417,7 @@ void G2DTarget::Update()
         {
             m_dialogState = eG2DState_HideTweening;
             m_tweenActive = true;
+
             reflow.OpenTweenBlock("G2D", 125, 0, "G2D_hide_callback");
             reflow.Tween_Alpha(0);
             reflow.SubmitTweenBlock();
@@ -484,6 +503,7 @@ void G2DTarget::HideDialog()
     {
         m_cbDialogClosed = NULL;
     }
+
     m_cb = NULL;
     m_cbZeroInputs = NULL;
     m_dialogState = eG2DState_Removing;
@@ -528,6 +548,7 @@ void G2DTarget::PopAptButtonFilters()
     {
         _globals._pAptViewer->PopAptButtonFilter(m_filterId);
     }
+
     m_filterId = EController::kIgnoreFilters;
 }
 
@@ -580,6 +601,7 @@ void G2DTarget::SpawnDialog(UIDialog* dialogSetup)
     }
 
     SetupDialogData(dialogSetup);
+
     if (_globals.Cheats.m_debugEnableModalDialogTimeout)
     {
         m_originalTimerValue = m_nDialogTimer = G2D_DIALOG_TIMEOUT_AUTOTEST;
@@ -616,17 +638,18 @@ void G2DTarget::SpawnDialog(UIDialog* dialogSetup)
 
 void G2DTarget::CalculateBackgroundSize()
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
     ewcscpy(wideStr, m_body1.c_str());
-    ewcslen(wideStr);
+
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     m_body1.assign(wideStr);
     SimsAptFreeFunc(wideStr);
 
     EVec2 vTLdummy(0.0f, 0.0f);
-    m_vBackdropPos = EVec2(320, 224);
+    m_vBackdropPos = EVec2(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
     m_vBody2Box = m_vBody1Box = EVec2(280.0f, 200.0f);
     m_vTitleBox = EVec2(256.0f, 200.0f);
     m_maxOptionWidth = CalculateMaxOptionWidth();
@@ -639,7 +662,7 @@ void G2DTarget::CalculateBackgroundSize()
     {
         m_vPictureSize.y = m_pictureHeight;
         m_vPictureSize.x = m_pictureWidth;
-        m_vBody1Box.x -= (8.0f + m_pictureWidth);
+        m_vBody1Box.x -= 8.0f + m_pictureWidth;
 
         EVec2 body1TextSize = GetOptionTextSize(m_body1.c_str(), kG2DBodyFontSize, vTLdummy, m_vBody1Box);
         if (m_vPictureSize.y >= body1TextSize.y)
@@ -651,6 +674,7 @@ void G2DTarget::CalculateBackgroundSize()
             CalculateBody1AndBody2();
             EVec2 body1TextSize = GetOptionTextSize(m_body1.c_str(), kG2DBodyFontSize, vTLdummy, m_vBody1Box);
             EVec2 body2TextSize = GetOptionTextSize(m_body2.c_str(), kG2DBodyFontSize, vTLdummy, m_vBody2Box);
+
             m_body1TextHeight = body1TextSize.y + AptParagraph::GetLineGap();
             m_vBody2Pos.y = m_vBody1Pos.y + m_body1TextHeight;
             backdropHeight = m_body1TextHeight + body2TextSize.y;
@@ -665,7 +689,7 @@ void G2DTarget::CalculateBackgroundSize()
 
     if (m_title.length() != 0)
     {
-        EVec2 titleTextSize = GetOptionTextSize(m_title.c_str(), 14.0f, vTLdummy, m_vTitleBox);
+        EVec2 titleTextSize = GetOptionTextSize(m_title.c_str(), kG2DTitleFontSize, vTLdummy, m_vTitleBox);
         m_vTitleBox.y = (int)(24.0f + titleTextSize.y);
         backdropHeight += (int)(4.0f + m_vTitleBox.y);
         m_vBody1Pos.y += (int)(4.0f + m_vTitleBox.y);
@@ -709,6 +733,7 @@ void G2DTarget::CalculateBody1AndBody2()
         {
             wordEnd++;
         }
+
         int wordLen = wordEnd - body + 1;
         BString2 word(m_body1.c_str() + body, wordLen);
         b1 += word;
@@ -765,6 +790,7 @@ float G2DTarget::CalculateMaxOptionWidth()
     {
         optionWidth = 320.0f;
     }
+
     return optionWidth;
 }
 
@@ -773,6 +799,7 @@ EVec2 G2DTarget::GetOptionTextSize(unsigned short* text, float fontSize, EVec2 v
     AptParagraph paragraph;
     EVec4 vColor(1.0f, 1.0f, 1.0f, 1.0f);
     paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Left, text);
+
     EVec2 ret;
     ret.x = paragraph.GetPrintWidth();
     ret.y = paragraph.GetParagraphHeight();
@@ -784,7 +811,7 @@ void G2DTarget::SetupWidgets()
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("G2D_swf_container");
     reflow.Reflow_X(140);
-    reflow.Reflow_Y(224 - ((m_boxHeight + UIDialog::kBoxFrameHeight) >> 1));
+    reflow.Reflow_Y(SCREEN_HEIGHT / 2 - ((m_boxHeight + UIDialog::kBoxFrameHeight) >> 1));
 
     for (int i = 0; i < sReflowMemory::kNumButtons; i++)
     {
@@ -799,7 +826,7 @@ void G2DTarget::SetupWidgets()
         }
     }
 
-    float titleY = 12.0f + (224 - (m_boxHeight >> 1));
+    float titleY = 12.0f + (SCREEN_HEIGHT / 2 - (m_boxHeight >> 1));
     reflow.Reflow_Id("G2D_title");
     reflow.Reflow_X((unsigned int)m_vBody1Pos.x + 32);
     reflow.Reflow_Y((unsigned int)titleY);
@@ -823,6 +850,7 @@ void G2DTarget::SetupWidgets()
     reflow.Reflow_Id("G2D_icon");
     reflow.Reflow_X((unsigned int)(m_vBody1Pos.x - 4.0f));
     reflow.Reflow_Y((unsigned int)(8.0f + titleY));
+
     reflow.Reflow_Id("G2D_icon_background");
     reflow.Reflow_X((unsigned int)m_vBody1Pos.x);
     reflow.Reflow_Y((unsigned int)(16.0f + titleY));
@@ -845,6 +873,7 @@ void G2DTarget::SetupWidgets()
     {
         reflow.Reflow_X((unsigned int)m_vBody1Pos.x);
     }
+
     reflow.Reflow_Y((unsigned int)m_vBody1Pos.y);
     reflow.Reflow_W(m_vBody1Box.x);
 
@@ -863,8 +892,10 @@ void G2DTarget::SetupWidgets()
         reflow.Reflow_Id("G2D_options");
         reflow.Reflow_X((unsigned int)(28.0f + ((m_vBackdropPos.x - 160.0f) - 32.0f)));
         reflow.Reflow_Y((unsigned int)optionsY);
+#if defined(EA_PLATFORM_REVOLUTION)
         m_OptionsPosition_TopX = (unsigned int)(28.0f + ((m_vBackdropPos.x - 160.0f) - 32.0f));
         m_OptionsPosition_TopY = (unsigned int)optionsY;
+#endif
 
         for (int i = 0; i < sReflowMemory::kNumButtons; i++)
         {
@@ -886,11 +917,13 @@ void G2DTarget::SetupWidgets()
             reflow.Reflow_X(164 - ((int)m_maxOptionWidth / 2));
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         m_OptionsPosition_TopX += 164 - ((int)m_maxOptionWidth / 2);
         m_OptionsPosition_BottomX = m_OptionsPosition_TopX + m_maxOptionWidth;
         m_OptionsPosition_BottomY =
             (int)((float)m_OptionsPosition_TopY + kG2DOptionHeight * (float)m_numberOfSelections +
                   (float)((m_numberOfSelections - 1) * G2D_DIALOG_INTEROPTION_SPACE));
+#endif
     }
 
     reflow.SubmitReflowBlock();
@@ -905,6 +938,7 @@ void G2DTarget::UnloadDialog()
     }
 
     m_dialogState = eG2DState_None;
+
     if (!m_closeCallbackEnabled)
     {
         m_cbDialogClosed = NULL;
@@ -924,6 +958,7 @@ void G2DTarget::UnloadDialog()
 
     Install2DObject("G2D_icon", kShader_empty, 0);
     Install2DObject("G2D_icon_background", kShader_empty, 0);
+
     UnInstallUpdate();
     H2DTarget::ReleasePause(false);
 }
@@ -1152,6 +1187,7 @@ void G2DTarget::UnloadUI()
     m_dialogState = eG2DState_UnloadingUI;
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_G2D);
     _gd.m_SimSwitcherLockout = false;
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -1189,6 +1225,7 @@ bool G2DTarget::ServiceG2DShutdown()
     {
         rc = true;
     }
+
     return rc;
 }
 

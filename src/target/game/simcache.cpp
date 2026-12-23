@@ -46,17 +46,19 @@ CachedSimData* SimCache::GetCachedSimFromGUID(unsigned int guid)
             return iter;
         }
     }
+
     return NULL;
 }
 
 SimModelTSC6* SimCache::GetModelFromCacheByGUID(unsigned int guid)
 {
     CachedSimData* pCachedSim = GetCachedSimFromGUID(guid);
-    if (pCachedSim)
+    if (!pCachedSim)
     {
-        return pCachedSim->GetSimModel();
+        return NULL;
     }
-    return NULL;
+
+    return pCachedSim->GetSimModel();
 }
 
 SimModelTSC6* SimCache::GetModelFromCacheByIndex(unsigned int index)
@@ -88,6 +90,7 @@ void SimCache::ClearSimCache()
         iter->SetSimModel(NULL);
         delete pCachedModel;
     }
+
     m_SimsCache.clear();
 }
 
@@ -106,6 +109,7 @@ void SimCache::ClearOneSimFromCache(unsigned int guid)
         SimModelTSC6* pCachedModel = iter->GetSimModel();
         iter->SetSimModel(NULL);
         delete pCachedModel;
+
         m_SimsCache.erase(iter);
         found = true;
     }
@@ -114,12 +118,13 @@ void SimCache::ClearOneSimFromCache(unsigned int guid)
 void SimCache::TransferModelToCache(unsigned int guid, SimModelTSC6* pModel)
 {
     EAutoMutex pcmut(m_simCacheMutex);
-    if ((int)m_SimsCache.size() > 0)
+    int size = m_SimsCache.size();
+    if (size > 0)
     {
-        CachedSimData* pData = GetCachedSimFromGUID(guid);
-        if (pData)
+        CachedSimData* pSimData = GetCachedSimFromGUID(guid);
+        if (pSimData)
         {
-            pData->SetSimModel(pModel);
+            pSimData->SetSimModel(pModel);
         }
         else
         {

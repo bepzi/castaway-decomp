@@ -25,6 +25,13 @@ inline bool IsDoorlikeStyle(WallStyle in)
     }
     return result;
 }
-inline bool IsWindowStyle(WallStyle in) { return in == kCustomWindowStyle; }
+inline bool IsWindowStyle(WallStyle in)
+{
+    if (in == kCustomWindowStyle)
+    {
+        return true;
+    }
+    return false;
+}
 
 #endif

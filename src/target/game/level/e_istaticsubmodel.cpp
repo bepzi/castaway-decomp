@@ -4,6 +4,9 @@
 #include "target/game/level/e_levelman.h"
 #include "common/base/core/e_vec3.h"
 #include "common/engine/graphics/e_rc.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2shader.h"
+#endif
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/graphics/e_submodel.h"
 #include "common/engine/graphics/e_submodelshader.h"
@@ -108,9 +111,9 @@ void EIStaticSubModel::BuildDigests()
 {
     ESubModel* pSubModel = &m_instanceData.m_pModel->m_subModels[m_subModelId];
     m_instanceData.m_nDigest = pSubModel->m_subModelShaders.GetSize();
-    DigestGeomShaderPtr* pDigest =
-        (DigestGeomShaderPtr*)MainHeap()->MallocWrapper(m_instanceData.m_nDigest * sizeof(*pDigest), 0);
-    m_instanceData.m_pDigest = pDigest;
+    m_instanceData.m_pDigest = (DigestGeomShaderPtr*)MainHeap()->MallocWrapper(
+        m_instanceData.m_nDigest * sizeof(*m_instanceData.m_pDigest), 0);
+    DigestGeomShaderPtr* pDigest = m_instanceData.m_pDigest;
     m_instanceData.m_materialColorOverride = 0;
 
     for (int cShader = 0; cShader < m_instanceData.m_nDigest; cShader++, pDigest++)
@@ -152,6 +155,9 @@ void EIStaticSubModel::DrawWithShadow(ELevelDrawData& renderParam,
     renderParam.Lights(m_pLevel->m_lightGrid.GetOuterLotLights());
     renderParam.ModelMatrix(m_instanceData.m_pModel->GetScaleMatrix());
     EShader::SetShadowAlpha(shadowAlpha);
+#if defined(EA_PLATFORM_PS2)
+    EPs2Shader::SetupShadowPass(renderParam.prc);
+#endif
     renderParam.prc->Texture(_pGfx->GetShadowMapTexture(), 0);
     renderParam.prc->TextureMatrix(&shadowMatrix, E_TCSRC_POSITION, false, false, 0);
 
@@ -276,9 +282,10 @@ void EIStaticSubModel::DrawWireFrame(ERC* prc)
 
 void EIStaticSubModel::SkyOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd)
 {
+    EIStaticSubModel* pThis = (EIStaticSubModel*)otd->pInstance;
     EDL* pDL = (EDL*)otd->callbackParam1;
     ERShader* pShader = (ERShader*)otd->callbackParam3;
-    renderParam.ChangeShader(pShader, ((EIStaticSubModel*)otd->pInstance)->GetModifiableColor());
+    renderParam.ChangeShader(pShader, pThis->GetModifiableColor());
     renderParam.prc->DisplayList(pDL);
 }
 
@@ -312,9 +319,10 @@ void EIStaticSubModel::FaceOrderTableCallback(ELevelDrawData& renderParam, EOrde
 void EIStaticSubModel::OrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd)
 {
     ERC* prc = renderParam.prc;
+    EIStaticSubModel* pThis = (EIStaticSubModel*)otd->pInstance;
     EDL* pDL = (EDL*)otd->callbackParam1;
     ERShader* shader = (ERShader*)otd->callbackParam3;
-    renderParam.ChangeShader(shader, ((EIStaticSubModel*)otd->pInstance)->GetModifiableColor());
+    renderParam.ChangeShader(shader, pThis->GetModifiableColor());
     prc->DisplayList(pDL);
 }
 
@@ -448,11 +456,7 @@ void EIStaticSubModel::DrawNormal(ELevelDrawData& renderParam,
     bool bSort = false;
     if (isAlphaFadeOn || (pDigest->m_nShaderFlags & E_SHADER_SORTALPHA))
     {
-        bSort = true;
-        if (!renderParam.IsSortEnabled())
-        {
-            bSort = false;
-        }
+        bSort = bSort || renderParam.IsSortEnabled();
     }
 
     if (!bSort)

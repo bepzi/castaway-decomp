@@ -7,6 +7,8 @@ class AptValueFactory
 {
 public:
     static AptValue* CreateString(const char* szValue);
+    static AptValue* CreateString();
+    static AptValue* CreateUndefined();
 };
 
 #endif

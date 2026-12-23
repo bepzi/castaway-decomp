@@ -13,11 +13,10 @@
 #include "common/engine/graphics/egevert.h"
 #include "common/base/e_standard_macros.h"
 
-static const float kMaxMirrorAngle = 3.054326f;
+static const float kMaxMirrorAngle = 175.0f;
 
-EMirrorPortal::EMirrorPortal()
+EMirrorPortal::EMirrorPortal() : m_fov(45.0f)
 {
-    m_fov = 45.0f;
     m_verts = NULL;
     m_numCorners = kMaxCorners;
     m_prevLookAt = NULL;
@@ -40,9 +39,9 @@ EMirrorPortal::~EMirrorPortal()
         m_mirrorShader = NULL;
     }
     MainHeap()->Free(m_verts);
-    MainHeap()->Free(m_mirrorMatrix);
+    delete m_mirrorMatrix;
     m_mirrorMatrix = NULL;
-    MainHeap()->Free(m_prevLookAt);
+    delete m_prevLookAt;
     m_prevLookAt = NULL;
 }
 
@@ -62,7 +61,6 @@ void EMirrorPortal::SetMirrorShader(unsigned int shaderId)
 
 void EMirrorPortal::StartRendering(E3DWindow& win, ERC* prc)
 {
-    EMat4 proj;
     if (m_isRendering)
     {
         return;
@@ -76,6 +74,7 @@ void EMirrorPortal::StartRendering(E3DWindow& win, ERC* prc)
     InitRC(prc);
     prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f), EVec2(0.0f), EVec4(1.0f), 0.0f);
 
+    EMat4 proj;
     proj.Projection(m_fov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(), m_fNearPlane,
                     m_fFarPlane);
     prc->ProjectionMatrix(&proj);
@@ -115,14 +114,14 @@ void EMirrorPortal::CalcMirrorMatrix()
     zAxis.Set(0.0f, 0.0f, 1.0f);
     unsigned char axis = 2;
     float dot = normal * zAxis;
-    float angle = acos(dot);
+    float angle = acosf(dot);
 
-    if (angle > kMaxMirrorAngle)
+    if (angle > ANGLE_DTOR(kMaxMirrorAngle))
     {
         zAxis.Set(0.0f, 1.0f, 0.0f);
         axis = 1;
         dot = normal * zAxis;
-        angle = acos(dot);
+        angle = acosf(dot);
     }
 
     EVec3 rotAxis = normal / zAxis;
@@ -145,7 +144,7 @@ void EMirrorPortal::InitRC(ERC* prc)
 {
     prc->Texture(NULL, 0);
     prc->SetGeometryModes(0);
-    prc->SetRasterModes(E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN3, 0);
+    prc->SetRasterModes(E_RASTER_ALPHABLEND | E_RASTER_GOURAUD, 0);
     prc->SetBlendMode(E_BLEND_ZERO, E_BLEND_ZERO, E_BLENDALPHA_FIX, E_BLEND_DST, 0.0f, 0);
     prc->ZTest(true, E_ZTEST_ALWAYS, 0, 0);
     prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
@@ -191,9 +190,7 @@ void EMirrorPortal::BuildPortalGeometry()
                 break;
         }
 
-        v.vModel.x = m_corners[which].x;
-        v.vModel.y = m_corners[which].y;
-        v.vModel.z = m_corners[which].z;
+        v.vModel = m_corners[which];
         v.vModel.w = 1.0f;
 
         v.normal[0] = 0;

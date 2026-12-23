@@ -9,7 +9,7 @@ EAHeap* EAnimManager::GetHeap() { return AnimationHeap(); }
 
 EResource* EAnimManager::AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id)
 {
-    ERAnim* pRes = ::new (_animman.Alloc(sizeof(ERAnim), 8)) ERAnim;
+    ERAnim* pRes = new ERAnim;
     pRes->SetResId(id);
     pRes->Load(pFile);
     return pRes;

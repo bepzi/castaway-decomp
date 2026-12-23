@@ -28,19 +28,8 @@ char* TRC_buttonN_Table[TRCTarget::kNumButtons] = { "TRC_button0", "TRC_button1"
 
 TRCTarget::TRCTarget() : m_aptFilterId(0), m_ignoreFilterId(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &TRCTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &TRCTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &TRCTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &TRCTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "TRCTarget";
-    UIObjectBaseInit();
-
-    m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &TRCTarget::SelectionCallback);
-    m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &TRCTarget::ZeroInputCallback);
-    m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, *this, &UIDialog::DialogClosedCallback);
-
-    m_dialogName = "TRCTarget";
+    UI_OBJECT_BASE_INIT(TRCTarget, "TRCTarget");
+    UI_DIALOG_INIT(TRCTarget, "TRCTarget");
     timeoutEnabled = 0;
     smallDialogFlag = 0;
     positioning = 3;
@@ -196,7 +185,7 @@ void TRCTarget::SpawnDialog()
 
 char* TRCTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(128);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (strcmp("TRC_exists", szVar) == 0)
@@ -225,13 +214,13 @@ char* TRCTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%d", m_bodyHeight);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* TRCTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strncmp("TRC_sel", szVar, 7) == 0)
@@ -260,9 +249,9 @@ unsigned short* TRCTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, title.c_str());
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);

@@ -18,6 +18,7 @@
 #include "target/game/simulator/core/clothingitem.h"
 #include "target/game/statemachine/statemachineflow.h"
 #include "target/game/simulator/core/object.h"
+#include "target/game/ui/core/platformtextids.h"
 #include "target/game/ui/core/uiaudio.h"
 #include "target/game/simulator/core/objectmodule.h"
 #include "target/game/ui/core/uisupport.h"
@@ -26,11 +27,11 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
-int NV5Target::m_restoreVisualTab[NV5_Mode_Cardinal];
-NV5_InventoryMode NV5Target::m_Mode;
-int NV5Target::m_ReturnGUID;
-short NV5Target::m_ReturnInventoryIndex;
-short NV5Target::m_ReturnInventoryTokenId;
+NV5_InventoryMode NV5Target::m_Mode = NV5_Mode_Pause_Menu;
+int NV5Target::m_ReturnGUID = 0;
+short NV5Target::m_ReturnInventoryIndex = 0;
+short NV5Target::m_ReturnInventoryTokenId = 0;
+int NV5Target::m_restoreVisualTab[NV5_Mode_Cardinal] = { 0 };
 
 static const char* const CAT_ObjDisp2D = "CAT_ObjDisp2D";
 static const char* const CAT_XCallout = "CAT_XCallout";
@@ -233,7 +234,11 @@ bool UIInventoryItem::IsItemAnyFood(InventoryItem* pItem)
     {
         if (NV5Target::GetMode() == NV5_Mode_Cultivatable)
         {
-            return pItem->CanBePlanted();
+            if (pItem->CanBePlanted())
+            {
+                return true;
+            }
+            return false;
         }
         return true;
     }
@@ -636,19 +641,25 @@ void NV5InteractorManager::EnterToolMode(NV5Target* target, NV5ToolMode mode, UI
     m_pBBHTarget->ShowBuildBuyHUD();
     m_pNV5Target->EnterToolMode();
 
-    if (mode != NV5Tool_Grab)
+    switch (mode)
     {
-        m_Item = item;
-        EnterPlaceMode();
-    }
-    else if (!GetObjectModule()->IsBuyAndBuildDisabled())
-    {
-        m_Item = NULL;
-        EnterGrabMode();
-    }
-    else
-    {
-        ExitInteractionMode();
+        case NV5Tool_Place:
+        default:
+            m_Item = item;
+            EnterPlaceMode();
+            break;
+
+        case NV5Tool_Grab:
+            if (!GetObjectModule()->IsBuyAndBuildDisabled())
+            {
+                m_Item = NULL;
+                EnterGrabMode();
+            }
+            else
+            {
+                ExitInteractionMode();
+            }
+            break;
     }
 }
 
@@ -883,6 +894,7 @@ void NV5InteractorManager::Sell_DialogSelectionCallback(int selection)
     m_bUIDialogExecuting = false;
     switch (selection)
     {
+        case UIDialog::kSelection1:
         default:
             return;
         case UIDialog::kSelection0:
@@ -943,13 +955,7 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     m_Mode = mode;
     m_InventoryManager.RebuildAll();
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &NV5Target::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &NV5Target::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &NV5Target::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &NV5Target::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = NV5TargetName;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(NV5Target, NV5TargetName);
 
     H2DTarget::IncPause(true);
     if (_gd.m_pH2DTarget->m_pActionMenu)
@@ -978,7 +984,9 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallGetVariableCommand("CAT_ShowGrab");
     InstallGetVariableCommand("CAT_ShowGrabCallout");
     InstallGetVariableCommand("CAT_FlowForward");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallGetVariableCommand("CAT_IsAcceptButtonVisible");
+#endif
     InstallGetVariableCommand("CAT_TotInv");
     InstallGetVariableCommand("CAT_NewInv");
     InstallGetVariableCommand("CAT_UnavInv");
@@ -997,9 +1005,11 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallSetVariableCommand("CAT_ScrollCB");
     InstallSetVariableCommand("CAT_ShadMax");
     InstallSetVariableCommand("CAT_ShadToItem");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("CAT_rgKey");
     InstallSetVariableCommand("CAT_Rollover");
     InstallSetVariableCommand("CAT_HoverTab");
+#endif
 
     InstallGetLocalizableCommand("CAT_TabName");
     InstallGetLocalizableCommand("CAT_ScreenTitle");
@@ -1043,10 +1053,12 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
         UIObjectBase::AptViewer_CallFunction("showBlackPoly", NULL, NULL, 0, NULL);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+#endif
 }
 
 NV5Target::~NV5Target()
@@ -1070,10 +1082,12 @@ NV5Target::~NV5Target()
     {
         UIObjectBase::AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#endif
     H2DTarget::ReleasePause(true);
 }
 
@@ -1182,9 +1196,8 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
                     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
                 }
             }
-            else if (pUIItem)
+            else if (pUIItem && pUIItem->GetItem()->IsCultivatable())
             {
-                E_ASSERT(pUIItem->GetItem()->IsCultivatable());
                 UIAUDIO::Instance()->PlaySound(kSample_ui_error);
             }
             else
@@ -1226,6 +1239,7 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
         Sscanf(zValue, "%d", &m_CurrentCellIndex);
         UpdatedSelectedItemInfo();
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp("CAT_HoverTab", zVarName))
     {
         tabNum = 0;
@@ -1235,12 +1249,10 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
             HighlightTab((NV5_InventoryTabEnum)NV5VisibilityTable[m_Mode][tabNum]);
         }
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     else if (strcmp("CAT_rgKey", zVarName) == 0)
     {
         m_WiiMoteToGridInteractor.AddKey(zValue);
     }
-#endif
     else if (strcmp("CAT_Rollover", zVarName) == 0)
     {
         if (!InToolMode() && _globals.m_pOptionsRecon->m_bRumble)
@@ -1248,6 +1260,7 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
     else if (UIObjectBase::varcmp("CAT_ScrollCB", zVarName)) {}
     else if (UIObjectBase::varcmp("CAT_ShadMax", zVarName))
     {
@@ -1284,8 +1297,6 @@ void NV5Target::SetVariable(const char* zVarName, const char* zValue)
 
 char* NV5Target::GetVariable(const char* zVarName)
 {
-    int count;
-
     char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
     memset(pResultString, 0, kReturnStringSize);
 
@@ -1297,7 +1308,8 @@ char* NV5Target::GetVariable(const char* zVarName)
     }
     else if (UIObjectBase::varcmp("CAT_GetTabCount", zVarName))
     {
-        Sprintf(pResultString, "%d", GetNumTabs());
+        int numTabs = GetNumTabs();
+        Sprintf(pResultString, "%d", numTabs);
     }
     else if (UIObjectBase::varcmp("CAT_InitVisible", zVarName))
     {
@@ -1338,22 +1350,33 @@ char* NV5Target::GetVariable(const char* zVarName)
     }
     else if (UIObjectBase::varcmp("CAT_MotiveBoxCount", zVarName))
     {
-        count = 0;
-        if (m_MotiveValues[0])
-            count = 1;
-        if (m_MotiveValues[1])
-            count = 2;
-        if (m_MotiveValues[2])
-            count = 3;
+        int count = 0;
+        for (int i = 0; i < kMotiveBoxCount; i++)
+        {
+            if (m_MotiveValues[i])
+            {
+                count = i + 1;
+            }
+        }
         Sprintf(pResultString, "%d", count);
     }
     else if (UIObjectBase::varcmp("CAT_UseFirstInfoLine", zVarName))
     {
-        strcpy(pResultString, (GetCurrentItem() && GetCurrentItem()->GetNumInfoLines() > 0) ? "1" : "0");
+        bool bUseLine = false;
+        if (GetCurrentItem() && GetCurrentItem()->GetNumInfoLines() > 0)
+        {
+            bUseLine = true;
+        }
+        strcpy(pResultString, bUseLine ? "1" : "0");
     }
     else if (UIObjectBase::varcmp("CAT_UseSecondInfoLine", zVarName))
     {
-        strcpy(pResultString, (GetCurrentItem() && GetCurrentItem()->GetNumInfoLines() > 1) ? "1" : "0");
+        bool bUseLine = false;
+        if (GetCurrentItem() && GetCurrentItem()->GetNumInfoLines() > 1)
+        {
+            bUseLine = true;
+        }
+        strcpy(pResultString, bUseLine ? "1" : "0");
     }
     else if (!strncmp("CAT_UseMotiveText", zVarName, 17))
     {
@@ -1412,13 +1435,13 @@ char* NV5Target::GetVariable(const char* zVarName)
     else if (UIObjectBase::varcmp(zVarName, "CAT_ItemCount"))
     {
         UIInventoryItem* item = GetCurrentItem();
-        count = -1;
         if (item)
         {
             E_ASSERT(item->GetCount());
         }
         Sprintf(pResultString, "%d", -1);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp("CAT_IsAcceptButtonVisible", zVarName))
     {
         bool bFound = false;
@@ -1435,14 +1458,15 @@ char* NV5Target::GetVariable(const char* zVarName)
         }
         strcpy(pResultString, bFound ? "1" : "0");
     }
+#endif
 
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kReturnStringSize);
     return pResultString;
 }
 
 unsigned short* NV5Target::GetLocalizable(const char* zVarName)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
 
     if (UIObjectBase::varcmp("CAT_TabName", zVarName))
     {
@@ -1503,34 +1527,34 @@ unsigned short* NV5Target::GetLocalizable(const char* zVarName)
             {
                 if (!m_simOnWater)
                 {
-                    ewcscpy(widestring, _globals.GetPDAString("callout_wii_put_in_hand"));
+                    ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("put_in_hand")));
                 }
             }
             else if (GetCurrentItem()->GetItem()->IsEatFromInventory())
             {
                 if (!m_simOnWater)
                 {
-                    ewcscpy(widestring, _globals.GetPDAString("callout_wii_eat"));
+                    ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("eat")));
                 }
             }
             else if (IsItemChoosable(GetCurrentItem()) && GetCurrentItem()->GetItem()->IsCultivatable())
             {
-                ewcscpy(widestring, _globals.GetPDAString("callout_wii_plant"));
+                ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("plant")));
             }
             else if (GetCurrentItem()->GetItem()->IsClothing() && GetCurrentItem()->GetItem()->GetClothingItem() &&
                      GetCurrentItem()->GetItem()->GetClothingItem()->IsMale() == m_simMale)
             {
-                ewcscpy(widestring, _globals.GetPDAString("callout_wii_wear"));
+                ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("wear")));
             }
             else if (GetCurrentItem()->GetItem()->GetSelector())
             {
-                ewcscpy(widestring, _globals.GetPDAString("callout_wii_place"));
+                ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("place")));
             }
         }
 
         if (m_Mode == NV5_Mode_Cultivatable && ewcslen(widestring))
         {
-            ewcscpy(widestring, _globals.GetPDAString("callout_wii_plant"));
+            ewcscpy(widestring, _globals.GetPDAString(CALLOUT_TEXT_ID("plant")));
         }
     }
     else
@@ -1538,9 +1562,9 @@ unsigned short* NV5Target::GetLocalizable(const char* zVarName)
         return NULL;
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -1580,10 +1604,12 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsHudReturnPending())
     {
         _gd.m_pH2DTarget->SetHudReturnPending(false);
     }
+#endif
 
     switch (m_Mode)
     {
@@ -1618,7 +1644,6 @@ bool NV5Target::end_dialog(bool bAccepted, bool skipBackToGame)
 void NV5Target::UpdatedSelectedItemInfo()
 {
     UISimulatorSupport::UICatalogItemBase* pItem = NULL;
-    ObjectDefinition info;
 
     if (GetCurrentItem())
     {
@@ -1629,6 +1654,7 @@ void NV5Target::UpdatedSelectedItemInfo()
     unsigned int resid = 0;
     if (pItem)
     {
+        ObjectDefinition info;
         if (pItem->Get3DShader(&info))
         {
             m_Use3DShader = true;
@@ -1721,8 +1747,6 @@ void NV5Target::ExitBBHMode()
 
 char* NV5Target::GetUnavailableList()
 {
-    char* retData;
-
     if (m_Mode == NV5_Mode_Pause_Menu || m_Mode == NV5_Mode_FastTools_Menu)
     {
         return NULL;
@@ -1734,7 +1758,7 @@ char* NV5Target::GetUnavailableList()
         return NULL;
     }
 
-    retData = (char*)SimsAptMalloc(tabSize * 4 + 1);
+    char* retData = (char*)SimsAptMalloc(tabSize * 4 + 1);
     strcpy(retData, "");
     char* retInsert = retData;
 
@@ -1762,15 +1786,13 @@ char* NV5Target::GetUnavailableList()
 
 char* NV5Target::GetCountList()
 {
-    char* retData;
-
     int tabSize = m_InventoryManager.GetCount(m_CurrentTab);
     if (tabSize == 0)
     {
         return NULL;
     }
 
-    retData = (char*)SimsAptMalloc(tabSize * 5 + 1);
+    char* retData = (char*)SimsAptMalloc(tabSize * 5 + 1);
     strcpy(retData, "");
     char* retInsert = retData;
 
@@ -1917,8 +1939,7 @@ void NV5Target::DoEatFromInventory(UIInventoryItem* pUIInventoryItem)
     }
 
     Behavior* beh = _globals._pSelectedSim->GetBehavior();
-    short params[kNumNodeParams] = { kInventoryActionEat, 0, 0, 0 };
-    params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
+    short params[kNumNodeParams] = { kInventoryActionEat, pUIInventoryItem->GetInventoryItem()->GetID(), 0, 0 };
     _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), kTreePerformInventoryAction, params);
 }
 
@@ -1934,8 +1955,7 @@ void NV5Target::DoPutInHand(UIInventoryItem* pUIInventoryItem)
     }
 
     Behavior* beh = _globals._pSelectedSim->GetBehavior();
-    short params[kNumNodeParams] = { kInventoryActionPutInHand, 0, 0, 0 };
-    params[1] = pUIInventoryItem->GetInventoryItem()->GetID();
+    short params[kNumNodeParams] = { kInventoryActionPutInHand, pUIInventoryItem->GetInventoryItem()->GetID(), 0, 0 };
     _globals._pSelectedSim->RunCheckTree(beh, _globals._pSelectedSim->GetID(), kTreePerformInventoryAction, params);
 }
 
@@ -1948,10 +1968,14 @@ bool NV5Target::DoWearFromInventory(UIInventoryItem* pUIInventoryItem)
         if (pClothingItem)
         {
             InventoryItems* pInventory = UISimulatorSupport::GetInventoryFromCurrentFamily();
-            if (pInventory && !pInventory->PutOnClothingItem(_globals._pSelectedSim->GetNeighborID(), pClothingItem))
+            if (pInventory)
             {
-                UIAUDIO::Instance()->PlaySound(kSample_ui_error);
-                rc = false;
+                bool occured = pInventory->PutOnClothingItem(_globals._pSelectedSim->GetNeighborID(), pClothingItem);
+                if (!occured)
+                {
+                    UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+                    rc = false;
+                }
             }
         }
     }

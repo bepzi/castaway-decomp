@@ -9,15 +9,20 @@
 #include "target/game/simulator/core/simulator.h"
 #include <EASTL/vector.h>
 
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2audio.h"
+#endif
+
 static cGZSndSys* _gzSndSys;
 cIGZSndSys* g_pSndSys;
 cGZSnd* cGZSndSys::g_soundThatIsLoading;
 
 static const float kMillisecondsPerTick = 33.0f;
 static const int kMinFadeMilliseconds = 50;
-// POTENTIAL RETAIL BUG: larger than the volume range
-static const float kMusicFadeOutStep = 1.32f;
-static const float kMusicFadeInStep = 0.66f;
+static const float kMusicFadeOutMilliseconds = 25.0f;
+static const float kMusicFadeInMilliseconds = 50.0f;
+static const float kMusicFadeOutStep = kMillisecondsPerTick / kMusicFadeOutMilliseconds;
+static const float kMusicFadeInStep = kMillisecondsPerTick / kMusicFadeInMilliseconds;
 
 static const int kMinFootStepVolume = 10;
 static const int kLoudSoundVolume = 300;
@@ -405,6 +410,13 @@ void cGZSndSys::Update()
         return;
     }
 
+#if defined(EA_PLATFORM_PS2)
+    if (_ps2Audio.m_unknown758)
+    {
+        return;
+    }
+#endif
+
     for (cGZMusic* pNode = m_pMusicList; pNode; pNode = pNode->m_pNext)
     {
         if (!pNode->m_iFadeTicks)
@@ -456,7 +468,7 @@ void cGZSndSys::Update()
             {
                 pNode->m_iFadeTicks = 1;
                 pNode->Play();
-                return;
+                break;
             }
         }
     }
@@ -510,6 +522,7 @@ unsigned int cGZSnd::Release()
         delete this;
         return 0;
     }
+
     return --m_uRefCount;
 }
 
@@ -526,6 +539,7 @@ bool cGZSnd::Play()
         m_bWaitingToStart = true;
         return true;
     }
+
     if (m_timeToPlayAt > _sysclock.GetSec())
     {
         m_bWaitingToStart = true;
@@ -546,6 +560,7 @@ bool cGZSnd::Play()
         EVoiceDesc desc;
         float lVol;
         float rVol;
+
         getLRVolume(m_iVolumeLastSet, lVol, rVol);
         desc.SetPlaying(true);
         desc.SetLeftVolume(lVol);
@@ -664,12 +679,8 @@ bool cGZSnd::setVolume(int lNewVolume)
 
 bool cGZSnd::FadeVolume(int lStartingVolume, int lEndingVolume, unsigned int lMilliseconds)
 {
-    unsigned int ms = kMinFadeMilliseconds;
-    if (lMilliseconds > kMinFadeMilliseconds)
-    {
-        ms = lMilliseconds;
-    }
-    m_iFadeTicks = ms / kMillisecondsPerTick;
+    lMilliseconds = lMilliseconds > kMinFadeMilliseconds ? lMilliseconds : kMinFadeMilliseconds;
+    m_iFadeTicks = lMilliseconds / kMillisecondsPerTick;
     setVolume(lEndingVolume);
     return true;
 }
@@ -693,6 +704,7 @@ bool cGZSnd::SetPan(int lNewPan)
             _pActualAudio->SetVoiceState(m_voice, desc);
         }
     }
+
     return true;
 }
 

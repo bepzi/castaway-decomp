@@ -14,10 +14,11 @@ class cXObject;
 class ObjectItem : public InventoryItem
 {
 public:
+    virtual ~ObjectItem() {}
     virtual signed short GetID() const { return 0; }
-    virtual signed short GetCount() const { return 1; }
     virtual int GetGuid() const { return mGuid; }
     virtual signed char GetCategory() const { return kCategoryObject; }
+    virtual signed short GetCount() const { return 1; }
     virtual signed short GetOwnerID() const { return -1; }
     virtual signed short GetOwnershipPoints(short ownerID) const { return -1; }
     virtual int GetNumAttributes() const { return mAttrs.size(); }
@@ -43,7 +44,6 @@ public:
     virtual bool IsClothing() { return false; }
     virtual bool IsDye() { return false; }
     virtual bool IsDyable() { return false; }
-    virtual ~ObjectItem() {}
     virtual void ClearAttributes() { mAttrs.clear(); }
     virtual void SetupOwnershipInfo(cXObject*) {}
     ObjectItem();

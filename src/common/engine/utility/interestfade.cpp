@@ -8,11 +8,12 @@ PyramidFade g_pyramidFade;
 LineFade g_lineFade;
 HeightFade g_heightFade;
 
-static inline float PlaneFromPoints(EVec4& plane, const EVec3& o, const EVec3& p1, const EVec3& p2)
+static inline void PlaneFromPoints(EVec4& plane, const EVec3& o, const EVec3& p1, const EVec3& p2)
 {
     (EVec3&)plane = (o - p1) / (o - p2);
     plane.Normalize3();
-    return p1 * *(EVec3*)&plane;
+    float d = p1 * *(EVec3*)&plane;
+    plane.w = -d;
 }
 
 void TrapezoidFade::Setup()
@@ -23,6 +24,7 @@ void TrapezoidFade::Setup()
     EVec3 vNear;
     EVec3 vFar;
     EVec3 vInterest;
+
     if (!m_parmsChanged)
     {
         return;
@@ -45,46 +47,45 @@ void TrapezoidFade::Setup()
 
     m_trapWall[kTrapWallFar].Set(vDelta.x, vDelta.y, vDelta.z, 1.0f);
     float mag = m_trapWall[kTrapWallFar].Mag();
-    m_trapBounds.vMax.x =
-        m_fadeDistNearSideOfFadeLine +
-        (m_fadeRange + 0.5f * (m_trapWidthAtEye > m_trapWidthAtInterest ? m_trapWidthAtEye : m_trapWidthAtInterest));
+
+    m_trapBounds.vMax.x = 0.5f * (m_trapWidthAtEye > m_trapWidthAtInterest ? m_trapWidthAtEye : m_trapWidthAtInterest) +
+                          m_fadeRange + m_fadeDistNearSideOfFadeLine;
     m_trapBounds.vMin.x = -m_trapBounds.vMax.x;
     m_trapBounds.vMin.y = 0.0f;
-    m_trapBounds.vMax.y = m_fadeDistNearSideOfFadeLine + (mag + m_fadeRange);
+    m_trapBounds.vMax.y = mag + m_fadeRange + m_fadeDistNearSideOfFadeLine;
     m_trapBounds.vMax.z = 0.0f;
     m_trapBounds.vMin.z = 0.0f;
 
     if (!m_bIn3D)
     {
-        ((EVec2&)m_trapWall[kTrapWallFar]).Normalize();
-        m_trapWall[kTrapWallFar].z = 0.0f;
+        m_trapWall[kTrapWallFar].Normalize2();
         m_trapWall[kTrapWallFar].w = -mag;
-        vDelta = m_trapWall[kTrapWallFar];
+        vDelta = *(EVec3*)&m_trapWall[kTrapWallFar];
         vEyetoInterestPerp.Set(vDelta.y, -vDelta.x, 0.0f);
 
         vNear = m_eye - (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
         vFar = vInterest - (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
+
         vDelta = vNear - vFar;
-        fD = -vDelta.x;
+        float fTemp = -vDelta.x;
         vDelta.x = vDelta.y;
-        vDelta.y = fD;
+        vDelta.y = fTemp;
         vDelta.z = 0.0f;
         m_trapWall[kTrapWallLeft].Set(vDelta.x, vDelta.y, vDelta.z, 1.0f);
-        ((EVec2&)m_trapWall[kTrapWallLeft]).Normalize();
-        m_trapWall[kTrapWallLeft].z = 0.0f;
-        m_trapWall[kTrapWallLeft].w = 1.0f;
+        m_trapWall[kTrapWallLeft].Normalize2();
+
         vDelta = vNear - m_eye;
         fD = vDelta * *(EVec3*)&m_trapWall[kTrapWallLeft];
         m_trapWall[kTrapWallLeft].w = -fD;
 
         vNear = m_eye + (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
         vFar = vInterest + (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
+
         vDelta = vFar - vNear;
         vDelta.Set(vDelta.y, -vDelta.x, 0.0f);
         m_trapWall[kTrapWallRight].Set(vDelta.x, vDelta.y, vDelta.z, 1.0f);
-        ((EVec2&)m_trapWall[kTrapWallRight]).Normalize();
-        m_trapWall[kTrapWallRight].z = 0.0f;
-        m_trapWall[kTrapWallRight].w = 1.0f;
+        m_trapWall[kTrapWallRight].Normalize2();
+
         vDelta = vNear - m_eye;
         fD = vDelta * *(EVec3*)&m_trapWall[kTrapWallRight];
         m_trapWall[kTrapWallRight].w = -fD;
@@ -92,41 +93,42 @@ void TrapezoidFade::Setup()
     else
     {
         m_trapWall[kTrapWallFar].Normalize3();
-        fD = -(vInterest * *(EVec3*)&m_trapWall[kTrapWallFar]);
-        m_trapWall[kTrapWallFar].w = fD;
+        m_trapWall[kTrapWallFar].w = -(vInterest * *(EVec3*)&m_trapWall[kTrapWallFar]);
         vDelta = *(EVec3*)&m_trapWall[kTrapWallFar];
         vEyetoInterestPerp.Set(vDelta.y, -vDelta.x, 0.0f);
 
         vNear = m_eye - (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
         vFar = vInterest - (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
         EA_ALIGNED(EVec3, v3, 4) = vNear + m_up * 5.0f;
-        fD = PlaneFromPoints(m_trapWall[kTrapWallLeft], vFar, vNear, v3);
-        m_trapWall[kTrapWallLeft].w = -fD;
+        PlaneFromPoints(m_trapWall[kTrapWallLeft], vFar, vNear, v3);
 
         vNear = m_eye + (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
         vFar = vInterest + (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
         v3 = vNear + m_up * 5.0f;
-        fD = PlaneFromPoints(m_trapWall[kTrapWallRight], vNear, vFar, v3);
-        m_trapWall[kTrapWallRight].w = -fD;
+        PlaneFromPoints(m_trapWall[kTrapWallRight], vNear, vFar, v3);
 
         if (m_planeCount > kTrapWallUnknown3)
         {
             vNear = m_eye - (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
             vFar = vInterest - (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
+
             vDelta = vNear - vFar;
             vDelta.Set(0.0f, vDelta.z, -vDelta.x);
             m_trapWall[kTrapWallUnknown3].Set(vDelta.x, vDelta.y, vDelta.z, 1.0f);
             m_trapWall[kTrapWallUnknown3].Normalize3();
+
             vDelta = vNear - m_eye;
             fD = vDelta * *(EVec3*)&m_trapWall[kTrapWallUnknown3];
             m_trapWall[kTrapWallUnknown3].w = -fD;
 
             vNear = m_eye + (0.5f * m_trapWidthAtEye) * vEyetoInterestPerp;
             vFar = vInterest + (0.5f * m_trapWidthAtInterest) * vEyetoInterestPerp;
+
             vDelta = vFar - vNear;
             vDelta.Set(0.0f, vDelta.z, -vDelta.x);
             m_trapWall[kTrapWallUnknown4].Set(vDelta.x, vDelta.y, vDelta.z, 1.0f);
             m_trapWall[kTrapWallUnknown4].Normalize3();
+
             vDelta = vNear - m_eye;
             fD = vDelta * *(EVec3*)&m_trapWall[kTrapWallUnknown4];
             m_trapWall[kTrapWallUnknown4].w = -fD;
@@ -178,30 +180,30 @@ float TrapezoidFade::CalcAlpha(const EBound3& bounds)
     {
         retAlpha = m_fadeLowAlpha;
     }
+
     return retAlpha;
 }
 
 PyramidFade::PyramidFade()
 {
-    m_planeRight.Clear();
-    m_planeLeft.Clear();
-    m_planeFar.Clear();
-    m_planeBottom.Clear();
-    m_planeTop.Clear();
     m_CameraPos = EVec3(0.0f);
     m_SimPos = EVec3(0.0f);
     m_isEnabled = true;
     m_isPointTest = true;
     m_isInstantFade = false;
-    m_excludeFromFade[0] = NULL;
-    m_excludeFromFade[1] = NULL;
+
+    for (int i = 0; i < kMaxExcludedInstances; i++)
+    {
+        m_excludeFromFade[i] = NULL;
+    }
 }
 
 void PyramidFade::Setup(const EVec3& eye, const EVec3* farPlaneCorners)
 {
+    m_CameraPos = eye;
+
     EVec3 a = farPlaneCorners[1] - eye;
     EVec3 b = farPlaneCorners[2] - eye;
-    m_CameraPos = eye;
 
     EVec3 nRight = a / b;
     nRight.Normalize();
@@ -225,8 +227,11 @@ void PyramidFade::Setup(const EVec3& eye, const EVec3* farPlaneCorners)
     nBottom.Normalize();
     m_planeBottom.SetPlane(EVec4(nBottom.x, nBottom.y, nBottom.z, -eye * nBottom));
 
-    m_farCenter.x = 0.5f * (farPlaneCorners[0][0] + farPlaneCorners[1][0]);
-    m_farCenter.y = 0.5f * (farPlaneCorners[0][1] + farPlaneCorners[1][1]);
+    for (int i = 0; i < 2; i++)
+    {
+        m_farCenter[i] = 0.5f * (farPlaneCorners[0][i] + farPlaneCorners[1][i]);
+    }
+
     DeriveDepthData();
 }
 
@@ -248,6 +253,7 @@ void PyramidFade::DeriveDepthData()
             m_depthNegVertex[i] = &box.vMax.d[i] - boxAddr;
             m_depthSign[i] = -1.0f;
         }
+
         m_depth[i] = -m_depthSign[i] * m_farCenter[i];
     }
 
@@ -274,17 +280,19 @@ bool PyramidFade::IsOutsideFadeVolume(EInstance* instance, const EBound3& bounds
     {
         return true;
     }
-    if (m_planeLeft.IsBoxOutside((const float*)&bounds) || m_planeRight.IsBoxOutside((const float*)&bounds))
+
+    const float* boxAddr = (const float*)&bounds;
+    if (m_planeLeft.IsBoxOutside(boxAddr) || m_planeRight.IsBoxOutside(boxAddr))
     {
         return true;
     }
 
     if (m_isPointTest)
     {
-        bool test1 = ((const float*)&bounds)[m_depthNegVertex[0]] * m_depthSign[0] + m_depth[0] > 0.0f;
-        bool test2 = ((const float*)&bounds)[m_depthNegVertex[1]] * m_depthSign[1] + m_depth[1] > 0.0f;
-        bool test3 = m_planeBottom.IsBoxOutside((const float*)&bounds);
-        bool test4 = m_planeTop.IsBoxOutside((const float*)&bounds);
+        bool test1 = boxAddr[m_depthNegVertex[0]] * m_depthSign[0] + m_depth[0] > 0.0f;
+        bool test2 = boxAddr[m_depthNegVertex[1]] * m_depthSign[1] + m_depth[1] > 0.0f;
+        bool test3 = m_planeBottom.IsBoxOutside(boxAddr);
+        bool test4 = m_planeTop.IsBoxOutside(boxAddr);
         bool test5 = false;
         bool test6 = instance == m_excludeFromFade[0];
         bool test7 = instance == m_excludeFromFade[1];
@@ -296,9 +304,8 @@ bool PyramidFade::IsOutsideFadeVolume(EInstance* instance, const EBound3& bounds
         return test1 || test2 || test3 || test4 || test5 || test6 || test7 || test8;
     }
 
-    return m_planeFar.IsBoxOutside((const float*)&bounds) || m_planeBottom.IsBoxOutside((const float*)&bounds) ||
-           m_planeTop.IsBoxOutside((const float*)&bounds) || instance == m_excludeFromFade[0] ||
-           instance == m_excludeFromFade[1];
+    return m_planeFar.IsBoxOutside(boxAddr) || m_planeBottom.IsBoxOutside(boxAddr) ||
+           m_planeTop.IsBoxOutside(boxAddr) || instance == m_excludeFromFade[0] || instance == m_excludeFromFade[1];
 }
 
 void PyramidFade::SetEnabled(bool b)
@@ -330,14 +337,13 @@ void LineFade::Setup(const EVec3& eye, const EVec3& interest)
         {
             inv = kMaxReciprocal;
         }
+
         m_eye2InterestRecip[i] = inv;
     }
 
     if (!m_isEnabled)
     {
-        m_eye2InterestRecip.x = kMaxReciprocal;
-        m_eye2InterestRecip.y = kMaxReciprocal;
-        m_eye2InterestRecip.z = kMaxReciprocal;
+        m_eye2InterestRecip.Set(kMaxReciprocal, kMaxReciprocal, kMaxReciprocal);
         m_interestTestPoint.x = -10000.0f;
         m_interestTestPoint.y = -10000.0f;
     }
@@ -380,6 +386,7 @@ bool LineFade::IsLineIntersected(const EBound3& bounds) const
             }
         }
     }
+
     return false;
 }
 
@@ -393,18 +400,21 @@ void LineFade::SetEnabled(bool b)
 }
 
 static const float kCeilingFadeStartHeight = 2.5f;
+static const double kCeilingFadeEndHeight = 3.0;
+static const float kCeilingFadeRange = 0.5f;
 
 void HeightFade::Setup(const EVec3& eye)
 {
     m_viewHeight = eye.z;
     m_ceilingAlpha = 0.0f;
+
     if (m_viewHeight < kCeilingFadeStartHeight)
     {
         m_ceilingAlpha = 1.0f;
     }
-    else if (m_viewHeight < 3.0)
+    else if (m_viewHeight < kCeilingFadeEndHeight)
     {
-        m_ceilingAlpha = 1.0f - (m_viewHeight - kCeilingFadeStartHeight) / 0.5f;
+        m_ceilingAlpha = 1.0f - (m_viewHeight - kCeilingFadeStartHeight) / kCeilingFadeRange;
     }
 }
 
@@ -414,7 +424,10 @@ EVec3 HeightFade::GenerateAdjustedInterestPt(const EVec3& baseEyePoint, EVec3 ba
     delta.Normalize();
     delta *= 3.5f;
     EVec3 fullAdjustedPoint = baseEyePoint + delta;
-    return fullAdjustedPoint * m_ceilingAlpha + baseInterestPoint * (1.0f - ((const HeightFade*)this)->m_ceilingAlpha);
+
+    const float& alpha = m_ceilingAlpha;
+    EVec3 result = fullAdjustedPoint * alpha + baseInterestPoint * (1.0f - m_ceilingAlpha);
+    return result;
 }
 
 void HeightFade::SetCeilingForceInvisible(bool forceCeilingTransparent)

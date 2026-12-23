@@ -21,6 +21,7 @@
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
+#include "common/base/core/e_debug.h"
 
 const eSlideShowPositions CasSceneDefault::kCASToCAFPositionMap[CAS_SCENE_TOTAL_SLIDES][CAS_TOTAL_POSITIONS] = {
     { CAS_POSITION4, CAS_POSITION0, CAS_POSITION1, CAS_POSITION5, CAS_POSITION2, CAS_POSITION3 },
@@ -80,10 +81,17 @@ const unsigned int CasSceneDefault::CAS_DEFAULT_ROOM_ID = kModel_casroom_01;
 const float CasSceneDefault::kLightingTimeOfDayBeginHours = 9.0f;
 const float CasSceneDefault::kMirrorCornerOffset = 0.006f;
 const float CasSceneDefault::kSceneFOV = 45.0f;
+#if defined(EA_PLATFORM_PS2)
+const float CasSceneDefault::kSceneNearPlaneDistance = 0.1f;
+const float CasSceneDefault::kSceneFarPlaneDistance = 50.0f;
+const float CasSceneDefault::kMirrorFOV = 45.0f;
+const float CasSceneDefault::kMirrorNearPlaneDistance = 0.0f;
+#else
 const float CasSceneDefault::kSceneNearPlaneDistance = 0.7f;
 const float CasSceneDefault::kSceneFarPlaneDistance = 10000.0f;
 const float CasSceneDefault::kMirrorFOV = 35.0f;
 const float CasSceneDefault::kMirrorNearPlaneDistance = 0.001f;
+#endif
 const float CasSceneDefault::kMirrorFarPlaneDistance = 5.0f;
 const float CasSceneDefault::kFadeOutTime = 0.0f;
 const float CasSceneDefault::kFadeInTime = 0.75f;
@@ -112,6 +120,7 @@ CasSceneDefault::CasSceneDefault()
     {
         m_eCurrentSlide = CAS_SCENE_SLIDE_COMPLETED;
     }
+
     memset(m_pSimRestCups, 0, sizeof(m_pSimRestCups));
 }
 
@@ -129,11 +138,7 @@ void CasSceneDefault::Reload()
     m_nCurrentGameTime.SetTime(GameTime::GameStartYear, GameTime::GameStartMonth, GameTime::GameStartDay,
                                GameTime::GameStartHour, GameTime::GameStartMinute, GameTime::GameStartSecond);
 
-    if (m_pRoomClothing)
-    {
-        ((EResource*)m_pRoomClothing)->DelRef();
-        m_pRoomClothing = NULL;
-    }
+    SAFE_DEL_REF(m_pRoomClothing);
     SAFE_DEL_REF(m_pMirrorModel);
     SAFE_DELETE(m_pMirrorPortal);
 
@@ -143,7 +148,8 @@ void CasSceneDefault::Reload()
         pSceneDataset = _datasetman.AddRef(GetRoomModelId(), NULL, 0);
     }
 
-    if ((m_pRoomClothing = _levelman.AddRef(GetRoomModelId(), NULL, 0)))
+    m_pRoomClothing = _levelman.AddRef(GetRoomModelId(), NULL, 0);
+    if (m_pRoomClothing)
     {
         _pEngine->SetCurrentLevel(m_pRoomClothing);
         m_pRoomClothing->SetDayNightLightTable(_globals.GetDefaultLightingSequence());
@@ -164,6 +170,7 @@ void CasSceneDefault::Reload()
         {
             m_pBoatObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kBoatType);
         }
+
         if (!m_pDockObject)
         {
             m_pDockObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kDockType);
@@ -173,43 +180,63 @@ void CasSceneDefault::Reload()
         {
             m_pMicrophoneObject = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSimMicrophone);
             if (m_pMicrophoneObject)
+            {
                 m_pMicrophoneObject->SetVisible(false);
+            }
         }
+
         if (!m_pSim2Pole)
         {
             m_pSim2Pole = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim2Pole);
             if (m_pSim2Pole)
+            {
                 m_pSim2Pole->SetVisible(false);
+            }
         }
+
         if (!m_pSim4Pole)
         {
             m_pSim4Pole = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim4Pole);
             if (m_pSim4Pole)
+            {
                 m_pSim4Pole->SetVisible(false);
+            }
         }
+
         if (!m_pSim5Pole)
         {
             m_pSim5Pole = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim5Pole);
             if (m_pSim5Pole)
+            {
                 m_pSim5Pole->SetVisible(false);
+            }
         }
+
         if (!m_pSim0Cup)
         {
             m_pSim0Cup = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim0Cup);
             if (m_pSim0Cup)
+            {
                 m_pSim0Cup->SetVisible(false);
+            }
         }
+
         if (!m_pSim3Cup)
         {
             m_pSim3Cup = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim3Cup);
             if (m_pSim3Cup)
+            {
                 m_pSim3Cup->SetVisible(false);
+            }
         }
+
         if (!m_pSim5Cup)
         {
             m_pSim5Cup = m_pRoomClothing->FindMidLotInstance(EMidLotInstance::kPropSim5Cup);
             if (m_pSim5Cup)
+            {
                 m_pSim5Cup->SetVisible(false);
+            }
         }
 
         if (!m_bLeftCupsLoaded)
@@ -227,7 +254,10 @@ void CasSceneDefault::Reload()
 
                 m_pSimRestCups[index] = *iter;
                 if (m_pSimRestCups[index])
+                {
                     m_pSimRestCups[index]->SetVisible(false);
+                }
+
                 index++;
             }
 
@@ -288,13 +318,12 @@ void CasSceneDefault::DoFirstUpdate()
 void CasSceneDefault::DrawRoom(ERC* prc, const EMat4& transform)
 {
     bool bIsViewingMirror = false;
-    CASTargetTSC6* pTarget;
-    if (GetMediator() && (pTarget = GetMediator()->GetNavTarget()))
+    if (GetMediator())
     {
-        bIsViewingMirror = false;
-        if (pTarget->IsViewingMirror() && m_pMirrorPortal)
+        CASTargetTSC6* pTarget = GetMediator()->GetNavTarget();
+        if (pTarget)
         {
-            bIsViewingMirror = true;
+            bIsViewingMirror = pTarget->IsViewingMirror() && m_pMirrorPortal;
         }
     }
 
@@ -337,16 +366,19 @@ void CasSceneDefault::DrawRoom(ERC* prc, const EMat4& transform)
 bool CasSceneDefault::GetMirrorCorners(EVec3* pCorners) const
 {
     if (!pCorners)
+    {
         return false;
+    }
+
     memcpy(pCorners, kMirrorClothingCorners, sizeof(kMirrorClothingCorners));
     return true;
 }
 
-void CasSceneDefault::SetMirrorProjectionParams(float a, float b, float c)
+void CasSceneDefault::SetMirrorProjectionParams(float fov, float nearPlane, float farPlane)
 {
     if (m_pMirrorPortal)
     {
-        m_pMirrorPortal->SetProjectionParams(a, b, c);
+        m_pMirrorPortal->SetProjectionParams(fov, nearPlane, farPlane);
     }
 }
 
@@ -371,7 +403,7 @@ void CasSceneDefault::GetSimOrient(unsigned int index, EMat4& orient)
     int bone = kSimBoatLocatorBones[index];
     if (bone < m_pBoatObject->GetAnimController().GetNodeCount())
     {
-        m_pBoatObject->GetAnimController().CalcNodeOrient(bone, orient);
+        m_pBoatObject->GetAnimController().CalcNodeOrient(kSimBoatLocatorBones[index], orient);
     }
 }
 
@@ -442,13 +474,16 @@ bool CasSceneDefault::SwitchCellPhone(const char* pString)
         UIAUDIO::Instance()->PlaySound(kSnapShotCameraSound);
         return true;
     }
+
     return false;
 }
 
-EMidLotInstance* CasSceneDefault::GetPropForSim(unsigned int iSimIndex)
+EMidLotInstance* CasSceneDefault::GetPropForSim(unsigned int index)
 {
-    unsigned int pos = MapSimIndexToCrewPosition(iSimIndex);
-    switch (kCASSnapShotProps[m_eCurrentSlide][pos])
+    E_ASSERT(m_eCurrentSlide < CAS_SCENE_TOTAL_SLIDES);
+
+    unsigned int iSimIndex = MapSimIndexToCrewPosition(index);
+    switch (kCASSnapShotProps[m_eCurrentSlide][iSimIndex])
     {
         case CAS_PROP_GLASSES_SIM0:
             return m_pSim0Cup;
@@ -470,15 +505,16 @@ EMidLotInstance* CasSceneDefault::GetPropForSim(unsigned int iSimIndex)
             return m_pSim5Pole;
         case CAS_PROP_MICROPHONE:
             return m_pMicrophoneObject;
+        case CAS_PROP_NONE:
         default:
             return NULL;
     }
 }
 
-unsigned int CasSceneDefault::GetPropBoneForSim(unsigned int iSimIndex)
+unsigned int CasSceneDefault::GetPropBoneForSim(unsigned int index)
 {
-    unsigned int pos = MapSimIndexToCrewPosition(iSimIndex);
-    switch (kCASSnapShotProps[m_eCurrentSlide][pos])
+    unsigned int iSimIndex = MapSimIndexToCrewPosition(index);
+    switch (kCASSnapShotProps[m_eCurrentSlide][iSimIndex])
     {
         case CAS_PROP_GLASSES_SIM0:
         case CAS_PROP_GLASSES_SIM3:
@@ -493,6 +529,7 @@ unsigned int CasSceneDefault::GetPropBoneForSim(unsigned int iSimIndex)
         case CAS_PROP_GLASSES_SIM2:
         case CAS_PROP_GLASSES_SIM4:
             return kLeftPropBone;
+        case CAS_PROP_NONE:
         default:
             return 0;
     }
@@ -510,6 +547,7 @@ void CasSceneDefault::UpdateClosingSnapshot(float fDeltaSeconds)
     {
         AdvanceClosingSnapshot();
     }
+
     if (!m_fader.IsFadingIn())
     {
         CheckStartFade();

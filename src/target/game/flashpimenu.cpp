@@ -29,6 +29,7 @@
 #include "common/base/core/e_debug.h"
 
 static const int kShortMenuLines = 2;
+static const int kColorTagLength = 16;
 
 FlashPiMenu::FlashPiMenu() : m_pGoHereOb(NULL), m_bExit(false) {}
 
@@ -57,11 +58,15 @@ bool FlashPiMenu::CreateMenuForGoHere(bool userRequestsGoHere)
                 CleanupGoHereObject();
                 return false;
             }
-
-            CreateInteractionMenu(m_pGoHereOb, interactions);
+            else
+            {
+                CreateInteractionMenu(m_pGoHereOb, interactions);
+            }
         }
+
         return true;
     }
+
     return false;
 }
 
@@ -192,12 +197,14 @@ void FlashPiMenu::AddObjectInteractionsToMenu(cXObject* pObj, bool singleMenu, b
 {
     InteractionList iList;
     CollectInteractionsForObject(pObj, iList, MAX_INTERACTIONS);
+
     int useCount = iList.size();
     if (useCount > kShortMenuLines)
     {
         BString2 uniqueStrings[kShortMenuLines];
         int uniqueStringsIndex = 0;
         int uniqueFound = 0;
+
         InteractionList::iterator it = iList.begin();
         while (it != iList.end() && uniqueFound < kShortMenuLines + 1)
         {
@@ -230,8 +237,10 @@ void FlashPiMenu::AddObjectInteractionsToMenu(cXObject* pObj, bool singleMenu, b
             {
                 uniqueFound++;
             }
+
             ++it;
         }
+
         useCount = uniqueFound;
     }
 
@@ -256,6 +265,7 @@ void FlashPiMenu::AddObjectInteractionsToMenu(cXObject* pObj, bool singleMenu, b
             BString2 name(GetObjectMenuName(pObj));
             _gd.m_pHUDTarget->AddMenu(pObj, name, shaderId, pShader);
         }
+
         if (pShader)
         {
             pShader->DelRef();
@@ -277,11 +287,13 @@ void ColorStringForFlash(BString2& text, Interaction::tColor color)
     }
 
     const char* pColorFormatString = "<COLOR_FF%02X%02X%02X>";
-    char prefixBuffer[17];
+    char prefixBuffer[kColorTagLength + 1];
     unsigned char interactionColors[Interaction::kNumColors][3] = {
         { 0x1A, 0xAF, 0x2B }, { 0xF5, 0xF5, 0x00 }, { 0x91, 0x1A, 0x12 }, { 0x80, 0x80, 0x80 }
     };
-    const unsigned char* pColors = interactionColors[color - Interaction::kFirstColor];
+
+    int colorIndex = color - Interaction::kFirstColor;
+    const unsigned char* pColors = interactionColors[colorIndex];
     Sprintf(prefixBuffer, pColorFormatString, pColors[0], pColors[1], pColors[2]);
 
     int textLength = text.length();
@@ -328,9 +340,11 @@ bool ColorIsHigherPriority(Interaction::tColor a, Interaction::tColor b)
 bool FlashPiMenu::CreateInteractionMenu(cXObject* pLeadObj, InteractionList& interactions)
 {
     E_ASSERT(interactions.begin() != NULL);
+
     BString2 tag, currentTag, interactionText;
     ERShader* pShader;
     int shaderID = GetShaderForObject(pLeadObj, &pShader);
+
     InteractionList::iterator it = interactions.begin();
     while (it != interactions.end())
     {
@@ -353,6 +367,7 @@ bool FlashPiMenu::CreateInteractionMenu(cXObject* pLeadObj, InteractionList& int
                     menuColor = interactionColor;
                 }
             }
+
             ++it;
         } while (it != interactions.end());
 
@@ -475,6 +490,7 @@ bool FlashPiMenu::CreateInteractionMenu(cXObject* pLeadObj, InteractionList& int
         {
             _gd.m_pHUDTarget->CompleteMenu();
         }
+
         it = interactions.begin();
     }
 
@@ -525,6 +541,7 @@ void FlashPiMenu::Die()
 void FlashPiMenu::CreateGoHereObjectForMenu()
 {
     short objectID = 0;
+    int level = 1;
     InteractorModule::Interactor* pInteractor =
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0, InteractorModule::INVALID_TYPE);
     if (!pInteractor)
@@ -537,6 +554,7 @@ void FlashPiMenu::CreateGoHereObjectForMenu()
     {
         objectID = GetObjectModule()->MakeNewOutOfWorldObject(destSel, NULL);
     }
+
     if (objectID == 0)
     {
         return;
@@ -562,6 +580,7 @@ void FlashPiMenu::CreateGoHereObjectForMenu()
     {
         pvcurspos = &pInteractor->GetPos();
     }
+
     if (!pvcurspos)
     {
         return;
@@ -571,6 +590,7 @@ void FlashPiMenu::CreateGoHereObjectForMenu()
     float fy = pvcurspos->x - _globals._global_house_offx;
     int xint = fx;
     int yint = fy;
+
     if (fx - (int)fx >= 0.5)
     {
         xint++;
@@ -582,28 +602,30 @@ void FlashPiMenu::CreateGoHereObjectForMenu()
 
     FTilePt fp(xint, yint);
     FindGoodLocationParams fglp;
-    fglp.SetStartLocation(fp, 1);
+    fglp.SetStartLocation(fp, level);
     fglp.SetStayInRoom(true);
     fglp.SetPreferEmptyTiles(false);
+
     if (!_globals._pSelectedSim->FindGoodLocation(fglp, &fp))
     {
         fp.CenterOnTile();
     }
 
-    if (!mTarget->CanPlace(fp, 1, NULL, 0))
+    if (!mTarget->CanPlace(fp, level, NULL, 0))
     {
         GetObjectModule()->KillObject(objectID);
         m_pGoHereOb = NULL;
         return;
     }
 
-    mTarget->Place(fp, 1, NULL, 0);
+    mTarget->Place(fp, level, NULL, 0);
     m_pGoHereOb = mTarget;
 }
 
 bool FlashPiMenu::ChooseAction(cXObject* pObj, Interaction* pAction, bool calledFromMenu)
 {
     m_dcData.Init();
+
     if (pObj == NULL)
     {
         m_bExit = true;
@@ -689,6 +711,7 @@ bool FlashPiMenu::ChooseAction(cXObject* pObj, Interaction* pAction, bool called
 void FlashPiMenu::BackedOutOfMenu()
 {
     m_dcData.Init();
+
     InteractorModule::Interactor* pInteractor =
         InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(0, InteractorModule::INVALID_TYPE);
     if (pInteractor)
@@ -704,13 +727,13 @@ const unsigned short* GetObjectMenuName(cXObject* pObj)
     {
         return pSelector->GetUserName().c_str();
     }
+
     const unsigned short* longstr = pObj->GetObjectCatalogShortName();
     return longstr;
 }
 
 int GetShaderForObject(cXObject* pStackOb, ERShader** ppShader)
 {
-    cXMTObject* mtobj;
     if (ppShader)
     {
         *ppShader = NULL;
@@ -740,15 +763,14 @@ int GetShaderForObject(cXObject* pStackOb, ERShader** ppShader)
     }
     else if (pStackOb && pStackOb->IsMultiTile())
     {
-        mtobj = pStackOb->GetMTObject()->GetFirstMultiTileObject();
-        while (mtobj)
+        cXMTObject* mtobj = pStackOb->GetMTObject();
+        for (mtobj = mtobj->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
         {
             if (mtobj->GetDef()->pResData != NULL)
             {
                 shaderId = mtobj->GetDef()->pResData->eorQueueShaderID;
                 break;
             }
-            mtobj = mtobj->GetNextMultiTileObject();
         }
     }
     else if (pStackOb && pStackOb->GetDef()->pResData != NULL)

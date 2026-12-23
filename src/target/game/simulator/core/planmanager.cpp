@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/planmanager.h"
+#include "common/base/core/e_debug.h"
 #include "common/base/core/e_locstring.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectfolder.h"
@@ -31,10 +32,10 @@
 
 const unsigned short* tempClothingName = (const unsigned short*)L"Temp Clothing Name";
 const unsigned short* tempClothingDesc = (const unsigned short*)L"Temp Clothing Desc";
-PlanManager* PlanManager::_pPlanManager;
-bool PlanManager::cheatShowAllPlans;
-bool PlanManager::cheatIgnoreRequirements;
-bool PlanManager::cheatIgnoreResources;
+PlanManager* PlanManager::_pPlanManager = NULL;
+bool PlanManager::cheatShowAllPlans = false;
+bool PlanManager::cheatIgnoreRequirements = false;
+bool PlanManager::cheatIgnoreResources = false;
 
 static const int kUnlockingTimerStepMS = 42;
 
@@ -55,6 +56,7 @@ bool Plan::GetName(ELocString& name) const
         return true;
     }
 
+    E_ASSERT(type != kPlanTypeToken);
     if (type == kPlanTypeObject || type == kPlanTypeTokenObject)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -82,6 +84,7 @@ bool Plan::GetDescription(ELocString& desc) const
         return true;
     }
 
+    E_ASSERT(type != kPlanTypeToken);
     if (type == kPlanTypeObject || type == kPlanTypeTokenObject)
     {
         ObjSelector* sel = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -135,6 +138,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
                 return pResData->eorQueueShaderID;
             }
         }
+
         return kShader_rel_friend;
     }
     else if (type == kPlanTypeObject)
@@ -154,6 +158,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
                 return pResData->eorQueueShaderID;
             }
         }
+
         return kShader_rel_friend;
     }
     else if (type == kPlanTypeToken)
@@ -167,6 +172,7 @@ unsigned int Plan::GetLargeShaderSymbol() const
                 return token->GetLargeShaderSymbol(false);
             }
         }
+
         return kShader_rel_friend;
     }
 
@@ -207,6 +213,7 @@ unsigned int Plan::GetSmallShaderSymbol() const
                 return pResData->eorQueueShaderID;
             }
         }
+
         return kShader_rel_friend;
     }
     else if (type == kPlanTypeObject)
@@ -226,6 +233,7 @@ unsigned int Plan::GetSmallShaderSymbol() const
                 return pResData->eorQueueShaderID;
             }
         }
+
         return kShader_rel_friend;
     }
     else if (type == kPlanTypeToken)
@@ -239,10 +247,41 @@ unsigned int Plan::GetSmallShaderSymbol() const
                 return token->GetSmallShaderSymbol(false);
             }
         }
+
         return kShader_rel_friend;
     }
 
     return kShader_rel_friend;
+}
+
+unsigned short Plan::GetResourceID(int index) const
+{
+    if (index >= resourceCount.size())
+    {
+        return 0;
+    }
+
+    InventoryTokens* token = NULL;
+    switch (index)
+    {
+        case 0:
+            token = resource_0;
+            break;
+        case 1:
+            token = resource_1;
+            break;
+        case 2:
+            token = resource_2;
+            break;
+        case 3:
+            token = resource_3;
+            break;
+        case 4:
+            token = resource_4;
+            break;
+    }
+
+    return token ? token->ID : 0;
 }
 
 InventoryTokens* Plan::GetResource(int index) const
@@ -325,8 +364,10 @@ int Plan::GetRequirementType(int index) const
         {
             return requirementsType[index] - 1;
         }
+
         return requirementsType[index];
     }
+
     return 0;
 }
 
@@ -606,6 +647,7 @@ int Plan::GetCatalogMotive(int index) const
                 return kCatalogRatingFun;
         }
     }
+
     return 0;
 }
 
@@ -696,6 +738,7 @@ bool Plan::PutItemInInventory() const
         {
             return false;
         }
+
         return true;
     }
 
@@ -704,7 +747,12 @@ bool Plan::PutItemInInventory() const
         return true;
     }
 
-    return !PutItemOnGround();
+    if (PutItemOnGround())
+    {
+        return false;
+    }
+
+    return true;
 }
 
 bool Plan::AddTokenToInventory() const
@@ -715,8 +763,10 @@ bool Plan::AddTokenToInventory() const
         {
             return false;
         }
+
         return true;
     }
+
     return false;
 }
 
@@ -730,6 +780,7 @@ signed short Plan::GetConstructionMotion() const
             {
                 return kCraftingMotionHeavyHammering;
             }
+
             return kCraftingMotionHammering;
         case kToolPropChisel:
             return kCraftingMotionHammering;
@@ -803,7 +854,7 @@ signed short Plan::GetToolUsed() const
                     propTool = kToolPropChisel;
                 }
                 break;
-            // RETAIL BUG (possibly): 16 is the chicken trap's family, taken here for the sewing kit
+            // POTENTIAL RETAIL BUG: 16 is the chicken trap's family, taken here for the sewing kit
             case kToolFamilyChickenTrap:
                 if (propTool < kToolPropSewingKit)
                 {
@@ -817,6 +868,7 @@ signed short Plan::GetToolUsed() const
     {
         return kToolPropSewingKit;
     }
+
     return propTool;
 }
 
@@ -839,6 +891,7 @@ signed short Plan::ResolveToolEnumToExistingToken(short toolEnum) const
             {
                 return toolToken;
             }
+
             return kTokenNone;
         }
         case kToolPropHammer:
@@ -848,6 +901,7 @@ signed short Plan::ResolveToolEnumToExistingToken(short toolEnum) const
             {
                 return toolToken;
             }
+
             return kTokenNone;
         }
         case kToolPropChisel:
@@ -857,6 +911,7 @@ signed short Plan::ResolveToolEnumToExistingToken(short toolEnum) const
             {
                 return toolToken;
             }
+
             return kTokenNone;
         }
         case kToolPropBag:
@@ -881,6 +936,7 @@ bool Plan::ClayOrSandRequired() const
             return true;
         }
     }
+
     return false;
 }
 
@@ -890,19 +946,20 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
 {
     int i;
     int unlockCount = unlockRule.size();
-    int index;
-    for (index = 0; index < unlockCount; index++)
+    for (i = 0; i < unlockCount; i++)
     {
-        if (event == unlockRule[index] && value == unlockValue[index])
+        if (event == unlockRule[i] && value == unlockValue[i])
         {
             break;
         }
     }
-    if (index == unlockRule.size())
+
+    if (i == unlockRule.size())
     {
         return false;
     }
 
+    int index = i;
     int percentChance = unlockPercent[index];
     for (i = 0; i < unlockCount; i++)
     {
@@ -953,7 +1010,7 @@ bool Plan::TryToUnlockPlan(short event, int value, cXPerson* person) const
             skillLevel -= unlockLevel[i];
             if (skillLevel > 0)
             {
-                percentChance += skillLevel * unlockPercent[i];
+                percentChance += unlockPercent[i] * skillLevel;
             }
         }
         else if (unlockRule[i] == kPlanUnlockSkillRequired) {}
@@ -1005,6 +1062,7 @@ bool Plan::IsMadeAtObject(int craftObject) const
             return true;
         }
     }
+
     return false;
 }
 
@@ -1051,7 +1109,7 @@ void PlanManager::UnloadPlans()
 int PlanManager::GetNumUnlockedPlans()
 {
     int count = 0;
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator it;
+    PlanList::iterator it;
     it = unlockedPlans.begin();
     while (it != unlockedPlans.end())
     {
@@ -1061,6 +1119,7 @@ int PlanManager::GetNumUnlockedPlans()
         }
         it++;
     }
+
     return count;
 }
 
@@ -1071,7 +1130,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
         return GetAnyPlan(filter, lastPlan, crafting_object);
     }
 
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr;
+    PlanList::iterator planItr;
     planItr = unlockedPlans.begin();
     if (lastPlan)
     {
@@ -1081,6 +1140,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
             planItr++;
         }
     }
+
     if (*planItr == lastPlan)
     {
         planItr++;
@@ -1096,6 +1156,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
         {
             return *planItr;
         }
+
         planItr++;
     }
 
@@ -1104,7 +1165,7 @@ const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_
 
 const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafting_object)
 {
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr;
+    PlanList::iterator planItr;
     if (!lastPlan)
     {
         currentList = kPlanListUnlocked;
@@ -1121,6 +1182,7 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
                 planItr++;
             }
         }
+
         if (*planItr == lastPlan)
         {
             planItr++;
@@ -1130,21 +1192,23 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
         {
             if (planItr == unlockedPlans.end())
             {
-                planItr = eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator(NULL);
+                planItr = PlanList::iterator(NULL);
                 lastPlan = NULL;
                 currentList = kPlanListLocked;
                 break;
             }
+
             if (DoesPlanBelongInFilter(filter, *planItr, crafting_object))
             {
                 return *planItr;
             }
+
             planItr++;
         }
 
         if (planItr == unlockedPlans.end())
         {
-            planItr = eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator(NULL);
+            planItr = PlanList::iterator(NULL);
             lastPlan = NULL;
             currentList = kPlanListLocked;
         }
@@ -1161,6 +1225,7 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
                 planItr++;
             }
         }
+
         if (*planItr == lastPlan)
         {
             planItr++;
@@ -1173,10 +1238,12 @@ const Plan* PlanManager::GetAnyPlan(int filter, const Plan* lastPlan, int crafti
                 currentList = kPlanListUnlocked;
                 return NULL;
             }
+
             if (DoesPlanBelongInFilter(filter, *planItr, crafting_object))
             {
                 return *planItr;
             }
+
             planItr++;
         }
     }
@@ -1294,7 +1361,7 @@ void PlanManager::SendNotification(signed char notification, short data, cXPerso
             return;
     }
 
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr = lockedPlans.begin();
+    PlanList::iterator planItr = lockedPlans.begin();
     while (planItr != lockedPlans.end())
     {
         if ((*planItr)->TryToUnlockPlan(unlockEvent, unlockValue, person))
@@ -1322,7 +1389,7 @@ bool PlanManager::IsPlanUnlocked(short planID)
 {
     if (cheatShowAllPlans)
     {
-        eastl::fixed_map<short, bool, MAX_NUM_PLANS, false, eastl::less<short> >::iterator sit = statusMap.find(planID);
+        PlanStatusMap::iterator sit = statusMap.find(planID);
         return sit != statusMap.end();
     }
     return statusMap[planID];
@@ -1330,7 +1397,7 @@ bool PlanManager::IsPlanUnlocked(short planID)
 
 const Plan* PlanManager::GetPlanByID(short planID)
 {
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr;
+    PlanList::iterator itr;
     if (statusMap[planID] == true)
     {
         for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
@@ -1357,7 +1424,7 @@ const Plan* PlanManager::GetPlanByID(short planID)
 
 const Plan* PlanManager::GetPlanByGUID(int guid)
 {
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr;
+    PlanList::iterator itr;
     for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
     {
         if ((*itr)->GUID == guid)
@@ -1379,7 +1446,7 @@ const Plan* PlanManager::GetPlanByGUID(int guid)
 
 const Plan* PlanManager::GetPlanByTokenID(short tokenID)
 {
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr;
+    PlanList::iterator itr;
     for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
     {
         if ((*itr)->type == kPlanTypeToken && (*itr)->tokenID == tokenID)
@@ -1425,7 +1492,7 @@ void PlanManager::DoStream(ReconBuffer* rb, int)
         unlockedPlanCount = unlockedPlans.size();
         rb->Recon16(&unlockedPlanCount, 1);
 
-        eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = unlockedPlans.begin();
+        PlanList::iterator itr = unlockedPlans.begin();
         for (i = 0; i < unlockedPlanCount; i++)
         {
             signed short ID = (*itr)->ID;
@@ -1445,7 +1512,7 @@ void PlanManager::LockEverything()
 {
     while (unlockedPlans.size() != 0)
     {
-        eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = unlockedPlans.begin();
+        PlanList::iterator itr = unlockedPlans.begin();
         statusMap[(*itr)->ID] = false;
         lockedPlans.push_back(*itr);
         unlockedPlans.pop_front();
@@ -1459,10 +1526,9 @@ bool PlanManager::UnlockPlan(short id, bool, bool silent)
         return false;
     }
 
-    for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = lockedPlans.begin();
-         itr != lockedPlans.end(); itr++)
+    for (PlanList::iterator itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
-        if (id != (*itr)->ID)
+        if ((*itr)->ID != id)
         {
             continue;
         }
@@ -1483,10 +1549,9 @@ bool PlanManager::UnlockPlan(short id, bool, bool silent)
 bool PlanManager::UnlockGroupPlan(short groupID, bool silent)
 {
     bool unlockedSomething = false;
-    for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = lockedPlans.begin();
-         itr != lockedPlans.end();)
+    for (PlanList::iterator itr = lockedPlans.begin(); itr != lockedPlans.end();)
     {
-        if (groupID == (*itr)->groupID)
+        if ((*itr)->groupID == groupID)
         {
             unlockedPlans.push_back(*itr);
             statusMap[(*itr)->ID] = true;
@@ -1507,15 +1572,15 @@ bool PlanManager::UnlockGroupPlan(short groupID, bool silent)
         }
         return true;
     }
+
     return false;
 }
 
 void PlanManager::RelockPlan(short planID)
 {
-    for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr = unlockedPlans.begin();
-         itr != unlockedPlans.end(); itr++)
+    for (PlanList::iterator itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
     {
-        if (planID != (*itr)->ID)
+        if ((*itr)->ID != planID)
         {
             continue;
         }
@@ -1747,6 +1812,7 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
             {
                 return true;
             }
+
             return false;
         }
     }
@@ -1802,6 +1868,7 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
                 case KFTTarget::eKFTType_otherPlans:
                     return (functionFlags & kObjFunctionFlagMisc) > 0;
             }
+
             return false;
         }
 
@@ -1815,6 +1882,7 @@ bool PlanManager::DoesPlanBelongInFilter(int filter, const Plan* plan, int craft
                 case KFTTarget::eKFTType_leisure:
                     return (functionFlags & (kDecorFunctionFlagDecorative | kDecorFunctionFlagDecorativeOutdoor)) > 0;
             }
+
             return false;
         }
 
@@ -1841,8 +1909,7 @@ bool PlanManager::IgnoringRequirements() { return PlanManager::cheatIgnoreRequir
 
 void PlanManager::ForceAllPlansToUnlock()
 {
-    for (eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator planItr = lockedPlans.begin();
-         planItr != lockedPlans.end();)
+    for (PlanList::iterator planItr = lockedPlans.begin(); planItr != lockedPlans.end();)
     {
         signed short planID = (*planItr)->ID;
         planItr++;

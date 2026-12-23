@@ -41,7 +41,8 @@ void AdultMaleSimAnimator::UpdateTranslationBones(EAnimController& ac, bool enab
     {
         for (unsigned int i = 0; i < kNumBoneTranslations; i++)
         {
-            ac.AddBoneConstantTranslations(s_BoneTranslationIds[i], &s_BoneTranslationData[i]);
+            EVec3* pTranslation = &s_BoneTranslationData[i];
+            ac.AddBoneConstantTranslations(s_BoneTranslationIds[i], pTranslation);
         }
     }
     else

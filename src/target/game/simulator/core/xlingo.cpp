@@ -64,9 +64,12 @@ int FindDialogIcon(unsigned int shaderID)
         {
             const DialogIcon& dialogIcon = pDialogIconTable->pData->icons[i];
             if (dialogIcon.iconShader == shaderID)
+            {
                 return i;
+            }
         }
     }
+
     return -1;
 }
 

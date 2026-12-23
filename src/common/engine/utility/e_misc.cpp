@@ -1,7 +1,47 @@
 #include "common/engine/utility/e_misc.h"
+#include <string.h>
 
-static inline float EdgeSide(EVec2 p, EVec2 b, EVec2 a)
-{ return (p.y - b.y) * (a.x - b.x) - (p.x - b.x) * (a.y - b.y); }
+#if defined(EA_PLATFORM_PS2)
+extern "C" void* memcpy(void* pDest, const void* pSrc, size_t size)
+{
+    if (size == 0)
+    {
+        return pDest;
+    }
+
+    bool isWordAligned = (((size_t)pDest | (size_t)pSrc | size) & (sizeof(int) - 1)) == 0;
+    if (isWordAligned)
+    {
+        int* pDestWords = (int*)pDest;
+        const int* pSrcWords = (const int*)pSrc;
+        size /= sizeof(int);
+        do
+        {
+            *pDestWords++ = *pSrcWords++;
+        } while (--size != 0);
+    }
+    else
+    {
+        char* pDestBytes = (char*)pDest;
+        const char* pSrcBytes = (const char*)pSrc;
+        do
+        {
+            *pDestBytes++ = *pSrcBytes++;
+        } while (--size != 0);
+    }
+
+    return pDest;
+}
+#endif
+
+static inline bool IsRightOfLine(EVec2 point, EVec2 start, EVec2 end)
+{
+    if ((point.y - start.y) * (end.x - start.x) - (point.x - start.x) * (end.y - start.y) < 0.0f)
+    {
+        return true;
+    }
+    return false;
+}
 
 int log2down(int value)
 {
@@ -17,6 +57,7 @@ int log2down(int value)
 bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMin, EVec2 rectMax)
 {
     static const int kNumCorners = 4;
+
     if (rectMin.x <= eye.x && rectMin.y <= eye.y && eye.x <= rectMax.x && eye.y <= rectMax.y)
     {
         return true;
@@ -33,10 +74,11 @@ bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMi
     testPoints[3].y = rectMin.y;
 
     EVec2 pointA = eye;
-    float cosTarget = cos(angleRadians);
-    float sinTarget = sin(angleRadians);
+    float cosTarget = cosf(angleRadians);
+    float sinTarget = sinf(angleRadians);
     pointA.x += cosTarget * target.x - sinTarget * target.y;
     pointA.y += cosTarget * target.y + sinTarget * target.x;
+
     EVec2 pointB = eye;
     sinTarget = -sinTarget;
     pointB.x += cosTarget * target.x - sinTarget * target.y;
@@ -46,11 +88,11 @@ bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMi
     {
         if (target * (testPoints[i] - eye) > 0.0f)
         {
-            if (!correctSideOfMax && EdgeSide(testPoints[i], eye, pointA) < 0.0f)
+            if (!correctSideOfMax && IsRightOfLine(testPoints[i], eye, pointA))
             {
                 correctSideOfMax = true;
             }
-            if (!correctSideOfMin && EdgeSide(testPoints[i], pointB, eye) < 0.0f)
+            if (!correctSideOfMin && IsRightOfLine(testPoints[i], pointB, eye))
             {
                 correctSideOfMin = true;
             }

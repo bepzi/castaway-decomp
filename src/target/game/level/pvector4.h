@@ -16,29 +16,43 @@ public:
         } vec;
     };
 
-    PVector4& operator=(const PVector4& o)
+#if defined(EA_PLATFORM_PS2)
+    PVector4() {}
+    PVector4(float x, float y, float z, float w)
     {
-        vec.x = o.vec.x;
-        vec.y = o.vec.y;
-        vec.z = o.vec.z;
-        return *this;
+        vec.x = x;
+        vec.y = y;
+        vec.z = z;
+        vec.w = w;
+    }
+#endif
+
+    void Copy3(const PVector4& v)
+    {
+        vec.x = v.vec.x;
+        vec.y = v.vec.y;
+        vec.z = v.vec.z;
     }
 
-    PVector4 operator*(float f) const
+    void Add3(const PVector4& v)
     {
-        PVector4 r;
-        r.vec.x = vec.x * f;
-        r.vec.y = vec.y * f;
-        r.vec.z = vec.z * f;
-        return r;
+        vec.x += v.vec.x;
+        vec.y += v.vec.y;
+        vec.z += v.vec.z;
     }
 
-    PVector4& operator+=(const PVector4& o)
+    void Mult3(const PVector4& a, const PVector4& b)
     {
-        vec.x += o.vec.x;
-        vec.y += o.vec.y;
-        vec.z += o.vec.z;
-        return *this;
+        vec.x = a.vec.x * b.vec.x;
+        vec.y = a.vec.y * b.vec.y;
+        vec.z = a.vec.z * b.vec.z;
+    }
+
+    void Scale3(const PVector4& v, float scale)
+    {
+        vec.x = v.vec.x * scale;
+        vec.y = v.vec.y * scale;
+        vec.z = v.vec.z * scale;
     }
 };
 

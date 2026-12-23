@@ -104,14 +104,14 @@ EDLEntry* ERC::NewEntry(int count)
     }
     else
     {
-        void* pNewSeg = AllocFlushable(kDLSegmentSize, kDLDataAlign);
+        EDLEntry* pNewSeg = (EDLEntry*)AllocFlushable(kDLSegmentSize, kDLDataAlign);
         if (pNewSeg)
         {
             m_nSegs++;
-            Connect(m_pEntry, (EDLEntry*)pNewSeg);
-            m_pEntry = (EDLEntry*)pNewSeg + count;
+            pNewEntry = pNewSeg;
+            Connect(m_pEntry, pNewSeg);
+            m_pEntry = pNewSeg + count;
             m_nEntriesLeftInSeg = kDLSegmentEntries - count;
-            pNewEntry = (EDLEntry*)pNewSeg;
         }
         else
         {
@@ -147,6 +147,9 @@ void ERC::TriStrip(const EGEVert* pVerts, int nVerts)
     EndCommand();
 }
 
+static inline int GetTexCoordCount(bool dualTexcoords)
+{ return dualTexcoords ? 2 * kFloatsPerTexCoord : kFloatsPerTexCoord; }
+
 void ERC::TriStrip(int nVerts,
                    const float* xyzs,
                    const float* texcoords,
@@ -162,7 +165,7 @@ void ERC::TriStrip(int nVerts,
     }
 
     xyzs = (const float*)AllocAndCopy(xyzs, nVerts * (kFloatsPerPosition * sizeof(float)));
-    texcoords = (const float*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 4));
+    texcoords = (const float*)AllocAndCopy(texcoords, GetTexCoordCount(dualTexcoords) * sizeof(float) * nVerts);
     colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
     normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
     weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
@@ -207,7 +210,7 @@ void ERC::TriStrip(int nVerts,
     }
 
     xyzs = (const short*)AllocAndCopy(xyzs, nVerts * 8);
-    texcoords = (const short*)AllocAndCopy(texcoords, nVerts * ((dualTexcoords ? 4 : 2) * 2));
+    texcoords = (const short*)AllocAndCopy(texcoords, GetTexCoordCount(dualTexcoords) * sizeof(short) * nVerts);
     colors = (const unsigned char*)AllocAndCopy(colors, nVerts * kBytesPerColor);
     normals = (const signed char*)AllocAndCopy(normals, nVerts * kBytesPerNormal);
     weights = (const unsigned char*)AllocAndCopy(weights, nVerts * kBytesPerWeights);
@@ -1161,7 +1164,7 @@ void ERC::ZClear(float xUpperLeft, float yUpperLeft, float xLowerRight, float yL
     SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_FIX, E_BLEND_DST, 0.0f, 0);
     SetCombineMode(E_COMBINE_MODULATE, 0);
     Texture(NULL, 0);
-    DisableGeometryModes(E_GEOMETRY_UNKNOWN5);
+    DisableGeometryModes(E_GEOMETRY_SECONDPASS);
     Rect(EVec2(xUpperLeft, yUpperLeft), EVec2(xLowerRight, yLowerRight), EVec2(0.0f), EVec2(1.0f), EVec4(1.0f), zval);
     AlphaTest(true, E_ALPHATEST_GEQUAL, 0.5f, 0);
     ZTest(true, E_ZTEST_LEQUAL, 0, 0);
@@ -1212,14 +1215,10 @@ void ERC::CopyScreenToTexture(ETexture* pTexture, const EVec4& rect, const EVec2
     pCommand->dw[0] = (unsigned int)pTexture;
 
     unsigned int* p32 = &pCommand->dw[1];
-    float left = rect.x;
-    float top = rect.y;
-    float right = rect.z;
-    float bottom = rect.w;
-    *p32++ = (int)right;
-    *p32++ = (int)top;
-    *p32++ = (int)bottom;
-    *p32++ = (int)left;
+    *p32++ = (int)rect[2];
+    *p32++ = (int)rect[1];
+    *p32++ = (int)rect[3];
+    *p32++ = (int)rect[0];
     *p32++ = (int)p.x;
     *p32++ = (int)p.y;
     EndCommand();

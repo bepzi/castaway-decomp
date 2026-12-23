@@ -4,6 +4,8 @@
 #include <new>
 #include "common/base/core/e_typeinfo.h"
 
+#include "common/base/core/e_file.h"
+#include "common/base/core/e_filecommonoperextract.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_quat.h"
 #include "common/base/core/e_string.h"
@@ -14,7 +16,6 @@
 
 class EFile;
 class ETypeInfo;
-#include "common/engine/manager/e_characterman.h"
 #include "common/engine/manager/e_characterman.h"
 
 class TArrayERCharacterAllocator
@@ -41,12 +42,28 @@ private:
     EString name;
 };
 
+inline EFile& operator>>(EFile& s, ECharacterNode& node)
+{
+    s >> node.nParentIndex;
+    s >> node.childIndices;
+    s.Read(&node.vPivot, sizeof(node.vPivot));
+    s.Read(&node.qLocal, sizeof(node.qLocal));
+    unsigned char b;
+    s.Read(&b, 1);
+    node.localRotIsIdentity = b != 0;
+    s.Read(&node.mLocalRot, sizeof(node.mLocalRot));
+    s.Read(&node.mInvLocalRot, sizeof(node.mInvLocalRot));
+    s >> node.name;
+    return s;
+}
+
 class ERCharacter : public EResource
 {
 public:
+    E_DECLARE_TYPE(ERCharacter, EResource);
     void* operator new(size_t size) { return _characterman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { _characterman.Free(p); }
-    E_DECLARE_RESOURCE_TYPE(ERCharacter, EResource);
     virtual ~ERCharacter();
     virtual void Load(EFile& s);
     virtual void Refresh(EFile* pFile);

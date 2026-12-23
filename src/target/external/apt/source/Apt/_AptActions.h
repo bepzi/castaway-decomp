@@ -160,6 +160,7 @@ struct AptActionInterpreter
                      int bIsMember);
     static AptValue* cbCallMethod_setInterval(AptValue* pContext, int nParams);
     static AptValue* cbCallMethod_clearInterval(AptValue*, int);
+    static void clearAllIntervals();
     static AptValue* cbCallMethod_isNaN(AptValue*, int nParams);
     static AptValue* cbCallMethod_unescape(AptValue*, int);
     static AptValue* cbCallMethod_escape(AptValue*, int nParams);
@@ -181,6 +182,7 @@ struct AptActionInterpreter
                           int bIsMember);
     static void valueToObject(AptValue* pCurrentContext, AptValue* pWith, AptValue* pVal, AptValue** ppInst);
     void callFunction(AptValue* pContext, AptValue* pFuncDef, int nStackParams);
+    void callFunction(AptValue* pContext, AptValue* pFuncDef);
     void* PrepareForExecution(AptActionSetup*);
     void CleanupAfterExecution(void* pPassedValue, AptActionSetup*);
     AptObject* _createObject(AptValue* pCurrentContext,
@@ -453,12 +455,12 @@ struct AptActionInterpreter
     AptValue* getThrownValue() const { return mpThrownValue; }
     void throwValue(AptValue* pThrown)
     {
-        pThrown->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(657));
+        pThrown->AddRef(APT_SOURCE_LOCATION(657));
         mpThrownValue = pThrown;
     }
     void clearThrownValue()
     {
-        mpThrownValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(663));
+        mpThrownValue->Release(APT_SOURCE_LOCATION(663));
         mpThrownValue = NULL;
     }
     void stackSafePop(int nCount);
@@ -471,7 +473,7 @@ struct AptActionInterpreter
     struct FunctionTable
     { void (*mFunctionPointer)(AptActionInterpreter* const, AptActionInterpreter::LocalContextT* const); };
 
-    static FunctionTable sGlobalTable[185];
+    static FunctionTable sGlobalTable[LastAptAction];
 
     AptBasePtrStack<AptValue> stack;
     AptValuePtrStack<AptValue> withStack;

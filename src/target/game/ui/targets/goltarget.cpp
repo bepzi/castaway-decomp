@@ -56,14 +56,7 @@ GOLTarget::GOLTarget()
     BookTab* pTab;
     int o;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &GOLTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &GOLTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &GOLTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &GOLTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "GOLTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(GOLTarget, "GOLTarget");
 
     InstallGetVariableCommand(GOL_exists);
     InstallGetVariableCommand(GOL_initialTab);
@@ -75,6 +68,7 @@ GOLTarget::GOLTarget()
     InstallSetVariableCommand(GOL_tabChange);
     InstallSetVariableCommand(GOL_cancel);
     InstallSetVariableCommand(GOL_pageChange);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand(GOL_rgKey);
     InstallSetVariableCommand(GOL_rgOffSetX);
     InstallSetVariableCommand(GOL_rgOffSetY);
@@ -82,6 +76,7 @@ GOLTarget::GOLTarget()
     InstallSetVariableCommand(GOL_HoverTab);
     InstallSetVariableCommand(GOL_rgSizeX);
     InstallSetVariableCommand(GOL_rgSizeY);
+#endif
 
     InstallGetLocalizableCommand(GOL_title);
     InstallGetLocalizableCommand(GOL_tabTitle);
@@ -168,9 +163,9 @@ GOLTarget::GOLTarget()
     }
 
     ChangeTab(0);
-    InstallUpdate(UIUpdateTable::eHighPriority);
 
 #if defined(EA_PLATFORM_REVOLUTION)
+    InstallUpdate(UIUpdateTable::eHighPriority);
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "GOLTarget::GOLTarget");
@@ -196,17 +191,17 @@ GOLTarget::~GOLTarget()
     UIObjectBaseClean();
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void GOLTarget::Update()
 {
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
         EVec2 dummy(0.0f);
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
-#endif
 }
+#endif
 
 void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
 {
@@ -221,15 +216,16 @@ void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
     }
     else if (strcmp(GOL_cancel, szCommand) == 0)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         if (_gd.m_pH2DTarget && _gd.m_pH2DTarget->IsHudReturnPending())
         {
             StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_HUD);
             _gd.m_pH2DTarget->SetHudReturnPending(false);
+            return;
         }
-        else
-        {
-            StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
-        }
+#endif
+
+        StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
     }
     else if (varcmp(szCommand, GOL_pageChange))
     {
@@ -251,6 +247,7 @@ void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
 
         UpdateGoalShaders();
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp(GOL_HoverTab, szCommand))
     {
         int tabNum = AtoI(szParams);
@@ -282,7 +279,6 @@ void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
             Install2DObject(pIcon, m_tabs[m_currentTab]->tabShaderHiId, 0);
         }
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     else if (strcmp(GOL_rgKey, szCommand) == 0)
     {
         m_WiiMoteToGridInteractor.AddKey(szParams);
@@ -303,7 +299,6 @@ void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
     }
-#endif
     else if (strcmp(GOL_Rollover, szCommand) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -311,11 +306,12 @@ void GOLTarget::SetVariable(const char* szCommand, const char* szParams)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* GOLTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (varcmp(GOL_exists, szVar))
@@ -351,13 +347,13 @@ char* GOLTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%d", m_tabs[m_currentTab]->currentPage);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* GOLTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (varcmp(GOL_title, szVar))
@@ -398,9 +394,9 @@ unsigned short* GOLTarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);

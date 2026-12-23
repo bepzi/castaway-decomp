@@ -2,6 +2,8 @@
 #include "target/game/simulator/core/piecewisept.h"
 #include "common/base/stdio/ea_printf.h"
 
+static const int kMaxPointTextLength = 256;
+
 PiecewiseFn::PiecewiseFn()
 {
     fNumPoints = 0;
@@ -53,13 +55,16 @@ void PiecewiseFn::AddPoint(const PiecewisePt& inPt)
     for (int i = 0; i < fNumPoints; i++)
     {
         if (fPoints[i].fX == inPt.fX)
+        {
             return;
+        }
 
         if (inPt.fX < fPoints[i].fX)
         {
             newIndex = i;
             break;
         }
+
         newIndex = i + 1;
     }
 
@@ -76,7 +81,7 @@ void PiecewiseFn::AddPoint(const PiecewisePt& inPt)
 void PiecewiseFn::AddPointsFromText(const char* text)
 {
     const char* scan = text;
-    char point[256];
+    char point[kMaxPointTextLength];
     int x;
     int y;
     PiecewisePt newPoint;
@@ -84,19 +89,27 @@ void PiecewiseFn::AddPointsFromText(const char* text)
     for (;;)
     {
         while (*scan != 0 && *scan != '(')
+        {
             scan++;
+        }
 
         int len = 0;
         while (scan[len] != 0 && scan[len] != ')')
+        {
             len++;
+        }
         if (len == 0 || scan[len] == 0)
+        {
             break;
+        }
 
-        for (int cnt = 0; cnt < len + 1; cnt++)
+        len++;
+        for (int cnt = 0; cnt < len; cnt++)
         {
             point[cnt] = scan[cnt];
         }
-        point[len + 1] = 0;
+        point[len] = 0;
+
         int valsRead = Sscanf(point, "(%d;%d)", &x, &y);
         if (valsRead == 2)
         {
@@ -104,6 +117,6 @@ void PiecewiseFn::AddPointsFromText(const char* text)
             newPoint.fY = y;
             AddPoint(newPoint);
         }
-        scan += len + 1;
+        scan += len;
     }
 }

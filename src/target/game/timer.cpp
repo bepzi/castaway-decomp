@@ -9,8 +9,8 @@ static float fPrevTime;
 static unsigned int uFrameTime;
 static unsigned int uCurrentTime;
 static unsigned int uPrevTime;
-static float fDelta;
-static EClock* gpClock;
+static float fDelta = 0.0f;
+static EClock* gpClock = NULL;
 
 int Timer_Init(EClock* pClock)
 {

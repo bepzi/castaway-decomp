@@ -52,7 +52,9 @@ public:
         for (const int* i = begin(); i != end(); ++i)
         {
             if (val == *i)
+            {
                 return true;
+            }
         }
         return false;
     }

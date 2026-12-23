@@ -8,7 +8,6 @@
 #include "common/base/core/e_locstring.h"
 #include "target/game/ui/core/helpdialog.h"
 #include "target/game/ui/core/uibase.h"
-#include "target/game/ui/targets/tsupport.h"
 #include "target/game/simulator/core/objselector.h"
 #include "target/game/simulator/core/inventory.h"
 #include "target/game/simulator/core/object.h"
@@ -48,7 +47,7 @@ class MSOTarget : public UIObjectBase, public HelpDialogCallback
 {
 public:
     static const int kMotiveBoxCount = 4;
-    static const int kReturnStringSize = 128;
+    static const size_t kReturnStringSize = 128;
 
 public:
     virtual ~MSOTarget();

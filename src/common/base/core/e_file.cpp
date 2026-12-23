@@ -28,6 +28,7 @@ EFile::~EFile()
 void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
 {
     char* dot = NULL;
+    unsigned int len;
     if (strlen(path) >= 1 && path[1] == ':')
     {
         if (drive)
@@ -42,9 +43,9 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
         *drive = 0;
     }
 
-    char* p = (char*)path;
+    char* p;
     char* last_slash = NULL;
-    for (; *p; p++)
+    for (p = (char*)path; *p; p++)
     {
         if (*p == '/' || *p == '\\')
         {
@@ -60,9 +61,8 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         if (dir)
         {
-            unsigned int len = (unsigned int)(last_slash - path) < kMaxPathPartLength ?
-                                   (unsigned int)(last_slash - path) :
-                                   kMaxPathPartLength;
+            len = (unsigned int)(last_slash - path) < kMaxPathPartLength ? (unsigned int)(last_slash - path) :
+                                                                           kMaxPathPartLength;
             strncpy(dir, path, len);
             dir[len] = 0;
         }
@@ -77,15 +77,13 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         if (fname)
         {
-            unsigned int len =
-                (unsigned int)(dot - path) < kMaxPathPartLength ? (unsigned int)(dot - path) : kMaxPathPartLength;
+            len = (unsigned int)(dot - path) < kMaxPathPartLength ? (unsigned int)(dot - path) : kMaxPathPartLength;
             strncpy(fname, path, len);
             fname[len] = 0;
         }
         if (ext)
         {
-            unsigned int len =
-                (unsigned int)(p - dot) < kMaxPathPartLength ? (unsigned int)(p - dot) : kMaxPathPartLength;
+            len = (unsigned int)(p - dot) < kMaxPathPartLength ? (unsigned int)(p - dot) : kMaxPathPartLength;
             strncpy(ext, dot, len);
             ext[len] = 0;
         }
@@ -94,14 +92,26 @@ void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
     {
         if (fname)
         {
-            unsigned int len =
-                (unsigned int)(p - path) < kMaxPathPartLength ? (unsigned int)(p - path) : kMaxPathPartLength;
+            len = (unsigned int)(p - path) < kMaxPathPartLength ? (unsigned int)(p - path) : kMaxPathPartLength;
             strncpy(fname, path, len);
             fname[len] = 0;
         }
         if (ext)
+        {
             *ext = 0;
+        }
     }
+}
+
+static inline char* CopyString(const char* s)
+{
+    char* p = (char*)MainHeap()->MallocWrapper(strlen(s) + 1, 0);
+    if (p)
+    {
+        strcpy(p, s);
+        return p;
+    }
+    return NULL;
 }
 
 void EFile::SetName(const char* szName)
@@ -126,19 +136,8 @@ void EFile::SetName(const char* szName)
     MainHeap()->Free(m_Path);
     MainHeap()->Free(m_Name);
 
-    char* p = (char*)MainHeap()->MallocWrapper(strlen(path) + 1, 0);
-    if (p)
-        strcpy(p, path);
-    else
-        p = NULL;
-    m_Path = p;
-
-    p = (char*)MainHeap()->MallocWrapper(strlen(name) + 1, 0);
-    if (p)
-        strcpy(p, name);
-    else
-        p = NULL;
-    m_Name = p;
+    m_Path = CopyString(path);
+    m_Name = CopyString(name);
 }
 
 EStorable* EFile::ReadStructure(unsigned int nObjects)

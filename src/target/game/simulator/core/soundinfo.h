@@ -38,6 +38,9 @@ protected:
 class QuickDataSoundInfo : public SoundInfo
 {
 public:
+    QuickDataSoundInfo() { mRefCount = 0; }
+    virtual ~QuickDataSoundInfo() {}
+
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
@@ -46,8 +49,6 @@ public:
     virtual bool SaveDataByID(const ObjectDataID&) { return false; }
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeQuickData; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }
-    virtual ~QuickDataSoundInfo() {}
-    QuickDataSoundInfo() { mRefCount = 0; }
 
 private:
     unsigned int mRefCount;

@@ -1,6 +1,8 @@
 #ifndef TARGET_GAME_SIMULATOR_CORE_QUEUE_H
 #define TARGET_GAME_SIMULATOR_CORE_QUEUE_H
 
+#include "common/base/core/e_debug.h"
+
 template <class T, int N>
 class Queue
 {
@@ -41,8 +43,16 @@ public:
     bool Remove(unsigned int i, unsigned int removeCount);
     void Remove(const T& e);
     bool Contains(const T& e) const;
-    T& Peek(unsigned int i) { return fElems[(fFirst + i) % N]; }
-    const T& Peek(unsigned int i) const { return fElems[(fFirst + i) % N]; }
+    T& Peek(unsigned int i)
+    {
+        E_ASSERT(i < fLast - fFirst);
+        return fElems[(fFirst + i) % N];
+    }
+    const T& Peek(unsigned int i) const
+    {
+        E_ASSERT(i < fLast - fFirst);
+        return fElems[(fFirst + i) % N];
+    }
 
 protected:
     T fElems[N];
@@ -77,9 +87,9 @@ inline bool Queue<T, N>::Remove(unsigned int i, unsigned int removeCount)
         return true;
     }
 
-    unsigned int moveIndex = fFirst + i;
-    if (fLast >= removeCount + moveIndex)
+    if (fLast >= removeCount + (fFirst + i))
     {
+        unsigned int moveIndex = fFirst + i;
         for (int cnt = fLast - fFirst - i - removeCount; cnt != 0; cnt--)
         {
             fElems[moveIndex % N] = fElems[(moveIndex + removeCount) % N];

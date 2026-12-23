@@ -27,8 +27,10 @@ public:
     FastAllocPool(char*, void* pPool, int blockSize, int numBlocks);
     void Init(void* pPool, int blockSize, int numBlocks);
 
-    template <class T>
-    friend class AllocPoolManager;
+    void* GetStart() const { return m_allocPool; }
+    void* GetEnd() const { return m_end; }
+    unsigned int GetSize() const { return m_blockSize * m_poolBlocks; }
+    unsigned int GetAlignment() const { return m_alignment; }
 
 private:
     AllocBlock* m_allocPool;
@@ -56,9 +58,6 @@ public:
         EAutoMutex lock(m_poolMutex);
         FastAllocPool::Free(p);
     }
-
-    template <class T>
-    friend class AllocPoolManager;
 
 private:
     EMutex m_poolMutex;

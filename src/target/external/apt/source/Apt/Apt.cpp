@@ -1,81 +1,46 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/ea/string/basic_string.h"
-#include "target/external/apt/source/Apt/_AptVector.h"
-#include "target/external/apt/source/Apt/_AptLoad.h"
-#include "target/external/apt/include/apt/AptSharedPtr.h"
-#include "target/external/apt/source/Apt/CommonSense/SingleList/SingleList.h"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.h"
 #include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
-#include "target/external/apt/include/apt/AptValueGCAllocator.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/include/apt/AptValue/AptValue.h"
-#include "target/external/apt/source/Apt/ea/string/default_policy.h"
-#include "target/external/apt/include/apt/AptStd/AptMath.h"
 #include "target/external/apt/source/Apt/AptFastStack.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.inl"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/_AptBasePtrStack.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.inl"
 #include "target/external/apt/include/apt/AptExtObject.h"
 #include "target/external/apt/include/apt/apt.h"
-#include "target/external/apt/source/Apt/_Apt_enums.h"
-
-#include "target/external/apt/include/apt/AptSharedPtr.h"
-#include "target/external/apt/source/Apt/AptDisplayList_enums.h"
-#include "target/game/aptauxpceorgl.h"
 #include "target/external/apt/source/Apt/AptGC.h"
-
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
 #include <stdio.h>
 #include <stdarg.h>
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
+#include <ctype.h>
+#include <EABase/eabase.h>
 #include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
 #include <stdlib.h>
 #include "target/external/apt/source/Apt/AptObject/AptScriptColour.h"
 #include "target/external/apt/source/Apt/AptObject/AptXml.h"
 #include "target/external/apt/source/Apt/aptsavedinputrecord.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 void AptInitializeGC();
 void CleanAllNativeFunctions();
 
-extern const unsigned char AptValueSizesByVType[AptVFT_NumVFTs] = {
-    0,  4,  0,  12, 16, 16,  16, 16, 16, 40, 0,  12, 100, 100, 100, 100, 100, 100, 100, 100, 36, 48, 48, 36,
-    36, 36, 40, 36, 36, 104, 36, 36, 44, 44, 40, 40, 68,  20,  36,  36,  0,   44,  40,  56,  56, 72, 100
-};
-
 AptUserFunctions gAptFuncs;
-unsigned int gNullInput;
+unsigned int gNullInput = 0;
 static int bInitialized;
-int gbSavedInputsEnabled;
+int gbSavedInputsEnabled = 0;
 unsigned int gnCurTick;
-bool gbGarbageCollectThisFrame;
-AptValueVector* gpValuesToRelease;
+bool gbGarbageCollectThisFrame = false;
+AptValueVector* gpValuesToRelease = NULL;
 EAStringC gstrTempString;
 AptInitParmsT gAptInitParms;
 SavedInputPlayback gSIPlayback;
-bool bPrintZombieReferences = true;
 bool gbBackgroundColorSet;
 DOGMA_PoolManager* gpNonGCPoolManager;
 AptValueGC_PoolManager* gpGCPoolManager;
-AptValueVector* gpZombieVector;
-unsigned long gAptOptFlags;
-bool bDefaultMouseWheel;
+AptValueVector* gpZombieVector = NULL;
+unsigned long gAptOptFlags = 0;
+bool bDefaultMouseWheel = false;
+bool bPrintZombieReferences = true;
 AptAnimationPoolData* gpPool;
 AptLoader* gpLoader;
 AptLinker* gpLinker;
 AptSavedInputCheckpoints* gpSavedInputCheckpoints;
-IAptXmlImpl* gpAptXmlImpl;
-static int nSwfVersion;
+IAptXmlImpl* gpAptXmlImpl = NULL;
+static int nSwfVersion = 0;
 
 static void _passthruToMemFree(void* p, size_t) { gAptFuncs.pfnMemFree(p); }
 
@@ -140,6 +105,7 @@ void AptInitialize(const AptInitParmsT* pAptInitParms, bool)
 
     bDefaultMouseWheel = false;
     bPrintZombieReferences = pAptInitParms->bPrintZombieDump;
+
     if (!gAptFuncs.pfnMemFreeSize)
     {
         gAptFuncs.pfnMemFreeSize = _passthruToMemFree;
@@ -236,6 +202,7 @@ void AptAllocatorShutdown()
         {
         }
     }
+
     delete gpNonGCPoolManager;
     delete gpGCPoolManager;
 }
@@ -340,8 +307,8 @@ static void _addScreenGrabToSavedInputs()
 
     AptSavedInputRecordInput inputRecord;
     inputRecord.nTick = gnCurTick;
-    inputRecord.nInput = 3;
-    gAptFuncs.pfnDebugAddSavedInput(&inputRecord, 5);
+    inputRecord.nInput = AptSavedInputMarker_ScreenGrab;
+    gAptFuncs.pfnDebugAddSavedInput(&inputRecord, sizeof(AptSavedInputRecord) + 1);
 }
 
 static int _tick(unsigned int nDeltaTime)
@@ -365,8 +332,8 @@ static int _tick(unsigned int nDeltaTime)
         gpLinker->Update();
 
         nDeltaTime -= nMillisecondsPerFrame;
-        bAdvancedFrame = 1;
         gnCurTick += nMillisecondsPerFrame;
+        bAdvancedFrame = 1;
 
         if (!gpPool->displayList.pState->pHead->pNext->isAnimationInst(false))
         {
@@ -387,6 +354,12 @@ static int _tick(unsigned int nDeltaTime)
     return bAdvancedFrame;
 }
 
+#if defined(EA_SYSTEM_LITTLE_ENDIAN)
+#define APT_READ_UINT(pData) ((pData)[0] | ((pData)[1] << 8) | ((pData)[2] << 16) | ((pData)[3] << 24))
+#else
+#define APT_READ_UINT(pData) (*(unsigned int*)(pData))
+#endif
+
 static void _playbackSavedInputs(unsigned int)
 {
     unsigned int nTargetTime = gSIPlayback.nCurTick + 1;
@@ -399,20 +372,21 @@ static void _playbackSavedInputs(unsigned int)
 
         if (gpSavedInputCheckpoints->CanContinueSavedInputs())
         {
-            while (*(unsigned int*)gSIPlayback.pCurSavedInput <= gSIPlayback.nCurTick)
+            while (APT_READ_UINT(gSIPlayback.pCurSavedInput) <= gSIPlayback.nCurTick)
             {
-                gSIPlayback.pCurSavedInput += 4;
-                switch (*gSIPlayback.pCurSavedInput & 3)
+                gSIPlayback.pCurSavedInput += sizeof(unsigned int);
+                switch (*gSIPlayback.pCurSavedInput & kAptInputKindMask)
                 {
-                    case 0:
-                    case 1:
+                    case kAptInputKindUnknown0:
+                    case kAptInputKindButton:
                     {
-                        unsigned int nInput = *(unsigned int*)gSIPlayback.pCurSavedInput;
-                        gSIPlayback.pCurSavedInput += 4;
+                        unsigned int nInput = APT_READ_UINT(gSIPlayback.pCurSavedInput);
+                        gSIPlayback.pCurSavedInput += sizeof(nInput);
                         gpPool->addInput(nInput);
                         break;
                     }
-                    case 2:
+
+                    case kAptInputKindCheckpoint:
                     {
                         char* szName = (char*)++gSIPlayback.pCurSavedInput;
                         gSIPlayback.pCurSavedInput += strlen(szName) + 1;
@@ -420,10 +394,11 @@ static void _playbackSavedInputs(unsigned int)
                         break;
                     }
 
-                    case 3:
-                        switch (*gSIPlayback.pCurSavedInput & 3)
+                    case kAptInputKindCommand:
+                        // POTENTIAL RETAIL BUG: the mask leaves no custom messages
+                        switch (*gSIPlayback.pCurSavedInput & kAptInputKindMask)
                         {
-                            case 3:
+                            case AptSavedInputMarker_ScreenGrab:
                                 gSIPlayback.pCurSavedInput++;
                                 if (!gbSavedInputsEnabled)
                                 {
@@ -433,16 +408,18 @@ static void _playbackSavedInputs(unsigned int)
                                 }
                                 break;
 
-                            case 7:
+                            case AptSavedInputMarker_CustomMessage:
                             {
                                 gSIPlayback.pCurSavedInput += 2;
                                 unsigned int nCustomMessageBytes = *(unsigned short*)gSIPlayback.pCurSavedInput;
                                 gSIPlayback.pCurSavedInput += 2;
+
                                 if (gAptFuncs.pfnCustomSavedInputHandler)
                                 {
                                     gAptFuncs.pfnCustomSavedInputHandler(gSIPlayback.pCurSavedInput,
                                                                          nCustomMessageBytes);
                                 }
+
                                 gSIPlayback.pCurSavedInput += nCustomMessageBytes;
                                 break;
                             }
@@ -471,6 +448,7 @@ static void _playbackSavedInputs(unsigned int)
             {
                 _addScreenGrabToSavedInputs();
             }
+
             gSIPlayback.nCurTick++;
         }
         else
@@ -483,8 +461,9 @@ static void _playbackSavedInputs(unsigned int)
 
 static void _AptInternalUpdate(unsigned int nDeltaTime)
 {
-    AptSharedPtr<AptFile> aLoadedFiles[96];
-    gpLoader->GetFileVector(aLoadedFiles, 96);
+    static const int kMaxLoadedFiles = 96;
+    AptSharedPtr<AptFile> aLoadedFiles[kMaxLoadedFiles];
+    gpLoader->GetFileVector(aLoadedFiles, kMaxLoadedFiles);
 
     if (gSIPlayback.pSavedInputs)
     {
@@ -518,6 +497,7 @@ static void _AptInternalRender()
     {
         return;
     }
+
     gpPool->clearBIL();
     AptMath::ClipStackPushUnit();
     gpPool->displayList.render(gpRenderingContext, AptMaskRenderOperation_None);
@@ -528,9 +508,11 @@ void AptUpdate(unsigned int nDeltaTime)
 {
     if (gAptOptFlags & AptOptFlag_FastStack)
     {
-        AptFastStack::Begin(2, 0x4000);
+        AptFastStack::Begin(2, kScratchpadSize);
     }
+
     _AptInternalUpdate(nDeltaTime);
+
     if (AptFastStack::IsActive())
     {
         AptFastStack::End();
@@ -547,21 +529,36 @@ void AptAddToInputQueue(AptInputType eInput, AptInputState eState, AptInputContr
     }
 }
 
-AptString* AptCreateString(const char* sz)
+void AptSetInternalVariable(const char* szName, const char* szValue)
 {
-    AptString* pString = AptString::Create();
-    pString->cpy(sz);
-    return pString;
+    AptString* pValue = AptString::Create();
+    pValue->AddRef(APT_SOURCE_LOCATION(__LINE__));
+    pValue->cpy(szValue);
+
+    EAStringC strName(szName);
+    gAptActionInterpreter.setVariable(_AptGetAnimationAtLevel(0), NULL, &strName, pValue, true, true, false);
+    pValue->Release(APT_SOURCE_LOCATION(__LINE__));
+}
+
+void AptGetInternalVariable(const char* szName, char* szValue)
+{
+    EAStringC strName(szName);
+    AptValue* pValue = gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &strName, true, true, false);
+    pValue->AddRef(APT_SOURCE_LOCATION(__LINE__));
+    pValue->toString(szValue);
+    pValue->Release(APT_SOURCE_LOCATION(__LINE__));
 }
 
 void AptCallFunction(const char* szName, char* szReturnValue, const char* szObject, int nNumParams, ...)
 {
-    AptString* apStrings[32];
+    static const int kMaxParams = 32;
+    AptString* apStrings[kMaxParams];
     AptValue* pContext;
+    int i;
     if (szObject)
     {
         EAStringC strObject(szObject);
-        pContext = gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &strObject, 1, 1, 0);
+        pContext = gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &strObject, true, true, false);
     }
     else
     {
@@ -570,7 +567,6 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
 
     va_list varargs;
     va_start(varargs, nNumParams);
-    int i;
     for (i = 0; i < nNumParams; i++)
     {
         apStrings[i] = AptString::Create();
@@ -582,7 +578,7 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
     }
 
     EAStringC strName(szName);
-    AptValue* pFuncValue = gAptActionInterpreter.getVariable(pContext, NULL, &strName, 1, 1, 0);
+    AptValue* pFuncValue = gAptActionInterpreter.getVariable(pContext, NULL, &strName, true, true, false);
     void* pFuncState = AptScriptFunctionBase::PushStaticData();
     gAptActionInterpreter.callFunction(pContext, pFuncValue, nNumParams);
     AptScriptFunctionBase::PopStaticData(pFuncState);
@@ -592,6 +588,7 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
         AptValue* pVal = gAptActionInterpreter.stackAt(0);
         pVal->toString(szReturnValue);
     }
+
     gAptActionInterpreter.stackPop();
 }
 
@@ -603,7 +600,101 @@ void AptDebugPlaySavedInputs(AptSavedInputRecord* pSavedInputs, int nSize)
     gSIPlayback.nCurTick = 0;
 }
 
+#if defined(EA_PLATFORM_PS2)
+float Apt_atoff(const char* sz)
+{
+    static const float aNegativePowersOfTen[] = { 1e-1f,  1e-2f,  1e-3f,  1e-4f,  1e-5f,  1e-6f,  1e-7f,  1e-8f, 1e-9f,
+                                                  1e-10f, 1e-11f, 1e-12f, 1e-13f, 1e-14f, 1e-15f, 1e-16f, 1e-17f };
+
+    while (isspace(*sz))
+    {
+        sz++;
+    }
+
+    bool bPositive = true;
+    char c = *sz;
+    if (c == '+')
+    {
+        sz++;
+    }
+    else if (c == '-')
+    {
+        sz++;
+        bPositive = false;
+    }
+
+    float fValue = 0.0f;
+    for (c = *sz; isdigit(c); c = *sz)
+    {
+        fValue = fValue * 10.0f + (c - '0');
+        sz++;
+    }
+
+    if (*sz == '.')
+    {
+        sz++;
+        const float* pPower = aNegativePowersOfTen;
+        float fPower = *pPower;
+        c = *sz;
+        while (isdigit(c) && pPower < aNegativePowersOfTen + EAArrayCount(aNegativePowersOfTen))
+        {
+            fValue += fPower * (c - '0');
+            sz++;
+            c = *sz;
+            fPower = *++pPower;
+        }
+    }
+
+    while (isdigit(*sz))
+    {
+        sz++;
+    }
+
+    if (tolower(*sz) == 'e')
+    {
+        sz++;
+        int nSign = 1;
+        c = *sz;
+        if (!isdigit(c))
+        {
+            if (c == '-')
+            {
+                nSign = -1;
+            }
+            sz++;
+        }
+
+        int nExponent = 0;
+        for (c = *sz; isdigit(c); c = *sz)
+        {
+            nExponent = nExponent * 10 + (c - '0');
+            sz++;
+        }
+
+        if (nSign == -1)
+        {
+            nExponent = -nExponent;
+            nSign = 1;
+        }
+
+        while (nExponent < 0)
+        {
+            fValue *= 0.1f;
+            nExponent++;
+        }
+
+        while (nExponent > 0)
+        {
+            fValue *= 10.0f;
+            nExponent--;
+        }
+    }
+
+    return bPositive ? fValue : -fValue;
+}
+#else
 float Apt_atoff(const char* sz) { return atof(sz); }
+#endif
 
 void AptSetXMLImplementor(IAptXmlImpl* pImpl)
 {
@@ -644,14 +735,14 @@ void AptUpdateZombieVector(bool bClean)
         }
 
         pCIH = gpZombieVector->GetAt(i)->c_cih(true);
-        if (pCIH->getZombieState() != 1 || (!bClean && pCIH->getZombieCount() != 0))
+        if (pCIH->getZombieState() != AptZombieState_Zombie || (!bClean && pCIH->getZombieCount() != 0))
         {
             continue;
         }
 
         AptCharacterAnimationInst* pAnimation = pCIH->getAnimationInst();
         gpZombieVector->RemoveAt(i);
-        pCIH->setZombieSate(0);
+        pCIH->setZombieSate(AptZombieState_None);
         pAnimation->pFile.Get()->setState(AptFile::Resolved);
         pAnimation->pFile = AptSharedPtr<AptFile>(NULL);
 
@@ -672,14 +763,44 @@ void AptRegisterGlobalReferences()
     }
 }
 
-AptValue* AptLookupGlobalExtension(AptGlobalExtensionObject* pObject, const EAStringC* pKey, AptValue* pValue)
+void AptUnRegisterExtension(AptExtObject* pExtension)
+{
+    for (AptHashItem* pItem = gpGlobalExtensionObject->GetFirstItem(); pItem;
+         pItem = gpGlobalExtensionObject->GetNextItem(pItem))
+    {
+        if (pItem->mValue == pExtension)
+        {
+            gpGlobalExtensionObject->GetNativeHashVirtual()->Unset(&pItem->Key);
+            break;
+        }
+    }
+
+    pExtension->Release(APT_SOURCE_LOCATION(__LINE__));
+}
+
+void AptUnRegisterExtension(const char* szName)
+{
+    EAStringC strName(szName);
+    AptValue* pExtension = gpGlobalExtensionObject->Lookup(&strName);
+    if (pExtension)
+    {
+        pExtension->Release(APT_SOURCE_LOCATION(__LINE__));
+        gpGlobalExtensionObject->GetNativeHashVirtual()->Unset(&strName);
+    }
+}
+
+void AptGetValueAddress(const AptValue* pValue, char* szAddress)
 {
     if (pValue->isCIH(false))
     {
-        return pValue;
+        sprintf(szAddress, "0x%X", (unsigned int)pValue);
     }
-    return pObject->Lookup(pKey);
 }
+
+const unsigned char AptValueSizesByVType[AptVFT_NumVFTs] = { 0,   4,   0,   12,  16,  16,  16,  16,  16, 40, 0,  12,
+                                                             100, 100, 100, 100, 100, 100, 100, 100, 36, 48, 48, 36,
+                                                             36,  36,  40,  36,  36,  104, 36,  36,  44, 44, 40, 40,
+                                                             68,  20,  36,  36,  0,   44,  40,  56,  56, 72, 100 };
 
 unsigned int AptGetSizeOfAptValue(const AptValue* pValue)
 {
@@ -693,14 +814,14 @@ unsigned int AptGetSizeOfAptValue(const AptValue* pValue)
 
 void* AptNonGCAllocSaveSize(size_t size)
 {
-    size_t* p = (size_t*)gpNonGCPoolManager->Allocate(size + 4);
-    *p = size;
-    return p + 1;
+    unsigned int* x = (unsigned int*)gpNonGCPoolManager->Allocate(size + sizeof(unsigned int));
+    *x = size;
+    return x + 1;
 }
 
 void AptNonGCFreeSavedSize(void* p)
 {
     unsigned int* x = (unsigned int*)p;
     --x;
-    gpNonGCPoolManager->Deallocate(x, *x + 4);
+    gpNonGCPoolManager->Deallocate(x, *x + sizeof(unsigned int));
 }

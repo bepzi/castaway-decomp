@@ -1,3 +1,8 @@
+#include "common/base/ps2/ppm_ps2callstack.cpp"
+#include "common/base/ps2/e_ps2bufferedfile.cpp"
+#include "common/base/ps2/e_ps2cdfile.cpp"
+#include "common/base/ps2/e_ps2file.cpp"
 #include "common/base/ps2/e_ps2filesystem.cpp"
 #include "common/base/ps2/e_ps2semaphore.cpp"
 #include "common/base/ps2/e_ps2sleep.cpp"
+#include "common/base/ps2/e_ps2thread.cpp"

@@ -6,6 +6,7 @@
 #include "common/base/core/e_vec3.h"
 #include "target/game/animation/particleobject.h"
 #include "target/game/level/e_rlevel.h"
+#include "common/engine/resource/e_rsoundevent.h"
 #include "target/game/level/e_iportalpointlight.h"
 #include "target/game/level/e_ipointlight.h"
 #include "target/game/level/e_ispotlight.h"
@@ -25,6 +26,7 @@
 #include "target/game/eorhouse.h"
 #include "common/base/core/e_bound3.h"
 #include "target/game/simulator/qdata/resdata.h"
+#include "target/game/simulator/qdata/animref.h"
 #include "target/game/simulator/qdata/objlightdef.h"
 #include "common/base/core/lightinfo.h"
 #include "target/game/simulator/core/portal.h"
@@ -58,11 +60,26 @@ enum SimsLightType
     kSimsLightDirectional = 1
 };
 
+#define MILLISECONDS_PER_SECOND 1000.0f
+#define DIRECTION_TO_ANGLE(dir) (0.25f * (PI * (dir)))
+
+static const float kBurpTime = 60.0f;
+static const float kMinHandHeight = 0.001f;
+static const float kBoundsMargin = 0.5f;
+static const float kShadowHeightOffset = 0.1f;
+static const float kCursorHeightOffset = 0.1f;
+
+static const float kHighlightMainScale = 1.6f;
+static const float kHighlightMainMin = 0.8f;
+static const float kHighlightOtherScale = 1.5f;
+static const float kHighlightOtherMin = 0.7f;
+static const float kHighlightDirZ = -0.2f;
+
 EVec3 _hlcolor2(1.1f, 0.65f, 0.65f);
 float _newlightint = 1.1f;
-ERShader* ISimsObjectModel::m_pWhiteShader;
-bool _ISOM_bUpdateWarn;
-bool _ISOM_bInitWarn;
+ERShader* ISimsObjectModel::m_pWhiteShader = NULL;
+bool _ISOM_bUpdateWarn = false;
+bool _ISOM_bInitWarn = false;
 E_IMPLEMENT_TYPE(ISimsObjectModel, 0);
 E_IMPLEMENT_TYPE(ISimsWallObjectModel, 0);
 E_IMPLEMENT_TYPE(ISimsMultiTileObjectModel, 0);
@@ -74,8 +91,8 @@ namespace
     void ExpandBoundingBox(EBound3& bound)
     {
         EVec3 extraPts[2];
-        extraPts[0] = EVec3(bound.vMin.x - 0.5f, bound.vMin.y - 0.5f, bound.vMin.z);
-        extraPts[1] = EVec3(0.5f + bound.vMax.x, 0.5f + bound.vMax.y, bound.vMax.z);
+        extraPts[0] = EVec3(bound.vMin.x - kBoundsMargin, bound.vMin.y - kBoundsMargin, bound.vMin.z);
+        extraPts[1] = EVec3(kBoundsMargin + bound.vMax.x, kBoundsMargin + bound.vMax.y, bound.vMax.z);
         bound.Add(extraPts, 2);
     }
 
@@ -94,7 +111,7 @@ ISimsObjectModel::ISimsObjectModel()
     bLastSplitLevel = -1;
     m_nTracks = 0;
     m_time = 0.0f;
-    m_burpTime = 60.0f;
+    m_burpTime = kBurpTime;
     m_curState.SetAnimationID(0);
     m_curState.SetModelID(0);
     m_curState.SetSearchShaderID(0);
@@ -110,9 +127,9 @@ ISimsObjectModel::ISimsObjectModel()
     m_lastdir = 0;
     m_bAnimSleep = 0;
     m_bWasHidden = 0;
+    m_bNetWasHidden = 0;
     m_bAmOutside = 0;
     m_bSubModel = 0;
-    m_bNetWasHidden = 0;
     hold_vPos.x = hold_vPos.y = hold_vPos.z = 0.0f;
     m_fAnimInterval = 0.0f;
     m_iAnimDuration = 0;
@@ -169,7 +186,7 @@ float ISimsObjectModel::GetHeightOffset()
             EVec3 vHandPos;
             pESim->GetPerson()->GetSAnimator()->GetBonePos(SAnimator::kRightHandBoneID, vHandPos);
             float height = vHandPos.z;
-            if (height > 0.001f)
+            if (height > kMinHandHeight)
             {
                 return ECLAMP(height, -1.0f, 1.0f);
             }
@@ -338,7 +355,6 @@ void ISimsObjectModel::CheckPendingModel(const ObjAnimDef& animDef)
 
 void ISimsObjectModel::Update()
 {
-    int dir;
     if (m_bSubModel)
     {
         return;
@@ -348,7 +364,7 @@ void ISimsObjectModel::Update()
         return;
     }
 
-    dir = m_pXOb->GetData(cXObject::kObjDataDirection);
+    int dir = m_pXOb->GetData(cXObject::kObjDataDirection);
     m_lastdir = dir;
 
     EMat4 old_Orient;
@@ -436,21 +452,19 @@ void ISimsObjectModel::Update()
         {
             _animman.DelRef(animID, EResourceManager::ENABLE_CACHING);
         }
+
         UpdateShader(&animDef);
         if (m_pLightBulb)
         {
             UpdateBulb(&animDef);
         }
+
         m_lastGraphic = graphic;
     }
     else
     {
         const ObjAnimDef& animDef = GetAnimDef(m_lastGraphic, true);
-        bool shouldRestart = false;
-        if (m_pXOb->HaveGraphicsBeenTagged() && animDef.GetAnimationID())
-        {
-            shouldRestart = true;
-        }
+        bool shouldRestart = m_pXOb->HaveGraphicsBeenTagged() && animDef.GetAnimationID();
         UpdateAnimTrack(&animDef, shouldRestart);
         bHasAnimRef = animDef.GetAnimationID() != 0;
     }
@@ -500,7 +514,7 @@ void ISimsObjectModel::Update()
                 SetOrient(personHandOrient);
 
                 int theta = m_pXOb->GetData(cXObject::kObjDataDirection);
-                float ftheta = 0.25f * (PI * theta);
+                float ftheta = DIRECTION_TO_ANGLE(theta);
                 m_fRot = ftheta + atan2f(vRot.y, vRot.x);
 
                 if (m_cursFlags & kCursFlagParentingPropBone)
@@ -549,7 +563,7 @@ void ISimsObjectModel::Update()
                     m_vPos.Set(shpere.vCenter.x, shpere.vCenter.y, bound.vMax.z);
 
                     int theta = m_pXOb->GetData(cXObject::kObjDataDirection);
-                    float ftheta = 0.25f * (PI * theta);
+                    float ftheta = DIRECTION_TO_ANGLE(theta);
                     m_fRot = ftheta + ((ISimsObjectModel*)pContainerInst)->GetRot();
                 }
             }
@@ -649,7 +663,11 @@ void ISimsObjectModel::SetupCharacter()
     {
         if (m_pXOb->GetDef()->hasAmbientSound)
         {
+#if defined(EA_PLATFORM_REVOLUTION)
             m_AC.Init(kCharacter_istreeskeletonwii, E_AC_OBJECT_WITH_OVERLAY_TYPE, 0);
+#else
+            m_AC.Init(pResData->eorcharacterID, E_AC_OBJECT_WITH_OVERLAY_TYPE, 0);
+#endif
             m_AC.SetProceduralTrack(E_AC_GENERIC_PROCEDURAL_OVERLAY_TRACK, NULL, TreeManager::AnimateEdithTree,
                                     (unsigned int)this);
         }
@@ -689,6 +707,7 @@ void ISimsObjectModel::SetupCharacter()
                 break;
             }
         }
+
         if (!l)
         {
             continue;
@@ -793,7 +812,9 @@ void ISimsObjectModel::UpdateBulb(const ObjAnimDef* animdef)
 
 void ISimsObjectModel::SetSOMModel(unsigned int modelId)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     modelId = GetTreeModelId(GetTreeType(), modelId);
+#endif
     unsigned int oldModelId = m_instanceData.m_modelId;
     SetModel(modelId, m_pXOb->IsRoof(), NULL, NULL);
 
@@ -839,9 +860,9 @@ void ISimsObjectModel::AnimStartImmediate(unsigned int animId, float animPosOver
     EACTrack* pTrack = m_AC.SetTrackAnim(E_AC_IDLE_TRACK, animId, E_ANIMDEF_BLEND_NONE, 0.0f, NULL);
     if (pTrack && pTrack->pRAnim.Ptr())
     {
-        float durationInSeconds = pTrack->pRAnim->m_duration / 1000.0f;
+        float durationInSeconds = pTrack->pRAnim->m_duration / MILLISECONDS_PER_SECOND;
         float animPos = m_AC.GetGlobalSpeed() * animPosOverrideSecs / durationInSeconds;
-        animPos = (animPos < 0.0f) ? 0.0f : (animPos > 1.0f) ? 1.0f : animPos;
+        animPos = ECLAMP(animPos, 0.0f, 1.0f);
         m_AC.SetTrackPos(pTrack, animPos, true);
     }
 
@@ -853,9 +874,9 @@ void ISimsObjectModel::AnimStartBlendIn(unsigned int animId, float animPosOverri
     EACTrack* pTrack = m_AC.SetTrackAnim(E_AC_IDLE_TRACK, animId, E_AC_BLEND_ANIM_DEF, -1.0f, NULL);
     if (pTrack && pTrack->pRAnim.Ptr())
     {
-        float durationInSeconds = pTrack->pRAnim->m_duration / 1000.0f;
+        float durationInSeconds = pTrack->pRAnim->m_duration / MILLISECONDS_PER_SECOND;
         float animPos = m_AC.GetGlobalSpeed() * animPosOverrideSecs / durationInSeconds;
-        animPos = (animPos < 0.0f) ? 0.0f : (animPos > 1.0f) ? 1.0f : animPos;
+        animPos = ECLAMP(animPos, 0.0f, 1.0f);
         m_AC.SetTrackPos(pTrack, animPos, true);
     }
 
@@ -966,7 +987,7 @@ inline void ISimsObjectModel::ProcessPropertyEventTags(const ObjAnimDef* animdef
         return;
     }
 
-    m_fAnimInterval = m_fAnimInterval + 1000.0f * _dt * timeMultiplier;
+    m_fAnimInterval += _dt * MILLISECONDS_PER_SECOND * timeMultiplier;
     int interval = m_fAnimInterval;
     m_fAnimInterval -= interval;
     if (!interval)
@@ -1065,11 +1086,9 @@ void ISimsObjectModel::UpdateAnim(const ObjAnimDef* animdef) { UpdateAnimTrack(a
 
 void ISimsObjectModel::RemoveSubModelsFromHouse(ERLevel* pLevel)
 {
-    NLIteratorPtrType* it;
-    ISimInstance* pData;
-    for (it = m_subModelList.Head(); it; it = ENodeList::Next(it))
+    for (NLIteratorPtrType* it = m_subModelList.Head(); it; it = ENodeList::Next(it))
     {
-        pData = TNodeList<ISimInstance*>::GetData(it);
+        ISimInstance* pData = TNodeList<ISimInstance*>::GetData(it);
         pLevel->RemoveInstance(pData);
         if (pData->GetShadow())
         {
@@ -1227,7 +1246,7 @@ void ISimsObjectModel::CalcOrient()
     {
         EMat4 mShadow;
         GetOrient(mShadow);
-        mShadow.PostTranslate(0.0f, 0.0f, 0.1f);
+        mShadow.PostTranslate(0.0f, 0.0f, kShadowHeightOffset);
         m_pShadow->SetOrient(mShadow);
     }
 }
@@ -1238,7 +1257,7 @@ void ISimsObjectModel::CalcDynamicOrient()
     {
         EMat4 mShadow;
         GetOrient(mShadow);
-        mShadow.PostTranslate(0.0f, 0.0f, 0.1f);
+        mShadow.PostTranslate(0.0f, 0.0f, kShadowHeightOffset);
         m_pShadow->SetOrient(mShadow);
     }
 }
@@ -1394,38 +1413,39 @@ void ISimsObjectModel::BlendHighlights(ELights* pLights, bool*)
     float b;
     if (numLightsCurrentlyOnObject >= 1)
     {
-        r = 1.6f * pLights->dir[0].vColor.x;
-        r = (0.8f > r) ? 0.8f : r;
-        g = 1.5f * pLights->dir[0].vColor.y;
-        g = (0.7f > g) ? 0.7f : g;
-        b = 1.5f * pLights->dir[0].vColor.z;
-        b = (0.7f > b) ? 0.7f : b;
+        r = kHighlightMainScale * pLights->dir[0].vColor.x;
+        r = (kHighlightMainMin > r) ? kHighlightMainMin : r;
+        g = kHighlightOtherScale * pLights->dir[0].vColor.y;
+        g = (kHighlightOtherMin > g) ? kHighlightOtherMin : g;
+        b = kHighlightOtherScale * pLights->dir[0].vColor.z;
+        b = (kHighlightOtherMin > b) ? kHighlightOtherMin : b;
     }
     else
     {
         float angle2 = angle + anglediff;
-        b = g = 0.7f;
-        r = 0.8f;
+        b = g = kHighlightOtherMin;
+        r = kHighlightMainMin;
 
         float cosine = cosf(angle2);
         float sine = sinf(angle2);
         pLights->dir[0].vDir.x = sine;
         pLights->dir[0].vDir.y = cosine;
-        pLights->dir[0].vDir.z = -0.2f;
+        pLights->dir[0].vDir.z = kHighlightDirZ;
         pLights->dir[0].vDir.Normalize();
     }
+
     pLights->dir[0].vColor.x = r;
     pLights->dir[0].vColor.y = g;
     pLights->dir[0].vColor.z = b;
 
     if (numLightsCurrentlyOnObject >= 2)
     {
-        r = 1.5f * pLights->dir[1].vColor.x;
-        r = (0.7f > r) ? 0.7f : r;
-        g = 1.6f * pLights->dir[1].vColor.y;
-        g = (0.8f > g) ? 0.8f : g;
-        b = 1.5f * pLights->dir[1].vColor.z;
-        b = (0.7f > b) ? 0.7f : b;
+        r = kHighlightOtherScale * pLights->dir[1].vColor.x;
+        r = (kHighlightOtherMin > r) ? kHighlightOtherMin : r;
+        g = kHighlightMainScale * pLights->dir[1].vColor.y;
+        g = (kHighlightMainMin > g) ? kHighlightMainMin : g;
+        b = kHighlightOtherScale * pLights->dir[1].vColor.z;
+        b = (kHighlightOtherMin > b) ? kHighlightOtherMin : b;
     }
     else
     {
@@ -1434,12 +1454,14 @@ void ISimsObjectModel::BlendHighlights(ELights* pLights, bool*)
         float sine = sinf(angle3);
         pLights->dir[1].vDir.x = sine;
         pLights->dir[1].vDir.y = cosine;
-        pLights->dir[1].vDir.z = -0.2f;
+        pLights->dir[1].vDir.z = kHighlightDirZ;
         pLights->dir[1].vDir.Normalize();
     }
-    pLights->dir[1].vColor.x = 0.7f;
-    pLights->dir[1].vColor.y = 0.8f;
-    pLights->dir[1].vColor.z = 0.7f;
+
+    // POTENTIAL RETAIL BUG: ignores the r, g and b computed above
+    pLights->dir[1].vColor.x = kHighlightOtherMin;
+    pLights->dir[1].vColor.y = kHighlightMainMin;
+    pLights->dir[1].vColor.z = kHighlightOtherMin;
 
     if (pLights->numDir >= 3)
     {
@@ -1603,6 +1625,7 @@ unsigned int ISimsObjectModel::VisibilityTest(E3DWindow& win)
     {
         visibleResults = E_VIS_CULLED;
     }
+
     return visibleResults;
 }
 
@@ -1678,6 +1701,7 @@ void ISimsObjectModel::Draw(ELevelDrawData& renderParam)
     {
         m_instanceData.m_sortPos.z += elevation;
     }
+
     otd.pvPos = &m_instanceData.m_sortPos;
 
     int MatsInDL = m_bMatsInDL;
@@ -1700,6 +1724,7 @@ void ISimsObjectModel::Draw(ELevelDrawData& renderParam)
         {
             otd.pLights = &m_instanceData.m_lights;
         }
+
         otd.callbackParam3 = (unsigned int)pDigest->m_pShader;
 
         if (!isAlphaFadeOn && !(pDigest->m_nShaderFlags & E_SHADER_SORTALPHA))
@@ -1799,10 +1824,10 @@ void ISimsObjectModel::Draw(ELevelDrawData& renderParam)
     EMat4 mOrient;
     GetOrient(mOrient);
     mOrient.d[3][2] += elevation;
-    float ftheta = 0.25f * (PI * (m_pXOb ? m_pXOb->GetData(cXObject::kObjDataDirection) : 0));
+    int theta = m_pXOb ? m_pXOb->GetData(cXObject::kObjDataDirection) : 0;
+    float ftheta = DIRECTION_TO_ANGLE(theta);
 
-    NLIteratorPtrType* it;
-    for (it = m_ParticleObjs.Head(); it; it = ENodeList::Next(it))
+    for (NLIteratorPtrType* it = m_ParticleObjs.Head(); it; it = ENodeList::Next(it))
     {
         Effects::EParticleObj* pParticleObj = TNodeList<Effects::EParticleObj*>::GetData(it);
         pParticleObj->UpdateEffectPosAndAlphaFade(m_AC, ftheta, mOrient, &m_instanceData.m_sortPos, instanceAlpha);
@@ -1841,7 +1866,7 @@ void ISimsObjectModel::DrawAsShadow(ELevelDrawData& renderParam)
 
 void ISimsObjectModel::AnimateLights()
 {
-    E_ASSERT(m_AC.GetCharacterId());
+    m_AC.GetCharacterId();
     EACNodeState* nodeStates = m_AC.GetNodeStates();
     int n = m_animatedLights.GetSize();
     for (int i = 0; i < n; i++)
@@ -1932,51 +1957,44 @@ unsigned int ISimsObjectModel::GetAnimRefByIndex(short animIndex, bool)
 
 ObjAnimDef& ISimsObjectModel::GetAnimDef(int graphic, bool)
 {
-    int iNumStates;
-    if (m_pXOb->GetDef()->pResData)
-    {
-        iNumStates = m_pXOb->GetDef()->pResData->objectStates.size();
-    }
-    else
-    {
-        iNumStates = 0;
-    }
+    int iNumStates = m_pXOb->GetDef()->pResData ? m_pXOb->GetDef()->pResData->objectStates.size() : 0;
 
+    int index = graphic;
     // POTENTIAL RETAIL BUG: pResData may be NULL
-    int index = m_pXOb->GetDef()->pResData->objectStates[0].GetGraphic();
-    if (index != -1)
+    if (m_pXOb->GetDef()->pResData->objectStates[0].GetGraphic() != -1)
     {
         bool found = false;
         for (int i = 0; i < iNumStates; i++)
         {
             const ObjAnimDef& state = m_pXOb->GetDef()->pResData->objectStates[i];
-            if (graphic == state.GetGraphic())
+            if (state.GetGraphic() == graphic)
             {
-                graphic = i;
                 found = true;
+                index = i;
                 break;
             }
         }
 
         if (!found)
         {
-            graphic = 0;
+            index = 0;
         }
     }
 
-    if (graphic < 0 || graphic >= iNumStates)
+    if (index < 0 || index >= iNumStates)
     {
-        graphic = 0;
+        index = 0;
     }
-    return m_pXOb->GetDef()->pResData->objectStates[graphic];
+    return m_pXOb->GetDef()->pResData->objectStates[index];
 }
 
 int ISimsObjectModel::processAnimEvents(const ERAnim* pAnim, int iStartTime, int interval, bool bBackward)
 {
     int size = 0;
-    int delay;
+    int delay = 0;
     const TArray<EAnimNote, TArrayERAnimAllocator>* notes = NULL;
     int iEvtTime;
+
     if (pAnim)
     {
         size = pAnim->m_notes.GetSize();
@@ -2158,6 +2176,7 @@ void ISimsObjectModel::SetInitalObjectState()
     {
         UpdateBulb(&animDef);
     }
+
     UpdateParticle(&animDef);
     UpdateAnimTrack(&animDef, false);
     UpdateShader(&animDef);
@@ -2283,16 +2302,13 @@ unsigned int ISimsObjectModel::GetTreeModelId(WindTree::eTreeType treeType, unsi
 
 WindTree::eTreeType ISimsObjectModel::GetTreeType()
 {
-    WindTree::eTreeType eTree;
     if (m_pXOb && m_pXOb->GetDef()->hasAmbientSound)
     {
-        eTree = (WindTree::eTreeType)(m_pXOb->GetDef()->hasAmbientSound - 1);
+        WindTree::eTreeType eTree = (WindTree::eTreeType)(m_pXOb->GetDef()->hasAmbientSound - 1);
+        return eTree;
     }
-    else
-    {
-        eTree = WindTree::kErrorTree;
-    }
-    return eTree;
+
+    return WindTree::kErrorTree;
 }
 
 void ISimsObjectModel::SetObjOrient()
@@ -2302,7 +2318,7 @@ void ISimsObjectModel::SetObjOrient()
     float _yoff = m_pEHouse->GetHouseOff().y;
     CTilePt pt = pXOb->GetCTilePt();
     int theta = pXOb->GetData(cXObject::kObjDataDirection);
-    float ftheta = 0.25f * (PI * theta);
+    float ftheta = DIRECTION_TO_ANGLE(theta);
     m_fRot = ftheta;
     EVec3 vPos(pt.GetX() + _xoff, pt.GetY() + _yoff, 0.0f);
     ApplyMatrix(ftheta, vPos, EVec3(1.0f));
@@ -2310,8 +2326,7 @@ void ISimsObjectModel::SetObjOrient()
 
 void ISimsObjectModel::OrientSubObjects()
 {
-    NLIteratorPtrType* iter;
-    for (iter = m_subModelList.Head(); iter; iter = ENodeList::Next(iter))
+    for (NLIteratorPtrType* iter = m_subModelList.Head(); iter; iter = ENodeList::Next(iter))
     {
         ISimInstance* p = TNodeList<ISimInstance*>::GetData(iter);
         p->OrientSubObject(m_pXOb);
@@ -2321,7 +2336,7 @@ void ISimsObjectModel::OrientSubObjects()
 void ISimsObjectModel::OrentSubObject()
 {
     int theta = m_pXOb->GetData(cXObject::kObjDataDirection);
-    float ftheta = 0.25f * (PI * theta);
+    float ftheta = DIRECTION_TO_ANGLE(theta);
     EMat4 mOr;
     float _xoff = m_pEHouse->GetHouseOff().x;
     float _yoff = m_pEHouse->GetHouseOff().y;
@@ -2361,9 +2376,9 @@ void ISimsWallObjectModel::SetObjOrient()
     EMat4 mOr;
     float _HouseXoff = m_pEHouse->GetHouseOff().x;
     float _HouseYoff = m_pEHouse->GetHouseOff().y;
-    pXOb->GetDef()->pResData->objectStates[0].GetModelID();
+    E_ASSERT(pXOb->GetDef()->pResData->objectStates[0].GetModelID());
     int theta = pXOb->GetData(cXObject::kObjDataDirection);
-    float ftheta = 0.25f * (PI * theta);
+    float ftheta = DIRECTION_TO_ANGLE(theta);
 
     EVec2 vCenter(0.0f);
     if (pXOb->IsMultiTile())
@@ -2377,7 +2392,7 @@ void ISimsWallObjectModel::SetObjOrient()
         }
 
         theta = pXOb->GetData(cXObject::kObjDataDirection);
-        ftheta = 0.25f * (PI * theta);
+        ftheta = DIRECTION_TO_ANGLE(theta);
 
         if (!pMtOb->IsDynamic())
         {
@@ -2422,7 +2437,7 @@ void ISimsWallObjectModel::SetObjOrient()
             break;
     }
 
-    mOr.PostTranslate(xoff + (_HouseXoff + vCenter[0]), yoff + (_HouseYoff + vCenter[1]), 0.0f);
+    mOr.PostTranslate(vCenter[0] + _HouseXoff + xoff, vCenter[1] + _HouseYoff + yoff, 0.0f);
     mOr.SwapXY();
     SetOrient(mOr);
     OrientSubObjects();
@@ -2493,7 +2508,7 @@ void ISimsMultiTileObjectModel::SetObjOrient()
     }
 
     int theta = pXOb->GetData(cXObject::kObjDataDirection);
-    float ftheta = 0.25f * (PI * theta);
+    float ftheta = DIRECTION_TO_ANGLE(theta);
     EVec2 vCenter(-1.0f);
 
     cXMTObject* pCurrent = pMaster;
@@ -2548,15 +2563,13 @@ void ISimsMultiTileObjectModel::SetObjOrient()
     if (pointInBounds && segment == kNoWalls)
     {
         TileWalls walls = GetFixedWorld()->GetWall(point);
-        TileWallsSegment segpos = walls.First();
-        while (segpos)
+        for (TileWallsSegment segpos = walls.First(); segpos; segpos = walls.Next(segpos))
         {
             if (pPortal->GetWallStyle() == walls.GetStyle(segpos))
             {
                 segment = segpos;
                 break;
             }
-            segpos = walls.Next(segpos);
         }
     }
 
@@ -2601,6 +2614,7 @@ void ISimsCounterTopObject::SetObjOrient()
     {
         graphic = 0;
     }
+
     unsigned int workbenchId = pXOb->GetDef()->pResData->objectStates[graphic].GetModelID();
 
     const ECntrMdlLkupTable& modelList = _globals.GetCounterModelTable();
@@ -2608,13 +2622,14 @@ void ISimsCounterTopObject::SetObjOrient()
     unsigned int workbenchIdKey = pXOb->GetDef()->pResData->objectStates[0].GetModelID();
     for (int count = 0; count < modelList.vCounters.size(); count++)
     {
-        if (workbenchIdKey == modelList.vCounters[count].defaultID)
+        if (modelList.vCounters[count].defaultID == workbenchIdKey)
         {
             pModels = &modelList.vCounters[count];
             break;
         }
     }
 
+    bool bIsCorner = false;
     CTilePt point = pXOb->GetCTilePt();
     if (point.GetX() < 0 || point.GetX() > GetFixedWorld()->GetXSize() || point.GetY() < 0 ||
         point.GetY() > GetFixedWorld()->GetYSize())
@@ -2623,30 +2638,37 @@ void ISimsCounterTopObject::SetObjOrient()
         return;
     }
 
-    ObjectIterator i(point, ObjectIterator::kAll);
-    for (; !i.finished(); ++i)
     {
-        cXObject* pTempOb = *i;
-        if (!IsSinkId(pTempOb))
+        ObjectIterator i(point, ObjectIterator::kAll);
+        for (; !i.finished(); ++i)
         {
-            continue;
-        }
+            cXObject* pTempOb = *i;
+            if (!IsSinkId(pTempOb))
+            {
+                continue;
+            }
 
-        ISimsObjectModel* pSub = new ISimsObjectModel;
-        pSub->m_pEHouse = m_pEHouse;
-        pSub->SetXOb(pTempOb);
-        pSub->RegisterThisSideFn((unsigned int)pTempOb, ThisSide);
-        pSub->SetSOMModel(pModels->counterTopID);
-        pSub->OrentSubObject();
-        m_subModelList.AddTail(pSub);
-        pSub->m_bSubModel = 1;
-        if (m_pLevel)
-        {
-            InsertSubModelsInHouse(m_pLevel);
-        }
+            ISimsObjectModel* pSub = new ISimsObjectModel;
+            pSub->m_pEHouse = m_pEHouse;
+            pSub->SetXOb(pTempOb);
+            pSub->RegisterThisSideFn((unsigned int)pTempOb, ThisSide);
+            pSub->SetSOMModel(pModels->counterTopID);
+            pSub->OrentSubObject();
+            m_subModelList.AddTail(pSub);
+            pSub->m_bSubModel = 1;
+            if (m_pLevel)
+            {
+                InsertSubModelsInHouse(m_pLevel);
+            }
 
-        workbenchId = pModels->counterBaseID;
-        break;
+            workbenchId = pModels->counterBaseID;
+            break;
+        }
+    }
+
+    if (bIsCorner)
+    {
+        workbenchId = pModels->counterCornerID;
     }
 
     SetSOMModel(workbenchId);
@@ -2675,6 +2697,12 @@ void IShrubObject::Create(cXObject* pXOb, EHouse* pHouse)
 
 static const float kShrubJoinScale = 1.32f;
 
+inline bool IsShrubId(cXObject* pOb)
+{
+    return pOb && pOb->GetDef() && pOb->GetDef()->pResData && pOb->GetDef()->pResData->objectStates.size() > 0 &&
+           pOb->GetDef()->pResData->objectStates[0].GetModelID() == kModel_boxwood_hedge;
+}
+
 void IShrubObject::SetObjOrient()
 {
     cXObject* pXOb = m_pXOb;
@@ -2691,8 +2719,8 @@ void IShrubObject::SetObjOrient()
         bool bGotVNeighbor = false;
         bool bGotHNeighbor = false;
 
-        ObjectIterator leftIt(CTilePt(pt.GetX() - 1, pt.GetY(), 1), ObjectIterator::kAll);
-        while (!leftIt.finished())
+        for (ObjectIterator leftIt(CTilePt(pt.GetX() - 1, pt.GetY(), 1), ObjectIterator::kAll); !leftIt.finished();
+             ++leftIt)
         {
             cXObject* pTempOb = *leftIt;
             if (IsShrubId(pTempOb))
@@ -2700,11 +2728,10 @@ void IShrubObject::SetObjOrient()
                 bGotHNeighbor = true;
                 break;
             }
-            ++leftIt;
         }
 
-        ObjectIterator topIt(CTilePt(pt.GetX(), pt.GetY() + 1, 1), ObjectIterator::kAll);
-        while (!topIt.finished())
+        for (ObjectIterator topIt(CTilePt(pt.GetX(), pt.GetY() + 1, 1), ObjectIterator::kAll); !topIt.finished();
+             ++topIt)
         {
             cXObject* pTempOb = *topIt;
             if (IsShrubId(pTempOb))
@@ -2712,11 +2739,10 @@ void IShrubObject::SetObjOrient()
                 bGotVNeighbor = true;
                 break;
             }
-            ++topIt;
         }
 
-        ObjectIterator rightIt(CTilePt(pt.GetX() + 1, pt.GetY(), 1), ObjectIterator::kAll);
-        while (!rightIt.finished())
+        for (ObjectIterator rightIt(CTilePt(pt.GetX() + 1, pt.GetY(), 1), ObjectIterator::kAll); !rightIt.finished();
+             ++rightIt)
         {
             cXObject* pTempOb = *rightIt;
             if (IsShrubId(pTempOb))
@@ -2724,11 +2750,10 @@ void IShrubObject::SetObjOrient()
                 bGotHNeighbor = true;
                 break;
             }
-            ++rightIt;
         }
 
-        ObjectIterator botIt(CTilePt(pt.GetX(), pt.GetY() - 1, 1), ObjectIterator::kAll);
-        while (!botIt.finished())
+        for (ObjectIterator botIt(CTilePt(pt.GetX(), pt.GetY() - 1, 1), ObjectIterator::kAll); !botIt.finished();
+             ++botIt)
         {
             cXObject* pTempOb = *botIt;
             if (IsShrubId(pTempOb))
@@ -2736,7 +2761,6 @@ void IShrubObject::SetObjOrient()
                 bGotVNeighbor = true;
                 break;
             }
-            ++botIt;
         }
 
         if (bGotVNeighbor)
@@ -2749,19 +2773,13 @@ void IShrubObject::SetObjOrient()
         }
     }
 
-    ApplyMatrix(HALF_PI, EVec3(_xoff + pt.GetX(), _yoff + pt.GetY(), 0.0f), EVec3(xs, ys, 1.0f));
-}
-
-inline bool IsShrubId(cXObject* pOb)
-{
-    return pOb && pOb->GetDef() && pOb->GetDef()->pResData && pOb->GetDef()->pResData->objectStates.size() > 0 &&
-           pOb->GetDef()->pResData->objectStates[0].GetModelID() == kModel_boxwood_hedge;
+    ApplyMatrix(HALF_PI, EVec3(pt.GetX() + _xoff, pt.GetY() + _yoff, 0.0f), EVec3(xs, ys, 1.0f));
 }
 
 bool ISimsObjectModel::IsMultiTilePart()
 {
     const ResData* const pResData = m_pXOb->GetDef()->pResData;
-    return pResData->bIsMtModelMtObj != false;
+    return pResData->bIsMtModelMtObj != 0;
 }
 
 void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3& vScale)
@@ -2830,7 +2848,7 @@ void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3&
         cXObject* pContainerOb = GetObjectModule()->GetObjectFromID(m_pXOb->GetData(cXObject::kObjDataContainerID));
         if (pContainerOb)
         {
-            ESim* pESim = ((TreeSim*)pContainerOb)->GetESimPerson();
+            ESim* pESim = pContainerOb->GetESimPerson();
             if (pESim)
             {
                 SetCursFlags(GetCursFlags() | kCursFlagHeld | kCursFlagFollowsContainer);
@@ -2853,6 +2871,7 @@ void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3&
                     {
                         pISimContained->SetCursFlags(GetCursFlags() | kCursFlagParentingPropBone);
                     }
+
                     pISimContained->SetObjOrient();
                 }
             }
@@ -2901,6 +2920,7 @@ void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3&
     }
 
     SetOrient(mOr);
+
     const ResData* const pResData = m_pXOb->GetDef()->pResData;
     if (m_instanceData.m_pModel && pResData && pResData->eorcharacterID)
     {
@@ -2922,7 +2942,7 @@ void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3&
     if (m_pShadow && m_pShadow != this && pResData)
     {
         EMat4 mShadow(mOr);
-        mShadow.PostTranslate(0.0f, 0.0f, 0.1f);
+        mShadow.PostTranslate(0.0f, 0.0f, kShadowHeightOffset);
         m_pShadow->SetOrient(mShadow);
     }
 
@@ -2985,7 +3005,7 @@ void ISimsObjectModel::DrawCursorHighLight(ERC* prc, EVec3& vPos, bool bDoAnimat
 
     int ring_S0 = 0;
     int ring_S1 = 1;
-    int it = 1000.0f * m_scaletime;
+    int it = MILLISECONDS_PER_SECOND * m_scaletime;
     it = it % (2 * kCursorPulseTime);
     if (it > kCursorPulseTime)
     {
@@ -2994,9 +3014,9 @@ void ISimsObjectModel::DrawCursorHighLight(ERC* prc, EVec3& vPos, bool bDoAnimat
     }
 
     it = it % kCursorPulseTime;
-    float usetime = it / 1000.0f;
+    float usetime = it / MILLISECONDS_PER_SECOND;
     float _range[2] = { 1.1f, 1.6f };
-    float mu = HermiteBlend(usetime / (kCursorPulseTime / 1000.0f), 0.0f, 0.0f);
+    float mu = HermiteBlend(usetime / (kCursorPulseTime / MILLISECONDS_PER_SECOND), 0.0f, 0.0f);
     float wmu = BlendFloat(mu, _range[ring_S0], _range[ring_S1]);
 
     float xyscale = wmu;
@@ -3010,7 +3030,7 @@ void ISimsObjectModel::DrawCursorHighLight(ERC* prc, EVec3& vPos, bool bDoAnimat
     EMat4 mStatic;
     mStatic.Id();
     mStatic.Scale(xyscale, xyscale, zscale);
-    mStatic.PostTranslate(vPos.x, vPos.y, 0.1f + vPos.z);
+    mStatic.PostTranslate(vPos.x, vPos.y, kCursorHeightOffset + vPos.z);
     prc->ModelMatrix(&mStatic);
 
     ELights _deflight;

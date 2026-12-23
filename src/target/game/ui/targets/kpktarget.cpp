@@ -17,14 +17,19 @@ class KPKTarget : public UIObjectBase, public CasListener
 {
 public:
     static const int kMaxStringLength = 256;
-    static const int kCharsPerDash = 4;
+    enum
+    {
+        kCharsPerDash = 4
+    };
 
 public:
     KPKTarget();
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
+#if defined(EA_PLATFORM_REVOLUTION)
     virtual void Update();
+#endif
     virtual ~KPKTarget();
     void DrawUserText(ERC* prc, const structDrawCBparams* params);
     void MakeDisplayString();
@@ -74,19 +79,31 @@ KPKTarget::KPKTarget()
     : m_WiiMoteToGridInteractor(0, NULL, NULL, NULL), m_CursorTracker(0, 0, 0, 0)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &KPKTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &KPKTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &KPKTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &KPKTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
+    UI_OBJECT_BASE_INIT(KPKTarget, "KPKTarget");
     *m_userDrawCBFtor = makeFunctor((CBFunctor2<ERC*, structDrawCBparams*>*)NULL, *this, &KPKTarget::DrawUserText);
-    m_className = "KPKTarget";
-    UIObjectBaseInit();
     m_CursorString = _globals.GetNewUIString("k2y_cursor", NULL);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("K2Y_rgKey");
     InstallSetVariableCommand("K2Y_rgOffSetX");
     InstallSetVariableCommand("K2Y_rgOffSetY");
+#else
+    InstallGetVariableCommand(KPK_exists);
+    InstallGetVariableCommand(K2Y_exists);
+    InstallGetVariableCommand(KPK_more);
+    InstallGetVariableCommand(KPK_valid);
+    InstallGetVariableCommand(KPK_left);
+    InstallGetVariableCommand(KPK_right);
+    InstallGetVariableCommand(KPK_bs);
+
+    InstallSetVariableCommand(KPK_add);
+    InstallSetVariableCommand(KPK_quit);
+    InstallSetVariableCommand(KPK_exit);
+    InstallSetVariableCommand(KPK_done);
+
+    InstallGetLocalizableCommand(KPK_user_text);
+    InstallGetLocalizableCommand(KPK_header);
+#endif
 
     InstallAudio("KPK_Browse", 0);
     InstallAudio("KPK_Bounds", 0);
@@ -139,25 +156,26 @@ void KPKTarget::SetVariable(const char* szCommand, const char* szParams)
         unsigned short newChar[2] = { 0, 0 };
         UTF8ToUCS2(szParams, 1, newChar);
 
+        int i = 0;
         unsigned short pTmp[kMaxStringLength] = { 0 };
-        for (int i = 0; i < kMaxStringLength; i++)
+        for (i = 0; i < kMaxStringLength; i++)
         {
             pTmp[i] = 0;
         }
 
-        int chars = 0;
         unsigned short* pSrc = m_userString;
         unsigned short* pDst = pTmp;
-        int len = ewcslen(pSrc);
-        int empty = (len == 0);
-        while (!empty && chars < len && chars < (int)m_editIndex)
+        i = 0;
+        int chars = ewcslen(pSrc);
+
+        while (chars && i < chars && i < (int)m_editIndex)
         {
             *pDst++ = *pSrc++;
-            chars++;
+            i++;
         }
 
         ewcscat(pDst, newChar);
-        if (chars < len)
+        if (i < chars)
         {
             ewcscat(pDst, pSrc);
         }
@@ -205,7 +223,7 @@ void KPKTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* KPKTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (!m_Initialized)
     {
@@ -283,13 +301,13 @@ char* KPKTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* KPKTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
     if (!m_Initialized)
     {
@@ -305,9 +323,9 @@ unsigned short* KPKTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, m_header);
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -315,17 +333,17 @@ unsigned short* KPKTarget::GetLocalizable(const char* szVar)
     return outString;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void KPKTarget::Update()
 {
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
         EVec2 dummy(0.0f);
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
-#endif
 }
+#endif
 
 void KPKTarget::DrawUserText(ERC* prc, const structDrawCBparams* params)
 {
@@ -361,43 +379,40 @@ void KPKTarget::DrawUserText(ERC* prc, const structDrawCBparams* params)
 
 void KPKTarget::MakeDisplayString()
 {
-    int lenDashString;
-    int chars;
     int dashCounter = 0;
     unsigned short dashString[8];
     ewcscpy(dashString, (const unsigned short*)L"-");
-    lenDashString = ewcslen(dashString);
+    int lenDashString = ewcslen(dashString);
 
-    for (int i = 0; i < kMaxStringLength; i++)
+    int i;
+    for (i = 0; i < kMaxStringLength; i++)
     {
         m_displayString[i] = 0;
     }
 
     unsigned short* pSrc = m_userString;
     unsigned short* pDst = m_displayString;
-    chars = 0;
-    int len = ewcslen(pSrc);
-    lenDashString *= 2;
-    int empty = (len == 0);
-    while (!empty && chars < len && chars < (int)m_editIndex)
+    i = 0;
+    int chars = ewcslen(pSrc);
+    while (chars && i < chars && i < (int)m_editIndex)
     {
-        chars++;
+        i++;
         *pDst++ = *pSrc++;
         dashCounter++;
-        if (chars < len && !m_suppressDashes && dashCounter % kCharsPerDash == 0)
+        if (i < chars && !m_suppressDashes && dashCounter % kCharsPerDash == 0)
         {
             ewcscpy(pDst, dashString);
-            pDst = (unsigned short*)((char*)pDst + lenDashString);
+            pDst += lenDashString;
         }
     }
 
-    if (chars < m_inputLength && m_CursorString.IsValid())
+    if (i < m_inputLength && m_CursorString.IsValid())
     {
         ewcscat(pDst, (const unsigned short*)m_CursorString);
         pDst += ewcslen((const unsigned short*)m_CursorString);
     }
 
-    if (chars >= len)
+    if (i >= chars)
     {
         return;
     }
@@ -407,15 +422,15 @@ void KPKTarget::MakeDisplayString()
     ewcscat(pDst, resetFontString);
     pDst += ewcslen(resetFontString);
 
-    while (chars < len)
+    while (i < chars)
     {
-        chars++;
+        i++;
         *pDst++ = *pSrc++;
         dashCounter++;
-        if (chars < len && !m_suppressDashes && dashCounter % kCharsPerDash == 0)
+        if (i < chars && !m_suppressDashes && dashCounter % kCharsPerDash == 0)
         {
             ewcscpy(pDst, dashString);
-            pDst = (unsigned short*)((char*)pDst + lenDashString);
+            pDst += lenDashString;
         }
     }
 }

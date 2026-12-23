@@ -186,7 +186,11 @@ ERTexture* FlashBigFile::GetTexture(const char* name, int& width, int& height)
     return flashTex->m_texture;
 }
 
-static const int kPaletteBytes = 1024; // 256 colors
+static const int kNumPaletteColors = 256;
+static const int kPaletteBytes = kNumPaletteColors * 4;
+#if defined(EA_PLATFORM_PS2)
+static const float kPaletteAlphaScale = 128.0f / 255.0f;
+#endif
 
 FlashTexture* FlashBigFile::CreateTexture(int index)
 {
@@ -203,14 +207,25 @@ FlashTexture* FlashBigFile::CreateTexture(int index)
     pData += td->xsize * td->ysize;
     td->flags = EA_FROM_LE32(td->flags);
 
+#if defined(EA_PLATFORM_PS2)
+    unsigned char* pColor = pData;
+    for (int i = 0; i < kNumPaletteColors; i++)
+    {
+        pColor += 3;
+        *pColor = *pColor * kPaletteAlphaScale;
+        pColor++;
+    }
+#endif
+
     int width = 0;
     int height = 0;
-    memcpy(&width, pData + kPaletteBytes, sizeof(width));
-    memcpy(&height, pData + kPaletteBytes + sizeof(width), sizeof(height));
+    pData += kPaletteBytes;
+    memcpy(&width, pData, sizeof(width));
+    memcpy(&height, pData + sizeof(width), sizeof(height));
     width = EA_FROM_LE32(width);
     height = EA_FROM_LE32(height);
 
-    ERTexture* pTex = ::new (_textureman.Alloc(sizeof(ERTexture), 8)) ERTexture;
+    ERTexture* pTex = new ERTexture;
     char texNameBuf2[64];
     unsigned char* header = m_header;
     Sprintf(texNameBuf2, "%.32s%.16s", header + kFirstEntryNameOffset,

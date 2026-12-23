@@ -8,13 +8,6 @@
 
 class EDL;
 class EEvent;
-struct ESchedCommand;
-
-class TGrowPool : public EGrowPool
-{
-public:
-    TGrowPool() { m_blockSize = 24; }
-};
 
 class ENgcScheduler : public EScheduler
 {
@@ -36,7 +29,7 @@ public:
 
 protected:
     EMsgQueue m_commandQueue;
-    TGrowPool m_commandPool;
+    TGrowPool<ESchedCommand> m_commandPool;
     EMutex m_commandPoolMutex;
 };
 

@@ -8,21 +8,18 @@ class ERC;
 class MotionBlurPS2 : public MotionBlur
 {
 public:
-    virtual ~MotionBlurPS2() {}
     virtual void Draw(ERC*);
 };
 
 class BloomPS2 : public Bloom
 {
 public:
-    virtual ~BloomPS2() {}
     virtual void Draw(ERC*);
 };
 
 class DepthOfFieldPS2 : public DepthOfField
 {
 public:
-    virtual ~DepthOfFieldPS2() {}
     virtual void Draw(ERC*);
 };
 

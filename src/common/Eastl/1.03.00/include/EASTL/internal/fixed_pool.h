@@ -211,13 +211,25 @@ namespace eastl
                 mpHead = pLink->mpNext;
                 return pLink;
             }
-            return NULL;
+            else
+            {
+                return NULL;
+            }
         }
 
         void deallocate(void* p)
         {
             ((Link*)p)->mpNext = mpHead;
             mpHead = (Link*)p;
+        }
+
+        const char* get_name() const
+        {
+            return EASTL_FIXED_POOL_DEFAULT_NAME;
+        }
+
+        void set_name(const char*)
+        {
         }
 
     }; // fixed_pool

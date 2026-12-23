@@ -2,6 +2,8 @@
 #include "common/engine/manager/e_datasetman.h"
 #include "target/game/simulator/core/recon.h"
 
+const float LotHelper::m_PulseSecondsMin = 1.0f;
+
 LotHelper::LotHelper()
     : m_CurrentLot(0)
     , m_AdjacentLotsMask(0)
@@ -110,8 +112,8 @@ unsigned int LotHelper::findResFileObjectIndex(unsigned int id)
 
     while (start <= end)
     {
-        int current = start + (end - start) / 2;
-        if (id == m_pResFileDatasetIds[current])
+        int current = (end - start) / 2 + start;
+        if (m_pResFileDatasetIds[current] == id)
         {
             return current;
         }
@@ -120,7 +122,7 @@ unsigned int LotHelper::findResFileObjectIndex(unsigned int id)
         {
             start = current + 1;
         }
-        if (m_pResFileDatasetIds[current] >= id)
+        else
         {
             end = current - 1;
         }
@@ -128,7 +130,7 @@ unsigned int LotHelper::findResFileObjectIndex(unsigned int id)
 
     for (int i = 0; i < m_numQueuedResFileAdds; i++)
     {
-        if (id == m_pResFileDatasetIds[m_pNumResFileObjects + i])
+        if (m_pResFileDatasetIds[i + m_pNumResFileObjects] == id)
         {
             return i + m_pNumResFileObjects;
         }

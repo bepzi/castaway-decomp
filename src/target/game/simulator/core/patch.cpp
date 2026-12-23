@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/patch.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/ambientscoreplayer.h"
 #include "target/game/simulator/core/boxx.h"
 #include "common/engine/resource/e_rsoundtrackdata.h"
@@ -28,14 +29,17 @@ static const int kMaxCommandsPerTick = 100;
 static const int kMaxChooseRetries = 4;
 static const int kMaxSongChooseRetries = 100;
 static const int kMaxActiveTracks = 32;
+static const int kCommandRetryTicks = 2;
+static const int kStopFadeSpeed = 100;
+static const int kSequenceGroupFadeSpeed = 200;
 
-float g_musicMinVolume = 0.15f;
-static int s_activeDuckPri;
+static int s_activeDuckPri = 0;
 cHitMan* g_pHitMan;
-bool cTrack::s_superDuckEnabled;
-unsigned char cTrack::s_maxSfxDuckPri;
-unsigned char cTrack::s_maxVoxDuckPri;
-unsigned char cTrack::s_maxMusicDuckPri;
+bool cTrack::s_superDuckEnabled = false;
+unsigned char cTrack::s_maxSfxDuckPri = 0;
+unsigned char cTrack::s_maxVoxDuckPri = 0;
+unsigned char cTrack::s_maxMusicDuckPri = 0;
+float g_musicMinVolume = 0.15f;
 
 TrackDataReader::TrackDataReader()
 {
@@ -95,10 +99,13 @@ SndInstruction& TrackDataReader::ReadCommand()
 
 void TrackDataReader::Trace() const {}
 
-void cTrack::HandleTrackFlowError(char*)
+void cTrack::HandleTrackFlowError(char* message)
 {
     if (m_soundEvent)
+    {
         m_tdrCurrentInstructionPos.Trace();
+        E_ASSERT(message);
+    }
     Kill();
 }
 
@@ -117,8 +124,7 @@ bool cHitMan::GetSourceDataField(int lSourceId, int lField, int* pValue)
 cHitControlGroup* cHitMan::ControlGroup(int lControlGroupId)
 {
     cHitControlGroup* pControlGroup;
-    eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator>::iterator it =
-        m_ControlGroupMap.find(lControlGroupId);
+    ControlGroupMap::iterator it = m_ControlGroupMap.find(lControlGroupId);
     if (it == m_ControlGroupMap.end())
     {
         pControlGroup = new cHitControlGroup(lControlGroupId);
@@ -140,9 +146,9 @@ cHitControlGroup::cHitControlGroup(int id)
 bool cHitControlGroup::SetVolume(int lVolume)
 {
     m_lVolume = lVolume;
-    eastl::list<cTrack*, eastl::allocator>& listActive = g_pHitMan->ActiveTrackList();
-    eastl::list<cTrack*, eastl::allocator>::iterator itTrack;
-    eastl::list<cTrack*, eastl::allocator>::iterator itTrackEnd = listActive.end();
+    cHitMan::TrackList& listActive = g_pHitMan->ActiveTrackList();
+    cHitMan::TrackList::iterator itTrack;
+    cHitMan::TrackList::iterator itTrackEnd = listActive.end();
     for (itTrack = listActive.begin(); itTrack != itTrackEnd; itTrack++)
     {
         cTrack* track = *itTrack;
@@ -151,15 +157,11 @@ bool cHitControlGroup::SetVolume(int lVolume)
             track->UpdateVolPan();
         }
     }
+
     return true;
 }
 
-cHitMan::cHitMan()
-    : m_TrackUpdateList(eastl::allocator("EASTL list"))
-    , m_bCallbackEnabled(false)
-    , m_ControlGroupMap(eastl::allocator("EASTL map"))
-    , m_pfnHandleSourceDataFieldRequest(NULL)
-    , m_DuckMap(eastl::allocator("EASTL map"))
+cHitMan::cHitMan() : m_bCallbackEnabled(false), m_pfnHandleSourceDataFieldRequest(NULL)
 { m_pSoundCache = new cSoundCache; }
 
 bool cHitMan::Init()
@@ -182,15 +184,16 @@ bool cHitMan::Shutdown()
     GetSoundCache()->KillAll();
     GetSoundCache()->Shutdown();
 
-    eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator>::iterator itBegin =
-        m_ControlGroupMap.begin();
-    eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator>::iterator itEnd = m_ControlGroupMap.end();
-    eastl::map<int, cHitControlGroup*, eastl::less<int>, eastl::allocator>::iterator it = itBegin;
+    ControlGroupMap::iterator itBegin = m_ControlGroupMap.begin();
+    ControlGroupMap::iterator itEnd = m_ControlGroupMap.end();
+    ControlGroupMap::iterator it = itBegin;
     for (; it != itEnd; it++)
     {
         cHitControlGroup* pControlGroup = (*it).second;
         if (pControlGroup)
+        {
             delete pControlGroup;
+        }
     }
 
     m_ControlGroupMap.erase(itBegin, itEnd);
@@ -201,21 +204,20 @@ bool cHitMan::Shutdown()
 void cHitMan::UpdateActiveTrackVolumes()
 {
     cTrack* tracks[cSoundCache::kMaxTracks];
-    eastl::list<cTrack*, eastl::allocator>::iterator it = m_TrackUpdateList.begin();
-    int j = 0;
-    int i = 0;
-    while (i < cSoundCache::kMaxTracks && it != m_TrackUpdateList.end())
+    int i;
+    int j;
+    TrackList::iterator it = m_TrackUpdateList.begin();
+    for (j = 0, i = 0; i < cSoundCache::kMaxTracks && it != m_TrackUpdateList.end(); i++, it++, j++)
     {
         tracks[i] = *it;
-        i++;
-        it++;
-        j++;
     }
 
     for (i = 0; i < j; i++)
     {
         if (tracks[i])
+        {
             tracks[i]->UpdateVolPan();
+        }
     }
 }
 
@@ -235,7 +237,7 @@ void cHitMan::TimerCallback()
     m_itUpdate = m_TrackUpdateList.begin();
     while (m_itUpdate != m_TrackUpdateList.end())
     {
-        eastl::list<cTrack*, eastl::allocator>::iterator itCopy(m_itUpdate);
+        TrackList::iterator itCopy(m_itUpdate);
         cTrack* track = *m_itUpdate;
         if (track && g_pHitMan->GetSoundCache()->IsInMemory(track))
         {
@@ -258,14 +260,19 @@ bool cHitMan::AddToUpdateList(cTrack* pTrack)
 
 bool cHitMan::RemoveFromUpdateList(const cTrack* pTrack)
 {
-    eastl::list<cTrack*, eastl::allocator>::iterator it;
+    TrackList::iterator it;
     for (it = m_TrackUpdateList.begin(); it != m_TrackUpdateList.end(); it++)
     {
         if (*it == pTrack)
+        {
             break;
+        }
     }
+
     if (it == m_TrackUpdateList.end())
+    {
         return false;
+    }
 
     if (it == m_itUpdate)
     {
@@ -294,15 +301,18 @@ void cHitMan::DuckMapSetSndobPri(cTrack* pSndob, int lPri)
 int cHitMan::DuckMapMaxPri()
 {
     int lMaxPri = 0;
-    eastl::map<cTrack*, int, eastl::less<cTrack*>, eastl::allocator>::iterator itEnd = m_DuckMap.end();
-    eastl::map<cTrack*, int, eastl::less<cTrack*>, eastl::allocator>::iterator it = m_DuckMap.begin();
+    DuckMap::iterator itEnd = m_DuckMap.end();
+    DuckMap::iterator it = m_DuckMap.begin();
     while (it != itEnd)
     {
         int lPri = (*it).second;
         if (lPri > lMaxPri)
+        {
             lMaxPri = lPri;
+        }
         it++;
     }
+
     return lMaxPri;
 }
 
@@ -313,7 +323,7 @@ void cHitMan::DuckMapRemoveAll()
     UpdateActiveTrackVolumes();
 }
 
-typedef TArray<TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>, TArrayERSoundEventAllocator> HitListArray;
+typedef TArray<HitPatchList, TArrayERSoundEventAllocator> HitListArray;
 
 cTrack::cTrack(ERSoundEvent* pEvent)
     : m_pCurrentPatch(NULL)
@@ -371,9 +381,13 @@ bool cTrack::OnStartPlaying()
     if (m_soundEvent->m_prob < 100)
     {
         if (m_soundEvent->m_prob == 0)
+        {
             return false;
+        }
         if (SRand(100) >= (int)m_soundEvent->m_prob)
+        {
             return false;
+        }
     }
 
     if ((m_soundEvent->m_duck & kDuckSfx) && m_soundEvent->m_duckingPri > 1)
@@ -390,7 +404,10 @@ bool cTrack::OnEndPlaying()
         SetRegister(kTrackRegisterDuckPri, 0);
     }
     if (m_soundEvent->m_loop)
+    {
         return false;
+    }
+
     return true;
 }
 
@@ -411,7 +428,9 @@ void cTrack::HandleTimerCallback()
     {
         int lCurrentValue = RegisterVal(m_fadeVar);
         if (m_fadeSpeed == 0)
+        {
             m_fadeOn = 0;
+        }
         if (((m_fadeSpeed > 0) ^ (m_fadeDest > lCurrentValue)) != 0)
         {
             m_fadeSpeed = -m_fadeSpeed;
@@ -423,8 +442,11 @@ void cTrack::HandleTimerCallback()
         {
             lCurrentValue = m_fadeDest;
             if (bDone)
+            {
                 m_fadeOn = 0;
+            }
         }
+
         SetRegister(m_fadeVar, lCurrentValue);
     }
 
@@ -481,12 +503,12 @@ bool cTrack::PlayPause(int argInstId, int argVol, int argPan, float timeToPlayAt
     }
 
     memset(m_regs, 0, sizeof(m_regs));
-    m_lPan = argPan;
     m_fadeOn = 0;
     m_fadeVar = 0;
     m_fadeDest = 0;
     m_fadeSpeed = 0;
     m_killAfterFade = 0;
+    m_lPan = argPan;
     SetRegister(kTrackRegisterArgInstId, argInstId);
     SetRegister(kTrackRegisterArgVol, argVol);
     SetRegister(kTrackRegisterArgPan, argPan);
@@ -494,13 +516,18 @@ bool cTrack::PlayPause(int argInstId, int argVol, int argPan, float timeToPlayAt
     SetRegister(kTrackRegisterVolume, argVol);
 
     int argsType = m_soundEvent->m_argsType;
-    if (argsType != kArgsNormal && argsType >= kArgsNormal && argsType < kArgsXYZ)
+    if (argsType != kArgsNormal)
     {
-        SetInstanceId(argInstId);
+        if (argsType >= kArgsNormal && argsType < kArgsXYZ)
+        {
+            SetInstanceId(argInstId);
+        }
     }
 
     if (!OnStartPlaying())
+    {
         return true;
+    }
 
     SetPatch(m_lPatchId, timeToPlayAt);
     UpdateVolPan();
@@ -518,9 +545,12 @@ bool cTrack::Pause()
     if (IsPlaying())
     {
         if (m_pChannel)
+        {
             m_pChannel->Pause();
+        }
         g_pHitMan->RemoveFromUpdateList(this);
     }
+
     return true;
 }
 
@@ -530,23 +560,28 @@ bool cTrack::Unpause()
     if (IsPlaying())
     {
         if (m_pChannel)
+        {
             m_pChannel->Unpause();
+        }
         m_lTimeNextCommand = g_pHitMan->Timer()->GetElapsedTime();
         g_pHitMan->AddToUpdateList(this);
     }
+
     return true;
 }
 
 bool cTrack::Stop()
 {
     if (!IsPlaying())
+    {
         return true;
+    }
 
     if (m_pChannel && m_pChannel->IsPlaying())
     {
         SetRegister(kTrackRegisterFadeDest, 0);
         SetRegister(kTrackRegisterFadeVar, kTrackRegisterVolume);
-        SetRegister(kTrackRegisterFadeSpeed, 100);
+        SetRegister(kTrackRegisterFadeSpeed, kStopFadeSpeed);
         m_killAfterFade = 1;
         SetRegister(kTrackRegisterFadeOn, 1);
     }
@@ -640,7 +675,9 @@ bool cTrack::SetRegister(int lRegisterId, int lValue)
             m_lPatchId = (SndEvtHitPatch*)lValue;
             bOk = SetPatch((SndEvtHitPatch*)lValue, m_timeToPlayAt);
             if (bOk)
+            {
                 UpdateVolPan();
+            }
             break;
         case kTrackRegisterFadeOn:
             if (IsPlaying() && lValue)
@@ -679,12 +716,14 @@ bool cTrack::SetRegister(int lRegisterId, int lValue)
 int cTrack::GetVHitList(int list)
 {
     if (list < 0)
+    {
         list = 0;
+    }
     if (list >= m_soundEvent->m_hitlists.GetSize())
     {
         list = m_soundEvent->m_hitlists.GetSize() - 1;
     }
-    TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>* hpl = &m_soundEvent->m_hitlists[list];
+    HitPatchList* hpl = &m_soundEvent->m_hitlists[list];
     return (int)hpl;
 }
 
@@ -700,20 +739,25 @@ bool cTrack::DoCommand()
         case kSndCmdLoadB:
         case kSndCmdLoadL:
         {
+            int lDestReg = cmd.m_reg.m_reg1;
             int lVal = cmd.m_regVal.m_val;
-            SetRegister(cmd.m_reg.m_reg1, lVal);
+            SetRegister(lDestReg, lVal);
             break;
         }
         case kSndCmdSet:
         {
-            int lVal = RegisterVal(cmd.m_reg.m_reg2);
-            SetRegister(cmd.m_reg.m_reg1, lVal);
+            int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
+            int lVal = RegisterVal(lSrcReg);
+            SetRegister(lDestReg, lVal);
             break;
         }
         case kSndCmdSetLT:
         {
-            int lVal = RegisterVal(cmd.m_reg.m_reg2);
-            SetRegister(cmd.m_reg.m_reg1, lVal);
+            int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
+            int lVal = RegisterVal(lSrcReg);
+            SetRegister(lDestReg, lVal);
             break;
         }
         case kSndCmdJump:
@@ -725,7 +769,7 @@ bool cTrack::DoCommand()
         case kSndCmdEnd:
             if (OnEndPlaying())
             {
-                m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(2);
+                m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(kCommandRetryTicks);
                 Stop();
             }
             else
@@ -741,7 +785,7 @@ bool cTrack::DoCommand()
             break;
         }
         case kSndCmdWaitSamp:
-            m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(2);
+            m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(kCommandRetryTicks);
             if (m_pChannel && m_pChannel->IsPlaying())
             {
                 --m_tdrPlayPos;
@@ -749,12 +793,14 @@ bool cTrack::DoCommand()
             break;
         case kSndCmdWaitEq:
         {
-            int lSrcValue = RegisterVal(cmd.m_reg.m_reg1);
-            int lDestValue = RegisterVal(cmd.m_reg.m_reg2);
+            int lSrcReg = cmd.m_reg.m_reg1;
+            int lDestReg = cmd.m_reg.m_reg2;
+            int lSrcValue = RegisterVal(lSrcReg);
+            int lDestValue = RegisterVal(lDestReg);
             if (lSrcValue != lDestValue)
             {
                 --m_tdrPlayPos;
-                m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(2);
+                m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(kCommandRetryTicks);
             }
             break;
         }
@@ -766,8 +812,10 @@ bool cTrack::DoCommand()
         }
         case kSndCmdCmp:
         {
-            int lSrcVal = RegisterVal(cmd.m_reg.m_reg1);
-            int lDestVal = RegisterVal(cmd.m_reg.m_reg2);
+            int lSrcReg = cmd.m_reg.m_reg1;
+            int lDestReg = cmd.m_reg.m_reg2;
+            int lSrcVal = RegisterVal(lSrcReg);
+            int lDestVal = RegisterVal(lDestReg);
             SetCompareFlags(lSrcVal, lDestVal);
             break;
         }
@@ -828,41 +876,48 @@ bool cTrack::DoCommand()
         case kSndCmdAdd:
         {
             int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
             int lValue = RegisterVal(lDestReg);
-            lValue += RegisterVal(cmd.m_reg.m_reg2);
+            lValue += RegisterVal(lSrcReg);
             SetRegister(lDestReg, lValue);
             break;
         }
         case kSndCmdSub:
         {
             int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
             int lValue = RegisterVal(lDestReg);
-            lValue -= RegisterVal(cmd.m_reg.m_reg2);
+            lValue -= RegisterVal(lSrcReg);
             SetRegister(lDestReg, lValue);
             break;
         }
         case kSndCmdDiv:
         {
             int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
             int lValue = RegisterVal(lDestReg);
-            lValue /= RegisterVal(cmd.m_reg.m_reg2);
+            lValue /= RegisterVal(lSrcReg);
             SetRegister(lDestReg, lValue);
             break;
         }
         case kSndCmdMul:
         {
             int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
             int lValue = RegisterVal(lDestReg);
-            lValue *= RegisterVal(cmd.m_reg.m_reg2);
+            lValue *= RegisterVal(lSrcReg);
             SetRegister(lDestReg, lValue);
             break;
         }
         case kSndCmdRand:
         {
-            int lMinVal = RegisterVal(cmd.m_reg.m_reg2);
-            int lMaxVal = RegisterVal(cmd.m_reg.m_reg3);
+            int lDestReg = cmd.m_reg.m_reg1;
+            int lMinReg = cmd.m_reg.m_reg2;
+            int lMaxReg = cmd.m_reg.m_reg3;
+            int lMinVal = RegisterVal(lMinReg);
+            int lMaxVal = RegisterVal(lMaxReg);
             int lRand = g_pHitMan->Random(lMaxVal, lMinVal);
-            SetRegister(cmd.m_reg.m_reg1, lRand);
+            SetRegister(lDestReg, lRand);
             break;
         }
         case kSndCmdLoop:
@@ -887,8 +942,10 @@ bool cTrack::DoCommand()
         }
         case kSndCmdGetVHitList:
         {
-            int lVal = GetVHitList(RegisterVal(cmd.m_reg.m_reg2));
-            SetRegister(cmd.m_reg.m_reg1, lVal);
+            int lDestReg = cmd.m_reg.m_reg1;
+            int lSrcReg = cmd.m_reg.m_reg2;
+            int lVal = GetVHitList(RegisterVal(lSrcReg));
+            SetRegister(lDestReg, lVal);
             m_bCompareFlagLess = false;
             break;
         }
@@ -916,7 +973,7 @@ bool cTrack::DoCommand()
             int lHitListId = RegisterVal(cmd.m_reg.m_reg1);
             if (lHitListId)
             {
-                m_pCurrentList = (TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>*)lHitListId;
+                m_pCurrentList = (HitPatchList*)lHitListId;
             }
             else
             {
@@ -935,7 +992,7 @@ bool cTrack::DoCommand()
             int lDestReg = cmd.m_reg.m_reg1;
             if (m_pCurrentList)
             {
-                int size = m_pCurrentList->GetSize();
+                const int size = m_pCurrentList->GetSize();
                 if (size == 0)
                 {
                     HandleTrackFlowError("Attempt to choose from empty track list");
@@ -971,7 +1028,7 @@ bool cTrack::DoCommand()
             }
 
             int lVal = SRand(size);
-            TArray<SndEvtHitPatch, TArrayERSoundEventAllocator>* list = &m_soundEvent->m_hitlists[lVal];
+            HitPatchList* list = &m_soundEvent->m_hitlists[lVal];
             size = list->GetSize();
             if (size == 0)
             {
@@ -1014,19 +1071,22 @@ bool cTrack::DoCommand()
             int randomindex = 0;
             if (enabledsongcount > 1)
             {
-                unsigned long attemptcount = 0;
-                do
+                for (size_t attemptcount = 0; attemptcount < kMaxSongChooseRetries; attemptcount++)
                 {
                     randomindex = SRand(enabledsongcount);
-                } while (randomindex == m_lLastChooseValue && ++attemptcount < kMaxSongChooseRetries);
+                    if (randomindex != m_lLastChooseValue)
+                    {
+                        break;
+                    }
+                }
             }
+
             m_lLastChooseValue = randomindex;
             unsigned int musicid = enabledsongs[randomindex];
 
-            SndEvtHitPatch* patch;
             for (int patchindex = 0; patchindex < size; patchindex++)
             {
-                patch = &(*list)[patchindex];
+                SndEvtHitPatch* patch = &(*list)[patchindex];
                 if (patch->m_musicID == musicid)
                 {
                     SetRegister(lDestReg, (int)patch);
@@ -1058,16 +1118,16 @@ bool cTrack::DoCommand()
                 else if (pGroupSndob->RegisterVal(kTrackRegisterFadeOn) == 0 ||
                          pGroupSndob->RegisterVal(kTrackRegisterFadeVar) != kTrackRegisterVolume)
                 {
-                    pGroupSndob->SetRegister(kTrackRegisterFadeSpeed, 200);
+                    pGroupSndob->SetRegister(kTrackRegisterFadeSpeed, kSequenceGroupFadeSpeed);
                     pGroupSndob->SetRegister(kTrackRegisterFadeVar, kTrackRegisterVolume);
                     pGroupSndob->SetRegister(kTrackRegisterFadeOn, 1);
                     m_tdrPlayPos = m_tdrCurrentInstructionPos;
-                    m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(2);
+                    m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(kCommandRetryTicks);
                 }
                 else
                 {
                     m_tdrPlayPos = m_tdrCurrentInstructionPos;
-                    m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(2);
+                    m_lTimeNextCommand = g_pHitMan->Timer()->TimeNTicksFromNow(kCommandRetryTicks);
                 }
             }
 
@@ -1078,8 +1138,10 @@ bool cTrack::DoCommand()
         case kSndCmdGetSrcDataField:
         {
             int lDestReg = cmd.m_reg.m_reg1;
-            int lSourceId = RegisterVal(cmd.m_reg.m_reg2);
-            int lParmId = RegisterVal(cmd.m_reg.m_reg3);
+            int lSourceReg = cmd.m_reg.m_reg2;
+            int lParmReg = cmd.m_reg.m_reg3;
+            int lSourceId = RegisterVal(lSourceReg);
+            int lParmId = RegisterVal(lParmReg);
             int lParmVal;
             bool bOk = g_pHitMan->GetSourceDataField(lSourceId, lParmId, &lParmVal);
             if (!bOk)
@@ -1153,6 +1215,7 @@ bool cTrack::NoteOn()
         HandleTrackFlowError("Attempt to play note with no channel");
         return false;
     }
+
     if (!m_pCurrentPatch)
     {
         HandleTrackFlowError("Attempt to play note with no patch");
@@ -1181,19 +1244,24 @@ bool cTrack::SetPatch(SndEvtHitPatch* pSndHitPatch, float timeToPlayAt)
     {
         m_pCurrentPatch = new cSamplePatch(pSndHitPatch, timeToPlayAt, m_isFootStep);
         if (!m_pCurrentPatch)
+        {
             return false;
+        }
 
         m_pCurrentPatch->SetLooped(m_soundEvent->m_loop);
         m_pChannel = m_pCurrentPatch->CreateChannel();
         UpdateVolPan();
     }
+
     return true;
 }
 
 bool cTrack::NoteOff()
 {
     if (m_pChannel)
+    {
         return m_pChannel->NoteOff();
+    }
     return true;
 }
 
@@ -1215,7 +1283,9 @@ int cTrack::CalculateCurrentVolume()
     {
         int minVol = 1024.0f * g_musicMinVolume * _globals.m_pOptionsRecon->m_nMusicVolume / OptionsRecon::kMaxVolume;
         if (baseVolume < minVol)
+        {
             baseVolume = minVol;
+        }
     }
 
     if ((lControlGroupId == kGroupSfx && m_soundEvent->m_duckingPri < s_maxSfxDuckPri) ||
@@ -1307,7 +1377,9 @@ cSampleChannel::~cSampleChannel()
 bool cSampleChannel::SetVolume(int vol)
 {
     if (m_pSnd)
+    {
         return m_pSnd->SetVolume(vol);
+    }
     return false;
 }
 
@@ -1342,7 +1414,9 @@ bool cSampleChannel::SetChannelPatch(cSamplePatch* pPatch)
 bool cSampleChannel::SetPan(int lPanPos)
 {
     if (!m_pSnd)
+    {
         SetChannelPatch(m_pPatch);
+    }
     return m_pSnd->SetPan(lPanPos);
 }
 
@@ -1366,7 +1440,9 @@ bool cSampleChannel::NoteOff()
 bool cSampleChannel::IsPlaying()
 {
     if (m_pSnd)
+    {
         return m_pSnd->IsPlaying();
+    }
     return false;
 }
 
@@ -1376,8 +1452,11 @@ bool cSampleChannel::Pause()
     {
         cIGZSnd* pSnd = m_pPatch->TempGetSnd();
         if (pSnd)
+        {
             pSnd->Pause();
+        }
     }
+
     return true;
 }
 
@@ -1387,8 +1466,11 @@ bool cSampleChannel::Unpause()
     {
         cIGZSnd* pSnd = m_pPatch->TempGetSnd();
         if (pSnd)
+        {
             pSnd->Unpause();
+        }
     }
+
     return true;
 }
 
@@ -1407,7 +1489,7 @@ void cSoundCache::onTrackDelete(const cTrack* pTrack)
         if (m_vTracks[i] == pTrack)
         {
             m_vTracks[i] = NULL;
-            return;
+            break;
         }
     }
 }
@@ -1504,7 +1586,9 @@ void cSoundCache::KillAll()
     for (int i = 0; i < kMaxTracks; i++)
     {
         if (m_vTracks[i])
+        {
             m_vTracks[i]->Kill();
+        }
     }
 }
 
@@ -1533,7 +1617,7 @@ void cSoundCache::UnpauseGroup(int group)
             continue;
         }
 
-        if (group == kGroupAll || (m_vTracks[i]->m_soundEvent && group == m_vTracks[i]->GetControlGroup()))
+        if (group == kGroupAll || (m_vTracks[i]->m_soundEvent && m_vTracks[i]->GetControlGroup() == group))
         {
             m_vTracks[i]->Unpause();
         }
@@ -1542,7 +1626,8 @@ void cSoundCache::UnpauseGroup(int group)
 
 cTrack* cSoundCache::GetTrackObject(ERSoundEvent* id, bool create)
 {
-    for (int i = 0; i < kMaxTracks; i++)
+    int i;
+    for (i = 0; i < kMaxTracks; i++)
     {
         if (m_vTracks[i] && m_vTracks[i]->m_soundEvent == id)
         {
@@ -1553,15 +1638,13 @@ cTrack* cSoundCache::GetTrackObject(ERSoundEvent* id, bool create)
 
     if (create)
     {
-        for (int i = 0; i < kMaxTracks; i++)
+        for (i = 0; i < kMaxTracks; i++)
         {
             if (m_vTracks[m_iTrackHead] == NULL)
             {
-                cTrack* pResult = new cTrack(id);
-                m_vTracks[m_iTrackHead] = pResult;
-                if (pResult)
+                if ((m_vTracks[m_iTrackHead] = new cTrack(id)) != NULL)
                 {
-                    pResult = m_vTracks[m_iTrackHead];
+                    cTrack* pResult = m_vTracks[m_iTrackHead];
                     m_iTrackHead = (m_iTrackHead + 1) % kMaxTracks;
                     return pResult;
                 }
@@ -1570,8 +1653,10 @@ cTrack* cSoundCache::GetTrackObject(ERSoundEvent* id, bool create)
 
             m_iTrackHead = (m_iTrackHead + 1) % kMaxTracks;
         }
+
         printTrackList();
     }
+
     return NULL;
 }
 
@@ -1582,9 +1667,14 @@ bool cSoundCache::IsInMemory(const ERSoundEvent* pEvent) const
     for (int i = 0; i < kMaxTracks; i++)
     {
         if (m_vTracks[i] && m_vTracks[i]->m_soundEvent == pEvent)
+        {
             return true;
+        }
     }
     return false;
 }
 
-void cSoundCache::printTrackList() {}
+void cSoundCache::printTrackList()
+{
+    for (int i = 0; i < kMaxTracks; i++) {}
+}

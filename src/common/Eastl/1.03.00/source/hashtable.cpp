@@ -69,14 +69,55 @@ namespace eastl
 
 
 
-    /// GetNextBucketCount
+    /// GetPrevBucketCountOnly
     /// Return a bucket count no greater than nBucketCountHint.
+    ///
+    uint32_t prime_rehash_policy::GetPrevBucketCountOnly(uint32_t nBucketCountHint)
+    {
+        const uint32_t nPrime = *(eastl::upper_bound(gPrimeNumberArray, gPrimeNumberArray + kPrimeCount, nBucketCountHint) - 1);
+        return nPrime;
+    }
+
+
+
+    /// GetPrevBucketCount
+    /// Return a bucket count no greater than nBucketCountHint.
+    /// This function has a side effect of updating mnNextResize.
+    ///
+    uint32_t prime_rehash_policy::GetPrevBucketCount(uint32_t nBucketCountHint) const
+    {
+        const uint32_t nPrime = *(eastl::upper_bound(gPrimeNumberArray, gPrimeNumberArray + kPrimeCount, nBucketCountHint) - 1);
+
+        mnNextResize = (uint32_t)ceil(nPrime * mfMaxLoadFactor);
+        return nPrime;
+    }
+
+
+
+    /// GetNextBucketCount
+    /// Return a prime no smaller than nBucketCountHint.
+    /// This function has a side effect of updating mnNextResize.
     ///
     uint32_t prime_rehash_policy::GetNextBucketCount(uint32_t nBucketCountHint) const
     {
         const uint32_t nPrime = *eastl::lower_bound(gPrimeNumberArray, gPrimeNumberArray + kPrimeCount, nBucketCountHint);
 
-        mnNextResize = (uint32_t)ceilf(nPrime * mfMaxLoadFactor);
+        mnNextResize = (uint32_t)ceil(nPrime * mfMaxLoadFactor);
+        return nPrime;
+    }
+
+
+
+    /// GetBucketCount
+    /// Return the smallest prime p such that alpha p >= nElementCount, where alpha 
+    /// is the load factor. This function has a side effect of updating mnNextResize.
+    ///
+    uint32_t prime_rehash_policy::GetBucketCount(uint32_t nElementCount) const
+    {
+        const uint32_t nMinBucketCount = (uint32_t)(nElementCount / mfMaxLoadFactor);
+        const uint32_t nPrime          = *eastl::lower_bound(gPrimeNumberArray, gPrimeNumberArray + kPrimeCount, nMinBucketCount);
+
+        mnNextResize = (uint32_t)ceil(nPrime * mfMaxLoadFactor);
         return nPrime;
     }
 
@@ -101,13 +142,13 @@ namespace eastl
             {
                 fMinBucketCount       = eastl::max(fMinBucketCount, mfGrowthFactor * nBucketCount);
                 const uint32_t nPrime = *eastl::lower_bound(gPrimeNumberArray, gPrimeNumberArray + kPrimeCount, (uint32_t)fMinBucketCount);
-                mnNextResize          = (uint32_t)ceilf(nPrime * mfMaxLoadFactor);
+                mnNextResize          = (uint32_t)ceil(nPrime * mfMaxLoadFactor);
 
                 return eastl::pair<bool, uint32_t>(true, nPrime);
             }
             else
             {
-                mnNextResize = (uint32_t)ceilf(nBucketCount * mfMaxLoadFactor);
+                mnNextResize = (uint32_t)ceil(nBucketCount * mfMaxLoadFactor);
                 return eastl::pair<bool, uint32_t>(false, (uint32_t)0);
             }
         }

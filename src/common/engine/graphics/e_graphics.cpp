@@ -57,7 +57,11 @@ bool EGraphics::Init()
     m_initialized = true;
     SetBackgroundColor(EVec3(0.0f, 0.0f, 0.0f), 255, true);
     SetUpNormalMapMatrix();
-    return _pSched->Init();
+    if (!_pSched->Init())
+    {
+        return false;
+    }
+    return true;
 }
 
 void EGraphics::DeselectTextures()
@@ -195,7 +199,10 @@ EDL* EGraphics::Close(ERC* pRC)
 
     if (mode == RC_IMMEDIATE)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
+        // POTENTIAL RETAIL BUG: already freed
         pRC->m_pdl = NULL;
+#endif
         Execute(pDL, true);
         m_pRCImmediate = NULL;
         return NULL;
@@ -204,6 +211,8 @@ EDL* EGraphics::Close(ERC* pRC)
 }
 
 void EGraphics::Execute(EDL* pDL, bool bWait) { _pSched->QueueDisplayList(pDL, bWait); }
+
+EDL* EGraphics::AllocateDL(RCMode mode) { return AllocDL(mode); }
 
 void EGraphics::Destroy(EDL* pDL)
 {
@@ -301,7 +310,9 @@ void EGraphics::Destroy(ERenderSurface* pSurf)
 {
     if (pSurf)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         Flush();
+#endif
         m_nRenderSurfaces--;
         FreeRenderSurface(pSurf);
     }
@@ -327,7 +338,9 @@ void* EGraphics::AllocVertexData(size_t size)
 
 void EGraphics::FreeVertexData(void* data)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     _pGfx->Flush();
+#endif
     ModelHeap()->Free(data);
 }
 
@@ -341,12 +354,11 @@ void EGraphics::ComputeViewport(EViewport& vp, const TRect<float>& rect)
 
     vp.vScale.x = halfWidth;
     vp.vScale.y = -halfHeight;
-    vp.vScale.z = halfDepth;
-    vp.vScale.w = 1.0f;
-
     vp.vOffset.x = halfWidth + rect.left;
     vp.vOffset.y = halfHeight + rect.top;
+    vp.vScale.z = halfDepth;
     vp.vOffset.z = nearZ + halfDepth;
+    vp.vScale.w = 1.0f;
     vp.vOffset.w = 0.0f;
 }
 
@@ -394,7 +406,7 @@ void EGraphics::DrawTiming()
     float topIndent = m_vLTInd.y;
     EVec2 vSize = m_pFont->DoGetStringSize((void*)"XXXX: ", false, true, NULL);
     float numspace = vSize.x;
-    float yspace = 0.029166667f;
+    float yspace = 14.0f / SCREEN_HEIGHT_NTSC;
 
     m_pFont->Draw(prc, "FPS:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
                   E_MATTYPE_APPLYCHAR, NULL, true);
@@ -407,6 +419,20 @@ void EGraphics::DrawTiming()
     Sprintf(szBuffer, "%.2f", _cputime / _retracetime);
     m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT, E_FAY_TOP, NULL,
                   NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+#if defined(EA_PLATFORM_PS2)
+    m_pFont->Draw(prc, "Ren:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
+                  E_MATTYPE_APPLYCHAR, NULL, true);
+    Sprintf(szBuffer, "%.2f", _rendtime / _retracetime);
+    m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT, E_FAY_TOP, NULL,
+                  NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+    m_pFont->Draw(prc, "Vrt:", EVec2(leftIndent, topIndent + pos * yspace), E_FAX_LEFT, E_FAY_TOP, NULL, NULL,
+                  E_MATTYPE_APPLYCHAR, NULL, true);
+    Sprintf(szBuffer, "%d", _numVertices);
+    m_pFont->Draw(prc, szBuffer, EVec2(leftIndent + numspace, topIndent + pos++ * yspace), E_FAX_LEFT, E_FAY_TOP, NULL,
+                  NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+#endif
 
     Close(prc);
 }
@@ -438,10 +464,4 @@ void EGraphics::SetCensorRect(const EVec3& ul, const EVec3& lr, bool brighten)
     m_currentCensor++;
 }
 
-EVec2 EGraphics::GetFrameBufferTextureCoordinate(EVec2 v)
-{
-    EVec2 r;
-    r.x = v.x;
-    r.y = v.y;
-    return r;
-}
+EVec2 EGraphics::GetFrameBufferTextureCoordinate(EVec2 v) { return v; }

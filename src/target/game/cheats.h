@@ -50,6 +50,8 @@ public:
                  const char* pDescr,
                  bool extraNewLine,
                  bool addToMenu);
+    static unsigned int hash(const char* name);
+    bool compare(const char* name) const;
     void WriteCheat(EFile* pFile, int& cnt);
     const char* GetName() const { return m_name; }
     CheatType GetType() const { return m_type; }

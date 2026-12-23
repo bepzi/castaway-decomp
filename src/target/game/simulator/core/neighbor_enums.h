@@ -3,7 +3,6 @@
 
 enum tRelationshipType
 {
-    Rel_None = -1,
     Rel_All = 0,
     Rel_NemesisUnused = 1,
     Rel_Enemy = 2,
@@ -17,6 +16,8 @@ enum tRelationshipType
 
     Rel_NumTypes
 };
+
+static const int Rel_None = -1;
 
 enum JobID
 {

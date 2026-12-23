@@ -24,8 +24,8 @@
 #include "target/game/assets/shaders.h"
 
 static const float kINGDialogTimeout = 600.0f;
+int INGTarget::m_sRefrigeratorLevel = 0;
 int INGTarget::m_sNumberOfItemsToTransfer = 1;
-int INGTarget::m_sRefrigeratorLevel;
 static const char* const INGTargetName = "INGTarget";
 static const char* const ING_SndTabChanged = "ING_SndTabChanged";
 static const char* const ING_SndBrowse = "ING_SndBrowse";
@@ -34,7 +34,8 @@ static const char* const ING_SndSelect = "ING_SndSelect";
 static const char* const ING_SndUnselect = "ING_SndUnselect";
 static const char* const ING_SndMix = "ING_SndMix";
 const char* const ING_SndCancel = "ING_SndCancel";
-char* const INGTarget::ING_HelpBodyIDs[INGTarget::kNumHelpPages] = { "fc_help_summary_body", "fc_help_body" };
+char* const INGTarget::ING_HelpBodyIDs[] = { "fc_help_summary_body", "fc_help_body" };
+const size_t INGTarget::ING_helpcount = sizeof(ING_HelpBodyIDs) / sizeof(ING_HelpBodyIDs[0]);
 
 RefrigeratorIngredient::RefrigeratorIngredient()
 {
@@ -48,7 +49,9 @@ void RefrigeratorIngredient::GetName(unsigned short* output)
 {
     ELocString name;
     if (!m_pIngredient || !output)
+    {
         return;
+    }
     if (m_pIngredient->GetName(name))
     {
         ewcscpy(output, name.c_str());
@@ -59,7 +62,9 @@ void RefrigeratorIngredient::GetDescription(unsigned short* output)
 {
     ELocString desc;
     if (!m_pIngredient || !output)
+    {
         return;
+    }
     if (m_pIngredient->GetDescription(desc))
     {
         ewcscpy(output, desc.c_str());
@@ -71,7 +76,9 @@ const unsigned short* RefrigeratorIngredient::GetPriceLabel() { return _globals.
 void RefrigeratorIngredient::GetCostString(unsigned short* output, int a, bool b)
 {
     if (!m_pIngredient || !output)
+    {
         return;
+    }
 
     if (m_pIngredient->m_Cost != 0)
     {
@@ -88,7 +95,10 @@ void RefrigeratorIngredient::GetCostString(unsigned short* output, int a, bool b
 void RefrigeratorIngredient::GetMotValue(unsigned short* output, int which)
 {
     if (!m_pIngredient || !output)
+    {
         return;
+    }
+
     UIObjectBase::makeNumberString(GetMotValueInt(which), output);
 }
 
@@ -128,7 +138,9 @@ unsigned int RefrigeratorIngredient::GetLargeShader()
 int RefrigeratorIngredient::GetCount()
 {
     if (!m_pIngredient || !m_FromInventory)
+    {
         return -1;
+    }
     return m_CountInFridge;
 }
 
@@ -161,6 +173,7 @@ bool RefrigeratorIngredient::MoveToPlate(int& plateCost)
 
     m_CountInFridge -= INGTarget::GetMealMultiplier();
     m_CountOnPlate += INGTarget::GetMealMultiplier();
+
     if (!m_FromInventory && m_pIngredient)
     {
         plateCost += m_pIngredient->m_Cost * INGTarget::GetMealMultiplier();
@@ -178,6 +191,7 @@ bool RefrigeratorIngredient::MoveToFridge(int& plateCost)
 
     m_CountInFridge += INGTarget::GetMealMultiplier();
     m_CountOnPlate -= INGTarget::GetMealMultiplier();
+
     if (!m_FromInventory)
     {
         plateCost -= m_pIngredient->m_Cost * INGTarget::GetMealMultiplier();
@@ -197,13 +211,16 @@ bool RefrigeratorIngredient::AvailableForMeal(int a, bool b)
     {
         return m_CountInFridge >= INGTarget::GetMealMultiplier();
     }
+
     return true;
 }
 
 bool RefrigeratorIngredient::AvailableOnPlate()
 {
     if (!m_pIngredient || m_CountOnPlate <= 0)
+    {
         return false;
+    }
     return true;
 }
 
@@ -249,7 +266,9 @@ int RefrigeratorTab::GetCount() { return m_UsedCellCount; }
 RefrigeratorIngredient* RefrigeratorTab::GetItem(int i)
 {
     if (i >= m_UsedCellCount || i < 0)
+    {
         return NULL;
+    }
     return &m_Ingredients[i];
 }
 
@@ -263,7 +282,8 @@ void RefrigeratorTab::AddIngredient(const IngredientToken* pIngredient)
 {
     if (m_UsedCellCount < kMaxCells)
     {
-        m_Ingredients[m_UsedCellCount++].Initialize(pIngredient);
+        int index = m_UsedCellCount++;
+        m_Ingredients[index].Initialize(pIngredient);
     }
 }
 
@@ -274,13 +294,16 @@ unsigned int RefrigeratorTab::GetShader(bool selected)
         if (selected)
         {
             if (m_pIngredientType->m_IconID)
+            {
                 return m_pIngredientType->m_IconID;
+            }
         }
         else if (m_pIngredientType->m_UnselectedIconID)
         {
             return m_pIngredientType->m_UnselectedIconID;
         }
     }
+
     return kShader_empty;
 }
 
@@ -295,7 +318,9 @@ void RefrigeratorTab::GetName(unsigned short* output)
 RefrigeratorIngredient* RefrigeratorManager::GetItem(int tab, int item)
 {
     if (tab >= kNumTabs)
+    {
         return NULL;
+    }
     return m_IngredientTabs[tab].GetItem(item);
 }
 
@@ -321,7 +346,10 @@ void RefrigeratorManager::Initialize(int)
         InventoryItem* pItem = pInventory->GetItem(i);
         bool skip = false;
         if (pItem->GetCategory() == InventoryItem::kCategoryToken && pItem->GetToken() == NULL)
+        {
             skip = true;
+        }
+
         if (skip || !pItem->IsFood())
         {
             continue;
@@ -350,14 +378,18 @@ void RefrigeratorManager::Initialize(int)
 RefrigeratorTab* RefrigeratorManager::GetTab(int i)
 {
     if (i < 0 || i >= kNumTabs)
+    {
         return NULL;
+    }
     return &m_IngredientTabs[i];
 }
 
 int RefrigeratorManager::GetTabFromIng(const IngredientToken* pIng)
 {
     if (!pIng || !pIng->m_Type)
+    {
         return -1;
+    }
     return GetTabIndexFromIngID(pIng->m_Type->m_ID);
 }
 
@@ -365,16 +397,19 @@ int RefrigeratorManager::GetTabIndexFromIngID(int id)
 {
     int tab = id - 1;
     if (tab < 0 || tab >= kNumTabs)
+    {
         return -1;
+    }
     return tab;
 }
 
 PlateManager::PlateManager()
 {
-    m_Ingredients[0] = NULL;
-    m_Ingredients[1] = NULL;
-    m_Ingredients[2] = NULL;
-    m_Ingredients[3] = NULL;
+    for (int i = 0; i < kMaxIngredients; i++)
+    {
+        m_Ingredients[i] = NULL;
+    }
+
     m_PlateCost = 0;
 }
 
@@ -401,6 +436,7 @@ bool PlateManager::RemoveIngredient(RefrigeratorIngredient* pIng, int index)
     {
         return false;
     }
+
     m_Ingredients[index] = NULL;
     pIng->MoveToFridge(m_PlateCost);
     return true;
@@ -425,8 +461,11 @@ bool PlateManager::ReadyForMeal()
     for (int i = 0; i < kMaxIngredients; i++)
     {
         if (m_Ingredients[i])
+        {
             return true;
+        }
     }
+
     return false;
 }
 
@@ -435,9 +474,19 @@ RefrigeratorIngredient* PlateManager::GetItem(int index) { return m_Ingredients[
 IngredientToken* PlateManager::GetIngredient(int index)
 {
     RefrigeratorIngredient* pIng = GetItem(index);
-    if (pIng)
-        return pIng->GetIngredient();
-    return NULL;
+    if (!pIng)
+    {
+        return NULL;
+    }
+    return pIng->GetIngredient();
+}
+
+inline void add_attr(cXObject* pObj, int id, int value)
+{
+    if (value != 0)
+    {
+        pObj->SetAttr(id, (short)value + pObj->GetAttr(id));
+    }
 }
 
 bool PlateManager::configure_object(short foodObjectID,
@@ -509,15 +558,8 @@ bool PlateManager::configure_object(short foodObjectID,
     pFoodObject->SetAttr(kFoodAttrCounterCookedGraphicState, pFoodResult->m_PrepCounterCookedGS);
     pFoodObject->SetAttr(kFoodAttrOvenCookedGraphicState, pFoodResult->m_PrepProcessorCookedGS);
     pFoodObject->SetAttr(kFoodAttrPrepLoops, pFoodResult->m_BlendedGS);
-    return true;
-}
 
-void add_attr(cXObject* pObj, int id, int value)
-{
-    if (value != 0)
-    {
-        pObj->SetAttr(id, (short)value + pObj->GetAttr(id));
-    }
+    return true;
 }
 
 int INGTarget::SetRefrigeratorLevel(int level)
@@ -547,22 +589,15 @@ INGTarget::INGTarget()
 #if defined(EA_PLATFORM_REVOLUTION)
     , m_WiiMoteToGridInteractor(30, "fciSel", NULL, "catDeSelectAll")
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
-#endif
     , m_FCIRowIndex(0)
+#endif
 {
 #if defined(EA_PLATFORM_REVOLUTION)
     m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &INGTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &INGTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &INGTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &INGTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    unsigned long index = (unsigned long)INGTargetName;
-    m_className = INGTargetName;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(INGTarget, INGTargetName);
 
     m_timeoutOccured = false;
     m_nDialogTimer = kINGDialogTimeout;
@@ -582,6 +617,7 @@ INGTarget::INGTarget()
             m_sNumberOfItemsToTransfer = 1;
             break;
     }
+
     m_FoodObjectID = UIDB::UIDBGetInt("ING_FoodID");
 
     InstallGetVariableCommand("CAT_exists");
@@ -632,6 +668,7 @@ INGTarget::INGTarget()
     InstallSetVariableCommand("FCI_HideCallback");
     InstallSetVariableCommand("FCI_RefreshCallback");
     InstallSetVariableCommand("FCI_ShowCallback");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("FCI_rgKey");
     InstallSetVariableCommand("FCI_Rollover");
     InstallSetVariableCommand("FCI_RowOffset");
@@ -639,6 +676,7 @@ INGTarget::INGTarget()
     InstallSetVariableCommand("CAT_Rollover");
     InstallSetVariableCommand("CAT_HoverTab");
     InstallSetVariableCommand("CAT_SetMaxItems");
+#endif
 
     InstallGetLocalizableCommand("CAT_TabName");
     InstallGetLocalizableCommand("CAT_ScreenTitle");
@@ -687,7 +725,7 @@ INGTarget::INGTarget()
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "INGTarget::INGTarget");
     }
 
-    for (index = 0; index < PlateManager::kMaxIngredients; index++)
+    for (size_t index = 0; index < PlateManager::kMaxIngredients; index++)
     {
         Install2DObject(m_MixShaderTable[index], kShader_empty, 0);
     }
@@ -702,15 +740,19 @@ INGTarget::INGTarget()
     InstallCurrentTabShaders();
 
     InstallUpdate(UIUpdateTable::eHighPriority);
+
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+#endif
 }
 
 INGTarget::~INGTarget()
 {
     UIObjectBaseClean();
+
     if (!m_loadPending)
     {
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_FoodCreation);
@@ -729,15 +771,20 @@ INGTarget::~INGTarget()
     UIObjectBase::popAptButtonFilter(m_filterId);
     SetRefrigeratorLevel(0);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#endif
 }
 
 void INGTarget::SetVariable(const char* szCommand, const char* szParams)
 {
+    char unknownText[64];
+    unknownText[0] = '\0';
     m_nDialogTimer = kINGDialogTimeout;
+
     if (UIObjectBase::varcmp("CAT_TabsReady", szCommand)) {}
     else if (UIObjectBase::varcmp("CAT_CurrTab", szCommand))
     {
@@ -746,6 +793,7 @@ void INGTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             m_CurrentTabIndex = 0;
         }
+
         InstallCurrentTabShaders();
     }
     else if (UIObjectBase::varcmp("CAT_Accept", szCommand))
@@ -797,6 +845,7 @@ void INGTarget::SetVariable(const char* szCommand, const char* szParams)
                     resID = pIng->GetShader();
                 }
             }
+
             Install2DObject(m_GridShaderTable[shaderIndex], resID, 0);
         }
     }
@@ -832,11 +881,10 @@ void INGTarget::SetVariable(const char* szCommand, const char* szParams)
     else if (UIObjectBase::varcmp("FCI_HideCallback", szCommand)) {}
     else if (UIObjectBase::varcmp("FCI_RefreshCallback", szCommand)) {}
     else if (UIObjectBase::varcmp("FCI_ShowCallback", szCommand)) {}
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (strcmp("FCI_rgKey", szCommand) == 0 || strcmp("CAT_rgKey", szCommand) == 0)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
         m_WiiMoteToGridInteractor.AddKey(szParams);
-#endif
     }
     else if (strcmp("FCI_RowOffset", szCommand) == 0)
     {
@@ -861,10 +909,10 @@ void INGTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             iVal = 0;
         }
-#if defined(EA_PLATFORM_REVOLUTION)
+
         m_WiiMoteToGridInteractor.SetMaxItems(iVal);
-#endif
     }
+#endif
 }
 
 char* INGTarget::GetVariable(const char* szVar)
@@ -953,7 +1001,8 @@ char* INGTarget::GetVariable(const char* szVar)
     }
     else if (UIObjectBase::varcmp(szVar, "CAT_TotInv"))
     {
-        Sprintf(retStr, "%d", m_FridgeManager.GetTab(m_CurrentTabIndex)->GetCount());
+        int numItems = m_FridgeManager.GetTab(m_CurrentTabIndex)->GetCount();
+        Sprintf(retStr, "%d", numItems);
     }
     else if (UIObjectBase::varcmp(szVar, "CAT_NewInv"))
     {
@@ -997,30 +1046,29 @@ char* INGTarget::GetVariable(const char* szVar)
     }
     else if (UIObjectBase::varcmp(szVar, "FCI_count"))
     {
-        int numItems = m_sRefrigeratorLevel;
-        if (numItems > PlateManager::kMaxIngredients)
+        if (m_sRefrigeratorLevel > PlateManager::kMaxIngredients)
         {
-            numItems = PlateManager::kMaxIngredients;
             m_sRefrigeratorLevel = PlateManager::kMaxIngredients;
         }
-        if (numItems < 1)
+        if (m_sRefrigeratorLevel < 1)
         {
-            numItems = 1;
             m_sRefrigeratorLevel = 1;
         }
-        Sprintf(retStr, "%d", numItems);
+
+        Sprintf(retStr, "%d", m_sRefrigeratorLevel);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* INGTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
+
     if (*szVar == '0' || *szVar == '1')
     {
-        szVar += 1;
+        szVar++;
     }
 
     if (UIObjectBase::varcmp("CAT_TabName", szVar))
@@ -1030,6 +1078,7 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
         {
             return NULL;
         }
+
         tab->GetName(widestring);
     }
     else if (UIObjectBase::varcmp("CAT_ScreenTitle", szVar))
@@ -1050,6 +1099,7 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
             short id = pRefIng->GetIngredient()->m_ID;
             char numStr[32];
             Sprintf(numStr, "%d", id);
+
             BString2 temp;
             temp.assignDebug(numStr);
             ewcscpy(widestring, (const unsigned short*)L"<COLOR_FFFF0000>-missing_name-_ingredient_ID=");
@@ -1063,6 +1113,7 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
         {
             return NULL;
         }
+
         pRefIng->GetCostString(widestring, m_PlateManager.GetMealCost(), false);
     }
     else if (UIObjectBase::varcmp("CAT_ObjInfo1", szVar)) {}
@@ -1081,6 +1132,7 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
             short id = pRefIng->GetIngredient()->m_ID;
             char numStr[32];
             Sprintf(numStr, "%d", id);
+
             BString2 temp;
             temp.assignDebug(numStr);
             ewcscpy(widestring, (const unsigned short*)L"<COLOR_FFFF0000>-missing_description-_ingredient_ID=");
@@ -1124,10 +1176,13 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
         else
         {
             pRefIng->GetName(widestring);
+
             if (GetMealMultiplier() != 1)
             {
+                int num = GetMealMultiplier();
                 char numStr[1024];
-                Sprintf(numStr, "(%d) ", GetMealMultiplier());
+                Sprintf(numStr, "(%d) ", num);
+
                 BString2 tempStr;
                 tempStr.assignDebug(numStr);
                 tempStr.append(widestring);
@@ -1141,9 +1196,9 @@ unsigned short* INGTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    size_t num = ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -1238,10 +1293,13 @@ void INGTarget::InstallTabShaders(size_t tabIndex, bool bUpdate)
     if (bUpdate)
     {
         static size_t prevTabIndex = tabIndex;
+
         RefrigeratorTab* tab = m_FridgeManager.GetTab(prevTabIndex);
         Install2DObject(m_TabShaderTable[prevTabIndex], tab ? tab->GetShader(false) : get_blank_shader_id(), 0);
+
         tab = m_FridgeManager.GetTab(tabIndex);
         Install2DObject(m_TabShaderTable[tabIndex], tab ? tab->GetShader(true) : get_blank_shader_id(), 0);
+
         prevTabIndex = tabIndex;
     }
     else
@@ -1304,8 +1362,8 @@ RefrigeratorIngredient* INGTarget::GetCurrentMixIngredient() { return m_PlateMan
 
 void INGTarget::onHelpDialogSelection(int)
 {
-    m_HelpIndex += 1;
-    if (m_HelpIndex < kNumHelpPages)
+    m_HelpIndex++;
+    if (m_HelpIndex < ING_helpcount)
     {
         SetVariable("CAT_ShowHelp", "");
     }
@@ -1339,13 +1397,13 @@ void INGTarget::ShowExitDialog()
 
 void INGTarget::ShowHelpDialog()
 {
-    if (m_HelpIndex >= kNumHelpPages)
+    if (m_HelpIndex >= ING_helpcount)
     {
         m_HelpIndex = 0;
     }
 
     const char* button_string_id = NULL;
-    if (m_HelpIndex != kNumHelpPages - 1)
+    if (m_HelpIndex != ING_helpcount - 1)
     {
         button_string_id = "ok";
     }
@@ -1362,13 +1420,12 @@ void INGTarget::SetFlashVisibilityState(bool bVisible)
         AptViewer_CallFunction("fciHide", NULL, NULL, 0, NULL);
         _globals.m_pUIScreenManager->SetHandlesInput(UIScreenID_FoodCreation, false);
 
+#if defined(EA_PLATFORM_REVOLUTION)
         for (int i = 0; i < m_FCIRowIndex; i++)
         {
-#if defined(EA_PLATFORM_REVOLUTION)
             m_WiiMoteToGridInteractor.ValidateRow(i, true);
-#endif
         }
-#if defined(EA_PLATFORM_REVOLUTION)
+
         m_WiiMoteToGridInteractor.ValidateRow(m_FCIRowIndex, false);
         m_WiiMoteToGridInteractor.SetSelectFunction("catSel");
 #endif
@@ -1380,22 +1437,23 @@ void INGTarget::SetFlashVisibilityState(bool bVisible)
         AptViewer_CallFunction("fciRefresh", NULL, NULL, 0, NULL);
         _globals.m_pUIScreenManager->SetHandlesInput(UIScreenID_FoodCreation, true);
 
+#if defined(EA_PLATFORM_REVOLUTION)
         for (int i = 0; i < m_FCIRowIndex; i++)
         {
-#if defined(EA_PLATFORM_REVOLUTION)
             m_WiiMoteToGridInteractor.ValidateRow(i, false);
-#endif
         }
-#if defined(EA_PLATFORM_REVOLUTION)
+
         m_WiiMoteToGridInteractor.ValidateRow(m_FCIRowIndex, true);
         m_WiiMoteToGridInteractor.SetSelectFunction("fciSel");
 #endif
     }
 }
 
+static const int kNumTabShuffles = 113;
+static const int kIngredientSearchStep = 7;
+
 bool AutoFood::AutonomousFoodSelection(int mode, int foodObjectId, int level)
 {
-    int* p;
     int useCount = 1;
     if (mode == kXamModeMixIngredientsGroup)
     {
@@ -1403,12 +1461,8 @@ bool AutoFood::AutonomousFoodSelection(int mode, int foodObjectId, int level)
     }
 
     m_fridgeManager.Initialize(level);
-    int foodTabs[RefrigeratorManager::kNumTabs];
-    for (int n = 0; n < RefrigeratorManager::kNumTabs; n++)
-    {
-        foodTabs[n] = 0;
-    }
 
+    int foodTabs[RefrigeratorManager::kNumTabs] = { 0 };
     int foodTabsCount = 0;
     for (int i = 0; i < RefrigeratorManager::kNumTabs; i++)
     {
@@ -1424,16 +1478,14 @@ bool AutoFood::AutonomousFoodSelection(int mode, int foodObjectId, int level)
             continue;
         }
 
-        p = &foodTabs[foodTabsCount];
         bool found = false;
         for (int j = 0; j < tabCount && !found; j++)
         {
             RefrigeratorIngredient* pIng = m_fridgeManager.GetItem(i, j);
             if (pIng->GetCount() >= useCount)
             {
-                *p = i;
+                foodTabs[foodTabsCount] = i;
                 found = true;
-                p++;
                 foodTabsCount++;
             }
         }
@@ -1444,43 +1496,47 @@ bool AutoFood::AutonomousFoodSelection(int mode, int foodObjectId, int level)
         return false;
     }
 
-    for (int i = 0; i < 113; i++)
+    for (int i = 0; i < kNumTabShuffles; i++)
     {
         int j = SRand256() % foodTabsCount;
         int k = SRand256() % foodTabsCount;
+
         int temp = foodTabs[j];
         foodTabs[j] = foodTabs[k];
         foodTabs[k] = temp;
     }
 
+    int pickCount;
     if (level < 1 || level > PlateManager::kMaxIngredients)
     {
-        level = 1;
+        pickCount = 1;
     }
-    if (level > foodTabsCount)
+    else
     {
-        level = foodTabsCount;
+        pickCount = level;
     }
 
-    IngredientToken* pIngredientTokens[PlateManager::kMaxIngredients];
-    pIngredientTokens[0] = NULL;
-    pIngredientTokens[1] = NULL;
-    pIngredientTokens[2] = NULL;
-    pIngredientTokens[3] = NULL;
+    if (pickCount > foodTabsCount)
+    {
+        pickCount = foodTabsCount;
+    }
 
-    for (int i = 0; i < level; i++)
+    IngredientToken* pIngredientTokens[PlateManager::kMaxIngredients] = { NULL };
+
+    for (int i = 0; i < pickCount; i++)
     {
         int tab = foodTabs[i];
         int tabCount = m_fridgeManager.GetTab(tab)->GetCount();
         int which = SRand256() % tabCount;
         int failsafe = 0;
-        RefrigeratorIngredient* pIng;
 
+        RefrigeratorIngredient* pIng;
         do
         {
             pIng = m_fridgeManager.GetItem(tab, which);
-            which += 7;
+            which += kIngredientSearchStep;
             which %= tabCount;
+
             if (failsafe++ > tabCount + 1)
             {
                 return false;

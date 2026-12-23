@@ -55,10 +55,12 @@ void InLevelBaseState::Reset()
     SAFE_DEL_REF(m_pRandomPetsBin);
     _gd.SetInLevel(true);
     _gd.m_SimSwitcherLockout = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gd.m_pH2DTarget)
     {
         _gd.m_pH2DTarget->SetPauseMenuActive(false);
     }
+#endif
 }
 
 void InLevelBaseState::Shutdown()
@@ -122,10 +124,13 @@ void InLevelBaseState::Update(float dt)
             if (m_bPauseMenuActive)
             {
                 m_bPauseMenuActive = false;
+#if defined(EA_PLATFORM_REVOLUTION)
                 if (_gd.m_pH2DTarget)
                 {
                     _gd.m_pH2DTarget->SetPauseMenuActive(false);
                 }
+#endif
+
                 if (m_bResumeSimulation)
                 {
                     if (_gd.m_pH2DTarget)
@@ -292,10 +297,13 @@ void InLevelBaseState::Update(float dt)
             if (!m_bPauseMenuActive)
             {
                 m_bPauseMenuActive = true;
+#if defined(EA_PLATFORM_REVOLUTION)
                 if (_gd.m_pH2DTarget)
                 {
                     _gd.m_pH2DTarget->SetPauseMenuActive(true);
                 }
+#endif
+
                 if (!m_bResumeSimulation)
                 {
                     m_bResumeSimulation = true;

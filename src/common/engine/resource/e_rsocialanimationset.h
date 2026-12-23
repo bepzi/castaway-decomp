@@ -7,12 +7,10 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "common/engine/resource/e_resource.h"
+#include "target/game/simulator/qdata/animref.h"
 
 class EFile;
 class ETypeInfo;
-
-struct AnimRef
-{ unsigned int id; };
 
 struct AnimSetIndex
 {
@@ -23,7 +21,7 @@ struct AnimSetIndex
 class ERSocialAnimationSet : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERSocialAnimationSet, EResource);
+    E_DECLARE_TYPE(ERSocialAnimationSet, EResource);
     virtual ~ERSocialAnimationSet();
     ERSocialAnimationSet();
     void Load(EFile* pFile);

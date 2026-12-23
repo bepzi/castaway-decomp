@@ -1,4 +1,5 @@
 #include "target/game/level/e_istaticmodel.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/level/e_igameinstance.h"
 #include "common/engine/graphics/e_submodelshader.h"
 #include "common/engine/resource/e_rmodel.h"
@@ -82,7 +83,12 @@ void EIStaticModel::Setup(EInstance* shadowOwner, EAnimController* pAC)
 
 void EIStaticModel::DeallocateModel()
 {
-    SAFE_DEL_REF(m_instanceData.m_pModel);
+    if (m_instanceData.m_pModel)
+    {
+        m_instanceData.m_pModel->DelRef();
+        m_instanceData.m_pModel = NULL;
+    }
+
     for (int i = 0; i < m_instanceData.m_nDigest; i++)
     {
         m_instanceData.m_pDigest[i].m_pShader->DelRef();
@@ -137,7 +143,8 @@ void EIStaticModel::RegisterFloor()
 
     if (m_AC && m_AC->GetNodeCount())
     {
-        otd.callbackParam2 = (unsigned int)m_AC | m_instanceData.m_pModel->AreMatsInDLs();
+        int matsInDL = m_instanceData.m_pModel->AreMatsInDLs() ? 1 : 0;
+        otd.callbackParam2 = (unsigned int)m_AC | matsInDL;
         otd.pmOrient = (const EMat4*)otd.callbackParam2;
     }
     else
@@ -174,12 +181,14 @@ void EIStaticModel::RegisterFloor()
 
 void EIStaticModel::SetupModel(EInstance* shadowOwner, EAnimController* pAC)
 {
-    if (m_instanceData.m_pModel && m_instanceData.m_modelId == m_instanceData.m_pModel->GetResId())
+    if (m_instanceData.m_pModel && m_instanceData.m_pModel->GetResId() == m_instanceData.m_modelId)
     {
         return;
     }
 
     float prevScaler = m_instanceData.m_pModel ? m_instanceData.m_pModel->m_scaler : 1.0f;
+    E_ASSERT(!m_instanceData.m_pModel || prevScaler != 0.0f);
+
     m_shadowOwner = shadowOwner;
     m_AC = pAC;
     DeallocateModel();
@@ -221,7 +230,7 @@ void EIStaticModel::BuildDigests()
     {
         m_instanceData.m_pDigest =
             (DigestGeomShaderPtr*)MainHeap()->MallocWrapper(m_instanceData.m_nDigest * sizeof(DigestGeomShaderPtr), 0);
-        m_bMatsInDL = m_instanceData.m_pModel->AreMatsInDLs();
+        m_bMatsInDL = m_instanceData.m_pModel->AreMatsInDLs() ? 1 : 0;
         DigestGeomShaderPtr* digest = m_instanceData.m_pDigest;
 
         for (int cSubModel = 0; cSubModel < m_instanceData.m_pModel->m_subModels.GetSize(); cSubModel++)
@@ -528,6 +537,8 @@ void EIStaticModel::ReplaceBaseTexture(ERTexture* pTexture,
 {
     DigestGeomShaderPtr* pDigest;
     ERShader* pOverrideShader;
+    int nNumSubModels;
+    int nNumSubModelShaders;
     int cSubModel;
     int cSubModelShader;
     unsigned int newResID;
@@ -548,11 +559,11 @@ void EIStaticModel::ReplaceBaseTexture(ERTexture* pTexture,
         return;
     }
 
-    int nNumSubModels = m_instanceData.m_pModel->m_subModels.GetSize();
+    nNumSubModels = m_instanceData.m_pModel->m_subModels.GetSize();
     for (cSubModel = 0; cSubModel < nNumSubModels; cSubModel++)
     {
         ESubModel& sm = m_instanceData.m_pModel->m_subModels[cSubModel];
-        int nNumSubModelShaders = sm.m_subModelShaders.GetSize();
+        nNumSubModelShaders = sm.m_subModelShaders.GetSize();
         for (cSubModelShader = 0; cSubModelShader < nNumSubModelShaders; cSubModelShader++)
         {
             ESubModelShader& sms = sm.m_subModelShaders[cSubModelShader];
@@ -596,8 +607,8 @@ void EIStaticModel::ReplaceBaseTexture(ERTexture* pTexture,
                     }
 
                     _shaderman.FreeUnreferencedResources();
-                    i = 1;
                     nFreeUnreferencedResourcesCount++;
+                    i = 1;
                 }
 
                 Snprintf(szCloneNum, kCloneNameSize, "clone%i", i++);

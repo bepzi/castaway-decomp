@@ -8,11 +8,12 @@ class EFile;
 class ERAudioStream : public EResource
 {
 public:
-    ERAudioStream(EFile* pFile, unsigned int start, unsigned int length)
-        : m_pFile(pFile), m_uStartOffset(start), m_uEndOffset(start + length - 1)
+    ERAudioStream(EFile* pFile, unsigned int startOffset, unsigned int endOffset)
+        : m_pFile(pFile), m_uStartOffset(startOffset), m_uEndOffset(endOffset)
     {
     }
     virtual ~ERAudioStream() {}
+    void operator delete(void* p) { MainHeap()->Free(p); }
 
     EFile* const m_pFile;
     unsigned int m_uStartOffset;

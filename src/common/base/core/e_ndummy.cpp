@@ -1,6 +1,7 @@
 #include "common/base/core/e_ndummy.h"
 #include <stddef.h>
 #include "common/base/core/e_array.h"
+#include "common/base/core/e_buffercopy.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec3.h"
 
@@ -15,7 +16,7 @@ ENDummy::~ENDummy() {}
 
 void ENDummy::Write(EStream& s)
 {
-    int nVersion = 0;
+    int nVersion = kVersion;
     s << nVersion;
     s.Write(m_szName, sizeof(m_szName));
     s << m_nID;
@@ -36,13 +37,13 @@ void ENDummy::Read(EStream& s)
     s >> nVersion;
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
             s.Read(m_szName, sizeof(m_szName));
             s >> m_nID;
             s >> m_nKeys;
 
-            m_dummyPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENDummyPoint& pt = m_dummyPointsArray[i];
@@ -61,13 +62,13 @@ void ENDummy::Read(EFile* s)
     s->Read(&nVersion, sizeof(nVersion));
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
             s->Read(m_szName, sizeof(m_szName));
             s->Read(&m_nID, sizeof(m_nID));
             s->Read(&m_nKeys, sizeof(m_nKeys));
 
-            m_dummyPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENDummyPoint& pt = m_dummyPointsArray[i];
@@ -84,26 +85,23 @@ unsigned int ENDummy::Read(unsigned char* buff)
 {
     unsigned char* start = buff;
     int nVersion;
-    memcpy(&nVersion, buff, sizeof(nVersion));
-    buff += sizeof(nVersion);
+    buff += CopyFromBuffer(nVersion, buff);
 
     switch (nVersion)
     {
-        case 0:
+        case kVersion:
         {
-            memcpy(m_szName, buff, sizeof(m_szName));
-            memcpy(&m_nID, buff + sizeof(m_szName), sizeof(m_nID));
-            memcpy(&m_nKeys, buff + sizeof(m_szName) + sizeof(m_nID), sizeof(m_nKeys));
-            buff += sizeof(m_szName) + sizeof(m_nID) + sizeof(m_nKeys);
+            buff += CopyFromBuffer(m_szName, buff);
+            buff += CopyFromBuffer(m_nID, buff);
+            buff += CopyFromBuffer(m_nKeys, buff);
 
-            m_dummyPointsArray.SetSize(m_nKeys, 0);
+            Allocate();
             for (int i = 0; i < m_nKeys; i++)
             {
                 ENDummyPoint& pt = m_dummyPointsArray[i];
-                memcpy(&pt.m_nTime, buff, sizeof(pt.m_nTime));
-                memcpy(&pt.m_position, buff + offsetof(ENDummyPoint, m_position), sizeof(pt.m_position));
-                memcpy(&pt.m_orientation, buff + offsetof(ENDummyPoint, m_orientation), sizeof(pt.m_orientation));
-                buff += sizeof(ENDummyPoint);
+                buff += CopyFromBuffer(pt.m_nTime, buff);
+                buff += CopyFromBuffer(pt.m_position, buff);
+                buff += CopyFromBuffer(pt.m_orientation, buff);
             }
             break;
         }

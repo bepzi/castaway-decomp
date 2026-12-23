@@ -11,19 +11,12 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
-UIButtonImages* UIButtonImages::instance;
-CURTarget* CURTarget::s_SingletonCURTarget;
+UIButtonImages* UIButtonImages::instance = NULL;
+CURTarget* CURTarget::s_SingletonCURTarget = NULL;
 
 UIAUDIOTarget::UIAUDIOTarget()
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIAUDIOTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIAUDIOTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "UIAUDIOTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(UIAUDIOTarget, "UIAUDIOTarget");
 
     InstallSetVariableCommand("audio:");
     InstallGetVariableCommand("ALP_async_pending");
@@ -66,26 +59,19 @@ void UIAUDIOTarget::SetVariable(const char* szVar, const char* szValue)
 
 char* UIAUDIOTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (strcmp("ALP_async_pending", szVar) == 0)
     {
         strcpy(retStr, GetAptAuxAsyncFlashLoadQueueEmpty() ? "0" : "1");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 UIAnalog::UIAnalog()
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIAnalog::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "UIAnalog";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(UIAnalog, "UIAnalog");
 
     InstallGetVariableCommand("UIAnalog_exists");
     InstallGetVariableCommand("LeftAnalog_X");
@@ -98,7 +84,7 @@ UIAnalog::~UIAnalog() { UIObjectBaseClean(); }
 
 char* UIAnalog::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     float fvalue;
@@ -130,7 +116,7 @@ char* UIAnalog::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -162,7 +148,11 @@ UIButtonImages::UIButtonImages()
     }
 
     m_bDoneAddRef = false;
-    m_button_platform = kButtonPlatformWii;
+#if defined(EA_PLATFORM_REVOLUTION)
+    m_button_platform = kButtonPlatformNintendo;
+#else
+    m_button_platform = kButtonPlatformPS2;
+#endif
 
     if (m_button_platform == kButtonPlatformPS2 || m_button_platform == kButtonPlatformPS2CircleAccept)
     {
@@ -170,7 +160,7 @@ UIButtonImages::UIButtonImages()
         buttonMinSizes[8] = 48.0f;
         buttonMinSizes[13] = 48.0f;
     }
-    if (m_button_platform == kButtonPlatformWii)
+    if (m_button_platform == kButtonPlatformNintendo)
     {
         buttonMinSizes[4] = 50.0f;
         buttonMinSizes[9] = 50.0f;
@@ -185,8 +175,9 @@ UIButtonImages::~UIButtonImages() {}
 
 void UIButtonImages::DefineIDs()
 {
-    if (m_button_platform == kButtonPlatformWii)
+    if (m_button_platform == kButtonPlatformNintendo)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         buttonShaderIDs[0] = kShader_button_wii_z;
         buttonShaderIDs[1] = kShader_button_wii_b;
         buttonShaderIDs[2] = kShader_button_wii_analog;
@@ -222,6 +213,27 @@ void UIButtonImages::DefineIDs()
         buttonShaderIDs[32] = kShader_wii_icon_relationships;
         buttonShaderIDs[33] = kShader_wii_icon_daytimer;
         buttonShaderIDs[34] = kShader_button_wii_small_c;
+#else
+        buttonShaderIDs[0] = kShader_button_ngc_a;
+        buttonShaderIDs[1] = kShader_button_ngc_b;
+        buttonShaderIDs[2] = kShader_cntr_ngc_lanl;
+        buttonShaderIDs[3] = kShader_cntr_ngc_dpad;
+        buttonShaderIDs[4] = kShader_cntr_ngc_ranl;
+        buttonShaderIDs[5] = kShader_cntr_ngc_strt;
+        buttonShaderIDs[6] = kShader_button_ngc_x;
+        buttonShaderIDs[7] = kShader_button_ngc_y;
+        buttonShaderIDs[8] = kShader_button_ngc_z;
+        buttonShaderIDs[9] = kShader_button_ngc_y;
+        buttonShaderIDs[10] = kShader_button_ngc_y;
+        buttonShaderIDs[11] = kShader_button_ngc_l;
+        buttonShaderIDs[12] = kShader_button_ngc_r;
+        buttonShaderIDs[13] = kShader_button_ngc_z;
+        buttonShaderIDs[14] = kShader_button_ngc_z;
+        for (int x = 15; x < kNumButtonImages; x++)
+        {
+            buttonShaderIDs[x] = kShader_empty;
+        }
+#endif
     }
     else if (m_button_platform == kButtonPlatformXBox)
     {
@@ -326,11 +338,11 @@ ERShader* UIButtonImages::GetButtonShader(int id)
 
 float UIButtonImages::GetButtonMinSize(int id)
 {
-    if (instance)
+    if (!instance)
     {
-        return instance->buttonMinSizes[id];
+        return 0.0f;
     }
-    return 0.0f;
+    return instance->buttonMinSizes[id];
 }
 
 void UIButtonImages::LocalizeXBoxImages()
@@ -449,16 +461,7 @@ CURTarget::CURTarget()
     , m_CursorState(CURTarget::kCursorState_Arrow)
     , m_bUseClamping(false)
     , m_currentCURRefID(0)
-{
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIObjectBase::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "CURTarget";
-    UIObjectBaseInit();
-}
+{ UI_OBJECT_BASE_INIT(CURTarget, "CURTarget"); }
 
 CURTarget::~CURTarget() {}
 

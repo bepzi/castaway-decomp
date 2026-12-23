@@ -4,10 +4,6 @@
 #include <stddef.h>
 #include "target/external/apt/include/apt/DogmaAllocator.h"
 
-extern DOGMA_PoolManager* gpNonGCPoolManager;
-void* AptNonGCAllocSaveSize(size_t size);
-void AptNonGCFreeSavedSize(void* p);
-
 struct AptFile;
 struct AptLinkerThingy;
 int AptSharedPtrIncRef(AptFile* p);
@@ -71,15 +67,15 @@ public:
 };
 
 template <class T, class U>
-bool operator==(const AptSharedPtr<T>& a, const AptSharedPtr<U>& b)
+inline bool operator==(const AptSharedPtr<T>& a, const AptSharedPtr<U>& b)
 { return a.Get() == b.Get(); }
 
 template <class T>
-bool operator==(const AptSharedPtr<T>& p, int n)
-{ return p.Get() == (T*)n; }
+inline bool operator==(const AptSharedPtr<T>& p, int b)
+{ return p.Get() == (T*)b; }
 
 template <class T>
-bool operator!=(const AptSharedPtr<T>& p, int n)
-{ return p.Get() != (T*)n; }
+inline bool operator!=(const AptSharedPtr<T>& p, int b)
+{ return p.Get() != (T*)b; }
 
 #endif

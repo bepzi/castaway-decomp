@@ -1,7 +1,5 @@
 #include "target/game/weather/rain_effect.h"
 #include "common/engine/manager/e_animman.h"
-#include "common/engine/resource/e_rmodel.h"
-#include "common/engine/resource/e_rcharacter.h"
 #include "common/engine/resource/e_ranim.h"
 #include "target/game/level/e_midlotinstance.h"
 #include "target/game/weather/weather_manager.h"
@@ -22,11 +20,15 @@
 #include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/manager/e_characterman.h"
 #include "common/engine/manager/e_modelman.h"
-#include "common/engine/resource/e_rshader.h"
 #include "common/base/core/e_boundsphere.h"
 #include "common/base/e_standard_macros.h"
 
 const float RainEffect::INVISIBLE_RAIN_OFFSET = -100.0f;
+
+static const float kMaxWindowDist = 15.0f;
+static const float kWindowDistStep = 2.0f;
+static const float kRoofHeight = 3.0f;
+static const float kRainFallSpeed = 100.0f;
 
 RainEffect::RainEffect(unsigned int nModelID, unsigned int nCharacterID, unsigned int nAnimID)
     : m_pModel(NULL)
@@ -191,9 +193,6 @@ void RainEffect::DoAnimation()
     }
 }
 
-static const float kMaxWindowDist = 15.0f;
-static const float kWindowDistStep = 2.0f;
-
 void RainEffect::Draw(ERC* prc)
 {
     if (!UpdateAssetLoad())
@@ -226,7 +225,7 @@ void RainEffect::Draw(ERC* prc)
                 fGroundHeight = pCam->GetCameraTerrainOffset();
             }
 
-            float fRealRoofHeight = 3.0f + fGroundHeight;
+            float fRealRoofHeight = kRoofHeight + fGroundHeight;
             if (pWin->m_lookPos.z < fRealRoofHeight)
             {
                 bCameraInHouse = true;
@@ -313,7 +312,8 @@ void RainEffect::SetWindAcceleration()
 {
     float fWindSpeed = GetWeatherManager()->GetWindSpeed();
     EVec3 v3WindDirection = -1.0f * GetWeatherManager()->GetWindDirection();
-    EVec3 v3TempWindDirection(v3WindDirection.x * fWindSpeed, v3WindDirection.y * fWindSpeed, -100.0f + fWindSpeed);
+    EVec3 v3TempWindDirection(v3WindDirection.x * fWindSpeed, v3WindDirection.y * fWindSpeed,
+                              -kRainFallSpeed + fWindSpeed);
     v3TempWindDirection.Normalize();
 
     EMat4 mat;
@@ -331,5 +331,7 @@ EVec2 RainEffect::GetPositionInFrontOfCamera(float units_in_front)
     EVec2 pos(pWin->m_lookPos.x - m_vHouseOffset.x, pWin->m_lookPos.y - m_vHouseOffset.y);
     EVec2 dir(pWin->m_lookDir.x, pWin->m_lookDir.y);
     dir.Normalize();
-    return pos + dir * units_in_front;
+
+    EVec2 result = pos + dir * units_in_front;
+    return result;
 }

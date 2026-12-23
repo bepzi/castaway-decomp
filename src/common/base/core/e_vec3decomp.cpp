@@ -6,10 +6,14 @@
 void EVec3Decomp::Init(EBitArray* pData, int pos)
 {
     m_pData = pData;
-    m_nKeyframes = pData->GetBits(pos, 20);
-    m_nBitsDeltaTime = m_pData->GetBits(pos + 20, 5);
+    int currentDataPos = pos;
+    m_nKeyframes = m_pData->GetBits(currentDataPos, kNumKeyframeCountBits);
+    currentDataPos += kNumKeyframeCountBits;
+    m_nBitsDeltaTime = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
 
-    m_nBitsBias = m_pData->GetBits(pos + 25, 5);
+    m_nBitsBias = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
     if (m_nBitsBias)
     {
         m_biasScale = 1.0f / ((1 << (m_nBitsBias - 1)) - 1);
@@ -19,29 +23,30 @@ void EVec3Decomp::Init(EBitArray* pData, int pos)
         m_biasScale = 0.0f;
     }
 
-    m_nBitsVec = m_pData->GetBits(pos + 30, 5);
+    m_nBitsVec = m_pData->GetBits(currentDataPos, kNumBitCountBits);
     if (m_nBitsVec == 0)
     {
         m_nBitsVec = kNumFloatBits;
     }
+    currentDataPos += kNumBitCountBits;
 
-    int currentDataPos = pos + 35;
     float vecScale;
-    if (m_nBitsVec == kNumFloatBits)
+    if (!(m_nBitsVec == kNumFloatBits))
     {
-        vecScale = 1.0f;
+        vecScale = 1.0f / ((1 << m_nBitsVec) - 1);
     }
     else
     {
-        vecScale = 1.0f / ((1 << m_nBitsVec) - 1);
+        vecScale = 1.0f;
     }
 
     for (int i = 0; i < 3; i++)
     {
         float& s = m_vScale[i];
         s = vecScale * BitsToFloat(m_pData->GetBits(currentDataPos, kNumFloatBits));
-        m_vOffset[i] = BitsToFloat(m_pData->GetBits(currentDataPos + kNumFloatBits, kNumFloatBits));
-        currentDataPos += 2 * kNumFloatBits;
+        currentDataPos += kNumFloatBits;
+        m_vOffset[i] = BitsToFloat(m_pData->GetBits(currentDataPos, kNumFloatBits));
+        currentDataPos += kNumFloatBits;
     }
 
     m_startDataPos = currentDataPos;
@@ -50,7 +55,8 @@ void EVec3Decomp::Init(EBitArray* pData, int pos)
     m_nFrames = 0;
     for (int k = 0; k < m_nKeyframes; k++)
     {
-        m_nFrames += m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+        int delta = m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+        m_nFrames += delta;
     }
 
     Reset();
@@ -161,9 +167,9 @@ void EVec3Decomp::LastSegment(float)
     m_currentSplineEndFrame = m_currentSplineStartFrame;
     int lastTimePos = m_startDataPos + (m_currentKeyframe + 1) * m_nBitsKeyframe;
     m_currentSplineStartFrame -= m_pData->GetBits(lastTimePos, m_nBitsDeltaTime) + 1;
-    int keyframe = m_currentKeyframe;
-    GetV(E_SPLINE_CONTROL_B, keyframe, m_bn);
-    GetV(E_SPLINE_CONTROL_A, keyframe + 1, m_anp1);
+    int nextFrame = m_currentKeyframe + 1;
+    GetV(E_SPLINE_CONTROL_B, m_currentKeyframe, m_bn);
+    GetV(E_SPLINE_CONTROL_A, nextFrame, m_anp1);
     m_vnp1 = m_vn;
     m_vnp1Continuous = m_vnContinuous;
     GetVPoint(m_currentKeyframe, m_vn, m_vnContinuous);
@@ -206,7 +212,8 @@ void EVec3Decomp::GetKeyframe(int keyframe, EVec3Keyframe& out)
 
     while (currentKeyframe > keyframe)
     {
-        currentTime -= m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        int delta = m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        currentTime -= delta;
         currentPos -= m_nBitsKeyframe;
         currentKeyframe--;
     }
@@ -247,7 +254,7 @@ void EVec3Decomp::GetVecVal(int pos, EVec3& v)
 
 void EVec3Decomp::GetVPoint(int keyframe, EVec3& v, bool& continuous)
 {
-    int pos = keyframe * m_nBitsKeyframe + m_startDataPos + m_nBitsDeltaTime + m_nBitsBias;
+    int pos = m_startDataPos + keyframe * m_nBitsKeyframe + m_nBitsDeltaTime + m_nBitsBias;
     continuous = m_pData->GetBit(pos);
     GetVecVal(pos + 1, v);
 }
@@ -258,24 +265,21 @@ void EVec3Decomp::GetV(int sel, int keyframe, EVec3& vOut)
     EVec3Keyframe kn;
     EVec3Keyframe kn1;
     GetKeyframe(keyframe, kn);
-    EVec3* vn_1;
-    EVec3* vn;
-    EVec3* vn1;
+    EVec3& vn = kn.v;
 
     if (keyframe == 0)
     {
         GetKeyframe(keyframe + 1, kn1);
-        vn = &kn.v;
-        vn1 = &kn1.v;
+        EVec3& vn1 = kn1.v;
         if (m_nKeyframes == 2)
         {
-            vOut = *vn1 - *vn;
+            vOut = vn1 - vn;
         }
         else
         {
             EVec3 vNextAn;
             GetV(E_SPLINE_CONTROL_A, keyframe + 1, vNextAn);
-            vOut = (*vn1 - *vn) * 1.5f - vNextAn * 0.5f;
+            vOut = (vn1 - vn) * 1.5f - vNextAn * 0.5f;
         }
         return;
     }
@@ -283,23 +287,24 @@ void EVec3Decomp::GetV(int sel, int keyframe, EVec3& vOut)
     if (keyframe == m_nKeyframes - 1)
     {
         GetKeyframe(keyframe - 1, kn_1);
-        vn_1 = &kn_1.v;
-        vn = &kn.v;
+        EVec3& vn_1 = kn_1.v;
         if (m_nKeyframes == 2)
         {
-            vOut = *vn - *vn_1;
+            vOut = vn - vn_1;
         }
         else
         {
             EVec3 vLastBn;
             GetV(E_SPLINE_CONTROL_B, keyframe - 1, vLastBn);
-            vOut = (*vn - *vn_1) * 1.5f - vLastBn * 0.5f;
+            vOut = (vn - vn_1) * 1.5f - vLastBn * 0.5f;
         }
         return;
     }
 
     GetKeyframe(keyframe - 1, kn_1);
     GetKeyframe(keyframe + 1, kn1);
+    EVec3& vn_1 = kn_1.v;
+    EVec3& vn1 = kn1.v;
     int d1 = kn.time - kn_1.time;
     int d2 = kn1.time - kn.time;
 
@@ -314,8 +319,5 @@ void EVec3Decomp::GetV(int sel, int keyframe, EVec3& vOut)
     }
     adjust /= d1 + d2;
 
-    vn_1 = &kn_1.v;
-    vn = &kn.v;
-    vn1 = &kn1.v;
-    vOut = ((*vn - *vn_1) * (1.0f + kn.bias) + (*vn1 - *vn) * (1.0f - kn.bias)) * adjust;
+    vOut = ((vn - vn_1) * (1.0f + kn.bias) + (vn1 - vn) * (1.0f - kn.bias)) * adjust;
 }

@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+#define RAND_MAX 0x7fffffff
+
 #ifdef __cplusplus
 extern "C" {
 #endif

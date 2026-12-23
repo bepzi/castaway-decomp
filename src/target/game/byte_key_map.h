@@ -11,16 +11,19 @@ namespace simstd
     extern unsigned char _S_bit_count[256];
 
     template <int Bytes>
-    struct _WordCount
+    struct _WordCount;
+
+    template <>
+    struct _WordCount<4>
     {
         static size_t _M_count_bytes(const unsigned int& w)
         {
-            size_t __result = 0;
             const unsigned char* __byte_ptr = (const unsigned char*)&w;
-            for (int i = 0; i < Bytes; i++)
-            {
-                __result += _S_bit_count[__byte_ptr[i]];
-            }
+            size_t __result = 0;
+            __result += _S_bit_count[__byte_ptr[0]];
+            __result += _S_bit_count[__byte_ptr[1]];
+            __result += _S_bit_count[__byte_ptr[2]];
+            __result += _S_bit_count[__byte_ptr[3]];
             return __result;
         }
     };
@@ -191,16 +194,26 @@ namespace simstd
                         lastWord = ((const unsigned int*)&_M_keys_t)[curWord];
                         lastWord &= (~0u >> (eastl::kBitsPerWord - ((__pos & eastl::kBitsPerWordMask) + 1)));
 
+#if defined(EA_SYSTEM_LITTLE_ENDIAN)
+                        const unsigned char* __byte_ptr = (const unsigned char*)&lastWord;
+                        const unsigned char* __end_ptr = __byte_ptr + ((__pos & eastl::kBitsPerWordMask) >> 3) + 1;
+                        for (; __byte_ptr < __end_ptr; __byte_ptr++)
+                        {
+                            __result += _S_bit_count[*__byte_ptr];
+                        }
+#else
                         const unsigned char* __byte_ptr = (const unsigned char*)&lastWord + 3;
                         const unsigned char* __end_ptr = __byte_ptr - ((__pos >> 3) & 3);
                         for (; __byte_ptr >= __end_ptr; __byte_ptr--)
                         {
                             __result += _S_bit_count[*__byte_ptr];
                         }
+#endif
                     }
                     else
                     {
-                        __result += _WordCount<4>::_M_count_bytes(((const unsigned int*)&_M_keys_t)[curWord]);
+                        const unsigned int& word = ((const unsigned int*)&_M_keys_t)[curWord];
+                        __result += _WordCount<4>::_M_count_bytes(word);
                     }
                     curWord++;
                 } while (curWord < wordCount);
@@ -256,8 +269,8 @@ namespace simstd
         {
             size_t __n = __position - _M_data_t.begin();
             _M_data_t.reserve(_M_data_t.size() + 1);
-            T* p = _M_data_t.begin() + __n;
-            _M_data_t.insert(p, __x.second);
+            __position = _M_data_t.begin() + __n;
+            _M_data_t.insert(__position, __x.second);
             _M_keys_t.set(__x.first, true);
             return iterator(&_M_keys_t, &_M_data_t, __x.first, __n);
         }

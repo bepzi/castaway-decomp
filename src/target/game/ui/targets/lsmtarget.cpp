@@ -45,6 +45,14 @@ static const char* const LSM_legend_lit_tiki_shdr = "LSM_legend_lit_tiki_shdr";
 static const char* const LSM_legend_plumbbob = "LSM_legend_plumbbob";
 static const char* const LSM_map_container = "LSM_map_container";
 
+#if defined(EA_PLATFORM_REVOLUTION)
+#define SHOW_ARROW_ACTION "ShowArrow"
+#define HIDE_ARROW_ACTION "HideArrow"
+#else
+#define SHOW_ARROW_ACTION "ShowArrowWithButton"
+#define HIDE_ARROW_ACTION "HideArrowWithButton"
+#endif
+
 unsigned int LSMTarget::m_wrongIslandShaderTable[LotManager::kNumLots] = {
     kShader_maplot_1_u,  kShader_empty,       kShader_maplot_3_u,  kShader_maplot_4_u,  kShader_maplot_5_u,
     kShader_maplot_6_u,  kShader_maplot_7_u,  kShader_maplot_8_u,  kShader_maplot_9_u,  kShader_maplot_10_u,
@@ -129,26 +137,16 @@ LSMTarget::LSMTarget()
     , m_lotHightlightInitialized(false)
     , m_StickDeflectionThreshold(0.1f)
 {
-    ERShader* pShader;
-    LotManager* pLotManager;
-    float timeCost;
-    int x;
-
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &LSMTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &LSMTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &LSMTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &LSMTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "LSMTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(LSMTarget, "LSMTarget");
     m_CursorTracker.SetEdgeFuzziness(8);
 
     m_currentLot = UIDB::UIDBGetInt("INV_LotNumber");
     _app.SetStartLot(m_currentLot);
     _globals.SetPreviousLot(m_currentLot);
     _globals.SetTransitionType(Globs::kTTSavedGame);
+#if defined(EA_PLATFORM_REVOLUTION)
     m_directionHighlighted = kDirectionNone;
+#endif
     m_homeLot = m_lotHighlighted = m_currentLot = m_currentLot - 1;
 
     m_neighborId = UIDB::UIDBGetInt("CAS_neighborID");
@@ -175,7 +173,7 @@ LSMTarget::LSMTarget()
     Install2DObject("LSM_water2", kShader_game_map, 0);
     Install2DObject(LSM_plumbbob, kShader_plumb_bob_01, 0);
 
-    pShader = NULL;
+    ERShader* pShader = NULL;
     Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(m_neighborId);
     pNeighbor->GetSelector()->GetThumbnail(&pShader);
     Install2DObject(LSM_head_shdr, pShader, 0);
@@ -192,7 +190,7 @@ LSMTarget::LSMTarget()
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SWITCH_SIM_RIGHT);
     ResetCursor();
 
-    pLotManager = LotManager::Instance();
+    LotManager* pLotManager = LotManager::Instance();
     if (_globals.Cheats.m_debugEnableAllLotSelectMap)
     {
         pLotManager->UnlockEverything();
@@ -215,7 +213,7 @@ LSMTarget::LSMTarget()
         }
 
         signed short energyCost = 0;
-        timeCost = 0.0f;
+        float timeCost = 0.0f;
         pLot->blocked = !pLotManager->CanSimGetToLot(m_neighborId, (signed char)((signed char)m_homeLot + 1), lot1,
                                                      energyCost, timeCost, NULL);
         if (_globals.Cheats.m_debugEnableAllLotSelectMap)
@@ -243,7 +241,7 @@ LSMTarget::LSMTarget()
     m_reflow.Reflow_Visibility(true);
 
     m_reflow.Reflow_Id(LSM_plumbbob);
-    x = 0;
+    int x = 0;
     int y = 0;
     GetLotCenterPoint(m_currentLot, x, y);
     m_reflow.Reflow_X(x - 16);
@@ -307,7 +305,7 @@ void LSMTarget::SetVariable(const char* szCommand, const char*)
                 return;
             }
 
-            if (m_lotHighlighted + 1 != _app.GetStartLot())
+            if (_app.GetStartLot() != m_lotHighlighted + 1)
             {
                 _app.SetStartLot(m_lotHighlighted + 1);
                 _globals.SetTransitionType(Globs::kTTViaMap);
@@ -322,6 +320,7 @@ void LSMTarget::SetVariable(const char* szCommand, const char*)
             UIAUDIO::Instance()->PlaySound(kSample_ui_error);
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (StateMachineFlow::IsFlowRequestPending())
         {
             return;
@@ -355,6 +354,7 @@ void LSMTarget::SetVariable(const char* szCommand, const char*)
             }
             m_directionHighlighted = kDirectionNone;
         }
+#endif
     }
     else if (varcmp(LSM_cancel, szCommand))
     {
@@ -452,22 +452,20 @@ void LSMTarget::SetVariable(const char* szCommand, const char*)
 
 char* LSMTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (varcmp(LSM_exists, szVar))
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_page_turn);
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* LSMTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr;
-    unsigned short* outString;
-    wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (varcmp(LSM_island_name, szVar))
@@ -488,11 +486,11 @@ unsigned short* LSMTarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
-    outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
+    unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
     return outString;
@@ -500,9 +498,6 @@ unsigned short* LSMTarget::GetLocalizable(const char* szVar)
 
 void LSMTarget::Update()
 {
-    LotRecord* pLot;
-    int tFrame;
-
     m_updateCounter++;
     if (m_updateCounter < 8)
     {
@@ -532,14 +527,23 @@ void LSMTarget::Update()
 
         if (m_displayState == eMapState_map)
         {
+#if defined(EA_PLATFORM_PS2)
+            UpdateStickDeflection();
+            EVec2 edgeInfluence;
+            m_CursorTracker.Update(EVec2(m_CurrentXStickDeflection, m_CurrentYStickDeflection), m_CursorPoint,
+                                   edgeInfluence, false, EVec2(0.0f));
+#endif
+
             m_currentLot = GetLotAtCursor(m_CursorPoint);
+            LotRecord* pLot;
             bool needToUpdateAllLotShaders = false;
             if (m_lotHighlighted != m_currentLot || !m_lotHightlightInitialized)
             {
                 m_lotHightlightInitialized = true;
                 if (IsValidLot(m_lotHighlighted))
                 {
-                    m_lots[m_lotHighlighted]->highlight = false;
+                    pLot = m_lots[m_lotHighlighted];
+                    pLot->highlight = false;
                     needToUpdateAllLotShaders = true;
                     CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
                     CURTarget::Instance()->SetCursorHighlight(false);
@@ -577,10 +581,10 @@ void LSMTarget::Update()
 
     if (!(m_updateCounter & 3))
     {
-        tFrame = SRand256() % kNumAnimFrames;
+        int tFrame = SRand256() % kNumAnimFrames;
         if (tFrame == m_lastFireFrame) // POTENTIAL RETAIL BUG: m_lastFireFrame never set
         {
-            tFrame = (tFrame + 1) % kNumAnimFrames;
+            tFrame = ++tFrame % kNumAnimFrames;
         }
 
         int pFrame = (m_updateCounter >> 3) % kNumAnimFrames;
@@ -619,8 +623,8 @@ void LSMTarget::Update()
                 GetTextSize((unsigned short*)lot_name, EVec2(0, 0), EVec2(SCREEN_WIDTH, SCREEN_HEIGHT), kInfoFontSize);
 
             char actionStr[1024];
-            tFrame = textBox.x > travelTextBox.x ? (int)textBox.x : (int)travelTextBox.x;
-            if (m_infoBoxOpen && tFrame == m_openBoxLength)
+            int boxLength = textBox.x > travelTextBox.x ? (int)textBox.x : (int)travelTextBox.x;
+            if (m_infoBoxOpen && boxLength == m_openBoxLength)
             {
                 m_reflow.OpenReflowBlock();
                 m_reflow.Reflow_Id(LSM_island_name);
@@ -638,10 +642,10 @@ void LSMTarget::Update()
                 {
                     m_reflow.OpenReflowBlock();
                     m_reflow.Reflow_Id(LSM_info_gadget_bkg);
-                    Sprintf(actionStr, "Resize, %d, %d", tFrame + kInfoGadgetBkgPadding, 62);
+                    Sprintf(actionStr, "Resize, %d, %d", boxLength + kInfoGadgetBkgPadding, kInfoGadgetBkgHeight);
                     m_reflow.Reflow_Action(actionStr);
                     m_reflow.Reflow_Id(LSM_info_gadget);
-                    Sprintf(actionStr, "Resize, %d, %d", tFrame + kInfoGadgetPadding, 50);
+                    Sprintf(actionStr, "Resize, %d, %d", boxLength + kInfoGadgetPadding, kInfoGadgetHeight);
                     m_reflow.Reflow_Action(actionStr);
                     m_reflow.SubmitReflowBlock();
                 }
@@ -649,12 +653,12 @@ void LSMTarget::Update()
                 {
                     m_reflow.OpenTweenBlock(LSM_info_gadget_bkg, kInfoGadgetOpenMS, 1,
                                             LSM_info_gadget_open_bkg_callback);
-                    m_reflow.Tween_W(tFrame + kInfoGadgetBkgPadding);
+                    m_reflow.Tween_W(boxLength + kInfoGadgetBkgPadding);
                     m_reflow.SubmitTweenBlock();
                     m_infoTweenActive2 = true;
 
                     m_reflow.OpenTweenBlock(LSM_info_gadget, kInfoGadgetOpenMS, 1, LSM_info_gadget_open_callback);
-                    m_reflow.Tween_W(tFrame + kInfoGadgetPadding);
+                    m_reflow.Tween_W(boxLength + kInfoGadgetPadding);
                     m_reflow.SubmitTweenBlock();
                     m_infoTweenActive = true;
                 }
@@ -665,7 +669,7 @@ void LSMTarget::Update()
                 m_reflow.Reflow_Id(LSM_travel_time);
                 m_reflow.Reflow_Visibility(false);
                 m_reflow.SubmitReflowBlock();
-                m_openBoxLength = tFrame;
+                m_openBoxLength = boxLength;
             }
 
             m_infoBoxCloseDelayCounter = 0;
@@ -828,6 +832,31 @@ void LSMTarget::SetCursor(unsigned int x, unsigned int y)
     m_CursorPoint = EVec2((float)x, (float)y);
 }
 
+bool LSMTarget::UpdateStickDeflection()
+{
+    EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+    if (!pCtrl)
+    {
+        return false;
+    }
+
+    pCtrl->AddCmdToFilter(0, E_BTN_LSTICK_MASK); // POTENTIAL RETAIL BUG: a button mask is passed as the command
+    float x = pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_X, EController::kIgnoreFilters);
+    float y = pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_Y, EController::kIgnoreFilters);
+    if (fabsf(x) <= m_StickDeflectionThreshold)
+    {
+        x = 0.0f;
+    }
+    if (fabsf(y) <= m_StickDeflectionThreshold)
+    {
+        y = 0.0f;
+    }
+
+    m_CurrentXStickDeflection = x;
+    m_CurrentYStickDeflection = y;
+    return true;
+}
+
 int LSMTarget::GetLotAtCursor(EVec2& pt)
 {
     int rc = -1;
@@ -847,6 +876,7 @@ int LSMTarget::GetLotAtCursor(EVec2& pt)
         }
         i++;
     } while (i < LotManager::kNumLots && rc == -1);
+
     return rc;
 }
 
@@ -924,19 +954,19 @@ void LSMTarget::SetupIslandText()
 
     if (DoesIslandHaveVisibleLot(m_currentIsland - 1))
     {
-        m_reflow.Reflow_Action("ShowArrow,Left");
+        m_reflow.Reflow_Action(SHOW_ARROW_ACTION ",Left");
     }
     else
     {
-        m_reflow.Reflow_Action("HideArrow,Left");
+        m_reflow.Reflow_Action(HIDE_ARROW_ACTION ",Left");
     }
     if (DoesIslandHaveVisibleLot(m_currentIsland + 1))
     {
-        m_reflow.Reflow_Action("ShowArrow,Right");
+        m_reflow.Reflow_Action(SHOW_ARROW_ACTION ",Right");
     }
     else
     {
-        m_reflow.Reflow_Action("HideArrow,Right");
+        m_reflow.Reflow_Action(HIDE_ARROW_ACTION ",Right");
     }
 
     m_reflow.SubmitReflowBlock();

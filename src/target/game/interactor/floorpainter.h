@@ -48,7 +48,7 @@ namespace InteractorModule
             kStateFlagStickMoveStarted = 1 << 7,
         };
 
-        static const int UNLIMITED_STOCK = INT_MAX;
+        static const int UNLIMITED_STOCK;
 
     public:
         struct FloorPainterParams;
@@ -114,12 +114,12 @@ namespace InteractorModule
         bool CurrentSelectionIsValid(int& tilesSelected);
         bool GetIsAnchorDrawingOn() const;
         bool OnUndoButton();
-        bool IsInAnchorState() const { return (m_StateFlags & kStateFlagAnchor) != 0; }
+        bool IsInAnchorState() const { return (m_StateFlags & kStateFlagAnchor) == kStateFlagAnchor; }
         bool IsInFreeState() const { return m_StateFlags == 0; }
-        bool IsInBuildState() const { return (m_StateFlags & kStateFlagBuild) != 0; }
-        bool IsInRemoveState() const { return (m_StateFlags & kStateFlagRemove) != 0; }
-        bool IsInFillState() const { return (m_StateFlags & kStateFlagFill) != 0; }
-        bool IsInInvalidState() const { return (m_StateFlags & kStateFlagInvalid) != 0; }
+        bool IsInBuildState() const { return (m_StateFlags & kStateFlagBuild) == kStateFlagBuild; }
+        bool IsInRemoveState() const { return (m_StateFlags & kStateFlagRemove) == kStateFlagRemove; }
+        bool IsInFillState() const { return (m_StateFlags & kStateFlagFill) == kStateFlagFill; }
+        bool IsInInvalidState() const { return (m_StateFlags & kStateFlagInvalid) == kStateFlagInvalid; }
         const EVec3& GetAnchorPos() const { return m_AnchorPos; }
 
         const FloorData& GetSelectedFloorData() const { return m_params.floorData; }

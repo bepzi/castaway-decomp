@@ -49,7 +49,9 @@ public:
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
+#if defined(EA_PLATFORM_REVOLUTION)
     virtual void Update();
+#endif
     virtual ~K2YTarget();
     K2YTarget();
     void InstallCommandsAndTests();

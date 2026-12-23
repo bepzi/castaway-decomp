@@ -1,14 +1,8 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/_Apt_enums.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
+#include <ctype.h>
+#include <stdlib.h>
+#include "common/base/core/e_math.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 struct InputFlagT
 {
@@ -41,8 +35,9 @@ static ListenerEventType _aListenerEvents[_nListenerEvents] = {
     { AptEventFlag_MouseMove, SC_onMouseMove }, { AptEventFlag_MouseWheel, SC_onMouseWheel },
 };
 
-#include <ctype.h>
-#include "target/external/apt/source/Apt/string/EAString.inl"
+static const float kInvalidScore = -1.0f;
+static const float kWorstScore = 1000000000.0f;
+static const float kOtherAxisWeight = 10.0f;
 
 static bool _getCharacterGridPosition(const EAStringC& strText, int* pX, int* pY)
 {
@@ -93,34 +88,39 @@ static float _getButtonScore(AptInputType eType, int nCurX, int nCurY, int nX, i
 {
     int yDiff = nY - nCurY;
     int xDiff = nX - nCurX;
+
     switch (eType)
     {
         case AptInputType_Up:
             if (yDiff >= 0)
             {
-                return -1.0f;
+                return kInvalidScore;
             }
-            return (yDiff < 0 ? -yDiff : yDiff) + 10.0f * (xDiff < 0 ? -xDiff : xDiff);
+            return EABS(yDiff) + kOtherAxisWeight * EABS(xDiff);
+
         case AptInputType_Down:
             if (yDiff <= 0)
             {
-                return -1.0f;
+                return kInvalidScore;
             }
-            return (yDiff < 0 ? -yDiff : yDiff) + 10.0f * (xDiff < 0 ? -xDiff : xDiff);
+            return EABS(yDiff) + kOtherAxisWeight * EABS(xDiff);
+
         case AptInputType_Left:
             if (xDiff >= 0)
             {
-                return -1.0f;
+                return kInvalidScore;
             }
-            return (xDiff < 0 ? -xDiff : xDiff) + 10.0f * (yDiff < 0 ? -yDiff : yDiff);
+            return EABS(xDiff) + kOtherAxisWeight * EABS(yDiff);
+
         case AptInputType_Right:
             if (xDiff <= 0)
             {
-                return -1.0f;
+                return kInvalidScore;
             }
-            return (xDiff < 0 ? -xDiff : xDiff) + 10.0f * (yDiff < 0 ? -yDiff : yDiff);
+            return EABS(xDiff) + kOtherAxisWeight * EABS(yDiff);
+
         default:
-            return -1.0f;
+            return kInvalidScore;
     }
 }
 
@@ -131,11 +131,15 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         return NULL;
     }
 
+    float fBestScore = kWorstScore;
+    float fCurScore;
     AptHashItem* pItem;
     int nFocusX = 0;
     int nFocusY = 0;
+    int nX;
+    int nY;
     AptCIH* pNewInst = NULL;
-    float fBestScore = 1000000000.0f;
+
     if (pInstStart)
     {
         _getCharacterGridPosition(pInstStart->mMyName, &nFocusX, &nFocusY);
@@ -151,22 +155,12 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
         }
 
         AptCIH* pInst = pValue->c_cih(false);
-        if (pInstStart == pInst)
-        {
-            continue;
-        }
-        if (!pInst->isSpriteInstBase(false) && !pInst->isButtonInst(false))
+        if (pInstStart == pInst || (!pInst->isSpriteInstBase(false) && !pInst->isButtonInst(false)))
         {
             continue;
         }
 
-        int nX;
-        int nY;
-        if (!_getCharacterGridPosition(pItem->Key, &nX, &nY))
-        {
-            continue;
-        }
-        if (gpPool->isInputMasked(pInst))
+        if (!_getCharacterGridPosition(pItem->Key, &nX, &nY) || gpPool->isInputMasked(pInst))
         {
             continue;
         }
@@ -177,7 +171,7 @@ static AptCIH* _getBestButton(AptInputType eType, AptCIH* pCIH, AptCIH* pInstSta
             break;
         }
 
-        float fCurScore = _getButtonScore(eType, nFocusX, nFocusY, nX, nY);
+        fCurScore = _getButtonScore(eType, nFocusX, nFocusY, nX, nY);
         if (fCurScore >= 0.0f && fCurScore < fBestScore)
         {
             pNewInst = pInst;
@@ -201,25 +195,40 @@ int _ActionConditionFlagToActionEventFlags(int nCondFlag)
 {
     int flags = 0;
     if (nCondFlag & AptButtonTransition_OverDownToOverUp)
+    {
         flags |= AptEventFlag_Release;
+    }
     if (nCondFlag & AptButtonTransition_OverUpToOverDown)
+    {
         flags |= AptEventFlag_Press;
+    }
     if (nCondFlag & AptButtonTransition_OutDownToIdle)
+    {
         flags |= AptEventFlag_ReleaseOutside;
+    }
     if (nCondFlag & AptButtonTransition_IdleToOverUp)
+    {
         flags |= AptEventFlag_RollOver;
+    }
     if (nCondFlag & AptButtonTransition_OverUpToIdle)
+    {
         flags |= AptEventFlag_RollOut;
+    }
     if (nCondFlag & AptButtonTransition_OutDownToOverDown)
+    {
         flags |= AptEventFlag_DragOver;
+    }
     if (nCondFlag & AptButtonTransition_OverDownToOutDown)
+    {
         flags |= AptEventFlag_DragOut;
+    }
     return flags;
 }
 
 void AptAnimationPoolData::_doButtonActions(AptCIH* pInst, int nTransition)
 {
     AptCharacter* pChar = pInst->pData->pCharacter;
+
     int i;
     for (i = 0; i < pChar->button.nActionConditions; i++)
     {
@@ -289,6 +298,7 @@ void AptAnimationPoolData::setValidFocusButton()
     int nX;
     int nY;
     int i;
+
     if (pFocusButton && _getCharacterGridPosition(pFocusButton->mMyName, &nX, &nY))
     {
         return;
@@ -301,7 +311,7 @@ void AptAnimationPoolData::setValidFocusButton()
     }
     if (pFocusButton)
     {
-        pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(360));
+        pFocusButton->Release(APT_SOURCE_LOCATION(360));
     }
     pFocusButton = NULL;
 
@@ -312,6 +322,7 @@ void AptAnimationPoolData::setValidFocusButton()
         {
             break;
         }
+
         if (!buttonSet.maElements[i])
         {
             continue;
@@ -321,7 +332,7 @@ void AptAnimationPoolData::setValidFocusButton()
             _getCharacterGridPosition(buttonSet.maElements[i]->mMyName, &nX, &nY))
         {
             pFocusButton = buttonSet.maElements[i];
-            pFocusButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(377));
+            pFocusButton->AddRef(APT_SOURCE_LOCATION(377));
             break;
         }
         nCount++;
@@ -342,7 +353,6 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
 {
     AptCIH* pInst;
     AptCIH* pButton;
-    AptActionConditionBlock* aConds;
     bool bQueuedKeyPress = false;
 
     int nCount = 0;
@@ -363,17 +373,17 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
         {
             case AptInputState_Pressed:
                 if (((input & kAptInputKindMask) == kAptInputKindButton &&
-                     (int)(input >> kAptInputTypeShift) == AptInputType_RightAnalogStick) ||
-                    (int)(input >> kAptInputTypeShift) == AptInputType_LeftAnalogStick)
+                     (AptInputType)(input >> kAptInputTypeShift) == AptInputType_RightAnalogStick) ||
+                    (AptInputType)(input >> kAptInputTypeShift) == AptInputType_LeftAnalogStick)
                 {
-                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
+                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, false);
                 }
                 else if ((input & kAptInputKindMask) == kAptInputKindButton)
                 {
-                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, 0);
+                    pInst->queueClipEvents(AptEventFlag_KeyDown, input, false);
                     if (!bQueuedKeyPress)
                     {
-                        bQueuedKeyPress = pInst->queueClipEvents(AptEventFlag_KeyPress, input, 1);
+                        bQueuedKeyPress = pInst->queueClipEvents(AptEventFlag_KeyPress, input, true);
                     }
                 }
                 break;
@@ -381,10 +391,11 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
             case AptInputState_Released:
                 if ((input & kAptInputKindMask) == kAptInputKindButton)
                 {
-                    pInst->queueClipEvents(AptEventFlag_KeyUp, input, 0);
+                    pInst->queueClipEvents(AptEventFlag_KeyUp, input, false);
                 }
                 break;
         }
+
         nCount++;
     }
 
@@ -418,16 +429,16 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
         AptCharacter* pChar = pButton->pData->pCharacter;
         for (int j = 0; j < pChar->button.nActionConditions; j++)
         {
-            aConds = pChar->button.aActionConditions;
-            if ((aConds[j].nConditions &
-                 (AptActionConditionBlock::kKeyPressMask << AptActionConditionBlock::kKeyPressShift)) &&
-                eType == ((aConds[j].nConditions >> AptActionConditionBlock::kKeyPressShift) &
-                          AptActionConditionBlock::kKeyPressMask))
+            if ((pButton->pData->pCharacter->button.aActionConditions[j].nConditions &
+                 AptActionConditionBlock::kKeyPressMask) &&
+                eType == ((pChar->button.aActionConditions[j].nConditions & AptActionConditionBlock::kKeyPressMask) >>
+                          AptActionConditionBlock::kKeyPressShift))
             {
-                addActionBack(&aConds[j].actions, pButton->pParent, gNullInput);
+                addActionBack(&pChar->button.aActionConditions[j].actions, pButton->pParent, gNullInput);
                 return;
             }
         }
+
         nCount++;
     }
 }
@@ -465,12 +476,15 @@ void AptAnimationPoolData::ProcessListenerEvents(AptInputType eType,
                 AddListenerToQueue(pListener, AptEventFlag_KeyUp, input);
                 break;
         }
+
         nCount++;
     }
 }
 
 void AptAnimationPoolData::AddListenerToQueue(AptValue* pValue, int nEventFlags, unsigned int input)
 {
+    AptCIH* pFuncCIH;
+
     if (pValue->isCIH(false) && !pValue->c_cih(false)->HasEvent(nEventFlags))
     {
         return;
@@ -485,7 +499,7 @@ void AptAnimationPoolData::AddListenerToQueue(AptValue* pValue, int nEventFlags,
 
     for (int i = 0; i < _nListenerEvents; i++)
     {
-        if (!(nEventFlags & _aListenerEvents[i].nFlag))
+        if (!(_aListenerEvents[i].nFlag & nEventFlags))
         {
             continue;
         }
@@ -497,15 +511,15 @@ void AptAnimationPoolData::AddListenerToQueue(AptValue* pValue, int nEventFlags,
         }
 
         AptScriptFunctionBase* pFuncBase = pValue1->c_scriptfunction();
-        pValue1 = pFuncBase->mpCIH;
-        if (pValue1 != pValue)
+        pFuncCIH = pFuncBase->mpCIH;
+        if (pFuncCIH != pValue)
         {
             pFuncBase = pFuncBase->Duplicate((AptCIH*)pValue);
             pFuncBase->mpParentAnim->decZombieCount();
-            pFuncBase->mpParentAnim->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1194));
-            pFuncBase->mpParentAnim = (AptCIH*)pValue1;
-            ((AptCIH*)pValue1)->incZombieCount();
-            pFuncBase->mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1199));
+            pFuncBase->mpParentAnim->Release(APT_SOURCE_LOCATION(1194));
+            pFuncBase->mpParentAnim = pFuncCIH;
+            pFuncCIH->incZombieCount();
+            pFuncBase->mpParentAnim->AddRef(APT_SOURCE_LOCATION(1199));
             pFuncBase->setGCRoot(1);
         }
 
@@ -515,9 +529,7 @@ void AptAnimationPoolData::AddListenerToQueue(AptValue* pValue, int nEventFlags,
 
 bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState eState, AptCIH** ppNewButton)
 {
-    const EAStringC* pStrText;
     *ppNewButton = NULL;
-
     if (!pFocusButton)
     {
         return false;
@@ -527,6 +539,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
         return false;
     }
 
+    const EAStringC* pStrText;
     switch (eType)
     {
         case AptInputType_Up:
@@ -586,7 +599,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
         pValue = pReturnedValue;
         if (pValue->isCIH(false))
         {
-            pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1301));
+            pValue->AddRef(APT_SOURCE_LOCATION(1301));
             gAptActionInterpreter.stackPop();
         }
         else
@@ -597,7 +610,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
     }
     else
     {
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1313));
+        pValue->AddRef(APT_SOURCE_LOCATION(1313));
     }
 
     if ((pValue->c_cih(false)->isButtonInst(false) || pValue->c_cih(false)->isSpriteInstBase(false)) &&
@@ -606,7 +619,7 @@ bool AptAnimationPoolData::HandleFocusButton(AptInputType eType, AptInputState e
         *ppNewButton = pValue->c_cih(false);
     }
 
-    pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1321));
+    pValue->Release(APT_SOURCE_LOCATION(1321));
     return false;
 }
 
@@ -649,12 +662,12 @@ void AptAnimationPoolData::HandleAutoNav(AptCIH* pNewButton, AptInputType eType,
 
             if (pFocusButton)
             {
-                pFocusButton->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1387));
+                pFocusButton->Release(APT_SOURCE_LOCATION(1387));
             }
             pFocusButton = pNewButton;
             if (pNewButton)
             {
-                pNewButton->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1389));
+                pNewButton->AddRef(APT_SOURCE_LOCATION(1389));
             }
             break;
     }
@@ -662,12 +675,12 @@ void AptAnimationPoolData::HandleAutoNav(AptCIH* pNewButton, AptInputType eType,
 
 void AptAnimationPoolData::ProcessAptInput(unsigned int input, bool bFirst)
 {
-    AptInputType eType = (AptInputType)(int)(input >> kAptInputTypeShift);
+    AptInputType eType = (AptInputType)(input >> kAptInputTypeShift);
     AptInputState eState = (AptInputState)((input >> kAptInputStateShift) & kAptInputStateMask);
     AptInputController eController =
         (AptInputController)((input >> kAptInputControllerShift) & kAptInputControllerMask);
-    AptCIH* pNewButton = NULL;
 
+    AptCIH* pNewButton = NULL;
     ProcessInputSet(eType, eState, input, eController, bFirst);
     ProcessListenerEvents(eType, eState, input, eController);
     if (!HandleFocusButton(eType, eState, &pNewButton))
@@ -682,5 +695,6 @@ void AptAnimationPoolData::ProcessInputs()
     {
         ProcessAptInput(aQueuedInputs[i], i == 0);
     }
+
     nQueuedInputs = 0;
 }

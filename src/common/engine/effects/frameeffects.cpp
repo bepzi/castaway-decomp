@@ -1,4 +1,5 @@
 #include "common/engine/effects/frameeffects.h"
+#include "common/engine/effects/frameeffectsmanager.h"
 #include <math.h>
 
 void FrameEffect::Enable(bool enable)
@@ -48,11 +49,22 @@ static const float kInterpolationEpsilon = 0.001f;
 namespace
 {
     template <class T>
-    T InterpolateLinear(const T& a, const T& b, float lo, float hi, float x);
-    template <>
-    float InterpolateLinear<float>(const float& a, const float& b, float lo, float hi, float x);
-    template <>
-    EVec3 InterpolateLinear<EVec3>(const EVec3& a, const EVec3& b, float lo, float hi, float x);
+    T InterpolateLinear(const T& a, const T& b, float lo, float hi, float x)
+    {
+        if (fabsf(hi - lo) < kInterpolationEpsilon)
+        {
+            return b;
+        }
+        if (x > hi - kInterpolationEpsilon)
+        {
+            return b;
+        }
+        if (x < lo + kInterpolationEpsilon)
+        {
+            return a;
+        }
+        return a + (b - a) * (x - lo) / (hi - lo);
+    }
 } // namespace
 
 void MotionBlur::UpdateTargetParameters(float elapsedTime)
@@ -77,27 +89,6 @@ void MotionBlur::UpdateTargetParameters(float elapsedTime)
     }
 }
 
-namespace
-{
-    template <>
-    float InterpolateLinear<float>(const float& a, const float& b, float lo, float hi, float x)
-    {
-        if (fabsf(hi - lo) < kInterpolationEpsilon)
-        {
-            return b;
-        }
-        if (x > hi - kInterpolationEpsilon)
-        {
-            return b;
-        }
-        if (x < lo + kInterpolationEpsilon)
-        {
-            return a;
-        }
-        return a + (b - a) * (x - lo) / (hi - lo);
-    }
-} // namespace
-
 void MotionBlur::EffectStateChanged(FrameEffect::EffectState state)
 {
     if (state == kFadingIn || state == kFadingOut)
@@ -110,14 +101,6 @@ bool MotionBlur::EffectIsFinishedFadingIn(float elapsedTime) const { return elap
 
 bool MotionBlur::EffectIsFinishedFadingOut(float elapsedTime) const { return elapsedTime >= m_fadeOutTime; }
 
-static inline void CopyFrameBlend(float* pDst, const float* pSrc)
-{
-    for (int j = 0; j < BloomSettings::kNumBlendsPerFrame; j++)
-    {
-        pDst[j] = pSrc[j];
-    }
-}
-
 void Bloom::UpdateTargetParameters(float elapsedTime)
 {
     if (GetEffectState() == kFadingIn)
@@ -129,7 +112,10 @@ void Bloom::UpdateTargetParameters(float elapsedTime)
         m_currentSettings.m_bloomAmp = m_targetSettings.m_bloomAmp;
         for (int i = 0; i < BloomSettings::kNumBloomFrames; i++)
         {
-            CopyFrameBlend(m_currentSettings.m_bloomFrameBlends[i], m_targetSettings.m_bloomFrameBlends[i]);
+            for (int j = 0; j < BloomSettings::kNumBlendsPerFrame; j++)
+            {
+                m_currentSettings.m_bloomFrameBlends[i][j] = m_targetSettings.m_bloomFrameBlends[i][j];
+            }
         }
     }
     else if (GetEffectState() == kFadingOut)
@@ -169,27 +155,6 @@ void DepthOfField::UpdateTargetParameters(float elapsedTime)
             InterpolateLinear(m_interpolationStartSettings.m_blurFactor, 0.0f, 0.0f, m_fadeOutTime, elapsedTime);
     }
 }
-
-namespace
-{
-    template <>
-    EVec3 InterpolateLinear<EVec3>(const EVec3& a, const EVec3& b, float lo, float hi, float x)
-    {
-        if (fabsf(hi - lo) < kInterpolationEpsilon)
-        {
-            return b;
-        }
-        if (x > hi - kInterpolationEpsilon)
-        {
-            return b;
-        }
-        if (x < lo + kInterpolationEpsilon)
-        {
-            return a;
-        }
-        return a + (b - a) * (x - lo) / (hi - lo);
-    }
-} // namespace
 
 void DepthOfField::EffectStateChanged(FrameEffect::EffectState state)
 {

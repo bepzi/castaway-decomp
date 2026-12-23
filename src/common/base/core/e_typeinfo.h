@@ -1,6 +1,8 @@
 #ifndef COMMON_BASE_CORE_E_TYPEINFO_H
 #define COMMON_BASE_CORE_E_TYPEINFO_H
 
+#include "common/base/core/e_checksum.h"
+
 class EStorable;
 
 class ETypeInfo
@@ -12,6 +14,7 @@ public:
                         unsigned short version,
                         const char* name,
                         ETypeInfo* pBaseClass);
+    static unsigned int ComputeKey(const char* name) { return EChecksum::Compute(name); }
     void Insert();
     static ETypeInfo* Find(unsigned int key);
     bool IsDerivedFrom(ETypeInfo* pType);
@@ -32,6 +35,5 @@ public:
     static ETypeInfo* m_pListHead;
     static int m_count;
 };
-extern bool _enable_trace_log;
 
 #endif

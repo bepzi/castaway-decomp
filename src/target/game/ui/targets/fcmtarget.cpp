@@ -5,6 +5,14 @@
 #include "target/game/ui/targets/fcmtarget.h"
 #include "target/game/assets/shaders.h"
 
+static const float kMeterMaxHeight = 53.0f;
+static const int kMeterBottomY = 104;
+static const int kMeterCapOffset = 11;
+static const int kMeterFadeDurationMS = 100;
+static const int kFlameFadeDurationMS = 250;
+static const int kFullMeterTweenDurationMS = 600;
+static const int kMinMeterTweenDurationMS = 33;
+
 FCMTarget::FCMTarget()
     : m_FCMLoaded(false)
     , m_FCMActive(false)
@@ -14,13 +22,7 @@ FCMTarget::FCMTarget()
     , m_newZenith(0)
     , m_currentZenith(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &FCMTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &FCMTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &FCMTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &FCMTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "FCMTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(FCMTarget, "FCMTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand("FCM_exists");
@@ -38,6 +40,7 @@ FCMTarget::FCMTarget()
 
     m_tweenFire = false;
     m_fireActive = false;
+
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_FireCodeMeter);
 }
 
@@ -77,26 +80,28 @@ void FCMTarget::SetVariable(const char* szCommand, const char*)
 
 char* FCMTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
     if (strcmp("FCM_exists", szVar) == 0)
     {
         m_FCMLoaded = true;
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* FCMTarget::GetLocalizable(const char*)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
-    unsigned short* outString;
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     *wideStr = 0;
-    ewcslen(wideStr);
+
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
-    outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
+
+    unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
     return outString;
@@ -115,7 +120,7 @@ void FCMTarget::Update()
 
     if (m_displayState && !m_FCMActive)
     {
-        m_reflow.OpenTweenBlock("FCM", 100, 0, "show_callback_FCM");
+        m_reflow.OpenTweenBlock("FCM", kMeterFadeDurationMS, 0, "show_callback_FCM");
         m_reflow.Tween_Alpha(255);
         m_reflow.SubmitTweenBlock();
         m_tweenActive = true;
@@ -123,7 +128,7 @@ void FCMTarget::Update()
     }
     else if (!m_displayState && m_FCMActive)
     {
-        m_reflow.OpenTweenBlock("FCM", 100, 0, "hide_callback_FCM");
+        m_reflow.OpenTweenBlock("FCM", kMeterFadeDurationMS, 0, "hide_callback_FCM");
         m_reflow.Tween_Alpha(0);
         m_reflow.SubmitTweenBlock();
         m_tweenActive = true;
@@ -132,26 +137,29 @@ void FCMTarget::Update()
 
 void FCMTarget::ShowFireCodeMeter()
 {
-    int level = GetFireCodeMeterLevel();
-    m_currentZenith = level;
-    float percent = level / 100.0f;
-    unsigned int height = 53.0f * percent;
+    m_currentZenith = GetFireCodeMeterLevel();
+
+    float percent = m_currentZenith / 100.0f;
+    unsigned int height = kMeterMaxHeight * percent;
     height += (height + 1) & 1;
-    int ypos = 104 - (height >> 1);
+    int ypos = kMeterBottomY - (height >> 1);
 
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("FCM");
     m_reflow.Reflow_Visibility(true);
 #if defined(EA_PLATFORM_REVOLUTION)
     m_reflow.Reflow_X(-_pGfx->GetWiiWideScreenXOffset());
+#else
+    m_reflow.Reflow_X(0);
 #endif
+
     m_reflow.Reflow_Id("FCM_fullbar");
     m_reflow.Reflow_H(height);
     m_reflow.Reflow_Y(ypos);
     m_reflow.Reflow_Id("FCM_cap");
-    m_reflow.Reflow_Y(ypos - (height >> 1) - 11);
-    m_reflow.Reflow_Id("FCM_fire");
+    m_reflow.Reflow_Y(ypos - (height >> 1) - kMeterCapOffset);
 
+    m_reflow.Reflow_Id("FCM_fire");
     if (m_currentZenith > kFlameLevel)
     {
         m_reflow.Reflow_Alpha(255);
@@ -185,10 +193,12 @@ void FCMTarget::UpdateFireCodeMeter()
     if (m_newZenith != m_currentZenith && !m_tweenZenith)
     {
         float percent = m_newZenith / 100.0f;
-        unsigned int height = 53.0f * percent;
+        unsigned int height = kMeterMaxHeight * percent;
         height += (height + 1) & 1;
-        int ypos = 104 - (height >> 1);
-        int tweenTime = EABS(m_currentZenith - m_newZenith) * 600 / 100 + 33;
+        int ypos = kMeterBottomY - (height >> 1);
+
+        int diff = EABS(m_currentZenith - m_newZenith);
+        int tweenTime = diff * kFullMeterTweenDurationMS / 100 + kMinMeterTweenDurationMS;
 
         m_reflow.OpenTweenBlock("FCM_fullbar", tweenTime, 0, "tween_zenith_FCM");
         m_reflow.Tween_H(height);
@@ -196,7 +206,7 @@ void FCMTarget::UpdateFireCodeMeter()
         m_reflow.SubmitTweenBlock();
 
         m_reflow.OpenTweenBlock("FCM_cap", tweenTime, 0, "NO_CALLBACK");
-        m_reflow.Tween_Y(ypos - (height >> 1) - 11);
+        m_reflow.Tween_Y(ypos - (height >> 1) - kMeterCapOffset);
         m_reflow.SubmitTweenBlock();
 
         m_tweenZenith = true;
@@ -207,7 +217,7 @@ void FCMTarget::UpdateFireCodeMeter()
     {
         if (!m_fireActive && !m_tweenFire)
         {
-            m_reflow.OpenTweenBlock("FCM_fire", 250, 0, "show_fire_tween_FCM");
+            m_reflow.OpenTweenBlock("FCM_fire", kFlameFadeDurationMS, 0, "show_fire_tween_FCM");
             m_reflow.Tween_Alpha(255);
             m_reflow.SubmitTweenBlock();
             m_tweenFire = true;
@@ -215,7 +225,7 @@ void FCMTarget::UpdateFireCodeMeter()
     }
     else if (m_fireActive && !m_tweenFire)
     {
-        m_reflow.OpenTweenBlock("FCM_fire", 250, 0, "hide_fire_tween_FCM");
+        m_reflow.OpenTweenBlock("FCM_fire", kFlameFadeDurationMS, 0, "hide_fire_tween_FCM");
         m_reflow.Tween_Alpha(0);
         m_reflow.SubmitTweenBlock();
         m_tweenFire = true;

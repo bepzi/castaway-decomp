@@ -1,7 +1,5 @@
 #include "common/base/core/e_automutex.h"
 #include "common/base/core/e_debug.h"
-#include "common/base/core/e_linkedlist.h"
-
 #include <string.h>
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_semaphore.h"
@@ -17,6 +15,30 @@
 #include "common/engine/resource/eresloadcmdresult.h"
 #include "common/engine/resource/queuelist.h"
 #include "common/base/stdio/ea_printf.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/ps2discfileman.h"
+#endif
+
+class EResIndexHeader
+{
+public:
+    EResIndexHeader(void* pData) { SetData(pData); }
+    int GetNumOffsets() { return m_pWords[0]; }
+    unsigned int GetHeaderSize() { return (m_pWords[0] + 1) * sizeof(EResIndexWord) + sizeof(EResIndexWord); }
+    unsigned int GetTotalSize() { return m_pWords[m_pWords[0] + 1]; }
+    const char* GetDataType(int i) { return m_pData + GetOffset(i); }
+    EResIndexWord* GetIndex(int i) { return (EResIndexWord*)(m_pData + GetOffset(i + 1)); }
+    void SetData(void* pData)
+    {
+        m_pData = (char*)pData;
+        m_pWords = (EResIndexWord*)pData;
+    }
+    unsigned int GetOffset(int i) { return m_pWords[i + 1]; }
+
+private:
+    EResIndexWord* m_pWords;
+    char* m_pData;
+};
 
 class EResLoaderMsgPriQueue
 {
@@ -33,6 +55,17 @@ public:
         m_CmdPool = NULL;
         m_count = 0;
     }
+    ~EResLoaderMsgPriQueue()
+    {
+        if (m_size)
+        {
+            Destroy();
+        }
+    }
+    int GetCount() { return m_count; }
+    int GetMaxSent() { return m_maxSent; }
+    int GetTotalSent() { return m_totalSent; }
+    int GetSize() { return m_size; }
     void Destroy()
     {
         m_size = 0;
@@ -43,13 +76,6 @@ public:
             MainHeap()->Free(m_CmdPool);
             m_CmdPool = NULL;
             m_autoAllocated = false;
-        }
-    }
-    ~EResLoaderMsgPriQueue()
-    {
-        if (m_size)
-        {
-            Destroy();
         }
     }
     bool Create(int size);
@@ -76,9 +102,14 @@ private:
     friend class EResourceLoaderImpl;
 };
 
+#if defined(EA_PLATFORM_PS2)
+static const int kLoaderThreadPriority = 95;
+#else
 static const int kLoaderThreadPriority = 17;
+#endif
 static const int kLoaderStackSize = 32768;
 static const int kSectorShift = 11; // 2048 byte sectors
+static const int kMaxOpenAttempts = 10;
 
 class EResourceLoaderImpl : public EResourceLoader, private EThread
 {
@@ -135,10 +166,14 @@ public:
     virtual bool FreeUnreferencedResources(const char* resourceType);
     virtual int GetUnreferencedResourceCount();
     virtual int GetUnreferencedResourceCount(const char* resourceType);
-    virtual void EnableReloads(bool allowReloads);
-    virtual void PauseLoads();
-    virtual void UnPauseLoads();
-    virtual bool AreLoadsPaused();
+    virtual void EnableReloads(bool allowReloads) { m_allowReloads = allowReloads; }
+    virtual void PauseLoads() { m_pauseLoads = true; }
+    virtual void UnPauseLoads()
+    {
+        m_pauseLoads = false;
+        m_pauseLoadingNow.Signal();
+    }
+    virtual bool AreLoadsPaused() { return m_pauseLoads; }
     virtual ~EResourceLoaderImpl();
     virtual void Main();
     EResourceLoaderImpl();
@@ -172,6 +207,8 @@ EResourceLoader* _pResLoader;
 
 EResourceLoader::~EResourceLoader() {}
 
+EResLoadCmdResult::EResLoadCmdResult() : bFinished(false), id(0), uLength(0) {}
+
 bool EResLoaderMsgPriQueue::Create(int size)
 {
     m_CmdPool = (QueueList*)MainHeap()->MallocWrapper(size * sizeof(*m_CmdPool), 0);
@@ -183,18 +220,18 @@ bool EResLoaderMsgPriQueue::Create(int size)
         m_FreeList = m_CmdPool;
         for (int i = 0; i < size; i++)
         {
-            QueueList* temp = &m_CmdPool[i];
-            temp->m_pMsgs = 0;
-            temp->m_prev = NULL;
-            temp->m_next = &m_CmdPool[i] + 1;
+            QueueList* pNode = &m_CmdPool[i];
+            pNode->Msg() = 0;
+            pNode->Prev() = NULL;
+            pNode->Next() = &m_CmdPool[i] + 1;
 
             if (i == size - 1)
             {
-                temp->m_next = NULL;
+                pNode->Next() = NULL;
             }
             if (i != 0)
             {
-                temp->m_prev = &m_CmdPool[i] - 1;
+                pNode->Prev() = &m_CmdPool[i] - 1;
             }
         }
 
@@ -227,20 +264,18 @@ bool EResLoaderMsgPriQueue::IsInQueue(EResourceManager* pManager, unsigned int i
         return false;
     }
 
-    m_mutex.Acquire(ESyncObject::kWaitForever);
-    QueueList* pQueue = m_QueueHead;
-    while (pQueue)
+    m_mutex.Lock();
+    for (QueueList* pQueue = m_QueueHead; pQueue; pQueue = pQueue->Next())
     {
-        EResLoadCmd* cmd = (EResLoadCmd*)pQueue->m_pMsgs;
+        EResLoadCmd* cmd = (EResLoadCmd*)pQueue->Msg();
         if (cmd && cmd->cmd == kResLoadCmdLoadResource && cmd->pManager == pManager && cmd->id == id)
         {
-            m_mutex.Release();
+            m_mutex.Unlock();
             return true;
         }
-        pQueue = pQueue->m_next;
     }
 
-    m_mutex.Release();
+    m_mutex.Unlock();
     return false;
 }
 
@@ -251,23 +286,32 @@ bool EResLoaderMsgPriQueue::CollapseDelRef(EResourceManager* pManager, unsigned 
         return false;
     }
 
-    m_mutex.Acquire(ESyncObject::kWaitForever);
-    QueueList* pQueue = m_QueueHead;
-    while (pQueue)
+    m_mutex.Lock();
+    for (QueueList* pQueue = m_QueueHead; pQueue; pQueue = pQueue->Next())
     {
-        EResLoadCmd* cmd = (EResLoadCmd*)pQueue->m_pMsgs;
+        EResLoadCmd* cmd = (EResLoadCmd*)pQueue->Msg();
         if (cmd && cmd->cmd == kResLoadCmdLoadResource && cmd->pManager == pManager && cmd->id == id)
         {
             cmd->cmd = kResLoadCmdNone;
-            m_mutex.Release();
+            m_mutex.Unlock();
             return true;
         }
-        pQueue = pQueue->m_next;
     }
 
-    m_mutex.Release();
+    m_mutex.Unlock();
     return false;
 }
+
+#define COUNT_SENT_MESSAGE()                   \
+    do                                         \
+    {                                          \
+        m_totalSent++;                         \
+        m_count++;                             \
+        if ((unsigned int)m_count > m_maxSent) \
+        {                                      \
+            m_maxSent = m_count;               \
+        }                                      \
+    } while (0)
 
 bool EResLoaderMsgPriQueue::Send(unsigned int msg, bool bWait)
 {
@@ -277,33 +321,27 @@ bool EResLoaderMsgPriQueue::Send(unsigned int msg, bool bWait)
         return false;
     }
 
-    m_mutex.Acquire(ESyncObject::kWaitForever);
+    m_mutex.Lock();
     QueueList* pNode = m_FreeList;
-    m_FreeList = pNode->m_next;
+    m_FreeList = pNode->Next();
     if (m_FreeList)
     {
-        m_FreeList->m_prev = NULL;
+        m_FreeList->Prev() = NULL;
     }
 
-    pNode->m_next = NULL;
-    pNode->m_prev = NULL;
-    pNode->m_pMsgs = msg;
+    pNode->Next() = NULL;
+    pNode->Prev() = NULL;
+    pNode->Msg() = msg;
 
-    pNode->m_next = m_QueueHead;
+    pNode->Next() = m_QueueHead;
     if (m_QueueHead)
     {
-        m_QueueHead->m_prev = pNode;
+        m_QueueHead->Prev() = pNode;
     }
     m_QueueHead = pNode;
 
-    m_totalSent++;
-    m_count++;
-    if ((unsigned int)m_count > m_maxSent)
-    {
-        m_maxSent = m_count;
-    }
-
-    m_mutex.Release();
+    COUNT_SENT_MESSAGE();
+    m_mutex.Unlock();
     m_outSema.Release();
     return true;
 }
@@ -316,74 +354,77 @@ bool EResLoaderMsgPriQueue::Receive(unsigned int* pMsgOut, bool bWait)
         return false;
     }
 
-    m_mutex.Acquire(ESyncObject::kWaitForever);
+    m_mutex.Lock();
     if (pMsgOut)
     {
+        QueueList* pNode;
         if (!m_QueueCurPos)
         {
-            QueueList* pQueue = m_QueueHead;
-            while (pQueue && pQueue->m_next)
+            pNode = m_QueueHead;
+            while (pNode && pNode->Next())
             {
-                pQueue = pQueue->m_next;
+                pNode = pNode->Next();
             }
-            m_QueueCurPos = pQueue;
+            m_QueueCurPos = pNode;
         }
 
-        *pMsgOut = m_QueueCurPos->m_pMsgs;
+        *pMsgOut = m_QueueCurPos->Msg();
         if (m_QueueHead == m_QueueCurPos)
         {
             m_QueueHead = NULL;
-            if (m_QueueCurPos->m_next)
+            if (m_QueueCurPos->Next())
             {
-                m_QueueHead = m_QueueCurPos->m_next;
+                m_QueueHead = m_QueueCurPos->Next();
             }
         }
 
-        QueueList* pNode = m_QueueCurPos;
-        if (pNode->m_prev)
+        pNode = m_QueueCurPos;
+        if (pNode->Prev())
         {
-            pNode->m_prev->m_next = pNode->m_next;
-            if (m_QueueCurPos->m_next)
+            pNode->Prev()->Next() = pNode->Next();
+            if (m_QueueCurPos->Next())
             {
-                m_QueueCurPos->m_next->m_prev = m_QueueCurPos->m_prev;
+                m_QueueCurPos->Next()->Prev() = m_QueueCurPos->Prev();
             }
         }
-        else if (pNode->m_next)
+        else if (pNode->Next())
         {
-            pNode->m_next->m_prev = NULL;
+            pNode->Next()->Prev() = NULL;
         }
 
-        m_QueueCurPos = m_QueueCurPos->m_prev;
+        m_QueueCurPos = m_QueueCurPos->Prev();
         // POTENTIAL RETAIL BUG: m_FreeList can be NULL
-        m_FreeList->m_prev = pNode;
-        pNode->m_next = m_FreeList;
-        pNode->m_prev = NULL;
+        m_FreeList->Prev() = pNode;
+        pNode->Next() = m_FreeList;
+        pNode->Prev() = NULL;
         m_FreeList = pNode;
         m_count--;
     }
 
-    m_mutex.Release();
+    m_mutex.Unlock();
     m_inSema.Release();
     return true;
 }
 
 void EResourceLoaderImpl::GetQueueStats(int& count, int& maxSent, int& totalSent, int& size)
 {
-    count = m_commandQueue.m_count;
-    maxSent = m_commandQueue.m_maxSent;
-    totalSent = m_commandQueue.m_totalSent;
-    size = m_commandQueue.m_size;
+    count = m_commandQueue.GetCount();
+    maxSent = m_commandQueue.GetMaxSent();
+    totalSent = m_commandQueue.GetTotalSent();
+    size = m_commandQueue.GetSize();
 }
 
-int EResourceLoaderImpl::GetQueuedCommandCount() { return m_commandQueue.m_count; }
+int EResourceLoaderImpl::GetQueuedCommandCount() { return m_commandQueue.GetCount(); }
 
-bool EResourceLoaderImpl::IsBusy() { return (!m_pauseLoads && m_commandQueue.m_count != 0) || m_isbusy; }
+bool EResourceLoaderImpl::IsBusy() { return (!m_pauseLoads && m_commandQueue.GetCount() != 0) || m_isbusy; }
 
 EResourceLoaderImpl::EResourceLoaderImpl() : m_pauseLoadingNow(1)
 {
     m_bInitialized = false;
-    m_pGlobalIndex[0] = NULL;
-    m_pGlobalIndex[1] = NULL;
+    for (int i = 0; i < kNumGlobalIndices; i++)
+    {
+        m_pGlobalIndex[i] = NULL;
+    }
     m_allowReloads = false;
     m_pauseLoads = false;
     m_isbusy = false;
@@ -404,6 +445,9 @@ void EResourceLoaderImpl::Shutdown()
     }
     m_bInitialized = false;
     m_isbusy = false;
+#if defined(EA_PLATFORM_PS2)
+    EThread::Destroy();
+#endif
 }
 
 void EResourceLoaderImpl::TerminateThread()
@@ -442,7 +486,7 @@ void EResourceLoaderImpl::FlushCommandQueue()
     EResLoadCmd* pCmd = new EResLoadCmd;
     pCmd->cmd = kResLoadCmdFlush;
     pCmd->pFlushEvent = &flushEvent;
-    m_commandQueue.Send((unsigned int)pCmd, true);
+    sendCommand(pCmd);
     flushEvent.Wait();
 }
 
@@ -450,7 +494,7 @@ EResIndexWord* EResourceLoaderImpl::AddManager(EResourceManager* pManager)
 {
     EAutoMutex mutex(m_dataMutex);
     m_resManList.AddTail(pManager);
-    return getIndexPointer(EString(pManager->m_dataType));
+    return getIndexPointer(pManager->m_dataType);
 }
 
 void EResourceLoaderImpl::RemoveManager(EResourceManager* pManager)
@@ -459,6 +503,7 @@ void EResourceLoaderImpl::RemoveManager(EResourceManager* pManager)
     {
         return;
     }
+
     FlushCommandQueue();
     EAutoMutex mutex(m_dataMutex);
     m_resManList.Remove(pManager);
@@ -484,7 +529,7 @@ EResource* EResourceLoaderImpl::Load(EResourceManager* pManager,
     }
     else
     {
-        if (m_commandQueue.m_count < kMaxQueuedCommands && m_commandQueue.m_count > kMaxCommandsBeforeWait)
+        if (m_commandQueue.GetCount() < kMaxQueuedCommands && m_commandQueue.GetCount() > kMaxCommandsBeforeWait)
         {
             bWait = true;
         }
@@ -515,7 +560,7 @@ EResource* EResourceLoaderImpl::Load(EResourceManager* pManager,
             }
         }
 
-        m_commandQueue.Send((unsigned int)pCmd, true);
+        sendCommand(pCmd);
         if (bWait)
         {
             FlushCommandQueue();
@@ -550,7 +595,7 @@ void EResourceLoaderImpl::Unload(EResourceManager* pManager, unsigned int id)
     pCmd->uStartOffset = 0;
     pCmd->uLength = 0;
     pCmd->bWait = false;
-    m_commandQueue.Send((unsigned int)pCmd, true);
+    sendCommand(pCmd);
 }
 
 unsigned int EResourceLoaderImpl::ReadData(EFile* pSourceFile,
@@ -585,7 +630,7 @@ unsigned int EResourceLoaderImpl::ReadData(EFile* pSourceFile,
         pCmd->pBuffer = pBuffer;
         pCmd->pResult = pResult;
 
-        m_commandQueue.Send((unsigned int)pCmd, true);
+        sendCommand(pCmd);
         if (bWait)
         {
             FlushCommandQueue();
@@ -632,13 +677,14 @@ unsigned int EResourceLoaderImpl::ReadData(EResourceManager* manager,
         }
     }
 
-    m_commandQueue.Send((unsigned int)pCmd, true);
+    sendCommand(pCmd);
     if (bWait)
     {
         FlushCommandQueue();
         result = pCmd->uLength;
         delete pCmd;
     }
+
     return result;
 }
 
@@ -674,7 +720,7 @@ unsigned int EResourceLoaderImpl::WriteData(EFile* pDestFile,
         pCmd->pBuffer = pBuffer;
         pCmd->pResult = pResult;
 
-        m_commandQueue.Send((unsigned int)pCmd, true);
+        sendCommand(pCmd);
         if (bWait)
         {
             FlushCommandQueue();
@@ -694,14 +740,12 @@ EResourceManager* EResourceLoaderImpl::FindResourceManager(const char* szDataTyp
 
 inline EResourceManager* EResourceLoaderImpl::FindResourceManagerInternal(const char* szDataType)
 {
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         if (stricmp(pManager->m_dataType, szDataType) == 0)
         {
             return pManager;
         }
-        pManager = m_resManList.Next(pManager);
     }
     return NULL;
 }
@@ -710,11 +754,9 @@ void EResourceLoaderImpl::OpenFiles()
 {
     FlushCommandQueue();
     EAutoMutex fmutex2(m_dataMutex);
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         pManager->GetArchiveFile();
-        pManager = m_resManList.Next(pManager);
     }
 }
 
@@ -736,33 +778,29 @@ void EResourceLoaderImpl::CloseArchiveFile(EResourceManager* manager)
     pCmd->cmd = kResLoadCmdCloseArchiveFile;
     pCmd->pManager = manager;
     pCmd->bWait = false;
-    m_commandQueue.Send((unsigned int)pCmd, true);
+    sendCommand(pCmd);
     FlushCommandQueue();
 }
 
 void EResourceLoaderImpl::AddRefDelRefAllResources()
 {
     EAutoMutex mutex(m_dataMutex);
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         if (pManager->m_nManagerType == EResourceManager::kManagerTypeDatasets)
         {
             pManager->AddDelRefAll();
             pManager->FreeUnreferencedResources();
         }
-        pManager = m_resManList.Next(pManager);
     }
 }
 
 bool EResourceLoaderImpl::FreeOverFlowUnreferencedResources()
 {
     bool freed = false;
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         freed = pManager->FreeOverFlowUnreferencedResources() || freed;
-        pManager = m_resManList.Next(pManager);
     }
     return freed;
 }
@@ -770,11 +808,9 @@ bool EResourceLoaderImpl::FreeOverFlowUnreferencedResources()
 bool EResourceLoaderImpl::FreeUnreferencedResources()
 {
     bool freed = false;
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         freed = pManager->FreeUnreferencedResources() || freed;
-        pManager = m_resManList.Next(pManager);
     }
     return freed;
 }
@@ -793,11 +829,9 @@ bool EResourceLoaderImpl::FreeUnreferencedResources(const char* resourceType)
 int EResourceLoaderImpl::GetUnreferencedResourceCount()
 {
     int count = 0;
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
         count += pManager->GetUnreferencedResourceCount();
-        pManager = m_resManList.Next(pManager);
     }
     return count;
 }
@@ -825,20 +859,11 @@ inline void EResourceLoaderImpl::freeGlobalIndex()
         }
     }
 
-    for (EResourceManager* p = m_resManList.Head(); p; p = m_resManList.Next(p))
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
-        p->m_pIndex = NULL;
+        pManager->m_pIndex = NULL;
     }
 }
-
-struct EResIndexInfo
-{
-    EResIndexInfo(unsigned char* pBuffer) : headerSize(0), totalSize(0), pIndex((EResIndexWord*)pBuffer) {}
-
-    unsigned int headerSize;
-    unsigned int totalSize;
-    EResIndexWord* pIndex;
-};
 
 void EResourceLoaderImpl::allocateGlobalIndex()
 {
@@ -855,7 +880,7 @@ void EResourceLoaderImpl::allocateGlobalIndex()
         indexPath += ".IND";
 
         EFile* pFile;
-        int retriesLeft = 10;
+        int retriesLeft = kMaxOpenAttempts;
         do
         {
             _eorFileSys.Create(pFile, indexPath, "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
@@ -868,34 +893,28 @@ void EResourceLoaderImpl::allocateGlobalIndex()
         if (pFile)
         {
             unsigned char indexBuffer[256];
-            EResIndexInfo info(indexBuffer);
-            pFile->Read(info.pIndex, sizeof(*info.pIndex));
-            info.headerSize = (info.pIndex[0] + 1) * sizeof(*info.pIndex) + sizeof(*info.pIndex);
-            pFile->Read(indexBuffer + sizeof(*info.pIndex), info.headerSize - sizeof(*info.pIndex));
+            unsigned char* pData = indexBuffer;
+            EResIndexHeader header(indexBuffer);
+            pFile->Read(pData, sizeof(EResIndexWord));
+            pData += sizeof(EResIndexWord);
+            unsigned int headerSize = header.GetHeaderSize();
+            pFile->Read(pData, headerSize - sizeof(EResIndexWord));
 
-            info.totalSize = info.pIndex[info.pIndex[0] + 1];
-            m_pGlobalIndex[currentIndexNum] = MainHeap()->MallocWrapper(info.totalSize, 0);
-            memcpy(m_pGlobalIndex[currentIndexNum], indexBuffer, info.headerSize);
-            pFile->Read((char*)m_pGlobalIndex[currentIndexNum] + info.headerSize, info.totalSize - info.headerSize);
+            unsigned int totalSize = header.GetTotalSize();
+            m_pGlobalIndex[currentIndexNum] = MainHeap()->MallocWrapper(totalSize, 0);
+            memcpy(m_pGlobalIndex[currentIndexNum], indexBuffer, headerSize);
+            pFile->Read((char*)m_pGlobalIndex[currentIndexNum] + headerSize, totalSize - headerSize);
             _eorFileSys.Destroy(pFile);
         }
+
         indexPath.Empty();
     }
 
-    EResourceManager* pManager = m_resManList.Head();
-    while (pManager)
+    for (EResourceManager* pManager = m_resManList.Head(); pManager; pManager = m_resManList.Next(pManager))
     {
-        pManager->m_pIndex = getIndexPointer(EString(pManager->m_dataType));
-        pManager = m_resManList.Next(pManager);
+        pManager->m_pIndex = getIndexPointer(pManager->m_dataType);
     }
 }
-
-struct EResIndexCount
-{
-    EResIndexCount(void* index) : count(((EResIndexWord*)index)[0]) {}
-
-    int count;
-};
 
 EResIndexWord* EResourceLoaderImpl::getIndexPointer(const EString& dataType)
 {
@@ -907,12 +926,13 @@ EResIndexWord* EResourceLoaderImpl::getIndexPointer(const EString& dataType)
             continue;
         }
 
-        EResIndexCount header(index);
-        for (int i = 0; i < header.count; i += 2)
+        EResIndexHeader header(index);
+        int numOffsets = header.GetNumOffsets();
+        for (int i = 0; i < numOffsets; i += 2)
         {
-            if (dataType.CompareNoCase((const char*)index + ((EResIndexWord*)index)[i + 1]) == 0)
+            if (dataType.CompareNoCase(header.GetDataType(i)) == 0)
             {
-                return (EResIndexWord*)((char*)index + ((EResIndexWord*)index)[i + 2]);
+                return header.GetIndex(i);
             }
         }
     }
@@ -937,6 +957,7 @@ void EResourceLoaderImpl::Main()
         {
             return;
         }
+
         EThread::ValidateAllStacks();
     }
 }
@@ -1052,6 +1073,7 @@ EResource* EResourceLoaderImpl::DoLoadResource(EResourceManager* pManager,
 {
     EFile* overrideFile = NULL;
     unsigned int endPos = 0;
+
     if (pSourceFile)
     {
         if (pManager->m_nManagerType == EResourceManager::kManagerTypeSimDatas)
@@ -1060,11 +1082,15 @@ EResource* EResourceLoaderImpl::DoLoadResource(EResourceManager* pManager,
         }
         else
         {
-            endPos = uLength + pSourceFile->Tell();
+            endPos = pSourceFile->Tell() + uLength;
         }
     }
     else if (!pSourceFile)
     {
+#if defined(EA_PLATFORM_PS2)
+        _discFileMan.StopAllStreaming();
+#endif
+
         if (!pManager->LookupId(id, uStartOffset, uLength))
         {
             return NULL;
@@ -1100,21 +1126,10 @@ EResource* EResourceLoaderImpl::DoLoadResource(EResourceManager* pManager,
         }
     }
 
-    if (endPos && endPos != pSourceFile->Tell())
+    if (endPos && pSourceFile->Tell() != endPos)
     {
         pSourceFile->Seek(endPos, EFile::ST_SET);
     }
+
     return result;
 }
-
-void EResourceLoaderImpl::EnableReloads(bool allowReloads) { m_allowReloads = allowReloads; }
-
-void EResourceLoaderImpl::PauseLoads() { m_pauseLoads = true; }
-
-void EResourceLoaderImpl::UnPauseLoads()
-{
-    m_pauseLoads = false;
-    m_pauseLoadingNow.Signal();
-}
-
-bool EResourceLoaderImpl::AreLoadsPaused() { return m_pauseLoads; }

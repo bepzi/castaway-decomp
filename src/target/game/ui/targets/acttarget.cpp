@@ -1,21 +1,20 @@
+#include "target/game/aptauxpceorgl.h"
 #include "target/game/ui/targets/g2dtarget.h"
+#include "target/game/global.h"
 #include "target/game/ui/targets/h2dtarget.h"
 #include "target/game/ui/targets/acttarget.h"
 #include <EASTL/list.h>
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/callback.hpp"
 #include <EASTL/iterator.h>
-#include "target/game/global.h"
 #include "target/game/gamedata.h"
 #include "target/game/interactor/interactormanager.h"
-#include "target/game/ui/targets/h2dtarget.h"
 #include "target/game/ui/core/uireflow.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/castarget_tsc6_enums.h"
 #include "target/game/simulator/core/interaction.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/ui/core/uiaudio.h"
-#include "target/game/aptauxpceorgl.h"
 #include "target/game/aptstring.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/samples.h"
@@ -101,16 +100,95 @@ static const char* const AQU_item15 = "AQU_item15";
 static const char* const AQU_item16 = "AQU_item16";
 static const char* const AQU_item17 = "AQU_item17";
 
+#define SET_ITEM_NAMES(INDEX)                              \
+    m_items[INDEX].containerName = (char*)AQU_item##INDEX; \
+    m_items[INDEX].shaderName = (char*)AQU_shdr##INDEX;    \
+    m_items[INDEX].frameName = (char*)AQU_frame##INDEX;    \
+    m_items[INDEX].callbackName = (char*)AQU_item_tween##INDEX
+
 ACTTarget::ACTTarget()
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &ACTTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &ACTTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &ACTTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "ACTTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(ACTTarget, "ACTTarget");
+
+    InstallGetVariableCommand(AQU_exists);
+
+    InstallSetVariableCommand(AQU_show_callback);
+    InstallSetVariableCommand(AQU_hide_callback);
+    InstallSetVariableCommand(AQU_item_tween0);
+    InstallSetVariableCommand(AQU_item_tween1);
+    InstallSetVariableCommand(AQU_item_tween2);
+    InstallSetVariableCommand(AQU_item_tween3);
+    InstallSetVariableCommand(AQU_item_tween4);
+    InstallSetVariableCommand(AQU_item_tween5);
+    InstallSetVariableCommand(AQU_item_tween6);
+    InstallSetVariableCommand(AQU_item_tween7);
+    InstallSetVariableCommand(AQU_item_tween8);
+    InstallSetVariableCommand(AQU_item_tween9);
+    InstallSetVariableCommand(AQU_item_tween10);
+    InstallSetVariableCommand(AQU_item_tween11);
+    InstallSetVariableCommand(AQU_item_tween12);
+    InstallSetVariableCommand(AQU_item_tween13);
+    InstallSetVariableCommand(AQU_item_tween14);
+    InstallSetVariableCommand(AQU_item_tween15);
+    InstallSetVariableCommand(AQU_item_tween16);
+    InstallSetVariableCommand(AQU_item_tween17);
+
+    Install2DObject(AQU_frame0, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame1, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame2, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame3, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame4, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame5, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame6, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame7, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame8, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame9, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame10, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame11, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame12, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame13, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame14, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame15, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame16, kShader_action_backdrop, 0);
+    Install2DObject(AQU_frame17, kShader_action_backdrop, 0);
+
+    Install2DObject(AQU_shdr0, kShader_empty, 0);
+    Install2DObject(AQU_shdr1, kShader_empty, 0);
+    Install2DObject(AQU_shdr2, kShader_empty, 0);
+    Install2DObject(AQU_shdr3, kShader_empty, 0);
+    Install2DObject(AQU_shdr4, kShader_empty, 0);
+    Install2DObject(AQU_shdr5, kShader_empty, 0);
+    Install2DObject(AQU_shdr6, kShader_empty, 0);
+    Install2DObject(AQU_shdr7, kShader_empty, 0);
+    Install2DObject(AQU_shdr8, kShader_empty, 0);
+    Install2DObject(AQU_shdr9, kShader_empty, 0);
+    Install2DObject(AQU_shdr10, kShader_empty, 0);
+    Install2DObject(AQU_shdr11, kShader_empty, 0);
+    Install2DObject(AQU_shdr12, kShader_empty, 0);
+    Install2DObject(AQU_shdr13, kShader_empty, 0);
+    Install2DObject(AQU_shdr14, kShader_empty, 0);
+    Install2DObject(AQU_shdr15, kShader_empty, 0);
+    Install2DObject(AQU_shdr16, kShader_empty, 0);
+    Install2DObject(AQU_shdr17, kShader_empty, 0);
+
+    SET_ITEM_NAMES(0);
+    SET_ITEM_NAMES(1);
+    SET_ITEM_NAMES(2);
+    SET_ITEM_NAMES(3);
+    SET_ITEM_NAMES(4);
+    SET_ITEM_NAMES(5);
+    SET_ITEM_NAMES(6);
+    SET_ITEM_NAMES(7);
+    SET_ITEM_NAMES(8);
+    SET_ITEM_NAMES(9);
+    SET_ITEM_NAMES(10);
+    SET_ITEM_NAMES(11);
+    SET_ITEM_NAMES(12);
+    SET_ITEM_NAMES(13);
+    SET_ITEM_NAMES(14);
+    SET_ITEM_NAMES(15);
+    SET_ITEM_NAMES(16);
+    SET_ITEM_NAMES(17);
 
     for (int i = 0; i < kNumPositions; i++)
     {
@@ -164,14 +242,14 @@ void ACTTarget::SetVariable(const char* szCommand, const char*)
 
 char* ACTTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (strcmp(AQU_exists, szVar) == 0)
     {
         m_ACTLoaded = true;
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -182,7 +260,9 @@ void ACTTarget::Update()
         return;
     }
 
-    if (InteractorModule::InteractorManager::GetSingleton()->IsInitialized())
+    InteractorModule::InteractorManager* interactorManager = InteractorModule::InteractorManager::GetSingleton();
+    bool interactorInitialized = interactorManager->IsInitialized();
+    if (interactorInitialized)
     {
         if (!m_ACTActive)
         {
@@ -204,13 +284,13 @@ void ACTTarget::Update()
         if (m_displayState && !m_ACTActive)
         {
             UIReflow reflow;
-            const char* id = AQU;
-            reflow.ResetVisibility(id, true);
-            reflow.OpenTweenBlock(id, 275, 0, AQU_show_callback);
+            reflow.ResetVisibility(AQU, true);
+            reflow.OpenTweenBlock(AQU, 275, 0, AQU_show_callback);
             reflow.Tween_X(0);
             reflow.Tween_Y(0);
             reflow.Tween_Alpha(255);
             reflow.SubmitTweenBlock();
+
             m_ACTActive = true;
             m_tweenActive = true;
         }
@@ -222,6 +302,7 @@ void ACTTarget::Update()
             reflow.Tween_Y(128);
             reflow.Tween_Alpha(0);
             reflow.SubmitTweenBlock();
+
             m_tweenActive = true;
         }
     }
@@ -237,11 +318,13 @@ void ACTTarget::Update()
             {
                 iqRecord* iqRec = *it;
                 m_list.erase(it);
+
                 if (_globals._pSelectedSim == iqRec->person)
                 {
                     PlaceItem(rec, iqRec->pAction, iqRec->actionID, iqRec->person, iqRec->strName, iqRec->shaderID,
                               iqRec->pShader, iqRec->insertGUID);
                 }
+
                 delete iqRec;
             }
         } while (m_list.size() != 0 && rec);
@@ -312,6 +395,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
     rec->action = pAction;
     rec->actionID = actionID;
     rec->person = person;
+
     if (pShader)
     {
         Install2DObject(rec->shaderName, pShader, 0);
@@ -323,8 +407,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
     Install2DObject(rec->frameName, kShader_action_backdrop, 0);
 
     bool insertOccured = false;
-    ACTRecord* irec = m_head;
-    if (irec == NULL)
+    if (m_head == NULL)
     {
         m_head = rec;
         insertOccured = true;
@@ -335,6 +418,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
     }
     else if (insertGUID != 0)
     {
+        ACTRecord* irec = m_head;
         do
         {
             if (irec->actionID == (int)insertGUID)
@@ -342,6 +426,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
                 insertOccured = true;
                 rec->prev = irec->prev;
                 rec->next = irec;
+
                 if (irec->prev)
                 {
                     irec->prev->next = rec;
@@ -381,6 +466,7 @@ void ACTTarget::PlaceItem(ACTTarget::ACTRecord* rec,
     reflow.Reflow_Y(rec->tweeny);
     reflow.Reflow_Alpha(0);
     reflow.Reflow_Visibility(true);
+
     reflow.Reflow_Id(rec->frameName);
     reflow.Reflow_ColorOnlyOverride(0xffffff);
     reflow.SubmitReflowBlock();
@@ -413,6 +499,7 @@ void ACTTarget::RemoveAction(const Interaction* pAction)
             }
             // POTENTIAL RETAIL BUG: increments erased iterator
         } while (++it != m_list.end() && !found);
+
         if (found)
         {
             return;
@@ -471,12 +558,14 @@ void ACTTarget::RemoveAction(const Interaction* pAction)
             }
 
             DebugListValidation();
+
             rec->y = (int)m_pos[rec->post].y + 128;
             rec->needsToExit = true;
             if (rec->post == 0)
             {
                 Install2DObject(rec->frameName, kShader_action_backdrop, 0);
             }
+
             ReOrderActionQueue();
         }
         else
@@ -524,11 +613,11 @@ ACTTarget::ACTRecord* ACTTarget::GetRecord()
         }
     } while ((i < kMaxItems) & !found);
 
-    if (found)
+    if (!found)
     {
-        return &m_items[i];
+        return NULL;
     }
-    return NULL;
+    return &m_items[i];
 }
 
 void ACTTarget::ReOrderActionQueue()
@@ -551,6 +640,7 @@ void ACTTarget::ReOrderActionQueue()
             {
                 Install2DObject(rec->frameName, kShader_action_backdrop, 0);
             }
+
             rec->post = pos;
             rec->x = m_pos[pos].x;
             rec->y = m_pos[pos].y;
@@ -609,6 +699,7 @@ void ACTTarget::CancelCurrentObject()
         rec = m_selectedCancelModeItem;
         pPerson->RemoveAction(rec->actionID);
         UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+
         if (!m_cancelModeEnabled)
         {
             return;
@@ -670,6 +761,7 @@ void ACTTarget::ExitCancelMode()
     m_previousCancelModeItem = m_selectedCancelModeItem;
     m_selectedCancelModeItem = NULL;
     UpdateCancelModeWidgets();
+
     UIReflow reflow;
     reflow.ResetVisibility("AQU_SelectorIcon", false);
     _gd.m_pH2DTarget->ACTCancelModeExited();

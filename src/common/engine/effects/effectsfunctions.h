@@ -10,27 +10,17 @@ namespace Effects
         gPrecomputedTableIndex &= kPreComputedTableSize - 1;
         return gPrecomputedRand32Table[gPrecomputedTableIndex++];
     }
-} // namespace Effects
-namespace Effects
-{
+
     inline float Rand2f()
     {
-        union
-        {
-            unsigned int i;
-            float f;
-        } r;
-        r.i = (Rand2() & kFloatMantissaMask) | kFloatOneBits;
-        return r.f - 1.0f;
+        float f;
+        unsigned int bits = Rand2();
+        RANDOM_BITS_TO_FLOAT(f, bits);
+        return f;
     }
-} // namespace Effects
-namespace Effects
-{
+
     void PreComputeRand32Table();
-}
-namespace Effects
-{
     void SetSeed2(int seed);
-}
+} // namespace Effects
 
 #endif

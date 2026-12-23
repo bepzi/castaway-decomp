@@ -27,6 +27,7 @@ public:
     void Attach(int id);
     void Destroy();
     void Start();
+    void Suspend();
     void SetPriority(int priority);
     bool IsCallingThread();
     void* GetStack();

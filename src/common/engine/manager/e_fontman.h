@@ -10,9 +10,9 @@ class EResource;
 class EFontManager : public EResourceManager
 {
 public:
-    virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);
     ERFont* AddRef(unsigned int id, EFile* pFile, int length)
     { return (ERFont*)EResourceManager::AddRef(id, pFile, length); }
+    virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);
 };
 
 #endif

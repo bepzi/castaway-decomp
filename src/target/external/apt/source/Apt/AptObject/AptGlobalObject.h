@@ -14,7 +14,7 @@ public:
     virtual ~AptGlobal() {}
     AptValue* Lookup(const EAStringC* pKey) const;
     void Set(const EAStringC* pKey, AptValue* pValue);
-    AptGlobal() : AptObject(AptVFT_Global, 0xB) { setGCRoot(1); }
+    AptGlobal() : AptObject(AptVFT_Global, 11) { setGCRoot(1); }
 };
 
 extern AptGlobal* gpGlobalGlobalObject;

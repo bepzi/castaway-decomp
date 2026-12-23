@@ -28,34 +28,29 @@ namespace Effects
         }
         gPrecomputedTableIndex = 0;
     }
-} // namespace Effects
 
-namespace Effects
-{
     static const int kMinStdRandMultiplier = 16807;
+    static const int kMinStdRandModulus = 0x7FFFFFFF;
 
-    static inline int MinStdRand(int seed)
+    static inline unsigned int MinStdRand()
     {
-        unsigned int lo = (seed & 0xFFFF) * kMinStdRandMultiplier;
-        unsigned int hi = ((unsigned int)seed >> 16) * kMinStdRandMultiplier;
-        hi = (hi >> 15) + ((hi << 16) & 0x7FFF0000);
-        seed = lo;
-        seed += hi;
-        if (seed < 0)
+        unsigned int lo = (gRand & 0xFFFF) * kMinStdRandMultiplier;
+        unsigned int hi = (gRand >> 16) * kMinStdRandMultiplier;
+        gRand = lo + ((hi & 0x7FFF) << 16) + (hi >> 15);
+        if ((int)gRand < 0)
         {
-            seed += 0x80000001;
+            gRand -= kMinStdRandModulus;
         }
-        return seed;
+        return gRand;
     }
 
     void SetSeed2(int seed)
     {
         gRandIndexk2 = kRandTable2Size;
+        gRand = seed;
         for (int i = 0; i < kRandTable2Size; i++)
         {
-            seed = MinStdRand(seed);
-            gRandTable2[i] = seed;
+            gRandTable2[i] = MinStdRand();
         }
-        gRand = seed;
     }
 } // namespace Effects

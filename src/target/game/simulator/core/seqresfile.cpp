@@ -1,5 +1,6 @@
 #include "target/game/simulator/core/seqresfile.h"
 
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/iffresfile2.h"
 #include "target/game/simulator/utility/fileutils.h"
 
@@ -12,13 +13,18 @@ enum OpenSpecFileType
 };
 
 static const int kErrNoMatchingSpec = -250;
+static const int kMaxCreatedFiles = 8;
 
 static int TryCatExtension(StackString<kMaxPathLength>& origPath, SeqResFile::OpenSpec* openSpec)
 {
     if (openSpec->fileType == kOpenSpecNone)
+    {
         return 0;
+    }
     if (openSpec->extension.length() < 2 || openSpec->extension.charAt(0) != '.')
+    {
         return 0;
+    }
 
     StackString<kMaxPathLength> myExt(openSpec->extension);
     StackString<kMaxPathLength> ext;
@@ -32,7 +38,9 @@ static int TryCatExtension(StackString<kMaxPathLength>& origPath, SeqResFile::Op
     StackString<kMaxPathLength> bareName;
     ExtractFileName(barePath, bareName);
     if (bareName.length() == 0)
+    {
         return 0;
+    }
 
     origPath.copy(barePath);
     origPath.append(myExt, -1);
@@ -78,14 +86,17 @@ int SeqResFile::CreateIResFile(iResFile* resFile,
         }
 
         delete resFile;
-        return lastErr;
+        if (lastErr == kResErrFileExists)
+        {
+            return lastErr;
+        }
     }
-    return kErrNoMatchingSpec;
+
+    return lastErr;
 }
 
 int SeqResFile::OpenIResFile(iResFile* resFile, const StringBuffer& inName, int ct, bool& success)
 {
-    bool bad;
     int lastErr = kErrNoMatchingSpec;
     if (resFile)
     {
@@ -98,15 +109,7 @@ int SeqResFile::OpenIResFile(iResFile* resFile, const StringBuffer& inName, int 
             temErr = resFile->Open(name);
         }
 
-        bad = false;
-        if (temErr && !resFile->ValidFile())
-        {
-            bad = true;
-        }
-        if (!bad && !temErr)
-        {
-            resFile->ValidFile();
-        }
+        E_ASSERT((temErr && !resFile->ValidFile()) || (!temErr && resFile->ValidFile()));
 
         if (temErr)
         {
@@ -143,15 +146,19 @@ int SeqResFile::DeleteIResFile(iResFile* resFile, const StringBuffer& inName, in
         }
 
         delete resFile;
-        return lastErr;
+        if (lastErr == kResErrNoWritableFile || lastErr == kResErrNotWritable)
+        {
+            return lastErr;
+        }
     }
-    return kErrNoMatchingSpec;
+
+    return lastErr;
 }
 
 int SeqResFile::Create(const StringBuffer& inName)
 {
     int lastErr = kErrNoMatchingSpec;
-    StackString<32> created[8];
+    StackString<32> created[kMaxCreatedFiles];
     int createCnt = 0;
     for (int ct = 0; fOpenSpecs[ct].fileType; ct++)
     {
@@ -196,6 +203,7 @@ int SeqResFile::Create(const StringBuffer& inName)
 int SeqResFile::Delete(const StringBuffer& inName)
 {
     int lastErr = kErrNoMatchingSpec;
+    bool success = false;
     for (int ct = 0; fOpenSpecs[ct].fileType; ct++)
     {
         iResFile* temFile = NULL;
@@ -215,7 +223,8 @@ int SeqResFile::Delete(const StringBuffer& inName)
         lastErr = DeleteIResFile(temFile, inName, ct);
     }
 
-    return lastErr;
+    // POTENTIAL RETAIL BUG: success is never set
+    return success ? 0 : lastErr;
 }
 
 int SeqResFile::Open(const StringBuffer& inName)

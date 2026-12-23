@@ -2,6 +2,7 @@
 #define COMMON_BASE_CORE_E_FILESYSTEM_H
 
 #include "common/base/core/e_file.h"
+#include <stdio.h>
 #include <string.h>
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
@@ -31,7 +32,8 @@ typedef EFile* (*EFileCreatorFn)(EFile*, const char*, const char*, EFile::Device
 class EFileSystem : public EGlobalManagerClient
 {
 public:
-    class FileCreator;
+    typedef EFile* (*CreatorFn)(EFile*, char*, char*, EFile::DeviceType, EFile::AccessMode, unsigned int);
+
     class FileCreator
     {
     public:
@@ -44,12 +46,11 @@ public:
                    m_ext[2] == o.m_ext[2] && m_ext[3] == o.m_ext[3];
         }
 
-        FileCreator(
-            EFile* (*pfnCreator)(EFile*, const char*, const char*, EFile::DeviceType, EFile::AccessMode, unsigned int),
-            EFile::DeviceType eDevice,
-            EFile::IOMode eMode,
-            EFile::AccessMode eAccess,
-            const char* pszExt);
+        FileCreator(EFileCreatorFn pfnCreator,
+                    EFile::DeviceType eDevice,
+                    EFile::IOMode eMode,
+                    EFile::AccessMode eAccess,
+                    const char* pszExt);
 
         friend class EFileSystem;
 
@@ -62,19 +63,34 @@ public:
             SCORE_MISMATCH = 1 << 31
         };
 
+        static int ScoreItem(int mine, int wanted, int matchScore)
+        {
+            int score;
+            if (mine == wanted)
+            {
+                score = matchScore;
+            }
+            else if (mine == EFile::DT_UNSPECIFIED)
+            {
+                score = 0;
+            }
+            else
+            {
+                score = SCORE_MISMATCH;
+            }
+            return score;
+        }
+
         int Score(EFile::DeviceType eDevice, EFile::IOMode eMode, EFile::AccessMode eAccess, const char* pszExt) const
         {
-            int score =
-                (m_device == eDevice) ? SCORE_DEVICE_MATCH : ((m_device == EFile::DT_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
-            score |=
-                (m_ioMode == eMode) ? SCORE_IO_MODE_MATCH : ((m_ioMode == EFile::IOM_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
+            int score = ScoreItem(m_device, eDevice, SCORE_DEVICE_MATCH);
+            score |= ScoreItem(m_ioMode, eMode, SCORE_IO_MODE_MATCH);
             if (score < 0)
             {
                 return score;
             }
 
-            score |= (m_accMode == eAccess) ? SCORE_ACCESS_MATCH :
-                                              ((m_accMode == EFile::AM_UNSPECIFIED) ? 0 : SCORE_MISMATCH);
+            score |= ScoreItem(m_accMode, eAccess, SCORE_ACCESS_MATCH);
             score &= ~SCORE_MISMATCH;
 
             if (pszExt && *pszExt)
@@ -93,7 +109,7 @@ public:
         }
 
     private:
-        EFile* (*m_creatorCB)(EFile*, char*, char*, EFile::DeviceType, EFile::AccessMode, unsigned int);
+        CreatorFn m_creatorCB;
         EFile::DeviceType m_device;
         EFile::IOMode m_ioMode;
         EFile::AccessMode m_accMode;
@@ -122,15 +138,15 @@ public:
     virtual void ShutdownResetList() {}
     EFileSystem();
 
-    typedef EFile* (*CreatorFn)(EFile*, char*, char*, EFile::DeviceType, EFile::AccessMode, unsigned int);
-
     CreatorFn FindCreator(EFile::DeviceType eDevice,
                           EFile::IOMode eMode,
                           EFile::AccessMode eAccess,
                           const char* pszExt) const;
     void Destroy(EFile*& pFile);
     bool HDDInitialized();
+    HDDStatusFlags GetHDDStatus();
     bool HDDTmpInitialized();
+    bool HDDSaveInitialized();
     bool RegisterFileCreator(EFile::DeviceType eDevice,
                              EFile::IOMode eMode,
                              EFile::AccessMode eAccess,
@@ -147,5 +163,14 @@ protected:
     HDDStatusFlags m_hddSaveStatus;
     eastl::vector<EFile*>* m_pFilesToCloseOnReset;
 };
+
+extern "C"
+{
+    FILE* efopen(const char* fileName, const char* mode);
+    int efclose(FILE* stream);
+    size_t efread(void* ptr, size_t size, size_t count, FILE* stream);
+    int efseek(FILE* stream, long offset, int whence);
+    long eftell(FILE* stream);
+}
 
 #endif

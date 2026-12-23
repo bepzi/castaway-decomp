@@ -61,7 +61,9 @@ void EGameStateMan::Update()
     {
         _globals.m_pCheats->Update();
     }
-    TNodeList<EGameState*>::GetData(m_nliCurGame)->Update();
+
+    EGameState* pState = TNodeList<EGameState*>::GetData(m_nliCurGame);
+    pState->Update();
 }
 
 void EGameStateMan::Draw(ERC* prc) { TNodeList<EGameState*>::GetData(m_nliCurGame)->Draw(prc); }

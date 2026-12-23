@@ -6,6 +6,7 @@ const float BlendingTweakTool::kBlendToDefaultIdle = 0.5f;
 const float BlendingTweakTool::kWalkRunBlendTime = 0.1f;
 const float BlendingTweakTool::kTurnToIdleBlendTime = 0.3f;
 const float BlendingTweakTool::kIdleToSkillBlendTime = 0.3f;
+const float BlendingTweakTool::kEarlyExitBlendTime = 0.5f;
 const float BlendingTweakTool::kTurnToTurnBlendTime = 0.2f;
 const float BlendingTweakTool::kOtherToTurnBlendTime = 0.1f;
 const float BlendingTweakTool::kSidestepBlendTime = 0.2f;

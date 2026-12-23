@@ -7,7 +7,11 @@
 #include "common/engine/utility/e_keyboard.cpp"
 #include "common/engine/utility/e_misc.cpp"
 #include "common/engine/utility/e_mouse.cpp"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/utility/ps2/e_ps2vibrate.cpp"
+#else
 #include "common/engine/utility/e_vibrate.cpp"
+#endif
 #include "common/engine/utility/interestfade.cpp"
 #include "common/engine/utility/locatbig.cpp"
 #include "common/engine/utility/lzsscompressor.cpp"

@@ -4,7 +4,7 @@
 #include "target/game/simulator/core/queue.h"
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
-#include "target/external/apt/source/Apt/AptDisplayList_enums.h"
+#include "target/external/apt/source/Apt/AptUserFunctions.h"
 
 struct AptAuxGeoInfo;
 struct AptSavedInputRecord;
@@ -14,14 +14,6 @@ class EVec2;
 class FlashBigFile;
 class UIObjectBase;
 struct psystem;
-
-enum AptGetBytesEnum
-{
-    AptGetBytesEnum_MovieClip = 0,
-    AptGetBytesEnum_Sound = 1,
-    AptGetBytesEnum_XML = 2,
-    AptGetBytesEnum_LoadVars = 3
-};
 
 enum AptAuxCharacterType
 {
@@ -101,7 +93,6 @@ void UTF8ToUCS2(char* szSrc, int nLen, unsigned short* pDst);
 extern int iUseStencil;
 extern int iUseStencilCCR;
 extern int _clampAptColorsAt128;
-extern psystem* g_pTextParticleSystem;
 extern AptViewer* _gpAptViewer;
 
 #endif

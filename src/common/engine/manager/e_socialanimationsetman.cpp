@@ -8,8 +8,7 @@ EAHeap* ESocialAnimationSetManager::GetHeap() { return AnimationHeap(); }
 
 EResource* ESocialAnimationSetManager::AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id)
 {
-    ERSocialAnimationSet* pSet =
-        ::new (MainHeap()->MallocWrapper(sizeof(ERSocialAnimationSet), 0)) ERSocialAnimationSet;
+    ERSocialAnimationSet* pSet = new ERSocialAnimationSet;
     pSet->SetResId(id);
     pSet->Load(pFile);
     return pSet;

@@ -35,6 +35,7 @@ public:
     static const int kNumIcons = 15;
     static const int kNumSection0Icons = 10;
     static const int kNumSection1Icons = kNumIcons - kNumSection0Icons;
+    static const size_t kReturnStringSize = 128;
 
     enum NotifyCompleted
     {

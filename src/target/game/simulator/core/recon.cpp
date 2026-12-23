@@ -16,7 +16,7 @@ static Scheme scheme8(2, 4, 6, 8);
 static Scheme scheme16(5, 8, 13, 16);
 static Scheme scheme32(6, 11, 21, 32);
 static Scheme schemeVer1(2, 13, 21, 32);
-static FILE* dumpFile;
+static FILE* dumpFile = NULL;
 
 static const unsigned short kWideStringMark = 0xFFFE;
 static const unsigned short kWideStringMarkSwapped = 0xFEFF;
@@ -27,6 +27,7 @@ ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swiz
     fSize = size;
     fPosition = 0;
     fMode = mode;
+    fSwizzle = swizzle;
 
     fUsesStringTable = false;
     fCmprsOn = false;
@@ -35,7 +36,9 @@ ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swiz
     fLastStringIndex = 0;
     fNextMask = 0;
     fMarkPos = 0;
-    fSwizzle = kIsBigEndian || swizzle;
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    fSwizzle = true;
+#endif
 }
 
 ReconBuffer::ReconBuffer()
@@ -44,6 +47,7 @@ ReconBuffer::ReconBuffer()
     fSize = 0;
     fPosition = 0;
     fMode = kCounting;
+    fSwizzle = false;
 
     fUsesStringTable = false;
     fCmprsOn = false;
@@ -52,7 +56,9 @@ ReconBuffer::ReconBuffer()
     fLastStringIndex = 0;
     fNextMask = 0;
     fMarkPos = 0;
-    fSwizzle = kIsBigEndian;
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    fSwizzle = true;
+#endif
 }
 
 ReconBuffer::~ReconBuffer()
@@ -73,7 +79,9 @@ void ReconBuffer::EnableCompression() { fCmprsOn = true; }
 inline void Precision::SignExtend(int* value)
 {
     if (*value & fMask)
+    {
         *value |= fMask;
+    }
 }
 
 inline int Precision::GetBitCount() { return fBitCount; }
@@ -89,12 +97,23 @@ inline bool Precision::Fits(int intVal)
 inline int Scheme::GetSize(int intVal)
 {
     if (precsn[0].Fits(intVal))
+    {
         return 0;
+    }
     if (precsn[1].Fits(intVal))
+    {
         return 1;
+    }
     if (precsn[2].Fits(intVal))
+    {
         return 2;
-    return precsn[3].Fits(intVal) ? 3 : 4;
+    }
+    if (precsn[3].Fits(intVal))
+    {
+        return 3;
+    }
+
+    return 4;
 }
 
 void ReconBuffer::ReconCmprInt(int* value, Scheme* sch)
@@ -170,7 +189,9 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
             }
 
             if (*bitVal & mask)
+            {
                 *dest |= destMask;
+            }
             mask >>= 1;
             destMask >>= 1;
         }
@@ -189,12 +210,14 @@ void ReconBuffer::ReconBits(int bitCount, int* bitVal)
         {
             if (srcMask == 0)
             {
-                srcMask = 0x80;
                 src++;
+                srcMask = 0x80;
             }
 
             if (*src & srcMask)
+            {
                 *bitVal |= mask;
+            }
             mask >>= 1;
             srcMask >>= 1;
         }
@@ -229,8 +252,10 @@ void ReconBuffer::Recon8(signed char* value, int numelems)
                 value++;
             }
         }
+
         return;
     }
+
     if (fMode == kCounting)
     {
         fPosition += numelems;
@@ -287,8 +312,10 @@ void ReconBuffer::Recon16(short* value, int numelems)
                 value++;
             }
         }
+
         return;
     }
+
     if (fMode == kCounting)
     {
         fPosition += numelems * 2;
@@ -351,8 +378,10 @@ void ReconBuffer::Recon32(int* value, int numelems)
                 value++;
             }
         }
+
         return;
     }
+
     if (fMode == kCounting)
     {
         fPosition += numelems * 4;
@@ -390,6 +419,7 @@ void ReconBuffer::Recon32(int* value, int numelems)
             *dest++ = *src++;
             *dest++ = *src++;
         }
+
         fPosition += 4;
     }
 }
@@ -417,8 +447,10 @@ void ReconBuffer::ReconFloat(float* value, int numelems)
                 value++;
             }
         }
+
         return;
     }
+
     if (fMode == kCounting)
     {
         fPosition += numelems * 4;
@@ -456,6 +488,7 @@ void ReconBuffer::ReconFloat(float* value, int numelems)
             *dest++ = *src++;
             *dest++ = *src++;
         }
+
         fPosition += 4;
     }
 }
@@ -463,7 +496,9 @@ void ReconBuffer::ReconFloat(float* value, int numelems)
 void ReconBuffer::ReconMark()
 {
     if (fCmprsOn)
+    {
         PadBits();
+    }
 
     if (fMode != kCounting)
     {
@@ -474,12 +509,14 @@ void ReconBuffer::ReconMark()
                 int* lastMark = (int*)((char*)fData + fMarkPos);
                 signed char* src = (signed char*)&fPosition;
                 signed char* dest = (signed char*)lastMark;
-                dest[0] = src[0];
-                dest[1] = src[1];
-                dest[2] = src[2];
-                dest[3] = src[3];
+                *dest++ = *src++;
+                *dest++ = *src++;
+                *dest++ = *src++;
+                *dest++ = *src++;
                 if (fSwizzle)
+                {
                     Swizzle4(lastMark);
+                }
             }
 
             fMarkPos = fPosition;
@@ -493,12 +530,14 @@ void ReconBuffer::ReconMark()
         {
             signed char* src = (signed char*)fData + fPosition;
             signed char* dest = (signed char*)&fMarkPos;
-            dest[0] = src[0];
-            dest[1] = src[1];
-            dest[2] = src[2];
-            dest[3] = src[3];
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
             if (fSwizzle)
+            {
                 Swizzle4(&fMarkPos);
+            }
         }
     }
 
@@ -508,9 +547,13 @@ void ReconBuffer::ReconMark()
 void ReconBuffer::ReadToNextMark()
 {
     if (fCmprsOn)
+    {
         PadBits();
+    }
     if (fMode == kReading)
+    {
         fPosition = fMarkPos;
+    }
 }
 
 void ReconBuffer::ReconString(BString& str)
@@ -733,10 +776,12 @@ void ReconBuffer::ReconString(StringBuffer2& str)
         {
             str.copy(out + 1);
             int len = str.length();
+#if defined(EA_SYSTEM_BIG_ENDIAN)
             for (int i = 0; i < len; i++)
             {
                 str.buffer()[i] = SWAP_U16(str.buffer()[i]);
             }
+#endif
             fPosition += (len + 2) * 2;
         }
         else
@@ -792,12 +837,11 @@ Memory::HandleNode* ReconBuilder::Compact(ReconObject* recon, int version)
     ReconBuffer rb2(data + sizeof(Header), size, ReconBuffer::kWriting, false);
     recon->DoStream(&rb2, version);
 
-    if (kIsBigEndian)
-    {
-        SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
-        SwapFourByteNumber((unsigned int*)data);
-        SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
-    }
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
+    SwapFourByteNumber((unsigned int*)&((Header*)data)->swizzle);
+    SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
+#endif
     Memory::HUnlock(hmem);
 
     return hmem;
@@ -845,21 +889,22 @@ int ReconBuilder::Reconstitute(ReconObject* recon, iResFile* pFile, short id, in
 void ReconBuilder::Reconstitute(ReconObject* recon, Memory::HandleNode* hmem, int* version)
 {
     unsigned char* data = Memory::HLock(hmem);
-    int headerType = *(unsigned int*)(data + 8);
-    unsigned int headerSwizzle = (signed char)data[0];
-    unsigned int headerVersion = *(unsigned int*)(data + 4);
+    int headerType = ((Header*)data)->type;
+    unsigned int headerSwizzle = ((Header*)data)->swizzle;
+    unsigned int headerVersion = ((Header*)data)->version;
 
-    if (kIsBigEndian)
-    {
-        SwapFourByteNumber((unsigned int*)&headerType);
-        SwapFourByteNumber(&headerSwizzle);
-        SwapFourByteNumber(&headerVersion);
-    }
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    SwapFourByteNumber((unsigned int*)&headerType);
+    SwapFourByteNumber(&headerSwizzle);
+    SwapFourByteNumber(&headerVersion);
+#endif
 
     E_ASSERT(recon->GetType());
     ReconBuffer rb(data + sizeof(Header), Memory::HGetSize(hmem), ReconBuffer::kReading, headerSwizzle != 0);
     if (version)
+    {
         *version = headerVersion;
+    }
     recon->DoStream(&rb, headerVersion);
 }
 
@@ -871,6 +916,7 @@ void ReconBuilder::Swizzle(void* recon, int)
     Swizzle4(&rh->type);
 }
 
+#if defined(EA_SYSTEM_BIG_ENDIAN)
 void ReconBuilder::SwapFourByteNumber(unsigned int* pNumber)
 {
     unsigned char* pFakeArray = (unsigned char*)pNumber;
@@ -881,12 +927,17 @@ void ReconBuilder::SwapFourByteNumber(unsigned int* pNumber)
     pFakeArray[2] = pFakeArray[1];
     pFakeArray[1] = nBuffer;
 }
+#endif
 
 ReconObject::~ReconObject() {}
 
 void ReconObject::DoStream(ReconBuffer*, int) {}
 
 int ReconObject::GetType() { return 'Rcon'; }
+
+inline Precision::Precision(int bitCount) : fBitCount(bitCount), fMask(-1 << (bitCount - 1)) {}
+
+inline Precision::Precision() {}
 
 inline Scheme::Scheme(int bcnt0, int bcnt1, int bcnt2, int bcnt3)
 {
@@ -895,7 +946,3 @@ inline Scheme::Scheme(int bcnt0, int bcnt1, int bcnt2, int bcnt3)
     precsn[2] = Precision(bcnt2);
     precsn[3] = Precision(bcnt3);
 }
-
-inline Precision::Precision(int bitCount) : fBitCount(bitCount), fMask(-1 << (bitCount - 1)) {}
-
-inline Precision::Precision() {}

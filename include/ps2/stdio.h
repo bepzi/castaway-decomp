@@ -10,6 +10,8 @@ extern "C" {
 
 typedef struct _FILE FILE;
 
+#define FILENAME_MAX 1024
+
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2

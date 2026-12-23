@@ -36,7 +36,7 @@
 #include "target/game/assets/shaders.h"
 #include "target/game/cas/casmediator.h"
 
-static size_t sInitialSelectedItem_Root;
+static size_t sInitialSelectedItem_Root = 0;
 static const char* const PAZ_exists = "PAZ_exists";
 static const char* const PAZ_GetTabCount = "PAZ_GetTabCount";
 static const char* const PAZ_GetTabIndex = "PAZ_GetTabIndex";
@@ -91,19 +91,15 @@ PAZTarget::PAZTarget(bool launchMode)
 #endif
 
     m_launchFromLiveMode = launchMode;
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PAZTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PAZTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PAZTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &PAZTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "PAZTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(PAZTarget, "PAZTarget");
 
     UISimulatorSupport::ClearActionMenu();
     PLNTarget::m_object = KFTTarget::eKFTType_none;
     m_pItemInfoArray = sRootItems;
     m_SelectedItem = sInitialSelectedItem_Root;
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallUpdate(UIUpdateTable::eHighPriority);
+#endif
 
     InstallAudio("PAZ_SndOpen", kSample_ui_open_sub);
     InstallAudio("PAZ_SndClose", kSample_ui_close_sub);
@@ -128,7 +124,9 @@ PAZTarget::PAZTarget(bool launchMode)
     InstallSetVariableCommand(PAZ_SetCurrTab);
     InstallSetVariableCommand(PAZ_TabSelected);
     InstallSetVariableCommand(PAZ_Cancel);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand(PAZ_rgKey);
+#endif
 
     InstallGetLocalizableCommand(PAZ_TabName);
     InstallGetLocalizableCommand(PAZ_sim_name);
@@ -167,10 +165,12 @@ PAZTarget::PAZTarget(bool launchMode)
 #endif
 
     AptViewer_CallFunction("showBlackPoly", NULL, NULL, 0, NULL);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+#endif
     _gd.m_CraftingMode = GameData::kCraftingModeNone;
 }
 
@@ -182,10 +182,12 @@ PAZTarget::~PAZTarget()
     popAptButtonFilter(m_ControllerFilterID);
     m_ControllerFilterID = 0;
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#endif
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -202,14 +204,17 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
     {
         Sscanf(szValue, "%d", &m_SelectedItem);
         m_SelectedItem %= kNumRootItems;
+#if defined(EA_PLATFORM_REVOLUTION)
         if (_globals.m_pOptionsRecon->m_bRumble)
         {
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
+#endif
     }
     else if (varcmp(PAZ_TabSelected, szCommand))
     {
-        switch (m_pItemInfoArray[m_SelectedItem].mAcceptID)
+        const PAZItemInfo& selectedItem = m_pItemInfoArray[m_SelectedItem];
+        switch (selectedItem.mAcceptID)
         {
             case PAZItemInfo::kActionPlans:
                 if (UISimulatorSupport::IsDeathImminentOrNoSim() || _globals.m_pauseMenuLockout)
@@ -341,7 +346,8 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
     }
     else if (varcmp(PAZ_Cancel, szCommand))
     {
-        switch (m_pItemInfoArray[m_SelectedItem].mCancelID)
+        const PAZItemInfo& selectedItem = m_pItemInfoArray[m_SelectedItem];
+        switch (selectedItem.mCancelID)
         {
             case PAZItemInfo::kActionReturnToHUD:
                 AptViewer_CallFunction("hideBlackPoly", NULL, NULL, 0, NULL);
@@ -363,7 +369,7 @@ void PAZTarget::SetVariable(const char* szCommand, const char* szValue)
 
 char* PAZTarget::GetVariable(const char* szVar)
 {
-    char* pResultString = (char*)SimsAptMalloc(32);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
     *pResultString = 0;
 
     if (varcmp(PAZ_GetTabCount, szVar))
@@ -428,7 +434,8 @@ char* PAZTarget::GetVariable(const char* szVar)
     else if (varcmp(PAZ_iconState, szVar))
     {
         strcpy(pResultString, "");
-        for (int i = 0; i < kNumRootItems; i++)
+        int numItems = kNumRootItems;
+        for (int i = 0; i < numItems; i++)
         {
             bool bAllow = true;
             switch (sRootItems[i].mAcceptID)
@@ -490,27 +497,27 @@ char* PAZTarget::GetVariable(const char* szVar)
             }
 
             strcat(pResultString, bAllow ? "1" : "0");
-            if (i < kNumRootItems - 1)
+            if (i < numItems - 1)
             {
                 strcat(pResultString, ",");
             }
         }
     }
 
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kReturnStringSize);
     return pResultString;
 }
 
 unsigned short* PAZTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[8192] = { 0 };
-    unsigned short* pResultString;
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
 
     if (varcmp(PAZ_TabName, szVar))
     {
-        if (m_pItemInfoArray[m_SelectedItem].mTabNameID)
+        const PAZItemInfo& selectedItem = m_pItemInfoArray[m_SelectedItem];
+        if (selectedItem.mTabNameID)
         {
-            ewcscpy(widestring, _globals.GetPDAString(m_pItemInfoArray[m_SelectedItem].mTabNameID));
+            ewcscpy(widestring, _globals.GetPDAString(selectedItem.mTabNameID));
         }
     }
     else if (varcmp(PAZ_sim_name, szVar))
@@ -533,11 +540,11 @@ unsigned short* PAZTarget::GetLocalizable(const char* szVar)
         makeMoneyString(GetSimPetPoints(), widestring, false);
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
-    pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
+    unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     if (pResultString == NULL)
     {
         return NULL;
@@ -547,16 +554,23 @@ unsigned short* PAZTarget::GetLocalizable(const char* szVar)
     return pResultString;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void PAZTarget::Update()
 {
-#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && ReadControllerCursorPosition(_pCtrlMan))
     {
         EVec2 dummy(0.0f);
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
-#endif
 }
+#endif
 
-bool PAZTarget::FlashScreenReady() { return !_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_PZ5); }
+bool PAZTarget::FlashScreenReady()
+{
+    if (_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_PZ5))
+    {
+        return false;
+    }
+    return true;
+}

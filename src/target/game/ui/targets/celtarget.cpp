@@ -7,14 +7,7 @@ static const char* const CEL_exists = "CEL_exists";
 
 CELTarget::CELTarget() : m_IsLoaded(false)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CELTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CELTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "CELTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CELTarget, "CELTarget");
     InstallGetVariableCommand(CEL_exists);
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_CEL);
 }
@@ -33,14 +26,14 @@ void CELTarget::SetVariable(const char*, const char*) {}
 
 char* CELTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
     if (UIObjectBase::varcmp(CEL_exists, szVar))
     {
         strcpy(retStr, "loaded");
         m_IsLoaded = true;
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 

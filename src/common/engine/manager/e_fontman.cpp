@@ -6,7 +6,7 @@ EFontManager _fontman;
 
 EResource* EFontManager::AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id)
 {
-    ERFont* pFont = ::new (MainHeap()->MallocAlignedWrapper(sizeof(ERFont), 16, 0, 0)) ERFont;
+    ERFont* pFont = new ERFont;
     pFont->SetResId(id);
     pFont->Load(*pFile);
     return pFont;

@@ -10,8 +10,11 @@ class EVec3;
 
 enum ERenderSurfaceFlag
 {
-    E_RSD_UNKNOWN0 = 1 << 0,
-    E_RSD_CLEAR = 1 << 1
+    E_RSD_DEPTH = 1 << 0,
+    E_RSD_CLEAR = 1 << 1,
+    E_RSD_KEEP_IMAGE = 1 << 2,
+    E_RSD_POINT_FILTER = 1 << 3,
+    E_RSD_UNKNOWN8 = 1 << 8
 };
 
 enum ERenderSurfaceFormat
@@ -26,7 +29,7 @@ struct ERenderSurfaceDef
     {
         ysize = 0x40;
         xsize = 0x40;
-        flags = E_RSD_UNKNOWN0 | E_RSD_CLEAR;
+        flags = E_RSD_DEPTH | E_RSD_CLEAR;
         format = E_RSD_FORMAT_32BIT;
         zformat = 1;
         bgColor = EVec3(0.0f);
@@ -56,6 +59,7 @@ public:
     virtual ETexture* GetTexture() = 0;
     virtual void Select() = 0;
     ERenderSurface();
+    bool SetSizeAndFormat(int xsize, int ysize, int format);
 
 protected:
     friend class ENgcRenderer;

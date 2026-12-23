@@ -1,6 +1,4 @@
 #include "target/game/AptXmlInterfaces.h"
-
-#include "target/game/AptXmlInterfaces.h"
 #include "target/external/aptxmlimpl/source/AptXmlImpl/dirtyxml.h"
 #include "target/external/aptxmlimpl/source/AptXmlImpl/xmlparse.h"
 
@@ -106,11 +104,7 @@ static char _DirtyXml_strRetnBuf1[128];
 
 static CDirtyXmlNode* _ParseNode(CDirtyXmlNode* pNode, const unsigned char* pXmlData)
 {
-    XmlNodeTypeE eType = XML_TEXT_NODE;
-    if (*pXmlData == '<')
-    {
-        eType = XML_ELEMENT_NODE;
-    }
+    XmlNodeTypeE eType = (*pXmlData == '<') ? XML_ELEMENT_NODE : XML_TEXT_NODE;
     if (pNode == NULL)
     {
         pNode = new CDirtyXmlNode;
@@ -137,10 +131,11 @@ static int _ParseNumChildNodes(const unsigned char* pXmlData)
             iNumChildren++;
         }
     }
-    else if (XmlContentGetString(pXmlData, strTemp, 2, "") > 0)
+    else if (XmlContentGetString(pXmlData, strTemp, sizeof(strTemp), (const unsigned char*)"") > 0)
     {
         iNumChildren = 1;
     }
+
     return iNumChildren;
 }
 
@@ -158,19 +153,19 @@ static void _ParseChildNodes(CDirtyXmlNode** pNodeArray, int iNodeCount, const u
             pNodeArray[iChild] = _ParseNode(NULL, pXmlData2);
         }
     }
-    else if (XmlContentGetString(pXmlData, strTemp, 2, "") > 0)
+    else if (XmlContentGetString(pXmlData, strTemp, sizeof(strTemp), (const unsigned char*)"") > 0)
     {
-        *pNodeArray = _ParseNode(NULL, (const unsigned char*)strchr((const char*)pXmlData, '>') + 1);
+        pXmlData2 = (const unsigned char*)strchr((const char*)pXmlData, '>');
+        pXmlData2++;
+        pNodeArray[0] = _ParseNode(NULL, pXmlData2);
     }
 }
 
 static void _ParseLevel(CDirtyXmlNode* pNode, const unsigned char* pXmlData)
 {
-    int n = _ParseNumChildNodes(pXmlData);
-    pNode->m_iNumChildren = n;
-    if (n > 0)
+    if ((pNode->m_iNumChildren = _ParseNumChildNodes(pXmlData)) > 0)
     {
-        pNode->m_pChildArray = new CDirtyXmlNode*[n];
+        pNode->m_pChildArray = new CDirtyXmlNode*[pNode->m_iNumChildren];
         _ParseChildNodes(pNode->m_pChildArray, pNode->m_iNumChildren, pXmlData);
     }
 }
@@ -224,8 +219,8 @@ AptXmlAttributePair CDirtyXmlNode::getNextAttribute()
     AptXmlAttributePair AttribPair;
     AttribPair.pKey = NULL;
     AttribPair.pValue = NULL;
-    if (XmlGetAttribName(m_pXmlData, m_iCurAttrib, _DirtyXml_strRetnBuf0, 128) > 0 &&
-        XmlGetAttribValue(m_pXmlData, m_iCurAttrib, _DirtyXml_strRetnBuf1, 128) > 0)
+    if (XmlGetAttribName(m_pXmlData, m_iCurAttrib, _DirtyXml_strRetnBuf0, sizeof(_DirtyXml_strRetnBuf0)) > 0 &&
+        XmlGetAttribValue(m_pXmlData, m_iCurAttrib, _DirtyXml_strRetnBuf1, sizeof(_DirtyXml_strRetnBuf1)) > 0)
     {
         AttribPair.pKey = _DirtyXml_strRetnBuf0;
         AttribPair.pValue = _DirtyXml_strRetnBuf1;
@@ -239,7 +234,8 @@ void CDirtyXmlNode::setAttribute(const char*, const char*) {}
 IAptXmlNode* CDirtyXmlNode::getFirstChildNode()
 {
     m_iCurChild = 0;
-    return getNextChildNode();
+    CDirtyXmlNode* pXmlNode = (CDirtyXmlNode*)getNextChildNode();
+    return pXmlNode;
 }
 
 IAptXmlNode* CDirtyXmlNode::getNextChildNode()
@@ -297,12 +293,10 @@ IAptXmlNode* CDirtyXmlNode::nextSibling()
 char* CDirtyXmlNode::nodeName()
 {
     char* pNodeName = NULL;
-    if (m_eNodeType == XML_ELEMENT_NODE)
+    if (m_eNodeType == XML_ELEMENT_NODE &&
+        XmlGetNodeName(m_pXmlData, _DirtyXml_strRetnBuf0, sizeof(_DirtyXml_strRetnBuf0)) > 0)
     {
-        if (XmlGetNodeName(m_pXmlData, _DirtyXml_strRetnBuf0, 128) > 0)
-        {
-            pNodeName = _DirtyXml_strRetnBuf0;
-        }
+        pNodeName = _DirtyXml_strRetnBuf0;
     }
     return pNodeName;
 }
@@ -314,12 +308,10 @@ int CDirtyXmlNode::nodeType() { return m_eNodeType; }
 char* CDirtyXmlNode::nodeValue()
 {
     char* pNodeValue = NULL;
-    if (m_eNodeType == XML_TEXT_NODE)
+    if (m_eNodeType == XML_TEXT_NODE &&
+        XmlGetNodeValue(m_pXmlData, _DirtyXml_strRetnBuf0, sizeof(_DirtyXml_strRetnBuf0)) > 0)
     {
-        if (XmlGetNodeValue(m_pXmlData, _DirtyXml_strRetnBuf0, 128) > 0)
-        {
-            pNodeValue = _DirtyXml_strRetnBuf0;
-        }
+        pNodeValue = _DirtyXml_strRetnBuf0;
     }
     return pNodeValue;
 }

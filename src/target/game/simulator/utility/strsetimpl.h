@@ -72,7 +72,14 @@ public:
     virtual int Save(unsigned int fileID, short resID) { return Save(GetObjectFolder()->GetFileByID(fileID), resID); }
     virtual int LoadDef(bool, bool) { return 0; }
     virtual int Save() { return 0; }
-    virtual signed short GetID() { return m_pStringSet ? m_pStringSet->resID : 0; }
+    virtual signed short GetID()
+    {
+        if (m_pStringSet)
+        {
+            return m_pStringSet->resID;
+        }
+        return 0;
+    }
     virtual ObjectDataID GetDataID() const { return ObjectDataID::ObjectDataID(-1, 0); }
     void SetInfo(iResFile* file, short resID, unsigned int type, bool cst, char nLanguage)
     {

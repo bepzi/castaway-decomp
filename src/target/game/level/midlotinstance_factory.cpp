@@ -1,7 +1,7 @@
 #include "target/game/level/e_midlotinstance.h"
 #include "target/game/level/midlotinstance_factory.h"
 
-MidLotInstanceFactory* MidLotInstanceFactory::s_pSingleton;
+MidLotInstanceFactory* MidLotInstanceFactory::s_pSingleton = NULL;
 
 MidLotInstanceFactory::MidLotInstanceFactory() {}
 

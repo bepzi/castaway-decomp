@@ -85,7 +85,7 @@ enum CasSimAnim
 
 static const int kNumCasSimAnims = 39;
 
-volatile CasSimRenderer* CasSimRenderer::s_changingSim;
+volatile CasSimRenderer* CasSimRenderer::s_changingSim = NULL;
 const unsigned int CasSimRenderer::s_nCasFemaleSimAnimations[kNumCasSimAnims] = {
     kAnimation_af_cas_idle,
     kAnimation_af_cas_idle_fidget01,
@@ -228,8 +228,9 @@ CasSimRenderer::~CasSimRenderer()
 
     if (m_pFaceImage)
     {
-        GFX_SAFE_DESTROY(m_pFaceImage)
+        GFX_SAFE_DESTROY(m_pFaceImage);
     }
+
     if (m_pLowResShadowModel)
     {
         SAFE_DEL_REF(m_pLowResShadowModel);
@@ -264,10 +265,6 @@ bool CasSimRenderer::AllMorphDataDeallocated()
 
 void CasSimRenderer::Update(float fDeltaSeconds)
 {
-    unsigned int nSimPosition;
-    int playerNum;
-    int filterId;
-
     if (GetMediator() == NULL || GetMediator()->GetScene() == NULL)
     {
         return;
@@ -282,6 +279,7 @@ void CasSimRenderer::Update(float fDeltaSeconds)
     UpdateClothingChange();
     DoSoundEvents(fDeltaSeconds);
 
+    unsigned int nSimPosition;
     if (GetMediator()->GetCAFTarget() == NULL)
     {
         CASTargetTSC6* pCASTarget = GetMediator()->GetNavTarget()->GetCASTarget();
@@ -319,9 +317,10 @@ void CasSimRenderer::Update(float fDeltaSeconds)
 
     if (!m_nFlags[kFlagRotationDisabled])
     {
-        playerNum = GetMediator()->GetPlayerNumber();
-        filterId = GetMediator()->GetControllerFilterId(playerNum);
+        int playerNum = GetMediator()->GetPlayerNumber();
+        int filterId = GetMediator()->GetControllerFilterId(playerNum);
 
+#if defined(EA_PLATFORM_REVOLUTION)
         EController* pCtrl = NULL;
         if (_pCtrlMan->GetPlayerMapped())
         {
@@ -348,6 +347,10 @@ void CasSimRenderer::Update(float fDeltaSeconds)
                 joystickPos = -1.0f;
             }
         }
+#else
+        EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+        float joystickPos = pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_X, filterId);
+#endif
 
         if (joystickPos)
         {
@@ -376,6 +379,7 @@ void CasSimRenderer::Update(float fDeltaSeconds)
     {
         SelectNextStandingAnimation();
     }
+
     if (!m_bFreezeAnimations)
     {
         m_ac.Update(NULL, NULL, EVec3(1.0f));
@@ -384,9 +388,6 @@ void CasSimRenderer::Update(float fDeltaSeconds)
 
 void CasSimRenderer::Draw(ERC* prc)
 {
-    int nNodes;
-    EMat4* pmNodes;
-
     if (GetMediator() == NULL || GetMediator()->GetScene() == NULL)
     {
         return;
@@ -410,8 +411,8 @@ void CasSimRenderer::Draw(ERC* prc)
         m_ac.Compute(mSimOrient);
     }
 
-    nNodes = m_ac.GetNodeCount();
-    pmNodes = m_ac.GetNodeMatrices();
+    int nNodes = m_ac.GetNodeCount();
+    EMat4* pmNodes = m_ac.GetNodeMatrices();
     if (pmNodes == NULL || nNodes == 0)
     {
         return;
@@ -428,6 +429,7 @@ void CasSimRenderer::Draw(ERC* prc)
     {
         pScene->ApplyLighting(prc, m_vPos, true);
     }
+
     SimRenderer::Render(prc, m_pSimModel, m_ac, NULL, pmNodes, nNodes, true, true, true);
 
     if (m_pCurrentProp)
@@ -444,10 +446,11 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
 {
     ERAnim* pAnim = (ERAnim*)_animman.GetRef(animId);
     int size = 0;
-    int delay;
+    int delay = 0;
     const TArray<EAnimNote, TArrayERAnimAllocator>* notes = NULL;
-    int modTime;
+    int modTime = 0;
 
+    E_ASSERT(pAnim);
     if (pAnim)
     {
         size = pAnim->m_notes.GetSize();
@@ -459,7 +462,7 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
         delay = 0;
         if ((*notes)[i].m_kind == anim::kSound)
         {
-            delay = 400;
+            delay = cSoundPlayer::kPreLoadTimeMS;
         }
 
         modTime = (*notes)[i].m_time - delay;
@@ -575,6 +578,7 @@ void CasSimRenderer::SetProp(EMidLotInstance* pInstance, unsigned int bone)
     {
         m_pCurrentProp->SetVisible(false);
     }
+
     m_pCurrentProp = pInstance;
     m_iCurrentPropBone = bone;
     if (pInstance)
@@ -587,7 +591,7 @@ void CasSimRenderer::SetFaceImage(ETexture* pFaceImage)
 {
     if (pFaceImage != m_pFaceImage)
     {
-        GFX_SAFE_DESTROY(m_pFaceImage)
+        GFX_SAFE_DESTROY(m_pFaceImage);
         m_pFaceImage = pFaceImage;
     }
 }
@@ -630,6 +634,7 @@ unsigned int CasSimRenderer::SetNextAnimation(unsigned int animID)
         m_ac.RestartTrack(E_AC_IDLE_TRACK);
         m_iAnimDuration = 0;
     }
+
     return animID;
 }
 
@@ -647,6 +652,7 @@ bool CasSimRenderer::CheckPending()
         _animman.DelRef(m_pendingAnimation, EResourceManager::ENABLE_CACHING);
         m_pendingAnimation = 0;
     }
+
     return false;
 }
 
@@ -873,11 +879,12 @@ void CasSimRenderer::HandleEventChangeFocus(const CasEventChangeFocus& event)
 {
     if ((event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
          event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER) &&
-        m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_UPPER &&
-        m_currentFocus != CasEventChangeFocus::SIM_TATTOO_BACK_LOWER)
+        !(m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
+          m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_LOWER))
     {
         m_fCharRotation = 3.141592f;
     }
+
     if ((event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_UPPER ||
          event.GetNewFocus() == CasEventChangeFocus::SIM_TATTOO_CHEST_LOWER) &&
         (m_currentFocus == CasEventChangeFocus::SIM_TATTOO_BACK_UPPER ||
@@ -957,7 +964,9 @@ void CasSimRenderer::HandleEventChangeFocus(const CasEventChangeFocus& event)
 
 void CasSimRenderer::HandleEventMorphCharacter(const CasEventMorphCharacter& event)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     _pGfx->Flush();
+#endif
     m_pSimModel->HandleEventMorphCharacter(event);
 }
 
@@ -1311,6 +1320,7 @@ void CasSimRenderer::UpdateClothingChange()
             {
                 return;
             }
+
             m_pSimModel->UseChangingModels();
         }
 

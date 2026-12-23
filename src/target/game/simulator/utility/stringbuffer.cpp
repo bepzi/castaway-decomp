@@ -1,4 +1,5 @@
 #include "target/game/simulator/utility/stringbuffer.h"
+#include "common/base/core/e_debug.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
 
@@ -47,7 +48,7 @@ void StringBuffer::append(const char* str, int len)
     {
         fMem[myLen + i] = str[i];
     }
-    capacity();
+    E_ASSERT(myLen + i < capacity());
     fMem[myLen + i] = 0;
 }
 
@@ -78,11 +79,16 @@ int StringBuffer::compareNoCase(const char* s2, int s2_len) const
 {
     const char* s1 = c_str();
     int len1 = length();
-    int len = len1 > s2_len ? s2_len : len1;
+    int len = len1;
+    if (len > s2_len)
+    {
+        len = s2_len;
+    }
+
     for (int i = 0; i < len; i++)
     {
-        char c1 = *s1;
-        char c2 = *s2;
+        char c1 = s1[i];
+        char c2 = s2[i];
         if (c1 >= 'A' && c1 <= 'Z')
         {
             c1 += 'a' - 'A';
@@ -97,9 +103,6 @@ int StringBuffer::compareNoCase(const char* s2, int s2_len) const
         {
             return diff;
         }
-
-        s2++;
-        s1++;
     }
     return len1 - s2_len;
 }

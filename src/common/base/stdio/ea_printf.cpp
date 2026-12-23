@@ -1,17 +1,10 @@
 #include <EABase/eabase.h>
-#include <stdarg.h>
 #include <string.h>
 #include <math.h>
 #include "common/base/stdio/formatdata.h"
 #include "common/base/stdio/ea_printf.h"
+#include "common/base/stdio/ea_vprintf.h"
 #include <limits.h>
-
-// What a va_list parameter is: CodeWarrior's va_list is an array.
-#if defined(EA_PLATFORM_REVOLUTION)
-typedef __va_list_struct* VaListArgument;
-#else
-typedef va_list VaListArgument;
-#endif
 
 const int kNoPrecision = INT_MAX;
 const int kMaxWidth = 512;
@@ -20,20 +13,35 @@ const int kConversionBufferSize = kMaxPrecision + 8;
 const int kFcvtBufferSize = 60;
 const int kFloatExponentInfOrNaN = 0xFF;
 
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+const int kLowByte = 1;
+#else
+const int kLowByte = 0;
+#endif
+
 struct SnprintfContext8
 {
     char* m_pDestination;
     size_t m_count;
     size_t m_maxCount;
     bool m_bEnglish;
+
+    SnprintfContext8(char* pDestination, size_t maxCount)
+        : m_pDestination(pDestination), m_count(0), m_maxCount(maxCount), m_bEnglish(false)
+    {
+    }
 };
 
 inline float modf(float x, float* iptr)
 {
+#if defined(EA_PLATFORM_PS2)
+    return modff(x, iptr);
+#else
     double i;
     float r = (float)modf((double)x, &i);
     *iptr = (float)i;
     return r;
+#endif
 }
 
 union __ieee_float_shape_type
@@ -41,17 +49,16 @@ union __ieee_float_shape_type
     float value;
     struct
     {
+#if defined(EA_SYSTEM_BIG_ENDIAN)
         unsigned int sign : 1;
         unsigned int exponent : 8;
         unsigned int fraction : 23;
-    } number;
-    struct
-    {
-        unsigned int sign : 1;
+#else
+        unsigned int fraction : 23;
         unsigned int exponent : 8;
-        unsigned int quiet : 1;
-        unsigned int fraction : 22;
-    } nan;
+        unsigned int sign : 1;
+#endif
+    } number;
     long p1;
 };
 
@@ -230,7 +237,7 @@ static bool StringWriter16To8(const char* pData, size_t nCount, void* pContext8)
         char* pDest = pSnprintfContext8->m_pDestination + pSnprintfContext8->m_count;
         for (unsigned int i = 0; i < nCount; i++)
         {
-            *pDest++ = pSrc[1];
+            *pDest++ = pSrc[kLowByte];
             pSrc += 2;
         }
     }
@@ -385,30 +392,35 @@ flags_done:
             break;
 
         case 'I':
-            if ((c = pFormatCurrent[1]) == '8')
+            if (pFormatCurrent[1] == '8')
             {
                 fd.m_modifier = kModifierInt8;
                 pFormatCurrent += 1;
+                c = *pFormatCurrent;
             }
-            else if (c == '1' && (c = pFormatCurrent[2]) == '6')
+            else if (pFormatCurrent[1] == '1' && pFormatCurrent[2] == '6')
             {
                 fd.m_modifier = kModifierInt16;
                 pFormatCurrent += 2;
+                c = *pFormatCurrent;
             }
-            else if (pFormatCurrent[1] == '3' && (c = pFormatCurrent[2]) == '2')
+            else if (pFormatCurrent[1] == '3' && pFormatCurrent[2] == '2')
             {
                 fd.m_modifier = kModifierInt32;
                 pFormatCurrent += 2;
+                c = *pFormatCurrent;
             }
-            else if (pFormatCurrent[1] == '6' && (c = pFormatCurrent[2]) == '4')
+            else if (pFormatCurrent[1] == '6' && pFormatCurrent[2] == '4')
             {
                 fd.m_modifier = kModifierInt64;
                 pFormatCurrent += 2;
+                c = *pFormatCurrent;
             }
-            else if (pFormatCurrent[1] == '1' && pFormatCurrent[2] == '2' && (c = pFormatCurrent[3]) == '8')
+            else if (pFormatCurrent[1] == '1' && pFormatCurrent[2] == '2' && pFormatCurrent[3] == '8')
             {
                 fd.m_modifier = kModifierInt128;
                 pFormatCurrent += 3;
+                c = *pFormatCurrent;
             }
             else
             {
@@ -514,7 +526,7 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
     *--pCurrent = 0;
 
     // POTENTIAL RETAIL BUG: negative values print nothing
-    if (lValue > 0 || nDigitCountSum > 0 || fd.m_bAlternativeForm)
+    if (lValue > 0 || fd.m_precision > 0 || fd.m_bAlternativeForm)
     {
         switch (fd.m_type)
         {
@@ -530,8 +542,148 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
                 break;
             case 'd':
             default:
-                sign = fd.m_sign;
                 nBase = 10;
+                sign = fd.m_sign;
+                if (lValue < 0)
+                {
+                    ulValue = -lValue;
+                    bNegative = true;
+                }
+                break;
+            case 'u':
+                nBase = 10;
+                break;
+            case 'x':
+            case 'X':
+                nBase = 16;
+                nShift = 4;
+                nAnd = 15;
+                break;
+        }
+
+        do
+        {
+            int nDigit;
+            if (nBase == 10)
+            {
+                // POTENTIAL RETAIL BUG: loses the upper half where long has 64 bits
+                unsigned int nValue = ulValue;
+                nDigit = nValue % nBase;
+                ulValue = nValue / nBase;
+            }
+            else
+            {
+                nDigit = ulValue & nAnd;
+                ulValue >>= nShift;
+            }
+
+            if (nDigit < 10)
+            {
+                nDigit = '0' + nDigit;
+            }
+            else
+            {
+                nDigit -= 10;
+                if (fd.m_type == 'x')
+                {
+                    nDigit = 'a' + nDigit;
+                }
+                else
+                {
+                    nDigit = 'A' + nDigit;
+                }
+            }
+            *--pCurrent = nDigit;
+            ++nDigitCount;
+        } while (ulValue > 0);
+
+        if (nBase == 8 && fd.m_bAlternativeForm && *pCurrent != '0')
+        {
+            *--pCurrent = '0';
+            ++nDigitCount;
+        }
+
+        if (fd.m_alignment == kAlignmentZeroFill)
+        {
+            if (bNegative || sign)
+            {
+                nDigitCountSum = fd.m_width - 1;
+            }
+            else if (fd.m_bAlternativeForm && (nBase == 2 || nBase == 16))
+            {
+                nDigitCountSum = fd.m_width - 2;
+            }
+            else
+            {
+                nDigitCountSum = fd.m_width;
+            }
+        }
+
+        while (nDigitCount < nDigitCountSum)
+        {
+            *--pCurrent = '0';
+            ++nDigitCount;
+        }
+
+        if (bNegative)
+        {
+            *--pCurrent = '-';
+        }
+        else if (fd.m_sign == kSignMinusPlus)
+        {
+            *--pCurrent = '+';
+        }
+        else if (fd.m_sign == kSignSpace)
+        {
+            *--pCurrent = ' ';
+        }
+        else if (fd.m_bAlternativeForm && (nBase == 2 || nBase == 16))
+        {
+            *--pCurrent = fd.m_type;
+            *--pCurrent = '0';
+        }
+    }
+
+    return pCurrent;
+}
+
+#if defined(EA_PLATFORM_PS2)
+inline char* WriteLongLong(const FormatData& fd, long long llValue, char* pBufferEnd)
+{ return WriteLong(fd, llValue, pBufferEnd); }
+#else
+static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBufferEnd)
+{
+    unsigned long long ulValue = lValue;
+    unsigned int nBase;
+    unsigned int nShift = 0;
+    unsigned int nAnd = 0;
+    Sign sign = kSignNone;
+    char* pCurrent = pBufferEnd;
+    int nDigitCount = 0;
+    int nDigitCountSum = fd.m_precision;
+    bool bNegative = false;
+
+    *--pCurrent = 0;
+
+    // POTENTIAL RETAIL BUG: negative values print nothing
+    if (lValue > 0 || fd.m_precision > 0 || fd.m_bAlternativeForm)
+    {
+        switch (fd.m_type)
+        {
+            case 'b':
+                nBase = 2;
+                nShift = 1;
+                nAnd = 1;
+                break;
+            case 'o':
+                nBase = 8;
+                nShift = 3;
+                nAnd = 7;
+                break;
+            case 'd':
+            default:
+                nBase = 10;
+                sign = fd.m_sign;
                 if (lValue < 0)
                 {
                     ulValue = -lValue;
@@ -633,139 +785,7 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
     return pCurrent;
 }
 
-static char* WriteLongLong(const FormatData& fd, int64_t lValue, char* pBufferEnd)
-{
-    uint64_t ulValue = lValue;
-    unsigned int nBase;
-    unsigned int nShift = 0;
-    unsigned int nAnd = 0;
-    Sign sign = kSignNone;
-    char* pCurrent = pBufferEnd;
-    int nDigitCount = 0;
-    int nDigitCountSum = fd.m_precision;
-    bool bNegative = false;
-
-    *--pCurrent = 0;
-
-    // POTENTIAL RETAIL BUG: negative values print nothing
-    if (lValue > 0 || nDigitCountSum > 0 || fd.m_bAlternativeForm)
-    {
-        switch (fd.m_type)
-        {
-            case 'b':
-                nBase = 2;
-                nShift = 1;
-                nAnd = 1;
-                break;
-            case 'o':
-                nBase = 8;
-                nShift = 3;
-                nAnd = 7;
-                break;
-            case 'd':
-            default:
-                sign = fd.m_sign;
-                nBase = 10;
-                if (lValue < 0)
-                {
-                    ulValue = (uint64_t)-lValue;
-                    bNegative = true;
-                }
-                break;
-            case 'u':
-                nBase = 10;
-                break;
-            case 'x':
-            case 'X':
-                nBase = 16;
-                nShift = 4;
-                nAnd = 15;
-                break;
-        }
-
-        do
-        {
-            int nDigit;
-            if (nBase == 10)
-            {
-                nDigit = ulValue % nBase;
-                ulValue /= nBase;
-            }
-            else
-            {
-                nDigit = ulValue & nAnd;
-                ulValue >>= nShift;
-            }
-
-            if (nDigit < 10)
-            {
-                nDigit = '0' + nDigit;
-            }
-            else
-            {
-                nDigit -= 10;
-                if (fd.m_type == 'x')
-                {
-                    nDigit = 'a' + nDigit;
-                }
-                else
-                {
-                    nDigit = 'A' + nDigit;
-                }
-            }
-            *--pCurrent = nDigit;
-            ++nDigitCount;
-        } while (ulValue > 0);
-
-        if (nBase == 8 && fd.m_bAlternativeForm && *pCurrent != '0')
-        {
-            *--pCurrent = '0';
-            ++nDigitCount;
-        }
-
-        if (fd.m_alignment == kAlignmentZeroFill)
-        {
-            if (bNegative || sign)
-            {
-                nDigitCountSum = fd.m_width - 1;
-            }
-            else if (fd.m_bAlternativeForm && (nBase == 2 || nBase == 16))
-            {
-                nDigitCountSum = fd.m_width - 2;
-            }
-            else
-            {
-                nDigitCountSum = fd.m_width;
-            }
-        }
-
-        while (nDigitCount < nDigitCountSum)
-        {
-            *--pCurrent = '0';
-            ++nDigitCount;
-        }
-
-        if (bNegative)
-        {
-            *--pCurrent = '-';
-        }
-        else if (fd.m_sign == kSignMinusPlus)
-        {
-            *--pCurrent = '+';
-        }
-        else if (fd.m_sign == kSignSpace)
-        {
-            *--pCurrent = ' ';
-        }
-        else if (fd.m_bAlternativeForm && (nBase == 2 || nBase == 16))
-        {
-            *--pCurrent = fd.m_type;
-            *--pCurrent = '0';
-        }
-    }
-
-    return pCurrent;
-}
+#endif
 
 static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
 {
@@ -781,9 +801,9 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
     {
         pBufferFcvt = local_fcvt(dValue, fd.m_precision, &nDecimalPoint, &nSign, fcvtConversionBuffer);
 
-        for (char* pCurrent8 = pBufferFcvt; pCurrent8 < pBufferFcvt + 4; ++pCurrent8)
+        for (pCurrent = pBufferFcvt; pCurrent < pBufferFcvt + 4; ++pCurrent)
         {
-            if (*pCurrent8 == 'n' || *pCurrent8 == 'N')
+            if (*pCurrent == 'n' || *pCurrent == 'N')
             {
                 *--pBufferEnd8 = 0;
                 if (fd.m_type >= 'a')
@@ -805,7 +825,7 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
                 return pBufferEnd8;
             }
 
-            if (*pCurrent8 == 'i' || *pCurrent8 == 'I')
+            if (*pCurrent == 'i' || *pCurrent == 'I')
             {
                 *--pBufferEnd8 = 0;
                 if (fd.m_type >= 'a')
@@ -891,7 +911,7 @@ static char* WriteDouble(const FormatData& fd, double dValue, char* pBufferEnd8)
 static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                         void* pWriteFunctionContext8,
                         const char* pFormat,
-                        va_list arguments)
+                        VaListArgument arguments)
 {
     const char* pFormatCurrent = pFormat;
     FormatData fd;
@@ -915,8 +935,8 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
     nWriteCountSum = 0;
     lValue = 0;
     ulValue = 0;
-    int64_t llValue = 0;
-    uint64_t ullValue = 0;
+    long long llValue = 0;
+    unsigned long long ullValue = 0;
 
     while (*pFormatCurrent)
     {
@@ -949,7 +969,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
             case 'i':
                 if (fd.m_modifier == kModifierLongLong)
                 {
-                    llValue = va_arg(arguments, int64_t);
+                    llValue = va_arg(arguments, long long);
                 }
                 else if (fd.m_modifier == kModifierLong || fd.m_modifier == kModifierLongDouble)
                 {
@@ -957,14 +977,24 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 }
                 else if (fd.m_modifier == kModifierInt64)
                 {
-                    fd.m_modifier = kModifierLongLong;
-                    llValue = va_arg(arguments, int64_t);
+                    if (sizeof(long) == sizeof(int64_t))
+                    {
+                        lValue = va_arg(arguments, int64_t);
+                    }
+                    else
+                    {
+                        fd.m_modifier = kModifierLongLong;
+                        llValue = va_arg(arguments, int64_t);
+                    }
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
                     // POTENTIAL RETAIL BUG: read but never printed
-                    va_arg(arguments, int64_t);
-                    llValue = va_arg(arguments, int64_t);
+                    if (sizeof(long long) == sizeof(int64_t))
+                    {
+                        va_arg(arguments, int64_t);
+                    }
+                    llValue = va_arg(arguments, long long);
                 }
                 else
                 {
@@ -1001,18 +1031,28 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 }
                 else if (fd.m_modifier == kModifierLongLong)
                 {
-                    ullValue = va_arg(arguments, uint64_t);
+                    ullValue = va_arg(arguments, unsigned long long);
                 }
                 else if (fd.m_modifier == kModifierInt64)
                 {
-                    fd.m_modifier = kModifierLongLong;
-                    ullValue = va_arg(arguments, uint64_t);
+                    if (sizeof(unsigned long) == sizeof(uint64_t))
+                    {
+                        ulValue = va_arg(arguments, uint64_t);
+                    }
+                    else
+                    {
+                        fd.m_modifier = kModifierLongLong;
+                        ullValue = va_arg(arguments, uint64_t);
+                    }
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
                     // POTENTIAL RETAIL BUG: read but never printed
-                    va_arg(arguments, uint64_t);
-                    ullValue = va_arg(arguments, uint64_t);
+                    if (sizeof(unsigned long long) == sizeof(uint64_t))
+                    {
+                        va_arg(arguments, uint64_t);
+                    }
+                    ullValue = va_arg(arguments, unsigned long long);
                 }
                 else
                 {
@@ -1047,8 +1087,17 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
             case 'a':
             case 'A':
             {
-                double ldValue = va_arg(arguments, double);
-                pBufferData8 = WriteDouble(fd, ldValue, pBufferEnd8);
+                double dValue;
+                if (fd.m_modifier == kModifierLongDouble)
+                {
+                    dValue = va_arg(arguments, double);
+                }
+                else
+                {
+                    dValue = va_arg_double(arguments);
+                }
+
+                pBufferData8 = WriteDouble(fd, dValue, pBufferEnd8);
                 if (!pBufferData8)
                 {
                     goto format_error;
@@ -1071,7 +1120,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                     {
                         const char* pBufferCurrent = pBufferData8;
                         const char* const pBufferMax = pBufferData8 + fd.m_precision;
-                        while (pBufferCurrent[1] && pBufferCurrent < pBufferMax)
+                        while (pBufferCurrent[kLowByte] && pBufferCurrent < pBufferMax)
                         {
                             pBufferCurrent += 2;
                         }
@@ -1080,7 +1129,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                     else
                     {
                         const char* pBufferCurrent = pBufferData8;
-                        while (pBufferCurrent[1])
+                        while (pBufferCurrent[kLowByte])
                         {
                             pBufferCurrent += 2;
                         }
@@ -1132,7 +1181,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                         *(long*)pBufferData8 = nWriteCountSum;
                         break;
                     case kModifierLongLong:
-                        *(int64_t*)pBufferData8 = nWriteCountSum;
+                        *(long long*)pBufferData8 = nWriteCountSum;
                         break;
                     case kModifierNone:
                     default:
@@ -1144,13 +1193,13 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
 
             case 'c':
                 pBufferData8 = pBuffer8;
-                vprintfConversionBuffer[0] = va_arg(arguments, int);
+                *pBufferData8 = (char)va_arg(arguments, int);
                 nWriteCount = 1;
                 break;
 
             case '%':
-                vprintfConversionBuffer[0] = '%';
                 pBufferData8 = pBuffer8;
+                *pBufferData8 = '%';
                 nWriteCount = 1;
                 break;
 
@@ -1215,7 +1264,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
 
         if (fd.m_alignment == kAlignmentLeft)
         {
-            static const char nSpace = ' ';
+            const char nSpace = ' ';
             while (nWriteCountCurrent < fd.m_width)
             {
                 if (!pWriteFunction8(&nSpace, 1, pWriteFunctionContext8))
@@ -1233,13 +1282,9 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
 }
 #pragma pop
 
-int Vsnprintf(char* pDestination, size_t n, const char* pFormat, va_list arguments)
+int Vsnprintf(char* pDestination, size_t n, const char* pFormat, VaListArgument arguments)
 {
-    SnprintfContext8 sc;
-    sc.m_pDestination = pDestination;
-    sc.m_count = 0;
-    sc.m_maxCount = n;
-    sc.m_bEnglish = false;
+    SnprintfContext8 sc(pDestination, n);
     int nRequiredLength = VprintfCore8(StringWriter8, &sc, pFormat, arguments);
 
     if (pDestination && nRequiredLength >= 0)
@@ -1260,31 +1305,37 @@ int Vsnprintf(char* pDestination, size_t n, const char* pFormat, va_list argumen
 int Printf(const char* pFormat, ...)
 {
     char printfTemp[512];
-    va_list arguments;
+    DECLARE_VA_LIST(arguments);
     va_start(arguments, pFormat);
-    return Vsnprintf(printfTemp, sizeof(printfTemp), pFormat, arguments);
+    int nLength = Vsnprintf(printfTemp, sizeof(printfTemp), pFormat, arguments);
+    va_end(arguments);
+    return nLength;
 }
 
 int Sprintf(char* pDestination, const char* pFormat, ...)
 {
-    va_list arguments;
+    DECLARE_VA_LIST(arguments);
     va_start(arguments, pFormat);
-    return Vsnprintf(pDestination, INT_MAX, pFormat, arguments);
+    int nLength = Vsnprintf(pDestination, INT_MAX, pFormat, arguments);
+    va_end(arguments);
+    return nLength;
 }
 
 int Snprintf(char* pDestination, size_t n, const char* pFormat, ...)
 {
-    va_list arguments;
+    DECLARE_VA_LIST(arguments);
     va_start(arguments, pFormat);
-    return Vsnprintf(pDestination, n, pFormat, arguments);
+    int nLength = Vsnprintf(pDestination, n, pFormat, arguments);
+    va_end(arguments);
+    return nLength;
 }
 
-int Vsprintf(char* pDestination, const char* pFormat, va_list arguments)
+int Vsprintf(char* pDestination, const char* pFormat, VaListArgument arguments)
 { return Vsnprintf(pDestination, INT_MAX, pFormat, arguments); }
 
-static bool IsSpace(const char c)
+static bool local_isspace(const char c)
 {
-    if (c == ' ' || c == '\t' || c == '\n' || (unsigned char)(c - '\f') <= 1u)
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f')
     {
         return true;
     }
@@ -1295,7 +1346,7 @@ static float local_atof(const char* s, const char** end)
 {
     float result = 0.0f;
     float sign = 1.0f;
-    while (IsSpace(*s))
+    while (local_isspace(*s))
     {
         s++;
     }
@@ -1336,7 +1387,7 @@ static int local_atoi(const char* s, const char** end)
 {
     int result = 0;
     int sign = 1;
-    while (IsSpace(*s))
+    while (local_isspace(*s))
     {
         s++;
     }
@@ -1350,7 +1401,7 @@ static int local_atoi(const char* s, const char** end)
     char c;
     while ((c = *s) >= '0' && c <= '9')
     {
-        result = c + result * 10 - '0';
+        result = result * 10 + (c - '0');
         s++;
     }
 
@@ -1365,13 +1416,22 @@ float AtoF(const char* s) { return local_atof(s, NULL); }
 
 int AtoI(const char* s) { return local_atoi(s, NULL); }
 
+static bool IsSpace(char c)
+{
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f')
+    {
+        return true;
+    }
+    return false;
+}
+
 int Sscanf(const char* pSrc, const char* pFormat, ...)
 {
     float* pFloat;
     int* pInt;
     char* pChar8;
     char c;
-    va_list arguments;
+    DECLARE_VA_LIST(arguments);
     va_start(arguments, pFormat);
     const char* p = pFormat;
     int count = 0;
@@ -1404,7 +1464,9 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
             return count;
         }
 
-        if (p[1] != 'c' && p[1] != 'C' && (p[1] < '0' || p[1] > '9'))
+        p++;
+        c = *p;
+        if (c != 'c' && c != 'C' && (c < '0' || c > '9'))
         {
             while ((c = *pSrc) != 0)
             {
@@ -1416,7 +1478,7 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
             }
         }
 
-        switch (p[1])
+        switch (*p)
         {
             case 'e':
             case 'f':
@@ -1434,15 +1496,15 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                 {
                     if (c >= 'a' && c <= 'f')
                     {
-                        val = c + (val << 4) - 'a' + 10;
+                        val = (val << 4) + (c - 'a' + 10);
                     }
                     else if (c >= 'A' && c <= 'F')
                     {
-                        val = c + (val << 4) - 'A' + 10;
+                        val = (val << 4) + (c - 'A' + 10);
                     }
                     else if (c >= '0' && c <= '9')
                     {
-                        val = c + (val << 4) - '0';
+                        val = (val << 4) + (c - '0');
                     }
                     else
                     {
@@ -1466,9 +1528,8 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                 break;
 
             case 's':
-            {
-                char* p8 = va_arg(arguments, char*);
-                if (!p8)
+                pChar8 = va_arg(arguments, char*);
+                if (!pChar8)
                 {
                     break;
                 }
@@ -1479,19 +1540,18 @@ int Sscanf(const char* pSrc, const char* pFormat, ...)
                     {
                         break;
                     }
-                    *p8++ = c;
+                    *pChar8++ = c;
                     pSrc++;
                 }
-                *p8 = 0;
+                *pChar8 = 0;
                 count++;
                 break;
-            }
 
             default:
                 return count;
         }
 
-        p += 2;
+        p++;
     }
 
     return count;

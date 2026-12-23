@@ -8,8 +8,7 @@ EAHeap* EffectsAttachmentManager::GetHeap() { return ResourceHeap(); }
 
 EResource* EffectsAttachmentManager::AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id)
 {
-    REffectsAttachment* pAttachment =
-        ::new (MainHeap()->MallocWrapper(sizeof(REffectsAttachment), 0)) REffectsAttachment;
+    REffectsAttachment* pAttachment = new REffectsAttachment;
     pAttachment->SetResId(id);
     pAttachment->Load(pFile);
     return pAttachment;

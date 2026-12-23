@@ -102,7 +102,7 @@ namespace InteractorModule
 namespace InteractorModule
 {
     template <class T>
-    bool InteractorManager::ChangeActiveInteractor(const T* pInterActionParamsType)
+    inline bool InteractorManager::ChangeActiveInteractor(const T* pInterActionParamsType)
     {
         int playerId = pInterActionParamsType->iPlayerID;
         if (!IsValidPlayerId(playerId))

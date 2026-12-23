@@ -29,8 +29,8 @@
 #endif
 #include "target/game/level/e_rleveltuning.h"
 #include "common/base/e_standard_macros.h"
-#include "target/game/cas/casmediator.h"
 #include "target/game/simulator/core/rooms.h"
+#include "target/game/cas/scenes/casscenedefault.h"
 
 enum CameraAngleIndex
 {
@@ -49,23 +49,20 @@ namespace
 {
     static const float kRotationSimCAR[CAS_TOTAL_POSITIONS] = { -PI / 4.0f,  -PI / 4.0f,  -PI / 4.0f,
                                                                 -0.32f * PI, -PI / 16.0f, -0.42f * PI };
-}
-namespace
-{
     static EVec3 kSimPosDefault(0.0f, 0.0f, 0.0f);
-}
-namespace
-{
     static EVec3 kPosSimCAR[CAS_TOTAL_POSITIONS] = {
         EVec3(-4.593f, -5.875f, 0.0f), EVec3(-4.93f, -5.371f, 0.0f), EVec3(-4.258f, -6.391f, 0.0f),
         EVec3(-5.285f, -4.911f, 0.0f), EVec3(-3.502f, -7.22f, 0.0f), EVec3(-5.678f, -4.021f, 0.0f),
     };
-}
-namespace
-{
     static EVec3 kListenerDir(0.0f, 1.0f, 0.0f);
-}
+} // namespace
 
+static const float kMinColorIntensity = 0.000001f;
+
+const float CasScene::DEFAULT_CAMERA_DURATION = 1.0f;
+const float CasScene::NO_CAMERA_DURATION = 0.0f;
+const float CasScene::DEFAULT_CAMERA_DELAY = 0.4f;
+const float CasScene::NO_CAMERA_DELAY = 0.0f;
 const CameraAngle CasScene::m_cameraAngles[NUM_CAMERA_ANGLES] = {
     { { 0.3f, -3.96f, 1.83f }, { -0.91f, 1.22f, 0.61f } },    { { 0.3f, -3.05f, 1.52f }, { -1.52f, 2.74f, 0.61f } },
     { { -0.7f, -1.9f, 1.35f }, { 0.0f, 1.2f, 1.25f } },       { { 0.61f, -2.44f, 0.61f }, { -1.83f, 3.35f, 0.61f } },
@@ -80,10 +77,6 @@ const CameraAngle CasScene::m_altCameraAngles[NUM_CAMERA_ANGLES] = {
     { { 0.3f, -3.96f, 1.83f }, { -0.91f, 1.22f, 0.61f } },    { { 0.3f, -3.96f, 1.83f }, { -0.91f, 1.22f, 0.61f } },
     { { -0.61f, -1.22f, 3.05f }, { -3.96f, -4.88f, 1.22f } },
 };
-const float CasScene::DEFAULT_CAMERA_DURATION = 1.0f;
-const float CasScene::DEFAULT_CAMERA_DELAY = 0.4f;
-const float CasScene::NO_CAMERA_DELAY = 0.0f;
-const float CasScene::NO_CAMERA_DURATION = 0.0f;
 
 CasScene::CasScene()
     : m_pRoomClothing(NULL)
@@ -214,15 +207,20 @@ void CasScene::ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting)
     }
 
     pLevel->GetLightsAtLocation(pos, Room::kOutsideRoomID, lights);
+#if defined(EA_PLATFORM_PS2)
+    POINT_LIGHTS_TO_DIRECTIONAL(lights, pos);
+#endif
+
     if (bApplySimLighting)
     {
         EVec3 ambColor(lights.amb.vColor);
-        ambColor *= g_simLightingTuning.m_simBrightness;
+        float brightness = g_simLightingTuning.m_simBrightness;
+        ambColor *= brightness;
         float ambMinimum = g_simLightingTuning.m_simAmbientMinimum;
         float x = CalcColorIntensity(ambColor);
         if (x < ambMinimum)
         {
-            if (x < 0.000001f)
+            if (x < kMinColorIntensity)
             {
                 ambColor = EVec3(ambMinimum);
             }
@@ -231,6 +229,7 @@ void CasScene::ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting)
                 ambColor *= ambMinimum / x;
             }
         }
+
         lights.amb.vColor = ambColor;
 
         float contrast = g_simLightingTuning.m_simContrast;
@@ -239,6 +238,7 @@ void CasScene::ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting)
         {
             lights.dir[i].vColor *= contrast;
         }
+
         for (i = 0; i < lights.numPoint; i++)
         {
             lights.point[i].vColor *= contrast;
@@ -254,6 +254,7 @@ void CasScene::ApplyLighting(ERC* prc, const EVec3& pos, bool bApplySimLighting)
         {
             lights.numDir--;
         }
+
         lights.dir[lights.numDir].vDir = vDir;
         lights.dir[lights.numDir].vColor = EVec3(g_simLightingTuning.m_simEdgeLightIntensity);
         lights.numDir++;
@@ -349,6 +350,7 @@ void CasScene::UpdateCamera(float dt)
         {
             return;
         }
+
         m_cameraMoveDelay = 0.0f;
     }
 
@@ -358,6 +360,7 @@ void CasScene::UpdateCamera(float dt)
         int playerNum = GetMediator()->GetPlayerNumber();
         int filterId = GetMediator()->GetControllerFilterId(playerNum);
 
+#if defined(EA_PLATFORM_REVOLUTION)
         EController* pCtrl = NULL;
         if (_pCtrlMan->GetPlayerMapped())
         {
@@ -384,11 +387,16 @@ void CasScene::UpdateCamera(float dt)
                 joystickPos = -1.0f;
             }
         }
+#else
+        EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+        float joystickPos = pCtrl->GetStick(E_STICK_RIGHT, E_STICK_AXIS_Y, filterId);
+#endif
 
         if (joystickPos)
         {
             m_altCameraBlend += 2.0f * -joystickPos * _dt;
-            m_altCameraBlend = (m_altCameraBlend < 0.0f) ? 0.0f : ((m_altCameraBlend > 1.0f) ? 1.0f : m_altCameraBlend);
+            m_altCameraBlend = ECLAMP(m_altCameraBlend, 0.0f, 1.0f);
+
             float altHerm = HermiteBlend(m_altCameraBlend, 0.0f, 0.0f);
             m_cameraPos = m_cameraPosOld + altHerm * (m_altCameraPosNew - m_cameraPosOld);
             m_cameraTarget = m_cameraTargetOld + altHerm * (m_altCameraTargetNew - m_cameraTargetOld);
@@ -450,6 +458,7 @@ void CasScene::HandleEventChangeFocus(const CasEventChangeFocus& event)
                 m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
                 break;
         }
+
         return;
     }
 
@@ -511,6 +520,7 @@ void CasScene::HandleEventChangeFocus(const CasEventChangeFocus& event)
             RepositionCamera(kCameraAngleJewelry, DEFAULT_CAMERA_DURATION, DEFAULT_CAMERA_DELAY);
             m_pAmbientPlayer->UpdateListener(0, kSimPosDefault, kListenerDir);
             break;
+        case CAS_UI_FOCUS_NONE:
         case CAS_UI_FOCUS_UNKNOWN51:
             break;
     }

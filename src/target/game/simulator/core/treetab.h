@@ -4,6 +4,7 @@
 #include "target/game/simulator/objectdata/itreetablead.h"
 #include "target/game/simulator/core/itreetableentry.h"
 #include "target/game/simulator/qdata/treetabdata.h"
+#include "target/game/simulator/utility/bstring2.h"
 
 class BString2;
 class ITreeTableAd;
@@ -12,6 +13,8 @@ class ITreeTableEntry;
 class TreeTableAdScratch : public ITreeTableAd
 {
 public:
+    virtual ~TreeTableAdScratch() {}
+
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
@@ -32,7 +35,6 @@ public:
     virtual void SetMax(int max) { fRange = max - fMin; }
     virtual int GetRange() const { return fRange; }
     virtual void SetRange(int range) { fRange = range; }
-    virtual ~TreeTableAdScratch() {}
 
     friend class TTabScratchEntry;
 
@@ -237,6 +239,9 @@ public:
     virtual signed short* GetRangeRef(int i) const { return (signed short*)&fAds[i].fRange; }
     virtual signed short* GetMinRef(int i) const { return (signed short*)&fAds[i].fMin; }
     virtual signed short* GetPersonalityVarRef(int i) const { return (signed short*)&fAds[i].fPersonalityAd; }
+    signed short* GetRangeRef(int i) { return &fAds[i].fRange; }
+    signed short* GetMinRef(int i) { return &fAds[i].fMin; }
+    signed short* GetPersonalityVarRef(int i) { return &fAds[i].fPersonalityAd; }
     virtual const ITreeTableAd* GetAd(int i) const { return &fAds[i]; }
     virtual ITreeTableAd* GetAd(int i) { return &fAds[i]; }
     virtual void SetAd(int motiveNum, const ITreeTableAd& ad) { fAds[motiveNum] = ad; }
@@ -273,9 +278,6 @@ public:
     virtual ~TTabScratchEntry();
     TTabScratchEntry();
     void CopyFrom(const ITreeTableEntry* other);
-    signed short* GetRangeRef(int i) { return &fAds[i].fRange; }
-    signed short* GetMinRef(int i) { return &fAds[i].fMin; }
-    signed short* GetPersonalityVarRef(int i) { return &fAds[i].fPersonalityAd; }
 
 private:
     signed short fCheckTreeID;

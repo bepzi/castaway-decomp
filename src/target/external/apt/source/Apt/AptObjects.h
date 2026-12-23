@@ -92,14 +92,19 @@ public:
 Objects* ObjectIndex::in_word_set(const char* str, unsigned int len)
 {
     static Objects wordlist[] = {
-        { "Key", 4 },       { "Stage", 37 },    { "String", 36 },   { "_level1", 7 },   { "_level10", 21 },
-        { "_level19", 30 }, { "_level18", 29 }, { "_level17", 28 }, { "_level16", 27 }, { "_level15", 26 },
-        { "_level14", 25 }, { "_level13", 24 }, { "_level12", 23 }, { "_level11", 22 }, { "Math", 5 },
-        { "Mouse", 20 },    { "extern", 17 },   { "_level0", 6 },   { "this", 2 },      { "_root", 3 },
-        { "_level7", 13 },  { "_parent", 16 },  { "_global", 19 },  { "_level8", 14 },  { "_level2", 8 },
-        { "_level20", 31 }, { "_level24", 35 }, { "_level23", 34 }, { "_level22", 33 }, { "_level21", 32 },
-        { "_level9", 15 },  { "_target", 1 },   { "_level3", 9 },   { "_level6", 12 },  { "_level4", 10 },
-        { "super", 18 },    { "_level5", 11 },
+        { "Key", Object_Key },          { "Stage", Object_Stage },      { "String", Object_String },
+        { "_level1", Object_level1 },   { "_level10", Object_level10 }, { "_level19", Object_level19 },
+        { "_level18", Object_level18 }, { "_level17", Object_level17 }, { "_level16", Object_level16 },
+        { "_level15", Object_level15 }, { "_level14", Object_level14 }, { "_level13", Object_level13 },
+        { "_level12", Object_level12 }, { "_level11", Object_level11 }, { "Math", Object_Math },
+        { "Mouse", Object_Mouse },      { "extern", Object_extern },    { "_level0", Object_level0 },
+        { "this", Object_this },        { "_root", Object_root },       { "_level7", Object_level7 },
+        { "_parent", Object_parent },   { "_global", Object_global },   { "_level8", Object_level8 },
+        { "_level2", Object_level2 },   { "_level20", Object_level20 }, { "_level24", Object_level24 },
+        { "_level23", Object_level23 }, { "_level22", Object_level22 }, { "_level21", Object_level21 },
+        { "_level9", Object_level9 },   { "_target", Object_target },   { "_level3", Object_level3 },
+        { "_level6", Object_level6 },   { "_level4", Object_level4 },   { "super", Object_super },
+        { "_level5", Object_level5 },
     };
     static signed char lookup[] = {
         -1,  -1, -1, 0,  -1,  1,  2,  3,  -56, 14,  15, 16, 17, 18, 19, 20, 21, 22, -33,
@@ -116,7 +121,9 @@ Objects* ObjectIndex::in_word_set(const char* str, unsigned int len)
             {
                 const char* s = wordlist[index].szName;
                 if (*str == *s && !strcmp(str + 1, s + 1))
+                {
                     return &wordlist[index];
+                }
             }
             else if (index < -37)
             {
@@ -127,7 +134,9 @@ Objects* ObjectIndex::in_word_set(const char* str, unsigned int len)
                 {
                     const char* s = wordptr->szName;
                     if (*str == *s && !strcmp(str + 1, s + 1))
+                    {
                         return wordptr;
+                    }
                     wordptr++;
                 }
             }

@@ -4,6 +4,7 @@
 #include "common/engine/manager/effects_emitterman.h"
 #include "common/engine/effects/effectsmanager.h"
 #include "common/engine/resource/reffects_attachment.h"
+#include "common/engine/resource/reffects_emitter.h"
 #include "common/engine/effects/fastparticleemitter.h"
 
 EBoneParticle::EBoneParticle(cXPerson* pPerson, const AnimParticleData* pParticleData, bool bShouldContinueOnSkillStart)
@@ -43,15 +44,18 @@ bool EBoneParticle::UpdateParticleLoad()
         }
 
         m_pREffectsEmitter = (REffectsEmitter*)g_effectsEmitterMan.GetRef(m_effectId);
-        REffectsEmitter* pEmitter = m_pREffectsEmitter;
-        if (!pEmitter)
+        if (!m_pREffectsEmitter)
         {
             return false;
         }
 
         m_pFastParticleEmitter =
-            Effects::EffectsManager::GetSingleton()->CreateEffect(*pEmitter, &m_effectClientParams);
-        return m_pFastParticleEmitter != NULL;
+            Effects::EffectsManager::GetSingleton()->CreateEffect(*m_pREffectsEmitter, &m_effectClientParams);
+        if (!m_pFastParticleEmitter)
+        {
+            return false;
+        }
+        return true;
     }
 
     return false;

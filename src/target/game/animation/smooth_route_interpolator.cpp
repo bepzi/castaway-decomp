@@ -2,15 +2,13 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "common/base/core/e_vec2.h"
-
 #include "target/game/animation/smooth_route_interpolator.h"
 #include "target/game/simulator/core/buckets.h"
 #include "target/game/simulator/core/xrouting.h"
 #include "target/game/simulator/core/person.h"
 #include "common/base/e_standard_macros.h"
 
-SmoothRouteInterpolator::SmoothRouteInterpolator(SAnimator2* pAnimator)
-    : m_pAnimator(pAnimator), m_pRouteTester(NULL), m_NoSmoothIdxArr(eastl::allocator("EASTL vector"))
+SmoothRouteInterpolator::SmoothRouteInterpolator(SAnimator2* pAnimator) : m_pAnimator(pAnimator), m_pRouteTester(NULL)
 { m_pRouteTester = new SmoothRouteTester(m_pAnimator); }
 
 SmoothRouteInterpolator::~SmoothRouteInterpolator()
@@ -29,6 +27,7 @@ bool SmoothRouteInterpolator::CanPlace(EVec2& pt)
 }
 
 static const int kMaxTrimmedPoints = 25;
+static const int kMinTrimmedListSize = 3;
 
 void SmoothRouteInterpolator::TrimNearPoints(int startIdx, TileList* pTile)
 {
@@ -40,8 +39,10 @@ void SmoothRouteInterpolator::TrimNearPoints(int startIdx, TileList* pTile)
     int curIterIdx = 0;
     for (curIdx = startIdx; curIdx < listSize - 1; curIdx++)
     {
-        if (curListSize <= 3)
+        if (curListSize <= kMinTrimmedListSize)
+        {
             break;
+        }
 
         EVec2 p1 = ConvertFTilePtToEVec2(*(iter + curIdx));
         EVec2 p2 = ConvertFTilePtToEVec2(*(iter + curIdx + 1));
@@ -176,17 +177,18 @@ bool SmoothRouteInterpolator::ShouldRemoveMiddle(EVec2& p1, EVec2& p2, EVec2& p3
 }
 
 static const float kSegmentRatioMargin = 0.1f;
+static const float kSegmentRatioStep = 0.02f;
 static const int kNumSegmentSteps = 10;
 
 bool SmoothRouteInterpolator::ClearPathBetweenEndPoints(EVec2& orig, EVec2& dest, float segmentRatio)
 {
     EVec2 dir = dest - orig;
-    float startRatio = segmentRatio < kSegmentRatioMargin ? kSegmentRatioMargin : segmentRatio;
-    startRatio -= kSegmentRatioMargin;
+    segmentRatio = segmentRatio < kSegmentRatioMargin ? kSegmentRatioMargin : segmentRatio;
+    float startRatio = segmentRatio - kSegmentRatioMargin;
 
     for (int i = 0; i <= kNumSegmentSteps; i++)
     {
-        EVec2 tstPt = orig + (startRatio + 2.0f * kSegmentRatioMargin / kNumSegmentSteps * i) * dir;
+        EVec2 tstPt = orig + (startRatio + kSegmentRatioStep * i) * dir;
         if (!CanPlace(tstPt))
         {
             return false;
@@ -237,12 +239,8 @@ void SmoothRouteInterpolator::SmoothRouteList(TileList* pTile,
 void SmoothRouteInterpolator::SmoothRouteList(TileList* pTile)
 { SmoothRouteList(pTile, m_NoSmoothIdxArr, m_pAnimator->GetMinMovementIndex()); }
 
-EVec2 SmoothRouteInterpolator::ConvertFTilePtToEVec2(FTilePt& pt)
-{
-    float fy = pt.y.ToFloat();
-    float fx = pt.x.ToFloat();
-    return EVec2(fx, fy);
-}
+inline EVec2 SmoothRouteInterpolator::ConvertFTilePtToEVec2(FTilePt& pt)
+{ return EVec2(pt.x.ToFloat(), pt.y.ToFloat()); }
 
 bool SmoothRouteInterpolator::SmoothThisSegment(int i)
 {
@@ -250,7 +248,10 @@ bool SmoothRouteInterpolator::SmoothThisSegment(int i)
     for (int j = 0; j < listSize; j++)
     {
         if (m_NoSmoothIdxArr[j] == i)
+        {
             return false;
+        }
     }
+
     return true;
 }

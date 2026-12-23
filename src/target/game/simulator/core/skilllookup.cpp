@@ -52,7 +52,7 @@ public:
     AUTOPTR<AnimTable> misc[kNumMiscTables];
 };
 
-static GlobalSkillTables* sTables;
+static GlobalSkillTables* sTables = NULL;
 static AnimRef sHackedAnimRef;
 
 static const int kSocialAnimSetStride = 8;
@@ -108,19 +108,27 @@ TreeReturnCode resolveSkillForPassiveInfluence(cXObject* pObj,
     {
         case kAnimSourceObject:
             if (GetObjectAnimRefPassiveInfluence(pObj, animID, theSkill) == kError)
+            {
                 return kError;
+            }
             break;
         case kAnimSourcePersonStock:
             if (GetPersonStockAnimRef(NULL, animID, theSkill) == kError)
+            {
                 return kError;
+            }
             break;
         case kAnimSourceGlobal:
             if (GetGlobalAnimRef(NULL, animID, theSkill) == kError)
+            {
                 return kError;
+            }
             break;
         case kAnimSourceMisc:
             if (GetMiscAnimRef(NULL, animID, theSkill, scale) == kError)
+            {
                 return kError;
+            }
             break;
     }
 
@@ -177,21 +185,26 @@ TreeReturnCode GetStdAnimRef(cXPerson* p, StdAnimIdx idx, const AnimRef*& name, 
         {
             name = table->GetEntry(idx);
             if (name)
+            {
                 return kTrueComplete;
+            }
         }
 
         sHackedAnimRef.id = kAnimation_s_idle_loop1;
         name = &sHackedAnimRef;
         return kTrueComplete;
     }
-    else if (p->IsBoar())
+
+    if (p->IsBoar())
     {
         AnimTable* table = sTables->stdBoar;
         if (table)
         {
             name = table->GetEntry(idx);
             if (name)
+            {
                 return kTrueComplete;
+            }
         }
 
         sHackedAnimRef.id = kAnimation_h_idle_loop1;
@@ -233,7 +246,9 @@ TreeReturnCode GetMiscAnimRef(cXPerson* p, int idx, const AnimRef*& name, bool& 
                     name = table->GetEntry(idx);
                     scale = true;
                     if (name)
+                    {
                         return kTrueComplete;
+                    }
                 }
                 break;
             }
@@ -254,7 +269,6 @@ TreeReturnCode GetMiscAnimRef(cXPerson* p, int idx, const AnimRef*& name, bool& 
 TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSocial, const AnimRef*& name, bool& scale)
 {
     AnimTable* table;
-    unsigned char index;
     AnimTable* tableToUse = NULL;
     scale = false;
 
@@ -277,10 +291,10 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
                         if (pSAS)
                         {
                             int size = pSAS->m_animSetIndex.size();
-                            index = p->GetSimType() * kSocialAnimSetStride + target->GetSimType();
+                            int index = p->GetSimType() * kSocialAnimSetStride + target->GetSimType();
                             for (int i = 0; i < size; i++)
                             {
-                                if (index == pSAS->m_animSetIndex[i].m_index)
+                                if (pSAS->m_animSetIndex[i].m_index == (unsigned char)index)
                                 {
                                     name = &pSAS->m_animSetIndex[i].m_animID;
                                     return kTrueComplete;
@@ -318,7 +332,9 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
                     name = table2->GetEntry(idx);
                     scale = true;
                     if (name)
+                    {
                         return kTrueComplete;
+                    }
                 }
                 break;
             }
@@ -338,7 +354,9 @@ TreeReturnCode GetObjectAnimRef(cXObject* obj, cXPerson* p, int idx, bool useSoc
                     name = semiTable->GetEntry(idx);
                     scale = true;
                     if (name)
+                    {
                         return kTrueComplete;
+                    }
                 }
             }
         }
@@ -362,7 +380,10 @@ TreeReturnCode GetObjectAnimRefPassiveInfluence(cXObject* pObj, int idx, const A
         skillName = tableToUse->GetEntry(idx);
     }
     if (skillName == NULL)
+    {
         return kError;
+    }
+
     return kTrueComplete;
 }
 

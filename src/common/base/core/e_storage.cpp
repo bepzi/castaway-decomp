@@ -9,6 +9,7 @@
 #include "common/base/core/e_boundsphere.h"
 
 static const unsigned char kObjectEndMarker = 0xB7;
+static const int kMaxTruncatedStringSize = 80;
 
 int EStream::WriteStructure(EStorable& Root)
 {
@@ -35,15 +36,14 @@ int EStream::WriteStructure(EStorable& Root)
     tempStream.m_pStoredObjectsToIndices = m_pStoredObjectsToIndices;
 
     TArray<int, TArrayDefaultAllocator> offsetsToObjects, sizesOfObjects;
-    ETypeInfo* pType;
-    TNodeList<int>* pIndices;
-    bool newType;
-
-    while (objectsToStore.Head())
+    while (!objectsToStore.IsEmpty())
     {
         EStorable* pObject = objectsToStore.RemoveHead();
         tempStream.m_iObjectsToStoreInsertBefore = objectsToStore.Head();
-        pType = pObject->GetTypeInfo();
+
+        ETypeInfo* pType = pObject->GetTypeInfo();
+        TNodeList<int>* pIndices;
+        bool newType = false;
         if (!typesToListsOfIndices.Find(pType, &pIndices))
         {
             newType = true;
@@ -56,9 +56,8 @@ int EStream::WriteStructure(EStorable& Root)
         }
 
         pIndices->AddTail(nStored);
-        storedObjectsToIndices[pObject] = nStored;
+        storedObjectsToIndices[pObject] = nStored++;
         int oldPos = tempStream.m_pos;
-        nStored++;
         pObject->Write(tempStream);
         offsetsToObjects.Add(oldPos);
         sizesOfObjects.Add(tempStream.m_pos - oldPos);
@@ -89,19 +88,19 @@ int EStream::WriteStructure(EStorable& Root)
     for (int pass = 0; pass < 2; pass++)
     {
         RBIteratorPtrType* rbi = typesToListsOfIndices.Head();
-        while (rbi)
+        while (typesToListsOfIndices.IsValid(rbi))
         {
             TNodeList<int>* pList = typesToListsOfIndices.GetValue(rbi);
             if (pass ^ (pList->Head() == NULL))
             {
                 int count = 0;
-                for (NLIteratorPtrType* nli = pList->Head(); nli; nli = pList->Next(nli))
+                for (NLIteratorPtrType* nli = pList->Head(); pList->IsValid(nli); nli = pList->Next(nli))
                 {
                     newIndices[cStore] = pList->GetData(nli);
-                    count++;
                     cStore++;
+                    count++;
                 }
-                pType = typesToListsOfIndices.GetKey(rbi);
+                ETypeInfo* pType = typesToListsOfIndices.GetKey(rbi);
                 *this << pType->m_key << pType->m_version << count;
             }
 
@@ -120,19 +119,22 @@ int EStream::WriteStructure(EStorable& Root)
     }
 
     NLIteratorPtrType* poi = pointerOffsets.Head();
-    while (poi)
+    while (pointerOffsets.IsValid(poi))
     {
         int pointerOffset = pointerOffsets.GetData(poi);
         unsigned int pointerValue1 = 0;
         for (int i = 0; i < (int)sizeof(pointerValue1); i++)
+        {
             ((unsigned char*)&pointerValue1)[i] = tempStream[pointerOffset + i];
+        }
 
-        unsigned int pointerValue2 = pointerValue1;
-        pointerValue2 = storedObjectsToIndices[(EStorable*)pointerValue2];
+        unsigned int pointerValue2 = storedObjectsToIndices[(EStorable*)pointerValue1];
         unsigned int pointerValue3 = oldIndices[pointerValue2] + 1;
-
         for (int i = 0; i < (int)sizeof(pointerValue3); i++)
+        {
             tempStream[pointerOffset + i] = ((unsigned char*)&pointerValue3)[i];
+        }
+
         poi = pointerOffsets.Next(poi);
     }
 
@@ -143,8 +145,8 @@ int EStream::WriteStructure(EStorable& Root)
     }
 
     *this << oldIndices[0];
-    delete[] oldIndices;
-    delete[] newIndices;
+    SAFE_DELETE_ARR(oldIndices);
+    SAFE_DELETE_ARR(newIndices);
 
     m_streamingStructure = false;
     tempStream.m_streamingStructure = false;
@@ -179,7 +181,7 @@ EStorable* EStream::ReadStructure(unsigned int FirstWord)
     {
         m_pObjectsToLoad[cObject]->Read(*this);
         unsigned char validate;
-        Read(&validate, 1);
+        Read(&validate, sizeof(validate));
     }
 
     int root;
@@ -191,16 +193,6 @@ EStorable* EStream::ReadStructure(unsigned int FirstWord)
     return pRoot;
 }
 
-static inline RBIteratorPtrType* InsertUnique(ERedBlackTree* pTree, unsigned int key, unsigned int value)
-{
-    ERedBlackTreeNode* p = pTree->FindKeyOrParent(key);
-    if (p && p->key == key)
-    {
-        return NULL;
-    }
-    return pTree->InsertAt(p, key, value);
-}
-
 EStream& operator<<(EStream& s, EStorable* pD)
 {
     if (pD)
@@ -209,7 +201,7 @@ EStream& operator<<(EStream& s, EStorable* pD)
         {
             s.m_pPointerOffsets->AddTail(s.GetPos());
             s << (unsigned int)pD;
-            if (InsertUnique(s.m_pStoredObjectsToIndices, (unsigned int)pD, -1))
+            if (s.m_pStoredObjectsToIndices->Insert(pD, -1, false))
             {
                 if (s.m_iObjectsToStoreInsertBefore)
                 {
@@ -262,29 +254,30 @@ int EStream::ReadString(char* szBuffer, int bufferSize)
 
     do
     {
-        Read(&c, 1);
+        Read(&c, sizeof(c));
         if (pos < bufferSize)
+        {
             szBuffer[pos] = c;
+        }
         pos++;
-    } while (c != 0);
+    } while (c);
 
     if (pos > bufferSize)
-        szBuffer[(bufferSize < 80 ? bufferSize : 80) - 1] = 0;
+    {
+        bufferSize = bufferSize < kMaxTruncatedStringSize ? bufferSize : kMaxTruncatedStringSize;
+        szBuffer[bufferSize - 1] = 0;
+    }
     return pos;
 }
 
 int EStream::WriteString(const char* sz)
 {
-    const char* p = sz;
-    int pos = 0;
-    for (; *p; p++)
+    int pos;
+    for (pos = 0; sz[pos]; pos++)
     {
-        char c = *p;
-        Write(&c, 1);
-        pos++;
+        *this << sz[pos];
     }
-    char c = 0;
-    Write(&c, 1);
+    *this << (char)0;
     return pos + 1;
 }
 

@@ -14,6 +14,7 @@ class cArrayRow
 {
 public:
     cArrayRow(T* inRow) : mRowPtr(inRow) {}
+    cArrayRow(const cArrayRow& other) : mRowPtr(other.mRowPtr) {}
     ~cArrayRow() {}
     T& operator[](int y) { return mRowPtr[y]; }
 
@@ -84,11 +85,17 @@ public:
 template <class T>
 inline void c2DArray<T>::Clear(T val)
 {
-    T* spot = *(T**)fData;
-    int cnt;
-    for (cnt = fxSize * fySize - 1; cnt >= 0; cnt--)
+    if (sizeof(T) == 1)
     {
-        *spot++ = val;
+        ClearBytes(*(signed char*)&val);
+    }
+    else
+    {
+        T* spot = *(T**)fData;
+        for (int cnt = fxSize * fySize - 1; cnt >= 0; cnt--)
+        {
+            *spot++ = val;
+        }
     }
 }
 
@@ -96,8 +103,8 @@ template <class T>
 inline cArray<T>* cArray<T>::Clone()
 {
     cArray<T>* result;
-    int xSize = this->GetXSize();
-    int ySize = this->GetYSize();
+    const int xSize = this->GetXSize();
+    const int ySize = this->GetYSize();
     result = new cArray<T>(xSize, ySize);
     if (result)
     {
@@ -117,8 +124,8 @@ template <class T>
 inline void cArray<T>::DoOffset(const CTilePt& delta, const T& init)
 {
     cArray<T>* temp = Clone();
-    int xSize = this->GetXSize();
-    int ySize = this->GetYSize();
+    const int xSize = this->GetXSize();
+    const int ySize = this->GetYSize();
     if (temp)
     {
         int x;
@@ -165,8 +172,8 @@ inline void cArray<T>::DoOffset(const CTilePt& delta, const T& init)
 template <class T>
 inline void cArray<T>::AndAll(const T& inVal)
 {
-    int xSize = this->GetXSize();
-    int ySize = this->GetYSize();
+    const int xSize = this->GetXSize();
+    const int ySize = this->GetYSize();
     for (int y = 0; y < ySize; y++)
     {
         for (int x = 0; x < xSize; x++)

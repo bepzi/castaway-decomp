@@ -5,18 +5,31 @@
 extern "C" void* malloc(size_t size);
 
 static const size_t kPageSize = 4096;
+#if defined(EA_PLATFORM_PS2)
+static const size_t kDefaultNewCoreSize = 4 * 1024 * 1024;
+static const size_t kDefaultCoreIncrementSize = 1024 * 1024;
+#else
 static const size_t kDefaultNewCoreSize = 8 * 1024 * 1024;
 static const size_t kDefaultCoreIncrementSize = 2 * 1024 * 1024;
+#endif
 static const size_t kMinCoreSize = 64;
-static const unsigned int kMaxFastBinDataSize = 80;
+static const unsigned int kDefaultMaxFastBinDataSize = 64;
 static const unsigned int kLargeTopChunkSize = 8 * 1024;
 static const unsigned int kMinTrimChunkSize = 64 * 1024;
 
+static const size_t kHexTextLengthPerByte = 3;
+static const size_t kTextLengthPerByte = kHexTextLengthPerByte + 1;
+static const size_t kAddressTextLength = 20;
+static const size_t kSizeTextLength = 31;
+static const size_t kMaxDataTextLength = 256;
+static const size_t kDataTextOverhead = 10;
+static const size_t kAttributesTextLength = 25;
+
 inline bool PPM_IsAligned(const void* p, size_t nAlignment) { return ((size_t)p & (nAlignment - 1)) == 0; }
 
-inline size_t PPM_AlignUp(size_t x, size_t nAlignment) { return (x + nAlignment - 1) & ~(nAlignment - 1); }
+inline size_t PPM_AlignUp(size_t x, size_t nAlignment) { return (x + (nAlignment - 1)) & ~(nAlignment - 1); }
 
-volatile InitCallbackNode* EA::Allocator::GeneralAllocator::mpInitCallbackNode;
+volatile InitCallbackNode* EA::Allocator::GeneralAllocator::mpInitCallbackNode = NULL;
 
 EA::Allocator::GeneralAllocator::GeneralAllocator(
     void* pInitialCore,
@@ -99,7 +112,7 @@ bool EA::Allocator::GeneralAllocator::Init(
         SetOption(kOptionEnableMutex, 1);
         PPMAutoMutex autoMutex(mpMutex);
 
-        mnMaxFastBinChunkSize = 64;
+        mnMaxFastBinChunkSize = kDefaultMaxFastBinDataSize;
         memset(mpFastBinArray, 0, sizeof(mpFastBinArray));
         memset(mpBinArray, 0, sizeof(mpBinArray));
         for (int i = 1; i < kNumBins; i++)
@@ -118,7 +131,7 @@ bool EA::Allocator::GeneralAllocator::Init(
 
         mpHighFence = NULL;
         mbHighFenceInternallyDisabled = false;
-        mnMaxFastBinChunkSize = (mnMaxFastBinChunkSize & kHaveFastChunks) | 72;
+        SetMaxFastBinDataSize(kDefaultMaxFastBinDataSize);
 
         mnMMapCount = 0;
         mnMMapMallocTotal = 0;
@@ -281,22 +294,7 @@ void EA::Allocator::GeneralAllocator::SetOption(int nOption, int nValue)
         {
             PPMAutoMutex autoMutex(mpMutex);
             ClearFastBins();
-            const unsigned int nFlags = mnMaxFastBinChunkSize & kHaveFastChunks;
-
-            if (nValue)
-            {
-                if ((unsigned int)nValue > kMaxFastBinDataSize)
-                {
-                    nValue = kMaxFastBinDataSize;
-                }
-
-                const unsigned int nSize = nValue + 11;
-                mnMaxFastBinChunkSize = nFlags | (nSize > kMinChunkSize ? nSize & ~7 : kMinChunkSize);
-            }
-            else
-            {
-                mnMaxFastBinChunkSize = nFlags;
-            }
+            SetMaxFastBinDataSize(nValue);
             break;
         }
 
@@ -348,6 +346,36 @@ void EA::Allocator::GeneralAllocator::SetMallocFailureFunction(
 }
 
 unsigned int EA::Allocator::GeneralAllocator::GetPageSize() { return kPageSize; }
+
+inline int EA::Allocator::GeneralAllocator::GetLargeBinIndex(unsigned int nSize)
+{
+    int nIndex;
+    if ((nSize >> 6) <= 32)
+    {
+        nIndex = 56 + (nSize >> 6);
+    }
+    else if ((nSize >> 9) <= 20)
+    {
+        nIndex = 91 + (nSize >> 9);
+    }
+    else if ((nSize >> 12) <= 10)
+    {
+        nIndex = 110 + (nSize >> 12);
+    }
+    else if ((nSize >> 15) <= 4)
+    {
+        nIndex = 119 + (nSize >> 15);
+    }
+    else if ((nSize >> 18) <= 2)
+    {
+        nIndex = 124 + (nSize >> 18);
+    }
+    else
+    {
+        nIndex = 126;
+    }
+    return nIndex;
+}
 
 Chunk* EA::Allocator::GeneralAllocator::FindAndSetNewTopChunk()
 {
@@ -406,6 +434,140 @@ void EA::Allocator::GeneralAllocator::SetAssertionFailureFunction(void (*pAssert
 
 void EA::Allocator::GeneralAllocator::TraceFunctionDefault(const char*, void*) {}
 
+static inline bool IsPrintable(unsigned char c) { return c >= ' ' && c < 127; }
+
+int EA::Allocator::GeneralAllocator::DescribeData(const void* pData,
+                                                  size_t nDataSize,
+                                                  char* pBuffer8,
+                                                  unsigned short* pBuffer16,
+                                                  size_t nBufferLength) const
+{
+    if (nBufferLength < 5)
+    {
+        if (nBufferLength)
+        {
+            if (pBuffer8)
+            {
+                pBuffer8[0] = 0;
+            }
+            if (pBuffer16)
+            {
+                pBuffer16[0] = 0;
+            }
+        }
+        return 0;
+    }
+
+    const char hexDigits[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
+    const char* const pBytes = (const char*)pData;
+    size_t nCount = (nBufferLength - 2) / kTextLengthPerByte;
+    if (nCount > nDataSize)
+    {
+        nCount = nDataSize;
+    }
+
+    if (pBuffer8)
+    {
+        memset(pBuffer8, ' ', nBufferLength);
+        pBuffer8[nBufferLength - 1] = 0;
+    }
+    if (pBuffer16)
+    {
+        memset(pBuffer16, ' ', nBufferLength * sizeof(*pBuffer16));
+        pBuffer16[nBufferLength - 1] = 0;
+    }
+
+    // POTENTIAL RETAIL BUG: writes before the buffer if nCount is 0
+    if (pBuffer8)
+    {
+        pBuffer8[nCount * kHexTextLengthPerByte - 1] = '\t';
+    }
+    if (pBuffer16)
+    {
+        pBuffer16[nCount * kHexTextLengthPerByte - 1] = '\t';
+    }
+
+    for (size_t i = 0; i < nCount; i++)
+    {
+        const char cHigh = hexDigits[(pBytes[i] & 0xF0) >> 4];
+        const char cLow = hexDigits[pBytes[i] & 0x0F];
+        if (pBuffer8)
+        {
+            pBuffer8[i * kHexTextLengthPerByte] = cHigh;
+            pBuffer8[i * kHexTextLengthPerByte + 1] = cLow;
+            if (!IsPrintable(pBytes[i]) || pBytes[i] == '"' || pBytes[i] == '\'')
+            {
+                pBuffer8[nCount * kHexTextLengthPerByte + i] = '.';
+            }
+            else
+            {
+                pBuffer8[nCount * kHexTextLengthPerByte + i] = pBytes[i];
+            }
+        }
+        if (pBuffer16)
+        {
+            pBuffer16[i * kHexTextLengthPerByte] = cHigh;
+            pBuffer16[i * kHexTextLengthPerByte + 1] = cLow;
+            if (pBytes[i] < ' ' || pBytes[i] == '"' || pBytes[i] == '\'')
+            {
+                pBuffer16[nCount * kHexTextLengthPerByte + i] = '.';
+            }
+            else
+            {
+                pBuffer16[nCount * kHexTextLengthPerByte + i] = pBytes[i];
+            }
+        }
+    }
+    return 0;
+}
+
+size_t EA::Allocator::GeneralAllocator::DescribeChunk(const Chunk* pChunk,
+                                                      char* pBuffer,
+                                                      size_t nBufferLength,
+                                                      bool bAppendDelimiter) const
+{
+    char* const pBufferStart = pBuffer;
+    const void* const pData = GetDataPtrFromChunkPtr(pChunk);
+    const size_t nDataSize = GetChunkSize(pChunk) - kDataPtrOffset;
+
+    if (nBufferLength >= kAddressTextLength)
+    {
+        const size_t nLength = Snprintf(pBuffer, nBufferLength, "addr: 0x%08x%c", pData, mcTraceFieldDelimiter);
+        pBuffer += nLength;
+        nBufferLength -= nLength;
+    }
+
+    if (nBufferLength >= kSizeTextLength)
+    {
+        const size_t nLength =
+            Snprintf(pBuffer, nBufferLength, "size: %10u (%8x)%c", nDataSize, nDataSize, mcTraceFieldDelimiter);
+        pBuffer += nLength;
+        nBufferLength -= nLength;
+    }
+
+    if (nBufferLength >= kMaxDataTextLength + kDataTextOverhead)
+    {
+        char dataText[kMaxDataTextLength] = { 0 };
+        DescribeData(pData, nDataSize, dataText, NULL, sizeof(dataText));
+        const size_t nLength = Snprintf(pBuffer, nBufferLength, "data: %s%c", dataText, mcTraceFieldDelimiter);
+        pBuffer += nLength;
+        nBufferLength -= nLength;
+    }
+
+    if ((GetChunkIsInternal(pChunk) || GetChunkIsMMapped(pChunk)) && nBufferLength >= kAttributesTextLength)
+    {
+        pBuffer += Snprintf(pBuffer, nBufferLength, "attr: %s %s%c", GetChunkIsInternal(pChunk) ? "internal" : "",
+                            GetChunkIsMMapped(pChunk) ? "mapped" : "", mcTraceFieldDelimiter);
+    }
+
+    if (bAppendDelimiter)
+    {
+        *pBuffer++ = mcTraceRecordDelimiter;
+        *pBuffer = 0;
+    }
+    return pBuffer - pBufferStart;
+}
+
 void* EA::Allocator::GeneralAllocator::Malloc(size_t nSize, int nAllocationFlags)
 {
     PPMAutoMutex autoMutex(mpMutex);
@@ -419,6 +581,7 @@ void* EA::Allocator::GeneralAllocator::MallocInternal(size_t nSize, int)
     Chunk* pResultChunk;
     int nResultBinIndex;
     unsigned int nRemainderChunkSize;
+    unsigned int nResultSize;
     Chunk* pBin;
     int nBinIndex;
     Chunk* pNextChunk;
@@ -431,20 +594,19 @@ retry:
     const unsigned int nChunkSize = GetChunkSizeFromDataSize(nSize);
     if (mbOptionEnableFastBinAllocs && nChunkSize <= mnMaxFastBinChunkSize)
     {
-        Chunk** const ppFastBin = &mpFastBinArray[(nChunkSize >> 3) - 2];
+        Chunk** const ppFastBin = &mpFastBinArray[GetFastBinIndex(nChunkSize)];
         pResultChunk = *ppFastBin;
         if (pResultChunk)
         {
-            pResultChunk->mnSize &= ~(kChunkFlagFastBin | kChunkFlagUnknown31);
+            pResultChunk->mnSize &= ~(kChunkFlagInternal | kChunkFlagFastBin);
             *ppFastBin = pResultChunk->mpNextChunk;
             return GetDataPtrFromChunkPtr(pResultChunk);
         }
     }
 
-    Chunk* const pUnsortedBin = GetUnsortedBin();
     if (nChunkSize < kMinLargeBinChunkSize)
     {
-        nBinIndex = nChunkSize >> 3;
+        nBinIndex = nChunkSize / kDataAlignment;
         pBin = GetBin(nBinIndex);
         pResultChunk = pBin->mpPrevChunk;
         if (pResultChunk != pBin)
@@ -463,12 +625,13 @@ retry:
         }
     }
 
+    Chunk* const pUnsortedBin = GetUnsortedBin();
     for (;;)
     {
         while ((pResultChunk = pUnsortedBin->mpPrevChunk) != pUnsortedBin)
         {
             Chunk* pPrevChunk = pResultChunk->mpPrevChunk;
-            const unsigned int nResultSize = GetChunkSize(pResultChunk);
+            nResultSize = GetChunkSize(pResultChunk);
             if (nChunkSize < kMinLargeBinChunkSize && pResultChunk == mpLastRemainderChunk &&
                 pPrevChunk == pUnsortedBin && nResultSize > nChunkSize + kMinChunkSize)
             {
@@ -495,7 +658,7 @@ retry:
 
             if (nResultSize < kMinLargeBinChunkSize)
             {
-                nResultBinIndex = nResultSize >> 3;
+                nResultBinIndex = nResultSize / kDataAlignment;
                 pPrevChunk = GetBin(nResultBinIndex);
                 pNextChunk = pPrevChunk->mpNextChunk;
             }
@@ -506,11 +669,10 @@ retry:
                 pNextChunk = pPrevChunk->mpNextChunk;
                 if (pPrevChunk != pNextChunk)
                 {
-                    pBin = pPrevChunk->mpPrevChunk;
-                    if (nResultSize < pBin->mnSize)
+                    if (nResultSize < pPrevChunk->mpPrevChunk->mnSize)
                     {
                         pNextChunk = pPrevChunk;
-                        pPrevChunk = pBin;
+                        pPrevChunk = pPrevChunk->mpPrevChunk;
                     }
                     else if (nResultSize >= kMinLargeBinChunkSize)
                     {
@@ -523,7 +685,7 @@ retry:
                 }
             }
 
-            mBinBitmap[nResultBinIndex >> 5] |= 1 << (nResultBinIndex & 31);
+            mBinBitmap[nResultBinIndex >> kBinBitmapShift] |= 1 << (nResultBinIndex & kBinBitmapMask);
             pResultChunk->mpPrevChunk = pPrevChunk;
             pResultChunk->mpNextChunk = pNextChunk;
             pNextChunk->mpPrevChunk = pResultChunk;
@@ -535,7 +697,7 @@ retry:
             pBin = GetBin(nBinIndex);
             for (pResultChunk = pBin->mpPrevChunk; pResultChunk != pBin; pResultChunk = pResultChunk->mpPrevChunk)
             {
-                const unsigned int nResultSize = GetChunkSize(pResultChunk);
+                nResultSize = GetChunkSize(pResultChunk);
                 if (nResultSize < nChunkSize)
                 {
                     continue;
@@ -562,10 +724,10 @@ retry:
         }
 
         nBinIndex++;
-        nBinBitmapWordIndex = nBinIndex >> 5;
+        nBinBitmapWordIndex = nBinIndex >> kBinBitmapShift;
         unsigned int nBinBitmapWordValue = mBinBitmap[nBinBitmapWordIndex];
         pBin = GetBin(nBinIndex);
-        nBinBitmapBitIndex = 1 << (nBinIndex & 31);
+        nBinBitmapBitIndex = 1 << (nBinIndex & kBinBitmapMask);
         for (;;)
         {
             if (nBinBitmapBitIndex > nBinBitmapWordValue || nBinBitmapBitIndex == 0)
@@ -577,7 +739,7 @@ retry:
                         goto use_top;
                     }
                 } while ((nBinBitmapWordValue = mBinBitmap[nBinBitmapWordIndex]) == 0);
-                pBin = GetBin(nBinBitmapWordIndex << 5);
+                pBin = GetBin(nBinBitmapWordIndex << kBinBitmapShift);
                 nBinBitmapBitIndex = 1;
             }
 
@@ -596,7 +758,7 @@ retry:
                 continue;
             }
 
-            const unsigned int nResultSize = GetChunkSize(pResultChunk);
+            nResultSize = GetChunkSize(pResultChunk);
             UnlinkChunkFromBin(pResultChunk);
             nRemainderChunkSize = nResultSize - nChunkSize;
             if (nRemainderChunkSize < kMinChunkSize)
@@ -623,7 +785,7 @@ retry:
 
     use_top:
         pResultChunk = mpTopChunk;
-        const unsigned int nResultSize = GetChunkSize(pResultChunk);
+        nResultSize = GetChunkSize(pResultChunk);
         if (nResultSize >= nChunkSize + kMinChunkSize)
         {
             nRemainderChunkSize = nResultSize - nChunkSize;
@@ -637,13 +799,15 @@ retry:
             return GetDataPtrFromChunkPtr(pResultChunk);
         }
 
-        if (!(mnMaxFastBinChunkSize & kHaveFastChunks))
+        if (mnMaxFastBinChunkSize & kHaveFastChunks)
+        {
+            ClearFastBins();
+            nBinIndex = nChunkSize / kDataAlignment;
+        }
+        else
         {
             break;
         }
-
-        ClearFastBins();
-        nBinIndex = nChunkSize >> 3;
     }
 
     if (mbSystemAllocEnabled)
@@ -658,14 +822,15 @@ retry:
 
     if (!pData && mpMallocFailureFunction && ++nMallocFailureCount < mnMaxMallocFailureCount)
     {
+        int i;
         const int nLockCount = PPMMutexGetLockCount(mpMutex);
-        for (int i = 0; i < nLockCount; i++)
+        for (i = 0; i < nLockCount; i++)
         {
             PPMMutexUnlock(mpMutex);
         }
 
         const bool bResult = mpMallocFailureFunction(this, nSize, nSize + 64, mpMallocFailureFunctionContext);
-        for (int i = 0; i < nLockCount; i++)
+        for (i = 0; i < nLockCount; i++)
         {
             PPMMutexLock(mpMutex);
         }
@@ -697,9 +862,9 @@ void EA::Allocator::GeneralAllocator::FreeInternal(void* pData)
     if (nChunkSize <= mnMaxFastBinChunkSize && mbOptionEnableFastBinAllocs)
     {
         mnMaxFastBinChunkSize |= kHaveFastChunks;
-        Chunk** ppFastBin = &mpFastBinArray[(nChunkSize >> 3) - 2];
+        Chunk** ppFastBin = &mpFastBinArray[GetFastBinIndex(nChunkSize)];
         pChunk->mpNextChunk = *ppFastBin;
-        pChunk->mnSize |= kChunkFlagFastBin | kChunkFlagUnknown31;
+        pChunk->mnSize |= kChunkFlagInternal | kChunkFlagFastBin;
         *ppFastBin = pChunk;
         return;
     }
@@ -772,18 +937,6 @@ void EA::Allocator::GeneralAllocator::FreeInternal(void* pData)
     }
 }
 
-void EA::Allocator::GeneralAllocator::DescribeChunk(const Chunk* pChunk, char* pBuffer) const
-{
-    const void* const pData = GetDataPtrFromChunkPtr(pChunk);
-    const unsigned int nChunkSize = GetChunkSize(pChunk);
-    pBuffer += Sprintf(pBuffer, "addr: 0x%08x%c", (unsigned int)pData, mcTraceFieldDelimiter);
-    pBuffer += Sprintf(pBuffer, "size: %10u (%8x)%c", nChunkSize, nChunkSize, mcTraceFieldDelimiter);
-    pBuffer += Sprintf(pBuffer, "data: %s%c", (const char*)pData, mcTraceFieldDelimiter);
-    const char* pAttribute = "";
-    Sprintf(pBuffer, "attr: %s %s%c", pAttribute, mbTraceInternalMemory ? "internal" : pAttribute,
-            mcTraceRecordDelimiter);
-}
-
 void* EA::Allocator::GeneralAllocator::MallocAligned(size_t nSize,
                                                      size_t nAlignment,
                                                      size_t nAlignmentOffset,
@@ -801,7 +954,7 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
 {
     void* pReturnValue;
     Chunk* pChunk;
-    Chunk* pReturnChunk;
+    Chunk* pRemainderChunk;
     unsigned int nNewChunkSize;
 
     if (nAlignment <= kDataAlignment && !nAlignmentOffset)
@@ -810,9 +963,9 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
         return pReturnValue;
     }
 
-    if (nAlignment < 16)
+    if (nAlignment < kMinChunkSize)
     {
-        nAlignment = 16;
+        nAlignment = kMinChunkSize;
     }
     if (nAlignment & (nAlignment - 1))
     {
@@ -825,18 +978,18 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
         nAlignment++;
     }
 
-    if (nAlignmentOffset & 7)
+    if (nAlignmentOffset & kDataAlignmentMask)
     {
-        nAlignmentOffset = (nAlignmentOffset + 7) & ~7;
+        nAlignmentOffset = PPM_AlignUp(nAlignmentOffset, kDataAlignment);
     }
-    unsigned int nChunkSize = (nSize + 11 > kMinChunkSize) ? ((nSize + 11) & ~7) : kMinChunkSize;
+    unsigned int nChunkSize = GetChunkSizeFromDataSize(nSize);
 
     if (nAllocationFlags & kAllocationFlagExactFit)
     {
         Chunk* const pUnsortedBin = pChunk = GetUnsortedBin();
         while ((pChunk = pChunk->mpNextChunk) != pUnsortedBin)
         {
-            if (nChunkSize == GetChunkSize(pChunk) &&
+            if (GetChunkSize(pChunk) == nChunkSize &&
                 (!nAlignment || PPM_IsAligned((char*)GetDataPtrFromChunkPtr(pChunk) + nAlignmentOffset, nAlignment)))
             {
                 GetChunkAtOffset(pChunk, nChunkSize)->mnSize |= kChunkFlagPrevInUse;
@@ -846,11 +999,10 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
         }
 
         // POTENTIAL RETAIL BUG: should use GetBin
-        Chunk* const pBin = pChunk =
-            mpBinArray[nChunkSize < kMinLargeBinChunkSize ? (nChunkSize >> 3) : GetLargeBinIndex(nChunkSize)];
+        Chunk* const pBin = pChunk = mpBinArray[GetBinIndex(nChunkSize)];
         while ((pChunk = pChunk->mpNextChunk) != pBin)
         {
-            if (nChunkSize == GetChunkSize(pChunk) &&
+            if (GetChunkSize(pChunk) == nChunkSize &&
                 (!nAlignment || PPM_IsAligned((char*)GetDataPtrFromChunkPtr(pChunk) + nAlignmentOffset, nAlignment)))
             {
                 GetChunkAtOffset(pChunk, nChunkSize)->mnSize |= kChunkFlagPrevInUse;
@@ -864,25 +1016,23 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
     if (pMallocValue)
     {
         pChunk = GetChunkPtrFromDataPtr(pMallocValue);
-        if ((unsigned int)((char*)pMallocValue + nAlignmentOffset) % nAlignment)
+        const size_t nOffsetAddress = (size_t)pMallocValue + nAlignmentOffset;
+        if (nOffsetAddress % nAlignment)
         {
-            char* pAlignedChunk =
-                (char*)((-(int)nAlignment & (int)((char*)pMallocValue + nAlignmentOffset + nAlignment - 1)) -
-                        kDataPtrOffset - nAlignmentOffset);
-            if ((unsigned int)(pAlignedChunk - (char*)pChunk) < kMinChunkSize)
-            {
-                pAlignedChunk += nAlignment;
-            }
-
-            unsigned int nLeadingSize = pAlignedChunk - (char*)pChunk;
+            const size_t nAlignmentMask = nAlignment - 1;
+            char* const pAlignedChunk =
+                (char*)(((nOffsetAddress + nAlignmentMask) & -nAlignment) - kDataPtrOffset - nAlignmentOffset);
+            Chunk* const pReturnChunk =
+                (Chunk*)((unsigned int)(pAlignedChunk - (char*)pChunk) < kMinChunkSize ? pAlignedChunk + nAlignment :
+                                                                                         pAlignedChunk);
+            const unsigned int nLeadingSize = (char*)pReturnChunk - (char*)pChunk;
             nNewChunkSize = GetChunkSize(pChunk) - nLeadingSize;
-            pReturnChunk = (Chunk*)pAlignedChunk;
             if (GetChunkIsMMapped(pChunk))
             {
                 pReturnChunk->mnPriorSize = pChunk->mnPriorSize + nLeadingSize;
                 pReturnChunk->mnSize = nNewChunkSize | kChunkFlagMMapped;
                 GetChunkAtOffset(pReturnChunk, nNewChunkSize)->mnPriorSize = nNewChunkSize;
-                return pAlignedChunk + kDataPtrOffset;
+                return GetDataPtrFromChunkPtr(pReturnChunk);
             }
 
             pReturnChunk->mnSize = nNewChunkSize | kChunkFlagPrevInUse;
@@ -898,40 +1048,40 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
             pChunk = pReturnChunk;
         }
 
-        if (!GetChunkIsMMapped(pChunk) && GetChunkSize(pChunk) > nChunkSize + kMinChunkSize)
+        if (!GetChunkIsMMapped(pChunk) && (nNewChunkSize = GetChunkSize(pChunk)) > nChunkSize + kMinChunkSize)
         {
-            unsigned int nRemainderChunkSize = GetChunkSize(pChunk) - nChunkSize;
-            pReturnChunk = GetChunkAtOffset(pChunk, nChunkSize);
-            pReturnChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
-            Chunk* const pNextChunk = GetChunkAtOffset(pReturnChunk, nRemainderChunkSize);
+            unsigned int nRemainderChunkSize = nNewChunkSize - nChunkSize;
+            pRemainderChunk = GetChunkAtOffset(pChunk, nChunkSize);
+            pRemainderChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
+            Chunk* const pNextChunk = GetChunkAtOffset(pRemainderChunk, nRemainderChunkSize);
             SetChunkSize(pChunk, nChunkSize);
 
             if (GetPrevChunkIsInUse(GetChunkAtOffset(pNextChunk, GetChunkSize(pNextChunk))))
             {
                 const HeapValidationLevel hvlSaved = mAutoHeapValidationLevel;
                 mAutoHeapValidationLevel = kHeapValidationLevelNone;
-                FreeInternal(GetDataPtrFromChunkPtr(pReturnChunk));
+                FreeInternal(GetDataPtrFromChunkPtr(pRemainderChunk));
                 mAutoHeapValidationLevel = hvlSaved;
             }
             else
             {
                 nRemainderChunkSize += GetChunkSize(pNextChunk);
                 UnlinkChunkFromBin(pNextChunk);
-                pReturnChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
-                GetChunkAtOffset(pReturnChunk, nRemainderChunkSize)->mnPriorSize = nRemainderChunkSize;
+                pRemainderChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
+                GetChunkAtOffset(pRemainderChunk, nRemainderChunkSize)->mnPriorSize = nRemainderChunkSize;
 
-                if (pReturnChunk != mpTopChunk && pNextChunk != mpTopChunk)
+                if (pRemainderChunk != mpTopChunk && pNextChunk != mpTopChunk)
                 {
                     Chunk* const pUnsortedBinHeadChunk = GetUnsortedBin();
-                    LinkChunk(pReturnChunk, pUnsortedBinHeadChunk, pUnsortedBinHeadChunk->mpNextChunk);
+                    LinkChunk(pRemainderChunk, pUnsortedBinHeadChunk, pUnsortedBinHeadChunk->mpNextChunk);
                 }
                 else
                 {
-                    mpTopChunk = pReturnChunk;
-                    pReturnChunk->mpNextChunk = pReturnChunk;
-                    pReturnChunk->mpPrevChunk = pReturnChunk;
-                    pReturnChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
-                    GetChunkAtOffset(pReturnChunk, nRemainderChunkSize)->mnPriorSize = nRemainderChunkSize;
+                    mpTopChunk = pRemainderChunk;
+                    pRemainderChunk->mpNextChunk = pRemainderChunk;
+                    pRemainderChunk->mpPrevChunk = pRemainderChunk;
+                    pRemainderChunk->mnSize = nRemainderChunkSize | kChunkFlagPrevInUse;
+                    GetChunkAtOffset(pRemainderChunk, nRemainderChunkSize)->mnPriorSize = nRemainderChunkSize;
                 }
             }
         }
@@ -944,7 +1094,7 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
 }
 
 #define PPM_MEMCPY(pDest, pSrc, nSize)         \
-    if ((nSize) > 32)                          \
+    if ((size_t)(nSize) > 32)                  \
     {                                          \
         memcpy((pDest), (pSrc), (nSize));      \
     }                                          \
@@ -952,7 +1102,7 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
     {                                          \
         size_t* pDataDestN = (size_t*)(pDest); \
         size_t* pDataSrcN = (size_t*)(pSrc);   \
-        switch ((nSize) >> 2)                  \
+        switch ((nSize) / sizeof(size_t))      \
         {                                      \
             case 8:                            \
                 *pDataDestN++ = *pDataSrcN++;  \
@@ -970,6 +1120,35 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
                 *pDataDestN++ = *pDataSrcN++;  \
             case 1:                            \
                 *pDataDestN = *pDataSrcN;      \
+        }                                      \
+    }
+
+#define PPM_MEMCLEAR(pDest, nSize)             \
+    if ((size_t)(nSize) > 32)                  \
+    {                                          \
+        memset((pDest), 0, (nSize));           \
+    }                                          \
+    else                                       \
+    {                                          \
+        size_t* pDataDestN = (size_t*)(pDest); \
+        switch ((nSize) / sizeof(size_t))      \
+        {                                      \
+            case 8:                            \
+                *pDataDestN++ = 0;             \
+            case 7:                            \
+                *pDataDestN++ = 0;             \
+            case 6:                            \
+                *pDataDestN++ = 0;             \
+            case 5:                            \
+                *pDataDestN++ = 0;             \
+            case 4:                            \
+                *pDataDestN++ = 0;             \
+            case 3:                            \
+                *pDataDestN++ = 0;             \
+            case 2:                            \
+                *pDataDestN++ = 0;             \
+            case 1:                            \
+                *pDataDestN = 0;               \
         }                                      \
     }
 
@@ -1014,7 +1193,7 @@ void* EA::Allocator::GeneralAllocator::ReallocInternal(void* pData, size_t nSize
             goto Resize;
         }
 
-        pReturnValue = MallocInternal(nNewDataChunkSize - 7, nAllocationFlags);
+        pReturnValue = MallocInternal(nNewDataChunkSize - kDataAlignmentMask, nAllocationFlags);
         if (pReturnValue)
         {
             Chunk* pAllocChunk = GetChunkPtrFromDataPtr(pReturnValue);
@@ -1025,7 +1204,7 @@ void* EA::Allocator::GeneralAllocator::ReallocInternal(void* pData, size_t nSize
                 goto Resize;
             }
 
-            PPM_MEMCPY(pReturnValue, pData, nOldChunkSize - 4);
+            PPM_MEMCPY(pReturnValue, pData, nOldChunkSize - kChunkOverhead);
             FreeInternal(pData);
             return GetDataPtrFromChunkPtr(pAllocChunk);
         }
@@ -1069,36 +1248,8 @@ void* EA::Allocator::GeneralAllocator::CallocInternal(size_t nElementCount, size
     void* const pReturnValue = MallocInternal(nElementCount * nElementSize, nAllocationFlags);
     if (pReturnValue)
     {
-        const unsigned int nClearSize = GetChunkSize(GetChunkPtrFromDataPtr(pReturnValue)) - 4;
-        if (nClearSize > 32)
-        {
-            memset(pReturnValue, 0, nClearSize);
-        }
-        else
-        {
-            size_t* pDataDestN = (size_t*)pReturnValue;
-            switch (nClearSize >> 2)
-            {
-                case 8:
-                    *pDataDestN++ = 0;
-                case 7:
-                    *pDataDestN++ = 0;
-                case 6:
-                    *pDataDestN++ = 0;
-                case 5:
-                    *pDataDestN++ = 0;
-                case 4:
-                    *pDataDestN++ = 0;
-                case 3:
-                    *pDataDestN++ = 0;
-                case 2:
-                    *pDataDestN++ = 0;
-                case 1:
-                    *pDataDestN = 0;
-                case 0:
-                    break;
-            }
-        }
+        const unsigned int nChunkSize = GetChunkSize(GetChunkPtrFromDataPtr(pReturnValue));
+        PPM_MEMCLEAR(pReturnValue, nChunkSize - kChunkOverhead);
     }
 
     return pReturnValue;
@@ -1119,7 +1270,7 @@ void EA::Allocator::GeneralAllocator::ClearFastBins()
     if (mnMaxFastBinChunkSize)
     {
         Chunk* pBinUnsorted = GetUnsortedBin();
-        ppFastBinLast = &mpFastBinArray[(mnMaxFastBinChunkSize >> 3) - 2];
+        ppFastBinLast = &mpFastBinArray[GetFastBinIndex(mnMaxFastBinChunkSize)];
         ppFastBin = mpFastBinArray;
 
         do
@@ -1134,7 +1285,7 @@ void EA::Allocator::GeneralAllocator::ClearFastBins()
             do
             {
                 pNextChunkClear = pChunk->mpNextChunk;
-                pChunk->mnSize &= ~(kChunkFlagFastBin | kChunkFlagUnknown31);
+                pChunk->mnSize &= ~(kChunkFlagInternal | kChunkFlagFastBin);
                 unsigned int nChunkSize = GetChunkSize(pChunk);
                 Chunk* pNextChunk = GetChunkAtOffset(pChunk, nChunkSize);
                 const unsigned int nNextChunkSize = GetChunkSize(pNextChunk);
@@ -1187,6 +1338,25 @@ void EA::Allocator::GeneralAllocator::ClearFastBins()
     }
 }
 
+size_t EA::Allocator::GeneralAllocator::GetUsableSize(const void* pData)
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    if (pData)
+    {
+        const Chunk* const pChunk = GetChunkPtrFromDataPtr(pData);
+        const size_t nChunkSize = GetChunkSize(pChunk);
+        if (GetChunkIsMMapped(pChunk))
+        {
+            return nChunkSize - kDataPtrOffset;
+        }
+        if (GetPrevChunkIsInUse(GetChunkAtOffset(pChunk, nChunkSize)))
+        {
+            return nChunkSize - kChunkOverhead;
+        }
+    }
+    return 0;
+}
+
 void EA::Allocator::GeneralAllocator::SetAllocatorName(const char* pName)
 {
     if (pName)
@@ -1234,13 +1404,13 @@ bool EA::Allocator::GeneralAllocator::AddCore(
             {
                 nCoreSize &= ~(mnPageSize - 1);
             }
-            if (nCoreSize & 15)
+            if (nCoreSize % kMinChunkSize)
             {
-                nCoreSize &= ~15;
+                nCoreSize = nCoreSize / kMinChunkSize * kMinChunkSize;
             }
 
             CoreBlock* const pCoreBlock = (CoreBlock*)pCore;
-            pCoreBlock->mpCore = (char*)(((unsigned int)pCore + sizeof(CoreBlock) + 7) & ~7);
+            pCoreBlock->mpCore = (char*)PPM_AlignUp((size_t)pCore + sizeof(CoreBlock), kDataAlignment);
             pCoreBlock->mnSize = nCoreSize;
             pCoreBlock->mnReservedSize = nCoreSize;
             pCoreBlock->mbMMappedMemory = false;
@@ -1249,10 +1419,7 @@ bool EA::Allocator::GeneralAllocator::AddCore(
             pCoreBlock->mbShouldTrim = bShouldTrimCore;
             pCoreBlock->mpCoreFreeFunction = pCoreFreeFunction;
             pCoreBlock->mpCoreFreeFunctionContext = pCoreFreeFunctionContext;
-            pCoreBlock->mpNextCoreBlock = &mHeadCoreBlock;
-            pCoreBlock->mpPrevCoreBlock = mHeadCoreBlock.mpPrevCoreBlock;
-            mHeadCoreBlock.mpPrevCoreBlock = pCoreBlock;
-            pCoreBlock->mpPrevCoreBlock->mpNextCoreBlock = pCoreBlock;
+            LinkCoreBlock(pCoreBlock, &mHeadCoreBlock);
 
             Chunk* pChunk =
                 MakeChunkFromCore((Chunk*)pCoreBlock->mpCore, nCoreSize - (pCoreBlock->mpCore - (char*)pCoreBlock));
@@ -1315,10 +1482,10 @@ Chunk* EA::Allocator::GeneralAllocator::ExtendCoreInternal(size_t nMinSize)
 
 Chunk* EA::Allocator::GeneralAllocator::AddCoreInternal(size_t nMinSize)
 {
-    const size_t nMinCoreSize = PPM_AlignUp(nMinSize, mnPageSize);
-    void* pCore;
-    size_t nCoreSize = nMinCoreSize;
-    if (nMinCoreSize < mnNewCoreSize)
+    void* pCore = NULL;
+    nMinSize = PPM_AlignUp(nMinSize, mnPageSize);
+    size_t nCoreSize = nMinSize;
+    if (nMinSize < mnNewCoreSize)
     {
         nCoreSize = PPM_AlignUp(mnNewCoreSize, mnPageSize);
     }
@@ -1331,12 +1498,12 @@ Chunk* EA::Allocator::GeneralAllocator::AddCoreInternal(size_t nMinSize)
             break;
         }
         nCoreSize = (nCoreSize * 3) >> 2;
-    } while (nCoreSize >= nMinCoreSize);
+    } while (nCoreSize >= nMinSize);
 
     if (pCore)
     {
         CoreBlock* const pCoreBlock = (CoreBlock*)pCore;
-        pCoreBlock->mpCore = (char*)(((unsigned int)pCore + sizeof(CoreBlock) + 7) & ~7);
+        pCoreBlock->mpCore = (char*)PPM_AlignUp((size_t)pCore + sizeof(CoreBlock), kDataAlignment);
         pCoreBlock->mnSize = nCoreSize;
         pCoreBlock->mnReservedSize = nCoreSize;
         pCoreBlock->mbMMappedMemory = false;
@@ -1345,10 +1512,7 @@ Chunk* EA::Allocator::GeneralAllocator::AddCoreInternal(size_t nMinSize)
         pCoreBlock->mbShouldTrim = pCoreBlock->mbShouldFree;
         pCoreBlock->mpCoreFreeFunction = NULL;
         pCoreBlock->mpCoreFreeFunctionContext = NULL;
-        pCoreBlock->mpNextCoreBlock = &mHeadCoreBlock;
-        pCoreBlock->mpPrevCoreBlock = mHeadCoreBlock.mpPrevCoreBlock;
-        mHeadCoreBlock.mpPrevCoreBlock = pCoreBlock;
-        pCoreBlock->mpPrevCoreBlock->mpNextCoreBlock = pCoreBlock;
+        LinkCoreBlock(pCoreBlock, &mHeadCoreBlock);
 
         Chunk* pChunk =
             MakeChunkFromCore((Chunk*)pCoreBlock->mpCore, nCoreSize - (pCoreBlock->mpCore - (char*)pCoreBlock));

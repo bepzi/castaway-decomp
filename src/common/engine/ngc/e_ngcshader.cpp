@@ -38,7 +38,7 @@ bool ENgcShader::Create(EShaderDef& sd)
         return false;
     }
     m_sd.geometryModes &=
-        ~(E_GEOMETRY_UNKNOWN5 | E_GEOMETRY_UNKNOWN6 | E_GEOMETRY_TEXTUREMATRIX0 | E_GEOMETRY_TEXTUREMATRIX1);
+        ~(E_GEOMETRY_SECONDPASS | E_GEOMETRY_UNKNOWN6 | E_GEOMETRY_TEXTUREMATRIX0 | E_GEOMETRY_TEXTUREMATRIX1);
     return true;
 }
 

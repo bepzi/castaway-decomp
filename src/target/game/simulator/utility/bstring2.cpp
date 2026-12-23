@@ -7,14 +7,7 @@ template <class T>
 class simple_allocator2
 {
 public:
-    static T* allocate(size_t n)
-    {
-        if (n == 0)
-        {
-            return 0;
-        }
-        return (T*)MainHeap()->MallocWrapper(n * sizeof(T), 0);
-    }
+    static T* allocate(size_t n) { return n == 0 ? NULL : (T*)MainHeap()->MallocWrapper(n * sizeof(T), 0); }
     static T* allocate() { return (T*)MainHeap()->MallocWrapper(sizeof(T), 0); }
     static void deallocate(void* p, size_t n)
     {
@@ -246,7 +239,7 @@ void BString2::replace_str(size_t xlen, size_t pos, const unsigned short* s, siz
     if (length() - xlen >= -1 - slen)
         basic_string_ref2::throwlength();
 
-    if (ref_count() > 1 || reserve() < (slen + length() + 1) - xlen)
+    if (ref_count() > 1 || reserve() < (length() + slen + 1) - xlen)
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
         basic_string_ref2* tmp = new (ptr) basic_string_ref2(data(), pos, length() + slen - xlen);
@@ -269,6 +262,7 @@ void BString2::replace_str(size_t xlen, size_t pos, const unsigned short* s, siz
                 string_wchar_baggage::assign(*(point() + pos + slen + count - 1), *(data() + pos + xlen + count - 1));
             }
         }
+
         string_wchar_baggage::assign(*(point() + length() + slen - xlen), eos());
     }
 
@@ -405,9 +399,7 @@ BString2& BString2::append(const BString2& str, size_t pos, size_t n)
 {
     if (pos > str.length())
         basic_string_ref2::throwrange();
-    if (n > str.length() - pos)
-        n = str.length() - pos;
-    append_str(str.data() + pos, n);
+    append_str(str.data() + pos, (n > str.length() - pos) ? (str.length() - pos) : n);
     return *this;
 }
 
@@ -446,26 +438,26 @@ BString2& BString2::erase(size_t pos, size_t n)
 {
     if (pos > length())
         basic_string_ref2::throwrange();
-    if (n > length() - pos)
-        n = length() - pos;
+
+    size_t xlen = (n > length() - pos) ? (length() - pos) : n;
 
     if (ref_count() > 1)
     {
         void* ptr = simple_allocator2<basic_string_ref2>::allocate();
         basic_string_ref2* tmp = new (ptr) basic_string_ref2(data(), pos, length());
-        string_wchar_baggage::copy(tmp->ptr + pos, data() + pos + n, length() - n - pos);
-        tmp->len = length() - n;
+        string_wchar_baggage::copy(tmp->ptr + pos, data() + pos + xlen, length() - xlen - pos);
+        tmp->len = length() - xlen;
         delete_ref();
         reference = tmp;
     }
-    else if (n == length())
+    else if (xlen == length())
     {
         reference->len = 0;
     }
-    else if (n)
+    else if (xlen)
     {
-        string_wchar_baggage::copy(point() + pos, data() + pos + n, length() - n - pos);
-        reference->len -= n;
+        string_wchar_baggage::copy(point() + pos, data() + pos + xlen, length() - xlen - pos);
+        reference->len -= xlen;
     }
 
     if (point())
@@ -477,19 +469,16 @@ BString2& BString2::replace(size_t pos1, size_t n1, const BString2& str, size_t 
 {
     if (pos2 > str.length())
         basic_string_ref2::throwrange();
-    if (n1 > length() - pos1)
-        n1 = length() - pos1;
-    if (n2 > str.length() - pos2)
-        n2 = str.length() - pos2;
-    replace_str(n1, pos1, str.data() + pos2, n2);
+    size_t xlen = (n1 > length() - pos1) ? (length() - pos1) : n1;
+    size_t slen = (n2 > str.length() - pos2) ? (str.length() - pos2) : n2;
+    replace_str(xlen, pos1, str.data() + pos2, slen);
     return *this;
 }
 
 BString2& BString2::replace(size_t pos, size_t n1, const unsigned short* s)
 {
-    if (n1 > length() - pos)
-        n1 = length() - pos;
-    replace_str(n1, pos, s, string_wchar_baggage::length(s));
+    size_t xlen = (n1 > length() - pos) ? (length() - pos) : n1;
+    replace_str(xlen, pos, s, string_wchar_baggage::length(s));
     return *this;
 }
 
@@ -584,18 +573,15 @@ BString2 BString2::substr(size_t pos, size_t n) const
         basic_string_ref2::throwrange();
     if (length())
     {
-        if (n > length() - pos)
-            n = length() - pos;
-        return BString2(data() + pos, n);
+        return BString2(data() + pos, (n > length() - pos) ? (length() - pos) : n);
     }
     return BString2();
 }
 
 int BString2::compare(const BString2& str, size_t pos, size_t n) const
 {
-    if (n > length() - pos)
-        n = length() - pos;
-    return compare_str(pos, str.data(), n, str.length());
+    size_t slen = (n > length() - pos) ? (length() - pos) : n;
+    return compare_str(pos, str.data(), slen, str.length());
 }
 
 int BString2::compare(const unsigned short* s, size_t pos) const
@@ -618,9 +604,9 @@ size_t BString2::length() const { return reference->len; }
 
 size_t BString2::reserve() const { return reference->res; }
 
-BString2& BString2::assignDebug(const char* cstr)
+BString2& BString2::assignDebug(const char* str)
 {
-    const char* str = cstr ? cstr : "";
+    str = str ? str : "";
     int len = strlen(str) + 1;
     unsigned short* s = new unsigned short[len];
     CopyCharStrToWString(str, s, len);

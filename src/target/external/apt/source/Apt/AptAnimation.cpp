@@ -1,49 +1,32 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/_AptLoad.h"
 #include "target/external/apt/include/apt/apt.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
-#include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/_AptSet.h"
-#include "target/external/apt/source/Apt/_AptValuePtrStack.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/aptimport.h"
-#include "target/external/apt/source/Apt/aptexport.h"
 #include "target/external/apt/source/Apt/aptframe.h"
 #include "target/external/apt/source/Apt/Display/aptcontrol.h"
 #include <cstring>
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
 #include "target/external/apt/source/Apt/aptconstfile.h"
 #include "target/external/apt/source/Apt/aptsavedinputrecord.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 static const unsigned int kUnresolvedParentAnim = 0x09876543;
+
+static const int kTagSeparatorIndex = 8;
+static const int kTagSwfVersionIndex = 9;
+static const int kDefaultSwfVersion = 6;
 
 void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* pUserData)
 {
     int i;
     unsigned char* pBase = (unsigned char*)pData;
-    if (apCharacters)
-        apCharacters = (AptCharacter**)((char*)pBase + (int)apCharacters);
-
-    if (aExports)
-        aExports = (AptExport*)((char*)pBase + (int)aExports);
+    APT_RESOLVE_POINTER(AptCharacter**, apCharacters, pBase);
+    APT_RESOLVE_POINTER(AptExport*, aExports, pBase);
     for (i = 0; i < nExports; i++)
     {
-        if (aExports[i].szName)
-            aExports[i].szName = (char*)pBase + (int)aExports[i].szName;
+        APT_RESOLVE_POINTER(char*, aExports[i].szName, pBase);
     }
 
     for (i = 0; i < nCharacters; i++)
     {
-        if (apCharacters[i])
-            apCharacters[i] = (AptCharacter*)((char*)pBase + (int)apCharacters[i]);
+        APT_RESOLVE_POINTER(AptCharacter*, apCharacters[i], pBase);
         if (!apCharacters[i])
         {
             continue;
@@ -57,48 +40,31 @@ void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* p
                 break;
 
             case AptCharacterType_Text:
-                if (apCharacters[i]->text.szInitialText)
-                    apCharacters[i]->text.szInitialText = (char*)pBase + (int)apCharacters[i]->text.szInitialText;
-                if (apCharacters[i]->text.szVariable)
-                    apCharacters[i]->text.szVariable = (char*)pBase + (int)apCharacters[i]->text.szVariable;
+                APT_RESOLVE_POINTER(char*, apCharacters[i]->text.szInitialText, pBase);
+                APT_RESOLVE_POINTER(char*, apCharacters[i]->text.szVariable, pBase);
                 break;
 
             case AptCharacterType_Font:
-                if (apCharacters[i]->font.szName)
-                    apCharacters[i]->font.szName = (char*)pBase + (int)apCharacters[i]->font.szName;
-                if (apCharacters[i]->font.apGlyphs)
-                    apCharacters[i]->font.apGlyphs =
-                        (AptCharacter**)((char*)pBase + (int)apCharacters[i]->font.apGlyphs);
+                APT_RESOLVE_POINTER(char*, apCharacters[i]->font.szName, pBase);
+                APT_RESOLVE_POINTER(AptCharacter**, apCharacters[i]->font.apGlyphs, pBase);
                 break;
 
             case AptCharacterType_Button:
-                if (apCharacters[i]->button.mHitTestVertexTable)
-                    apCharacters[i]->button.mHitTestVertexTable =
-                        (float*)((char*)pBase + (int)apCharacters[i]->button.mHitTestVertexTable);
-                if (apCharacters[i]->button.mHitTestIndexTable)
-                    apCharacters[i]->button.mHitTestIndexTable =
-                        (short*)((char*)pBase + (int)apCharacters[i]->button.mHitTestIndexTable);
-                if (apCharacters[i]->button.aButtonRecords)
-                    apCharacters[i]->button.aButtonRecords =
-                        (AptCharacterButtonRecord*)((char*)pBase + (int)apCharacters[i]->button.aButtonRecords);
+                APT_RESOLVE_POINTER(float*, apCharacters[i]->button.mHitTestVertexTable, pBase);
+                APT_RESOLVE_POINTER(short*, apCharacters[i]->button.mHitTestIndexTable, pBase);
+                APT_RESOLVE_POINTER(AptCharacterButtonRecord*, apCharacters[i]->button.aButtonRecords, pBase);
 
-                if (apCharacters[i]->button.aActionConditions)
-                    apCharacters[i]->button.aActionConditions =
-                        (AptActionConditionBlock*)((char*)pBase + (int)apCharacters[i]->button.aActionConditions);
+                APT_RESOLVE_POINTER(AptActionConditionBlock*, apCharacters[i]->button.aActionConditions, pBase);
                 for (int j = 0; j < apCharacters[i]->button.nActionConditions; j++)
                 {
-                    if (apCharacters[i]->button.aActionConditions[j].actions.aActionStream)
-                        apCharacters[i]->button.aActionConditions[j].actions.aActionStream =
-                            (unsigned char*)((char*)pBase +
-                                             (int)apCharacters[i]->button.aActionConditions[j].actions.aActionStream);
+                    APT_RESOLVE_POINTER(unsigned char*,
+                                        apCharacters[i]->button.aActionConditions[j].actions.aActionStream, pBase);
                     AptActionInterpreter::resolveStream(
                         apCharacters[i]->button.aActionConditions[j].actions.aActionStream, pBase, pConstFile,
                         &nCurrentConstantIndex);
                 }
 
-                if (apCharacters[i]->button.pButtonSound)
-                    apCharacters[i]->button.pButtonSound =
-                        (AptCharacterButtonSound*)((char*)pBase + (int)apCharacters[i]->button.pButtonSound);
+                APT_RESOLVE_POINTER(AptCharacterButtonSound*, apCharacters[i]->button.pButtonSound, pBase);
                 break;
 
             case AptCharacterType_Sprite:
@@ -110,8 +76,10 @@ void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* p
                 char* szLinkageName = NULL;
                 for (int iExport = 0; iExport < nExports; iExport++)
                 {
-                    if (i == aExports[iExport].nID)
+                    if (aExports[iExport].nID == i)
+                    {
                         szLinkageName = aExports[iExport].szName;
+                    }
                 }
 
                 apCharacters[i]->sound.zID = gAptFuncs.pfnLoadSound(pUserData, i, szLinkageName);
@@ -126,15 +94,11 @@ void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* p
                 break;
 
             case AptCharacterType_StaticText:
-                if (apCharacters[i]->statictext.aRecords)
-                    apCharacters[i]->statictext.aRecords =
-                        (AptCharacterStaticTextRecords*)((char*)pBase + (int)apCharacters[i]->statictext.aRecords);
+                APT_RESOLVE_POINTER(AptCharacterStaticTextRecords*, apCharacters[i]->statictext.aRecords, pBase);
                 for (int j = 0; j < apCharacters[i]->statictext.nFontRecords; j++)
                 {
-                    if (apCharacters[i]->statictext.aRecords[j].aGlyphs)
-                        apCharacters[i]->statictext.aRecords[j].aGlyphs =
-                            (AptCharacterGlyphEntry*)((char*)pBase +
-                                                      (int)apCharacters[i]->statictext.aRecords[j].aGlyphs);
+                    APT_RESOLVE_POINTER(AptCharacterGlyphEntry*, apCharacters[i]->statictext.aRecords[j].aGlyphs,
+                                        pBase);
                 }
                 break;
 
@@ -145,14 +109,11 @@ void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* p
         }
     }
 
-    if (aImports)
-        aImports = (AptImport*)((char*)pBase + (int)aImports);
+    APT_RESOLVE_POINTER(AptImport*, aImports, pBase);
     for (i = 0; i < nImports; i++)
     {
-        if (aImports[i].szFile)
-            aImports[i].szFile = (char*)pBase + (int)aImports[i].szFile;
-        if (aImports[i].szName)
-            aImports[i].szName = (char*)pBase + (int)aImports[i].szName;
+        APT_RESOLVE_POINTER(char*, aImports[i].szFile, pBase);
+        APT_RESOLVE_POINTER(char*, aImports[i].szName, pBase);
         aImports[i].file = gpLoader->Load(EAStringC(aImports[i].szFile));
     }
 }
@@ -160,12 +121,10 @@ void AptCharacterAnimation::Fixup(void* pData, AptConstFile* pConstFile, void* p
 void AptCharacterAnimation::Resolve(void* pData, AptConstFile* pConstFile, void* pUser)
 {
     unsigned char* pBase = (unsigned char*)pConstFile;
-    if (pConstFile->aConstants)
-        pConstFile->aConstants = (AptConstantTable*)((char*)pBase + (int)pConstFile->aConstants);
+    APT_RESOLVE_POINTER(AptConstantTable*, pConstFile->aConstants, pBase);
     nCurrentConstantIndex = 0;
     Fixup(pData, pConstFile, pUser);
-    if (pConstFile->aConstants)
-        pConstFile->aConstants = (AptConstantTable*)((unsigned char*)pConstFile->aConstants - pBase);
+    APT_UNRESOLVE_POINTER(AptConstantTable*, pConstFile->aConstants, pBase);
 }
 
 int AptCharacterAnimation::UnmapCharacter(AptCharacter* pCharacter)
@@ -173,7 +132,9 @@ int AptCharacterAnimation::UnmapCharacter(AptCharacter* pCharacter)
     for (int i = 0; i < nCharacters; i++)
     {
         if (apCharacters[i] == pCharacter)
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -183,7 +144,9 @@ int AptCharacterAnimation::IsImport(int nID)
     for (int i = 0; i < nImports; i++)
     {
         if (aImports[i].nID == nID)
+        {
             return i;
+        }
     }
     return -1;
 }
@@ -215,18 +178,24 @@ void AptCharacterAnimation::Unresolve(void* pData)
                 if (pBS)
                 {
                     if (pBS->pIdleToOverUp)
+                    {
                         pBS->pIdleToOverUp = (AptCharacter*)UnmapCharacter(pBS->pIdleToOverUp);
+                    }
                     if (pBS->pOverDownToOverUp)
+                    {
                         pBS->pOverDownToOverUp = (AptCharacter*)UnmapCharacter(pBS->pOverDownToOverUp);
+                    }
                     if (pBS->pOverUpToIdle)
+                    {
                         pBS->pOverUpToIdle = (AptCharacter*)UnmapCharacter(pBS->pOverUpToIdle);
+                    }
                     if (pBS->pOverUpToOverDown)
+                    {
                         pBS->pOverUpToOverDown = (AptCharacter*)UnmapCharacter(pBS->pOverUpToOverDown);
+                    }
                 }
 
-                if (apCharacters[i]->button.pButtonSound)
-                    apCharacters[i]->button.pButtonSound =
-                        (AptCharacterButtonSound*)((unsigned char*)apCharacters[i]->button.pButtonSound - pBase);
+                APT_UNRESOLVE_POINTER(AptCharacterButtonSound*, apCharacters[i]->button.pButtonSound, pBase);
                 break;
             }
         }
@@ -251,50 +220,37 @@ void AptCharacterAnimation::Unresolve(void* pData)
 
             case AptCharacterType_Button:
             {
-                int j;
-                if (apCharacters[i]->button.mHitTestVertexTable)
-                    apCharacters[i]->button.mHitTestVertexTable =
-                        (float*)((unsigned char*)apCharacters[i]->button.mHitTestVertexTable - pBase);
-                if (apCharacters[i]->button.mHitTestIndexTable)
-                    apCharacters[i]->button.mHitTestIndexTable =
-                        (short*)((unsigned char*)apCharacters[i]->button.mHitTestIndexTable - pBase);
+                APT_UNRESOLVE_POINTER(float*, apCharacters[i]->button.mHitTestVertexTable, pBase);
+                APT_UNRESOLVE_POINTER(short*, apCharacters[i]->button.mHitTestIndexTable, pBase);
 
+                int j;
                 for (j = 0; j < apCharacters[i]->button.nButtonRecords; j++)
                 {
                     apCharacters[i]->button.aButtonRecords[j].pCharacter =
                         (AptCharacter*)UnmapCharacter(apCharacters[i]->button.aButtonRecords[j].pCharacter);
                 }
-                if (apCharacters[i]->button.aButtonRecords)
-                    apCharacters[i]->button.aButtonRecords =
-                        (AptCharacterButtonRecord*)((unsigned char*)apCharacters[i]->button.aButtonRecords - pBase);
+                APT_UNRESOLVE_POINTER(AptCharacterButtonRecord*, apCharacters[i]->button.aButtonRecords, pBase);
 
                 for (j = 0; j < apCharacters[i]->button.nActionConditions; j++)
                 {
                     AptActionInterpreter::unresolveStream(
                         apCharacters[i]->button.aActionConditions[j].actions.aActionStream, pBase,
                         &nCurrentConstantIndex);
-                    if (apCharacters[i]->button.aActionConditions[j].actions.aActionStream)
-                        apCharacters[i]->button.aActionConditions[j].actions.aActionStream =
-                            (unsigned char*)(apCharacters[i]->button.aActionConditions[j].actions.aActionStream -
-                                             pBase);
+                    APT_UNRESOLVE_POINTER(unsigned char*,
+                                          apCharacters[i]->button.aActionConditions[j].actions.aActionStream, pBase);
                 }
-                if (apCharacters[i]->button.aActionConditions)
-                    apCharacters[i]->button.aActionConditions =
-                        (AptActionConditionBlock*)((unsigned char*)apCharacters[i]->button.aActionConditions - pBase);
+                APT_UNRESOLVE_POINTER(AptActionConditionBlock*, apCharacters[i]->button.aActionConditions, pBase);
                 break;
             }
 
             case AptCharacterType_Font:
-                if (apCharacters[i]->font.szName)
-                    apCharacters[i]->font.szName = (char*)((unsigned char*)apCharacters[i]->font.szName - pBase);
+                APT_UNRESOLVE_POINTER(char*, apCharacters[i]->font.szName, pBase);
                 for (int j = 0; j < apCharacters[i]->font.nGlyphs; j++)
                 {
                     apCharacters[i]->font.apGlyphs[j] =
                         (AptCharacter*)UnmapCharacter(apCharacters[i]->font.apGlyphs[j]);
                 }
-                if (apCharacters[i]->font.apGlyphs)
-                    apCharacters[i]->font.apGlyphs =
-                        (AptCharacter**)((unsigned char*)apCharacters[i]->font.apGlyphs - pBase);
+                APT_UNRESOLVE_POINTER(AptCharacter**, apCharacters[i]->font.apGlyphs, pBase);
                 break;
 
             case AptCharacterType_Sound:
@@ -303,12 +259,8 @@ void AptCharacterAnimation::Unresolve(void* pData)
                 break;
 
             case AptCharacterType_Text:
-                if (apCharacters[i]->text.szInitialText)
-                    apCharacters[i]->text.szInitialText =
-                        (char*)((unsigned char*)apCharacters[i]->text.szInitialText - pBase);
-                if (apCharacters[i]->text.szVariable)
-                    apCharacters[i]->text.szVariable =
-                        (char*)((unsigned char*)apCharacters[i]->text.szVariable - pBase);
+                APT_UNRESOLVE_POINTER(char*, apCharacters[i]->text.szInitialText, pBase);
+                APT_UNRESOLVE_POINTER(char*, apCharacters[i]->text.szVariable, pBase);
                 break;
 
             case AptCharacterType_Bitmap:
@@ -322,14 +274,10 @@ void AptCharacterAnimation::Unresolve(void* pData)
             case AptCharacterType_StaticText:
                 for (int j = 0; j < apCharacters[i]->statictext.nFontRecords; j++)
                 {
-                    if (apCharacters[i]->statictext.aRecords[j].aGlyphs)
-                        apCharacters[i]->statictext.aRecords[j].aGlyphs =
-                            (AptCharacterGlyphEntry*)((unsigned char*)apCharacters[i]->statictext.aRecords[j].aGlyphs -
-                                                      pBase);
+                    APT_UNRESOLVE_POINTER(AptCharacterGlyphEntry*, apCharacters[i]->statictext.aRecords[j].aGlyphs,
+                                          pBase);
                 }
-                if (apCharacters[i]->statictext.aRecords)
-                    apCharacters[i]->statictext.aRecords =
-                        (AptCharacterStaticTextRecords*)((unsigned char*)apCharacters[i]->statictext.aRecords - pBase);
+                APT_UNRESOLVE_POINTER(AptCharacterStaticTextRecords*, apCharacters[i]->statictext.aRecords, pBase);
                 break;
         }
     }
@@ -348,32 +296,27 @@ void AptCharacterAnimation::Unresolve(void* pData)
         }
 
         apCharacters[i]->pParentAnim = (AptCharacter*)kUnresolvedParentAnim;
-        if (apCharacters[i])
-            apCharacters[i] = (AptCharacter*)((unsigned char*)apCharacters[i] - pBase);
+        APT_UNRESOLVE_POINTER(AptCharacter*, apCharacters[i], pBase);
     }
-    if (apCharacters)
-        apCharacters = (AptCharacter**)((unsigned char*)apCharacters - pBase);
+    APT_UNRESOLVE_POINTER(AptCharacter**, apCharacters, pBase);
 
     for (i = 0; i < nImports; i++)
     {
-        if (aImports[i].szFile)
-            aImports[i].szFile = (char*)((unsigned char*)aImports[i].szFile - pBase);
-        if (aImports[i].szName)
-            aImports[i].szName = (char*)((unsigned char*)aImports[i].szName - pBase);
+        APT_UNRESOLVE_POINTER(char*, aImports[i].szFile, pBase);
+        APT_UNRESOLVE_POINTER(char*, aImports[i].szName, pBase);
     }
 
     for (i = 0; i < nExports; i++)
     {
-        if (aExports[i].szName)
-            aExports[i].szName = (char*)((unsigned char*)aExports[i].szName - pBase);
+        APT_UNRESOLVE_POINTER(char*, aExports[i].szName, pBase);
         if (aExports[i].nID < 0)
+        {
             aExports[i].nID = -aExports[i].nID;
+        }
     }
 
-    if (aImports)
-        aImports = (AptImport*)((unsigned char*)aImports - pBase);
-    if (aExports)
-        aExports = (AptExport*)((unsigned char*)aExports - pBase);
+    APT_UNRESOLVE_POINTER(AptImport*, aImports, pBase);
+    APT_UNRESOLVE_POINTER(AptExport*, aExports, pBase);
     nCurrentConstantIndex = 0;
 }
 
@@ -389,21 +332,20 @@ AptCharacterAnimationInst::~AptCharacterAnimationInst() {}
 int AptCharacterAnimationInst::getSwfVersion()
 {
     char* sAptTag = (char*)pFile->GetAptData();
-    if (sAptTag[8] == ':')
-        return sAptTag[9] - '0';
-    return 6;
+    return sAptTag[kTagSeparatorIndex] == ':' ? sAptTag[kTagSwfVersionIndex] - '0' : kDefaultSwfVersion;
 }
 
 void AptCharacterAnimationInst::PreDestroy() { displayList.clear(); }
 
 void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
 {
-    for (int i = 0; i < nImports; i++)
+    int i;
+    for (i = 0; i < nImports; i++)
     {
         apCharacters[aImports[i].nID] = aImports[i].file->FindExport(aImports[i].szName);
     }
 
-    for (int i = 0; i < nCharacters; i++)
+    for (i = 0; i < nCharacters; i++)
     {
         if (!apCharacters[i])
         {
@@ -432,13 +374,21 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
                 if (pBS)
                 {
                     if (pBS->pIdleToOverUp)
+                    {
                         pBS->pIdleToOverUp = apCharacters[(int)pBS->pIdleToOverUp];
+                    }
                     if (pBS->pOverDownToOverUp)
+                    {
                         pBS->pOverDownToOverUp = apCharacters[(int)pBS->pOverDownToOverUp];
+                    }
                     if (pBS->pOverUpToIdle)
+                    {
                         pBS->pOverUpToIdle = apCharacters[(int)pBS->pOverUpToIdle];
+                    }
                     if (pBS->pOverUpToOverDown)
+                    {
                         pBS->pOverUpToOverDown = apCharacters[(int)pBS->pOverUpToOverDown];
+                    }
                 }
                 break;
             }
@@ -473,6 +423,7 @@ AptAnimationPoolData::AptAnimationPoolData(const AptInitParmsT& aptInitParms)
     {
         aButtonInstanceList = new ButtonHitTestRecord[m_iButtonInstanceListSize];
     }
+
     aIntervalTimers = new AptIntervalTimer[m_iMaxIntervalTimers];
     aQueuedInputs = (unsigned int*)gpNonGCPoolManager->Allocate(m_iMaxQueuedInputs * sizeof(*aQueuedInputs));
 
@@ -496,7 +447,9 @@ AptAnimationPoolData::~AptAnimationPoolData()
     gpNonGCPoolManager->Deallocate(aQueuedInputs, m_iMaxQueuedInputs * sizeof(unsigned int));
     delete[] aIntervalTimers;
     if (aButtonInstanceList)
+    {
         delete[] aButtonInstanceList;
+    }
     gpNonGCPoolManager->Deallocate(apNewInsts, m_iMaxNewMovieClips * sizeof(AptCIH*));
     delete m_pAptActionPool;
 }
@@ -515,7 +468,9 @@ void AptAnimationPoolData::PreDestroy()
         buttonSet.remove(buttonSet.maElements[i]);
         nCount--;
         if (nCount == 0)
+        {
             break;
+        }
     }
 
     for (i = 0; i < gpPool->GetMaxIntervalTimers(); i++)
@@ -525,12 +480,12 @@ void AptAnimationPoolData::PreDestroy()
             continue;
         }
 
-        aIntervalTimers[i].pCBFunction->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(744));
+        aIntervalTimers[i].pCBFunction->Release(APT_SOURCE_LOCATION(744));
         for (int j = 0; j < aIntervalTimers[i].pParams.size(); j++)
         {
             aIntervalTimers[i].cleanParams();
         }
-        aIntervalTimers[i].bValid = 0;
+        aIntervalTimers[i].bValid = false;
         nIntervalTimers--;
     }
 
@@ -542,7 +497,9 @@ void AptAnimationPoolData::PreDestroy()
         }
 
         if (listenerSet.maElements[i])
-            listenerSet.maElements[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(761));
+        {
+            listenerSet.maElements[i]->Release(APT_SOURCE_LOCATION(761));
+        }
         listenerSet.maElements[i] = NULL;
     }
 
@@ -570,7 +527,7 @@ void AptAnimationPoolData::tickIntervalTimers(int nMilliseconds)
                 (pFuncValue->isNativeFunction() || (pCIH && !pCIH->isUndefined() && !pCIH->isLevelInst())))
             {
                 AptValue* pContext =
-                    aIntervalTimers[i].pContext != (AptValue*)gpUndefinedValue ? aIntervalTimers[i].pContext : pCIH;
+                    aIntervalTimers[i].pContext != gpUndefinedValue ? aIntervalTimers[i].pContext : pCIH;
                 int nParams = aIntervalTimers[i].pParams.size();
 
                 AptActionSetup oActionSetup;
@@ -587,16 +544,18 @@ void AptAnimationPoolData::tickIntervalTimers(int nMilliseconds)
             }
             else
             {
-                aIntervalTimers[i].pCBFunction->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(907));
+                aIntervalTimers[i].pCBFunction->Release(APT_SOURCE_LOCATION(907));
                 aIntervalTimers[i].cleanParams();
-                aIntervalTimers[i].bValid = 0;
+                aIntervalTimers[i].bValid = false;
                 nIntervalTimers--;
             }
         }
 
         iCount--;
         if (iCount == 0)
+        {
             break;
+        }
     }
 }
 
@@ -621,7 +580,7 @@ void AptAnimationPoolData::_tickNewInsts()
             }
         }
 
-        apNewInsts[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(945));
+        apNewInsts[i]->Release(APT_SOURCE_LOCATION(945));
     }
 
     nNewInsts = 0;
@@ -643,10 +602,11 @@ void AptAnimationPoolData::runActions()
             {
                 AptActionSetup oActionSetup;
                 void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
-                gAptActionInterpreter.runStream(
-                    pCur->action.pBlock->aActionStream, pCur->action.pCIH, -1,
-                    pCur->action.pCIH ? pCur->action.pCIH->getRootAnimation()->getAnimationInst() : NULL);
+                AptCharacterAnimationInst* pAnimInst =
+                    pCur->action.pCIH ? pCur->action.pCIH->getRootAnimation()->getAnimationInst() : NULL;
+                gAptActionInterpreter.runStream(pCur->action.pBlock->aActionStream, pCur->action.pCIH, -1, pAnimInst);
                 gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+
                 _tickNewInsts();
             }
         }
@@ -654,11 +614,13 @@ void AptAnimationPoolData::runActions()
         {
             gAptActionInterpreter.input = pCur->input;
             gAptActionInterpreter.thisStack.push(pCur->function.pContext);
+
             AptActionSetup oActionSetup;
             void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
             gAptActionInterpreter.callFunction(pCur->function.pContext, pCur->function.pFuncDef,
                                                pCur->function.nParams);
             gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+
             gAptActionInterpreter.thisStack.pop();
             gAptActionInterpreter.stack.Pop();
         }
@@ -669,7 +631,10 @@ void AptAnimationPoolData::runActions()
         }
 
         if (pCurrentPool->IsLastItemOrBeyond(pCur))
+        {
             break;
+        }
+
         pCur = pCurrentPool->GetNextItem(pCur);
     }
 
@@ -703,8 +668,8 @@ void AptAnimationPoolData::addInput(unsigned int input)
 void AptAnimationPoolData::addInput(AptInputType eType, AptInputState eState, AptInputController eController)
 {
     addInput((eType << kAptInputTypeShift) | kAptInputKindButton |
-             ((eState << kAptInputStateShift) & (kAptInputStateMask << kAptInputStateShift)) |
-             ((eController << kAptInputControllerShift) & (kAptInputControllerMask << kAptInputControllerShift)));
+             ((eState & kAptInputStateMask) << kAptInputStateShift) |
+             ((eController & kAptInputControllerMask) << kAptInputControllerShift));
 }
 
 void AptAnimationPoolData::removeTimerFunctions(AptCIH* pAnimCIH)
@@ -727,15 +692,17 @@ void AptAnimationPoolData::removeTimerFunctions(AptCIH* pAnimCIH)
              aIntervalTimers[i].pCBFunction->c_scriptfunction()->mpCIH->getCharacterInst() ==
                  pAnimCIH->getCharacterInst()))
         {
-            aIntervalTimers[i].pCBFunction->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1279));
+            aIntervalTimers[i].pCBFunction->Release(APT_SOURCE_LOCATION(1279));
             aIntervalTimers[i].cleanParams();
-            aIntervalTimers[i].bValid = 0;
+            aIntervalTimers[i].bValid = false;
             nIntervalTimers--;
         }
 
         nCount--;
         if (nCount == 0)
+        {
             break;
+        }
     }
 }
 
@@ -743,7 +710,7 @@ void AptAnimationPoolData::clearBIL()
 {
     for (int i = 0; i < mBILCount; i++)
     {
-        aButtonInstanceList[i].pCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1300));
+        aButtonInstanceList[i].pCIH->Release(APT_SOURCE_LOCATION(1300));
     }
     mBILCount = 0;
 }
@@ -751,7 +718,7 @@ void AptAnimationPoolData::clearBIL()
 void AptAnimationPoolData::appendButtonToBIL(AptCIH* pCIH, AptMatrix* pMatrix)
 {
     aButtonInstanceList[mBILCount].pCIH = pCIH;
-    pCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1308));
+    pCIH->AddRef(APT_SOURCE_LOCATION(1308));
     aButtonInstanceList[mBILCount].matrix = *pMatrix;
     mBILCount++;
 }
@@ -765,7 +732,8 @@ void AptAnimationPoolData::removeFromBIL(AptCIH* pBI)
             continue;
         }
 
-        pBI->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1320));
+        pBI->Release(APT_SOURCE_LOCATION(1320));
+        // POTENTIAL RETAIL BUG: moves one entry too many
         memmove(&aButtonInstanceList[i], &aButtonInstanceList[i + 1], (mBILCount - i) * sizeof(ButtonHitTestRecord));
         mBILCount--;
     }
@@ -774,11 +742,16 @@ void AptAnimationPoolData::removeFromBIL(AptCIH* pBI)
 bool AptAnimationPoolData::isInputMasked(AptCIH* pCIH)
 {
     if (!pInputMask)
+    {
         return false;
+    }
+
     for (AptCIH* pTemp = pCIH; pTemp; pTemp = pTemp->pParent)
     {
         if (pTemp == pInputMask)
+        {
             return false;
+        }
     }
     return true;
 }
@@ -834,18 +807,22 @@ void AptCharacterAnimation::ExecuteInitAction(AptCIH* pInst, int nID)
     for (int i = 0; i < movie.aFrames[0].nControls; i++)
     {
         AptControl* pInitTagControl = movie.aFrames[0].apControls[i];
-        if (pInitTagControl->eType == AptControlType_DoInitAction && pInitTagControl->initAction.nSpriteID == nID)
+        if (pInitTagControl->eType != AptControlType_DoInitAction || pInitTagControl->initAction.nSpriteID != nID)
         {
-            ExportClassDefinitionAssets(pInst);
-            AptActionSetup oActionSetup;
-            void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
-            gAptActionInterpreter.runStream(movie.aFrames[0].apControls[i]->initAction.actions.aActionStream, pInst, -1,
-                                            pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
-            gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
-
-            pInitTagControl->initAction.nSpriteID = -pInitTagControl->initAction.nSpriteID;
-            return;
+            continue;
         }
+
+        ExportClassDefinitionAssets(pInst);
+
+        AptActionSetup oActionSetup;
+        void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+        AptCharacterAnimationInst* pAnimInst = pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL;
+        gAptActionInterpreter.runStream(movie.aFrames[0].apControls[i]->initAction.actions.aActionStream, pInst, -1,
+                                        pAnimInst);
+        gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+
+        pInitTagControl->initAction.nSpriteID = -pInitTagControl->initAction.nSpriteID;
+        return;
     }
 }
 
@@ -854,7 +831,10 @@ void AptCharacterAnimation::ExportClassDefinitionAssets(AptCIH* pInst)
     for (int j = 0; j < nExports; j++)
     {
         if (aExports[j].nID < 0)
-            break;
+        {
+            return;
+        }
+
         if (!std::strstr(aExports[j].szName, "__Packages."))
         {
             continue;
@@ -864,15 +844,18 @@ void AptCharacterAnimation::ExportClassDefinitionAssets(AptCIH* pInst)
         for (int k = 0; k < movie.aFrames[0].nControls; k++)
         {
             AptControl* pInitTC = movie.aFrames[0].apControls[k];
-            if (pInitTC->eType == AptControlType_DoInitAction && pInitTC->initAction.nSpriteID == nID)
+            if (pInitTC->eType != AptControlType_DoInitAction || pInitTC->initAction.nSpriteID != nID)
             {
-                AptActionSetup oActionSetup;
-                void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
-                gAptActionInterpreter.runStream(movie.aFrames[0].apControls[k]->initAction.actions.aActionStream, pInst,
-                                                -1, pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL);
-                gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
-                break;
+                continue;
             }
+
+            AptActionSetup oActionSetup;
+            void* pSavedValue = gAptActionInterpreter.PrepareForExecution(&oActionSetup);
+            AptCharacterAnimationInst* pAnimInst = pInst ? pInst->getRootAnimation()->getAnimationInst() : NULL;
+            gAptActionInterpreter.runStream(movie.aFrames[0].apControls[k]->initAction.actions.aActionStream, pInst, -1,
+                                            pAnimInst);
+            gAptActionInterpreter.CleanupAfterExecution(pSavedValue, &oActionSetup);
+            break;
         }
 
         aExports[j].nID = -aExports[j].nID;
@@ -882,46 +865,60 @@ void AptCharacterAnimation::ExportClassDefinitionAssets(AptCIH* pInst)
 void AptAnimationPoolData::RegisterReferences()
 {
     if (pFocusButton)
+    {
         AptValue::sReferenceRegistrationCb(NULL, pFocusButton, "AptAnimationPoolData::pFocusButton");
+    }
     if (pInputMask)
+    {
         AptValue::sReferenceRegistrationCb(NULL, pInputMask, "AptAnimationPoolData::pInputMask");
+    }
 
     for (int i = 0; i < nNewInsts; i++)
     {
         AptValue::sReferenceRegistrationCb(NULL, apNewInsts[i], "AptAnimationPoolData::apNewInsts");
     }
-    for (int i = 0; i < mBILCount; i++)
+
+    int nButton;
+    for (nButton = 0; nButton < mBILCount; nButton++)
     {
-        AptValue::sReferenceRegistrationCb(NULL, aButtonInstanceList[i].pCIH,
+        AptValue::sReferenceRegistrationCb(NULL, aButtonInstanceList[nButton].pCIH,
                                            "AptAnimationPoolData::aButtonInstanceList[i].pCIH");
     }
 
-    int nLoopCount = buttonSet.capacity();
-    for (int i = 0; i < nLoopCount; i++)
+    nButton = buttonSet.capacity();
+    for (int i = 0; i < nButton; i++)
     {
         if (buttonSet.maElements[i])
+        {
             AptValue::sReferenceRegistrationCb(NULL, buttonSet.maElements[i],
                                                "AptAnimationPoolData::buttonSet.aElements");
+        }
     }
 
-    nLoopCount = listenerSet.capacity();
+    int nLoopCount = listenerSet.capacity();
     for (int i = 0; i < nLoopCount; i++)
     {
         if (listenerSet.maElements[i])
+        {
             AptValue::sReferenceRegistrationCb(NULL, listenerSet.maElements[i],
                                                "AptAnimationPoolData::listenerSet.aElements");
+        }
     }
 
     nLoopCount = inputSet.capacity();
     for (int i = 0; i < nLoopCount; i++)
     {
         if (inputSet.maElements[i])
+        {
             AptValue::sReferenceRegistrationCb(NULL, inputSet.maElements[i],
                                                "AptAnimationPoolData::inputSet.aElements");
+        }
     }
 
     if (displayList.pState)
+    {
         displayList.pState->RegisterReferences(NULL);
+    }
     m_pAptActionPool->RegisterReferences();
 
     for (int i = 0; i < GetMaxIntervalTimers(); i++)
@@ -933,6 +930,7 @@ void AptAnimationPoolData::RegisterReferences()
 
         AptValue::sReferenceRegistrationCb(NULL, aIntervalTimers[i].pCBFunction,
                                            "AptAnimationPoolData::aIntervalTimers[i].pCBFunction");
+
         int nParams = aIntervalTimers[i].pParams.size();
         for (int j = 0; j < nParams; j++)
         {
@@ -949,12 +947,12 @@ void AptActionQueueC::ClearActions()
     {
         if (pCur->eActionType == AAT_ACTION)
         {
-            pCur->action.pCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1655));
+            pCur->action.pCIH->Release(APT_SOURCE_LOCATION(1655));
         }
         else if (pCur->eActionType == AAT_FUNCTION)
         {
-            pCur->function.pContext->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1659));
-            pCur->function.pFuncDef->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1660));
+            pCur->function.pContext->Release(APT_SOURCE_LOCATION(1659));
+            pCur->function.pFuncDef->Release(APT_SOURCE_LOCATION(1660));
         }
 
         pCur->eActionType = AAT_NONE;
@@ -976,7 +974,7 @@ void AptActionQueueC::AddActionBack(AptActionBlock* pActionBlock, AptCIH* pCIH, 
     m_pEndDeque->action.nFrame = pCIH->getSpriteInstBase()->nGotoAnded;
     m_pEndDeque->action.pBlock = pActionBlock;
     m_pEndDeque->action.pCIH = pCIH;
-    pCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1707));
+    pCIH->AddRef(APT_SOURCE_LOCATION(1707));
     m_pEndDeque->input = input;
     m_pEndDeque = pTempItem;
 }
@@ -994,7 +992,7 @@ void AptActionQueueC::AddActionFront(AptActionBlock* pActionBlock, AptCIH* pCIH,
     m_pStartDeque->eActionType = AAT_ACTION;
     m_pStartDeque->action.pBlock = pActionBlock;
     m_pStartDeque->action.pCIH = pCIH;
-    pCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1759));
+    pCIH->AddRef(APT_SOURCE_LOCATION(1759));
     m_pStartDeque->input = input;
 }
 
@@ -1009,9 +1007,9 @@ void AptActionQueueC::AddFunctionBack(AptCIH* pContext, AptValue* pFuncDef, int 
     m_pEndDeque->eActionType = AAT_FUNCTION;
     m_pEndDeque->input = input;
     m_pEndDeque->function.pContext = pContext;
-    m_pEndDeque->function.pContext->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1809));
+    m_pEndDeque->function.pContext->AddRef(APT_SOURCE_LOCATION(1809));
     m_pEndDeque->function.pFuncDef = pFuncDef;
-    m_pEndDeque->function.pFuncDef->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1811));
+    m_pEndDeque->function.pFuncDef->AddRef(APT_SOURCE_LOCATION(1811));
     m_pEndDeque->function.nParams = nParams;
     m_pEndDeque = pTempItem;
 }
@@ -1028,9 +1026,9 @@ void AptActionQueueC::AddFunctionFront(AptCIH* pContext, AptValue* pFuncDef, int
     m_pStartDeque->eActionType = AAT_FUNCTION;
     m_pStartDeque->input = input;
     m_pStartDeque->function.pContext = pContext;
-    m_pStartDeque->function.pContext->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1863));
+    m_pStartDeque->function.pContext->AddRef(APT_SOURCE_LOCATION(1863));
     m_pStartDeque->function.pFuncDef = pFuncDef;
-    m_pStartDeque->function.pFuncDef->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1865));
+    m_pStartDeque->function.pFuncDef->AddRef(APT_SOURCE_LOCATION(1865));
     m_pStartDeque->function.nParams = nParams;
 }
 
@@ -1049,19 +1047,19 @@ void AptActionQueueC::RemoveActionFor(AptCIH* pCIH)
 
             if (pCur < m_pEndDeque)
             {
-                pCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1917));
-                memmove(pCur, pCur + 1, (m_pEndDeque - pCur - 1) * sizeof(*pCur));
+                pCIH->Release(APT_SOURCE_LOCATION(1917));
+                memmove(pCur, pCur + 1, (m_pEndDeque - pCur - 1) * sizeof(AptActionPool));
                 m_pEndDeque = DecrementDequeLocation(m_pEndDeque);
                 return;
             }
-            else if (pCur > m_pStartDeque)
+            if (pCur > m_pStartDeque)
             {
-                pCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1924));
+                pCIH->Release(APT_SOURCE_LOCATION(1924));
                 memmove(m_pStartDeque + 1, m_pStartDeque, (pCur - m_pStartDeque) * sizeof(AptActionPool));
                 m_pStartDeque = IncrementDequeLocation(m_pStartDeque);
                 return;
             }
-            else if (pCur == m_pStartDeque)
+            if (pCur == m_pStartDeque)
             {
                 // POTENTIAL RETAIL BUG: missing Release
                 m_pStartDeque = IncrementDequeLocation(m_pStartDeque);
@@ -1077,7 +1075,9 @@ int AptActionQueueC::GetDequeSize() const
 {
     int iDelta = m_pEndDeque - m_pStartDeque;
     if (iDelta >= 0)
+    {
         return iDelta;
+    }
     return iDelta + m_iActionPoolSize;
 }
 
@@ -1087,7 +1087,9 @@ AptActionQueueC::AptActionPool* AptActionQueueC::GetDequeLocation(int nIndex) co
     iOffset += nIndex;
     iOffset %= m_iActionPoolSize;
     if (iOffset >= 0)
+    {
         return &m_aActionPool[iOffset];
+    }
     iOffset += m_iActionPoolSize;
     return &m_aActionPool[iOffset];
 }

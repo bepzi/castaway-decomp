@@ -84,6 +84,8 @@ void ESpriteRenderMan::MarkSprite(cXObject* pSprite)
     {
         ESpriteRender* pRender = TNodeList<ESpriteRender*>::GetData(i);
         if (pRender->m_pObj == pSprite)
+        {
             pRender->Mark();
+        }
     }
 }

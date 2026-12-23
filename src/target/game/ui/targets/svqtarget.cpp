@@ -16,14 +16,7 @@
 SVQTarget::SVQTarget(SVQTarget::SVQMode mode)
     : m_bSVQLoaded(false), m_Mode(mode), m_BackoutState(SVQState_End), m_ControllerFilterID(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &SVQTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &SVQTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &SVQTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &SVQTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "SVQTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(SVQTarget, "SVQTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallGetVariableCommand("SVQ_exists");
 
@@ -51,12 +44,12 @@ unsigned short* SVQTarget::GetLocalizable(const char* szVar)
     strncpy(text_item, szVar, 8);
     text_item[8] = 0;
 
-    wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -66,14 +59,14 @@ unsigned short* SVQTarget::GetLocalizable(const char* szVar)
 
 char* SVQTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (strcmp("SVQ_exists", szVar) == 0)
     {
         m_bSVQLoaded = true;
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -83,15 +76,18 @@ void SVQTarget::Update() {}
 
 void SVQTarget::SpawnDialogsBegin()
 {
-    if (m_Mode != SVQ_QuitToNeighborhoodScreen)
+    switch (m_Mode)
     {
-        m_DialogIconID = kShader_main_savequit_hi;
-        SpawnSaveQuitDialogBox(SVQState_NonPlazaRoot);
-    }
-    else
-    {
-        m_DialogIconID = kShader_main_neightborhood_hi;
-        SpawnSaveQuitDialogBox(SVQState_NeighborhoodRoot);
+        case SVQ_QuitToMainMenu:
+        default:
+            m_DialogIconID = kShader_main_savequit_hi;
+            SpawnSaveQuitDialogBox(SVQState_NonPlazaRoot);
+            break;
+
+        case SVQ_QuitToNeighborhoodScreen:
+            m_DialogIconID = kShader_main_neightborhood_hi;
+            SpawnSaveQuitDialogBox(SVQState_NeighborhoodRoot);
+            break;
     }
 }
 
@@ -136,7 +132,14 @@ void SVQTarget::SpawnSaveQuitDialogBox(SVQTarget::SQVDialogState state)
 }
 
 ELocString SVQTarget::GetQuitWithoutSavingString()
-{ return _globals.GetMemCardString("ngc_yesno_nosavebeforequit_body"); }
+{
+#if defined(EA_PLATFORM_REVOLUTION)
+    return _globals.GetMemCardString("ngc_yesno_nosavebeforequit_body");
+#else
+    // POTENTIAL RETAIL BUG: the PS2 asks for the text of the Xbox version
+    return _globals.GetMemCardString("xbox_yesno_nosavebeforequit_body");
+#endif
+}
 
 ELocString SVQTarget::GetWantToSaveString() { return _globals.GetNewUIString("pause_save_quit_body", NULL); }
 

@@ -10,6 +10,6 @@ extern "C" int XmlGetAttribValue(const unsigned char* pXmlData, int iIndex, char
 extern "C" int XmlContentGetString(const unsigned char* pXmlData,
                                    unsigned char* pBuffer,
                                    int iLength,
-                                   const char* pDefault);
+                                   const unsigned char* pDefault);
 
 #endif

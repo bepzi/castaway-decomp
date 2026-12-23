@@ -16,8 +16,10 @@ public:
     AptFloat(float fValue);
     float GetFloat() const;
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
-    static void ClearPool();
     void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
+    void* operator new[](size_t nSize) { return AptNonGCAllocSaveSize(nSize); }
+    void operator delete[](void* p) { AptNonGCFreeSavedSize(p); }
+    static void ClearPool();
     void Destroy();
 
     static AptFloat* spFirstFree;

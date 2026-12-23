@@ -1,4 +1,5 @@
 #include "target/game/interactor/raypicker.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/iobject.h"
 #include "common/engine/graphics/e_material.h"
 #include "common/engine/graphics/e_graphics.h"
@@ -22,6 +23,20 @@
 static const int kPickImageWidth = 128;
 static const int kPickImageHeight = 64;
 static const int kPickImageBitDepth = 32;
+static const int kPickSamplingRadius = 5;
+static const float kFloorHitPortion = 0.5f;
+
+#if defined(EA_PLATFORM_PS2)
+static const int kPickColorStep = 1;
+static const int kPickColorOffset = 0;
+static const float kPickColorMax = 128.0f;
+static const float kPickColorBias = 1.0f / kPickColorMax;
+#elif defined(EA_PLATFORM_REVOLUTION)
+static const int kPickColorStep = 8;
+static const int kPickColorOffset = 2;
+static const float kPickColorMax = 255.0f;
+static const float kPickColorBias = 0.0f;
+#endif
 
 RayPicker::RayPicker()
 {
@@ -32,7 +47,7 @@ RayPicker::RayPicker()
     m_RenderTargetBitDepth = kPickImageBitDepth;
     m_RenderTargetTexture = NULL;
     m_bUseMultisampling = false;
-    m_SamplingValue = 5;
+    m_SamplingValue = kPickSamplingRadius;
 }
 
 RayPicker::~RayPicker() {}
@@ -145,6 +160,7 @@ EInstance* RayPicker::FindClosestArchitectureHit(ESimsCam* pCamera,
 
         EBound3 new_bound(bbox_min, bbox_max);
         bool obj_hit = IntersectRayAABB(cam_pos, ray_dir, new_bound, hit_dist, hit_pos);
+        E_ASSERT(hit_dist >= 0.0f);
         float near_plane = pCamera->GetNearPlane();
 
         if (m_bUseMultisampling && obj_hit && hit_dist != 0.0f && hit_dist > near_plane && !instance->IsHidden())
@@ -172,8 +188,6 @@ EInstance* RayPicker::FindClosestArchitectureHit(ESimsCam* pCamera,
     return closest_instance;
 }
 
-static const int kPickColorStep = 8;
-
 eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampled(
     const eastl::vector<ISimInstance*, eastl::allocator>& hit_objects_vector,
     int screen_x,
@@ -197,15 +211,17 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
 
     EMaterial defMat;
     prc->Material(&defMat);
+
     EVec4 bckgnd_color(0.0f, 0.0f, 0.0f, 1.0f);
     prc->Rect(EVec2(0, 0), EVec2(1, 1), EVec2(0, 1), EVec2(1, 0), bckgnd_color, 0.0f);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->Rect(EVec2(1, 1), EVec2(0, 0), EVec2(0, 1), EVec2(1, 0), bckgnd_color, 0.0f);
+#endif
 
     int sz = hit_objects_vector.size();
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     prc->ZTest(true, E_ZTEST_LESS, 0, 0);
 
-    ISimInstance* next_obj;
     ELights lightList;
     lightList.numDir = 0;
     lightList.numPoint = 0;
@@ -213,21 +229,27 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
     prc->Lights(&lightList);
 
     prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
+#if defined(EA_PLATFORM_PS2)
+    prc->DisableRasterModes(E_RASTER_TEXTURE, 0);
+    prc->DisableRasterModes(E_RASTER_ANTIALIAS, 0);
+#elif defined(EA_PLATFORM_REVOLUTION)
     prc->DisableRasterModes(E_RASTER_DITHER, 0);
+#endif
     prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 1);
 
     static const int kNumPickColors = 64;
     int i;
     unsigned short color_table[kNumPickColors];
+    int colorStep = kPickColorStep;
     // POTENTIAL RETAIL BUG: last entry stays uninitialized
     for (i = 0; i < kNumPickColors - 1; i++)
     {
-        color_table[i] = (unsigned short)(i + 1) * kPickColorStep + 2;
+        color_table[i] = (unsigned short)(i + 1) * colorStep + kPickColorOffset;
     }
 
     for (i = 0; i < sz; i++)
     {
-        next_obj = hit_objects_vector[i];
+        ISimInstance* next_obj = hit_objects_vector[i];
         ERModel* current_model = next_obj->GetModel();
         bool current_is_person = false;
         bool is_person = next_obj->GetXOb()->IsPerson();
@@ -280,7 +302,7 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
         }
 
         int ctIdx = eastl::min(i, kNumPickColors - 1);
-        lightList.amb.vColor = EVec3(0.0f, color_table[ctIdx] / 255.0f, 0.0f);
+        lightList.amb.vColor = EVec3(0.0f, color_table[ctIdx] / kPickColorMax + kPickColorBias, 0.0f);
         prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
         prc->Lights(&lightList);
 
@@ -294,11 +316,13 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     for (int idx = 0; idx <= sz; idx++)
     {
         int ctIdx = eastl::min(idx, kNumPickColors - 1);
         color_table[ctIdx] = (idx + 1) * kPickColorStep;
     }
+#endif
 
     _pGfx->Flush();
     ETextureDef td;
@@ -309,16 +333,21 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
     td.imageFormat = E_TEX_IMAGE_RGBA;
     td.paletteFormat = E_TEX_PALETTE_NONE;
     td.paletteSize = 0;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.flags |= E_TEXDEF_SWIZZLED;
     if (m_RenderTargetBitDepth == 16)
     {
         td.imageFormat = E_TEX_NGC_RGB5A3;
     }
+#endif
 
     ETexture* m_RenderTargetTexture = _pGfx->CreateTexture(td);
     ERenderSurface* pRenderSurface = win->m_pRenderSurface;
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->ZClear(0.0f, 0.0f, 1.02f, 1.02f, 1.0f);
     prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
+#endif
+
     pRenderSurface->CopyToTexture(m_RenderTargetTexture);
     // POTENTIAL RETAIL BUG: null check after use
     if (!m_RenderTargetTexture)
@@ -364,7 +393,7 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
                 for (int i = 0; i <= sz; i++)
                 {
                     int ctIdx = eastl::min(i, kNumPickColors - 1);
-                    if (green_color == color_table[ctIdx])
+                    if (color_table[ctIdx] == green_color)
                     {
                         index = i;
                         break;
@@ -388,7 +417,7 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
         }
     }
 
-    float threshHold = 0.5f * ((max_x - min_x + 1) * (max_y - min_y + 1));
+    float threshHold = kFloorHitPortion * ((max_x - min_x + 1) * (max_y - min_y + 1));
     if (floorPixelHits > threshHold)
     {
         out_hitFloor = true;
@@ -396,15 +425,19 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
 
     m_RenderTargetTexture->UpdateEnd();
     TextureUtils::PostUpdateEnd(m_RenderTargetTexture, bSrcTextureSwizzled);
-    GFX_SAFE_DESTROY(m_RenderTargetTexture)
+    GFX_SAFE_DESTROY(m_RenderTargetTexture);
 
     prc->RenderSurface(NULL, EWindow::kDefaultRenderSurface);
     win->SetRenderSurface(NULL, EWindow::kDefaultRenderSurface);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->EnableRasterModes(E_RASTER_DITHER, 0);
+#endif
     win->Select(prc);
 
     _pGfx->Destroy(pRenderSurface);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+#endif
     _pGfx->Close(prc);
 
     return final_hit_list;
@@ -422,7 +455,7 @@ EInstance* RayPicker::FindClosestBasedOnBBox(const eastl::vector<EInstance*, eas
                                              float& dist,
                                              EVec3& hit_point)
 {
-    EVec2 current_screen_pos((float)screen_x / m_ScreenWidth, (float)screen_y / m_ScreenHeight);
+    EVec2 current_screen_pos(screen_x / m_ScreenWidth, screen_y / m_ScreenHeight);
     EVec3 ray_dir;
     _globals.TransformToWorld(current_screen_pos, ray_dir);
 
@@ -444,6 +477,7 @@ EInstance* RayPicker::FindClosestBasedOnBBox(const eastl::vector<EInstance*, eas
 
         float hit_dist = FLT_MAX;
         bool obj_hit = IntersectRayAABB(cam_pos, ray_dir, mBound, hit_dist, hit_point);
+        E_ASSERT(hit_dist >= 0.0f);
         float near_plane = pCamera->GetNearPlane();
 
         if (obj_hit && hit_dist < nearest_distance && hit_dist != 0.0f && hit_dist > near_plane)

@@ -8,7 +8,10 @@ static inline void DisableInterrupts()
     int status;
     do
     {
-        __asm__ __volatile__("di\n\tsync.p\n\tmfc0 %0, $12" : "=r"(status));
+        __asm__ __volatile__("di");
+        __asm__ __volatile__("sync.p");
+        __asm__ __volatile__("mfc0 %0, $12" : "=r"(status));
+        __asm__ __volatile__("" : : : "memory");
     } while (status & kStatusInterruptsEnabled);
 }
 

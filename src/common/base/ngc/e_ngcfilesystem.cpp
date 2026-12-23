@@ -36,23 +36,23 @@ bool ENgcFileSystem::Init(EFile::DeviceType eDefaultType)
     return result;
 }
 
-_FILE* efopen(const char* fileName, const char* mode)
+FILE* efopen(const char* fileName, const char* mode)
 {
     EFile* pFile = NULL;
     _eorFileSys.Create(pFile, fileName, mode, EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0);
-    return (_FILE*)pFile;
+    return (FILE*)pFile;
 }
 
-int efclose(_FILE* stream)
+int efclose(FILE* stream)
 {
     EFile* pFile = (EFile*)stream;
     _eorFileSys.Destroy(pFile);
     return 0;
 }
 
-size_t efread(void* ptr, size_t size, size_t count, _FILE* stream) { return ((EFile*)stream)->Read(ptr, size * count); }
+size_t efread(void* ptr, size_t size, size_t count, FILE* stream) { return ((EFile*)stream)->Read(ptr, size * count); }
 
-int efseek(_FILE* stream, long offset, int whence)
+int efseek(FILE* stream, long offset, int whence)
 {
     static EFile::SeekType lutSeekType[] = { EFile::ST_SET, EFile::ST_CURRENT, EFile::ST_END };
     EFile* pFile = (EFile*)stream;
@@ -60,7 +60,7 @@ int efseek(_FILE* stream, long offset, int whence)
     return pFile->GetLastError();
 }
 
-long eftell(_FILE* stream) { return ((EFile*)stream)->Tell(); }
+long eftell(FILE* stream) { return ((EFile*)stream)->Tell(); }
 
 void ENgcFileSystem::InitResetFileList()
 {

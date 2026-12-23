@@ -40,7 +40,7 @@ public:
             17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17,
             17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
@@ -51,19 +51,19 @@ LoadVarsMembers* LoadVarsMembersIndex::in_word_set(const char* str, unsigned int
         { "", 0 },
         { "", 0 },
         { "", 0 },
-        { "load", 1 },
+        { "load", LoadVarsMember_load },
         { "", 0 },
-        { "loaded", 6 },
+        { "loaded", LoadVarsMember_loaded },
         { "", 0 },
-        { "toString", 7 },
-        { "send", 2 },
+        { "toString", LoadVarsMember_toString },
+        { "send", LoadVarsMember_send },
         { "", 0 },
-        { "contentType", 8 },
+        { "contentType", LoadVarsMember_contentType },
         { "", 0 },
-        { "getBytesTotal", 4 },
-        { "getBytesLoaded", 5 },
+        { "getBytesTotal", LoadVarsMember_getBytesTotal },
+        { "getBytesLoaded", LoadVarsMember_getBytesLoaded },
         { "", 0 },
-        { "sendAndLoad", 3 },
+        { "sendAndLoad", LoadVarsMember_sendAndLoad },
     };
 
     if (len <= 14 && len >= 4)
@@ -73,7 +73,9 @@ LoadVarsMembers* LoadVarsMembersIndex::in_word_set(const char* str, unsigned int
         {
             const char* s = wordlist[key].szName;
             if (*str == *s && !strcmp(str + 1, s + 1))
+            {
                 return &wordlist[key];
+            }
         }
     }
 

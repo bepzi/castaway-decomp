@@ -26,7 +26,7 @@ namespace Sim
     };
 
     static const int kBodyPartFlagRequirementShift = 8;
-    static const int kBodyPartFlagRequirementMask = 0xF;
+    static const int kBodyPartFlagRequirementMask = 0xF << kBodyPartFlagRequirementShift;
 
     enum BodyPartTypeInfoFlag
     {

@@ -16,6 +16,10 @@
 
 const float RoutingSlot::kStraightOffset[PersistentData::kNumSimTypes] = { 0.0f, 0.0f, 2.944f, 6.08f, 2.944f };
 static const float kHalf = 0.5f;
+static const float kLowTableAltOffset = 1.0206207f;
+static const float kTableAltOffset = 1.6329931f;
+static const float kDefaultGradient = 0.1875f;
+static const int kDefaultMaximumSize = 50;
 float RoutingSlot::kCornerOffset[PersistentData::kNumSimTypes] = {
     0.0f,
     0.0f,
@@ -43,7 +47,7 @@ RoutingSlot::RoutingSlot()
     minProximity = kFracsPerTile;
     maxProximity = kFracsPerTile;
     optimalProximity = kFracsPerTile;
-    gradient = 0.1875f;
+    gradient = kDefaultGradient;
     facing = kFacingTowardsObject;
     resolution = kFracsPerTile;
 }
@@ -101,11 +105,11 @@ void RoutingSlot::SetFacingDirection(int dir)
     }
 }
 
-void RoutingSlot::SetDistances(int p0, int p1, int p2)
+void RoutingSlot::SetDistances(int minDist, int maxDist, int optimalDist)
 {
-    minProximity = p0;
-    maxProximity = p1;
-    optimalProximity = p2;
+    minProximity = minDist;
+    maxProximity = maxDist;
+    optimalProximity = optimalDist;
 }
 
 void RoutingSlot::SetTileDistances(float minDist, float maxDist, float optimalDist)
@@ -183,7 +187,7 @@ ObjectSlot::ObjectSlot()
     yoffset = 0.0f;
     altOffset = 0.0f;
     objectID = 0;
-    maximumSize = 50;
+    maximumSize = kDefaultMaximumSize;
     flags = 0;
     facing = kTileDirectionNorth;
     height = kHeightUndefined;
@@ -232,14 +236,14 @@ void ObjectSlot::SetHeight(StdHeight inHeight)
             altOffset = 0.0f;
             break;
         case kHeightLowTable:
-            altOffset = 1.0206207f;
+            altOffset = kLowTableAltOffset;
             break;
         case kHeightTable:
         case kHeightEndTable:
-            altOffset = 1.6329931f;
+            altOffset = kTableAltOffset;
             break;
         case kHeightCounter:
-            altOffset = 1.6329931f;
+            altOffset = kTableAltOffset;
             break;
         case kHeightNonStandard:
         case kHeightHand:
@@ -352,6 +356,7 @@ void SpriteSlot::AlternateWithSprite(int idAlt, int blinkPeriod)
     SetOptions(GetOptions() | kSpriteOptionBlink);
 }
 
+static const float kAltOffsetPerTick = 0.01f;
 static const float kPopGrowTicks = 7.0f;
 static const float kPopTicks = 10.0f;
 static const float kFadeStartTicks = 20.0f;
@@ -397,11 +402,11 @@ bool SpriteSlot::Tick()
     {
         if (m_options & kSpriteOptionRise)
         {
-            altOffset += 0.01f;
+            altOffset += kAltOffsetPerTick;
         }
         else if (m_options & kSpriteOptionSink)
         {
-            altOffset -= 0.01f;
+            altOffset -= kAltOffsetPerTick;
         }
     }
 
@@ -478,8 +483,8 @@ void SpriteSlot::ActivateForTicks(int tickDuration)
 
 void SpriteSlot::ActivateForLoops(int loopDuration)
 {
-    int ticks = m_numFrames * GetTicksPerFrame();
-    ActivateForTicks(loopDuration * ticks);
+    int ticks = m_numFrames * GetTicksPerFrame() * loopDuration;
+    ActivateForTicks(ticks);
 }
 
 void SpriteSlot::Reset()
@@ -573,6 +578,7 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
             r->Recon32(&maximumSize, 1);
             r->Recon32(&flags, 1);
         }
+
         if (version >= 7)
         {
             r->ReconFloat(&gradient, 1);
@@ -611,9 +617,9 @@ void SlotDescriptor::DoStream(ReconBuffer* r, int version)
     }
 }
 
-SlotLoader::SlotLoader(unsigned int p0)
+SlotLoader::SlotLoader(unsigned int fileID)
 {
-    mFileID = p0;
+    mFileID = fileID;
     fStringsID = 0;
 }
 
@@ -704,6 +710,7 @@ bool QuickDataSlotDescList::LoadFromDataID(const ObjectDataID& id)
         m_list = *sdl;
         return true;
     }
+
     return false;
 }
 
@@ -716,9 +723,10 @@ bool QuickDataSlotDescList::LoadFromIndex(unsigned int id, int index)
         return false;
     }
 
+    index--;
     m_objDataID.SetNamespaceID(id);
-    m_objDataID.SetResourceID(pResFile->SLOT[index - 1].resID);
-    m_list = pResFile->SLOT[index - 1];
+    m_objDataID.SetResourceID(pResFile->SLOT[index].resID);
+    m_list = pResFile->SLOT[index];
     return true;
 }
 

@@ -55,10 +55,7 @@ namespace
             }
         }
     }
-} // namespace
 
-namespace
-{
     void OverrideBloomSettingsFromTokens(FrameEffectsBloomDataElement* pBloom, const EString* tokens, int numTokens)
     {
         for (int i = 0; i < numTokens - 1; i += 2)
@@ -117,10 +114,7 @@ namespace
             }
         }
     }
-} // namespace
 
-namespace
-{
     void OverrideDOFSettingsFromTokens(FrameEffectsDepthOfFieldDataElement* pDOF, const EString* tokens, int numTokens)
     {
         for (int i = 0; i < numTokens - 1; i += 2)
@@ -190,9 +184,9 @@ void HandleBloomEvent(const EAnimNote& event, FrameEffectsManager* feManager)
     {
         const FrameEffectsBloomDataElement* pBloomRow;
         pObjectData->GetRow(pTable, valTokens[0], &pBloomRow);
-        const FrameEffectsBloomDataElement* pBloom = pBloomRow;
-        if (pBloom)
+        if (pBloomRow)
         {
+            const FrameEffectsBloomDataElement* pBloom = pBloomRow;
             FrameEffectsBloomDataElement overrideBloom;
             if (numTokens > 1)
             {
@@ -256,9 +250,9 @@ void HandleMotionBlurEvent(const EAnimNote& event, FrameEffectsManager* feManage
     {
         const FrameEffectsMotionBlurDataElement* pBlurRow;
         pObjectData->GetRow(pTable, valTokens[0], &pBlurRow);
-        const FrameEffectsMotionBlurDataElement* pBlur = pBlurRow;
-        if (pBlur)
+        if (pBlurRow)
         {
+            const FrameEffectsMotionBlurDataElement* pBlur = pBlurRow;
             FrameEffectsMotionBlurDataElement overrideBlur;
             if (numTokens > 1)
             {
@@ -313,9 +307,9 @@ void HandleDepthOfFieldEvent(const EAnimNote& event, FrameEffectsManager* feMana
     {
         const FrameEffectsDepthOfFieldDataElement* pDOFRow;
         pObjectData->GetRow(pTable, valTokens[0], &pDOFRow);
-        const FrameEffectsDepthOfFieldDataElement* pDOF = pDOFRow;
-        if (pDOF)
+        if (pDOFRow)
         {
+            const FrameEffectsDepthOfFieldDataElement* pDOF = pDOFRow;
             FrameEffectsDepthOfFieldDataElement overrideDOFObj;
             if (numTokens > 1)
             {

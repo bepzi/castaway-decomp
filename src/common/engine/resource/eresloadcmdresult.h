@@ -3,6 +3,8 @@
 
 struct EResLoadCmdResult
 {
+    EResLoadCmdResult();
+
     bool bFinished;
     unsigned int id;
     unsigned int uLength;

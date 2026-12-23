@@ -154,7 +154,5 @@ unsigned int RemapWallShadowId(unsigned int id)
         }
     }
 
-    // RETAIL BUG: retail has no return here. On the Wii the id, still in
-    // r3, comes back; written out so every compiler returns it (same code from mwcc).
     return id;
 }

@@ -19,7 +19,7 @@
 
 int KNLTarget::m_sMaximumKennelDays = 14;
 int KNLTarget::m_sCostPerKennelDay = 50;
-int KNLTarget::m_sUserEnteredDays;
+int KNLTarget::m_sUserEnteredDays = 0;
 
 KNLTarget::KNLTarget()
     : m_KNLLoaded(false)
@@ -29,13 +29,7 @@ KNLTarget::KNLTarget()
     , m_ControllerFilterID(0)
     , m_DaysToDitchPet(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)0, *this, &KNLTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)0, *this, &KNLTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)0, *this, &KNLTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)0, *this, &KNLTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)0, *this, &UIObjectBase::Draw);
-    m_className = "KNLTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(KNLTarget, "KNLTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand("KNL_exists");
@@ -139,7 +133,7 @@ void KNLTarget::SetVariable(const char* szCommand, const char*)
 
 char* KNLTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (strcmp("KNL_exists", szVar) == 0)
@@ -167,13 +161,13 @@ char* KNLTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%i", 128);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* KNLTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (UIObjectBase::varcmp("KNL_Simoleons", szVar))
@@ -185,9 +179,9 @@ unsigned short* KNLTarget::GetLocalizable(const char* szVar)
         UIObjectBase::makeMoneyString(m_DaysToDitchPet, wideStr, false);
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -300,18 +294,17 @@ void KNLTarget::RefreshLocalizables()
 
 void KNLTarget::CapDitchAmount()
 {
-    int days = m_DaysToDitchPet;
-    if (days < 0)
+    if (m_DaysToDitchPet < 0)
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_error);
         m_DaysToDitchPet = 0;
     }
-    else if (days * m_sCostPerKennelDay > GetSimPetPoints())
+    else if (m_DaysToDitchPet * m_sCostPerKennelDay > GetSimPetPoints())
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_error);
         m_DaysToDitchPet = GetSimPetPoints() / m_sCostPerKennelDay;
     }
-    else if (days > m_sMaximumKennelDays)
+    else if (m_DaysToDitchPet > m_sMaximumKennelDays)
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_error);
         m_DaysToDitchPet = m_sMaximumKennelDays;

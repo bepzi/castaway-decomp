@@ -11,11 +11,11 @@ class EResource;
 class EEdithTreeSetMan : public EResourceManager
 {
 public:
+    EREdithTreeSet* AddRef(unsigned int id, EFile* pFile, int n)
+    { return (EREdithTreeSet*)EResourceManager::AddRef(id, pFile, n); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
-    EREdithTreeSet* AddRef(unsigned int id, EFile* pFile, int n)
-    { return (EREdithTreeSet*)EResourceManager::AddRef(id, pFile, n); }
 };
 
 extern EEdithTreeSetMan _edithtreesetman;

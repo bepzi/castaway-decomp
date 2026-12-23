@@ -8,15 +8,53 @@
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_file.h"
 #include "common/engine/utility/textureutils.h"
-#include <string.h>
 #include "common/engine/graphics/e_texture_enums.h"
 
-static inline void TGAPutByte(unsigned char* dst, unsigned char v) { memcpy(dst, &v, sizeof(v)); }
+#include <string.h>
+#if defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
+#endif
 
-static inline void TGAPutShort(unsigned char* dst, unsigned short v)
+static inline void PutByte(unsigned char*& p, unsigned char value)
 {
-    unsigned short s = (v >> 8) | (v << 8);
-    memcpy(dst, &s, sizeof(s));
+    memcpy(p, &value, sizeof(value));
+    p += sizeof(value);
+}
+
+static inline void PutShort(unsigned char*& p, unsigned short value)
+{
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    value = (value >> 8) | (value << 8);
+#endif
+    memcpy(p, &value, sizeof(value));
+    p += sizeof(value);
+}
+
+static unsigned char WriteTGAHeader(const TGA_INFO& info, unsigned char* buffer)
+{
+    unsigned char* p = buffer;
+
+    PutByte(p, info.identsize);
+    PutByte(p, info.colourmaptype);
+    PutByte(p, info.imagetype);
+    PutShort(p, info.colourmapstart);
+    PutShort(p, info.colourmaplength);
+    PutByte(p, info.colourmapbits);
+    PutShort(p, info.xstart);
+    PutShort(p, info.ystart);
+    PutShort(p, info.width);
+    PutShort(p, info.height);
+    PutByte(p, info.bits);
+    PutByte(p, info.descriptor);
+    int size = p - buffer;
+    return size;
+}
+
+static inline void WriteTGAFooter(void* buffer)
+{
+    unsigned char footer[TGA_INFO::kFooterSize] = { 0,   0,   0,   0,   0,   0,   0,   0,   'T', 'R', 'U', 'E', 'V',
+                                                    'I', 'S', 'I', 'O', 'N', '-', 'X', 'F', 'I', 'L', 'E', '.', 0 };
+    memcpy(buffer, footer, sizeof(footer));
 }
 
 bool TGAWriter::Write(const char* szFileName,
@@ -31,20 +69,7 @@ bool TGAWriter::Write(const char* szFileName,
         return false;
     }
 
-    bool bSwizzled;
-    if (!pTexture)
-    {
-        bSwizzled = false;
-    }
-    else
-    {
-        bSwizzled = false;
-        if (pTexture->m_textureDef.flags & E_TEXDEF_SWIZZLED)
-        {
-            bSwizzled = true;
-            pTexture->ClearSwizzleFlag();
-        }
-    }
+    bool bSwizzled = TextureUtils::PrepareTextureForUpdateBegin(pTexture);
 
     bool bTexturePalettized = false;
     if (pTexture->GetPaletteFormat())
@@ -58,6 +83,7 @@ bool TGAWriter::Write(const char* szFileName,
     {
         paletteData = pTexture->UpdatePalette();
     }
+
     int pitchX = 0;
     int pitchY = 0;
     void* pixelData = pTexture->UpdateMipLevel(0, pitchX, pitchY);
@@ -73,6 +99,7 @@ bool TGAWriter::Write(const char* szFileName,
     OpenTGA(strTGAName, m_info);
     WriteTGARows(pixelData, m_info.width, m_info.height);
     CloseTGA();
+
     pTexture->UpdateEnd();
 
     if (pTexture && bSwizzled)
@@ -84,16 +111,19 @@ bool TGAWriter::Write(const char* szFileName,
     {
         WriteTDF(pTDFOverride, bCatalogThumbnail);
     }
+
     if (bWriteSDF)
     {
         WriteSDF(bCatalogThumbnail);
     }
+
     return true;
 }
 
 bool TGAWriter::OpenTGA(const char* fileName, TGA_INFO& info)
 {
-    m_pPixelBuffer = MainHeap()->MallocWrapper(info.width * ((unsigned int)info.bits >> 3), 0);
+    unsigned int rowSize = info.width * (info.bits / 8);
+    m_pPixelBuffer = MainHeap()->MallocWrapper(rowSize, 0);
     if (!m_pPixelBuffer)
     {
         return false;
@@ -107,22 +137,36 @@ bool TGAWriter::OpenTGA(const char* fileName, TGA_INFO& info)
     }
 
     m_info = info;
-    unsigned char* p = (unsigned char*)m_pPixelBuffer;
-    TGAPutByte(p, info.identsize);
-    TGAPutByte(p + 1, info.colourmaptype);
-    TGAPutByte(p + 2, info.imagetype);
-    TGAPutShort(p + 3, info.colourmapstart);
-    TGAPutShort(p + 5, info.colourmaplength);
-    TGAPutByte(p + 7, info.colourmapbits);
-    TGAPutShort(p + 8, info.xstart);
-    TGAPutShort(p + 10, info.ystart);
-    TGAPutShort(p + 12, info.width);
-    TGAPutShort(p + 14, info.height);
-    TGAPutByte(p + 16, info.bits);
-    TGAPutByte(p + 17, info.descriptor);
-
+    WriteTGAHeader(info, (unsigned char*)m_pPixelBuffer);
     m_pTGAFile->Write(m_pPixelBuffer, TGA_INFO::kHeaderSize);
     return true;
+}
+
+static inline void ColorToArray(unsigned int color, unsigned char* a)
+{
+    unsigned int pixel = color;
+    a[1] = PIXEL_GREEN(pixel);
+    a[2] = PIXEL_BLUE(pixel);
+    a[0] = PIXEL_RED(pixel);
+    a[3] = PIXEL_ALPHA(pixel);
+}
+
+static inline void ArrayToTGAColor(const unsigned char* a, unsigned int* out)
+{
+    unsigned char alpha = a[3];
+
+#if defined(EA_PLATFORM_PS2)
+    if (alpha == TextureUtils::s_fullAlphaValue)
+    {
+        alpha = 255;
+    }
+    else
+    {
+        alpha *= 2;
+    }
+#endif
+
+    *out = PIXEL_RGBA(a[2], a[1], a[0], alpha);
 }
 
 bool TGAWriter::WriteTGARows(void* pPixelData, unsigned int width, unsigned int height)
@@ -132,23 +176,24 @@ bool TGAWriter::WriteTGARows(void* pPixelData, unsigned int width, unsigned int 
         return false;
     }
 
+    unsigned int color = 0;
+    unsigned char colorArray[4];
+
     if (m_pPaletteData)
     {
-        unsigned int color;
         for (unsigned int y = 0; y < height; y++)
         {
             unsigned int* pBuffer = (unsigned int*)m_pPixelBuffer;
-            unsigned int x = 0;
-            while (x < width)
+
+            for (unsigned int x = 0; x < width; x++)
             {
                 color = ((unsigned int*)m_pPaletteData)[((unsigned char*)pPixelData)[y * width + x]];
-                x++;
-                color = (((color >> 8) & 0xFF) << 24) | (((color >> 16) & 0xFF) << 16) | ((color >> 24) << 8) |
-                        (color & 0xFF);
-                *pBuffer = color;
-                pBuffer++;
+                ColorToArray(color, colorArray);
+                ArrayToTGAColor(colorArray, &color);
+                *pBuffer++ = color;
             }
-            m_pTGAFile->Write(m_pPixelBuffer, width * 4);
+
+            m_pTGAFile->Write(m_pPixelBuffer, width * sizeof(unsigned int));
         }
     }
     else
@@ -156,13 +201,19 @@ bool TGAWriter::WriteTGARows(void* pPixelData, unsigned int width, unsigned int 
         for (unsigned int y = 0; y < height; y++)
         {
             unsigned int* pBuffer = (unsigned int*)m_pPixelBuffer;
+
             for (unsigned int x = 0; x < width; x++)
             {
-                *pBuffer++ = TextureUtils::SwapRedBlue(((unsigned int*)pPixelData)[y * width + x]);
+                color = ((unsigned int*)pPixelData)[y * width + x];
+                ColorToArray(color, colorArray);
+                ArrayToTGAColor(colorArray, &color);
+                *pBuffer++ = color;
             }
-            m_pTGAFile->Write(m_pPixelBuffer, width * 4);
+
+            m_pTGAFile->Write(m_pPixelBuffer, width * sizeof(unsigned int));
         }
     }
+
     return true;
 }
 
@@ -170,14 +221,12 @@ bool TGAWriter::CloseTGA()
 {
     if (m_pTGAFile)
     {
-        void* pBuffer = m_pPixelBuffer;
-        if (pBuffer)
+        if (m_pPixelBuffer)
         {
-            unsigned char footer[26] = { 0,   0,   0,   0,   0,   0,   0,   0,   'T', 'R', 'U', 'E', 'V',
-                                         'I', 'S', 'I', 'O', 'N', '-', 'X', 'F', 'I', 'L', 'E', '.', 0 };
-            memcpy(pBuffer, footer, sizeof(footer));
-            m_pTGAFile->Write(m_pPixelBuffer, sizeof(footer));
+            WriteTGAFooter(m_pPixelBuffer);
+            m_pTGAFile->Write(m_pPixelBuffer, TGA_INFO::kFooterSize);
         }
+
         _eorFileSys.Destroy(m_pTGAFile);
         m_pTGAFile = NULL;
     }
@@ -187,6 +236,7 @@ bool TGAWriter::CloseTGA()
         MainHeap()->Free(m_pPixelBuffer);
         m_pPixelBuffer = NULL;
     }
+
     return true;
 }
 
@@ -194,6 +244,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
 {
     EString strTDFName;
     strTDFName.Format("%s.tdf", (const char*)m_fileName);
+
     EString strTDF;
     EString strWidth;
     EString strHeight;
@@ -216,11 +267,13 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
             strWidth.Convert(pTDFOverride->width);
             strDoubleWidth.Convert(pTDFOverride->width * 2);
         }
+
         if (((const TDF_INFO*)pTDFOverride)->height)
         {
             strHeight.Convert(pTDFOverride->height);
             strDoubleHeight.Convert(pTDFOverride->height * 2);
         }
+
         if (*pTDFOverride->filter)
         {
             strFilter = (const char*)pTDFOverride->filter;
@@ -250,6 +303,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
     strTDF += "PS2:Composite=False\n";
     strTDF += "PS2:U=" + strClamp + "\n";
     strTDF += "PS2:V=" + strClamp + "\n";
+
     if (bCatalogThumbnail)
     {
         strTDF += "XBox:Width=" + strDoubleWidth + "\n";
@@ -260,6 +314,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
         strTDF += "XBox:Width=" + strWidth + "\n";
         strTDF += "XBox:Height=" + strHeight + "\n";
     }
+
     strTDF += "XBox:Filter=" + strFilter + "\n";
     strTDF += "XBox:Format=" + strFormat + "\n";
     strTDF += "XBox:Trilinear=True\n";
@@ -267,12 +322,14 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
     strTDF += "XBox:Composite=False\n";
     strTDF += "XBox:U=" + strClamp + "\n";
     strTDF += "XBox:V=" + strClamp + "\n";
+
     strTDF += "NGC:Width=" + strWidth + "\n";
     strTDF += "NGC:Height=" + strHeight + "\n";
     strTDF += "NGC:Filter=" + strFilter + "\n";
     strTDF += "NGC:Format=" + strFormat + "\n";
     strTDF += "NGC:Trilinear=True\n";
     strTDF += "NGC:Mipmap=False\n";
+
     if (bCatalogThumbnail)
     {
         strTDF += "NGC:Composite=False\n";
@@ -281,6 +338,7 @@ bool TGAWriter::WriteTDF(TDF_INFO* pTDFOverride, bool bCatalogThumbnail)
     {
         strTDF += "NGC:Composite=True\n";
     }
+
     strTDF += "NGC:U=" + strClamp + "\n";
     strTDF += "NGC:V=" + strClamp + "\n";
     strTDF += "SourceFile=" + strSourceFile + "\n";
@@ -385,6 +443,11 @@ bool TGAWriter::WriteSDF(bool bCatalogThumbnail)
 bool TGAWriter::WriteFile(const char* szFileName, void* pData, unsigned int nDataLen)
 {
     bool bResult = false;
+
+#if defined(EA_PLATFORM_PS2)
+    FlushCache(WRITEBACK_DCACHE);
+#endif
+
     EFile* pFile = NULL;
     if (_eorFileSys.Create(pFile, szFileName, "w", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
     {
@@ -393,7 +456,9 @@ bool TGAWriter::WriteFile(const char* szFileName, void* pData, unsigned int nDat
         {
             bResult = true;
         }
+
         _eorFileSys.Destroy(pFile);
     }
+
     return bResult;
 }

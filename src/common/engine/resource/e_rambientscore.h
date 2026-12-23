@@ -71,7 +71,7 @@ public:
 class ERAmbientScore : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERAmbientScore, EResource);
+    E_DECLARE_TYPE(ERAmbientScore, EResource);
     virtual ~ERAmbientScore();
     virtual void Refresh(EFile* pFile);
     ERAmbientScore();

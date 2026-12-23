@@ -1,11 +1,12 @@
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/manager/e_datasetman.h"
-#include "common/engine/manager/e_edithtreesetman.h"
 #include "common/engine/utility/qtimer.h"
 
+int _lastCtrlUpdate = 0;
 EController* EControllerManager::_ctrlPads[kMaxControllers];
+#if defined(EA_PLATFORM_REVOLUTION)
 QTimer EControllerManager::_ctrlLastActivetime[kMaxControllers];
+#endif
 
 EControllerManager::EControllerManager() : m_bPlayerMapped(false) {}
 

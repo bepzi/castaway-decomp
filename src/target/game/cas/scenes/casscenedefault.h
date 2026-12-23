@@ -73,17 +73,17 @@ public:
     virtual void PauseSequence();
     virtual void UnpauseSequence();
     virtual float GetSceneFade();
-    virtual EMidLotInstance* GetPropForSim(unsigned int iSimIndex);
-    virtual unsigned int GetPropBoneForSim(unsigned int iSimIndex);
+    virtual EMidLotInstance* GetPropForSim(unsigned int index);
+    virtual unsigned int GetPropBoneForSim(unsigned int index);
     virtual void DrawRoom(ERC* prc, const EMat4& transform);
     virtual const char* const GetSceneName() const { return "default"; }
+    virtual unsigned int GetRoomModelId() const { return CasSceneDefault::CAS_DEFAULT_ROOM_ID; }
     virtual RoomId GetRoomID() const { return ROOM_PREGAME; }
     virtual char* const GetAmbientScoreName() const { return "scoreCAS"; }
     virtual bool GetMirrorCorners(EVec3* pCorners) const;
-    virtual unsigned int GetRoomModelId() const { return CasSceneDefault::CAS_DEFAULT_ROOM_ID; }
     virtual void DoFirstUpdate();
     CasSceneDefault();
-    void SetMirrorProjectionParams(float a, float b, float c);
+    void SetMirrorProjectionParams(float fov, float nearPlane, float farPlane);
     bool SwitchCellPhone(const char* pString);
     void UpdateClosingSnapshot(float fDeltaSeconds);
     void CheckStartFade();

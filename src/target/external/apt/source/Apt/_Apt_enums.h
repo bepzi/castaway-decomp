@@ -116,12 +116,34 @@ enum AptInputState
 };
 
 static const int kAptInputKindMask = 0x3;
+static const int kAptInputKindUnknown0 = 0;
 static const int kAptInputKindButton = 1;
+static const int kAptInputKindCheckpoint = 2;
+static const int kAptInputKindCommand = 3;
 static const int kAptInputControllerShift = 2;
 static const int kAptInputControllerMask = 0xFF;
 static const int kAptInputStateShift = 10;
 static const int kAptInputStateMask = 0x7F;
 static const int kAptInputTypeShift = 17;
+
+enum AptColourChannel
+{
+    AptColourChannel_Alpha = 0,
+    AptColourChannel_Red = 1,
+    AptColourChannel_Green = 2,
+    AptColourChannel_Blue = 3
+};
+
+static const unsigned int kAptColourAlphaMask = 0xFF000000;
+static const unsigned int kAptColourRedMask = 0x00FF0000;
+static const unsigned int kAptColourGreenMask = 0x0000FF00;
+static const unsigned int kAptColourBlueMask = 0x000000FF;
+static const unsigned int kAptColourRGBMask = kAptColourRedMask | kAptColourGreenMask | kAptColourBlueMask;
+static const unsigned int kAptColourBlack = 0xFF000000;
+static const unsigned int kAptColourWhite = 0xFFFFFFFF;
+static const int kAptColourAlphaShift = 24;
+static const int kAptColourRedShift = 16;
+static const int kAptColourGreenShift = 8;
 
 enum AptInputType
 {

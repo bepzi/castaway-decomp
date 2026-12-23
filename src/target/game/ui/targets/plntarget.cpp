@@ -7,7 +7,6 @@
 
 #include "common/base/core/e_vec2.h"
 #include "target/game/interactor/interactor.h"
-#include "target/game/ui/targets/kfttarget.h"
 #include "target/game/ui/core/uibase.h"
 
 #include "target/game/ui/targets/plntarget.h"
@@ -15,8 +14,8 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
-int PLNTarget::PLNLastIndex;
-KFTTarget::eKFTType PLNTarget::m_object;
+int PLNTarget::PLNLastIndex = 0;
+KFTTarget::eKFTType PLNTarget::m_object = KFTTarget::eKFTType_none;
 
 const PLNTarget::PLNIconData PLNTarget::PLNIconDataTable[kNumIcons] = {
     { kShader_cat_tools, "header_tool_plan", BBS_icn_0_00, BBS_usable_0_07, ePLNLaunch_toolsPlans,
@@ -62,14 +61,7 @@ PLNTarget::PLNTarget()
     m_currentCell = PLNLastIndex;
     KFTTarget::m_planCrafted = 0;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PLNTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PLNTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PLNTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &PLNTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "PLNTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(PLNTarget, "PLNTarget");
 
     InstallGetVariableCommand("PLN_ItemCount");
     InstallGetVariableCommand("PLN_SelectedCell");
@@ -78,12 +70,14 @@ PLNTarget::PLNTarget()
     InstallSetVariableCommand(BBS_Hilite);
     InstallSetVariableCommand(BBS_Hit);
     InstallSetVariableCommand(BBS_Cancel);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("BBS_rgKey");
     InstallSetVariableCommand("BBS_rgOffSetX");
     InstallSetVariableCommand("BBS_rgOffSetY");
     InstallSetVariableCommand("BBS_Rollover");
     InstallSetVariableCommand("BBS_rgSizeX");
     InstallSetVariableCommand("BBS_rgSizeY");
+#endif
 
     InstallGetVariableCommand(BBS_exists);
     InstallGetVariableCommand(BBS_config);
@@ -114,10 +108,12 @@ PLNTarget::PLNTarget()
     }
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_BuildBuySections);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
+#endif
 
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
@@ -135,10 +131,12 @@ PLNTarget::~PLNTarget()
     UIObjectBaseClean();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_BuildBuySections);
     popAptButtonFilter(m_filterId);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_gpAptViewer)
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#endif
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -275,7 +273,6 @@ void PLNTarget::SetVariable(const char* szVar, const char* zValue)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(zValue));
     }
-#endif
     else if (!strcmp("BBS_Rollover", szVar))
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -283,11 +280,12 @@ void PLNTarget::SetVariable(const char* szVar, const char* zValue)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* PLNTarget::GetVariable(const char* szVar)
 {
-    char* pResultString = (char*)SimsAptMalloc(128);
+    char* pResultString = (char*)SimsAptMalloc(kReturnStringSize);
     memset(pResultString, 0, 128);
 
     if (varcmp(BBS_exists, szVar))
@@ -318,7 +316,7 @@ char* PLNTarget::GetVariable(const char* szVar)
         int item = 0;
         Sscanf(szVar, "BBS_usable_%d_%d", &grid, &item);
 
-        KFTTarget::eKFTType kftType = PLNIconDataTable[item + grid * kNumSection0Icons].kftType;
+        KFTTarget::eKFTType kftType = PLNIconDataTable[grid * kNumSection0Icons + item].kftType;
         bool usable;
         if (kftType == KFTTarget::eKFTType_clothingGroup)
         {
@@ -356,13 +354,13 @@ char* PLNTarget::GetVariable(const char* szVar)
         strcpy(pResultString, "1");
     }
 
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kReturnStringSize);
     return pResultString;
 }
 
 unsigned short* PLNTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     unsigned short* pResultString;
 
     if (varcmp("BBS_title", szVar))
@@ -386,9 +384,9 @@ unsigned short* PLNTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -426,4 +424,10 @@ void PLNTarget::Update()
 }
 
 bool PLNTarget::FlashScreenReady()
-{ return !_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_BuildBuySections); }
+{
+    if (_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_BuildBuySections))
+    {
+        return false;
+    }
+    return true;
+}

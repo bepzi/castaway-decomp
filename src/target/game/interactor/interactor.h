@@ -44,6 +44,12 @@ namespace InteractorModule
 }
 class cXObject;
 
+static const float kMaxInteractorTime = 1000.0f;
+static const float kSimPickHalfSize = 0.5f;
+static const float kCursorBoundHeight = 10.0f;
+static const float kMaxGravityWellDist2 = 3.4e38f;
+
+#if defined(EA_PLATFORM_REVOLUTION)
 namespace InteractorModule
 {
     class WiiMoteToMenuInteractor
@@ -98,6 +104,7 @@ namespace InteractorModule
         EVec4 m_vBoundingBox;
     };
 } // namespace InteractorModule
+#endif
 
 namespace InteractorModule
 {
@@ -161,6 +168,7 @@ namespace InteractorModule
     };
 } // namespace InteractorModule
 
+#if defined(EA_PLATFORM_REVOLUTION)
 namespace InteractorModule
 {
     class WiiMoteToGridInteractor
@@ -230,10 +238,17 @@ namespace InteractorModule
         char* m_AptFunctionName_DeSelectAll;
     };
 } // namespace InteractorModule
+#endif
 
 namespace InteractorModule
 {
     static const float kStickOneTile = 20.0f;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+    static const bool kHasControllerCursor = true;
+#else
+    static const bool kHasControllerCursor = false;
+#endif
 
     class Interactor
     {

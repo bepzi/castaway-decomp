@@ -1,25 +1,21 @@
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "target/external/apt/source/Apt/AptStringMembers.h"
 #include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include <stdio.h>
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/AptStringMembers.h"
+#include <stdio.h>
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptNativeFunction* AptString::psMethod_charAt;
-AptNativeFunction* AptString::psMethod_charCodeAt;
-AptNativeFunction* AptString::psMethod_concat;
-AptNativeFunction* AptString::psMethod_fromCharCode;
-AptNativeFunction* AptString::psMethod_indexOf;
-AptNativeFunction* AptString::psMethod_lastIndexOf;
-AptNativeFunction* AptString::psMethod_slice;
-AptNativeFunction* AptString::psMethod_split;
-AptNativeFunction* AptString::psMethod_substr;
-AptNativeFunction* AptString::psMethod_substring;
-AptNativeFunction* AptString::psMethod_toLowerCase;
-AptNativeFunction* AptString::psMethod_toUpperCase;
+AptNativeFunction* AptString::psMethod_charAt = NULL;
+AptNativeFunction* AptString::psMethod_charCodeAt = NULL;
+AptNativeFunction* AptString::psMethod_concat = NULL;
+AptNativeFunction* AptString::psMethod_fromCharCode = NULL;
+AptNativeFunction* AptString::psMethod_indexOf = NULL;
+AptNativeFunction* AptString::psMethod_lastIndexOf = NULL;
+AptNativeFunction* AptString::psMethod_slice = NULL;
+AptNativeFunction* AptString::psMethod_split = NULL;
+AptNativeFunction* AptString::psMethod_substr = NULL;
+AptNativeFunction* AptString::psMethod_substring = NULL;
+AptNativeFunction* AptString::psMethod_toLowerCase = NULL;
+AptNativeFunction* AptString::psMethod_toUpperCase = NULL;
 
 AptString::AptString() : AptValueNoGC(AptVFT_StringValue) { mpNext = NULL; }
 
@@ -33,18 +29,18 @@ void AptString::ForceDelete() { Destroy(); }
 
 void AptString::CleanNativeFunctions()
 {
-    APT_RELEASE_NATIVE(psMethod_charAt, SOURCE_LINE(155));
-    APT_RELEASE_NATIVE(psMethod_charCodeAt, SOURCE_LINE(156));
-    APT_RELEASE_NATIVE(psMethod_concat, SOURCE_LINE(157));
-    APT_RELEASE_NATIVE(psMethod_fromCharCode, SOURCE_LINE(158));
-    APT_RELEASE_NATIVE(psMethod_indexOf, SOURCE_LINE(159));
-    APT_RELEASE_NATIVE(psMethod_lastIndexOf, SOURCE_LINE(160));
-    APT_RELEASE_NATIVE(psMethod_slice, SOURCE_LINE(161));
-    APT_RELEASE_NATIVE(psMethod_split, SOURCE_LINE(162));
-    APT_RELEASE_NATIVE(psMethod_substr, SOURCE_LINE(163));
-    APT_RELEASE_NATIVE(psMethod_substring, SOURCE_LINE(164));
-    APT_RELEASE_NATIVE(psMethod_toLowerCase, SOURCE_LINE(165));
-    APT_RELEASE_NATIVE(psMethod_toUpperCase, SOURCE_LINE(166));
+    APT_RELEASE_NATIVE(psMethod_charAt, 155);
+    APT_RELEASE_NATIVE(psMethod_charCodeAt, 156);
+    APT_RELEASE_NATIVE(psMethod_concat, 157);
+    APT_RELEASE_NATIVE(psMethod_fromCharCode, 158);
+    APT_RELEASE_NATIVE(psMethod_indexOf, 159);
+    APT_RELEASE_NATIVE(psMethod_lastIndexOf, 160);
+    APT_RELEASE_NATIVE(psMethod_slice, 161);
+    APT_RELEASE_NATIVE(psMethod_split, 162);
+    APT_RELEASE_NATIVE(psMethod_substr, 163);
+    APT_RELEASE_NATIVE(psMethod_substring, 164);
+    APT_RELEASE_NATIVE(psMethod_toLowerCase, 165);
+    APT_RELEASE_NATIVE(psMethod_toUpperCase, 166);
 }
 
 AptValue* AptString::sMethod_charAt(AptValue* pThis, int)
@@ -115,9 +111,10 @@ AptValue* AptString::sMethod_concat(AptValue* pThis, int nParams)
 AptValue* AptString::sMethod_fromCharCode(AptValue*, int nParams)
 {
     EAStringC localString(nParams * 2);
+    AptValue* pAptCode;
     for (int i = 0; i < nParams; i++)
     {
-        AptValue* pAptCode = gAptActionInterpreter.stackAt(i);
+        pAptCode = gAptActionInterpreter.stackAt(i);
         int unicode = pAptCode->toInteger();
         EAStringC strOneCode;
         strOneCode.UTF8_Initialize(unicode);
@@ -157,11 +154,14 @@ AptValue* AptString::sMethod_indexOf(AptValue* pThis, int nParams)
 
 AptValue* AptString::sMethod_lastIndexOf(AptValue*, int) { return gpUndefinedValue; }
 
+static const int kToEnd = 9999999;
+static const int kNoSplitLimit = 999999;
+
 AptValue* AptString::sMethod_slice(AptValue* pThis, int nParams)
 {
     EAStringC sString;
     int nStart = -1;
-    int nEnd = 9999999;
+    int nEnd = kToEnd;
     if (nParams == 0)
     {
         return gpUndefinedValue;
@@ -224,7 +224,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
     {
         EAStringC sSeps;
         AptValue* pStr = gAptActionInterpreter.stackAt(0);
-        int nLimit = 999999;
+        int nLimit = kNoSplitLimit;
         pStr->toString(sSeps);
         if (nParams >= 2)
         {
@@ -255,21 +255,22 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
         }
         else
         {
+            int index;
             int lastIndex = 0;
             int i = 0;
-            const char* pBuffer = localString.c_str();
+            const char* pLocalBuffer = localString.c_str();
             while (i < nLimit)
             {
-                int index = localString.Find(sSeps, lastIndex);
+                index = localString.Find(sSeps, lastIndex);
                 if (index == -1)
                 {
                     AptString* pTemp = AptString::Create();
                     EAStringC subString;
                     if (lastIndex != index)
                     {
-                        const char* pLocalBuffer = localString.c_str();
-                        subString.Append(pLocalBuffer + lastIndex, index - lastIndex);
+                        subString.Append(localString.c_str() + lastIndex, index - lastIndex);
                     }
+
                     pTemp->cpy(&subString);
                     pArray->set(i, pTemp);
                     break;
@@ -277,7 +278,7 @@ AptValue* AptString::sMethod_split(AptValue* pThis, int nParams)
 
                 AptString* pTemp = AptString::Create();
                 EAStringC subString;
-                subString.Append(pBuffer + lastIndex, index - lastIndex);
+                subString.Append(pLocalBuffer + lastIndex, index - lastIndex);
                 pTemp->cpy(&subString);
                 pArray->set(i, pTemp);
                 lastIndex = index + nSepSize;
@@ -293,7 +294,7 @@ AptValue* AptString::sMethod_substr(AptValue* pThis, int nParams)
 {
     EAStringC sString;
     int nStart = -1;
-    int nLength = 9999999;
+    int nLength = kToEnd;
     if (nParams == 0)
     {
         return gpUndefinedValue;
@@ -326,7 +327,7 @@ AptValue* AptString::sMethod_substring(AptValue* pThis, int nParams)
 {
     EAStringC sString;
     int nStart = -1;
-    int nEnd = 9999999;
+    int nEnd = kToEnd;
     if (nParams == 0)
     {
         return gpUndefinedValue;
@@ -406,33 +407,43 @@ AptValue* AptString::objectMemberLookup(AptValue* const pContext, const AptNativ
                 return AptInteger::Create(sBuf.UTF8_Size());
             }
             case StringMember_charAt:
-                APT_NATIVE_METHOD(psMethod_charAt, sMethod_charAt, SOURCE_LINE(548));
+                APT_NATIVE_METHOD(psMethod_charAt, sMethod_charAt, 548);
             case StringMember_charCodeAt:
-                APT_NATIVE_METHOD(psMethod_charCodeAt, sMethod_charCodeAt, SOURCE_LINE(552));
+                APT_NATIVE_METHOD(psMethod_charCodeAt, sMethod_charCodeAt, 552);
             case StringMember_concat:
-                APT_NATIVE_METHOD(psMethod_concat, sMethod_concat, SOURCE_LINE(556));
+                APT_NATIVE_METHOD(psMethod_concat, sMethod_concat, 556);
             case StringMember_fromCharCode:
-                APT_NATIVE_METHOD(psMethod_fromCharCode, sMethod_fromCharCode, SOURCE_LINE(560));
+                APT_NATIVE_METHOD(psMethod_fromCharCode, sMethod_fromCharCode, 560);
             case StringMember_indexOf:
-                APT_NATIVE_METHOD(psMethod_indexOf, sMethod_indexOf, SOURCE_LINE(564));
+                APT_NATIVE_METHOD(psMethod_indexOf, sMethod_indexOf, 564);
             case StringMember_lastIndexOf:
-                APT_NATIVE_METHOD(psMethod_lastIndexOf, sMethod_lastIndexOf, SOURCE_LINE(568));
+                APT_NATIVE_METHOD(psMethod_lastIndexOf, sMethod_lastIndexOf, 568);
             case StringMember_slice:
-                APT_NATIVE_METHOD(psMethod_slice, sMethod_slice, SOURCE_LINE(572));
+                APT_NATIVE_METHOD(psMethod_slice, sMethod_slice, 572);
             case StringMember_split:
-                APT_NATIVE_METHOD(psMethod_split, sMethod_split, SOURCE_LINE(576));
+                APT_NATIVE_METHOD(psMethod_split, sMethod_split, 576);
             case StringMember_substr:
-                APT_NATIVE_METHOD(psMethod_substr, sMethod_substr, SOURCE_LINE(580));
+                APT_NATIVE_METHOD(psMethod_substr, sMethod_substr, 580);
             case StringMember_substring:
-                APT_NATIVE_METHOD(psMethod_substring, sMethod_substring, SOURCE_LINE(584));
+                APT_NATIVE_METHOD(psMethod_substring, sMethod_substring, 584);
             case StringMember_toLowerCase:
-                APT_NATIVE_METHOD(psMethod_toLowerCase, sMethod_toLowerCase, SOURCE_LINE(588));
+                APT_NATIVE_METHOD(psMethod_toLowerCase, sMethod_toLowerCase, 588);
             case StringMember_toUpperCase:
-                APT_NATIVE_METHOD(psMethod_toUpperCase, sMethod_toUpperCase, SOURCE_LINE(592));
+                APT_NATIVE_METHOD(psMethod_toUpperCase, sMethod_toUpperCase, 592);
         }
     }
 
     return NULL;
+}
+
+void AptString::Format(const char* szFormat, ...)
+{
+    EAStringC sValue;
+    va_list Args;
+    va_start(Args, szFormat);
+    sValue.vsFormat(szFormat, Args);
+    va_end(Args);
+    cpy(sValue.c_str());
 }
 
 AptString* AptString::Create(const char* szValue)
@@ -447,6 +458,7 @@ AptString* AptString::Create(const char* szValue)
         {
             pString->str.ReserveSize(0);
         }
+
         pString->cpy(szValue);
         return pString;
     }

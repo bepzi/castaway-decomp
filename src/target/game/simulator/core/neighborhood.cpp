@@ -96,8 +96,7 @@ void NeighborList::DeleteAll()
         delete *i;
     }
 
-    eastl::vector<Neighbor*> temp;
-    temp.swap(*this);
+    FREE_VECTOR(Neighbor*, *this);
 }
 
 Neighborhood::Neighborhood() : fHouseNum(0), m_nEventFlags1(0), m_nEventFlags2(0), m_nOldTransitionType(0)
@@ -157,13 +156,12 @@ void Neighborhood::Unload()
         Family::DestroyInstance(*i);
     }
 
-    eastl::vector<FamilyImpl*> temp;
-    temp.swap(fFamilies);
+    FREE_VECTOR(FamilyImpl*, fFamilies);
 }
 
 int Neighborhood::Load(NghResFile* pFile)
 {
-    static bool sConstantsLoaded;
+    static bool sConstantsLoaded = false;
     if (!sConstantsLoaded)
     {
         NeighborhoodConstants_sTheClient.UpdateConstants();
@@ -214,10 +212,8 @@ int Neighborhood::Load(NghResFile* pFile)
                         (*n)->SetSimType((*n)->GetSelector()->GetSimDescription()->GetSimType());
                         break;
                     default:
-                    {
-                        CasSimDescription* pSimDesc = (*n)->GetSelector()->GetSimDescription();
+                        E_ASSERT((*n)->GetSelector()->GetSimDescription());
                         break;
-                    }
                 }
 
                 if (!(*n)->GetSelector()->GetSimDescription())
@@ -231,7 +227,8 @@ int Neighborhood::Load(NghResFile* pFile)
                     (!pSimDesc->GetFlag(kCharacterFlagMale) &&
                      (*n)->GetNeighborPersonData(Neighbor::kNeighborDataGender) == Sim::kMale))
                 {
-                    (*n)->SetNeighborPersonData(Neighbor::kNeighborDataGender, !pSimDesc->GetFlag(kCharacterFlagMale));
+                    (*n)->SetNeighborPersonData(Neighbor::kNeighborDataGender,
+                                                pSimDesc->GetFlag(kCharacterFlagMale) ? Sim::kMale : Sim::kFemale);
                 }
             }
         }
@@ -261,7 +258,7 @@ int Neighborhood::Load(NghResFile* pFile)
         }
 
         FamilyImpl* f;
-        bool bIsPlayerFamily;
+        bool bIsPlayerFamily = false;
         if (famNum & PlayerFamilyImpl::kResfileStorageFlag)
         {
             bIsPlayerFamily = true;
@@ -471,17 +468,13 @@ void Neighborhood::DoStream(ReconBuffer* r, int version)
 
 Neighbor* Neighborhood::FindNeighborByID(int id)
 {
-    Neighbor* n;
     if (id < 1 || id > fNeighbors.size())
     {
         return NULL;
     }
 
-    n = fNeighbors[id - 1];
-    if (n)
-    {
-        E_ASSERT(n->GetID());
-    }
+    Neighbor* n = fNeighbors[id - 1];
+    E_ASSERT(n && n->GetID());
     return n;
 }
 
@@ -561,12 +554,13 @@ void Neighborhood::LoadPersistentData(cXPerson* person)
     person->SetNeighbor(n);
     person->SetNeighborID(n->GetID());
 
+    int i;
     Family* neighborFamily = n->GetFamily();
     if (neighborFamily && neighborFamily->ShouldSerializeMotives())
     {
         Motives* pSrcMotives = n->GetMotives();
         Motives* pDestMotives = person->GetMotives();
-        for (int i = 0; i < kMotiveCount; i++)
+        for (i = 0; i < kMotiveCount; i++)
         {
             if (i != kMotiveSleepState)
             {
@@ -577,7 +571,7 @@ void Neighborhood::LoadPersistentData(cXPerson* person)
     }
     else
     {
-        for (int i = 0; i < kMotiveCount; i++)
+        for (i = 0; i < kMotiveCount; i++)
         {
             if (i != kMotiveSleepState)
             {
@@ -608,11 +602,8 @@ void Neighborhood::RemoveNeighbor(Neighbor* n)
 {
     int id = n->GetID();
     GlobalDispatch(kCommandRemovingNeighbor, id);
-    if (id > 0)
-    {
-        fNeighbors.size();
-    }
-    fNeighbors[id - 1];
+    E_ASSERT(id > 0 && id <= (int)fNeighbors.size());
+    E_ASSERT(fNeighbors[id - 1] == n);
     fNeighbors[id - 1] = NULL;
     RemoveNeighborRelationships(n);
     delete n;
@@ -686,11 +677,13 @@ signed short Neighborhood::GetNeighborData(short neighborID, short dataIndex, co
             for (int i = 0; i < iNumPeople; i++)
             {
                 cXPerson* t = GetObjectModule()->GetPeople(i);
-                if (t && t->GetSelector() == n->GetSelector())
+                if (!t || t->GetSelector() != n->GetSelector())
                 {
-                    p = t;
-                    break;
+                    continue;
                 }
+
+                p = t;
+                break;
             }
 
             return p ? p->GetID() : 0;
@@ -727,6 +720,7 @@ signed short Neighborhood::GetNeighborData(short neighborID, short dataIndex, co
                     return (*i)->GetHouseNumber();
                 }
             }
+
             return 0;
         }
 
@@ -767,6 +761,7 @@ signed short Neighborhood::GetNeighborData(short neighborID, short dataIndex, co
         case kNeighborInfoFamilyFriendCount:
             return n->GetFriendCount();
     }
+
     return 0;
 }
 
@@ -820,6 +815,7 @@ int Neighborhood::GetNextUnusedFamilyNum()
             return i;
         }
     }
+
     return -1;
 }
 
@@ -834,29 +830,26 @@ Family* Neighborhood::MakeNewFreePlayFamily(int nFamilyNum)
     return BaseMakeNewFamily(true, nFamilyNum);
 }
 
-Family* Neighborhood::BaseMakeNewFamily(bool bFreePlay, int newNumber)
+Family* Neighborhood::BaseMakeNewFamily(bool bFreePlay, int number)
 {
-    int unusedNumber;
-    int highestOrder;
-    FamilyImpl** fi;
-
-    unusedNumber = newNumber;
-    if (newNumber < 0)
+    int newNumber = number;
+    if (number < 0)
     {
-        unusedNumber = 1;
+        int unusedNumber = 1;
         while (GetFamily(unusedNumber))
         {
             unusedNumber++;
         }
 
-        if (unusedNumber > INT16_MAX)
+        newNumber = unusedNumber;
+        if (newNumber > INT16_MAX)
         {
             return NULL;
         }
     }
 
-    highestOrder = 1;
-    for (fi = fFamilies.begin(); fi != fFamilies.end(); fi++)
+    int highestOrder = 1;
+    for (FamilyImpl** fi = fFamilies.begin(); fi != fFamilies.end(); fi++)
     {
         if ((*fi)->GetCreationOrder() >= highestOrder)
         {
@@ -867,11 +860,11 @@ Family* Neighborhood::BaseMakeNewFamily(bool bFreePlay, int newNumber)
     FamilyImpl* pFamily = NULL;
     if (bFreePlay)
     {
-        pFamily = new PlayerFamilyImpl(unusedNumber);
+        pFamily = new PlayerFamilyImpl(newNumber);
     }
     else
     {
-        pFamily = new FamilyImpl(unusedNumber);
+        pFamily = new FamilyImpl(newNumber);
     }
 
     if (pFamily)
@@ -922,7 +915,7 @@ int Neighborhood::AddToFamily(Neighbor* n, Family* f)
         return -1;
     }
 
-    n->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum);
+    E_ASSERT(n->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum) == 0);
     f->AddMember(n->GetGUID());
     UpdateInstanceVisitorTypes();
 
@@ -1021,7 +1014,7 @@ int Neighborhood::DeleteCharacter(Neighbor* n)
     {
         int id = obj->GetID();
         obj->Kill();
-        om->GetObjectFromID(id);
+        E_ASSERT(!om->GetObjectFromID(id));
     }
 
     ObjectFolder* of = GetObjectFolder();
@@ -1050,13 +1043,13 @@ int Neighborhood::GetFamilyNetWorth(Family* family)
     int funds = f->GetFunds();
     int houseValue = f->fHouseValue;
 
-    if (fHouseNum && fHouseNum == f->GetHouseNumber())
+    if (fHouseNum && f->GetHouseNumber() == fHouseNum)
     {
         cSimulator* sim = GetSimulator();
         int objectsValue = sim->GetObjectsValue();
         float archValue = sim->GetArchValue();
         archValue *= gArchValueMultiplier;
-        houseValue = (int)archValue + objectsValue + sim->GetLotValue();
+        houseValue = objectsValue + (int)archValue + sim->GetLotValue();
         funds = sim->GetFunds();
     }
 
@@ -1146,6 +1139,7 @@ int Neighborhood::GetNumberOfPeopleOnIslands()
             humanCnt++;
         }
     }
+
     return humanCnt;
 }
 
@@ -1253,11 +1247,8 @@ int Neighborhood::LoadHouse(NghResFile* pFile, int houseNum, Globs::TransitionTy
 {
     cSimulator* simulator = GetSimulator();
     int err;
-    pFile->AreHouseContentsLoaded(houseNum);
-    {
-        eastl::vector<int> temp;
-        temp.swap(fNeighborHouses);
-    }
+    E_ASSERT(pFile->AreHouseContentsLoaded(houseNum));
+    FREE_VECTOR(int, fNeighborHouses);
 
     House* houseToLoad = GetHouse();
     ObjectModule* objmodule = GetObjectModule();
@@ -1271,6 +1262,7 @@ int Neighborhood::LoadHouse(NghResFile* pFile, int houseNum, Globs::TransitionTy
     signed short hour = GameTime::GameStartHour;
     signed short minute = GameTime::GameStartMinute;
     signed short second = GameTime::GameStartSecond;
+
     {
         Globs::TransitionType transitionType = _globals.GetTransitionType();
         switch (transitionType)
@@ -1286,6 +1278,7 @@ int Neighborhood::LoadHouse(NghResFile* pFile, int houseNum, Globs::TransitionTy
                 t.GetTimeParts(year, month, day, hour, minute, second);
                 break;
             }
+
             case Globs::kTTViaPortal:
             case Globs::kTTAutoTest:
             default:
@@ -1362,9 +1355,14 @@ int Neighborhood::LoadHouse(NghResFile* pFile, int houseNum, Globs::TransitionTy
         for (int iter = 0; iter < iNumPeople; iter++)
         {
             cXPerson* p = objmodule->GetPeople(iter);
-            if (p->GetSelector()->FromUserObject() &&
-                (!p->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum) &&
-                 fHouseNum != p->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataHouseNum)) != false)
+            if (!p->GetSelector()->FromUserObject())
+            {
+                continue;
+            }
+
+            bool isStray = !p->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataFamilyNum) &&
+                           p->GetNeighbor()->GetNeighborPersonData(Neighbor::kNeighborDataHouseNum) != fHouseNum;
+            if (isStray)
             {
                 objmodule->KillObject(p->GetID());
                 goto restart;
@@ -1376,7 +1374,7 @@ int Neighborhood::LoadHouse(NghResFile* pFile, int houseNum, Globs::TransitionTy
         if (playerFamily)
         {
             funds = playerFamily->GetFunds();
-            if (houseNum != playerFamily->GetHouseNumber() || playerFamily->GetJustMovedIn())
+            if (playerFamily->GetHouseNumber() != houseNum || playerFamily->GetJustMovedIn())
             {
                 if (_gd.IsAuthorMode())
                 {
@@ -1505,6 +1503,7 @@ void Neighborhood::SetEventFlag(int flag, bool b)
         m_nEventFlags1.setFlag(flag, b);
         return;
     }
+
     if (flag < kNumEventFlags)
     {
         // RETAIL BUG: writes the second word's flags into the first word (retail-bugs.md 32)

@@ -26,6 +26,7 @@ public:
     void AutoSizeTable();
     void SetTableSize(int tableSize);
     unsigned int GetTableSize() const { return m_tableSize; }
+    unsigned int Hash(unsigned int key) const { return key % m_tableSize; }
     HTIteratorPtrType* Head() const { return (HTIteratorPtrType*)m_list.Head(); }
     static HTIteratorPtrType* Next(HTIteratorPtrType* i) { return (HTIteratorPtrType*)((EHashTableNode*)i)->pListNext; }
     static unsigned int GetKey(HTIteratorPtrType* i) { return ((EHashTableNode*)i)->key; }

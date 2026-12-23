@@ -7,10 +7,10 @@
 #include "common/engine/core/e_engine.h"
 #include "common/engine/graphics/e_animcontroller.h"
 
-TreeManager* TreeManager::s_pTreeManager;
+TreeManager* TreeManager::s_pTreeManager = NULL;
+const float TreeManager::DEFAULT_WIND_FORCE_MULTIPLICATION_FACTOR = 50.0f;
 const float TreeManager::DEFAULT_MAX_TRUNK_POSITION = 20.0f;
 const float TreeManager::DEFAULT_MAX_TRUNK_VELOCITY = 10.0f;
-const float TreeManager::DEFAULT_WIND_FORCE_MULTIPLICATION_FACTOR = 50.0f;
 
 TreeManager::TreeManager() { Init(); }
 
@@ -28,6 +28,7 @@ void TreeManager::Update()
     {
         return;
     }
+
     if (!GetWeatherManager()->IsForceRain() && (GetSimulator()->IsPausedAtAll() || GetSimulator()->IsStopped()))
     {
         return;
@@ -60,6 +61,12 @@ void TreeManager::Init()
     m_pTreeTrunk[WindTree::kPapayaTree] = new LinearSpring2D(12.0f, 4.0f, 600.0f);
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
+static const float kNumTrunkBendNodes = 3.0f;
+#else
+static const float kNumTrunkBendNodes = 1.0f;
+#endif
+
 void TreeManager::AnimateTree(unsigned int userData, EACTrack* pTrack, const EMat4&, ERCharacter*, EACNodeState* nodes)
 {
     if (!userData || !pTrack)
@@ -70,11 +77,11 @@ void TreeManager::AnimateTree(unsigned int userData, EACTrack* pTrack, const EMa
     TreeInstance* pTree = (TreeInstance*)userData;
     LinearSpring2D* pTrunk = GetManager()->GetTreeTrunkSpring(pTree->GetTreeType());
     unsigned int nNodes = pTree->GetAnimController().GetNodeCount();
-    float mulfac = 1.0f / 3.0f;
 
     for (unsigned int i = 2; i < nNodes; i++)
     {
         EACNodeState newNodeState;
+        float mulfac = 1.0f / kNumTrunkBendNodes;
         pTrunk->ComputeTipRotationTranslation(pTree->GetLength(), pTree->GetArea(), newNodeState.qRot,
                                               newNodeState.vTrans, mulfac);
         newNodeState.vScale = EVec3(1.0f);
@@ -97,11 +104,11 @@ void TreeManager::AnimateEdithTree(unsigned int userData,
     ISimInstance* pTree = (ISimInstance*)userData;
     LinearSpring2D* pTrunk = GetManager()->GetTreeTrunkSpring(pTree->GetTreeType());
     unsigned int nNodes = pTree->GetAnimController()->GetNodeCount();
-    float mulfac = 1.0f / 3.0f;
 
     for (unsigned int i = 2; i < nNodes; i++)
     {
         EACNodeState newNodeState;
+        float mulfac = 1.0f / kNumTrunkBendNodes;
         pTrunk->ComputeTipRotationTranslation(1.0f, 1.0f, newNodeState.qRot, newNodeState.vTrans, mulfac);
         newNodeState.vScale = EVec3(1.0f);
         newNodeState.flags |= E_ACNS_ANIMATED;

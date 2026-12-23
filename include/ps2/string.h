@@ -25,9 +25,11 @@ char* strstr(const char*, const char*);
 size_t strlen(const char*);
 
 int stricmp(const char*, const char*);
-int strcmpi(const char*, const char*);
 int strnicmp(const char*, const char*, size_t);
 char* strlwr(char*);
+char* strupr(char*);
+
+#define strcmpi stricmp
 
 #ifdef __cplusplus
 }

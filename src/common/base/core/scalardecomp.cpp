@@ -4,16 +4,20 @@
 #include <float.h>
 
 inline float ScalarDecomp::CalcScale(float scale)
-{ return scale * (m_nBitsScalar == kNumFloatBits ? 1.0f : 1.0f / (float)((1 << m_nBitsScalar) - 1)); }
+{ return (m_nBitsScalar == kNumFloatBits ? 1.0f : 1.0f / (float)((1 << m_nBitsScalar) - 1)) * scale; }
 
 void ScalarDecomp::Init(EBitArray* pData, int pos)
 {
     m_pData = pData;
+    int currentDataPos = pos;
     m_fast = 0;
-    m_nKeyframes = pData->GetBits(pos, 20);
-    m_nBitsDeltaTime = m_pData->GetBits(pos + 20, 5);
+    m_nKeyframes = m_pData->GetBits(currentDataPos, kNumKeyframeCountBits);
+    currentDataPos += kNumKeyframeCountBits;
+    m_nBitsDeltaTime = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
 
-    m_nBitsBias = m_pData->GetBits(pos + 25, 5);
+    m_nBitsBias = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
     if (m_nBitsBias)
     {
         m_biasScale = 1.0f / ((1 << (m_nBitsBias - 1)) - 1);
@@ -23,21 +27,25 @@ void ScalarDecomp::Init(EBitArray* pData, int pos)
         m_biasScale = 0.0f;
     }
 
-    m_nBitsScalar = m_pData->GetBits(pos + 30, 5);
+    m_nBitsScalar = m_pData->GetBits(currentDataPos, kNumBitCountBits);
+    currentDataPos += kNumBitCountBits;
     if (m_nBitsScalar == 0)
     {
         m_nBitsScalar = kNumFloatBits;
     }
-    m_scale = CalcScale(BitsToFloat(m_pData->GetBits(pos + 35, kNumFloatBits)));
-    m_offset = BitsToFloat(m_pData->GetBits(pos + 67, kNumFloatBits));
+    m_scale = CalcScale(BitsToFloat(m_pData->GetBits(currentDataPos, kNumFloatBits)));
+    currentDataPos += kNumFloatBits;
+    m_offset = BitsToFloat(m_pData->GetBits(currentDataPos, kNumFloatBits));
+    currentDataPos += kNumFloatBits;
 
-    m_startDataPos = pos + 99;
+    m_startDataPos = currentDataPos;
     m_nBitsKeyframe = m_nBitsDeltaTime + m_nBitsBias + m_nBitsScalar;
 
     m_nFrames = 0;
     for (int k = 0; k < m_nKeyframes; k++)
     {
-        m_nFrames += (signed short)(m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1);
+        signed short delta = m_pData->GetBits(m_startDataPos + k * m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+        m_nFrames += delta;
     }
 
     Reset();
@@ -172,7 +180,8 @@ void ScalarDecomp::Reset()
     m_currentKeyframe = 0;
     m_currentSplineStartFrame = 0;
     m_lastFrame = FLT_MAX;
-    m_currentSplineEndFrame = m_pData->GetBits(m_startDataPos + m_nBitsKeyframe, m_nBitsDeltaTime) + 1;
+    int nextTimePos = m_startDataPos + m_nBitsKeyframe;
+    m_currentSplineEndFrame = m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
     ReadAllVs();
 }
 
@@ -203,7 +212,8 @@ void ScalarDecomp::GetKeyframe(int keyframe, ScalarKeyframe& out)
 
     while (currentKeyframe > keyframe)
     {
-        currentTime -= m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        int delta = m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        currentTime -= delta;
         currentPos -= m_nBitsKeyframe;
         currentKeyframe--;
     }
@@ -224,8 +234,10 @@ void ScalarDecomp::GetKeyframe(int keyframe, ScalarKeyframe& out)
 
 void ScalarDecomp::GetVal(int pos, float& v)
 {
-    v = m_offset + m_scale * (m_nBitsScalar < kNumFloatBits ? (float)m_pData->GetBits(pos, m_nBitsScalar) :
-                                                              BitsToFloat(m_pData->GetBits(pos, kNumFloatBits)));
+    v = (m_nBitsScalar < kNumFloatBits ? (float)m_pData->GetBits(pos, m_nBitsScalar) :
+                                         BitsToFloat(m_pData->GetBits(pos, kNumFloatBits))) *
+            m_scale +
+        m_offset;
 }
 
 void ScalarDecomp::GetVPoint(int keyframe, float& v)
@@ -240,21 +252,21 @@ void ScalarDecomp::GetV(int sel, int keyframe, float& vOut)
     ScalarKeyframe kn;
     ScalarKeyframe kn1;
     GetKeyframe(keyframe, kn);
+    float& vn = kn.v;
 
     if (keyframe == 0)
     {
         GetKeyframe(keyframe + 1, kn1);
-        float* vn = &kn.v;
-        float* vn1 = &kn1.v;
+        float& vn1 = kn1.v;
         if (m_nKeyframes == 2)
         {
-            vOut = *vn1 - *vn;
+            vOut = vn1 - vn;
         }
         else
         {
             float vNextAn;
             GetV(E_SPLINE_CONTROL_A, keyframe + 1, vNextAn);
-            vOut = 1.5f * (*vn1 - *vn) - 0.5f * vNextAn;
+            vOut = 1.5f * (vn1 - vn) - 0.5f * vNextAn;
         }
         return;
     }
@@ -262,23 +274,24 @@ void ScalarDecomp::GetV(int sel, int keyframe, float& vOut)
     if (keyframe == m_nKeyframes - 1)
     {
         GetKeyframe(keyframe - 1, kn_1);
-        float* vn_1 = &kn_1.v;
-        float* vn = &kn.v;
+        float& vn_1 = kn_1.v;
         if (m_nKeyframes == 2)
         {
-            vOut = *vn - *vn_1;
+            vOut = vn - vn_1;
         }
         else
         {
             float vLastBn;
             GetV(E_SPLINE_CONTROL_B, keyframe - 1, vLastBn);
-            vOut = 1.5f * (*vn - *vn_1) - 0.5f * vLastBn;
+            vOut = 1.5f * (vn - vn_1) - 0.5f * vLastBn;
         }
         return;
     }
 
     GetKeyframe(keyframe - 1, kn_1);
     GetKeyframe(keyframe + 1, kn1);
+    float& vn_1 = kn_1.v;
+    float& vn1 = kn1.v;
     int d1 = kn.time - kn_1.time;
     int d2 = kn1.time - kn.time;
 
@@ -293,10 +306,7 @@ void ScalarDecomp::GetV(int sel, int keyframe, float& vOut)
     }
     adjust /= d1 + d2;
 
-    float* vn_1 = &kn_1.v;
-    float* vn = &kn.v;
-    float* vn1 = &kn1.v;
-    vOut = adjust * ((1.0f + kn.bias) * (*vn - *vn_1) + (1.0f - kn.bias) * (*vn1 - *vn));
+    vOut = ((vn - vn_1) * (1.0f + kn.bias) + (vn1 - vn) * (1.0f - kn.bias)) * adjust;
 }
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_bitarray.h"

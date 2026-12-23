@@ -5,7 +5,9 @@ int StdResFile::Open(const StringBuffer& inName)
 {
     int err = SeqResFile::Open(inName);
     if (err != 0)
+    {
         return err;
+    }
 
     iResFile* spiffFile = NULL;
     iResFile* iffFile = NULL;
@@ -52,7 +54,9 @@ int EdithResFile::Open(const StringBuffer& inName)
 {
     int err = SeqResFile::Open(inName);
     if (err != 0)
+    {
         return err;
+    }
     return 0;
 }
 

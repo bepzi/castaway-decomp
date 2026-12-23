@@ -65,6 +65,10 @@ public:
         kCraftingModeClothingPlans = 2,
         kCraftingModeDirect = 3
     };
+    enum CtrlDisableBit
+    {
+        kCtrlDisableBitMemCard = 1
+    };
 
     static const int kCopyrightFadingMask = kCopyrightFlagFadeIn | kCopyrightFlagFadeOut;
 
@@ -120,6 +124,9 @@ public:
     bool StoreCreateAFamilyDataExistingGame();
     bool SaveSimDescriptionToNeighbor(Neighbor* pNeighbor, CasSimDescription& srcSimDesc);
     bool SaveCreateAFamily(bool bNewGame, int nPrimarySimIndex);
+    bool HasCtrlDisableBits() const;
+    void SetCtrlDisableBit(int bit);
+    void ClearCtrlDisableBit(int bit);
     bool SystemPreUpdate();
     bool SystemPreDraw(ERC*);
     void SystemPostDraw(ERC* prc) const;
@@ -145,7 +152,9 @@ public:
     bool m_bDrawBlackOneFrame;
     bool m_bWasCtrlOneUnplugged;
     bool m_bWasCtrlTwoUnplugged;
-    bool m_bUnknown;
+#if defined(EA_PLATFORM_PS2)
+    bool m_bIgnoreSecondController;
+#endif
     int m_iFamilyNum;
     CASTargetTSC6* m_pCharacterTarget;
     CAFTarget* m_pCAFTarget;

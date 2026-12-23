@@ -12,11 +12,22 @@ class EQuat;
 class ERLevel;
 class EVec3;
 
+enum HeapInfoId
+{
+    kHeapInfoIdDMARing = 20,
+    kHeapInfoIdTextureRing = 21,
+    kHeapInfoIdSystem = 23
+};
+
 struct HeapUseInfo
 {
     const char* m_name;
-    unsigned int m_flag;
-    unsigned int m_use[5];
+    int m_totalKB;
+    int m_freeKB;
+    int m_largestFreeKB;
+    int m_usedKB;
+    int m_numAllocations;
+    int m_unknown18;
     unsigned int _pad1C;
     unsigned char m_heapId;
 };
@@ -24,8 +35,10 @@ struct HeapUseInfo
 struct HeapInfo
 {
     const char* m_name;
-    unsigned char _pad04[0x20];
-    unsigned char m_flag;
+    unsigned int m_start;
+    unsigned int m_end;
+    unsigned char _pad0C[0x18];
+    unsigned char m_hasAddressRange;
     unsigned char m_heapId;
 };
 
@@ -51,12 +64,12 @@ public:
     virtual void GetTextureRingMemoryUseInfo(HeapUseInfo* pInfo);
     virtual void GetTextureRingHeapInfo(HeapInfo* pInfo);
     virtual void ResetRingPeakUsage() {}
-    virtual bool ManagedStartup() { return true; }
     virtual bool InitSubsystems();
     virtual bool InitFileSystem();
     virtual bool InitResourceManagers();
     virtual void ShutdownResourceManagers();
     virtual void SignalShutdown() {}
+    virtual bool ManagedStartup() { return true; }
     void SetCurrentLevel(ERLevel* l) { m_pCurrentLevel = l; }
     ERLevel* GetCurrentLevel() { return m_pCurrentLevel; }
     void SetResetAllowed(bool b) { m_resetAllowed = b; }
@@ -83,7 +96,6 @@ public:
 };
 
 extern EEngine* _pEngine;
-extern EClock _sysclock;
 extern EMat4 _mId;
 extern EMat4 _mShadowId;
 extern EQuat _qId;
@@ -103,10 +115,11 @@ extern float _retracetime;
 extern float _dtlim30;
 extern float _dtlim20;
 extern float _dtlim15;
+extern EClock _sysclock;
 extern float _gamedt;
 extern double _time;
-extern bool g_backgroundLoadInProgress;
-extern bool g_backgroundSaveInProgress;
+extern volatile bool g_backgroundLoadInProgress;
+extern volatile bool g_backgroundSaveInProgress;
 extern EVec3 _vZero;
 
 #endif

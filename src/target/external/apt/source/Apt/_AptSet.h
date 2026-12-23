@@ -25,7 +25,7 @@ public:
                 continue;
             }
 
-            maElements[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(25));
+            maElements[i]->Release(APT_SOURCE_LOCATION(25));
             if (--nCount == 0)
             {
                 break;
@@ -42,7 +42,8 @@ public:
     int capacity() { return mnMaxElements; }
     void add(T pValue)
     {
-        int i = ++mnElements;
+        mnElements++;
+        int i = mnElements;
         while (maElements[i])
         {
             if (i >= mnMaxElements)
@@ -52,7 +53,7 @@ public:
             i++;
         }
         maElements[i] = pValue;
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(56));
+        pValue->AddRef(APT_SOURCE_LOCATION(56));
     }
     int remove(T pValue)
     {
@@ -66,7 +67,7 @@ public:
         if (i < mnMaxElements)
         {
             mnElements--;
-            maElements[i]->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(77));
+            maElements[i]->Release(APT_SOURCE_LOCATION(77));
             maElements[i] = 0;
             return 1;
         }

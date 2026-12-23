@@ -12,7 +12,13 @@ class UIDialog;
 class MDITarget : public UIObjectBase
 {
 public:
+#if defined(EA_PLATFORM_REVOLUTION)
+    static const int kDialogX = 132;
     static const int kBoxWidth = 398;
+#else
+    static const int kDialogX = 97;
+    static const int kBoxWidth = 468;
+#endif
     static const int kFontSize = 12;
     static const int kFadeDurationMS = 250;
     static const int kMinTextReadTimeMS = 3600;

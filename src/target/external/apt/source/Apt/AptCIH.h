@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "common/base/e_standard_macros.h"
+#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
 #include "target/external/apt/source/Apt/AptDisplayList_enums.h"
 #include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 #include "target/external/apt/source/Apt/_Apt_enums.h"
@@ -50,14 +51,21 @@ extern unsigned int gNullInput;
 
 static const unsigned int kAptListHeadData = 0xBAADF00D;
 
+enum AptZombieState
+{
+    AptZombieState_None = 0,
+    AptZombieState_Zombie = 1,
+    AptZombieState_Unknown2 = 2
+};
+
 class AptCIH : public AptValueGC
 {
 public:
     virtual void Release(const char* szFuncName, const char* szFileName, int nLineNumber);
     virtual AptNativeHash* GetNativeHashVirtual();
     virtual bool ContainsNativeHashVirtual() const;
-    virtual int getHasClass() const { return mbHasClass; }
     virtual void setHasClass(int bHasClass) { mbHasClass = bHasClass != 0; }
+    virtual int getHasClass() const { return mbHasClass; }
     virtual AptValue* objectMemberLookup(AptValue* pContext, const EAStringC* pName) const;
     virtual bool objectMemberSet(AptValue* pContext, const EAStringC* pName, AptValue* pValue);
     virtual void PreDestroy();
@@ -93,13 +101,13 @@ public:
         pParent = _pParent;
         if (_pParent)
         {
-            _pParent->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(99));
+            _pParent->AddRef(APT_SOURCE_LOCATION(99));
         }
 
-        nZombieCounter = 0;
         mbASChange = 0;
         mbHasClass = 0;
-        mbIsZombie = 0;
+        mbIsZombie = AptZombieState_None;
+        nZombieCounter = 0;
         setGCRoot(1);
         nCreatedOnFrame = -1;
         SetAllowDelayedDeletion(false);
@@ -154,13 +162,17 @@ public:
     static float GetCosAngle(const AptMatrix* const matrix)
     {
         if (matrix->b == 0.0f && matrix->c == 0.0f)
+        {
             return 1.0f;
+        }
         return matrix->a / GetVectorLength(matrix);
     }
     static float GetVectorLength(const AptMatrix* matrix)
     {
         if (matrix->b == 0.0f && matrix->c == 0.0f)
+        {
             return matrix->a;
+        }
         return sqrtf(matrix->a * matrix->a + matrix->b * matrix->b);
     }
     bool IsInCtor() const { return mbInCtor; }

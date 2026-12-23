@@ -14,6 +14,10 @@ public:
     ERModel* GetModel() { return m_pModel; }
     PlumbBobModel();
     ~PlumbBobModel();
+#if defined(EA_PLATFORM_PS2)
+    void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, E_MATRIX_ALIGNMENT, 0, 0); }
+    void operator delete(void* p) { MainHeap()->Free(p); }
+#endif
     unsigned int SetModel(unsigned int resId);
     unsigned int SetShadow(unsigned int resId);
     void DrawShadow(ERC* prc);

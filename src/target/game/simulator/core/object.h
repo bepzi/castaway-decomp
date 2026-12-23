@@ -169,11 +169,26 @@ public:
     static const int kNumVariables = 72;
     static const int kMaxCategories = 18;
 
+    typedef simstd::byte_key_map<kNumVariables, short> VariableMap;
+    typedef simstd::byte_key_map<kMaxCategories, VariableMap> CategoryVariableMap;
+
+    enum FastVariable
+    {
+        kFastFlags = 0,
+        kFastLockoutCount = 1,
+        kFastRoom = 2,
+        kFastHidden = 3,
+        kFastDirection = 4,
+        kFastGraphic = 5,
+        kFastScore = 6,
+        kFastDirtyLevel = 7
+    };
+
     static const int kFastArraySize = 8;
     static const signed short s_InvalidReference;
     static const unsigned char s_ForcedInstanceVarsCount = 18;
-    static const unsigned char s_VariablesUsed[kNumVariables];
-    static const unsigned char s_IsForcedInstanceVariable[kNumVariables];
+    static const bool s_VariablesUsed[kNumVariables];
+    static const bool s_IsForcedInstanceVariable[kNumVariables];
 
 public:
     EdithVariableSet();
@@ -183,23 +198,23 @@ public:
     const signed short& operator[](int index) const;
     signed short& WriteVar(int index, short val);
     void ReconStream(ReconBuffer* r, int);
-    signed short& Insert(const eastl::pair<unsigned long, short>& v);
+    signed short& Insert(const eastl::pair<size_t, short>& v);
     bool RemoveInstanceVariable(unsigned char index);
-    void ShrinkToExactSize(simstd::byte_key_map<kNumVariables, short>& mapToShrink);
-    int ReconKeyBitSet(ReconBuffer* r, simstd::byte_key_map<kNumVariables, short>::iterator it);
+    void ShrinkToExactSize(VariableMap& mapToShrink);
+    int ReconKeyBitSet(ReconBuffer* r, VariableMap::iterator it);
     void Reset();
     bool Contains(int index);
-    static simstd::byte_key_map<kNumVariables, short>* GetCategoryVariableMap(unsigned short categoryIndex);
-    static simstd::byte_key_map<kNumVariables, short>* CreateCategoryVariableMap(unsigned short categoryIndex);
+    static VariableMap* GetCategoryVariableMap(unsigned short categoryIndex);
+    static VariableMap* CreateCategoryVariableMap(unsigned short categoryIndex);
 
 private:
     friend class cXObject;
 
-    simstd::byte_key_map<kNumVariables, short> m_InstanceVariableMap;
+    VariableMap m_InstanceVariableMap;
     unsigned char m_Category;
     signed short m_FastArray[kFastArraySize];
 
-    static simstd::byte_key_map<kMaxCategories, simstd::byte_key_map<kNumVariables, short> > s_CategoryVariableMapSet;
+    static CategoryVariableMap s_CategoryVariableMapSet;
     static signed char s_indexLookup[kNumVariables];
     static bool s_serializing;
     static bool s_bTaggedGraphicField;
@@ -367,18 +382,6 @@ public:
     virtual unsigned char SetColorIndex(unsigned char index);
     virtual bool IsInteractionTile(bool inWorldOnly);
     virtual void GetNumTiles(int& x, int& y);
-    virtual bool HaveGraphicsBeenTagged()
-    {
-        if (m_taggedGraphicsField)
-        {
-            m_taggedGraphicsField = false;
-            return true;
-        }
-        return false;
-    }
-    virtual void TagGraphicsField() { m_taggedGraphicsField = true; }
-    virtual void ReconStream(ReconBuffer* r, int version, bool placeHolder);
-    virtual int ReconType();
     void Kill() { fModule->KillObject(fID); }
     int GetNumAttr() { return fNumAttr; }
     int GetNumSemiAttr() { return fNumSemiAttr; }
@@ -388,7 +391,9 @@ public:
     {
         fMiscFlags &= ~f;
         if (on)
+        {
             fMiscFlags |= f;
+        }
     }
     bool GetMiscFlag(cXObject::MiscFlag f) { return (fMiscFlags & f) != 0; }
     bool GetObjAnimFlag(cXObject::ObjAnimFlags flag) { return (flag & GetData(kObjDataObjAnimFlags)) != 0; }
@@ -482,6 +487,19 @@ public:
     void SetNext(cXObject* n) { fNext = n; }
     cXObject* GetFirst() { return fModule->GetFirst(); }
     static void SetOverrideDialogReturnCode(TreeReturnCode c) { overrideDialogReturnCode = c; }
+
+    virtual bool HaveGraphicsBeenTagged()
+    {
+        if (m_taggedGraphicsField)
+        {
+            m_taggedGraphicsField = false;
+            return true;
+        }
+        return false;
+    }
+    virtual void TagGraphicsField() { m_taggedGraphicsField = true; }
+    virtual void ReconStream(ReconBuffer* r, int version, bool placeHolder);
+    virtual int ReconType();
     static int GetPersonWidth();
     static signed short GetGlobalInitTreeID();
     static signed short GetGlobalMainTreeID();
@@ -490,6 +508,7 @@ public:
     void SetHilite(int newHilite);
     signed short GetCurrentValue();
     bool IsBuilt();
+    float GetUnknownBuiltFraction();
     static void SetFreeWill(bool b);
     static void SetFreeWillClassic(bool b);
     void DayPassed();
@@ -652,7 +671,7 @@ public:
     TreeReturnCode TrySyncAudio(StackElem* elem, XPrimParam* param);
     TreeReturnCode TryNotifyPlans(StackElem* elem, XPrimParam* param);
     TreeReturnCode TryManageClothing(StackElem* elem, XPrimParam* param);
-    void ChangeSelectedSimL();
+    static void ChangeSelectedSimL();
     signed short CreateOOWObjectByGuid(int guid);
 
     static signed short overrideDialogReturnCode;
@@ -733,7 +752,8 @@ enum WallAdjacencyFlag
     kWallAdjacencyFlagTopLeft = 1 << 0,
     kWallAdjacencyFlagBottomRight = 1 << 1,
     kWallAdjacencyFlagTopRight = 1 << 2,
-    kWallAdjacencyFlagBottomLeft = 1 << 3
+    kWallAdjacencyFlagBottomLeft = 1 << 3,
+    kWallAdjacencyFlagMask = 0x3F
 };
 
 enum MovementFlag

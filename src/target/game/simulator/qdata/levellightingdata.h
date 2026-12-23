@@ -108,7 +108,7 @@ namespace Level
                 }
             }
 
-            nPrev = (i + nEntriesCount - 1) % nEntriesCount;
+            nPrev = (i - 1 + nEntriesCount) % nEntriesCount;
             nCur = i % nEntriesCount;
         }
 

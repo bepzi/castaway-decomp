@@ -7,15 +7,8 @@ ESubModel::ESubModel() { m_pParent = NULL; }
 
 ESubModel::~ESubModel()
 {
-    ERedBlackTreeNode* pNode = (ERedBlackTreeNode*)m_quadTreeMap.Head();
     m_pParent = NULL;
-    while (pNode)
-    {
-        EQuadTree* pTree = (EQuadTree*)pNode->value;
-        pNode = pNode->pNext;
-        delete pTree;
-    }
-    m_quadTreeMap.RemoveAll();
+    m_quadTreeMap.DeleteAll();
 }
 
 void ESubModel::DelRefSubResources()
@@ -67,7 +60,8 @@ void ESubModel::Read(EFile* s, int modelVersion)
             s->Read(&shaderId, sizeof(shaderId));
             s->Read(&vMin, sizeof(vMin));
             s->Read(&vMax, sizeof(vMax));
-            m_quadTreeMap.ERedBlackTree::Insert(shaderId, (unsigned int)new EQuadTree(vMin, vMax), false);
+            EQuadTree* pTree = new EQuadTree(vMin, vMax);
+            m_quadTreeMap.Insert(shaderId, pTree, false);
         }
     }
 
@@ -116,6 +110,14 @@ void ESubModel::DrawWireFrame(ERC* prc)
     for (int cSubModelShader = 0; cSubModelShader < m_subModelShaders.GetSize(); cSubModelShader++)
     {
         m_subModelShaders[cSubModelShader].DrawWireFrame(prc);
+    }
+}
+
+void ESubModel::BuildDisplayList(bool keepStripData, const char* owner, bool wallMode, float minX, float maxX)
+{
+    for (int cSubModelShader = 0; cSubModelShader < m_subModelShaders.GetSize(); cSubModelShader++)
+    {
+        m_subModelShaders[cSubModelShader].BuildDisplayList(keepStripData, owner, wallMode, minX, maxX);
     }
 }
 
@@ -231,6 +233,22 @@ void ESubModel::FreeLatticeResource()
     }
 }
 
+void ESubModel::FreeStripResource()
+{
+    for (int i = 0; i < m_subModelShaders.GetSize(); i++)
+    {
+        m_subModelShaders[i].FreeStripResource(false);
+    }
+}
+
+void ESubModel::FreeMorphStripResource()
+{
+    for (int i = 0; i < m_subModelShaders.GetSize(); i++)
+    {
+        m_subModelShaders[i].FreeMorphStripResource();
+    }
+}
+
 bool ESubModel::HasModifiableColor()
 {
     for (int i = 0; i < m_subModelShaders.GetSize(); i++)
@@ -285,21 +303,19 @@ bool ESubModel::RaycastIntersection(const EVec3& ray_pos_unModified,
         for (int i = 0; i < numSMSPotentialHits; i++)
         {
             ESubModelShader* pShader = smsArray[i];
-            if (!pShader->RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst, true, lastHit))
+            if (pShader->RaycastIntersection(ray_pos, ray_dir, hit_pos, hit_dist, bFirst, true, lastHit))
             {
-                continue;
+                bHit = true;
+                if (lastHit)
+                {
+                    lastHit->iSubModelShader = pShader->m_subModelShaderId;
+                }
+                if (bFirst)
+                {
+                    return true;
+                }
+                break;
             }
-
-            bHit = true;
-            if (lastHit)
-            {
-                lastHit->iSubModelShader = pShader->m_subModelShaderId;
-            }
-            if (bFirst)
-            {
-                return true;
-            }
-            break;
         }
     }
     return bHit;

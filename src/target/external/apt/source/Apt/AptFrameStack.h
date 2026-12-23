@@ -15,7 +15,7 @@ public:
         mpParentScope = pParentScope;
         if (pParentScope)
         {
-            pParentScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(48));
+            pParentScope->AddRef(APT_SOURCE_LOCATION(48));
         }
     }
     AptFrameStack(AptFrameStack* pParentScope, int nHashSize) : AptValueWithHash(AptVFT_FrameStack, nHashSize)
@@ -23,7 +23,7 @@ public:
         mpParentScope = pParentScope;
         if (pParentScope)
         {
-            pParentScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(56));
+            pParentScope->AddRef(APT_SOURCE_LOCATION(56));
         }
     }
     bool ExistsInLocalScope(EAStringC* pVarName) { return mNativeHash.Lookup(pVarName) != NULL; }
@@ -32,7 +32,7 @@ public:
     {
         if (mpParentScope)
         {
-            mpParentScope->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(133));
+            mpParentScope->Release(APT_SOURCE_LOCATION(133));
         }
         AptValueWithHash::DestroyGCPointers();
     }
@@ -40,7 +40,7 @@ public:
     {
         if (mpParentScope)
         {
-            AptValue::sReferenceRegistrationCb((AptValue*)this, mpParentScope, "ParentScope");
+            AptValue::sReferenceRegistrationCb(this, mpParentScope, "ParentScope");
         }
         AptValueWithHash::RegisterReferences();
     }

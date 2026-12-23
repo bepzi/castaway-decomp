@@ -85,10 +85,7 @@ void REffectsAttachment::Refresh(EFile* pFile)
 {
     if (pFile)
     {
-        {
-            eastl::vector<AttachmentNode> temp;
-            temp.swap(m_attachmentNodes);
-        }
+        FREE_VECTOR(AttachmentNode, m_attachmentNodes);
         Load(pFile);
     }
 }

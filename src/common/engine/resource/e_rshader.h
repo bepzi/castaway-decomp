@@ -12,6 +12,8 @@ struct EShaderUpdate;
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/graphics/e_shader.h"
 #include "common/engine/resource/ershaderupdate.h"
+#include "common/engine/resource/multishaderinfo.h"
+#include "common/engine/resource/shaderinterpolationparams.h"
 
 class EFile;
 class EMutex;
@@ -22,34 +24,7 @@ class EShader;
 struct EShaderDef;
 class ETexture;
 class ETypeInfo;
-struct ShaderInterpolationParams;
 class TArrayDefaultAllocator;
-
-enum TMultiShaderDef
-{
-    kBadShader = -1,
-    kWeather = 0,
-    kTimeOfDay = 1,
-    kObjectSpecific = 2,
-
-    kTypeCount
-};
-
-struct MultiShaderInfo
-{
-    TMultiShaderDef type;
-    float blendInDuration;
-    unsigned char shaderCount;
-    unsigned char* shaderStateIdxList;
-    unsigned int* shaderIdList;
-
-    MultiShaderInfo()
-        : type(kBadShader), blendInDuration(0.0f), shaderCount(0), shaderStateIdxList(NULL), shaderIdList(NULL)
-    {
-    }
-    ~MultiShaderInfo();
-    void Allocate();
-};
 
 enum ERShaderFlags
 {
@@ -64,23 +39,10 @@ enum ERShaderFlags
 class ERShader : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERShader, EResource);
-    virtual ~ERShader();
-    void operator delete(void* p);
-    virtual void Load(EFile& s);
-    virtual void Refresh(EFile* pFile);
-    virtual void DelRefSubResources();
-    virtual void AddRefSubResources();
-    virtual bool TryIncrementSubResources();
-    virtual void DetachClone()
-    {
-        if (m_pManager)
-        {
-            m_pManager = NULL;
-        }
-    }
-    virtual void Update(float deltaTime, int hr, int minute, int weather);
+    E_DECLARE_TYPE(ERShader, EResource);
     void* operator new(size_t size) { return _shaderman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
+    void operator delete(void* p);
     EShader* GetShader()
     {
         if (m_pShader)
@@ -93,6 +55,7 @@ public:
         }
         return NULL;
     }
+    unsigned int GetNumRenderPasses() { return GetShader()->GetShaderDef()->nRenderPasses; }
     ERTexture* GetRTextureForRenderPass(int iRenderPass) { return m_rtextureList[iRenderPass]; }
     ERShader* GetCurrentShader()
     {
@@ -122,6 +85,20 @@ public:
     void Select(ERC* prc, unsigned int overrideColorId) { GetShader()->Select(prc, overrideColorId); }
     void SelectForShadowMask(ERC* prc) { GetShader()->SelectForShadowMask(prc); }
     ERShader();
+    virtual ~ERShader();
+    virtual void Load(EFile& s);
+    virtual void Refresh(EFile* pFile);
+    virtual void DelRefSubResources();
+    virtual void AddRefSubResources();
+    virtual bool TryIncrementSubResources();
+    virtual void DetachClone()
+    {
+        if (m_pManager)
+        {
+            m_pManager = NULL;
+        }
+    }
+    virtual void Update(float deltaTime, int hr, int minute, int weather);
     void Deallocate();
     void DeallocateIncomingShader();
     void CreateEShaderForTexture(ETexture* pTexture);

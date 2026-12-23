@@ -2,6 +2,8 @@
 #include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/lotmanager.h"
 #include "target/game/level/e_iamblight.h"
+#include "target/game/level/e_ipointamblight.h"
+#include "target/game/level/e_ispotlight.h"
 #include "target/game/ifloor.h"
 #include "target/game/iobjectman.h"
 #include "target/game/eroom.h"
@@ -27,6 +29,11 @@
 #include "common/base/e_standard_macros.h"
 
 static const float kMaxInterestObjectDistance = 2.0f;
+static const int kInterestFadePlaneCount = 3;
+static const float kDirectorExcludeFromFadeHeight = 0.25f;
+static const float kExcludeFromFadeHeight = 1.5f;
+static const float kLineFadeHeight = 0.5f;
+static const float kInterestMinAlpha = 0.5f;
 
 static char* s_houseNames[kLotCount - 1] = { "house 01", "house 02", "house 03", "house 04", "house 05", "house 06",
                                              "house 07", "house 08", "house 09", "house 10", "house 11", "house 12",
@@ -91,7 +98,8 @@ EHouse::EHouse(const EVec2& vOff, int lot, ERLevel* pLevel, bool bObjects, bool 
 
     if (m_pLevel)
     {
-        m_pLevel->SetDayNightLightTable(_globals.GetHouseLightingSequence(m_lotNum));
+        const Level::LightingSequence* pLightingSequence = _globals.GetHouseLightingSequence(m_lotNum);
+        m_pLevel->SetDayNightLightTable(pLightingSequence);
         m_pLevel->SetSunYawOffset(0.0f);
         m_pLevelModel = (ERModel*)_modelman.GetRef(m_pLevel->GetResId());
         m_pLevel->SetDrawWallShadowsFunc(EIWallPart::DrawOutsideShadows);
@@ -170,34 +178,45 @@ void EHouse::SetNextWallMode()
         m_pLevel->SetWallFadeState(m_wallUpDownState);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     _pGfx->Flush();
+#endif
 }
 
 static void SetupInterestFade()
 {
     bool bLetterBox = _globals._pCurCameraDirector && _globals._pCurCameraDirector->GetLetterBox();
-    bool bDisable = (_gd.m_pLiveMode && _gd.m_pLiveMode->IsRunningIntroCamera()) || bLetterBox;
+    bool bEnable = !((_gd.m_pLiveMode && _gd.m_pLiveMode->IsRunningIntroCamera()) || bLetterBox);
 
-    g_pyramidFade.SetEnabled(!bDisable);
-    g_lineFade.SetEnabled(!bDisable);
-    _interestFade.Enable(!bDisable);
+    g_pyramidFade.SetEnabled(bEnable);
+    g_lineFade.SetEnabled(bEnable);
+    _interestFade.Enable(bEnable);
     g_pyramidFade.SetInstantFade(false);
 
     ESimsCam* pCam = _globals._pCurCam;
     if (_globals.Cheats.m_debugEnable3DWallFade && pCam)
     {
         const EVec3& eye = pCam->GetEye();
+
         InteractorModule::Interactor* pInteractor =
             InteractorModule::InteractorManager::GetSingleton()->GetPlayerInteractor(
                 0, InteractorModule::DIRECT_INTERACTOR);
-        ERoom::s_wallFadeParms = pInteractor ? &ERoom::s_wallFadeParmsDC : &ERoom::s_wallFadeParmsClassic;
+        if (pInteractor)
+        {
+            ERoom::s_wallFadeParms = &ERoom::s_wallFadeParmsDC;
+        }
+        else
+        {
+            ERoom::s_wallFadeParms = &ERoom::s_wallFadeParmsClassic;
+        }
+
         ERoom::s_wallFadeParms->Validate();
         _interestFade.SetParms(ERoom::s_wallFadeParms->m_trapWidthAtEye, ERoom::s_wallFadeParms->m_trapWidthAtCursor,
                                ERoom::s_wallFadeParms->m_fadeRange,
                                ERoom::s_wallFadeParms->m_fadeDistNearSideOfFadeLine,
                                ERoom::s_wallFadeParms->m_fadeRecipricalRange, ERoom::s_wallFadeParms->m_fadeMaxAlpha,
                                ERoom::s_wallFadeParms->m_fadeMinAlpha, ERoom::s_wallFadeParms->m_fadeLowAlpha,
-                               ERoom::s_wallFadeParms->m_3d, 3);
+                               ERoom::s_wallFadeParms->m_3d, kInterestFadePlaneCount);
 
         _interestFade.SetEye(eye);
         _interestFade.SetUp(_globals._pCurCam->GetWin()->m_mLookAtPos[1]);
@@ -243,7 +262,7 @@ static void SetupInterestFade()
             CameraDirector* director = _globals.m_pCameraDirector;
             if (director && director->IsInControl())
             {
-                g_pyramidFade.SetExcludeFromFadeHeight(0.25f);
+                g_pyramidFade.SetExcludeFromFadeHeight(kDirectorExcludeFromFadeHeight);
                 const EMat4* targetMatrix = director->GetOffsetMatrix();
                 if (targetMatrix && inst)
                 {
@@ -283,10 +302,10 @@ static void SetupInterestFade()
             }
             else
             {
-                g_pyramidFade.SetExcludeFromFadeHeight(1.5f);
+                g_pyramidFade.SetExcludeFromFadeHeight(kExcludeFromFadeHeight);
             }
 
-            float alphaMin = 0.5f;
+            float alphaMin = kInterestMinAlpha;
             g_pyramidFade.SetAlphaMin(alphaMin);
         }
 
@@ -302,7 +321,7 @@ static void SetupInterestFade()
         corners[3] = EVec3(leftSide.x, leftSide.y, top.z);
 
         g_pyramidFade.Setup(eye, corners);
-        g_lineFade.Setup(eye, EVec3(top.x, top.y, 0.5f));
+        g_lineFade.Setup(eye, EVec3(top.x, top.y, kLineFadeHeight));
         g_heightFade.Setup(eye);
 
         EVec3 adjustedInterestPoint = g_heightFade.GenerateAdjustedInterestPt(eye, EVec3(top));
@@ -346,7 +365,7 @@ void EHouse::Update()
     short hour = GetSimulator()->GetGlobal(cSimulator::kSimGlobalHour);
     short minutes = GetSimulator()->GetGlobal(cSimulator::kSimGlobalMinute);
     short seconds = GetSimulator()->GetGlobal(cSimulator::kSimGlobalSecond);
-    m_timeInHours = seconds / 3600.0f + (hour + minutes / 60.0f);
+    m_timeInHours = hour + minutes / 60.0f + seconds / 3600.0f;
     pWeatherManager->Update(GetSimulator()->GetCurrentGameTime());
 
     Level::CreatedLightingEntry lighting;
@@ -373,8 +392,8 @@ void EHouse::UpdateRoomAmbient(const Level::LightingEntry& lighting) const
         EIAmbLight* pLight = m_roomAmbientLights[roomId];
         if (pLight)
         {
-            pLight->SetIntensity(lighting.insideAmbientIntensity *
-                                 GetRoomManager()->GetRoom(roomId)->GetAmbientLightMultiplier());
+            Room* pRoom = GetRoomManager()->GetRoom(roomId);
+            pLight->SetIntensity(lighting.insideAmbientIntensity * pRoom->GetAmbientLightMultiplier());
             pLight->SetColor(*lighting.insideAmbientColor);
         }
     }
@@ -507,7 +526,9 @@ void EHouse::InitRoomLighting()
     RoomManager* roomManager = GetRoomManager();
     for (int c = 0; c < m_roomCount; c++)
     {
-        if (roomManager->GetRoom(c)->GetLightingGroup() != Room::kOutsideRoomID)
+        Room* room = roomManager->GetRoom(c);
+        unsigned short lightGroup = room->GetLightingGroup();
+        if (lightGroup != Room::kOutsideRoomID)
         {
             EIAmbLight* pLight = new EIAmbLight;
             pLight->Init();

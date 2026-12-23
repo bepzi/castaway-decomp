@@ -8,8 +8,10 @@ public:
     void Init(void* pBuffer, int bufferLength, bool);
     ~EFixedString();
     EFixedString& MakeCopy(const char* szSource);
+    EFixedString& operator=(const EFixedString& s) { return MakeCopy(s.m_p); }
+    EFixedString& MakeUpper();
     int FindNoCase(const char* szString) const;
-    void Remove(EFixedString& temp, char c);
+    void Remove(EFixedString& scratch, char c);
     int Find(char c) const
     {
         int i = 0;
@@ -52,8 +54,8 @@ public:
     TString(const char* szSource) : EFixedString(m_szBuffer, N, true) { MakeCopy(szSource); }
     void Remove(char c)
     {
-        TString<N> temp;
-        EFixedString::Remove(temp, c);
+        TString<N> scratch;
+        EFixedString::Remove(scratch, c);
     }
     TString<N> ExtractExtension() const
     {

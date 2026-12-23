@@ -1,61 +1,32 @@
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/AptValue/AptRegister.h"
-#include "target/external/apt/source/Apt/AptValue/AptLookup.h"
-#include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/source/Apt/_AptValuePtrStack.h"
-#include "target/external/apt/include/apt/apt.h"
-#include "target/external/apt/source/Apt/_AptBasePtrStack.h"
-#include "target/external/apt/source/Apt/_AptActions.h"
-#include "target/external/apt/include/apt/AptValue/AptValue.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/include/apt/AptValue/AptBoolean.h"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/include/apt/AptValue/AptInteger.h"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
-#include "target/external/apt/include/apt/AptValue/AptFloat.h"
-#include "target/external/apt/include/apt/AptValue/AptString.h"
-#include "target/external/apt/source/Apt/AptFrameStack.h"
-#include "target/external/apt/source/Apt/AptObject/AptObject.h"
-#include "target/external/apt/source/Apt/AptNativeHash.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
+#include "target/external/apt/include/apt/apt.h"
 #include "target/external/apt/source/Apt/AptObject/AptXmlNode.h"
 #include "target/external/apt/source/Apt/AptObject/AptMovieClip.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.inl"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
 #include <cmath>
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
 #include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/apthashitem.h"
 #include <string.h>
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
 #include "target/external/apt/source/Apt/AptObject/AptXml.h"
 #include "target/external/apt/source/Apt/AptObject/AptScriptColour.h"
 #include "target/external/apt/source/Apt/aptconstfile.h"
 #include "target/external/apt/source/Apt/aptconstanttable.h"
-#include "target/external/apt/source/Apt/aptregisterparam.h"
-#include "target/external/apt/source/Apt/AptObject/aptaction_definefunction.h"
-#include "target/external/apt/source/Apt/_AptLoad.h"
-#include "target/external/apt/include/apt/AptValue/AptString.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 void _escape(EAStringC& sEsc);
 void _unEscape(EAStringC& sEsc);
 
 const char* FSCOMMAND = "FSCommand:";
 
-static StringCode gaszPropertyNames[22] = {
+static StringCode gaszPropertyNames[] = {
     SC__x,          SC__y,     SC__xscale,      SC__yscale,    SC__currentframe, SC__totalframes,  SC__alpha,
     SC__visible,    SC__width, SC__height,      SC__rotation,  SC__target,       SC__framesloaded, SC__name,
     SC__droptarget, SC__url,   SC__highquality, SC__focusrect, SC__soundbuftime, SC__quality,      SC__xmouse,
     SC__ymouse
 };
+
+static const float kEqualTolerance = 0.001f;
 
 AptActionInterpreter gAptActionInterpreter;
 
@@ -79,21 +50,28 @@ void AptActionInterpreter::shutdown()
     AptScriptFunctionBase::ShutdownStaticData();
 }
 
-#define APT_FIXUP(T, slot, base)                                      \
-    if (bUnresolve)                                                   \
-    {                                                                 \
-        if (slot)                                                     \
-            slot = (T*)((unsigned char*)slot - (unsigned char*)base); \
-    }                                                                 \
-    else                                                              \
-    {                                                                 \
-        if (slot)                                                     \
-            slot = (T*)((char*)base + (int)slot);                     \
+#define APT_FIXUP(T, slot, base)              \
+    if (bUnresolve)                           \
+    {                                         \
+        APT_UNRESOLVE_POINTER(T*, slot, base) \
+    }                                         \
+    else                                      \
+    {                                         \
+        APT_RESOLVE_POINTER(T*, slot, base)   \
     }
 
-#define APT_OPERAND(T)                                                   \
-    (T*)(pInstruction = (unsigned char*)(((int)pInstruction + 3) & ~3)); \
+#define APT_ALIGN_OPERANDS(pInstruction) (((unsigned int)(pInstruction) + 3) & ~3)
+
+#define APT_OPERANDS(T, pData)                                       \
+    pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction); \
+    T* pData = (T*)pInstruction;                                     \
     pInstruction += sizeof(T)
+
+enum
+{
+    kUnresolvedItemCount = 0x98765432,
+    kUnresolvedItems = 0x12345678
+};
 
 void AptActionInterpreter::_parseStream(unsigned char* aStream,
                                         unsigned char* pBase,
@@ -228,21 +206,24 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
             case AptActionPushByte:
                 pInstruction += 1;
                 break;
+
             case AptActionPushStringDictWord:
             case AptActionPushWord:
                 pInstruction += 2;
                 break;
+
             case AptActionPushFloat:
             case AptActionPushDWord:
                 pInstruction += 4;
                 break;
+
             case AptActionPushString:
             case AptActionPushStringGetVar:
             case AptActionPushStringGetMember:
             case AptActionPushStringSetVar:
             case AptActionPushStringSetMember:
             {
-                AptAction_PushString* pData = APT_OPERAND(AptAction_PushString);
+                APT_OPERANDS(AptAction_PushString, pData);
                 APT_FIXUP(char, pData->szStringToBePushed, pBase);
                 break;
             }
@@ -250,10 +231,10 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
             case AptActionDefineDictionary:
             case AptActionPush:
             {
-                AptAction_Push* pData = APT_OPERAND(AptAction_Push);
-                if (!bUnresolve && pData->items.apItems)
+                APT_OPERANDS(AptAction_Push, pData);
+                if (!bUnresolve)
                 {
-                    pData->items.apItems = (AptValue**)((char*)pBase + (int)pData->items.apItems);
+                    APT_RESOLVE_POINTER(AptValue**, pData->items.apItems, pBase);
                 }
 
                 if (bUnresolve)
@@ -267,11 +248,11 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                         }
                         else
                         {
-                            pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(453));
+                            pValue->Release(APT_SOURCE_LOCATION(453));
                         }
 
                         pData->items.apItems[i] = (AptValue*)*pnCurrentConstantIndex;
-                        *pnCurrentConstantIndex = *pnCurrentConstantIndex + 1;
+                        (*pnCurrentConstantIndex)++;
 
                         if (i % 16 == 0)
                         {
@@ -284,30 +265,24 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                     for (int i = 0; i < pData->items.nItems; i++)
                     {
                         int nConstTableIndex = (int)pData->items.apItems[i];
-                        *pnCurrentConstantIndex = *pnCurrentConstantIndex + 1;
+                        (*pnCurrentConstantIndex)++;
 
                         AptVirtualFunctionTable_Indices eType = aConstantFile->aConstants[nConstTableIndex].eType;
                         AptValue* pAtom = NULL;
                         if (eType == AptVFT_StringValue)
                         {
                             unsigned char* pBase = (unsigned char*)aConstantFile;
-                            if (aConstantFile->aConstants[nConstTableIndex].szString)
-                                aConstantFile->aConstants[nConstTableIndex].szString =
-                                    (char*)pBase + (int)aConstantFile->aConstants[nConstTableIndex].szString;
-                            pAtom = (AptValue*)StringPool::GetFromPool(
-                                aConstantFile->aConstants[nConstTableIndex].szString);
-                            if (aConstantFile->aConstants[nConstTableIndex].szString)
-                                aConstantFile->aConstants[nConstTableIndex].szString =
-                                    (char*)((unsigned char*)aConstantFile->aConstants[nConstTableIndex].szString -
-                                            pBase);
+                            APT_RESOLVE_POINTER(char*, aConstantFile->aConstants[nConstTableIndex].szString, pBase);
+                            pAtom = StringPool::GetFromPool(aConstantFile->aConstants[nConstTableIndex].szString);
+                            APT_UNRESOLVE_POINTER(char*, aConstantFile->aConstants[nConstTableIndex].szString, pBase);
                         }
                         else if (eType == AptVFT_Float)
                         {
-                            pAtom = (AptValue*)AptFloat::Create(aConstantFile->aConstants[nConstTableIndex].fFloat);
+                            pAtom = AptFloat::Create(aConstantFile->aConstants[nConstTableIndex].fFloat);
                         }
                         else if (eType == AptVFT_Integer)
                         {
-                            pAtom = (AptValue*)AptInteger::Create(aConstantFile->aConstants[nConstTableIndex].nInteger);
+                            pAtom = AptInteger::Create(aConstantFile->aConstants[nConstTableIndex].nInteger);
                         }
                         else if (eType == AptVFT_Lookup)
                         {
@@ -315,8 +290,7 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                         }
                         else if (eType == AptVFT_Boolean)
                         {
-                            pAtom = (AptValue*)AptBoolean::Create(
-                                aConstantFile->aConstants[nConstTableIndex].bBoolean != 0);
+                            pAtom = AptBoolean::Create(aConstantFile->aConstants[nConstTableIndex].bBoolean != 0);
                         }
                         else if (eType == AptVFT_Register)
                         {
@@ -330,7 +304,7 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                         pData->items.apItems[i] = pAtom;
                         if (!pAtom->isString())
                         {
-                            pAtom->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(527));
+                            pAtom->AddRef(APT_SOURCE_LOCATION(527));
                         }
 
                         if (i % 16 == 0)
@@ -340,9 +314,9 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                     }
                 }
 
-                if (bUnresolve && pData->items.apItems)
+                if (bUnresolve)
                 {
-                    pData->items.apItems = (AptValue**)((unsigned char*)pData->items.apItems - pBase);
+                    APT_UNRESOLVE_POINTER(AptValue**, pData->items.apItems, pBase);
                 }
                 break;
             }
@@ -350,70 +324,78 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
             case AptActionBranchAlways:
             case AptActionBranchIfTrue:
             case AptActionBranchIfFalse:
-                pInstruction = (unsigned char*)(((int)pInstruction + 3) & ~3);
-                pInstruction += 4;
+                pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction);
+                pInstruction += sizeof(AptAction_BranchAddress);
                 break;
+
             case AptActionGetUrl:
             {
-                AptAction_GetUrl* pData = APT_OPERAND(AptAction_GetUrl);
+                APT_OPERANDS(AptAction_GetUrl, pData);
                 APT_FIXUP(char, pData->szUrl, pBase);
                 APT_FIXUP(char, pData->szWin, pBase);
                 break;
             }
+
             case AptActionGotoFrame:
-                pInstruction = (unsigned char*)(((int)pInstruction + 3) & ~3);
-                pInstruction += 4;
+                pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction);
+                pInstruction += sizeof(AptAction_GotoFrame);
                 break;
+
             case AptActionGotoFrame2:
-                pInstruction = (unsigned char*)(((int)pInstruction + 3) & ~3);
-                pInstruction += 4;
+                pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction);
+                pInstruction += sizeof(AptAction_GotoFrame2);
                 break;
+
             case AptActionSetTarget:
             {
-                AptAction_SetTarget* pData = APT_OPERAND(AptAction_SetTarget);
+                APT_OPERANDS(AptAction_SetTarget, pData);
                 APT_FIXUP(char, pData->szTarget, pBase);
                 break;
             }
+
             case AptActionGotoLabel:
             {
-                AptAction_GotoLabel* pData = APT_OPERAND(AptAction_GotoLabel);
+                APT_OPERANDS(AptAction_GotoLabel, pData);
                 APT_FIXUP(char, pData->szLabel, pBase);
                 break;
             }
 
             case AptActionDefineFunction:
             {
-                AptAction_DefineFunction* pData = APT_OPERAND(AptAction_DefineFunction);
+                APT_OPERANDS(AptAction_DefineFunction, pData);
                 APT_FIXUP(const char, pData->szName, pBase);
 
-                if (!bUnresolve && pData->aszParams)
+                if (!bUnresolve)
                 {
-                    pData->aszParams = (char**)((char*)pBase + (int)pData->aszParams);
+                    APT_RESOLVE_POINTER(char**, pData->aszParams, pBase);
                 }
+
                 for (int i = 0; i < pData->nParams; i++)
                 {
                     APT_FIXUP(char, pData->aszParams[i], pBase);
                 }
-                if (bUnresolve && pData->aszParams)
+
+                if (bUnresolve)
                 {
-                    pData->aszParams = (char**)((unsigned char*)pData->aszParams - pBase);
+                    APT_UNRESOLVE_POINTER(char**, pData->aszParams, pBase);
                 }
 
                 if (bUnresolve)
                 {
-                    pData->constantPool.nItems = 0x98765432;
-                    pData->constantPool.apItems = (AptValue**)0x12345678;
+                    pData->constantPool.nItems = kUnresolvedItemCount;
+                    pData->constantPool.apItems = (AptValue**)kUnresolvedItems;
                 }
                 break;
             }
 
             case AptActionStoreRegister:
-                pInstruction = (unsigned char*)(((int)pInstruction + 3) & ~3);
-                pInstruction += 4;
+                pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction);
+                pInstruction += sizeof(AptAction_StoreRegister);
                 break;
+
             case AptActionWith:
             {
-                AptAction_With* pData = APT_OPERAND(AptAction_With);
+                APT_OPERANDS(AptAction_With, pData);
                 if (bUnresolve)
                 {
                     pData->pEnd = (unsigned char*)(pData->pEnd - pInstruction);
@@ -427,33 +409,35 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
 
             case AptActionDefineFunction2:
             {
-                AptAction_DefineFunction2* pData = APT_OPERAND(AptAction_DefineFunction2);
+                APT_OPERANDS(AptAction_DefineFunction2, pData);
                 APT_FIXUP(const char, pData->szName, pBase);
 
-                if (!bUnresolve && pData->aszParams)
+                if (!bUnresolve)
                 {
-                    pData->aszParams = (AptRegisterParam*)((char*)pBase + (int)pData->aszParams);
+                    APT_RESOLVE_POINTER(AptRegisterParam*, pData->aszParams, pBase);
                 }
+
                 for (int i = 0; i < pData->nParams; i++)
                 {
                     APT_FIXUP(char, pData->aszParams[i].szParamName, pBase);
                 }
-                if (bUnresolve && pData->aszParams)
+
+                if (bUnresolve)
                 {
-                    pData->aszParams = (AptRegisterParam*)((unsigned char*)pData->aszParams - pBase);
+                    APT_UNRESOLVE_POINTER(AptRegisterParam*, pData->aszParams, pBase);
                 }
 
                 if (bUnresolve)
                 {
-                    pData->constantPool.nItems = 0x98765432;
-                    pData->constantPool.apItems = (AptValue**)0x12345678;
+                    pData->constantPool.nItems = kUnresolvedItemCount;
+                    pData->constantPool.apItems = (AptValue**)kUnresolvedItems;
                 }
                 break;
             }
 
             case AptActionTry:
             {
-                AptAction_TryCatchFinallyBlock* pData = APT_OPERAND(AptAction_TryCatchFinallyBlock);
+                APT_OPERANDS(AptAction_TryCatchFinallyBlock, pData);
                 if (!pData->putCaughtObjectInRegister())
                 {
                     APT_FIXUP(char, pData->szCaughtVarName, pBase);
@@ -466,7 +450,7 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
     }
 }
 
-#undef APT_OPERAND
+#undef APT_OPERANDS
 #undef APT_FIXUP
 
 void AptActionInterpreter::unresolveStream(unsigned char* aStream, unsigned char* pBase, int* pnCurrentConstantIndex)
@@ -488,6 +472,7 @@ void AptActionInterpreter::loadVariables(AptValue* pContext, AptValue* pWith, co
     }
     else
     {
+        // POTENTIAL RETAIL BUG: s is NULL
         pValue->toString(*s);
     }
 
@@ -508,14 +493,8 @@ void AptActionInterpreter::loadVariables(AptValue* pContext, AptValue* pWith, co
 
         AptString* pVariable = AptString::Create();
         pVariable->str = sValue;
-        setVariable(pContext, pWith, &sKey, pVariable, 1, 1, 0);
+        setVariable(pContext, pWith, &sKey, pVariable, true, true, false);
     }
-}
-
-EAStringC* AptCopyString(AptString* pString, const EAStringC* pValue)
-{
-    pString->cpy(pValue);
-    return pString->GetInternalString();
 }
 
 AptValue* AptActionInterpreter::getObject(AptValue* pCurrentContext, AptValue* pWith, const EAStringC* pPathName)
@@ -548,14 +527,8 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
 {
     const char* pBuffer = pVarName->c_str();
     bool bSimple = true;
-    for (;;)
+    while (char cCar = *pBuffer++)
     {
-        char cCar = *pBuffer++;
-        if (!cCar)
-        {
-            break;
-        }
-
         if (cCar < '0')
         {
             bSimple = false;
@@ -588,6 +561,8 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
                                       char* szName)
 {
     const char* pCurChar;
+    AptValue* pContext = pCurrentContext;
+    AptValue* pNewContext;
     bool bId = false;
     const char* szVarName = pVarName->c_str();
     *szName = 0;
@@ -595,11 +570,11 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
     {
         pCurChar = szVarName + 1;
         bId = true;
-        *ppContext = pCurrentContext = gpPool->displayList.pState->pHead->pNext;
+        *ppContext = pContext = gpPool->displayList.pState->pHead->pNext;
     }
     else
     {
-        *ppContext = pCurrentContext;
+        *ppContext = pContext;
         pCurChar = szVarName;
     }
 
@@ -612,9 +587,8 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
             case '.':
                 if (pCurChar[1] == '.')
                 {
-                    *pNextDir++ = *pCurChar;
-                    *pNextDir++ = pCurChar[1];
-                    pCurChar += 2;
+                    *pNextDir++ = *pCurChar++;
+                    *pNextDir++ = *pCurChar++;
                     break;
                 }
                 if (pCurChar[1] == 0)
@@ -626,10 +600,10 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
                 *pNextDir = 0;
                 {
                     EAStringC strNextDir(szNextDir);
-                    pCurrentContext = pCurrentContext->findChild(&strNextDir, pWith);
+                    pContext = pContext->findChild(&strNextDir, pWith);
                 }
                 pWith = NULL;
-                if (!pCurrentContext)
+                if (!pContext)
                 {
                     *ppContext = NULL;
                     return bId;
@@ -642,10 +616,9 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
             case ':':
             {
                 *pNextDir = 0;
-                AptValue* pNewContext;
                 {
                     EAStringC strNextDir(szNextDir);
-                    pNewContext = pCurrentContext->findChild(&strNextDir, pWith);
+                    pNewContext = pContext->findChild(&strNextDir, pWith);
                 }
                 pWith = NULL;
                 if (pNewContext)
@@ -662,7 +635,7 @@ bool AptActionInterpreter::getContext(AptValue* pCurrentContext,
 
             case 0:
                 *pNextDir = 0;
-                *ppContext = pWith ? pWith : pCurrentContext;
+                *ppContext = pWith ? pWith : pContext;
                 strcpy(szName, szNextDir);
                 return bId;
             default:
@@ -691,6 +664,7 @@ bool AptActionInterpreter::setVariable(AptValue* pCurrentContext,
         pContext = pCurrentContext;
         sVar = *pVarName;
     }
+
     if (!pContext)
     {
         return false;
@@ -716,7 +690,7 @@ bool AptActionInterpreter::setVariable(AptValue* pCurrentContext,
         if (pNativeHash)
         {
             pNativeHash->Set(&sVar, pValue);
-            pNativeHash->UpdateObjectMethods(pContext, &sVar, !pValue || pValue->isUndefined());
+            pNativeHash->UpdateObjectMethods(pContext, &sVar, !pValue || pValue->isUndefined() ? 1 : 0);
             if (pContext == gpGlobalObjectPrototype && pValue->isScriptFunction())
             {
                 pValue->GetNativeHashVirtual()->GetPrototype()->GetNativeHashVirtual()->Set__Proto__(NULL);
@@ -749,7 +723,7 @@ bool AptActionInterpreter::setVariable(AptValue* pCurrentContext,
         if (pNativeHash)
         {
             pNativeHash->Set(&sVar, pValue);
-            pNativeHash->UpdateObjectMethods(pContext, &sVar, !pValue || pValue->isUndefined());
+            pNativeHash->UpdateObjectMethods(pContext, &sVar, !pValue || pValue->isUndefined() ? 1 : 0);
         }
     }
 
@@ -775,7 +749,7 @@ AptValue* AptActionInterpreter::cbCallMethod_setInterval(AptValue* pContext, int
         }
 
         gpPool->nIntervalTimers++;
-        gpPool->aIntervalTimers[i].bValid = 1;
+        gpPool->aIntervalTimers[i].bValid = true;
         gpPool->aIntervalTimers[i].pContext = gpUndefinedValue;
 
         if (!pCBValue->isScriptFunction() && !pCBValue->isNativeFunction())
@@ -793,7 +767,7 @@ AptValue* AptActionInterpreter::cbCallMethod_setInterval(AptValue* pContext, int
         }
 
         gpPool->aIntervalTimers[i].pCBFunction = pCBValue;
-        gpPool->aIntervalTimers[i].pCBFunction->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1383));
+        gpPool->aIntervalTimers[i].pCBFunction->AddRef(APT_SOURCE_LOCATION(1383));
         gpPool->aIntervalTimers[i].fInterval = pIntervalValue->toFloat();
         gpPool->aIntervalTimers[i].fCurTime = gpPool->aIntervalTimers[i].fInterval;
 
@@ -818,8 +792,8 @@ AptValue* AptActionInterpreter::cbCallMethod_clearInterval(AptValue*, int)
         int nIndex = pIndex->toInteger();
         if (gpPool->aIntervalTimers[nIndex].bValid)
         {
-            gpPool->aIntervalTimers[nIndex].pCBFunction->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1417));
-            gpPool->aIntervalTimers[nIndex].bValid = 0;
+            gpPool->aIntervalTimers[nIndex].pCBFunction->Release(APT_SOURCE_LOCATION(1417));
+            gpPool->aIntervalTimers[nIndex].bValid = false;
             gpPool->aIntervalTimers[nIndex].cleanParams();
             gpPool->nIntervalTimers--;
         }
@@ -828,16 +802,17 @@ AptValue* AptActionInterpreter::cbCallMethod_clearInterval(AptValue*, int)
     return gpUndefinedValue;
 }
 
-inline bool _isNaN(AptValue* pValue);
-
-AptValue* AptActionInterpreter::cbCallMethod_isNaN(AptValue*, int nParams)
+void AptActionInterpreter::clearAllIntervals()
 {
-    if (nParams == 0)
+    for (int i = 0; i < gpPool->GetMaxIntervalTimers(); i++)
     {
-        return AptBoolean::Create(true);
+        if (gpPool->aIntervalTimers[i].bValid)
+        {
+            gAptActionInterpreter.stackPush(AptInteger::Create(i));
+            cbCallMethod_clearInterval(NULL, 1);
+            gAptActionInterpreter.stackPop();
+        }
     }
-    AptValue* pValue = gAptActionInterpreter.stackAt(0);
-    return AptBoolean::Create(_isNaN(pValue));
 }
 
 inline bool _isNaN(AptValue* pValue)
@@ -867,16 +842,16 @@ inline bool _isNaN(AptValue* pValue)
         }
 
         bool bFloat = false;
+        int i = 0;
         char cl = szBuf[szBuf.Size() - 1];
         if (cl != '-' && cl != '+' && cl != 'e' && cl != '.' && !isdigit(cl))
         {
             return true;
         }
 
-        int i;
         if (szBuf[0] == '.' || szBuf[0] == '-' || szBuf[0] == '+' || isdigit(szBuf[0]))
         {
-            i = 1;
+            i++;
         }
         else
         {
@@ -932,6 +907,17 @@ inline bool _isNaN(AptValue* pValue)
     return true;
 }
 
+AptValue* AptActionInterpreter::cbCallMethod_isNaN(AptValue*, int nParams)
+{
+    if (nParams == 0)
+    {
+        return AptBoolean::Create(true);
+    }
+
+    AptValue* pValue = gAptActionInterpreter.stackAt(0);
+    return AptBoolean::Create(_isNaN(pValue));
+}
+
 AptValue* AptActionInterpreter::cbCallMethod_unescape(AptValue*, int)
 {
     AptString* pRetValue = AptString::Create();
@@ -943,6 +929,7 @@ AptValue* AptActionInterpreter::cbCallMethod_unescape(AptValue*, int)
         _unEscape(szBuf);
         pRetValue->str = szBuf;
     }
+
     return pRetValue;
 }
 
@@ -1028,6 +1015,7 @@ static void _getNameString(AptCIH* pContext, EAStringC& sBuf, NameStringType eTy
             sprintf(szTemp, "_level%d", pContext->nDepth);
             sBuf = EAStringC(szTemp);
         }
+
         return;
     }
 
@@ -1098,7 +1086,7 @@ AptValue* AptActionInterpreter::_doCloneSprite(AptCIH* pCurrentContext,
             pSourceCIH->pParent->getSpriteInstBase()->displayList.pState->findInst(nDepthInt, &sBuf, &pPrev, &pNewText);
             if (pNewText->isCIH(false))
             {
-                pNewText->getSpriteInst()->bCreatedDynamic = 1;
+                pNewText->getSpriteInst()->bCreatedDynamic = true;
             }
         }
 
@@ -1245,8 +1233,10 @@ void AptActionInterpreter::callFunction(AptValue* pContext, AptValue* pFuncDef, 
         constantPool = mpCurrentFunction->GetConstantPool();
 
         if (mpCurrentFunction->mpCIH->isUndefined() ||
-            (mpCurrentFunction->mpCIH->isLevelInst() && mpCurrentFunction->mpCIH->getZombieState() == 0) ||
-            (mpCurrentFunction->mpCIH->isLevelInst() && mpCurrentFunction->mpCIH->getZombieState() == 2))
+            (mpCurrentFunction->mpCIH->isLevelInst() &&
+             mpCurrentFunction->mpCIH->getZombieState() == AptZombieState_None) ||
+            (mpCurrentFunction->mpCIH->isLevelInst() &&
+             mpCurrentFunction->mpCIH->getZombieState() == AptZombieState_Unknown2))
         {
             stack.Pop(nStackParams);
             stack.PushNoInc(gpUndefinedValue);
@@ -1256,7 +1246,7 @@ void AptActionInterpreter::callFunction(AptValue* pContext, AptValue* pFuncDef, 
         {
             AptScriptFunctionState pFuncState;
             thisStack.push(pContext);
-            mpCurrentFunction->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2137));
+            mpCurrentFunction->AddRef(APT_SOURCE_LOCATION(2137));
             mpCurrentFunction->SetupBeforeExecution(&pFuncState, pContext);
 
             int nExpectedArgs = mpCurrentFunction->GetNumArguments();
@@ -1270,15 +1260,17 @@ void AptActionInterpreter::callFunction(AptValue* pContext, AptValue* pFuncDef, 
             {
                 mpCurrentFunction->SetArgument(gpUndefinedValue, i);
             }
+
             stack.Pop(nStackParams);
 
+            AptCharacterInst* pRootInst = NULL;
             AptCIH* pRoot = mpCurrentFunction->mpParentAnim->getRootAnimation();
+            pRootInst = pRoot ? (AptCharacterInst*)pRoot->getAnimationInst() : NULL;
             runStream(mpCurrentFunction->GetByteCodeBase(), mpCurrentFunction->mpCIH,
-                      mpCurrentFunction->GetByteCodeSize(),
-                      pRoot ? (AptCharacterInst*)pRoot->getAnimationInst() : NULL);
+                      mpCurrentFunction->GetByteCodeSize(), pRootInst);
 
             mpCurrentFunction->CleanupAfterExecution(&pFuncState);
-            mpCurrentFunction->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2171));
+            mpCurrentFunction->Release(APT_SOURCE_LOCATION(2171));
             thisStack.pop();
         }
 
@@ -1298,6 +1290,8 @@ void AptActionInterpreter::callFunction(AptValue* pContext, AptValue* pFuncDef, 
     }
 }
 
+void AptActionInterpreter::callFunction(AptValue* pContext, AptValue* pFuncDef) { callFunction(pContext, pFuncDef, 0); }
+
 void* AptActionInterpreter::PrepareForExecution(AptActionSetup*) { return AptScriptFunctionBase::PushStaticData(); }
 
 void AptActionInterpreter::CleanupAfterExecution(void* pPassedValue, AptActionSetup*)
@@ -1309,6 +1303,7 @@ void AptActionInterpreter::CleanupAfterExecution(void* pPassedValue, AptActionSe
         pThrown->toString(ans);
         clearThrownValue();
     }
+
     AptScriptFunctionBase::PopStaticData(pPassedValue);
 }
 
@@ -1319,7 +1314,7 @@ AptObject* AptActionInterpreter::_createObject(AptValue* pCurrentContext,
                                                bool bRunConstructor)
 {
     AptObject* pObject = NULL;
-    AptValue* pConstructor = getVariable(pCurrentContext, pWith, szObject, 1, 1, 0);
+    AptValue* pConstructor = getVariable(pCurrentContext, pWith, szObject, true, true, false);
     if (!pConstructor->isUndefined() && pConstructor->CanCreateScriptObject())
     {
         if (szObject->EqualNoCase("Sound"))
@@ -1329,7 +1324,6 @@ AptObject* AptActionInterpreter::_createObject(AptValue* pCurrentContext,
         else if (szObject->EqualNoCase("Array"))
         {
             AptArray* pArray = new AptArray();
-            pObject = pArray;
             if (nParams == 1 && ((stackAt(0)->isInteger() && stackAt(0)->toInteger() >= 0) ||
                                  (stackAt(0)->isFloat() && std::fmod(stackAt(0)->toFloat(), 1.0f) == 0.0f)))
             {
@@ -1343,6 +1337,8 @@ AptObject* AptActionInterpreter::_createObject(AptValue* pCurrentContext,
                     pArray->set(i, stackAt(i));
                 }
             }
+
+            pObject = pArray;
         }
         else if (szObject->EqualNoCase("String"))
         {
@@ -1422,21 +1418,23 @@ AptObject* AptActionInterpreter::_createObject(AptValue* pCurrentContext,
         }
         else
         {
-            pObject = new AptObject(AptVFT_Object, 8);
+            pObject = new AptObject(AptVFT_Object, AptNativeHash::DEFAULT_SIZE);
         }
-        pObject->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2553));
+
+        pObject->AddRef(APT_SOURCE_LOCATION(2553));
 
         AptNativeHash* pNativeHash = pConstructor->GetNativeHashVirtual();
         AptValue* pConstructorPrototype = pNativeHash->GetPrototype();
         if (!pConstructorPrototype)
         {
-            pConstructorPrototype = new AptPrototype();
-            ((AptPrototype*)pConstructorPrototype)->SetSuperConstructor(pConstructor);
+            AptPrototype* pPrototype = new AptPrototype();
+            pPrototype->SetSuperConstructor(pConstructor);
+            pConstructorPrototype = pPrototype;
             pNativeHash->SetPrototype(pConstructorPrototype);
         }
 
-        pObject->setHasClass(1);
-        pObject->setInMainInst(1);
+        pObject->setHasClass(true);
+        pObject->setInMainInst(true);
         pObject->Set__Proto__(pConstructorPrototype);
 
         if (pConstructor->isObject() || pConstructor->isScriptFunction())
@@ -1457,7 +1455,7 @@ AptObject* AptActionInterpreter::_createObject(AptValue* pCurrentContext,
             thisStack.pop();
         }
 
-        pObject->setInMainInst(0);
+        pObject->setInMainInst(false);
     }
     else
     {
@@ -1472,7 +1470,7 @@ void AptActionInterpreter::_doEnumerate(AptValue* pCurrentContext, AptValue* pCu
     AptValue* pObject = stackAt(0);
     if (pObject->isString())
     {
-        pObject = getVariable(pCurrentContext, pCurWith, pObject->c_string()->GetInternalString(), 1, 1, 0);
+        pObject = getVariable(pCurrentContext, pCurWith, pObject->c_string()->GetInternalString(), true, true, false);
     }
 
     stackPopNoDec();
@@ -1498,7 +1496,7 @@ void AptActionInterpreter::_doEnumerate(AptValue* pCurrentContext, AptValue* pCu
         pNativeHash = pProto ? pProto->GetNativeHashVirtual() : NULL;
     }
 
-    pObject->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2667));
+    pObject->Release(APT_SOURCE_LOCATION(2667));
 }
 
 static AptString* _concatAsStrings(AptValue* pA, AptValue* pB)
@@ -1527,7 +1525,7 @@ static AptString* _concatAsStrings(AptValue* pA, AptValue* pB)
     return pBA;
 }
 
-AptActionInterpreter::FunctionTable AptActionInterpreter::sGlobalTable[185] = {
+AptActionInterpreter::FunctionTable AptActionInterpreter::sGlobalTable[LastAptAction] = {
     { AptActionInterpreter::_FunctionAptActionEnd },
     { 0 },
     { 0 },
@@ -1732,7 +1730,7 @@ const unsigned char* AptActionInterpreter::runStream(const unsigned char* aActio
     context.pCurWith = NULL;
     context.pInstruction = aActionStream;
     context.pRemoveWithAt = NULL;
-    context.pSuper = getVariable(pCurrentContext, NULL, StringPool::GetString(SC_super), 1, 1, 0);
+    context.pSuper = getVariable(pCurrentContext, NULL, StringPool::GetString(SC_super), true, true, false);
     context.bEncounteredReturn = false;
     context.pParentCharacter = pParentCharacter;
 
@@ -1743,7 +1741,7 @@ const unsigned char* AptActionInterpreter::runStream(const unsigned char* aActio
     {
         if (context.pRemoveWithAt && context.pInstruction == context.pRemoveWithAt)
         {
-            context.pCurWith->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2983));
+            context.pCurWith->Release(APT_SOURCE_LOCATION(2983));
             context.pCurWith = NULL;
             context.pRemoveWithAt = NULL;
         }
@@ -1780,6 +1778,7 @@ const unsigned char* AptActionInterpreter::runStream(const unsigned char* aActio
     {
         stack.Pop(nStackSizePost - mnStackFrameBase);
     }
+
     mnStackFrameBase = nPrevoiousStackFrameBase;
 
     if (nMaxStreamBytes == -1)
@@ -1797,6 +1796,7 @@ const unsigned char* AptActionInterpreter::runStream(const unsigned char* aActio
     {
         bRelease = true;
     }
+
     if (bRelease && gpValuesToRelease->GetNumValues())
     {
         gpValuesToRelease->ReleaseValues();
@@ -1807,21 +1807,15 @@ const unsigned char* AptActionInterpreter::runStream(const unsigned char* aActio
 
 void _escape(EAStringC& sEsc)
 {
-    char strBuffer[6] = { 0 };
-    char strBuffer1[2] = { 0 };
+    char strBuffer[6] = "";
+    char strBuffer1[2] = "";
     EAStringC sUnescapedCopy;
     sUnescapedCopy.Reserve(sEsc.Size() * 3);
     const char* pBuffer = sEsc.c_str();
     strBuffer1[1] = 0;
 
-    for (;;)
+    while (unsigned char cChar = *pBuffer++)
     {
-        unsigned char cChar = *pBuffer++;
-        if (!cChar)
-        {
-            break;
-        }
-
         if (!isascii(cChar) || !isalnum(cChar))
         {
             sprintf(strBuffer, "%%%X", cChar);
@@ -1839,11 +1833,13 @@ void _escape(EAStringC& sEsc)
 
 char _escape2Char(char a, const char b)
 {
-    char sBuf[3];
     if (!isxdigit(a))
     {
         return b;
     }
+
+    char sBuf[3];
+
     sBuf[0] = a;
     sBuf[1] = b;
     sBuf[2] = 0;
@@ -1858,14 +1854,8 @@ void _unEscape(EAStringC& sEsc)
     sUnescapedCopy.Reserve(sEsc.Size());
     const char* pBuffer = sEsc.c_str();
 
-    for (;;)
+    while (unsigned char cChar = *pBuffer++)
     {
-        unsigned char cChar = *pBuffer++;
-        if (!cChar)
-        {
-            break;
-        }
-
         if (cChar == '+')
         {
             strBuffer[0] = ' ';
@@ -1905,7 +1895,8 @@ const char* AptActionInterpreter::urlDecode(const char* szURL, EAStringC& sKey, 
     {
         sKey.Append(szURL, szEquals - szURL);
         _unEscape(sKey);
-        sValue.Append(szEquals + 1, szCur - (szEquals + 1));
+        szEquals++;
+        sValue.Append(szEquals, szCur - szEquals);
         _unEscape(sValue);
         if (*szCur == '&')
         {
@@ -1925,9 +1916,16 @@ bool AptActionInterpreter::isFSCommand(const char* szCommand)
 
 int AptActionInterpreter::doFSCommand(const char* szCommand, const char* szParams)
 {
-    gAptFuncs.pfnCommand((char*)szCommand + strlen(FSCOMMAND), (char*)szParams);
+    const char* szFSCommand = szCommand + strlen(FSCOMMAND);
+    gAptFuncs.pfnCommand(szFSCommand, szParams);
     return 1;
 }
+
+#define APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter)                            \
+    if (gpValuesToRelease->GetNumValues() && (pInterpreter)->stack.GetSize() == 0) \
+    {                                                                              \
+        gpValuesToRelease->ReleaseValues();                                        \
+    }
 
 void AptActionInterpreter::_FunctionAptActionEnd(AptActionInterpreter*, AptActionInterpreter::LocalContextT*) {}
 
@@ -1936,7 +1934,7 @@ void AptActionInterpreter::_FunctionAptActionNextFrame(AptActionInterpreter* con
 {
     AptCIH* pCIH = pLocalContext->pCurrentContext->c_cih(false);
     pCIH->jumpToFrame(pCIH->getSpriteInstBase()->nFrame + 1);
-    pCIH->getSpriteInstBase()->bIsPlaying = 0;
+    pCIH->getSpriteInstBase()->bIsPlaying = false;
 }
 
 void AptActionInterpreter::_FunctionAptActionPrevFrame(AptActionInterpreter* const pInterpreter,
@@ -1944,7 +1942,7 @@ void AptActionInterpreter::_FunctionAptActionPrevFrame(AptActionInterpreter* con
 {
     AptCIH* pCIH = pLocalContext->pCurrentContext->c_cih(false);
     pCIH->jumpToFrame(pCIH->getSpriteInstBase()->nFrame - 1);
-    pCIH->getSpriteInstBase()->bIsPlaying = 0;
+    pCIH->getSpriteInstBase()->bIsPlaying = false;
 }
 
 void AptActionInterpreter::_FunctionAptActionPlay(AptActionInterpreter* const pInterpreter,
@@ -1962,12 +1960,12 @@ void AptActionInterpreter::_FunctionAptActionPlay(AptActionInterpreter* const pI
 
     if (pLocalContext->pCurWith && pLocalContext->pCurWith->isCIH(false))
     {
-        pLocalContext->pCurWith->c_cih(false)->getSpriteInstBase()->bIsPlaying = 1;
+        pLocalContext->pCurWith->c_cih(false)->getSpriteInstBase()->bIsPlaying = true;
         return;
     }
     if (pLocalContext->pCurrentContext->isCIH(false))
     {
-        pCurrentContext->c_cih(false)->getSpriteInstBase()->bIsPlaying = 1;
+        pCurrentContext->c_cih(false)->getSpriteInstBase()->bIsPlaying = true;
     }
 }
 
@@ -1977,7 +1975,7 @@ void AptActionInterpreter::_FunctionAptActionStop(AptActionInterpreter* const pI
     AptCIH* pCurrentContext = pLocalContext->pCurrentContext;
     if (!pCurrentContext->isUndefined() && !pCurrentContext->isLevelInst() && pCurrentContext->pData)
     {
-        pCurrentContext->c_cih(false)->getSpriteInstBase()->bIsPlaying = 0;
+        pCurrentContext->c_cih(false)->getSpriteInstBase()->bIsPlaying = false;
     }
 }
 
@@ -2095,7 +2093,14 @@ void AptActionInterpreter::_FunctionAptActionDivide(AptActionInterpreter* const 
     {
         float fFloat1 = pA->toFloat();
         float fFloat2 = pB->toFloat();
-        pResult = fFloat1 == 0.0f ? (AptValue*)gpUndefinedValue : AptFloat::Create(fFloat2 / fFloat1);
+        if (fFloat1 == 0.0f)
+        {
+            pResult = gpUndefinedValue;
+        }
+        else
+        {
+            pResult = AptFloat::Create(fFloat2 / fFloat1);
+        }
     }
 
     pInterpreter->stackPop(2);
@@ -2374,7 +2379,7 @@ void AptActionInterpreter::_FunctionAptActionGetVariable(AptActionInterpreter* c
     EAStringC sBuf;
     pName->toString(sBuf);
     AptValue* pValue =
-        pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, 1, 1, 0);
+        pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, true, true, false);
     pInterpreter->stackPop();
     pInterpreter->stackPush(pValue);
 }
@@ -2386,12 +2391,10 @@ void AptActionInterpreter::_FunctionAptActionSetVariable(AptActionInterpreter* c
     AptValue* pValue = pInterpreter->stackAt(0);
     AptValue* pName = pInterpreter->stackAt(1);
     pName->toString(sBuf);
-    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, pValue, 1, 1, 0);
+    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, pValue, true, true,
+                              false);
     pInterpreter->stackPop(2);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionSetTarget2(AptActionInterpreter* const pInterpreter,
@@ -2404,7 +2407,7 @@ void AptActionInterpreter::_FunctionAptActionSetTarget2(AptActionInterpreter* co
     {
         if (pLocalContext->pCurWith)
         {
-            pLocalContext->pCurWith->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(4323));
+            pLocalContext->pCurWith->Release(APT_SOURCE_LOCATION(4323));
         }
         pLocalContext->pCurWith = NULL;
     }
@@ -2413,7 +2416,7 @@ void AptActionInterpreter::_FunctionAptActionSetTarget2(AptActionInterpreter* co
         AptValue* pTarget = getObject(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf);
         pLocalContext->pRemoveWithAt = NULL;
         pLocalContext->pCurWith = pTarget;
-        pTarget->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(4333));
+        pTarget->AddRef(APT_SOURCE_LOCATION(4333));
     }
 
     pInterpreter->stackPop();
@@ -2453,8 +2456,8 @@ void AptActionInterpreter::_FunctionAptActionGetProperty(AptActionInterpreter* c
     if (pObject)
     {
         int nInt = pIndex->toInteger();
-        AptValue* pPropValue = pInterpreter->getVariable(pObject, pLocalContext->pCurWith,
-                                                         StringPool::GetString(gaszPropertyNames[nInt]), 1, 1, 0);
+        AptValue* pPropValue = pInterpreter->getVariable(
+            pObject, pLocalContext->pCurWith, StringPool::GetString(gaszPropertyNames[nInt]), true, true, false);
         pInterpreter->stackPop(2);
         pInterpreter->stackPush(pPropValue);
         return;
@@ -2476,7 +2479,7 @@ void AptActionInterpreter::_FunctionAptActionSetProperty(AptActionInterpreter* c
     if (pObject)
     {
         pInterpreter->setVariable(pObject, pLocalContext->pCurWith, StringPool::GetString(gaszPropertyNames[nInt]),
-                                  pValue, 1, 1, 0);
+                                  pValue, true, true, false);
     }
 
     pInterpreter->stackPop(3);
@@ -2548,19 +2551,19 @@ void AptActionInterpreter::_FunctionAptActionStartDragMovie(AptActionInterpreter
         EAStringC sVar;
         getContext(pLocalContext->pCurrentContext, pLocalContext->pCurWith, pTarget->c_string()->GetInternalString(),
                    &pContext, sVar);
-        pTarget = pInterpreter->getVariable(pContext, pLocalContext->pCurWith, &sVar, 1, 1, 0);
+        pTarget = pInterpreter->getVariable(pContext, pLocalContext->pCurWith, &sVar, true, true, false);
     }
 
     int nParams = 3;
-    pTarget->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(4638));
+    pTarget->AddRef(APT_SOURCE_LOCATION(4638));
     gpPool->pDragMC = pTarget;
 
     gpPool->mDragPos.tx = 0.0f;
     gpPool->mDragPos.ty = 0.0f;
-    gpPool->mDragPos.a = -9999.0f;
-    gpPool->mDragPos.b = -9999.0f;
-    gpPool->mDragPos.c = -9999.0f;
-    gpPool->mDragPos.d = -9999.0f;
+    gpPool->mDragPos.a = kNoDragLimit;
+    gpPool->mDragPos.b = kNoDragLimit;
+    gpPool->mDragPos.c = kNoDragLimit;
+    gpPool->mDragPos.d = kNoDragLimit;
 
     if (!pInterpreter->stackAt(1)->isInteger())
     {
@@ -2585,7 +2588,7 @@ void AptActionInterpreter::_FunctionAptActionStopDragMovie(AptActionInterpreter*
 {
     if (gpPool->pDragMC)
     {
-        gpPool->pDragMC->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(4686));
+        gpPool->pDragMC->Release(APT_SOURCE_LOCATION(4686));
     }
     gpPool->pDragMC = gpUndefinedValue;
 }
@@ -2598,16 +2601,7 @@ void AptActionInterpreter::_FunctionAptActionRandom(AptActionInterpreter* const 
                                                     AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     AptValue* pMax = pInterpreter->stackAt(0);
-    int nRand;
-    if (pMax->isUndefined())
-    {
-        nRand = 0;
-    }
-    else
-    {
-        nRand = AptRand() % pMax->toInteger();
-    }
-
+    int nRand = pMax->isUndefined() ? 0 : AptRand() % pMax->toInteger();
     AptInteger* pRand = AptInteger::Create(nRand);
     pInterpreter->stackPop();
     pInterpreter->stackPush(pRand);
@@ -2658,8 +2652,9 @@ void AptActionInterpreter::_FunctionAptActionDelete(AptActionInterpreter* const 
     {
         EAStringC sBuf;
         pName->toString(sBuf);
-        pInterpreter->setVariable(pObject, pLocalContext->pCurWith, &sBuf, NULL, 1, 1, 0);
+        pInterpreter->setVariable(pObject, pLocalContext->pCurWith, &sBuf, NULL, true, true, false);
     }
+
     pInterpreter->stackPop(2);
     pInterpreter->stackPush(AptInteger::Create(1));
 }
@@ -2670,7 +2665,7 @@ void AptActionInterpreter::_FunctionAptActionDelete2(AptActionInterpreter* const
     AptValue* pName = pInterpreter->stackAt(0);
     EAStringC sBuf;
     pName->toString(sBuf);
-    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, NULL, 1, 1, 0);
+    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sBuf, NULL, true, true, false);
     pInterpreter->stackPop();
     pInterpreter->stackPush(AptInteger::Create(1));
 }
@@ -2687,7 +2682,7 @@ void AptActionInterpreter::_FunctionAptActionDefineLocal(AptActionInterpreter* c
     else
     {
         pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
-                                  pVariable->c_string()->GetInternalString(), pValue, 0, 1, 0);
+                                  pVariable->c_string()->GetInternalString(), pValue, false, true, false);
     }
 
     pInterpreter->stackPop(2);
@@ -2701,23 +2696,28 @@ void AptActionInterpreter::_FunctionAptActionCallFunction(AptActionInterpreter* 
     EAStringC sVar;
     int nParams = pParams->toInteger();
 
-    AptValue* pFunctionValue = pName;
+    AptValue* pFunctionValue;
     AptValue* pContext = NULL;
-    if (pFunctionValue->isArray())
+    if (pName->isArray())
     {
-        pFunctionValue = pFunctionValue->c_array()->get(0);
-    }
-    if (pFunctionValue->isString())
-    {
-        getContext(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
-                   pFunctionValue->c_string()->GetInternalString(), &pContext, sVar);
-        pFunctionValue = pInterpreter->getVariable(pContext, pLocalContext->pCurWith, &sVar, 1, 1, 0);
+        pName = pName->c_array()->get(0);
     }
 
-    pFunctionValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(5116));
+    if (pName->isString())
+    {
+        getContext(pLocalContext->pCurrentContext, pLocalContext->pCurWith, pName->c_string()->GetInternalString(),
+                   &pContext, sVar);
+        pFunctionValue = pInterpreter->getVariable(pContext, pLocalContext->pCurWith, &sVar, true, true, false);
+    }
+    else
+    {
+        pFunctionValue = pName;
+    }
+
+    pFunctionValue->AddRef(APT_SOURCE_LOCATION(5116));
     pInterpreter->stackPop(2);
     pInterpreter->callFunction(pContext ? pContext : pLocalContext->pCurrentContext, pFunctionValue, nParams);
-    pFunctionValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(5144));
+    pFunctionValue->Release(APT_SOURCE_LOCATION(5144));
 }
 
 void AptActionInterpreter::_FunctionAptActionReturn(AptActionInterpreter* const pInterpreter,
@@ -2738,7 +2738,14 @@ void AptActionInterpreter::_FunctionAptActionModulo(AptActionInterpreter* const 
     if (!pResult)
     {
         float fFloat1 = pA->toFloat();
-        pResult = fFloat1 == 0.0f ? (AptValue*)gpUndefinedValue : AptFloat::Create(fmodf(pB->toFloat(), fFloat1));
+        if (fFloat1 == 0.0f)
+        {
+            pResult = gpUndefinedValue;
+        }
+        else
+        {
+            pResult = AptFloat::Create(fmodf(pB->toFloat(), fFloat1));
+        }
     }
 
     pInterpreter->stackPop(2);
@@ -2760,7 +2767,7 @@ void AptActionInterpreter::_FunctionAptActionNewObject(AptActionInterpreter* con
     if (pObject)
     {
         pInterpreter->stackPush(pObject);
-        pObject->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(5287));
+        pObject->Release(APT_SOURCE_LOCATION(5287));
     }
     else
     {
@@ -2774,6 +2781,7 @@ void AptActionInterpreter::_FunctionAptActionDefineLocal2(AptActionInterpreter* 
     AptScriptFunctionBase* pFunction;
     AptValue* pVariable = pInterpreter->stackAt(0);
     EAStringC* pName = pVariable->c_string()->GetInternalString();
+    AptValue* pOldValue = gpUndefinedValue;
     pFunction = pInterpreter->mpCurrentFunction;
     if (pFunction)
     {
@@ -2784,12 +2792,12 @@ void AptActionInterpreter::_FunctionAptActionDefineLocal2(AptActionInterpreter* 
     }
     else
     {
-        AptValue* pOldValue =
-            pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, pName, 0, 1, 0);
+        pOldValue = pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, pName, false,
+                                              true, false);
         if (pOldValue->isUndefined())
         {
             pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, pName, gpUndefinedValue,
-                                      0, 1, 0);
+                                      false, true, false);
         }
     }
 
@@ -2804,7 +2812,7 @@ void AptActionInterpreter::_FunctionAptActionInitArray(AptActionInterpreter* con
     pInterpreter->stackPop();
 
     AptArray* pArray = new AptArray();
-    pArray->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(5372));
+    pArray->AddRef(APT_SOURCE_LOCATION(5372));
     for (int i = 0; i < nNumElements; i++)
     {
         pArray->set(i, pInterpreter->stackAt(i));
@@ -2825,9 +2833,7 @@ void AptActionInterpreter::_FunctionAptActionInitObject(AptActionInterpreter* co
                                                      StringPool::GetString(SC_Object));
     if (pObject)
     {
-        int i;
-        int stkReg;
-        for (i = 0, stkReg = 0; i < nNumElements; i++, stkReg += 2)
+        for (int i = 0, stkReg = 0; i < nNumElements; i++, stkReg += 2)
         {
             AptValue* pValue = pInterpreter->stackAt(stkReg);
             AptValue* pName = pInterpreter->stackAt(stkReg + 1);
@@ -2838,7 +2844,7 @@ void AptActionInterpreter::_FunctionAptActionInitObject(AptActionInterpreter* co
 
         pInterpreter->stackPop(nNumElements * 2);
         pInterpreter->stackPush(pObject);
-        pObject->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(5443));
+        pObject->Release(APT_SOURCE_LOCATION(5443));
         return;
     }
 
@@ -3003,7 +3009,6 @@ void AptActionInterpreter::_FunctionAptActionLessThan2(AptActionInterpreter* con
 {
     AptValue* pA = pInterpreter->stackAt(0);
     AptValue* pB = pInterpreter->stackAt(1);
-    int nResult;
     if (AptGetSwfVersion() == 7 && (pA->isUndefined() || pB->isUndefined()))
     {
         pInterpreter->stackPop(2);
@@ -3011,6 +3016,7 @@ void AptActionInterpreter::_FunctionAptActionLessThan2(AptActionInterpreter* con
         return;
     }
 
+    int nResult;
     if (pA->isString() && pB->isString())
     {
         nResult =
@@ -3115,7 +3121,7 @@ void AptActionInterpreter::_FunctionAptActionEquals2(AptActionInterpreter* const
                 if (fStrBIsFloat)
                 {
                     float fB = pB->toFloat();
-                    nResult = fabsf(nA - fB) < 0.001f;
+                    nResult = fabsf(nA - fB) < kEqualTolerance;
                 }
                 else
                 {
@@ -3129,7 +3135,7 @@ void AptActionInterpreter::_FunctionAptActionEquals2(AptActionInterpreter* const
                 if (fStrAIsFloat)
                 {
                     float fA = pA->toFloat();
-                    nResult = fabsf(fA - nB) < 0.001f;
+                    nResult = fabsf(fA - nB) < kEqualTolerance;
                 }
                 else
                 {
@@ -3141,7 +3147,7 @@ void AptActionInterpreter::_FunctionAptActionEquals2(AptActionInterpreter* const
             {
                 float fA = pA->toFloat();
                 float fB = pB->toFloat();
-                nResult = fabsf(fA - fB) < 0.001f;
+                nResult = fabsf(fA - fB) < kEqualTolerance;
             }
         }
         else if (pA->isString() && !pB->isBoolean())
@@ -3150,7 +3156,7 @@ void AptActionInterpreter::_FunctionAptActionEquals2(AptActionInterpreter* const
             EAStringC sBString;
             pA->toString(sAString);
             pB->toString(sBString);
-            nResult = sAString == sBString;
+            nResult = sAString == sBString ? 1 : 0;
         }
         else if (pA->isBoolean() && !pB->isString())
         {
@@ -3283,7 +3289,7 @@ void AptActionInterpreter::_FunctionAptActionGetMember(AptActionInterpreter* con
 
     EAStringC sBuf;
     pName->toString(sBuf);
-    AptValue* pValue = pInterpreter->getVariable(pObject, NULL, &sBuf, 1, 0, 1);
+    AptValue* pValue = pInterpreter->getVariable(pObject, NULL, &sBuf, true, false, true);
     pInterpreter->stackPopAndPush(2, pValue);
 }
 
@@ -3302,25 +3308,21 @@ void AptActionInterpreter::_FunctionAptActionSetMember(AptActionInterpreter* con
     {
         EAStringC sBuf;
         pName->toString(sBuf);
-        pInterpreter->setVariable(pObject, pLocalContext->pCurWith, &sBuf, pValue, 1, 0, 1);
+        pInterpreter->setVariable(pObject, pLocalContext->pCurWith, &sBuf, pValue, true, false, true);
         if (sBuf == *StringPool::GetString(SC___proto__) && (pObject->isObject() || pObject->isCIH(false)))
         {
-            pObject->setHasClass(1);
+            pObject->setHasClass(true);
         }
     }
     else if (pObject->isExtern())
     {
         EAStringC sBuf;
         pValue->toString(sBuf);
-        gAptFuncs.pfnSetExternVariable((char*)(const char*)*pName->c_string()->GetInternalString(),
-                                       (char*)(const char*)sBuf);
+        gAptFuncs.pfnSetExternVariable(*pName->c_string()->GetInternalString(), sBuf);
     }
 
     pInterpreter->stackPop(3);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionIncrement(AptActionInterpreter* const pInterpreter,
@@ -3413,7 +3415,7 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
 
         if (!pFunctionValue || pFunctionValue == gpUndefinedValue)
         {
-            pFunctionValue = pInterpreter->getVariable(pObject, NULL, &sFunction, 1, 1, 0);
+            pFunctionValue = pInterpreter->getVariable(pObject, NULL, &sFunction, true, true, false);
         }
 
         if ((!pFunctionValue || pFunctionValue->isUndefined()) &&
@@ -3424,10 +3426,14 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
             {
                 if (nParams > 0)
                 {
-                    pObject = pInterpreter->stackAt(0);
-                    if (!pObject || pObject->isUndefined())
+                    AptValue* pThisObj = pInterpreter->stackAt(0);
+                    if (!pThisObj || pThisObj->isUndefined())
                     {
                         pObject = gpUndefinedValue;
+                    }
+                    else
+                    {
+                        pObject = pThisObj;
                     }
                     pInterpreter->stackPop();
                     nParams--;
@@ -3452,6 +3458,7 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
                     pInterpreter->stackPop();
                     nParams--;
                 }
+
                 pInterpreter->stackPop();
             }
 
@@ -3463,8 +3470,9 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
                     pInterpreter->stackPop();
                     AptArray* pArrayObj = pValue1->c_array();
                     int nLength = pArrayObj->length();
-                    nParams = nParams + nLength - 1;
-                    for (int i = nLength - 1; i >= 0; i--)
+                    nLength--;
+                    nParams += nLength;
+                    for (int i = nLength; i >= 0; i--)
                     {
                         pInterpreter->stackPush(pArrayObj->GetAt(i));
                     }
@@ -3472,34 +3480,34 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
             }
         }
 
-        AptValue* pThisObj = pObject;
-        if (pThisObj->getHasClass())
+        if (pObject->getHasClass())
         {
             bool bIsGood = true;
-            AptValue* pTmpPushValue = pThisObj;
+            AptValue* pTmpPushValue = pObject;
             if (pInterpreter->withStack.size() == 0)
             {
-                if (pThisObj == pLocalContext->pSuper)
+                if (pObject == pLocalContext->pSuper)
                 {
                     EAStringC pTmpStr("this");
-                    pTmpPushValue = pInterpreter->getVariable(pLocalContext->pCurrentContext, NULL, &pTmpStr, 1, 1, 0);
+                    pTmpPushValue =
+                        pInterpreter->getVariable(pLocalContext->pCurrentContext, NULL, &pTmpStr, true, true, false);
                 }
             }
             else if (pInterpreter->withStack.size() != 0)
             {
                 AptValue* pWithStkTop = pInterpreter->withStack.top();
-                if ((!pThisObj->isCIH(false) || pThisObj->c_cih(false)->pParent != pWithStkTop) &&
-                    pThisObj != pWithStkTop)
+                if ((!pObject->isCIH(false) || pObject->c_cih(false)->pParent != pWithStkTop) && pObject != pWithStkTop)
                 {
                     AptNativeHash* pNativeHash = pWithStkTop->GetNativeHashVirtual();
                     while (pNativeHash)
                     {
                         AptValue* pValue = pNativeHash->Get__Proto__();
-                        if (pValue && pValue == pThisObj)
+                        if (pValue && pValue == pObject)
                         {
                             bIsGood = false;
                             break;
                         }
+
                         pNativeHash = pValue ? pValue->GetNativeHashVirtual() : NULL;
                     }
                 }
@@ -3510,49 +3518,49 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
                 bPushed = true;
                 if (pTmpPushValue->isObject())
                 {
-                    pTmpPushValue->c_object()->setInMainInst(1);
+                    pTmpPushValue->c_object()->setInMainInst(true);
                 }
                 pInterpreter->withStack.push(pTmpPushValue);
             }
         }
 
         bool bStayAlive = false;
-        if (pThisObj->getRefCount() == 1)
+        if (pObject->getRefCount() == 1)
         {
-            pThisObj->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6689));
+            pObject->AddRef(APT_SOURCE_LOCATION(6689));
             bStayAlive = true;
         }
 
-        if (pThisObj->isMCInParentChain())
+        if (pObject->isMCInParentChain())
         {
-            if (pThisObj == gpGlobalMovieclipPrototype)
+            if (pObject == gpGlobalMovieclipPrototype)
             {
-                pThisObj = pInterpreter->thisStack.at(1);
+                pObject = pInterpreter->thisStack.at(1);
             }
 
-            if (pThisObj == pLocalContext->pSuper)
+            if (pObject == pLocalContext->pSuper)
             {
                 if (pFunctionValue->isScriptFunction())
                 {
                     AptScriptFunctionBase* pFuncBase = pFunctionValue->c_scriptfunction();
                     AptCIH* pOldCIH = pFuncBase->mpCIH;
                     pFuncBase->mpCIH = pLocalContext->pCurrentContext;
-                    pInterpreter->callFunction(pThisObj, pFunctionValue, nParams);
+                    pInterpreter->callFunction(pObject, pFunctionValue, nParams);
                     pFuncBase->mpCIH = pOldCIH;
                 }
                 else
                 {
-                    pInterpreter->callFunction(pThisObj, pFunctionValue, nParams);
+                    pInterpreter->callFunction(pObject, pFunctionValue, nParams);
                 }
             }
             else
             {
-                pInterpreter->callFunction(pThisObj, pFunctionValue, nParams);
+                pInterpreter->callFunction(pObject, pFunctionValue, nParams);
             }
         }
         else
         {
-            pInterpreter->callFunction(pThisObj, pFunctionValue, nParams);
+            pInterpreter->callFunction(pObject, pFunctionValue, nParams);
         }
 
         if (bPushed == true)
@@ -3560,24 +3568,24 @@ void AptActionInterpreter::_FunctionAptActionCallMethod(AptActionInterpreter* co
             AptValue* pTmpTopVal = pInterpreter->withStack.top();
             if (pTmpTopVal->isObject())
             {
-                pTmpTopVal->c_object()->setInMainInst(0);
+                pTmpTopVal->c_object()->setInMainInst(false);
             }
             pInterpreter->withStack.pop();
         }
 
         if (bStayAlive)
         {
-            pThisObj->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6770));
+            pObject->Release(APT_SOURCE_LOCATION(6770));
         }
-        if (pInterpreter->stack.Top() != gpUndefinedValue && pThisObj->isArray() &&
+        if (pInterpreter->stack.Top() != gpUndefinedValue && pObject->isArray() &&
             (sFunction.EqualNoCase("pop") || sFunction.EqualNoCase("shift")))
         {
-            pInterpreter->stack.Top()->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6788));
+            pInterpreter->stack.Top()->Release(APT_SOURCE_LOCATION(6788));
         }
 
         pInterpreter->thisStack.pop();
-        pObjectSave->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6794));
-        pParams->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6795));
+        pObjectSave->Release(APT_SOURCE_LOCATION(6794));
+        pParams->Release(APT_SOURCE_LOCATION(6795));
     }
     else
     {
@@ -3600,11 +3608,11 @@ void AptActionInterpreter::_FunctionAptActionNewMethod(AptActionInterpreter* con
     pInterpreter->stackPop();
 
     AptObject* pObject = pInterpreter->_createObject(pScriptObjectName, pLocalContext->pCurWith, &sObject, nParams);
-    pScriptObjectName->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6866));
+    pScriptObjectName->Release(APT_SOURCE_LOCATION(6866));
     if (pObject)
     {
         pInterpreter->stackPush(pObject);
-        pObject->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(6872));
+        pObject->Release(APT_SOURCE_LOCATION(6872));
     }
     else
     {
@@ -3775,12 +3783,12 @@ void AptActionInterpreter::_FunctionAptActionStrictEquals(AptActionInterpreter* 
                 if (pB->isInteger())
                 {
                     int nB = pB->toInteger();
-                    nResult = fabsf(fA - nB) < 0.001f;
+                    nResult = fabsf(fA - nB) < kEqualTolerance;
                 }
                 else
                 {
                     float fB = pB->toFloat();
-                    nResult = fabsf(fA - fB) < 0.001f;
+                    nResult = fabsf(fA - fB) < kEqualTolerance;
                 }
                 break;
             }
@@ -3797,7 +3805,7 @@ void AptActionInterpreter::_FunctionAptActionStrictEquals(AptActionInterpreter* 
                 else
                 {
                     float fB = pB->toFloat();
-                    nResult = fabsf(nA - fB) < 0.001f;
+                    nResult = fabsf(nA - fB) < kEqualTolerance;
                 }
                 break;
             }
@@ -3816,7 +3824,6 @@ void AptActionInterpreter::_FunctionAptActionGreater(AptActionInterpreter* const
 {
     AptValue* pA = pInterpreter->stackAt(0);
     AptValue* pB = pInterpreter->stackAt(1);
-    int nResult;
     if (AptGetSwfVersion() == 7 && (pA->isUndefined() || pB->isUndefined()))
     {
         pInterpreter->stackPop(2);
@@ -3824,6 +3831,7 @@ void AptActionInterpreter::_FunctionAptActionGreater(AptActionInterpreter* const
         return;
     }
 
+    int nResult;
     if (pA->isString() && pB->isString())
     {
         nResult =
@@ -3844,7 +3852,7 @@ void AptActionInterpreter::_FunctionAptActionGreater(AptActionInterpreter* const
 void AptActionInterpreter::_FunctionAptActionGotoFrame(AptActionInterpreter* const pInterpreter,
                                                        AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_GotoFrame* pData = (const AptAction_GotoFrame*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_GotoFrame* pData = (const AptAction_GotoFrame*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     AptCIH* pCIH = NULL;
@@ -3860,19 +3868,16 @@ void AptActionInterpreter::_FunctionAptActionGotoFrame(AptActionInterpreter* con
     if (pCIH)
     {
         pCIH->jumpToFrame(pData->nFrame);
-        pCIH->getSpriteInstBase()->bIsPlaying = 0;
+        pCIH->getSpriteInstBase()->bIsPlaying = false;
     }
 
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionGetUrl(AptActionInterpreter* const pInterpreter,
                                                     AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_GetUrl* pData = (const AptAction_GetUrl*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_GetUrl* pData = (const AptAction_GetUrl*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     if (pInterpreter->isFSCommand(pData->szUrl))
@@ -3881,7 +3886,7 @@ void AptActionInterpreter::_FunctionAptActionGetUrl(AptActionInterpreter* const 
         return;
     }
 
-    char szAptFilename[256];
+    char szAptFilename[FILENAME_MAX];
     strcpy(szAptFilename, pData->szUrl);
     int nLength = strlen(szAptFilename);
     if ((szAptFilename[nLength - 1] == 'f' || szAptFilename[nLength - 1] == 'F') &&
@@ -3901,7 +3906,7 @@ void AptActionInterpreter::_FunctionAptActionStoreRegister(AptActionInterpreter*
                                                            AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     const AptAction_StoreRegister* pData =
-        (const AptAction_StoreRegister*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_StoreRegister*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptScriptFunctionBase::SetRegisterValue(pData->nRegister, pInterpreter->stackAt(0));
 }
@@ -3909,7 +3914,7 @@ void AptActionInterpreter::_FunctionAptActionStoreRegister(AptActionInterpreter*
 void AptActionInterpreter::_FunctionAptActionDefineDictionary(AptActionInterpreter* pInterpreter,
                                                               AptActionInterpreter::LocalContextT* pContext)
 {
-    const AptAction_Push* pData = (const AptAction_Push*)(((int)pContext->pInstruction + 3) & ~3);
+    const AptAction_Push* pData = (const AptAction_Push*)APT_ALIGN_OPERANDS(pContext->pInstruction);
     pContext->pInstruction = (const unsigned char*)(pData + 1);
     pInterpreter->constantPool = pData->items;
 }
@@ -3921,14 +3926,14 @@ void AptActionInterpreter::_FunctionAptActionWaitForFrame(AptActionInterpreter*,
 void AptActionInterpreter::_FunctionAptActionSetTarget(AptActionInterpreter* const pInterpreter,
                                                        AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_SetTarget* pData = (const AptAction_SetTarget*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_SetTarget* pData = (const AptAction_SetTarget*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     if (!pData->szTarget[0])
     {
         if (pLocalContext->pCurWith)
         {
-            pLocalContext->pCurWith->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(7574));
+            pLocalContext->pCurWith->Release(APT_SOURCE_LOCATION(7574));
         }
         pLocalContext->pCurWith = NULL;
         return;
@@ -3936,9 +3941,9 @@ void AptActionInterpreter::_FunctionAptActionSetTarget(AptActionInterpreter* con
 
     EAStringC strTarget(pData->szTarget);
     AptValue* pTarget;
-    const char* p = pData->szTarget;
-    if (*p == '.' || *p == '/')
+    if (pData->szTarget[0] == '.' || pData->szTarget[0] == '/')
     {
+        const char* p = pData->szTarget;
         AptCIH* t = pLocalContext->pCurrentContext;
         while (p[0] == '.' && p[1] == '.' && t->pParent)
         {
@@ -3955,13 +3960,13 @@ void AptActionInterpreter::_FunctionAptActionSetTarget(AptActionInterpreter* con
 
     pLocalContext->pRemoveWithAt = NULL;
     pLocalContext->pCurWith = pTarget;
-    pTarget->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(7605));
+    pTarget->AddRef(APT_SOURCE_LOCATION(7605));
 }
 
 void AptActionInterpreter::_FunctionAptActionGotoLabel(AptActionInterpreter* const pInterpreter,
                                                        AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_GotoLabel* pData = (const AptAction_GotoLabel*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_GotoLabel* pData = (const AptAction_GotoLabel*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     EAStringC pLabelName(pData->szLabel);
 
@@ -3979,14 +3984,14 @@ void AptActionInterpreter::_FunctionAptActionGotoLabel(AptActionInterpreter* con
     if (nFrame >= 0)
     {
         pTarget->jumpToFrame(nFrame);
-        pTarget->getSpriteInstBase()->bIsPlaying = 0;
+        pTarget->getSpriteInstBase()->bIsPlaying = false;
     }
 }
 
 void AptActionInterpreter::_FunctionAptActionWith(AptActionInterpreter* const pInterpreter,
                                                   AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_With* pData = (const AptAction_With*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_With* pData = (const AptAction_With*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     AptValue* pWithValue = pInterpreter->stackAt(0);
@@ -4000,7 +4005,8 @@ void AptActionInterpreter::_FunctionAptActionWith(AptActionInterpreter* const pI
         AptValue* pWith;
         valueToObject(pLocalContext->pCurrentContext, NULL, pWithValue, &pWith);
         pLocalContext->pRemoveWithAt = pData->pEnd;
-        (pLocalContext->pCurWith = pWith)->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(7694));
+        pLocalContext->pCurWith = pWith;
+        pLocalContext->pCurWith->AddRef(APT_SOURCE_LOCATION(7694));
     }
 
     pInterpreter->stackPop();
@@ -4009,7 +4015,7 @@ void AptActionInterpreter::_FunctionAptActionWith(AptActionInterpreter* const pI
 void AptActionInterpreter::_FunctionAptActionPush(AptActionInterpreter* const pInterpreter,
                                                   AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    pLocalContext->pInstruction = (const unsigned char*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    pLocalContext->pInstruction = (const unsigned char*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     const AptAction_Push* pData = (const AptAction_Push*)pLocalContext->pInstruction;
     pLocalContext->pInstruction += sizeof(AptAction_Push);
     for (int i = 0; i < pData->items.nItems; i++)
@@ -4049,8 +4055,8 @@ void AptActionInterpreter::_FunctionAptActionGetUrl2(AptActionInterpreter* const
                 sBuf.Delete(sBuf.Size() - 4, 4);
             }
 
-            AptValue* pVal =
-                pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &sAString, 1, 1, 0);
+            AptValue* pVal = pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
+                                                       &sAString, true, true, false);
             if (pVal->isCIH(false))
             {
                 getName(pVal->c_cih(false), sAString);
@@ -4064,12 +4070,13 @@ void AptActionInterpreter::_FunctionAptActionGetUrl2(AptActionInterpreter* const
         if (pA->isString())
         {
             pContext = pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
-                                                 pA->c_string()->GetInternalString(), 1, 1, 0);
+                                                 pA->c_string()->GetInternalString(), true, true, false);
         }
         else
         {
             pContext = pA;
         }
+
         pInterpreter->loadVariables(pContext, pLocalContext->pCurWith, &sBString);
     }
 
@@ -4080,7 +4087,7 @@ void AptActionInterpreter::_FunctionAptActionDefineFunction(AptActionInterpreter
                                                             AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     const AptAction_DefineFunction* pData =
-        (const AptAction_DefineFunction*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_DefineFunction*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     pLocalContext->pInstruction += pData->nCodeSize;
     pData->constantPool = pInterpreter->constantPool;
@@ -4104,7 +4111,7 @@ void AptActionInterpreter::_FunctionAptActionDefineFunction2(AptActionInterprete
                                                              AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     const AptAction_DefineFunction2* pData =
-        (const AptAction_DefineFunction2*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_DefineFunction2*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     pLocalContext->pInstruction += pData->nCodeSize;
     pData->constantPool = pInterpreter->constantPool;
@@ -4118,14 +4125,15 @@ void AptActionInterpreter::_FunctionAptActionDefineFunction2(AptActionInterprete
     }
 
     EAStringC strName(pData->szName);
-    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &strName, pFunction, 1, 1, 0);
+    pInterpreter->setVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &strName, pFunction, true, true,
+                              false);
 }
 
 void AptActionInterpreter::_FunctionAptActionBranchIfTrue(AptActionInterpreter* const pInterpreter,
                                                           AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     const AptAction_BranchAddress* pData =
-        (const AptAction_BranchAddress*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_BranchAddress*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     AptValue* pCondition = pInterpreter->stackAt(0);
@@ -4135,10 +4143,7 @@ void AptActionInterpreter::_FunctionAptActionBranchIfTrue(AptActionInterpreter* 
     }
 
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionCallFrame(AptActionInterpreter* const pInterpreter,
@@ -4170,7 +4175,7 @@ void AptActionInterpreter::_FunctionAptActionCallFrame(AptActionInterpreter* con
 void AptActionInterpreter::_FunctionAptActionGotoFrame2(AptActionInterpreter* const pInterpreter,
                                                         AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_GotoFrame2* pData = (const AptAction_GotoFrame2*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_GotoFrame2* pData = (const AptAction_GotoFrame2*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptValue* pFrame = pInterpreter->stackAt(0);
 
@@ -4214,13 +4219,10 @@ void AptActionInterpreter::_FunctionAptActionBranchAlways(AptActionInterpreter* 
                                                           AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     const AptAction_BranchAddress* pData =
-        (const AptAction_BranchAddress*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_BranchAddress*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     pLocalContext->pInstruction += pData->nTargetDelta;
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionPushThis(AptActionInterpreter* const pInterpreter,
@@ -4268,10 +4270,7 @@ void AptActionInterpreter::_FunctionAptActionCallFuncAndPop(AptActionInterpreter
 {
     _FunctionAptActionCallFunction(pInterpreter, pLocalContext);
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionCallFuncSetVar(AptActionInterpreter* const pInterpreter,
@@ -4279,10 +4278,7 @@ void AptActionInterpreter::_FunctionAptActionCallFuncSetVar(AptActionInterpreter
 {
     _FunctionAptActionCallFunction(pInterpreter, pLocalContext);
     _FunctionAptActionSetVariable(pInterpreter, pLocalContext);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionCallMethodPop(AptActionInterpreter* const pInterpreter,
@@ -4290,10 +4286,7 @@ void AptActionInterpreter::_FunctionAptActionCallMethodPop(AptActionInterpreter*
 {
     _FunctionAptActionCallMethod(pInterpreter, pLocalContext);
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionCallMethodSetVar(AptActionInterpreter* const pInterpreter,
@@ -4301,24 +4294,21 @@ void AptActionInterpreter::_FunctionAptActionCallMethodSetVar(AptActionInterpret
 {
     _FunctionAptActionCallMethod(pInterpreter, pLocalContext);
     _FunctionAptActionSetVariable(pInterpreter, pLocalContext);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionPushThisVariable(AptActionInterpreter* const pInterpreter,
                                                               AptActionInterpreter::LocalContextT* const pLocalContext)
 {
     AptValue* pValue = pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
-                                                 StringPool::GetString(SC_this), 1, 1, 0);
+                                                 StringPool::GetString(SC_this), true, true, false);
     pInterpreter->stackPush(pValue);
 }
 
 void AptActionInterpreter::_FunctionAptActionPushGlobalVariable(
     AptActionInterpreter* const pInterpreter,
     AptActionInterpreter::LocalContextT* const pLocalContext)
-{ pInterpreter->stackPush((AptValue*)gpGlobalGlobalObject); }
+{ pInterpreter->stackPush(gpGlobalGlobalObject); }
 
 void AptActionInterpreter::_FunctionAptActionPushZeroSetVar(AptActionInterpreter* const pInterpreter,
                                                             AptActionInterpreter::LocalContextT* const pLocalContext)
@@ -4331,7 +4321,7 @@ void AptActionInterpreter::_FunctionAptActionPushZeroSetVar(AptActionInterpreter
 void AptActionInterpreter::_FunctionAptActionPushString(AptActionInterpreter* const pInterpreter,
                                                         AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_PushString* pData = (const AptAction_PushString*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_PushString* pData = (const AptAction_PushString*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptString* pString = AptString::Create();
     pString->str = EAStringC(pData->szStringToBePushed);
@@ -4370,11 +4360,11 @@ void AptActionInterpreter::_FunctionAptActionPushStringDictWord(
 void AptActionInterpreter::_FunctionAptActionPushStringGetVar(AptActionInterpreter* const pInterpreter,
                                                               AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_PushString* pData = (const AptAction_PushString*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_PushString* pData = (const AptAction_PushString*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     gstrTempString = EAStringC(pData->szStringToBePushed);
-    AptValue* pValue =
-        pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith, &gstrTempString, 1, 1, 0);
+    AptValue* pValue = pInterpreter->getVariable(pLocalContext->pCurrentContext, pLocalContext->pCurWith,
+                                                 &gstrTempString, true, true, false);
     pInterpreter->stackPush(pValue);
 }
 
@@ -4382,7 +4372,7 @@ void AptActionInterpreter::_FunctionAptActionPushStringGetMember(
     AptActionInterpreter* const pInterpreter,
     AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_PushString* pData = (const AptAction_PushString*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_PushString* pData = (const AptAction_PushString*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptString* pString = AptString::Create();
     pString->str = EAStringC(pData->szStringToBePushed);
@@ -4393,7 +4383,7 @@ void AptActionInterpreter::_FunctionAptActionPushStringGetMember(
 void AptActionInterpreter::_FunctionAptActionPushStringSetVar(AptActionInterpreter* const pInterpreter,
                                                               AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_PushString* pData = (const AptAction_PushString*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_PushString* pData = (const AptAction_PushString*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptString* pString = AptString::Create();
     pString->str = EAStringC(pData->szStringToBePushed);
@@ -4405,7 +4395,7 @@ void AptActionInterpreter::_FunctionAptActionPushStringSetMember(
     AptActionInterpreter* const pInterpreter,
     AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    const AptAction_PushString* pData = (const AptAction_PushString*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    const AptAction_PushString* pData = (const AptAction_PushString*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
     AptString* pString = AptString::Create();
     pString->str = EAStringC(pData->szStringToBePushed);
@@ -4420,7 +4410,7 @@ void AptActionInterpreter::_FunctionAptActionStringDictByteGetVar(
     unsigned char uDictionary = *pLocalContext->pInstruction++;
     AptValue* pValue = pInterpreter->getVariable(
         pLocalContext->pCurrentContext, pLocalContext->pCurWith,
-        pInterpreter->constantPool.apItems[uDictionary]->c_string()->GetInternalString(), 1, 1, 0);
+        pInterpreter->constantPool.apItems[uDictionary]->c_string()->GetInternalString(), true, true, false);
     pInterpreter->stackPush(pValue);
 }
 
@@ -4440,10 +4430,7 @@ void AptActionInterpreter::_FunctionAptActionDictCallFuncPop(AptActionInterprete
     pInterpreter->stackPush(pInterpreter->constantPool.apItems[uDictionary]);
     _FunctionAptActionCallFunction(pInterpreter, pLocalContext);
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionDictCallFuncSetVar(
@@ -4454,10 +4441,7 @@ void AptActionInterpreter::_FunctionAptActionDictCallFuncSetVar(
     pInterpreter->stackPush(pInterpreter->constantPool.apItems[uDictionary]);
     _FunctionAptActionCallFunction(pInterpreter, pLocalContext);
     _FunctionAptActionSetVariable(pInterpreter, pLocalContext);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionDictCallMethodPop(AptActionInterpreter* const pInterpreter,
@@ -4467,10 +4451,7 @@ void AptActionInterpreter::_FunctionAptActionDictCallMethodPop(AptActionInterpre
     pInterpreter->stackPush(pInterpreter->constantPool.apItems[uDictionary]);
     _FunctionAptActionCallMethod(pInterpreter, pLocalContext);
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionDictCallMethodSetVar(
@@ -4481,10 +4462,7 @@ void AptActionInterpreter::_FunctionAptActionDictCallMethodSetVar(
     pInterpreter->stackPush(pInterpreter->constantPool.apItems[uDictionary]);
     _FunctionAptActionCallMethod(pInterpreter, pLocalContext);
     _FunctionAptActionSetVariable(pInterpreter, pLocalContext);
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionPushFloat(AptActionInterpreter* const pInterpreter,
@@ -4565,7 +4543,7 @@ void AptActionInterpreter::_FunctionAptActionPushDWord(AptActionInterpreter* con
 void AptActionInterpreter::_FunctionAptActionBranchIfFalse(AptActionInterpreter* const pInterpreter,
                                                            AptActionInterpreter::LocalContextT* const pLocalContext)
 {
-    AptAction_BranchAddress* pData = (AptAction_BranchAddress*)(((int)pLocalContext->pInstruction + 3) & ~3);
+    AptAction_BranchAddress* pData = (AptAction_BranchAddress*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pData + 1);
 
     AptValue* pCondition = pInterpreter->stackAt(0);
@@ -4575,10 +4553,7 @@ void AptActionInterpreter::_FunctionAptActionBranchIfFalse(AptActionInterpreter*
     }
 
     pInterpreter->stackPop();
-    if (gpValuesToRelease->GetNumValues() && pInterpreter->stack.GetSize() == 0)
-    {
-        gpValuesToRelease->ReleaseValues();
-    }
+    APT_RELEASE_VALUES_IF_STACK_EMPTY(pInterpreter);
 }
 
 void AptActionInterpreter::_FunctionAptActionExtends(AptActionInterpreter* const pInterpreter,
@@ -4605,8 +4580,8 @@ void AptActionInterpreter::_FunctionAptActionExtends(AptActionInterpreter* const
         }
 
         pSubPrototype->c_prototype()->SetSuperConstructor(pSuperClass);
-        pSuperClass->setHasClass(1);
-        pSubClass->setHasClass(1);
+        pSuperClass->setHasClass(true);
+        pSubClass->setHasClass(true);
         pSubPrototype->GetNativeHashVirtual()->Set__Proto__(pSuperPrototype);
     }
 
@@ -4652,6 +4627,7 @@ void AptActionInterpreter::_FunctionAptActionInstanceOf(AptActionInterpreter* co
         pInterpreter->stackPopAndPush(pInterpreter->stack.GetSize(), gpUndefinedValue);
         return;
     }
+
     AptValue* pObject = pInterpreter->stackAt(0);
     AptValue* pInterface = pInterpreter->stackAt(1);
     bool retVal = isObjectOfType(pObject, pInterface);
@@ -4720,7 +4696,7 @@ void AptActionInterpreter::_FunctionAptActionTry(AptActionInterpreter* const pIn
 {
     unsigned int nPreStackSize = pInterpreter->stack.GetSize();
     const AptAction_TryCatchFinallyBlock* pTry =
-        (const AptAction_TryCatchFinallyBlock*)(((int)pLocalContext->pInstruction + 3) & ~3);
+        (const AptAction_TryCatchFinallyBlock*)APT_ALIGN_OPERANDS(pLocalContext->pInstruction);
     pLocalContext->pInstruction = (const unsigned char*)(pTry + 1);
     pLocalContext->pInstruction += pTry->uTryCodeSize;
     pLocalContext->pInstruction += pTry->uCatchCodeSize;
@@ -4744,7 +4720,7 @@ void AptActionInterpreter::_FunctionAptActionTry(AptActionInterpreter* const pIn
             }
             else
             {
-                pInterpreter->setVariable(pLocalContext->pCurrentContext, NULL, &strParam, pThrown, 1, 1, 0);
+                pInterpreter->setVariable(pLocalContext->pCurrentContext, NULL, &strParam, pThrown, true, true, false);
             }
         }
 
@@ -4758,7 +4734,7 @@ void AptActionInterpreter::_FunctionAptActionTry(AptActionInterpreter* const pIn
         AptValue* pThrown = pInterpreter->getThrownValue();
         if (pThrown)
         {
-            pThrown->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(9701));
+            pThrown->AddRef(APT_SOURCE_LOCATION(9701));
             pInterpreter->clearThrownValue();
         }
 
@@ -4767,7 +4743,7 @@ void AptActionInterpreter::_FunctionAptActionTry(AptActionInterpreter* const pIn
         if (pThrown && !pInterpreter->hasThrownValue())
         {
             pInterpreter->throwValue(pThrown);
-            pThrown->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(9711));
+            pThrown->Release(APT_SOURCE_LOCATION(9711));
         }
     }
 

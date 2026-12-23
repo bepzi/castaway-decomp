@@ -11,6 +11,9 @@ class EVec3;
 
 #define E_DECLARE_TYPE_MEMBERS(TYPE, BASE_TYPE_INFO, PLACEMENT_NEW)                                                    \
 public:                                                                                                                \
+    static TYPE* New() { return new TYPE; }                                                                            \
+    static void Construct(TYPE* p) { PLACEMENT_NEW(p) TYPE; }                                                          \
+    static void Destruct(TYPE* p) { p->TYPE::~TYPE(); }                                                                \
     virtual void SafeDelete() { delete this; }                                                                         \
     virtual ETypeInfo* GetTypeInfo() const { return &m_typeInfo; }                                                     \
     virtual const char* GetTypeName() const { return m_typeInfo.m_name; }                                              \
@@ -22,12 +25,8 @@ public:                                                                         
         return m_typeInfo.Register((EStorable * (*)(void)) New, (void (*)(void*))Construct, (void (*)(void*))Destruct, \
                                    version, #TYPE, BASE_TYPE_INFO);                                                    \
     }                                                                                                                  \
-    static void Destruct(TYPE* p) { p->TYPE::~TYPE(); }                                                                \
-    static void Construct(TYPE* p) { PLACEMENT_NEW(p) TYPE; }                                                          \
-    static TYPE* New() { return new TYPE; }                                                                            \
     static ETypeInfo m_typeInfo
 
-#define E_DECLARE_ROOT_TYPE(TYPE) E_DECLARE_TYPE_MEMBERS(TYPE, NULL, new)
 #define E_DECLARE_TYPE(TYPE, BASE) E_DECLARE_TYPE_MEMBERS(TYPE, &BASE::m_typeInfo, new)
 #define E_DECLARE_RESOURCE_TYPE(TYPE, BASE) E_DECLARE_TYPE_MEMBERS(TYPE, &BASE::m_typeInfo, ::new)
 
@@ -35,6 +34,17 @@ public:                                                                         
     E_DECLARE_TYPE(TYPE, BASE);                                                                  \
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); } \
     void* operator new(size_t, void* p) { return p; }                                            \
+    void operator delete(void* p) { MainHeap()->Free(p); }
+
+#define E_DECLARE_ALIGNED_ZEROED_TYPE(TYPE, BASE)                        \
+    E_DECLARE_TYPE(TYPE, BASE);                                          \
+    void* operator new(size_t size)                                      \
+    {                                                                    \
+        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); \
+        memset(result, 0, size);                                         \
+        return result;                                                   \
+    }                                                                    \
+    void* operator new(size_t, void* p) { return p; }                    \
     void operator delete(void* p) { MainHeap()->Free(p); }
 
 #define E_IMPLEMENT_TYPE(TYPE, VERSION) \
@@ -61,13 +71,14 @@ public:                                                                         
 class EStorable
 {
 public:
-    E_DECLARE_ROOT_TYPE(EStorable);
+    E_DECLARE_TYPE(EStorable, EStorable);
     virtual ~EStorable() {}
     virtual void Read(EStream&) {}
     virtual void Write(EStream&) {}
     virtual void Load(EFile&) {}
     EStorable* CreateCopy() const;
     bool IsExactType(ETypeInfo* pType) const;
+    bool IsDerivedFrom(ETypeInfo* pType) const;
     EStorable* DynamicCast(ETypeInfo* pType);
 };
 

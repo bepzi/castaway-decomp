@@ -68,6 +68,7 @@ class Object:
             "extra_asflags": [],
             "extra_cflags": [],
             "extra_clang_flags": [],
+            "include_dirs": None,
             "lib": None,
             "mw_version": None,
             "progress_category": None,
@@ -77,6 +78,7 @@ class Object:
             "source": name,
             "src_dir": None,
             "strip_prefix": None,
+            "working_dir": None,
         }
         self.options.update(options)
 
@@ -797,18 +799,38 @@ def generate_build_ninja(
         # runs by itself, assembled Apt; SN's ps2eeas assembled the rest.
         ee_gcc = compiler_path / "bin" / "ee-gcc.exe"
         ee_gcc_lib = compilers / str(config.linker_version) / "lib" / "gcc-lib" / "ee" / "2.95.3"
-        set_deps = "set DEPENDENCIES_OUTPUT=$basefile.d&& " if is_windows() else "env DEPENDENCIES_OUTPUT=$basefile.d "
-        ee_gcc_cmd = f"{CHAIN}{set_deps}{wrapper_cmd}{ee_gcc} -B{ee_gcc_lib.as_posix()}/ $cflags"
+
+        # The compiler runs in $working_dir, where the project's root is $root
+        def from_working_dir(path: Path) -> str:
+            return path.as_posix() if path.is_absolute() else f"$root/{path.as_posix()}"
+
+        set_deps = "SUNPRO_DEPENDENCIES=$root/$basefile.d"
+        set_deps = f"set {set_deps}&& " if is_windows() else f"env {set_deps} "
+        ee_gcc_cmd = (
+            f"{CHAIN}cd $working_dir && {set_deps}{f'{from_working_dir(wrapper)} ' if wrapper else ''}"
+            f"{from_working_dir(ee_gcc)} -B{from_working_dir(ee_gcc_lib)}/ $cflags"
+        )
+        transform_gcc_dep = config.tools_dir / "transform_gcc_dep.py"
+        leave_working_dir = f"cd $root && $python {transform_gcc_dep} $basefile.d $working_dir"
         # Both assemblers write symbol tables that GNU ld rejects (local symbols past sh_info). objcopy writes them anew.
         # It moves .mdebug without updating the file offsets inside, which crashes ld, so that goes, and so do the
         # compiler's marker labels, which are undefined symbols in an object without code.
         objcopy = binutils / f"mips-linux-gnu-objcopy{EXE}"
-        fix_object = f"{objcopy} -R .mdebug -N gcc2_compiled. -N __gnu_compiled_cplusplus $out"
-        ee_gcc_implicit = [compilers_implicit or ee_gcc, wrapper_implicit, binutils_implicit or objcopy]
+        fix_gcc_names = config.tools_dir / "fix_gcc_names.py"
+        fix_object = (
+            f"{objcopy} -R .mdebug -N gcc2_compiled. -N __gnu_compiled_cplusplus $out && $python {fix_gcc_names} $out"
+        )
+        ee_gcc_implicit = [
+            compilers_implicit or ee_gcc,
+            wrapper_implicit,
+            binutils_implicit or objcopy,
+            transform_gcc_dep,
+            fix_gcc_names,
+        ]
         n.comment("EE-GCC build")
         n.rule(
             name="ee_gcc",
-            command=f"{ee_gcc_cmd} -c -o $out $in && {fix_object}",
+            command=f"{ee_gcc_cmd} -c -o $root/$out $source && {leave_working_dir} && {fix_object}",
             description="EE-GCC $out",
             depfile="$basefile.d",
             deps="gcc",
@@ -832,10 +854,20 @@ def generate_build_ninja(
         n.comment("EE-GCC build (with the SN assembler)")
         n.rule(
             name="ee_gcc_sn",
-            command=f"{ee_gcc_cmd} -S -o $basefile.s $in && {wrapper_cmd}{sn_as} -G0 $basefile.s -o $out && {fix_object}",
+            command=f"{ee_gcc_cmd} -S -o $root/$basefile.s $source && {leave_working_dir}"
+            f" && {wrapper_cmd}{sn_as} -G0 $basefile.s -o $out && {fix_object}",
             description="EE-GCC $out",
             depfile="$basefile.d",
             deps="gcc",
+        )
+        n.newline()
+
+        strip_unused = config.tools_dir / "strip_unused.py"
+        n.comment("Remove the functions that the original linker removed")
+        n.rule(
+            name="strip_unused",
+            command=f"$python {strip_unused} $in $out",
+            description="STRIP $out",
         )
         n.newline()
 
@@ -1146,6 +1178,15 @@ def generate_build_ninja(
             if config.is_ps2():
                 build_rule = "ee_gcc_sn" if obj.options["sn_as"] else "ee_gcc"
                 build_implcit = ee_gcc_sn_implicit if obj.options["sn_as"] else ee_gcc_implicit
+                working_dir = obj.options["working_dir"] or "."
+                if obj.options["include_dirs"]:
+                    # As the original's compiler had them. The -I flags in cflags are for tools that run in the root
+                    include_flags = [f"-I {include_dir}" for include_dir in obj.options["include_dirs"]]
+                    other_flags = [flag for flag in all_cflags if not flag.startswith("-I ")]
+                    variables["cflags"] = make_flags_str(include_flags + other_flags)
+                variables["working_dir"] = working_dir
+                variables["root"] = Path(os.path.relpath(".", working_dir)).as_posix()
+                variables["source"] = Path(os.path.relpath(src_path, working_dir)).as_posix()
             elif obj.options["shift_jis"] and obj.options["extab_padding"] is not None:
                 build_rule = "mwcc_sjis_extab"
                 build_implcit = mwcc_sjis_extab_implicit
@@ -1236,6 +1277,17 @@ def generate_build_ninja(
 
             return obj_path
 
+        def strip_build(built_obj_path: Path, split_obj_path: Path, obj_name: str) -> Path:
+            link_obj_path = build_path / "link" / f"{Path(obj_name).with_suffix('.o')}"
+            n.build(
+                outputs=link_obj_path,
+                rule="strip_unused",
+                inputs=[built_obj_path, split_obj_path],
+                implicit=strip_unused,
+            )
+            n.newline()
+            return link_obj_path
+
         def add_unit(build_obj: BuildConfigUnit, link_step: LinkStep):
             obj_path, obj_name = build_obj["object"], build_obj["name"]
             obj = objects.get(obj_name)
@@ -1280,6 +1332,8 @@ def generate_build_ninja(
 
             if link_built_obj and built_obj_path is not None:
                 # Use the source-built object
+                if config.is_ps2() and obj_path is not None:
+                    built_obj_path = strip_build(built_obj_path, Path(obj_path), obj_name)
                 link_step.add(built_obj_path)
             elif obj_path is not None:
                 # Use the original (extracted) object

@@ -18,9 +18,9 @@
 #include "target/game/eorhouse.h"
 #include "common/base/e_standard_macros.h"
 
-InteractorModule::InteractorManager* InteractorModule::InteractorManager::s_pInteractorManager;
-InteractorModule::InteractorInputManager* InteractorModule::InteractorManager::s_pInputManager;
-InteractorModule::InteractorVisualizer* InteractorModule::InteractorManager::s_pVisualizer;
+InteractorModule::InteractorManager* InteractorModule::InteractorManager::s_pInteractorManager = NULL;
+InteractorModule::InteractorInputManager* InteractorModule::InteractorManager::s_pInputManager = NULL;
+InteractorModule::InteractorVisualizer* InteractorModule::InteractorManager::s_pVisualizer = NULL;
 
 InteractorModule::InteractorManager::InteractorManager() : m_bIsInitialized(false), m_ChangePlayerInteractorFlags(0) {}
 
@@ -35,6 +35,7 @@ void InteractorModule::InteractorManager::Initialize(InteractorModule::Interacto
 
     SAFE_DELETE(s_pInputManager);
     s_pInputManager = new InteractorInputManager(m_Params.m_ActivePlayerCount);
+
     SAFE_DELETE(s_pVisualizer);
     s_pVisualizer = new InteractorVisualizer();
     s_pVisualizer->Initialize();
@@ -111,6 +112,7 @@ InteractorModule::InteractorType InteractorModule::InteractorManager::GetPlayerI
     {
         return InteractorModule::INVALID_TYPE;
     }
+
     const ActiveInteractor& activeInteractor = m_ActiveInteractorSet[playerId];
     return activeInteractor.m_Type;
 }
@@ -127,6 +129,7 @@ InteractorModule::Interactor* InteractorModule::InteractorManager::GetPlayerInte
             return activeInteractor.m_Interactor;
         }
     }
+
     return NULL;
 }
 
@@ -136,15 +139,17 @@ const InteractorModule::InteractorInfo& InteractorModule::InteractorManager::Get
     {
         playerId = 0;
     }
+
     return m_InteractorInfo[playerId];
 }
 
 InteractorModule::InteractorManager* InteractorModule::InteractorManager::GetSingleton()
 {
-    if (s_pInteractorManager == NULL)
+    if (!s_pInteractorManager)
     {
         s_pInteractorManager = new InteractorManager();
     }
+
     return s_pInteractorManager;
 }
 
@@ -267,6 +272,7 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
     {
         unsigned char playerBitToCheck = 1 << i;
         ActiveInteractor& activeInteractor = m_ActiveInteractorSet[i];
+
         if (m_ChangePlayerInteractorFlags & playerBitToCheck)
         {
             m_ChangePlayerInteractorFlags &= ~playerBitToCheck;
@@ -281,11 +287,14 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
 
             if (interactorType != INVALID_TYPE && activeInteractor.m_Type != interactorType)
             {
-                InteractorModule::Interactor* pInteractorToChangeTo = m_PlayerInteractorSets[i][interactorType];
+                eastl::vector<InteractorModule::Interactor*, eastl::allocator>& interactorSet =
+                    m_PlayerInteractorSets[i];
+                InteractorModule::Interactor* pInteractorToChangeTo = interactorSet[interactorType];
                 if (pInteractorToChangeTo)
                 {
                     activeInteractor.m_Type = interactorType;
                     activeInteractor.m_Interactor = pInteractorToChangeTo;
+
                     const InteractorModule::Interactor::InteractorParams* pParams = m_ChangeInteractorTypeSet[i].second;
                     activeInteractor.m_Interactor->OnStart(pParams);
                     delete pParams;
@@ -312,10 +321,13 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
         activeInteractor.m_Interactor->AttachCamera(pCamera);
         activeInteractor.m_Interactor->Update(delta);
 
-        if (_globals._pCurHouse && _globals._pCurHouse->m_pObjectMan)
+        if (_globals._pCurHouse)
         {
             EIObjectMan* pObjMan = _globals._pCurHouse->m_pObjectMan;
-            activeInteractor.m_Interactor->UpdateObjectHighlights(pObjMan);
+            if (pObjMan)
+            {
+                activeInteractor.m_Interactor->UpdateObjectHighlights(pObjMan);
+            }
         }
 
         activeInteractor.m_Interactor->GetInteractorInfo(m_InteractorInfo[i]);
@@ -323,6 +335,7 @@ void InteractorModule::InteractorManager::UpdateActivePlayerInteractors(float de
         {
             pCamera->ValidateCursorPosition(&activeInteractor.m_Interactor->GetPos());
         }
+
         activeInteractor.m_Interactor->AttachCamera(NULL);
     }
 }

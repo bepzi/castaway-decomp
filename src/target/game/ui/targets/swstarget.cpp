@@ -163,13 +163,7 @@ SWSTarget::SWSTarget()
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &SWSTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &SWSTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &SWSTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &SWSTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "SWSTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(SWSTarget, "SWSTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand(SWS_exists);
@@ -189,12 +183,14 @@ SWSTarget::SWSTarget()
     InstallSetVariableCommand(SWS_show_callback);
     InstallSetVariableCommand(SWS_hide_callback);
     InstallSetVariableCommand(SWS_loaded);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand(SWS_Cancel);
     InstallSetVariableCommand(SWS_rgKey);
     InstallSetVariableCommand(SWS_rgOffSetX);
     InstallSetVariableCommand(SWS_rgOffSetY);
     InstallSetVariableCommand(SWS_rgSizeX);
     InstallSetVariableCommand(SWS_rgSizeY);
+#endif
 
     InstallGetLocalizableCommand(SWS_title);
     InstallGetLocalizableCommand(SWS_action);
@@ -257,7 +253,9 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
     if (strcmp(SWS_highlight, szCommand) == 0)
     {
         int lastHighlightedColumn = m_highlighted_column;
+#if defined(EA_PLATFORM_REVOLUTION)
         int lastHighlightedRow = m_highlighted_row;
+#endif
 
         char colStr[8];
         char rowStr[8];
@@ -285,20 +283,27 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
                 !pRecord->pPerson->IsAtWork())
             {
                 m_cameraPerson = pRecord->pPerson;
+#if defined(EA_PLATFORM_PS2)
+                UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+#endif
             }
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (lastHighlightedColumn != m_highlighted_column || lastHighlightedRow != m_highlighted_row)
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_browse_sim);
         }
+#endif
     }
     else if (strcmp(SWS_delete_action, szCommand) == 0)
     {
         if (m_highlighted_row == 0)
         {
+#if defined(EA_PLATFORM_REVOLUTION)
             m_displayState = false;
             UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+#endif
         }
         else if (m_highlighted_row <= m_displayRows[m_highlighted_column] - 1)
         {
@@ -330,7 +335,9 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
     else if (strcmp(SWS_show_callback, szCommand) == 0)
     {
         m_loadUnloadPending = false;
+#if defined(EA_PLATFORM_REVOLUTION)
         UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
+#endif
     }
     else if (strcmp(SWS_hide_callback, szCommand) == 0)
     {
@@ -338,17 +345,19 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
         CleanupSimSwitcherAllocations();
         H2DTarget::ReleasePause(false);
         m_SWSActive = false;
+#if defined(EA_PLATFORM_REVOLUTION)
         UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+#endif
     }
     else if (varcmp(SWS_loaded, szCommand))
     {
         m_SWSFlashLoaded = true;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp(SWS_Cancel, szCommand))
     {
         m_displayState = false;
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp(SWS_rgKey, szCommand))
     {
         m_WiiMoteToGridInteractor.AddKey(szParams);
@@ -374,7 +383,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
 
 char* SWSTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     int column;
     retStr[0] = 0;
 
@@ -412,6 +421,7 @@ char* SWSTarget::GetVariable(const char* szVar)
             }
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         column = m_highlighted_row;
         if (column == 0)
         {
@@ -421,6 +431,7 @@ char* SWSTarget::GetVariable(const char* szVar)
                 strcpy(retStr, "1");
             }
         }
+#endif
     }
     else if (strcmp(SWS_exists, szVar) == 0 || strcmp(SSH_exists, szVar) == 0)
     {
@@ -428,14 +439,13 @@ char* SWSTarget::GetVariable(const char* szVar)
         strcpy(retStr, "loaded");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* SWSTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
-    unsigned short* outString;
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (strcmp(SWS_title, szVar) == 0)
@@ -464,11 +474,11 @@ unsigned short* SWSTarget::GetLocalizable(const char* szVar)
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
-    outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
+    unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
     return outString;
@@ -538,8 +548,8 @@ void SWSTarget::ActivateSimSwitcher()
     {
         return;
     }
-    UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
 #if defined(EA_PLATFORM_REVOLUTION)
+    UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
     m_WiiMoteToGridInteractor.SetMaxItems(kNumColumns * kNumRows);
 #endif
     m_displayState = true;
@@ -673,8 +683,9 @@ SWSTarget::SWSRecord::~SWSRecord() { SAFE_DEL_REF(pShader); }
 
 void SWSTarget::InitSimSwitcher()
 {
-    cXPerson* pSelectedPerson;
-    cXPerson* pTestPerson;
+    cXPerson* pSelectedPerson = NULL;
+    cXPerson* pTestPerson = NULL;
+    cXPerson* pFirstPerson = NULL;
 
     for (int c = 0; c < kNumColumns; c++)
     {
@@ -695,6 +706,7 @@ void SWSTarget::InitSimSwitcher()
     pTestPerson = pSelectedPerson;
     bool found = false;
     int failcount = kMaxSimsPerFamily;
+
     do
     {
         if (pTestPerson->GetNeighbor() == firstNeighbor)
@@ -706,9 +718,9 @@ void SWSTarget::InitSimSwitcher()
             pTestPerson = _globals.FindNextSelectablePerson(pTestPerson, true);
         }
         failcount--;
-    } while (!found && pTestPerson && pTestPerson != pSelectedPerson && failcount > 0);
+    } while (!found && pTestPerson && pTestPerson != pSelectedPerson && failcount);
 
-    cXPerson* pFirstPerson = pSelectedPerson;
+    pFirstPerson = pSelectedPerson;
     if (found)
     {
         pFirstPerson = pTestPerson;
@@ -720,7 +732,9 @@ void SWSTarget::InitSimSwitcher()
 
     for (int i = 0; i < family->CountMembers(); i++)
     {
-        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByGUID(family->GetIndexedMember(i)->GetGUID());
+        member = family->GetIndexedMember(i);
+        guid = member->GetGUID();
+        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByGUID(guid);
         m_currentPerson = NULL;
         if (pNeighbor)
         {
@@ -729,6 +743,7 @@ void SWSTarget::InitSimSwitcher()
 
         BString2 simsName;
         ERShader* pShader = NULL;
+        const Interaction* pAction = NULL;
         m_row = 0;
         if (pNeighbor)
         {
@@ -753,7 +768,7 @@ void SWSTarget::InitSimSwitcher()
             Install2DObject(s_SWSShaderNames[m_column][0], kShader_empty, 0);
         }
 
-        SWSRecord* pRec = new SWSRecord(m_currentPerson, NULL, simsName, 0, pShader, false);
+        SWSRecord* pRec = new SWSRecord(m_currentPerson, pAction, simsName, 0, pShader, false);
         SAFE_DEL_REF(pShader);
         m_array[m_column][m_row] = pRec;
         m_row++;
@@ -777,9 +792,8 @@ void SWSTarget::InitSimSwitcher()
                     short jobID = pNeighbor->GetNeighborPersonData(Neighbor::kNeighborDataJobID);
                     switch (jobID)
                     {
-                        default:
-                        case kJobFarmer:
                         case kJobCollector:
+                        default:
                             if (pNeighbor->GetPerson()->IsMale())
                             {
                                 m_fakeNameArray[m_column] = _globals.GetPDAString("job_collector_m");
@@ -886,7 +900,11 @@ void SWSTarget::PushControllerButtonFilter()
         _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_NAVIGATE_LEFT);
         _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_NAVIGATE_RIGHT);
         _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SELECT);
+#if defined(EA_PLATFORM_REVOLUTION)
         _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_VIEW_ACTION_TEXT);
+#else
+        _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_OPEN_XAM_BASE);
+#endif
         _globals.m_pUIScreenManager->SetHandlesInput(UIScreenID_SimSwitcherCustom, true);
     }
 }

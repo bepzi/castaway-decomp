@@ -24,6 +24,7 @@
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_lights.h"
 #include "common/engine/graphics/e_submodel.h"
+#include "common/engine/graphics/egeparticlelistinfo.h"
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/manager/e_modelman.h"
@@ -305,8 +306,8 @@ void ESpriteRender::DrawDirectly(ERC* prc)
 
         m_backData.m_vColor[3] = sslot.GetAlpha();
         m_shaderBack->Select(prc, 0);
-        drawFore = SetUpRect(prc, (m_backData.m_vPos + vPos) + vPos_offset, scaleX * m_backData.m_vWH[0],
-                             scaleY * m_backData.m_vWH[1], m_backData);
+        drawFore = SetUpRect(prc, (m_backData.m_vPos + vPos) + vPos_offset, m_backData.m_vWH[0] * scaleX,
+                             m_backData.m_vWH[1] * scaleY, m_backData);
     }
 
     if (m_shader)
@@ -315,7 +316,7 @@ void ESpriteRender::DrawDirectly(ERC* prc)
         {
             m_foreData.m_vColor[3] = sslot.GetAlpha();
             m_shader->Select(prc, 0);
-            SetUpRect(prc, m_foreData.m_vPos + vPos, scaleX * m_foreData.m_vWH[0], scaleY * m_foreData.m_vWH[1],
+            SetUpRect(prc, m_foreData.m_vPos + vPos, m_foreData.m_vWH[0] * scaleX, m_foreData.m_vWH[1] * scaleY,
                       m_foreData);
 
             if (m_shaderOverlay)
@@ -326,16 +327,16 @@ void ESpriteRender::DrawDirectly(ERC* prc)
                 EVec3 vPos_offset;
                 float offset_scale = 0.01f;
                 vPos_offset = pWin->m_mLookAtPos[2] * offset * offset_scale;
-                SetUpRect(prc, (m_overlayData.m_vPos + vPos) + vPos_offset, scaleX * m_overlayData.m_vWH[0],
-                          scaleY * m_overlayData.m_vWH[1], m_overlayData);
+                SetUpRect(prc, (m_overlayData.m_vPos + vPos) + vPos_offset, m_overlayData.m_vWH[0] * scaleX,
+                          m_overlayData.m_vWH[1] * scaleY, m_overlayData);
             }
         }
     }
     else if (m_shaderOnes && m_shaderTens)
     {
         m_foreData.m_vColor[3] = sslot.GetAlpha();
-        float dx = scaleX * m_foreData.m_vWH[0];
-        float dy = scaleY * m_foreData.m_vWH[1];
+        float dx = m_foreData.m_vWH[0] * scaleX;
+        float dy = m_foreData.m_vWH[1] * scaleY;
         SetUpDoubleRect(prc, m_foreData.m_vPos + vPos, dx, dy, m_shaderTens, m_shaderOnes, m_foreData);
     }
 }
@@ -393,8 +394,10 @@ void ESpriteRender::SetSprite()
             value = kSkillLevelSpriteCount - 1;
         }
 
-        m_shaderTensId = gValueIndexShaders[value / 10];
-        m_shaderOnesId = gValueIndexShaders[value % 10];
+        int tens = value / 10;
+        int ones = value % 10;
+        m_shaderTensId = gValueIndexShaders[tens];
+        m_shaderOnesId = gValueIndexShaders[ones];
         m_shaderTens = (ERShader*)_shaderman.AddRefAsync(m_shaderTensId);
         m_shaderOnes = (ERShader*)_shaderman.AddRefAsync(m_shaderOnesId);
 
@@ -520,6 +523,48 @@ bool ESpriteRender::SetUpRect(ERC* prc,
 
     EVec3 vDiagonal((EVec3&)(pWin->m_mLookAtPos[0] * xSize + pWin->m_mLookAtPos[1] * ySize));
 
+#if defined(EA_PLATFORM_PS2)
+    const EVec4& vColor = data.m_vColor;
+    EVec4 vUpperLeft(vPos[0] + vDiagonal[0], vPos[1] + vDiagonal[1], vPos[2] + vDiagonal[2], 0.0f);
+    EVec4 vLowerRight(vPos[0] - vDiagonal[0], vPos[1] - vDiagonal[1], vPos[2] - vDiagonal[2], 0.0f);
+
+    prc->ModelMatrices(&pWin->m_mLookAt, 1);
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_NONE, 0.0f);
+
+    EGEParticleListInfo info;
+    memset(&info, 0, sizeof(info));
+    info.unknown0[0] = -1.0f;
+    info.unknown0[2] = -1.0f;
+    info.unknown2[0] = 1.0f;
+    info.unknown1[0] = 1.0f;
+    info.width = xSize;
+    info.height = ySize;
+    info.color0 = vColor;
+    info.color1 = vColor;
+    info.color2 = vColor;
+    info.color3 = vColor;
+    info.unknown7[0] = 1.0f;
+    info.unknown7[1] = 1.0f;
+    info.unknown7[2] = 1.0f;
+    info.unknown7[3] = 0.0f;
+    prc->ParticleListInfo(&info);
+
+    EGESpriteParticle particle;
+    particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
+    particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
+    particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
+    particle.unknownC = 0.0f;
+    particle.rot = PI / 4.0f;
+    particle.unknown14 = 0.0f;
+
+    void* pParticles = prc->ParticleListBegin(1, kParticleType_Sprite);
+    if (pParticles)
+    {
+        memcpy(pParticles, &particle, sizeof(particle));
+        prc->ParticleListEnd(1);
+    }
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_DEFAULT, 0.0f);
+#else
     float* positions = (float*)prc->Alloc(kSpriteCorners * kFloatsPerPosition * sizeof(*positions), kVertexDataAlign);
     float* texCoords = (float*)prc->Alloc(kSpriteCorners * kFloatsPerTexCoord * sizeof(*texCoords), kVertexDataAlign);
     unsigned char* colors = (unsigned char*)prc->Alloc(kSpriteCorners * kBytesPerColor, kVertexDataAlign);
@@ -544,6 +589,7 @@ bool ESpriteRender::SetUpRect(ERC* prc,
     colors[2] = colors[6] = 255.0f * vColor[2];
     colors[3] = colors[7] = 255.0f * vColor[3];
     prc->SpriteList(kSpriteCorners, positions, texCoords, colors, NULL, NULL);
+#endif
 
     return true;
 }
@@ -567,6 +613,68 @@ bool ESpriteRender::SetUpDoubleRect(ERC* prc,
     EVec3 vOffset(0.0f);
     vOffset = pWin->m_mLookAtPos[0] * -m_foreData.m_vWH[0];
 
+#if defined(EA_PLATFORM_PS2)
+    shaderLeft->Select(prc, 0);
+    const EVec4& vColor = data.m_vColor;
+    EVec4 vUpperLeft(vPos[0] + vDiagonal[0] + vOffset[0], vPos[1] + vDiagonal[1] + vOffset[1],
+                     vPos[2] + vDiagonal[2] + vOffset[2], 0.0f);
+    EVec4 vLowerRight(vPos[0] - vDiagonal[0] + vOffset[0], vPos[1] - vDiagonal[1] + vOffset[1],
+                      vPos[2] - vDiagonal[2] + vOffset[2], 0.0f);
+
+    prc->ModelMatrices(&pWin->m_mLookAt, 1);
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_NONE, 0.0f);
+
+    EGEParticleListInfo info;
+    memset(&info, 0, sizeof(info));
+    info.unknown0[0] = -1.0f;
+    info.unknown0[2] = -1.0f;
+    info.unknown2[0] = 1.0f;
+    info.unknown1[0] = 1.0f;
+    info.width = xSize;
+    info.height = ySize;
+    info.color0 = vColor;
+    info.color1 = vColor;
+    info.color2 = vColor;
+    info.color3 = vColor;
+    info.unknown7[0] = 1.0f;
+    info.unknown7[1] = 1.0f;
+    info.unknown7[2] = 1.0f;
+    info.unknown7[3] = 0.0f;
+    prc->ParticleListInfo(&info);
+
+    EGESpriteParticle particle;
+    particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
+    particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
+    particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
+    particle.unknownC = 0.0f;
+    particle.rot = PI / 4.0f;
+    particle.unknown14 = 0.0f;
+    memcpy(prc->ParticleListBegin(1, kParticleType_Sprite), &particle, sizeof(particle));
+    prc->ParticleListEnd(1);
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_DEFAULT, 0.0f);
+
+    shaderRight->Select(prc, 0);
+    vUpperLeft[0] -= 2.0f * vOffset[0];
+    vUpperLeft[1] -= 2.0f * vOffset[1];
+    vUpperLeft[2] -= 2.0f * vOffset[2];
+    vLowerRight[0] -= 2.0f * vOffset[0];
+    vLowerRight[1] -= 2.0f * vOffset[1];
+    vLowerRight[2] -= 2.0f * vOffset[2];
+
+    prc->ModelMatrices(&pWin->m_mLookAt, 1);
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_NONE, 0.0f);
+    prc->ParticleListInfo(&info);
+
+    particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
+    particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
+    particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
+    particle.unknownC = 0.0f;
+    particle.rot = PI / 4.0f;
+    particle.unknown14 = 0.0f;
+    memcpy(prc->ParticleListBegin(1, kParticleType_Sprite), &particle, sizeof(particle));
+    prc->ParticleListEnd(1);
+    prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_DEFAULT, 0.0f);
+#else
     float* positions = (float*)prc->Alloc(kSpriteCorners * kFloatsPerPosition * sizeof(*positions), kVertexDataAlign);
     float* texCoords = (float*)prc->Alloc(kSpriteCorners * kFloatsPerTexCoord * sizeof(*texCoords), kVertexDataAlign);
     unsigned char* colors = (unsigned char*)prc->Alloc(kSpriteCorners * kBytesPerColor, kVertexDataAlign);
@@ -608,6 +716,8 @@ bool ESpriteRender::SetUpDoubleRect(ERC* prc,
     positions[5] -= 2.0f * vOffset[1];
     positions[6] -= 2.0f * vOffset[2];
     prc->SpriteList(kSpriteCorners, positions, texCoords, colors, NULL, NULL);
+#endif
+
     return true;
 }
 
@@ -691,12 +801,8 @@ float ESpriteRender::UpdateSkillMeter(EVec3& vInnerColor, EVec3& vOuterColor)
                 SAFE_DEL_REF(m_pSkillMeter);
                 GetObject()->GetESimPerson()->SetSkillMeterRenderer(this);
                 m_pSkillMeter = _modelman.AddRef(kModel_skillmeter, NULL, 0);
-                int newState = kHeadMarkerRepairIn;
-                if (m_skillMeterState == kHeadMarkerPlumbBobOutToSkill)
-                {
-                    newState = kHeadMarkerSkillIn;
-                }
-                m_skillMeterState = newState;
+                m_skillMeterState =
+                    m_skillMeterState == kHeadMarkerPlumbBobOutToSkill ? kHeadMarkerSkillIn : kHeadMarkerRepairIn;
                 m_skillMeterTransitionTime = 0.0f;
             }
             break;
@@ -709,10 +815,9 @@ float ESpriteRender::UpdateSkillMeter(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             else if (m_skillMeterTransitionTime < SKILLMETER_TRANSITION_TIME)
             {
-                scaleFactor +=
-                    (SKILLMETER_POP_MAXSIZE - 1.0f) *
-                    (scaleFactor - (m_skillMeterTransitionTime - SKILLMETER_TRANSITION_TIME * kPopGrowPortion) /
-                                       (SKILLMETER_TRANSITION_TIME * kPopSettlePortion));
+                scaleFactor = (m_skillMeterTransitionTime - SKILLMETER_TRANSITION_TIME * kPopGrowPortion) /
+                              (SKILLMETER_TRANSITION_TIME * kPopSettlePortion);
+                scaleFactor = (SKILLMETER_POP_MAXSIZE - 1.0f) * (1.0f - scaleFactor) + 1.0f;
             }
             else
             {
@@ -730,9 +835,9 @@ float ESpriteRender::UpdateSkillMeter(EVec3& vInnerColor, EVec3& vOuterColor)
             {
                 SAFE_DEL_REF(m_pSkillMeter);
                 GetObject()->GetESimPerson()->SetSkillMeterRenderer(NULL);
-                scaleFactor = 0.0f;
                 m_skillMeterState = kHeadMarkerPlumbBobIn;
                 m_skillMeterTransitionTime = 0.0f;
+                scaleFactor = m_skillMeterTransitionTime;
             }
             break;
 
@@ -745,19 +850,13 @@ float ESpriteRender::UpdateSkillMeter(EVec3& vInnerColor, EVec3& vOuterColor)
             }
             else if (m_skillMeterTransitionTime < SKILLMETER_TRANSITION_TIME)
             {
-                scaleFactor +=
-                    (SKILLMETER_POP_MAXSIZE - 1.0f) *
-                    (scaleFactor - (m_skillMeterTransitionTime - SKILLMETER_TRANSITION_TIME * kPopGrowPortion) /
-                                       (SKILLMETER_TRANSITION_TIME * kPopSettlePortion));
+                scaleFactor = (m_skillMeterTransitionTime - SKILLMETER_TRANSITION_TIME * kPopGrowPortion) /
+                              (SKILLMETER_TRANSITION_TIME * kPopSettlePortion);
+                scaleFactor = (SKILLMETER_POP_MAXSIZE - 1.0f) * (1.0f - scaleFactor) + 1.0f;
             }
             else
             {
-                int newState = kHeadMarkerRepair;
-                if (m_skillMeterState == kHeadMarkerSkillIn)
-                {
-                    newState = kHeadMarkerSkill;
-                }
-                m_skillMeterState = newState;
+                m_skillMeterState = m_skillMeterState == kHeadMarkerSkillIn ? kHeadMarkerSkill : kHeadMarkerRepair;
             }
             break;
     }
@@ -798,34 +897,36 @@ void ESpriteRender::DrawSkillMeter(ERC* prc)
     {
         ELights lightInner;
         ELights lightOuter;
-        EVec3 vHead;
-        person->GetSAnimator()->GetBonePos(SAnimator::kHeadBoneID, vHead);
-        ESimsCam* pCam = _globals.GetCam();
+        {
+            EVec3 vHead;
+            person->GetSAnimator()->GetBonePos(SAnimator::kHeadBoneID, vHead);
+            ESimsCam* pCam = _globals.GetCam();
 
-        lightInner.numDir = 1;
-        lightInner.numPoint = 0;
-        lightInner.amb.vColor = vColorInner;
-        lightInner.dir[0].vColor = vColorInner;
-        lightInner.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
+            lightInner.numDir = 1;
+            lightInner.numPoint = 0;
+            lightInner.amb.vColor = vColorInner;
+            lightInner.dir[0].vColor = vColorInner;
+            lightInner.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
 
-        float dirxtmp = lightInner.dir[0].vDir.x;
-        lightInner.dir[0].vDir.x = -lightInner.dir[0].vDir.y;
-        lightInner.dir[0].vDir.y = dirxtmp;
-        lightInner.dir[0].vDir.z = vHead.z;
-        lightInner.dir[0].vDir.Normalize();
+            float dirxtmp = lightInner.dir[0].vDir.x;
+            lightInner.dir[0].vDir.x = -lightInner.dir[0].vDir.y;
+            lightInner.dir[0].vDir.y = dirxtmp;
+            lightInner.dir[0].vDir.z = vHead.z;
+            lightInner.dir[0].vDir.Normalize();
 
-        lightOuter.numDir = 1;
-        lightOuter.numPoint = 0;
-        lightOuter.amb.vColor = vColorOuter * 0.3f;
-        lightOuter.dir[0].vColor = vColorOuter;
-        lightOuter.dir[0].vDir = lightInner.dir[0].vDir;
+            lightOuter.numDir = 1;
+            lightOuter.numPoint = 0;
+            lightOuter.amb.vColor = vColorOuter * 0.3f;
+            lightOuter.dir[0].vColor = vColorOuter;
+            lightOuter.dir[0].vDir = lightInner.dir[0].vDir;
+        }
 
         EMat4 matOuterSubModel;
         EMat4 matInnerSubModel;
-        EVec3 vHead2;
-        person->GetSAnimator()->GetBonePos(SAnimator::kHeadBoneID, vHead2);
+        EVec3 vHead;
+        person->GetSAnimator()->GetBonePos(SAnimator::kHeadBoneID, vHead);
         matOuterSubModel.Id();
-        matOuterSubModel[3] = vHead2;
+        matOuterSubModel[3] = vHead;
         matOuterSubModel[3][2] += SkillMeterParams::fTranslateZ + SkillMeterParams::fBobHeight;
 
         float fScaleXYZ = m_pSkillMeter->m_scaler;

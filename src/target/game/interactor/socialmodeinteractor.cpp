@@ -1,29 +1,30 @@
 #include "target/game/simulator/core/interaction.h"
-
 #include "target/game/interactor/interactor.h"
 #include "target/game/interactor/interactorinputmanager.h"
-
 #include "target/game/interactor/socialmodeinteractor.h"
 
 InteractorModule::SocialModeInteractor::~SocialModeInteractor() {}
 
 void InteractorModule::SocialModeInteractor::OnCreate()
 {
-    InteractorManager::GetSingleton();
-    InteractorManager::GetVisualizer()->CreateResources(*this);
-    m_ChosenActionID = -1;
+#if defined(EA_PLATFORM_REVOLUTION)
+    InteractorManager::GetSingleton()->GetVisualizer()->CreateResources(*this);
+#endif
+    m_ChosenActionID = kNoActionChosen;
 }
 
 void InteractorModule::SocialModeInteractor::OnDestroy()
 {
-    InteractorManager::GetSingleton();
-    InteractorManager::GetVisualizer()->DestroyResources(*this);
+#if defined(EA_PLATFORM_REVOLUTION)
+    InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this);
+#endif
 }
 
 void InteractorModule::SocialModeInteractor::OnStart(const InteractorModule::Interactor::InteractorParams* params)
 {
     m_playerId = params->iPlayerID;
     ResetChosenAction();
+
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     m_externalFilterId =
         pCtrl->AddFilter(~(E_BTN_L | E_BTN_R | E_BTN_DPAD_RIGHT | E_BTN_DPAD_LEFT | E_BTN_RSTICK_MASK),
@@ -31,6 +32,7 @@ void InteractorModule::SocialModeInteractor::OnStart(const InteractorModule::Int
                          EController::kDefaultFilterPriority);
     pCtrl->RemoveBtnFromFilter(m_externalFilterId, E_BTN_START);
     pCtrl->RemoveCmdFromFilter(m_externalFilterId, ECTRL_CMD_OPEN_XAM_BASE);
+
     m_internalFilterId = pCtrl->AddFilter(0, "Social Mode: internal ctrl filter", EController::kDefaultFilterPriority);
     ResetInputState();
 }
@@ -41,6 +43,7 @@ void InteractorModule::SocialModeInteractor::OnStop()
     {
         _gd.m_pHUDTarget->CloseMenu(false);
     }
+
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     pCtrl->RemoveFilter(m_internalFilterId);
     pCtrl->RemoveFilter(m_externalFilterId);
@@ -87,13 +90,14 @@ float InteractorModule::SocialModeInteractor::GetSelectionRadius() { return 0; }
 
 bool InteractorModule::SocialModeInteractor::ChooseAction(Interaction* pInteraction)
 {
-    if (pInteraction == NULL)
+    if (!pInteraction)
     {
-        m_ChosenActionID = -2;
+        m_ChosenActionID = kNullInteractionChosen;
         return true;
     }
+
     m_ChosenActionID = pInteraction->GetTreeTabEntryIndex();
     return true;
 }
 
-void InteractorModule::SocialModeInteractor::ResetChosenAction() { m_ChosenActionID = -1; }
+void InteractorModule::SocialModeInteractor::ResetChosenAction() { m_ChosenActionID = kNoActionChosen; }

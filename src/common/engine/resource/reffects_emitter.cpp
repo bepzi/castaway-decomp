@@ -2,7 +2,7 @@
 #include "common/base/core/e_debug.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_typeinfo.h"
-#include "common/engine/effects/fastparticlebirthdatangc.h"
+#include "common/engine/effects/fastparticlebirthdata.h"
 #include "common/engine/effects/fastparticleemitterinitdata.h"
 #include "common/engine/manager/e_textureman.h"
 #include "common/engine/resource/e_rtexture.h"
@@ -67,6 +67,7 @@ bool REffectsEmitter::TryIncrementSubResources()
         }
         m_pTexture = (ERTexture*)pRes;
     }
+
     return true;
 }
 
@@ -103,17 +104,7 @@ static const int kEmitterVersionMax = 3;
 
 void REffectsEmitter::OldLoad(EFile* binaryFile)
 {
-    DelRefSubResources();
-    if (m_pParticleBirthData)
-    {
-        MainHeap()->Free(m_pParticleBirthData);
-        if (m_resourceFlags & kResourceFlagOwnsInitData)
-        {
-            MainHeap()->Free(m_pEmitterInitData);
-        }
-        m_pEmitterInitData = NULL;
-        m_pParticleBirthData = NULL;
-    }
+    Deallocate();
 
     if (!binaryFile)
     {
@@ -127,12 +118,12 @@ void REffectsEmitter::OldLoad(EFile* binaryFile)
         SetResSize(resourceHeader.m_nSize);
 
         m_pParticleBirthData =
-            (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(resourceHeader.m_nSize, 64, 0, 0);
+            (FastParticleBirthData*)MainHeap()->MallocAlignedWrapper(resourceHeader.m_nSize, 64, 0, 0);
         m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)MainHeap()->MallocAlignedWrapper(
             sizeof(*m_pEmitterInitData), 16, 0, 0);
         m_resourceFlags |= kResourceFlagOwnsInitData;
 
-        FastParticleBirthDataNgc* pData = m_pParticleBirthData;
+        FastParticleBirthData* pData = m_pParticleBirthData;
         binaryFile->Read(pData, resourceHeader.m_nSize);
         CopyV1EmitterInitData(m_pEmitterInitData, (FastParticleEmitterInitDataV1*)(pData + 1));
         AddRefSubResources();
@@ -145,17 +136,7 @@ void REffectsEmitter::OldLoad(EFile* binaryFile)
 
 void REffectsEmitter::Load(EFile* binaryFile)
 {
-    DelRefSubResources();
-    if (m_pParticleBirthData)
-    {
-        MainHeap()->Free(m_pParticleBirthData);
-        if (m_resourceFlags & kResourceFlagOwnsInitData)
-        {
-            MainHeap()->Free(m_pEmitterInitData);
-        }
-        m_pEmitterInitData = NULL;
-        m_pParticleBirthData = NULL;
-    }
+    Deallocate();
 
     if (!binaryFile)
     {
@@ -168,13 +149,9 @@ void REffectsEmitter::Load(EFile* binaryFile)
         E_ASSERT(resourceHeader.GetName());
         SetResSize(resourceHeader.m_nSize);
 
-        unsigned int allocSize = sizeof(*m_pParticleBirthData) + sizeof(*m_pEmitterInitData);
-        if (resourceHeader.m_nSize >= allocSize)
-        {
-            allocSize = resourceHeader.m_nSize;
-        }
-        FastParticleBirthDataNgc* pData =
-            (FastParticleBirthDataNgc*)MainHeap()->MallocAlignedWrapper(allocSize, 64, 0, 0);
+        const unsigned int minSize = sizeof(*m_pParticleBirthData) + sizeof(*m_pEmitterInitData);
+        unsigned int allocSize = resourceHeader.m_nSize < minSize ? minSize : resourceHeader.m_nSize;
+        FastParticleBirthData* pData = (FastParticleBirthData*)MainHeap()->MallocAlignedWrapper(allocSize, 64, 0, 0);
         m_pParticleBirthData = pData;
         m_pEmitterInitData = (Effects::FastParticleEmitterInitData*)(pData + 1);
 
@@ -199,17 +176,7 @@ void REffectsEmitter::Refresh(EFile* pFile)
         return;
     }
 
-    DelRefSubResources();
-    if (m_pParticleBirthData)
-    {
-        MainHeap()->Free(m_pParticleBirthData);
-        if (m_resourceFlags & kResourceFlagOwnsInitData)
-        {
-            MainHeap()->Free(m_pEmitterInitData);
-        }
-        m_pEmitterInitData = NULL;
-        m_pParticleBirthData = NULL;
-    }
+    Deallocate();
 
     Load(pFile);
     m_resourceFlags |= kResourceFlagRefreshed;

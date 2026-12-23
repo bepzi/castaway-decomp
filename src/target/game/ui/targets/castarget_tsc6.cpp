@@ -1,11 +1,12 @@
 #include "target/game/ui/targets/castarget_tsc6.h"
 #include "common/engine/manager/e_characterman.h"
 #include "target/game/ui/targets/cas_grid_target.h"
+#include "common/base/core/e_math.h"
 #include "common/base/core/e_string.h"
+#include "target/game/cas/caseventsetmorphregion.h"
 #include "target/game/cas/caseventresetcharacter.h"
 #include "target/game/cas/caseventstorecharacter.h"
 #include "target/game/ui/targets/cas_personal_target.h"
-#include "target/game/cas/caseventsetmorphregion.h"
 #include "target/game/ui/targets/cas_archetype_target.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_shaderman.h"
@@ -51,9 +52,9 @@ const unsigned int CASTargetTSC6::kGRID_SHADERS_IDS[kNUM_GRID_SHADERS] = {
     kShader_cursor_color
 };
 
-ERShader* CASTargetTSC6::s_pGridIconShaders[kNUM_GRID_SHADERS];
-ERAnim** CASTargetTSC6::s_pIdleAnimations;
-ERCharacter* CASTargetTSC6::s_pIdleAnimCharacters;
+ERShader* CASTargetTSC6::s_pGridIconShaders[kNUM_GRID_SHADERS] = { NULL };
+ERAnim** CASTargetTSC6::s_pIdleAnimations = NULL;
+ERCharacter* CASTargetTSC6::s_pIdleAnimCharacters = NULL;
 
 static const int kCASLocalizableStringSize = 4096;
 static const unsigned int kCASRequiredPersonalityPoints = 25;
@@ -103,22 +104,14 @@ CASTargetTSC6::CASTargetTSC6(bool skipUI)
     m_nFlags.setFlag(kFlagHandleInput, true);
     m_filterId = 0;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CASTargetTSC6::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CASTargetTSC6::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASTargetTSC6::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASTargetTSC6::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &CASTargetTSC6::Draw);
-
-    m_className = "CASTargetTSC6";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CASTargetTSC6, "CASTargetTSC6");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallCMUFlashCommands();
     InstallSetVariableCommand("K2Y_done");
 
     InitializeToScreen(m_currentScreenState, CASTargetTSC6::CAS_GENDER_SCREEN);
-    m_nFlags.clearMask(0x3ff);
+    m_nFlags.clearMask((1 << kFlagHandleInput) - 1);
     Init(skipUI);
 }
 
@@ -137,6 +130,7 @@ CASTargetTSC6::~CASTargetTSC6()
     {
         GetSoundPlayer()->PauseMusic();
     }
+
     if (_gd.m_pCharacterTarget)
     {
         UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeNewGame);
@@ -154,10 +148,10 @@ CASTargetTSC6::~CASTargetTSC6()
         SAFE_DELETE(m_pCharRenderer[i]);
         SetHasCharacterInSlot(i, false);
     }
+
     SAFE_DELETE_ARR(m_pCharRenderer);
     SAFE_DELETE_ARR(m_pCharState);
     SAFE_DELETE(m_pMediator);
-
     SAFE_RELEASE(m_pScene);
 }
 
@@ -180,9 +174,10 @@ void CASTargetTSC6::Init(bool bSkipUI)
     {
         m_pNPCEditor = new CasNpcEditor();
     }
+
     if (m_pNPCEditor)
     {
-        m_pMediator->AddListener((CasListener*)m_pNPCEditor);
+        m_pMediator->AddListener(m_pNPCEditor);
         if (_globals.Cheats.m_casEnableSimNpcEditing)
         {
             m_pNPCEditor->Enable(CasNpcEditor::kEDIT_NPC);
@@ -240,6 +235,7 @@ void CASTargetTSC6::Init(bool bSkipUI)
     {
         m_nFlags.setFlag(kFlagUILoaded);
     }
+
     m_nFlags.setFlag(kFlagTargetReady, true);
 }
 
@@ -315,6 +311,7 @@ void CASTargetTSC6::PreloadIdleAnimations()
     {
         s_pIdleAnimations[i] = _animman.AddRef(CasSimRenderer::s_nCasFemaleSimAnimations[i], NULL, 0);
     }
+
     for (unsigned int i = 0; i < nNumAnimationsPerGender; i++)
     {
         s_pIdleAnimations[nNumAnimationsPerGender + i] =
@@ -337,6 +334,7 @@ void CASTargetTSC6::UnloadIdleAnimations()
     {
         SAFE_DEL_REF(s_pIdleAnimations[i]);
     }
+
     SAFE_DELETE_ARR(s_pIdleAnimations);
     SAFE_DEL_REF(s_pIdleAnimCharacters);
 }
@@ -390,10 +388,12 @@ void CASTargetTSC6::SetVariable(const char* szVar, const char* szValue)
         {
             SaveName();
         }
+#if defined(EA_PLATFORM_REVOLUTION)
         if (_gpAptViewer)
         {
             _gpAptViewer->AnalogOnlyNavigation(true);
         }
+#endif
     }
     else if (strcmp("CHT_Accept", szVar) == 0)
     {
@@ -424,7 +424,6 @@ void CASTargetTSC6::SetVariable(const char* szVar, const char* szValue)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szValue));
     }
-#endif
     else if (strcmp("CMU_Rollover", szVar) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -432,6 +431,7 @@ void CASTargetTSC6::SetVariable(const char* szVar, const char* szValue)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 void CASTargetTSC6::SetVariable_CGR_Hit(const char* szValue)
@@ -464,7 +464,7 @@ void CASTargetTSC6::SetVariable_CGR_Hit(const char* szValue)
                 if (bodyPart != Character::kSIM_UNUSED_BODY_PART_TSC6 && bodyPart != Character::kINVALID_BODY_PART)
                 {
                     SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(bodyPart);
-                    if ((pSimBodyPart->Flags() & Sim::kBodyPartFlagDyeable))
+                    if (pSimBodyPart->Flags() & Sim::kBodyPartFlagDyeable)
                     {
                         unsigned char nMaxTexture = pSimBodyPart->GetNumPossibleTextureVariations();
                         if (nMaxTexture > 1)
@@ -591,8 +591,7 @@ void CASTargetTSC6::SetVariable_CMU_morphVal(const char* szVar, const char* szVa
     }
 
     float fMorphValue = 0.0f;
-    float fScale =
-        AtoF(szValue) / 100.0f < 0.0f ? 0.0f : (AtoF(szValue) / 100.0f > 1.0f ? 1.0f : AtoF(szValue) / 100.0f);
+    float fScale = ECLAMP(AtoF(szValue) / 100.0f, 0.0f, 1.0f);
     switch (currMorphRegion)
     {
         case CasEventMorphCharacter::SIM_EYES:
@@ -684,7 +683,8 @@ void CASTargetTSC6::SetVariable_CMU_Randomize(const char*)
     UIAUDIO::Instance()->PlaySound(kSample_ui_randomize);
 
     CasSimDescription* pSimDesc = GetMediator()->GetEditSimDescription();
-    pSimDesc->Randomize((Character::eSpecies)!m_nFlags[kFlagGenderMale], true, false);
+    Character::eSpecies species = m_nFlags[kFlagGenderMale] ? Character::kSimMale : Character::kSimFemale;
+    pSimDesc->Randomize(species, true, false);
     GetMediator()->PostEvent(CasEventInitCharacter(*pSimDesc, true, 0, false));
 }
 
@@ -735,6 +735,7 @@ void CASTargetTSC6::SetVariable_CAS_nav(const char* szValue)
                 {
                     pSimDesc->PersonalityValue((PersonalityEnum)i) = m_pCASPersonalTarget->GetSavedPersVal(i);
                 }
+
                 bNavResult = true;
             }
             else if (nTotalPersVal < kCASRequiredPersonalityPoints)
@@ -746,6 +747,7 @@ void CASTargetTSC6::SetVariable_CAS_nav(const char* szValue)
             {
                 bNavResult = false;
             }
+
             if (!bNavResult)
             {
                 return;
@@ -816,6 +818,8 @@ void CASTargetTSC6::OnButtonSelect(const char* szParams)
             break;
         case CAS_ARCHETYPE_SCREEN:
             break;
+        default:
+            break;
     }
 
     BroadcastNewFocus();
@@ -866,6 +870,7 @@ void CASTargetTSC6::OnButtonSelect_MainScreen(CASTargetTSC6::eCASMenuButtons but
             BackoutAndShutdown(true);
             break;
 
+        case CAS_BUTTON_BACK:
         default:
             if (GetMediator()->GetCasMode() == CasMediator::kCasModeCAFEditSim)
             {
@@ -913,18 +918,14 @@ void CASTargetTSC6::OnButtonSelect_BodyMorphBodyScreen(CASTargetTSC6::eCASMenuBu
     switch (button_selected)
     {
         case CAS_BUTTON_BACK:
-        {
             m_pMediator->PostEvent(CasEventResetCharacter((*m_pCharState)->GetSimDescription()->GetSpecies()));
             RestorePreviousFlashScreen(true);
             break;
-        }
         case CAS_BUTTON_MORPHBODY_DONE:
         default:
-        {
             m_pMediator->PostEvent(CasEventStoreCharacter());
             RestorePreviousFlashScreen(true);
             break;
-        }
     }
 }
 
@@ -933,7 +934,6 @@ void CASTargetTSC6::OnButtonSelect_BodyMorphHeadScreen(CASTargetTSC6::eCASMenuBu
     switch (button_selected)
     {
         case CAS_BUTTON_BACK:
-        {
             m_pMediator->GetSimRenderer()
                 ->GetSimModel()
                 ->GetSimModelPart(Character::kSIM_HEAD_TSC6)
@@ -943,16 +943,13 @@ void CASTargetTSC6::OnButtonSelect_BodyMorphHeadScreen(CASTargetTSC6::eCASMenuBu
             BroadcastNewFocus();
             RestorePreviousFlashScreen(true);
             break;
-        }
 
         case CAS_BUTTON_MORPHHEAD_DONE:
         default:
-        {
             m_pMediator->PostEvent(CasEventStoreCharacter());
             m_pMediator->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_NONE));
             RestorePreviousFlashScreen(true);
             break;
-        }
     }
 }
 
@@ -990,6 +987,7 @@ void CASTargetTSC6::OnButtonSelect_FashionScreen(CASTargetTSC6::eCASMenuButtons 
             }
             break;
 
+        case CAS_BUTTON_BACK:
         default:
             if (GetMediator()->GetCasMode() == CasMediator::kCasModeCAFEditFashion)
             {
@@ -1064,6 +1062,7 @@ void CASTargetTSC6::OnButtonSelect_FashionHeadScreen(CASTargetTSC6::eCASMenuButt
 
                 case CAS_BUTTON_BACK:
                 case CAS_BUTTON_FASHION_HEAD_FACIALFEATURE:
+                case CAS_BUTTON_FASHION_HEAD_DONE:
                 default:
                     RestorePreviousFlashScreen(true);
                     break;
@@ -1172,10 +1171,13 @@ void CASTargetTSC6::OnButtonChange(const char* szParams)
     {
         return;
     }
+
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_nFlags[kFlagGridOverlayOpen])
     {
         return;
     }
+#endif
 
     int button_number = AtoI(szParams);
     if (m_currentScreenState.screenName == CAS_BODY_MORPH_HEAD_SCREEN)
@@ -1183,30 +1185,20 @@ void CASTargetTSC6::OnButtonChange(const char* szParams)
         switch (button_number)
         {
             case CAS_BUTTON_MORPHHEAD_HEAD:
-            {
                 GetMediator()->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_HEAD));
                 break;
-            }
             case CAS_BUTTON_MORPHHEAD_EYES:
-            {
                 GetMediator()->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_EYES));
                 break;
-            }
             case CAS_BUTTON_MORPHHEAD_NOSE:
-            {
                 GetMediator()->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_NOSE));
                 break;
-            }
             case CAS_BUTTON_MORPHHEAD_MOUTH:
-            {
                 GetMediator()->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_LIPS));
                 break;
-            }
             case CAS_BUTTON_MORPHHEAD_JAW:
-            {
                 GetMediator()->PostEvent(CasEventSetMorphRegion(CasEventMorphCharacter::SIM_CHIN));
                 break;
-            }
         }
     }
 
@@ -1297,6 +1289,9 @@ void CASTargetTSC6::HandleArrowButton(const char* szValue)
         }
 
         case CAS_ASPIRATION_SCREEN:
+        case CAS_PERSONALITY_SCREEN:
+        case CAS_NAME_SCREEN:
+        case CAS_ARCHETYPE_SCREEN:
             break;
         default:
             break;
@@ -1385,7 +1380,7 @@ char* CASTargetTSC6::GetVariable(const char* szVar)
         }
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kCAS_UI_STRING_SIZE);
     return retStr;
 }
 
@@ -1484,9 +1479,9 @@ unsigned short* CASTargetTSC6::GetLocalizable(const char* szVar)
             break;
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kCASLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kCASLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -1531,6 +1526,7 @@ void CASTargetTSC6::GetLocalizable_MainScreen(const char* szVar, unsigned short*
         {
             ewcscpy(wideStr, _globals.GetNewUIString("cas_main", NULL));
         }
+
         Install2DObject("CMU_titleIcon", kShader_cas_main_icon, 0);
     }
     else if (strcmp("CMU_button_00", szVar) == 0)
@@ -1901,6 +1897,7 @@ void CASTargetTSC6::GetLocalizable_FashionBottomScreen(const char* szVar, unsign
         {
             ewcscpy(wideStr, _globals.GetNewUIString("cas_body_pants_skirts", NULL));
         }
+
         Install2DObject("CMU_buttonIcon00", kShader_pants_skirts, 0);
     }
     else if (strcmp("CMU_button_01", szVar) == 0)
@@ -2042,12 +2039,14 @@ void CASTargetTSC6::InstallCMUFlashCommands()
     InstallSetVariableCommand("CMU_sexSet");
     InstallSetVariableCommand("CMU_Randomize");
     InstallSetVariableCommand("CHT_Accept");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("CMU_rgKey");
     InstallSetVariableCommand("CMU_rgOffSetX");
     InstallSetVariableCommand("CMU_rgOffSetY");
     InstallSetVariableCommand("CMU_rgSizeX");
     InstallSetVariableCommand("CMU_rgSizeY");
     InstallSetVariableCommand("CMU_Rollover");
+#endif
 
     InstallGetLocalizableCommand("CMU_title");
     InstallGetLocalizableCommand("CMU_button_00");
@@ -2103,11 +2102,12 @@ void CASTargetTSC6::RestorePreviousFlashScreen(bool bRefresh)
         return;
     }
 
-    m_currentScreenState = m_UIScreenStack.top();
+    m_currentScreenState = (CASUIScreenState)m_UIScreenStack.top();
     m_UIScreenStack.pop();
 #if defined(EA_PLATFORM_REVOLUTION)
     m_WiiMoteToGridInteractor.SetMaxItems(m_currentScreenState.numButtons + m_currentScreenState.extraButtons);
 #endif
+
     if (bRefresh)
     {
         RefreshFlashUIScreen(m_currentScreenState);
@@ -2149,8 +2149,8 @@ void CASTargetTSC6::OverlayNewFlashScreen(CASTargetTSC6::eScreenName screenId, u
 void CASTargetTSC6::OverlayNewFlashScreenHidePrevious(CASTargetTSC6::eScreenName screenId, unsigned int highlighted)
 {
     CASUIScreenState newScreen;
-    newScreen.highlightedButton = highlighted;
     newScreen.screenName = screenId;
+    newScreen.highlightedButton = highlighted;
     newScreen.numButtons = BuildButtonString(screenId, newScreen.buttonStr, newScreen.fashionDesignButtons);
 #if defined(EA_PLATFORM_REVOLUTION)
     newScreen.extraButtons = GetExtraButtons(screenId);
@@ -2395,6 +2395,7 @@ int CASTargetTSC6::FashionDesignBuildButtonStr(char* buttonStr, CASTargetTSC6::e
             bTestMod = pSimState->GetSimDescription()->ChangeEventTypeHasMoreThanOneOption(
                 (CasEventChangeCharacter::CharacterPart)changeEvent);
         }
+
         if (!bTestMod || buttonIndex >= kCAS_MAX_NUM_FASHION_FIELDS)
         {
             continue;
@@ -2403,7 +2404,14 @@ int CASTargetTSC6::FashionDesignBuildButtonStr(char* buttonStr, CASTargetTSC6::e
         if (subOption == CAS_BUTTON_CFC_MATERIAL)
         {
             Character::eBodyPart bodyPart = ConvertPartUIFocusToBodyPart(nCurPartFocus);
-            displayDyeCount = pSimDesc->UseDyesForTextureVariation(bodyPart);
+            if (pSimDesc->UseDyesForTextureVariation(bodyPart))
+            {
+                displayDyeCount = true;
+            }
+            else
+            {
+                displayDyeCount = false;
+            }
         }
 
         fashionDesignButtons[buttonIndex] = (CASTargetTSC6::eCASMenuButtons)subOption;
@@ -2698,6 +2706,7 @@ void CASTargetTSC6::PrintCurrentAndMaxOptionString(char* outputStr, int curPartU
                     {
                         currOption -= 1;
                     }
+
                     maxOption = pBodyPart->GetNumPossibleModelCodes() - 1;
                     break;
             }
@@ -2721,7 +2730,7 @@ void CASTargetTSC6::PrintCurrentAndMaxOptionString(char* outputStr, int curPartU
                     int nNumPossibleStyles = pBodyPart->GetNumPossibleStyles(pBodyPart->ModelCodeIndex());
                     maxOption = pBodyPart->GetNumValidStyles(pBodyPart->ModelCodeIndex());
                     int nCurrentOption = maxOption - nNumPossibleStyles;
-                    nCurrentOption = (nCurrentOption < 0) ? 0 : nCurrentOption;
+                    nCurrentOption = EMAX(nCurrentOption, 0);
                     currOption = pBodyPart->StyleIndex() - nCurrentOption;
                     break;
                 }
@@ -2736,10 +2745,10 @@ void CASTargetTSC6::PrintCurrentAndMaxOptionString(char* outputStr, int curPartU
         }
     }
 
-    currOption++;
-    currOption = (currOption < 1) ? maxOption : ((currOption > maxOption) ? 1 : currOption);
-    m_CurrentFashionChoice[m_currentScreenState.highlightedButton] = currOption;
-    Snprintf(outputStr, kCAS_UI_STRING_SIZE, "%d/%d", currOption, maxOption);
+    int nextOption = currOption + 1;
+    int displayOption = EWRAP(nextOption, 1, maxOption);
+    m_CurrentFashionChoice[m_currentScreenState.highlightedButton] = displayOption;
+    Snprintf(outputStr, kCAS_UI_STRING_SIZE, "%d/%d", displayOption, maxOption);
     m_nArrowDirection = 0;
 }
 
@@ -2764,6 +2773,7 @@ void CASTargetTSC6::RemoveKeyboard()
     {
         m_pMediator->RemoveListener(m_pK2YTarget);
     }
+
     SAFE_DELETE(m_pK2YTarget);
 }
 
@@ -2790,6 +2800,7 @@ void CASTargetTSC6::Update()
         m_CursorTracker.Update(dummy, m_CursorPoint, dummy, false, m_CurrentControllerCursorPosXY);
         m_WiiMoteToGridInteractor.FindKeyByCursorIntersection(m_CursorPoint);
     }
+
     UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
 #endif
 
@@ -2797,6 +2808,7 @@ void CASTargetTSC6::Update()
     {
         m_pCASGridTarget->Update();
     }
+
     if (m_pCASArchetypeTarget)
     {
         m_pCASArchetypeTarget->Update();
@@ -2853,7 +2865,9 @@ void CASTargetTSC6::Draw(ERC* prc)
 void CASTargetTSC6::GotoInitialScreen()
 {
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_CAPET_CMU);
-    UIObjectBase::AptViewer_CallFunction("hideAnimatedLoadingClock", NULL, NULL, 0, NULL);
+#if defined(EA_PLATFORM_REVOLUTION)
+    AptViewer_CallFunction("hideAnimatedLoadingClock", NULL, NULL, 0, NULL);
+#endif
 }
 
 int CASTargetTSC6::GetCurrentUIFocus(CASTargetTSC6::CASUIScreenState screen) const
@@ -2953,9 +2967,11 @@ int CASTargetTSC6::GetCurrentUIFocus(CASTargetTSC6::CASUIScreenState screen) con
                         case CAS_BUTTON_FASHION_HEAD_FACIALTATTOO:
                             return CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO;
                         case CAS_BUTTON_FASHION_HEAD_FACIALFEATURE:
-                            return (*m_pCharState)->GetSimDescription()->GetFlag(kCharacterFlagMale) ?
-                                       CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE :
-                                       CAS_UI_FOCUS_FASHION_HEAD_DONE;
+                            if ((*m_pCharState)->GetSimDescription()->GetFlag(kCharacterFlagMale))
+                            {
+                                return CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE;
+                            }
+                            return CAS_UI_FOCUS_FASHION_HEAD_DONE;
                         case CAS_BUTTON_FASHION_HEAD_DONE:
                             return CAS_UI_FOCUS_FASHION_HEAD_DONE;
                     }
@@ -2971,9 +2987,11 @@ int CASTargetTSC6::GetCurrentUIFocus(CASTargetTSC6::CASUIScreenState screen) con
                         case CAS_BUTTON_FASHION_HEAD_FACIALTATTOO - 1:
                             return CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO;
                         case CAS_BUTTON_FASHION_HEAD_FACIALFEATURE - 1:
-                            return (*m_pCharState)->GetSimDescription()->GetFlag(kCharacterFlagMale) ?
-                                       CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE :
-                                       CAS_UI_FOCUS_FASHION_HEAD_DONE;
+                            if ((*m_pCharState)->GetSimDescription()->GetFlag(kCharacterFlagMale))
+                            {
+                                return CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE;
+                            }
+                            return CAS_UI_FOCUS_FASHION_HEAD_DONE;
                         case CAS_BUTTON_FASHION_HEAD_DONE - 1:
                             return CAS_UI_FOCUS_FASHION_HEAD_DONE;
                     }
@@ -3041,7 +3059,7 @@ bool CASTargetTSC6::IsViewingMirror() const
 void CASTargetTSC6::EnterCASEditMode(CasSimState* pCharState)
 {
     ChangeMediator(0, pCharState);
-    UIDB::UIDBSetInt("CAS_gender", 1);
+    UIDB::UIDBSetInt("CAS_gender", SimModelTSC6::kGenderIndexMale);
     if (GetMediator()->GetCasMode() == CasMediator::kCasModeCAFEditFashion)
     {
         OverlayNewFlashScreen(CASTargetTSC6::CAS_FASHION_SCREEN, 0);
@@ -3072,6 +3090,7 @@ void CASTargetTSC6::StartupMediator(bool bSkipUI)
         {
             m_pScene = CreateScene(m_pMediator->GetCasMode());
         }
+
         if (m_pScene)
         {
             m_pScene->AddRef();
@@ -3108,12 +3127,13 @@ void CASTargetTSC6::ShutdownMediator()
     {
         m_pMediator->RemoveListener(m_pK2YTarget);
     }
+
     if (m_pNPCEditor)
     {
         m_pMediator->RemoveListener(m_pNPCEditor);
     }
-    m_pMediator->RemoveListener(this);
 
+    m_pMediator->RemoveListener(this);
     if (m_pScene)
     {
         m_pMediator->RemoveListener(m_pScene);
@@ -3192,7 +3212,7 @@ void CASTargetTSC6::ChangeMediator(int nSimNum, CasSimState* pCharState)
             int neighborId = UIDB::UIDBGetInt("CAS_neighborID");
             for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
             {
-                if (neighborId == _gd.m_pFamilyConstructData->m_simCustomData[i].GetNeighborID())
+                if (_gd.m_pFamilyConstructData->m_simCustomData[i].GetNeighborID() == neighborId)
                 {
                     nSlotNum = i;
                     break;
@@ -3241,6 +3261,7 @@ CasScene* CASTargetTSC6::CreateScene(int nCASMode) const
     {
         pScene->Init();
     }
+
     return pScene;
 }
 
@@ -3279,6 +3300,7 @@ void CASTargetTSC6::BackoutAndShutdown(bool saveBeforeQuit)
         {
             SaveCASDataToNeighborhood();
         }
+
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_FREEPLAY_MANAGER);
     }
 }
@@ -3331,6 +3353,7 @@ void CASTargetTSC6::Shutdown()
     {
         LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_from_cas);
     }
+
     if (GetMediator()->GetCasMode() == CasMediator::kCasModeInGame)
     {
         _gd.m_SimSwitcherLockout = false;
@@ -3372,6 +3395,7 @@ void CASTargetTSC6::SpawnYesNoDialog(CASTargetTSC6::eCASDialogNavOptions navOpti
     {
         m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &CASTargetTSC6::DialogYesNoSelectionCallback);
     }
+
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, *this, &CASTargetTSC6::DialogNoSelectionCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
 
@@ -3428,6 +3452,7 @@ void CASTargetTSC6::DeleteSelectedClothingItem()
         {
             pClothingItem = (ClothingItem*)pItem;
         }
+
         if (!pClothingItem)
         {
             return;
@@ -3615,6 +3640,7 @@ bool CASTargetTSC6::SaveCASDataToNeighborhood()
                     {
                         nFirstSim = i;
                     }
+
                     SaveSimToFamilySlot(i);
                 }
                 else
@@ -3721,7 +3747,8 @@ void CASTargetTSC6::SaveSimToFamilySlot(int nSimNum)
     }
 
     simCustomData.SetThumbnailTexture(
-        m_pCharRenderer[nSimNum]->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, 32, 32, 8, 0));
+        m_pCharRenderer[nSimNum]->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, CasSimRenderer::kThumbnailSize,
+                                              CasSimRenderer::kThumbnailSize, CasSimRenderer::kThumbnailDepth, 0));
 
     switch (m_pMediator->GetCasMode())
     {

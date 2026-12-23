@@ -83,7 +83,7 @@ enum EFontMatrixType
 class ERFont : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERFont, EResource);
+    E_DECLARE_TYPE(ERFont, EResource);
     virtual ~ERFont();
     virtual void Load(EFile& s);
     EVec2 GetStringSize(const char* szString, EWindow* pWin, bool bNormalized)
@@ -107,6 +107,7 @@ public:
                     posNormalized);
     }
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+    void* operator new(size_t, void* p) { return p; }
     ERFont();
     void Deallocate();
     void SetSize(float ySize, float aspect, bool findClosest);

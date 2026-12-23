@@ -6,7 +6,7 @@
 #include "common/engine/effects/fastparticleemitter.h"
 #include "common/engine/resource/reffects_emitter.h"
 
-Effects::EffectsManager* Effects::EffectsManager::s_pSingleton;
+Effects::EffectsManager* Effects::EffectsManager::s_pSingleton = NULL;
 
 Effects::EffectsManager* Effects::EffectsManager::GetSingleton()
 {

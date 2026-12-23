@@ -7,9 +7,9 @@ CTilePt CTilePt::sDirections[kMaxDir + 1] = {
 
 CTilePt::CTilePt(const EVec3& v)
 {
-    mLevel = 1;
     mX = v.x;
     mY = v.y;
+    mLevel = 1;
 }
 
 EVec3 CTilePt::GetEVec3() const { return EVec3(mX, mY, mLevel); }
@@ -164,7 +164,9 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
 {
     eCTilePtDir dir;
     if (origin == end)
+    {
         return kNone;
+    }
 
     int o_x = origin.GetX();
     int o_y = origin.GetY();
@@ -177,12 +179,12 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
     int orig_row = origin.GetRow();
     int orig_column = origin.GetColumn();
 
-    o_x = EABS(delta_x);
-    o_y = EABS(delta_y);
+    int abs_x = EABS(delta_x);
+    int abs_y = EABS(delta_y);
     int diff_cols = EABS(end_column - orig_column) / 2;
     int diff_rows = EABS(end_row - orig_row) / 2;
 
-    if (o_x < o_y && o_x <= diff_cols && o_x <= diff_rows)
+    if (abs_x < abs_y && abs_x <= diff_cols && abs_x <= diff_rows)
     {
         if (delta_y < 0)
         {
@@ -193,7 +195,7 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
             dir = kSW;
         }
     }
-    else if (o_y < o_x && o_y <= diff_cols && o_y <= diff_rows)
+    else if (abs_y < abs_x && abs_y <= diff_cols && abs_y <= diff_rows)
     {
         if (delta_x < 0)
         {
@@ -204,7 +206,7 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
             dir = kSE;
         }
     }
-    else if (diff_cols < o_x && diff_cols < o_y && diff_cols < diff_rows)
+    else if (diff_cols < abs_x && diff_cols < abs_y && diff_cols < diff_rows)
     {
         if (end_row < orig_row)
         {
@@ -219,7 +221,9 @@ eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
     {
         dir = kE;
         if (end_column < orig_column)
+        {
             dir = kW;
+        }
     }
 
     return dir;

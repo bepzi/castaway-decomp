@@ -113,7 +113,7 @@ public:
 class ERSoundTrackData : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERSoundTrackData, EResource);
+    E_DECLARE_TYPE(ERSoundTrackData, EResource);
     virtual ~ERSoundTrackData();
     SndInstruction& GetInstruction(unsigned int i) { return m_prog[i]; }
     unsigned int GetProgramSize() { return m_prog.size(); }

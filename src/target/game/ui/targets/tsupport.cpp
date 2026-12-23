@@ -1,9 +1,9 @@
 #include "target/game/ui/targets/tsupport.h"
 #include "common/base/e_standard_heap.h"
 
-unsigned int* SerializeUIGameData::m_pLoadBuffers[kNumLoadBuffers];
-unsigned int* SerializeUIGameData::m_pBuffer;
-bool SerializeUIGameData::m_bInitialized;
+unsigned int* SerializeUIGameData::m_pBuffer = NULL;
+bool SerializeUIGameData::m_bInitialized = false;
+unsigned int* SerializeUIGameData::m_pLoadBuffers[kNumLoadBuffers] = { NULL };
 
 void SerializeUIGameData::Load(NghResFile::SectionID section, const NghResFile::SaveRecord& saveRec)
 {
@@ -75,10 +75,10 @@ void FillNumberField(char* buffer, int i, int minFieldSize)
 
 UIStringGenerator::UIStringGenerator(const char* baseString, int numStrings, int minFieldSize)
 {
-    char scratchSpace[20];
     m_NumStrings = numStrings;
     m_Strings = new char*[numStrings];
-    int stringSize = minFieldSize + strlen(baseString) + 1;
+    int stringSize = strlen(baseString) + minFieldSize + 1;
+    char scratchSpace[20];
     for (int i = 0; i < m_NumStrings; i++)
     {
         m_Strings[i] = new char[stringSize];

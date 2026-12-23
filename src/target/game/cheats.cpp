@@ -10,11 +10,15 @@
 #include "common/engine/utility/e_cheatmenu.h"
 #include "target/game/simulator/utility/thashlist.h"
 #include "target/game/appmain.h"
+#include <ctype.h>
 #include <limits.h>
 
 static const int kMaxCheatDescriptionLength = 350;
 static const int kCheatDescriptionColumn = 51;
 static const int kMaxCheatIncrement = 10;
+static const int kMaxCheatTokenLength = 64;
+static const int kMaxCheatLineLength = 256;
+static const float kCheatFloatIncrement = 0.1f;
 
 ECheats::ECheats()
 {
@@ -294,7 +298,160 @@ void ECheats::EmptyLookupList()
     m_nextCheatIndex = 0;
 }
 
-void ECheats::ReadCheatsFile() { m_AlreadyReadCheatsFromFile = true; }
+void ECheats::ReadCheatsFile()
+{
+    m_AlreadyReadCheatsFromFile = true;
+
+#if defined(EA_PLATFORM_PS2)
+    EFile* pFile;
+    if (!_eorFileSys.Create(pFile, "SYSTEM.CNF", "rb", EFile::DT_UNSPECIFIED, EFile::AM_UNSPECIFIED, 0))
+    {
+        return;
+    }
+
+    char* pFileText = (char*)MainHeap()->MallocWrapper(pFile->GetLength() + 1, 0);
+    if (!pFileText)
+    {
+        _eorFileSys.Destroy(pFile);
+        return;
+    }
+
+    bool bWrongVersion = false;
+    char* pText = pFileText;
+    memset(pFileText, 0, pFile->GetLength() + 1);
+    pFile->Read(pFileText, pFile->GetLength());
+    _eorFileSys.Destroy(pFile);
+
+    HashIterator<ECheatLookup, char*, 64> pCheat;
+    while (*pText)
+    {
+        char szLine[kMaxCheatLineLength];
+        szLine[0] = 0;
+
+        char* pLine = szLine;
+        while (*pText && *pText != '\n')
+        {
+            *pLine++ = *pText++;
+        }
+        if (*pText)
+        {
+            *pLine++ = *pText++;
+        }
+        *pLine = 0;
+        if (szLine[0] == '#')
+        {
+            continue;
+        }
+
+        char szName[kMaxCheatTokenLength];
+        char szValue[kMaxCheatTokenLength];
+        szName[0] = 0;
+        szValue[0] = 0;
+
+        int pos = 0;
+        int i = 0;
+        while (isgraph(szLine[pos]) && szLine[pos] != '=' && i < kMaxCheatTokenLength)
+        {
+            szName[i++] = szLine[pos++];
+        }
+        szName[i] = 0; // POTENTIAL RETAIL BUG: out of bounds after kMaxCheatTokenLength characters
+
+        while (szLine[pos] && (!isgraph(szLine[pos]) || szLine[pos] == '='))
+        {
+            pos++;
+        }
+
+        i = 0;
+        while (isgraph(szLine[pos]) && i < kMaxCheatTokenLength)
+        {
+            szValue[i++] = szLine[pos++];
+        }
+        szValue[i] = 0;
+
+        pCheat = m_cheatLookup.find(szName);
+        if (pCheat != m_cheatLookup.end())
+        {
+            ECheatLookup* cheat = *pCheat;
+            switch (cheat->GetType())
+            {
+                case CHEAT_TYPE_BOOL:
+                    *(bool*)cheat->GetVarPointer() = AtoI(szValue) != 0;
+                    break;
+                case CHEAT_TYPE_FLOAT:
+                    *(float*)cheat->GetVarPointer() = AtoF(szValue);
+                    break;
+                case CHEAT_TYPE_U8:
+                case CHEAT_TYPE_S8:
+                case CHEAT_TYPE_LOG_LEVEL:
+                    *(unsigned char*)cheat->GetVarPointer() = AtoI(szValue);
+                    break;
+                case CHEAT_TYPE_S16:
+                    *(short*)cheat->GetVarPointer() = AtoI(szValue);
+                    break;
+                case CHEAT_TYPE_VERSION:
+                {
+                    float fGameVersion = 0.0f;
+                    float fFileVersion = 0.0f;
+                    float fVersion;
+                    if (stricmp(szName, "VER") == 0)
+                    {
+                        if (Sscanf(GAME_VERSION, "%f", &fVersion) == 1)
+                        {
+                            fGameVersion = fVersion;
+                        }
+                        if (Sscanf(szValue, "%f", &fVersion) == 1)
+                        {
+                            fFileVersion = fVersion;
+                        }
+
+                        if (fGameVersion != fFileVersion)
+                        {
+                            bWrongVersion = true;
+                        }
+                        else
+                        {
+                            strcpy((char*)cheat->GetVarPointer(), szValue);
+                        }
+                    }
+                    else
+                    {
+                        if (Sscanf(CHEAT_VERSION, "%f", &fVersion) == 1)
+                        {
+                            fGameVersion = fVersion;
+                        }
+                        if (Sscanf(szValue, "%f", &fVersion) == 1)
+                        {
+                            fFileVersion = fVersion;
+                        }
+
+                        if (fFileVersion < fGameVersion)
+                        {
+                            bWrongVersion = true;
+                        }
+                        else
+                        {
+                            strcpy((char*)cheat->GetVarPointer(), szValue);
+                        }
+                    }
+                    break;
+                }
+                case CHEAT_TYPE_STRING:
+                    strcpy((char*)cheat->GetVarPointer(), szValue);
+                    break;
+            }
+
+            if (bWrongVersion)
+            {
+                break;
+            }
+        }
+    }
+
+    _pResLoader->EnableReloads(false);
+    _pGfx->SetAllowWireframe(false);
+    MainHeap()->Free(pFileText);
+#endif
+}
 
 void ECheats::WriteCheatsFile() {}
 
@@ -311,6 +468,7 @@ void* GetCheatVariable(HashList<ECheatLookup, char*, 64>& list,
         E_ASSERT(cheat->GetType());
         return cheat->GetVarPointer();
     }
+
     return NULL;
 }
 
@@ -319,11 +477,11 @@ void ECheats::EnableCheats()
     HashIterator<ECheatLookup, char*, 64> pCheat;
     for (pCheat = m_cheatLookup.begin(); pCheat != m_cheatLookup.end(); ++pCheat)
     {
-        ECheatLookup* cheat = *pCheat;
-        if (cheat->AddToMenu())
+        ECheatLookup& cheat = **pCheat;
+        if (cheat.AddToMenu())
         {
-            cheat->SetDebugMenuItem(new ECheatDMI(*pCheat));
-            CheatMenuParams::s_cheatMenuParams.Add(*cheat->GetDebugMenuItem());
+            cheat.SetDebugMenuItem(new ECheatDMI(*pCheat));
+            CheatMenuParams::s_cheatMenuParams.Add(*cheat.GetDebugMenuItem());
         }
     }
 }
@@ -333,12 +491,12 @@ void ECheats::DisableCheats()
     HashIterator<ECheatLookup, char*, 64> pCheat;
     for (pCheat = m_cheatLookup.begin(); pCheat != m_cheatLookup.end(); ++pCheat)
     {
-        ECheatLookup* cheat = *pCheat;
-        if (cheat->AddToMenu())
+        ECheatLookup& cheat = **pCheat;
+        if (cheat.AddToMenu())
         {
-            CheatMenuParams::s_cheatMenuParams.Remove(*cheat->GetDebugMenuItem());
-            delete cheat->GetDebugMenuItem();
-            cheat->SetDebugMenuItem(NULL);
+            CheatMenuParams::s_cheatMenuParams.Remove(*cheat.GetDebugMenuItem());
+            delete cheat.GetDebugMenuItem();
+            cheat.SetDebugMenuItem(NULL);
         }
     }
 }
@@ -357,9 +515,8 @@ ECheatLookup::ECheatLookup(int index,
     m_name[sizeof(m_name) - 1] = 0;
     m_pVar = pVar;
 
-    strlen(pDescr);
-    int len = strlen(pDescr) + 1;
-    if (len > kMaxCheatDescriptionLength)
+    E_ASSERT(strlen(pDescr) < kMaxCheatDescriptionLength);
+    if ((int)strlen(pDescr) + 1 > kMaxCheatDescriptionLength)
     {
         m_pDescription = "";
     }
@@ -373,9 +530,13 @@ ECheatLookup::ECheatLookup(int index,
     m_pDMI = NULL;
 }
 
+unsigned int ECheatLookup::hash(const char* name) { return EChecksum::Compute(name); }
+
+bool ECheatLookup::compare(const char* name) const { return strcmp(name, m_name) == 0; }
+
 void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
 {
-    char s[256];
+    char s[kMaxCheatLineLength];
     int len;
     int numTab;
     int i;
@@ -384,7 +545,7 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
     switch (m_type)
     {
         case CHEAT_TYPE_BOOL:
-            Sprintf(s, "%s = %d", m_name, *(unsigned char*)m_pVar);
+            Sprintf(s, "%s = %d", m_name, *(bool*)m_pVar);
             break;
         case CHEAT_TYPE_U8:
             Sprintf(s, "%s = %d", m_name, *(unsigned char*)m_pVar);
@@ -415,6 +576,7 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
         {
             numTab = 1;
         }
+
         if (numTab > 0)
         {
             for (i = 0; i < numTab; i++)
@@ -438,7 +600,8 @@ void ECheatLookup::WriteCheat(EFile* pFile, int& cnt)
     if (m_bExtraNewLine)
     {
         Sprintf(s, "\r\n");
-        pFile->Write(s, strlen(s));
+        len = strlen(s);
+        pFile->Write(s, len);
         cnt = 0;
     }
 }
@@ -454,7 +617,7 @@ void ECheatDMI::GetValue(char* szBuffer)
     switch (m_pVariable->GetType())
     {
         case CHEAT_TYPE_BOOL:
-            if (*(unsigned char*)m_pVariable->GetVarPointer())
+            if (*(bool*)m_pVariable->GetVarPointer())
             {
                 strcpy(szBuffer, "true");
             }
@@ -522,11 +685,11 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
         case CHEAT_TYPE_FLOAT:
             if (button == E_DMB_LEFT)
             {
-                *(float*)m_pVariable->GetVarPointer() -= 0.1f;
+                *(float*)m_pVariable->GetVarPointer() -= kCheatFloatIncrement;
             }
             else if (button == E_DMB_RIGHT)
             {
-                *(float*)m_pVariable->GetVarPointer() += 0.1f;
+                *(float*)m_pVariable->GetVarPointer() += kCheatFloatIncrement;
             }
             break;
 
@@ -587,8 +750,8 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button)
 
 void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
 {
-    int inc = 10.0f * f;
-    inc = inc < 1 ? 1 : (inc > kMaxCheatIncrement ? kMaxCheatIncrement : inc);
+    int inc = kMaxCheatIncrement * f;
+    inc = ECLAMP(inc, 1, kMaxCheatIncrement);
 
     switch (m_pVariable->GetType())
     {
@@ -596,12 +759,9 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
         {
             unsigned char& val = *(unsigned char*)m_pVariable->GetVarPointer();
             int sval = val;
-            if (button == E_DMB_LEFT)
-            {
-                inc = -inc;
-            }
-            sval += inc;
-            val = sval < 0 ? 0 : (sval > (int)UINT8_MAX ? UINT8_MAX : sval);
+            sval += button == E_DMB_LEFT ? -inc : inc;
+            sval = ECLAMP(sval, 0, (int)UINT8_MAX);
+            val = sval;
             break;
         }
 
@@ -609,29 +769,22 @@ void ECheatDMI::ButtonPress(EDebugMenuButton button, float f)
         {
             signed char& val = *(signed char*)m_pVariable->GetVarPointer();
             int sval = val;
-            if (button == E_DMB_LEFT)
-            {
-                inc = -inc;
-            }
-            sval += inc;
-            val = sval < INT8_MIN ? INT8_MIN : (sval > INT8_MAX ? INT8_MAX : sval);
+            sval += button == E_DMB_LEFT ? -inc : inc;
+            sval = ECLAMP(sval, INT8_MIN, INT8_MAX);
+            val = sval;
             break;
         }
 
         case CHEAT_TYPE_S16:
         {
-            signed short& val = *(signed short*)m_pVariable->GetVarPointer();
+            short& val = *(short*)m_pVariable->GetVarPointer();
             int sval = val;
-            if (button == E_DMB_LEFT)
-            {
-                inc = -inc;
-            }
-            sval += inc;
-            val = sval < INT16_MIN ? INT16_MIN : (sval > INT16_MAX ? INT16_MAX : sval);
+            sval += button == E_DMB_LEFT ? -inc : inc;
+            sval = ECLAMP(sval, INT16_MIN, INT16_MAX);
+            val = sval;
             break;
         }
 
-        case CHEAT_TYPE_NONE:
         case CHEAT_TYPE_BOOL:
         case CHEAT_TYPE_LOG_LEVEL:
         case CHEAT_TYPE_FLOAT:
@@ -644,8 +797,7 @@ inline CheatType ECheatDMI::GetType() { return m_pVariable->GetType(); }
 
 inline void* ECheatDMI::GetVariable() { return m_pVariable->GetVarPointer(); }
 
-int g_simsCtrlNumCommands = kNumSimsCtrlCommands;
-EBtnToCmdAssoc g_simsCtrlCommands[kNumSimsCtrlCommands] = {
+EBtnToCmdAssoc g_simsCtrlCommands[] = {
     { ECTRL_CMD_CHAT_HISTORY_UP, 0 },
     { ECTRL_CMD_CHAT_HISTORY_DOWN, 0 },
     { ECTRL_CMD_CHAT_TOGGLE, 0 },
@@ -660,6 +812,7 @@ EBtnToCmdAssoc g_simsCtrlCommands[kNumSimsCtrlCommands] = {
     { ECTRL_CMD_REL_NAVIGATE_LEFT, E_BTN_RSTICK_LEFT },
     { ECTRL_CMD_REL_NAVIGATE_RIGHT, E_BTN_RSTICK_RIGHT },
     { ECTRL_CMD_CURSOR_ROOM_PREVIEW, E_BTN_SELECT },
+#if defined(EA_PLATFORM_REVOLUTION)
     { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_UP },
     { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_DOWN },
     { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_LEFT },
@@ -718,5 +871,59 @@ EBtnToCmdAssoc g_simsCtrlCommands[kNumSimsCtrlCommands] = {
     { ECTRL_CMD_ANALOG_ONLY_NAVIGATE_DOWN, E_BTN_LSTICK_DOWN },
     { ECTRL_CMD_ANALOG_ONLY_NAVIGATE_LEFT, E_BTN_LSTICK_LEFT },
     { ECTRL_CMD_ANALOG_ONLY_NAVIGATE_RIGHT, E_BTN_LSTICK_RIGHT },
+#else
+    { ECTRL_CMD_CURSOR_ROTATE_LEFT, E_BTN_L },
+    { ECTRL_CMD_CURSOR_ROTATE_RIGHT, E_BTN_R },
+    { ECTRL_CMD_SLOW_TIME, E_BTN_L },
+    { ECTRL_CMD_SPEED_TIME, E_BTN_R },
+    { ECTRL_CMD_PREVIEW_ITEM, E_BTN_R },
+    { ECTRL_CMD_START_GAME, E_BTN_START },
+    { ECTRL_CMD_JUST_START, E_BTN_START },
+    { ECTRL_CMD_PAUSE, E_BTN_START },
+    { ECTRL_CMD_ACTIONMENU_PREVIOUS_ACTION, E_BTN_DPAD_UP },
+    { ECTRL_CMD_ACTIONMENU_NEXT_ACTION, E_BTN_DPAD_DOWN },
+    { ECTRL_CMD_ACTIONMENU_PREVIOUS_OBJECT, E_BTN_DPAD_LEFT },
+    { ECTRL_CMD_ACTIONMENU_NEXT_OBJECT, E_BTN_DPAD_RIGHT },
+    { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_UP },
+    { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_DOWN },
+    { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_LEFT },
+    { ECTRL_CMD_RIGHT_STICK, E_BTN_RSTICK_RIGHT },
+    { ECTRL_CMD_NAVIGATE_UP, E_BTN_DPAD_UP },
+    { ECTRL_CMD_NAVIGATE_DOWN, E_BTN_DPAD_DOWN },
+    { ECTRL_CMD_NAVIGATE_LEFT, E_BTN_DPAD_LEFT },
+    { ECTRL_CMD_NAVIGATE_RIGHT, E_BTN_DPAD_RIGHT },
+    { ECTRL_CMD_NAVIGATE_UP, E_BTN_LSTICK_UP },
+    { ECTRL_CMD_NAVIGATE_DOWN, E_BTN_LSTICK_DOWN },
+    { ECTRL_CMD_NAVIGATE_LEFT, E_BTN_LSTICK_LEFT },
+    { ECTRL_CMD_NAVIGATE_RIGHT, E_BTN_LSTICK_RIGHT },
+    { ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, E_BTN_DPAD_UP },
+    { ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, E_BTN_DPAD_DOWN },
+    { ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, E_BTN_DPAD_LEFT },
+    { ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, E_BTN_DPAD_RIGHT },
+    { ECTRL_CMD_CHANGE_CONTROL_MODE, E_BTN_SELECT },
+    { ECTRL_CMD_GAMEPLAY_SELECT, E_BTN_X },
+    { ECTRL_CMD_CURSOR_SELL, E_BTN_B },
+    { ECTRL_CMD_ACTION_QUEUE, E_BTN_SELECT },
+    { ECTRL_CMD_START_TEAR_DOWN, E_BTN_B },
+    { ECTRL_CMD_HELP, E_BTN_SELECT },
+    { ECTRL_CMD_PAGE_LEFT, E_BTN_L },
+    { ECTRL_CMD_PAGE_RIGHT, E_BTN_R },
+    { ECTRL_CMD_SWITCH_SIM_LEFT, E_BTN_L2 },
+    { ECTRL_CMD_SWITCH_SIM_RIGHT, E_BTN_Z },
+    { ECTRL_CMD_TOOLS, E_BTN_L2 },
+    { ECTRL_CMD_TOOLS_2, E_BTN_Z },
+    { ECTRL_CMD_CLONE, E_BTN_L2 },
+    { ECTRL_CMD_UNDO, E_BTN_Z },
+    { ECTRL_CMD_PAN, E_BTN_B },
+    { ECTRL_CMD_CURSOR_WALLS, E_BTN_A },
+    { ECTRL_CMD_CENTER_CAMERA, E_BTN_A },
+    { ECTRL_ADD_ITEM_TO_INVENTORY, E_BTN_B },
+    { ECTRL_CMD_SWAP_BUILD_TOOL, E_BTN_A },
+    { ECTRL_CMD_SELECT, E_BTN_X },
+    { ECTRL_CMD_CANCEL, E_BTN_Y },
+    { ECTRL_CMD_OPEN_XAM_BASE, E_BTN_B },
+    { ECTRL_CMD_OPEN_XAM_REL, E_BTN_A },
+#endif
     { INT_MAX, 0 },
 };
+int g_simsCtrlNumCommands = EAArrayCount(g_simsCtrlCommands);

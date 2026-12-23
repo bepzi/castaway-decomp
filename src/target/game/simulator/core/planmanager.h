@@ -213,6 +213,7 @@ struct Plan
     bool GetDescription(ELocString& desc) const;
     unsigned int GetLargeShaderSymbol() const;
     unsigned int GetSmallShaderSymbol() const;
+    unsigned short GetResourceID(int index) const;
     InventoryTokens* GetResource(int index) const;
     int GetResourceCount(int index) const;
     bool ChargeTheSimForThePlan() const;
@@ -289,6 +290,8 @@ class PlanManager
 {
 public:
     static const int MAX_NUM_PLANS = 400;
+    typedef eastl::fixed_map<short, bool, MAX_NUM_PLANS, false, eastl::less<short> > PlanStatusMap;
+    typedef eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false> PlanList;
 
 public:
     int GetNumUnlockedPlans();
@@ -321,13 +324,13 @@ public:
 private:
     friend class ECheats;
 
-    eastl::fixed_map<short, bool, MAX_NUM_PLANS, false, eastl::less<short> > statusMap;
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false> unlockedPlans;
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false> lockedPlans;
+    PlanStatusMap statusMap;
+    PlanList unlockedPlans;
+    PlanList lockedPlans;
     eastl::list<unsigned int, eastl::allocator> unlockingShaders;
     int unlockingTimer;
     unsigned int displayedUnlockShader;
-    eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false> filteredPlans;
+    PlanList filteredPlans;
     int currentFilter;
     int currentCraftObject;
     int currentList;

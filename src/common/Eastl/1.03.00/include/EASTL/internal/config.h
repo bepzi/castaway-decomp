@@ -798,6 +798,22 @@ namespace eastl
 
 
 ///////////////////////////////////////////////////////////////////////////////
+// EASTL_COMPILER_BARRIER
+//
+// Keeps the compiler from moving memory accesses from one side of it to the
+// other. It generates no code.
+//
+#ifndef EASTL_COMPILER_BARRIER
+    #if defined(__GNUC__)
+        #define EASTL_COMPILER_BARRIER() __asm__ __volatile__("" : : : "memory")
+    #else
+        #define EASTL_COMPILER_BARRIER()
+    #endif
+#endif
+
+
+
+///////////////////////////////////////////////////////////////////////////////
 // EASTL_LIST_PROXY_ENABLED
 //
 #if !defined(EASTL_LIST_PROXY_ENABLED)

@@ -38,8 +38,8 @@ public:
     void Update();
     void Draw(ERC* prc);
     TRect<float> GetPIPRect();
-    float ClampToPixelX(float cx);
-    float ClampToPixelY(float cy);
+    float ClampToPixelX(float x);
+    float ClampToPixelY(float y);
     void resetPiP();
     void setupPortal();
 

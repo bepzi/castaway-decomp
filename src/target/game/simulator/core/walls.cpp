@@ -18,7 +18,6 @@ bool SectWall(FTileRect* testRect, int inLevel)
     int wallPos;
     int side1;
     int side2;
-    TileWallsSegment end = kNoWalls;
 
     for (y = testRect->top.whole >> kTileFracBits; y <= bottom; y++)
     {
@@ -26,10 +25,13 @@ bool SectWall(FTileRect* testRect, int inLevel)
         {
             CTilePt cur(x, y, inLevel);
             TileWalls tw = GetFixedWorld()->GetWall(cur);
+            TileWallsSegment end = kNoWalls;
             for (seg = tw.First(); seg != end; seg = tw.Next(seg))
             {
                 if (IsDoorlikeStyle(tw.GetStyle(seg)))
+                {
                     continue;
+                }
 
                 switch (seg)
                 {
@@ -58,7 +60,9 @@ bool SectWall(FTileRect* testRect, int inLevel)
                 }
 
                 if ((side1 < wallPos && side2 > wallPos) || (side1 > wallPos && side2 < wallPos))
+                {
                     return true;
+                }
             }
         }
     }
@@ -79,6 +83,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
         gPlacementError = kPlacementErrorRequiresDiagonalWall;
         return false;
     }
+
     if (!(wflags & kWallPlacementFlagAllowDiagonal) && wallIsDiag)
     {
         gPlacementError = kPlacementErrorWallInTheWay;
@@ -86,10 +91,15 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
     }
 
     if (wflags == 0)
+    {
         return true;
+    }
 
-    if ((kTileDirectionCount - objDir) >> 1 & (TileWalls::kNumRotations - 1))
-        walls.Rotate((kTileDirectionCount - objDir) >> 1 & (TileWalls::kNumRotations - 1));
+    int rotation = ((kTileDirectionCount - objDir) & (kTileDirectionCount - 1)) >> 1;
+    if (rotation)
+    {
+        walls.Rotate(rotation);
+    }
 
     bool corner = (walls.HasWall(kTopLeft) && walls.HasWall(kTopRight)) ||
                   (walls.HasWall(kTopLeft) && walls.HasWall(kBottomLeft)) ||
@@ -100,6 +110,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
         gPlacementError = kPlacementErrorRequiresCorner;
         return false;
     }
+
     if ((wflags & kWallPlacementFlagProhibitCorner) && corner)
     {
         gPlacementError = kPlacementErrorCannotBeInCorner;
@@ -107,14 +118,14 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
     }
 
     TileWallsSegment segs[kNumSides] = { kTopRight, kTopLeft, kBottomRight, kBottomLeft };
-    unsigned char requires[kNumSides] = { (wflags & kWallPlacementFlagRequireTopRight) != 0,
-                                          (wflags & kWallPlacementFlagRequireTopLeft) != 0,
-                                          (wflags & kWallPlacementFlagRequireBottomRight) != 0,
-                                          (wflags & kWallPlacementFlagRequireBottomLeft) != 0 };
-    unsigned char prohibits[kNumSides] = { (wflags & kWallPlacementFlagProhibitTopRight) != 0,
-                                           (wflags & kWallPlacementFlagProhibitTopLeft) != 0,
-                                           (wflags & kWallPlacementFlagProhibitBottomRight) != 0,
-                                           (wflags & kWallPlacementFlagProhibitBottomLeft) != 0 };
+    bool requires[kNumSides] = { (wflags & kWallPlacementFlagRequireTopRight) != 0,
+                                 (wflags & kWallPlacementFlagRequireTopLeft) != 0,
+                                 (wflags & kWallPlacementFlagRequireBottomRight) != 0,
+                                 (wflags & kWallPlacementFlagRequireBottomLeft) != 0 };
+    bool prohibits[kNumSides] = { (wflags & kWallPlacementFlagProhibitTopRight) != 0,
+                                  (wflags & kWallPlacementFlagProhibitTopLeft) != 0,
+                                  (wflags & kWallPlacementFlagProhibitBottomRight) != 0,
+                                  (wflags & kWallPlacementFlagProhibitBottomLeft) != 0 };
 
     CTilePt borderTiles[kNumSides];
     switch (objDir)
@@ -177,6 +188,7 @@ bool CheckWallFlags(const FTilePt& location, int level, int objDir, int wflags)
                 gPlacementError = kPlacementErrorRequiresWall;
                 return false;
             }
+
             if (!((wflags & kWallPlacementFlagAllowFence) && IsFenceStyle(style)) && !normal)
             {
                 gPlacementError = kPlacementErrorWallSegmentUnavailable;

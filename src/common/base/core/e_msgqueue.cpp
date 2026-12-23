@@ -1,13 +1,16 @@
 #include "common/base/core/e_msgqueue.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_interrupt.h"
+#include "common/base/core/e_mutex.h"
 
 EMsgQueue::EMsgQueue() : m_size(0), m_autoAllocated(false), m_totalSent(0), m_maxSent(0) {}
 
 EMsgQueue::~EMsgQueue()
 {
     if (m_size)
+    {
         Destroy();
+    }
 }
 
 bool EMsgQueue::Create(int size)
@@ -33,9 +36,13 @@ bool EMsgQueue::Create(int size)
     }
 
     if (inRet)
+    {
         m_inSema.Destroy();
+    }
     if (outRet)
+    {
         m_outSema.Destroy();
+    }
     return false;
 }
 
@@ -56,7 +63,9 @@ bool EMsgQueue::Send(unsigned int msg, bool bWait)
 {
     bool success = m_inSema.Acquire(bWait ? ESyncObject::kWaitForever : 0);
     if (!success)
+    {
         return false;
+    }
 
     EDisableInterrupts();
     m_pMsgs[m_cIn] = msg;
@@ -66,7 +75,9 @@ bool EMsgQueue::Send(unsigned int msg, bool bWait)
     m_outSema.Release();
 
     if (GetCount() > m_maxSent)
+    {
         m_maxSent = GetCount();
+    }
     return true;
 }
 
@@ -74,11 +85,15 @@ bool EMsgQueue::Receive(unsigned int* pMsgOut, bool bWait)
 {
     bool success = m_outSema.Acquire(bWait ? ESyncObject::kWaitForever : 0);
     if (!success)
+    {
         return false;
+    }
 
     EDisableInterrupts();
     if (pMsgOut)
+    {
         *pMsgOut = m_pMsgs[m_cOut];
+    }
     m_cOut = (m_cOut + 1) % m_size;
     EEnableInterrupts();
     m_inSema.Release();
@@ -90,6 +105,8 @@ int EMsgQueue::GetCount()
     int in = m_cIn;
     int out = m_cOut;
     if (in < out)
+    {
         in += m_size;
+    }
     return in - out;
 }

@@ -1,7 +1,11 @@
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_allocgroup.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 static const int kSegmentAlignment = 32;
+#else
+static const int kSegmentAlignment = 16;
+#endif
 
 EAllocGroup::EAllocGroup(int segmentSize)
 {

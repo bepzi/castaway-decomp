@@ -10,6 +10,7 @@ static const unsigned char* _XmlContentChar(const unsigned char* pIn, unsigned c
 {
     unsigned int uNumber;
     *pOut = '~';
+
     if (*pIn == '#')
     {
         if (pIn[1] == 'x')
@@ -60,6 +61,7 @@ static const unsigned char* _XmlContentChar(const unsigned char* pIn, unsigned c
         pIn += 2;
         *pOut = '>';
     }
+
     if (*pIn == ';')
     {
         pIn++;
@@ -73,6 +75,7 @@ static const unsigned char* _XmlContentFind(const unsigned char* pXmlData)
     {
         return NULL;
     }
+
     while (*pXmlData != 0 && *pXmlData != '>')
     {
         pXmlData++;
@@ -85,11 +88,13 @@ static const unsigned char* _XmlContentFind(const unsigned char* pXmlData)
     {
         return NULL;
     }
-    return (unsigned char*)(pXmlData + 1);
+    return pXmlData + 1;
 }
 
 static const unsigned char* _XmlAttribFindByIndex(const unsigned char* pXmlData, int iIndex)
 {
+    int iAttrib;
+    unsigned char uTerm;
     const unsigned char* pAttrib = NULL;
     if (pXmlData != NULL && *pXmlData == '<')
     {
@@ -97,12 +102,14 @@ static const unsigned char* _XmlAttribFindByIndex(const unsigned char* pXmlData,
         {
             pXmlData++;
         }
-        for (int iAttrib = 0; iAttrib <= iIndex; iAttrib++)
+
+        for (iAttrib = 0; iAttrib <= iIndex; iAttrib++)
         {
             while (*pXmlData != 0 && *pXmlData <= ' ')
             {
                 pXmlData++;
             }
+
             pAttrib = pXmlData;
             while (*pXmlData != 0 && *pXmlData != '>' && *pXmlData != '=')
             {
@@ -113,14 +120,16 @@ static const unsigned char* _XmlAttribFindByIndex(const unsigned char* pXmlData,
                 pAttrib = NULL;
                 break;
             }
+
             pXmlData++;
             while (*pXmlData != 0 && *pXmlData <= ' ')
             {
                 pXmlData++;
             }
+
             if (*pXmlData == '"' || *pXmlData == '\'')
             {
-                unsigned char uTerm = *pXmlData++;
+                uTerm = *pXmlData++;
                 while (*pXmlData != 0 && *pXmlData != uTerm)
                 {
                     pXmlData++;
@@ -148,6 +157,8 @@ extern "C" const unsigned char* XmlSkip(const unsigned char* pXmlData)
     {
         return NULL;
     }
+
+    int iIndex;
     if (pXmlData[1] == '?')
     {
         pXmlData += 2;
@@ -163,7 +174,7 @@ extern "C" const unsigned char* XmlSkip(const unsigned char* pXmlData)
     else if (*pXmlData == '<' && pXmlData[1] == '!')
     {
         pXmlData++;
-        int iIndex = 1;
+        iIndex = 1;
         while (*pXmlData != 0 && iIndex > 0)
         {
             if (*pXmlData == '>')
@@ -179,13 +190,13 @@ extern "C" const unsigned char* XmlSkip(const unsigned char* pXmlData)
     }
     else
     {
-        int iDepth = 1;
         pXmlData++;
-        while (iDepth > 0 && *pXmlData != 0)
+        iIndex = 1;
+        while (iIndex > 0 && *pXmlData != 0)
         {
             if (*pXmlData == '<')
             {
-                iDepth += (pXmlData[1] != '/') ? 1 : -1;
+                iIndex += (pXmlData[1] != '/') ? 1 : -1;
                 pXmlData++;
                 while (*pXmlData != 0 && *pXmlData != '>')
                 {
@@ -202,7 +213,7 @@ extern "C" const unsigned char* XmlSkip(const unsigned char* pXmlData)
             }
             else if (*pXmlData == '/' && pXmlData[1] == '>')
             {
-                iDepth--;
+                iIndex--;
                 pXmlData += 2;
             }
             else
@@ -211,6 +222,7 @@ extern "C" const unsigned char* XmlSkip(const unsigned char* pXmlData)
             }
         }
     }
+
     while (*pXmlData != 0 && *pXmlData <= ' ')
     {
         pXmlData++;
@@ -242,17 +254,21 @@ extern "C" const unsigned char* XmlNextChild(const unsigned char* pXmlData)
 
 extern "C" int XmlGetNodeName(const unsigned char* pXmlData, char* pBuf, int iSizeBuf)
 {
-    int iCount;
     if (*pXmlData != '<')
     {
         return -1;
     }
-    for (iCount = 0; pXmlData[iCount + 1] != 0 && pXmlData[iCount + 1] != '>' && pXmlData[iCount + 1] != '/' &&
-                     pXmlData[iCount + 1] != ' ' && iCount < iSizeBuf - 1;
+    pXmlData++;
+
+    int iCount;
+    iSizeBuf--;
+    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '>' && pXmlData[iCount] != '/' &&
+                     pXmlData[iCount] != ' ' && iCount < iSizeBuf;
          iCount++)
     {
-        pBuf[iCount] = pXmlData[iCount + 1];
+        pBuf[iCount] = pXmlData[iCount];
     }
+
     pBuf[iCount] = 0;
     return iCount + 1;
 }
@@ -260,72 +276,80 @@ extern "C" int XmlGetNodeName(const unsigned char* pXmlData, char* pBuf, int iSi
 extern "C" int XmlGetNodeValue(const unsigned char* pXmlData, char* pBuf, int iSizeBuf)
 {
     int iCount;
-    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '<' && iCount < iSizeBuf - 1; iCount++)
+    iSizeBuf--;
+    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '<' && iCount < iSizeBuf; iCount++)
     {
         pBuf[iCount] = pXmlData[iCount];
     }
+
     pBuf[iCount] = 0;
     return iCount + 1;
 }
 
 extern "C" int XmlGetAttribName(const unsigned char* pXmlData, int iIndex, char* pKeyBuf, int iSizeBuf)
 {
-    int iCount;
     pXmlData = _XmlAttribFindByIndex(pXmlData, iIndex);
     if (pXmlData == NULL)
     {
         return -1;
     }
-    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '=' && iCount < iSizeBuf - 1; iCount++)
+
+    int iCount;
+    iSizeBuf--;
+    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '=' && iCount < iSizeBuf; iCount++)
     {
         pKeyBuf[iCount] = pXmlData[iCount];
     }
+
     pKeyBuf[iCount] = 0;
     return iCount + 1;
 }
 
 extern "C" int XmlGetAttribValue(const unsigned char* pXmlData, int iIndex, char* pValBuf, int iSizeBuf)
 {
+    pXmlData = _XmlAttribFindByIndex(pXmlData, iIndex);
+    if (pXmlData == NULL)
+    {
+        return -1;
+    }
+
     int iCount;
-    unsigned char uTerm;
-    const unsigned char* pAttrib = _XmlAttribFindByIndex(pXmlData, iIndex);
-    if (pAttrib == NULL)
+    for (iCount = 0; pXmlData[iCount] != 0 && pXmlData[iCount] != '='; iCount++) {}
+    if (pXmlData[iCount] != '=')
     {
         return -1;
     }
-    for (iCount = 0; pAttrib[iCount] != 0 && pAttrib[iCount] != '='; iCount++) {}
-    if (pAttrib[iCount] != '=')
-    {
-        return -1;
-    }
+
     iCount++;
-    const unsigned char* p = pAttrib + iCount;
-    while (*p == ' ' || *p == '\t')
+    while (pXmlData[iCount] == ' ' || pXmlData[iCount] == '\t')
     {
         iCount++;
-        p++;
     }
-    if (*p == '"' || *p == '\'')
+
+    unsigned char uTerm;
+    if (pXmlData[iCount] == '"' || pXmlData[iCount] == '\'')
     {
-        uTerm = pAttrib[iCount];
-        iCount++;
+        uTerm = pXmlData[iCount++];
     }
     else
     {
         uTerm = 0;
     }
-    pAttrib += iCount;
-    for (iCount = 0; *pAttrib != 0 && *pAttrib != uTerm && *pAttrib != '>' && iCount < iSizeBuf - 1; iCount++)
+
+    pXmlData += iCount;
+    iSizeBuf--;
+    for (iCount = 0; *pXmlData != 0 && *pXmlData != uTerm && *pXmlData != '>' && iCount < iSizeBuf; iCount++)
     {
-        if (*pAttrib == '&')
+        if (*pXmlData == '&')
         {
-            pAttrib = _XmlContentChar(pAttrib + 1, (unsigned char*)pValBuf++);
+            pXmlData = _XmlContentChar(pXmlData + 1, (unsigned char*)pValBuf++);
         }
         else
         {
-            *pValBuf++ = *pAttrib++;
+            *pValBuf++ = *pXmlData++;
         }
     }
+
     *pValBuf = 0;
     return iCount + 1;
 }
@@ -333,13 +357,14 @@ extern "C" int XmlGetAttribValue(const unsigned char* pXmlData, int iIndex, char
 extern "C" int XmlContentGetString(const unsigned char* pXmlData,
                                    unsigned char* pBuffer,
                                    int iLength,
-                                   const char* pDefault)
+                                   const unsigned char* pDefault)
 {
-    int iLen;
     if (pBuffer == NULL || iLength < 1)
     {
         return -1;
     }
+
+    int iLen;
     const unsigned char* strData = _XmlContentFind(pXmlData);
     if (strData != NULL)
     {
@@ -347,6 +372,7 @@ extern "C" int XmlContentGetString(const unsigned char* pXmlData,
         {
             strData++;
         }
+
         for (iLen = 1; iLen < iLength && *strData != 0 && *strData != '<'; iLen++)
         {
             if (*strData == '&')
@@ -358,6 +384,7 @@ extern "C" int XmlContentGetString(const unsigned char* pXmlData,
                 *pBuffer++ = *strData++;
             }
         }
+
         while (iLen > 1 && pBuffer[-1] <= ' ')
         {
             iLen--;
@@ -367,10 +394,9 @@ extern "C" int XmlContentGetString(const unsigned char* pXmlData,
     }
     else if (pDefault != NULL)
     {
-        const unsigned char* d = (const unsigned char*)pDefault;
-        for (iLen = 1; iLen < iLength && *d != 0; iLen++)
+        for (iLen = 1; iLen < iLength && *pDefault != 0; iLen++)
         {
-            *pBuffer++ = *d++;
+            *pBuffer++ = *pDefault++;
         }
         *pBuffer = 0;
     }
@@ -378,5 +404,6 @@ extern "C" int XmlContentGetString(const unsigned char* pXmlData,
     {
         iLen = 0;
     }
+
     return iLen - 1;
 }

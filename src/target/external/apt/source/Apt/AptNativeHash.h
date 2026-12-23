@@ -22,11 +22,11 @@ public:
     {
         if (pValue)
         {
-            pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(80));
+            pValue->AddRef(APT_SOURCE_LOCATION(80));
         }
         if (mp__proto__)
         {
-            mp__proto__->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(81));
+            mp__proto__->Release(APT_SOURCE_LOCATION(81));
         }
         mp__proto__ = pValue;
     }
@@ -34,7 +34,7 @@ public:
     {
         if (mp__proto__)
         {
-            mp__proto__->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(89));
+            mp__proto__->Release(APT_SOURCE_LOCATION(89));
             mp__proto__ = NULL;
         }
     }
@@ -42,11 +42,11 @@ public:
     {
         if (pValue)
         {
-            pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(102));
+            pValue->AddRef(APT_SOURCE_LOCATION(102));
         }
         if (mpPrototype)
         {
-            mpPrototype->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(103));
+            mpPrototype->Release(APT_SOURCE_LOCATION(103));
         }
         mpPrototype = pValue;
     }
@@ -54,7 +54,7 @@ public:
     {
         if (mpPrototype)
         {
-            mpPrototype->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(111));
+            mpPrototype->Release(APT_SOURCE_LOCATION(111));
             mpPrototype = NULL;
         }
     }
@@ -65,42 +65,45 @@ public:
     void SetAt(const int nIndex, AptValue* const pValue)
     {
         AptValue* pOldValue = mpData[nIndex].mValue;
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(170));
+        pValue->AddRef(APT_SOURCE_LOCATION(170));
         if (pOldValue)
         {
-            pOldValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(171));
+            pOldValue->Release(APT_SOURCE_LOCATION(171));
         }
         mpData[nIndex].mValue = pValue;
     }
     static void SetAt(AptHashItem* const pHashItem, AptValue* const pValue)
     {
         AptValue* pOld = pHashItem->mValue;
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(180));
+        pValue->AddRef(APT_SOURCE_LOCATION(180));
         if (pOld)
         {
-            pOld->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(181));
+            pOld->Release(APT_SOURCE_LOCATION(181));
         }
         pHashItem->mValue = pValue;
     }
     void OverwriteAt(const int nIndex, AptValue* pValue)
     {
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(190));
+        pValue->AddRef(APT_SOURCE_LOCATION(190));
         mpData[nIndex].mValue = pValue;
     }
     static void OverwriteAt(AptHashItem* const pHashItem, AptValue* pValue)
     {
-        pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(199));
+        pValue->AddRef(APT_SOURCE_LOCATION(199));
         pHashItem->mValue = pValue;
     }
     static void UnsetAt(AptHashItem* const pHashItem)
     {
-        pHashItem->mValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(207));
+        pHashItem->mValue->Release(APT_SOURCE_LOCATION(207));
         pHashItem->mValue = NULL;
     }
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     AptNativeHash(int nSize);
     ~AptNativeHash();
     void DestroyGCPointers();
+    void ClearData();
+    void ClearDataNoDelete();
+    void CopyItems(AptNativeHash* pSource);
     void Set(const EAStringC* pKey, AptValue* pValue);
     void Unset(const EAStringC* pKey);
     AptValue* Lookup(const EAStringC* pKey) const;
@@ -120,7 +123,8 @@ public:
     AptValue* mpPrototype;
     unsigned int nEventHandlers;
 
-    static int NUM_PROBES;
+    static const int DEFAULT_SIZE = 8;
+    static const int NUM_PROBES = 16;
 };
 
 #endif

@@ -1,5 +1,5 @@
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.h"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 AptValueVector::AptValueVector(int nCapacity)
 {

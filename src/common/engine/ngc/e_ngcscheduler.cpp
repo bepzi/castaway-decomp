@@ -115,10 +115,6 @@ void ENgcScheduler::Main()
 void ENgcScheduler::FreeSchedCommand(ESchedCommand* p)
 {
     m_commandPoolMutex.Acquire(ESyncObject::kWaitForever);
-    if (p)
-    {
-        *(void**)p = m_commandPool.m_pFreeObjHead;
-        m_commandPool.m_pFreeObjHead = p;
-    }
+    m_commandPool.Free(p);
     m_commandPoolMutex.Release();
 }

@@ -1,6 +1,7 @@
 #ifndef COMMON_ENGINE_GRAPHICS_E_SUBMODELSHADER_H
 #define COMMON_ENGINE_GRAPHICS_E_SUBMODELSHADER_H
 
+#include "common/base/core/e_debug.h"
 #include "common/base/core/e_vec3.h"
 #include "common/base/core/e_array.h"
 #include "common/engine/manager/tarraymodelallocator.h"
@@ -132,22 +133,31 @@ struct ESMSStrip
         vertWeights = NULL;
         vertIndices = NULL;
         vertFlags = NULL;
-        for (int k = 0; k < kNumMorphTargets; k++)
-        {
-            vertMorphDeltas[k] = NULL;
-        }
+        vertMorphDeltas[0] = NULL;
+        vertMorphDeltas[1] = NULL;
+        vertMorphDeltas[2] = NULL;
+        vertMorphDeltas[3] = NULL;
         nVerts = 0;
         nIndices = 0;
         pOther = NULL;
-        for (int k = 0; k < kNumMatrixIndices; k++)
-        {
-            mIndices[k] = E_MODELMATRIX_UNSET;
-        }
+        mIndices[0] = E_MODELMATRIX_UNSET;
+        mIndices[1] = E_MODELMATRIX_UNSET;
+        mIndices[2] = E_MODELMATRIX_UNSET;
+        mIndices[3] = E_MODELMATRIX_UNSET;
         stripLength = 0;
         cMatrices = 0;
         weighted = 0;
         matricesDL = false;
         stripId = 0;
+    }
+
+    void SetNormal(unsigned int vertex, const signed char* pNormal)
+    {
+        E_ASSERT(vertNormals && vertex < nVerts);
+        vertNormals[vertex * kBytesPerNormal + 0] = pNormal[0];
+        vertNormals[vertex * kBytesPerNormal + 1] = pNormal[1];
+        vertNormals[vertex * kBytesPerNormal + 2] = pNormal[2];
+        vertNormals[vertex * kBytesPerNormal + 3] = pNormal[3];
     }
 
     void* vertPositions;
@@ -191,6 +201,14 @@ static const int kMinIndex16Verts = 255;
 class ESubModelShader
 {
 public:
+    bool HasNormals() const
+    {
+        if (m_flags & E_SMS_NORMALS)
+        {
+            return true;
+        }
+        return false;
+    }
     EDL* GetDisplayList() const { return m_pDL; }
     TArray<ESMSStrip, TArrayERModelAllocator>& GetStrips() { return m_strips; }
     void Draw(ERC* prc);
@@ -213,7 +231,7 @@ public:
     void FreeLatticeResource();
     unsigned int CreateRCPrimitive(unsigned int stripLength, ERC* prc, ESMSStrip* pStrip, bool, bool, bool);
     void CreateVertexMorphRCPrimitive(unsigned int stripLength, ERC* prc, ESMSStrip* pStrip);
-    void ReadPositions(EFile* s, ESMSStrip* pStrip, bool);
+    void ReadPositions(EFile* s, ESMSStrip* pStrip, bool weighting);
     void ReadTexCoords(EFile* s, ESMSStrip* pStrip);
     void ReadColors(EFile* s, ESMSStrip* pStrip);
     void ReadNormalsOld(EFile* s, ESMSStrip* pStrip);
@@ -224,6 +242,17 @@ public:
     void RebuildGXDisplayList(ESMSStrip* pStrip, unsigned int dlIndexOffset);
     unsigned int ReadIndices(EFile* s, ESMSStrip* pStrip, int modelVersion);
     void Read(EFile* s, int modelVersion);
+#if defined(EA_PLATFORM_PS2)
+    int ReadPositions(const unsigned char* pData, ESMSStrip* pStrip, bool weighting);
+    int ReadTexCoords(const unsigned char* pData, ESMSStrip* pStrip);
+    int ReadColors(const unsigned char* pData, ESMSStrip* pStrip);
+    int ReadNormalsOld(const unsigned char* pData, ESMSStrip* pStrip);
+    int ReadNormals(const unsigned char* pData, ESMSStrip* pStrip);
+    int ReadWeights(const unsigned char* pData, ESMSStrip* pStrip, bool weighting);
+    int ReadMorphDeltas(const unsigned char* pData, ESMSStrip* pStrip);
+    unsigned int ReadIndices(const unsigned char* pData, ESMSStrip* pStrip, int modelVersion, int* pSize);
+    int Read(const unsigned char* pData, int modelVersion);
+#endif
     void DrawWireFrame(ERC*);
     void AllocateStripsMorph();
     void AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions);

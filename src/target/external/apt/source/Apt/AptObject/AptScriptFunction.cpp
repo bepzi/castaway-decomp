@@ -1,20 +1,14 @@
 #include "target/external/apt/source/Apt/AptObject/AptScriptFunction.h"
-#include "target/external/apt/include/apt/apt.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/AptObject/AptGlobalObject.h"
+#include "target/external/apt/include/apt/apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "target/external/apt/source/Apt/_AptActions.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
-
-AptValue** AptScriptFunctionBase::spRegBlockBase;
-AptValue** AptScriptFunctionBase::spRegBlockCurrentFrameBase;
-int AptScriptFunctionBase::snRegBlockCurrentFrameCount;
-int AptScriptFunctionBase::snRegisterBlockSize;
-AptFrameStack* AptScriptFunctionBase::spFrameStack;
+AptValue** AptScriptFunctionBase::spRegBlockBase = NULL;
+AptValue** AptScriptFunctionBase::spRegBlockCurrentFrameBase = NULL;
+int AptScriptFunctionBase::snRegBlockCurrentFrameCount = 0;
+int AptScriptFunctionBase::snRegisterBlockSize = 0;
+AptFrameStack* AptScriptFunctionBase::spFrameStack = NULL;
+const int AptScriptFunctionBase::MAX_REGISTERS_IN_FUNCTION = 256;
 
 void AptScriptFunctionBase::InitializeStaticData(const AptInitParmsT& aptInitParms)
 {
@@ -49,7 +43,7 @@ void AptScriptFunctionBase::PopStaticData(void* pPushValue)
     {
         AptValue* pValue = spRegBlockCurrentFrameBase[i];
         spRegBlockCurrentFrameBase[i] = gpUndefinedValue;
-        pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(206));
+        pValue->Release(APT_SOURCE_LOCATION(206));
     }
     snRegBlockCurrentFrameCount = spRegBlockCurrentFrameBase - pSaveBase;
     spRegBlockCurrentFrameBase = pSaveBase;
@@ -59,7 +53,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
                                              AptScriptFunctionBase* pCreatorFunction,
                                              AptCIH* pCurCIH,
                                              bool bNeedsPrototype)
-    : AptObject(eType, 8)
+    : AptObject(eType, AptNativeHash::DEFAULT_SIZE)
 {
     mpCIH = pCurCIH;
     mpParentAnim = NULL;
@@ -72,7 +66,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
         mpCreatorScope = spFrameStack;
         if (mpCreatorScope)
         {
-            mpCreatorScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(250));
+            mpCreatorScope->AddRef(APT_SOURCE_LOCATION(250));
         }
     }
 
@@ -85,8 +79,8 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
         mpParentAnim = _AptGetAnimationAtLevel(0);
     }
 
-    mpCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(259));
-    mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(260));
+    mpCIH->AddRef(APT_SOURCE_LOCATION(259));
+    mpParentAnim->AddRef(APT_SOURCE_LOCATION(260));
     mpParentAnim->incZombieCount();
 
     if (bNeedsPrototype)
@@ -100,7 +94,7 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
 AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eType,
                                              AptScriptFunctionBase* pOrigFunc,
                                              AptCIH* pCurCIH)
-    : AptObject(eType, 8)
+    : AptObject(eType, AptNativeHash::DEFAULT_SIZE)
 {
     mpCIH = pCurCIH;
     mpParentAnim = NULL;
@@ -118,10 +112,11 @@ AptScriptFunctionBase::AptScriptFunctionBase(AptVirtualFunctionTable_Indices eTy
 
     if (mpCreatorScope)
     {
-        mpCreatorScope->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(317));
+        mpCreatorScope->AddRef(APT_SOURCE_LOCATION(317));
     }
-    mpCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(318));
-    mpParentAnim->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(319));
+
+    mpCIH->AddRef(APT_SOURCE_LOCATION(318));
+    mpParentAnim->AddRef(APT_SOURCE_LOCATION(319));
     mpParentAnim->incZombieCount();
 
     AptValue* pTemp = pOrigFunc->mNativeHash.GetPrototype();
@@ -163,15 +158,15 @@ void AptScriptFunctionBase::RegisterReferences() const
     AptObject::RegisterReferences();
     if (mpCreatorScope)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)this, (AptValue*)mpCreatorScope, "ParentScope");
+        AptValue::sReferenceRegistrationCb(this, mpCreatorScope, "ParentScope");
     }
     if (mpCIH)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)this, (AptValue*)mpCIH, "CIH");
+        AptValue::sReferenceRegistrationCb(this, mpCIH, "CIH");
     }
     if (mpParentAnim)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)this, (AptValue*)mpParentAnim, "ParentAnim");
+        AptValue::sReferenceRegistrationCb(this, mpParentAnim, "ParentAnim");
     }
 }
 
@@ -179,13 +174,13 @@ void AptScriptFunctionBase::DestroyGCPointers()
 {
     if (mpCreatorScope)
     {
-        mpCreatorScope->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(574));
+        mpCreatorScope->Release(APT_SOURCE_LOCATION(574));
     }
     mpCreatorScope = NULL;
-    mpCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(576));
+    mpCIH->Release(APT_SOURCE_LOCATION(576));
     mpCIH = NULL;
     mpParentAnim->decZombieCount();
-    mpParentAnim->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(590));
+    mpParentAnim->Release(APT_SOURCE_LOCATION(590));
     mpParentAnim = NULL;
     AptObject::DestroyGCPointers();
 }
@@ -201,8 +196,9 @@ void AptScriptFunctionBase::CleanupAfterExecution(AptScriptFunctionState* pState
     if (spFrameStack)
     {
         mnFrameStackReserve = spFrameStack->GetNativeHashVirtual()->GetHashSize();
-        spFrameStack->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(656));
+        spFrameStack->Release(APT_SOURCE_LOCATION(656));
     }
+
     spFrameStack = pState->mpFrameStack;
 }
 
@@ -216,8 +212,8 @@ void AptScriptFunctionBase::SetRegisterValue(int nIndex, AptValue* pValue)
     }
     AptValue* pOldValue = spRegBlockCurrentFrameBase[nIndex];
     spRegBlockCurrentFrameBase[nIndex] = pValue;
-    pValue->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(729));
-    pOldValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(730));
+    pValue->AddRef(APT_SOURCE_LOCATION(729));
+    pOldValue->Release(APT_SOURCE_LOCATION(730));
 }
 
 void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, AptValue* pContext)
@@ -247,13 +243,15 @@ void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, Ap
         {
             pTemp = mpCIH->findChild(StringPool::GetString(SC_super), NULL);
         }
+
         SetRegisterValue(nStartReg++, pTemp);
     }
 
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadRoot))
     {
         EAStringC pTmpStr("_root");
-        SetRegisterValue(nStartReg++, mpCIH->findChild(&pTmpStr, NULL));
+        pTemp = mpCIH->findChild(&pTmpStr, NULL);
+        SetRegisterValue(nStartReg++, pTemp);
     }
 
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadParent))
@@ -264,12 +262,13 @@ void AptScriptFunction2::SetupBeforeExecution(AptScriptFunctionState* pState, Ap
         {
             pTemp = gpUndefinedValue;
         }
+
         SetRegisterValue(nStartReg++, pTemp);
     }
 
     if (mpFunction->getDF2Flag(AptDefinefunction2FlagsType_PreloadGlobal))
     {
-        SetRegisterValue(nStartReg, (AptValue*)gpGlobalGlobalObject);
+        SetRegisterValue(nStartReg, gpGlobalGlobalObject);
     }
 }
 
@@ -280,8 +279,9 @@ void AptScriptFunction2::CleanupAfterExecution(AptScriptFunctionState* pState)
     {
         AptValue* pValue = spRegBlockCurrentFrameBase[i];
         spRegBlockCurrentFrameBase[i] = gpUndefinedValue;
-        pValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(857));
+        pValue->Release(APT_SOURCE_LOCATION(857));
     }
+
     snRegBlockCurrentFrameCount = spRegBlockCurrentFrameBase - pState->mpRegBlockPreviousFrameBase;
     spRegBlockCurrentFrameBase = pState->mpRegBlockPreviousFrameBase;
 }

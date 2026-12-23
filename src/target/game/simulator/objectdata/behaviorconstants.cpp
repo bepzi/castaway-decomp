@@ -15,6 +15,7 @@
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/utility/mhandle.h"
+#include "target/game/simulator/utility/swizzle.h"
 #include "common/base/e_standard_macros.h"
 
 unsigned char g_qdBconPoolBuffer[kQdBconPoolCount * sizeof(QuickDataBehaviorConstants) + kPoolBufferAlign];
@@ -197,6 +198,7 @@ bool IFFBehaviorConstants::SaveDataByID(const ObjectDataID& id)
         return false;
     }
 
+    int err = 0;
     EdithBehaviorConstants* bc = (EdithBehaviorConstants*)Memory::HLock(bcHand);
     bc->SetValueCount(CountValues());
     bc->SetIsTuning(IsTuning());
@@ -206,8 +208,8 @@ bool IFFBehaviorConstants::SaveDataByID(const ObjectDataID& id)
         bc->values[i] = values[i];
     }
 
-    file->Add(bcHand, 'BCON', id.GetResourceID(), mResName, false);
-    int err = file->GetError();
+    file->Add(bcHand, 'BCON', id.GetResourceID(), mResName, !kIsBigEndian);
+    err = file->GetError();
     if (err == 0)
     {
         file->Write(bcHand);

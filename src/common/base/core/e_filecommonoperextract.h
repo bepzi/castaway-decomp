@@ -2,6 +2,7 @@
 #define COMMON_BASE_CORE_E_FILECOMMONOPEREXTRACT_H
 
 #include "common/base/core/e_hashtable.h"
+#include "common/base/core/e_nodelist.h"
 #include "common/base/core/e_file.h"
 #include "common/base/core/e_bound3.h"
 #include "common/base/core/e_boundsphere.h"
@@ -30,7 +31,7 @@ inline EFile& operator>>(EFile& s, EBoundSphere& b) { return s >> b.vCenter >> b
 inline EFile& operator>>(EFile& s, EBound3& b) { return s >> b.vMin >> b.vMax; }
 class EInstance;
 template <class K, class V>
-EFile& operator>>(EFile& s, TRedBlackTree<K, V>& d)
+inline EFile& operator>>(EFile& s, TRedBlackTree<K, V>& d)
 {
     int count;
     K key;
@@ -41,6 +42,21 @@ EFile& operator>>(EFile& s, TRedBlackTree<K, V>& d)
     {
         s >> key >> val;
         d[key] = val;
+    }
+    return s;
+}
+
+template <class T>
+inline EFile& operator>>(EFile& s, TNodeList<T>& d)
+{
+    int count;
+    T p;
+    d.RemoveAll();
+    s >> count;
+    while (count--)
+    {
+        s >> p;
+        d.AddTail(p);
     }
     return s;
 }
@@ -72,22 +88,22 @@ inline void ReadHashValue(EFile& s, V*& v)
 }
 
 template <class K, class V>
-EFile& operator>>(EFile& s, THashTable<K, V>& table)
+EFile& operator>>(EFile& s, THashTable<K, V>& d)
 {
-    table.RemoveAll();
+    d.RemoveAll();
     int tableSize;
     s >> tableSize;
-    table.SetTableSize(tableSize);
+    d.SetTableSize(tableSize);
 
     int count;
     s >> count;
     while (count--)
     {
         K key;
-        V value;
+        V val;
         s >> key;
-        ReadHashValue(s, value);
-        table.Insert(key, value, true);
+        ReadHashValue(s, val);
+        d.Insert(key, val, true);
     }
     return s;
 }

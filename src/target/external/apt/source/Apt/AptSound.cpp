@@ -1,18 +1,13 @@
-#include "target/external/apt/source/Apt/AptSoundMembers.h"
-#include "target/external/apt/source/Apt/AptObject/AptNativeFunction.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/AptSoundMembers.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
+#include "common/base/core/e_debug.h"
 
-AptNativeFunction* AptSound::psMethod_attachSound;
-AptNativeFunction* AptSound::psMethod_start;
-AptNativeFunction* AptSound::psMethod_stop;
+AptNativeFunction* AptSound::psMethod_attachSound = NULL;
+AptNativeFunction* AptSound::psMethod_start = NULL;
+AptNativeFunction* AptSound::psMethod_stop = NULL;
 
-AptSound::AptSound(AptCIH* pParent) : AptObject(AptVFT_Sound, 8)
+AptSound::AptSound(AptCIH* pParent) : AptObject(AptVFT_Sound, AptNativeHash::DEFAULT_SIZE)
 {
     zID = NULL;
     pParentAnim = pParent->getSpriteInstBase()->pCharacter->pParentAnim;
@@ -21,9 +16,9 @@ AptSound::AptSound(AptCIH* pParent) : AptObject(AptVFT_Sound, 8)
 
 void AptSound::CleanNativeFunctions()
 {
-    APT_RELEASE_NATIVE(psMethod_attachSound, SOURCE_LINE(57));
-    APT_RELEASE_NATIVE(psMethod_stop, SOURCE_LINE(58));
-    APT_RELEASE_NATIVE(psMethod_start, SOURCE_LINE(59));
+    APT_RELEASE_NATIVE(psMethod_attachSound, 57);
+    APT_RELEASE_NATIVE(psMethod_stop, 58);
+    APT_RELEASE_NATIVE(psMethod_start, 59);
 }
 
 AptValue* AptSound::sMethod_attachSound(AptValue* pThis, int)
@@ -38,18 +33,16 @@ AptValue* AptSound::sMethod_attachSound(AptValue* pThis, int)
 
         for (int i = 0; i < pAnim->nExports; i++)
         {
-            if (!sBuf.EqualNoCase(pAnim->aExports[i].szName))
+            if (sBuf.EqualNoCase(pAnim->aExports[i].szName))
             {
-                continue;
+                AptCharacter* pChar = pAnim->apCharacters[pAnim->aExports[i].nID];
+                if (pChar->eType == AptCharacterType_Sound)
+                {
+                    pSound->zID = pChar->sound.zID;
+                    pSound->szName = pAnim->aExports[i].szName;
+                }
+                break;
             }
-
-            AptCharacter* pChar = pAnim->apCharacters[pAnim->aExports[i].nID];
-            if (pChar->eType == AptCharacterType_Sound)
-            {
-                pSound->zID = pChar->sound.zID;
-                pSound->szName = pAnim->aExports[i].szName;
-            }
-            break;
         }
     }
 
@@ -63,7 +56,7 @@ AptValue* AptSound::sMethod_start(AptValue* pThis, int)
         AptSound* pSound = pThis->c_sound();
         if (pSound->zID)
         {
-            gAptFuncs.pfnStartSound(pSound->zID, (char*)pSound->szName);
+            gAptFuncs.pfnStartSound(pSound->zID, pSound->szName);
         }
     }
     return gpUndefinedValue;
@@ -71,7 +64,7 @@ AptValue* AptSound::sMethod_start(AptValue* pThis, int)
 
 AptValue* AptSound::sMethod_stop(AptValue* pThis, int)
 {
-    pThis->isSound();
+    E_ASSERT(pThis->isSound());
     return gpUndefinedValue;
 }
 
@@ -83,11 +76,11 @@ AptValue* AptSound::objectMemberLookup(AptValue* const pContext, const AptNative
         switch (pProp->nIndex)
         {
             case SoundMember_attachSound:
-                APT_NATIVE_METHOD(psMethod_attachSound, sMethod_attachSound, SOURCE_LINE(141));
+                APT_NATIVE_METHOD(psMethod_attachSound, sMethod_attachSound, 141);
             case SoundMember_start:
-                APT_NATIVE_METHOD(psMethod_start, sMethod_start, SOURCE_LINE(146));
+                APT_NATIVE_METHOD(psMethod_start, sMethod_start, 146);
             case SoundMember_stop:
-                APT_NATIVE_METHOD(psMethod_stop, sMethod_stop, SOURCE_LINE(151));
+                APT_NATIVE_METHOD(psMethod_stop, sMethod_stop, 151);
         }
     }
 

@@ -1,37 +1,24 @@
 #include "common/base/e_standard_trace.h"
-#include "common/base/core/e_array.h"
-#include "common/base/core/e_filesystem.h"
-#include "common/base/core/e_memorystream.h"
 #include "common/base/core/e_mutex.h"
+#include "common/base/core/e_singlelock.h"
 #include "common/base/stdio/ea_printf.h"
-#include <stdarg.h>
+#include "common/base/stdio/ea_vprintf.h"
+#if defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
+#endif
 
-class ESingleLock
-{
-public:
-    ESingleLock(ESyncObject* pObject) : m_pObject(pObject), m_bAcquired(false), m_bAutoUnlock(true)
-    { m_bAcquired = m_pObject->Acquire(ESyncObject::kWaitForever); }
-    ~ESingleLock()
-    {
-        if (m_bAutoUnlock && m_bAcquired)
-        {
-            m_bAcquired = !m_pObject->Release();
-        }
-    }
+static const int kMaxTraceLineLength = 80;
 
-protected:
-    ESyncObject* m_pObject;
-    bool m_bAcquired;
-    bool m_bAutoUnlock;
-};
+bool _enable_trace_log;
+bool _sif_initialized;
 
 void EORDbgTrace(const char* pszFormat, ...)
 {
     static char pszBuff[10240];
     static EMutex traceMutex;
     ESingleLock syncLock(&traceMutex);
-    va_list vaArgPtr;
     int numChars = 0;
+    DECLARE_VA_LIST(vaArgPtr);
 
     if (pszFormat)
     {
@@ -44,5 +31,22 @@ void EORDbgTrace(const char* pszFormat, ...)
     {
         return;
     }
+
+#if defined(EA_PLATFORM_PS2)
+    char* psz = pszBuff;
+
+    while (numChars > kMaxTraceLineLength)
+    {
+        char c = psz[kMaxTraceLineLength];
+        psz[kMaxTraceLineLength] = 0;
+        scePrintf("%s\n", psz);
+        numChars -= kMaxTraceLineLength;
+        psz[kMaxTraceLineLength] = c;
+        psz += kMaxTraceLineLength;
+    }
+
+    scePrintf("%s", psz);
+#else
     Printf("%s", pszBuff);
+#endif
 }

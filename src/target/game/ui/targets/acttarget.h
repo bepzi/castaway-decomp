@@ -6,7 +6,6 @@
 #include <EASTL/list.h>
 #include "common/base/core/e_vec2.h"
 #include "target/game/ui/core/uibase.h"
-#include "common/engine/resource/e_resource.h"
 #include "common/engine/resource/e_rshader.h"
 
 class BString2;

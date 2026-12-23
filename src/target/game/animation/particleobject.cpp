@@ -53,6 +53,7 @@ bool Effects::EParticleEffect::UpdateParticleEffectLoad()
         m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate | Effects::kEffectFlagRender, false);
         return true;
     }
+
     return false;
 }
 
@@ -80,6 +81,7 @@ void Effects::EParticleEffect::SetPos(const EMat4& m, EVec3* sortPos)
         m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagRender, true);
         m_pFastParticleEmitter->SetEffectFlags(Effects::kEffectFlagUpdate, true);
         m_pFastParticleEmitter->SetParentTransform(m);
+
         Effects::Effect::ClientParams& params = m_pFastParticleEmitter->GetClientParams();
         params.SetSortPos(sortPos);
     }
@@ -108,17 +110,21 @@ Effects::EParticleObj::~EParticleObj()
 bool Effects::EParticleObj::CreateEffects(const EMat4& mObj, float theata, const ObjAnimDef* pAnimDef)
 {
     unsigned int effectAttachmentId = pAnimDef->GetEffectAttachmentId();
-    if (effectAttachmentId)
+    if (!effectAttachmentId)
     {
-        return CreateEffects(mObj, theata, effectAttachmentId);
+        return false;
     }
-    return false;
+    return CreateEffects(mObj, theata, effectAttachmentId);
 }
 
 bool Effects::EParticleObj::CreateEffects(const EMat4& mObj, float, unsigned int effectAttachmentId)
 {
     m_effectList.DeleteAll();
-    SAFE_DEL_REF(m_pEffectAttachment);
+    if (m_pEffectAttachment)
+    {
+        m_pEffectAttachment->DelRef();
+        m_pEffectAttachment = NULL;
+    }
 
     m_pEffectAttachment = g_effectsAttachmentMan.AddRef(effectAttachmentId, NULL, 0);
     if (!m_pEffectAttachment)
@@ -162,7 +168,7 @@ void Effects::EParticleObj::UpdateEffectPosAndAlphaFade(EAnimController& ac,
             continue;
         }
 
-        m_pEffectAttachment->m_attachmentNodes.size();
+        E_ASSERT(j < m_pEffectAttachment->m_attachmentNodes.size());
         // POTENTIAL RETAIL BUG: index ignores skipped nodes
         AttachmentNode& node = m_pEffectAttachment->m_attachmentNodes[j];
         if (node.GetBoneId() >= 0)

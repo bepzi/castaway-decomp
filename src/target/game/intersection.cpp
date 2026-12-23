@@ -9,12 +9,12 @@ int SolveQuadratic(float p_fA, float p_fB, float p_fC, float* p_pafQuadRoots)
         return 0;
     }
 
-    a_fBSqr_Minus_4AC = fastsqrtf(a_fBSqr_Minus_4AC);
+    float a_fQ = fastsqrtf(a_fBSqr_Minus_4AC);
     if (p_fB < 0.0f)
     {
-        a_fBSqr_Minus_4AC = -a_fBSqr_Minus_4AC;
+        a_fQ = -a_fQ;
     }
-    float a_fQ = -0.5f * (p_fB + a_fBSqr_Minus_4AC);
+    a_fQ = -0.5f * (p_fB + a_fQ);
 
     if (p_fA)
     {
@@ -24,14 +24,13 @@ int SolveQuadratic(float p_fA, float p_fB, float p_fC, float* p_pafQuadRoots)
 
     if (a_fQ)
     {
-        float r = p_fC / a_fQ;
-        p_pafQuadRoots[1] = r;
+        p_pafQuadRoots[1] = p_fC / a_fQ;
         // POTENTIAL RETAIL BUG: unset if p_fA is 0
-        if (p_pafQuadRoots[0] > r)
+        if (p_pafQuadRoots[0] > p_pafQuadRoots[1])
         {
-            float temp = p_pafQuadRoots[0];
-            p_pafQuadRoots[1] = temp;
-            p_pafQuadRoots[0] = r;
+            float temp = p_pafQuadRoots[1];
+            p_pafQuadRoots[1] = p_pafQuadRoots[0];
+            p_pafQuadRoots[0] = temp;
         }
         a_nRoots++;
     }
@@ -67,7 +66,7 @@ bool GetCircleCircleIX(const EVec2& p_pvC0,
         return false;
     }
 
-    a_afQuadRoots[0] = a_afQuadRoots[0] < 0.0f ? 0.0f : (a_afQuadRoots[0] > 1.0f ? 1.0f : a_afQuadRoots[0]);
+    a_afQuadRoots[0] = ECLAMP(a_afQuadRoots[0], 0.0f, 1.0f);
     p_roIX.m_fT = a_afQuadRoots[0];
 
     a_vCenterAB = p_pvC0 + p_pvV0 * a_afQuadRoots[0];
@@ -93,7 +92,8 @@ bool GetCircleSegmentIX(const EVec2& p_pvC0,
     EVec2 a_vSegNormal;
     a_vAB = p_pvB - p_pvA;
     a_vSegNormal.Set(a_vAB.y, -a_vAB.x);
-    float a_fOONormalMag = 1.0f / a_vSegNormal.Mag();
+    float a_fNormalMag = a_vSegNormal.Mag();
+    float a_fOONormalMag = 1.0f / a_fNormalMag;
     a_vSegNormal *= a_fOONormalMag;
 
     float a_fVelWRTLine = p_pvV0 * a_vSegNormal;
@@ -110,16 +110,17 @@ bool GetCircleSegmentIX(const EVec2& p_pvC0,
     a_vClosestPt = p_pvC0 + a_vSegNormal * -p_fRad0;
     EVec2 a_vClosestPtWRTA;
     a_vClosestPtWRTA = a_vClosestPt - p_pvA;
-    float a_fT = (a_vClosestPtWRTA * a_vSegNormal) / -a_fVelWRTLine;
+    float a_fDistClosest = a_vClosestPtWRTA * a_vSegNormal;
+    float a_fT = a_fDistClosest / -a_fVelWRTLine;
     if (a_fT < -kIntersectTolerance || a_fT > 1.0f + kIntersectTolerance)
     {
         return false;
     }
 
-    a_fT = a_fT < 0.0f ? 0.0f : (a_fT > 1.0f ? 1.0f : a_fT);
+    a_fT = ECLAMP(a_fT, 0.0f, 1.0f);
     a_vClosestPt = a_vClosestPt + p_pvV0 * a_fT;
     a_vClosestPtWRTA = a_vClosestPt - p_pvA;
-    float a_fSegmentT = a_fOONormalMag * (a_fOONormalMag * (a_vAB * a_vClosestPtWRTA));
+    float a_fSegmentT = (a_vAB * a_vClosestPtWRTA) * a_fOONormalMag * a_fOONormalMag;
     if (a_fSegmentT < -kIntersectTolerance || a_fSegmentT > 1.0f + kIntersectTolerance)
     {
         return false;
@@ -177,9 +178,7 @@ bool GetCircleRectangleIX(const EVec2& p_pvC0,
     Intersection a_oNextIntersect;
     if (GetCircleSegmentIX(p_pvC0, p_fRad0, p_pvV0, p_pvA, a_vLR, a_oNextIntersect, false))
     {
-        a_bIntersect = true;
-        if (!p_roIX.AssignIfCloser(a_oNextIntersect))
-            a_bIntersect = false;
+        a_bIntersect = p_roIX.AssignIfCloser(a_oNextIntersect) || a_bIntersect;
     }
     if (GetCircleSegmentIX(p_pvC0, p_fRad0, p_pvV0, a_vLR, p_pvB, a_oNextIntersect, false))
     {

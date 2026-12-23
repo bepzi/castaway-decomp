@@ -11,9 +11,9 @@ class EAudioStreamManager : public EResourceManager
 {
 public:
     EAudioStreamManager() { m_bSeqAccess = true; }
-    virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
     ERAudioStream* AddRef(unsigned int id, EFile* pFile, int length)
     { return (ERAudioStream*)EResourceManager::AddRef(id, pFile, length); }
+    virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
 };
 
 extern EAudioStreamManager _audiostreamman;

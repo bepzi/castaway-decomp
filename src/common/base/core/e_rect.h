@@ -25,6 +25,14 @@ public:
         return *this;
     }
 
+    void Set(T l, T t, T r, T b)
+    {
+        left = l;
+        top = t;
+        right = r;
+        bottom = b;
+    }
+
     T Height() const { return bottom - top; }
     T Width() const { return right - left; }
 

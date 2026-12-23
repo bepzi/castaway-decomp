@@ -2,6 +2,7 @@
 #define TARGET_EXTERNAL_APT_INCLUDE_APT_APTVALUE_APTVALUE_H
 
 #include <stddef.h>
+#include "common/base/e_standard_macros.h"
 #include "target/external/apt/source/Apt/AptValue/AptValue_enums.h"
 #include "target/external/apt/source/Apt/string/EAString.h"
 #include "target/external/apt/include/apt/AptValueGCAllocator.h"
@@ -28,6 +29,14 @@ class AptXml;
 class AptXmlAttributes;
 class AptXmlNode;
 class EAStringC;
+
+#if defined(FORCE_PS2_MATCH)
+#define APT_SOURCE_FILE "D:/Sandboxes/cronus/Urbz2/ui_ehagen/" __FILE__
+#else
+#define APT_SOURCE_FILE __FILE__
+#endif
+
+#define APT_SOURCE_LOCATION(line) __PRETTY_FUNCTION__, APT_SOURCE_FILE, SOURCE_LINE(line)
 
 class AptValue
 {
@@ -93,6 +102,7 @@ public:
     AptArray* c_array() const;
     bool isArray() const;
     bool isExtern() const;
+    bool isExtension() const;
     unsigned int getRefCount() const;
     AptObject* c_object() const;
     AptPrototype* c_prototype() const;
@@ -105,10 +115,15 @@ public:
     bool isTextFormat() const;
     AptFloat* c_float() const;
     AptDate* c_date() const;
+    bool isDate() const;
     bool getGCMark() const;
     unsigned int getGCRoot() const;
+    bool isMath() const;
     bool isKey() const;
+    bool isGlobal() const;
+    bool isMouse() const;
     AptLoadVars* c_loadvars() const;
+    bool isLoadVars() const;
     AptSound* c_sound() const;
     bool isSound() const;
     int toInteger() const;
@@ -125,6 +140,7 @@ public:
     bool GetMaxRefCountHit() const;
     bool GetAllowDelayedDeletion() { return mValueBitfield.mbAllowsDelayedDeletion; }
     AptScriptColour* c_scriptcolour() const;
+    bool isScriptColour() const;
     AptXml* c_xml() const;
     bool isXml() const;
     AptXmlAttributes* c_xmlattributes() const;
@@ -152,7 +168,7 @@ public:
         unsigned int mnValueData;
     };
 
-    static void (*sReferenceRegistrationCb)(AptValue*, AptValue*, char*);
+    static void (*sReferenceRegistrationCb)(const AptValue*, AptValue*, const char*);
     static unsigned int snCurrentAllocationNumber;
     static bool sbSuspendRefcountDeletions;
 

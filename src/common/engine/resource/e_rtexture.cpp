@@ -53,7 +53,7 @@ void ERTexture::LoadFromFile(EFile* s)
     ETextureDef td;
     s->Read(&td, sizeof(td));
     td.name = GetResName();
-    SetResSize((td.paletteSize * td.bitsPerPaletteEntry + td.bitsPerImagePixel * (td.xsize * td.ysize)) / 8);
+    SetResSize((td.xsize * td.ysize * td.bitsPerImagePixel + td.paletteSize * td.bitsPerPaletteEntry) / 8);
 
     if (m_pTexture)
     {
@@ -69,27 +69,30 @@ void ERTexture::LoadFromFile(EFile* s)
     }
 
     m_pTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
+#if defined(EA_PLATFORM_PS2)
+    int nImages = 1;
+#else
     int nImages = td.mipMapLevels > 1 ? td.mipMapLevels : 1;
+#endif
     int xSize = td.xsize;
     int ySize = td.ysize;
     int pitchX;
     int pitchY;
     for (int i = 0; i < nImages; i++)
     {
-        void* pImg = m_pTexture->UpdateMipLevel(i, pitchX, pitchY);
-        unsigned int pImage = (unsigned int)pImg;
+        unsigned char* pImage = (unsigned char*)m_pTexture->UpdateMipLevel(i, pitchX, pitchY);
         int bytesToReadForImageRow = (xSize * td.bitsPerImagePixel + 7) / 8;
         int paddedBytesPerRow = pitchX;
 
         if (bytesToReadForImageRow == paddedBytesPerRow)
         {
-            s->Read((void*)pImage, bytesToReadForImageRow * ySize);
+            s->Read(pImage, bytesToReadForImageRow * ySize);
         }
         else
         {
             for (int y = 0; y < ySize; y++)
             {
-                s->Read((void*)pImage, bytesToReadForImageRow);
+                s->Read(pImage, bytesToReadForImageRow);
                 pImage += paddedBytesPerRow;
             }
         }
@@ -103,7 +106,8 @@ void ERTexture::LoadFromFile(EFile* s)
         void* pPalette = m_pTexture->UpdatePalette();
         if (pPalette)
         {
-            s->Read(pPalette, (td.paletteSize * td.bitsPerPaletteEntry + 7) / 8);
+            unsigned int paletteBytes = (td.paletteSize * td.bitsPerPaletteEntry + 7) / 8;
+            s->Read(pPalette, paletteBytes);
         }
     }
 
@@ -132,7 +136,7 @@ void ERTexture::LoadFromMemory(unsigned char* pData)
     td = *(ETextureDef*)pData;
     pData += sizeof(ETextureDef);
     td.name = GetResName();
-    SetResSize((td.paletteSize * td.bitsPerPaletteEntry + td.bitsPerImagePixel * (td.xsize * td.ysize)) / 8);
+    SetResSize((td.xsize * td.ysize * td.bitsPerImagePixel + td.paletteSize * td.bitsPerPaletteEntry) / 8);
 
     if (m_pTexture)
     {
@@ -148,30 +152,31 @@ void ERTexture::LoadFromMemory(unsigned char* pData)
     }
 
     m_pTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
+#if defined(EA_PLATFORM_PS2)
+    int nImages = 1;
+#else
     int nImages = td.mipMapLevels > 1 ? td.mipMapLevels : 1;
-    int paddedBytesPerRow;
+#endif
     int xSize = td.xsize;
     int ySize = td.ysize;
     int pitchX;
     int pitchY;
     for (int i = 0; i < nImages; i++)
     {
-        void* pImg = m_pTexture->UpdateMipLevel(i, pitchX, pitchY);
-        unsigned int pImage = (unsigned int)pImg;
+        unsigned char* pImage = (unsigned char*)m_pTexture->UpdateMipLevel(i, pitchX, pitchY);
         int bytesToReadForImageRow = (xSize * td.bitsPerImagePixel + 7) / 8;
-        paddedBytesPerRow = pitchX;
+        int paddedBytesPerRow = pitchX;
 
         if (bytesToReadForImageRow == paddedBytesPerRow)
         {
-            paddedBytesPerRow = bytesToReadForImageRow * ySize;
-            memcpy((void*)pImage, pData, paddedBytesPerRow);
-            pData += paddedBytesPerRow;
+            memcpy(pImage, pData, bytesToReadForImageRow * ySize);
+            pData += bytesToReadForImageRow * ySize;
         }
         else
         {
             for (int y = 0; y < ySize; y++)
             {
-                memcpy((void*)pImage, pData, bytesToReadForImageRow);
+                memcpy(pImage, pData, bytesToReadForImageRow);
                 pData += bytesToReadForImageRow;
                 pImage += paddedBytesPerRow;
             }
@@ -186,7 +191,8 @@ void ERTexture::LoadFromMemory(unsigned char* pData)
         void* pPalette = m_pTexture->UpdatePalette();
         if (pPalette)
         {
-            memcpy(pPalette, pData, (td.paletteSize * td.bitsPerPaletteEntry + 7) / 8);
+            unsigned int paletteBytes = (td.paletteSize * td.bitsPerPaletteEntry + 7) / 8;
+            memcpy(pPalette, pData, paletteBytes);
         }
     }
 

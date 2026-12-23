@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_SIMULATOR_CORE_MOTIVE_H
 #define TARGET_GAME_SIMULATOR_CORE_MOTIVE_H
 
-#include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/core/motive_enums.h"
 
 class ConstantsClient;

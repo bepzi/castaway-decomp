@@ -9,19 +9,19 @@ namespace EA
         {
             static void Assert(bool, const char*) {}
             template <class InputIterator, class OutputIterator>
-            static OutputIterator Move(InputIterator first, InputIterator last, OutputIterator dest)
+            static OutputIterator Move(InputIterator srcBegin, InputIterator srcEnd, OutputIterator dstBegin)
             {
-                int n = last - first;
-                dest += n;
-                --dest;
-                --last;
-                while (n--)
+                int distance = srcEnd - srcBegin;
+                dstBegin += distance;
+                --dstBegin;
+                --srcEnd;
+                while (distance--)
                 {
-                    *dest = *last;
-                    --last;
-                    --dest;
+                    *dstBegin = *srcEnd;
+                    --srcEnd;
+                    --dstBegin;
                 }
-                return dest;
+                return dstBegin;
             }
         };
     } // namespace String

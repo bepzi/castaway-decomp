@@ -88,13 +88,13 @@ float MotiveEffects::GetInteractionScore(const ITreeTableEntry* pEntry, cXObject
     int numAds = 0;
     for (MotiveCurve* c = begin(); c != end(); c++)
     {
-        float score;
         int motive = c->GetMotive();
         const ITreeTableAd* ad = pEntry->GetAd(motive);
         float baseValue = fMotives->Motive[motive];
         int personalityAd = ad->GetPersonalityAd();
         numAds++;
 
+        float score = 0.0f;
         if (!pGoals->IsMotiveUnlocked(motive) && fPerson->IsPerson())
         {
             score = 0.0f;
@@ -115,7 +115,7 @@ float MotiveEffects::GetInteractionScore(const ITreeTableEntry* pEntry, cXObject
             {
                 persValue = kMaxTraitValue - persValue;
             }
-            score = ad->GetMin() + (persValue * (float)ad->GetRange()) / (float)kMaxTraitValue;
+            score = ad->GetMin() + ((float)ad->GetRange() * persValue) / (float)kMaxTraitValue;
         }
         else
         {
@@ -130,6 +130,7 @@ float MotiveEffects::GetInteractionScore(const ITreeTableEntry* pEntry, cXObject
     {
         return result / numAds;
     }
+
     return 0.0f;
 }
 

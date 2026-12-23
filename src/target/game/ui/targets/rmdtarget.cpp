@@ -48,12 +48,14 @@ static unsigned int RMD_Audio_Samples[RMDTarget::kNumRewardTypes] = {
     kSample_sting_unlock_gold, kSample_sting_unlock_catalog, kSample_sting_unlock_plat,
     kSample_sting_unlock_job,  kSample_sting_large_reward,   kSample_sting_unlock_catalog
 };
+
 struct rmdModelInfo_s
 {
     unsigned int modelId;
     unsigned int charId;
     unsigned int animId;
 };
+
 static rmdModelInfo_s RMD_Model_Ids[RMDTarget::kNumRewardTypes] = {
     { kModel_unlock_social, kCharacter_unlock_social, kAnimation_unlock_social },
     { kModel_unlock_skin_upperbody, kCharacter_unlock_skin_upperbody, kAnimation_unlock_skin_upperbody },
@@ -63,18 +65,15 @@ static rmdModelInfo_s RMD_Model_Ids[RMDTarget::kNumRewardTypes] = {
     { kModel_unlock_money, kCharacter_unlock_money, kAnimation_unlock_money }
 };
 
+static const int kDialogTimeoutMs = 60000;
+static const float kFontSize = 14.0f;
+
 RMDTarget::RMDTarget(int type, int goalIndex) : m_RMDLoaded(false), m_rmdState(eState_Default)
 {
     m_type = type;
     m_goalIndex = goalIndex;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &RMDTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &RMDTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &RMDTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &RMDTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "RMDTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(RMDTarget, "RMDTarget");
 
     m_controllerFilterID = 0;
     m_controllerFilterID = pushAptButtonFilterALL("RMDTarget");
@@ -82,9 +81,11 @@ RMDTarget::RMDTarget(int type, int goalIndex) : m_RMDLoaded(false), m_rmdState(e
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand(RMD_exists);
+
     InstallSetVariableCommand(RMD_SELECT_BUTTON);
     InstallSetVariableCommand(hide_tween_RMD);
     InstallSetVariableCommand(show_tween_RMD);
+
     InstallGetLocalizableCommand(RMD_btn_text);
     InstallGetLocalizableCommand(RMD_title);
 
@@ -96,27 +97,29 @@ RMDTarget::RMDTarget(int type, int goalIndex) : m_RMDLoaded(false), m_rmdState(e
     Install2DObject(RMD_btn_A2, kShader_rmd_button_center, 0);
     Install2DObject(RMD_btn_A3, kShader_rmd_button_right, 0);
 
-    m_title = (const unsigned short*)_globals.GetNewUIString(RMD_Title_Strings[type], NULL);
-    m_buttonText = (const unsigned short*)_globals.GetNewUIString(RMD_Button_Strings[type], NULL);
-
     unsigned int typeId = type;
+    m_title = (const unsigned short*)_globals.GetNewUIString(RMD_Title_Strings[typeId], NULL);
+    m_buttonText = (const unsigned short*)_globals.GetNewUIString(RMD_Button_Strings[typeId], NULL);
+
     Install3DObject(RMD_model, RMD_Model_Ids[typeId].modelId, RMD_Model_Ids[typeId].charId,
                     RMD_Model_Ids[typeId].animId, 0);
 
-    m_nDialogTimer = 60.0f;
+    m_nDialogTimer = kDialogTimeoutMs / 1000.0f;
     if (_globals.Cheats.m_debugEnableModalDialogTimeout)
     {
         m_nDialogTimer = 1.0f;
     }
+
     m_timeoutOccured = false;
 
     H2DTarget::IncPause(false);
     m_pausedSimulator = true;
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_RewardMomentDialog);
+
     SetupWidgets();
     StartShowTween();
-    UIAUDIO::Instance()->PlaySound(RMD_Audio_Samples[type]);
+    UIAUDIO::Instance()->PlaySound(RMD_Audio_Samples[typeId]);
 }
 
 RMDTarget::~RMDTarget()
@@ -155,6 +158,7 @@ void RMDTarget::SetVariable(const char* szCommand, const char*)
     else if (varcmp(show_tween_RMD, szCommand))
     {
         m_rmdState = eState_Visible;
+
         UIReflow reflow;
         reflow.OpenReflowBlock();
         reflow.Reflow_Id("RMD_model");
@@ -175,20 +179,22 @@ void RMDTarget::SetVariable(const char* szCommand, const char*)
 
 char* RMDTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
+
     if (strcmp(RMD_exists, szVar) == 0)
     {
         m_RMDLoaded = true;
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* RMDTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     *wideStr = 0;
 
     if (varcmp(RMD_title, szVar))
@@ -200,9 +206,9 @@ unsigned short* RMDTarget::GetLocalizable(const char* szVar)
         ewcscpy(wideStr, m_buttonText.c_str());
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -233,23 +239,26 @@ void RMDTarget::SetupWidgets()
     EVec4 vColor(1.0f, 1.0f, 1.0f, 1.0f);
     EVec2 vTL(0.0f, 0.0f);
     EVec2 vBodyBox((float)SCREEN_WIDTH, 0.0f);
-    paragraph.Build(vTL, vBodyBox, 14.0f, vColor, AptStringAlignment_Left, m_title.c_str());
+    paragraph.Build(vTL, vBodyBox, kFontSize, vColor, AptStringAlignment_Left, m_title.c_str());
     strSize[0] = paragraph.GetPrintWidth();
+
     int tmpWidth = (int)(strSize[0] - 22.0f);
     if (tmpWidth < 160)
     {
         tmpWidth = 160;
     }
+
     unsigned int titleBgWidth = (unsigned int)(tmpWidth + tmpWidth % 2) + 8;
 
     reflow.Reflow_Id("RMD_title_container");
-    reflow.Reflow_X(320 - ((titleBgWidth + 38) >> 1));
+    reflow.Reflow_X(SCREEN_WIDTH / 2 - ((titleBgWidth + 38) >> 1));
     reflow.Reflow_Y(340);
     reflow.Reflow_Id("RMD_title_A2");
     reflow.Reflow_Rotation(0.0f);
     reflow.Reflow_X((titleBgWidth >> 1) + 19);
     reflow.Reflow_H(titleBgWidth);
     reflow.Reflow_Rotation(270.0f);
+
     reflow.Reflow_Id("RMD_title_A3");
     reflow.Reflow_X(titleBgWidth + 28);
     reflow.Reflow_Id("RMD_title");
@@ -257,34 +266,37 @@ void RMDTarget::SetupWidgets()
 
     vTL = EVec2(0.0f, 0.0f);
     vBodyBox = EVec2((float)SCREEN_WIDTH, 0.0f);
-    paragraph.Build(vTL, vBodyBox, 14.0f, vColor, AptStringAlignment_Left, m_buttonText.c_str());
+    paragraph.Build(vTL, vBodyBox, kFontSize, vColor, AptStringAlignment_Left, m_buttonText.c_str());
     strSize[0] = paragraph.GetPrintWidth();
+
     tmpWidth = (int)((36.0f + strSize[0]) - 28.0f);
     if (tmpWidth < 48)
     {
         tmpWidth = 48;
     }
+
     unsigned int btnBgWidth = (unsigned int)(tmpWidth + tmpWidth % 2) + 8;
 
     reflow.Reflow_Id("RMD_btn_container");
-    reflow.Reflow_X(320 - ((btnBgWidth + 44) >> 1));
+    reflow.Reflow_X(SCREEN_WIDTH / 2 - ((btnBgWidth + 44) >> 1));
     reflow.Reflow_Y(382);
     reflow.Reflow_Id("RMD_btn_A2");
     reflow.Reflow_Rotation(0.0f);
     reflow.Reflow_X((btnBgWidth >> 1) + 22);
     reflow.Reflow_H(btnBgWidth);
     reflow.Reflow_Rotation(270.0f);
+
     reflow.Reflow_Id("RMD_btn_A3");
     reflow.Reflow_X(btnBgWidth + 33);
     reflow.Reflow_Id("RMD_btn_text");
     reflow.Reflow_W(btnBgWidth - 8);
-
     reflow.SubmitReflowBlock();
 }
 
 void RMDTarget::UnloadDialog()
 {
     m_rmdState = eState_Unloading;
+
     if (m_controllerFilterID)
     {
         popAptButtonFilter(m_controllerFilterID);
@@ -302,6 +314,7 @@ void RMDTarget::UnloadDialog()
         UIObjectBaseClean();
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_RewardMomentDialog);
         m_RMDLoaded = false;
+
         if (_gd.m_pH2DTarget)
         {
             _gd.m_pH2DTarget->RewardMomentDialogClosed();
@@ -317,6 +330,7 @@ void RMDTarget::StartShowTween()
     }
 
     m_rmdState = eState_ShowTween;
+
     UIReflow reflow;
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("RMD");
@@ -339,6 +353,7 @@ void RMDTarget::StartHideTween()
     }
 
     m_rmdState = eState_HideTween;
+
     UIReflow reflow;
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("RMD_model");

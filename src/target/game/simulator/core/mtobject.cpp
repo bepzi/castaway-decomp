@@ -32,9 +32,10 @@ void cXMTObject::Initialize()
 
 void cXMTObject::SetLeader(cXMTObject* leader)
 {
-    cXMTObject** srch;
     fLeadObject = leader;
     fMultiNext = NULL;
+
+    cXMTObject** srch;
     if (leader)
     {
         for (srch = &leader->fMultiNext; *srch; srch = &(*srch)->fMultiNext) {}
@@ -48,7 +49,7 @@ ISimInstance* cXMTObject::GetISimInstance()
     ObjDefinition* pDef = GetDef();
     int groupId = pDef->interactionGroup;
     bool isInteractionGroupLead = groupId < 0;
-    int isMtModel = pDef->pResData ? pDef->pResData->bIsMtModelMtObj != false : 0;
+    bool isMtModel = pDef->pResData ? pDef->pResData->bIsMtModelMtObj != 0 : false;
 
     ISimInstance* p = TreeSim::GetISimInstance();
     if (p)
@@ -68,16 +69,15 @@ ISimInstance* cXMTObject::GetISimInstance()
         }
         return NULL;
     }
-    else if (isMtModel)
+
+    if (isMtModel)
     {
         if (!isInteractionGroupLead)
         {
             for (mtobj = GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
             {
                 ISimInstance* pRet = mtobj->GetISimInstanceBaseVer();
-                int g = EABS(mtobj->GetDef()->interactionGroup);
-                int h = EABS(groupId);
-                bool gorupidmatch = h == g;
+                bool gorupidmatch = EABS(groupId) == EABS(mtobj->GetDef()->interactionGroup);
                 if (pRet && gorupidmatch)
                 {
                     return pRet;
@@ -128,9 +128,9 @@ void cXMTObject::Turn(int notches)
 {
     FTilePt oldLoc(fLocation);
     int level = fLevel;
-    int dirinc;
     Pickup();
-    dirinc = (notches * fData[kObjDataTurnIncrement]) & TILE_DIRECTION_MASK;
+
+    int dirinc = (fData[kObjDataTurnIncrement] * notches) & TILE_DIRECTION_MASK;
     if (dirinc == 0)
     {
         return;
@@ -236,40 +236,45 @@ bool cXMTObject::CanPlace(const FTilePt& newLoc0, int inLevel, cXObject* ontop, 
         else if (!_gd.IsAuthorMode() && !GetEORGlobals()->Cheats.m_cheatEnableAllObjectsMoveable)
         {
             int flags = GetFixedWorld()->GetFlags(CTilePt(newPs.location, 1));
-            if (IsMultiTile() && !(flags & kTileFlagBuildable))
+            if (!IsMultiTile() || (flags & kTileFlagBuildable) != 0)
             {
-                short pflags = curObj->GetData(kObjDataPlacementFlags);
-                if (!(pflags & kPlacementFlagAllowOnUnbuildable) && error == kPlacementErrorNone)
-                {
-                    error = kPlacementErrorCannotBeOnGrass;
-                    break;
-                }
+                continue;
+            }
+
+            short pflags = curObj->GetData(kObjDataPlacementFlags);
+            if (!(pflags & kPlacementFlagAllowOnUnbuildable) && error == kPlacementErrorNone)
+            {
+                error = kPlacementErrorCannotBeOnGrass;
+                break;
             }
         }
     }
 
-    if (error)
+    if (error != kPlacementErrorNone)
     {
         gPlacementError = error;
         return false;
     }
+
     return true;
 }
 
 void cXMTObject::Place(const FTilePt& loc, int inLevel, cXObject* ontop, int slotNum)
 {
-    cXMTObject* lead;
+    cXMTObject* curObj;
     FTilePt curLoc;
     FTilePt newLoc(loc);
-    lead = fLeadObject ? fLeadObject : this;
+    cXMTObject* lead = fLeadObject ? fLeadObject : this;
+
     newLoc -= FTilePt(fXOff, fYOff);
     inLevel -= fLevelOff;
 
-    for (cXMTObject* curObj = lead; curObj; curObj = curObj->fMultiNext)
+    for (curObj = lead; curObj; curObj = curObj->fMultiNext)
     {
         curLoc = newLoc;
         curLoc += FTilePt(curObj->fXOff, curObj->fYOff);
         int level = inLevel + curObj->fLevelOff;
+
         if (GetFixedWorld()->OutOfBounds(CTilePt(curLoc, 0)))
         {
             curObj->cXObject::Pickup();
@@ -281,9 +286,10 @@ void cXMTObject::Place(const FTilePt& loc, int inLevel, cXObject* ontop, int slo
     }
 
     SimObjectPlaced(GetISimInstance());
-    for (; lead; lead = lead->fMultiNext)
+
+    for (curObj = lead; curObj; curObj = curObj->fMultiNext)
     {
-        lead->RunTree(kOEP_placement, 0, NULL);
+        curObj->RunTree(kOEP_placement, 0, NULL);
     }
 
     if (IsDynamic())
@@ -300,14 +306,15 @@ void cXMTObject::Pickup()
         RemoveFromDynamic();
     }
 
-    for (cXMTObject* curObj = lead; curObj; curObj = curObj->fMultiNext)
+    cXMTObject* curObj;
+    for (curObj = lead; curObj; curObj = curObj->fMultiNext)
     {
         curObj->RunTree(kOEP_pickup, 0, NULL);
     }
 
-    for (; lead; lead = lead->fMultiNext)
+    for (curObj = lead; curObj; curObj = curObj->fMultiNext)
     {
-        lead->cXObject::Pickup();
+        curObj->cXObject::Pickup();
     }
 }
 
@@ -327,6 +334,7 @@ bool cXMTObject::UserCanPlace(const FTilePt& newLoc, int inLevel, cXObject* onto
         FTilePt loc(firstLoc);
         loc += FTilePt(mtObj->fXOff, mtObj->fYOff);
         int level = firstLevel + mtObj->fLevelOff;
+
         if (!mtObj->cXObject::UserCanPlace(loc, level, NULL, 0))
         {
             return false;
@@ -339,9 +347,11 @@ bool cXMTObject::UserCanPlace(const FTilePt& newLoc, int inLevel, cXObject* onto
 void cXMTObject::UserPlace(const FTilePt& newLoc, int inLevel, cXObject* ontop, int slotNum)
 {
     cXObject::UserPlace(newLoc, inLevel, ontop, slotNum);
+
     for (cXMTObject* mtObj = GetFirstMultiTileObject(); mtObj; mtObj = mtObj->GetNextMultiTileObject())
     {
         mtObj->RunTree(kOEP_userPlacement, 0, NULL);
+
         int N = mtObj->CountObjectSlots();
         for (int i = 0; i < N; i++)
         {
@@ -380,6 +390,7 @@ void cXMTObject::UserPickup(bool b)
     for (cXMTObject* mtObj = GetFirstMultiTileObject(); mtObj; mtObj = mtObj->GetNextMultiTileObject())
     {
         mtObj->RunTree(kOEP_userPickup, 0, NULL);
+
         int N = mtObj->CountObjectSlots();
         for (int i = 0; i < N; i++)
         {
@@ -454,7 +465,6 @@ void cXMTObject::ReconStream(ReconBuffer* r, int version, bool placeHolder)
     {
         r->ReconInt(&fLevelOff, 1);
     }
-
     if (version >= 40)
     {
         r->ReconInt(&fNormXOff, 1);
@@ -478,6 +488,7 @@ void cXMTObject::PostLoad(int version, Globs::TransitionType t)
     {
         AssignOffsets();
     }
+
     if (IsDynamic())
     {
         MergeInPlace();
@@ -497,7 +508,7 @@ void cXMTObject::MergeDynamic(cXMTObject* mtObject)
     {
         E_ASSERT(mtObject->IsDynamic());
     }
-    IsInWorld();
+    E_ASSERT(IsInWorld());
 
     cXMTObject* myFirst = GetFirstMultiTileObject();
     cXMTObject* otherFirst = mtObject->GetFirstMultiTileObject();
@@ -539,7 +550,8 @@ bool cXMTObject::IsDynamic() { return GetTreeID(kOEP_mtAdjUpdate) != 0; }
 
 void cXMTObject::RemoveFromDynamic()
 {
-    IsDynamic();
+    E_ASSERT(IsDynamic());
+
     cXMTObject* oldLead = GetFirstMultiTileObject();
     if (oldLead == this)
     {
@@ -564,6 +576,7 @@ void cXMTObject::UpdateAllAdjacecy()
     {
         return;
     }
+
     for (cXMTObject* part = GetFirstMultiTileObject(); part; part = part->GetNextMultiTileObject())
     {
         part->UpdateDynAdjacency();
@@ -583,6 +596,7 @@ void cXMTObject::UpdateDynAdjacency()
         int effDir = (dir + fData[kObjDataDirection]) % kTileDirectionCount;
         FTilePt testLoc(fLocation);
         testLoc += FTilePt(effDir);
+
         for (ObjectIterator oi = ObjectsAtTile(testLoc, fLevel); !oi.finished(); ++oi)
         {
             if (IsPartOfMe(*oi))
@@ -592,28 +606,26 @@ void cXMTObject::UpdateDynAdjacency()
         }
     }
 
-    short locals[kNumNodeParams] = { 0, 0, 0, 0 };
-    locals[0] = adjFlags;
+    short locals[kNumNodeParams] = { adjFlags, 0, 0, 0 };
     RunTree(kOEP_mtAdjUpdate, 0, locals);
 }
 
 void cXMTObject::MergeInPlace()
 {
-    int level;
-    ObjSelector* sel;
     if (!IsInWorld())
     {
         return;
     }
 
     FTilePt location(fLocation);
-    level = fLevel;
-    sel = fObjSel;
+    int level = fLevel;
+    ObjSelector* sel = fObjSel;
 
     for (int dir = 0; dir < kTileDirectionCount; dir += 2)
     {
         FTilePt testLoc(location);
         testLoc += FTilePt(dir);
+
         for (ObjectIterator oi = ObjectsAtTile(testLoc, level); !oi.finished(); ++oi)
         {
             if ((*oi)->GetSelector() == sel)
@@ -630,10 +642,11 @@ void cXMTObject::MergeInPlace()
 FTilePt cXMTObject::GetAverageLocation() const
 {
     FTilePt loc;
-    cXMTObject* mtobj;
     loc.Set(0, 0);
+
+    cXMTObject* mtobj = const_cast<cXMTObject*>(this);
     int numPieces = 0;
-    for (mtobj = ((cXMTObject*)this)->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
+    for (mtobj = mtobj->GetFirstMultiTileObject(); mtobj; mtobj = mtobj->GetNextMultiTileObject())
     {
         FTilePt tloc(mtobj->GetLocation());
         loc += tloc;

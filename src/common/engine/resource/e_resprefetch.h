@@ -19,6 +19,23 @@ public:
         m_blockSize = 0xDEADBEAF;
         m_buffSize = 0xDEADBEAF;
         m_nBlocksInBuffer = 0xDEADBEAF;
+        Reset();
+        m_initOccured = false;
+    }
+
+    virtual void AcquireBuffer(void* pBuff, unsigned int);
+    virtual void ReleasedBuffer(EScratchBuffUser*);
+    virtual ~EResPrefetch();
+    virtual bool CanReleaseBuffer() { return !m_loading && (m_msgQueue.GetCount() ? true : false); }
+    virtual void Main();
+    virtual void TerminateThread();
+    bool Init();
+    void Shutdown();
+    void DoBegin(EPrefetchMsg* pMsg);
+    void LoadAnotherBlock();
+    void Flush();
+    void Reset()
+    {
         m_pResMan = NULL;
         m_resId = 0;
         m_resPos = 0;
@@ -36,19 +53,7 @@ public:
         {
             _scratchBuffMan.ReleaseBuffer(this);
         }
-        m_initOccured = false;
     }
-    virtual void AcquireBuffer(void* pBuff, unsigned int);
-    virtual void ReleasedBuffer(EScratchBuffUser*);
-    virtual ~EResPrefetch();
-    virtual bool CanReleaseBuffer() { return !m_loading && (m_msgQueue.GetCount() ? true : false); }
-    virtual void Main();
-    virtual void TerminateThread();
-    bool Init();
-    void Shutdown();
-    void DoBegin(EPrefetchMsg* pMsg);
-    void LoadAnotherBlock();
-    void Flush();
 
 protected:
     EResPrefetchFile m_preFetchFile;

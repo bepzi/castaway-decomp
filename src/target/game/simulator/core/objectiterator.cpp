@@ -7,21 +7,21 @@ void ObjectIterator::init(const CTilePt& location, ObjectIterator::IterateType t
     fType = type;
 }
 
-ObjectIterator::ObjectIterator(cXObject* p0, ObjectIterator::IterateType p1)
+ObjectIterator::ObjectIterator(cXObject* root, ObjectIterator::IterateType type)
 {
-    fRoot = p0;
-    fCurrent = p0;
-    fType = p1;
+    fRoot = root;
+    fCurrent = root;
+    fType = type;
 }
 
 ObjectIterator& ObjectIterator::operator++()
 {
-    cXObject* examineObj = fCurrent;
-    if (examineObj == NULL)
+    if (fCurrent == NULL)
     {
         return *this;
     }
 
+    cXObject* examineObj = fCurrent;
     int examineSlot = 0;
     do
     {
@@ -32,11 +32,7 @@ ObjectIterator& ObjectIterator::operator++()
             {
                 fCurrent = examineObj->HierGetChild(examineSlot);
                 examineSlot++;
-                if (fCurrent)
-                {
-                    break;
-                }
-            } while (examineSlot < slotCount);
+            } while (fCurrent == NULL && examineSlot < slotCount);
         }
 
         if (fCurrent == NULL)
@@ -45,6 +41,7 @@ ObjectIterator& ObjectIterator::operator++()
             {
                 return *this;
             }
+
             HierarchySite hs(examineObj);
             examineObj = hs.container;
             examineSlot = hs.slotNum + 1;

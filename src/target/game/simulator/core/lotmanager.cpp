@@ -17,7 +17,7 @@
 #include "target/game/simulator/objectdata/resourceids.h"
 #include "common/base/core/e_debug.h"
 
-LotManager* LotManager::s_LotManager;
+LotManager* LotManager::s_LotManager = NULL;
 
 LotManager* LotManager::Instance()
 {
@@ -101,8 +101,8 @@ bool LotManager::IsTransitionOpen(int transitionID, bool checkLocked)
     int index = transitionID - 1;
     if (checkLocked)
     {
-        return (m_transitionData[index] & kLotTransitionFlagOpen) > 0 &&
-               (m_transitionData[index] & kLotTransitionFlagUnlocked) > 0;
+        bool open = (m_transitionData[index] & kLotTransitionFlagOpen) > 0;
+        return open && (m_transitionData[index] & kLotTransitionFlagUnlocked) > 0;
     }
 
     return (m_transitionData[index] & kLotTransitionFlagOpen) > 0;
@@ -123,6 +123,7 @@ void LotManager::TransitionUsed(short transitionID)
     {
         return;
     }
+
     m_transitionData[transitionID - 1] |= kLotTransitionFlagUsed;
 }
 
@@ -130,7 +131,6 @@ void LotManager::EventHappened(short event)
 {
     switch (event)
     {
-        case kPlanEventUnknown0:
         case kPlanEventEarthquake:
         case kPlanEventHurricane:
             break;
@@ -140,6 +140,7 @@ void LotManager::EventHappened(short event)
             m_lotData[currentLot].flags |= kLotFlagHasTiki;
             break;
         }
+
         case kPlanEventHomeTikiLit:
         {
             int currentLot = (unsigned short)_globals._pCurHouse->GetLotNum() - 1;
@@ -150,6 +151,7 @@ void LotManager::EventHappened(short event)
             m_homeTikiLot = GetNeighborhood()->GetHouseNumber();
             break;
         }
+
         case kPlanEventBramblesOpened:
             m_transitionData[kLotTransitionBramblesUnclearedForward - 1] &= ~kLotTransitionFlagOpen;
             m_transitionData[kLotTransitionBramblesUnclearedBackward - 1] &= ~kLotTransitionFlagOpen;
@@ -174,6 +176,7 @@ void LotManager::EventHappened(short event)
             m_transitionData[kLotTransitionAncientStaircaseBottomHalfUpward - 1] |= kLotTransitionFlagOpen;
             m_transitionData[kLotTransitionAncientStaircaseBottomHalfDownward - 1] |= kLotTransitionFlagOpen;
             break;
+
         case kPlanEventForgeRepaired:
         {
             m_transitionData[kLotTransitionBasicPathLot5To6 - 1] |= kLotTransitionFlagOpen;
@@ -191,6 +194,7 @@ void LotManager::EventHappened(short event)
             }
             break;
         }
+
         case kPlanEventSteamVentOpened:
             m_transitionData[kLotTransitionSteamVentForward - 1] |= kLotTransitionFlagOpen | kLotTransitionFlagUnlocked;
             m_transitionData[kLotTransitionSteamVentBackward - 1] |=
@@ -219,6 +223,7 @@ void LotManager::EventHappened(short event)
             m_transitionData[kLotTransitionSecretDoorForward - 1] |= kLotTransitionFlagOpen;
             m_transitionData[kLotTransitionSecretDoorBackward - 1] |= kLotTransitionFlagOpen;
             break;
+
         case kPlanEventRadioMade:
         {
             IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
@@ -271,9 +276,10 @@ void LotManager::LotEntered(short lotID)
 void LotManager::SetLotExitTimeNow()
 {
     int lotID = _globals._pCurHouse->GetLotNum();
+    int index = lotID - 1;
     GameTime lotExitTime;
     lotExitTime.SetToCurrentTime();
-    m_lotData[lotID - 1].epochSecondsAtLastExit = lotExitTime.GetSecondsSinceEpoch();
+    m_lotData[index].epochSecondsAtLastExit = lotExitTime.GetSecondsSinceEpoch();
 }
 
 void LotManager::SetTimeSinceLastLotExit()
@@ -285,7 +291,7 @@ void LotManager::SetTimeSinceLastLotExit()
         return;
     }
 
-    if (!(m_lotData[index].flags & kLotFlagVisited))
+    if ((m_lotData[index].flags & kLotFlagVisited) == 0)
     {
         GameTime lotNowTime;
         lotNowTime.SetToCurrentTime();
@@ -319,7 +325,7 @@ int LotManager::GetEpochSecondsAtLastExit(short lotID)
     }
 
     int index = lotID - 1;
-    if (!(m_lotData[index].flags & kLotFlagVisited))
+    if ((m_lotData[index].flags & kLotFlagVisited) == 0)
     {
         GameTime lotNowTime;
         lotNowTime.SetToCurrentTime();
@@ -512,11 +518,12 @@ void LotManager::ApplyDamageOverTimeOnLotLoad(signed char nDestLot)
 
     for (Weather::DamageEvent* iter = damageEvents.begin(); iter != damageEvents.end(); iter++)
     {
+        for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
+        {
+            totalDamage.nAmount[i] += iter->nAmount[i];
+        }
+
         nArmorMultiplier++;
-        totalDamage.nAmount[Weather::kDAMAGE_TYPE_CUTTING] += iter->nAmount[Weather::kDAMAGE_TYPE_CUTTING];
-        totalDamage.nAmount[Weather::kDAMAGE_TYPE_CORROSION] += iter->nAmount[Weather::kDAMAGE_TYPE_CORROSION];
-        totalDamage.nAmount[Weather::kDAMAGE_TYPE_TIME] += iter->nAmount[Weather::kDAMAGE_TYPE_TIME];
-        totalDamage.nAmount[Weather::kDAMAGE_TYPE_SUN] += iter->nAmount[Weather::kDAMAGE_TYPE_SUN];
     }
 
     if (pObjModule && nArmorMultiplier > 0)

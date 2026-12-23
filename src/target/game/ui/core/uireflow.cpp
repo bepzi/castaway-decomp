@@ -268,24 +268,18 @@ void UIReflow::ResetSwfFileName(const char* pWID, const char* swfFileName)
 
 void UIReflow::AddToBlock(const char* pItem)
 {
-    if (!m_pReflowBlock)
+    if (m_pReflowBlock && m_pReflow)
     {
-        return;
-    }
-    if (!m_pReflow)
-    {
-        return;
-    }
+        int len = strlen(pItem);
+        m_reflowSizeAccumulator += len;
+        if (m_reflowSizeAccumulator >= m_sizeReflowBlockAllocation)
+        {
+            ReallocateBlock();
+        }
 
-    int len = strlen(pItem);
-    m_reflowSizeAccumulator += len;
-    if (m_reflowSizeAccumulator >= m_sizeReflowBlockAllocation)
-    {
-        ReallocateBlock();
+        strcpy(m_pReflow, pItem);
+        m_pReflow += len;
     }
-
-    strcpy(m_pReflow, pItem);
-    m_pReflow += len;
 }
 
 void UIReflow::ReallocateBlock()
@@ -419,12 +413,14 @@ void UIReflow::Tween_Alpha(unsigned int alpha)
 void UIReflow::Tween_ColorOverride(unsigned int color)
 {
     char pChar[128];
+    unsigned int rgb = color >> kAlphaBits;
+    unsigned int alpha = color & kAlphaMask;
     AddToBlock("<co>");
     AddToBlock("0x");
-    Sprintf(pChar, "%6.6x", color >> kAlphaBits);
+    Sprintf(pChar, "%6.6x", rgb);
     AddToBlock(pChar);
     AddToBlock("</co>");
-    Tween_Alpha(color & kAlphaMask);
+    Tween_Alpha(alpha);
 }
 
 void UIReflow::Tween_ColorOnlyOverride(unsigned int color)
@@ -504,7 +500,7 @@ void UIReflow::Reflow_Visibility(bool on)
 {
     char pChar[128];
     AddToBlock("<v>");
-    Sprintf(pChar, "%d", on);
+    Sprintf(pChar, "%d", on ? 1 : 0);
     AddToBlock(pChar);
     AddToBlock("</v>");
 }

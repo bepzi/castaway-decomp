@@ -1,9 +1,9 @@
 #include "target/game/ui/core/uicore.h"
 #include <string.h>
 
-GetVariableCommandTable* GetVariableCommandTable::s_pInstance;
-SetVariableCommandTable* SetVariableCommandTable::s_pInstance;
-GetLocalizableCommandTable* GetLocalizableCommandTable::s_pInstance;
+GetVariableCommandTable* GetVariableCommandTable::s_pInstance = NULL;
+SetVariableCommandTable* SetVariableCommandTable::s_pInstance = NULL;
+GetLocalizableCommandTable* GetLocalizableCommandTable::s_pInstance = NULL;
 
 GetVariableCommandTable::GetVariableCommandTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {

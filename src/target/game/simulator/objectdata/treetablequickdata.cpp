@@ -15,7 +15,7 @@
 #include "target/game/simulator/core/treetab.h"
 
 TreeTableAd TreeTableEntryQuickData::ZERO_AD;
-TreeTableAdQuickData* TreeTableEntryQuickData::ZERO_AD_QD;
+TreeTableAdQuickData* TreeTableEntryQuickData::ZERO_AD_QD = NULL;
 
 TreeTableAdQuickData::TreeTableAdQuickData(const TreeTableAd* pTreeTableAd)
 {
@@ -26,7 +26,7 @@ TreeTableAdQuickData::TreeTableAdQuickData(const TreeTableAd* pTreeTableAd)
 TreeTableAdQuickData::~TreeTableAdQuickData() { mpTreeTableAd = NULL; }
 
 TreeTableEntryQuickData::TreeTableEntryQuickData(const TreeTableEntry* pTreeTableEntry)
-    : mpTreeTableEntry(pTreeTableEntry), mTreeTableAds(eastl::allocator("EASTL vector")), mRefCount(0)
+    : mpTreeTableEntry(pTreeTableEntry), mRefCount(0)
 {
     if (pTreeTableEntry)
     {
@@ -74,10 +74,7 @@ const ITreeTableAd* TreeTableEntryQuickData::GetAd(int motiveNum) const
 const unsigned short* TreeTableEntryQuickData::GetName() const
 { return (const unsigned short*)GetImplementation()->GetName(); }
 
-TreeTableQuickData::TreeTableQuickData()
-    : mpTreeTable(NULL), mTreeTableEntries(eastl::allocator("EASTL vector")), mObjectDataID(0, 0), mRefCount(0)
-{
-}
+TreeTableQuickData::TreeTableQuickData() : mpTreeTable(NULL), mObjectDataID(0, 0), mRefCount(0) {}
 
 TreeTableQuickData::~TreeTableQuickData()
 {

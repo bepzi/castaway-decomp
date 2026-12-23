@@ -24,11 +24,12 @@ public:
 class CatalogResourceImpl : public CatalogResource
 {
 public:
+    CatalogResourceImpl();
+
     virtual int Load(ObjSelector* sel, short id, bool);
     virtual ELocString GetName();
     virtual ELocString GetDescription();
     virtual ELocString GetShortName();
-    CatalogResourceImpl();
 
     ELocString fName;
     ELocString fDesc;

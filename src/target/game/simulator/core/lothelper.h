@@ -41,7 +41,7 @@ private:
     char m_HousePreDataset[64];
     float m_PulseClock;
 
-    static float m_PulseSecondsMin;
+    static const float m_PulseSecondsMin;
 };
 
 #endif

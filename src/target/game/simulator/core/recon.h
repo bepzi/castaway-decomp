@@ -1,6 +1,8 @@
 #ifndef TARGET_GAME_SIMULATOR_CORE_RECON_H
 #define TARGET_GAME_SIMULATOR_CORE_RECON_H
 
+#include <EABase/eabase.h>
+
 class BString;
 class BString2;
 namespace Memory
@@ -89,7 +91,9 @@ public:
     int Reconstitute(ReconObject* recon, iResFile* pFile, short id, int* version);
     void Reconstitute(ReconObject* recon, Memory::HandleNode* hmem, int* version);
     static void Swizzle(void* recon, int);
+#if defined(EA_SYSTEM_BIG_ENDIAN)
     void SwapFourByteNumber(unsigned int* pNumber);
+#endif
 };
 
 class ReconObject

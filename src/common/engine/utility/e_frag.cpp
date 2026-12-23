@@ -4,13 +4,7 @@
 
 EFrameAllocGroup _frag;
 
-EFrameAllocGroup::~EFrameAllocGroup()
-{
-    if (!EGlobalManager::m_shutdownComplete)
-    {
-        EGlobalManager::Shutdown();
-    }
-}
+EFrameAllocGroup::~EFrameAllocGroup() { ShutdownGlobalManager(); }
 
 void EFrameAllocGroup::ManagedShutdown()
 {

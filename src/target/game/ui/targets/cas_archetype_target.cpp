@@ -8,14 +8,7 @@
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 
-const char* CASArchetypeTarget::GetTextVariableName(int n)
-{
-    if (n == 0)
-        return "CHT_Title";
-    if (n == 1)
-        return "CHT_Name";
-    return "CHT_Desc";
-}
+static const char* const kTextVariableNames[] = { "CHT_Title", "CHT_Name", "CHT_Desc" };
 
 CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
     : m_selectedArchetype(Sim::kCHARACTER_ARCHETYPE_RANGER)
@@ -28,15 +21,7 @@ CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
     , m_CursorPoint(0.0f)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CASArchetypeTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CASArchetypeTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASArchetypeTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASArchetypeTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "CASArchetypeTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CASArchetypeTarget, "CASArchetypeTarget");
 
     InstallGetLocalizableCommand("CHT_Title");
     InstallGetLocalizableCommand("CHT_Name");
@@ -45,12 +30,14 @@ CASArchetypeTarget::CASArchetypeTarget(CasMediator& mediator)
     InstallGetVariableCommand("CHT_InitCell");
     InstallSetVariableCommand("CHT_Cancel");
     InstallSetVariableCommand("CHT_CurrCell");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("CHT_rgKey");
     InstallSetVariableCommand("CHT_rgOffSetX");
     InstallSetVariableCommand("CHT_rgOffSetY");
     InstallSetVariableCommand("CHT_rgSizeX");
     InstallSetVariableCommand("CHT_rgSizeY");
     InstallSetVariableCommand("CHT_Rollover");
+#endif
 
     Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_RANGER], kShader_arch_ranger, 0);
     Install2DObject(m_archetypeShaderTable[Sim::kCHARACTER_ARCHETYPE_TEACHER], kShader_arch_teacher, 0);
@@ -105,7 +92,6 @@ void CASArchetypeTarget::SetVariable(const char* szCommand, const char* szParams
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
     }
-#endif
     else if (strcmp("CHT_Rollover", szCommand) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -113,6 +99,7 @@ void CASArchetypeTarget::SetVariable(const char* szCommand, const char* szParams
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* CASArchetypeTarget::GetVariable(const char* szVar)
@@ -136,14 +123,13 @@ char* CASArchetypeTarget::GetVariable(const char* szVar)
     }
 
     retStr[CASTargetTSC6::kCAS_UI_STRING_SIZE - 1] = 0;
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < CASTargetTSC6::kCAS_UI_STRING_SIZE);
     return retStr;
 }
 
 unsigned short* CASArchetypeTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short widestring[4096];
-    unsigned short* pResultString;
+    unsigned short widestring[kLocalizableStringSize];
     widestring[0] = 0;
 
     if (szVar[0] == '0' || szVar[0] == '1')
@@ -168,11 +154,11 @@ unsigned short* CASArchetypeTarget::GetLocalizable(const char* szVar)
         return NULL;
     }
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
-    pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
+    unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
     return pResultString;
 }

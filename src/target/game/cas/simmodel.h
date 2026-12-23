@@ -21,6 +21,12 @@ class SimTexturePart;
 class SimModelTSC6
 {
 public:
+    enum eGenderIndex
+    {
+        kGenderIndexFemale = 0,
+        kGenderIndexMale = 1
+    };
+
     static const size_t kNumTextureParts = 4;
     static const size_t kNumRenderableBodyParts = 14;
     static const Character::eBodyPart s_simBodyPartRenderOrder[kNumRenderableBodyParts];
@@ -67,11 +73,11 @@ public:
         switch (species)
         {
             case Character::kSimFemale:
-                return 0;
+                return kGenderIndexFemale;
             case Character::kSimMale:
-                return 1;
+                return kGenderIndexMale;
             default:
-                return 0;
+                return kGenderIndexFemale;
         }
     }
     ERTexture* GetQuadrantTexture(Sim::eSimPartsMapLocation loc) const { return m_simTexturePart[loc].GetTexture(); }

@@ -20,16 +20,31 @@
 #include "target/game/assets/skeleton_enums.h"
 #include "common/base/e_standard_macros.h"
 
-ERShader* ESims3DHead::m_pHeadBorder;
+static const float kWideScreenHeadOffset = 20.0f;
+static const float kExtraHeadViewportHeight = 0.006f;
+static const float kHeadBorderMargin = 0.005f;
+static const float kHeadAlphaRef = 0.5f;
+static const float kHeadEyeDistance = 1.25f;
+static const float kAdultCameraRaise = 0.185f;
+static const float kDefaultCameraRaise = 0.14f;
+static const float kHeadLightOffset = 10.0f;
+static const float kHeadLightHeight = -3.0f;
+
+ERShader* ESims3DHead::m_pHeadBorder = NULL;
 const float ESims3DHead::ESims3DHead_yfov = 14.0f;
 const float ESims3DHead::ESims3DHead_near = 0.5f;
 const float ESims3DHead::ESims3DHead_far = 500.0f;
+const float ESims3DHead::_p1head_xoff = 0.189063f;
+const float ESims3DHead::_p1head_yoff = 0.096f;
+const float ESims3DHead::_p2head_xoff = 0.841f;
+const float ESims3DHead::_p2head_yoff = 0.788627f;
 
 ESims3DHead::ESims3DHead(ESim* pESim)
 {
     m_pESim = pESim;
     m_pPerson = NULL;
-    InitHead(pESim->GetPerson());
+    cXPerson* xperson = pESim->GetPerson();
+    InitHead(xperson);
     m_mLastOrientMatrix.Id();
 }
 
@@ -67,29 +82,36 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     EWindow* pOldWin = EWindow::GetCurrentWindow();
     E3DWindow* pOld3DWin = EWindow::GetCurrent3DWindow();
 
+#if defined(EA_PLATFORM_REVOLUTION)
     float x1 = params->TL->x + _pGfx->GetWiiWideScreenXOffset();
     float y1 = params->TL->y;
     float x2 = params->BR->x + _pGfx->GetWiiWideScreenXOffset();
     float y2 = params->BR->y;
     if (_pGfx->GetWiiWideScreen())
     {
-        x1 -= 20.0f;
-        x2 -= 20.0f;
+        x1 -= kWideScreenHeadOffset;
+        x2 -= kWideScreenHeadOffset;
     }
+#else
+    float x1 = params->TL->x;
+    float y1 = params->TL->y;
+    float x2 = params->BR->x;
+    float y2 = params->BR->y;
+#endif
 
     float w = x2 / SCREEN_WIDTH * _pGfx->GetWiiWideScreenXScale();
     float h = y2 / SCREEN_HEIGHT;
     m_pos.x = x1 / SCREEN_WIDTH;
     m_pos.y = 0.0f;
     m_pos.z = y1 / SCREEN_HEIGHT;
-    m_win.SetViewport(TRect<float>(m_pos[0], m_pos[2], w, 0.006f + h));
+    m_win.SetViewport(TRect<float>(m_pos[0], m_pos[2], w, kExtraHeadViewportHeight + h));
 
     if (m_pESim->HasQueuedOperation())
     {
         m_win.Select(prc);
         prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
         prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
-        prc->AlphaTest(true, E_ALPHATEST_GEQUAL, 0.5f, 0);
+        prc->AlphaTest(true, E_ALPHATEST_GEQUAL, kHeadAlphaRef, 0);
 
         if (pOld3DWin)
         {
@@ -101,9 +123,9 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
         }
 
         m_pHeadBorder->Select(prc, 0);
-        prc->Rect(EVec2(m_win.m_rClipIn.left - 0.005f, m_win.m_rClipIn.top),
-                  EVec2(0.005f + m_win.m_rClipIn.right, m_win.m_rClipIn.bottom), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
-                  _YELLOW, 0.0f);
+        prc->Rect(EVec2(m_win.m_rClipIn.left - kHeadBorderMargin, m_win.m_rClipIn.top),
+                  EVec2(kHeadBorderMargin + m_win.m_rClipIn.right, m_win.m_rClipIn.bottom), EVec2(0.0f, 1.0f),
+                  EVec2(1.0f, 0.0f), _YELLOW, 0.0f);
         return;
     }
 
@@ -116,7 +138,8 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     prc->ModelMatrixList(pmNodes, nNodes);
 
     EMat4 neckMat;
-    float raiseCameraMultiplier = 0.185f;
+    float raiseCameraMultiplier = kAdultCameraRaise;
+    bool bRotateCamera = false;
     int headBone = kAdultNode_Bip01_Head;
     int neckBone = kAdultNode_Bip01_Neck;
     if (_globals._pSelectedSim->IsChimp())
@@ -144,7 +167,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
                 neckBone = kBoarNode_neck1;
                 break;
             default:
-                raiseCameraMultiplier = 0.14f;
+                raiseCameraMultiplier = kDefaultCameraRaise;
                 break;
         }
     }
@@ -172,7 +195,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     M2.BlendQuat(0.5f, neckMat, headMat);
 
     EVec3 vEye;
-    vEye = EVec3(0.0f, 1.25f, 0.0f);
+    vEye = EVec3(0.0f, kHeadEyeDistance, 0.0f);
     vEye *= M2;
     EVec3 vUp;
     vUp = EVec3(1.0f, 0.0f, 0.0f);
@@ -182,17 +205,24 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     EVec3 vRight;
     vRight = vUp / vEye;
     EVec3 vOut(vEye);
+    if (bRotateCamera)
+    {
+        EMat4 mRot;
+        mRot.Id();
+        vEye *= mRot;
+    }
     vEye += vTarget;
 
     m_win.SetLookAt(vEye, vTarget, vUp);
     m_win.Select(prc);
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
-    prc->AlphaTest(true, E_ALPHATEST_GEQUAL, 0.5f, 0);
+    prc->AlphaTest(true, E_ALPHATEST_GEQUAL, kHeadAlphaRef, 0);
 
     ELights pLights;
     pLights.numDir = 2;
     pLights.numPoint = 0;
+
     if (m_pPerson->IsGhost())
     {
         pLights.amb.vColor = EVec3(0.65f, 0.65f, 2.0f);
@@ -208,8 +238,8 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
 
     pLights.dir[0].vColor = EVec3(0.35f, 0.35f, 0.5f);
     pLights.dir[1].vColor = EVec3(0.5f, 0.5f, 0.45f);
-    pLights.dir[0].vDir = vRight * 10.0f + vUp * -3.0f + vOut * -10.0f;
-    pLights.dir[1].vDir = vRight * -10.0f + vUp * -3.0f + vOut * -10.0f;
+    pLights.dir[0].vDir = vRight * kHeadLightOffset + vUp * kHeadLightHeight + vOut * -kHeadLightOffset;
+    pLights.dir[1].vDir = vRight * -kHeadLightOffset + vUp * kHeadLightHeight + vOut * -kHeadLightOffset;
     pLights.dir[0].vDir.Normalize();
     pLights.dir[1].vDir.Normalize();
     prc->Lights(&pLights);
@@ -238,6 +268,7 @@ void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
     }
 
     prc->ModelMatrixList(pmNodes, nNodes);
+
     if (pOld3DWin)
     {
         pOld3DWin->Select(prc);

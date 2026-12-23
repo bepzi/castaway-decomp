@@ -4,7 +4,6 @@
 #include "common/engine/utility/e_memorycard.h"
 #include "target/game/simulator/core/nghresfile_enums.h"
 #include "common/engine/utility/e_memorycard_enums.h"
-#include "target/game/simulator/core/nghresfile_enums.h"
 
 class MemoryDevicePort_t;
 class OptionsRecon;
@@ -32,6 +31,7 @@ public:
     static EMC_OpStatus FormatCard(MemoryDevice_t device_);
     static EMC_OpStatus DeleteFile(const MemoryDevicePort_t& port_);
     static unsigned int GetSpaceRequiredForSave();
+    static unsigned int GetHDDSpaceRequiredForSave();
     static EMC_OpStatus LoadGame(const MemoryDevicePort_t& port_);
     static EMC_OpStatus SaveGame(const MemoryDevicePort_t& port_, bool bForcePristine_);
     static EMC_OpStatus LoadHouse(int houseNum_);

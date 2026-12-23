@@ -11,9 +11,9 @@ class EDatasetManager : public EResourceManager
 {
 public:
     EDatasetManager() : m_pFilterCheckCB(NULL), m_pFilterUserData(NULL), m_fLoadProgress(-1.0f) {}
+    virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AddRefAsync(unsigned int id) { return EResourceManager::AddRefAsync(id); }
     virtual EResource* AddRefAsync(const char* name);
-    virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
     ERDataset* AddRef(unsigned int id, EFile* pFile, int length)
     { return (ERDataset*)EResourceManager::AddRef(id, pFile, length); }

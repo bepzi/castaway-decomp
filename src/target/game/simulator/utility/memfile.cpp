@@ -46,13 +46,11 @@ int MemFile::WriteBlock(const void* src_buffer, int* blockSize)
         fFilePos += *blockSize;
         if (*blockSize != 0)
         {
-            newFilePos = fFilePos;
-            if (fEndOfFile > newFilePos)
-                newFilePos = fEndOfFile;
-            fEndOfFile = newFilePos;
+            fEndOfFile = fEndOfFile > fFilePos ? fEndOfFile : fFilePos;
             fDirty = true;
         }
     }
+
     return result;
 }
 
@@ -87,7 +85,9 @@ int MemFile::Create(const StringBuffer& name)
         return kResErrAlreadyOpen;
     if (GetCTGFileManager()->FileExists(name.c_str()))
         return kResErrFileExists;
-    return GetCTGFileManager()->CreateFile(name.c_str()) ? 0 : kResErrCreateFailed;
+    if (!GetCTGFileManager()->CreateFile(name.c_str()))
+        return kResErrCreateFailed;
+    return 0;
 }
 
 int MemFile::Delete(const StringBuffer& name)
@@ -96,7 +96,9 @@ int MemFile::Delete(const StringBuffer& name)
         return kResErrAlreadyOpen;
     if (!GetCTGFileManager()->FileExists(name.c_str()))
         return kResErrFileNotFound;
-    return GetCTGFileManager()->DeleteFile(name.c_str()) ? 0 : kResErrDeleteFailed;
+    if (!GetCTGFileManager()->DeleteFile(name.c_str()))
+        return kResErrDeleteFailed;
+    return 0;
 }
 
 MemFile::MemFile()

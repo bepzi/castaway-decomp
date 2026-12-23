@@ -1,3 +1,5 @@
+#include "common/engine/utility/configreader.h"
+#include "target/game/cas/caseventinitcharacter.h"
 #include "target/game/cas/casnpceditor.h"
 #include "common/base/core/e_string.h"
 #include "target/game/simulator/core/objectfolder.h"
@@ -12,7 +14,6 @@
 #include "common/engine/resource/e_rfont.h"
 #include "target/game/cas/cassimrenderer.h"
 #include "target/game/cas/casmediator.h"
-#include "target/game/cas/caseventinitcharacter.h"
 #include "target/game/simulator/core/recon.h"
 #include "common/engine/utility/tgawriter.h"
 #include "common/engine/graphics/e_graphics.h"
@@ -21,7 +22,6 @@
 #include "common/engine/resource/e_resource.h"
 #include "common/engine/resource/e_rtexture.h"
 #include "common/engine/graphics/e_texturedef.h"
-#include "common/engine/utility/configreader.h"
 #include "casutils.h"
 #include "simtexturepart.h"
 #include "skincompositor.h"
@@ -35,13 +35,16 @@
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "target/game/simulator/core/objectfolder.h"
+#include "common/base/core/e_math.h"
 #include "target/game/global.h"
 #include "common/engine/graphics/e_rc.h"
 #include "target/game/gamedata.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
+#if defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
+#endif
 
 enum EditorButton
 {
@@ -54,14 +57,29 @@ enum EditorButton
     kEditorButtonReloadIconConfig = 6
 };
 
+#if defined(EA_PLATFORM_PS2)
+static const int kPortraitImageSize = 64;
+#else
 static const int kPortraitImageSize = 128;
+#endif
+static const int kDefaultIconSize = 128;
 static const int kBigThumbnailSize = 64;
-static const int kThumbnailSize = 32;
 
 char* CasNpcEditor::s_NPCEditTypeNames[kEDIT_TYPES_END] = { "none", "NPC", "Icon" };
 const CasNpcEditor::ButtonInfo CasNpcEditor::s_buttonInfo[kNumEditorButtons] = {
+#if defined(EA_PLATFORM_PS2)
+    // POTENTIAL RETAIL BUG: the third entry says R2 but checks L2
+    { "R1", E_BTN_R },
+    { "L2", E_BTN_L2 },
+    { "R2", E_BTN_L2 },
+    { "R2", E_BTN_Z },
+    { "L2 + R2", E_BTN_L2 | E_BTN_Z },
+    { "Circle", E_BTN_A },
+    { "Square", E_BTN_B }
+#else
     { "R", E_BTN_R }, { "Y", E_BTN_Y }, { "Y", E_BTN_Y }, { "Z", E_BTN_Z }, { "Y + Z", E_BTN_Y | E_BTN_Z },
     { "A", E_BTN_A }, { "B", E_BTN_B }
+#endif
 };
 const char* CasNpcEditor::CAS_ICON_EDITOR_CONFIG_FILENAME = "cas_icon_editor.ini";
 const float CasNpcEditor::LOAD_PREVIEW_TIME = 3.0f;
@@ -84,8 +102,8 @@ CasNpcEditor::CasNpcEditor() : m_editType(kEDIT_NONE), m_guid(0), m_npcIndex(0),
     m_nInitialStyleIndex = 0;
     m_nInitialTextureIndex = 0;
     m_nInitialDegradationState = 0;
-    m_nIconHeight = 128;
-    m_nIconWidth = 128;
+    m_nIconHeight = kDefaultIconSize;
+    m_nIconWidth = kDefaultIconSize;
     m_nIconDepth = 32;
     m_bInitialLoadDone = false;
     m_bUseShadowMap = false;
@@ -209,6 +227,7 @@ void CasNpcEditor::Update(float fDeltaSeconds)
             {
                 UIAUDIO::Instance()->PlaySound(FAILURE_SOUND);
             }
+
             m_secondsUntilLoad = LOAD_PREVIEW_TIME;
         }
     }
@@ -254,18 +273,15 @@ void CasNpcEditor::Update(float fDeltaSeconds)
         {
             if (!m_bTattooPass)
             {
-                m_nCurrentBodyPart = (Character::eBodyPart)((unsigned char)m_nCurrentBodyPart + 1 <
-                                                                    Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB ?
-                                                                Character::kSIM_BODY_PARTS_TSC6_END_DB :
-                                                                ((unsigned char)m_nCurrentBodyPart + 1 >
-                                                                         Character::kSIM_BODY_PARTS_TSC6_END_DB ?
-                                                                     Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB :
-                                                                     (unsigned char)m_nCurrentBodyPart + 1));
+                m_nCurrentBodyPart = (Character::eBodyPart)EWRAP((unsigned char)m_nCurrentBodyPart + 1,
+                                                                 Character::kSIM_BODY_PARTS_TSC6_BEGIN_DB,
+                                                                 Character::kSIM_BODY_PARTS_TSC6_END_DB);
                 m_nCurrentBodyPartIndex = CasUtils::GetBodyPartDBIndex(m_nCurrentBodyPart);
                 if (m_nCurrentBodyPart == Character::kSIM_HEAD_TSC6)
                 {
                     m_bTattooPass = true;
                 }
+
                 SetBodyPartData();
             }
             else
@@ -300,9 +316,12 @@ void CasNpcEditor::Update(float fDeltaSeconds)
     }
 }
 
+static const float kTextMargin = 0.01f;
+static const float kTextTop = 0.86f;
+static const float kLineHeight = 0.04f;
+
 void CasNpcEditor::Draw(ERC* prc)
 {
-    char szLine[64];
     if (m_editType == kEDIT_NONE)
     {
         return;
@@ -312,7 +331,9 @@ void CasNpcEditor::Draw(ERC* prc)
     _globals.m_pFont->Select(prc);
     _globals.m_pFont->SetSize(15.0f, 1.0f, true);
     _globals.m_pFont->SetColor(EVec4(1.0f, 1.0f, 1.0f, 1.0f));
+
     unsigned int nLine = 0;
+    char szLine[64];
     prc->Rect(EVec2(fBGX1, 0.85f), EVec2(1.0f, 1.0f), EVec2(0.0f, 0.0f), EVec2(0.0f, 0.0f),
               EVec4(0.1f, 0.1f, 0.1f, 0.5f), 0.0f);
 
@@ -320,8 +341,8 @@ void CasNpcEditor::Draw(ERC* prc)
     if (pSimDesc == NULL)
     {
         Snprintf(szLine, sizeof(szLine), "No character description");
-        _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP, NULL,
-                               NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+        _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++), E_FAX_LEFT,
+                               E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
         return;
     }
 
@@ -330,21 +351,22 @@ void CasNpcEditor::Draw(ERC* prc)
         if (m_npcIndex == 0)
         {
             Snprintf(szLine, sizeof(szLine), "No NPC loaded");
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
             Snprintf(szLine, sizeof(szLine), "%s=Load Next, %s=Save", s_buttonInfo[kEditorButtonLoad].text,
                      s_buttonInfo[kEditorButtonSave].text);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
             Snprintf(szLine, sizeof(szLine), "%s: Saves All NPCs", s_buttonInfo[kEditorButtonSaveAll].text);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
         }
         else
         {
             short npcCount = GetNghResFile()->Count('User');
+
             if (IsLoadInProgress())
             {
                 Snprintf(szLine, sizeof(szLine), "Loading in %1.2f seconds:", m_secondsUntilLoad);
@@ -353,16 +375,17 @@ void CasNpcEditor::Draw(ERC* prc)
             {
                 Snprintf(szLine, sizeof(szLine), "Press %s to save:", s_buttonInfo[kEditorButtonSave].text);
             }
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
             Snprintf(szLine, sizeof(szLine), "NPC %s %s (%d of %d)", m_firstName, m_lastName, m_npcIndex, npcCount);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
             Snprintf(szLine, sizeof(szLine), "guid: %d (0x%X)", m_guid, m_guid);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
         }
     }
     else if (m_editType == kEDIT_ICONS)
@@ -375,8 +398,9 @@ void CasNpcEditor::Draw(ERC* prc)
         {
             Snprintf(szLine, sizeof(szLine), "Press %s to save:", s_buttonInfo[kEditorButtonSave].text);
         }
-        _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP, NULL,
-                               NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+
+        _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++), E_FAX_LEFT,
+                               E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
         if (!m_pBodyPart)
         {
@@ -395,24 +419,24 @@ void CasNpcEditor::Draw(ERC* prc)
             Snprintf(szLine, sizeof(szLine), "%s [%s:%02i/%02i]", m_pBodyPart->GetBodyPartTypeInfo()->name,
                      strTattooClothingSetName.c_str(), m_nCurrentTattooIndex,
                      CasUtils::GetNumTattooTextures(m_bMale, m_pBodyPart->GetTattooLocation()) - 1);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
         }
         else
         {
             Snprintf(szLine, sizeof(szLine), "%s [%s:%02i/%02i]", m_pBodyPart->GetBodyPartTypeInfo()->name,
                      m_pBodyPart->GetClothingSetData()->setName, m_pBodyPart->GetClothingSetIndex(),
                      m_pBodyPart->GetNumPossibleClothingSets() - 1);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
 
             Snprintf(szLine, sizeof(szLine), "[M:%02i/%02i] [T:%02i/%02i] [D:%02i/%02i]", m_pBodyPart->ModelIndex(),
                      m_pBodyPart->GetType() == Character::kSIM_HAIR_TSC6 ? m_pBodyPart->GetNumPossibleStyles(0) - 1 :
                                                                            m_pBodyPart->GetNumPossibleModels() - 1,
                      m_pBodyPart->TextureIndex(), m_pBodyPart->GetNumPossibleTextureVariations() - 1,
                      m_pBodyPart->DegradationState(), m_pBodyPart->GetNumPossibleDegradationStates() - 1);
-            _globals.m_pFont->Draw(prc, szLine, EVec2(0.01f + fBGX1, 0.86f + 0.04f * nLine++), E_FAX_LEFT, E_FAY_TOP,
-                                   NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+            _globals.m_pFont->Draw(prc, szLine, EVec2(kTextMargin + fBGX1, kTextTop + kLineHeight * nLine++),
+                                   E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
         }
     }
 }
@@ -450,7 +474,9 @@ bool CasNpcEditor::LoadCurrentCharacter()
             GetMediator()->PostEvent(CasEventInitCharacter(npcData.GetSimDescription(), true, 0, true));
             CasSimRenderer* pRenderer = GetMediator()->GetSimRenderer();
             pRenderer->UpdateClothingChange();
-            pRenderer->SetFaceImage(pRenderer->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, 32, 32, 8, 0));
+            pRenderer->SetFaceImage(
+                pRenderer->CreateImage(Sim::kIMAGE_MODEL_SET_TYPE_PORTRAIT, CasSimRenderer::kThumbnailSize,
+                                       CasSimRenderer::kThumbnailSize, CasSimRenderer::kThumbnailDepth, 0));
         }
     }
     else if (m_editType == kEDIT_ICONS)
@@ -565,6 +591,7 @@ bool CasNpcEditor::SaveNpc()
         return false;
     }
 
+    bool bResult = true;
     EString strFilePath;
     strFilePath.Format("new-default.ngh");
     err = GetNghResFile()->SaveToFileInMemoryBlocks((const char*)strFilePath);
@@ -575,6 +602,9 @@ bool CasNpcEditor::SaveNpc()
 
     EFile* pNewNGHFile = NULL;
     EFile* pOldNGHFile = NULL;
+#if defined(EA_PLATFORM_PS2)
+    FlushCache(WRITEBACK_DCACHE);
+#endif
     if (_eorFileSys.Create(pNewNGHFile, strFilePath.c_str(), "rb", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
     {
         unsigned int nBytes = pNewNGHFile->GetLength();
@@ -603,17 +633,14 @@ bool CasNpcEditor::SaveNpc()
             MainHeap()->Free(pMem);
             _eorFileSys.Destroy(pOldNGHFile);
         }
+
         _eorFileSys.Destroy(pNewNGHFile);
     }
 
     CopyWStringToCharStr(userData.GetSimDescription().m_firstName, m_firstName, sizeof(m_firstName));
     CopyWStringToCharStr(userData.GetSimDescription().m_lastName, m_lastName, sizeof(m_lastName));
 
-    bool bResult = false;
-    if (WriteCompositedTextures(userData.GetSimDescription()))
-    {
-        bResult = true;
-    }
+    bResult = bResult && WriteCompositedTextures(userData.GetSimDescription());
 
     CasSimRenderer* pRenderer = GetMediator()->GetSimRenderer();
     if (pRenderer)
@@ -637,15 +664,15 @@ bool CasNpcEditor::SaveNpc()
             strFilePath.MakeLower();
             bImagesWritten = writer.Write((const char*)strFilePath, pFace, true, true, &tdfSettings, false);
 
-            tdfSettings.width = kThumbnailSize;
-            tdfSettings.height = kThumbnailSize;
+            tdfSettings.width = CasSimRenderer::kThumbnailSize;
+            tdfSettings.height = CasSimRenderer::kThumbnailSize;
             strFileName.Format("npc_thumb_%s_%s", m_firstName, m_lastName);
             strFileName.MakeLegalSymbolName();
             strFilePath.Format("%s%s", m_strThumbnailsDir.c_str(), strFileName.c_str());
             strFilePath.MakeLower();
             bImagesWritten =
                 bImagesWritten && writer.Write((const char*)strFilePath, pFace, true, true, &tdfSettings, false);
-            GFX_SAFE_DESTROY(pFace)
+            GFX_SAFE_DESTROY(pFace);
         }
 
         bResult = bResult && bImagesWritten;
@@ -704,15 +731,15 @@ bool CasNpcEditor::SaveAllNpcs()
                 strFilePath.MakeLower();
                 bImagesWritten = writer.Write((const char*)strFilePath, pFace, true, true, &tdfSettings, false);
 
-                tdfSettings.width = kThumbnailSize;
-                tdfSettings.height = kThumbnailSize;
+                tdfSettings.width = CasSimRenderer::kThumbnailSize;
+                tdfSettings.height = CasSimRenderer::kThumbnailSize;
                 strFileName.Format("npc_thumb_%s_%s", m_firstName, m_lastName);
                 strFileName.MakeLegalSymbolName();
                 strFilePath.Format("%s%s", m_strThumbnailsDir.c_str(), strFileName.c_str());
                 strFilePath.MakeLower();
                 bImagesWritten =
                     bImagesWritten && writer.Write((const char*)strFilePath, pFace, true, true, &tdfSettings, false);
-                GFX_SAFE_DESTROY(pFace)
+                GFX_SAFE_DESTROY(pFace);
             }
 
             bResult = bResult && bImagesWritten;
@@ -750,8 +777,8 @@ bool CasNpcEditor::WriteCompositedTextures(CasSimDescription& simDesc)
         }
 
         pRTexture->Attach(pTexture);
-        pRTexture->SetResSize(td.paletteSize * ((unsigned int)td.bitsPerPaletteEntry >> 3) +
-                              ((unsigned int)td.bitsPerImagePixel >> 3) * (td.xsize * td.ysize));
+        pRTexture->SetResSize(td.xsize * td.ysize * (td.bitsPerImagePixel / 8) +
+                              td.paletteSize * (td.bitsPerPaletteEntry / 8));
         skinCompositor.CreateSkinQuadrantHiRes(pRTexture, quadrant, simDesc);
 
         strFilePath.Format("%s%s", m_strTexturesDir.c_str(), strFileName.c_str());
@@ -805,7 +832,8 @@ bool CasNpcEditor::SaveAllIcons()
         pBodyPart->Validate();
 
         GetMediator()->PostEvent(CasEventInitCharacter(*pSimDesc, true, 0, true));
-        GetMediator()->GetSimRenderer()->UpdateClothingChange();
+        CasSimRenderer* pRenderer = GetMediator()->GetSimRenderer();
+        pRenderer->UpdateClothingChange();
     }
 
     m_bTattooPass = true;
@@ -836,7 +864,9 @@ bool CasNpcEditor::SaveIcon()
     {
         return false;
     }
-    if (GetMediator()->GetEditSimDescription() == NULL)
+
+    CasSimDescription* pSimDesc = GetMediator()->GetEditSimDescription();
+    if (!pSimDesc)
     {
         return false;
     }
@@ -875,8 +905,8 @@ bool CasNpcEditor::SaveIcon()
             TDF_INFO tdfSettings;
             EString strFileName;
             EString strFilePath;
-            tdfSettings.width = 64;
-            tdfSettings.height = 64;
+            tdfSettings.width = kBigThumbnailSize;
+            tdfSettings.height = kBigThumbnailSize;
             tdfSettings.filter = "Mitchell";
             tdfSettings.clamp = "Clamp";
 
@@ -894,7 +924,7 @@ bool CasNpcEditor::SaveIcon()
             strFilePath.Format("%s%s", m_strThumbnailsDir.c_str(), strFileName.c_str());
             strFilePath.MakeLower();
             bResult = writer.Write((const char*)strFilePath, pIconTexture, true, false, &tdfSettings, false);
-            GFX_SAFE_DESTROY(pIconTexture)
+            GFX_SAFE_DESTROY(pIconTexture);
         }
 
         if (m_pBodyPart->GetType() == Character::kSIM_ARM_ACCESSORY_TSC6)
@@ -1144,6 +1174,7 @@ bool CasNpcEditor::IncrementIcon()
             m_pBodyPart->DegradationState()++;
             return true;
         }
+
         if (m_pBodyPart->GetClothingSetIndex() + 1 < m_pBodyPart->GetNumPossibleClothingSets())
         {
             m_pBodyPart->DegradationState() = 0;
@@ -1154,6 +1185,7 @@ bool CasNpcEditor::IncrementIcon()
             m_pBodyPart->TextureIndex()++;
             return true;
         }
+
         if (m_pBodyPart->GetClothingSetIndex() + 1 < m_pBodyPart->GetNumPossibleClothingSets())
         {
             m_pBodyPart->TextureIndex() = 0;
@@ -1201,6 +1233,7 @@ bool CasNpcEditor::IncrementIcon()
                 m_nCurrentActualModelIndex = 0;
             }
         }
+
         m_pBodyPart->ModelCodeIndex() = m_pBodyPart->CalculateModelCodeIndexFromModelIndex(m_pBodyPart->ModelIndex());
         m_pBodyPart->StyleIndex() = m_pBodyPart->CalculateStyleIndexFromModelIndex(m_pBodyPart->ModelIndex());
 
@@ -1226,9 +1259,7 @@ bool CasNpcEditor::DecrementIcon()
     if (m_pBodyPart->TextureIndex() != 0)
     {
         m_pBodyPart->TextureIndex()--;
-        m_pBodyPart->DegradationState() = (m_pBodyPart->GetNumPossibleDegradationStates() - 1 < 0) ?
-                                              0 :
-                                              m_pBodyPart->GetNumPossibleDegradationStates() - 1;
+        m_pBodyPart->DegradationState() = EMAX(m_pBodyPart->GetNumPossibleDegradationStates() - 1, 0);
         return true;
     }
 
@@ -1237,12 +1268,8 @@ bool CasNpcEditor::DecrementIcon()
         m_pBodyPart->ModelIndex()--;
         m_pBodyPart->ModelCodeIndex() = m_pBodyPart->CalculateModelCodeIndexFromModelIndex(m_pBodyPart->ModelIndex());
         m_pBodyPart->StyleIndex() = m_pBodyPart->CalculateStyleIndexFromModelIndex(m_pBodyPart->ModelIndex());
-        m_pBodyPart->TextureIndex() = (m_pBodyPart->GetNumPossibleTextureVariations() - 1 < 0) ?
-                                          0 :
-                                          m_pBodyPart->GetNumPossibleTextureVariations() - 1;
-        m_pBodyPart->DegradationState() = (m_pBodyPart->GetNumPossibleDegradationStates() - 1 < 0) ?
-                                              0 :
-                                              m_pBodyPart->GetNumPossibleDegradationStates() - 1;
+        m_pBodyPart->TextureIndex() = EMAX(m_pBodyPart->GetNumPossibleTextureVariations() - 1, 0);
+        m_pBodyPart->DegradationState() = EMAX(m_pBodyPart->GetNumPossibleDegradationStates() - 1, 0);
         return true;
     }
 
@@ -1251,23 +1278,17 @@ bool CasNpcEditor::DecrementIcon()
         m_pBodyPart->SetClothingSetIndex(m_pBodyPart->GetClothingSetIndex() - 1);
         if (m_pBodyPart->GetType() == Character::kSIM_HAIR_TSC6)
         {
-            m_pBodyPart->ModelIndex() =
-                (m_pBodyPart->GetNumPossibleStyles(0) - 1 < 0) ? 0 : m_pBodyPart->GetNumPossibleStyles(0) - 1;
+            m_pBodyPart->ModelIndex() = EMAX(m_pBodyPart->GetNumPossibleStyles(0) - 1, 0);
         }
         else
         {
-            m_pBodyPart->ModelIndex() =
-                (m_pBodyPart->GetNumPossibleModels() - 1 < 0) ? 0 : m_pBodyPart->GetNumPossibleModels() - 1;
+            m_pBodyPart->ModelIndex() = EMAX(m_pBodyPart->GetNumPossibleModels() - 1, 0);
         }
 
         m_pBodyPart->ModelCodeIndex() = m_pBodyPart->CalculateModelCodeIndexFromModelIndex(m_pBodyPart->ModelIndex());
         m_pBodyPart->StyleIndex() = m_pBodyPart->CalculateStyleIndexFromModelIndex(m_pBodyPart->ModelIndex());
-        m_pBodyPart->TextureIndex() = (m_pBodyPart->GetNumPossibleTextureVariations() - 1 < 0) ?
-                                          0 :
-                                          m_pBodyPart->GetNumPossibleTextureVariations() - 1;
-        m_pBodyPart->DegradationState() = (m_pBodyPart->GetNumPossibleDegradationStates() - 1 < 0) ?
-                                              0 :
-                                              m_pBodyPart->GetNumPossibleDegradationStates() - 1;
+        m_pBodyPart->TextureIndex() = EMAX(m_pBodyPart->GetNumPossibleTextureVariations() - 1, 0);
+        m_pBodyPart->DegradationState() = EMAX(m_pBodyPart->GetNumPossibleDegradationStates() - 1, 0);
         return true;
     }
 

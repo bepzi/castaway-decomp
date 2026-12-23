@@ -1,5 +1,13 @@
+#include "target/external/apt/source/Apt/_Apt.h"
 #include "target/external/apt/source/Apt/AptValueFactory.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-#include "target/external/apt/include/apt/AptValue/AptString.h"
+AptValue* AptValueFactory::CreateString(const char* szValue)
+{
+    AptValue* pValue = AptString::Create(szValue);
+    return pValue;
+}
 
-AptValue* AptValueFactory::CreateString(const char* szValue) { return AptString::Create(szValue); }
+AptValue* AptValueFactory::CreateString() { return AptString::Create(); }
+
+AptValue* AptValueFactory::CreateUndefined() { return gpUndefinedValue; }

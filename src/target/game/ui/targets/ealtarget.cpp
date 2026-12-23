@@ -24,15 +24,7 @@ static const int kEALReturnStringSize = 128;
 
 EALTarget::EALTarget() : m_ControllerFilterID0(0), m_bInitialized(false), m_bDone(false), m_buttonCombo(0)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &EALTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &EALTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &EALTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &EALTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    const char* name = EALTargetName;
-    m_className = name;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(EALTarget, EALTargetName);
 
     InstallGetVariableCommand(EAL_exists);
     InstallSetVariableCommand(EAL_start);
@@ -43,7 +35,7 @@ EALTarget::EALTarget() : m_ControllerFilterID0(0), m_bInitialized(false), m_bDon
     InstallSetVariableCommand(EAL_circle);
 
     InstallAudio(ING_SndCancel, kSample_sims_ea_logo);
-    m_ControllerFilterID0 = pushAptButtonFilterALL(name);
+    m_ControllerFilterID0 = pushAptButtonFilterALL(EALTargetName);
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallCurrentLanguageLogoShader();
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Logo);
@@ -84,13 +76,13 @@ char* EALTarget::GetVariable(const char* zVarName)
         m_bInitialized = true;
         strcpy(pResultString, "loaded");
     }
-    strlen(pResultString);
+    E_ASSERT(strlen(pResultString) < kEALReturnStringSize);
     return pResultString;
 }
 
 unsigned short* EALTarget::GetLocalizable(const char*)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     return NULL;
 }
 

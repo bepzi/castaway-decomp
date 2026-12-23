@@ -11,11 +11,11 @@ class EResource;
 class EFlashManager : public EResourceManager
 {
 public:
+    ERFlash* AddRef(unsigned int id, EFile* pSourceFile, int length)
+    { return (ERFlash*)EResourceManager::AddRef(id, pSourceFile, length); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
-    ERFlash* AddRef(unsigned int id, EFile* pSourceFile, int length)
-    { return (ERFlash*)EResourceManager::AddRef(id, pSourceFile, length); }
 };
 
 #endif

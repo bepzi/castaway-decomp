@@ -15,23 +15,27 @@
 #include "common/engine/graphics/e_3dwindow.h"
 #include "common/base/core/e_bound3.h"
 #include "common/base/core/e_boundsphere.h"
+#include "target/game/level/e_instance.h"
+#include "common/engine/resource/e_resource.h"
+#include "common/engine/graphics/e_rc.h"
+#include "common/engine/graphics/e_shaderdef.h"
+#include "common/engine/graphics/e_animcontroller.h"
 #include "target/game/level/e_ipointlight.h"
+#include "target/game/level/e_istaticmodel.h"
 #include "target/game/level/e_idirlight.h"
 #include "target/game/level/e_iamblight.h"
+#include "common/engine/resource/reffects_attachment.h"
 #include "target/game/level/e_levelman.h"
 #include "target/game/level/e_lightgrid.h"
 #include "common/engine/graphics/e_lights.h"
 #include "target/game/level/e_midlotinstance.h"
-#include "common/engine/resource/e_resource.h"
+#include "target/game/level/e_bitarray2d.h"
 #include "target/game/level/wallpost.h"
 #include "common/base/core/e_typeinfo.h"
 #include <new>
-#include "common/engine/graphics/e_rc.h"
-#include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/graphics/e_shader.h"
 
-class BitArray2D;
 class E3DWindow;
 class EAnimController;
 class EBaseInstance;
@@ -74,7 +78,11 @@ struct ELevelDrawData
 {
     ELevelDrawData()
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         m_mSkyDome.Scale(0.03f);
+#else
+        m_mSkyDome.Id();
+#endif
         m_mShadowView.Id();
         prc = NULL;
         pWin = NULL;
@@ -130,8 +138,8 @@ struct ELevelDrawData
     {
         if (m_pmCurrModelMatrix != m)
         {
-            m_pmCurrModelMatrix = m;
             m_pCurrAnimController = NULL;
+            m_pmCurrModelMatrix = m;
             prc->ModelMatrix(m);
         }
     }
@@ -156,8 +164,8 @@ struct ELevelDrawData
             return;
         }
 
-        m_pCurrAnimController = pAnimController;
         m_pmCurrModelMatrix = NULL;
+        m_pCurrAnimController = pAnimController;
 
         const EMat4* modelMatrices = pAnimController->GetNodeMatrices();
         int modelMatrixCount = pAnimController->GetNodeCount();
@@ -286,6 +294,9 @@ public:
     void Draw(ERC* prc);
     bool ObjectShouldBeOccluded(EInstance* inst);
     void DrawToShadowMap(ERC* prc);
+    void DrawShadowCasters(const TNodeList<EInstance*>& list,
+                           int maxReflectionSubModels,
+                           bool skipOuterLotFrustumCulling);
     void ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*);
     void PreDrawShadows(const EBoundSphere& bndSphere);
     void PostDrawShadows();
@@ -333,7 +344,11 @@ public:
     EIDirLight* GetMoon() { return &m_moon; }
     float GetPointLightDimmer() { return m_fPointLightDimmer; }
     void SetDayNightLightTable(const Level::LightingSequence* t) { m_pDayNightLightTable = t; }
-    void SetSunTimes(float sunriseAdd, float) { m_fSunriseAdd = sunriseAdd; }
+    void SetSunTimes(float sunriseAdd, float sunsetAdd)
+    {
+        m_fSunriseAdd = sunriseAdd;
+        m_fSunsetAdd = m_fSunsetAdd; // POTENTIAL RETAIL BUG: sunsetAdd is never used
+    }
 
     void SetSunYawOffset(float o) { m_sunYawOffset = o; }
 
@@ -403,7 +418,9 @@ private:
     friend class RaycastLastHit;
 
     bool m_bMidlotInit;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bShadowMapReadyToUse;
+#endif
     EVec3 m_shadowLightPos;
     float m_shadowLightCasterDist;
     EMat4 m_shadowMatrix;
@@ -472,13 +489,11 @@ void ShadowCalculatePlane(ShadowPlane* plane,
                           EVec3& lightDir,
                           EVec3& lightUp,
                           float dist);
-void InterpolateToGray(float factor, float intensityMax, EVec3& color, float& intensity);
 extern EVec3 s_outsideAmbient;
 extern EVec3 s_outsideDiffuse;
 extern LevelLightingTuning g_levelLightingTuning;
 extern SimLightingTuning g_simLightingTuning;
 extern float indoorObjectCullDistanceSq;
 extern float s_outsidePointLightDimmer;
-extern ERC* g_pRC;
 
 #endif

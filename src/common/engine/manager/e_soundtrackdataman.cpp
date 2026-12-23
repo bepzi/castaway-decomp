@@ -6,7 +6,7 @@ ESoundTrackDataManager g_soundtrackdataman;
 
 EResource* ESoundTrackDataManager::AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id)
 {
-    ERSoundTrackData* pData = ::new (MainHeap()->MallocWrapper(sizeof(ERSoundTrackData), 0)) ERSoundTrackData;
+    ERSoundTrackData* pData = new ERSoundTrackData;
     pData->SetResId(id);
     pData->Load(pFile);
     return pData;

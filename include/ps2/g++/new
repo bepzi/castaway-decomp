@@ -1,0 +1,31 @@
+#ifndef PS2_GXX_NEW_H
+#define PS2_GXX_NEW_H
+
+#include <stddef.h>
+
+namespace std
+{
+    class exception
+    {
+    public:
+        exception() {}
+        virtual ~exception() {}
+        virtual const char* what() const;
+    };
+
+    class bad_alloc : public exception
+    {
+    public:
+        virtual const char* what() const { return "bad_alloc"; }
+    };
+} // namespace std
+
+void* operator new(size_t size);
+void* operator new[](size_t size);
+void operator delete(void* ptr);
+void operator delete[](void* ptr);
+
+inline void* operator new(size_t, void* ptr) { return ptr; }
+inline void* operator new[](size_t, void* ptr) { return ptr; }
+
+#endif

@@ -5,6 +5,7 @@
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/recon.h"
 #include "target/game/simulator/core/simulator.h"
+#include "common/base/e_standard_macros.h"
 
 void Family::DestroyInstance(Family* p) { delete p; }
 
@@ -121,6 +122,7 @@ void FamilyImpl::SetFunds(int funds)
         m_Funds = funds;
         return;
     }
+
     m_Funds = cSimulator::MAX_FUNDS;
 }
 
@@ -133,6 +135,7 @@ void FamilyImpl::SetPetPoints(int points)
         m_PetPoints = points;
         return;
     }
+
     m_PetPoints = kMaxPetPoints;
 }
 
@@ -146,6 +149,7 @@ bool FamilyImpl::LoadFamily(iResFile* file, int number)
         int version = 0;
         return LoadByResID(file, GetResfileStorageId(number), &version);
     }
+
     fNumber = -1;
     fName.erase();
     return false;
@@ -204,10 +208,7 @@ void FamilyImpl::DoStream(ReconBuffer* rb, int version)
 
 bool FamilyImpl::LoadByResID(iResFile* file, short id, int* version)
 {
-    {
-        eastl::vector<FamilyMember, eastl::allocator> temp(eastl::allocator("EASTL vector"));
-        temp.swap(fMembers);
-    }
+    FREE_VECTOR(FamilyMember, fMembers);
     int err = ReconLoadObject<FamilyImpl>(this, file, 'FAMI', id, version);
     return err == 0;
 }
@@ -218,6 +219,7 @@ bool FamilyImpl::SaveFamily(iResFile* file, int version)
     {
         return false;
     }
+
     short storedSectionId = GetResfileStorageId(fNumber);
     int err = ReconSaveObject<FamilyImpl>(this, file, 'FAMI', storedSectionId, version);
     return err == 0;

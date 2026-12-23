@@ -27,6 +27,10 @@ public:
     EOrderTableData m_otd;
 };
 
+int g_nParticleSprites = 0;
+ERC* g_pRC = NULL;
+PVector4* g_pParticleVectors = NULL;
+
 void Emitter::Destroy()
 {
     if (m_pEmitter)
@@ -99,11 +103,11 @@ void Emitter::Draw(ELevelDrawData&)
 
 const char* Emitter::GetInstName(EInstance::InstType& type)
 {
-    EResource* pTex = (EResource*)m_pEmitter->pTex;
+    ERShader* pShader = (ERShader*)m_pEmitter->pTex;
     type = kInstTypeEmitter;
-    if (pTex)
+    if (pShader)
     {
-        return pTex->GetResName();
+        return pShader->GetResName();
     }
     return "Unnamed Emitter";
 }

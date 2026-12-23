@@ -58,7 +58,7 @@
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
 
-unsigned int H2DTarget::m_nPauseRefCount;
+unsigned int H2DTarget::m_nPauseRefCount = 0;
 static const char* const H2D_exists = "H2D_exists";
 static const char* const H2D_SQUARE = "H2D_SQUARE";
 static const char* const H2D_PAUSE = "H2D_PAUSE";
@@ -109,20 +109,20 @@ H2DTarget::H2DTarget()
     , m_fastforwardTimer(0)
     , m_fastForwardState(eFastForwardState_none)
     , m_endOfGameFlag(false)
+#if defined(EA_PLATFORM_REVOLUTION)
     , m_bPauseMenuActive(false)
     , m_SelectedItem(kHudItemNone)
-#if defined(EA_PLATFORM_REVOLUTION)
     , m_WiiMoteToGridInteractor(kNumHudItems, (char*)"hudSel", NULL, (char*)"hudDeSelectAll")
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
-#endif
     , m_bSuperHudVisible(false)
     , m_bHudReturnPending(false)
     , m_bIsPaused(false)
     , m_bSuperHudHover(false)
     , m_iSuperHudFade_CursorMovtCounter(0)
+#endif
 {
-    m_SuperHudAlpha = m_fSuperHudFade_MaxAlpha;
 #if defined(EA_PLATFORM_REVOLUTION)
+    m_SuperHudAlpha = m_fSuperHudFade_MaxAlpha;
     if (_pGfx->GetWiiWideScreen())
     {
         m_CursorTracker.SetCutoffs(-110, 760, -35, SCREEN_HEIGHT);
@@ -134,20 +134,14 @@ H2DTarget::H2DTarget()
     m_nPauseRefCount = 0;
     _globals.m_drawTransparentObjects = eDrawTransparentObjects_none;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &H2DTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &H2DTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &H2DTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &H2DTarget::Draw);
-    m_className = "H2DTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(H2DTarget, "H2DTarget");
 
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallDraw(UIDrawTable::eLowPriority);
+
     InstallGetVariableCommand(H2D_exists);
-    InstallGetVariableCommand(H2D_MaxHoverItems);
 #if defined(EA_PLATFORM_REVOLUTION)
+    InstallGetVariableCommand(H2D_MaxHoverItems);
     InstallGetVariableCommand(H2D_IsWideScreen);
 #endif
 
@@ -156,18 +150,27 @@ H2DTarget::H2DTarget()
     InstallSetVariableCommand(H2D_SELECT);
     InstallSetVariableCommand(H2D_CANCEL);
     InstallSetVariableCommand(H2D_R2);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand(HUD_rgKey);
     InstallSetVariableCommand(HUD_SetCurrTab);
     InstallSetVariableCommand(HUD_SetNoTab);
+#endif
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_H2D);
     m_pActionMenu = new ActionMenu();
+
     if (_fontman.IsValid(_globals.GetGameFontID()))
     {
         m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
     }
 
     m_filterId = _globals._pAptViewer->PushAptButtonFilter(m_className);
+#if defined(EA_PLATFORM_PS2)
+    _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP);
+    _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN);
+    _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT);
+    _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT);
+#endif
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_CANCEL);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SLOW_TIME);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SPEED_TIME);
@@ -184,6 +187,7 @@ H2DTarget::H2DTarget()
     }
 
     UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
@@ -231,6 +235,46 @@ H2DTarget::~H2DTarget()
 
 void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
 {
+#if defined(EA_PLATFORM_PS2)
+    if (strcmp(H2D_SQUARE, szCommand) == 0)
+    {
+        if (_globals.m_pauseMenuLockout)
+        {
+            return;
+        }
+
+        CloseSidePanels();
+
+        switch (m_openedPanel)
+        {
+            case eSidePanelVisible_Motives:
+                if (m_pRSPTarget)
+                {
+                    m_openedPanel = eSidePanelVisible_RelationshipSidePanel;
+                    m_pRSPTarget->ShowRelationshipSidePanel();
+                    UIAUDIO::Instance()->PlaySound(kSample_ui_browse);
+                }
+                break;
+
+            case eSidePanelVisible_RelationshipSidePanel:
+                m_openedPanel = eSidePanelVisible_None;
+                UIAUDIO::Instance()->PlaySound(kSample_ui_close_sub);
+                break;
+
+            case eSidePanelVisible_None:
+            default:
+                if (m_pMOTTarget)
+                {
+                    m_openedPanel = eSidePanelVisible_Motives;
+                    m_pMOTTarget->ShowMotives();
+                    UIAUDIO::Instance()->PlaySound(kSample_ui_open);
+                }
+                break;
+        }
+        return;
+    }
+#endif
+
     if (strcmp(H2D_PAUSE, szCommand) == 0)
     {
         if (_globals.m_pauseMenuLockout)
@@ -248,14 +292,17 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             Neighborhood& hood = *GetNeighborhood();
             Neighbor* pSelf = hood.FindNeighborByGUID(pSelectedPerson->GetDef()->guid);
+
             unsigned short name[255];
             unsigned short last_name[255];
             name[0] = 0;
             last_name[0] = 0;
+
             if (pSelf)
             {
                 const BString2& p_name = pSelf->GetSelector()->GetUserName();
                 const BString2& b_last_name = pSelf->GetSelector()->GetUserLastName();
+
                 if (p_name.size())
                 {
                     ewcscpy(name, p_name.c_str());
@@ -291,6 +338,7 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
             return;
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (m_bSuperHudVisible && m_SelectedItem < kNumHudItems)
         {
             switch (m_SelectedItem)
@@ -302,6 +350,7 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
                         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_FASTTOOLS_INVENTORY);
                     }
                     break;
+
                 case kHudItemPauseMenu:
                     if (!StateMachineFlow::IsFlowRequestPending())
                     {
@@ -369,11 +418,14 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
                         IncPause(false);
                         DisplayFastForwardState(eFastForwardState_pause);
                     }
+
                     m_bIsPaused = !m_bIsPaused;
                     break;
             }
+            return;
         }
-        else if (m_pACTTarget && m_cancelModeEnabled)
+#endif
+        if (m_pACTTarget && m_cancelModeEnabled)
         {
             m_pACTTarget->CancelCurrentObject();
         }
@@ -403,7 +455,6 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_WiiMoteToGridInteractor.AddKey(szParams);
     }
-#endif
     else if (UIObjectBase::varcmp(HUD_SetCurrTab, szCommand))
     {
         if (!DoProcessDPDMovt())
@@ -421,6 +472,7 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
         {
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
+
         SetSuperHUDAlpha(m_fSuperHudFade_MaxAlpha);
         m_bSuperHudHover = true;
     }
@@ -433,13 +485,16 @@ void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
 
         m_SelectedItem = kHudItemNone;
         m_bSuperHudHover = false;
+
         if (m_pMOTTarget)
         {
             m_pMOTTarget->SetTextButtonPressed(false);
         }
     }
+#endif
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 bool H2DTarget::DoProcessDPDMovt()
 {
     bool bCanProcess = false;
@@ -465,23 +520,24 @@ bool H2DTarget::DoProcessDPDMovt()
 
     return ret;
 }
+#endif
 
 char* H2DTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (UIObjectBase::varcmp(H2D_exists, szVar))
     {
         strcpy(retStr, "loaded");
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp(H2D_MaxHoverItems, szVar))
     {
         char wsString[8];
         Sprintf(wsString, "%d", kNumHudItems);
         strcpy(retStr, wsString);
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp(H2D_IsWideScreen, szVar))
     {
         char wsString[8];
@@ -490,22 +546,26 @@ char* H2DTarget::GetVariable(const char* szVar)
     }
 #endif
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void H2DTarget::SetSuperHUDAlpha(float alpha)
 {
     m_SuperHudAlpha = alpha;
+
     char alphaString[8];
     Sprintf(alphaString, "%d", m_SuperHudAlpha);
     _globals._pAptViewer->NewCallFunction("hudSetAlpha", NULL, NULL, 1, alphaString);
     _globals._pAptViewer->NewCallFunction("rspSetAlpha", NULL, NULL, 1, alphaString);
+
     if (m_pMOTTarget)
     {
         m_pMOTTarget->SetAlpha(m_SuperHudAlpha * 255 / 100);
     }
 }
+#endif
 
 static const int kDeferredLoadMaxSteps = 15;
 static const int kDeferredLoadDone = 100;
@@ -513,8 +573,9 @@ static const int kNumUpdateSlices = 6;
 
 void H2DTarget::Update()
 {
-    static int count;
-    static float delayTimer;
+    static int count = 0;
+    static float delayTimer = 0.0f;
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && ShouldH2DBeVisible() && DoProcessDPDMovt() &&
         ReadControllerCursorPosition(_pCtrlMan))
@@ -531,6 +592,7 @@ void H2DTarget::Update()
             float dx = m_CursorPoint[0] - m_prevCursorPoint[0];
             float dy = m_CursorPoint[1] - m_prevCursorPoint[1];
             float distanceMoved = fastsqrtf(dx * dx + dy * dy);
+
             if (!m_bSuperHudHover && distanceMoved < m_fSuperHudFade_CursorMovtThreshold)
             {
                 m_iSuperHudFade_CursorMovtCounter++;
@@ -553,6 +615,7 @@ void H2DTarget::Update()
                 m_prevCursorPoint[0] = m_CursorPoint[0];
                 m_prevCursorPoint[1] = m_CursorPoint[1];
                 m_iSuperHudFade_CursorMovtCounter = 0;
+
                 if ((float)m_SuperHudAlpha < m_fSuperHudFade_MaxAlpha)
                 {
                     SetSuperHUDAlpha(m_fSuperHudFade_MaxAlpha);
@@ -563,10 +626,12 @@ void H2DTarget::Update()
             {
                 m_bSuperHudVisible = true;
                 _globals._pAptViewer->NewCallFunction("hudShowButtons", NULL, NULL, 0);
+
                 if ((float)m_SuperHudAlpha < m_fSuperHudFade_MaxAlpha)
                 {
                     SetSuperHUDAlpha(m_fSuperHudFade_MaxAlpha);
                 }
+
                 if (m_pMOTTarget)
                 {
                     m_openedPanel = eSidePanelVisible_Motives;
@@ -633,6 +698,7 @@ void H2DTarget::Update()
                 }
                 break;
         }
+
         m_deferredLoadCounter++;
         return;
     }
@@ -643,9 +709,10 @@ void H2DTarget::Update()
     }
 
     UpdateSpeedControls();
+    m_time += _dt;
+
     count++;
     int slice = count % kNumUpdateSlices;
-    m_time += _dt;
 
     if (_globals._pSelectedSim)
     {
@@ -697,7 +764,10 @@ void H2DTarget::Update()
                      m_pMOTTarget)
             {
                 m_textButtonPressed = textCalloutPressed;
-                m_pMODTarget->SetTextButtonPressed(textCalloutPressed);
+#if defined(EA_PLATFORM_PS2)
+                m_pMOTTarget->SetTextButtonPressed(textCalloutPressed);
+#endif
+                m_pMODTarget->SetTextButtonPressed(m_textButtonPressed);
             }
         }
 
@@ -711,7 +781,11 @@ void H2DTarget::Update()
             cancelPressed = false;
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (cancelPressed != m_cancelButtonPressed && !IsSimSwitcherActive())
+#else
+        if (cancelPressed != m_cancelButtonPressed)
+#endif
         {
             if (!cancelPressed)
             {
@@ -742,13 +816,19 @@ void H2DTarget::Update()
                     GetSimulator()->NotifySimOfCancel();
                 }
             }
+
             m_cancelButtonPressed = cancelPressed;
         }
 
         if (m_fastforwardTimer > 0)
         {
             m_fastforwardTimer--;
+
+#if defined(EA_PLATFORM_REVOLUTION)
             if (m_fastforwardTimer == 0 && m_fastForwardState != eFastForwardState_pause)
+#else
+            if (m_fastforwardTimer == 0)
+#endif
             {
                 DisplayFastForwardState(eFastForwardState_none);
             }
@@ -766,9 +846,11 @@ void H2DTarget::Update()
         {
             SAFE_DELETE(m_pRMDTarget);
         }
+
         m_deleteRMDTarget = false;
         ReleasePause(false);
     }
+
     if (m_spawnRMD && !_globals.m_pG2DTarget->IsG2DSpawned())
     {
         m_pRMDTarget = new RMDTarget(m_rmdType, m_rmdUnlockIndex);
@@ -790,6 +872,7 @@ void H2DTarget::Update()
             m_pMODTarget->HideMood();
             UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
         }
+
         if (m_pMOTTarget)
         {
             m_pMOTTarget->HideMotives();
@@ -799,6 +882,7 @@ void H2DTarget::Update()
         {
             m_pRSPTarget->HideRelationshipSidePanel();
         }
+
 #if defined(EA_PLATFORM_REVOLUTION)
         CURTarget::Instance()->SetCursorAlpha(0);
 #endif
@@ -813,6 +897,7 @@ void H2DTarget::Update()
     {
         SAFE_DELETE(m_pITBTarget);
     }
+
     if (notifyKFTCompleteOccured && m_pKFTTarget)
     {
         SAFE_DELETE(m_pKFTTarget);
@@ -842,11 +927,13 @@ void H2DTarget::Update()
                     _globals._pAptViewer->PopAptButtonFilter(m_filterId);
                     m_filterId = pushAptButtonFilterALL(m_className);
                     delayTimer = 60.0f;
+
                     UnInstallSetVariableCommand(H2D_SQUARE);
                     UnInstallSetVariableCommand(H2D_PAUSE);
                     UnInstallSetVariableCommand(H2D_SELECT);
                     UnInstallSetVariableCommand(H2D_CANCEL);
                     UnInstallSetVariableCommand(H2D_R2);
+
                     EnableSpeedControls(false);
                     m_gameOverStage++;
                     break;
@@ -854,6 +941,7 @@ void H2DTarget::Update()
                 case kGameOverStageShowMessage:
                 {
                     m_enableGameOverDraw = true;
+
                     EController* pController = _pCtrlMan->GetPlayerController();
                     if (pController && pController->GetCmdDown(ECTRL_CMD_PAUSE, m_filterId))
                     {
@@ -870,6 +958,7 @@ void H2DTarget::Update()
                         }
                         delayTimer = 30.0f;
                     }
+
                     delayTimer -= _dt;
                     break;
                 }
@@ -900,12 +989,14 @@ int CountWallSellItems(InteractorModule::WallManipulator::CallbackData* pData,
             count++;
         }
     }
+
     for (eastl::vector<InteractorModule::PatternSellCount, eastl::allocator>::const_iterator it =
              pConstData->m_returnedPaperSellList.begin();
          it != pConstData->m_returnedPaperSellList.end(); ++it)
     {
         count++;
     }
+
     for (eastl::vector<InteractorModule::FenceSellCount, eastl::allocator>::const_iterator it =
              pConstData->m_returnedFenceSellList.begin();
          it != pConstData->m_returnedFenceSellList.end(); ++it)
@@ -917,6 +1008,7 @@ int CountWallSellItems(InteractorModule::WallManipulator::CallbackData* pData,
     {
         count = 0;
     }
+
     return count;
 }
 
@@ -926,6 +1018,7 @@ void H2DTarget::Draw(ERC* prc)
     {
         return;
     }
+
 #if defined(EA_PLATFORM_REVOLUTION)
     if (_globals.m_pTRCTarget->IsShowing())
     {
@@ -935,15 +1028,17 @@ void H2DTarget::Draw(ERC* prc)
 
     BString2 gameOverString;
     gameOverString = _globals.GetNewUIString("gameover", NULL);
+
     AptParagraph paragraph;
     EVec4 vColor(0.99f, 0.99f, 0.51f, 1.0f);
     EVec2 vTL(64.0f, 201.59999f);
     EVec2 vBR(576.0f, 246.4f);
+
     float ew = 0.1f;
     float drawAreaWidth = vBR.x - vTL.x;
-    drawAreaWidth *= (1.0f - ew);
-    float fontSize = 50.0f;
+    drawAreaWidth *= 1.0f - ew;
 
+    float fontSize = 50.0f;
     paragraph.Build(vTL, vBR, fontSize, vColor, AptStringAlignment_Center, gameOverString.c_str());
     float printWidth = paragraph.GetPrintWidth();
     while (printWidth > drawAreaWidth && fontSize > 9.0f)
@@ -961,6 +1056,7 @@ void H2DTarget::Draw(ERC* prc)
     _globals.m_pFont->SetColor(vColor);
     EVec4 vColorScale(1.0f);
     EVec4 vColorTranslate(0.0f);
+
     m_pFont->Select(prc);
     prc->ZTest(false, E_ZTEST_LEQUAL, 1, 0);
     paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
@@ -974,6 +1070,7 @@ void H2DTarget::IncPause(bool playMusic)
         {
             GetSimulator()->Pause();
         }
+
         if (playMusic && GetSoundPlayer())
         {
             GetSoundPlayer()->PauseSounds();
@@ -984,6 +1081,7 @@ void H2DTarget::IncPause(bool playMusic)
     {
         GetSoundPlayer()->SetGameMode(snd::kBuildBuy);
     }
+
     m_nPauseRefCount++;
 }
 
@@ -1003,6 +1101,7 @@ void H2DTarget::ReleasePause(bool playMusic)
     if (m_nPauseRefCount == 0 && GetSimulator() && GetSoundPlayer())
     {
         GetSimulator()->Resume();
+
         if (_gd.m_pH2DTarget)
         {
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -1019,20 +1118,19 @@ bool H2DTarget::CloseSidePanels() const
     {
         ret = true;
     }
-    if (m_pRSPTarget)
+
+    if (m_pRSPTarget && m_pRSPTarget->HideRelationshipSidePanel())
     {
-        int hidden = m_pRSPTarget->HideRelationshipSidePanel();
-        if (hidden)
-        {
-            ret = true;
-        }
+        ret = true;
     }
+
     return ret;
 }
 
 void H2DTarget::SelectedPersonChanged(cXPerson* person)
 {
     CleanupModelessDialogs();
+
     if (m_pMOTTarget)
     {
         m_pMOTTarget->SelectedPersonChanged(person);
@@ -1052,6 +1150,7 @@ void H2DTarget::SelectedPersonChanged(cXPerson* person)
             m_pRSPTarget->HideRelationshipSidePanel();
             panelBroughtDown = true;
         }
+
         if (panelBroughtDown)
         {
             m_pMODTarget->SetDpadIcons(MODTarget::eSidePanelIcon_None);
@@ -1078,6 +1177,7 @@ void H2DTarget::ACTCancelModeExited()
     {
         _globals._pAptViewer->PopAptButtonFilter(m_cancelModeFilter);
         m_cancelModeFilter = 0;
+
         if (m_pMODTarget)
         {
             m_pMODTarget->RestoreLastDPadVisualState();
@@ -1091,6 +1191,7 @@ void H2DTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
     {
         m_pITBTarget = new ITBTarget();
     }
+
     m_pITBTarget->SpawnIntroThoughtBalloon(pDialog);
 }
 
@@ -1124,14 +1225,18 @@ void H2DTarget::CleanupModelessDialogs()
 int H2DTarget::CountModelessDialogs()
 {
     if (m_pMDITarget)
+    {
         return m_pMDITarget->CountModelessDialogs();
+    }
     return 0;
 }
 
 void H2DTarget::AddAction(const Interaction* a, const BString2& b, unsigned int c, ERShader* d, unsigned int e) const
 {
     if (m_pACTTarget)
+    {
         m_pACTTarget->AddAction(a, b, c, d, e);
+    }
 }
 
 void H2DTarget::AddActionSimSwitcher(const Interaction* a,
@@ -1141,52 +1246,68 @@ void H2DTarget::AddActionSimSwitcher(const Interaction* a,
                                      unsigned int e) const
 {
     if (m_pSWSTarget)
+    {
         m_pSWSTarget->AddAction(a, b, c, d, e);
+    }
 }
 
 void H2DTarget::ActivateSimSwitcher()
 {
     if (m_pSWSTarget)
+    {
         m_pSWSTarget->ActivateSimSwitcher();
+    }
 }
 
 void H2DTarget::DeactivateSimSwitcher()
 {
     if (m_pSWSTarget)
+    {
         m_pSWSTarget->DeactivateSimSwitcher();
+    }
 }
 
 bool H2DTarget::IsSimSwitcherActive()
 {
     if (m_pSWSTarget)
+    {
         return m_pSWSTarget->IsSimSwitcherActive();
+    }
     return false;
 }
 
 cXPerson* H2DTarget::GetSimSwitcherPlayer()
 {
     if (m_pSWSTarget)
+    {
         return m_pSWSTarget->GetSimSwitcherPlayer();
+    }
     return NULL;
 }
 
 void H2DTarget::RemoveAction(const Interaction* a) const
 {
     if (m_pACTTarget)
+    {
         m_pACTTarget->RemoveAction(a);
+    }
 }
 
 void H2DTarget::RemoveAllActions() const
 {
     if (m_pACTTarget)
+    {
         m_pACTTarget->RemoveAllActions();
+    }
 }
 
 bool H2DTarget::IsActionQueueAvailable() const
 {
     bool rc = false;
     if (m_pACTTarget)
+    {
         rc = m_pACTTarget->IsActionQueueAvailable();
+    }
     return rc;
 }
 
@@ -1197,7 +1318,9 @@ bool H2DTarget::IsActionMenuFlashReady()
     {
         rc = m_pActionMenu->IsActionMenuFlashReady();
         if (!rc && m_time > 3.0f)
+        {
             rc = true;
+        }
     }
     return rc;
 }
@@ -1205,7 +1328,9 @@ bool H2DTarget::IsActionMenuFlashReady()
 void H2DTarget::MOTInWarning(int n) const
 {
     if (m_pMODTarget)
+    {
         m_pMODTarget->SetWarning(n);
+    }
 }
 
 void H2DTarget::RewardMomentDialogClosed() { m_deleteRMDTarget = true; }
@@ -1213,7 +1338,9 @@ void H2DTarget::RewardMomentDialogClosed() { m_deleteRMDTarget = true; }
 bool H2DTarget::ShouldH2DBeVisible() const
 {
     if (!_gd.m_pHUDTarget)
+    {
         return false;
+    }
     if (!GetSimulator() || !_gd.m_bInGamePlay || !_gd.m_bInLevel ||
         (_globals.m_pCameraDirector && _globals.m_pCameraDirector->IsInControl() &&
          _globals.m_pCameraDirector->GetLetterBox()) ||
@@ -1221,7 +1348,9 @@ bool H2DTarget::ShouldH2DBeVisible() const
         _globals.m_bGotoTransportMode || _globals.m_bGotoStartMode ||
         _gd.m_pHUDTarget->GetHudTransitionTarget() != HUDTarget::kHudTransitionNone ||
         LoadingScreenStateMachine::LoadInProgress())
+    {
         return false;
+    }
     return true;
 }
 
@@ -1240,6 +1369,7 @@ void H2DTarget::DisplayFastForwardState(H2DTarget::eFastForwardState state)
     }
 
     m_reflow.OpenReflowBlock();
+
     switch (m_fastForwardState)
     {
         case eFastForwardState_fast:
@@ -1260,6 +1390,7 @@ void H2DTarget::DisplayFastForwardState(H2DTarget::eFastForwardState state)
     }
 
     m_fastForwardState = state;
+
     bool hasId = false;
     switch (state)
     {
@@ -1287,7 +1418,10 @@ void H2DTarget::DisplayFastForwardState(H2DTarget::eFastForwardState state)
     }
 
     if (hasId && _pGfx->GetWiiWideScreen())
+    {
         m_reflow.Reflow_X(128);
+    }
+
     m_reflow.SubmitReflowBlock();
 }
 
@@ -1303,17 +1437,17 @@ void H2DTarget::RelationshipChangeOccured(int n)
     }
 
     if (m_pRSPTarget && m_pRSPTarget->IsRelationshipSidePanelActive())
+    {
         m_pRSPTarget->RelationshipChangeOccured();
+    }
     if (m_pMODTarget)
+    {
         m_pMODTarget->RelationshipChangeOccured();
+    }
 }
 
 void H2DTarget::UpdateSpeedControls()
 {
-    bool x;
-    int s;
-    bool bShouldPause;
-
     if (!m_EnableSpeedControls)
     {
         return;
@@ -1326,18 +1460,30 @@ void H2DTarget::UpdateSpeedControls()
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
     m_nLastSpeedButtons = m_nSpeedButtons;
     m_nSpeedButtons &= kSpeedButtonUnknown2;
+
+#if defined(EA_PLATFORM_PS2)
+    if (pCtrl->GetCmdDown(ECTRL_CMD_SLOW_TIME, m_filterId))
+    {
+        m_nSpeedButtons |= kSpeedButtonPause;
+    }
+#endif
+
     if (pCtrl->GetCmdDown(ECTRL_CMD_SPEED_TIME, m_filterId))
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         if (m_bIsPaused)
         {
             ReleasePause(false);
             m_reflow.ResetVisibility("H2D_pause_swf", false);
             m_bIsPaused = !m_bIsPaused;
         }
+#endif
+
         m_nSpeedButtons |= kSpeedButtonSpeedTime;
     }
 
     m_nLastSpeedState = m_nSpeedState;
+
     ObjectModule* pObj = GetObjectModule();
     if (pObj->IsFamilyMemberAwakeAndVisible() || (_globals.m_pPiP->IsPipActive() && _globals.m_pPiP->SlowDownGame()))
     {
@@ -1348,27 +1494,23 @@ void H2DTarget::UpdateSpeedControls()
         m_nSpeedState = cSimulator::kSpeedVeryFast;
     }
 
-    unsigned int f2 = m_nSpeedButtons & kSpeedButtonSpeedTime;
-    bool f1 = m_nSpeedButtons & kSpeedButtonPause;
-    bShouldPause = false;
-    bool bIsPaused = (m_nLastSpeedState == kSpeedStatePaused);
-    if (f2 == 0)
-    {
-        x = false;
-        if ((f1 && !bIsPaused) || (bIsPaused && !f1))
-            x = true;
-        if (x)
-            bShouldPause = true;
-    }
+    bool bShouldPause = m_nSpeedButtons & kSpeedButtonPause;
+#if defined(EA_PLATFORM_REVOLUTION)
+    bool bIsPaused = m_nLastSpeedState == kSpeedStatePaused;
+    bShouldPause =
+        !(m_nSpeedButtons & kSpeedButtonSpeedTime) && ((bShouldPause && !bIsPaused) || (bIsPaused && !bShouldPause));
+#endif
 
     if (bShouldPause)
     {
         m_nSpeedState = kSpeedStatePaused;
     }
-    else if (m_nSpeedState != cSimulator::kSpeedVeryFast && f2 == kSpeedButtonSpeedTime)
+    else if (m_nSpeedState != cSimulator::kSpeedVeryFast &&
+             (m_nSpeedButtons & kSpeedButtonSpeedTime) == kSpeedButtonSpeedTime)
     {
         m_nSpeedState = cSimulator::kSpeedFast;
     }
+
     if (m_nSpeedState == cSimulator::kSpeedFast && !_globals.IsFastForwardEnabled())
     {
         m_nSpeedState = cSimulator::kSpeedMed;
@@ -1401,20 +1543,27 @@ void H2DTarget::UpdateSpeedControls()
     else
     {
         if (m_nLastSpeedState == kSpeedStatePaused)
+        {
             ReleasePause(false);
+        }
 
-        s = m_nSpeedState;
-        if (s == cSimulator::kSpeedFast || s == cSimulator::kSpeedVeryFast)
+        if (m_nSpeedState == cSimulator::kSpeedFast || m_nSpeedState == cSimulator::kSpeedVeryFast)
         {
             soundid = kSample_ui_speed_1_to_2;
         }
-        else if (s == cSimulator::kSpeedMed)
+        else if (m_nSpeedState == cSimulator::kSpeedMed)
         {
-            soundid = kSample_ui_speed_0_to_1;
             if (m_nLastSpeedState == cSimulator::kSpeedFast)
+            {
                 soundid = kSample_ui_speed_2_to_1;
+            }
+            else
+            {
+                soundid = kSample_ui_speed_0_to_1;
+            }
         }
-        GetSimulator()->SetSpeed((cSimulator::SimSpeed)s);
+
+        GetSimulator()->SetSpeed((cSimulator::SimSpeed)m_nSpeedState);
     }
 
     if (soundid != 0 && UIAUDIO::Instance())
@@ -1431,27 +1580,23 @@ bool H2DTarget::EnableSpeedControls(bool enableSpeedControls)
 
 bool H2DTarget::AutolaunchCrafting(int mode)
 {
-    bool rc;
-    PlanManager* pPlanManager;
-    const Plan* pPlanData;
-    KFTTarget::eKFTType clothingType;
-
     PLNTarget::m_object = (KFTTarget::eKFTType)mode;
-    rc = false;
-    pPlanManager = PlanManager::GetInstance();
-    pPlanData = pPlanManager->GetPlan(KFTTarget::eKFTType_none, NULL, mode);
-    if (pPlanData == NULL)
+    bool rc = false;
+
+    PlanManager* pPlanManager = PlanManager::GetInstance();
+    const Plan* pPlanData = pPlanManager->GetPlan(KFTTarget::eKFTType_none, NULL, mode);
+    if (!pPlanData)
     {
         UIAUDIO::Instance()->PlaySound(kSample_ui_error);
         return false;
     }
 
-    clothingType = KFTTarget::eKFTType_none;
+    KFTTarget::eKFTType clothingType = KFTTarget::eKFTType_none;
     KFTTarget::eKFTType nonClothingType = KFTTarget::eKFTType_none;
     bool twoNonClothingTypesFound = false;
     do
     {
-        // RETAIL BUG (possibly): a plan's type is 1..6, never a clothing craft type
+        // POTENTIAL RETAIL BUG: a plan's type is 1..6, never a clothing craft type
         if (KFTTarget::IsClothingType((KFTTarget::eKFTType)pPlanData->type))
         {
             clothingType = (KFTTarget::eKFTType)pPlanData->type;
@@ -1464,10 +1609,12 @@ bool H2DTarget::AutolaunchCrafting(int mode)
         {
             twoNonClothingTypesFound = true;
         }
+
         pPlanData = pPlanManager->GetPlan(KFTTarget::eKFTType_none, pPlanData, mode);
     } while (pPlanData != NULL);
 
     IncPause(false);
+
     if (twoNonClothingTypesFound ||
         (clothingType != KFTTarget::eKFTType_none && nonClothingType != KFTTarget::eKFTType_none))
     {
@@ -1496,6 +1643,7 @@ signed short H2DTarget::GetCraftingResult() { return KFTTarget::m_planCrafted; }
 void H2DTarget::ToggleHutObjectTransparency()
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_mode_change);
+
     switch (_globals.m_drawTransparentObjects)
     {
         case eDrawTransparentObjects_none:
@@ -1510,19 +1658,21 @@ void H2DTarget::ToggleHutObjectTransparency()
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void H2DTarget::RegisterMotivesForDPD(int x, int y, int c, int d)
 {
     char keyString[32];
     Sprintf(keyString, "%d:%d:0:%d:%d:%d", x, y, kHudItemMotives, c, d);
-#if defined(EA_PLATFORM_REVOLUTION)
     m_WiiMoteToGridInteractor.AddKey(keyString);
-#endif
 }
+#endif
 
 void H2DTarget::NotifyLotEndOccured() {}
 
 void H2DTarget::NotifyLotStartOccured()
 {
     if (m_pMOTTarget)
+    {
         m_pMOTTarget->UpdateMotiveBars(true);
+    }
 }

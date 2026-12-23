@@ -29,14 +29,7 @@ void UIQDTarget::MakeString(const char* p)
 
 UIQDTarget::UIQDTarget()
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIQDTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "UIQDTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(UIQDTarget, "UIQDTarget");
     InstallGetVariableCommand("qd:");
 }
 
@@ -51,16 +44,19 @@ char* UIQDTarget::GetVariable(const char* szVar)
         return NULL;
     }
 
-    unsigned short* szString = (unsigned short*)SimsAptMalloc(4096 * sizeof(*szString));
+    unsigned short* szString = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*szString));
     szString[0] = 0;
 
     char table[kTableNameSize];
+    char unknownPart[kUnknownPartSize];
     char row[kRowNameSize];
     table[0] = 0;
+    unknownPart[0] = 0;
     row[0] = 0;
 
     int colons = 0;
     int t = 0;
+    int u = 0;
     int r = 0;
     for (int i = 0; i < len; i++)
     {
@@ -73,7 +69,11 @@ char* UIQDTarget::GetVariable(const char* szVar)
             table[t++] = szVar[i];
             table[t] = 0;
         }
-        else if (colons == kNamePartUnknown2) {}
+        else if (colons == kNamePartUnknown2)
+        {
+            unknownPart[u++] = szVar[i];
+            unknownPart[u] = 0;
+        }
         else if (colons == kNamePartRow)
         {
             row[r++] = szVar[i];
@@ -81,10 +81,10 @@ char* UIQDTarget::GetVariable(const char* szVar)
         }
     }
 
-    t = strlen(table);
-    t = strlen(table);
-    r = strlen(row);
-    r = strlen(row);
+    E_ASSERT(strlen(table) > 0);
+    E_ASSERT(strlen(table) < kTableNameSize);
+    E_ASSERT(strlen(row) > 0);
+    E_ASSERT(strlen(row) < kRowNameSize);
 
     const unsigned short* elocstring;
     if (strcmp("NewUIStrings", table) == 0)
@@ -104,10 +104,11 @@ char* UIQDTarget::GetVariable(const char* szVar)
     }
 
     UIQDSubstitutionStrings(szString);
-    char* outString = (char*)SimsAptMalloc(8192);
+    const int kOutStringSize = 8192;
+    char* outString = (char*)SimsAptMalloc(kOutStringSize);
     UCS2ToUTF8(szString, ewcslen(szString) + 1, outString);
     SimsAptFreeFunc(szString);
-    len = strlen(outString);
+    E_ASSERT(strlen(outString) < kOutStringSize);
     return outString;
 }
 
@@ -121,12 +122,15 @@ unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
     }
 
     char table[kTableNameSize];
+    char unknownPart[kUnknownPartSize];
     char row[kRowNameSize];
     table[0] = 0;
+    unknownPart[0] = 0;
     row[0] = 0;
 
     int colons = 0;
     int t = 0;
+    int u = 0;
     int r = 0;
     for (int i = 0; i < len; i++)
     {
@@ -139,7 +143,11 @@ unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
             table[t++] = szVar[i];
             table[t] = 0;
         }
-        else if (colons == kNamePartUnknown2) {}
+        else if (colons == kNamePartUnknown2)
+        {
+            unknownPart[u++] = szVar[i];
+            unknownPart[u] = 0;
+        }
         else if (colons == kNamePartRow)
         {
             row[r++] = szVar[i];
@@ -147,30 +155,34 @@ unsigned short* UIQDTarget::GetQuickdataText(const char* szVar)
         }
     }
 
-    t = strlen(table);
-    t = strlen(table);
-    r = strlen(row);
-    r = strlen(row);
+    E_ASSERT(strlen(table) > 0);
+    E_ASSERT(strlen(table) < kTableNameSize);
+    E_ASSERT(strlen(row) > 0);
+    E_ASSERT(strlen(row) < kRowNameSize);
 
-    const unsigned short* elocstring = NULL;
+    unsigned short* szText = NULL;
     if (strcmp("NewUIStrings", table) == 0)
     {
-        elocstring = _globals.GetNewUIString(row, NULL);
+        const unsigned short* elocstring = _globals.GetNewUIString(row, NULL);
+        szText = (unsigned short*)elocstring;
     }
     else if (strcmp("PDAStrings", table) == 0)
     {
-        elocstring = _globals.GetPDAString(row);
+        const unsigned short* elocstring = _globals.GetPDAString(row);
+        szText = (unsigned short*)elocstring;
     }
     else if (strcmp("HouseData", table) == 0)
     {
-        elocstring = _globals.HouseNameText(row);
+        const unsigned short* elocstring = _globals.HouseNameText(row);
+        szText = (unsigned short*)elocstring;
     }
     else if (strcmp("HUDStrings", table) == 0)
     {
-        elocstring = _globals.GetNewUIString(row, NULL);
+        const unsigned short* elocstring = _globals.GetNewUIString(row, NULL);
+        szText = (unsigned short*)elocstring;
     }
 
-    return (unsigned short*)elocstring;
+    return szText;
 }
 
 bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
@@ -246,6 +258,7 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                 {
                     i += 3;
                     int mc = UIDB::UIDBGetInt("SelectedSaveGame");
+#if defined(EA_PLATFORM_REVOLUTION)
                     if (mc == DEVICE_MEMCARD1)
                     {
                         ewcscat(tString, (const unsigned short*)L"A");
@@ -254,6 +267,13 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
                     {
                         ewcscat(tString, (const unsigned short*)L"B");
                     }
+#else
+                    BString2 bStr;
+                    char convertStr[16];
+                    Sprintf(convertStr, "%d", mc + 1);
+                    bStr.assignDebug(convertStr);
+                    ewcscat(tString, bStr.c_str());
+#endif
                     t = ewcslen(tString);
                     rc = true;
                 }

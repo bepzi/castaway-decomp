@@ -31,13 +31,28 @@
 static const float kPiPMinObjectRadius = 2.0f;
 static const float kPiPMaxDuration = 120.0f;
 static const float kPiPDrawDelay = 0.25f;
+static const float kMinPiPDuration = 0.001f;
+static const float kPiPSecondsPerMillisecond = 0.001f;
+static const float kPiPSizeStep = 0.1f;
+static const float kPiPPixelGridWidth = 320.0f;
+static const float kPiPFontSize = 36.0f;
+
+static const float kPiPEyeOffsetX = 7.5f;
+static const float kPiPEyeOffsetY = 15.0f;
+static const float kPiPEyeOffsetZ = 15.0f;
+static const float kPiPFarPlane = 200.0f;
+
+static const float kPiPFrameOutside = 5.0f;
+static const float kPiPFrameInside = 11.0f;
+static const float kPiPFrameBottomOutside = 10.0f;
+static const float kPiPFrameBottomInside = 6.0f;
 
 EPictureInPicture::EPictureInPicture()
 {
     resetPiP();
     m_pFont = NULL;
     m_pFont = _fontman.AddRef(_globals.GetGameFontID(), NULL, 0);
-    m_pFont->SetSize(36.0f, 1.0f, true);
+    m_pFont->SetSize(kPiPFontSize, 1.0f, true);
     m_pFont->LoadFont();
     m_ObjectId = -1;
 
@@ -64,7 +79,7 @@ void EPictureInPicture::Update()
     {
         resetPiP();
     }
-    else if (m_Duration > 0.001f)
+    else if (m_Duration > kMinPiPDuration)
     {
         m_TimeAccumulator += _dt;
         if (m_TimeAccumulator >= m_Duration || m_TimeAccumulator > kPiPMaxDuration)
@@ -111,12 +126,11 @@ void EPictureInPicture::Draw(ERC* prc)
     float Scale = Radius / kPiPMinObjectRadius;
 
     EVec3 Eye(Target);
-    Eye.x -= 7.5f * Scale;
-    Eye.y -= 15.0f * Scale;
-    Eye.z += 15.0f * Scale;
+    Eye.x -= kPiPEyeOffsetX * Scale;
+    Eye.y -= kPiPEyeOffsetY * Scale;
+    Eye.z += kPiPEyeOffsetZ * Scale;
     EVec3 Up;
-    Up.y = 0.0f;
-    Up.x = 0.0f;
+    Up.x = Up.y = 0.0f;
     Up.z = 1.0f;
     m_Window.SetLookAt(Eye, Target, Up);
 
@@ -160,59 +174,59 @@ void EPictureInPicture::Draw(ERC* prc)
         m_pFrameShaderBottom && m_pFrameShaderLeft && m_pFrameShaderRight)
     {
         m_pFrameShaderTop->Select(prc, 0);
-        UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.left + kPiPFrameInside / SCREEN_WIDTH;
+        LowerRight.x = Rect.right - kPiPFrameOutside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - kPiPFrameOutside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + kPiPFrameInside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderBottom->Select(prc, 0);
-        UpperLeft.x = Rect.left + 11.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.right - 5.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.left + kPiPFrameInside / SCREEN_WIDTH;
+        LowerRight.x = Rect.right - kPiPFrameOutside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - kPiPFrameBottomInside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + kPiPFrameBottomOutside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderLeft->Select(prc, 0);
-        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.left - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top + kPiPFrameInside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom - kPiPFrameBottomInside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderRight->Select(prc, 0);
-        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.top + 11.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.right - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top + kPiPFrameInside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom - kPiPFrameBottomInside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderTL->Select(prc, 0);
-        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.left - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - kPiPFrameOutside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + kPiPFrameInside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderTR->Select(prc, 0);
-        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.top - 5.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.top + 11.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.right - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.top - kPiPFrameOutside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.top + kPiPFrameInside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderBL->Select(prc, 0);
-        UpperLeft.x = Rect.left - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.left + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.left - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.left + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - kPiPFrameBottomInside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + kPiPFrameBottomOutside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
 
         m_pFrameShaderBR->Select(prc, 0);
-        UpperLeft.x = Rect.right - 5.0f / SCREEN_WIDTH;
-        LowerRight.x = Rect.right + 11.0f / SCREEN_WIDTH;
-        UpperLeft.y = Rect.bottom - 6.0f / SCREEN_HEIGHT;
-        LowerRight.y = Rect.bottom + 10.0f / SCREEN_HEIGHT;
+        UpperLeft.x = Rect.right - kPiPFrameOutside / SCREEN_WIDTH;
+        LowerRight.x = Rect.right + kPiPFrameInside / SCREEN_WIDTH;
+        UpperLeft.y = Rect.bottom - kPiPFrameBottomInside / SCREEN_HEIGHT;
+        LowerRight.y = Rect.bottom + kPiPFrameBottomOutside / SCREEN_HEIGHT;
         prc->Rect(UpperLeft, LowerRight, _defULTextureCoord, _defLRTextureCoord, _WHITE, 0.0f);
     }
 }
@@ -228,7 +242,7 @@ static const float kPIPTop = 20.0f / SCREEN_HEIGHT;
 TRect<float> EPictureInPicture::GetPIPRect()
 {
     TRect<float> Rect;
-    float Size = 0.1f * (m_Size + 1);
+    float Size = kPiPSizeStep * (m_Size + 1);
     float AspectRatio = _pGfx->GetScreenAspect();
     Rect.left = kPIPLeft;
     Rect.right = kPIPLeft + Size;
@@ -237,25 +251,27 @@ TRect<float> EPictureInPicture::GetPIPRect()
     return Rect;
 }
 
-float EPictureInPicture::ClampToPixelX(float cx)
+float EPictureInPicture::ClampToPixelX(float x)
 {
     float halfpixel = 0.5f / SCREEN_WIDTH;
-    cx += halfpixel;
-    cx *= 320.0f;
+    float cx = x + halfpixel;
+    cx *= kPiPPixelGridWidth;
     // POTENTIAL RETAIL BUG: fabsf doesn't round
     cx = fabsf(cx);
-    cx = cx / 320.0f + halfpixel;
+    cx = cx / kPiPPixelGridWidth;
+    cx = cx + halfpixel;
     return cx;
 }
 
-float EPictureInPicture::ClampToPixelY(float cy)
+float EPictureInPicture::ClampToPixelY(float y)
 {
     float halfpixel = 0.5f / SCREEN_HEIGHT;
-    cy += halfpixel;
+    float cy = y + halfpixel;
     cy *= SCREEN_HEIGHT;
     // POTENTIAL RETAIL BUG: fabsf doesn't round
     cy = fabsf(cy);
-    cy = cy / SCREEN_HEIGHT + halfpixel;
+    cy = cy / SCREEN_HEIGHT;
+    cy = cy + halfpixel;
     return cy;
 }
 
@@ -320,7 +336,7 @@ void EPictureInPicture::DoPictureInPicture(bool inTurnOn,
 
     if (inMSTimeout > 0)
     {
-        m_Duration = 0.001f * inMSTimeout;
+        m_Duration = kPiPSecondsPerMillisecond * inMSTimeout;
     }
     else
     {
@@ -334,8 +350,8 @@ void EPictureInPicture::DoPictureInPicture(bool inTurnOn,
 void EPictureInPicture::setupPortal()
 {
     TRect<float> Rect = GetPIPRect();
-    float Size = 0.1f * (m_Size + 1);
+    float Size = kPiPSizeStep * (m_Size + 1);
     float AspectRatio = _pGfx->GetScreenAspect();
     m_Window.SetViewport(Rect);
-    m_Window.SetProjection(45.0f / AspectRatio * Size, 1.0f, 1.0f, 200.0f);
+    m_Window.SetProjection(45.0f / AspectRatio * Size, 1.0f, 1.0f, kPiPFarPlane);
 }

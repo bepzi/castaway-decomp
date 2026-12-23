@@ -1,13 +1,18 @@
 #ifndef COMMON_ENGINE_MANAGER_E_SCRATCHBUFFMAN_H
 #define COMMON_ENGINE_MANAGER_E_SCRATCHBUFFMAN_H
 
-class EScratchBuffUser;
+enum EScratchBuffState
+{
+    kScratchBuffAlreadyOwned = 0,
+    kScratchBuffAcquired = 1,
+    kScratchBuffOwnedByOther = 2
+};
 
 class EScratchBuffUser
 {
 public:
     virtual ~EScratchBuffUser() {}
-    virtual void AcquireBuffer(void*, unsigned int) {}
+    virtual void AcquireBuffer(void* pBuff, unsigned int state) {}
     virtual void ReleasedBuffer(EScratchBuffUser*) {}
 };
 

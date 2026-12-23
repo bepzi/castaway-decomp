@@ -45,16 +45,26 @@ public:
             23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
             23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23, 23,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
 StringMembers* StringMembersIndex::in_word_set(const char* str, unsigned int len)
 {
     static StringMembers wordlist[] = {
-        { "split", 9 },        { "charAt", 2 },       { "concat", 4 },       { "indexOf", 6 }, { "substring", 11 },
-        { "charCodeAt", 3 },   { "lastIndexOf", 7 },  { "slice", 8 },        { "length", 1 },  { "substr", 10 },
-        { "toLowerCase", 12 }, { "toUpperCase", 13 }, { "fromCharCode", 5 },
+        { "split", StringMember_split },
+        { "charAt", StringMember_charAt },
+        { "concat", StringMember_concat },
+        { "indexOf", StringMember_indexOf },
+        { "substring", StringMember_substring },
+        { "charCodeAt", StringMember_charCodeAt },
+        { "lastIndexOf", StringMember_lastIndexOf },
+        { "slice", StringMember_slice },
+        { "length", StringMember_length },
+        { "substr", StringMember_substr },
+        { "toLowerCase", StringMember_toLowerCase },
+        { "toUpperCase", StringMember_toUpperCase },
+        { "fromCharCode", StringMember_fromCharCode },
     };
     static signed char lookup[] = {
         -1, -1, -1, -1, -1, 0, -26, 3, -1, 4, 5, 6, -12, -2, -1, 7, 8, -1, -3, -2, 9, -32, 12,
@@ -70,7 +80,9 @@ StringMembers* StringMembersIndex::in_word_set(const char* str, unsigned int len
             {
                 const char* s = wordlist[index].szName;
                 if (*str == *s && !strcmp(str + 1, s + 1))
+                {
                     return &wordlist[index];
+                }
             }
             else if (index < -13)
             {
@@ -81,7 +93,9 @@ StringMembers* StringMembersIndex::in_word_set(const char* str, unsigned int len
                 {
                     const char* s = wordptr->szName;
                     if (*str == *s && !strcmp(str + 1, s + 1))
+                    {
                         return wordptr;
+                    }
                     wordptr++;
                 }
             }

@@ -1,4 +1,5 @@
 #include "target/game/interactor/interactorinputmanager.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/compact_map.h"
 #include <EASTL/functional.h>
 #include <EASTL/iterator.h>
@@ -53,12 +54,14 @@ namespace InteractorModule
             case InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
                 psz = "InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y";
                 break;
+#if defined(EA_PLATFORM_REVOLUTION)
             case InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X:
                 psz = "InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X";
                 break;
             case InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y:
                 psz = "InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y";
                 break;
+#endif
             default:
                 psz = "InteractorInputManager::unknown cmd";
                 break;
@@ -94,8 +97,8 @@ bool InteractorModule::InteractorInputManager::InstanceData::OpenSession(int nPl
                                                                          const char* szDebugFilterName,
                                                                          int priority)
 {
-    m_pInteractor = pInteractor;
     m_initialControlLockoutCounter = 0;
+    m_pInteractor = pInteractor;
 
     EController* pCtrl = _pCtrlMan->GetPlayerController();
     m_controllerFilterID =
@@ -103,21 +106,19 @@ bool InteractorModule::InteractorInputManager::InstanceData::OpenSession(int nPl
 
     for (int n = 0; n < nButtonMapping; n++)
     {
-        AddCommandMapping(buttonSems->eInteractorCmd, buttonSems->eCntrCmd);
-        pCtrl->AddCmdToFilter(m_controllerFilterID, buttonSems->eCntrCmd);
-        buttonSems++;
+        AddCommandMapping(buttonSems[n].eInteractorCmd, buttonSems[n].eCntrCmd);
+        pCtrl->AddCmdToFilter(m_controllerFilterID, buttonSems[n].eCntrCmd);
     }
+    E_ASSERT(m_commandMapping.size() == nButtonMapping);
 
-    m_commandMapping.size();
     for (int n = 0; n < nStickMappings; n++)
     {
-        AddCommandMapping(stickSems->eInteractorCmd, stickSems->nStick, stickSems->nAxis);
+        AddCommandMapping(stickSems[n].eInteractorCmd, stickSems[n].nStick, stickSems[n].nAxis);
         // POTENTIAL RETAIL BUG: should be AddBtnToFilter
-        pCtrl->AddCmdToFilter(m_controllerFilterID, stickSems->nStick == 0 ? E_BTN_LSTICK_MASK : E_BTN_RSTICK_MASK);
-        stickSems++;
+        pCtrl->AddCmdToFilter(m_controllerFilterID, stickSems[n].nStick == 0 ? E_BTN_LSTICK_MASK : E_BTN_RSTICK_MASK);
     }
+    E_ASSERT(m_commandMapping.size() == nButtonMapping + nStickMappings);
 
-    m_commandMapping.size();
     return true;
 }
 
@@ -146,16 +147,21 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
     EController* pCtrl;
     eastl::pair<InteractorCommand, eastl::pair<bool, ECTRL_CMD> >* it;
 
-    if (m_pInteractor == NULL)
+    if (!m_pInteractor)
+    {
         return;
+    }
     if (m_initialControlLockoutCounter++ < kInitialLockoutFrames)
+    {
         return;
+    }
 
     pCtrl = _pCtrlMan->GetPlayerController();
     for (it = m_commandMapping.begin(); it != m_commandMapping.end(); it++)
     {
         ECTRL_CMD controllerCmd = it->second.second;
         InteractorCommand interactorCmd = it->first;
+
         if (it->second.first)
         {
             int nWhichStick;
@@ -164,7 +170,8 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
 
             float lastVal = pCtrl->GetLastStick(nWhichStick, nWhichAxis, m_controllerFilterID);
             float val = pCtrl->GetStick(nWhichStick, nWhichAxis, m_controllerFilterID);
-            if (fabsf(lastVal - val) > kStickDeadZone)
+            float delta = fabsf(lastVal - val);
+            if (delta > kStickDeadZone)
             {
                 if (fabsf(val) <= kStickDeadZone)
                 {
@@ -188,6 +195,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
                 m_pInteractor->OnCommandReleased(interactorCmd);
             }
         }
+#if defined(EA_PLATFORM_REVOLUTION)
         else if (controllerCmd == ECTRL_CMD_CONTROLLER_CURSOR_X || controllerCmd == ECTRL_CMD_CONTROLLER_CURSOR_Y)
         {
             EVec2 controllerCursor;
@@ -201,6 +209,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
             {
                 cButtonCmdUp = pCtrl->GetCmdUp(ECTRL_CMD_VIEW_ACTION_TEXT, m_controllerFilterID);
             }
+
             if (pCtrl->GetCmdPressed(controllerCmd, m_controllerFilterID) && cButtonCmdUp)
             {
                 m_pInteractor->OnCommandPressed(interactorCmd, 1.0f);
@@ -212,6 +221,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
                 cButtonCmdUp = true;
             }
         }
+#endif
         else if (pCtrl->GetCmdPressed(controllerCmd, m_controllerFilterID))
         {
             m_pInteractor->OnCommandPressed(interactorCmd, 1.0f);
@@ -275,6 +285,8 @@ InteractorModule::InteractorInputManager::InstanceData* InteractorModule::Intera
     int nPlayer)
 {
     if (m_pInstanceData == NULL)
+    {
         return NULL;
+    }
     return &m_pInstanceData[nPlayer];
 }

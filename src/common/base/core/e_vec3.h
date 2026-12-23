@@ -34,7 +34,11 @@ public:
         y = v.y;
         z = v.z;
     }
-    float& operator[](int i) { return ((float*)this)[i]; }
+    float& operator[](int i)
+    {
+        float* p = (float*)this + i;
+        return *p;
+    }
 
     float operator[](int i) const { return d[i]; }
 

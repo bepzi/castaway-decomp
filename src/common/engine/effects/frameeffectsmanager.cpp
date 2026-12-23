@@ -1,10 +1,4 @@
 #include "common/engine/effects/frameeffectsmanager.h"
-#include "common/engine/effects/frameeffects.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/effects/ngc/frameeffectsngc.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/engine/effects/ps2/frameeffectsps2.h"
-#endif
 #include "common/base/e_standard_macros.h"
 
 void FrameEffectsManager::Init()

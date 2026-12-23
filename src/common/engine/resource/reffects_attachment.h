@@ -30,7 +30,7 @@ struct AttachmentNode
 class REffectsAttachment : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(REffectsAttachment, EResource);
+    E_DECLARE_TYPE(REffectsAttachment, EResource);
     virtual ~REffectsAttachment();
     virtual void Refresh(EFile* pFile);
     REffectsAttachment();

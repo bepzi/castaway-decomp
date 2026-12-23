@@ -5,13 +5,27 @@
 #include "target/game/assets/animations.h"
 #include "target/game/assets/models.h"
 
+static const float kDisplayBoxLeftMargin = 192.0f;
+static const float kDisplayBoxTopMargin = 77.0f;
+static const float kDisplayBoxRightMargin = 66.0f;
+static const float kDisplayBoxBottomMargin = 102.0f;
+static const float kMinDisplayBoxSize = 0.01f;
+
+static const float kUnlockDisplayFov = 55.0f;
+static const float kUnlockSimTargetHeight = 1.64f;
+static const float kUnlockSimEyeDistance = 1.205f;
+static const float kUnlockCombinedRadiusScale = 0.925f;
+static const float kUnlockCameraDistanceScale = 1.05f;
+static const float kUnlockClipRadiusScale = 1.1f;
+static const float kMinUnlockClipRange = 0.01f;
+
 CUnlockDisplay::CUnlockDisplay()
 {
     m_state = eUnlockDisplayStates_None;
-    m_displayBoxLeft = 192.0f / _pGfx->GetScreenXSize();
-    m_displayBoxTop = 77.0f / _pGfx->GetScreenYSize();
-    m_displayBoxRight = (_pGfx->GetScreenXSize() - 66.0f) / _pGfx->GetScreenXSize();
-    m_displayBoxBottom = (_pGfx->GetScreenYSize() - 102.0f) / _pGfx->GetScreenYSize();
+    m_displayBoxLeft = kDisplayBoxLeftMargin / _pGfx->GetScreenXSize();
+    m_displayBoxTop = kDisplayBoxTopMargin / _pGfx->GetScreenYSize();
+    m_displayBoxRight = (_pGfx->GetScreenXSize() - kDisplayBoxRightMargin) / _pGfx->GetScreenXSize();
+    m_displayBoxBottom = (_pGfx->GetScreenYSize() - kDisplayBoxBottomMargin) / _pGfx->GetScreenYSize();
     m_radius = 0.0f;
     m_objectList = NULL;
     m_mode = eUnlockDisplayMode_None;
@@ -241,11 +255,11 @@ void CUnlockDisplay::SetDisplayBox(float l, float t, float r, float b)
 
     if (!(r - l > 0.0f))
     {
-        m_displayBoxRight = 0.01f + m_displayBoxLeft;
+        m_displayBoxRight = kMinDisplayBoxSize + m_displayBoxLeft;
     }
     if (!(b - t > 0.0f))
     {
-        m_displayBoxBottom = 0.01f + m_displayBoxTop;
+        m_displayBoxBottom = kMinDisplayBoxSize + m_displayBoxTop;
     }
 }
 
@@ -284,19 +298,19 @@ void CUnlockDisplay::Draw(ERC* prc)
     {
         float fNear = 0.2f;
         float fFar = 4.0f;
-        float fFov = 55.0f;
+        float fFov = kUnlockDisplayFov;
         win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(), _pGfx->GetScreenAspect(), fNear,
                            fFar);
 
         up = EVec3(0.0f, 0.0f, 1.0f);
-        target = EVec3(0.0f, 0.0f, 1.64f);
+        target = EVec3(0.0f, 0.0f, kUnlockSimTargetHeight);
         eye = target;
-        eye.y += 1.205f;
+        eye.y += kUnlockSimEyeDistance;
         win->SetLookAt(eye, target, up);
     }
     else
     {
-        float fFov = 55.0f;
+        float fFov = kUnlockDisplayFov;
         up = EVec3(0.0f);
         up.z = 1.0f;
 
@@ -314,13 +328,12 @@ void CUnlockDisplay::Draw(ERC* prc)
         pObj = m_objectList;
         if (pObj->m_next != NULL)
         {
-            while (pObj != NULL)
+            for (; pObj != NULL; pObj = pObj->m_next)
             {
                 if ((pObj->GetCenter() - target).Mag() + pObj->GetRadius() > m_radius)
                 {
-                    m_radius = 0.925f * ((pObj->GetCenter() - target).Mag() + pObj->GetRadius());
+                    m_radius = kUnlockCombinedRadiusScale * ((pObj->GetCenter() - target).Mag() + pObj->GetRadius());
                 }
-                pObj = pObj->m_next;
             }
         }
 
@@ -332,22 +345,22 @@ void CUnlockDisplay::Draw(ERC* prc)
         vec = mat.VectorRotate(vec);
 
         eye = target + m_radius * vec;
-        eye = target + (eye - target).Normalize() *
-                           ((1.05f * (m_radius + (m_radius * sinf(ANGLE_DTOR(90.0f) - ANGLE_DTOR(fFov / 2.0f))) /
-                                                     sinf(ANGLE_DTOR(fFov / 2.0f)))) /
-                            nCamZoomFactor);
+        eye = target + (eye - target).Normalize() * ((m_radius * sinf(ANGLE_DTOR(90.0f) - ANGLE_DTOR(fFov / 2.0f)) /
+                                                          sinf(ANGLE_DTOR(fFov / 2.0f)) +
+                                                      m_radius) *
+                                                     kUnlockCameraDistanceScale / nCamZoomFactor);
         eye -= m_objectList->GetPos();
         win->SetLookAt(eye, target, up);
 
-        float fFar = (target - eye).Mag() + 1.1f * m_objectList->GetRadius();
-        float fNear = (target - eye).Mag() - 1.1f * m_objectList->GetRadius();
+        float fFar = (target - eye).Mag() + kUnlockClipRadiusScale * m_objectList->GetRadius();
+        float fNear = (target - eye).Mag() - kUnlockClipRadiusScale * m_objectList->GetRadius();
         if (fNear < 0.0f)
         {
             fNear = 0.0f;
         }
         if (fFar <= fNear)
         {
-            fFar = 0.01f + fNear;
+            fFar = kMinUnlockClipRange + fNear;
         }
 
         win->SetProjection(fFov * _pGfx->GetScreenYSize() / _pGfx->GetScreenXSize(),
@@ -357,6 +370,7 @@ void CUnlockDisplay::Draw(ERC* prc)
     }
 
     win->SetViewport(TRect<float>(m_displayBoxLeft, m_displayBoxTop, m_displayBoxRight, m_displayBoxBottom));
+
     pOldWin = EWindow::GetCurrentWindow();
     pOld3DWin = EWindow::GetCurrent3DWindow();
     win->Select(prc);
@@ -386,6 +400,7 @@ void CUnlockDisplay::Draw(ERC* prc)
             m_lights.dir[lightNum].vDir = vec;
         }
     }
+
     prc->Lights(&m_lights);
 
     CUnlockDisplayObject* pObj = m_objectList;

@@ -17,6 +17,7 @@
 #include "target/game/global.h"
 #include "target/game/gamedata.h"
 #include "target/game/optionsrecon.h"
+#include "target/game/simulator/core/boxx.h"
 #include "target/game/ui/core/uiaudio.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderstatecache.h"
@@ -31,21 +32,28 @@ static EVec4 s_press_start_color(0.47f, 0.78431f, 0.35f, 1.0f);
 static EVec2 s_press_start_position(0.5f, 0.7f);
 static StartScreenVars* s_pVars;
 
+static const float kBarHeight = 32.0f;
 static const float kPromptFlashTime = 0.43f;
+#if defined(EA_PLATFORM_REVOLUTION)
 static const float kPressStartDelay = 5.0f;
+#define PRESS_START_TEXT_ID "press_start_ngc"
+#elif defined(EA_PLATFORM_PS2)
+static const float kPressStartDelay = 4.0f;
+#define PRESS_START_TEXT_ID "press_start_ps2"
+#endif
 
 enum StartScreenStateId
 {
     kStartScreenStateStart = 0
 };
 
+inline StartScreenVars::StartScreenVars() { Startup(); }
+
 void StartScreenVars::Startup()
 {
     m_pClipWin = new EWindow();
-    float fHeight = _pGfx->GetScreenYSize();
-    float fBottom = m_vBarPos.y + 32.0f / fHeight;
-    m_pClipWin->SetClip(
-        TRect<float>(m_vBarPos.x - 0.5f * m_fBarWidth, m_vBarPos.y, m_vBarPos.x + 0.5f * m_fBarWidth, fBottom));
+    m_pClipWin->SetClip(TRect<float>(m_vBarPos.x - 0.5f * m_fBarWidth, m_vBarPos.y, m_vBarPos.x + 0.5f * m_fBarWidth,
+                                     m_vBarPos.y + kBarHeight / _pGfx->GetScreenYSize()));
 }
 
 void StartScreenVars::Shutdown() { SAFE_DELETE(m_pClipWin); }
@@ -72,8 +80,8 @@ void StartScreenVars::Update(float fDeltaSeconds)
     m_fFlashTimer += fDeltaSeconds;
     if (m_fFlashTimer >= kPromptFlashTime)
     {
-        m_fFlashTimer -= kPromptFlashTime;
         m_bDrawPrompt = !m_bDrawPrompt;
+        m_fFlashTimer -= kPromptFlashTime;
     }
 }
 
@@ -88,7 +96,7 @@ void StartScreenVars::DrawPressStart(ERC* prc) const
     pFont->SetSize(25.0f, 1.0f, true);
     pFont->Select(prc);
     pFont->SetColor(s_press_start_color);
-    pFont->DrawDs(prc, _globals.GetNewUIString("press_start_ngc", NULL), s_press_start_position, E_FAX_CENTER,
+    pFont->DrawDs(prc, _globals.GetNewUIString(PRESS_START_TEXT_ID, NULL), s_press_start_position, E_FAX_CENTER,
                   E_FAY_TOP, NULL, 2.0f, 1.0f, true);
 }
 
@@ -106,8 +114,6 @@ void TheSimsStartScreenStateMachine::Startup()
     _datasetman.PreloadResource("startscreen");
     LoadingScreenStateMachine::LoadFinishing();
 }
-
-StartScreenVars::StartScreenVars() { Startup(); }
 
 void TheSimsStartScreenStateMachine::Shutdown()
 {
@@ -191,8 +197,12 @@ inline void StartScreenStartState::Update(float fDeltaSeconds)
     }
 
     s_pVars->m_pressStartDelayTimer += _dt;
-    if (_pCtrlMan->GetCmdPressedExclAllCtrl(ECTRL_CMD_JUST_START, NULL, 0) &&
-        s_pVars->m_pressStartDelayTimer >= kPressStartDelay)
+#if defined(EA_PLATFORM_REVOLUTION)
+    bool bStartPressed = _pCtrlMan->GetCmdPressedExclAllCtrl(ECTRL_CMD_JUST_START, NULL, 0);
+#else
+    bool bStartPressed = _pCtrlMan->GetController(0)->GetCmdPressed(ECTRL_CMD_JUST_START, EController::kIgnoreFilters);
+#endif
+    if (bStartPressed && s_pVars->m_pressStartDelayTimer >= kPressStartDelay)
     {
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MAINMENU);
     }
@@ -203,7 +213,8 @@ inline void StartScreenStartState::Update(float fDeltaSeconds)
         StateMachineFlow::AcceptFlowRequest();
         UIAUDIO::Instance()->PlaySound(kSample_ui_select);
         _pActualAudio->PlayMusic(EPMDesc("music_menu_theme_loop", true));
-        _pActualAudio->SetMusicVolume(_globals.m_pOptionsRecon->m_nMusicVolume / (float)OptionsRecon::kMaxVolume);
+        _pActualAudio->SetMusicVolume(_globals.m_pOptionsRecon->m_nMusicVolume /
+                                      (OptionsRecon::kMaxVolume / kFrontendMusicVolumeScale));
         LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_main);
     }
 }

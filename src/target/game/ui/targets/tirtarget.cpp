@@ -14,14 +14,7 @@ static const char* const TIR_TransInProgress = "TIR_TransInProgress";
 TIRTarget::TIRTarget()
     : m_transInDone(false), m_transOutDone(false), m_transInProgress(false), m_isLoaded(false), m_transPending(false)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &TIRTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &TIRTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "TIRTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(TIRTarget, "TIRTarget");
 
     InstallGetVariableCommand(TIR_exists);
     InstallSetVariableCommand(TIR_TransInDone);
@@ -70,13 +63,13 @@ void TIRTarget::SetVariable(const char* szCommand, const char*)
 
 char* TIRTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (varcmp(TIR_exists, szVar))
     {
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 

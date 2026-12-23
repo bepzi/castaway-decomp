@@ -75,32 +75,30 @@ TextFormatMembers* TextFormatMembersIndex::in_word_set(const char* str, unsigned
         { "", 0 },
         { "", 0 },
         { "", 0 },
-        { "url", 16 },
-        { "size", 14 },
+        { "url", TextFormatMember_url },
+        { "size", TextFormatMember_size },
         { "", 0 },
-        { "target", 13 },
-        { "leading", 9 },
-        { "tabStops", 12 },
-        { "underline", 15 },
-        { "align", 1 },
-        { "rightMargin", 11 },
-        { "", 0 },
-        { "", 0 },
-        { "font", 6 },
-        { "color", 5 },
-        { "indent", 7 },
+        { "target", TextFormatMember_target },
+        { "leading", TextFormatMember_leading },
+        { "tabStops", TextFormatMember_tabStops },
+        { "underline", TextFormatMember_underline },
+        { "align", TextFormatMember_align },
+        { "rightMargin", TextFormatMember_rightMargin },
         { "", 0 },
         { "", 0 },
-        { "bold", 3 },
-        { "leftMargin", 10 },
-        { "bullet", 4 },
+        { "font", TextFormatMember_font },
+        { "color", TextFormatMember_color },
+        { "indent", TextFormatMember_indent },
+        { "", 0 },
+        { "", 0 },
+        { "bold", TextFormatMember_bold },
+        { "leftMargin", TextFormatMember_leftMargin },
+        { "bullet", TextFormatMember_bullet },
         { "", 0 },
         { "", 0 },
         { "", 0 },
         { "", 0 },
-        { "italic", 8 },
-        { "", 0 },
-        { "", 0 },
+        { "italic", TextFormatMember_italic },
         { "", 0 },
         { "", 0 },
         { "", 0 },
@@ -108,7 +106,9 @@ TextFormatMembers* TextFormatMembersIndex::in_word_set(const char* str, unsigned
         { "", 0 },
         { "", 0 },
         { "", 0 },
-        { "blockIndent", 2 },
+        { "", 0 },
+        { "", 0 },
+        { "blockIndent", TextFormatMember_blockIndent },
     };
 
     if (len <= 11 && len >= 3)
@@ -118,7 +118,9 @@ TextFormatMembers* TextFormatMembersIndex::in_word_set(const char* str, unsigned
         {
             const char* s = wordlist[key].szName;
             if (*str == *s && !strcmp(str + 1, s + 1))
+            {
                 return &wordlist[key];
+            }
         }
     }
 

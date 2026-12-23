@@ -14,17 +14,25 @@ class EAStringC;
 class AptString : public AptValueNoGC
 {
 public:
+    static const int kMaxPooledSize = 33;
+
     virtual void ForceDelete();
     virtual AptValue* objectMemberLookup(AptValue* pContext, const AptNativeString* pName) const;
     virtual void DeleteThis();
     virtual ~AptString();
+
     void cpy(const EAStringC* pStr) { str = *pStr; }
     void cpy(const char* pStr) { str = EAStringC(pStr); }
+    void cat(const EAStringC* pStr) { str += *pStr; }
+    void cat(const char* pStr) { str += pStr; }
+
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     static AptString* Create();
+
     EAStringC* GetInternalString() { return &str; }
     AptString();
     AptString(const char* szValue);
+
     static void CleanNativeFunctions();
     static AptValue* sMethod_charAt(AptValue* pThis, int);
     static AptValue* sMethod_charCodeAt(AptValue* pThis, int);
@@ -38,11 +46,16 @@ public:
     static AptValue* sMethod_substring(AptValue* pThis, int nParams);
     static AptValue* sMethod_toLowerCase(AptValue* pThis, int);
     static AptValue* sMethod_toUpperCase(AptValue* pThis, int);
-    static AptString* Create(const char* szValue);
-    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
-    void Destroy();
-    void SetNext(AptString* pNext) { mpNext = pNext; }
 
+    void Format(const char* szFormat, ...);
+    static AptString* Create(const char* szValue);
+
+    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
+    void* operator new[](size_t nSize) { return AptNonGCAllocSaveSize(nSize); }
+    void operator delete[](void* p) { AptNonGCFreeSavedSize(p); }
+    void Destroy();
+
+    void SetNext(AptString* pNext) { mpNext = pNext; }
     AptString* GetNext() const { return mpNext; }
 
     EAStringC str;

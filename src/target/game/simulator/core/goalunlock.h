@@ -14,9 +14,14 @@ public:
     static const int kPageVars = kBookVars + kNumBooks;
     static const int kGoalVars = kPageVars + kNumPages;
     static const int kTutorialVars = kGoalVars + kNumGoals;
-    static const int kMiscGoalVars = kTutorialVars + 8;
+    static const int kNumTutorialVars = 8;
+    static const int kTutorialsPerVar = 8;
+    static const int kMiscGoalVars = kTutorialVars + kNumTutorialVars;
     static const size_t kNumGoalAndUnlockVariables = 128;
     static const int kSaveValidVar = kNumGoalAndUnlockVariables - 1;
+    static const int kGoalIDsPerPage = 10;
+    static const int kPageIDsPerBook = 10;
+    static const int kGoalIDsPerBook = kPageIDsPerBook * kGoalIDsPerPage;
     static const int kFirstMiscGoalID = 1000;
     static const int kPagePlanGroupBase = 800;
 

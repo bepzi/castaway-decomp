@@ -13,6 +13,7 @@ public:
     bool Send(unsigned int msg, bool bWait);
     bool Receive(unsigned int* pMsgOut, bool bWait);
     int GetCount();
+    int GetSize() { return m_size; }
 
 protected:
     ESemaphore m_inSema;

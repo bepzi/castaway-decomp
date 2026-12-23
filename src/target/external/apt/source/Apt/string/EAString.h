@@ -31,6 +31,13 @@ public:
         unsigned short m_uHash;
     };
 
+    static const unsigned int kBufferOverhead = sizeof(StringDataC) + 1;
+    static const unsigned int kBufferSizeStep = 4;
+
+    static const unsigned int kHashOffsetBasis = 0x811C9DC5;
+    static const unsigned int kHashPrime = 0x01000193;
+    static const unsigned short kHashValueInsteadOfZero = 0x4567;
+
 public:
     static void DeallocateBuffer(const void* pBuffer, unsigned int uSize);
     unsigned int GetInternalSize() const;
@@ -81,6 +88,7 @@ public:
     EAStringC(unsigned int uSize);
     EAStringC(unsigned int uChar, unsigned int uLength);
     EAStringC& operator+=(const EAStringC& strText);
+    EAStringC operator+(const char* pStrText) const;
     EAStringC& operator+=(const char* pStrText);
     EAStringC& Duplicate(const EAStringC& strText);
     void ReserveSize(unsigned int uSize);
@@ -91,11 +99,20 @@ public:
     int Find(const char* pStrText, int iStart) const;
     int Find(char cChar, int iStart) const;
     int Delete(int iFirst, int iCount);
+    int Replace(const char* pStrOld, const char* pStrNew);
+    int Replace(char cOld, char cNew);
     EAStringC Left(int iCount) const;
+    EAStringC Right(int iCount) const;
     EAStringC Mid(int iFirst) const;
     EAStringC Mid(int iFirst, int iCount) const;
     EAStringC& MakeLower();
+    EAStringC& MakeUpper();
+    EAStringC& TrimRight(char cChar);
     EAStringC& TrimRight(const char* pStrText);
+    bool StartWith(const char* pStrText) const;
+    bool StartWithNoCase(const char* pStrText) const;
+    bool EndWith(const char* pStrText) const;
+    bool StartWithRemove(const char* pStrText);
     bool EndWithRemove(const char* pStrText);
     char* UTF8_GetBuffer(int iIndex);
     int UTF8_Size() const;
@@ -127,7 +144,7 @@ private:
     DebugDataC* m_pData;
 
 public:
-    static char s_EmptyInternalData[9];
+    static char s_EmptyInternalData[kBufferOverhead];
     static AptUserFunctions* sAptCallbacks;
 };
 

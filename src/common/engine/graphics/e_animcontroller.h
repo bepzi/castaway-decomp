@@ -7,8 +7,9 @@
 
 #include "common/base/core/e_redblacktree.h"
 #include "common/engine/utility/e_rptr.h"
-#include "common/engine/resource/e_ranim.h"
 #include "common/engine/resource/e_rcharacter.h"
+#include "common/engine/resource/e_rmodel.h"
+#include "common/engine/resource/e_ranim.h"
 #include "common/base/core/e_vec3.h"
 #include "common/base/core/e_array.h"
 #include "common/engine/resource/eanimdef.h"
@@ -49,11 +50,29 @@ struct EACNodeState
         qRot.w = 1.0f;
         vTrans = EVec3(0.0f);
         vScale = EVec3(1.0f);
-        lightColor.SetAll(0xFFFF);
+        lightColor.SetAll(1.0f);
         lightIntensity = 1.0f;
         lightAttenuationStart = 10.0f;
         cameraFOV = 0.0f;
     }
+#if defined(EA_PLATFORM_PS2)
+    EACNodeState& operator=(const EACNodeState& s)
+    {
+        __asm__ __volatile__(
+            "lq $8, 0(%1)\n\t"
+            "lq $9, 16(%1)\n\t"
+            "lq $10, 32(%1)\n\t"
+            "lq $11, 48(%1)\n\t"
+            "sq $8, 0(%0)\n\t"
+            "sq $9, 16(%0)\n\t"
+            "sq $10, 32(%0)\n\t"
+            "sq $11, 48(%0)"
+            :
+            : "r"(this), "r"(&s)
+            : "$8", "$9", "$10", "$11", "memory");
+        return *this;
+    }
+#endif
 };
 class EACTrack;
 struct EACEventRange
@@ -227,8 +246,15 @@ public:
             m_flags &= ~E_AC_PLAYER_CONTROL;
         }
     }
-    // RETAIL BUG: | for &, so every animation controller reports player control.
-    bool GetPlayerControl() { return (m_flags | E_AC_PLAYER_CONTROL) != 0; }
+    // POTENTIAL RETAIL BUG: | for &, so every animation controller reports player control
+    bool GetPlayerControl()
+    {
+        if (m_flags | E_AC_PLAYER_CONTROL)
+        {
+            return true;
+        }
+        return false;
+    }
     void AddMirrorBonePair(unsigned int a, unsigned int b) { m_mirrorBoneMap.Insert(a, b, false); }
     void SetMirrorAxis(eAnimMirrorAxis axis) { m_mirrorAxis = axis; }
     void SetRootTransBone(int bone) { m_RootTransBone = bone; }
@@ -277,6 +303,7 @@ public:
     bool RunTimeBoneTranslation(EMat4& mLocal, int boneIdx, bool initMatrix);
     void ComputeUniformScaleMatrices(const EMat4& mOrient);
     void ComputeMatrices(const EMat4& mOrient);
+    void AllocNodeMatrices();
     void StopAllTracks();
     void DeactivateTrack(EACTrack* pTrack);
     void RemoveTrackFromOutgoingList(EACTrack* pTrack);
@@ -287,6 +314,13 @@ public:
     void DestroyStreams(EACTrack* pTrack);
     void StopTrack(eTrackFlags trackFlags);
     unsigned int GetTrackAnimId(eTrackFlags trackFlags);
+    EACTrack* SetStaticBlendTrack(eTrackFlags trackFlags,
+                                  unsigned int animId,
+                                  int blendType,
+                                  float intensity,
+                                  float blendDuration,
+                                  EACTrack* pMasterTrack);
+    void StartTrackBlend(EACTrack* pTrack, float target, unsigned int animId, int blendType, float blendDuration);
     EACTrack* SetTrackAnim(eTrackFlags trackFlags,
                            unsigned int animId,
                            int blendType,
@@ -336,6 +370,7 @@ public:
     int GetNodeParentIdx(unsigned int nIndex);
     void CalcNodeBindPoseInv(int nIndex, EMat4& mOrientOut);
     void CalcNodeBindPose(int nIndex, EMat4& mOrientOut);
+    void GetUnscaledNodeMatrix(int nIndex, EMat4& mNodeOut);
     void CalcNodeOrient(int nIndex, EMat4& mOrientOut);
     void SetTrackActive(EACTrack* pTrack, bool active);
     void Enable(bool enable, const EMat4& mOrient);
@@ -572,24 +607,11 @@ inline EACTrack* EAnimController::GetTrack(eTrackFlags flags)
 extern float kEACDefaultBlendTime;
 
 inline EACTrack* EAnimController::GetExecutingTrack()
-{
-    if (m_executingTrack >= 0)
-    {
-        return &m_pTracks[m_executingTrack];
-    }
-    return NULL;
-}
+{ return m_executingTrack >= 0 ? &m_pTracks[m_executingTrack] : NULL; }
 
 inline EACTrack* EAnimController::GetFirstOutgoingTrack()
-{
-    if (m_outgoingOrder[0] != -1)
-    {
-        return &m_pTracks[m_outgoingOrder[0]];
-    }
-    return NULL;
-}
+{ return m_outgoingOrder[0] != -1 ? &m_pTracks[m_outgoingOrder[0]] : NULL; }
 
-#include "common/engine/resource/e_rcharacter.h"
 inline int EAnimController::GetNodeCount()
 {
     if (m_pRCharacter.Ptr())

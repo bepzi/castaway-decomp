@@ -3,7 +3,6 @@
 
 #include "target/game/simulator/core/queue.h"
 #include "target/game/simulator/core/interaction.h"
-#include "target/game/simulator/core/objectfolder.h"
 #include "common/base/core/bitflags.h"
 #include <EASTL/allocator.h>
 #include <EASTL/list.h>
@@ -193,6 +192,7 @@ public:
     };
     enum IdleState
     {
+        kIdleStateNone = -1,
         kIdleStateStanding = 0,
         kIdleStateChairSitting = 1,
         kIdleStateGroundSitting = 2,
@@ -296,11 +296,13 @@ public:
     {
         unsigned int count = fTreeQueue.Count();
         if (!bIncludeCurrent && m_bActionExecuting)
+        {
             count--;
+        }
         return count;
     }
     ActionQueue* GetActionQueue() { return &fTreeQueue; }
-    int GetPendingAction() const { return m_bActionExecuting; }
+    int GetPendingAction() const { return m_bActionExecuting ? 1 : 0; }
     signed short* GetPersonDataArray() { return fPersonData; }
     signed short GetPersonData(int i) const { return fPersonData[i]; }
     signed short GetNeighborID() const { return GetPersonData(kPersonDataNeighborID); }

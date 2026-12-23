@@ -96,12 +96,14 @@ public:
     virtual void Update();
     virtual void Draw(ERC* prc);
     void TriggerGameOver() { m_endOfGameFlag = true; }
+    H2DTarget();
+#if defined(EA_PLATFORM_REVOLUTION)
     bool GetPauseMenuActive() { return m_bPauseMenuActive; }
     void SetPauseMenuActive(bool b) { m_bPauseMenuActive = b; }
     bool IsHudReturnPending() { return m_bHudReturnPending; }
-    H2DTarget();
     bool DoProcessDPDMovt();
     void SetSuperHUDAlpha(float alpha);
+#endif
     static void IncPause(bool playMusic);
     static void ReleasePause(bool playMusic);
     bool CloseSidePanels() const;
@@ -141,12 +143,13 @@ public:
     bool AutolaunchCrafting(int mode);
     signed short GetCraftingResult();
     void ToggleHutObjectTransparency();
-    void RegisterMotivesForDPD(int x, int y, int c, int d);
     void NotifyLotEndOccured();
     void NotifyLotStartOccured();
+#if defined(EA_PLATFORM_REVOLUTION)
+    void RegisterMotivesForDPD(int x, int y, int c, int d);
     void SetHudReturnPending(bool b) { m_bHudReturnPending = b; }
-
     bool IsCursorOverSuperHud() { return m_bSuperHudHover; }
+#endif
 
 private:
     ERFont* m_pFont;
@@ -197,13 +200,12 @@ private:
     int m_fastforwardTimer;
     H2DTarget::eFastForwardState m_fastForwardState;
     bool m_endOfGameFlag;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bPauseMenuActive;
     unsigned int m_SelectedItem;
-#if defined(EA_PLATFORM_REVOLUTION)
     InteractorModule::WiiMoteToGridInteractor m_WiiMoteToGridInteractor;
     InteractorModule::CursorMovementTracker m_CursorTracker;
     EVec2 m_CursorPoint;
-#endif
     EVec2 m_prevCursorPoint;
     bool m_bSuperHudVisible;
     bool m_bHudReturnPending;
@@ -211,6 +213,7 @@ private:
     bool m_bSuperHudHover;
     int m_iSuperHudFade_CursorMovtCounter;
     int m_SuperHudAlpha;
+#endif
 
 public:
     static const float m_fCursorXLimit_Widescreen;

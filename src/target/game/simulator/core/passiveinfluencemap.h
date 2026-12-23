@@ -3,6 +3,7 @@
 
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
+#include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/tiles.h"
 #include "target/game/simulator/core/xprimitives.h"
@@ -34,6 +35,9 @@ public:
         kItemTypePortal = 4
     };
 
+    typedef eastl::pair<cXObject*, int> LockoutEntry;
+    typedef eastl::list<LockoutEntry, eastl::allocator> LockoutList;
+
     virtual cXObject* GetObject() = 0;
     virtual int GetType() = 0;
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() = 0;
@@ -43,20 +47,15 @@ public:
 class PassiveInfluenceMovable : public PassiveInfluenceItem
 {
 public:
+    virtual ~PassiveInfluenceMovable()
+    {
+        FREE_VECTOR(TilePt, m_TileVector);
+        FREE_VECTOR(TypedMotiveInc, m_motiveEffects);
+    }
+
     virtual cXObject* GetObject() { return m_pObj; }
     virtual int GetType() { return kItemTypeMovable; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
-    virtual ~PassiveInfluenceMovable()
-    {
-        {
-            eastl::vector<TilePt, eastl::allocator> temp;
-            temp.swap(m_TileVector);
-        }
-        {
-            eastl::vector<TypedMotiveInc, eastl::allocator> temp;
-            temp.swap(m_motiveEffects);
-        }
-    }
     int GetRadius() const { return m_radius; }
 
     cXObject* m_pObj;
@@ -96,20 +95,15 @@ private:
 class PassiveInfluencePerson : public PassiveInfluenceItem
 {
 public:
+    virtual ~PassiveInfluencePerson()
+    {
+        FREE_VECTOR(TilePt, m_TileVector);
+        FREE_VECTOR(TypedMotiveInc, m_motiveEffects);
+    }
+
     virtual cXObject* GetObject() { return m_pObj; }
     virtual int GetType() { return kItemTypePerson; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
-    virtual ~PassiveInfluencePerson()
-    {
-        {
-            eastl::vector<TilePt, eastl::allocator> temp;
-            temp.swap(m_TileVector);
-        }
-        {
-            eastl::vector<TypedMotiveInc, eastl::allocator> temp;
-            temp.swap(m_motiveEffects);
-        }
-    }
     signed char GetAnimation() { return m_animationOverlay; }
     const AnimRef* GetSkillName() { return m_skillName; }
     bool NoEffectToHolder() { return (m_flags & PassiveInfluenceParam::kFlagNoEffectToHolder) != 0; }
@@ -128,14 +122,11 @@ public:
 class PassiveInfluenceObject : public PassiveInfluenceItem
 {
 public:
+    virtual ~PassiveInfluenceObject() { FREE_VECTOR(TilePt, m_TileVector); }
+
     virtual cXObject* GetObject() { return m_pObj; }
     virtual int GetType() { return kItemTypeObject; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
-    virtual ~PassiveInfluenceObject()
-    {
-        eastl::vector<TilePt, eastl::allocator> temp;
-        temp.swap(m_TileVector);
-    }
 
     cXObject* m_pObj;
     eastl::vector<TilePt, eastl::allocator> m_TileVector;
@@ -148,43 +139,39 @@ public:
 class PassiveInfluenceTarget : public PassiveInfluenceItem
 {
 public:
+    virtual ~PassiveInfluenceTarget()
+    {
+        FREE_VECTOR(TilePt, m_TileVector);
+        m_lockoutList.clear();
+    }
+
     virtual cXObject* GetObject() { return m_pObj; }
     virtual int GetType() { return kItemTypeTarget; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
-    virtual ~PassiveInfluenceTarget()
-    {
-        {
-            eastl::vector<TilePt, eastl::allocator> temp;
-            temp.swap(m_TileVector);
-        }
-        m_lockoutList.clear();
-    }
 
     cXObject* m_pObj;
     eastl::vector<TilePt, eastl::allocator> m_TileVector;
     signed char m_category;
-    eastl::list<eastl::pair<cXObject*, int>, eastl::allocator> m_lockoutList;
+    LockoutList m_lockoutList;
 };
 
 class PassiveInfluencePortal : public PassiveInfluenceItem
 {
 public:
+    virtual ~PassiveInfluencePortal()
+    {
+        FREE_VECTOR(TilePt, m_TileVector);
+        m_lockoutList.clear();
+    }
+
     virtual cXObject* GetObject() { return m_pObj; }
     virtual int GetType() { return kItemTypePortal; }
     virtual eastl::vector<TilePt, eastl::allocator>& GetTileVector() { return m_TileVector; }
-    virtual ~PassiveInfluencePortal()
-    {
-        {
-            eastl::vector<TilePt, eastl::allocator> temp;
-            temp.swap(m_TileVector);
-        }
-        m_lockoutList.clear();
-    }
     int GetTextRadius() const { return m_textRadius; }
     int GetTriggerRadius() const { return m_triggerRadius; }
 
     cXObject* m_pObj;
-    eastl::list<eastl::pair<cXObject*, int>, eastl::allocator> m_lockoutList;
+    LockoutList m_lockoutList;
     int m_textRadius;
     int m_triggerRadius;
     signed short lotID;
@@ -196,6 +183,12 @@ public:
 class PassiveInfluenceSystem
 {
 public:
+    typedef eastl::list<PassiveInfluencePerson*, eastl::allocator> PersonList;
+    typedef eastl::list<PassiveInfluenceObject*, eastl::allocator> ObjectList;
+    typedef eastl::list<PassiveInfluenceTarget*, eastl::allocator> TargetList;
+    typedef eastl::list<PassiveInfluenceMovable*, eastl::allocator> MovableList;
+    typedef eastl::list<PassiveInfluencePortal*, eastl::allocator> PortalList;
+
     PassiveInfluenceSystem();
     ~PassiveInfluenceSystem();
     void FlushSystem();
@@ -223,11 +216,11 @@ public:
     static PassiveInfluenceSystem* s_passiveInfluenceSystem;
 
 private:
-    eastl::list<PassiveInfluencePerson*, eastl::allocator> m_personList;
-    eastl::list<PassiveInfluenceObject*, eastl::allocator> m_objectList;
-    eastl::list<PassiveInfluenceTarget*, eastl::allocator> m_targetList;
-    eastl::list<PassiveInfluenceMovable*, eastl::allocator> m_movableList;
-    eastl::list<PassiveInfluencePortal*, eastl::allocator> m_portalList;
+    PersonList m_personList;
+    ObjectList m_objectList;
+    TargetList m_targetList;
+    MovableList m_movableList;
+    PortalList m_portalList;
 };
 
 #endif

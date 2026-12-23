@@ -2,6 +2,7 @@
 #define TARGET_EXTERNAL_APT_SOURCE_APT_APTDISPLAYLIST_H
 
 #include "target/external/apt/source/Apt/AptDisplayList_enums.h"
+#include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
 #include "target/external/apt/source/Apt/string/EAString.h"
 
 class AptCIH;
@@ -9,12 +10,9 @@ struct AptCXForm;
 struct AptCharacter;
 struct AptControlPlaceObject2;
 struct AptControlRemoveObject2;
-struct AptDisplayListState;
 struct AptEventActionSet;
 struct AptMatrix;
 class AptNativeHash;
-struct AptPseudoCIH_t;
-class AptPseudoDisplayList;
 struct AptRect;
 struct AptRenderingContext;
 class AptValue;
@@ -66,6 +64,7 @@ struct AptDisplayList
     void removeClonedObject(AptCIH* pItem);
     AptDisplayList();
     ~AptDisplayList();
+    bool hasMasks();
     void render(AptRenderingContext* pRenderingContext, AptMaskRenderOperation eMaskOperation);
     void _getBoundingRect(AptRenderingContext* pRenderingContext, AptRect* pRect);
     void tick();

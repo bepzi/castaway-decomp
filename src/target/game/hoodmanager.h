@@ -28,6 +28,7 @@ public:
     static bool MoveInFamily(int iWhichHouse0, Family* f);
     static void UnmarkFamilyForDeletion(int iWhichHouse0, Family* f);
     static void EvictFamily(int iWhichHouse0, bool bRefundMoney);
+    static void BulldozeHouse(int iWhichHouse0);
     static bool ShouldObjectBeDeletedOnEvict(ObjSelector* sel);
     static bool ResetToPristine();
     static bool ResetNeighbors();
@@ -35,16 +36,6 @@ public:
     static void GetRelatedPeople(int player, cXPerson* pSelf, void* pPeople);
 
     static EFamilyConstructData* s_pFamilyConstructData;
-};
-
-class RelationsCmp
-{
-public:
-    bool operator()(Neighbor* n1, Neighbor* n2) const;
-    ~RelationsCmp();
-    RelationsCmp(int);
-
-    int m_player;
 };
 
 bool GuidIsOk(int guid);

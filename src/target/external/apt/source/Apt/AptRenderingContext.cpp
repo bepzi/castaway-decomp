@@ -1,6 +1,6 @@
-#include "target/external/apt/source/Apt/Display/AptRenderingContext.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
 #include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/Display/AptRenderingContext.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 AptRenderingContext::AptRenderingContext()
 {

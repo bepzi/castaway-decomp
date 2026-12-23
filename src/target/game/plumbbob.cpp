@@ -62,8 +62,11 @@ PlumbBob::PlumbBob()
 void PlumbBob::StartupAll()
 {
     CreateInstance();
-    if (s_pPlumbBob)
-        s_pPlumbBob->Startup();
+    PlumbBob* pPlumbBob = s_pPlumbBob;
+    if (pPlumbBob)
+    {
+        pPlumbBob->Startup();
+    }
 }
 
 void PlumbBob::ShutdownAll()
@@ -122,14 +125,18 @@ void PlumbBob::SetState(PlumbBob::PlumbBob_MotionState state)
 unsigned int PlumbBob::SetModel(unsigned int resId)
 {
     if (m_pModel)
+    {
         return m_pModel->SetModel(resId);
+    }
     return 0;
 }
 
 unsigned int PlumbBob::SetShadow(unsigned int resId)
 {
     if (m_pModel)
+    {
         return m_pModel->SetShadow(resId);
+    }
     return 0;
 }
 
@@ -178,15 +185,20 @@ void PlumbBob::Update(int)
             {
                 m_effectScale += inc;
                 if (m_effectScale > kMaxEffectScale)
+                {
                     m_scaleDirection = -1;
+                }
             }
             else
             {
                 m_effectScale -= inc;
                 if (m_effectScale < kMinEffectScale)
+                {
                     m_scaleDirection = 1;
+                }
             }
-            SetScale(m_effectScale * GetScale());
+
+            SetScale(GetScale() * m_effectScale);
             break;
         }
 
@@ -199,15 +211,17 @@ void PlumbBob::Update(int)
     PlumbBob_EffectState postMorphEffect;
 
     if (m_morphDuration_secs > kMaxMorphDuration)
+    {
         m_morphTarget = PLUMB_BOB_MORPHTARGET_PLUMBBOB;
+    }
 
     switch (m_morphTarget)
     {
         case PLUMB_BOB_MORPHTARGET_ARROW:
-            m_morphTarget = PLUMB_BOB_MORPHTARGET_PLUMBBOB;
             morphToModel = kModel_arrow_down;
             postMorphEffect = PLUMB_BOB_EFFECT_POP;
             m_morphDuration_secs = 0.0f;
+            m_morphTarget = PLUMB_BOB_MORPHTARGET_PLUMBBOB;
             break;
         case PLUMB_BOB_MORPHTARGET_REPSTAR:
             morphToModel = kModel_rep_star;
@@ -215,7 +229,7 @@ void PlumbBob::Update(int)
             m_morphDuration_secs += _dt;
             break;
         case PLUMB_BOB_MORPHTARGET_REPSTAR_BROKEN:
-            morphToModel = kModel_rep_star;
+            morphToModel = kModel_rep_star; // POTENTIAL RETAIL BUG: not kModel_rep_star_broken
             postMorphEffect = PLUMB_BOB_EFFECT_NONE;
             m_morphDuration_secs += _dt;
             break;
@@ -229,13 +243,17 @@ void PlumbBob::Update(int)
 
     unsigned int resID = 0;
     if (m_pModel)
+    {
         resID = m_pModel->GetModel()->GetResId();
+    }
 
     if (resID == kModel_rep_star_broken && m_morphScale == 1.0f &&
         m_morphTarget == PLUMB_BOB_MORPHTARGET_REPSTAR_BROKEN)
     {
         if (m_morphTarget == PLUMB_BOB_MORPHTARGET_REPSTAR_BROKEN)
+        {
             SetModel(kModel_rep_star_broken);
+        }
         m_effect = postMorphEffect;
         m_morphDirection = 0;
     }
@@ -252,7 +270,9 @@ void PlumbBob::Update(int)
             {
                 m_morphScale += inc;
                 if (m_morphScale > kMaxMorphScale)
+                {
                     m_morphDirection = -1;
+                }
             }
             else
             {
@@ -268,15 +288,20 @@ void PlumbBob::Update(int)
         {
             m_morphScale += inc;
             if (m_morphScale >= kMaxMorphScale)
+            {
                 m_morphDirection = -1;
+            }
         }
         else
         {
             m_morphScale -= inc;
             if (m_morphScale <= 1.0f)
+            {
                 m_morphScale = 1.0f;
+            }
         }
-        SetScale(m_morphScale * GetScale());
+
+        SetScale(GetScale() * m_morphScale);
     }
 
     if (m_pModel)
@@ -322,9 +347,13 @@ void PlumbBob::Draw(ERC* prc)
     }
 
     if (!m_flags[kFlagVisible])
+    {
         return;
+    }
     if (!m_pModel || !m_pModel->GetModel())
+    {
         return;
+    }
 
     ESimsCam* pCam = _globals.GetCam();
     m_lights.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();

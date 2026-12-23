@@ -28,7 +28,4 @@ private:
     int m_maxNumEntries;
 };
 
-extern int _lastCtrlUpdate;
-extern unsigned int gUnsafeToFreeResourceEncountered;
-
 #endif

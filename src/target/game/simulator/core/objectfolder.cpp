@@ -120,6 +120,7 @@ void ObjectSaveTypeTable::DoStream(ReconBuffer* r, int version)
                 r->Recon32(&initTreeVersion, 1);
                 r->Recon32(&mainTreeVersion, 1);
             }
+
             r->Recon16(&type, 1);
             if (version > 1)
             {
@@ -146,13 +147,14 @@ void ObjectSaveTypeTable::DoStream(ReconBuffer* r, int version)
                 sel->f_SaveType = type;
                 if (version > 0)
                 {
-                    sel->SetNeedsReset(initTreeVersion != sel->GetInitTreeVersion() ||
-                                       mainTreeVersion != sel->GetMainTreeVersion());
+                    sel->SetNeedsReset(sel->GetInitTreeVersion() != initTreeVersion ||
+                                       sel->GetMainTreeVersion() != mainTreeVersion);
                 }
                 else
                 {
                     sel->SetNeedsReset(sel->GetIsPerson());
                 }
+
                 fFolder->forceDataPreload(sel, true);
             }
 
@@ -194,6 +196,7 @@ ObjSelector* ObjectFolder::GetNextSelector(ObjSelector* pSel)
         HashIterator<ObjSelector, int, 256> it = fSelectors.begin();
         pSel = *it;
     }
+
     return pSel;
 }
 
@@ -284,6 +287,7 @@ ObjSelector* ObjectFolder::GetNthSubSelector(ObjSelector* original, int n)
         {
             return subsel;
         }
+
         n--;
     }
 
@@ -345,14 +349,16 @@ void ObjectFolder::Destroy()
 {
     DestroySkillLookup();
 
-    HashIterator<ObjSelector, int, 256> it;
-    HashIterator<ObjSelector, int, 256> end = fSelectors.end();
-    for (it = fSelectors.begin(); it != end;)
     {
-        ObjSelector* sel = *it;
-        ++it;
-        fSelectors.removeNode(sel);
-        DestroySelector(sel);
+        HashIterator<ObjSelector, int, 256> it;
+        HashIterator<ObjSelector, int, 256> end = fSelectors.end();
+        for (it = fSelectors.begin(); it != end;)
+        {
+            ObjSelector* sel = *it;
+            ++it;
+            fSelectors.removeNode(sel);
+            DestroySelector(sel);
+        }
     }
 
     if (fGlobalFile)
@@ -367,8 +373,16 @@ void ObjectFolder::Destroy()
     fObjPath.erase();
     fPath.erase();
     fSelectors.clear();
-    SAFE_DEL_REF(m_pObjectData);
-    SAFE_DEL_REF(m_pCreateSimData);
+    if (m_pObjectData)
+    {
+        m_pObjectData->DelRef();
+        m_pObjectData = NULL;
+    }
+    if (m_pCreateSimData)
+    {
+        m_pCreateSimData->DelRef();
+        m_pCreateSimData = NULL;
+    }
 
     if (fQuickFileList)
     {
@@ -413,6 +427,7 @@ void ObjectFolder::DestroySelector(ObjSelector* sel)
             sel->fAnimTables[i] = NULL;
         }
     }
+
     if (sel->fObjFile)
     {
         if (fQuickFileList)
@@ -565,7 +580,8 @@ bool ObjectFolder::AddSelector(const ObjDefinition* pObjDefinition,
                                short defID,
                                const Sim::NPC* pNPCBody)
 {
-    if ((pObjDefinition->disabled && fSkipDisabled) != false)
+    bool bSkip = pObjDefinition->disabled && fSkipDisabled;
+    if (bSkip)
     {
         return false;
     }
@@ -698,12 +714,12 @@ void ObjectFolder::LoadDatabase()
 
         if (pGlobalUserResFile == &row)
         {
-            row.objDefinition.size();
+            E_ASSERT(row.objDefinition.size() > 0);
             m_TemplateUserDef = *row.objDefinition[0];
         }
         else if (pGlobalPetResFile == &row)
         {
-            row.objDefinition.size();
+            E_ASSERT(row.objDefinition.size() > 0);
             m_TemplatePetDef = *row.objDefinition[0];
         }
     }
@@ -847,7 +863,8 @@ iResFile* ObjectFolder::GetFileByID(unsigned int fileID)
 
     const ERQTable<ResFile>* pTable;
     m_pObjectData->GetTable<ResFile>("ResFile", &pTable);
-    QuickResFile* pQuickResFile = fQuickFileList->Get(&pTable->pData[fileID]);
+    const ResFile* pResFileData = &pTable->pData[fileID];
+    QuickResFile* pQuickResFile = fQuickFileList->Get(pResFileData);
     return pQuickResFile;
 }
 
@@ -887,8 +904,10 @@ void ObjectFolder::LoadUserData(iResFile* file)
             }
 
             sel->fCharacterDescription = new CasSimDescription(userData.GetSimDescription());
-            E_ASSERT(_pApp->GetGameState());
-            continue;
+            if (_pApp->GetGameState() == GAME_STATE_CLIENT)
+            {
+                continue;
+            }
         }
     }
 }
@@ -909,9 +928,9 @@ void ObjectFolder::SaveUserData(iResFile* file)
 
     eastl::sort(userList.begin(), userList.end(), ObjSelResIDLessThan);
     int iSize = userList.size();
+    int resID = 1;
     for (int i = 0; i < iSize; i++)
     {
-        int resID = i + 1;
         ObjSelector* sel = userList[i];
         UserDataSaveLoad userData;
         ThumbnailLoader thumb(sel);
@@ -936,6 +955,7 @@ void ObjectFolder::SaveUserData(iResFile* file)
                 GetNghResFile()->StoreThumbGUID(userData.GetSimDescription().m_nThumbnailIndex, guid);
             }
         }
+        resID++;
     }
 }
 
@@ -976,7 +996,7 @@ bool ObjectFolder::ForceDataPreload(ObjSelector* objSel, bool bWait)
             signed short masterID = objSel->GetDefinition()->masterID;
             for (ObjSelector* pSel = GetNextSelector(NULL); pSel; pSel = GetNextSelector(pSel))
             {
-                if (masterID == pSel->GetDefinition()->masterID && pSel->GetDefinition()->pResData &&
+                if (pSel->GetDefinition()->masterID == masterID && pSel->GetDefinition()->pResData &&
                     pSel->TestFromSameFile(objSel))
                 {
                     forceDataPreload(pSel, bWait);
@@ -1033,12 +1053,15 @@ void ObjectFolder::CreatingResFile(iResFile*) {}
 
 void ObjectFolder::DeletingResFile(iResFile*) {}
 
+inline ObjectSaveTypeTable::ObjectSaveTypeTable(ObjectFolder* folder) : fFolder(folder) {}
+
 void ObjectFolder::PrepareForModuleLoad(iResFile* file)
 {
+    signed short type = 0;
     HashIterator<ObjSelector, int, 256> i;
     for (i = fSelectors.begin(); i != fSelectors.end(); ++i)
     {
-        (*i)->f_SaveType = 0;
+        (*i)->f_SaveType = type;
     }
 
     fDeadPeopleGuids.clear();
@@ -1056,8 +1079,6 @@ void ObjectFolder::PrepareForModuleLoad(iResFile* file)
         fSaveTypes[(*i)->f_SaveType] = (*i)->GetGUID();
     }
 }
-
-ObjectSaveTypeTable::ObjectSaveTypeTable(ObjectFolder* p0) { fFolder = p0; }
 
 void ObjectFolder::PrepareForModuleSave(iResFile* file)
 {
@@ -1296,7 +1317,7 @@ void ObjectFolder::GetTreeTable(ObjSelector* sel)
             int adCount = pEntry->CountAds();
             for (int j = 0; j < adCount; j++)
             {
-                pEntry->GetAd(j);
+                E_ASSERT(pEntry->GetAd(j));
             }
         }
 

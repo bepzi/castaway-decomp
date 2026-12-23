@@ -6,8 +6,8 @@
 #include "common/base/e_standard_heap.h"
 
 #include "target/game/level/tree_instance_enums.h"
-#include "common/engine/graphics/e_animcontroller.h"
 #include "target/game/level/e_istaticmodel.h"
+#include "common/engine/graphics/e_animcontroller.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/ibasesiminstance.h"
 #include "common/engine/graphics/e_submodelshader.h"
@@ -31,7 +31,8 @@ public:
     static const int kNumPortalLights = 2;
 
 public:
-    E_DECLARE_TYPE(ISimInstance, EIStaticModel);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(ISimInstance, EIStaticModel)
+
     virtual bool HasInteractions();
     virtual ~ISimInstance();
     virtual void Create(cXObject*, EHouse*) {}
@@ -53,14 +54,6 @@ public:
     virtual ISimInstance* GetSimInstance() { return this; }
     virtual void SetPlacementError(bool on);
     virtual bool IsMultiTilePart() { return false; }
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
     unsigned int GetFlags() { return m_cursFlags; }
     void SetXOb(cXObject* pXOb) { m_pXOb = pXOb; }
     cXObject* GetXOb() { return m_pXOb; }

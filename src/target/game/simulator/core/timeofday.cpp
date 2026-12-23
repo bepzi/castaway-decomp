@@ -108,7 +108,7 @@ float GameTime::GetTimeInHours()
     short nCurrentMinute;
     short nCurrentSecond;
     GetTimeParts(nCurrentYear, nCurrentMonth, nCurrentDay, nCurrentHour, nCurrentMinute, nCurrentSecond);
-    float fTimeInHours = nCurrentHour + nCurrentMinute / 60.0f;
-    fTimeInHours += nCurrentSecond / 3600.0f;
+    float fTimeInHours = nCurrentHour + nCurrentMinute / (float)MinutesInAnHour;
+    fTimeInHours += nCurrentSecond / (float)SecondsInAnHour;
     return fTimeInHours;
 }

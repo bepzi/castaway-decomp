@@ -1,10 +1,37 @@
 #include "common/base/core/e_vec2.h"
 #include "common/engine/utility/e_ctrl.h"
 
+class EButtonBits
+{
+public:
+    bool Get(int button) const
+    {
+        if (m_bits & (1 << button))
+        {
+            return true;
+        }
+        return false;
+    }
+    void Set(int button, bool value)
+    {
+        if (value)
+        {
+            m_bits |= 1 << button;
+        }
+        else
+        {
+            m_bits &= ~(1 << button);
+        }
+    }
+
+private:
+    unsigned int m_bits;
+};
+
 class EControllerData
 {
 public:
-    static const size_t kNumSticks = EController::kNumSticks;
+    static const int kNumSticks = EController::kNumSticks;
 
 public:
     EControllerData() { Clear(true); }
@@ -30,15 +57,17 @@ protected:
     float stickDelta[kNumSticks][EController::kNumStickAxes];
     float lastStickDelta[kNumSticks][EController::kNumStickAxes];
     bool bThroughZero[kNumSticks][EController::kNumStickAxes];
+#if defined(EA_PLATFORM_REVOLUTION)
     EVec2 cursorData;
     float tilt;
+#endif
     bool bClearExclusive;
 
 private:
     friend class EController;
 
-    unsigned int bPressedFirst;
-    unsigned int bGotEvent;
+    EButtonBits bPressedFirst;
+    EButtonBits bGotEvent;
 };
 
 void EControllerData::Clear(bool bClearWasUp)
@@ -47,9 +76,12 @@ void EControllerData::Clear(bool bClearWasUp)
     lastPressed = 0;
     lastReleased = 0;
     bClearExclusive = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     cursorData = EVec2(0.0f);
+#endif
 
-    for (int i = 0; i < kNumSticks; i++)
+    int i;
+    for (i = 0; i < kNumSticks; i++)
     {
         lastStick[i][0] = lastStick[i][1] = 0.0f;
         stick[i][0] = stick[i][1] = 0.0f;
@@ -72,10 +104,11 @@ void EControllerData::Clear(bool bClearWasUp)
     wasDown = 0;
     pressed = 0;
     released = 0;
-    for (int i = 0; i < EController::kNumButtonBits; i++)
+
+    for (i = 0; i < EController::kNumButtonBits; i++)
     {
-        bGotEvent &= ~(1 << i);
-        bPressedFirst &= ~(1 << i);
+        bGotEvent.Set(i, false);
+        bPressedFirst.Set(i, false);
     }
 }
 
@@ -101,7 +134,10 @@ void EControllerData::Reset(bool keepUp)
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     cursorData = EVec2(0.0f);
+#endif
+
     if (!keepUp)
     {
         wasUp = 0xFFFFFFFF;
@@ -113,8 +149,8 @@ void EControllerData::Reset(bool keepUp)
 
     for (int i = 0; i < EController::kNumButtonBits; i++)
     {
-        bGotEvent &= ~(1 << i);
-        bPressedFirst &= ~(1 << i);
+        bGotEvent.Set(i, false);
+        bPressedFirst.Set(i, false);
     }
 }
 
@@ -130,8 +166,10 @@ void EControllerData::operator=(const EControllerData& d)
     released = d.released;
     lastPressed = d.lastPressed;
     lastReleased = d.lastReleased;
+#if defined(EA_PLATFORM_REVOLUTION)
     cursorData = d.cursorData;
     tilt = d.tilt;
+#endif
 
     for (int i = 0; i < kNumSticks; i++)
     {
@@ -149,21 +187,7 @@ void EControllerData::operator=(const EControllerData& d)
 
     for (int i1 = 0; i1 < EController::kNumButtonBits; i1++)
     {
-        if (d.bGotEvent & (1 << i1))
-        {
-            bGotEvent |= 1 << i1;
-        }
-        else
-        {
-            bGotEvent &= ~(1 << i1);
-        }
-        if (d.bPressedFirst & (1 << i1))
-        {
-            bPressedFirst |= 1 << i1;
-        }
-        else
-        {
-            bPressedFirst &= ~(1 << i1);
-        }
+        bGotEvent.Set(i1, d.bGotEvent.Get(i1));
+        bPressedFirst.Set(i1, d.bPressedFirst.Get(i1));
     }
 }

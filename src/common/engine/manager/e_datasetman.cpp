@@ -2,26 +2,29 @@
 #include "common/engine/resource/e_rdataset.h"
 #include "common/engine/manager/e_datasetman.h"
 
+// Stands for every dataset while loading is disabled.
+static ERDataset* const kDummyDataset = (ERDataset*)1;
+
 bool EDatasetManager::m_loadEnabled = true;
 
 EDatasetManager _datasetman;
 
 ERDataset* EDatasetManager::AddRef(const char* name, EFile* pFile, int flags)
 {
-    if (m_loadEnabled)
+    if (!m_loadEnabled)
     {
-        return (ERDataset*)EResourceManager::AddRef(name, NULL, 0);
+        return kDummyDataset;
     }
-    return (ERDataset*)1;
+    return (ERDataset*)EResourceManager::AddRef(name, NULL, 0);
 }
 
 EResource* EDatasetManager::AddRefAsync(const char* name)
 {
-    if (m_loadEnabled)
+    if (!m_loadEnabled)
     {
-        return EResourceManager::AddRefAsync(name);
+        return kDummyDataset;
     }
-    return (EResource*)1;
+    return EResourceManager::AddRefAsync(name);
 }
 
 void EDatasetManager::AddRefAsyncIfNotLoaded(const char* szName)
@@ -35,15 +38,20 @@ void EDatasetManager::AddRefAsyncIfNotLoaded(const char* szName)
 
 void EDatasetManager::DelRef(EResource* pResource, EResourceManager::DelRefMode mode)
 {
-    if (pResource && pResource != (EResource*)1)
+    if (!pResource)
     {
-        EResourceManager::DelRef(pResource, mode);
+        return;
     }
+    if (pResource == kDummyDataset)
+    {
+        return;
+    }
+    EResourceManager::DelRef(pResource, mode);
 }
 
 EResource* EDatasetManager::AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id)
 {
-    ERDataset* pDataset = ::new (MainHeap()->MallocWrapper(sizeof(ERDataset), 0)) ERDataset;
+    ERDataset* pDataset = new ERDataset;
     pDataset->SetResId(id);
     pDataset->Load(pFile, uLength, (bool (*)(unsigned int, unsigned int, void*, int))m_pFilterCheckCB,
                    m_pFilterUserData, m_meta);
@@ -54,20 +62,20 @@ void EDatasetManager::SetLoadProgress(float loadProgress) { m_fLoadProgress = lo
 
 bool EDatasetManager::PreloadResource(const char* name)
 {
-    if (m_loadEnabled)
+    if (!m_loadEnabled)
     {
-        return EResourceManager::PreloadResource(name);
+        return true;
     }
-    return true;
+    return EResourceManager::PreloadResource(name);
 }
 
 EResource* EDatasetManager::GetRef(const char* name) { return GetRef(EResourceManager::CalcId(name, true)); }
 
 EResource* EDatasetManager::GetRef(unsigned int id)
 {
-    if (m_loadEnabled)
+    if (!m_loadEnabled)
     {
-        return EResourceManager::GetRef(id);
+        return kDummyDataset;
     }
-    return (EResource*)1;
+    return EResourceManager::GetRef(id);
 }

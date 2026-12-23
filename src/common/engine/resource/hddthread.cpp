@@ -10,17 +10,18 @@ bool HDDThread::ArcIsCurrent(int i)
 {
     if (i >= 0 && i < kMaxArcFiles)
     {
-        if (m_arcInfo[i].m_manager && m_arcInfo[i].m_name)
-        {
-            return m_arcInfo[i].m_upToDate;
-        }
-        return false;
+        return m_arcInfo[i].IsCurrent();
     }
     return false;
 }
 
+#if defined(EA_PLATFORM_PS2)
+static const int kPriorityHigh = 96;
+static const int kPriorityLow = 98;
+#else
 static const int kPriorityHigh = 23;
 static const int kPriorityLow = 25;
+#endif
 
 void HDDThread::SetPriorityHigh()
 {

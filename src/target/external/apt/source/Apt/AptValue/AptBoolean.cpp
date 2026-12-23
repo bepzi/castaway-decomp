@@ -1,7 +1,7 @@
-#include "target/external/apt/include/apt/AptValue/AptBoolean.h"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptBoolean* AptBoolean::spFirstFree;
+AptBoolean* AptBoolean::spFirstFree = NULL;
 
 void AptBoolean::ClearPool()
 {

@@ -83,32 +83,32 @@ KeyMembers* KeyMembersIndex::in_word_set(const char* str, unsigned int len)
         2, 3, 4, 5, 7, 8, 9, 5, 11, 7, 13, 14, 5, 18, 4, 7, 3, 4, 5, 6, 4, 6, 9, 9, 8, 4,
     };
     static KeyMembers wordlist[] = {
-        { "UP", 18 },
-        { "TAB", 17 },
-        { "HOME", 9 },
-        { "SPACE", 16 },
-        { "getCode", 102 },
-        { "getAscii", 107 },
-        { "DELETEKEY", 4 },
-        { "SHIFT", 15 },
-        { "addListener", 104 },
-        { "ESCAPED", 8 },
-        { "getController", 103 },
-        { "removeListener", 105 },
-        { "RIGHT", 14 },
-        { "getAnalogStickInfo", 106 },
-        { "LEFT", 11 },
-        { "CONTROL", 3 },
-        { "END", 6 },
-        { "DOWN", 5 },
-        { "ENTER", 7 },
-        { "INSERT", 10 },
-        { "PGUP", 13 },
-        { "isDown", 100 },
-        { "isToggled", 101 },
-        { "BACKSPACE", 1 },
-        { "CAPSLOCK", 2 },
-        { "PGDN", 12 },
+        { "UP", KeyMember_UP },
+        { "TAB", KeyMember_TAB },
+        { "HOME", KeyMember_HOME },
+        { "SPACE", KeyMember_SPACE },
+        { "getCode", KeyMember_getCode },
+        { "getAscii", KeyMember_getAscii },
+        { "DELETEKEY", KeyMember_DELETEKEY },
+        { "SHIFT", KeyMember_SHIFT },
+        { "addListener", KeyMember_addListener },
+        { "ESCAPED", KeyMember_ESCAPED },
+        { "getController", KeyMember_getController },
+        { "removeListener", KeyMember_removeListener },
+        { "RIGHT", KeyMember_RIGHT },
+        { "getAnalogStickInfo", KeyMember_getAnalogStickInfo },
+        { "LEFT", KeyMember_LEFT },
+        { "CONTROL", KeyMember_CONTROL },
+        { "END", KeyMember_END },
+        { "DOWN", KeyMember_DOWN },
+        { "ENTER", KeyMember_ENTER },
+        { "INSERT", KeyMember_INSERT },
+        { "PGUP", KeyMember_PGUP },
+        { "isDown", KeyMember_isDown },
+        { "isToggled", KeyMember_isToggled },
+        { "BACKSPACE", KeyMember_BACKSPACE },
+        { "CAPSLOCK", KeyMember_CAPSLOCK },
+        { "PGDN", KeyMember_PGDN },
     };
     static signed char lookup[] = {
         -1, -1, 0,  1,  2,  3,  -1, 4,  5,  6,  7,  8,  9,  10, 11, 12, -1, -1, 13, 14, -1, -1, 15, 16, 17,
@@ -127,7 +127,9 @@ KeyMembers* KeyMembersIndex::in_word_set(const char* str, unsigned int len)
                 {
                     const char* s = wordlist[index].szName;
                     if (*str == *s && !memcmp(str + 1, s + 1, len - 1))
+                    {
                         return &wordlist[index];
+                    }
                 }
             }
         }

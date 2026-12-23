@@ -9,7 +9,7 @@
 #include <math.h>
 #include "common/base/e_standard_macros.h"
 
-SmoothRouteTester::SmoothRouteTester(SAnimator2* p0) { m_pAnimator = p0; }
+SmoothRouteTester::SmoothRouteTester(SAnimator2* pAnimator) { m_pAnimator = pAnimator; }
 
 SmoothRouteTester::~SmoothRouteTester() { m_pAnimator = NULL; }
 
@@ -27,6 +27,7 @@ FTilePt SmoothRouteTester::GetFTilePt(EVec2& pt)
     FInt y;
     x.SetFromFloat(pt.x);
     y.SetFromFloat(pt.y);
+
     FTilePt fpt;
     fpt.Set(x, y);
     return fpt;
@@ -38,7 +39,9 @@ bool SmoothRouteTester::MomentumSmooth(TileList* pTile,
 {
     int listSize = pTile->size() - 1;
     if (listSize - firstIdx < 2)
+    {
         return false;
+    }
 
     EVec2 p1 = ConvertFTilePtToEVec2((*pTile)[firstIdx]);
     EVec2 p2 = ConvertFTilePtToEVec2((*pTile)[firstIdx + 1]);
@@ -94,14 +97,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
     if (deltaDir != 0.0f)
     {
         deltaAngle = deltaT * angularVelocity;
-        if (deltaDir < 0.0f)
-        {
-            rotateDir = -1.0f;
-        }
-        else
-        {
-            rotateDir = 1.0f;
-        }
+        rotateDir = deltaDir < 0.0f ? -1.0f : 1.0f;
     }
 
     float remainingDeltaDir = deltaDir;
@@ -135,14 +131,7 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
 
         remainingDeltaDir = desiredDir - curDir;
         FixAngle(remainingDeltaDir);
-        if (remainingDeltaDir < 0.0f)
-        {
-            rotateDir = -1.0f;
-        }
-        else
-        {
-            rotateDir = 1.0f;
-        }
+        rotateDir = remainingDeltaDir < 0.0f ? -1.0f : 1.0f;
 
         dirVec = dest - curPos;
         desiredDir = atan2f(-dirVec.y, dirVec.x);
@@ -174,6 +163,7 @@ float SmoothRouteTester::GetAngularVelocity(float uniformVelocity, float distanc
         canRotate = false;
         return minAngularVelocity;
     }
+
     if (minAngularVelocity < minActualVelocity)
     {
         return minActualVelocity;
@@ -182,7 +172,7 @@ float SmoothRouteTester::GetAngularVelocity(float uniformVelocity, float distanc
     return minAngularVelocity + 0.1f;
 }
 
-EVec2 SmoothRouteTester::ConvertFTilePtToEVec2(FTilePt& pt) { return EVec2(pt.x.ToFloat(), pt.y.ToFloat()); }
+inline EVec2 SmoothRouteTester::ConvertFTilePtToEVec2(FTilePt& pt) { return EVec2(pt.x.ToFloat(), pt.y.ToFloat()); }
 
 void SmoothRouteTester::FixAngle(float& angle)
 {

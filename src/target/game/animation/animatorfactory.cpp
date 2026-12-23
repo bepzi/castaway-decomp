@@ -1,10 +1,10 @@
 #include "target/game/animation/animatorfactory.h"
-#include "sanimator2.h"
-#include "chimp_animator.h"
-#include "boar_animator.h"
-#include "adult_sim_animator.h"
+#include "target/game/animation/sanimator2.h"
+#include "target/game/animation/chimp_animator.h"
+#include "target/game/animation/boar_animator.h"
+#include "target/game/animation/adult_sim_animator.h"
 
-AnimatorFactory* AnimatorFactory::s_pSingleton;
+AnimatorFactory* AnimatorFactory::s_pSingleton = NULL;
 
 AnimatorFactory::AnimatorFactory() {}
 

@@ -189,7 +189,7 @@ public:
     ResFile* GetResFileData() const { return (ResFile*)mpResFileData; }
     static unsigned int hash(int h) { return h; }
     unsigned int hash() { return GetGUID(); }
-    bool compare(int guid) { return GetGUID() == guid; }
+    bool compare(int guid) { return guid == GetGUID(); }
     void destroy() {}
 
 private:

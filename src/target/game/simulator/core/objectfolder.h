@@ -36,6 +36,8 @@ namespace Sim
 class StringBuffer;
 class iResFile;
 
+static const unsigned int kInvalidNamespaceID = 0xFFFFFFFF;
+
 class ObjectFolder : public BehaviorFinder, public Commander
 {
 public:
@@ -132,7 +134,7 @@ class ObjectSaveTypeTable
 {
 public:
     void DoStream(ReconBuffer* r, int version);
-    ObjectSaveTypeTable(ObjectFolder*);
+    ObjectSaveTypeTable(ObjectFolder* folder);
 
 private:
     ObjectFolder* fFolder;

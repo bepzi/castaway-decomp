@@ -19,6 +19,7 @@ class TRCTarget : public UIObjectBase, public UIDialog
 {
 public:
     static const int kNumButtons = 3;
+    static const size_t kReturnStringSize = 128;
 
 public:
     virtual void SetVariable(const char* szCommand, const char*);

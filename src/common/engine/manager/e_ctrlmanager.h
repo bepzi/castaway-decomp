@@ -1,9 +1,10 @@
 #ifndef COMMON_ENGINE_MANAGER_E_CTRLMANAGER_H
 #define COMMON_ENGINE_MANAGER_E_CTRLMANAGER_H
 
-struct EBtnToCmdAssoc;
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/utility/qtimer.h"
+
+struct EBtnToCmdAssoc;
 class EController;
 class EDatasetManager;
 class EEdithTreeSetMan;
@@ -46,6 +47,21 @@ public:
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnPressedMask, &EController::GetBtnDownMask, true,
                                    pCtrlIdOut, filterId);
     }
+    bool GetCmdReleasedAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnReleasedMask, &EController::GetBtnUpMask, false,
+                                   pCtrlIdOut, filterId);
+    }
+    bool GetCmdUpAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnUpMask, &EController::GetBtnUpMask, false,
+                                   pCtrlIdOut, filterId);
+    }
+    bool GetCmdRepeatAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnRepeatMask, &EController::GetBtnDownMask, false,
+                                   pCtrlIdOut, filterId);
+    }
     EControllerManager();
     void MapPlayerToController(unsigned int);
     void SwapPlayerControls(unsigned int, unsigned int);
@@ -64,7 +80,9 @@ public:
     void MapControllerCommands(EBtnToCmdAssoc* pMap, int numCommands);
 
     static EController* _ctrlPads[kMaxControllers];
+#if defined(EA_PLATFORM_REVOLUTION)
     static QTimer _ctrlLastActivetime[kMaxControllers];
+#endif
 
 protected:
     _E_CtrlToPlayerAssoc m_controllerToPlayer;
@@ -72,5 +90,7 @@ protected:
 };
 
 extern EControllerManager* _pCtrlMan;
+
+extern int _lastCtrlUpdate;
 
 #endif

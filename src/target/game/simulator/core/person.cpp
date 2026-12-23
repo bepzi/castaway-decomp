@@ -69,22 +69,31 @@ Queue<cXPerson*, cXPerson::ROUTING_QUEUE_MAX_SIZE> cXPerson::s_TrappedQueue;
 MotiveCurveArray<kNumMoodWeightCurves> cXPerson::sAdultMoodWeightCurves;
 MotiveCurveArray<kNumMoodWeightCurves> cXPerson::sChimpMoodWeightCurves;
 MotiveCurveArray<kNumMoodWeightCurves> cXPerson::sBoarMoodWeightCurves;
+int cXPerson::s_nNumRoutedThisFrame = 0;
+int cXPerson::s_nNumTrappedThisFrame;
+CCollisionGrid* cXPerson::m_sCollisionGrid = NULL;
 float gMinAutonomyFamilyScore = 0.2f;
 float gMinAutonomyVisitorScore = 0.05f;
 float gMinAutonomySittingScore = 0.1f;
 int gInteractionRandCount = 5;
 float gFunctionalScoreDistanceAttenuation = 3.0f;
 bool cXPerson::sUseScalingInteractionRange = true;
+bool cXPerson::sDumpTFBA = false;
 short cXPerson::sDumpTFBACount = 10;
-int cXPerson::s_nNumRoutedThisFrame;
-int cXPerson::s_nNumTrappedThisFrame;
-CCollisionGrid* cXPerson::m_sCollisionGrid;
-bool cXPerson::sDumpTFBA;
-bool cXPerson::sbAllowingCheckTreeAds;
-bool cXPerson::sMoodCurvesSetup;
+bool cXPerson::sbAllowingCheckTreeAds = false;
+bool cXPerson::sMoodCurvesSetup = false;
 static AutonomyConstantsClient sTheAutonomyClient;
-static bool sAutonomyConstantsLoaded;
+static bool sAutonomyConstantsLoaded = false;
 static const float kMaxCheckTreesToRunInOneTick = 10;
+static const int kMaxMotiveIncs = 16;
+static const int kMoveOutOfWayEntryIndex = 3;
+static const int kInterruptEntryIndex = 33;
+static const float kCriticalMotive = -99.0f;
+
+static const int kFollowCallbackTickBit = 8;
+static const int kFollowTicksPerTimeUnit = 24;
+static const int kMaxFollowErrors = 10;
+static const int kFollowRepathSquareDist = kFracsPerTileSquared * 3 / 2;
 
 enum tCheckTreeStatus
 {
@@ -262,6 +271,7 @@ unsigned int ActionQueue::FindVisualInsertGUID(unsigned int index) const
         {
             return action.GetID();
         }
+
         searchIndex++;
     }
 
@@ -502,6 +512,7 @@ bool TypedMotiveInc::ShouldMotiveBeApplied(cXPerson* person)
     {
         return true;
     }
+
     return false;
 }
 
@@ -525,7 +536,7 @@ void AutonomyConstantsClient::UpdateConstants()
     gVisHighAttenuation = mc->Get("visitor high attenuation", 0.1f, true);
 
     gMinAutonomySittingScore = mc->Get("min autonomy score for sitting", 0.2f, true);
-    mc->Get("random selection count", 10.0f, true);
+    gInteractionRandCount = mc->Get("random selection count", 10.0f, true);
     gInteractionRandCount = 10;
     gFunctionalScoreDistanceAttenuation = mc->Get("functional distance attenuation", 3.0f, true);
 
@@ -576,8 +587,8 @@ cXPerson::~cXPerson()
     RemoveAllFromRoutingQueue(this);
     RemoveAllFromTrappedQueue(this);
 
-    unsigned short id;
-    for (cXPerson* pAwarePerson = GetObjectModule()->GetNextPerson(0); pAwarePerson != NULL;
+    unsigned short id = 0;
+    for (cXPerson* pAwarePerson = GetObjectModule()->GetNextPerson(id); pAwarePerson != NULL;
          pAwarePerson = GetObjectModule()->GetNextPerson(id))
     {
         if (pAwarePerson->fAnimator->GetAwareOfObject() == this)
@@ -619,7 +630,7 @@ cXPerson::~cXPerson()
 void cXPerson::Initialize()
 {
     cXObject::Initialize();
-    fHierSlots.size();
+    E_ASSERT(fHierSlots.size() == 0);
 
     ObjectSlot rightHandSlot;
     rightHandSlot.SetXOffset(1e-8f);
@@ -755,8 +766,6 @@ TreeReturnCode cXPerson::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
 {
     signed short incPerHour;
     signed short maxValue;
-    size_t size;
-    MotiveInc motiveInc;
 
     SetMotiveDeltaParam* smd = &param->setMotiveDelta;
     if (smd->IsInfluence())
@@ -794,12 +803,13 @@ TreeReturnCode cXPerson::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
         return kError;
     }
 
-    size = fMotiveIncs.size();
-    if (size >= 16)
+    size_t size = fMotiveIncs.size();
+    if (size >= kMaxMotiveIncs)
     {
         return kTrueComplete;
     }
 
+    MotiveInc motiveInc;
     motiveInc.whichMotive = smd->motiveNum;
     motiveInc.incPerTick = incPerHour / 60.0f / 30.0f;
     motiveInc.limit = maxValue;
@@ -809,25 +819,21 @@ TreeReturnCode cXPerson::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
 
 TreeReturnCode cXPerson::TryGosubFoundAction(StackElem* elem)
 {
-    cXObject* theObject;
-    const ITreeTable* theTable;
-    int entryIndex;
-
     TREE_ERROR_IF(elem->fObjectID == 0, kTreeErrorBadStackObject);
 
-    theObject = GetObjectFromID(elem->fObjectID);
+    cXObject* theObject = GetObjectFromID(elem->fObjectID);
     if (theObject == NULL)
     {
         return kFalseComplete;
     }
 
-    theTable = theObject->GetTreeTab();
+    const ITreeTable* theTable = theObject->GetTreeTab();
     if (theTable == NULL)
     {
         return kFalseComplete;
     }
 
-    entryIndex = fData[kObjDataActionIndex];
+    int entryIndex = fData[kObjDataActionIndex];
     const ITreeTableEntry* entry = theTable->GetEntryByIndex(entryIndex);
     TREE_ERROR_IF(entry == NULL, kTreeErrorBadInteraction);
 
@@ -940,23 +946,22 @@ TreeReturnCode cXPerson::TryLookTowards(StackElem* elem, XPrimParam* param)
 
 TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
 {
-    cXObject* to;
-    RoutingSlot* rs;
-
     if (!IsModelLoaded())
     {
         return kEngaged;
     }
 
-    to = GetObjectFromID(elem->fObjectID);
+    cXObject* to = GetObjectFromID(elem->fObjectID);
 
     if (elem->fPrimState == RoutingState_None)
     {
         fAnimator->EnableSmoothRoute();
         TREE_ERROR_IF(!to, kTreeErrorNoRouteTarget);
 
-        if (param->gotoRoutingSlot.paramType == 0)
+        RoutingSlot* rs;
+        if (param->gotoRoutingSlot.paramType == kRoutingSlotParamStackVar)
         {
+            // RETAIL BUG: && where || was meant, so no value is out of range
             if (param->gotoRoutingSlot.paramValue < 0 && param->gotoRoutingSlot.paramValue >= elem->fNumParams)
             {
                 TREE_ERROR_RETURN(kTreeErrorBadParam, kError);
@@ -970,7 +975,7 @@ TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
 
             rs = to->GetRoutingSlot(slotNum);
         }
-        else if (param->gotoRoutingSlot.paramType == 1)
+        else if (param->gotoRoutingSlot.paramType == kRoutingSlotParamLiteral)
         {
             int slotNum = param->gotoRoutingSlot.paramValue;
             if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
@@ -980,7 +985,7 @@ TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
 
             rs = to->GetRoutingSlot(slotNum);
         }
-        else if (param->gotoRoutingSlot.paramType != 2)
+        else if (param->gotoRoutingSlot.paramType != kRoutingSlotParamGlobal)
         {
             TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
         }
@@ -1006,8 +1011,9 @@ TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
 
 TreeReturnCode cXPerson::FollowGetRoutingSlot(StackElem* elem, XPrimParam* param, cXObject* to, RoutingSlot** rs)
 {
-    if (param->followSims.paramType == 0)
+    if (param->followSims.paramType == kRoutingSlotParamStackVar)
     {
+        // RETAIL BUG: && where || was meant, so no value is out of range
         if (param->followSims.paramValue < 0 && param->followSims.paramValue >= elem->fNumParams)
         {
             TREE_ERROR_RETURN(kTreeErrorBadParam, kError);
@@ -1021,7 +1027,7 @@ TreeReturnCode cXPerson::FollowGetRoutingSlot(StackElem* elem, XPrimParam* param
 
         *rs = to->GetRoutingSlot(slotNum);
     }
-    else if (param->followSims.paramType == 1)
+    else if (param->followSims.paramType == kRoutingSlotParamLiteral)
     {
         int slotNum = param->followSims.paramValue;
         if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
@@ -1031,7 +1037,7 @@ TreeReturnCode cXPerson::FollowGetRoutingSlot(StackElem* elem, XPrimParam* param
 
         *rs = to->GetRoutingSlot(slotNum);
     }
-    else if (param->followSims.paramType != 2)
+    else if (param->followSims.paramType != kRoutingSlotParamGlobal)
     {
         TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
     }
@@ -1103,7 +1109,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
         fTemp[0] = 0;
     }
 
-    if (++m_tick_counter & 8)
+    if (++m_tick_counter & kFollowCallbackTickBit)
     {
         signed short locals[2];
         locals[0] = 0;
@@ -1133,7 +1139,9 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
                 distance += dist;
                 start_point = end_point;
             }
-            locals[0] = distance;
+
+            size = distance;
+            locals[0] = size;
         }
 
         signed short temp = fTemp[0];
@@ -1144,7 +1152,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
         fTemp[0] = temp;
     }
 
-    if (m_tick_counter > 24)
+    if (m_tick_counter > kFollowTicksPerTimeUnit)
     {
         m_tick_counter = 0;
         m_time++;
@@ -1167,6 +1175,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
             elem->fPrimState = RoutingState_ReRoute;
             return kEngaged;
         }
+
         if (dist < kFracsPerTileSquared && fTemp[0] < 16)
         {
             elem->fPrimState = RoutingState_ReRoute;
@@ -1187,6 +1196,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
         {
             return kEngaged;
         }
+
         return ret;
     }
 
@@ -1204,7 +1214,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
         if (need_to_route && fAnimator->GetFollowMode() == SAnimator2::kFollowMiddle)
         {
             int dist = to->GetLocation().SquareDist(GetLocation());
-            if (dist < 384)
+            if (dist < kFollowRepathSquareDist)
             {
                 int oldTargetIndex = fAnimator->GetCurDestNode();
                 fDestList.resize(oldTargetIndex);
@@ -1244,7 +1254,7 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
                     route->SetStartPt(new_point);
                 }
 
-                if (route->FindPath(fTempList, 1000))
+                if (route->FindPath(fTempList, INIT_ROUTE_ITERATION_LIMIT_CAP))
                 {
                     fTempList.push_back(to->GetLocation());
 
@@ -1308,10 +1318,11 @@ TreeReturnCode cXPerson::TryFollowSims(StackElem* elem, XPrimParam* param)
 
     if (ret == kFalseComplete)
     {
-        if (m_error_count > 10)
+        if (m_error_count > kMaxFollowErrors)
         {
             return ret;
         }
+
         m_error_count++;
     }
 
@@ -1410,7 +1421,8 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
             }
         }
 
-        if (!to || !to->IsInWorld() ? true : false)
+        bool isDestinationGone = !to || !to->IsInWorld() ? true : false;
+        if (isDestinationGone)
         {
             if (to)
             {
@@ -1457,7 +1469,8 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
         return kEngaged;
     }
 
-    if (!route->GetDest() || !route->GetDest()->IsInWorld() ? true : false)
+    bool isDestinationGone = !route->GetDest() || !route->GetDest()->IsInWorld() ? true : false;
+    if (isDestinationGone)
     {
         switch (primState)
         {
@@ -1474,7 +1487,6 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
     {
         switch (primState)
         {
-            case RoutingState_None:
             case RoutingState_WaitingForStand:
             case RoutingState_WalkingSucceeded:
             case RoutingState_Waiting:
@@ -1574,22 +1586,19 @@ TreeReturnCode cXPerson::GotoRoutingSlot(cXObject* to, const RoutingSlot* const 
 
 cXPerson::RoutingState cXPerson::Routing_Initial(bool& bYieldPrimitive, TreeReturnCode& result)
 {
-    XRoute* route;
-    XRoute* i;
-
     if (!(GetData(kObjDataFlags) & kObjFlagCanWalk))
     {
         return RoutingState_Failed;
     }
 
-    route = GetCurrentRoute();
+    XRoute* route = GetCurrentRoute();
     cXObject* dest = route->GetDest();
     if (!IsGhost() && dest->GetData(kObjDataRoom) != GetData(kObjDataRoom))
     {
         signed short obj_type = dest->GetType();
         if (obj_type == kObjTypePortal)
         {
-            for (i = fRouteStack.begin(); i != fRouteStack.end(); i++)
+            for (XRoute* i = fRouteStack.begin(); i != fRouteStack.end(); i++)
             {
                 if ((cXObject*)i->GetCurPortal() == dest)
                 {
@@ -1622,8 +1631,7 @@ cXPerson::RoutingState cXPerson::Routing_Initial(bool& bYieldPrimitive, TreeRetu
             signed short standTreeID = chair->GetTreeID(kOEP_stand);
             if (standTreeID != 0)
             {
-                signed short stck[kNumNodeParams] = { 0, 0, 0, 0 };
-                stck[0] = route->GetExitDirFlag();
+                signed short stck[kNumNodeParams] = { route->GetExitDirFlag(), 0, 0, 0 };
                 if (GosubObjectTree(chair, stck, standTreeID, false))
                 {
                     SetPersonData(kPersonDataRouteDirFlag, route->GetExitDirFlag());
@@ -1690,6 +1698,7 @@ cXPerson::RoutingState cXPerson::Routing_Walking(bool& bYieldPrimitive, TreeRetu
         route->SetResult(kRouteResultInterrupted);
         return RoutingState_WalkTerminated;
     }
+
     if (fRouteStack.size() == 0)
     {
         return RoutingState_WalkTerminated;
@@ -1748,7 +1757,7 @@ cXPerson::RoutingState cXPerson::Routing_WaitingForStand(bool&, TreeReturnCode&)
     }
     else
     {
-        GetIdleState();
+        E_ASSERT(GetIdleState() == kIdleStateChairSitting);
     }
 
     route->SetResult(kRouteResultCouldntStand);
@@ -1800,6 +1809,7 @@ cXPerson::RoutingState cXPerson::Routing_Trapped(bool& bYieldPrimitive, TreeRetu
             E_ASSERT(route->GetMovingPerson());
             return RoutingState_WaitingForPersonToMove;
         }
+
         return RoutingState_NeedFailureFeedback;
     }
 
@@ -1808,10 +1818,12 @@ cXPerson::RoutingState cXPerson::Routing_Trapped(bool& bYieldPrimitive, TreeRetu
         route->SetTrapCount(3);
         return RoutingState_Initial;
     }
+
     if (route->GetTrapCount() == 3)
     {
         return RoutingState_NeedFailureFeedback;
     }
+
     return RoutingState_Failed;
 }
 
@@ -2026,9 +2038,7 @@ cXPerson::RoutingState cXPerson::Routing_NeedFailureFeedback(bool& bYieldPrimiti
     if (slot->GetAllowFailureTrees())
     {
         signed short treeID = route->GetDest()->GetBehavior()->GetTreeIDByName("gl_route failure feedback");
-        signed short params[kNumNodeParams] = { 0, 0, 0, 0 };
-        params[0] = route->GetResult();
-        params[1] = route->GetBlockingObjectID();
+        signed short params[kNumNodeParams] = { route->GetResult(), route->GetBlockingObjectID(), 0, 0 };
         if (treeID != 0 && GosubObjectTree(route->GetDest(), params, treeID, false))
         {
             SetPersonData(kPersonDataFootprintMask, 0);
@@ -2166,6 +2176,7 @@ bool cXPerson::AskOthersToMove(XRoute* inRoute)
     int iNumPeople = GetModule()->GetNumPeople();
     int i;
     int j;
+    bool stop = false;
     for (i = 0; i < iNumPeople; i++)
     {
         cXPerson* consideredPerson = GetModule()->GetPeople(i);
@@ -2206,11 +2217,13 @@ bool cXPerson::AskOthersToMove(XRoute* inRoute)
                     break;
                 }
             }
+
             if (rt != rtStack.end())
             {
                 break;
             }
         }
+
         if (j == iNumPeople)
         {
             consider.push_back(consideredPerson);
@@ -2218,6 +2231,12 @@ bool cXPerson::AskOthersToMove(XRoute* inRoute)
     }
 
     if (consider.size() == 0)
+    {
+        return false;
+    }
+
+    // POTENTIAL RETAIL BUG: stop is never set
+    if (stop)
     {
         return false;
     }
@@ -2236,9 +2255,7 @@ bool cXPerson::AskOthersToMove(XRoute* inRoute)
         FTilePt* pt;
         FTilePt* nextPt;
         cXPerson* found = NULL;
-        pt = destList.begin();
-        nextPt = pt + 1;
-        while (nextPt != destList.end() && found == NULL)
+        for (pt = destList.begin(), nextPt = pt + 1; nextPt != destList.end() && found == NULL; pt = nextPt, nextPt++)
         {
             int xinc = nextPt->GetWholeXDelta(*pt);
             int yinc = nextPt->GetWholeYDelta(*pt);
@@ -2264,9 +2281,6 @@ bool cXPerson::AskOthersToMove(XRoute* inRoute)
                     }
                 }
             }
-
-            pt = nextPt;
-            nextPt++;
         }
 
         if (found && found->MoveOutOfWay(inRoute, destList))
@@ -2288,7 +2302,8 @@ static bool IsMoveOutOfWay(const Interaction* action)
     {
         return false;
     }
-    return action->GetTreeTabEntryIndex() == 3;
+
+    return action->GetTreeTabEntryIndex() == kMoveOutOfWayEntryIndex;
 }
 
 static bool IsAskedToMove(cXPerson* p)
@@ -2302,6 +2317,7 @@ static bool IsAskedToMove(cXPerson* p)
             return true;
         }
     }
+
     return false;
 }
 
@@ -2346,7 +2362,7 @@ bool cXPerson::MoveOutOfWay(int priority)
     E_ASSERT(destObj->GetNumRoutingSlots());
     destObj->SetRoutingSlot(0, rs);
 
-    Interaction moveOutOfWay(this, destObj, 3, priority);
+    Interaction moveOutOfWay(this, destObj, kMoveOutOfWayEntryIndex, priority);
     if (!AddAction(&moveOutOfWay))
     {
         GetModule()->KillObject(newDestID);
@@ -2357,6 +2373,13 @@ bool cXPerson::MoveOutOfWay(int priority)
     return true;
 }
 
+enum PathState
+{
+    kPathBeforePerson,
+    kPathInsidePerson,
+    kPathLeftPerson
+};
+
 bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
 {
     if (IsAskedToMove(this))
@@ -2365,7 +2388,7 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
     }
     if (desiredPath.size() < 2)
     {
-        desiredPath.size();
+        E_ASSERT(desiredPath.size() > 0);
         return false;
     }
 
@@ -2377,58 +2400,60 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
 
     FTilePt x0(0, 0);
     FTilePt x1(0, 0);
-    FTilePt* pt;
-    FTilePt* nextPt;
-    FTileRect rect(fRect);
-    int state = 0;
-
-    pt = desiredPath.begin();
-    nextPt = pt + 1;
-    while (nextPt != desiredPath.end() && state < 2)
     {
-        int xinc = nextPt->GetWholeXDelta(*pt);
-        int yinc = nextPt->GetWholeYDelta(*pt);
-        float tinc;
-        if (xinc > yinc)
-        {
-            tinc = 1.0f / (xinc + 1);
-        }
-        else
-        {
-            tinc = 1.0f / (yinc + 1);
-        }
+        FTileRect rect(fRect);
+        FTilePt* pt;
+        FTilePt* nextPt;
+        int state = kPathBeforePerson;
 
-        for (float t = 0.0f; t < 1.0f; t += tinc)
+        pt = desiredPath.begin();
+        nextPt = pt + 1;
+        while (nextPt != desiredPath.end() && state < kPathLeftPerson)
         {
-            FTilePt curPt(*pt, *nextPt, t);
-            if (rect.ContainsPt(curPt))
+            int xinc = nextPt->GetWholeXDelta(*pt);
+            int yinc = nextPt->GetWholeYDelta(*pt);
+            float tinc;
+            if (xinc > yinc)
             {
-                if (state == 0)
+                tinc = 1.0f / (xinc + 1);
+            }
+            else
+            {
+                tinc = 1.0f / (yinc + 1);
+            }
+
+            for (float t = 0.0f; t < 1.0f; t += tinc)
+            {
+                FTilePt curPt(*pt, *nextPt, t);
+                if (rect.ContainsPt(curPt))
                 {
-                    x0 = curPt;
-                    state = 1;
+                    if (state == kPathBeforePerson)
+                    {
+                        x0 = curPt;
+                        state = kPathInsidePerson;
+                    }
+                }
+                else if (state == kPathInsidePerson)
+                {
+                    x1 = curPt;
+                    state = kPathLeftPerson;
+                    break;
                 }
             }
-            else if (state == 1)
-            {
-                x1 = curPt;
-                state = 2;
-                break;
-            }
+
+            pt = nextPt;
+            nextPt++;
         }
 
-        pt = nextPt;
-        nextPt++;
-    }
-
-    if (state < 1)
-    {
-        x0 = desiredPath[0];
-        x1 = fLocation;
-    }
-    else if (state < 2)
-    {
-        x1 = *pt;
+        if (state < kPathInsidePerson)
+        {
+            x0 = desiredPath[0];
+            x1 = fLocation;
+        }
+        else if (state < kPathLeftPerson)
+        {
+            x1 = *pt;
+        }
     }
 
     ObjSelector* destSel = GetObjectFolder()->GetSelectorByGUID(kGUID_destination_gohereandshow);
@@ -2452,24 +2477,24 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
     destObj->Place(fLocation, fLevel, NULL, 0);
 
     RoutingSlot rs;
-    FTilePt delta(x1);
-    delta -= x0;
-    if (delta == FTilePt(0, 0))
     {
-        return false;
-    }
+        FTilePt delta(x1);
+        delta -= x0;
+        if (delta == FTilePt(0, 0))
+        {
+            return false;
+        }
 
-    int dir = delta.GetApproximateDirection();
-    rs.AllowDirection((dir + 2) % kTileDirectionCount);
-    rs.AllowDirection((dir + 6) % kTileDirectionCount);
-    rs.AllowAnyRotation();
-    rs.SetDistances(kFracsPerTile, 5 * kFracsPerTile, kFracsPerTile);
-    rs.SetResolution(kHalfTileFracs);
-    rs.AllowAnyFacing();
-    rs.SetMultiplier(RoutingSlot::kVerticalPositionStanding, 1);
-    rs.SetHasRandomScoring(true);
+        int dir = delta.GetApproximateDirection();
+        rs.AllowDirection((dir + kTileDirectionEast) % kTileDirectionCount);
+        rs.AllowDirection((dir + kTileDirectionWest) % kTileDirectionCount);
+        rs.AllowAnyRotation();
+        rs.SetDistances(kFracsPerTile, 5 * kFracsPerTile, kFracsPerTile);
+        rs.SetResolution(kHalfTileFracs);
+        rs.AllowAnyFacing();
+        rs.SetMultiplier(RoutingSlot::kVerticalPositionStanding, 1);
+        rs.SetHasRandomScoring(true);
 
-    {
         XRoute testRoute(this, destObj, &rs);
         testRoute.BuildGoalList();
         TileList destList;
@@ -2486,7 +2511,7 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
 
     cXPerson* router = inRoute->GetStart()->GetPerson();
     int priority = router->GetPersonData(kPersonDataPriority);
-    Interaction moveOutOfWay(this, destObj, 3, priority);
+    Interaction moveOutOfWay(this, destObj, kMoveOutOfWayEntryIndex, priority);
     if (!AddAction(&moveOutOfWay))
     {
         GetModule()->KillObject(newDestID);
@@ -2569,7 +2594,7 @@ TreeReturnCode cXPerson::InitRoute(XRoute* route)
     }
     else
     {
-        route->IsPersonSittingOnChairGoal(this);
+        E_ASSERT(!route->IsPersonSittingOnChairGoal(this));
         result = kFalseComplete;
     }
 
@@ -2605,7 +2630,7 @@ TreeReturnCode cXPerson::InitRoute(XRoute* route)
     FTilePt dirFinderPoint(finalPoint);
     if (rs->IsAnyFacingAllowed())
     {
-        fDestList.size();
+        E_ASSERT(fDestList.size() >= 2);
         FTilePt nextToLastPoint(fDestList[fDestList.size() - 2]);
         FTilePt delta(finalPoint);
         delta -= nextToLastPoint;
@@ -2634,7 +2659,7 @@ TreeReturnCode cXPerson::InitRoute(XRoute* route)
 
             if (rs->IsFacingAwayFromObject())
             {
-                dir = (dir + 4) % kTileDirectionCount;
+                dir = (dir + kTileDirectionSouth) % kTileDirectionCount;
             }
             dirFinderPoint += FTilePt(dir);
         }
@@ -2647,7 +2672,7 @@ TreeReturnCode cXPerson::InitRoute(XRoute* route)
             int dir = finalPoint.GetApproximateDirection(toLoc);
             if (rs->IsFacingAwayFromObject())
             {
-                dir = (dir + 4) % kTileDirectionCount;
+                dir = (dir + kTileDirectionSouth) % kTileDirectionCount;
             }
             dirFinderPoint += FTilePt(dir);
         }
@@ -3083,9 +3108,9 @@ void cXPerson::CalcHappy()
 }
 
 static const signed short kPriorityWasReset = -100;
-static Interaction* sImmediateAction;
-static cXPerson* sImmediatePerson;
-static int checkTreeCount;
+static Interaction* sImmediateAction = NULL;
+static cXPerson* sImmediatePerson = NULL;
+static int checkTreeCount = 0;
 
 bool cXPerson::RunImmediateAction(Interaction* interaction)
 {
@@ -3178,6 +3203,7 @@ bool cXPerson::AddAction(Interaction* interaction)
                     lowPriorityInteractions++;
                 }
             }
+
             if (interactionCount - lowPriorityInteractions < kMaxVisibleInteractions)
             {
                 bQueueTooBig = false;
@@ -3190,6 +3216,7 @@ bool cXPerson::AddAction(Interaction* interaction)
             {
                 return false;
             }
+
             interaction->SetHidden(true);
         }
     }
@@ -3236,11 +3263,12 @@ bool cXPerson::RemoveAction(int actionID)
     for (; depth < fTreeQueue.Count(); depth++)
     {
         interaction = &fTreeQueue.PeekNC(depth);
-        if (actionID == interaction->GetID())
+        if (interaction->GetID() == actionID)
         {
             break;
         }
     }
+
     if (depth == fTreeQueue.Count())
     {
         return false;
@@ -3254,7 +3282,7 @@ bool cXPerson::RemoveAction(int actionID)
             SetPersonData(kPersonDataPriority, 0);
             if (!ShouldInterrupt())
             {
-                Interaction newAction(this, this, 33, Interaction::kPriorityMedium);
+                Interaction newAction(this, this, kInterruptEntryIndex, Interaction::kPriorityMedium);
                 newAction.SetIconObject(NULL);
                 AddAction(&newAction);
             }
@@ -3267,6 +3295,7 @@ bool cXPerson::RemoveAction(int actionID)
             interaction->SetCancelled(true);
             return true;
         }
+
         ActionSkipped(*interaction);
     }
 
@@ -3319,10 +3348,12 @@ bool cXPerson::CancelAllActions()
     while (nextAction >= 0)
     {
         const Interaction* pAction = GetIndAction(nextAction, false);
+        E_ASSERT(pAction);
         if (!RemoveAction(pAction->GetID()))
         {
             return false;
         }
+
         nextAction--;
     }
 
@@ -3331,6 +3362,7 @@ bool cXPerson::CancelAllActions()
     {
         return false;
     }
+
     return true;
 }
 
@@ -3345,6 +3377,7 @@ bool cXPerson::CancelAllButLastActions()
         {
             return false;
         }
+
         nextAction--;
     }
 
@@ -3361,19 +3394,14 @@ Interaction* cXPerson::GetIndAction(int index, bool bIncludeCurrent)
     {
         return NULL;
     }
+
     return &fTreeQueue.Peek(index);
 }
 
 static Interaction s_emptyCurrentInteraction;
 
 Interaction& cXPerson::GetCurrentAction()
-{
-    if (m_bActionExecuting)
-    {
-        return fTreeQueue.Peek(0);
-    }
-    return s_emptyCurrentInteraction;
-}
+{ return m_bActionExecuting ? fTreeQueue.Peek(0) : s_emptyCurrentInteraction; }
 
 cXObject* cXPerson::GetCurrentInteractionStackObject()
 {
@@ -3428,15 +3456,15 @@ bool cXPerson::ShouldInterrupt()
 
     if (!interrupt)
     {
-        if (fMotives.Motive[kMotiveHunger] < -99.0f)
+        if (fMotives.Motive[kMotiveHunger] < kCriticalMotive)
         {
             interrupt = true;
         }
-        else if (fMotives.Motive[kMotiveBladder] < -99.0f)
+        else if (fMotives.Motive[kMotiveBladder] < kCriticalMotive)
         {
             interrupt = true;
         }
-        else if (fMotives.Motive[kMotiveEnergy] < -99.0f)
+        else if (fMotives.Motive[kMotiveEnergy] < kCriticalMotive)
         {
             interrupt = true;
         }
@@ -3461,6 +3489,7 @@ TreeReturnCode cXPerson::TryTestInteractingWith(StackElem* elem, XPrimParam* par
             return kTrueComplete;
         }
     }
+
     return kFalseComplete;
 }
 
@@ -3532,6 +3561,7 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
         {
             return kTrueComplete;
         }
+
         return kFalseComplete;
     }
     else
@@ -3557,6 +3587,7 @@ TreeReturnCode cXPerson::TryIdleForInput(StackElem* elem, XPrimParam* param)
             SetData(kObjDataFlags, GetData(kObjDataFlags) & ~kObjFlagNotified);
             return kTrueComplete;
         }
+
         *dec = *dec - 1;
         return kEngaged;
     }
@@ -3616,6 +3647,7 @@ TreeReturnCode cXPerson::executeInterruptOnIdlePrimitve(StackElem* elem, short* 
         ActionSkipped(interaction);
         return kEngaged;
     }
+
     if (!GosubObjectTree(obj, interaction.GetStackVars(), treeID, false))
     {
         ActionSkipped(interaction);
@@ -3679,10 +3711,10 @@ TreeReturnCode cXPerson::TryIdleAnimate(StackElem* elem, XPrimParam* param)
         }
         else
         {
-            int usesStack = param->idleAnimateParam.GetUsesStackVarForAnimID();
-            TREE_ERROR_IF(param->idleAnimateParam.GetDecParam() < usesStack ||
-                              param->idleAnimateParam.GetDecParam() >= elem->fNumParams,
-                          kTreeErrorBadParam);
+            TREE_ERROR_IF(
+                param->idleAnimateParam.GetDecParam() < (param->idleAnimateParam.GetUsesStackVarForAnimID() ? 1 : 0) ||
+                    param->idleAnimateParam.GetDecParam() >= elem->fNumParams,
+                kTreeErrorBadParam);
             m_idleLoopCount = elem->GetParams()[param->idleAnimateParam.GetDecParam()];
         }
     }
@@ -3776,6 +3808,7 @@ TreeReturnCode cXPerson::TryFindBestAction(StackElem* elem, XPrimParam* param)
         elem->fPrimState = kPrimStateInProgress;
         return kEngaged;
     }
+
     if (chosenInteraction)
     {
         SetData(kObjDataActionIndex, chosenInteraction->m_ActionIndex);
@@ -3899,6 +3932,7 @@ void cXPerson::ScoreInteractions(cXObject* obj,
     bool owned = obj->IsOwnedBy(mNeighbor);
     tCheckTreeStatus prefixTreeStatus = kCheckTreeNotTested;
     float distance = CalcShortDistance(obj);
+    float totalHappy;
 
     const ITreeTable* pTreeTable = obj->GetTreeTab();
     short prefixCheckTreeID = 0;
@@ -3922,7 +3956,9 @@ void cXPerson::ScoreInteractions(cXObject* obj,
                 break;
             case kCheckTreeFailed:
                 if (!i->GetEntry()->GetIgnorePrefixTree())
+                {
                     continue;
+                }
                 break;
         }
 
@@ -3951,7 +3987,9 @@ void cXPerson::ScoreInteractions(cXObject* obj,
             testSim.TestInteraction(i, true, false, true, &pScratchEntry);
             sbAllowingCheckTreeAds = false;
             if (i->GetAvailable())
+            {
                 scoredInteraction.m_Flags.setFlag(ScoredInteraction::kFlagCheckTreePassed);
+            }
         }
         else
         {
@@ -3959,19 +3997,27 @@ void cXPerson::ScoreInteractions(cXObject* obj,
         }
 
         if (!i->GetAvailable())
+        {
             continue;
+        }
 
         const ITreeTableEntry* pEntry;
         if (allowingCheckTreeAds)
+        {
             pEntry = ObjTestSim::GetCheckTreeAds();
+        }
         else
+        {
             pEntry = i->GetEntry();
+        }
 
         float attenuation = 1.0f / (1.0f + distance * i->GetAttenuation());
-        float totalHappy = fMotiveEffects->GetInteractionScore(pEntry, obj, relationshipFlags) - baseHappy;
-        scoredInteraction.m_AttenScore = attenuation * totalHappy;
+        totalHappy = (fMotiveEffects->GetInteractionScore(pEntry, obj, relationshipFlags) - baseHappy) * attenuation;
+        scoredInteraction.m_AttenScore = totalHappy;
         if (owned)
+        {
             scoredInteraction.m_AttenScore *= 1.2f;
+        }
 
         scoredInteraction.m_Flags.setFlag(ScoredInteraction::kFlagAutoFirstSelect, i->GetAutoFirstSelect());
         scoredInteraction.m_StackObjGuid = i->GetStackObject()->GetDef()->guid;
@@ -3992,7 +4038,9 @@ void cXPerson::ScoreInteractions(cXObject* obj,
             {
                 const ITreeTable* pTreeTable = i->GetStackObject()->GetTreeTab();
                 if (pTreeTable)
+                {
                     scoredInteraction.m_PrefixTreeID = pTreeTable->GetPrefixCheckTreeID();
+                }
             }
         }
 
@@ -4008,6 +4056,7 @@ int cXPerson::CalcInteractionRandCount()
         for (int i = 0; i < kNumMoodWeightCurves; i++)
         {
             int motiveId = sMotiveCurveMap[i];
+            E_ASSERT(motiveId < kMotiveCount);
             if (motiveId != kMotiveRoom && (motiveId != kMotiveScratch || GetSimType() == PersistentData::kCat) &&
                 (motiveId != kMotiveChew || IsDog()) && fMotives.Motive[motiveId] < lowestMotive)
             {
@@ -4047,10 +4096,12 @@ ScoredInteraction* cXPerson::SelectInteraction(eastl::list<ScoredInteraction, ea
             sci = fInteractions.begin();
             int count = sDumpTFBACount;
             if (count == 0xff)
+            {
                 count = 1000;
+            }
             for (int i = 0; i < count && sci != fInteractions.end(); i++)
             {
-                *sci;
+                const ScoredInteraction& interaction = *sci;
                 sci++;
             }
         }
@@ -4092,7 +4143,7 @@ ScoredInteraction* cXPerson::SelectInteraction(eastl::list<ScoredInteraction, ea
             {
                 goAhead = false;
             }
-            else if (interactionCandidate.m_StackObjGuid != supposedStackObject->GetDef()->guid)
+            else if (supposedStackObject->GetDef()->guid != interactionCandidate.m_StackObjGuid)
             {
                 goAhead = false;
             }
@@ -4101,7 +4152,9 @@ ScoredInteraction* cXPerson::SelectInteraction(eastl::list<ScoredInteraction, ea
             if (goAhead)
             {
                 if (interactionCandidate.m_Flags.testFlag(ScoredInteraction::kFlagJoin))
+                {
                     stackLocals[1] = 1;
+                }
 
                 if (interactionCandidate.m_PrefixTreeID != 0 &&
                     !interactionCandidate.m_Flags.testFlag(ScoredInteraction::kFlagPrefixTreePassed))
@@ -4153,17 +4206,26 @@ ScoredInteraction* cXPerson::SelectInteraction(eastl::list<ScoredInteraction, ea
 
         if (sDumpTFBA && goAhead)
         {
-            *sci;
+            ScoredInteraction& selected = *sci;
         }
 
         if (goAhead)
+        {
             return &(*sci);
+        }
     }
 
     return NULL;
 }
 
-bool operator<(const ScoredInteraction& a, const ScoredInteraction& b) { return a.m_AttenScore > b.m_AttenScore; }
+bool operator<(const ScoredInteraction& a, const ScoredInteraction& b)
+{
+    if (a.m_AttenScore > b.m_AttenScore)
+    {
+        return true;
+    }
+    return false;
+}
 
 void cXPerson::UpdateCurrentRoom()
 {
@@ -4231,7 +4293,7 @@ bool cXPerson::IsSelectableByPlayer()
     {
         return false;
     }
-    if (!(GetPersonData(kPersonDataSelectionRestriction) & 1))
+    if ((GetPersonData(kPersonDataSelectionRestriction) & 1) == 0)
     {
         return false;
     }
@@ -4241,7 +4303,7 @@ bool cXPerson::IsSelectableByPlayer()
         if (_globals._pSelectedSim->GetNeighbor()->GetFamily())
         {
             int whichFamilyId = _globals._pSelectedSim->GetNeighbor()->GetFamily()->GetNumber();
-            if (whichFamilyId == GetNeighbor()->GetFamily()->GetNumber())
+            if (GetNeighbor()->GetFamily()->GetNumber() == whichFamilyId)
             {
                 return true;
             }
@@ -4343,6 +4405,7 @@ void cXPerson::StackJustPopped()
                 fTreeQueue.SetIconObject(i->fObject, 0);
             }
         }
+
         fObjectRecords.erase(last);
         bPoppedObject = true;
     }
@@ -4418,26 +4481,10 @@ void cXPerson::Cleanup(cXObject* respect)
 
     SetMiscFlag(kMF_InCleanup, true);
 
-    bool bCleanup = true;
-    bool involved = false;
-    if (!respect && !GetMiscFlag(kMF_KillNoCleanup))
-    {
-        involved = true;
-    }
-    if (!involved)
-    {
-        involved = false;
-        if (respect && !respect->GetMiscFlag(kMF_KillNoCleanup))
-        {
-            involved = true;
-        }
-        if (!involved)
-        {
-            bCleanup = false;
-        }
-    }
+    bool bCleanup = ((!respect && !GetMiscFlag(kMF_KillNoCleanup)) ? true : false) ||
+                    ((respect && !respect->GetMiscFlag(kMF_KillNoCleanup)) ? true : false);
 
-    involved = false;
+    bool involved = false;
     if (respect)
     {
         for (ObjectRecord* i = fObjectRecords.begin(); i != fObjectRecords.end(); i++)
@@ -4688,8 +4735,9 @@ bool cXPerson::IsSleeping() { return fMotives.Motive[kMotiveSleepState] < -30.0f
 
 bool cXPerson::IsAtWork()
 {
+    unsigned int jobGUID = kGUID_controller_job;
     if (GetActionQueue()->CountVisible() != 0 && GetActionQueue()->Peek(0).GetStackObject() != NULL &&
-        GetActionQueue()->Peek(0).GetStackObject()->GetSelector()->GetGUID() == kGUID_controller_job)
+        GetActionQueue()->Peek(0).GetStackObject()->GetSelector()->GetGUID() == jobGUID)
     {
         return true;
     }
@@ -4722,6 +4770,7 @@ bool cXPerson::IsBoar()
     {
         return GetNeighbor()->IsBoar();
     }
+
     return false;
 }
 
@@ -4765,14 +4814,13 @@ bool cXPerson::IsFemale() { return !IsMale(); }
 
 bool cXPerson::IsAdult()
 {
-    GetSimDescription();
+    E_ASSERT(GetSimDescription());
     return true;
 }
 
 void cXPerson::InvalidateRoutes()
 {
-    XRoute* i;
-    for (i = fRouteStack.begin(); i != fRouteStack.end(); i++)
+    for (XRoute* i = fRouteStack.begin(); i != fRouteStack.end(); i++)
     {
         i->SetValid(false);
     }
@@ -4822,11 +4870,9 @@ static const int kTreeKillPersonForGood = 0x189;
 
 bool cXPerson::IsPersonDying()
 {
-    int i;
-    StackElem* pFrame;
-    for (i = fStack.GetStackSize() - 1; i >= 0; i--)
+    for (int i = fStack.GetStackSize() - 1; i >= 0; i--)
     {
-        pFrame = fStack.GetNthFrame(i);
+        StackElem* pFrame = fStack.GetNthFrame(i);
         if (pFrame->GetTreeID() == kTreeKillPersonForGood)
         {
             GetNeighbor()->SetIsGhost(true);
@@ -4858,7 +4904,9 @@ void cXPerson::SetIdlePlayerSimAutonomous()
 bool cXPerson::IsCarryingDCObject()
 {
     if (!IsCarrying())
+    {
         return false;
+    }
 
     short obj_group = GetObjectFromID(GetObjectSlot(0)->GetObjectID())->GetDef()->objectGroup;
     return obj_group >= kObjGroupFireExtinguisher && obj_group <= kObjGroupVacuumCleaner;
@@ -4867,7 +4915,9 @@ bool cXPerson::IsCarryingDCObject()
 CasSimDescription* cXPerson::GetNonCostumedSimDescription()
 {
     if (GetSAnimator() && GetSAnimator()->GetNonCostumedSimDescription())
+    {
         return GetSAnimator()->GetNonCostumedSimDescription();
+    }
     return GetSimDescription();
 }
 
@@ -4875,7 +4925,9 @@ cXObject* cXPerson::GetControllingObject()
 {
     int size = fObjectRecords.size();
     if (size > 0)
+    {
         return fObjectRecords[size - 1].fObject;
+    }
     return this;
 }
 
@@ -4999,7 +5051,9 @@ int cXPerson::TranslasteToOldPersonDataIndex(int idx, bool)
 CCollisionGrid* cXPerson::GetStaticCollisionGrid()
 {
     if (m_sCollisionGrid == NULL)
+    {
         m_sCollisionGrid = new CCollisionGrid();
+    }
     return m_sCollisionGrid;
 }
 
@@ -5024,7 +5078,9 @@ void cXPerson::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMulti
             actualDamage.nAmount[i] =
                 damage.nAmount[i] - armor.nAmount[i] < 0 ? 0 : damage.nAmount[i] - armor.nAmount[i];
             if (actualDamage.nAmount[i] > 0)
+            {
                 bAnyDamageLeft = true;
+            }
         }
         else
         {

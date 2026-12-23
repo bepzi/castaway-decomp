@@ -3004,7 +3004,7 @@ void ENgcRenderer::MovieFrame(EDLEntry* pe)
     gNGCRenderStateCache.modified |=
         E_NGCRS_MODIFIED_ANY | E_NGCRS_MODIFIED_PIXELMODE | E_NGCRS_MODIFIED_VIEWPORT | E_NGCRS_MODIFIED_SCISSOR;
     gNGCRenderStateCache.geometryModes = E_GEOMETRY_TEXTUREMATRIX0 | E_GEOMETRY_TEXTUREMATRIX1;
-    gNGCRenderStateCache.rasterModes = E_RASTER_UNKNOWN4;
+    gNGCRenderStateCache.rasterModes = E_RASTER_TEXTURE;
 
     gNGCRenderStateCache.viewport.left = 0.0f;
     gNGCRenderStateCache.viewport.top = 0.0f;

@@ -1,9 +1,10 @@
-#include "common/base/e_standard_macros.h"
 #ifndef TARGET_GAME_UI_CORE_UIUSERDRAWCB_H
 #define TARGET_GAME_UI_CORE_UIUSERDRAWCB_H
 
+#include "common/base/e_standard_macros.h"
+#include "target/game/ui/targets/structdrawcbparams.h"
+
 class ERC;
-struct structDrawCBparams;
 template <class P1, class P2>
 class CBFunctor2;
 

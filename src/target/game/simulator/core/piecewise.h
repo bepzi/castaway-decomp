@@ -20,20 +20,28 @@ public:
         int i;
         float diff;
         if (fNumPoints == 0)
+        {
             return 0.0f;
+        }
 
         diff = 0.0f;
         for (i = fNumPoints - 1; i >= 0; i--)
         {
             diff = x - fPoints[i].fX;
             if (diff > 0.0f)
+            {
                 break;
+            }
         }
 
         if (i == fNumPoints - 1)
+        {
             return fPoints[i].fY;
+        }
         if (i == -1)
+        {
             return fPoints[0].fY;
+        }
 
         diff *= fReciprocals[i];
         diff *= fPoints[i + 1].fY - fPoints[i].fY;

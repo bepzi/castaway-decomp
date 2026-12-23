@@ -14,6 +14,7 @@
 #include "target/game/level/tree_instance_enums.h"
 #include "target/game/simulator/core/object_enums.h"
 #include "common/base/core/e_vec3.h"
+#include "common/base/core/e_vector.h"
 #include "target/game/isiminstance.h"
 #include "common/base/core/e_typeinfo.h"
 #include <new>
@@ -80,7 +81,8 @@ private:
     friend class EGlobal;
 
 public:
-    E_DECLARE_TYPE(ISimsObjectModel, ISimInstance);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(ISimsObjectModel, ISimInstance)
+
     virtual void Update();
     virtual void DoAnimation();
     virtual void DoLightingCalculation();
@@ -101,12 +103,6 @@ public:
     virtual WindTree::eTreeType GetTreeType();
     virtual bool IsMultiTilePart();
     virtual void OrentSubObject();
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
     ISimsObjectModel();
     float GetHeightOffset();
     void CheckPendingAnimation(const ObjAnimDef& animDef);
@@ -150,8 +146,6 @@ public:
     void OrientSubObjects();
     void ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3& vScale);
     void DrawCursorHighLight(ERC* prc, EVec3& vPos, bool bDoAnimation);
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
     float GetRot() { return m_fRot; }
     unsigned int GetNumAnimationTracks() const { return m_nTracks; }
     bool ShouldAnimStartBlendIn(unsigned int animId) { return m_curState.GetAnimationID() != 0 && animId != 0; }
@@ -215,20 +209,13 @@ private:
 class ISimsWallObjectModel : public ISimsObjectModel
 {
 public:
-    E_DECLARE_TYPE(ISimsWallObjectModel, ISimsObjectModel);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(ISimsWallObjectModel, ISimsObjectModel)
+
     virtual ~ISimsWallObjectModel();
     virtual void Create(cXObject* pXOb, EHouse* pHouse);
     virtual void SetObjOrient();
     virtual void CreateShadow();
     ISimsWallObjectModel();
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
 };
 
 struct MtuliTileTweakLookupEntry
@@ -240,19 +227,12 @@ struct MtuliTileTweakLookupEntry
 class ISimsMultiTileObjectModel : public ISimsObjectModel
 {
 public:
-    E_DECLARE_TYPE(ISimsMultiTileObjectModel, ISimsObjectModel);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(ISimsMultiTileObjectModel, ISimsObjectModel)
+
     virtual ~ISimsMultiTileObjectModel();
     virtual void Create(cXObject* pXOb, EHouse* pHouse);
     virtual void SetObjOrient();
     ISimsMultiTileObjectModel();
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
 
     static MtuliTileTweakLookupEntry _MtuliTileTweekLookupArr[];
     static EVec2 vOffSets[4];
@@ -261,38 +241,24 @@ public:
 class ISimsCounterTopObject : public ISimsObjectModel
 {
 public:
-    E_DECLARE_TYPE(ISimsCounterTopObject, ISimsObjectModel);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(ISimsCounterTopObject, ISimsObjectModel)
+
     virtual ~ISimsCounterTopObject();
     virtual void Create(cXObject* pXOb, EHouse* pHouse);
     virtual void SetObjOrient();
     ISimsCounterTopObject();
     static bool IsSinkId(cXObject* pOb);
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
 };
 
 class IShrubObject : public ISimsObjectModel
 {
 public:
-    E_DECLARE_TYPE(IShrubObject, ISimsObjectModel);
+    E_DECLARE_ALIGNED_ZEROED_TYPE(IShrubObject, ISimsObjectModel)
+
     virtual ~IShrubObject();
     virtual void Create(cXObject* pXOb, EHouse* pHouse);
     virtual void SetObjOrient();
     IShrubObject();
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* p) { MainHeap()->Free(p); }
-    void* operator new(size_t, void* p) { return p; }
 };
 
 void OtherSide(unsigned int obj, bool b, short& roomId, short& lightRoomId);

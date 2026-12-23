@@ -190,6 +190,11 @@ protected:
 class TextBaseItem : public PaneItem
 {
 public:
+    TextBaseItem(ItemType type) : PaneItem(type), m_itemStyle(kWhite)
+    {
+        Startup();
+        Reset();
+    }
     virtual ~TextBaseItem() {}
     virtual void Startup();
     virtual void Reset() { PaneItem::Reset(); }
@@ -206,16 +211,11 @@ public:
     virtual void SetPos(EVec2& vPos) { m_textBlock.SetPos(vPos); }
     virtual EVec2& GetPos() { return m_textBlock.GetPos(); }
     virtual void SetPosX(float x) { m_textBlock.SetPosX(x); }
-    virtual void SetPosY(float y) { m_textBlock.SetPosY(y); }
     virtual float GetPosX() { return m_textBlock.GetPos().x; }
+    virtual void SetPosY(float y) { m_textBlock.SetPosY(y); }
     virtual float GetPosY() { return m_textBlock.GetPos().y; }
     void SetText(const unsigned short* pText);
     void SetStyle(ItemStyle itemStyle);
-    TextBaseItem(ItemType type) : PaneItem(type), m_itemStyle(kWhite)
-    {
-        Startup();
-        Reset();
-    }
     void SetFontSize(float fFontSize)
     {
         m_textBlock.SetFontSize(fFontSize);
@@ -237,42 +237,47 @@ private:
 class TextItem : public TextBaseItem
 {
 public:
-    virtual ~TextItem() {}
-    virtual void Startup();
     TextItem() : TextBaseItem(kText)
     {
         Startup();
         Reset();
     }
+    virtual ~TextItem() {}
+    virtual void Startup();
 };
 
 class MenuItem : public TextBaseItem
 {
 public:
-    virtual ~MenuItem() {}
-    virtual void Startup();
     MenuItem() : TextBaseItem(kMenu)
     {
         Startup();
         Reset();
     }
+    virtual ~MenuItem() {}
+    virtual void Startup();
 };
 
 class ButtonItem : public TextBaseItem
 {
 public:
-    virtual ~ButtonItem() {}
-    virtual void Startup();
     ButtonItem() : TextBaseItem(kButton)
     {
         Startup();
         Reset();
     }
+    virtual ~ButtonItem() {}
+    virtual void Startup();
 };
 
 class IconItem : public PaneItem
 {
 public:
+    IconItem() : PaneItem(kIcon), m_vColor(1.0f, 1.0f, 1.0f), m_alpha(1.0f), m_pShader(NULL)
+    {
+        Startup();
+        Reset();
+    }
     virtual ~IconItem() {}
     virtual void Startup();
     virtual void Shutdown();
@@ -291,11 +296,6 @@ public:
     void SetAlpha(float alpha) { m_alpha = alpha; }
     void SetShader(unsigned int id);
     void ReleaseShader();
-    IconItem() : PaneItem(kIcon), m_vColor(1.0f, 1.0f, 1.0f), m_alpha(1.0f), m_pShader(NULL)
-    {
-        Startup();
-        Reset();
-    }
 
 private:
     EVec3 m_vColor;

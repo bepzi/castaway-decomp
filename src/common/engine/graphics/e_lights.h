@@ -30,4 +30,29 @@ struct ELights
     int numPoint;
 };
 
+#define POINT_LIGHTS_TO_DIRECTIONAL(lights, vTarget)                                 \
+    {                                                                                \
+        int nDir = (lights).numDir;                                                  \
+        for (int i = 0; i < (lights).numPoint && nDir < ELights::kMaxDirLights; i++) \
+        {                                                                            \
+            EVec3 vDir = (vTarget) - (lights).point[i].vPos;                         \
+            float distance = vDir.Mag();                                             \
+            float invDistance = distance > 0.000001f ? 1.0f / distance : 1000000.0f; \
+            vDir *= invDistance;                                                     \
+                                                                                     \
+            float falloff = (lights).point[i].radius * invDistance;                  \
+            if (falloff > 1.0f)                                                      \
+            {                                                                        \
+                falloff = 1.0f;                                                      \
+            }                                                                        \
+            falloff *= falloff;                                                      \
+                                                                                     \
+            (lights).dir[nDir].vDir = vDir;                                          \
+            (lights).dir[nDir++].vColor = (lights).point[i].vColor * falloff;        \
+        }                                                                            \
+                                                                                     \
+        (lights).numDir = nDir;                                                      \
+        (lights).numPoint = 0;                                                       \
+    }
+
 #endif

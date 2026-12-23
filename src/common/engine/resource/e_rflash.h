@@ -17,9 +17,10 @@ class FlashTexture;
 class ERFlash : public EResource
 {
 public:
-    E_DECLARE_RESOURCE_TYPE(ERFlash, EResource);
+    E_DECLARE_TYPE(ERFlash, EResource);
     virtual ~ERFlash();
     void* operator new(size_t size) { return _flashman.Alloc(size, 8); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p);
     ERFlash();
     void Deallocate();

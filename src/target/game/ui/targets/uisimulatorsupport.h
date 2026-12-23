@@ -287,12 +287,12 @@ namespace UISimulatorSupport
         virtual bool IsPutInHand() const { return false; }
         virtual bool IsCultivatable() const { return false; }
         virtual bool IsClothing() const { return true; }
+        virtual bool IsPlaceable() const { return false; }
         virtual bool CanAddToInventory(InventoryItems*) const;
         virtual void AddToInventory(InventoryItems* items) const;
         virtual void AddToInventory(InventoryItems* items, int) const;
         virtual void SetRecentlyUnlockedStatus(bool);
         virtual ClothingItem* GetClothingItem() { return m_pClothingItem; }
-        virtual bool IsPlaceable() const { return false; }
         UICatalogItemClothing();
         void Initialize(InventoryItem* pInventoryItem);
 

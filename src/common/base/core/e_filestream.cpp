@@ -1,8 +1,6 @@
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_platformfilesystem.h"
 
-#include "common/base/core/e_storage.h"
-
 enum FSReadWriteMode
 {
     FS_READ = 0,
@@ -76,9 +74,11 @@ int EFileStream::Read(void* p, int size)
 
 int EFileStream::Write(const void* p, int n)
 {
-    if (m_pEorFile)
-        return m_pEorFile->Write(p, n);
-    return 0;
+    if (!m_pEorFile)
+    {
+        return 0;
+    }
+    return m_pEorFile->Write(p, n);
 }
 
 EFile* EFileStream::GetFile() { return m_pEorFile; }
@@ -86,6 +86,8 @@ EFile* EFileStream::GetFile() { return m_pEorFile; }
 int EFileStream::GetPos() const
 {
     if (m_pEorFile)
+    {
         return m_pEorFile->Tell();
+    }
     return 0;
 }

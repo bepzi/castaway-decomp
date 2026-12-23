@@ -4,18 +4,9 @@
 namespace Effects
 {
     class Effect;
-}
-namespace Effects
-{
     class FastParticleEmitter;
-}
-namespace Effects
-{
     class EffectsSequencer;
-}
 
-namespace Effects
-{
     class EffectsVisitor
     {
     public:

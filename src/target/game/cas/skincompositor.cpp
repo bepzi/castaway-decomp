@@ -16,6 +16,8 @@
 unsigned short gSimPartsMapSizeMultiplier_CAS = 2;
 unsigned short gSimPartsMapSizeMultiplier_Game = 1;
 
+static const unsigned short kDefaultDestSize = 256;
+
 SkinCompositor::SkinCompositor()
 {
     m_pBaseTexture = NULL;
@@ -23,7 +25,7 @@ SkinCompositor::SkinCompositor()
     m_pReflectionMask = NULL;
     m_pFinalTexture = NULL;
     m_nSkinTextureID = 0;
-    m_destSize = 256;
+    m_destSize = kDefaultDestSize;
     m_quadrant = 0;
     m_isDestPalettized = false;
     m_bInGame = false;
@@ -35,10 +37,11 @@ SkinCompositor::~SkinCompositor() { Reset(0); }
 void SkinCompositor::Reset(unsigned short nDestSize)
 {
     if (m_pBaseTexture &&
-        (nDestSize == 0 || nDestSize != m_pBaseTexture->GetXSize() || nDestSize != m_pBaseTexture->GetYSize()))
+        (nDestSize == 0 || m_pBaseTexture->GetXSize() != nDestSize || m_pBaseTexture->GetYSize() != nDestSize))
     {
-        GFX_SAFE_DESTROY(m_pBaseTexture)
+        GFX_SAFE_DESTROY(m_pBaseTexture);
     }
+
     if (m_pReflectionMask &&
         (nDestSize == 0 ||
          nDestSize * nDestSize != sizeof(m_pReflectionMask))) // POTENTIAL RETAIL BUG: size of the pointer
@@ -63,6 +66,7 @@ bool SkinCompositor::CreateSkinQuadrantPrecomposited(ERTexture* pSimPartsTexture
     {
         return false;
     }
+
     if (nResID == pSimPartsTexture->GetResId())
     {
         return true;
@@ -76,7 +80,7 @@ bool SkinCompositor::CreateSkinQuadrantPrecomposited(ERTexture* pSimPartsTexture
 
     ETextureDef td;
     SimTexturePart::GetSkinTextureDef(td, bHighRes);
-    if (td.xsize != pRTexture->m_pTexture->GetXSize() || td.ysize != pRTexture->m_pTexture->GetYSize())
+    if (pRTexture->m_pTexture->GetXSize() != td.xsize || pRTexture->m_pTexture->GetYSize() != td.ysize)
     {
         pRTexture->DelRef();
         return false;
@@ -95,8 +99,8 @@ void SkinCompositor::CreateSkin(ERTexture* pSimPartsTexture,
     m_bInGame = bInGame;
     m_pFinalTexture = pSimPartsTexture;
     m_quadrant = nQuadrant;
-    unsigned short mult = bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS;
-    InitScratchpadTextures(mult * Sim::kLayoutMapSize);
+    InitScratchpadTextures((bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) *
+                           Sim::kLayoutMapSize);
     InitSkinTexture();
     LoadAllTextureLayers(simDesc);
     FinalizeSkinTexture();
@@ -105,11 +109,14 @@ void SkinCompositor::CreateSkin(ERTexture* pSimPartsTexture,
 void SkinCompositor::InitScratchpadTextures(unsigned short destSize)
 {
     Reset(destSize);
+
     ETextureDef td;
     td.name = "*skincompositor*";
     td.ysize = destSize;
     td.xsize = destSize;
+#if defined(EA_PLATFORM_REVOLUTION)
     td.flags |= E_TEXDEF_SWIZZLED;
+#endif
     td.bitsPerImagePixel = 32;
     td.imageFormat = E_TEX_IMAGE_RGBA;
 
@@ -117,6 +124,7 @@ void SkinCompositor::InitScratchpadTextures(unsigned short destSize)
     {
         m_pBaseTexture = _pGfx->CreateTexture(td);
     }
+
     if (m_pReflectionMask == NULL)
     {
         m_pReflectionMask = new unsigned char[destSize * destSize];
@@ -210,6 +218,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
     ERTexture* reflectionMaskTexture;
     unsigned char* reflectionMaskNewPixels;
     unsigned int* reflectionMaskPalette;
+    unsigned int baseWidth;
     int pitchX;
     int pitchY;
     unsigned int copyWidth;
@@ -236,13 +245,14 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
     reflectionMaskTexture = NULL;
     reflectionMaskNewPixels = NULL;
     reflectionMaskPalette = NULL;
-    unsigned int baseWidth = m_pBaseTexture->GetXSize();
+    baseWidth = m_pBaseTexture->GetXSize();
     copyWidth = quadrantRect.Width();
     copyHeight = quadrantRect.Height();
     blendWidth = 0;
     bBlendMapIsPalettized = false;
     bReflectionMaskIsPalettized = false;
     bool bReflectionMaskTextureSwizzled = false;
+    bool bBlendTextureSwizzled = false;
     blendHeight = 0;
     unsigned int reflectionWidth = 0;
     unsigned int reflectionHeight = 0;
@@ -257,12 +267,12 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
     {
         bBlendMapIsPalettized = true;
     }
+
     if (blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
     {
-        if (blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
-        {
-            E_ASSERT(blendTexture->m_pTexture->GetBitsPerImagePixel());
-        }
+        bBlendTextureSwizzled = blendTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE ?
+                                    blendTexture->m_pTexture->GetBitsPerImagePixel() == 8 :
+                                    false;
     }
 
     blendWidth = blendTexture->m_pTexture->GetXSize();
@@ -286,12 +296,13 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         {
             bReflectionMaskIsPalettized = true;
         }
+
         if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
         {
-            if (reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE)
-            {
-                E_ASSERT(reflectionMaskTexture->m_pTexture->GetBitsPerImagePixel());
-            }
+            bReflectionMaskTextureSwizzled =
+                reflectionMaskTexture->m_pTexture->GetPaletteFormat() != E_TEX_PALETTE_NONE ?
+                    reflectionMaskTexture->m_pTexture->GetBitsPerImagePixel() == 8 :
+                    false;
         }
 
         reflectionWidth = reflectionMaskTexture->m_pTexture->GetXSize();
@@ -312,6 +323,7 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         bReflectionMaskTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(reflectionMaskTexture->m_pTexture);
         reflectionMaskTexture->m_pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
         reflectionMaskNewPixels = (unsigned char*)reflectionMaskTexture->m_pTexture->UpdateMipLevel(0, pitchX, pitchY);
+#if defined(EA_PLATFORM_REVOLUTION)
         if (reflectionMaskTexture->m_pTexture->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
         {
             reflectionMaskPalette = (unsigned int*)reflectionMaskTexture->m_pTexture->UpdatePaletteDeswizzled();
@@ -320,6 +332,9 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         {
             reflectionMaskPalette = (unsigned int*)reflectionMaskTexture->m_pTexture->UpdatePalette();
         }
+#else
+        reflectionMaskPalette = (unsigned int*)reflectionMaskTexture->m_pTexture->UpdatePalette();
+#endif
     }
     else
     {
@@ -327,13 +342,14 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         reflectionHeight = eastl::min<unsigned int>(blendHeight, m_destSize);
     }
 
-    bool bBlendTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(blendTexture->m_pTexture);
+    bBlendTextureSwizzled = TextureUtils::PrepareTextureForUpdateBegin(blendTexture->m_pTexture);
     blendTexture->m_pTexture->UpdateBegin(E_TEXUPDATE_READONLY);
     void* blendPixels = blendTexture->m_pTexture->UpdateMipLevel(0, pitchX, pitchY);
 
     unsigned int* blendPalette = NULL;
     if (bBlendMapIsPalettized)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         if (blendTexture->m_pTexture->m_textureDef.imageFormat == E_TEX_NGC_C8_32)
         {
             blendPalette = (unsigned int*)blendTexture->m_pTexture->UpdatePaletteDeswizzled();
@@ -342,11 +358,14 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
         {
             blendPalette = (unsigned int*)blendTexture->m_pTexture->UpdatePalette();
         }
+#else
+        blendPalette = (unsigned int*)blendTexture->m_pTexture->UpdatePalette();
+#endif
     }
 
     for (unsigned int y = 0; y < copyHeight; y++)
     {
-        baseOffset = quadrantRect.left + (y + quadrantRect.top) * baseWidth;
+        baseOffset = (y + quadrantRect.top) * baseWidth + quadrantRect.left;
         unsigned int blendOffset = y * blendWidth;
         unsigned int reflectionOffset = y * reflectionWidth;
         for (x = 0; x < copyWidth; x++)
@@ -379,10 +398,17 @@ void SkinCompositor::BlendTexture(const TextureBlendInfo& textureBlendInfo)
 
             if (textureBlendInfo.nReflectionMaskID != 0)
             {
-                m_pReflectionMask[baseOffset + x] =
-                    bReflectionMaskIsPalettized ?
-                        TextureUtils::GetAlpha(reflectionMaskPalette[reflectionMaskNewPixels[reflectionOffset + x]]) :
-                        TextureUtils::GetAlpha(reflectionMaskNewPixels[reflectionOffset + x]);
+                if (bReflectionMaskIsPalettized)
+                {
+                    pixelAlphaValue =
+                        TextureUtils::GetAlpha(reflectionMaskPalette[reflectionMaskNewPixels[reflectionOffset + x]]);
+                }
+                else
+                {
+                    pixelAlphaValue = TextureUtils::GetAlpha(reflectionMaskNewPixels[reflectionOffset + x]);
+                }
+
+                m_pReflectionMask[baseOffset + x] = pixelAlphaValue;
             }
             else if (textureBlendInfo.bIsLayered)
             {

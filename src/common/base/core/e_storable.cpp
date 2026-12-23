@@ -10,42 +10,42 @@ EStorable* EStorable::CreateCopy() const
     {
         EMemoryWriteStream writeStream;
         writeStream << (EStorable*)this;
-        unsigned char* p = (unsigned char*)MainHeap()->MallocWrapper(writeStream.GetPos(), 0);
-        pData = p;
-        if (p)
-        {
-            for (unsigned int i = 0; i < writeStream.GetPos(); i++)
-            {
-                *p++ = writeStream[i];
-            }
-        }
+        pData = writeStream.CopyData();
     }
 
     EStorable* pNewDataStructure;
-    // POTENTIAL RETAIL BUG: pData can be NULL
-    EMemoryReadStream readStream(pData);
-    readStream >> pNewDataStructure;
+    {
+        // POTENTIAL RETAIL BUG: pData can be NULL
+        EMemoryReadStream readStream(pData);
+        readStream >> pNewDataStructure;
+    }
     MainHeap()->Free(pData);
     return pNewDataStructure;
 }
 
-bool EStorable::IsExactType(ETypeInfo* pType) const { return this ? GetTypeInfo() == pType : false; }
+bool EStorable::IsExactType(ETypeInfo* pType) const
+{
+    if (this)
+    {
+        return GetTypeInfo() == pType;
+    }
+    return false;
+}
+
+inline bool EStorable::IsDerivedFrom(ETypeInfo* pType) const
+{
+    if (this)
+    {
+        return GetTypeInfo()->IsDerivedFrom(pType);
+    }
+    return false;
+}
 
 EStorable* EStorable::DynamicCast(ETypeInfo* pType)
 {
     if (this)
     {
-        bool b;
-        if (this)
-        {
-            b = GetTypeInfo()->IsDerivedFrom(pType);
-        }
-        else
-        {
-            b = false;
-        }
-
-        if (b)
+        if (IsDerivedFrom(pType))
         {
             return this;
         }

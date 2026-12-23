@@ -3,11 +3,11 @@
 
 #include "common/engine/core/e_language.h"
 #include "common/engine/manager/e_resourceman.h"
-#include "common/engine/resource/e_rquickdata.h"
 
 class EAHeap;
 class EFile;
 class EQuickdataManager;
+class ERQuickdata;
 class EResource;
 class EScratchBuffMan;
 
@@ -15,12 +15,12 @@ class EQuickdataManager : public EResourceManager
 {
 public:
     EQuickdataManager() : m_iLanguage(0) {}
+    ERQuickdata* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (ERQuickdata*)EResourceManager::AddRef(id, pFile, length); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
     void Reload(unsigned int id);
-    ERQuickdata* AddRef(unsigned int id, EFile* pFile, int length)
-    { return (ERQuickdata*)EResourceManager::AddRef(id, pFile, length); }
     int GetCurrentLanguage() const { return m_iLanguage; }
     void SetCurrentLanguage(int iLanguage)
     {

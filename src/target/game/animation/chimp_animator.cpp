@@ -2,7 +2,7 @@
 #include "target/game/animation/sanimator2_enums.h"
 #include "common/base/core/e_debug.h"
 #include "target/game/animation/ik/ik_data_chimp.h"
-#include "awarenessmanager.h"
+#include "target/game/animation/awarenessmanager.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/interaction.h"
@@ -186,9 +186,14 @@ void ChimpAnimator::setMovementVelocityFromAnimation()
                 GetAnimController().CreateStreams(&tempTrack);
 
                 EAnimNodeDataPos* pNodeDataPos = animPointer->m_nodes;
-                pNodeDataPos = animPointer->m_nodes;
                 pStreams = tempTrack.nodeStreams;
-                int trans = pNodeDataPos[kChimpNode_root].trans;
+                for (int i = 0; i < kChimpNode_root; i++)
+                {
+                    pNodeDataPos++;
+                    pStreams++;
+                }
+
+                int trans = pNodeDataPos->trans;
                 if (trans != 0)
                 {
                     if (trans > 0)
@@ -197,7 +202,7 @@ void ChimpAnimator::setMovementVelocityFromAnimation()
                     }
                     else
                     {
-                        vTrans = pStreams[kChimpNode_root].pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
+                        vTrans = pStreams->pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
                     }
 
                     float distance = vTrans.y;
@@ -225,13 +230,23 @@ void ChimpAnimator::Update() { SAnimator2::Update(); }
 
 void ChimpAnimator::lockCarryArmNodes(float* pNodeList, int eTrkFlag)
 {
-    E_ASSERT(GetAnimController().GetNodeCount());
+    int nNodes = GetAnimController().GetNodeCount();
+    if (nNodes > kChimpNode_Count)
+    {
+        nNodes = kChimpNode_Count;
+    }
+
     GetAnimController().SetTrackBlendFactors((eTrackFlags)eTrkFlag, pNodeList);
 }
 
 void ChimpAnimator::lockCarryArmNodes(float* pNodeList, EACTrack* pTrack)
 {
-    E_ASSERT(GetAnimController().GetNodeCount());
+    int nNodes = GetAnimController().GetNodeCount();
+    if (nNodes > kChimpNode_Count)
+    {
+        nNodes = kChimpNode_Count;
+    }
+
     GetAnimController().SetTrackBlendFactors(pTrack, pNodeList);
 }
 
@@ -321,13 +336,11 @@ float ChimpAnimator::GetZRotation()
         if (GetAnimController().ExecutingFlags() & E_AC_SHUFFLE_TRACK)
         {
             float trackFrames = GetAnimController().GetTrackFrame(E_AC_SHUFFLE_TRACK);
-            rot = m_LastDir + trackFrames * (0.03333333f * m_DirCompensation);
-            return rot;
+            return m_LastDir + kAnimFrameDuration * m_DirCompensation * trackFrames;
         }
 
-        rot = m_LastDir;
         m_StateFlags &= ~kStateFlagTurnStarted;
-        return rot;
+        return m_LastDir;
     }
 
     if ((m_StateFlags & kStateFlagWalkRunFadeIn) || (m_StateFlags & kStateFlagWalkToTurn))
@@ -348,17 +361,17 @@ float ChimpAnimator::GetZRotation()
             blendinfactor = m_MotionBlendingFactor;
         }
 
-        rot = lastDir - m_Dir;
-        rot = EABS(rot);
-        if (rot > PI)
+        float difference = lastDir - m_Dir;
+        difference = EABS(difference);
+        if (difference > PI)
         {
             if (lastDir < 0.0f)
             {
-                rot = lastDir * (1.0f - blendinfactor) + blendinfactor * (-TWO_PI + m_Dir);
+                rot = lastDir * (1.0f - blendinfactor) + (-kFullTurn + m_Dir) * blendinfactor;
             }
             else
             {
-                rot = lastDir * (1.0f - blendinfactor) + blendinfactor * (TWO_PI + m_Dir);
+                rot = lastDir * (1.0f - blendinfactor) + (kFullTurn + m_Dir) * blendinfactor;
             }
         }
         else
@@ -368,11 +381,11 @@ float ChimpAnimator::GetZRotation()
 
         while (rot < -PI)
         {
-            rot += TWO_PI;
+            rot += kFullTurn;
         }
         while (rot > PI)
         {
-            rot -= TWO_PI;
+            rot -= kFullTurn;
         }
 
         return rot;
@@ -390,23 +403,31 @@ float ChimpAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle styl
     switch (style)
     {
         case kWalkingStyle:
-            return fVelocity;
+            fVelocity = kChimpMoveWalkVelocity;
+            break;
         case kFreeMoveWalkStyle:
-            return fVelocity;
+            fVelocity = kChimpMoveWalkVelocity;
+            break;
         case kTiredWalkStyle:
-            return m_TiredWalkVelocity;
+            fVelocity = m_TiredWalkVelocity;
+            break;
         case kBladderLowWalkStyle:
-            return m_BladderLowWalkVelocity;
+            fVelocity = m_BladderLowWalkVelocity;
+            break;
         case kRunningStyle:
         case kImmediateRunStyle:
-            return kChimpMoveRunVelocity;
+            fVelocity = kChimpMoveRunVelocity;
+            break;
         case kFreeMoveRunStyle:
-            return kChimpMoveRunVelocity;
+            fVelocity = kChimpMoveRunVelocity;
+            break;
         case kPreSidestepStyle:
         case kPostSidestepStyle:
-            return 0.0f;
+            fVelocity = 0.0f;
+            break;
         case kSidestepStyle:
-            return DirectControlTweakTool::kRoutingSidestepVelocity;
+            fVelocity = DirectControlTweakTool::kRoutingSidestepVelocity;
+            break;
     }
     return fVelocity;
 }
@@ -443,17 +464,11 @@ bool ChimpAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Del
             float RotateDirection = 0.0f;
             if (DeltaDir != 0.0f)
             {
-                if (DeltaDir < 0.0f)
-                {
-                    RotateDirection = -1.0f;
-                }
-                else
-                {
-                    RotateDirection = 1.0f;
-                }
+                RotateDirection = DeltaDir < 0.0f ? -1.0f : 1.0f;
             }
 
             m_Dir += RotateDirection * DeltaMovement;
+
             while (m_Dir > PI)
             {
                 m_Dir -= TWO_PI;
@@ -475,10 +490,11 @@ bool ChimpAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Del
                 setPersonDirection(m_Dir);
             }
         }
+
         m_bMustComputeAnimationThisFrame = true;
     }
 
-    if (m_TimeMultiplier * m_pauseMultiplier >= 2.0f)
+    if (m_TimeMultiplier * m_pauseMultiplier >= kFastTimeMultiplier)
     {
         m_Dir = DesiredDir;
         setPersonDirection(m_Dir);
@@ -503,6 +519,7 @@ int ChimpAnimator::selectRandomIdle()
         m_bIsSitting = bCurSitting;
     }
 
+    E_ASSERT(m_pPerson);
     cXObject* pObj = m_pPerson->GetCurrentAction().GetIconObject();
     cXPerson* pSocialPerson = NULL;
     if (pObj)
@@ -510,7 +527,7 @@ int ChimpAnimator::selectRandomIdle()
         pSocialPerson = pObj->GetPerson();
     }
 
-    int desiredAnim;
+    int desiredAnim = 0;
     if (m_bIsSitting)
     {
         if (m_nStandOrSitCount > kMaxSitIdles || pSocialPerson)
@@ -554,17 +571,27 @@ int ChimpAnimator::SelectRandomIdleSit(bool bForce)
     return desiredAnim;
 }
 
-int ChimpAnimator::SelectRandomIdleStand(bool b)
+int ChimpAnimator::SelectRandomIdleStand(bool bForce)
 {
-    if (b)
-        return kChimpAnimSitToIdle;
-    return kChimpAnimIdleLoop1 + rand() % (kChimpAnimIdleScratchNeck - kChimpAnimIdleLoop1 + 1);
+    int desiredAnim;
+    if (bForce)
+    {
+        desiredAnim = kChimpAnimSitToIdle;
+    }
+    else
+    {
+        int animOffset = rand() % (kChimpAnimIdleScratchNeck - kChimpAnimIdleLoop1 + 1);
+        desiredAnim = kChimpAnimIdleLoop1 + animOffset;
+    }
+    return desiredAnim;
 }
 
 bool ChimpAnimator::IsCurrentlySitting()
 {
     if (!(m_pSim->GetAnimController()->ExecutingFlags() & E_AC_IS_IDLE_TRACK))
+    {
         return false;
+    }
 
     EACTrack* pCurTrack = m_pSim->GetAnimController()->GetExecutingTrack();
     unsigned int curResId = pCurTrack->pRAnim->GetResId();
@@ -574,7 +601,9 @@ bool ChimpAnimator::IsCurrentlySitting()
     {
         GetStdAnimRef(m_pPerson, (StdAnimIdx)i, skillId, scale);
         if (curResId == skillId->id)
+        {
             return true;
+        }
     }
 
     GetStdAnimRef(m_pPerson, kAnimImpatientIdle, skillId, scale);
@@ -597,7 +626,9 @@ TreeReturnCode ChimpAnimator::TryAnimate(StackElem* elem, const AnimateNewParam*
     }
 
     if (IsInSitToStandTransition(transComplete) && !transComplete)
+    {
         return kEngaged;
+    }
     return SAnimator2::TryAnimate(elem, param);
 }
 
@@ -606,7 +637,9 @@ bool ChimpAnimator::IsInSitToStandTransition(bool& transComplete)
     transComplete = false;
     EACTrack* pCurTrack = m_pSim->GetAnimController()->GetExecutingTrack();
     if (!pCurTrack)
+    {
         return false;
+    }
 
     unsigned int curResId = pCurTrack->pRAnim->GetResId();
     const AnimRef* skillId;
@@ -624,7 +657,9 @@ bool ChimpAnimator::IsPlayingSittingAnim()
 {
     bool transAnimComplete;
     if (IsInSitToStandTransition(transAnimComplete))
-        return !transAnimComplete;
+    {
+        return transAnimComplete == false;
+    }
     return IsCurrentlySitting();
 }
 
@@ -655,7 +690,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
             {
                 float totalDelta = socialModeDelta + deltaOffset;
                 if (isFrontBackLower && !IsFrontBoneLower())
+                {
                     totalDelta += deltaFrontBackOffset;
+                }
                 totalDelta *= 1.0f / kFracsPerTile;
                 pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
             }
@@ -663,7 +700,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
             {
                 float totalDelta = socialModeDelta + deltaOffset;
                 if (isFrontBackLower && IsFrontBoneLower())
+                {
                     totalDelta += deltaFrontBackOffset;
+                }
                 totalDelta *= 1.0f / kFracsPerTile;
                 pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
             }
@@ -672,7 +711,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
         {
             float totalDelta = socialModeDelta;
             if (isFrontBackLower && !IsFrontBoneLower())
+            {
                 totalDelta += deltaFrontBackOffset;
+            }
             totalDelta *= 1.0f / kFracsPerTile;
             pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
@@ -680,7 +721,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
         {
             float totalDelta = socialModeDelta;
             if (isFrontBackLower && IsFrontBoneLower())
+            {
                 totalDelta += deltaFrontBackOffset;
+            }
             totalDelta *= 1.0f / kFracsPerTile;
             pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
@@ -691,7 +734,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
         {
             float totalDelta = socialModeDelta + deltaOffset;
             if (isFrontBackLower && !IsFrontBoneLower())
+            {
                 totalDelta += deltaFrontBackOffset;
+            }
             totalDelta *= 1.0f / kFracsPerTile;
             pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
@@ -699,7 +744,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
         {
             float totalDelta = socialModeDelta + deltaOffset;
             if (isFrontBackLower && IsFrontBoneLower())
+            {
                 totalDelta += deltaFrontBackOffset;
+            }
             totalDelta *= 1.0f / kFracsPerTile;
             pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
         }
@@ -708,7 +755,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
     {
         float totalDelta = socialModeDelta;
         if (isFrontBackLower && !IsFrontBoneLower())
+        {
             totalDelta += deltaFrontBackOffset;
+        }
         totalDelta *= 1.0f / kFracsPerTile;
         pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
     }
@@ -716,7 +765,9 @@ void ChimpAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)
     {
         float totalDelta = socialModeDelta;
         if (isFrontBackLower && IsFrontBoneLower())
+        {
             totalDelta += deltaFrontBackOffset;
+        }
         totalDelta *= 1.0f / kFracsPerTile;
         pIKData->AdjustTargetHeight(endBoneOrient[3], totalDelta);
     }

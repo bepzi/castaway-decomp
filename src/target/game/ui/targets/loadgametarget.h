@@ -74,12 +74,14 @@ public:
     void SpawnLoadSucceededDialog();
     void SpawnLoadFailedDialog();
     void SpawnMemCardRemovedDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     void SpawnFormatDecideDialog();
     void SpawnFormatConfirmDialog();
     void SpawnFormattingDialog();
     void SpawnFormatCancelDialog();
     void SpawnFormatFailDialog();
     void SpawnFormatSuccessDialog();
+#endif
     void BackgroundPerformLoad();
     void BGCall_PerformLoad();
     static void BGExec_PerformLoad(void* p);
@@ -87,9 +89,11 @@ public:
 
 private:
     M2MTarget* m_M2MparentTarget;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool bCheckingBothSlots;
     bool bOnOtherSlot;
     unsigned int m_curDiskOpenCount;
+#endif
     MemoryDevicePort_t m_port;
     LoadGameTarget::LoadState m_state;
     bool m_bSelectionMade;

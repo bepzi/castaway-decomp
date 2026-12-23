@@ -1,5 +1,6 @@
 #ifndef TARGET_GAME_ANIMATION_SANIMATOR2_H
 #define TARGET_GAME_ANIMATION_SANIMATOR2_H
+
 #include <stddef.h>
 #include <string.h>
 
@@ -9,20 +10,18 @@
 #include <EASTL/vector.h>
 #include "common/base/core/e_redblacktree.h"
 #include "target/game/animation/sanimator2_enums.h"
-#include "common/engine/resource/e_ranim.h"
+#include "common/engine/graphics/e_animcontroller.h"
 #include "target/game/simulator/core/object_enums.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/simulator/core/tiles.h"
 #include "target/game/simulator/core/interaction.h"
-#include "common/engine/graphics/e_submodelshader.h"
 #include "target/game/simulator/core/slots.h"
 #include "target/game/simulator/core/sanimator.h"
 #include "target/game/simulator/core/treesim.h"
-#include "common/engine/resource/e_rsocialanimationset.h"
 #include "target/game/simulator/core/person.h"
-#include "awarenessmanager.h"
+#include "target/game/animation/awarenessmanager.h"
 #include "common/base/e_standard_macros.h"
 
 struct AnimParticleData;
@@ -39,12 +38,6 @@ class EBoundSphere;
 class EIWallPart;
 class EInstance;
 class EMat4;
-struct EPropItem
-{
-    unsigned int Id;
-    bool DrawInWindow;
-    ERModel* m_model;
-};
 class ERAnim;
 class ERModel;
 class ERC;
@@ -63,6 +56,13 @@ class StackElem;
 class TileList;
 class cXObject;
 class cXPerson;
+
+struct EPropItem
+{
+    unsigned int Id;
+    bool DrawInWindow;
+    ERModel* m_model;
+};
 
 enum SurfaceType
 {
@@ -90,15 +90,10 @@ enum ShoeType
     kNumShoeType
 };
 
-enum eFollowState
-{
-    kNotFollowingDestListState = 0,
-    kFollowDestListState = 1,
-    kCompletedDestListState = 2,
-    kErrorFollowingListState = 3
-};
-
 static const float kNoDesiredFacing = -10000.0f;
+static const float kFastTimeMultiplier = 2.0f;
+static const float kAnimFrameDuration = 0.03333333f;
+static const float kFullTurn = TWO_PI;
 
 class SAnimator2 : public SAnimator
 {
@@ -233,7 +228,8 @@ public:
         kMotionFlagFreeStyleSwimVelocity = 1 << 28,
     };
 
-    static const int kNumShuffleDirs = 11;
+    static const int kMaxShuffleDir = 5;
+    static const int kNumShuffleDirs = 2 * kMaxShuffleDir + 1;
     static const int kMotionTurnDurationShift = 8;
 
     enum TurnType
@@ -256,6 +252,11 @@ public:
         kPostSidestepStyle = 7,
         kFreeMoveWalkStyle = 8,
         kFreeMoveRunStyle = 9,
+    };
+
+    enum TrackCleanupFlag
+    {
+        kTrackCleanupWalkToTurn = 1 << 0
     };
 
     static const float s_minIntensity;
@@ -288,6 +289,7 @@ public:
     virtual int GetCurDestNode() { return m_CurrentDestNode; }
     virtual void ResetCensorship() {}
     virtual void SetPixelated(int) {}
+    virtual float GetRealDir() { return m_Dir; }
     virtual void Dress(const PropRef* pProp);
     virtual bool PreloadDress(const PropRef* pProp);
     virtual void Undress(const PropRef* pProp);
@@ -299,8 +301,7 @@ public:
     virtual void AttachParticleEffect(unsigned int bone, unsigned int effectId, int effectTypeAndFlags);
     virtual void DetachParticleEffect(unsigned int bone, unsigned int effectId, int effectTypeAndFlags);
     virtual bool StartParticleEffectFromEdithPrimitive(unsigned int, unsigned int);
-    virtual void SetIdleInitialized(bool b);
-    virtual float GetRealDir() { return m_Dir; }
+    virtual void SetIdleInitialized(bool bInitialized);
     virtual bool SetAwareOfObject(cXObject* obj);
     virtual bool SetAwareOfObjectKilled(cXObject* obj);
     virtual bool ClearAwareOfObject(cXObject* obj);
@@ -334,7 +335,10 @@ public:
     virtual void SetFXNodeArrayBlendFactor(EACTrack*) {}
     virtual bool IsPlayingSittingAnim() { return false; }
     virtual bool IsSmoothRouteEnabled();
-    virtual void GetAllIKBoneIndices(eIKBones, unsigned int& a, unsigned int& b, unsigned int& c);
+    virtual void GetAllIKBoneIndices(eIKBones,
+                                     unsigned int& rootBoneIdx,
+                                     unsigned int& midBoneIdx,
+                                     unsigned int& endBoneIdx);
     virtual float GetLeftRightMulFactorForRaycast() { return 1.0f; }
     virtual float GetFrontBackMulFactorForRaycast() { return 1.0f; }
     virtual float ComputeOffset();
@@ -409,7 +413,7 @@ public:
     static float GetMotiveMag(float val);
     SurfaceType GetSurfaceType();
     void playFootprint(const char* anim_event);
-    float GetAnimationTurnAngle(int m_ShuffleDir);
+    float GetAnimationTurnAngle(int ShuffleDir);
     void getTurnSkillID(const AnimRef*& SkillId, int ShuffleDir, bool& isMirrored, bool& scale);
     void getWalkRunSkillID(const AnimRef*& SkillId, bool& scale);
     void UpdateNPCAutoRun();
@@ -519,7 +523,7 @@ public:
                                            bool mirrored);
     void ProcessOverrideCarry(bool carry);
     void UpdateTrackScale(EACTrack* track, bool scale);
-    static void TrackCleanup(unsigned int a, unsigned int b);
+    static void TrackCleanup(unsigned int userParam, unsigned int flags);
     void WalkToTurnTrackEnd();
     void DisableSmoothRoute();
     void EnableSmoothRoute();
@@ -561,7 +565,7 @@ public:
     void SetWalkRunStyle(eWalkRunStyle style) { m_WalkRunStyle = style; }
     void SetDesiredAnimState(eAnimState s) { m_DesiredAnimState = s; }
     void SetCameraZoomRatio(float r) { m_CameraZoomRatio = r; }
-    bool GetPlayerControl() { return m_StateFlags & kStateFlagPlayerControl; }
+    bool GetPlayerControl() { return (m_StateFlags & kStateFlagPlayerControl) ? true : false; }
     void setAnimationDirectionToPersonDirection() { m_Dir = getPersonDirection(); }
     CasSimDescription* GetNonCostumedSimDescription() const { return m_pNonCostumedSimDesc; }
     float GetPauseMultiplier() { return m_pauseMultiplier; }
@@ -617,7 +621,7 @@ public:
         int index = -1;
         for (int i = 0; i < (int)m_PropItemArray.size(); i++)
         {
-            if (Id == m_PropItemArray[i]->Id)
+            if (m_PropItemArray[i]->Id == Id)
             {
                 index = i;
                 break;
@@ -649,7 +653,9 @@ public:
             }
 
             if (fabsf(fAngle) > PI / 8.0f)
+            {
                 m_lastRotation = kNoDesiredFacing;
+            }
         }
 
         m_fDesiredFacing = fDesiredFacing;

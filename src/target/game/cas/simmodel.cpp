@@ -31,12 +31,17 @@ const Character::eBodyPart SimModelTSC6::s_simBodyPartRenderOrder[kNumRenderable
     Character::kSIM_HAIR_TSC6
 };
 
-SimModelTSC6::SimModelTSC6() : m_pModels(NULL), m_pSimDesc(NULL)
+SimModelTSC6::SimModelTSC6()
+    : m_pModels(NULL), m_pSimDesc(NULL), m_ppChangingSimModelParts(NULL), m_pChangingTexturePart(NULL), m_bHighRes(true)
 {
-    m_ppChangingSimModelParts = NULL;
-    m_pChangingTexturePart = NULL;
-    m_bHighRes = true;
-    gSimPartsMapSizeMultiplier_CAS = _globals.Cheats.m_display_game_assets_in_cas ? 1 : 2;
+    if (_globals.Cheats.m_display_game_assets_in_cas)
+    {
+        gSimPartsMapSizeMultiplier_CAS = 1;
+    }
+    else
+    {
+        gSimPartsMapSizeMultiplier_CAS = 2;
+    }
 
     m_simModelPartHead.Init(this, true);
     m_simModelPartFacialFeature.Init(this, true);
@@ -110,6 +115,7 @@ void SimModelTSC6::DeallocateChangingData()
         {
             SAFE_DELETE(m_ppChangingSimModelParts[nBodyPartIndex]);
         }
+
         SAFE_DELETE_ARR(m_ppChangingSimModelParts);
     }
 
@@ -134,13 +140,15 @@ CasSimDescription& SimModelTSC6::GetSimDescriptionRef()
 
 void SimModelTSC6::SetSimDescription(CasSimDescription* pSimDesc)
 {
-    if (pSimDesc)
+    if (!pSimDesc)
     {
-        m_pSimDesc = pSimDesc;
-        for (int i = 0; i < Character::kSIM_NUM_BODY_PARTS_TSC6; i++)
-        {
-            m_pSimModelPart[i]->SetSimDescription(*m_pSimDesc);
-        }
+        return;
+    }
+
+    m_pSimDesc = pSimDesc;
+    for (int i = 0; i < Character::kSIM_NUM_BODY_PARTS_TSC6; i++)
+    {
+        m_pSimModelPart[i]->SetSimDescription(*m_pSimDesc);
     }
 }
 
@@ -193,12 +201,12 @@ void SimModelTSC6::ChangeClothing(bool bDeallocateCurrentModelsBeforeChange, boo
 
 void SimModelTSC6::UseChangingModels()
 {
-    bool bModelChanged[Character::kSIM_NUM_BODY_PARTS_TSC6];
     if (m_ppChangingSimModelParts == NULL || m_pChangingTexturePart == NULL)
     {
         return;
     }
 
+    bool bModelChanged[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         bModelChanged[bodyPartIndex] = false;
@@ -266,7 +274,6 @@ bool SimModelTSC6::PrepareChangingModels()
         }
     }
 
-    bool bAnyBodyPartsLoadedForMorphing;
     bool bChecked[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
@@ -274,6 +281,7 @@ bool SimModelTSC6::PrepareChangingModels()
     }
 
     unsigned int connectionList[Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6];
+    bool bAnyBodyPartsLoadedForMorphing;
     do
     {
         bAnyBodyPartsLoadedForMorphing = false;
@@ -325,7 +333,7 @@ bool SimModelTSC6::PrepareChangingModels()
 
     for (unsigned int i = 0; i < kNumTextureParts; i++)
     {
-        m_pChangingTexturePart[i].Create(m_simTexturePart[i].GetBaseName(), (m_simTexturePart[i].IsHighRes()));
+        m_pChangingTexturePart[i].Create(m_simTexturePart[i].GetBaseName(), m_simTexturePart[i].IsHighRes());
     }
 
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
@@ -364,6 +372,7 @@ bool SimModelTSC6::GetChangedModels(int* modelIDList)
         {
             modelIDList[nBodyPartIndex] = nNewModelID;
         }
+
         bAnyChanged = true;
     }
 
@@ -374,13 +383,13 @@ void SimModelTSC6::WeldChangedBodyParts() { WeldChangedBodyParts(m_pSimModelPart
 
 void SimModelTSC6::WeldChangedBodyParts(SimModelPart** ppSimModelParts)
 {
-    unsigned int connectionList[Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6];
-    bool bWelded[Character::kSIM_NUM_BODY_PARTS_TSC6][Character::kSIM_NUM_BODY_PARTS_TSC6];
     if (!ppSimModelParts)
     {
         return;
     }
 
+    unsigned int connectionList[Sim::kNUM_LATTICE_MORPH_CONNECTIONS_PER_BODY_PART_SIM_TSC6];
+    bool bWelded[Character::kSIM_NUM_BODY_PARTS_TSC6][Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         for (unsigned char bodyPartIndex2 = 0; bodyPartIndex2 < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex2++)
@@ -426,6 +435,7 @@ void SimModelTSC6::UpdateReweld(bool bRemoveMorphResources, SimModelPart** ppSim
     {
         return;
     }
+
     WeldChangedBodyParts(ppSimModelParts);
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
@@ -536,106 +546,86 @@ void SimModelTSC6::GetImageModels(Sim::eImageModelSetType imageModelSetType,
         case Sim::kIMAGE_MODEL_SET_TYPE_HEAD:
             if (nMaxBodyParts > 1)
             {
-                bodyParts[0] = Character::kSIM_HEAD_TSC6;
-                nNumParts = 1;
-                bodyParts[1] = Character::kSIM_HAIR_TSC6;
-                nNumParts = 2;
+                bodyParts[nNumParts++] = Character::kSIM_HEAD_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_HAIR_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_FACIALFEATURE:
             if (nMaxBodyParts > 1) // POTENTIAL RETAIL BUG: checks 2, writes 3
             {
-                bodyParts[0] = Character::kSIM_HEAD_TSC6;
-                nNumParts = 1;
-                bodyParts[1] = Character::kSIM_HAIR_TSC6;
-                nNumParts = 2;
-                bodyParts[2] = Character::kSIM_FACIALFEATURE_TSC6;
-                nNumParts = 3;
+                bodyParts[nNumParts++] = Character::kSIM_HEAD_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_HAIR_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_FACIALFEATURE_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_HAIR:
             if (nMaxBodyParts > 1)
             {
-                bodyParts[0] = Character::kSIM_HEAD_TSC6;
-                nNumParts = 1;
-                bodyParts[1] = Character::kSIM_HAIR_TSC6;
-                nNumParts = 2;
+                bodyParts[nNumParts++] = Character::kSIM_HEAD_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_HAIR_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_GLASSES:
             if (nMaxBodyParts > 1) // POTENTIAL RETAIL BUG: checks 2, writes 3
             {
-                bodyParts[0] = Character::kSIM_HEAD_TSC6;
-                nNumParts = 1;
-                bodyParts[1] = Character::kSIM_HAIR_TSC6;
-                nNumParts = 2;
-                bodyParts[2] = Character::kSIM_GLASSES_TSC6;
-                nNumParts = 3;
+                bodyParts[nNumParts++] = Character::kSIM_HEAD_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_HAIR_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_GLASSES_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_TORSO:
             if (nMaxBodyParts > 1)
             {
-                bodyParts[0] = Character::kSIM_TORSO_TSC6;
-                nNumParts = 1;
-                bodyParts[1] = Character::kSIM_SLEEVES_TSC6;
-                nNumParts = 2;
+                bodyParts[nNumParts++] = Character::kSIM_TORSO_TSC6;
+                bodyParts[nNumParts++] = Character::kSIM_SLEEVES_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_LOWERBODY:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_LOWERBODY_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_LOWERBODY_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_SHOES:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_SHOES_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_SHOES_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_HAT:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_HAT_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_HAT_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_NECKLACE_EARRING:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_NECKLACE_EARRING_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_NECKLACE_EARRING_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_ARM_ACCESSORY:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_ARM_ACCESSORY_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_ARM_ACCESSORY_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_BELT:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_BELT_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_BELT_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_ADDON_UPPER_BODY:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_ADDON_UPPER_BODY_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_ADDON_UPPER_BODY_TSC6;
             }
             break;
         case Sim::kIMAGE_MODEL_SET_TYPE_ADDON_LOWER_BODY:
             if (nMaxBodyParts != 0)
             {
-                bodyParts[0] = Character::kSIM_ADDON_LOWER_BODY_TSC6;
-                nNumParts = 1;
+                bodyParts[nNumParts++] = Character::kSIM_ADDON_LOWER_BODY_TSC6;
             }
             break;
     }
@@ -683,12 +673,12 @@ void SimModelTSC6::ApplyAllLatticeMorphs() { ApplyAllLatticeMorphs(m_pSimModelPa
 
 void SimModelTSC6::ApplyAllLatticeMorphs(SimModelPart** ppSimModelParts)
 {
-    EIStaticModel* bodyPartsToMorph[Character::kSIM_NUM_BODY_PARTS_TSC6];
     if (!ppSimModelParts)
     {
         return;
     }
 
+    EIStaticModel* bodyPartsToMorph[Character::kSIM_NUM_BODY_PARTS_TSC6];
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         if (ppSimModelParts[bodyPartIndex] &&
@@ -829,6 +819,7 @@ void SimModelTSC6::UnregisterCurrentBrowseMorphTargets(Character::eBodyPart body
     {
         return;
     }
+
     ERModel* pModel = GetModelPart(bodyPart)->GetModel();
     pModel->UnregisterCurrentBrowseMorphTargets();
 }
@@ -1143,9 +1134,10 @@ EIStaticModel* SimModelTSC6::GetChangingModelPart(Character::eBodyPart bodyPart)
 
 ERTexture* SimModelTSC6::GetChangingQuadrantTexture(Sim::eSimPartsMapLocation loc) const
 {
-    if (m_pChangingTexturePart != NULL)
+    if (!m_pChangingTexturePart)
     {
-        return m_pChangingTexturePart[loc].GetTexture();
+        return NULL;
     }
-    return NULL;
+
+    return m_pChangingTexturePart[loc].GetTexture();
 }

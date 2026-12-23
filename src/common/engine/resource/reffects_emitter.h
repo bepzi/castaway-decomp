@@ -4,6 +4,7 @@
 #include <new>
 #include "common/base/core/e_typeinfo.h"
 
+#include "common/engine/effects/fastparticlebirthdata.h"
 #include "common/engine/resource/e_resource.h"
 
 class EFile;
@@ -17,7 +18,6 @@ namespace Effects
 {
     class FastParticleEmitter;
 }
-struct FastParticleBirthDataNgc;
 struct FastParticleEmitterInitDataV1;
 
 class REffectsEmitter : public EResource
@@ -30,7 +30,7 @@ public:
     };
 
 public:
-    E_DECLARE_RESOURCE_TYPE(REffectsEmitter, EResource);
+    E_DECLARE_TYPE(REffectsEmitter, EResource);
     virtual ~REffectsEmitter();
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();
@@ -45,7 +45,7 @@ public:
 
 private:
     Effects::FastParticleEmitterInitData* m_pEmitterInitData;
-    FastParticleBirthDataNgc* m_pParticleBirthData;
+    FastParticleBirthData* m_pParticleBirthData;
     ERTexture* m_pTexture;
     unsigned int m_resourceFlags;
 };

@@ -1,5 +1,6 @@
 #include "common/base/core/e_dataheader.h"
 #include "common/base/core/e_file.h"
+#include "common/base/core/e_filesystem.h"
 #include "common/base/e_standard_heap.h"
 
 EDataHeader::EDataHeader()
@@ -42,6 +43,17 @@ bool EDataHeader::Read(EFile& f, unsigned int signature, unsigned int minVersion
 
         if (m_nSignature != signature)
         {
+            char szExpected[sizeof(signature) + 1];
+            char szFound[sizeof(signature) + 1];
+            int i;
+            for (i = 0; i < (int)sizeof(signature); i++)
+            {
+                szExpected[i] = ((char*)&signature)[i];
+                szFound[i] = ((char*)&m_nSignature)[i];
+            }
+            szExpected[i] = 0;
+            szFound[i] = 0;
+
             if (retryCnt < kMaxReadTries)
             {
                 continue;

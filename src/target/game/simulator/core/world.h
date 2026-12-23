@@ -60,7 +60,7 @@ public:
     void ComputeRooms(int inLevel);
     int ComputeArchValue(bool* outValid);
     void OffsetWorld(const CTilePt& inOffset);
-    bool OutOfBuildingBounds(const CTilePt& in, bool) const;
+    bool OutOfBuildingBounds(const CTilePt& in, bool diagonal) const;
     void ClampToGrid(CTilePt& aPt) const;
     bool OutOfGrid(const CTilePt& in) const;
     int GetXSize() const;

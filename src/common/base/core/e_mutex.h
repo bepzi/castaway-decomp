@@ -13,6 +13,8 @@ public:
     virtual bool Acquire(const char*, int, unsigned int timeout);
     virtual bool Release(const char*, int);
     EMutex();
+    void Lock() { Acquire(kWaitForever); }
+    void Unlock() { Release(); }
 
 protected:
     ESemaphore m_sema;

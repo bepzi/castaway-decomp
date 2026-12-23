@@ -34,20 +34,18 @@ void EIObjectMan::TurnOffAllHighlights(unsigned int flag)
             break;
     }
 
-    RBIteratorPtrType* i = m_objects.Head();
-    flags = ~flags;
-    while (i != NULL)
+    for (RBIteratorPtrType* i = m_objects.Head(); i != NULL; i = ERedBlackTree::Next(i))
     {
-        ISimInstance* pData = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(i);
-        pData->m_cursFlags &= flags;
-        i = ERedBlackTree::Next(i);
+        ISimInstance* pData = m_objects.GetValue(i);
+        pData->m_cursFlags &= ~flags;
     }
 }
 
 void EIObjectMan::GetObjectsWithCursorHighlight(unsigned int flag, TNodeList<ISimInstance*>& vList)
 {
     TileList paintingTileList;
-    for (cXObject* pObject = GetObjectModule()->GetFirst(); pObject; pObject = pObject->GetNext())
+    ObjectModule* pModule = GetObjectModule();
+    for (cXObject* pObject = pModule->GetFirst(); pObject; pObject = pObject->GetNext())
     {
         signed short wflags = pObject->GetData(cXObject::kObjDataWallPlacementFlags);
         if (wflags != 0 && !pObject->IsStructure())
@@ -59,7 +57,7 @@ void EIObjectMan::GetObjectsWithCursorHighlight(unsigned int flag, TNodeList<ISi
 
     for (RBIteratorPtrType* i = m_objects.Head(); i; i = ERedBlackTree::Next(i))
     {
-        ISimInstance* pData = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(i);
+        ISimInstance* pData = m_objects.GetValue(i);
         cXObject* pObj = pData->GetXOb();
         if (!(pData->m_cursFlags & flag))
         {
@@ -96,7 +94,7 @@ void EIObjectMan::GetObjects(TNodeList<ISimInstance*>& vList)
 {
     for (RBIteratorPtrType* i = m_objects.Head(); i; i = ERedBlackTree::Next(i))
     {
-        ISimInstance* pData = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(i);
+        ISimInstance* pData = m_objects.GetValue(i);
         vList.AddTail(pData);
     }
 }
@@ -136,6 +134,7 @@ ISimInstance* EIObjectMan::AddObject(cXObject* pXObject, ERLevel* pLevel)
             {
                 pLevel->InsertSkydomeInstance(pModel);
             }
+
             pModel->InsertSubModelsInHouse(pLevel);
 
             if (!pModel->GetXOb()->IsVehicle())
@@ -143,6 +142,7 @@ ISimInstance* EIObjectMan::AddObject(cXObject* pXObject, ERLevel* pLevel)
                 pModel->RegisterThisSideFn((unsigned int)pXObject, ThisSide);
                 pModel->RegisterOtherSideFn((unsigned int)pModel, OtherSide);
             }
+
             pModel->RegisterHiddenFn((unsigned int)pXObject, Hidden);
 
             if (pModel->GetXOb()->IsWindow())
@@ -170,7 +170,7 @@ void EIObjectMan::RemoveObjectsFromHouse(ERLevel* pLevel)
 {
     for (RBIteratorPtrType* i = m_objects.Head(); i; i = ERedBlackTree::Next(i))
     {
-        ISimInstance* pIModel = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(i);
+        ISimInstance* pIModel = m_objects.GetValue(i);
         pLevel->RemoveInstance(pIModel);
         pIModel->RemoveSubModelsFromHouse(pLevel);
     }
@@ -190,7 +190,9 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
     {
         return NULL;
     }
-    if ((pDef->pResData ? pDef->pResData->objectStates.size() : 0) < 1)
+
+    int numStates = pDef->pResData ? pDef->pResData->objectStates.size() : 0;
+    if (numStates < 1)
     {
         return NULL;
     }
@@ -213,7 +215,7 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
         {
             pRetVal = new ISimsCounterTopObject;
         }
-        else if (eormodelId == EResourceManager::CalcId("boxwood_hedge", true))
+        else if (EResourceManager::CalcId("boxwood_hedge", true) == eormodelId)
         {
             pRetVal = new IShrubObject;
         }
@@ -254,7 +256,7 @@ bool APlacementObject(unsigned int guid)
 {
     for (int q = 0; q < KFTTarget::kNumHuts; q++)
     {
-        if ((int)guid == KFTTarget::HutDataTable[q].placementObjectGuid)
+        if (KFTTarget::HutDataTable[q].placementObjectGuid == (int)guid)
         {
             return true;
         }
@@ -263,6 +265,7 @@ bool APlacementObject(unsigned int guid)
 }
 
 static const int kMaxSkippedObjects = 15;
+static const float kNodesPerObjectCost = 6.75f;
 
 struct model_dat
 {
@@ -310,7 +313,7 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
         EAnimController* ac = pInst->GetAnimController();
         if (ac)
         {
-            cost += ac->GetNodeCount() / 6.75f;
+            cost += ac->GetNodeCount() / kNodesPerObjectCost;
         }
 
         ERModel* model = pInst->GetModel();
@@ -340,14 +343,12 @@ void EIObjectMan::CountObjects(float& uniqueObjects,
 
 void EIObjectMan::ReOrientHouse(bool)
 {
-    RBIteratorPtrType* it = m_objects.Head();
-    while (it != NULL)
+    for (RBIteratorPtrType* it = m_objects.Head(); it != NULL; it = ERedBlackTree::Next(it))
     {
-        ISimInstance* pInst = TRedBlackTree<unsigned int, ISimInstance*>::GetValue(it);
+        ISimInstance* pInst = m_objects.GetValue(it);
         if (!pInst->GetIsPerson())
         {
             pInst->SetObjOrient();
         }
-        it = ERedBlackTree::Next(it);
     }
 }

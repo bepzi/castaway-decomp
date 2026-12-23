@@ -1,4 +1,5 @@
 #include "common/base/core/e_locstring.h"
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/cas/ezodiac.h"
 #include "target/game/global.h"
 #include "target/game/simulator/core/neighbor.h"
@@ -8,7 +9,7 @@ static int sLocalToPersonDataMap[kNumPersonalityTraits] = { Neighbor::kNeighborD
                                                             Neighbor::kNeighborDataNeat,
                                                             Neighbor::kNeighborDataActive };
 static ELocString sLocalized[kNumZodiacSigns];
-static bool sInited;
+static bool sInited = false;
 
 bool InitZodiac()
 {
@@ -74,10 +75,11 @@ signed short ComputeZodiacSign(const short* personData)
 unsigned int ComputeZodiacSignFromSimDesc(const unsigned char* personality)
 {
     float location[kNumPersonalityTraits];
-    for (int i = 0; i < kNumPersonalityTraits; i++)
-    {
-        location[i] = personality[i];
-    }
+    location[kPersonalityOutgoing] = personality[kPersonalityOutgoing];
+    location[kPersonalityNice] = personality[kPersonalityNice];
+    location[kPersonalityPlayful] = personality[kPersonalityPlayful];
+    location[kPersonalityNeat] = personality[kPersonalityNeat];
+    location[kPersonalityActive] = personality[kPersonalityActive];
     return ComputeZodiacSignAux(location);
 }
 

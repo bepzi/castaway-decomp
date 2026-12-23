@@ -6,16 +6,22 @@
 #include "objselector.h"
 #include "tfindres.h"
 
-unsigned short* CatalogResourceImpl::pDefault = (unsigned short*)"\0?\0\0";
+unsigned short* CatalogResourceImpl::pDefault = (unsigned short*)L"?\0";
 
-CatalogResource* CatalogResource::CreateInstance() { return new CatalogResourceImpl; }
-
-CatalogResourceImpl::CatalogResourceImpl()
+inline CatalogResourceImpl::CatalogResourceImpl()
 {
     fName.SetPtr((const unsigned short* const*)&pDefault);
     fDesc.SetPtr((const unsigned short* const*)&pDefault);
     fShortName.SetPtr((const unsigned short* const*)&pDefault);
 }
+
+inline ELocString CatalogResourceImpl::GetName() { return fName; }
+
+inline ELocString CatalogResourceImpl::GetDescription() { return fDesc; }
+
+inline ELocString CatalogResourceImpl::GetShortName() { return fShortName; }
+
+CatalogResource* CatalogResource::CreateInstance() { return new CatalogResourceImpl; }
 
 void CatalogResource::DestroyInstance(CatalogResource* p) { delete (CatalogResourceImpl*)p; }
 
@@ -32,9 +38,3 @@ int CatalogResourceImpl::Load(ObjSelector* sel, short id, bool)
     }
     return -1;
 }
-
-ELocString CatalogResourceImpl::GetName() { return fName; }
-
-ELocString CatalogResourceImpl::GetDescription() { return fDesc; }
-
-ELocString CatalogResourceImpl::GetShortName() { return fShortName; }

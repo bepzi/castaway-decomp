@@ -88,7 +88,20 @@ private:
 public:
     static void RefreshResource(EResource* pResource, EFile* pFile);
 
-    struct ResourceIndexRecord;
+    virtual ~EResourceManager();
+    virtual void Init(const char* dataType);
+    virtual void Shutdown();
+    virtual EResource* AddRefAsync(unsigned int id);
+    virtual EResource* AddRefAsync(const char* name);
+    virtual EFile* GetArchiveFile();
+    virtual EAHeap* GetHeap();
+    virtual int GetAllocationFlags() const { return 0; }
+    virtual bool CanCache() { return false; }
+    virtual bool CanCache(EResource*) { return CanCache(); }
+    virtual EResource* AllocateAndLoadResource(EFile*, unsigned int, unsigned int) = 0;
+    bool IsValid(unsigned int id) { return GetSize(id) != 0; }
+    void SetDiscOffset(unsigned int offset) { m_DiscOffset = offset; }
+
     struct ResourceIndexRecord
     {
         static bool CheckPos(const EResourceManager::ResourceIndexRecord& a,
@@ -105,36 +118,46 @@ public:
         unsigned int m_zero;
         unsigned int m_count;
         unsigned int m_size;
-        unsigned int m_unknown3;
+        unsigned short m_unknown12;
+        unsigned short m_extraSize;
         unsigned int m_unknown4;
     };
 
-    virtual ~EResourceManager();
-    virtual void Init(const char* dataType);
-    virtual void Shutdown();
-    virtual EResource* AddRefAsync(unsigned int id);
-    virtual EResource* AddRefAsync(const char* name);
-    virtual EFile* GetArchiveFile();
-    virtual EAHeap* GetHeap();
-    virtual int GetAllocationFlags() const { return 0; }
-    virtual bool CanCache() { return false; }
-    virtual bool CanCache(EResource*) { return CanCache(); }
-    virtual EResource* AllocateAndLoadResource(EFile*, unsigned int, unsigned int) = 0;
-    bool IsValid(unsigned int id) { return GetSize(id) != 0; }
-    void SetDiscOffset(unsigned int offset) { m_DiscOffset = offset; }
+    struct ResourceIndexEntry
+    {
+        unsigned int m_pos;
+        unsigned int m_len;
+    };
+
     static bool LookupId(EResourceManager* pMan, unsigned int id, unsigned int& pos, unsigned int& len)
     { return pMan->LookupId(id, pos, len); }
     EResourceManager();
     void CalcPath();
     void CloseArchiveFile();
-    static int BinarySearch(unsigned int id, EResIndexWord* ids, int count);
-    EResIndexWord* IndexIds(int& count) const
+    bool IsIndexExtended() const { return !m_pIndex[0]; }
+    EResIndexWord* GetIndexIds() const
     {
-        EResIndexWord* pIndex = m_pIndex;
-        bool bExtended = pIndex[0] == 0;
-        count = bExtended ? pIndex[1] : pIndex[0];
-        return (EResIndexWord*)((char*)pIndex + (bExtended ? sizeof(ResourceIndexHeader) : 4));
+        int headerSize = IsIndexExtended() ? sizeof(ResourceIndexHeader) : sizeof(EResIndexWord);
+        return (EResIndexWord*)((char*)m_pIndex + headerSize);
     }
+    ResourceIndexEntry* GetIndexEntries() const { return (ResourceIndexEntry*)(GetIndexIds() + GetIndexCount()); }
+    void GetIndexRecord(int index, ResourceIndexRecord& record) const
+    {
+        record.m_id = GetIndexIds()[index];
+        if (m_pIndex)
+        {
+            const ResourceIndexEntry& entry = GetIndexEntries()[index];
+            record.m_pos = entry.m_pos;
+            record.m_len = entry.m_len;
+        }
+    }
+    int GetIndexCount() const;
+    const ResourceIndexHeader* GetIndexHeader() const { return (const ResourceIndexHeader*)m_pIndex; }
+    bool HasIndexExtraData() const { return IsIndexExtended() ? GetIndexHeader()->m_extraSize != 0 : false; }
+    char* GetIndexExtraData() const
+    { return (char*)GetIndexIds() + GetIndexCount() * (sizeof(EResIndexWord) + sizeof(ResourceIndexEntry)); }
+    static int BinarySearch(unsigned int id, EResIndexWord* ids, int count);
+    int FindInIndex(unsigned int id) const;
     bool LookupId(unsigned int id, unsigned int& posOut, unsigned int& lengthOut);
     void AddRefAll();
     void AddDelRefAll();

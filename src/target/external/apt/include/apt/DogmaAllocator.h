@@ -7,11 +7,13 @@ struct _DOGMA_MemPool;
 class DOGMA_PoolManager
 {
 public:
+    static const size_t kSizeStep = 4;
+
     struct _OutsideAllocationT;
     struct _OutsideAllocationT
     {
         void* GetReturnedPointer() { return returnedMemory; }
-        static size_t GetStructOverHead() { return 8; }
+        static size_t GetStructOverHead() { return 2 * sizeof(_OutsideAllocationT*); }
         static DOGMA_PoolManager::_OutsideAllocationT* GetStructPointerFromReturnedPointer(const void* pReturned)
         { return (DOGMA_PoolManager::_OutsideAllocationT*)((char*)pReturned - GetStructOverHead()); }
 
@@ -24,6 +26,8 @@ public:
 
     void* operator new(size_t nSize);
     void operator delete(void* p, size_t nSize);
+    void* operator new[](size_t nSize);
+    void operator delete[](void* p, size_t nSize);
     DOGMA_PoolManager(size_t mainPoolSizeBytes,
                       size_t overflowPoolSizeBytes,
                       size_t,
@@ -42,13 +46,14 @@ public:
     void* ConsumeFreeBlockBySize(size_t nSize);
     void AddFreeBlockBySize(void* pBlock, size_t nSize);
     size_t ToNextValidSize(size_t nSize);
-    bool HasFreeBlockBySize(size_t nSize) { return mpaFirstFreeBySize[nSize / 4] != NULL; }
+    size_t GetBytesUsed() const;
+    bool HasFreeBlockBySize(size_t nSize) { return mpaFirstFreeBySize[nSize / kSizeStep] != NULL; }
 
 protected:
     unsigned int** mpaFirstFreeBySize;
     _DOGMA_MemPool* mpFirstPool;
     size_t mnOverflowPoolSize;
-    size_t mnMaxSizeAllocation;
+    const size_t mnMaxSizeAllocation;
     unsigned int mnOffsetToStoreNext : 8;
     unsigned int mnOffsetToStoreSize : 8;
     unsigned int mnOffsetToStorePrev : 8;
@@ -68,11 +73,12 @@ struct _DOGMA_MemPool
     void SetupPool(_DOGMA_MemPool* pNextPool, size_t nPoolSize)
     {
         mpNextPool = pNextPool;
-        mnPoolSize = nPoolSize - 15;
-        mnPoolFree = nPoolSize - 15;
+        mnPoolSize = nPoolSize - (sizeof(*this) - sizeof(mPoolStart));
+        mnPoolFree = nPoolSize - (sizeof(*this) - sizeof(mPoolStart));
     }
     _DOGMA_MemPool* GetNextPool() const { return mpNextPool; }
     bool CanFitBytes(size_t nBytes) const { return nBytes <= mnPoolFree; }
+    size_t GetBytesUsed() const { return mnPoolSize - mnPoolFree; }
 
     void* ConsumeBytes(size_t nBytes)
     {
@@ -98,5 +104,9 @@ protected:
     size_t mnPoolFree;
     unsigned char mPoolStart;
 };
+
+extern DOGMA_PoolManager* gpNonGCPoolManager;
+void* AptNonGCAllocSaveSize(size_t size);
+void AptNonGCFreeSavedSize(void* p);
 
 #endif

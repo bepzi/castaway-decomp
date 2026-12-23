@@ -14,6 +14,7 @@ class MSSTarget : public UIObjectBase
 public:
     static const int kMaxLocNameLength = 16;
     static const size_t kNumSongFlags = 32;
+    static const size_t kReturnStringSize = 1024;
 
 public:
     virtual ~MSSTarget();

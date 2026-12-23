@@ -12,11 +12,11 @@ class EResource;
 class EModelManager : public EResourceManager
 {
 public:
+    ERModel* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (ERModel*)EResourceManager::AddRef(id, pFile, length); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);
-    ERModel* AddRef(unsigned int id, EFile* pFile, int length)
-    { return (ERModel*)EResourceManager::AddRef(id, pFile, length); }
 };
 
 extern EModelManager _modelman;

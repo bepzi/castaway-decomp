@@ -13,10 +13,17 @@ class AnimTableImpl : public AnimTable
 public:
     virtual ~AnimTableImpl();
     virtual int Load(unsigned int fileID, short resID);
-    virtual signed short GetID();
+    virtual signed short GetID() { return m_pAnimRefTable->resID; }
     virtual AnimRef* GetEntry(int entryNum);
-    virtual char* GetEntryName(int);
-    virtual int CountEntries() const;
+    virtual int CountEntries() const
+    {
+        if (m_pAnimRefTable)
+        {
+            return m_pAnimRefTable->animNames.size();
+        }
+        return 0;
+    }
+    virtual char* GetEntryName(int) { return NULL; }
     AnimTableImpl();
 
     const AnimRefTable* m_pAnimRefTable;
@@ -51,17 +58,6 @@ AnimRef* AnimTableImpl::GetEntry(int entryNum)
     }
     return NULL;
 }
-
-signed short AnimTableImpl::GetID() { return m_pAnimRefTable->resID; }
-
-int AnimTableImpl::CountEntries() const
-{
-    if (m_pAnimRefTable)
-        return m_pAnimRefTable->animNames.size();
-    return 0;
-}
-
-char* AnimTableImpl::GetEntryName(int) { return NULL; }
 
 const char* GetAnimTableEntryName(AnimTable* table, int entryNum)
 {

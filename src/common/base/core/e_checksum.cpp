@@ -55,13 +55,6 @@ unsigned int EChecksum::Compute(const char* str)
     return crc ^ 0xFFFFFFFF;
 }
 
-unsigned int EChecksum::ComputeLower(const char* str)
-{
-    EString s(str);
-    s.MakeLower();
-    return Compute((const char*)s);
-}
-
 unsigned int EChecksum::ComputeSymbol(const char* str, unsigned int seed)
 {
     unsigned int crc = 0xFFFFFFFF;
@@ -86,9 +79,16 @@ unsigned int EChecksum::ComputeSymbol(const char* str, unsigned int seed)
             c = '_';
         }
 
-        str++;
         crc = (crc >> 8) ^ m_table[(crc & 0xFF) ^ c];
+        str++;
     }
 
     return crc ^ 0xFFFFFFFF;
+}
+
+unsigned int EChecksum::ComputeLower(const char* str)
+{
+    EString s(str);
+    s.MakeLower();
+    return Compute((const char*)s);
 }

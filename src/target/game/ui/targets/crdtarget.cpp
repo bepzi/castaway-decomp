@@ -49,14 +49,7 @@ CRDTarget::CRDTarget(UIObjectBase* pCallingTarget)
     , m_displayState(false)
     , m_pCallingTarget(pCallingTarget)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CRDTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CRDTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CRDTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CRDTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &CRDTarget::Draw);
-
-    m_className = "CRDTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CRDTarget, "CRDTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
     InstallDraw(UIDrawTable::eLowPriority);
 
@@ -113,6 +106,7 @@ CRDTarget::~CRDTarget()
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CRDTarget::HideCredits");
     }
 #endif
+
     popAptButtonFilter(m_filterId);
 
     if (m_cheatEnabled)
@@ -120,6 +114,7 @@ CRDTarget::~CRDTarget()
         HidePhoto();
         m_cheatEnabled = false;
     }
+
     if (win)
     {
         SAFE_DELETE(win);
@@ -133,6 +128,7 @@ CRDTarget::~CRDTarget()
     {
         _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Credits);
     }
+
     UIObjectBaseClean();
 }
 
@@ -155,12 +151,17 @@ void CRDTarget::SetVariable(const char* szCommand, const char*)
     {
         HideCredits();
     }
-    else if (!strcmp("CRD_X_BUTTON", szCommand)) {}
+    else if (!strcmp("CRD_X_BUTTON", szCommand))
+    {
+#if defined(EA_PLATFORM_PS2)
+        HideCredits();
+#endif
+    }
 }
 
 char* CRDTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (!strcmp("CRD_exists", szVar))
@@ -177,17 +178,19 @@ char* CRDTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%d", 0);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* CRDTarget::GetLocalizable(const char*)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
-    ewcslen(wideStr);
+
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
+
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
     SimsAptFreeFunc(wideStr);
@@ -265,6 +268,7 @@ void CRDTarget::ShowCredits()
     }
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Credits);
+
     UIReflow reflow;
     reflow.OpenReflowBlock();
     reflow.Reflow_Id("CRD");
@@ -276,6 +280,7 @@ void CRDTarget::ShowCredits()
     reflow.OpenTweenBlock("CRD", kCreditsFadeDurationMS, 0, "CRD_show_callback");
     reflow.Tween_Alpha(255);
     reflow.SubmitTweenBlock();
+
     m_CRDActive = true;
     m_tweenActive = true;
 }
@@ -360,7 +365,6 @@ void CRDTarget::InitCreditsTextFetch()
 
 void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
 {
-    unsigned short* oldTextPos;
     bool drawnFirst;
     float curYoffset;
     float pghHeight;
@@ -378,7 +382,6 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
     EVec4 cTrans(0.0f);
     EVec4 cScale(1.0f);
     EMat4 tmpM;
-    char numStr[8];
     static EVec2 textWidHei;
     static float yBaseOffset;
 
@@ -411,10 +414,11 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
     drawnFirst = false;
     firstHeight = 0.0f;
     tmpM.Id();
+
     while (curYoffset <= params->BR->y - m_nCreditsLineHeight)
     {
-        tmpTextOffset = curTextOffset;
         bool doDraw = false;
+        tmpTextOffset = curTextOffset;
         while (*tmpTextOffset != 0 && *tmpTextOffset != L'\n' && *tmpTextOffset != L'\r')
         {
             doDraw = true;
@@ -430,6 +434,7 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
 
                 tmpChar16 = *tmpTextOffset;
                 *tmpTextOffset = 0;
+
                 AptParagraph* pPgh = new AptParagraph;
 
                 tl.y = 0.0f;
@@ -458,12 +463,14 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
 
                 pPgh->Build(tl, br, fontSize, vCol, AptStringAlignment_Center, curTextOffset);
                 *tmpTextOffset = tmpChar16;
+
                 if (pPgh->m_pLineList->m_pNext)
                 {
                     while (tmpTextOffset != curTextOffset && pPgh->m_pLineList->m_pNext)
                     {
                         delete pPgh;
                         tmpTextOffset--;
+
                         while (tmpTextOffset != curTextOffset && *tmpTextOffset != L' ' && *tmpTextOffset != L'|')
                         {
                             tmpTextOffset--;
@@ -479,9 +486,10 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
                 }
 
                 pghHeight = pPgh->GetParagraphHeight();
+
                 _globals.m_pFont->SetColor(vCol);
                 _globals.m_pFont->Select(prc);
-                prc->SetRasterModes(E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4, 0);
+                prc->SetRasterModes(E_RASTER_ALPHABLEND | E_RASTER_TEXTURE, 0);
                 prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.95f, 0);
                 pPgh->Draw(prc, &tmpM, &cScale, &cTrans);
                 delete pPgh;
@@ -517,17 +525,20 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
         }
         else
         {
+            char numStr[8];
             strcpy(nextRow, "creditsblock");
             Sprintf(numStr, "%d", m_nNextBlock);
             strcat(nextRow, numStr);
 
-            oldTextPos = m_pCreditsTextPos;
             m_nNextBlock = (m_nNextBlock + 1) % kNumCreditsBlocks;
-            carryOverCount = tmpTextOffset - oldTextPos;
-            memmove(m_pCreditsText, oldTextPos, carryOverCount * sizeof(*m_pCreditsText));
+
+            carryOverCount = tmpTextOffset - m_pCreditsTextPos;
+            int curOffset = curTextOffset - m_pCreditsTextPos;
+            memmove(m_pCreditsText, m_pCreditsTextPos, carryOverCount * sizeof(*m_pCreditsText));
             ewcscpy(m_pCreditsText + carryOverCount, _globals.GetNewUIString(nextRow, NULL));
+
             m_pCreditsTextPos = m_pCreditsText;
-            curTextOffset = m_pCreditsTextPos + (curTextOffset - oldTextPos);
+            curTextOffset = m_pCreditsTextPos + curOffset;
         }
     }
 
@@ -537,7 +548,7 @@ void CRDTarget::ScrollingCallback(ERC* prc, const structDrawCBparams* params)
     }
     else
     {
-        scrollAmount = m_creditsSpeed * (0.1f * (_dt * (params->BR->y - params->TL->y)));
+        scrollAmount = (_dt * (params->BR->y - params->TL->y)) * 0.1f * m_creditsSpeed;
     }
 
     EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());

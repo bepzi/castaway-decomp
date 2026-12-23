@@ -11,7 +11,9 @@ public:
     virtual void* _dyncastimpl(SCID id)
     {
         if (id == SCID_StdResFile)
+        {
             return this;
+        }
         return ((iResFile*)this)->_dyncastimpl(id);
     }
     virtual int Open(const StringBuffer& inName);

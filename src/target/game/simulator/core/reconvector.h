@@ -43,7 +43,7 @@ void DoPtrVectorStream(eastl::vector<T*, eastl::allocator>& cont, ReconBuffer* r
     {
         i = cont.end();
         cont.insert(i, size - cont.size(), 0);
-        cont.size();
+        E_ASSERT(cont.size() == size);
     }
     while (cont.size() > size)
     {

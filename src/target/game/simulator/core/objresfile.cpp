@@ -1,6 +1,7 @@
 #include "target/game/simulator/core/objresfile.h"
 #include "globs.h"
 #include "objectfolder.h"
+#include "treetab.h"
 
 const char* ObjResFile::GetXmlExtension() { return ".xml"; }
 

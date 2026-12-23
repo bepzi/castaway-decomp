@@ -151,7 +151,7 @@ void MUStatesLoadHouse::Reset()
     m_returnOperation = eReturnOperation_None;
 }
 
-void MUStatesLoadHouse::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void MUStatesLoadHouse::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 static const float kLoadHouseDisplayTime = 0.01f;
 static const float kLoadHouseHalfTime = 0.005f;
@@ -232,7 +232,7 @@ void MUStatesTransitionSaveExistingGame::Reset()
     m_returnOperation = eReturnOperation_None;
 }
 
-void MUStatesTransitionSaveExistingGame::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void MUStatesTransitionSaveExistingGame::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 void MUStatesTransitionSaveExistingGame::Update(float fDeltaSeconds)
 {
@@ -262,6 +262,12 @@ void MUStatesTransitionSaveExistingGame::Update(float fDeltaSeconds)
     }
 }
 
+inline MUStatesTransitionAutoSaveExisting::MUStatesTransitionAutoSaveExisting(int id) : StateMachineState(id, -1) {}
+
+inline MUStatesLoadHouse::MUStatesLoadHouse(int id) : StateMachineState(id, -1) {}
+
+inline MUStatesProcessRequests::MUStatesProcessRequests(int id) : StateMachineState(id, -1) {}
+
 void MUStateMachine::Startup()
 {
     SimsMemCardWrap::Init();
@@ -272,12 +278,6 @@ void MUStateMachine::Startup()
     AddState(new MUStatesTransitionSaveExistingGame(kStateTransitionSaveExistingGame));
     Reset();
 }
-
-MUStatesTransitionAutoSaveExisting::MUStatesTransitionAutoSaveExisting(int id) : StateMachineState(id, -1) {}
-
-MUStatesLoadHouse::MUStatesLoadHouse(int id) : StateMachineState(id, -1) {}
-
-MUStatesProcessRequests::MUStatesProcessRequests(int id) : StateMachineState(id, -1) {}
 
 void MUStateMachine::Shutdown()
 {
@@ -304,7 +304,7 @@ void MUStateMachine::Draw(ERC* prc)
 MUStateMachine::eMURequest MUStateMachine::MURequest(MUStateMachine::eMURequest eRequest)
 {
     MUStateMachine::eMURequest rc = eMURequest_None;
-    if (m_pendingRequest == eMURequest_None && eRequest > eMURequest_None && eRequest < eMURequest_LAST)
+    if (m_pendingRequest == eMURequest_None && (eRequest > eMURequest_None && eRequest < eMURequest_LAST))
     {
         m_pendingRequest = eRequest;
         rc = eRequest;
@@ -324,10 +324,10 @@ eMUResult MUStateMachine::MUPollForResult(MUStateMachine::eMURequest eRequest)
     return result;
 }
 
-MUStatesProcessRequests::~MUStatesProcessRequests() {}
+inline MUStatesProcessRequests::~MUStatesProcessRequests() {}
 
-MUStatesLoadHouse::~MUStatesLoadHouse() {}
+inline MUStatesLoadHouse::~MUStatesLoadHouse() {}
 
-MUStatesTransitionAutoSaveExisting::~MUStatesTransitionAutoSaveExisting() {}
+inline MUStatesTransitionAutoSaveExisting::~MUStatesTransitionAutoSaveExisting() {}
 
-MUStatesTransitionSaveExistingGame::~MUStatesTransitionSaveExistingGame() {}
+inline MUStatesTransitionSaveExistingGame::~MUStatesTransitionSaveExistingGame() {}

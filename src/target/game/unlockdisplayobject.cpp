@@ -2,6 +2,12 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/assets/models.h"
 
+static const float kRotAddsPerSecond = 60.0f;
+static const float kHoldTrackPos = 0.999f;
+static const float kBirdbathBoundScaleX = 0.3f;
+static const float kBirdbathBoundScaleY = 0.66f;
+static const float kBirdbathBoundScaleZ = 0.2f;
+
 CUnlockDisplayObject::CUnlockDisplayObject()
 {
     m_objectType = eUnlockDisplayType_object;
@@ -32,6 +38,7 @@ CUnlockDisplayObject::CUnlockDisplayObject()
 CUnlockDisplayObject::~CUnlockDisplayObject()
 {
     delete m_staticModel;
+
     if (m_state != eUnlockDisplayStates_None)
     {
         if (m_pModel)
@@ -95,6 +102,7 @@ void CUnlockDisplayObject::Setup()
         m_pAC->Init(m_characterID, E_AC_OBJECT_TYPE, 0);
         m_pAC->SetModelScaler(m_pModel->m_scaler);
     }
+
     m_staticModel->SetModel(m_modelID, false, NULL, NULL);
 }
 
@@ -142,12 +150,12 @@ void CUnlockDisplayObject::Update()
             m_pModel->CalcOrientedBoundBox(mat, bound);
             if (m_modelID == kModel_art_sculpture_birdbath)
             {
-                bound.vMin.x *= 0.3f;
+                bound.vMin.x *= kBirdbathBoundScaleX;
                 bound.vMax.x = -bound.vMin.x;
-                bound.vMin.y *= 0.66f;
+                bound.vMin.y *= kBirdbathBoundScaleY;
                 bound.vMax.y = -bound.vMin.y;
                 bound.vMin.z = 0.0f;
-                bound.vMax.z *= 0.2f;
+                bound.vMax.z *= kBirdbathBoundScaleZ;
             }
 
             m_radius = (bound.vMax - bound.vMin).Mag() / 2.0f;
@@ -176,7 +184,7 @@ void CUnlockDisplayObject::Update()
             break;
 
         case eUnlockDisplayStates_Active:
-            m_vRot += m_vRotAdd * (60.0f * _dt);
+            m_vRot += m_vRotAdd * (kRotAddsPerSecond * _dt);
             m_bDrawEnable = true;
             if (m_bSimple)
             {
@@ -193,7 +201,7 @@ void CUnlockDisplayObject::Update()
             if (m_bPlayAndHold)
             {
                 m_pAC->SetTrackSpeed(E_AC_MAIN_TRACK, 0.0f);
-                m_pAC->SetTrackPos(E_AC_MAIN_TRACK, 0.999f, true);
+                m_pAC->SetTrackPos(E_AC_MAIN_TRACK, kHoldTrackPos, true);
                 m_state = eUnlockDisplayStates_Done;
             }
             else if (m_animationLoops != 0)
@@ -251,6 +259,7 @@ bool CUnlockDisplayObject::IsActive()
     {
         rc = true;
     }
+
     return rc;
 }
 

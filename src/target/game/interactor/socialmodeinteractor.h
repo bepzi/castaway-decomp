@@ -36,6 +36,9 @@ namespace InteractorModule
         void ResetChosenAction();
 
     private:
+        static const signed short kNoActionChosen = -1;
+        static const signed short kNullInteractionChosen = -2;
+
         signed short m_ChosenActionID;
         unsigned int m_externalFilterId;
         unsigned int m_internalFilterId;

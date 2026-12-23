@@ -4,7 +4,7 @@
 #include "common/engine/resource/e_rshader.h"
 #include "target/game/assets/shaders.h"
 
-UI2D* UI2D::s_pInstance;
+UI2D* UI2D::s_pInstance = NULL;
 
 UI2D::UI2D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {

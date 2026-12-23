@@ -70,10 +70,12 @@ private:
     cXPerson* m_selectedPerson;
     bool m_selectedPersonChanged;
     UIReflow m_reflow;
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_MotiveX;
     int m_MotiveY;
     int m_MotiveWidth;
     int m_Height;
+#endif
     int m_numberUnlocked;
     bool m_forceUpdatePending;
 };

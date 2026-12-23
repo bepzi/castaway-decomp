@@ -22,12 +22,12 @@
 static const int kClothingLlamaKingsCrown = 144;
 static const int kBitsPerGatheredWord = 32;
 
-char* InventoryItems::ItemStatusArray[ItemStatusArraySize] = { "inventory_status_empty", "inventory_status_full",
-                                                               "inventory_status_partially_full",
-                                                               "inventory_status_half_chewed" };
+const int InventoryItems::ItemStatusArraySize = 4;
+char* InventoryItems::ItemStatusArray[] = { "inventory_status_empty", "inventory_status_full",
+                                            "inventory_status_partially_full", "inventory_status_half_chewed" };
 short InventoryItems::s_nNextInstanceID = 1;
 
-InventoryItems::InventoryItems() : mItems(eastl::allocator("EASTL vector"))
+InventoryItems::InventoryItems()
 {
     const ERQTable<InventoryTokens>* pInventoryTable;
     GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
@@ -93,6 +93,7 @@ InventoryItems* InventoryItems::GetInitialFamilyInventory()
     {
         return NULL;
     }
+
     return pFamily->GetInventory();
 }
 
@@ -115,6 +116,7 @@ InventoryItems* InventoryItems::GetInventoryByNeighborID(short nNeighborID)
     {
         return NULL;
     }
+
     return pFamily->GetInventory();
 }
 
@@ -442,7 +444,7 @@ int InventoryItems::GetObjectItemIndex(int guid) const
     int retval = 0;
     for (InventoryItem* const* i = mItems.begin(); i != mItems.end(); ++i, retval++)
     {
-        if (guid == (*i)->GetGuid())
+        if ((*i)->GetGuid() == guid)
         {
             return retval;
         }
@@ -518,7 +520,6 @@ short InventoryItems::GetDyeTokenID(Sim::eDyeColor color)
             return kTokenBrownDye;
         case Sim::kDYE_COLOR_YELLOW:
             return kTokenYellowDye;
-        case Sim::kDYE_COLOR_NONE:
         default:
             return kTokenNone;
     }
@@ -544,7 +545,7 @@ int InventoryItems::GetOwnableItemIndex(short ownerID, int guid) const
     for (InventoryItem* const* i = mItems.begin(); i != mItems.end(); ++i, currentIndex++)
     {
         InventoryItem* current = *i;
-        if (guid != current->GetGuid())
+        if (current->GetGuid() != guid)
         {
             continue;
         }
@@ -566,7 +567,7 @@ int InventoryItems::GetClothingItemIndex(short id) const
     for (InventoryItem* const* i = mItems.begin(); i != mItems.end(); ++i, retval++)
     {
         InventoryItem* current = *i;
-        if (current->GetCategory() == InventoryItem::kCategoryClothing && id == current->GetID())
+        if (current->GetCategory() == InventoryItem::kCategoryClothing && current->GetID() == id)
         {
             return retval;
         }
@@ -632,8 +633,10 @@ bool InventoryItems::RemoveTokenItem(short id, short numToRemove)
             IGoalUnlock* unlocks = GetNeighborhood()->GetGoalAndUnlockData();
             unlocks->GrantUnlock(IGoalUnlock::kUnlockTypeGoal, IGoalUnlock::kGoalCookFish);
         }
+
         return true;
     }
+
     return false;
 }
 
@@ -664,6 +667,7 @@ bool InventoryItems::RemoveItemByInstanceID(short nInstanceID, short numToRemove
             RemoveItem(nIndex, numToRemove);
             return true;
         }
+
         nIndex++;
     }
 
@@ -815,7 +819,10 @@ void InventoryItems::DoStream(ReconBuffer* rb, int version)
         }
     }
 
-    E_ASSERT(rb->IsReading());
+    if (rb->IsReading())
+    {
+        E_ASSERT(mNonTokenCount <= MaxNonTokenItems);
+    }
     if (version < 122)
     {
         return;
@@ -912,8 +919,7 @@ bool InventoryItems::DoesSimHaveTool(short toolClass, short toolLevel, short& to
 
 void InventoryItems::ResolveToolToToken(short toolClass, short toolLevel, short& tokenID, short& tokenMaxID) const
 {
-    // RETAIL BUG (possibly): a levelled family's last token is the first token of the next family, and
-    // DoesSimHaveTool accepts it
+    // POTENTIAL RETAIL BUG: a levelled family's last token is the first token of the next family
     switch (toolClass)
     {
         case kToolFamilyKnife:
@@ -972,11 +978,12 @@ void InventoryItems::ResolveToolToToken(short toolClass, short toolLevel, short&
             tokenID = kTokenBanana;
             tokenMaxID = kTokenBanana;
             break;
-        // RETAIL BUG (possibly): 16 is the chicken trap's family, taken here for the sewing kit
+        // POTENTIAL RETAIL BUG: 16 is the chicken trap's family, taken here for the sewing kit
         case kToolFamilyChickenTrap:
             tokenID = kTokenSewingKit;
             tokenMaxID = kTokenSewingKit;
             break;
+        case kToolFamilyHand:
         default:
             tokenID = kTokenNone;
             tokenMaxID = kTokenNone;
@@ -1100,13 +1107,13 @@ ClothingItem* InventoryItems::GetChoosableClothingItemByID(short clothingID, sho
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() != InventoryItem::kCategoryClothing || clothingID != cur->GetID())
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing || cur->GetID() != clothingID)
         {
             continue;
         }
 
         ClothingItem* pClothingItem = (ClothingItem*)cur;
-        if (bMale != pClothingItem->IsMale())
+        if (pClothingItem->IsMale() != bMale)
         {
             continue;
         }
@@ -1175,7 +1182,7 @@ signed short InventoryItems::GetClothingCount(short clothingID)
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* cur = *i;
-        if (cur->GetCategory() == InventoryItem::kCategoryClothing && clothingID == cur->GetID())
+        if (cur->GetCategory() == InventoryItem::kCategoryClothing && cur->GetID() == clothingID)
         {
             count++;
         }
@@ -1280,9 +1287,14 @@ void InventoryItems::MarkTokenAsBeingCollected(short tokenID)
     int shortIndex = tokenID % kBitsPerGatheredWord;
     // POTENTIAL RETAIL BUG: should be >=
     if (longIndex > gatheredListSize)
+    {
         return;
+    }
+
     if (gatheredList)
+    {
         gatheredList[longIndex] |= 1 << shortIndex;
+    }
 }
 
 bool InventoryItems::HasTokenEverBeenCollected(short tokenID)
@@ -1291,7 +1303,9 @@ bool InventoryItems::HasTokenEverBeenCollected(short tokenID)
     int shortIndex = tokenID % kBitsPerGatheredWord;
     // POTENTIAL RETAIL BUG: should be <
     if (longIndex <= gatheredListSize && gatheredList && (gatheredList[longIndex] & (1 << shortIndex)))
+    {
         return true;
+    }
     return false;
 }
 
@@ -1309,9 +1323,15 @@ void InventoryItems::GiveBasicItems()
     }
 
     if (pInventory->GetTokenItemCount(kTokenPocketKnife) == 0)
+    {
         pInventory->AddTokenItem(kTokenPocketKnife, 1);
+    }
     if (pInventory->GetTokenItemCount(kTokenSleepingMat) == 0)
+    {
         pInventory->AddTokenItem(kTokenSleepingMat, 1);
+    }
     if (pInventory->GetTokenItemCount(kTokenToiletPaper) == 0)
+    {
         pInventory->AddTokenItem(kTokenToiletPaper, 1);
+    }
 }

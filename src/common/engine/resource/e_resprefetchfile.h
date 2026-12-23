@@ -9,15 +9,7 @@ class EResourceManager;
 class EResPrefetchFile : public EFile
 {
 public:
-    EResPrefetchFile()
-    {
-        m_pStreamPos = NULL;
-        m_pResMan = NULL;
-        m_pStream = NULL;
-        m_streamSize = 0;
-        m_diskPosHead = 0;
-        m_diskPos = 0;
-    }
+    EResPrefetchFile();
     virtual ~EResPrefetchFile();
     virtual void Destroy();
     virtual size_t Read(void* pBuf, size_t nSize);
@@ -29,6 +21,18 @@ public:
     virtual void* GetSystemHandle() const;
 
 protected:
+    size_t CopyFromStream(void* pBuf, size_t nSize)
+    {
+        unsigned char* dst = (unsigned char*)pBuf;
+        size_t bytesCopied = 0;
+        for (; bytesCopied < nSize; bytesCopied++)
+        {
+            *dst++ = *m_pStreamPos++;
+            m_diskPos++;
+        }
+        return bytesCopied;
+    }
+
     EResourceManager* m_pResMan;
     unsigned char* m_pStreamPos;
     void* m_pStream;

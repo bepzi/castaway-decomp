@@ -1,6 +1,6 @@
 #include "target/game/ui/core/uidraw.h"
 
-UIDrawTable* UIDrawTable::s_pInstance;
+UIDrawTable* UIDrawTable::s_pInstance = NULL;
 
 UIDrawTable::UIDrawTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
@@ -52,8 +52,7 @@ void UIDrawTable::AddRecord(UIDrawTable::DrawTablePriority priority, CBFunctor1<
     newRecord->entry.ftor = &ftor;
     newRecord->entry.name = name;
 
-    DrawTableRecord* record = m_head;
-    if (!record)
+    if (!m_head)
     {
         m_head = newRecord;
         newRecord->prev = NULL;
@@ -62,6 +61,7 @@ void UIDrawTable::AddRecord(UIDrawTable::DrawTablePriority priority, CBFunctor1<
         return;
     }
 
+    DrawTableRecord* record = m_head;
     bool done = false;
     do
     {
@@ -89,6 +89,7 @@ void UIDrawTable::AddRecord(UIDrawTable::DrawTablePriority priority, CBFunctor1<
             newRecord->next = NULL;
             done = true;
         }
+
         record = record->next;
     } while (!done && record);
 }

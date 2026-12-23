@@ -167,7 +167,6 @@ public:
     static int m_sRefrigeratorLevel;
     static const int kGroupMealMultiplier = 3;
     static const int kNumMotiveIcons = 4;
-    static const size_t kNumHelpPages = 2;
     static const size_t kReturnStringSize = 128;
     static const int kMaxListEntryLength = 5;
 
@@ -197,7 +196,7 @@ public:
 
     static int m_sNumberOfItemsToTransfer;
     static char* const ING_HelpBodyIDs[];
-    static size_t ING_helpcount;
+    static const size_t ING_helpcount;
 
 protected:
     UIStringGenerator m_GridShaderTable;
@@ -224,11 +223,10 @@ protected:
     InteractorModule::WiiMoteToGridInteractor m_WiiMoteToGridInteractor;
     InteractorModule::CursorMovementTracker m_CursorTracker;
     EVec2 m_CursorPoint;
-#endif
     int m_FCIRowIndex;
+#endif
 };
 
-void add_attr(cXObject* pObj, int id, int value);
 extern const char* const ING_SndCancel;
 
 #endif

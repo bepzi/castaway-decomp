@@ -8,14 +8,7 @@ template <class T>
 class simple_allocator
 {
 public:
-    static T* allocate(size_t n)
-    {
-        if (n == 0)
-        {
-            return 0;
-        }
-        return (T*)MainHeap()->MallocWrapper(n * sizeof(T), 0);
-    }
+    static T* allocate(size_t n) { return n == 0 ? NULL : (T*)MainHeap()->MallocWrapper(n * sizeof(T), 0); }
     static T* allocate() { return (T*)MainHeap()->MallocWrapper(sizeof(T), 0); }
     static void deallocate(void* p, size_t n)
     {
@@ -181,11 +174,24 @@ int BString::compare_str(size_t pos, const char* str, size_t slen, size_t strlen
 {
     if (pos > length())
         basic_string_ref::throwrange();
+
     size_t rlen = (slen > strlen) ? strlen : slen;
     if (length() == 0)
-        return str ? (eos() - *str) : eos();
+    {
+        if (str)
+        {
+            return eos() - *str;
+        }
+        return eos();
+    }
+
     int result = string_char_baggage::compare(data() + pos, str, rlen);
-    return result != 0 ? result : (length() - pos - strlen);
+    if (result != 0)
+    {
+        return result;
+    }
+
+    return length() - pos - strlen;
 }
 
 BString::BString() { (reference = &defaultReference)->count++; }
@@ -236,9 +242,8 @@ char* BString::c_str() const
 
 int BString::compare(const BString& str, size_t pos, size_t n) const
 {
-    if (n > length() - pos)
-        n = length() - pos;
-    return compare_str(pos, str.data(), n, str.length());
+    size_t slen = (n > length() - pos) ? (length() - pos) : n;
+    return compare_str(pos, str.data(), slen, str.length());
 }
 
 bool BString::operator==(const BString& str) const { return compare(str) == 0; }
@@ -249,7 +254,7 @@ size_t BString::reserve() const { return reference->res; }
 
 BString& BString::assignDebug(const unsigned short* str)
 {
-    str = str ? str : (const unsigned short*)"\0\0";
+    str = str ? str : (const unsigned short*)L"\0";
     int len = ewcslen(str) + 1;
     char* s = new char[len];
     CopyWStringToCharStr(str, s, len);

@@ -44,6 +44,7 @@ namespace InteractorModule
     {
     public:
         static const int kNumRoomCorners = 4;
+        static const int kInvalidWallCount = -1;
 
         enum StateFlag
         {
@@ -62,10 +63,12 @@ namespace InteractorModule
             kStateFlagSwapRequested = 1 << 12,
         };
 
-        static const int UNLIMITED_STOCK = -1;
+        static const int UNLIMITED_STOCK;
         static const float m_wallToolHeight;
         static const float m_affectedWallToolHeight;
+        static const float m_affectedWallToolFenceHeight;
         static const int m_textGetModeValid = kTexGenModeAlongT;
+        static const int m_textGetModeValidFence = kTexGenModeAlongT;
         static const int m_textGetModeSellValid = kTexGenModeConstant;
         static const int m_textGetModeInvalid = kTexGenModeConstant;
 
@@ -105,13 +108,13 @@ namespace InteractorModule
         virtual void OnCommandRepeated(InteractorModule::InteractorInputManager::InteractorCommand cmd, float);
         virtual void PreDraw(InteractorModule::InteractorVisualizer& visualizer);
         virtual void Draw(InteractorModule::InteractorVisualizer& visualizer);
-        bool IsAnchored() const { return m_StateFlags & kStateFlagAnchored; }
-        bool IsValidWallSegment() const { return (m_StateFlags & kStateFlagValidWallSegment) != 0; }
-        bool IsRoomPreview() const { return (m_StateFlags & kStateFlagRoomPreview) != 0; }
+        bool IsAnchored() const { return (m_StateFlags & kStateFlagAnchored) ? true : false; }
+        bool IsValidWallSegment() const { return (m_StateFlags & kStateFlagValidWallSegment) ? true : false; }
+        bool IsRoomPreview() const { return (m_StateFlags & kStateFlagRoomPreview) ? true : false; }
         bool IsBuyMode() const { return true; }
-        bool IsSellMode() const { return (m_StateFlags & kStateFlagSellMode) != 0; }
-        bool IsFenceMode() const { return (m_StateFlags & kStateFlagFenceMode) != 0; }
-        bool IsDestructMode() const { return (m_StateFlags & kStateFlagDestructMode) != 0; }
+        bool IsSellMode() const { return (m_StateFlags & kStateFlagSellMode) ? true : false; }
+        bool IsFenceMode() const { return (m_StateFlags & kStateFlagFenceMode) ? true : false; }
+        bool IsDestructMode() const { return (m_StateFlags & kStateFlagDestructMode) ? true : false; }
         void SetAnchorPoint(EVec3& p) { m_anchorPoint = p; }
         void SetAnchorPointDrawPos(EVec3& p) { m_anchorPointDrawPos = p; }
         static int CalculateAvailableItemCount(int priceperitem);
@@ -171,9 +174,6 @@ namespace InteractorModule
         CWallArray* m_pWallArray;
         InteractorModule::UndoRedoCommand m_UndoRedoCommand;
         HelpDialog m_HelpDialog;
-
-        static float m_affectedWallToolFenceHeight;
-        static int m_textGetModeValidFence;
     };
 } // namespace InteractorModule
 

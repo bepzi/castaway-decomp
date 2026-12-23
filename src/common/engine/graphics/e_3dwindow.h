@@ -87,11 +87,13 @@ public:
                                    float scale_z,
                                    float scale_x_correction,
                                    float scale_y_correction);
+    void CalcNormalizedProjection();
     void SetOrthoProjection(float left, float right, float bottom, float top, float nearPlane, float farPlane);
     void SetLookAt(const EMat4& mLookAt);
     void SetLookAt(const EVec3& eye, const EVec3& target, const EVec3& up);
     void SetViewport(const TRect<float>& rect);
     void CalcViewport();
+    void CalcViewportInput();
     void CalcViewportStructures();
     int Test(const EBoundSphere& bs);
     int Test(const EBound3& box);
@@ -105,6 +107,8 @@ public:
     void GetFOVLengths(float* right, float* bottom);
     float GetViewHeight();
     void SetFrustumType(int type);
+    inline void GetFlatCornerAtZ(float z, EVec3& out, const EVec3& corner);
+    void GetCornerAtZ(float z, EVec3& out, const EVec3& corner);
     void Get3DQuadFromScreenAtZ(float z, Quad* quad);
     void Get3DQuadFromScreenTrapAtZ(float z, const float* trap, Quad* quad);
 
@@ -132,7 +136,5 @@ public:
     int m_frustumType;
     EVec3 m_corners[4];
 };
-
-void dummyTrace(const char*, ...);
 
 #endif

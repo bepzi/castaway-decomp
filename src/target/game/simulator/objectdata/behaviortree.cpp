@@ -15,6 +15,7 @@
 #include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/core/namespaceselector.h"
 #include "target/game/simulator/utility/mhandle.h"
+#include "target/game/simulator/utility/swizzle.h"
 #include "common/base/e_standard_macros.h"
 
 unsigned char g_rbTreePoolBuffer[kBehaviorTreePoolCount * sizeof(ResourceBehaviorTree) + kPoolBufferAlign];
@@ -65,12 +66,11 @@ unsigned char ObjectDataBehaviorTree::GetNumParams() const
     }
     if (GetStructVersion() == kBehaviorTreeVersion1)
     {
-        unsigned char n = kMaxOldTreeParams;
-        if (mpData->numParams <= kMaxOldTreeParams)
+        if (mpData->numParams > kMaxOldTreeParams)
         {
-            n = mpData->numParams;
+            return kMaxOldTreeParams;
         }
-        return n;
+        return mpData->numParams;
     }
     return kMaxOldTreeParams;
 }
@@ -83,12 +83,11 @@ unsigned char ObjectDataBehaviorTree::GetNumLocals() const
     }
     if (GetStructVersion() == kBehaviorTreeVersion1)
     {
-        unsigned char n = kMaxOldTreeParams;
-        if (mpData->numLocals <= kMaxOldTreeParams)
+        if (mpData->numLocals > kMaxOldTreeParams)
         {
-            n = mpData->numLocals;
+            return kMaxOldTreeParams;
         }
-        return n;
+        return mpData->numLocals;
     }
     return 0;
 }
@@ -357,7 +356,7 @@ bool IFFBehaviorTree::SaveDataByID(const ObjectDataID& id)
         pTree->nodes[i] = *GetNode(i);
     }
 
-    file->Add(btHand, 'BHAV', id.GetResourceID(), mResourceName, false);
+    file->Add(btHand, 'BHAV', id.GetResourceID(), mResourceName, !kIsBigEndian);
     if (!file->GetError())
     {
         file->Write(btHand);

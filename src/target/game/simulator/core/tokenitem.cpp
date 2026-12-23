@@ -14,16 +14,21 @@ TokenItem::TokenItem(short tokenID, short count)
     mCount = count;
     mpToken = InventoryItems::GetTokenFromID(tokenID);
     if (mCount > kMaxCount)
+    {
         mCount = kMaxCount;
+    }
 }
 
 const IngredientToken* TokenItem::GetIngredientToken()
 {
-    const InventoryTokens* t = mpToken;
-    if (t == NULL)
+    if (mpToken == NULL)
+    {
         return NULL;
-    if (t->flags & InventoryTokens::kFlagsFood)
-        return GetIngredientManager()->FindIngredientToken(t->FCS_ID);
+    }
+    if (mpToken->flags & InventoryTokens::kFlagsFood)
+    {
+        return GetIngredientManager()->FindIngredientToken(mpToken->FCS_ID);
+    }
     return NULL;
 }
 
@@ -54,6 +59,7 @@ cXObject* TokenItem::MakeObject(Family*, short)
             return retObj;
         }
     }
+
     return NULL;
 }
 

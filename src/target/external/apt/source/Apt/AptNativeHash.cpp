@@ -1,30 +1,10 @@
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "common/base/e_standard_macros.h"
+#include "target/external/apt/source/Apt/_Apt.h"
 #include <string.h>
 #include "target/external/apt/source/Apt/AptSpriteMembers.h"
-#include "target/external/apt/source/Apt/_Apt_enums.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-static const int aSpriteGperfToActionFlag[19] = { AptEventFlag_Data,
-                                                  AptEventFlag_DragOut,
-                                                  AptEventFlag_DragOver,
-                                                  AptEventFlag_EnterFrame,
-                                                  AptEventFlag_KeyDown,
-                                                  AptEventFlag_KeyUp,
-                                                  -1,
-                                                  AptEventFlag_Load,
-                                                  AptEventFlag_MouseDown,
-                                                  AptEventFlag_MouseMove,
-                                                  AptEventFlag_MouseUp,
-                                                  AptEventFlag_Press,
-                                                  AptEventFlag_Release,
-                                                  AptEventFlag_ReleaseOutside,
-                                                  AptEventFlag_RollOut,
-                                                  AptEventFlag_RollOver,
-                                                  -1,
-                                                  AptEventFlag_Unload,
-                                                  AptEventFlag_MouseWheel };
+static const unsigned int kHash_prototype = 0x699;
+static const unsigned int kHash___proto__ = 0x6BBD;
 
 AptNativeHash::AptNativeHash(int nSize)
 {
@@ -34,17 +14,15 @@ AptNativeHash::AptNativeHash(int nSize)
     mpPrototype = NULL;
     nEventHandlers = 0;
 
-    if ((nSize & (nSize - 1)) == 0)
+    if (nSize & (nSize - 1))
     {
-        return;
+        int NextHighestPowerOfTwo = 1;
+        while (NextHighestPowerOfTwo < nSize)
+        {
+            NextHighestPowerOfTwo <<= 1;
+        }
+        mnTotalSize = NextHighestPowerOfTwo;
     }
-
-    int NextHighestPowerOfTwo = 1;
-    while (NextHighestPowerOfTwo < nSize)
-    {
-        NextHighestPowerOfTwo <<= 1;
-    }
-    mnTotalSize = NextHighestPowerOfTwo;
 }
 
 AptNativeHash::~AptNativeHash()
@@ -65,6 +43,7 @@ AptNativeHash::~AptNativeHash()
         {
             mpData[i].mValue = NULL;
         }
+
         mpData[i].Key.Invalidate();
     }
 
@@ -89,10 +68,62 @@ void AptNativeHash::DestroyGCPointers()
             continue;
         }
 
-        mpData[i].mValue->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(132));
+        mpData[i].mValue->Release(APT_SOURCE_LOCATION(132));
         mpData[i].mValue = NULL;
     }
+
     nEventHandlers = 0;
+}
+
+void AptNativeHash::ClearData()
+{
+    if (IsEmpty())
+    {
+        return;
+    }
+
+    for (int i = 0; i < mnTotalSize; i++)
+    {
+        if (!mpData[i].mValue)
+        {
+            continue;
+        }
+
+        mpData[i].mValue->Release(APT_SOURCE_LOCATION(150));
+        mpData[i].mValue = NULL;
+        mpData[i].Key.Invalidate();
+    }
+
+    gpNonGCPoolManager->Deallocate(mpData, mnTotalSize * sizeof(AptHashItem));
+    mpData = NULL;
+}
+
+void AptNativeHash::ClearDataNoDelete()
+{
+    if (IsEmpty())
+    {
+        return;
+    }
+
+    for (int i = 0; i < mnTotalSize; i++)
+    {
+        if (!mpData[i].mValue)
+        {
+            continue;
+        }
+
+        mpData[i].mValue->Release(APT_SOURCE_LOCATION(170));
+        mpData[i].mValue = NULL;
+        mpData[i].Key.Invalidate();
+    }
+}
+
+void AptNativeHash::CopyItems(AptNativeHash* pSource)
+{
+    for (AptHashItem* pItem = pSource->GetFirstItem(); pItem; pItem = pSource->GetNextItem(pItem))
+    {
+        Set(&pItem->Key, pItem->mValue);
+    }
 }
 
 void AptNativeHash::Set(const EAStringC* const pKey, AptValue* const pValue)
@@ -108,12 +139,12 @@ void AptNativeHash::Set(const EAStringC* const pKey, AptValue* const pValue)
     }
 
     unsigned int h = pKey->UpdateHashValue();
-    if (h == 0x699 && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
+    if (h == kHash_prototype && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
     {
         SetPrototype(pValue);
         return;
     }
-    if (h == 0x6BBD && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
+    if (h == kHash___proto__ && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
     {
         Set__Proto__(pValue);
         return;
@@ -123,6 +154,7 @@ void AptNativeHash::Set(const EAStringC* const pKey, AptValue* const pValue)
     {
         FirstAllocation();
     }
+
     HashSet(pKey, pValue);
 }
 
@@ -145,12 +177,12 @@ void AptNativeHash::Unset(const EAStringC* const pKey)
         }
     }
 
-    if (h == 0x699 && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
+    if (h == kHash_prototype && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
     {
         UnsetPrototype();
         return;
     }
-    if (h == 0x6BBD && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
+    if (h == kHash___proto__ && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
     {
         Unset__Proto__();
     }
@@ -158,21 +190,22 @@ void AptNativeHash::Unset(const EAStringC* const pKey)
 
 AptValue* AptNativeHash::Lookup(const EAStringC* const pKey) const
 {
+    AptHashItem* pItem;
     unsigned int h = pKey->UpdateHashValue();
     if (!IsEmpty())
     {
-        AptHashItem* pItem = HashFindKey(pKey);
+        pItem = HashFindKey(pKey);
         if (pItem)
         {
             return pItem->mValue;
         }
     }
 
-    if (h == 0x699 && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
+    if (h == kHash_prototype && pKey->EqualNoCase(*StringPool::GetString(SC_prototype)))
     {
         return mpPrototype;
     }
-    if (h == 0x6BBD && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
+    if (h == kHash___proto__ && pKey->EqualNoCase(*StringPool::GetString(SC___proto__)))
     {
         return mp__proto__;
     }
@@ -193,6 +226,7 @@ AptHashItem* AptNativeHash::GetFirstItem()
             return &mpData[i];
         }
     }
+
     return NULL;
 }
 
@@ -210,10 +244,11 @@ AptHashItem* AptNativeHash::GetNextItem(AptHashItem* pItem)
             return pItem;
         }
     }
+
     return NULL;
 }
 
-void AptNativeHash::FirstAllocation()
+inline void AptNativeHash::FirstAllocation()
 {
     mpData = (AptHashItem*)gpNonGCPoolManager->Allocate(mnTotalSize * sizeof(*mpData));
     memset(mpData, 0, mnTotalSize * sizeof(*mpData));
@@ -266,23 +301,23 @@ void AptNativeHash::HashSet(const EAStringC* const pKey, AptValue* const pValue)
         return;
     }
 
-    nBoundMin = h - 8;
+    nBoundMin = h - NUM_PROBES / 2;
     if (nBoundMin < 0)
     {
         nBoundMin = 0;
-        nBoundMax = 16;
-        if (mnTotalSize <= 16)
+        nBoundMax = NUM_PROBES;
+        if (nBoundMax >= mnTotalSize)
         {
             nBoundMax = mnTotalSize - 1;
         }
     }
     else
     {
-        nBoundMax = h + 8;
+        nBoundMax = h + NUM_PROBES / 2;
         if (nBoundMax > mnTotalSize - 1)
         {
             nBoundMax = mnTotalSize - 1;
-            nBoundMin = nBoundMax - 16;
+            nBoundMin = nBoundMax - NUM_PROBES;
             if (nBoundMin < 0)
             {
                 nBoundMin = 0;
@@ -368,23 +403,23 @@ AptHashItem* AptNativeHash::HashFindKey(const EAStringC* pKey) const
         return &mpData[h];
     }
 
-    nBoundMin = h - 8;
+    nBoundMin = h - NUM_PROBES / 2;
     if (nBoundMin < 0)
     {
         nBoundMin = 0;
-        nBoundMax = 16;
-        if (mnTotalSize <= 16)
+        nBoundMax = NUM_PROBES;
+        if (nBoundMax >= mnTotalSize)
         {
             nBoundMax = mnTotalSize - 1;
         }
     }
     else
     {
-        nBoundMax = h + 8;
+        nBoundMax = h + NUM_PROBES / 2;
         if (nBoundMax > mnTotalSize - 1)
         {
             nBoundMax = mnTotalSize - 1;
-            nBoundMin = nBoundMax - 16;
+            nBoundMin = nBoundMax - NUM_PROBES;
             if (nBoundMin < 0)
             {
                 nBoundMin = 0;
@@ -428,7 +463,9 @@ AptHashItem* AptNativeHash::HashFindKey(const EAStringC* pKey) const
 void AptNativeHash::UpdateObjectMethods(AptValue* pObject, const EAStringC* pVar, int bRemove)
 {
     if (pObject->isCIH(false))
+    {
         return;
+    }
 
     SpriteMembers* pProp = SpriteMembersIndex::in_word_set(pVar->c_str(), pVar->Size());
     if (!pProp)
@@ -447,22 +484,24 @@ void AptNativeHash::UpdateObjectMethods(AptValue* pObject, const EAStringC* pVar
     }
 
     if (bRemove)
+    {
         RemoveEventHandler(nFlag);
+    }
     else
+    {
         SetEventHandler(nFlag);
+    }
 }
 
 void AptNativeHash::RegisterReferences(const AptValue* pFromRef) const
 {
     if (mp__proto__)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)pFromRef, mp__proto__,
-                                           (char*)(const char*)*StringPool::GetString(SC___proto__));
+        AptValue::sReferenceRegistrationCb(pFromRef, mp__proto__, *StringPool::GetString(SC___proto__));
     }
     if (mpPrototype)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)pFromRef, mpPrototype,
-                                           (char*)(const char*)*StringPool::GetString(SC_prototype));
+        AptValue::sReferenceRegistrationCb(pFromRef, mpPrototype, *StringPool::GetString(SC_prototype));
     }
 
     if (IsEmpty())
@@ -474,7 +513,7 @@ void AptNativeHash::RegisterReferences(const AptValue* pFromRef) const
     {
         if (mpData[i].mValue)
         {
-            AptValue::sReferenceRegistrationCb((AptValue*)pFromRef, mpData[i].mValue, mpData[i].Key.c_str());
+            AptValue::sReferenceRegistrationCb(pFromRef, mpData[i].mValue, mpData[i].Key.c_str());
         }
     }
 }

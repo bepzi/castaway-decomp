@@ -9,7 +9,6 @@
 #include "target/external/aptxmlimpl/source/AptXmlImpl/dirtyxml.h"
 #include "target/game/aptauxpceorgl.h"
 #include "common/engine/graphics/e_graphics.h"
-#include "common/engine/graphics/e_graphics.h"
 #include "target/game/global.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include <math.h>
@@ -25,9 +24,23 @@
 
 static QTimer s_qtimerInside;
 static QTimer s_qtimerOutside;
-int AptViewer::repeatRate[4];
-int AptViewer::repeatCount[4];
-float AptViewer::repeatSeconds;
+float AptViewer::repeatSeconds = 0.0f;
+int AptViewer::repeatRate[kNumRepeatDirections] = { 0 };
+int AptViewer::repeatCount[kNumRepeatDirections] = { 0 };
+
+static const int kMaxTicksPerUpdate = 66;
+static const int kUnloadUpdateTicks = 500;
+
+static const float kViewerNearPlane = 1.0f;
+static const float kViewerFarPlane = 1000.0f;
+static const float kViewerCameraDistance = 35.0f;
+
+static const float kRepeatTickSeconds = 1.0f / 30.0f;
+static const float kRepeatTimeWrap = 0.125f;
+static const int kMaxRepeatTicks = 4;
+static const int kInitialRepeatRate = 22;
+static const int kFastestRepeatRate = 12;
+static const int kRepeatRateStep = 3;
 
 const char* AptViewer::GetLoadFunctionsName() { return "loadFunctions"; }
 
@@ -50,9 +63,9 @@ static void updateFunc()
     {
         ticks = 0;
     }
-    if (ticks > 66)
+    if (ticks > kMaxTicksPerUpdate)
     {
-        ticks = 66;
+        ticks = kMaxTicksPerUpdate;
     }
 
     AptUpdate(ticks);
@@ -84,7 +97,9 @@ AptViewer::AptViewer()
     m_bReadController = true;
     m_unmappedControllerPlayer = -1;
     m_bAllowFilters = true;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_bAnalogOnlyNavigation = false;
+#endif
 
     m_pClock = new EClock;
     _pClockMan->Start(m_pClock);
@@ -106,7 +121,7 @@ AptViewer::~AptViewer()
     }
 }
 
-void AptViewer::CallFunction(char*, char*, char*, int, ...) const {}
+void AptViewer::CallFunction(char* szName, char* szReturnValue, char* szThisObject, int nNumParams, ...) const {}
 
 static const int kMaxParams = 5;
 
@@ -120,6 +135,7 @@ void AptViewer::NewCallFunction(const char* szName, char* szReturnValue, const c
     char* pParams[kMaxParams];
     va_list vaArgPtr;
     va_start(vaArgPtr, nNumParams);
+
     int i;
     for (i = 0; i < nNumParams && i < kMaxParams; i++)
     {
@@ -129,31 +145,33 @@ void AptViewer::NewCallFunction(const char* szName, char* szReturnValue, const c
     NewCallFunction2(szName, szReturnValue, szThisObject, i, pParams);
 }
 
-void AptViewer::NewCallFunction2(const char* a,
-                                 char* b,
-                                 const char* c,
+void AptViewer::NewCallFunction2(const char* szName,
+                                 char* szReturnValue,
+                                 const char* szThisObject,
                                  int nNumParams,
                                  const char* const* pParams) const
 {
     switch (nNumParams)
     {
         case 0:
-            AptCallFunction(a, b, c, 0);
+            AptCallFunction(szName, szReturnValue, szThisObject, 0);
             break;
         case 1:
-            AptCallFunction(a, b, c, nNumParams, pParams[0]);
+            AptCallFunction(szName, szReturnValue, szThisObject, nNumParams, pParams[0]);
             break;
         case 2:
-            AptCallFunction(a, b, c, nNumParams, pParams[0], pParams[1]);
+            AptCallFunction(szName, szReturnValue, szThisObject, nNumParams, pParams[0], pParams[1]);
             break;
         case 3:
-            AptCallFunction(a, b, c, nNumParams, pParams[0], pParams[1], pParams[2]);
+            AptCallFunction(szName, szReturnValue, szThisObject, nNumParams, pParams[0], pParams[1], pParams[2]);
             break;
         case 4:
-            AptCallFunction(a, b, c, nNumParams, pParams[0], pParams[1], pParams[2], pParams[3]);
+            AptCallFunction(szName, szReturnValue, szThisObject, nNumParams, pParams[0], pParams[1], pParams[2],
+                            pParams[3]);
             break;
         case 5:
-            AptCallFunction(a, b, c, nNumParams, pParams[0], pParams[1], pParams[2], pParams[3], pParams[4]);
+            AptCallFunction(szName, szReturnValue, szThisObject, nNumParams, pParams[0], pParams[1], pParams[2],
+                            pParams[3], pParams[4]);
             break;
     }
 }
@@ -164,6 +182,7 @@ void AptViewer::Init(UIObjectBase* messageHandler)
     {
         StartItAll();
     }
+
     m_bInitialized = true;
     AptAuxPCEorGL_SetUiObject(messageHandler);
     m_topOfAptFilterStack = 0;
@@ -179,11 +198,13 @@ void AptViewer::UpdateAll()
 
     repeatSeconds = s_qtimerOutside.LastTime();
     s_qtimerInside.SetLastTime();
+
     m_mutex.Acquire(ESyncObject::kWaitForever);
     UIUpdateTable::Instance()->ExecuteUpdatesPreFlash();
     updateFunc();
     UIUpdateTable::Instance()->ExecuteUpdatesPostFlash();
     m_mutex.Release();
+
     s_qtimerOutside.SetLastTime();
 }
 
@@ -197,6 +218,7 @@ void AptViewer::Draw(ERC* rc)
 #if defined(EA_PLATFORM_REVOLUTION)
     ((ENgcRC*)rc)->TextureCacheInvalidate();
 #endif
+
     m_mutex.Acquire(ESyncObject::kWaitForever);
     UIDrawTable::Instance()->ExecuteDrawsPreFlash(rc);
     AptAuxPCEorGL_SetRC(rc);
@@ -210,11 +232,13 @@ void AptViewer::Draw(ERC* rc)
         int top = 0;
         int right = nAnimWidth;
         int bottom = nAnimHeight;
+
         int screenWidth = _pGfx->GetActualScreenXSize();
         if (screenWidth > SCREEN_WIDTH)
         {
             int screen_height = _pGfx->GetActualScreenYSize();
             float scale_factor = (float)screen_height / SCREEN_HEIGHT;
+            left = (screenWidth - nAnimWidth * scale_factor) / 2;
             top = 0;
             left = 0;
             right = _pGfx->GetActualScreenXSize();
@@ -231,22 +255,22 @@ void AptViewer::Draw(ERC* rc)
         {
             float ScaledHeight = (float)_pGfx->GetActualScreenYSize() / (float)nAnimHeight;
             float ScaledWidth = (float)_pGfx->GetActualScreenXSize() / nAnimWidth;
-            m_win.SetOrthoProjectionForUIHD(left, right, bottom, top, 1.0f, 1000.0f, ScaledWidth, ScaledHeight, 1.0f,
-                                            1.0f, 1.0f);
+            m_win.SetOrthoProjectionForUIHD(left, right, bottom, top, kViewerNearPlane, kViewerFarPlane, ScaledWidth,
+                                            ScaledHeight, 1.0f, 1.0f, 1.0f);
         }
         else if (_pGfx->GetWiiWideScreen())
         {
             int delta = _pGfx->GetWiiWideScreenXOffset();
             left -= delta;
             right += delta;
-            m_win.SetOrthoProjection(left, right, bottom, top, 1.0f, 1000.0f);
+            m_win.SetOrthoProjection(left, right, bottom, top, kViewerNearPlane, kViewerFarPlane);
         }
         else
         {
-            m_win.SetOrthoProjection(left, right, bottom, top, 1.0f, 1000.0f);
+            m_win.SetOrthoProjection(left, right, bottom, top, kViewerNearPlane, kViewerFarPlane);
         }
 
-        m_win.SetLookAt(EVec3(0.0f, 0.0f, 35.0f), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 1.0f, 0.0f));
+        m_win.SetLookAt(EVec3(0.0f, 0.0f, kViewerCameraDistance), EVec3(0.0f, 0.0f, 0.0f), EVec3(0.0f, 1.0f, 0.0f));
         m_bWindowCorrectSize = true;
     }
 
@@ -292,30 +316,31 @@ void AptViewer::UnLoad()
     }
 
     AptLoadAnimation("", "_level0");
-    AptUpdate(500);
-    AptUpdate(500);
-    AptUpdate(500);
-    AptUpdate(500);
-    AptUpdate(500);
+    AptUpdate(kUnloadUpdateTicks);
+    AptUpdate(kUnloadUpdateTicks);
+    AptUpdate(kUnloadUpdateTicks);
+    AptUpdate(kUnloadUpdateTicks);
+    AptUpdate(kUnloadUpdateTicks);
     m_bAnimLoaded = false;
 }
 
 void AptViewer::RepeatClear(int d) const
 {
     repeatCount[d] = 0;
-    repeatRate[d] = 22;
+    repeatRate[d] = kInitialRepeatRate;
 }
 
 bool AptViewer::RepeatCheck(int d) const
 {
-    static float timeAcc;
+    static float timeAcc = 0.0f;
     bool rc = false;
     timeAcc += repeatSeconds;
-    int ticks = timeAcc / (1.0f / 30.0f);
-    timeAcc = fmodf(timeAcc, 0.125f);
-    if (ticks > 4)
+    int ticks = timeAcc / kRepeatTickSeconds;
+    timeAcc = fmodf(timeAcc, kRepeatTimeWrap);
+
+    if (ticks > kMaxRepeatTicks)
     {
-        ticks = 4;
+        ticks = kMaxRepeatTicks;
     }
 
     repeatCount[d] += ticks;
@@ -323,10 +348,10 @@ bool AptViewer::RepeatCheck(int d) const
     {
         repeatCount[d] = 0;
         rc = true;
-        repeatRate[d] -= 3;
-        if (repeatRate[d] < 12)
+        repeatRate[d] -= kRepeatRateStep;
+        if (repeatRate[d] < kFastestRepeatRate)
         {
-            repeatRate[d] = 12;
+            repeatRate[d] = kFastestRepeatRate;
         }
     }
 
@@ -338,7 +363,7 @@ unsigned int AptViewer::NewReadController(int, bool, int, bool)
     int NumControllers = _pCtrlMan->GetControllerCount();
     for (int i = 0; i < NumControllers; i++)
     {
-        if (_pCtrlMan->GetPlayerMapped() && i == _pCtrlMan->GetPlayerControllerIndex())
+        if (_pCtrlMan->GetPlayerMapped() && _pCtrlMan->GetPlayerControllerIndex() == i)
         {
             OnePlayerReadController(0, i);
         }
@@ -373,6 +398,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
     bool bEnableNavigationEvents = false;
     bool bEnableCircleDownEvents = false;
     int disableAnalogNavigation = UIDB::UIDBGetInt("DisableAnalogNavigation");
+
     if (_gd.m_pCAFTarget)
     {
         bEnableNavigationEvents = true;
@@ -398,6 +424,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
         bool bD;
         bool bL;
         bool bR;
+#if defined(EA_PLATFORM_REVOLUTION)
         if (m_bAnalogOnlyNavigation)
         {
             bU = pCtrl->GetCmdPressed(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_UP, filterId);
@@ -405,25 +432,30 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
             bL = pCtrl->GetCmdPressed(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_LEFT, filterId);
             bR = pCtrl->GetCmdPressed(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_RIGHT, filterId);
         }
-        else if (disableAnalogNavigation)
-        {
-            bU = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, filterId);
-            bD = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, filterId);
-            bL = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, filterId);
-            bR = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, filterId);
-        }
         else
+#endif
         {
-            bU = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_UP, filterId);
-            bD = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_DOWN, filterId);
-            bL = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_LEFT, filterId);
-            bR = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_RIGHT, filterId);
+            if (disableAnalogNavigation)
+            {
+                bU = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, filterId);
+                bD = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, filterId);
+                bL = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, filterId);
+                bR = pCtrl->GetCmdPressed(ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, filterId);
+            }
+            else
+            {
+                bU = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_UP, filterId);
+                bD = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_DOWN, filterId);
+                bL = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_LEFT, filterId);
+                bR = pCtrl->GetCmdPressed(ECTRL_CMD_NAVIGATE_RIGHT, filterId);
+            }
         }
 
         bool cU = false;
         bool cD = false;
         bool cL = false;
         bool cR = false;
+
         if (bU && bR)
         {
             cU = true;
@@ -444,6 +476,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
             cD = true;
             cL = true;
         }
+#if defined(EA_PLATFORM_REVOLUTION)
         else if (m_AddUpToQue.bAdd(controllerNum))
         {
             m_AddUpToQue.Reset();
@@ -464,6 +497,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
             m_AddRightToQue.Reset();
             cR = true;
         }
+#endif
         else if (bU)
         {
             cU = true;
@@ -498,6 +532,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
             AptAddToInputQueue(AptInputType_Right, AptInputState_Pressed, ic);
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (m_bAnalogOnlyNavigation)
         {
             bU = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_UP, filterId);
@@ -505,25 +540,30 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
             bL = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_LEFT, filterId);
             bR = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_RIGHT, filterId);
         }
-        else if (disableAnalogNavigation)
-        {
-            bU = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, filterId);
-            bD = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, filterId);
-            bL = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, filterId);
-            bR = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, filterId);
-        }
         else
+#endif
         {
-            bU = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_UP, filterId);
-            bD = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_DOWN, filterId);
-            bL = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_LEFT, filterId);
-            bR = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_RIGHT, filterId);
+            if (disableAnalogNavigation)
+            {
+                bU = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP, filterId);
+                bD = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN, filterId);
+                bL = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT, filterId);
+                bR = pCtrl->GetCmdDown(ECTRL_CMD_DPAD_ONLY_NAVIGATE_RIGHT, filterId);
+            }
+            else
+            {
+                bU = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_UP, filterId);
+                bD = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_DOWN, filterId);
+                bL = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_LEFT, filterId);
+                bR = pCtrl->GetCmdDown(ECTRL_CMD_NAVIGATE_RIGHT, filterId);
+            }
         }
 
         cU = false;
         cD = false;
         cL = false;
         cR = false;
+
         if (bU && bR)
         {
             cU = true;
@@ -563,50 +603,51 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
 
         if (!bU)
         {
-            RepeatClear(0);
+            RepeatClear(kRepeatUp);
         }
         if (!bD)
         {
-            RepeatClear(1);
+            RepeatClear(kRepeatDown);
         }
         if (!bL)
         {
-            RepeatClear(2);
+            RepeatClear(kRepeatLeft);
         }
         if (!bR)
         {
-            RepeatClear(3);
+            RepeatClear(kRepeatRight);
         }
 
-        if (cU && RepeatCheck(0))
+        if (cU && RepeatCheck(kRepeatUp))
         {
             AptAddToInputQueue(AptInputType_Up, AptInputState_Pressed, ic);
         }
-        if (cD && RepeatCheck(1))
+        if (cD && RepeatCheck(kRepeatDown))
         {
             AptAddToInputQueue(AptInputType_Down, AptInputState_Pressed, ic);
         }
-        if (cL && RepeatCheck(2))
+        if (cL && RepeatCheck(kRepeatLeft))
         {
             AptAddToInputQueue(AptInputType_Left, AptInputState_Pressed, ic);
         }
-        if (cR && RepeatCheck(3))
+        if (cR && RepeatCheck(kRepeatRight))
         {
             AptAddToInputQueue(AptInputType_Right, AptInputState_Pressed, ic);
         }
     }
     else
     {
-        RepeatClear(0);
-        RepeatClear(1);
-        RepeatClear(2);
-        RepeatClear(3);
+        RepeatClear(kRepeatUp);
+        RepeatClear(kRepeatDown);
+        RepeatClear(kRepeatLeft);
+        RepeatClear(kRepeatRight);
     }
 
     if (pCtrl->GetCmdPressed(ECTRL_CMD_HELP, filterId))
     {
         AptAddToInputQueue(AptInputType_PadSelect, AptInputState_Pressed, ic);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (pCtrl->GetCmdPressed(ECTRL_CMD_VIEW_ACTION_TEXT, filterId))
     {
         AptAddToInputQueue(AptInputType_Connected, AptInputState_Pressed, ic);
@@ -615,6 +656,7 @@ unsigned int AptViewer::OnePlayerReadController(int playerNum, int controllerNum
     {
         AptAddToInputQueue(AptInputType_Disconnected, AptInputState_Pressed, ic);
     }
+#endif
     if (pCtrl->GetCmdPressed(ECTRL_CMD_PAUSE, filterId))
     {
         AptAddToInputQueue(AptInputType_PadStart, AptInputState_Pressed, ic);
@@ -682,6 +724,7 @@ unsigned int AptViewer::PushAptButtonFilter(const char* targetName)
             {
                 top++;
             }
+
             m_topOfAptFilterStack = top;
             filterId = pCtrl->AddFilter(0, targetName, EController::kDefaultFilterPriority);
             m_aptFilterStack[top].filterId = filterId;
@@ -706,43 +749,35 @@ void AptViewer::PopAptButtonFilter(unsigned int in_filterId)
     }
 
     int top = m_topOfAptFilterStack;
-    if (top < 0)
+    if (top >= 0 && top < kMaxAptFilters && m_aptFilterStack[top].filterId)
     {
-        return;
-    }
-    if (top >= kMaxAptFilters)
-    {
-        return;
-    }
-    if (!m_aptFilterStack[top].filterId)
-    {
-        return;
-    }
-
-    if (in_filterId != m_aptFilterStack[top].filterId)
-    {
-        int ftop = top;
-        while (--ftop >= 0 && in_filterId != m_aptFilterStack[ftop].filterId) {}
-        if (ftop >= 0)
+        if (m_aptFilterStack[top].filterId != in_filterId)
         {
-            for (; ftop != top; ftop++)
+            int ftop = top;
+            while (--ftop >= 0 && m_aptFilterStack[ftop].filterId != in_filterId) {}
+            if (ftop >= 0)
             {
-                m_aptFilterStack[ftop].filterId = m_aptFilterStack[ftop + 1].filterId;
-                m_aptFilterStack[ftop].targetName = m_aptFilterStack[ftop + 1].targetName;
+                for (; ftop != top; ftop++)
+                {
+                    m_aptFilterStack[ftop].filterId = m_aptFilterStack[ftop + 1].filterId;
+                    m_aptFilterStack[ftop].targetName = m_aptFilterStack[ftop + 1].targetName;
+                }
+            }
+            else
+            {
+                return;
             }
         }
-        else
-        {
-            return;
-        }
-    }
 
-    pCtrl->RemoveFilter(in_filterId);
-    m_aptFilterStack[top].filterId = 0;
-    m_aptFilterStack[top].targetName = NULL;
-    if (top - 1 >= 0)
-    {
-        m_topOfAptFilterStack = top - 1;
+        pCtrl->RemoveFilter(in_filterId);
+        m_aptFilterStack[top].filterId = 0;
+        m_aptFilterStack[top].targetName = NULL;
+
+        top--;
+        if (top >= 0)
+        {
+            m_topOfAptFilterStack = top;
+        }
     }
 }
 
@@ -784,11 +819,12 @@ void AptViewer::RemoveCmdFromAptButtonFilter(unsigned int filterId, ECTRL_CMD eB
 
 unsigned int AptViewer::GetCurrentAptButtonFilter() const
 {
-    if (m_bAllowFilters)
+    if (!m_bAllowFilters)
     {
-        return m_aptFilterStack[m_topOfAptFilterStack].filterId;
+        return -1;
     }
-    return -1;
+
+    return m_aptFilterStack[m_topOfAptFilterStack].filterId;
 }
 
 int AptViewer::GetPlayersControllerNumber()
@@ -802,6 +838,7 @@ int AptViewer::GetPlayersControllerNumber()
     {
         id = _pCtrlMan->FindActiveController();
     }
+
     return id;
 }
 
@@ -815,7 +852,11 @@ EController* AptViewer::GetPlayersController() const
     else
     {
         int id = _pCtrlMan->FindActiveController();
+#if defined(EA_PLATFORM_PS2)
+        if (id != -1 && (id == 0 || (id == 1 && !_gd.m_bIgnoreSecondController)))
+#else
         if (id != -1)
+#endif
         {
             pCtrl = _pCtrlMan->GetController(id);
         }

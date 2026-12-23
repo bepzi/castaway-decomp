@@ -1,4 +1,5 @@
 #include "common/engine/resource/e_resloader.h"
+#include "common/base/e_standard_macros.h"
 #include "common/base/core/e_debug.h"
 #include "common/engine/resource/hddthread.h"
 #include "common/engine/resource/e_rdataset.h"
@@ -18,8 +19,7 @@ ERDataset::~ERDataset() { Deallocate(); }
 void ERDataset::Deallocate()
 {
     DelRefSubResources();
-    eastl::vector<ResourceInfo, eastl::allocator> temp;
-    temp.swap(m_resourceList);
+    FREE_VECTOR(ResourceInfo, m_resourceList);
 }
 
 void ERDataset::AddRefSubResources()

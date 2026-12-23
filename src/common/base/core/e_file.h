@@ -19,7 +19,7 @@ public:
         AM_SEQUENTIAL_SCAN = 1,
         AM_CHECK_ACCESS = 2,
         _AM_COUNT = 3,
-        AM_UNSPECIFIED = INT32_MIN
+        AM_UNSPECIFIED = 0x80000000
     };
     enum DeviceType
     {
@@ -30,7 +30,7 @@ public:
         DT_MC0 = 4,
         DT_MC1 = 5,
         _DT_COUNT = 6,
-        DT_UNSPECIFIED = INT32_MIN
+        DT_UNSPECIFIED = 0x80000000
     };
     enum ErrorCode
     {
@@ -63,7 +63,7 @@ public:
         _IOM_COUNT = 8,
         IOM_USER_MASK = 255,
         IOM_DESTROY = 1 << 16,
-        IOM_UNSPECIFIED = INT32_MIN
+        IOM_UNSPECIFIED = 0x80000000
     };
     enum SeekType
     {
@@ -71,7 +71,7 @@ public:
         ST_CURRENT = 1,
         ST_END = 2,
         _ST_COUNT = 3,
-        ST_UNSPECIFIED = INT32_MIN
+        ST_UNSPECIFIED = 0x80000000
     };
 
 public:
@@ -84,7 +84,7 @@ public:
     virtual bool Flush() = 0;
     virtual ErrorCode GetLastError() const = 0;
     virtual void* GetSystemHandle() const = 0;
-    virtual unsigned long GetLSN() { return 0; }
+    virtual unsigned int GetLSN() { return 0; }
     virtual bool Allocate(unsigned int&) { return false; }
     void* operator new(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
     void operator delete(void* p) { MainHeap()->Free(p); }

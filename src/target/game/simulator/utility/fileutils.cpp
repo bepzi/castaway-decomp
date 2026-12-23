@@ -3,11 +3,13 @@
 
 void SplitPath(const StringBuffer& fullPath, StringBuffer& directory, StringBuffer& fileName, StringBuffer& extension)
 {
+    char backslash = '\\';
+    char slash = '/';
     int lastSepIndex = -1;
     int count;
     for (count = fullPath.length() - 1; count >= 0; count--)
     {
-        if (fullPath.charAt(count) == '\\' || fullPath.charAt(count) == '/')
+        if (fullPath.charAt(count) == backslash || fullPath.charAt(count) == slash)
         {
             lastSepIndex = count;
             break;

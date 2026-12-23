@@ -8,6 +8,8 @@
 #include "common/base/core/e_vec2.h"
 #include "common/base/e_standard_macros.h"
 
+static const float kMinBobTheta = 7.0f * PI / 4.0f;
+
 PlumbBobModel::PlumbBobModel()
     : m_scale(1.0f)
     , m_zScale(1.0f)
@@ -99,7 +101,7 @@ void PlumbBobModel::Update()
     if (m_bRotate)
     {
         m_bobTheta += PlumbBob::s_plumbBobParms.m_bobThetaScale * _dt;
-        m_bobTheta = m_bobTheta < 7.0f * PI / 4.0f ? TWO_PI : (m_bobTheta > TWO_PI ? 7.0f * PI / 4.0f : m_bobTheta);
+        m_bobTheta = m_bobTheta < kMinBobTheta ? TWO_PI : (m_bobTheta > TWO_PI ? kMinBobTheta : m_bobTheta);
         m_modelMatrix.RotateZ(m_bobTheta);
     }
 
@@ -130,7 +132,7 @@ void PlumbBobModel::Update()
     {
         float additionalScale = m_scale - 1.0f;
         float modelHalfHeight =
-            0.5f * (m_pModel->m_scaler * (m_pModel->m_localBoundBox.vMax[2] - m_pModel->m_localBoundBox.vMin[2]));
+            (m_pModel->m_localBoundBox.vMax[2] - m_pModel->m_localBoundBox.vMin[2]) * m_pModel->m_scaler * 0.5f;
         float additionalOffset = modelHalfHeight * additionalScale;
         m_currentHeightOffset += additionalOffset;
     }
@@ -156,12 +158,13 @@ void PlumbBobModel::GetExtents(EVec2& extents) const
     }
 
     EBound3& bound = m_pModel->m_boundBox;
-    extents.x = m_scale * (m_pModel->m_scaler * bound.Width());
-    extents.y = m_baseHeightOffset + m_position.z;
+    extents.x = m_pModel->m_scaler * bound.Width() * m_scale;
+    extents.y = m_baseHeightOffset;
+    extents.y += m_position.z;
     float halfHeight = 0.5f * (m_pModel->m_scaler * bound.Depth());
     if (m_scale > 1.0f)
     {
         extents.y += (m_scale - 1.0f) * halfHeight;
     }
-    extents.y += m_zScale * (halfHeight * m_scale);
+    extents.y += halfHeight * m_scale * m_zScale;
 }

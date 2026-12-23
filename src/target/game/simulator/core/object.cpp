@@ -32,15 +32,26 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/walls.h"
 
-const unsigned char EdithVariableSet::s_VariablesUsed[kNumVariables] = {
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+const bool EdithVariableSet::s_VariablesUsed[kNumVariables] = {
+    true, true, true, true,  true,  true, true, true, true,  true, true, true, true, true, true, true, true, true,
+    true, true, true, true,  false, true, true, true, true,  true, true, true, true, true, true, true, true, true,
+    true, true, true, true,  true,  true, true, true, false, true, true, true, true, true, true, true, true, true,
+    true, true, true, false, true,  true, true, true, true,  true, true, true, true, true, true
 };
 
-const unsigned char EdithVariableSet::s_IsForcedInstanceVariable[kNumVariables] = {
-    0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0,
-    0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+const bool EdithVariableSet::s_IsForcedInstanceVariable[kNumVariables] = {
+    false, true,  false, true,  true,  false, false, false, true,  false, false, true, false, true,  true,  false,
+    false, false, false, false, false, false, false, false, false, false, false, true, true,  true,  false, false,
+    false, false, true,  false, false, false, false, false, true,  true,  true,  true, false, false, false, false,
+    false, false, false, false, false, false, false, true,  false, false, false, true, false, false, false, true
 };
+
+static const int kDefaultNumAttributes = 8;
+static const int kFirstSemiGlobalSlotsID = 1000;
+static const int kMinLevel = 1;
+static const int kMaxLevel = 3;
+static const int kMonthsPerYear = 12;
+static const float kSyncTimeout = 3.0f;
 
 int cXObject::sXDirTable[kTileDirectionCount + 1] = { 0, 1, 1, 1, 0, -1, -1, -1 };
 int cXObject::sYDirTable[kTileDirectionCount + 1] = { -1, -1, 0, 1, 1, 1, 0, -1 };
@@ -49,13 +60,10 @@ int cXObject::gPersonWidth = 6;
 bool cXObject::sFreeWill = true;
 bool cXObject::sFreeWillClassic = true;
 BString2 cXObject::sLastUserTypedName;
-simstd::byte_key_map<EdithVariableSet::kMaxCategories, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >
-    EdithVariableSet::s_CategoryVariableMapSet;
-unsigned int cXObject::sCameraAnimPending;
-int gPlacementError;
-cXObject* gPlacementConflict;
-bool EdithVariableSet::s_serializing;
-bool EdithVariableSet::s_bTaggedGraphicField;
+EdithVariableSet::CategoryVariableMap EdithVariableSet::s_CategoryVariableMapSet;
+unsigned int cXObject::sCameraAnimPending = 0;
+int gPlacementError = 0;
+cXObject* gPlacementConflict = NULL;
 
 cXObject::~cXObject()
 {
@@ -72,13 +80,21 @@ cXObject::~cXObject()
     GetObjectFolder()->DeletingInstance(fObjSel);
 
     if (fAttrs)
+    {
         delete[] fAttrs;
+    }
     if (fSemiAttrs)
+    {
         delete[] fSemiAttrs;
+    }
     if (fStaticAttrs)
+    {
         delete[] fStaticAttrs;
+    }
     if (fDynSpriteFlags)
+    {
         delete[] fDynSpriteFlags;
+    }
 
     if (GetSoundPlayer())
     {
@@ -110,15 +126,17 @@ cXObject::cXObject(ObjSelector* selector, ObjectModule* module)
     fDef = fObjSel->GetDefinition();
 
     fLocation.Set(0, 0);
-    fLevel = 0;
     fElevation = 0.0f;
+    fLevel = 0;
     fRect.SetWhole(0, 0, 0, 0);
     fNext = NULL;
     SetMiscFlag(kMF_Unknown9, true);
 
     fNumAttr = GetDef()->numAttributes;
     if (fNumAttr == 0)
-        fNumAttr = 8;
+    {
+        fNumAttr = kDefaultNumAttributes;
+    }
     fAttrs = new signed short[fNumAttr];
 
     fNumSemiAttr = 0;
@@ -127,12 +145,14 @@ cXObject::cXObject(ObjSelector* selector, ObjectModule* module)
     fStaticAttrs = NULL;
     fNumStaticAttr = GetDef()->numStaticAttributes;
     if (fNumStaticAttr > 0)
+    {
         fStaticAttrs = new signed short[fNumStaticAttr];
+    }
 
     fCatalogResource = NULL;
 
     unsigned int semiNameSpace = fObjSel->GetSemiNamespaceID();
-    if (semiNameSpace != 0xFFFFFFFFu)
+    if (semiNameSpace != kInvalidNamespaceID)
     {
         NamespaceSelector* semiNameSpaceSelector = GetObjectFolder()->GetNamespaceSelector(semiNameSpace);
         ConsoleAutoRefCount<StringSet> pStringSet(semiNameSpaceSelector->GetStringSet(kSemiAttributeLabelsID));
@@ -156,15 +176,10 @@ cXObject::cXObject(ObjSelector* selector, ObjectModule* module)
     {
         fStaticAttrs[cnt] = 0;
     }
-
-    fTemp[0] = 0;
-    fTemp[1] = 0;
-    fTemp[2] = 0;
-    fTemp[3] = 0;
-    fTemp[4] = 0;
-    fTemp[5] = 0;
-    fTemp[6] = 0;
-    fTemp[7] = 0;
+    for (cnt = 0; cnt < kNumTemps; cnt++)
+    {
+        fTemp[cnt] = 0;
+    }
 
     fDynSpriteFlags = NULL;
     fNumDynSprites = 0;
@@ -177,15 +192,13 @@ cXObject::cXObject(ObjSelector* selector, ObjectModule* module)
 
 void cXObject::Initialize()
 {
-    unsigned int fileID;
     unsigned int ns_id = GetSelector()->GetNamespaceID();
-
     m_SyncObject = NULL;
     m_SyncTimeOut = 0.0f;
     m_WaitingForSync = false;
     m_SyncAnimStartFrame = _framecount;
 
-    GetObjectFolder()->GetNamespaceSelector(ns_id);
+    E_ASSERT(GetObjectFolder()->GetNamespaceSelector(ns_id));
     TreeSim::Initialize(fObjSel->GetDefinition()->initialStackSize, fTemp);
 
     ObjectSlot sibSlot;
@@ -194,7 +207,8 @@ void cXObject::Initialize()
     if (GetDef()->slotsID != 0)
     {
         signed short slotsID = GetDef()->slotsID;
-        if (slotsID < 1000)
+        unsigned int fileID;
+        if (slotsID < kFirstSemiGlobalSlotsID)
         {
             fileID = ns_id;
         }
@@ -208,6 +222,7 @@ void cXObject::Initialize()
     }
 
     fData.Initialize(this);
+
     FTilePt loc;
     loc.Set(-1, -1);
     SetLocation(loc, 1);
@@ -221,6 +236,7 @@ void cXObject::Initialize()
     {
         fDynSpriteFlags = NULL;
     }
+
     for (int i = 0; i < fNumDynSprites; i++)
     {
         fDynSpriteFlags[i] = 0;
@@ -268,21 +284,17 @@ void cXObject::Reset(bool simonce)
     {
         fSemiAttrs[cnt] = 0;
     }
-
-    fTemp[0] = 0;
-    fTemp[1] = 0;
-    fTemp[2] = 0;
-    fTemp[3] = 0;
-    fTemp[4] = 0;
-    fTemp[5] = 0;
-    fTemp[6] = 0;
-    fTemp[7] = 0;
+    for (cnt = 0; cnt < kNumTemps; cnt++)
+    {
+        fTemp[cnt] = 0;
+    }
 
     signed short mainTreeID = GetTreeID(kOEP_main);
     SetNoMainTreeSim(mainTreeID == 0);
     TreeSim::Reset(GetBehavior(), mainTreeID);
 
     HierSetSite(&hs);
+
     PlacementSpec ps(this);
     if (ps.container != NULL)
     {
@@ -326,7 +338,9 @@ void cXObject::PostLoad(int, Globs::TransitionType transitionType)
     signed short loadParams[kNumNodeParams];
 
     if (fLevel == 0)
+    {
         SetLevel(1);
+    }
     SetLocation(fLocation, fLevel);
 
     loadParams[0] = transitionType;
@@ -356,12 +370,6 @@ void cXObject::PostLoad(int, Globs::TransitionType transitionType)
 
 void cXObject::Cleanup(cXObject* other)
 {
-    signed short val;
-    int level;
-    cXObject* container;
-    signed short slotNum;
-    bool inWorld;
-
     if (other != NULL)
     {
         return;
@@ -373,7 +381,9 @@ void cXObject::Cleanup(cXObject* other)
         {
             cXMTObject* pMTObj = GetMTObject();
             if (pMTObj == NULL)
+            {
                 return;
+            }
 
             for (cXMTObject* pSearch = pMTObj->GetFirstMultiTileObject(); pSearch != NULL;
                  pSearch = pSearch->GetNextMultiTileObject())
@@ -385,7 +395,7 @@ void cXObject::Cleanup(cXObject* other)
 
                 pSearch->RunTree(kOEP_cleanup, 0, NULL);
                 pSearch->SetData(kObjDataUseCount, 0);
-                val = pSearch->GetData(kObjDataFlags) & ~kObjFlagOccupied;
+                signed short val = pSearch->GetData(kObjDataFlags) & ~kObjFlagOccupied;
                 pSearch->SetData(kObjDataFlags, val);
                 pSearch->TreeSim::Reset(GetBehavior(), GetTreeID(kOEP_main));
             }
@@ -394,7 +404,7 @@ void cXObject::Cleanup(cXObject* other)
         {
             RunTree(kOEP_cleanup, 0, NULL);
             SetData(kObjDataUseCount, 0);
-            val = GetData(kObjDataFlags) & ~kObjFlagOccupied;
+            signed short val = GetData(kObjDataFlags) & ~kObjFlagOccupied;
             SetData(kObjDataFlags, val);
             TreeSim::Reset(GetBehavior(), GetTreeID(kOEP_main));
         }
@@ -402,6 +412,10 @@ void cXObject::Cleanup(cXObject* other)
     else
     {
         FTilePt loc;
+        int level;
+        cXObject* container;
+        signed short slotNum;
+        bool inWorld;
         GetPlacementInfo(&loc, &level, &container, &slotNum, &inWorld);
         Pickup();
 
@@ -416,6 +430,7 @@ void cXObject::Cleanup(cXObject* other)
     }
 
     fModule->SetIdleStatus(GetID(), ObjectModule::kIdleStatusNone);
+
     cSoundPlayer* sndPlayer = GetSoundPlayer();
     if (sndPlayer)
     {
@@ -472,7 +487,9 @@ signed short cXObject::GetCurrentValue()
     {
         cXMTObject* mtobj = GetMTObject();
         if (mtobj == NULL)
+        {
             return 0;
+        }
 
         for (cXMTObject* srch = mtobj->GetFirstMultiTileObject(); srch != NULL; srch = srch->GetNextMultiTileObject())
         {
@@ -493,7 +510,7 @@ signed short cXObject::GetCurrentValue()
 
     if (broken)
     {
-        value = value / 2;
+        value /= 2;
     }
     return value;
 }
@@ -503,17 +520,35 @@ bool cXObject::IsBuilt()
     signed short builtState = GetSemiAttr(kSemiAttrCurrentGraphicState);
     switch (builtState)
     {
-        case kBuildStateCompleted:
-            break;
         case kBuildStateUnknown1:
         case kBuildStateBeginning:
             return false;
+        case kBuildStateCompleted:
         case kBuildStateRepair1:
         case kBuildStateRepair2:
-            break;
+        case kBuildStateOtherCompletedMin:
+        default:
+            return true;
     }
+}
 
-    return true;
+float cXObject::GetUnknownBuiltFraction()
+{
+    signed short builtState = GetSemiAttr(kSemiAttrCurrentGraphicState);
+    switch (builtState)
+    {
+        case kBuildStateUnknown1:
+        case kBuildStateBeginning:
+            return 0.0f;
+        case kBuildStateRepair1:
+            return 0.66f;
+        case kBuildStateRepair2:
+            return 0.33f;
+        case kBuildStateCompleted:
+        case kBuildStateOtherCompletedMin:
+        default:
+            return 1.0f;
+    }
 }
 
 void cXObject::SetFreeWill(bool b)
@@ -547,13 +582,19 @@ void cXObject::ApplyDepreciation()
     {
         cXMTObject* mtobj = GetMTObject();
         if (mtobj == NULL)
+        {
             return;
+        }
         if (mtobj->GetFirstMultiTileObject() != mtobj)
+        {
             return;
+        }
 
         ObjSelector* master = GetFolder()->GetMasterSelector(fObjSel);
         if (master == NULL)
+        {
             return;
+        }
 
         def = master->GetDefinition();
     }
@@ -582,7 +623,9 @@ void cXObject::ApplyDepreciation()
     }
 
     if (value < def->depreciationLimit)
+    {
         value = def->depreciationLimit;
+    }
     SetData(kObjDataCurrentValue, value);
 }
 
@@ -594,15 +637,17 @@ void cXObject::UpdateAge()
     signed short dayAge = sim->GetGlobal(cSimulator::kSimGlobalDay) - fData[kObjDataBirthDay];
 
     if (dayAge < 0)
+    {
         monthAge--;
+    }
     if (monthAge < 0)
     {
-        monthAge += 12;
+        monthAge += kMonthsPerYear;
         age--;
     }
 
     SetData(kObjDataAge, age);
-    SetData(kObjDataAgeInMonths, monthAge + age * 12);
+    SetData(kObjDataAgeInMonths, monthAge + age * kMonthsPerYear);
 }
 
 cXObject* cXObject::GetObstacleAtLocation(FTilePt& loc, int level, bool findPortal)
@@ -612,12 +657,16 @@ cXObject* cXObject::GetObstacleAtLocation(FTilePt& loc, int level, bool findPort
     while (obj != NULL && obj->CanIntersectPeople())
     {
         if (findPortal && obj->IsDoor())
+        {
             door = obj;
+        }
         obj = obj->GetNextObjectSibling();
     }
 
     if (obj == NULL && door != NULL)
+    {
         return door;
+    }
     return obj;
 }
 
@@ -676,7 +725,7 @@ void cXObject::GetPlacementSpec(PlacementSpec* ps)
     ps->slotNum = sibRoot->fData[kObjDataHierSlotNum];
     if (ps->slotNum != -1)
     {
-        ps->slotNum -= 1;
+        ps->slotNum--;
         if (ps->slotNum == -1)
         {
             sibRoot->SetData(kObjDataHierSlotNum, -1);
@@ -699,11 +748,7 @@ cXObject* cXObject::GetPrevObjectSibling()
     return NULL;
 }
 
-cXObject* cXObject::HierGetParent()
-{
-    short id = fData[kObjDataHierContainerID];
-    return GetObjectFromID(id);
-}
+cXObject* cXObject::HierGetParent() { return GetObjectFromID(fData[kObjDataHierContainerID]); }
 
 void cXObject::HierSetSite(const HierarchySite* newsite)
 {
@@ -717,7 +762,7 @@ void cXObject::HierSetSite(const HierarchySite* newsite)
     {
         if (newsite->inWorld)
         {
-            GetObjectModule()->GetTileObjectID(pt);
+            E_ASSERT(GetObjectModule()->GetTileObjectID(pt) == 0);
             GetObjectModule()->SetTileObjectID(pt, fID);
             SetData(kObjDataHierSlotNum, -1);
             SetData(kObjDataHierContainerID, 0);
@@ -729,8 +774,8 @@ void cXObject::HierSetSite(const HierarchySite* newsite)
         eastl::vector<ObjectSlot, eastl::allocator>& slots = newsite->container->fHierSlots;
         int slotNum = newsite->slotNum;
         E_ASSERT(slotNum >= 0 && slotNum < slots.size());
+        E_ASSERT(slots[slotNum].GetObjectID() == 0);
 
-        slots[slotNum].GetObjectID();
         slots[slotNum].SetObjectID(fID);
         SetData(kObjDataHierSlotNum, slotNum);
         SetData(kObjDataHierContainerID, newsite->container->fID);
@@ -748,6 +793,7 @@ void cXObject::HierGetSite(HierarchySite* site)
 {
     short id = fData[kObjDataHierContainerID];
     site->container = GetObjectFromID(id);
+
     CTilePt pt = GetCTilePt();
     site->inWorld = !GetFixedWorld()->OutOfBounds(pt);
     site->slotNum = fData[kObjDataHierSlotNum];
@@ -785,7 +831,7 @@ cXObject* cXObject::HierGetObject(const HierarchySite* site)
         return site->container->HierGetChild(site->slotNum);
     }
 
-    if (site->level < 1 || site->level > 3)
+    if (site->level < kMinLevel || site->level > kMaxLevel)
     {
         return NULL;
     }
@@ -885,11 +931,13 @@ bool cXObject::TestPlace(PlacementSpec* ps)
                         gPlacementError = kPlacementErrorOutOfBounds;
                         return false;
                     }
+
                     if (_globals._pSelectedSim != person)
                     {
                         gPlacementError = kPlacementErrorOutOfBounds;
                         return false;
                     }
+
                     if (!CollisionMap::IsLocationGood(ps->location.ToWorldSpace2(), person->IsGhost(), true))
                     {
                         gPlacementError = kPlacementErrorOutOfBounds;
@@ -918,15 +966,15 @@ bool cXObject::TestPlace(PlacementSpec* ps)
         return false;
     }
 
-    if (ps->level < 1 || ps->level > 3)
+    if (ps->level < kMinLevel || ps->level > kMaxLevel)
     {
         gPlacementError = kPlacementErrorBadLevel;
         return false;
     }
 
     E_ASSERT(fData[kObjDataTurnIncrement] != 4 || (fData[kObjDataDirection] & 1) == 0);
-    CTilePt pt(ps->location, ps->level);
 
+    CTilePt pt(ps->location, ps->level);
     if (IsRoof())
     {
         if (GetFixedWorld()->HasRoof(CTilePt(ps->location, 1)))
@@ -984,7 +1032,7 @@ bool cXObject::TestPlace(PlacementSpec* ps)
 
     if (PlacementSpec::sLookingForRoof)
     {
-        if (!GetFixedWorld()->HasRoof(CTilePt(ps->location, 1)))
+        if (GetFixedWorld()->HasRoof(CTilePt(ps->location, 1)) == false)
         {
             gPlacementError = kPlacementErrorMustBeInside;
             return false;
@@ -1002,8 +1050,7 @@ bool cXObject::TestPlace(PlacementSpec* ps)
     else if (GetDef()->miscFlags & kObjDefMiscFlagZeroExtentOverrideMask)
     {
         bool bHasObjects = false;
-        ObjectIterator objitr(pt, ObjectIterator::kAll);
-        for (; !objitr.finished(); ++objitr)
+        for (ObjectIterator objitr(pt, ObjectIterator::kAll); !objitr.finished(); ++objitr)
         {
             cXObject* pTempOb = *objitr;
             if (pTempOb != this && !pTempOb->IsWindow() && pTempOb->GetDef()->guid != kGUID_cursor_tile)
@@ -1103,7 +1150,7 @@ bool cXObject::TestPlace(PlacementSpec* ps)
         for (int slotCount = ps->container->CountObjectSlots() - 1; slotCount >= 0; slotCount--)
         {
             ObjectSlot* otherSlot = ps->container->GetObjectSlot(slotCount);
-            if (height == otherSlot->GetHeight() && otherSlot->GetObjectID() != 0 &&
+            if (otherSlot->GetHeight() == height && otherSlot->GetObjectID() != 0 &&
                 otherSlot->GetObjectID() != GetID() &&
                 ((otherSlot->GetXOffset() == 0.0f && otherSlot->GetYOffset() == 0.0f) ||
                  (theSlot->GetXOffset() == 0.0f && theSlot->GetYOffset() == 0.0f)))
@@ -1172,6 +1219,7 @@ void cXObject::Place(PlacementSpec* ps)
     {
         prior->HierSever();
     }
+
     HierSetSite(&hs);
     if (prior)
     {
@@ -1270,6 +1318,7 @@ void cXObject::Place(const FTilePt& loc, int level, cXObject* container, int slo
     {
         RunTree(kOEP_placement, 0, NULL);
     }
+
     if (container)
     {
         container->RunTree(kOEP_placement, 0, NULL);
@@ -1427,7 +1476,7 @@ bool cXObject::TestIntersection(FTilePt& loc, int inLevel)
                 int itHasZeroExtent = obj->HasZeroExtent();
                 if (iHaveZeroExtent || itHasZeroExtent)
                 {
-                    if (dirCnt != 8)
+                    if (dirCnt != kTileDirectionCount)
                     {
                         continue;
                     }
@@ -1491,7 +1540,7 @@ static const int kInsetMask = 0xF;
 
 void cXObject::ComputeRect(const FTilePt& inCenter, FTileRect* _outRect)
 {
-    GetTileWidth();
+    E_ASSERT(GetTileWidth());
     int hwid = GetTileWidth() / 2;
     _outRect->SetWhole(inCenter.x.whole - hwid, inCenter.y.whole - hwid, inCenter.x.whole + hwid,
                        inCenter.y.whole + hwid);
@@ -1501,7 +1550,7 @@ void cXObject::ComputeRect(const FTilePt& inCenter, FTileRect* _outRect)
     if (GetType() == kObjTypePerson)
     {
         cXPerson* p = GetPerson();
-        if (!(GetData(kObjDataDirection) & 1))
+        if ((GetData(kObjDataDirection) & 1) == 0)
         {
             footprintExtensions = p->GetPersonData(cXPerson::kPersonDataFootprintExtensions);
         }
@@ -1560,6 +1609,7 @@ void cXObject::SetLocation(const FTilePt& loc, int inLevel)
     }
 
     ComputeRect(fLocation, &fRect);
+
     signed short newRoom = GetFixedWorld()->ResolveRoomID(loc, inLevel);
     signed short oldRoom = fData[kObjDataRoom];
     SetData(kObjDataRoom, newRoom);
@@ -1612,15 +1662,15 @@ void cXObject::Turn(int notches)
     }
 
     int oldDir = fData[kObjDataDirection];
-    signed short val = GetData(kObjDataDirection) + notches * GetData(kObjDataTurnIncrement);
+    signed short val = GetData(kObjDataDirection) + GetData(kObjDataTurnIncrement) * notches;
     SetData(kObjDataDirection, val & TILE_DIRECTION_MASK);
 
     if (IsChair())
     {
-        UpdateChairFacing(fModule, sXDirTable[oldDir] + fLocation.x.Integer(),
-                          sYDirTable[oldDir] + fLocation.y.Integer(), fLevel);
-        UpdateChairFacing(fModule, sXDirTable[fData[kObjDataDirection]] + fLocation.x.Integer(),
-                          sYDirTable[fData[kObjDataDirection]] + fLocation.y.Integer(), fLevel);
+        UpdateChairFacing(fModule, fLocation.x.Integer() + sXDirTable[oldDir],
+                          fLocation.y.Integer() + sYDirTable[oldDir], fLevel);
+        UpdateChairFacing(fModule, fLocation.x.Integer() + sXDirTable[fData[kObjDataDirection]],
+                          fLocation.y.Integer() + sYDirTable[fData[kObjDataDirection]], fLevel);
     }
 
     UpdateWallAdjacency();
@@ -1632,19 +1682,18 @@ static float ApproxSqrt(float x)
     {
         return 0.0f;
     }
+
     float s1 = 1.0f + 0.05f * x;
-    s1 = 0.5f * (s1 + x / s1);
     float s2 = 0.5f * (s1 + x / s1);
-    return s2;
+    return 0.5f * (s2 + x / s2);
 }
 
 float cXObject::CalcShortDistance(cXObject* to) const
 {
-    float fracIncs = kFracsPerTile;
-    float rsfracIncs = 1.0f / (fracIncs * fracIncs);
-    float sdist = rsfracIncs * to->fLocation.SquareDist(fLocation);
-    sdist = ApproxSqrt(sdist);
-    return sdist;
+    const float fracIncs = kFracsPerTile;
+    const float rsfracIncs = 1.0f / (fracIncs * fracIncs);
+    float sdist = to->fLocation.SquareDist(fLocation) * rsfracIncs;
+    return ApproxSqrt(sdist);
 }
 
 float cXObject::CalcShortDistanceIn16thsOfTiles(cXObject* to)
@@ -1682,8 +1731,7 @@ float cXObject::CalcShortDistanceIn16thsOfTiles(cXObject* to)
     }
 
     float sdist = location2.SquareDist(location1);
-    sdist = ApproxSqrt(sdist);
-    return sdist;
+    return ApproxSqrt(sdist);
 }
 
 float cXObject::CalcDistanceWithPentalties(cXObject* to) const
@@ -1704,8 +1752,8 @@ float cXObject::CalcDistanceWithPentalties(cXObject* to) const
     to->GetLocation(&toPoint);
     unsigned short startRoom = fData[kObjDataRoom];
 
-    float deltaX = sTileDeltaToCheck * (toPoint.x.whole - fLocation.x.whole) / shortDistance;
-    float deltaY = sTileDeltaToCheck * (toPoint.y.whole - fLocation.y.whole) / shortDistance;
+    float deltaX = (toPoint.x.whole - fLocation.x.whole) * sTileDeltaToCheck / shortDistance;
+    float deltaY = (toPoint.y.whole - fLocation.y.whole) * sTileDeltaToCheck / shortDistance;
     float testX = fLocation.x.whole + deltaX;
     float testY = fLocation.y.whole + deltaY;
 
@@ -1802,7 +1850,7 @@ void cXObject::ReconStream(ReconBuffer* r, int version, bool placeHolder)
 
     if (version < 1)
     {
-        r->Recon16(fAttrs, 8);
+        r->Recon16(fAttrs, kDefaultNumAttributes);
         r->Recon16(fTemp, 32); // POTENTIAL RETAIL BUG: fTemp only has 8 elements
     }
 
@@ -1857,6 +1905,7 @@ void cXObject::ReconStream(ReconBuffer* r, int version, bool placeHolder)
                 {
                     fSemiAttrs[i] = pTempData[i];
                 }
+
                 delete[] pTempData;
             }
             else
@@ -1943,16 +1992,14 @@ void cXObject::ReconStream(ReconBuffer* r, int version, bool placeHolder)
 
 void cXObject::ReconSlots(ReconBuffer* r, int version)
 {
-    signed short objectID;
-    signed short slotID;
-    signed short reconSlotCount;
-
     if (version < 5)
     {
         return;
     }
 
-    reconSlotCount = fHierSlots.size();
+    signed short objectID;
+    signed short slotID;
+    signed short reconSlotCount = fHierSlots.size();
     r->Recon16(&reconSlotCount, 1);
     for (int n = 0; n < reconSlotCount; n++)
     {
@@ -1974,12 +2021,14 @@ void cXObject::ReconSlots(ReconBuffer* r, int version)
 
 int cXObject::ReconType() { return 'XOBJ'; }
 
+static const int kNoDirection = -1;
+
 bool cXObject::FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* outLoc)
 {
     int directionToSelect = 0;
     if (!fglp.GetDirectionVector(&directionToSelect))
     {
-        directionToSelect = -1;
+        directionToSelect = kNoDirection;
     }
 
     cFixedWorld* const world = GetFixedWorld();
@@ -2023,6 +2072,7 @@ bool cXObject::FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* out
     }
 
     unsigned short origRoom = world->GetRoom(center);
+
     while (outTiles < perimeter)
     {
         CTilePt newLoc(center);
@@ -2069,7 +2119,7 @@ bool cXObject::FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* out
                 {
                     goodSpot = false;
                 }
-                else if (fglp.GetStayInRoom() && origRoom != world->GetRoom(newLoc))
+                else if (fglp.GetStayInRoom() && world->GetRoom(newLoc) != origRoom)
                 {
                     goodSpot = false;
                 }
@@ -2086,41 +2136,36 @@ bool cXObject::FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* out
             return true;
         }
 
-        if (yoff < -0x40 || xoff < -0x40)
+        if (yoff < -ObjectModule::kObjectMapSize || xoff < -ObjectModule::kObjectMapSize)
         {
             return false;
         }
 
-        if (directionToSelect == -1)
+        if (directionToSelect == kNoDirection)
         {
             if (yoff <= -xoff && yoff <= xoff)
             {
-                xoff -= 1;
+                xoff--;
             }
             else if (yoff <= xoff && yoff > -xoff)
             {
-                yoff -= 1;
+                yoff--;
             }
             else if (yoff > xoff && yoff >= -xoff)
             {
-                xoff += 1;
+                xoff++;
             }
             else if (yoff > xoff && yoff < -xoff)
             {
-                yoff += 1;
+                yoff++;
             }
         }
         else
         {
             switch (directionToSelect)
             {
-                case 1:
-                case 3:
-                case 5:
-                    break;
-
-                case 0:
-                case 4:
+                case kTileDirectionNorth:
+                case kTileDirectionSouth:
                     if (yoff > 0)
                     {
                         yoff = -yoff;
@@ -2131,8 +2176,8 @@ bool cXObject::FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* out
                     }
                     break;
 
-                case 2:
-                case 6:
+                case kTileDirectionEast:
+                case kTileDirectionWest:
                     if (xoff > 0)
                     {
                         xoff = -xoff;
@@ -2158,7 +2203,7 @@ void cXObject::UpdateWallAdjacency()
 
     cFixedWorld* world = GetFixedWorld();
     short newWallAdj = fData[kObjDataWallAdjacencyFlags];
-    newWallAdj &= ~0x3F;
+    newWallAdj &= ~kWallAdjacencyFlagMask;
 
     CTilePt myLoc = GetCTilePt();
     if (!world->OutOfBounds(myLoc))
@@ -2227,20 +2272,18 @@ cXObject* cXObject::GetInteractionLeader()
     if (!IsInteractionLeader())
     {
         ObjDefinition* def = GetDef();
-        signed short intGrp = -def->interactionGroup;
+        signed short intGrp = def->interactionGroup;
+        intGrp = -intGrp;
 
         cXMTObject* mt = GetMTObject();
         if (mt)
         {
-            cXMTObject* srch = mt->GetFirstMultiTileObject();
-            while (srch)
+            for (cXMTObject* srch = mt->GetFirstMultiTileObject(); srch; srch = srch->GetNextMultiTileObject())
             {
-                if (intGrp == srch->GetDef()->interactionGroup)
+                if (srch->GetDef()->interactionGroup == intGrp)
                 {
                     return srch;
                 }
-
-                srch = srch->GetNextMultiTileObject();
             }
         }
     }
@@ -2439,7 +2482,8 @@ bool cXObject::GetWasPlacedByPlayer() const { return (fData[kObjDataFlags] & kOb
 void cXObject::SetWasPlacedByPlayer(bool value)
 {
     short currflags = fData[kObjDataFlags];
-    SetData(kObjDataFlags, value ? (currflags | kObjFlagPlacedByPlayer) : (currflags & ~kObjFlagPlacedByPlayer));
+    short newflags = value ? (currflags | kObjFlagPlacedByPlayer) : (currflags & ~kObjFlagPlacedByPlayer);
+    SetData(kObjDataFlags, newflags);
 }
 
 void cXObject::SetBeingKilled(bool value)
@@ -2543,14 +2587,13 @@ int cXObject::GetWallBlockFlagsAtTile(const CTilePt& pt, int direction)
     }
 
     ObjectIterator oi(module->GetObjectFromID(module->GetTileObjectID(pt)), ObjectIterator::kAll);
-    while (!oi.finished())
+    for (; !oi.finished(); ++oi)
     {
         if ((*oi)->GetData(kObjDataWallBlockFlags))
         {
             int blockFlags = (*oi)->GetWallBlockFlags();
             flags |= blockFlags;
         }
-        ++oi;
     }
 
     if (direction)
@@ -2578,16 +2621,14 @@ CTilePt cXObject::GetCTilePt() const { return CTilePt(fLocation.x.Integer(), fLo
 
 TreeReturnCode cXObject::SyncObjectIsReady(signed char data_arg, float* animPosOverrideSecs)
 {
-    short id;
-    short data;
-    short owner;
-
     if (animPosOverrideSecs)
     {
         *animPosOverrideSecs = 0.0f;
     }
 
-    id = 0;
+    short id = 0;
+    short data;
+    short owner;
     GetShortComboValue(data_arg, &owner, &data);
     InterpValue(owner, data, NULL, NULL, &id, NULL);
 
@@ -2635,7 +2676,7 @@ TreeReturnCode cXObject::SyncObjectIsReady(signed char data_arg, float* animPosO
         return kTrueComplete;
     }
 
-    if (m_SyncTimeOut >= 3.0f)
+    if (m_SyncTimeOut >= kSyncTimeout)
     {
         m_SyncTimeOut = 0.0f;
         m_WaitingForSync = false;
@@ -2702,7 +2743,7 @@ bool cXObject::SyncObjectIsReady(float* animPosOverrideSecs)
         return true;
     }
 
-    if (m_SyncTimeOut >= 3.0f)
+    if (m_SyncTimeOut >= kSyncTimeout)
     {
         m_WaitingForSync = false;
         m_SyncTimeOut = 0.0f;
@@ -2724,7 +2765,14 @@ bool cXObject::RunTree(ObjEntryPoint ep, short stackObjectID, short* locals)
 
 bool cXObject::IsVehicle() { return GetType() == kObjTypeVehicle; }
 
-bool cXObject::IsPerson() { return GetType() == kObjTypePerson; }
+bool cXObject::IsPerson()
+{
+    if (GetType() == kObjTypePerson)
+    {
+        return true;
+    }
+    return false;
+}
 
 unsigned char cXObject::GetColorIndex() const { return const_cast<cXObject*>(this)->GetData(kObjDataColorIndex); }
 
@@ -2764,7 +2812,11 @@ bool cXObject::IsInteractionTile(bool inWorldOnly)
         return false;
     }
 
-    return GetTreeID(kOEP_mtAdjUpdate) != 0;
+    if (GetTreeID(kOEP_mtAdjUpdate) != 0)
+    {
+        return true;
+    }
+    return false;
 }
 
 void cXObject::GetNumTiles(int& x, int& y)
@@ -2778,23 +2830,34 @@ bool cXObject::ContainsData(int index) { return fData.Contains(index); }
 void cXObject::ClearAttributes()
 {
     if (fAttrs)
+    {
         delete[] fAttrs;
+    }
+
     fNumAttr = GetDef()->numAttributes;
     if (fNumAttr == 0)
-        fNumAttr = 8;
+    {
+        fNumAttr = kDefaultNumAttributes;
+    }
     fAttrs = new signed short[fNumAttr];
 }
 
+static const short kDefaultTurnIncrement = 2;
+static const int kNumCategoryVariables = 46;
+
+bool EdithVariableSet::s_serializing = false;
+bool EdithVariableSet::s_bTaggedGraphicField = false;
+
 EdithVariableSet::EdithVariableSet()
 {
-    m_FastArray[0] = 0;
-    m_FastArray[1] = 0;
-    m_FastArray[2] = 0;
-    m_FastArray[4] = 0;
-    m_FastArray[5] = 0;
-    m_FastArray[3] = 0;
-    m_FastArray[6] = 0;
-    m_FastArray[7] = 0;
+    m_FastArray[kFastFlags] = 0;
+    m_FastArray[kFastLockoutCount] = 0;
+    m_FastArray[kFastRoom] = 0;
+    m_FastArray[kFastDirection] = 0;
+    m_FastArray[kFastGraphic] = 0;
+    m_FastArray[kFastHidden] = 0;
+    m_FastArray[kFastScore] = 0;
+    m_FastArray[kFastDirtyLevel] = 0;
 }
 
 EdithVariableSet::EdithVariableSet(const EdithVariableSet& edithVarSet)
@@ -2812,16 +2875,16 @@ void EdithVariableSet::Initialize(cXObject* pObject)
     s_CategoryVariableMapSet.reserve(kMaxCategories);
     m_Category = pObject->GetType();
 
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap = GetCategoryVariableMap(m_Category);
+    VariableMap* pCatVariableMap = GetCategoryVariableMap(m_Category);
     if (pCatVariableMap == NULL)
     {
         pCatVariableMap = CreateCategoryVariableMap(m_Category);
-        pCatVariableMap->reserve(46);
+        pCatVariableMap->reserve(kNumCategoryVariables);
     }
-
     m_InstanceVariableMap.reserve(s_ForcedInstanceVarsCount);
-    eastl::pair<unsigned long, short> elem;
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* map;
+
+    eastl::pair<size_t, short> elem;
+    VariableMap* map;
     for (int i = 0; i < kNumVariables; i++)
     {
         if (!s_VariablesUsed[i])
@@ -2836,20 +2899,24 @@ void EdithVariableSet::Initialize(cXObject* pObject)
                 elem.second = pObject->fHierSlots.size() - 1;
                 map = &m_InstanceVariableMap;
                 break;
+
             case cXObject::kObjDataRoom:
             case cXObject::kObjDataCategory:
                 elem.second = 0;
                 map = &m_InstanceVariableMap;
                 break;
+
             case cXObject::kObjDataSlotNum:
             case cXObject::kObjDataHierSlotNum:
                 elem.second = -1;
                 map = &m_InstanceVariableMap;
                 break;
+
             case cXObject::kObjDataObjectID:
                 elem.second = pObject->fID;
                 map = &m_InstanceVariableMap;
                 break;
+
             case cXObject::kObjDataRoomImpact:
                 elem.second = 0;
                 map = pCatVariableMap;
@@ -2871,7 +2938,7 @@ void EdithVariableSet::Initialize(cXObject* pObject)
                 map = pCatVariableMap;
                 break;
             case cXObject::kObjDataTurnIncrement:
-                elem.second = 2;
+                elem.second = kDefaultTurnIncrement;
                 map = pCatVariableMap;
                 break;
             case cXObject::kObjDataUnknown49:
@@ -2881,28 +2948,21 @@ void EdithVariableSet::Initialize(cXObject* pObject)
 
             default:
                 elem.second = 0;
-                if (s_IsForcedInstanceVariable[i])
-                {
-                    map = &m_InstanceVariableMap;
-                }
-                else
-                {
-                    map = pCatVariableMap;
-                }
+                map = s_IsForcedInstanceVariable[i] ? &m_InstanceVariableMap : pCatVariableMap;
                 break;
         }
 
         map->insert(elem);
     }
 
-    m_FastArray[0] = (*this)[cXObject::kObjDataFlags];
-    m_FastArray[1] = (*this)[cXObject::kObjDataLockoutCount];
-    m_FastArray[2] = (*this)[cXObject::kObjDataRoom];
-    m_FastArray[3] = (*this)[cXObject::kObjDataHidden];
-    m_FastArray[4] = (*this)[cXObject::kObjDataDirection];
-    m_FastArray[5] = (*this)[cXObject::kObjDataGraphic];
-    m_FastArray[6] = (*this)[cXObject::kObjDataScore];
-    m_FastArray[7] = (*this)[cXObject::kObjDataDirtyLevel];
+    m_FastArray[kFastFlags] = (*this)[cXObject::kObjDataFlags];
+    m_FastArray[kFastLockoutCount] = (*this)[cXObject::kObjDataLockoutCount];
+    m_FastArray[kFastRoom] = (*this)[cXObject::kObjDataRoom];
+    m_FastArray[kFastHidden] = (*this)[cXObject::kObjDataHidden];
+    m_FastArray[kFastDirection] = (*this)[cXObject::kObjDataDirection];
+    m_FastArray[kFastGraphic] = (*this)[cXObject::kObjDataGraphic];
+    m_FastArray[kFastScore] = (*this)[cXObject::kObjDataScore];
+    m_FastArray[kFastDirtyLevel] = (*this)[cXObject::kObjDataDirtyLevel];
 
     s_serializing = false;
 }
@@ -2924,25 +2984,24 @@ const signed short& EdithVariableSet::operator[](int index) const
         int remap_index = s_indexLookup[index];
         if (remap_index >= 0)
         {
-            return const_cast<signed short&>(m_FastArray[remap_index]);
+            return m_FastArray[remap_index];
         }
     }
 
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::const_iterator searchIter =
-        m_InstanceVariableMap.find(index);
+    VariableMap::const_iterator searchIter = m_InstanceVariableMap.find(index);
     if (searchIter != m_InstanceVariableMap.end())
     {
         return searchIter.value();
     }
 
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap = GetCategoryVariableMap(m_Category);
+    VariableMap* pCatVariableMap = GetCategoryVariableMap(m_Category);
     searchIter = pCatVariableMap->find(index);
     if (searchIter != pCatVariableMap->end())
     {
         return searchIter.value();
     }
 
-    return const_cast<short&>(s_InvalidReference);
+    return s_InvalidReference;
 }
 
 signed short& EdithVariableSet::WriteVar(int index, short val)
@@ -2957,27 +3016,27 @@ signed short& EdithVariableSet::WriteVar(int index, short val)
         }
     }
 
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator searchIter = m_InstanceVariableMap.end();
+    VariableMap::iterator searchIter = m_InstanceVariableMap.end();
     if (s_IsForcedInstanceVariable[index])
     {
         searchIter = m_InstanceVariableMap.find(index);
         if (searchIter != m_InstanceVariableMap.end())
         {
-            if (val != searchIter.value())
+            if (searchIter.value() != val)
             {
                 searchIter.value() = val;
             }
+
             return searchIter.value();
         }
     }
     else if (s_VariablesUsed[index])
     {
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap =
-            GetCategoryVariableMap(m_Category);
+        VariableMap* pCatVariableMap = GetCategoryVariableMap(m_Category);
         searchIter = pCatVariableMap->find(index);
         if (searchIter != pCatVariableMap->end())
         {
-            if (val == searchIter.value())
+            if (searchIter.value() == val)
             {
                 RemoveInstanceVariable(index);
                 return searchIter.value();
@@ -2986,16 +3045,18 @@ signed short& EdithVariableSet::WriteVar(int index, short val)
             searchIter = m_InstanceVariableMap.find(index);
             if (searchIter != m_InstanceVariableMap.end())
             {
-                if (val != searchIter.value())
+                if (searchIter.value() != val)
                 {
                     searchIter.value() = val;
                 }
                 return searchIter.value();
             }
-
-            eastl::pair<unsigned long, short> newElem(index, val);
-            m_InstanceVariableMap.insert(newElem);
-            return m_InstanceVariableMap[index];
+            else
+            {
+                eastl::pair<size_t, short> newElem(index, val);
+                m_InstanceVariableMap.insert(newElem);
+                return m_InstanceVariableMap[index];
+            }
         }
     }
 
@@ -3008,83 +3069,83 @@ void EdithVariableSet::ReconStream(ReconBuffer* r, int)
 
     if (r->IsWriting() || r->IsCounting())
     {
-        WriteVar(cXObject::kObjDataFlags, m_FastArray[0]);
-        WriteVar(cXObject::kObjDataLockoutCount, m_FastArray[1]);
-        WriteVar(cXObject::kObjDataRoom, m_FastArray[2]);
-        WriteVar(cXObject::kObjDataHidden, m_FastArray[3]);
-        WriteVar(cXObject::kObjDataDirection, m_FastArray[4]);
-        WriteVar(cXObject::kObjDataGraphic, m_FastArray[5]);
-        WriteVar(cXObject::kObjDataScore, m_FastArray[6]);
-        WriteVar(cXObject::kObjDataDirtyLevel, m_FastArray[7]);
+        WriteVar(cXObject::kObjDataFlags, m_FastArray[kFastFlags]);
+        WriteVar(cXObject::kObjDataLockoutCount, m_FastArray[kFastLockoutCount]);
+        WriteVar(cXObject::kObjDataRoom, m_FastArray[kFastRoom]);
+        WriteVar(cXObject::kObjDataHidden, m_FastArray[kFastHidden]);
+        WriteVar(cXObject::kObjDataDirection, m_FastArray[kFastDirection]);
+        WriteVar(cXObject::kObjDataGraphic, m_FastArray[kFastGraphic]);
+        WriteVar(cXObject::kObjDataScore, m_FastArray[kFastScore]);
+        WriteVar(cXObject::kObjDataDirtyLevel, m_FastArray[kFastDirtyLevel]);
+
         ReconKeyBitSet(r, m_InstanceVariableMap.begin());
-        for (simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator itor =
-                 m_InstanceVariableMap.begin();
-             itor != m_InstanceVariableMap.end(); ++itor)
+        for (VariableMap::iterator itor = m_InstanceVariableMap.begin(); itor != m_InstanceVariableMap.end(); ++itor)
         {
             r->Recon16(&itor.value(), 1);
         }
     }
     else
     {
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short> tmpSet;
+        VariableMap tmpSet;
         signed char variableCount = ReconKeyBitSet(r, tmpSet.begin());
 
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator iter = tmpSet.begin();
+        VariableMap::iterator iter = tmpSet.begin();
         for (int i = 0; i < variableCount; i++, ++iter)
         {
-            eastl::pair<unsigned long, short> dataPair;
+            eastl::pair<size_t, short> dataPair;
             dataPair.first = iter.key();
             r->Recon16(&dataPair.second, 1);
             Insert(dataPair);
         }
         ShrinkToExactSize(m_InstanceVariableMap);
 
-        m_FastArray[0] = (*this)[cXObject::kObjDataFlags];
-        m_FastArray[1] = (*this)[cXObject::kObjDataLockoutCount];
-        m_FastArray[2] = (*this)[cXObject::kObjDataRoom];
-        m_FastArray[4] = (*this)[cXObject::kObjDataDirection];
-        m_FastArray[5] = (*this)[cXObject::kObjDataGraphic];
-        m_FastArray[3] = (*this)[cXObject::kObjDataHidden];
-        m_FastArray[6] = (*this)[cXObject::kObjDataScore];
-        m_FastArray[7] = (*this)[cXObject::kObjDataDirtyLevel];
+        m_FastArray[kFastFlags] = (*this)[cXObject::kObjDataFlags];
+        m_FastArray[kFastLockoutCount] = (*this)[cXObject::kObjDataLockoutCount];
+        m_FastArray[kFastRoom] = (*this)[cXObject::kObjDataRoom];
+        m_FastArray[kFastDirection] = (*this)[cXObject::kObjDataDirection];
+        m_FastArray[kFastGraphic] = (*this)[cXObject::kObjDataGraphic];
+        m_FastArray[kFastHidden] = (*this)[cXObject::kObjDataHidden];
+        m_FastArray[kFastScore] = (*this)[cXObject::kObjDataScore];
+        m_FastArray[kFastDirtyLevel] = (*this)[cXObject::kObjDataDirtyLevel];
     }
 
     s_serializing = false;
 }
 
-signed short& EdithVariableSet::Insert(const eastl::pair<unsigned long, short>& v)
+signed short& EdithVariableSet::Insert(const eastl::pair<size_t, short>& v)
 {
-    eastl::pair<simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator, bool> insertResult(
-        m_InstanceVariableMap.end(), false);
+    eastl::pair<VariableMap::iterator, bool> insertResult(m_InstanceVariableMap.end(), false);
 
     if (s_VariablesUsed[v.first])
     {
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap =
-            GetCategoryVariableMap(m_Category);
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator iter = pCatVariableMap->find(v.first);
+        VariableMap* pCatVariableMap = GetCategoryVariableMap(m_Category);
+        VariableMap::iterator iter = pCatVariableMap->find(v.first);
         if (iter == pCatVariableMap->end() && !s_IsForcedInstanceVariable[v.first])
         {
             insertResult = pCatVariableMap->insert(v);
         }
-        else if ((iter == pCatVariableMap->end() && s_IsForcedInstanceVariable[v.first]) || v.second != iter.value())
+        else if ((iter == pCatVariableMap->end() && s_IsForcedInstanceVariable[v.first]) || iter.value() != v.second)
         {
             iter = m_InstanceVariableMap.find(v.first);
             if (iter == m_InstanceVariableMap.end() ||
-                (iter != m_InstanceVariableMap.end() && v.second != iter.value()))
+                (iter != m_InstanceVariableMap.end() && iter.value() != v.second))
             {
                 insertResult = m_InstanceVariableMap.insert(v);
             }
-            else if (v.second == iter.value())
+            else if (iter.value() == v.second)
             {
                 insertResult.first = iter;
             }
         }
-        else if (iter != pCatVariableMap->end() && v.second == iter.value())
+        else if (iter != pCatVariableMap->end() && iter.value() == v.second)
         {
             RemoveInstanceVariable(v.first);
             insertResult.first = iter;
         }
-        else if (iter == pCatVariableMap->end()) {}
+        else if (iter == pCatVariableMap->end())
+        {
+            E_ASSERT(false);
+        }
 
         return insertResult.first.value();
     }
@@ -3094,7 +3155,7 @@ signed short& EdithVariableSet::Insert(const eastl::pair<unsigned long, short>& 
 
 bool EdithVariableSet::RemoveInstanceVariable(unsigned char index)
 {
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator iter = m_InstanceVariableMap.find(index);
+    VariableMap::iterator iter = m_InstanceVariableMap.find(index);
     if (iter != m_InstanceVariableMap.end())
     {
         m_InstanceVariableMap.erase(iter);
@@ -3104,31 +3165,35 @@ bool EdithVariableSet::RemoveInstanceVariable(unsigned char index)
     return false;
 }
 
-void EdithVariableSet::ShrinkToExactSize(simstd::byte_key_map<EdithVariableSet::kNumVariables, short>& mapToShrink)
+void EdithVariableSet::ShrinkToExactSize(VariableMap& mapToShrink)
 {
     if (mapToShrink.size() < mapToShrink.capacity())
     {
-        simstd::byte_key_map<EdithVariableSet::kNumVariables, short> temp(mapToShrink);
+        VariableMap temp(mapToShrink);
         mapToShrink.swap(temp);
     }
 }
 
-static const int kNumBitSetWords = eastl::bitset<EdithVariableSet::kNumVariables>::kNW;
+#if defined(EA_SYSTEM_LITTLE_ENDIAN)
+static const int kLastWordByteOffset = 0;
+#else
+static const int kLastWordByteOffset = 3;
+#endif
 
-int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
-                                     simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator it)
+int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r, VariableMap::iterator it)
 {
     eastl::bitset<kNumVariables>* pBitSet = it._M_base_bitset;
     int curWord = 0;
+    int numWords = eastl::bitset<kNumVariables>::kNW;
     signed char* pFirstByte = (signed char*)pBitSet;
 
     if (r->IsWriting() || r->IsCounting())
     {
-        while (curWord < kNumBitSetWords)
+        do
         {
-            if (curWord + 1 == kNumBitSetWords)
+            if (curWord + 1 == numWords)
             {
-                r->Recon8(pFirstByte + 3, 1);
+                r->Recon8(pFirstByte + kLastWordByteOffset, 1);
             }
             else
             {
@@ -3137,16 +3202,16 @@ int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
 
             curWord++;
             pFirstByte = (signed char*)&pBitSet->mWord[curWord];
-        }
+        } while (curWord < numWords);
     }
     else
     {
         pBitSet->reset();
-        while (curWord < kNumBitSetWords)
+        do
         {
-            if (curWord + 1 == kNumBitSetWords)
+            if (curWord + 1 == numWords)
             {
-                r->Recon8(pFirstByte + 3, 1);
+                r->Recon8(pFirstByte + kLastWordByteOffset, 1);
             }
             else
             {
@@ -3155,7 +3220,7 @@ int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
 
             curWord++;
             pFirstByte = (signed char*)&pBitSet->mWord[curWord];
-        }
+        } while (curWord < numWords);
     }
 
     return pBitSet->count();
@@ -3163,8 +3228,7 @@ int EdithVariableSet::ReconKeyBitSet(ReconBuffer* r,
 
 void EdithVariableSet::Reset()
 {
-    for (simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator iter = m_InstanceVariableMap.begin();
-         iter != m_InstanceVariableMap.end(); ++iter)
+    for (VariableMap::iterator iter = m_InstanceVariableMap.begin(); iter != m_InstanceVariableMap.end(); ++iter)
     {
         iter.value() = 0;
     }
@@ -3172,22 +3236,20 @@ void EdithVariableSet::Reset()
 
 bool EdithVariableSet::Contains(int index)
 {
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>::iterator iter = m_InstanceVariableMap.find(index);
+    VariableMap::iterator iter = m_InstanceVariableMap.find(index);
     if (iter != m_InstanceVariableMap.end())
     {
         return true;
     }
 
-    simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* pCatVariableMap = GetCategoryVariableMap(m_Category);
+    VariableMap* pCatVariableMap = GetCategoryVariableMap(m_Category);
     iter = pCatVariableMap->find(index);
     return iter != pCatVariableMap->end();
 }
 
-simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::GetCategoryVariableMap(
-    unsigned short categoryIndex)
+EdithVariableSet::VariableMap* EdithVariableSet::GetCategoryVariableMap(unsigned short categoryIndex)
 {
-    simstd::byte_key_map<EdithVariableSet::kMaxCategories,
-                         simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
+    CategoryVariableMap::iterator iter;
     iter = s_CategoryVariableMapSet.find(categoryIndex);
     if (iter != s_CategoryVariableMapSet.end())
     {
@@ -3196,18 +3258,16 @@ simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::
     return NULL;
 }
 
-simstd::byte_key_map<EdithVariableSet::kNumVariables, short>* EdithVariableSet::CreateCategoryVariableMap(
-    unsigned short categoryIndex)
+EdithVariableSet::VariableMap* EdithVariableSet::CreateCategoryVariableMap(unsigned short categoryIndex)
 {
-    simstd::byte_key_map<EdithVariableSet::kMaxCategories,
-                         simstd::byte_key_map<EdithVariableSet::kNumVariables, short> >::iterator iter;
+    CategoryVariableMap::iterator iter;
     iter = s_CategoryVariableMapSet.find(categoryIndex);
     if (iter != s_CategoryVariableMapSet.end())
     {
         return &iter.value();
     }
 
-    eastl::pair<unsigned long, simstd::byte_key_map<EdithVariableSet::kNumVariables, short> > newEntry;
+    eastl::pair<size_t, VariableMap> newEntry;
     newEntry.first = categoryIndex;
     s_CategoryVariableMapSet.insert(newEntry);
     return &s_CategoryVariableMapSet[categoryIndex];
@@ -3232,7 +3292,7 @@ void cXObject::SimObjectPlaced(ISimInstance* pInstance)
         return;
     }
 
-    pISim->SetCursFlags(pInstance->GetCursFlags() & ~(kCursFlagHeld | kCursFlagFollowsContainer));
+    pISim->SetCursFlags(pISim->GetCursFlags() & ~(kCursFlagHeld | kCursFlagFollowsContainer));
     pISim->SetObjOrient();
 
     for (cXObject* pContained = obj->GetContainedObject(0); pContained; pContained = pContained->GetContainedObject(0))
@@ -3243,7 +3303,7 @@ void cXObject::SimObjectPlaced(ISimInstance* pInstance)
             continue;
         }
 
-        pISimContained->SetCursFlags(pInstance->GetCursFlags() & ~(kCursFlagHeld | kCursFlagFollowsContainer));
+        pISimContained->SetCursFlags(pISim->GetCursFlags() & ~(kCursFlagHeld | kCursFlagFollowsContainer));
         pISimContained->SetObjOrient();
     }
 }
@@ -3264,7 +3324,9 @@ bool cXObject::IsOwnedBy(Neighbor* n)
     }
 
     if (maxValue > INT32_MIN && maxKey == n->GetID())
+    {
         return true;
+    }
     return false;
 }
 
@@ -3302,9 +3364,13 @@ void cXObject::SetObjAnimFlag(cXObject::ObjAnimFlags flag, bool on)
 {
     signed short tempFlags = GetData(kObjDataObjAnimFlags);
     if (on)
+    {
         tempFlags |= flag;
+    }
     else
+    {
         tempFlags &= ~flag;
+    }
     SetData(kObjDataObjAnimFlags, tempFlags);
 }
 
@@ -3330,7 +3396,9 @@ void cXObject::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMulti
     }
 
     if (params[0] > 0)
+    {
         RunTree(kOEP_weatherEffects, 0, params);
+    }
 }
 
 void cXObject::CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weather::Armor& armor)
@@ -3344,9 +3412,14 @@ void cXObject::CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weathe
             cXMTObject* pMTObject = GetMTObject()->GetFirstMultiTileObject();
             roomWall = kStyleMakeshift;
             if (pMTObject->GetData(kObjDataRoom) == 0)
+            {
                 roomWall = kStyleNone;
-            if (roomWall > 0 && pMTObject->GetNextMultiTileObject()->GetData(kObjDataRoom) == 0)
+            }
+
+            if (roomWall > kStyleNone && pMTObject->GetNextMultiTileObject()->GetData(kObjDataRoom) == 0)
+            {
                 roomWall = kStyleNone;
+            }
         }
         else
         {
@@ -3361,27 +3434,29 @@ void cXObject::CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weathe
             {
                 CTilePt pt = GetCTilePt();
                 if (!GetFixedWorld()->OutOfBounds(pt) && GetFixedWorld()->HasRoof(pt))
+                {
                     roomRoof = kStyleMakeshift;
+                }
             }
         }
     }
 
-    armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = 0;
-    armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = 0;
-    armor.nAmount[Weather::kDAMAGE_TYPE_TIME] = 0;
-    armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = 0;
+    for (int i = 0; i < Weather::kNUM_DAMAGE_TYPES; i++)
+    {
+        armor.nAmount[i] = 0;
+    }
 
-    if (roomWall > 0 && roomRoof > 0)
+    if (roomWall > kStyleNone && roomRoof > kStyleNone)
     {
         armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = damage.nAmount[Weather::kDAMAGE_TYPE_CUTTING];
         armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION];
         armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = damage.nAmount[Weather::kDAMAGE_TYPE_SUN];
     }
-    else if (roomWall > 0)
+    else if (roomWall > kStyleNone)
     {
         armor.nAmount[Weather::kDAMAGE_TYPE_CUTTING] = damage.nAmount[Weather::kDAMAGE_TYPE_CUTTING] / 2;
     }
-    else if (roomRoof > 0)
+    else if (roomRoof > kStyleNone)
     {
         armor.nAmount[Weather::kDAMAGE_TYPE_CORROSION] = damage.nAmount[Weather::kDAMAGE_TYPE_CORROSION];
         armor.nAmount[Weather::kDAMAGE_TYPE_SUN] = damage.nAmount[Weather::kDAMAGE_TYPE_SUN];

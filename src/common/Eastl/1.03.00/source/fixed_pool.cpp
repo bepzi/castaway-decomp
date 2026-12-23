@@ -21,12 +21,12 @@ namespace eastl
         // we need to chop down the memory size so that the last node is a whole node.
         memorySize = (memorySize / nodeSize) * nodeSize;
 
-        mpHead = (Link*)(((uintptr_t)pMemory + (alignment - 1)) & ~(alignment - 1));
+        Link* pCurrent = (Link*)(((uintptr_t)pMemory + (alignment - 1)) & ~(alignment - 1));
+        mpHead = pCurrent;
 
         Link* const pEnd = (Link*)((uintptr_t)pMemory + memorySize - nodeSize);
-        Link* pCurrent;
 
-        for(pCurrent = mpHead; pCurrent < pEnd; pCurrent = pCurrent->mpNext)
+        for(; pCurrent < pEnd; pCurrent = pCurrent->mpNext)
             pCurrent->mpNext = (Link*)((uintptr_t)pCurrent + nodeSize);
 
         pCurrent->mpNext = NULL;

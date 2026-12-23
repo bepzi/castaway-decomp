@@ -2,10 +2,11 @@
 #define COMMON_ENGINE_EFFECTS_FRAMEEFFECTSMANAGER_H
 
 #include "common/engine/effects/frameeffects.h"
-
-class Bloom;
-class DepthOfField;
-class MotionBlur;
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/effects/ngc/frameeffectsngc.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/engine/effects/ps2/frameeffectsps2.h"
+#endif
 
 class FrameEffectsManager
 {

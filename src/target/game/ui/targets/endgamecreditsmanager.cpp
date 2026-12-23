@@ -14,15 +14,7 @@
 
 EndGameCreditsManager::EndGameCreditsManager() : m_pCRDTarget(NULL)
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &EndGameCreditsManager::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &EndGameCreditsManager::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "EndGameCreditsManager";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(EndGameCreditsManager, "EndGameCreditsManager");
 
     if (_gd.m_pH2DTarget)
     {

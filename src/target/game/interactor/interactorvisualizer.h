@@ -67,6 +67,13 @@ namespace InteractorModule
     public:
         static const int kNumDefaultDrawOrderTables = 2;
 
+        static const int kNormalOne = 0x7f;
+#if defined(EA_PLATFORM_PS2)
+        static const int kNormalW = 0x80;
+#else
+        static const int kNormalW = 0xff;
+#endif
+
     public:
         InteractorVisualizer();
         ~InteractorVisualizer();

@@ -89,18 +89,15 @@ bool CollisionMap::DoesCollideEnvironment(const EVec2& startPos,
                     }
                 }
             }
-            else if (!subTileCollision)
+            else if (!subTileCollision && IsMoveBlocked(EVec3(endPos), x, y, ignoreWallsAndNotRoutable, lookSubTiles,
+                                                        subTileCollision, kBottomLeft))
             {
-                if (IsMoveBlocked(EVec3(endPos), x, y, ignoreWallsAndNotRoutable, lookSubTiles, subTileCollision,
-                                  kBottomLeft))
+                hasCollision = hasCollision || subTileCollision;
+                if (!subTileCollision && GetCircleSegmentClosedIX(startPos, radius, delta, EVec2(y + 1, x),
+                                                                  EVec2(y + 1, x + 1), testIntersect, false))
                 {
-                    hasCollision = hasCollision || subTileCollision;
-                    if (!subTileCollision && GetCircleSegmentClosedIX(startPos, radius, delta, EVec2(y + 1, x),
-                                                                      EVec2(y + 1, x + 1), testIntersect, false))
-                    {
-                        hasCollision = true;
-                        bestIntersect.AssignIfCloser(testIntersect);
-                    }
+                    hasCollision = true;
+                    bestIntersect.AssignIfCloser(testIntersect);
                 }
             }
 
@@ -118,18 +115,15 @@ bool CollisionMap::DoesCollideEnvironment(const EVec2& startPos,
                     }
                 }
             }
-            else if (!subTileCollision)
+            else if (!subTileCollision && IsMoveBlocked(EVec3(endPos), x, y, ignoreWallsAndNotRoutable, lookSubTiles,
+                                                        subTileCollision, kBottomRight))
             {
-                if (IsMoveBlocked(EVec3(endPos), x, y, ignoreWallsAndNotRoutable, lookSubTiles, subTileCollision,
-                                  kBottomRight))
+                hasCollision = hasCollision || subTileCollision;
+                if (!subTileCollision && GetCircleSegmentClosedIX(startPos, radius, delta, EVec2(y + 1, x + 1),
+                                                                  EVec2(y, x + 1), testIntersect, false))
                 {
-                    hasCollision = hasCollision || subTileCollision;
-                    if (!subTileCollision && GetCircleSegmentClosedIX(startPos, radius, delta, EVec2(y + 1, x + 1),
-                                                                      EVec2(y, x + 1), testIntersect, false))
-                    {
-                        hasCollision = true;
-                        bestIntersect.AssignIfCloser(testIntersect);
-                    }
+                    hasCollision = true;
+                    bestIntersect.AssignIfCloser(testIntersect);
                 }
             }
 
@@ -306,10 +300,10 @@ bool CollisionMap::TestForRoutingBoundary(const RaycastLastHit& startPos,
                 if (EABS(Ua) >= -kIntersectTolerance && EABS(Ua) < 1.0f + kIntersectTolerance &&
                     EABS(Ub) >= -kIntersectTolerance && EABS(Ub) < 1.0f + kIntersectTolerance)
                 {
-                    float fScale = Ua < 0.0f ? 0.0f : (Ua > 1.0f ? 1.0f : Ua);
-                    float fScale2 = Ub < 0.0f ? 0.0f : (Ub > 1.0f ? 1.0f : Ub);
-                    result[0] = x1 + fScale * x2minusx1;
-                    result[1] = y1 + fScale2 * y2minusy1;
+                    Ua = ECLAMP(Ua, 0.0f, 1.0f);
+                    Ub = ECLAMP(Ub, 0.0f, 1.0f);
+                    result[0] = x1 + Ua * x2minusx1;
+                    result[1] = y1 + Ub * y2minusy1;
                     found = true;
                 }
             }
@@ -320,8 +314,7 @@ bool CollisionMap::TestForRoutingBoundary(const RaycastLastHit& startPos,
         {
             float m = (end.y - start.y) / (end.x - start.x);
             float b = start.y - m * start.x;
-            float d = shared[0].y - (b + m * shared[0].x);
-            if (EABS(d) < kIntersectTolerance)
+            if (EABS(shared[0].y - (m * shared[0].x + b)) < kIntersectTolerance)
             {
                 result[0] = shared[0].x;
                 result[1] = shared[1].y; // POTENTIAL RETAIL BUG: reads uninitialized shared[1]
@@ -335,7 +328,8 @@ bool CollisionMap::TestForRoutingBoundary(const RaycastLastHit& startPos,
     {
         EVec2 start2(start.x, start.y);
         EVec2 velocity = result - start2;
-        result = start2 + velocity * kStopShortFactor;
+        float fScale = kStopShortFactor;
+        result = start2 + velocity * fScale;
 
         float elevation;
         if (!ERLevel::FindOuterLotIntersectionDown(EVec3(result), kOuterLotRayStartHeight, elevation, &m_lastHit))
@@ -372,7 +366,7 @@ void CollisionMap::FindRoutingBoundary(int maxDivide,
     RaycastLastHit lastRaycast(endPos);
     result = startPos.lastPos;
     bool solved = false;
-    while (maxDivide != 0 && !solved)
+    for (int divideRemaining = maxDivide; divideRemaining != 0 && !solved; divideRemaining--)
     {
         bool toofar = false;
         if (!(lastRaycast.polyFlags & RaycastLastHit::kPolyFlagRoutable))
@@ -404,8 +398,6 @@ void CollisionMap::FindRoutingBoundary(int maxDivide,
 
             ERLevel::FindOuterLotIntersectionDown(newTestPosition, kOuterLotRayStartHeight, elevation, &lastRaycast);
         }
-
-        maxDivide--;
     }
 }
 
@@ -495,7 +487,7 @@ bool CollisionMap::DoesCollideObject(const EVec2& worldStartPos,
     Intersection result;
     EVec2 itemMin;
     EVec2 itemMax;
-    for (int x = ourMin.x; x <= (int)ourMax.x; x++)
+    for (int x = (int)ourMin.x; x <= (int)ourMax.x; x++)
     {
         for (int y = (int)ourMin.y; y <= (int)ourMax.y; y++)
         {
@@ -511,9 +503,9 @@ bool CollisionMap::DoesCollideObject(const EVec2& worldStartPos,
                 FTileRect objRect;
                 obj->ComputeRect(obj->GetLocation(), &objRect);
 
-                itemMin.x = (float)objRect.left.whole;
+                itemMin.x = objRect.left.whole;
                 itemMin.x *= 1.0f / kFracsPerTile;
-                itemMin.y = (float)objRect.top.whole;
+                itemMin.y = objRect.top.whole;
                 itemMin.y *= 1.0f / kFracsPerTile;
                 itemMax.x = objRect.right.whole;
                 itemMax.x *= 1.0f / kFracsPerTile;

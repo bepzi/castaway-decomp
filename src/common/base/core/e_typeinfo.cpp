@@ -1,9 +1,8 @@
 #include "common/base/core/e_typeinfo.h"
 
-ETypeInfo* ETypeInfo::m_pTreeHead;
-ETypeInfo* ETypeInfo::m_pListHead;
-int ETypeInfo::m_count;
-bool _enable_trace_log;
+ETypeInfo* ETypeInfo::m_pTreeHead = NULL;
+ETypeInfo* ETypeInfo::m_pListHead = NULL;
+int ETypeInfo::m_count = 0;
 
 ETypeInfo* ETypeInfo::Register(EStorable* (*pfnNew)(void),
                                void (*pfnConstruct)(void*),
@@ -16,7 +15,7 @@ ETypeInfo* ETypeInfo::Register(EStorable* (*pfnNew)(void),
     m_pfnConstruct = pfnConstruct;
     m_pfnDestruct = pfnDestruct;
     m_name = name;
-    m_key = EChecksum::Compute(name);
+    m_key = ComputeKey(name);
     m_version = version;
     m_readVersion = 0xFFFF;
     m_pBaseClass = (pBaseClass == this) ? NULL : pBaseClass;

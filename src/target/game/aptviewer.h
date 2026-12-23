@@ -16,6 +16,16 @@ class UIObjectBase;
 class AptViewer
 {
 public:
+    enum RepeatDirection
+    {
+        kRepeatUp = 0,
+        kRepeatDown = 1,
+        kRepeatLeft = 2,
+        kRepeatRight = 3
+    };
+
+    static const int kNumRepeatDirections = 4;
+
     static const char* GetLoadFunctionsName();
 
     class AddDirectionToQue;
@@ -64,14 +74,20 @@ public:
     const EMat4& GetNormalizedProjection() const { return m_win.GetNormalizedProjection(); }
     void SetUnmappedControllerRead(int player) { m_unmappedControllerPlayer = player; }
     void SetUseButtonFilters(bool b) { m_bAllowFilters = b; }
+#if defined(EA_PLATFORM_REVOLUTION)
     void AnalogOnlyNavigation(bool b) { m_bAnalogOnlyNavigation = b; }
     void AddUpToQue(int ctrl) { m_AddUpToQue.Set(true, ctrl); }
     void AddDownToQue(int ctrl) { m_AddDownToQue.Set(true, ctrl); }
+#endif
     AptViewer();
     ~AptViewer();
-    void CallFunction(char*, char*, char*, int, ...) const;
+    void CallFunction(char* szName, char* szReturnValue, char* szThisObject, int nNumParams, ...) const;
     void NewCallFunction(const char* szName, char* szReturnValue, const char* szThisObject, int nNumParams, ...);
-    void NewCallFunction2(const char* a, char* b, const char* c, int nNumParams, const char* const* pParams) const;
+    void NewCallFunction2(const char* szName,
+                          char* szReturnValue,
+                          const char* szThisObject,
+                          int nNumParams,
+                          const char* const* pParams) const;
     void Init(UIObjectBase* messageHandler);
     void UpdateAll();
     void Draw(ERC* rc);
@@ -93,8 +109,8 @@ public:
     bool AllowControllerReading(bool bAllow);
 
     static float repeatSeconds;
-    static int repeatRate[4];
-    static int repeatCount[4];
+    static int repeatRate[kNumRepeatDirections];
+    static int repeatCount[kNumRepeatDirections];
 
 protected:
     E3DWindow m_win;
@@ -108,7 +124,9 @@ protected:
     bool m_bInitialized;
     bool m_bReadController;
     bool m_bAllowFilters;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bAnalogOnlyNavigation;
+#endif
     int m_unmappedControllerPlayer;
     static const int kMaxAptFilters = 10;
     AptViewer::aptFilterStackEntry m_aptFilterStack[kMaxAptFilters];
@@ -117,10 +135,12 @@ protected:
     int m_ViewportRight;
     int m_ViewportTop;
     int m_ViewportBottom;
+#if defined(EA_PLATFORM_REVOLUTION)
     AptViewer::AddDirectionToQue m_AddUpToQue;
     AptViewer::AddDirectionToQue m_AddDownToQue;
     AptViewer::AddDirectionToQue m_AddLeftToQue;
     AptViewer::AddDirectionToQue m_AddRightToQue;
+#endif
 };
 
 AptViewer* CreateAptViewer();

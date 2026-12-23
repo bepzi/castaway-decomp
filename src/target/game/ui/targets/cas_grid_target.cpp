@@ -38,14 +38,7 @@ CASGridTarget::CASGridTarget(CasMediator& mediator)
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &CASGridTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &CASGridTarget::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &CASGridTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &CASGridTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-    m_className = "CASGridTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(CASGridTarget, "CASGridTarget");
     memset(m_pIconShaders, 0, sizeof(m_pIconShaders));
 
     InstallGetVariableCommand("CGR_firstSelect");
@@ -58,12 +51,14 @@ CASGridTarget::CASGridTarget(CasMediator& mediator)
     InstallSetVariableCommand("CGR_ScrollCB");
     InstallSetVariableCommand("CGR_ShadMax");
     InstallSetVariableCommand("CGR_ShadToItem");
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("CGR_rgKey");
     InstallSetVariableCommand("CGR_rgOffSetX");
     InstallSetVariableCommand("CGR_rgOffSetY");
     InstallSetVariableCommand("CGR_rgSizeX");
     InstallSetVariableCommand("CGR_rgSizeY");
     InstallSetVariableCommand("CGR_Rollover");
+#endif
 
     InstallGetLocalizableCommand("CGR_kissingCode");
     InstallGetLocalizableCommand("CGR_itemTag");
@@ -100,6 +95,7 @@ CASGridTarget::~CASGridTarget()
     {
         SAFE_DEL_REF(m_pIconShaders[i]);
     }
+
     SAFE_DEL_REF(m_pBlankShader);
     UIObjectBaseClean();
 }
@@ -202,7 +198,6 @@ void CASGridTarget::SetVariable(const char* szVar, const char* szValue)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szValue));
     }
-#endif
     else if (strcmp("CGR_Rollover", szVar) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -210,11 +205,12 @@ void CASGridTarget::SetVariable(const char* szVar, const char* szValue)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* CASGridTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc((m_totalOptions < 1 ? 1 : m_totalOptions) * kGRID_STRING_ELEMENT_SIZE + 0);
+    char* retStr = (char*)SimsAptMalloc((m_totalOptions < 1 ? 1 : m_totalOptions) * kGRID_STRING_ELEMENT_SIZE);
     retStr[0] = 0;
 
     if (strcmp("CGR_firstSelect", szVar) == 0)
@@ -235,7 +231,7 @@ char* CASGridTarget::GetVariable(const char* szVar)
 
 unsigned short* CASGridTarget::GetLocalizable(const char*) { return NULL; }
 
-void CASGridTarget::SubGetLocalizable(const char* szVar, unsigned short* wideStr, int)
+void CASGridTarget::SubGetLocalizable(const char* szVar, unsigned short* wideStr, int stringSize)
 {
     if (strcmp("CMU_title", szVar) == 0)
     {
@@ -243,66 +239,66 @@ void CASGridTarget::SubGetLocalizable(const char* szVar, unsigned short* wideStr
         {
             case CAS_UI_FOCUS_BODY_HAIR:
             case CAS_UI_FOCUS_FASHION_HEAD_HAIR:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_head_hair", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_head_hair", NULL));
                 Install2DObject("CMU_titleIcon", kShader_hair, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_HEAD_FACIALTATTOO:
                 if (!CasUtils::UseArchetype() || IsCharacterMale())
                 {
-                    ewcscpy(wideStr,
-                            (const unsigned short*)_globals.GetNewUIString("cas_body_male_facial_tattoos", NULL));
+                    ewcscpy(wideStr, _globals.GetNewUIString("cas_body_male_facial_tattoos", NULL));
                     Install2DObject("CMU_titleIcon", kShader_tattoo_face, 0);
                 }
                 else
                 {
-                    ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_makeup", NULL));
+                    ewcscpy(wideStr, _globals.GetNewUIString("cas_body_makeup", NULL));
                     Install2DObject("CMU_titleIcon", kShader_makeup, 0);
                 }
                 break;
             case CAS_UI_FOCUS_FASHION_HEAD_FACIALFEATURE:
                 if (IsCharacterMale())
                 {
-                    ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_moustache", NULL));
+                    ewcscpy(wideStr, _globals.GetNewUIString("cas_body_moustache", NULL));
                     Install2DObject("CMU_titleIcon", kShader_facial_hair, 0);
                 }
                 break;
             case CAS_UI_FOCUS_FASHION_HEAD_HATS:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_hat", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_body_hat", NULL));
                 Install2DObject("CMU_titleIcon", kShader_hats, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_HEAD_GLASSES:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_glasses", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_body_glasses", NULL));
                 Install2DObject("CMU_titleIcon", kShader_glasses, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_TOP_UNDERSHIRTS:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_tops_under", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_tops_under", NULL));
                 Install2DObject("CMU_titleIcon", kShader_undershirts, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_BOTTOM_PANTS_SKIRTS:
                 if (IsCharacterMale())
                 {
-                    ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_pants", NULL));
+                    ewcscpy(wideStr, _globals.GetNewUIString("cas_body_pants", NULL));
                 }
                 else
                 {
-                    ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_pants_skirts", NULL));
+                    ewcscpy(wideStr, _globals.GetNewUIString("cas_body_pants_skirts", NULL));
                 }
+
                 Install2DObject("CMU_titleIcon", kShader_pants_skirts, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_BOTTOM_SHOES:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_shoes", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_body_shoes", NULL));
                 Install2DObject("CMU_titleIcon", kShader_shoes, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_ACCESSORIES_ARM:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_acc_arm", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_acc_arm", NULL));
                 Install2DObject("CMU_titleIcon", kShader_arm_accessories, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_ACCESSORIES_WAIST:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_acc_waist", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_acc_waist", NULL));
                 Install2DObject("CMU_titleIcon", kShader_waist_accessories, 0);
                 break;
             case CAS_UI_FOCUS_FASHION_ACCESSORIES_JEWELRY:
-                ewcscpy(wideStr, (const unsigned short*)_globals.GetNewUIString("cas_body_jewelry", NULL));
+                ewcscpy(wideStr, _globals.GetNewUIString("cas_body_jewelry", NULL));
                 Install2DObject("CMU_titleIcon", kShader_accessories, 0);
                 break;
         }
@@ -310,9 +306,9 @@ void CASGridTarget::SubGetLocalizable(const char* szVar, unsigned short* wideStr
     else if (strcmp("CGR_kissingCode", szVar) == 0) {}
     else if (strcmp("CGR_itemTag", szVar) == 0) {}
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < stringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < stringSize);
 }
 
 void CASGridTarget::Update()
@@ -379,6 +375,7 @@ bool CASGridTarget::ConvertUiFocusToBodyTextureType(unsigned int focus, Sim::eTa
         default:
             return false;
     }
+
     return true;
 }
 

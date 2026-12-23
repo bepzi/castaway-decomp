@@ -1,11 +1,15 @@
+#include "target/external/apt/source/Apt/_Apt.h"
 #include <stddef.h>
-#include "target/external/apt/include/apt/DogmaAllocator.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
 #include <string.h>
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 void* DOGMA_PoolManager::operator new(size_t nSize) { return gAptFuncs.pfnMemAlloc(nSize); }
 
 void DOGMA_PoolManager::operator delete(void* p, size_t nSize) { gAptFuncs.pfnMemFreeSize(p, nSize); }
+
+void* DOGMA_PoolManager::operator new[](size_t nSize) { return gAptFuncs.pfnMemAlloc(nSize); }
+
+void DOGMA_PoolManager::operator delete[](void* p, size_t nSize) { gAptFuncs.pfnMemFreeSize(p, nSize); }
 
 DOGMA_PoolManager::DOGMA_PoolManager(size_t mainPoolSizeBytes,
                                      size_t overflowPoolSizeBytes,
@@ -17,40 +21,41 @@ DOGMA_PoolManager::DOGMA_PoolManager(size_t mainPoolSizeBytes,
                                      bool bDoublyLinkFreeList,
                                      unsigned char nOffsetToStorePrevInFreeItem,
                                      bool bTrackOusideAllocations)
+    : mpaFirstFreeBySize(NULL)
+    , mpFirstPool(NULL)
+    , mnOverflowPoolSize(overflowPoolSizeBytes)
+    , mnMaxSizeAllocation(maxSizeAllocation)
+    , mbStoreFreeBlockSize(bStoreFreeBlockSize)
+    , mbDoublyLinkFreeList(bDoublyLinkFreeList)
+    , mbTrackOutsideAllocations(bTrackOusideAllocations)
+    , mpFirstOutSideAllocation(NULL)
+    , mnItemsAllocated(0)
+    , mnItemsFreed(0)
 {
-    mpaFirstFreeBySize = NULL;
-    mpFirstPool = NULL;
-    mnOverflowPoolSize = overflowPoolSizeBytes;
-    mnMaxSizeAllocation = maxSizeAllocation;
-    mbStoreFreeBlockSize = bStoreFreeBlockSize;
-    mbDoublyLinkFreeList = bDoublyLinkFreeList;
-    mbTrackOutsideAllocations = bTrackOusideAllocations;
-    mpFirstOutSideAllocation = NULL;
-    mnItemsAllocated = 0;
-    mnItemsFreed = 0;
-
-    mpaFirstFreeBySize = (unsigned int**)gAptFuncs.pfnMemAlloc(maxSizeAllocation + 4);
-    if (mainPoolSizeBytes < 16)
+    mpaFirstFreeBySize = (unsigned int**)gAptFuncs.pfnMemAlloc(maxSizeAllocation + sizeof(*mpaFirstFreeBySize));
+    if (mainPoolSizeBytes < sizeof(_DOGMA_MemPool))
     {
-        mainPoolSizeBytes = 16;
+        mainPoolSizeBytes = sizeof(_DOGMA_MemPool);
     }
-    mpFirstPool = (_DOGMA_MemPool*)gAptFuncs.pfnMemAlloc(mainPoolSizeBytes);
-    memset(mpaFirstFreeBySize, 0, mnMaxSizeAllocation + 4);
 
-    mnOffsetToStoreNext = nOffsetToStoreNextInFreeItem / 4;
-    mnOffsetToStoreSize = nOffsetToStoreSizeInFreeItem / 4;
-    mnOffsetToStorePrev = nOffsetToStorePrevInFreeItem / 4;
+    mpFirstPool = (_DOGMA_MemPool*)gAptFuncs.pfnMemAlloc(mainPoolSizeBytes);
+    memset(mpaFirstFreeBySize, 0, mnMaxSizeAllocation + sizeof(*mpaFirstFreeBySize));
+
+    mnOffsetToStoreNext = nOffsetToStoreNextInFreeItem / sizeof(unsigned int);
+    mnOffsetToStoreSize = nOffsetToStoreSizeInFreeItem / sizeof(unsigned int);
+    mnOffsetToStorePrev = nOffsetToStorePrevInFreeItem / sizeof(unsigned int);
 
     if (mpFirstPool)
     {
         mpFirstPool->SetupPool(NULL, mainPoolSizeBytes);
     }
+
     mnMinimumAllocationSize = maxSizeAllocation;
 }
 
 DOGMA_PoolManager::~DOGMA_PoolManager()
 {
-    gAptFuncs.pfnMemFreeSize(mpaFirstFreeBySize, mnMaxSizeAllocation + 4);
+    gAptFuncs.pfnMemFreeSize(mpaFirstFreeBySize, mnMaxSizeAllocation + sizeof(*mpaFirstFreeBySize));
 
     _DOGMA_MemPool* pPool = mpFirstPool;
     do
@@ -63,19 +68,29 @@ DOGMA_PoolManager::~DOGMA_PoolManager()
     _OutsideAllocationT* pCurrent = mpFirstOutSideAllocation;
     while (pCurrent)
     {
-        _OutsideAllocationT* pNextPool = pCurrent->pNext;
+        _OutsideAllocationT* pNext = pCurrent->pNext;
         gAptFuncs.pfnMemFree(pCurrent);
-        pCurrent = pNextPool;
+        pCurrent = pNext;
     }
 }
 
 void* DOGMA_PoolManager::GetFirstOutsideAllocation()
-{ return mpFirstOutSideAllocation == NULL ? NULL : mpFirstOutSideAllocation->GetReturnedPointer(); }
+{
+    if (mpFirstOutSideAllocation == NULL)
+    {
+        return NULL;
+    }
+    return mpFirstOutSideAllocation->GetReturnedPointer();
+}
 
 void* DOGMA_PoolManager::GetNextOutsideAllocation(const void* pPrevious)
 {
     _OutsideAllocationT* poa = _OutsideAllocationT::GetStructPointerFromReturnedPointer(pPrevious)->pNext;
-    return poa == NULL ? NULL : poa->GetReturnedPointer();
+    if (poa == NULL)
+    {
+        return NULL;
+    }
+    return poa->GetReturnedPointer();
 }
 
 void* DOGMA_PoolManager::Allocate(size_t nAllocatedSize)
@@ -94,6 +109,7 @@ void* DOGMA_PoolManager::Allocate(size_t nAllocatedSize)
             mpFirstOutSideAllocation->pPrev = poa;
         }
         mpFirstOutSideAllocation = poa;
+
         return poa->GetReturnedPointer();
     }
 
@@ -103,7 +119,7 @@ void* DOGMA_PoolManager::Allocate(size_t nAllocatedSize)
     }
 
     _DOGMA_MemPool* pPool = mpFirstPool;
-    for (;;)
+    do
     {
         if (pPool->CanFitBytes(nSize))
         {
@@ -111,14 +127,12 @@ void* DOGMA_PoolManager::Allocate(size_t nAllocatedSize)
         }
 
         pPool = pPool->GetNextPool();
-        if (!pPool)
-        {
-            _DOGMA_MemPool* pNewPool = (_DOGMA_MemPool*)gAptFuncs.pfnMemAlloc(mnOverflowPoolSize);
-            pNewPool->SetupPool(mpFirstPool, mnOverflowPoolSize);
-            mpFirstPool = pNewPool;
-            return pNewPool->ConsumeBytes(nSize);
-        }
-    }
+    } while (pPool);
+
+    _DOGMA_MemPool* pNewPool = (_DOGMA_MemPool*)gAptFuncs.pfnMemAlloc(mnOverflowPoolSize);
+    pNewPool->SetupPool(mpFirstPool, mnOverflowPoolSize);
+    mpFirstPool = pNewPool;
+    return pNewPool->ConsumeBytes(nSize);
 }
 
 bool DOGMA_PoolManager::Deallocate(void* pNowFree, size_t nAllocatedSize)
@@ -154,47 +168,66 @@ bool DOGMA_PoolManager::Deallocate(void* pNowFree, size_t nAllocatedSize)
 
 void* DOGMA_PoolManager::ConsumeFreeBlockBySize(size_t nSize)
 {
-    unsigned int* pReturn = mpaFirstFreeBySize[nSize / 4];
+    unsigned int* pReturn = mpaFirstFreeBySize[nSize / kSizeStep];
     unsigned int* pNextBuffer = ((unsigned int**)pReturn)[mnOffsetToStoreNext];
     mnItemsFreed--;
-    mpaFirstFreeBySize[nSize / 4] = pNextBuffer;
+    mpaFirstFreeBySize[nSize / kSizeStep] = pNextBuffer;
+
     if (mbDoublyLinkFreeList && pNextBuffer)
     {
         ((unsigned int**)pNextBuffer)[mnOffsetToStorePrev] = NULL;
     }
+
     return pReturn;
 }
 
 void DOGMA_PoolManager::AddFreeBlockBySize(void* pBlock, size_t nSize)
 {
-    unsigned int* pOldHead = mpaFirstFreeBySize[nSize / 4];
+    unsigned int* pNewHead = (unsigned int*)pBlock;
+    unsigned int* pOldHead = mpaFirstFreeBySize[nSize / kSizeStep];
     mnItemsFreed++;
-    mpaFirstFreeBySize[nSize / 4] = (unsigned int*)pBlock;
-    ((unsigned int**)pBlock)[mnOffsetToStoreNext] = pOldHead;
+    mpaFirstFreeBySize[nSize / kSizeStep] = pNewHead;
+    ((unsigned int**)pNewHead)[mnOffsetToStoreNext] = pOldHead;
 
     if (mbStoreFreeBlockSize)
     {
-        ((unsigned int*)pBlock)[mnOffsetToStoreSize] = nSize;
+        pNewHead[mnOffsetToStoreSize] = nSize;
     }
     if (mbDoublyLinkFreeList)
     {
         if (pOldHead)
         {
-            ((unsigned int**)pOldHead)[mnOffsetToStorePrev] = (unsigned int*)pBlock;
+            ((unsigned int**)pOldHead)[mnOffsetToStorePrev] = pNewHead;
         }
-        ((unsigned int**)pBlock)[mnOffsetToStorePrev] = NULL;
+        ((unsigned int**)pNewHead)[mnOffsetToStorePrev] = NULL;
     }
 }
 
 size_t DOGMA_PoolManager::ToNextValidSize(size_t nSize)
 {
-    if (nSize & 3)
+    if (nSize & (kSizeStep - 1))
     {
-        nSize = (nSize & ~3) + 4;
+        nSize &= ~(kSizeStep - 1);
+        nSize += kSizeStep;
     }
+
     if (nSize < mnMinimumAllocationSize)
     {
         nSize = mnMinimumAllocationSize;
     }
+
     return nSize;
+}
+
+size_t DOGMA_PoolManager::GetBytesUsed() const
+{
+    size_t nBytesUsed = 0;
+    _DOGMA_MemPool* pPool = mpFirstPool;
+    do
+    {
+        nBytesUsed += pPool->GetBytesUsed();
+        pPool = pPool->GetNextPool();
+    } while (pPool);
+
+    return nBytesUsed;
 }

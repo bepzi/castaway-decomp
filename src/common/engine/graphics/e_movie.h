@@ -6,11 +6,15 @@ class EFile;
 class EMovie
 {
 public:
-    virtual bool Load(EFile*, unsigned int, unsigned int, unsigned int) = 0;
-    virtual void Start(int, int) = 0;
-    virtual void Stop() = 0;
-    virtual void Reset() = 0;
-    virtual bool IsFinished() = 0;
+    virtual bool Load(EFile*, unsigned int, unsigned int, unsigned int) { return false; }
+    virtual void Start(int x, int y)
+    {
+        m_MovieX = x;
+        m_MovieY = y;
+    }
+    virtual void Stop() {}
+    virtual void Reset() {}
+    virtual bool IsFinished() { return true; }
     virtual void Update();
     virtual ~EMovie() {}
 

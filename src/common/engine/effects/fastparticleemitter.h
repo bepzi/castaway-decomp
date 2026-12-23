@@ -2,6 +2,7 @@
 #define COMMON_ENGINE_EFFECTS_FASTPARTICLEEMITTER_H
 
 #include "common/engine/effects/effect.h"
+#include "common/engine/effects/fastparticlebirthdata.h"
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 
@@ -15,22 +16,10 @@ class EVec4;
 namespace Effects
 {
     class EffectsVisitor;
-}
-namespace Effects
-{
     struct FastParticleEmitterInitData;
-}
-
-namespace Effects
-{
-    struct FastParticleParticleInitData;
-}
-namespace Effects
-{
     struct FastParticleQuad;
-}
+} // namespace Effects
 
-struct FastParticleBirthDataNgc;
 class REffectsEmitter;
 
 namespace Effects
@@ -56,11 +45,26 @@ namespace Effects
     {
         static const int kNumParticles = 16;
 
+#if defined(EA_PLATFORM_PS2)
+        unsigned int vifUnpackRanges;
+        unsigned short ranges[2];
+        unsigned int vifUnpackTimes;
+#endif
         float timeAlive[kNumParticles];
         float size0[kNumParticles];
         float alphaDelta[kNumParticles];
+#if defined(EA_PLATFORM_PS2)
+        unsigned int vifUnpackStates;
+#endif
         FastParticleState state[kNumParticles];
+#if defined(EA_PLATFORM_PS2)
+        unsigned int vifUnpackColors;
+#endif
         unsigned short ABGR1555[kNumParticles];
+#if defined(EA_PLATFORM_PS2)
+        unsigned int vifRun;
+        unsigned int vifPadding[2];
+#endif
     };
     class FastParticleEmitter : public Effects::Effect
     {
@@ -92,6 +96,10 @@ namespace Effects
         void ComputeDispersionPositionAndVelocity(Effects::FastParticleState* pState, float P, float dP, float);
         float DieOnLastFrame_Lifetime(Effects::FastParticlePacket* pPacket, unsigned int i);
         void DoSimulationAndRender(ERC* pRC);
+#if defined(EA_PLATFORM_PS2)
+        static void InitVU1Buffers();
+        void InitPacketVifCodes();
+#endif
         void RenderQuad(ERC* pRC,
                         Effects::FastParticleQuad& quad,
                         float rotation,
@@ -119,7 +127,7 @@ namespace Effects
         float m_currRadius;
         float m_currRadiusSpeed;
         Effects::FastParticleEmitterInitData* m_pEmitterInitData;
-        FastParticleBirthDataNgc* m_pParticleBirthData;
+        FastParticleBirthData* m_pParticleBirthData;
 
         static int s_renderBufferIndex;
         static EVec4 s_vertArray[s_renderBufferSize];
@@ -133,7 +141,9 @@ namespace Effects
         Effects::FastParticlePacket** m_arrayOfPackets;
         REffectsEmitter* m_pBinaryResource;
         float m_nudgeTowardsCamera;
+#if defined(EA_PLATFORM_REVOLUTION)
         EShader* m_pEmitterShader;
+#endif
     } __attribute__((aligned(8)));
 } // namespace Effects
 

@@ -208,9 +208,9 @@ namespace UISimulatorSupport
     ObjSelector* get_obj_selector(int guid)
     {
         ObjectFolder* pObjectFolder = GetObjectFolder();
-        if (pObjectFolder)
-            return pObjectFolder->GetSelectorByGUID(guid);
-        return NULL;
+        if (!pObjectFolder)
+            return NULL;
+        return pObjectFolder->GetSelectorByGUID(guid);
     }
 } // namespace UISimulatorSupport
 
@@ -218,9 +218,9 @@ namespace UISimulatorSupport
 {
     ObjDefinition* get_definition(ObjSelector* pSel)
     {
-        if (pSel)
-            return pSel->GetDefinition();
-        return NULL;
+        if (!pSel)
+            return NULL;
+        return pSel->GetDefinition();
     }
 } // namespace UISimulatorSupport
 
@@ -248,8 +248,8 @@ namespace UISimulatorSupport
     }
 } // namespace UISimulatorSupport
 
-float UISimulatorSupport::FireMarshall::m_SavedWallValue;
-float UISimulatorSupport::FireMarshall::m_SavedFenceValue;
+float UISimulatorSupport::FireMarshall::m_SavedWallValue = 0.0f;
+float UISimulatorSupport::FireMarshall::m_SavedFenceValue = 0.0f;
 
 namespace UISimulatorSupport
 {
@@ -258,9 +258,9 @@ namespace UISimulatorSupport
         if (!pSel)
             return 0;
         const ObjDefinition* pObjDefinition = get_definition(pSel->GetMasterSelector());
-        if (pObjDefinition)
-            return pObjDefinition->price;
-        return 0;
+        if (!pObjDefinition)
+            return 0;
+        return pObjDefinition->price;
     }
 } // namespace UISimulatorSupport
 
@@ -325,9 +325,9 @@ namespace UISimulatorSupport
 {
     bool IsG2DSpawned()
     {
-        if (!_globals.m_pG2DTarget)
-            return false;
-        return _globals.m_pG2DTarget->IsG2DSpawned();
+        if (_globals.m_pG2DTarget)
+            return _globals.m_pG2DTarget->IsG2DSpawned();
+        return false;
     }
 } // namespace UISimulatorSupport
 
@@ -531,7 +531,7 @@ namespace UISimulatorSupport
         if (!masterSelector)
             return false;
 
-        eastl::multimap<int, int, eastl::greater<int> > intmap(eastl::allocator("EASTL multimap"));
+        eastl::multimap<int, int, eastl::greater<int> > intmap;
         unsigned int index;
         for (index = 0; index < kCatalogRatingCount; index++)
         {
@@ -565,7 +565,9 @@ namespace UISimulatorSupport
         {
             ObjDefinition* pObjDefinition = pCurObjSelector->GetDefinition();
             if (pObjDefinition && pObjDefinition->pResData)
+            {
                 return pCurObjSelector;
+            }
 
             pCurObjSelector = pObjFolder->GetNthSubSelector(pCurObjSelector, i);
             i++;
@@ -579,10 +581,13 @@ namespace UISimulatorSupport
 {
     ResData* GetResDataFromSelector(ObjSelector* pSel)
     {
-        ObjSelector* s = FindSelectorContainingResData(pSel);
-        if (s)
-            return s->GetDefinition()->pResData;
-        return NULL;
+        pSel = FindSelectorContainingResData(pSel);
+        if (!pSel)
+        {
+            return NULL;
+        }
+
+        return pSel->GetDefinition()->pResData;
     }
 } // namespace UISimulatorSupport
 
@@ -591,11 +596,17 @@ namespace UISimulatorSupport
     unsigned int GetObjectIconFromSelector(ObjSelector* pSel)
     {
         if (!pSel)
+        {
             return 0;
+        }
+
         const ResData* pResData = GetResDataFromSelector(pSel);
-        if (pResData)
-            return pResData->eorQueueShaderID;
-        return 0;
+        if (!pResData)
+        {
+            return 0;
+        }
+
+        return pResData->eorQueueShaderID;
     }
 } // namespace UISimulatorSupport
 
@@ -604,7 +615,10 @@ namespace UISimulatorSupport
     unsigned int GetObjectIconFromObject(cXObject* pObject)
     {
         if (!pObject || !pObject->GetSelector())
+        {
             return 0;
+        }
+
         return GetObjectIconFromSelector(pObject->GetSelector());
     }
 } // namespace UISimulatorSupport
@@ -638,7 +652,7 @@ namespace UISimulatorSupport
 {
     void CreateObjectFolderSelectorArray(ObjSelector*** output, unsigned int* count)
     {
-        size_t index;
+        size_t index = 0;
         ObjSelector** selectorArray = NULL;
         unsigned int selectorCount = 0;
         ObjectFolder* pObjectFolder = GetObjectFolder();
@@ -676,23 +690,41 @@ UISimulatorSupport::SelectorFilterFunctor::SelectorFilterFunctor()
 bool UISimulatorSupport::SelectorFilterFunctor::ObjectAllowed(ObjSelector* pObjSelector)
 {
     if (!pObjSelector)
+    {
         return false;
+    }
     if (pObjSelector->GetIsMultiTileSubObject())
+    {
         return false;
+    }
 
     const ObjDefinition* pObjDefinition = get_definition(pObjSelector);
     if (!pObjDefinition)
+    {
         return false;
+    }
 
     if (pObjDefinition->buildModeType == m_buildModeType || !m_forceCorrectBMT)
     {
         if (pObjDefinition->functionFlags == 0 && !m_allowFlagZeroObjects)
+        {
             return false;
+        }
         if (!(pObjDefinition->functionFlags & m_functionFlags))
+        {
             return false;
-        return pObjDefinition->aspirationThreshhold <= m_maximumAspiration;
+        }
+        if (pObjDefinition->aspirationThreshhold > m_maximumAspiration)
+        {
+            return false;
+        }
     }
-    return false;
+    else
+    {
+        return false;
+    }
+
+    return true;
 }
 
 namespace UISimulatorSupport
@@ -704,14 +736,18 @@ namespace UISimulatorSupport
                                                  SelectorFilterFunctor* filter)
     {
         size_t selectorindex;
-        ObjSelector** dst = unfilteredInput;
-        ObjSelector** filteredArray;
+        ObjSelector** filteredArray = NULL;
         unsigned int filteredItemCount = 0;
-        for (selectorindex = 0; selectorindex < unfilteredCount; dst++, selectorindex++)
+        size_t filteredIndex = 0;
+
+        for (selectorindex = 0; selectorindex < unfilteredCount; selectorindex++)
         {
-            if (filter->ObjectAllowed(*dst))
+            if (filter->ObjectAllowed(unfilteredInput[selectorindex]))
+            {
                 filteredItemCount++;
+            }
         }
+
         if (filteredItemCount == 0)
         {
             *filteredOutputCount = 0;
@@ -720,11 +756,13 @@ namespace UISimulatorSupport
         }
 
         filteredArray = new ObjSelector*[filteredItemCount];
-        dst = filteredArray;
         for (selectorindex = 0; selectorindex < unfilteredCount; selectorindex++)
         {
             if (filter->ObjectAllowed(unfilteredInput[selectorindex]))
-                *dst++ = unfilteredInput[selectorindex];
+            {
+                filteredArray[filteredIndex] = unfilteredInput[selectorindex];
+                filteredIndex++;
+            }
         }
 
         *filteredOutputCount = filteredItemCount;
@@ -769,11 +807,11 @@ namespace UISimulatorSupport
     {
         Neighborhood* pNeighborhood = GetNeighborhood();
         IGoalUnlock* pGoalUnlock = pNeighborhood->GetGoalAndUnlockData();
-        if (pGoalUnlock->IsUsed(booknum, pagenum, goalnum))
+        if (!pGoalUnlock->IsUsed(booknum, pagenum, goalnum))
         {
-            return pGoalUnlock->IsCompleted(booknum, pagenum, goalnum);
+            return kGoalStateUnused;
         }
-        return kGoalStateUnused;
+        return pGoalUnlock->IsCompleted(booknum, pagenum, goalnum);
     }
 } // namespace UISimulatorSupport
 
@@ -964,7 +1002,7 @@ float UISimulatorSupport::FireMarshall::GetObjectFireValue(bool recalculate)
         _gd.GetMemoryMeterWin()->PollMemoryLevels();
     float object_meter = _gd.GetMemoryMeterWin()->m_curPercent;
     if (object_meter >= 1.0f && _globals.Cheats.m_enableBuildPastFireCode)
-        object_meter = kFireValueWithCheat;
+        return kFireValueWithCheat;
     return object_meter;
 }
 
@@ -975,8 +1013,9 @@ float UISimulatorSupport::FireMarshall::GetCompositeFireValue(bool recalculate)
     if (recalculate)
     {
         int totalrooms;
-        float w = ERoomWall::GetWallMeterValue(totalrooms);
-        wall_fence_meter = 0.5f * (w + EIFenceWall::GetFenceMeterValue());
+        wall_fence_meter = ERoomWall::GetWallMeterValue(totalrooms);
+        wall_fence_meter += EIFenceWall::GetFenceMeterValue();
+        wall_fence_meter = 0.5f * wall_fence_meter;
     }
 
     if (object_meter > wall_fence_meter)
@@ -1049,15 +1088,7 @@ UISimulatorSupport::TutorialGUIManager::TutorialGUIManager()
     m_TutorialIsActive = false;
     m_pTutorialDialogCallback = NULL;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &TutorialGUIManager::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIObjectBase::SetVariable);
-    m_getlocFtor =
-        makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &UIObjectBase::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &UIObjectBase::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "TUH";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(TutorialGUIManager, "TUH");
 
     InstallGetVariableCommand("TUH_exists");
 }
@@ -1066,13 +1097,13 @@ UISimulatorSupport::TutorialGUIManager::~TutorialGUIManager() { UIObjectBaseClea
 
 char* UISimulatorSupport::TutorialGUIManager::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
     if (strcmp("TUH_exists", szVar) == 0)
     {
         strcpy(retStr, "loaded");
     }
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 

@@ -131,7 +131,8 @@ class KFTTarget : public UIObjectBase, public HelpDialogCallback
 public:
     static const int kNumHuts = 39;
     static const int kNumGridCells = 20;
-    static const int kReturnStringSize = 1024;
+    static const size_t kReturnStringSize = 1024;
+    static const int kMaxRecords = 32;
 
     enum eKFTType
     {

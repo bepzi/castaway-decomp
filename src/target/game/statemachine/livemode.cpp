@@ -1,4 +1,5 @@
 #include "target/game/statemachine/livemode.h"
+#include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/objectmodule.h"
 #include "target/game/camera.h"
 #include "common/base/core/e_vec4.h"
@@ -93,6 +94,8 @@ static unsigned int g_levelShaders[kNumLevelShaders] = { kShader_ceiling, kShade
 
 static const float kDefaultNeighborhoodIntroDelay = 10.0f;
 static const float kEdithCameraTimeout = 10.0f;
+static const float kStartHouseTextOffsetX = 0.05f;
+static const float kStartHouseTextY = 0.8f;
 
 static void LoadLevelGlobalData()
 {
@@ -304,9 +307,11 @@ void LiveModeInitState::Update(float dt)
         case kLiveModeInitPreloadLot:
             if (!_pResLoader->IsBusy())
             {
+                static int preloadStartTime = 0;
                 char lotpredataset[64];
                 _pResLoader->FreeUnreferencedResources();
-                timeGetTime();
+                preloadStartTime = timeGetTime();
+
                 Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
                 _datasetman.AddRefAsync(lotpredataset);
                 _datasetman.AddRefAsync("gameglobal");
@@ -649,7 +654,7 @@ void LiveModeInitState::Update(float dt)
     ProfileLoadStages_Done();
 }
 
-void LiveModeInitState::Draw(ERC* p0) { StateMachineState::Draw(p0); }
+void LiveModeInitState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
 void LiveModeInitState::DatasetFinishAddRefAsync()
 {
@@ -906,9 +911,11 @@ void ChangeHouseLoadHouse::Update(float dt)
         case kChangeHousePreloadLot:
             if (!_pResLoader->IsBusy())
             {
+                static int preloadStartTime = 0;
                 char lotpredataset[64];
                 _pResLoader->FreeUnreferencedResources();
-                timeGetTime();
+                preloadStartTime = timeGetTime();
+
                 Sprintf(lotpredataset, "lot_preobj%02d", _globals.m_StoryModeMoveIntoHouseNum);
                 _datasetman.AddRefAsync(lotpredataset);
                 _datasetman.AddRefAsync("gameglobal");
@@ -1190,7 +1197,9 @@ void ELiveMode::GotoStartMode()
     m_bGoingToNeighborhoodMode = true;
     LoadingScreenStateMachine::StartingLoad(CLoadingScreen::eLoadingScreenMode_to_main);
     _globals.m_pVibrate->StopAllVibration();
+#if defined(EA_PLATFORM_REVOLUTION)
     _globals.SetListenFlag(false);
+#endif
 }
 
 void ELiveMode::QuitToMainMenu()
@@ -1219,7 +1228,7 @@ bool ELiveMode::IsReadyForUpdate()
 {
     if (_gd.m_bMUQuitBackToMainMenu)
     {
-        IsInitialized();
+        E_ASSERT(IsInitialized());
         if (!LoadingScreenStateMachine::LoadInProgress())
         {
             GotoStartMode();
@@ -1275,6 +1284,8 @@ bool ELiveMode::IsReadyForUpdate()
 
 void ELiveMode::UpdateIntroCamera()
 {
+    E_ASSERT(m_introCameraState != INTROCAMERA_NONE);
+
     if (!_globals.IsTransitionLoad() || _globals.Cheats.m_configSkipLotIntro ||
         _globals.m_bAutotestTurnOffTheDamnIntroCamBecauseItsFIngBROKEN)
     {
@@ -1309,6 +1320,7 @@ void ELiveMode::UpdateIntroCamera()
                     }
                 }
             }
+
             if (!exitStage)
             {
                 break;
@@ -1341,6 +1353,7 @@ void ELiveMode::UpdateIntroCamera()
             }
             SetDontDraw(false);
             break;
+
         case INTROCAMERA_STARTED:
             if (_globals.m_pCameraDirector &&
                 (!_globals.m_pCameraDirector->IsInControl() || _globals.m_pCameraDirector->IsLockedState()))
@@ -1471,7 +1484,7 @@ void ELiveMode::Update()
     }
     else
     {
-        freeWillOverride = (freeWillOverride < 0) ? 0 : ((freeWillOverride > 1) ? 1 : freeWillOverride);
+        freeWillOverride = ECLAMP(freeWillOverride, 0, 1);
         cXObject::SetFreeWill(freeWillOverride == 1);
         cXObject::SetFreeWillClassic(freeWillOverride == 1);
     }
@@ -1564,7 +1577,7 @@ void ELiveMode::Draw(ERC* prc)
             return;
         }
 
-        static float Accumulator;
+        static float Accumulator = 0.0f;
         static bool FlipFlop = true;
         Accumulator += _dt;
         if (Accumulator > 1.0f)
@@ -1583,14 +1596,14 @@ void ELiveMode::Draw(ERC* prc)
 
             EVec2 Pos;
             _globals.m_pFont->SetColor(_BLACK);
-            Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x) + 1.0f / _pGfx->GetScreenXSize();
-            Pos.y = 0.8f + 1.0f / _pGfx->GetScreenYSize();
+            Pos.x = kStartHouseTextOffsetX + (0.5f - 0.5f * Dimensions.x) + 1.0f / _pGfx->GetScreenXSize();
+            Pos.y = kStartHouseTextY + 1.0f / _pGfx->GetScreenYSize();
             _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL,
                                    true);
 
             _globals.m_pFont->SetColor(_WHITE);
-            Pos.x = 0.05f + (0.5f - 0.5f * Dimensions.x);
-            Pos.y = 0.8f;
+            Pos.x = kStartHouseTextOffsetX + (0.5f - 0.5f * Dimensions.x);
+            Pos.y = kStartHouseTextY;
             _globals.m_pFont->Draw(prc, string, Pos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL,
                                    true);
         }

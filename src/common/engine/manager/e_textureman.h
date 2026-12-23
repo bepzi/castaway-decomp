@@ -12,11 +12,11 @@ class ETextureManager;
 class ETextureManager : public EResourceManager
 {
 public:
+    ERTexture* AddRef(unsigned int id, EFile* pFile, int flags)
+    { return (ERTexture*)EResourceManager::AddRef(id, pFile, flags); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);
-    ERTexture* AddRef(unsigned int id, EFile* pFile, int flags)
-    { return (ERTexture*)EResourceManager::AddRef(id, pFile, flags); }
 };
 
 extern ETextureManager _textureman;

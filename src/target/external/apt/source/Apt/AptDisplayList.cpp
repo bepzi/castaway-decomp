@@ -1,32 +1,23 @@
-#include "target/external/apt/source/Apt/AptDisplayList.h"
-#include "target/external/apt/source/Apt/Display/AptDisplayListState.h"
-#include "target/external/apt/source/Apt/AptCIH.h"
 #include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/include/apt/AptStd/AptMath.h"
-#include "target/external/apt/source/Apt/AptDisplayList_enums.h"
-#include "target/external/apt/source/Apt/Display/aptcxform.h"
+#include "common/base/core/e_debug.h"
 #include "target/external/apt/source/Apt/aptncxform.h"
 #include "target/external/apt/source/Apt/Display/aptcontrol.h"
-#include "target/external/apt/source/Apt/aptcharacter.h"
 #include "target/external/apt/source/Apt/apteventactionset.h"
 #include "target/external/apt/source/Apt/apteventactionblock.h"
 #include "target/external/apt/source/Apt/Display/AptRenderingContext.h"
-
-#include "target/external/apt/source/Apt/AptActionInterpreter.inl"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/apthashitem.h"
-#include "target/external/apt/source/Apt/AptNativeHash.h"
-#include "common/base/e_standard_macros.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
+#include "target/external/apt/source/Apt/_Apt.inl"
+#if defined(EA_PLATFORM_PS2)
+#include "target/external/apt/source/Apt/ps2/AptMathVU0.h"
+#endif
 
 AptPseudoData_t::AptPseudoData_t(AptControl* pNewControl, int nFrame, AptCharacter* pNewCharacter)
 {
-    AptControlPlaceObject2* pPlaceObject2 = &pNewControl->placeObject2;
     nFrameCreated = nFrame;
-    eFlags = pPlaceObject2->eFlags;
+    eFlags = pNewControl->placeObject2.eFlags;
     pCharacter = pNewCharacter;
-    nClipDepth = pPlaceObject2->nClipDepth;
+    nClipDepth = pNewControl->placeObject2.nClipDepth;
 
+    AptControlPlaceObject2* pPlaceObject2 = &pNewControl->placeObject2;
     if (pPlaceObject2->eFlags & AptPlaceObjectFlag_Matrix)
     {
         matrix = &pPlaceObject2->matrix;
@@ -35,6 +26,7 @@ AptPseudoData_t::AptPseudoData_t(AptControl* pNewControl, int nFrame, AptCharact
     {
         matrix = NULL;
     }
+
     ncxform = (pPlaceObject2->eFlags & AptPlaceObjectFlag_CXForm) ? &pPlaceObject2->ncxform : NULL;
     pActions = (pPlaceObject2->eFlags & AptPlaceObjectFlag_Actions) ? pPlaceObject2->pActions : NULL;
     fRatio = (pPlaceObject2->eFlags & AptPlaceObjectFlag_Ratio) ? pPlaceObject2->fRatio : 0.0f;
@@ -70,9 +62,8 @@ void AptPseudoDisplayList::ClearList()
 
 void AptPseudoDisplayList::FindInst(int nDepth, AptPseudoCIH_t** ppPrev, AptPseudoCIH_t** ppItem)
 {
-    AptPseudoCIH_t* pCur;
+    AptPseudoCIH_t* pCur = pHead->pNext;
     AptPseudoCIH_t* pLast = pHead;
-    pCur = pLast->pNext;
     while (pCur && pCur->nDepth < nDepth)
     {
         pLast = pCur;
@@ -87,6 +78,7 @@ void AptPseudoDisplayList::FindInst(int nDepth, AptPseudoCIH_t** ppPrev, AptPseu
     {
         *ppItem = NULL;
     }
+
     *ppPrev = pLast;
 }
 
@@ -133,9 +125,8 @@ void AptPseudoDisplayList::Remove(AptPseudoCIH_t* pItem)
 
 void AptDisplayListState::findInst(int nDepth, const EAStringC* pName, AptCIH** ppPrev, AptCIH** ppItem)
 {
-    AptCIH* pCur;
+    AptCIH* pCur = pHead->pNext;
     AptCIH* pLast = pHead;
-    pCur = pLast->pNext;
     if (pName)
     {
         while (pCur)
@@ -152,40 +143,41 @@ void AptDisplayListState::findInst(int nDepth, const EAStringC* pName, AptCIH** 
         }
     }
 
-    AptCIH* pItem;
-    AptCIH* pPrevItem = pHead;
-    pItem = pPrevItem->pNext;
-    while (pItem && pItem->nDepth < nDepth)
+    pCur = pHead->pNext;
+    pLast = pHead;
+    while (pCur && pCur->nDepth < nDepth)
     {
-        pPrevItem = pItem;
-        pItem = pItem->pNext;
+        pLast = pCur;
+        pCur = pCur->pNext;
     }
 
-    if (pItem && pItem->nDepth == nDepth)
+    if (pCur && pCur->nDepth == nDepth)
     {
-        *ppItem = pItem;
+        *ppItem = pCur;
     }
     else
     {
         *ppItem = NULL;
     }
-    *ppPrev = pPrevItem;
+
+    *ppPrev = pLast;
 }
 
 void AptDisplayListState::RegisterReferences(const AptValue* pFrom) const
 {
     for (AptCIH* pTemp = pHead; pTemp; pTemp = pTemp->pNext)
     {
-        AptValue::sReferenceRegistrationCb((AptValue*)pFrom, pTemp, "AptDisplayListState::DisplayListItem");
+        AptValue::sReferenceRegistrationCb(pFrom, pTemp, "AptDisplayListState::DisplayListItem");
     }
 }
 
 AptCIH* AptDisplayListState::insert(AptCIH* pPrev, AptCIH* pNewItem)
 {
-    pNewItem->isSpriteInstBase(false) || pNewItem->isButtonInst(false);
+    E_ASSERT(pNewItem->isSpriteInstBase(false) || pNewItem->isButtonInst(false));
+
     pNewItem->pNext = pPrev->pNext;
     pNewItem->pPrev = pPrev;
-    pNewItem->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(477));
+    pNewItem->AddRef(APT_SOURCE_LOCATION(477));
     if (pNewItem->pNext)
     {
         pNewItem->pNext->pPrev = pNewItem;
@@ -215,6 +207,14 @@ AptCIH* AptDisplayListState::insert(int nDepth, AptCIH* pItem)
     return pNewItem;
 }
 
+AptCIH* AptDisplayListState::remove(int nDepth)
+{
+    AptCIH* pPrev;
+    AptCIH* pItem;
+    findInst(nDepth, NULL, &pPrev, &pItem);
+    return remove(pItem);
+}
+
 AptCIH* AptDisplayListState::remove(AptCIH* pItem)
 {
     if (pItem->pPrev)
@@ -240,10 +240,11 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
                                           AptCIH** ppCIH,
                                           int* pbNeedNewInst)
 {
-    bool bNeedNewInst;
+    bool bNeedNewInst = false;
     AptCIH* pItemPrev;
     AptCIH* pItemAtDepth;
     AptCIH* pCurCIH = NULL;
+
     pState->findInst(nTargetDepth, pName, &pItemPrev, &pItemAtDepth);
     if (pItemAtDepth)
     {
@@ -255,6 +256,7 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
                 removeObject(pItemAtDepth);
                 pItemAtDepth = NULL;
             }
+
             bNeedNewInst = true;
         }
         else if (pItemAtDepth->isUndefined())
@@ -264,6 +266,7 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
                 pItemAtDepth->setIsDefined(true);
                 pCurCIH = pItemAtDepth;
             }
+
             bNeedNewInst = true;
         }
         else
@@ -281,14 +284,15 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
     {
         AptCharacterInst* pInst = NULL;
         AptVirtualFunctionTable_Indices eNewType = AptVFT_CharacterSpriteInst;
+
         if (pCharacter->eType == AptCharacterType_Sprite)
         {
             AptCharacterSpriteInst* pSprite = new AptCharacterSpriteInst();
             pInst = pSprite;
             pSprite->nFrame = -1;
             eNewType = AptVFT_CharacterSpriteInst;
-            pSprite->bJustLoaded = 1;
-            pSprite->bIsPlaying = 1;
+            pSprite->bJustLoaded = true;
+            pSprite->bIsPlaying = true;
         }
         else if (pCharacter->eType == AptCharacterType_Button)
         {
@@ -300,8 +304,8 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
         else if (pCharacter->eType == AptCharacterType_Text)
         {
             AptCharacterTextInst* pText = new AptCharacterTextInst();
-            pText->pCharacter = pCharacter;
             pInst = pText;
+            pText->pCharacter = pCharacter;
             eNewType = AptVFT_CharacterTextInst;
 
             pText->nColour = pCharacter->text.nColour;
@@ -348,7 +352,7 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
             {
                 AptDisplayListState::remove(pCurCIH);
                 pState->insert(nTargetDepth, pCurCIH);
-                pCurCIH->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(727));
+                pCurCIH->Release(APT_SOURCE_LOCATION(727));
             }
             pCurCIH->pData = pInst;
         }
@@ -378,26 +382,27 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
         if (eNewType == AptVFT_CharacterSpriteInst || eNewType == AptVFT_CharacterButtonInst)
         {
             gpPool->apNewInsts[gpPool->nNewInsts++] = pCurCIH;
-            pCurCIH->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(761));
+            pCurCIH->AddRef(APT_SOURCE_LOCATION(761));
         }
         else if (eNewType == AptVFT_CharacterTextInst)
         {
             AptCharacterTextInst* pTextInst = pCurCIH->getTextInst();
             if (pTextInst->pCharacter->text.szInitialText)
             {
-                pTextInst->mTextValue = EAStringC(pTextInst->pCharacter->text.szInitialText);
+                pTextInst->mTextValue = pTextInst->pCharacter->text.szInitialText;
             }
             else
             {
-                pTextInst->mTextValue = EAStringC("");
+                pTextInst->mTextValue = "";
             }
+
             if (pTextInst->pCharacter->text.szVariable)
             {
-                pTextInst->mVarValue = EAStringC(pTextInst->pCharacter->text.szVariable);
+                pTextInst->mVarValue = pTextInst->pCharacter->text.szVariable;
             }
             else
             {
-                pTextInst->mVarValue = EAStringC("");
+                pTextInst->mVarValue = "";
             }
 
             pTextInst->SetText(pParent);
@@ -405,10 +410,10 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
         }
     }
 
-    pParent->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(785));
+    pParent->AddRef(APT_SOURCE_LOCATION(785));
     if (pCurCIH->pParent)
     {
-        pCurCIH->pParent->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(786));
+        pCurCIH->pParent->Release(APT_SOURCE_LOCATION(786));
     }
     pCurCIH->pParent = pParent;
 
@@ -425,14 +430,18 @@ void AptDisplayList::instantiateCharacter(int nTargetDepth,
 
 void _convertToCXForm(AptCXForm* pCXForm, AptnCXForm* pnCXForm)
 {
-    pCXForm->scale[0] = (pnCXForm->nScale >> 24) / 255.0f;
-    pCXForm->scale[1] = ((pnCXForm->nScale >> 16) & 0xFF) / 255.0f;
-    pCXForm->scale[2] = ((pnCXForm->nScale >> 8) & 0xFF) / 255.0f;
-    pCXForm->scale[3] = (pnCXForm->nScale & 0xFF) / 255.0f;
-    pCXForm->translate[0] = (pnCXForm->nBias >> 24) / 255.0f;
-    pCXForm->translate[1] = ((pnCXForm->nBias >> 16) & 0xFF) / 255.0f;
-    pCXForm->translate[2] = ((pnCXForm->nBias >> 8) & 0xFF) / 255.0f;
-    pCXForm->translate[3] = (pnCXForm->nBias & 0xFF) / 255.0f;
+    pCXForm->scale[AptColourChannel_Alpha] =
+        ((pnCXForm->nScale & kAptColourAlphaMask) >> kAptColourAlphaShift) / 255.0f;
+    pCXForm->scale[AptColourChannel_Red] = ((pnCXForm->nScale & kAptColourRedMask) >> kAptColourRedShift) / 255.0f;
+    pCXForm->scale[AptColourChannel_Green] =
+        ((pnCXForm->nScale & kAptColourGreenMask) >> kAptColourGreenShift) / 255.0f;
+    pCXForm->scale[AptColourChannel_Blue] = (pnCXForm->nScale & kAptColourBlueMask) / 255.0f;
+    pCXForm->translate[AptColourChannel_Alpha] =
+        ((pnCXForm->nBias & kAptColourAlphaMask) >> kAptColourAlphaShift) / 255.0f;
+    pCXForm->translate[AptColourChannel_Red] = ((pnCXForm->nBias & kAptColourRedMask) >> kAptColourRedShift) / 255.0f;
+    pCXForm->translate[AptColourChannel_Green] =
+        ((pnCXForm->nBias & kAptColourGreenMask) >> kAptColourGreenShift) / 255.0f;
+    pCXForm->translate[AptColourChannel_Blue] = (pnCXForm->nBias & kAptColourBlueMask) / 255.0f;
 }
 
 AptCIH* AptDisplayList::placeObjectNCXForm(AptCIH* pItem,
@@ -454,6 +463,7 @@ AptCIH* AptDisplayList::placeObjectNCXForm(AptCIH* pItem,
         return placeObject(pItem, nTargetDepth, pCharacter, pName, pParent, bForceNewInstance, nClipDepth, &cxform,
                            pMatrix, pActions, fRatio, NULL);
     }
+
     return placeObject(pItem, nTargetDepth, pCharacter, pName, pParent, bForceNewInstance, nClipDepth, NULL, pMatrix,
                        pActions, fRatio, NULL);
 }
@@ -492,7 +502,9 @@ void AptDisplayList::_addToSetCaches(AptCIH* pItem, int bQueueClipEvents)
 
         pSprInst->SetClipAction(pClipActions->aEventActions[i].nTriggers);
         if (pClipActions->aEventActions[i].nTriggers & AptEventFlag_KeyMask)
+        {
             bInputEventFound = true;
+        }
     }
 
     if (bInputEventFound && !gpPool->inputSet.has(pItem))
@@ -550,7 +562,7 @@ AptCIH* AptDisplayList::placeObject(AptCIH* pItem,
 
         if (bNeedNewInst)
         {
-            _addToSetCaches(pItem, 1);
+            _addToSetCaches(pItem, true);
         }
 
         if (pItem->isSpriteInstBase(false))
@@ -567,7 +579,8 @@ AptCIH* AptDisplayList::placeObject(AptCIH* pItem,
                         continue;
                     }
 
-                    gAptActionInterpreter.setVariable(pItem, NULL, &pInitItem->Key, pInitItem->mValue, 1, 1, 0);
+                    gAptActionInterpreter.setVariable(pItem, NULL, &pInitItem->Key, pInitItem->mValue, true, true,
+                                                      false);
                 }
             }
 
@@ -588,17 +601,18 @@ AptCIH* AptDisplayList::placeObject(AptControlPlaceObject2* pPlaceObject2, AptCI
         EAStringC* pName = NULL;
         if (pPlaceObject2->eFlags & AptPlaceObjectFlag_Name)
         {
-            strName = EAStringC(pPlaceObject2->szName);
+            strName = pPlaceObject2->szName;
             pName = &strName;
         }
 
-        return placeObjectNCXForm(NULL, pPlaceObject2->nDepth, pCharacter, pName, pParent, 0, pPlaceObject2->nClipDepth,
+        return placeObjectNCXForm(NULL, pPlaceObject2->nDepth, pCharacter, pName, pParent, false,
+                                  pPlaceObject2->nClipDepth,
                                   (pPlaceObject2->eFlags & AptPlaceObjectFlag_CXForm) ? &pPlaceObject2->ncxform : NULL,
                                   (pPlaceObject2->eFlags & AptPlaceObjectFlag_Matrix) ? &pPlaceObject2->matrix : NULL,
                                   (pPlaceObject2->eFlags & AptPlaceObjectFlag_Actions) ? pPlaceObject2->pActions : NULL,
                                   pPlaceObject2->fRatio);
     }
-    else if (pPlaceObject2->eFlags & AptPlaceObjectFlag_Move)
+    if (pPlaceObject2->eFlags & AptPlaceObjectFlag_Move)
     {
         AptCIH* pPrev;
         AptCIH* pCur;
@@ -611,21 +625,21 @@ AptCIH* AptDisplayList::placeObject(AptControlPlaceObject2* pPlaceObject2, AptCI
             EAStringC* pName = NULL;
             if (pPlaceObject2->eFlags & AptPlaceObjectFlag_Name)
             {
-                strName = EAStringC(pPlaceObject2->szName);
+                strName = pPlaceObject2->szName;
                 pName = &strName;
             }
 
             return placeObjectNCXForm(
-                NULL, pPlaceObject2->nDepth, pCharacter, pName, pParent, 0, pPlaceObject2->nClipDepth,
+                NULL, pPlaceObject2->nDepth, pCharacter, pName, pParent, false, pPlaceObject2->nClipDepth,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_CXForm) ? &pPlaceObject2->ncxform : NULL,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_Matrix) ? &pPlaceObject2->matrix : NULL,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_Actions) ? pPlaceObject2->pActions : NULL,
                 pPlaceObject2->fRatio);
         }
-        else if (!pCur->getASChanged())
+        if (!pCur->getASChanged())
         {
             return placeObjectNCXForm(
-                pCur, 0, NULL, NULL, pParent, 0, -1,
+                pCur, 0, NULL, NULL, pParent, false, -1,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_CXForm) ? &pPlaceObject2->ncxform : NULL,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_Matrix) ? &pPlaceObject2->matrix : NULL,
                 (pPlaceObject2->eFlags & AptPlaceObjectFlag_Actions) ? pPlaceObject2->pActions : NULL,
@@ -642,12 +656,12 @@ AptCIH* AptDisplayList::placeObject(AptPseudoCIH_t* pNewItem, AptCIH* pParentSpr
     EAStringC* pName = NULL;
     if (pNewItem->pControl->placeObject2.eFlags & AptPlaceObjectFlag_Name)
     {
-        strName = EAStringC(pNewItem->pControl->placeObject2.szName);
+        strName = pNewItem->pControl->placeObject2.szName;
         pName = &strName;
     }
 
     AptCIH* pCIH = placeObjectNCXForm(NULL, pNewItem->nDepth, pNewItem->pControlInfo->pCharacter, pName, pParentSprite,
-                                      1, pNewItem->pControlInfo->nClipDepth, pNewItem->pControlInfo->ncxform,
+                                      true, pNewItem->pControlInfo->nClipDepth, pNewItem->pControlInfo->ncxform,
                                       pNewItem->pControlInfo->matrix, pNewItem->pControlInfo->pActions,
                                       pNewItem->pControlInfo->fRatio);
     pCIH->nCreatedOnFrame = pNewItem->pControlInfo->nFrameCreated;
@@ -719,8 +733,8 @@ static void _drawCharacterInst(AptRenderingContext* pRenderingContext,
     {
         pCIH->ensureStringAllocated(pCIH->pParent);
     }
-    pRenderingContext->appendVertexMatrix(&pCIH->matrix);
 
+    pRenderingContext->appendVertexMatrix(&pCIH->matrix);
     pCIH->render(pRenderingContext, NULL, eMaskOperation);
     pRenderingContext->popVertexMatrix();
     pRenderingContext->popColourTransform();
@@ -737,11 +751,17 @@ static void _drawCharacterInstOpti(AptRenderingContext* pRenderingContext,
     }
 
     AptMath::ClipTransform_t* pCurTransform = AptMath::ClipStackGetTop();
+#if defined(EA_PLATFORM_PS2)
+    VU0LoadTransform(pCurTransform);
+#endif
     pOutTransform = AptMath::ClipStackPush();
     AptMath::MatConvert(&pOutTransform->Pos44, &pCIH->matrix);
     pOutTransform->vColorMul4 = *(AptMath::Vec4_t*)pCIH->cxform.scale;
     pOutTransform->vColorAdd4 = *(AptMath::Vec4_t*)pCIH->cxform.translate;
 
+#if defined(EA_PLATFORM_PS2)
+    VU0ConcatTransform(pOutTransform);
+#else
     AptMath::MatMul2d(&pOutTransform->Pos44, &pCurTransform->Pos44, &pOutTransform->Pos44);
     pOutTransform->vColorMul4.vx *= pCurTransform->vColorMul4.vx;
     pOutTransform->vColorMul4.vy *= pCurTransform->vColorMul4.vy;
@@ -751,6 +771,7 @@ static void _drawCharacterInstOpti(AptRenderingContext* pRenderingContext,
     pOutTransform->vColorAdd4.vy += pCurTransform->vColorAdd4.vy;
     pOutTransform->vColorAdd4.vz += pCurTransform->vColorAdd4.vz;
     pOutTransform->vColorAdd4.vw += pCurTransform->vColorAdd4.vw;
+#endif
 
     pCIH->render(pRenderingContext, pOutTransform, eMaskOperation);
     AptMath::ClipStackPop();
@@ -761,8 +782,8 @@ class SortedArrayMask
 public:
     static const int kMaxMasks = 32;
 
-    ~SortedArrayMask();
-    SortedArrayMask();
+    SortedArrayMask() { nElements = 0; }
+    ~SortedArrayMask() {}
     void insert(AptCIH* pMask);
     void remove(int index);
     AptCIH* getElement(int index);
@@ -773,18 +794,16 @@ private:
     int nElements;
 };
 
-SortedArrayMask::~SortedArrayMask() {}
-
-SortedArrayMask::SortedArrayMask() { nElements = 0; }
-
 inline void SortedArrayMask::insert(AptCIH* pMask)
 {
     int i;
     for (i = 0; i < nElements && aMasks[i]->pData->nClipDepth >= pMask->pData->nClipDepth; i++) {}
+
     for (int j = nElements; j > i; j--)
     {
         aMasks[j] = aMasks[j - 1];
     }
+
     aMasks[i] = pMask;
     nElements++;
 }
@@ -802,10 +821,25 @@ inline AptCIH* SortedArrayMask::getElement(int index) { return aMasks[index]; }
 
 inline int SortedArrayMask::getNumElements() { return nElements; }
 
+bool AptDisplayList::hasMasks()
+{
+    SortedArrayMask masks;
+    for (AptCIH* pCur = pState->pHead->pNext; pCur; pCur = pCur->pNext)
+    {
+        if (!pCur->isUndefined() && pCur->pData->nClipDepth >= 0)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void AptDisplayList::render(AptRenderingContext* pRenderingContext, AptMaskRenderOperation eMaskOperation)
 {
     AptCIH* pCur = pState->pHead->pNext;
     SortedArrayMask masks;
+
     void (*pTreeFunc)(AptRenderingContext*, AptCIH*, AptMaskRenderOperation);
     if (gAptOptFlags & AptOptFlag_OptimizedDraw)
     {
@@ -851,12 +885,7 @@ void AptDisplayList::_getBoundingRect(AptRenderingContext* pRenderingContext, Ap
 {
     for (AptCIH* pCur = pState->pHead->pNext; pCur; pCur = pCur->pNext)
     {
-        if (pCur->isUndefined() || pCur->isLevelInst())
-        {
-            continue;
-        }
-
-        if (pCur->pData->nClipDepth < 0)
+        if (!pCur->isUndefined() && !pCur->isLevelInst() && pCur->pData->nClipDepth < 0)
         {
             pCur->_getBoundingRect(pRenderingContext, pRect);
         }
@@ -885,7 +914,7 @@ void AptDisplayList::clear(bool bClean)
     while (pCur)
     {
         AptCIH* pNext = pCur->pNext;
-        pCur->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1508));
+        pCur->AddRef(APT_SOURCE_LOCATION(1508));
         removeObject(pCur);
         if (bClean)
         {
@@ -898,7 +927,7 @@ void AptDisplayList::clear(bool bClean)
             gpValuesToRelease->ReleaseValues();
         }
 
-        pCur->Release(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1522));
+        pCur->Release(APT_SOURCE_LOCATION(1522));
         pCur = pNext;
     }
 }
@@ -917,6 +946,7 @@ AptCIH* AptDisplayList::AddToDisplayList(AptNativeHash* pHash, AptPseudoCIHT* pN
 {
     pParentCIH->pData->pCharacter->pParentAnim->animation.ExecuteInitActions(
         pParentCIH, pNewControl->pControl->placeObject2.nCharacterID);
+
     AptCIH* pTmp = placeObject(pNewControl, pParentCIH);
     if (!pTmp->mMyName.IsEmpty())
     {
@@ -924,7 +954,7 @@ AptCIH* AptDisplayList::AddToDisplayList(AptNativeHash* pHash, AptPseudoCIHT* pN
     }
 
     gpPool->apNewInsts[gpPool->nNewInsts] = pTmp;
-    gpPool->apNewInsts[gpPool->nNewInsts]->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(1628));
+    gpPool->apNewInsts[gpPool->nNewInsts]->AddRef(APT_SOURCE_LOCATION(1628));
     gpPool->nNewInsts++;
     return pTmp;
 }
@@ -1051,6 +1081,7 @@ void AptDisplayList::mergeState(AptPseudoDisplayList* pNewState, AptNativeHash* 
             {
                 RemoveFromDisplayList(pOrigObject, pCurrentCIH);
             }
+
             pCurrentCIH = pCurrentCIHNext;
             continue;
         }
@@ -1096,7 +1127,7 @@ AptDisplayListState::AptDisplayListState()
     pHead = new AptCIH(AptVFT_DisplayListHead, (AptCharacterInst*)kAptListHeadData);
     pHead->setIsDefined(false);
     pHead->setGCRoot(1);
-    pHead->AddRef(__PRETTY_FUNCTION__, __FILE__, SOURCE_LINE(2182));
+    pHead->AddRef(APT_SOURCE_LOCATION(2182));
     pHead->nDepth = -1;
     pHead->pNext = NULL;
     pHead->pPrev = NULL;

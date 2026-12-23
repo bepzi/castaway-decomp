@@ -43,16 +43,10 @@
 #include "common/engine/effects/effectsinterface.h"
 #include "common/engine/manager/e_scratchbuffman.h"
 #include "common/engine/utility/e_memorycard.h"
-#include "common/base/core/e_typeinfo.h"
+#include "common/engine/utility/e_vibrate.h"
+#include "common/base/e_standard_trace.h"
 
 static const int kMaxRetraces = 15;
-
-enum HeapInfoId
-{
-    kHeapInfoIdDMARing = 20,
-    kHeapInfoIdTextureRing = 21,
-    kHeapInfoIdSystem = 23
-};
 
 EClock _sysclock;
 EMat4 _mId;
@@ -60,8 +54,16 @@ EMat4 _mShadowId;
 EQuat _qId;
 EVec3 _vZero;
 EVec3 _vAxes[3];
+int _evenodd = 0;
+int _framecount = 0;
+int _retracecount = 0;
+float _retracetime;
+float _dtlim30;
+float _dtlim20;
+float _dtlim15;
 int _d_retraces = 1;
 float _dt = 1.0f / 60.0f;
+float _gamedt = 0.0f;
 float _invdt = 60.0f;
 int _fps = 60;
 float _cputime = 1.0f / 60.0f;
@@ -69,40 +71,28 @@ float _cputime_m1 = 1.0f / 60.0f;
 float _cputime_m2 = 1.0f / 60.0f;
 float _rendtime = 1.0f / 60.0f;
 float _rendtime_m1 = 1.0f / 60.0f;
-int _evenodd;
-int _framecount;
-int _retracecount;
-float _retracetime;
-float _dtlim30;
-float _dtlim20;
-float _dtlim15;
-float _gamedt;
-double _time;
-bool g_backgroundLoadInProgress;
-bool g_backgroundSaveInProgress;
+double _time = 0.0;
+volatile bool g_backgroundLoadInProgress = false;
+volatile bool g_backgroundSaveInProgress = false;
 
 EEngine::EEngine() : EGlobalManagerClient(5)
 {
     m_initialized = false;
     m_frameRatePredictiveSmoothing = false;
     m_resetAllowed = true;
-    _retracetime = (_iVideoMode == E_VIDEO_MODE_PAL) ? 0.02f : 1.0f / 60.0f;
+    _retracetime = (_iVideoMode == E_VIDEO_MODE_PAL) ? 1.0f / 50.0f : 1.0f / 60.0f;
+
     _mId.Id();
     _qId.Id();
     _vZero.Set(0.0f);
     _vAxes[0].Set(1.0f, 0.0f, 0.0f);
     _vAxes[1].Set(0.0f, 1.0f, 0.0f);
     _vAxes[2].Set(0.0f, 0.0f, 1.0f);
+
     m_pCurrentLevel = NULL;
 }
 
-EEngine::~EEngine()
-{
-    if (!EGlobalManager::m_shutdownComplete)
-    {
-        EGlobalManager::Shutdown();
-    }
-}
+EEngine::~EEngine() { ShutdownGlobalManager(); }
 
 void EEngine::ManagedShutdown() { _pEngine = NULL; }
 
@@ -154,11 +144,12 @@ void EEngine::ShutdownThreads(bool bShutdownMainThread)
 
 int EEngine::GetMinRetraces()
 {
-    if (!m_frameRatePredictiveSmoothing)
+    if (m_frameRatePredictiveSmoothing)
     {
-        return 1;
+        return _d_retraces;
     }
-    return _d_retraces;
+
+    return 1;
 }
 
 void EEngine::EnterMovieMode() { _pResLoader->PauseLoads(); }
@@ -185,14 +176,15 @@ void EEngine::PreFrameUpdate()
         float cpu = _cputime > _cputime_m1 ? _cputime : _cputime_m1;
         float rend = _rendtime > _rendtime_m1 ? _rendtime : _rendtime_m1;
         float t = cpu > rend ? cpu : rend;
-        int n = 0.5 + t / _retracetime;
-        _d_retraces = n < 1 ? 1 : (n > kMaxRetraces ? kMaxRetraces : n);
+        _d_retraces = 0.5 + t / _retracetime;
+        _d_retraces = ECLAMP(_d_retraces, 1, kMaxRetraces);
     }
     else
     {
-        int n = 0.5 + frameTime / _retracetime;
-        _d_retraces = n < 1 ? 1 : (n > kMaxRetraces ? kMaxRetraces : n);
+        _d_retraces = 0.5 + frameTime / _retracetime;
+        _d_retraces = ECLAMP(_d_retraces, 1, kMaxRetraces);
     }
+
     _retracecount += _d_retraces;
 
     if (m_frameRatePredictiveSmoothing)
@@ -200,15 +192,17 @@ void EEngine::PreFrameUpdate()
         float smoothDt = frameTime < _retracetime ?
                              _retracetime :
                              (frameTime > kMaxRetraces * _retracetime ? kMaxRetraces * _retracetime : frameTime);
+
         if (first)
         {
             first = false;
             dtHist[0] = dtHist[1] = _retracetime;
         }
-        float _dt = (smoothDt + dtHist[0] + dtHist[1]) / 3.0f;
+
+        float averageDt = (smoothDt + dtHist[0] + dtHist[1]) / 3.0f;
         dtHist[1] = dtHist[0];
         dtHist[0] = smoothDt;
-        ::_dt = _dt;
+        _dt = averageDt;
     }
     else
     {
@@ -219,18 +213,43 @@ void EEngine::PreFrameUpdate()
     {
         _dtlim30 = 1.0f / 30.0f;
     }
-    if ((_dtlim20 = _dt) > 0.05f)
+    if ((_dtlim20 = _dt) > 1.0f / 20.0f)
     {
-        _dtlim20 = 0.05f;
+        _dtlim20 = 1.0f / 20.0f;
     }
     if ((_dtlim15 = _dt) > 1.0f / 15.0f)
     {
         _dtlim15 = 1.0f / 15.0f;
     }
-    _invdt = (_dt == 0.0f) ? 0.0f : 1.0f / _dt;
+
+    if (_dt == 0.0f)
+    {
+        _invdt = 0.0f;
+    }
+    else
+    {
+        _invdt = 1.0f / _dt;
+    }
+
+#if defined(EA_PLATFORM_PS2)
+    if (_iVideoMode == E_VIDEO_MODE_PAL)
+    {
+        _fps = 50 / _d_retraces;
+    }
+    else
+    {
+        _fps = 60 / _d_retraces;
+    }
+
+    _pSched->m_frameCount++;
+#endif
 
     _frag.Update();
     _pCtrlMan->Update();
+#if defined(EA_PLATFORM_PS2)
+    _vibrate.UpdateVibration();
+#endif
+
     _pGfx->BeginFrame();
     _pBackground->Update();
     _pResLoader->Update();
@@ -240,6 +259,7 @@ void EEngine::PostFrameUpdate()
 {
     _pGfx->DrawTiming();
     _pGfx->EndFrame();
+
     _cputime_m2 = _cputime_m1;
     _cputime_m1 = _cputime;
     _cputime = _pClockMan->GetSec(&m_cpuClock);
@@ -254,6 +274,8 @@ void EEngine::PrintConfiguration() {}
 void EEngine::PrintHeapInfo() {}
 
 void EEngine::PrintPoolInfo() {}
+
+const char* EEngine::GetBuildConfig() { return "release-dvd"; }
 
 bool EEngine::InitSubsystems()
 {
@@ -293,12 +315,11 @@ bool EEngine::InitSubsystems()
 
 bool EEngine::InitFileSystem() { return _eorFileSys.Init(EFile::DT_UNSPECIFIED); }
 
-const char* EEngine::GetBuildConfig() { return "release-dvd"; }
-
 bool EEngine::InitResourceManagers()
 {
     _pResLoader->Init();
     _pBackground->Init();
+
     _shaderman.Init("shaders");
     _textureman.Init("textures");
     _animman.Init("animations");
@@ -323,6 +344,7 @@ bool EEngine::InitResourceManagers()
     g_ambientscoreman.Init("ambientscores");
     g_soundtrackdataman.Init("soundtrackdatas");
     g_soundeventman.Init("soundevents");
+
     _resPrefetch.Init();
     return true;
 }
@@ -379,18 +401,18 @@ void EEngine::GetDMARingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "DMA Ring";
     pInfo->m_heapId = kHeapInfoIdDMARing;
-    pInfo->m_flag = 0;
-    pInfo->m_use[0] = 0;
-    pInfo->m_use[1] = 0;
-    pInfo->m_use[2] = 0;
-    pInfo->m_use[3] = 0;
-    pInfo->m_use[4] = 0;
+    pInfo->m_totalKB = 0;
+    pInfo->m_freeKB = 0;
+    pInfo->m_largestFreeKB = 0;
+    pInfo->m_usedKB = 0;
+    pInfo->m_numAllocations = 0;
+    pInfo->m_unknown18 = 0;
 }
 
 void EEngine::GetDMARingHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "DMA Ring";
-    pInfo->m_flag = 0;
+    pInfo->m_hasAddressRange = false;
     pInfo->m_heapId = kHeapInfoIdDMARing;
 }
 
@@ -398,18 +420,18 @@ void EEngine::GetTextureRingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "Texture Ring";
     pInfo->m_heapId = kHeapInfoIdTextureRing;
-    pInfo->m_flag = 0;
-    pInfo->m_use[0] = 0;
-    pInfo->m_use[1] = 0;
-    pInfo->m_use[2] = 0;
-    pInfo->m_use[3] = 0;
-    pInfo->m_use[4] = 0;
+    pInfo->m_totalKB = 0;
+    pInfo->m_freeKB = 0;
+    pInfo->m_largestFreeKB = 0;
+    pInfo->m_usedKB = 0;
+    pInfo->m_numAllocations = 0;
+    pInfo->m_unknown18 = 0;
 }
 
 void EEngine::GetTextureRingHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "Texture Ring";
-    pInfo->m_flag = 0;
+    pInfo->m_hasAddressRange = false;
     pInfo->m_heapId = kHeapInfoIdTextureRing;
 }
 
@@ -417,17 +439,17 @@ void EEngine::GetMemoryUseSystemInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "System Heap";
     pInfo->m_heapId = kHeapInfoIdSystem;
-    pInfo->m_flag = 1;
-    pInfo->m_use[0] = 0;
-    pInfo->m_use[1] = 0;
-    pInfo->m_use[2] = 0;
-    pInfo->m_use[3] = 0;
-    pInfo->m_use[4] = 0;
+    pInfo->m_totalKB = 1;
+    pInfo->m_freeKB = 0;
+    pInfo->m_largestFreeKB = 0;
+    pInfo->m_usedKB = 0;
+    pInfo->m_numAllocations = 0;
+    pInfo->m_unknown18 = 0;
 }
 
 void EEngine::GetSystemHeapInfo(HeapInfo* pInfo)
 {
     pInfo->m_name = "System Heap";
-    pInfo->m_flag = 0;
+    pInfo->m_hasAddressRange = false;
     pInfo->m_heapId = kHeapInfoIdSystem;
 }

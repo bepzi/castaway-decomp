@@ -11,14 +11,13 @@
 #include "target/game/ui/targets/uisimulatorsupport.h"
 
 #include "target/game/ui/core/uibase.h"
-#include "target/game/ui/targets/uisimulatorsupport.h"
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
+unsigned int PERTarget::m_lastTab = 0;
 UISimulatorSupport::TutorialGUIManager::TutorialUnlockIndex PERTarget::m_HelpIndex =
     UISimulatorSupport::TutorialGUIManager::kTutorial_WantsFears;
-unsigned int PERTarget::m_lastTab;
-unsigned int PERTarget::m_HelpSubIndex;
+unsigned int PERTarget::m_HelpSubIndex = 0;
 static const char* const PER_exists = "PER_exists";
 static const char* const PER_titleIcon = "PER_titleIcon";
 static const char* const PER_set_tab = "PER_set_tab";
@@ -46,18 +45,13 @@ PERTarget::PERTarget()
     m_pCSPTarget = NULL;
     m_pPRGTarget = NULL;
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &PERTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &PERTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &PERTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &PERTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "PERTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(PERTarget, "PERTarget");
 
     InstallSetVariableCommand(PER_set_tab);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("PER_Rollover");
     InstallSetVariableCommand("PER_HoverTab");
+#endif
     InstallGetVariableCommand(PER_exists);
     InstallGetVariableCommand(PER_pet_test);
 
@@ -104,6 +98,7 @@ void PERTarget::SetVariable(const char* szCommand, const char* szParams)
                                                                   kPersonalTabWantsFears };
         SelectTab(MapSimIndex[index]);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp("PER_HoverTab", szCommand))
     {
         unsigned int index = AtoI(szParams);
@@ -120,11 +115,12 @@ void PERTarget::SetVariable(const char* szCommand, const char* szParams)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* PERTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     *retStr = 0;
 
     if (strcmp(PER_exists, szVar) == 0)
@@ -137,19 +133,19 @@ char* PERTarget::GetVariable(const char* szVar)
         strcpy(retStr, "0");
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
 unsigned short* PERTarget::GetLocalizable(const char*)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     unsigned short* outString;
     *wideStr = 0;
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);
@@ -261,4 +257,11 @@ void PERTarget::SelectTab(unsigned int whichTab)
     }
 }
 
-bool PERTarget::FlashScreenReady() { return !_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_PER); }
+bool PERTarget::FlashScreenReady()
+{
+    if (_globals.m_pUIScreenManager->IsScreenManaged(UIScreenID_PER))
+    {
+        return false;
+    }
+    return true;
+}

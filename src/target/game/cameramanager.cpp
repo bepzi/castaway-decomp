@@ -2,7 +2,7 @@
 #include "target/game/camera.h"
 #include "target/game/global.h"
 
-CameraManager* CameraManager::s_pCameraManager;
+CameraManager* CameraManager::s_pCameraManager = NULL;
 
 CameraManager::CameraManager() { m_pCamera = NULL; }
 

@@ -45,18 +45,41 @@ public:
             28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
             28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
         };
-        return asso_values[(unsigned char)str[0]] + len + asso_values[(unsigned char)str[len - 1]];
+        return len + asso_values[(unsigned char)str[len - 1]] + asso_values[(unsigned char)str[0]];
     }
 };
 
 ArrayMembers* ArrayMembersIndex::in_word_set(const char* str, unsigned int len)
 {
     static ArrayMembers wordlist[] = {
-        { "", 0 },        { "", 0 },        { "", 0 },          { "pop", 4 },     { "sort", 9 },   { "shift", 6 },
-        { "sortOn", 12 }, { "unshift", 7 }, { "toString", 13 }, { "join", 3 },    { "", 0 },       { "concat", 2 },
-        { "", 0 },        { "", 0 },        { "push", 5 },      { "", 0 },        { "length", 1 }, { "", 0 },
-        { "", 0 },        { "", 0 },        { "slice", 11 },    { "splice", 10 }, { "", 0 },       { "", 0 },
-        { "", 0 },        { "", 0 },        { "", 0 },          { "reverse", 8 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "pop", ArrayMember_pop },
+        { "sort", ArrayMember_sort },
+        { "shift", ArrayMember_shift },
+        { "sortOn", ArrayMember_sortOn },
+        { "unshift", ArrayMember_unshift },
+        { "toString", ArrayMember_toString },
+        { "join", ArrayMember_join },
+        { "", 0 },
+        { "concat", ArrayMember_concat },
+        { "", 0 },
+        { "", 0 },
+        { "push", ArrayMember_push },
+        { "", 0 },
+        { "length", ArrayMember_length },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "slice", ArrayMember_slice },
+        { "splice", ArrayMember_splice },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "", 0 },
+        { "reverse", ArrayMember_reverse },
     };
 
     if (len <= 8 && len >= 3)
@@ -66,7 +89,9 @@ ArrayMembers* ArrayMembersIndex::in_word_set(const char* str, unsigned int len)
         {
             const char* s = wordlist[key].szName;
             if (*str == *s && !strcmp(str + 1, s + 1))
+            {
                 return &wordlist[key];
+            }
         }
     }
 

@@ -6,6 +6,7 @@
 #include "target/game/simulator/objectdata/objectdataid.h"
 #include "target/game/simulator/objectdata/iobjectdataresource.h"
 #include "common/base/core/iconsoleunknown.h"
+#include "common/engine/resource/e_redithtreeset.h"
 #include <EASTL/allocator.h>
 #include <EASTL/functional.h>
 #include <EASTL/list.h>

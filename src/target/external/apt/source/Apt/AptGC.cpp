@@ -1,14 +1,6 @@
 #include "target/external/apt/source/Apt/AptGC.h"
-#include "target/external/apt/source/Apt/AptValue/AptValue.inl"
-#include "target/external/apt/include/apt/AptValue/AptValue.h"
-#include "target/external/apt/source/Apt/string/StringPool.inl"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
-#include "target/external/apt/source/Apt/AptValue/AptInteger.inl"
-#include "target/external/apt/source/Apt/AptValue/AptBoolean.inl"
-#include "target/external/apt/source/Apt/AptValue/AptValueVector.inl"
-#include "target/external/apt/include/apt/AptValueGCAllocator.h"
-#include "target/external/apt/source/Apt/string/EAString.inl"
 #include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
 void AptGC::Initialize() {}
 
@@ -25,8 +17,8 @@ void AptGC::CleanUnreachable()
 {
     gpValuesToRelease->ReleaseValues();
     AptValue* pObject = gpGCPoolManager->GetFirstAptValue();
-    void (*pOldValue)(AptValue*, AptValue*, char*) = AptValue::sReferenceRegistrationCb;
-    AptValue::sReferenceRegistrationCb = (void (*)(AptValue*, AptValue*, char*))sReferenceRegistrationCb;
+    void (*pOldValue)(const AptValue*, AptValue*, const char*) = AptValue::sReferenceRegistrationCb;
+    AptValue::sReferenceRegistrationCb = sReferenceRegistrationCb;
     while (pObject)
     {
         if (pObject->getGCRoot() && !pObject->getGCMark())

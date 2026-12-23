@@ -15,7 +15,6 @@ class CasSimDescription;
 class CASArchetypeTarget : public UIObjectBase, public CasListener
 {
 public:
-    static const char* GetTextVariableName(int n);
     virtual void SetVariable(const char* szCommand, const char* szParams);
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);

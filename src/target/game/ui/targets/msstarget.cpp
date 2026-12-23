@@ -42,13 +42,7 @@ MSSTarget::MSSTarget()
     memset(m_GetLocSongs, 0, sizeof(m_GetLocSongs));
     RememberMusicSelections();
 
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &MSSTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &MSSTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &MSSTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &MSSTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &MSSTarget::Draw);
-    m_className = MSSTargetName;
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(MSSTarget, MSSTargetName);
 
     InstallGetVariableCommand(MSS_exists);
     InstallGetVariableCommand(MSS_entries);
@@ -93,12 +87,15 @@ void MSSTarget::SetVariable(const char* varname, const char* varvalue)
     }
     else if (UIObjectBase::varcmp(MSS_play, varname))
     {
-        if (m_SelectedGenre >= 0 && m_SelectedGenre < OptionsRecon::kNumMusicGenres)
+        if (m_SelectedGenre >= 0)
         {
-            size_t songcount = getSongCount(m_SelectedGenre);
-            if (m_SelectedSong < songcount)
+            if (m_SelectedGenre < OptionsRecon::kNumMusicGenres)
             {
-                _pActualAudio->PlayMusic(EPMDesc(gMSSMusicIDs[m_SelectedGenre][m_SelectedSong], true));
+                size_t songcount = getSongCount(m_SelectedGenre);
+                if (m_SelectedSong < songcount)
+                {
+                    _pActualAudio->PlayMusic(EPMDesc(gMSSMusicIDs[m_SelectedGenre][m_SelectedSong], true));
+                }
             }
         }
     }
@@ -110,7 +107,7 @@ void MSSTarget::SetVariable(const char* varname, const char* varvalue)
 
 char* MSSTarget::GetVariable(const char* varname)
 {
-    char* pResult = (char*)SimsAptMalloc(1024);
+    char* pResult = (char*)SimsAptMalloc(kReturnStringSize);
     if (!pResult)
         return NULL;
 
@@ -124,20 +121,20 @@ char* MSSTarget::GetVariable(const char* varname)
         strcpy(pResult, "loaded");
     }
 
-    strlen(pResult);
+    E_ASSERT(strlen(pResult) < kReturnStringSize);
     return pResult;
 }
 
 unsigned short* MSSTarget::GetLocalizable(const char* ref)
 {
-    unsigned short widestring[4096] = { 0 };
+    unsigned short widestring[kLocalizableStringSize] = { 0 };
     const unsigned short* const pString = _globals.GetPDAString(ref);
     if (pString)
         ewcscpy(widestring, pString);
 
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
     UIObjectBase::doUIQDStringSubstitution(widestring);
-    ewcslen(widestring);
+    E_ASSERT(ewcslen(widestring) < kLocalizableStringSize);
 
     unsigned short* pResultString = (unsigned short*)SimsAptMalloc((ewcslen(widestring) + 1) * sizeof(*pResultString));
     ewcscpy(pResultString, widestring);
@@ -174,12 +171,10 @@ bool MSSTarget::RememberMusicSelections()
     if (!_globals.m_pOptionsRecon)
         return false;
 
-    m_EditBuffer[0] = _globals.m_pOptionsRecon->m_MusicEnabled[0];
-    m_EditBuffer[1] = _globals.m_pOptionsRecon->m_MusicEnabled[1];
-    m_EditBuffer[2] = _globals.m_pOptionsRecon->m_MusicEnabled[2];
-    m_EditBuffer[3] = _globals.m_pOptionsRecon->m_MusicEnabled[3];
-    m_EditBuffer[4] = _globals.m_pOptionsRecon->m_MusicEnabled[4];
-    m_EditBuffer[5] = _globals.m_pOptionsRecon->m_MusicEnabled[5];
+    for (size_t index = 0; index < OptionsRecon::kNumMusicGenres; index++)
+    {
+        m_EditBuffer[index] = _globals.m_pOptionsRecon->m_MusicEnabled[index];
+    }
 
     return true;
 }
@@ -189,12 +184,10 @@ bool MSSTarget::CommitMusicSelections()
     if (!_globals.m_pOptionsRecon)
         return false;
 
-    _globals.m_pOptionsRecon->m_MusicEnabled[0] = m_EditBuffer[0];
-    _globals.m_pOptionsRecon->m_MusicEnabled[1] = m_EditBuffer[1];
-    _globals.m_pOptionsRecon->m_MusicEnabled[2] = m_EditBuffer[2];
-    _globals.m_pOptionsRecon->m_MusicEnabled[3] = m_EditBuffer[3];
-    _globals.m_pOptionsRecon->m_MusicEnabled[4] = m_EditBuffer[4];
-    _globals.m_pOptionsRecon->m_MusicEnabled[5] = m_EditBuffer[5];
+    for (size_t index = 0; index < OptionsRecon::kNumMusicGenres; index++)
+    {
+        _globals.m_pOptionsRecon->m_MusicEnabled[index] = m_EditBuffer[index];
+    }
 
     return true;
 }
@@ -252,7 +245,7 @@ bool MSSTarget::getIsMusicEnabled(int genre, int song) const
         return false;
     if (genre >= OptionsRecon::kNumMusicGenres)
         return false;
-    if ((size_t)song < kNumSongFlags)
-        return (m_EditBuffer[genre] & (1 << song)) != 0;
-    return false;
+    if (!((size_t)song < kNumSongFlags))
+        return false;
+    return (m_EditBuffer[genre] & (1 << song)) != 0;
 }

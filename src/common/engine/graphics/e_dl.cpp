@@ -17,6 +17,11 @@ EDL::EDL(int segmentSize) : m_allocGroup(segmentSize), m_flushableAllocGroup(seg
     m_nVerts = 0;
     m_nStrips = 0;
     m_stripSum = 0;
+#if defined(EA_PLATFORM_PS2)
+    m_unknown68 = 0;
+    m_microProgram = -1;
+    m_vertexFlags = -1;
+#endif
     m_allocGroup.SetAllocHeap(MainHeap());
     m_flushableAllocGroup.SetAllocHeap(MainHeap());
     m_terminated = false;

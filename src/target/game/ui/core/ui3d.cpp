@@ -5,7 +5,7 @@
 #include <string.h>
 #include "common/base/e_standard_macros.h"
 
-UI3D* UI3D::s_pInstance;
+UI3D* UI3D::s_pInstance = NULL;
 
 UI3D::UI3D() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {

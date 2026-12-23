@@ -14,7 +14,12 @@ ESemaphore::~ESemaphore()
 
 bool ESemaphore::Create(int maxCount, int initialCount)
 {
-    m_count = initialCount == -1 ? maxCount : initialCount;
+    if (initialCount == -1)
+    {
+        initialCount = maxCount;
+    }
+
+    m_count = initialCount;
     m_numWaiting = 0;
     m_maxCount = maxCount;
 
@@ -22,11 +27,13 @@ bool ESemaphore::Create(int maxCount, int initialCount)
     param.initCount = 1;
     param.maxCount = 2;
     param.option = (unsigned int)this;
+
     int id = CreateSema(&param);
     if (id < 0)
     {
         return false;
     }
+
     m_id = id;
     return true;
 }
@@ -57,6 +64,7 @@ bool ESemaphore::Acquire(unsigned int timeout)
         m_count--;
         acquired = true;
     }
+
     EnableInterrupts();
     return acquired;
 }
@@ -68,6 +76,7 @@ bool ESemaphore::Release()
     {
         m_count++;
     }
+
     if (m_numWaiting)
     {
         m_numWaiting--;
@@ -78,6 +87,7 @@ bool ESemaphore::Release()
     {
         EnableInterrupts();
     }
+
     return true;
 }
 
@@ -87,6 +97,7 @@ void ESemaphore::InterruptRelease()
     {
         m_count++;
     }
+
     if (m_numWaiting)
     {
         m_numWaiting--;

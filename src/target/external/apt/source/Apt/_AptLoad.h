@@ -2,14 +2,15 @@
 #define TARGET_EXTERNAL_APT_SOURCE_APT__APTLOAD_H
 
 #include <stddef.h>
+#include <string.h>
 #include "target/external/apt/source/Apt/CommonSense/SingleList/SingleList.h"
 #include "target/external/apt/source/Apt/ea/string/basic_string.h"
 #include "target/external/apt/source/Apt/_AptVector.h"
 #include "target/external/apt/include/apt/AptSharedPtr.h"
 
 #include "target/external/apt/include/apt/DogmaAllocator.h"
-
-#include "target/external/apt/include/apt/AptSharedPtr.h"
+#include "target/external/apt/source/Apt/AptUserFunctions.h"
+#include "target/external/apt/source/Apt/aptcharacter.h"
 #include "target/external/apt/source/Apt/string/EAString.h"
 
 class AptCIH;
@@ -26,6 +27,46 @@ struct AptSharedPtrRefCount
 
     int mRefCount;
 };
+
+struct AptSingleListPolicy
+{
+    struct Allocator
+    {
+        static void* Alloc(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
+        static void Free(void* ptr, size_t nSize) { gpNonGCPoolManager->Deallocate(ptr, nSize); }
+    };
+};
+
+struct AptLoader
+{
+    typedef CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy> FileList;
+
+    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
+    void GetFileVector(AptSharedPtr<AptFile>* aFilePtrs, int)
+    {
+        int j = 0;
+        for (FileList::Iterator i = mFiles.Begin(); i != mFiles.End(); ++i)
+        {
+            aFilePtrs[j++] = *i;
+        }
+    }
+    AptSharedPtr<AptFile> findFile(const EAStringC& sFilename);
+    ~AptLoader();
+    void Invalidate(AptFile* pFile);
+    void notify(AptSharedPtr<AptFile> f);
+    AptSharedPtr<AptFile> IsLoaded(const EAStringC& sFilename);
+    AptSharedPtr<AptFile> Load(const EAStringC& sFilename);
+    bool AllImportsAvailable(AptSharedPtr<AptFile> f);
+    void Update();
+    void CompleteLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstTable, void* pUserData);
+    void CancelPreloadedAnimation(const EAStringC& name);
+    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
+
+private:
+    FileList mFiles;
+};
+
+extern AptLoader* gpLoader;
 
 struct AptFile : public AptSharedPtrRefCount
 {
@@ -46,11 +87,40 @@ struct AptFile : public AptSharedPtrRefCount
         mCharacter = NULL;
         mUserData = NULL;
     }
+    ~AptFile()
+    {
+        gpLoader->Invalidate(this);
+        if (mState == WaitingForImports || mState == Resolved || mState == Zombie)
+        {
+            mCharacter->animation.Unresolve(mAptData);
+            gAptFuncs.pfnFreeAnimation(mUserData);
+        }
+    }
+    AptCharacter* FindExport(const char* szName)
+    {
+        for (int i = 0; i < mCharacter->animation.nExports; i++)
+        {
+            if (!strcmp(szName, mCharacter->animation.aExports[i].szName))
+            {
+                return mCharacter->animation.apCharacters[mCharacter->animation.aExports[i].nID];
+            }
+        }
+        return NULL;
+    }
+    int isFileImported(AptSharedPtr<AptFile> pFile)
+    {
+        for (int j = 0; j < GetMainCharacter()->animation.nImports; j++)
+        {
+            if (EAStringC(GetMainCharacter()->animation.aImports[j].szFile) == pFile->mName)
+            {
+                return 1;
+            }
+        }
+        return 0;
+    }
     const EAStringC& GetName() const { return mName; }
     State GetState() const { return mState; }
     AptCharacter* GetMainCharacter() const { return mCharacter; }
-    inline AptCharacter* FindExport(const char* szName);
-    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     void* GetUserData() const { return mUserData; }
     void* GetAptData() const { return mAptData; }
     void setState(State state) { mState = state; }
@@ -60,8 +130,7 @@ struct AptFile : public AptSharedPtrRefCount
         mCharacter = character;
         mUserData = userData;
     }
-    inline int isFileImported(AptSharedPtr<AptFile> pFile);
-    inline ~AptFile();
+    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
 
 private:
@@ -89,49 +158,34 @@ struct AptFileSavedInputState
 
     AptFileSavedInputState(const EAStringC& name, AptFileSavedInputState::State state) : mName(name), mState(state) {}
 
-    AptFileSavedInputState() { mState = AptFileSavedInputState::Invalid; }
+    AptFileSavedInputState() : mState(AptFileSavedInputState::Invalid) {}
 
 private:
     EAStringC mName;
     AptFileSavedInputState::State mState;
 };
 
-struct AptSingleListPolicy
-{
-    struct Allocator
-    {
-        static void* Alloc(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
-        static void Free(void* ptr, size_t nSize) { gpNonGCPoolManager->Deallocate(ptr, nSize); }
-    };
-};
-
 struct AptLinkerThingy;
-
-struct SavedInputPlayback
-{
-    unsigned char* pSavedInputs;
-    unsigned char* pCurSavedInput;
-    int nInputFileSize;
-    int nLoadedAnims;
-    unsigned int nCurTick;
-};
 
 struct AptLinker
 {
+    typedef CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy> ThingyList;
+    typedef EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy> FileVector;
+
     AptLinker() {}
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
+    void ReloadFiles();
     void Update();
     void Notify(AptSharedPtr<AptFile> f);
     void Load(const AptNativeString& sFilename, EAStringC sTarget);
     void CancelLoad(AptCIH* pTarget);
     int isFileImported(AptSharedPtr<AptFile> pFile);
-    CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator findThingy(
-        AptCIH* pCIH);
+    ThingyList::Iterator findThingy(AptCIH* pCIH);
 
-    CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy> mThingys;
-    EA::String::BasicString<StringAsVectorEncoding<AptSharedPtr<AptFile> >, StringAsVectorPolicy>
-        mLoadedFilesWaitingForLink;
+private:
+    ThingyList mThingys;
+    FileVector mLoadedFilesWaitingForLink;
 };
 
 struct AptLinkerThingy : public AptSharedPtrRefCount
@@ -151,12 +205,9 @@ struct AptLinkerThingy : public AptSharedPtrRefCount
     bool mAttachedToMovie;
 };
 
-inline CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator
-AptLinker::findThingy(AptCIH* pCIH)
+inline AptLinker::ThingyList::Iterator AptLinker::findThingy(AptCIH* pCIH)
 {
-    for (CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator i =
-             mThingys.Begin();
-         i != mThingys.End(); ++i)
+    for (ThingyList::Iterator i = mThingys.Begin(); i != mThingys.End(); ++i)
     {
         if ((*i)->pTarget == pCIH)
         {
@@ -168,9 +219,7 @@ AptLinker::findThingy(AptCIH* pCIH)
 
 inline int AptLinker::isFileImported(AptSharedPtr<AptFile> pFile)
 {
-    for (CommonSense::SingleList::SingleList<AptSharedPtr<AptLinkerThingy>, AptSingleListPolicy>::Iterator i =
-             mThingys.Begin();
-         i != mThingys.End(); ++i)
+    for (ThingyList::Iterator i = mThingys.Begin(); i != mThingys.End(); ++i)
     {
         if ((*i)->mFile->isFileImported(pFile))
         {
@@ -180,38 +229,10 @@ inline int AptLinker::isFileImported(AptSharedPtr<AptFile> pFile)
     return 0;
 }
 
-struct AptLoader
-{
-    void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
-    void GetFileVector(AptSharedPtr<AptFile>* aFilePtrs, int)
-    {
-        int j = 0;
-        for (CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy>::Iterator i = mFiles.Begin();
-             i != mFiles.End(); ++i)
-        {
-            aFilePtrs[j++] = *i;
-        }
-    }
-    AptSharedPtr<AptFile> findFile(const EAStringC& sFilename);
-    ~AptLoader();
-    void Invalidate(AptFile* pFile);
-    void notify(AptSharedPtr<AptFile> f);
-    AptSharedPtr<AptFile> IsLoaded(const EAStringC& sFilename);
-    AptSharedPtr<AptFile> Load(const EAStringC& sFilename);
-    bool AllImportsAvailable(AptSharedPtr<AptFile> f);
-    void Update();
-    void CompleteLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstTable, void* pUserData);
-    void CancelPreloadedAnimation(const EAStringC& name);
-    void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
-
-private:
-    CommonSense::SingleList::SingleList<AptFile*, AptSingleListPolicy> mFiles;
-};
-
-extern AptLoader* gpLoader;
-
 struct AptSavedInputCheckpoints
 {
+    typedef EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy> StateVector;
+
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     void operator delete(void* p, size_t nSize) { gpNonGCPoolManager->Deallocate(p, nSize); }
     void updateState(const EAStringC& name,
@@ -219,13 +240,11 @@ struct AptSavedInputCheckpoints
                      AptFileSavedInputState::State setTo,
                      AptFileSavedInputState::State ifNotFound)
     {
-        EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy>::DbgIterator i =
-            mPending.Begin();
-        for (; i != mPending.End(); ++i)
+        for (StateVector::DbgIterator i = mPending.Begin(); i != mPending.End(); ++i)
         {
             if (i->GetName() == name)
             {
-                if (lookFor == i->GetState())
+                if (i->GetState() == lookFor)
                 {
                     i->SetState(setTo);
                 }
@@ -237,11 +256,9 @@ struct AptSavedInputCheckpoints
     }
     bool allStatesAre2(AptFileSavedInputState::State state0, AptFileSavedInputState::State state1)
     {
-        EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy>::DbgIterator i =
-            mPending.Begin();
-        for (; i != mPending.End(); ++i)
+        for (StateVector::DbgIterator i = mPending.Begin(); i != mPending.End(); ++i)
         {
-            if (state0 != i->GetState() && state1 != i->GetState())
+            if (i->GetState() != state0 && i->GetState() != state1)
             {
                 return false;
             }
@@ -250,9 +267,7 @@ struct AptSavedInputCheckpoints
     }
     void Checkpoint(const EAStringC& s)
     {
-        EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy>::DbgIterator i =
-            mPending.Begin();
-        for (; i != mPending.End(); ++i)
+        for (StateVector::DbgIterator i = mPending.Begin(); i != mPending.End(); ++i)
         {
             if (i->GetName() == s)
             {
@@ -280,7 +295,7 @@ struct AptSavedInputCheckpoints
     }
     void AllLinked()
     {
-        EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy> x;
+        StateVector x;
         mPending.Swap(x);
     }
     bool CanLinkPendingFiles()
@@ -289,50 +304,10 @@ struct AptSavedInputCheckpoints
     { return allStatesAre2(AptFileSavedInputState::Linked, AptFileSavedInputState::LoadedButNotAtCheckpoint); }
 
 private:
-    EA::String::BasicString<StringAsVectorEncoding<AptFileSavedInputState>, StringAsVectorPolicy> mPending;
+    StateVector mPending;
 };
 
 extern AptLinker* gpLinker;
 extern AptSavedInputCheckpoints* gpSavedInputCheckpoints;
-extern SavedInputPlayback gSIPlayback;
-
-#include "target/external/apt/source/Apt/aptcharacter.h"
-#include "target/external/apt/source/Apt/AptUserFunctions.h"
-#include <string.h>
-
-inline AptFile::~AptFile()
-{
-    gpLoader->Invalidate(this);
-    if ((unsigned int)(mState - WaitingForImports) <= 2)
-    {
-        mCharacter->animation.Unresolve(mAptData);
-        gAptFuncs.pfnFreeAnimation(mUserData);
-    }
-}
-
-inline AptCharacter* AptFile::FindExport(const char* szName)
-{
-    AptCharacter* pMain = mCharacter;
-    for (int i = 0; i < pMain->animation.nExports; i++)
-    {
-        if (!strcmp(szName, pMain->animation.aExports[i].szName))
-        {
-            return pMain->animation.apCharacters[pMain->animation.aExports[i].nID];
-        }
-    }
-    return NULL;
-}
-
-inline int AptFile::isFileImported(AptSharedPtr<AptFile> pFile)
-{
-    for (int j = 0; j < GetMainCharacter()->animation.nImports; j++)
-    {
-        if (EAStringC(GetMainCharacter()->animation.aImports[j].szFile) == pFile->mName)
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
 
 #endif

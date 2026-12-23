@@ -6,12 +6,11 @@
 #include "caseventmorphcharacter.h"
 #include "cassimrenderer.h"
 #include "target/game/cas/casscene.h"
-#include "caseventinitcharacter.h"
 #include "caslistener.h"
 #include "casevent.h"
 #include "target/game/ui/core/uidb.h"
 
-CasMediator::CasMediator() : m_listeners(eastl::allocator("EASTL vector"))
+CasMediator::CasMediator()
 {
     m_pMediatorSimState = NULL;
     m_pMediatorSimRenderer = NULL;
@@ -20,10 +19,8 @@ CasMediator::CasMediator() : m_listeners(eastl::allocator("EASTL vector"))
     m_pCAFTarget = NULL;
     m_nCASMode = kCasModeNewGame;
     m_listeners.resize(0);
-    for (unsigned int i = 0; i < kNumControllerFilterIds; i++)
-    {
-        m_filterId[i] = 0;
-    }
+    m_filterId[0] = 0;
+    m_filterId[1] = 0;
 }
 
 CasMediator::~CasMediator()

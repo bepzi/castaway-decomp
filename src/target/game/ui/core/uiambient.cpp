@@ -32,7 +32,7 @@ const unsigned int UIAMBIENT::UIAMBIENT_cas[kNumCasSounds] = {
 };
 
 unsigned int UIAMBIENT::AMBIENT_Store_lengths[eUIAMBIENT_screen_cardinal] = { kNumFrontendSounds, kNumCasSounds };
-UIAMBIENT* UIAMBIENT::s_pInstance;
+UIAMBIENT* UIAMBIENT::s_pInstance = NULL;
 
 UIAMBIENT::UIAMBIENT()
     : m_nextVoice(0)
@@ -127,7 +127,7 @@ void UIAMBIENT::Update()
                 nextIndex = m_lastIndex + (rand() >> 2);
                 nextIndex %= m_soundTableCount;
                 failsafe--;
-            } while (nextIndex == m_lastIndex && failsafe > 0);
+            } while (nextIndex == m_lastIndex && failsafe != 0);
 
             m_lastIndex = nextIndex;
             PlaySound(m_soundTable[nextIndex]);

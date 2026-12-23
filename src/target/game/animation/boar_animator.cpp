@@ -166,24 +166,30 @@ void BoarAnimator::setMovementVelocityFromAnimation()
         if (animPointer)
         {
             float duration = getAnimDuration(animPointer);
-            duration = duration * ((float)(animPointer->m_nFrames - 2) / (float)(animPointer->m_nFrames - 1));
+            duration *= (float)(animPointer->m_nFrames - 2) / (float)(animPointer->m_nFrames - 1);
             if (duration != 0.0f)
             {
                 tempTrack.pRAnim = animPointer;
                 GetAnimController().CreateStreams(&tempTrack);
 
                 EAnimNodeDataPos* pNodeDataPos = animPointer->m_nodes;
-                int trans = ((EAnimNodeDataPos*)animPointer->m_nodes)[kBoarNode_root].trans;
                 pStreams = tempTrack.nodeStreams;
+                for (int i = 0; i < kBoarNode_root; i++)
+                {
+                    pNodeDataPos++;
+                    pStreams++;
+                }
+
+                int trans = pNodeDataPos->trans;
                 if (trans != 0)
                 {
                     if (trans > 0)
                     {
-                        vTrans = *(EVec3*)&animPointer->m_constantData[trans];
+                        vTrans = (EVec3&)animPointer->m_constantData[trans];
                     }
                     else
                     {
-                        vTrans = pStreams[kBoarNode_root].pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
+                        vTrans = pStreams->pTransDecomp->GetFrame(animPointer->m_nFrames - 2);
                     }
 
                     float distance = vTrans.y;
@@ -293,7 +299,7 @@ float BoarAnimator::GetZRotation()
         if (GetAnimController().ExecutingFlags() & E_AC_SHUFFLE_TRACK)
         {
             float trackFrames = GetAnimController().GetTrackFrame(E_AC_SHUFFLE_TRACK);
-            return m_LastDir + trackFrames * (0.03333333f * m_DirCompensation);
+            return m_LastDir + kAnimFrameDuration * m_DirCompensation * trackFrames;
         }
 
         m_StateFlags &= ~kStateFlagTurnStarted;
@@ -317,17 +323,18 @@ float BoarAnimator::GetZRotation()
             blendinfactor = m_MotionBlendingFactor;
         }
 
-        float rot = lastDir - m_Dir;
-        rot = EABS(rot);
-        if (rot > PI)
+        float rot;
+        float difference = lastDir - m_Dir;
+        difference = EABS(difference);
+        if (difference > PI)
         {
             if (lastDir < 0.0f)
             {
-                rot = lastDir * (1.0f - blendinfactor) + blendinfactor * (-TWO_PI + m_Dir);
+                rot = lastDir * (1.0f - blendinfactor) + (-kFullTurn + m_Dir) * blendinfactor;
             }
             else
             {
-                rot = lastDir * (1.0f - blendinfactor) + blendinfactor * (TWO_PI + m_Dir);
+                rot = lastDir * (1.0f - blendinfactor) + (kFullTurn + m_Dir) * blendinfactor;
             }
         }
         else
@@ -337,11 +344,11 @@ float BoarAnimator::GetZRotation()
 
         while (rot < -PI)
         {
-            rot += TWO_PI;
+            rot += kFullTurn;
         }
         while (rot > PI)
         {
-            rot -= TWO_PI;
+            rot -= kFullTurn;
         }
 
         return rot;
@@ -359,23 +366,31 @@ float BoarAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle style
     switch (style)
     {
         case kWalkingStyle:
-            return fVelocity;
+            fVelocity = kBoarMoveWalkVelocity;
+            break;
         case kFreeMoveWalkStyle:
-            return fVelocity;
+            fVelocity = kBoarMoveWalkVelocity;
+            break;
         case kTiredWalkStyle:
-            return m_TiredWalkVelocity;
+            fVelocity = m_TiredWalkVelocity;
+            break;
         case kBladderLowWalkStyle:
-            return m_BladderLowWalkVelocity;
+            fVelocity = m_BladderLowWalkVelocity;
+            break;
         case kRunningStyle:
         case kImmediateRunStyle:
-            return kBoarMoveRunVelocity;
+            fVelocity = kBoarMoveRunVelocity;
+            break;
         case kFreeMoveRunStyle:
-            return fVelocity;
+            fVelocity = kBoarMoveWalkVelocity;
+            break;
         case kPreSidestepStyle:
         case kPostSidestepStyle:
-            return 0.0f;
+            fVelocity = 0.0f;
+            break;
         case kSidestepStyle:
-            return DirectControlTweakTool::kRoutingSidestepVelocity;
+            fVelocity = DirectControlTweakTool::kRoutingSidestepVelocity;
+            break;
     }
     return fVelocity;
 }
@@ -412,17 +427,11 @@ bool BoarAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Delt
             float RotateDirection = 0.0f;
             if (DeltaDir != 0.0f)
             {
-                if (DeltaDir < 0.0f)
-                {
-                    RotateDirection = -1.0f;
-                }
-                else
-                {
-                    RotateDirection = 1.0f;
-                }
+                RotateDirection = DeltaDir < 0.0f ? -1.0f : 1.0f;
             }
 
             m_Dir += RotateDirection * DeltaMovement;
+
             while (m_Dir > PI)
             {
                 m_Dir -= TWO_PI;
@@ -444,10 +453,11 @@ bool BoarAnimator::rotateAnimation(float DeltaTime, float DesiredDir, float Delt
                 setPersonDirection(m_Dir);
             }
         }
+
         m_bMustComputeAnimationThisFrame = true;
     }
 
-    if (m_TimeMultiplier * m_pauseMultiplier >= 2.0f)
+    if (m_TimeMultiplier * m_pauseMultiplier >= kFastTimeMultiplier)
     {
         m_Dir = DesiredDir;
         setPersonDirection(m_Dir);
@@ -472,33 +482,22 @@ float BoarAnimator::GetXRotation()
 
 float BoarAnimator::ComputeOffset()
 {
-    float retOffset;
     if (m_pPerson->IsInSocialMode())
     {
         if (IsFrontBackLower())
         {
-            retOffset = m_raycast_elevation[kRaycast_Front];
-            float o = m_raycast_elevation[kRaycast_Back];
-            return retOffset < o ? retOffset : o;
+            return EMIN(m_raycast_elevation[kRaycast_Front], m_raycast_elevation[kRaycast_Back]);
         }
 
-        retOffset = m_raycast_elevation[kRaycast_Left];
-        float o = m_raycast_elevation[kRaycast_Right];
-        return retOffset < o ? retOffset : o;
+        return EMIN(m_raycast_elevation[kRaycast_Left], m_raycast_elevation[kRaycast_Right]);
     }
 
     if (IsFrontBackLower())
     {
-        retOffset = 0.5f * (m_raycast_elevation[kRaycast_Front] + m_raycast_elevation[kRaycast_Back]);
-    }
-    else
-    {
-        retOffset = m_raycast_elevation[kRaycast_Left];
-        float o = m_raycast_elevation[kRaycast_Right];
-        return retOffset < o ? retOffset : o;
+        return 0.5f * (m_raycast_elevation[kRaycast_Front] + m_raycast_elevation[kRaycast_Back]);
     }
 
-    return retOffset;
+    return EMIN(m_raycast_elevation[kRaycast_Left], m_raycast_elevation[kRaycast_Right]);
 }
 
 void BoarAnimator::AdjustIKTargetHeight(IKData* pIKData, EMat4& endBoneOrient)

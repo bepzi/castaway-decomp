@@ -5,7 +5,7 @@
 #include "common/base/e_standard_macros.h"
 
 structDrawCBparams s_drawCBparams;
-UIUserDrawCBTable* UIUserDrawCBTable::s_pInstance;
+UIUserDrawCBTable* UIUserDrawCBTable::s_pInstance = NULL;
 
 UIUserDrawCBTable::UIUserDrawCBTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {

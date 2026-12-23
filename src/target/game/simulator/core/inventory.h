@@ -63,7 +63,7 @@ class cXObject;
 class InventoryItems
 {
 public:
-    static const int ItemStatusArraySize = 4;
+    static const int ItemStatusArraySize;
     static const unsigned char MaxNonTokenItems = 32;
     static const int kNumTreasureMapPieces = 9;
     static const int kNumHieroglyphs = 9;
@@ -150,7 +150,7 @@ public:
     void MarkTokenAsBeingCollected(short tokenID);
     bool HasTokenEverBeenCollected(short tokenID);
     static void GiveBasicItems();
-    static char* ItemStatusArray[ItemStatusArraySize];
+    static char* ItemStatusArray[];
     static signed short kMAX_INSTANCE_ID;
     static short s_nNextInstanceID;
 };

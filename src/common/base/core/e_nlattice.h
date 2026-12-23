@@ -18,7 +18,12 @@ public:
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     void ProcessControlPoints();
+    EVec3 ReflectVector(EVec3 d0, EVec3 d1);
     EVec3 GetProcessPoint(int i, int x, int y, int z);
+    void Allocate() { m_controlPointsArray.SetSize(m_nKeys, 0); }
+
+    static const int kVersion = 0;
+    static const int kNumBorderControlPoints = 2;
 
     char m_szName[128];
     int m_nID;

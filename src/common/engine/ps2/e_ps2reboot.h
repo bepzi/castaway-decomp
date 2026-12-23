@@ -1,0 +1,6 @@
+#ifndef COMMON_ENGINE_PS2_E_PS2REBOOT_H
+#define COMMON_ENGINE_PS2_E_PS2REBOOT_H
+
+void Ps2Reboot();
+
+#endif

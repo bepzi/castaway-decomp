@@ -43,11 +43,11 @@ public:
     void SetAnimationResID(unsigned int id) { m_AnimationResId = id; }
     unsigned int GetAnimationResID() const { return m_AnimationResId; }
     bool IsArm() { return m_bIsArm; }
-    void SetIsArm(bool b) { m_bIsArm = b; }
+    void SetIsArm(bool bIsArm) { m_bIsArm = bIsArm; }
     bool IsLeft() { return m_bIsLeft; }
-    void SetIsLeft(bool b) { m_bIsLeft = b; }
+    void SetIsLeft(bool bIsLeft) { m_bIsLeft = bIsLeft; }
     IKData();
-    void Init(unsigned int a, unsigned int b, unsigned int c);
+    void Init(unsigned int rootBoneIdx, unsigned int midBoneIdx, unsigned int endBoneIdx);
     unsigned int GetIKBoneIdx(IKData::eIKBoneIndices idx) const;
     void SetEnableIK(bool enable);
     void SetOriginalBonesPosOrient(EAnimController* pAC);

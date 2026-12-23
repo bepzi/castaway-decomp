@@ -54,12 +54,7 @@ namespace Memory
             MainHeap()->Free(mem);
         }
     }
-    inline unsigned int HGetSize(Memory::HandleNode* h)
-    {
-        if (h)
-            return h->allocSize;
-        return 0;
-    }
+    inline unsigned int HGetSize(Memory::HandleNode* h) { return h ? h->allocSize : 0; }
     inline bool HIsOwner(Memory::HandleNode* mem)
     {
         bool b = false;

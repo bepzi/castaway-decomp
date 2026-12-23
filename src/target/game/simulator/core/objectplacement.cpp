@@ -2,7 +2,7 @@
 #include "target/game/simulator/core/objectplacement.h"
 #include "target/game/simulator/core/object.h"
 
-bool PlacementSpec::sLookingForRoof;
+bool PlacementSpec::sLookingForRoof = false;
 
 PlacementSpec::PlacementSpec(cXObject* obj) { obj->GetPlacementSpec(this); }
 
@@ -28,12 +28,13 @@ PlacementSpec::PlacementSpec(const FTilePt& loc, int inLevel, cXObject* inContai
 
 HierarchySite::HierarchySite(const PlacementSpec* ps)
 {
-    slotNum = ps->slotNum;
     inWorld = ps->inWorld;
+    slotNum = ps->slotNum;
     if (slotNum != -1)
     {
-        slotNum += 1;
+        slotNum++;
     }
+
     location = ps->location;
     level = ps->level;
     container = ps->container;

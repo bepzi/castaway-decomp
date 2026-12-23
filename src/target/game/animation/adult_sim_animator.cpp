@@ -257,7 +257,7 @@ void AdultSimAnimator::DrawCensor(ERC* prc)
 
     if ((censorship & cXPerson::kCensorBodyMask) && !m_pPerson->IsAdult())
     {
-        vNaughty = 0.83f * vPelvis + 0.17000002f * vChest;
+        vNaughty = 0.83f * vPelvis + (1.0f - 0.83f) * vChest;
         vUL.x = vNaughty.x - 0.67f * length;
         vBR.x = vNaughty.x + 0.67f * length;
         vUL.y = vNaughty.y - 0.83f * length;
@@ -268,7 +268,7 @@ void AdultSimAnimator::DrawCensor(ERC* prc)
     {
         if (censorship & cXPerson::kCensorFlagPelvis)
         {
-            vNaughty = 0.95f * vPelvis + 0.050000012f * vChest;
+            vNaughty = 0.95f * vPelvis + (1.0f - 0.95f) * vChest;
             vUL.x = vNaughty.x - 0.39f * length;
             vBR.x = vNaughty.x + 0.39f * length;
             vUL.y = vNaughty.y - 0.35999998f * length;
@@ -288,7 +288,7 @@ void AdultSimAnimator::DrawCensor(ERC* prc)
 
         if (censorship & cXPerson::kCensorFlagLap)
         {
-            vNaughty = 1.2f * vPelvis + -0.20000005f * vChest;
+            vNaughty = 1.2f * vPelvis + (1.0f - 1.2f) * vChest;
             vUL.x = vNaughty.x - 0.67f * length;
             vBR.x = vNaughty.x + 0.67f * length;
             vUL.y = vNaughty.y - 0.67f * length;
@@ -404,7 +404,12 @@ void AdultSimAnimator::handleMoodAnimations()
                 GetAnimController().SetTrackAnim(E_AC_HAPPY_SAD_TRACK, MoodId, E_AC_BLEND_DEFAULT, -1.0f, NULL);
             GetAnimController().SetTrackPos(pTrack, 0.0f, true);
             GetAnimController().SetTrackSpeed(pTrack, 0.0f);
-            E_ASSERT(GetAnimController().GetNodeCount());
+            int nNodes = GetAnimController().GetNodeCount();
+            if (nNodes > kAdultNode_Count)
+            {
+                nNodes = kAdultNode_Count;
+            }
+
             GetAnimController().SetTrackBlendFactors(pTrack, s_HeadIndexArray);
         }
     }
@@ -419,6 +424,7 @@ void AdultSimAnimator::selectIdleOverlay()
 {
     const AnimRef* SkillId;
     bool scale;
+
     if (m_StateFlags & kStateFlagIdleOverlaysDisabled)
     {
         return;
@@ -456,7 +462,7 @@ void AdultSimAnimator::selectIdleOverlay()
     {
         int selectionIndex;
         StdAnimIdx idleSelection = kAnimIdleOverlayFidget1;
-        static const size_t kNumIdleOverlays = 5;
+        static const int kNumIdleOverlays = 5;
         int chances[kNumIdleOverlays];
 
         m_StateFlags |= kStateFlagIdleOverlayActive;
@@ -537,19 +543,34 @@ void AdultSimAnimator::selectIdleOverlay()
 
 void AdultSimAnimator::lockHandsUpCarryNodes()
 {
-    E_ASSERT(GetAnimController().GetNodeCount());
+    int nNodes = GetAnimController().GetNodeCount();
+    if (nNodes > kAdultNode_Count)
+    {
+        nNodes = kAdultNode_Count;
+    }
+
     GetAnimController().SetTrackBlendFactors(E_AC_CARRY_TRACK, s_DualArmCarryIndexArray);
 }
 
 void AdultSimAnimator::lockCarryArmNodes(float* pNodeList, EACTrack* pTrack)
 {
-    E_ASSERT(GetAnimController().GetNodeCount());
+    int nNodes = GetAnimController().GetNodeCount();
+    if (nNodes > kAdultNode_Count)
+    {
+        nNodes = kAdultNode_Count;
+    }
+
     GetAnimController().SetTrackBlendFactors(pTrack, pNodeList);
 }
 
 void AdultSimAnimator::lockCarryArmNodes(float* pNodeList, int eTrkFlag)
 {
-    E_ASSERT(GetAnimController().GetNodeCount());
+    int nNodes = GetAnimController().GetNodeCount();
+    if (nNodes > kAdultNode_Count)
+    {
+        nNodes = kAdultNode_Count;
+    }
+
     GetAnimController().SetTrackBlendFactors((eTrackFlags)eTrkFlag, pNodeList);
 }
 
@@ -706,23 +727,31 @@ float AdultSimAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle s
     switch (style)
     {
         case kWalkingStyle:
-            return fVelocity;
+            fVelocity = MiscTweakTool::kSimMoveWalkVelocity;
+            break;
         case kFreeMoveWalkStyle:
-            return DirectControlTweakTool::kFreeMoveWalkVelocity;
+            fVelocity = DirectControlTweakTool::kFreeMoveWalkVelocity;
+            break;
         case kTiredWalkStyle:
-            return m_TiredWalkVelocity;
+            fVelocity = m_TiredWalkVelocity;
+            break;
         case kBladderLowWalkStyle:
-            return m_BladderLowWalkVelocity;
+            fVelocity = m_BladderLowWalkVelocity;
+            break;
         case kRunningStyle:
         case kImmediateRunStyle:
-            return MiscTweakTool::kSimMoveRunVelocity;
+            fVelocity = MiscTweakTool::kSimMoveRunVelocity;
+            break;
         case kFreeMoveRunStyle:
-            return DirectControlTweakTool::kFreeMoveRunVelocity;
+            fVelocity = DirectControlTweakTool::kFreeMoveRunVelocity;
+            break;
         case kPreSidestepStyle:
         case kPostSidestepStyle:
-            return 0.0f;
+            fVelocity = 0.0f;
+            break;
         case kSidestepStyle:
-            return DirectControlTweakTool::kRoutingSidestepVelocity;
+            fVelocity = DirectControlTweakTool::kRoutingSidestepVelocity;
+            break;
     }
     return fVelocity;
 }

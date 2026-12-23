@@ -81,11 +81,11 @@ public:
     virtual bool LoadFromIndex(unsigned int fileID, int index);
     virtual signed short GetValue(int index) const
     {
-        if (m_qdConsts)
+        if (!m_qdConsts)
         {
-            return m_qdConsts->values[index].value;
+            return 0;
         }
-        return 0;
+        return m_qdConsts->values[index].value;
     }
     virtual bool SaveDataByID(const ObjectDataID&) { return false; }
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeQuickData; }

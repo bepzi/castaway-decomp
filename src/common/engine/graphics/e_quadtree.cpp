@@ -1,4 +1,5 @@
 #include "common/base/core/e_bound3.h"
+#include "common/base/core/e_debug.h"
 #include "common/engine/graphics/e_3dwindow.h"
 #include "common/engine/graphics/e_texture.h"
 #include "common/engine/graphics/e_rendersurface.h"
@@ -29,10 +30,10 @@ EQuadTree::EQuadTree(const EVec3& vMin, const EVec3& vMax)
     m_depth = 0;
     m_quadrantId = 0;
 
-    m_childQuadArr[0] = NULL;
-    m_childQuadArr[1] = NULL;
-    m_childQuadArr[2] = NULL;
-    m_childQuadArr[3] = NULL;
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        m_childQuadArr[i] = NULL;
+    }
 
     m_AABBox.vMin = vMin;
     m_AABBox.vMax = vMax;
@@ -81,7 +82,8 @@ EBound3 EQuadTree::GetChildBoundingBox(EQuadTree::eQuadrants quadrant)
             break;
     }
 
-    return EBound3(vMin, vMax);
+    EBound3 box(vMin, vMax);
+    return box;
 }
 
 void EQuadTree::SetupBoundingBoxFromParent(EQuadTree::eQuadrants quadrant)
@@ -117,6 +119,8 @@ void EQuadTree::SetupBoundingBoxFromParent(EQuadTree::eQuadrants quadrant)
 
 void EQuadTree::SetQuadTreeSMS(ESubModelShader* pSMS)
 {
+    E_ASSERT(pSMS);
+
     unsigned int desiredDepth = pSMS->m_depth;
     EVec3 vMin = pSMS->m_treeAABB.vMin;
     EVec3 vMax = pSMS->m_treeAABB.vMax;
@@ -130,6 +134,7 @@ void EQuadTree::SetQuadTreeSMS(ESubModelShader* pSMS)
     else
     {
         EQuadTree* pSMSParentQuadTree = ComputeParentForSMS(smsBB, desiredDepth - 1);
+        E_ASSERT(pSMSParentQuadTree);
         pSMSParentQuadTree->m_childQuadArr[pSMS->m_quadrant] =
             new EQuadTree(pSMSParentQuadTree, (EQuadTree::eQuadrants)pSMS->m_quadrant);
         pSMSParentQuadTree->m_childQuadArr[pSMS->m_quadrant]->m_pSMS = pSMS;
@@ -143,21 +148,21 @@ void EQuadTree::SetActualBoundingBoxFromSMS()
     m_ActualAABBox.vMin = centerOrig;
     m_ActualAABBox.vMax = centerOrig;
 
-    float xWidth = m_pSMS->m_xscale * (m_AABBox.vMax[0] - m_AABBox.vMin[0]);
-    float yWidth = m_pSMS->m_yscale * (m_AABBox.vMax[1] - m_AABBox.vMin[1]);
+    float xWidth = (m_AABBox.vMax.x - m_AABBox.vMin.x) * m_pSMS->m_xscale;
+    float yWidth = (m_AABBox.vMax.y - m_AABBox.vMin.y) * m_pSMS->m_yscale;
 
-    m_ActualAABBox.vMin[0] += m_pSMS->m_offset.x;
-    m_ActualAABBox.vMax[0] += m_pSMS->m_offset.x;
-    m_ActualAABBox.vMin[1] += m_pSMS->m_offset.y;
-    m_ActualAABBox.vMax[1] += m_pSMS->m_offset.y;
+    m_ActualAABBox.vMin.x += m_pSMS->m_offset.x;
+    m_ActualAABBox.vMax.x += m_pSMS->m_offset.x;
+    m_ActualAABBox.vMin.y += m_pSMS->m_offset.y;
+    m_ActualAABBox.vMax.y += m_pSMS->m_offset.y;
 
-    m_ActualAABBox.vMin[0] -= 0.5f * xWidth;
-    m_ActualAABBox.vMin[1] -= 0.5f * yWidth;
-    m_ActualAABBox.vMax[0] += 0.5f * xWidth;
-    m_ActualAABBox.vMax[1] += 0.5f * yWidth;
+    m_ActualAABBox.vMin.x -= 0.5f * xWidth;
+    m_ActualAABBox.vMin.y -= 0.5f * yWidth;
+    m_ActualAABBox.vMax.x += 0.5f * xWidth;
+    m_ActualAABBox.vMax.y += 0.5f * yWidth;
 
-    m_ActualAABBox.vMin[2] = -kActualBBZHeight;
-    m_ActualAABBox.vMax[2] = kActualBBZHeight;
+    m_ActualAABBox.vMin.z = -kActualBBZHeight;
+    m_ActualAABBox.vMax.z = kActualBBZHeight;
 }
 
 EQuadTree* EQuadTree::ComputeParentForSMS(EBound3& smsBB, unsigned int depth)
@@ -175,26 +180,26 @@ EQuadTree* EQuadTree::ComputeParentForSMS(EBound3& smsBB, unsigned int depth)
     {
         for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
         {
-            if (!m_AABBox.Overlap2D(smsBB.Center()))
+            if (m_AABBox.Overlap2D(smsBB.Center()))
             {
-                continue;
-            }
-
-            if (m_childQuadArr[i] == NULL)
-            {
-                EBound3 childQuadBB = GetChildBoundingBox((EQuadTree::eQuadrants)i);
-                if (!childQuadBB.Overlap2D(smsBB.Center()))
+                if (m_childQuadArr[i] == NULL)
                 {
-                    continue;
+                    EBound3 childQuadBB = GetChildBoundingBox((EQuadTree::eQuadrants)i);
+                    if (childQuadBB.Overlap2D(smsBB.Center()))
+                    {
+                        m_childQuadArr[i] = new EQuadTree(this, (EQuadTree::eQuadrants)i);
+                    }
+                    else
+                    {
+                        continue;
+                    }
                 }
 
-                m_childQuadArr[i] = new EQuadTree(this, (EQuadTree::eQuadrants)i);
-            }
-
-            EQuadTree* pTree = m_childQuadArr[i]->ComputeParentForSMS(smsBB, depth);
-            if (pTree)
-            {
-                return pTree;
+                EQuadTree* pTree = m_childQuadArr[i]->ComputeParentForSMS(smsBB, depth);
+                if (pTree)
+                {
+                    return pTree;
+                }
             }
         }
     }

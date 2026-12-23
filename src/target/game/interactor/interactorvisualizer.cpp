@@ -28,15 +28,22 @@
 
 static const float kPreviewHeight = 0.05f;
 static const float kWallCapHalfWidth = 0.05f;
+static const float kPreviewMipMapBias = 0.2f;
 
+static const unsigned int kVertexColorFull = 0x80;
 static const int kVertsPerBar = 2;
 static const int kQuadCorners = 4;
 
+#if defined(EA_PLATFORM_PS2)
+static const int kMaxGridBars = 63;
+static const unsigned int kPackedUpNormal = 0x807f0000;
+#endif
+
+ERC* InteractorModule::InteractorVisualizer::s_pERC = NULL;
 float InteractorModule::InteractorVisualizer::s_gridDrawOffset[kLotCount - 1] = {
     0.306f, 0.0f,   0.378f, 0.388f, 0.88f,  1.42f,  0.47f,  -0.42f,  0.692f, 0.195f, 9.072f, 6.892f, 1.0f,  0.489f,
     0.771f, 0.974f, 0.55f,  0.214f, 0.385f, 1.265f, 6.885f, 12.608f, 0.541f, 7.952f, 1.644f, 0.807f, 9.466f
 };
-ERC* InteractorModule::InteractorVisualizer::s_pERC;
 
 InteractorModule::InteractorVisualizer::InteractorVisualizer()
 {
@@ -54,6 +61,7 @@ void InteractorModule::InteractorVisualizer::Initialize()
         {
             m_pDefaultDrawOrderTableData[i] = new EOrderTableData;
         }
+
         m_pDefaultDrawOrderTableData[i]->pmOrient = NULL;
         m_pDefaultDrawOrderTableData[i]->pLights = NULL;
         m_pDefaultDrawOrderTableData[i]->pInstance = NULL;
@@ -93,8 +101,8 @@ bool InteractorModule::InteractorVisualizer::CreateResources(InteractorModule::F
     tableData.pfnCallback = InteractorOrderTableCallback;
     tableData.callbackParam1 = interactor.GetPlayerId();
     static EVec3 previewPos(-1000.0f);
-    tableData.callbackParam2 = 1;
     tableData.pvPos = &previewPos;
+    tableData.callbackParam2 = 1;
     pResourceSet->AddOrderTableData(tableData);
 
     return true;
@@ -270,34 +278,98 @@ void InteractorModule::InteractorVisualizer::DrawFloorRectPreview(ERC* rc, const
     t += voff[1];
 
     rc->ModelMatrixId();
+
+#if defined(EA_PLATFORM_PS2)
+    rc->SetMipMap(kPreviewMipMapBias, 0);
+    rc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
+
+    int numCols = 0.5f + (r - l);
+    int numRows = 0.5f + (b - t);
+    int numBars = numCols + 1;
+    int numVerts = numBars * kVertsPerBar;
+
+    float xyzwBuffer[kMaxGridBars * kVertsPerBar * kFloatsPerPosition];
+    float stBuffer[kMaxGridBars * kVertsPerBar * kFloatsPerTexCoord];
+    unsigned int normalBuffer[kMaxGridBars * kVertsPerBar];
+    float* xyzw = xyzwBuffer;
+    float* st = stBuffer;
+    unsigned int* pNormal = normalBuffer;
+
+    float x = l;
+    float s = -(float)(numCols / 2);
+    for (int i = numBars; i--;)
+    {
+        xyzw[0] = x;
+        xyzw[2] = kPreviewHeight;
+        xyzw[3] = 0.0f;
+        xyzw += kFloatsPerPosition;
+        st[0] = s;
+        st[1] = 0.0f;
+        st += kFloatsPerTexCoord;
+        *pNormal++ = kPackedUpNormal;
+
+        xyzw[0] = x;
+        xyzw[2] = kPreviewHeight;
+        xyzw[3] = 0.0f;
+        xyzw += kFloatsPerPosition;
+        st[0] = s;
+        st[1] = 1.0f;
+        st += kFloatsPerTexCoord;
+        *pNormal++ = kPackedUpNormal;
+
+        x += 1.0f;
+        s += 1.0f;
+    }
+
+    float y = t;
+    while (numRows--)
+    {
+        float* pos = xyzwBuffer;
+        const float* tc = stBuffer;
+        const unsigned int* normals = normalBuffer;
+        for (int i = numBars; i--;)
+        {
+            pos[1] = y;
+            pos += kFloatsPerPosition;
+            pos[1] = y + 1.0f;
+            pos += kFloatsPerPosition;
+        }
+
+        rc->TriStrip(numVerts, xyzwBuffer, tc, NULL, (const signed char*)normals, NULL, NULL, false);
+        y += 1.0f;
+    }
+#else
     float w = r - l;
     w = w > 1.0f ? w : 1.0f;
     h = b - t;
     h = h > 1.0f ? h : 1.0f;
 
-    EGEVert v[4];
-    v[0].color[0] = 0x80;
-    v[0].color[1] = 0x80;
-    v[0].color[2] = 0x80;
-    v[0].color[3] = 0x80;
+    EGEVert v[kQuadCorners];
+    v[0].color[0] = kVertexColorFull;
+    v[0].color[1] = kVertexColorFull;
+    v[0].color[2] = kVertexColorFull;
+    v[0].color[3] = kVertexColorFull;
     v[0].normal[0] = 0;
     v[0].normal[1] = 0;
-    v[0].normal[2] = 0x7f;
-    v[0].normal[3] = 0xff;
+    v[0].normal[2] = kNormalOne;
+    v[0].normal[3] = kNormalW;
     v[0].tc = EVec2(w, 0.0f);
     v[0].vModel.Set(r, t, kPreviewHeight, 1.0f);
 
     v[1] = v[0];
     v[1].tc = EVec2(0.0f, 0.0f);
     v[1].vModel.Set(l, t, kPreviewHeight, 1.0f);
+
     v[2] = v[0];
     v[2].tc = EVec2(w, h);
     v[2].vModel.Set(r, b, kPreviewHeight, 1.0f);
+
     v[3] = v[0];
     v[3].tc = EVec2(0.0f, h);
     v[3].vModel.Set(l, b, kPreviewHeight, 1.0f);
 
-    rc->TriStrip(v, 4);
+    rc->TriStrip(v, kQuadCorners);
+#endif
 }
 
 void InteractorModule::InteractorVisualizer::DrawFloorRoomPreview(ERC* prc, const EVec3& pos)
@@ -326,7 +398,7 @@ void InteractorModule::InteractorVisualizer::DrawFloorRoomPreview(ERC* prc, cons
         const CTilePt* it = tiles.begin();
         if (tiles.begin() != tiles.end())
         {
-            prc->SetMipMap(0.2f, 0);
+            prc->SetMipMap(kPreviewMipMapBias, 0);
             prc->ModelMatrixId();
             const EVec2& voff = _globals._pCurHouse->GetHouseOff();
 
@@ -345,29 +417,31 @@ void InteractorModule::InteractorVisualizer::DrawFloorRoomPreview(ERC* prc, cons
                 b += voff[1];
                 t += voff[1];
 
-                EGEVert v[4];
-                v[0].color[0] = 0x80;
-                v[0].color[1] = 0x80;
-                v[0].color[2] = 0x80;
-                v[0].color[3] = 0x80;
+                EGEVert v[kQuadCorners];
+                v[0].color[0] = kVertexColorFull;
+                v[0].color[1] = kVertexColorFull;
+                v[0].color[2] = kVertexColorFull;
+                v[0].color[3] = kVertexColorFull;
                 v[0].normal[0] = 0;
                 v[0].normal[1] = 0;
-                v[0].normal[2] = 0x7f;
-                v[0].normal[3] = 0xff;
+                v[0].normal[2] = kNormalOne;
+                v[0].normal[3] = kNormalW;
                 v[0].tc = EVec2(1.0f, 0.0f);
                 v[0].vModel.Set(r, t, kPreviewHeight, 1.0f);
 
                 v[1] = v[0];
                 v[1].tc = EVec2(0.0f, 0.0f);
                 v[1].vModel.Set(l, t, kPreviewHeight, 1.0f);
+
                 v[2] = v[0];
                 v[2].tc = EVec2(1.0f, 1.0f);
                 v[2].vModel.Set(r, b, kPreviewHeight, 1.0f);
+
                 v[3] = v[0];
                 v[3].tc = EVec2(0.0f, 1.0f);
                 v[3].vModel.Set(l, b, kPreviewHeight, 1.0f);
 
-                prc->TriStrip(v, 4);
+                prc->TriStrip(v, kQuadCorners);
             }
         }
     }
@@ -547,12 +621,14 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperPreviewOnAffectedWalls(
     {
         pShader = pResourceSet->GetShader(interactor.GetShaderID());
     }
+
     if (!pShader)
     {
         return 0;
     }
 
     pShader->Select(s_pERC, 0);
+
     EVec3 vStart(interactor.GetAnchorPos());
     EVec3 vEnd(interactor.GetSnappedPos());
     EVec3 vOff;
@@ -561,17 +637,9 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperPreviewOnAffectedWalls(
     vEnd += vOff;
 
     int wallsAffected = DrawWallpaperRectPreview(pShader, vStart, vEnd, interactor.GetWallHeight());
-    ERShader* pShader2;
-    if (wallsAffected)
-    {
-        pShader2 = pResourceSet->GetShader(kShader_systemdepth);
-    }
-    else
-    {
-        pShader2 = pResourceSet->GetShader(kShader_lightcone_gradient_red);
-    }
-
-    DrawVerticalRect(pShader2, interactor.GetAnchorPos(), interactor.GetSnappedPos(), interactor.GetPaperToolHeight(),
+    pShader = wallsAffected ? pResourceSet->GetShader(kShader_systemdepth) :
+                              pResourceSet->GetShader(kShader_lightcone_gradient_red);
+    DrawVerticalRect(pShader, interactor.GetAnchorPos(), interactor.GetSnappedPos(), interactor.GetPaperToolHeight(),
                      kTexGenModeConstant, 0.0f);
     return wallsAffected;
 }
@@ -604,8 +672,8 @@ bool InteractorModule::InteractorVisualizer::CreateResources(InteractorModule::W
     tableData.pfnCallback = InteractorOrderTableCallback;
     tableData.callbackParam1 = interactor.GetPlayerId();
     static EVec3 previewPos(-1000.0f);
-    tableData.callbackParam2 = 1;
     tableData.pvPos = &previewPos;
+    tableData.callbackParam2 = 1;
     pResourceSet->AddOrderTableData(tableData);
 
     return true;
@@ -619,6 +687,7 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperRectPreview(ERShader* p
     CTilePt startTile;
     CTilePt endTile;
     ConvertVertsToTiles(EVec3(v0), EVec3(v1), startTile, endTile);
+
     eCTilePtDir tileDir = CTilePt::GetTileDirection(startTile, endTile);
     if (tileDir == kNone)
     {
@@ -627,6 +696,7 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperRectPreview(ERShader* p
 
     TileWallsSegment segment = TileWalls::DirToWallSeg(tileDir);
     cFixedWorld* gWorld = GetFixedWorld();
+    EGEVert* vBuf;
     TileWalls walls;
 
     EVec3 curPos(v0);
@@ -637,7 +707,6 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperRectPreview(ERShader* p
     CTilePt nextTile = curTile + CTilePt::sDirections[tileDir];
 
     SetDefaultLights();
-    EGEVert* vBuf;
     int wallsAffected = 0;
 
     while (!gWorld->OutOfBounds(curTile) && curTile != endTile)
@@ -646,30 +715,32 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperRectPreview(ERShader* p
         if (walls.HasWallNotFence(segment))
         {
             vBuf = (EGEVert*)s_pERC->Alloc(kQuadCorners * sizeof(*vBuf), kVertexDataAlign);
-            vBuf[0].color[0] = 0x80;
-            vBuf[0].color[1] = 0x80;
-            vBuf[0].color[2] = 0x80;
-            vBuf[0].color[3] = 0x80;
+            vBuf[0].color[0] = kVertexColorFull;
+            vBuf[0].color[1] = kVertexColorFull;
+            vBuf[0].color[2] = kVertexColorFull;
+            vBuf[0].color[3] = kVertexColorFull;
             vBuf[0].normal[0] = 0;
-            vBuf[0].normal[1] = 0x7f;
+            vBuf[0].normal[1] = kNormalOne;
             vBuf[0].normal[2] = 0;
-            vBuf[0].normal[3] = 0xff;
+            vBuf[0].normal[3] = kNormalW;
             vBuf[0].tc = EVec2(1, 1);
             vBuf[0].vModel.Set(curPos.x, curPos.y, wallH, 1.0f);
 
             vBuf[1] = vBuf[0];
             vBuf[1].tc = EVec2(1, 0);
             vBuf[1].vModel.Set(nextPos.x, nextPos.y, wallH, 1.0f);
+
             vBuf[2] = vBuf[0];
             vBuf[2].tc = EVec2(0, 1);
             vBuf[2].vModel.Set(curPos.x, curPos.y, kPreviewHeight, 1.0f);
+
             vBuf[3] = vBuf[0];
             vBuf[3].tc = EVec2(0, 0);
             vBuf[3].vModel.Set(nextPos.x, nextPos.y, kPreviewHeight, 1.0f);
 
             s_pERC->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
             s_pERC->ModelMatrixId();
-            s_pERC->TriStrip(vBuf, 4);
+            s_pERC->TriStrip(vBuf, kQuadCorners);
 
             wallsAffected++;
         }
@@ -724,6 +795,7 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::WallManipula
     }
 
     DrawResource(interactor, kModel_cursor_wall_base_anchored, playerColor, &orientation);
+
     orientation.Translate(interactor.GetSnappedPos());
     if (interactor.IsAnchored() || interactor.IsRoomPreview())
     {
@@ -767,8 +839,6 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::WallManipula
 
 void InteractorModule::InteractorVisualizer::DrawWallRectPreview(InteractorModule::WallManipulator& interactor)
 {
-    float height;
-    int texGenMode;
     float rep = 1.0f;
     ERShader* pShader;
     InteractorResourceSet* pResourceSet = GetInteractorResourceSet(&interactor);
@@ -805,9 +875,8 @@ void InteractorModule::InteractorVisualizer::DrawWallRectPreview(InteractorModul
         return;
     }
 
-    texGenMode = interactor.GetTexGenMode();
-    height = interactor.GetWallHeight();
-    DrawVerticalRect(pShader, interactor.GetAnchorPos(), interactor.GetSnappedPos(), height, texGenMode, rep);
+    DrawVerticalRect(pShader, interactor.GetAnchorPos(), interactor.GetSnappedPos(), interactor.GetWallHeight(),
+                     interactor.GetTexGenMode(), rep);
 
     if (interactor.GetIsBlueprintModeEnabled())
     {
@@ -854,6 +923,7 @@ void InteractorModule::InteractorVisualizer::DrawVerticalRect(ERShader* pShader,
     {
         num_y = num_x;
     }
+
     if (num_y == 0)
     {
         return;
@@ -862,9 +932,10 @@ void InteractorModule::InteractorVisualizer::DrawVerticalRect(ERShader* pShader,
     int numBars = num_y + 1;
     int xyzwBufferSize;
     int stBufferSize;
-    void* vertexData = s_pERC->Alloc((xyzwBufferSize = numBars * kBarPositionSize) +
-                                         (stBufferSize = numBars * kBarTexCoordSize) + numBars * kBarNormalSize,
-                                     kVertexDataAlign);
+    int normalBufferSize = numBars * kBarNormalSize;
+    void* vertexData = s_pERC->Alloc(
+        (xyzwBufferSize = numBars * kBarPositionSize) + (stBufferSize = numBars * kBarTexCoordSize) + normalBufferSize,
+        kVertexDataAlign);
     if (!vertexData)
     {
         return;
@@ -916,25 +987,26 @@ void InteractorModule::InteractorVisualizer::DrawVerticalRect(ERShader* pShader,
         st[0] = s;
         st[1] = t;
         pNormal[0] = 0;
-        pNormal[1] = 0x7f;
+        pNormal[1] = kNormalOne;
         pNormal[2] = 0;
-        pNormal[3] = 0x7f;
+        pNormal[3] = kNormalOne;
+        xyzw += kFloatsPerPosition;
+        st += kFloatsPerTexCoord;
+        pNormal += kBytesPerNormal;
 
-        xyzw[4] = x;
-        xyzw[5] = y;
-        xyzw[6] = height;
-        xyzw[7] = 0.0f;
-        st[2] = s + stUp[0];
-        st[3] = t + stUp[1];
-
-        xyzw += kVertsPerBar * kFloatsPerPosition;
-        st += kVertsPerBar * kFloatsPerTexCoord;
-
-        pNormal[4] = 0;
-        pNormal[5] = 0x7f;
-        pNormal[6] = 0;
-        pNormal[7] = 0x7f;
-        pNormal += kVertsPerBar * kBytesPerNormal;
+        xyzw[0] = x;
+        xyzw[1] = y;
+        xyzw[2] = height;
+        xyzw[3] = 0.0f;
+        st[0] = s + stUp[0];
+        st[1] = t + stUp[1];
+        pNormal[0] = 0;
+        pNormal[1] = kNormalOne;
+        pNormal[2] = 0;
+        pNormal[3] = kNormalOne;
+        xyzw += kFloatsPerPosition;
+        st += kFloatsPerTexCoord;
+        pNormal += kBytesPerNormal;
 
         x += delta.x;
         y += delta.y;
@@ -949,7 +1021,6 @@ void InteractorModule::InteractorVisualizer::DrawRoomPreview(InteractorModule::W
 {
     EVec3 anchorPos;
     EVec3 pos;
-    ERShader* pShader;
     InteractorResourceSet* pResourceSet = GetInteractorResourceSet(&interactor);
     if (!pResourceSet)
     {
@@ -959,6 +1030,7 @@ void InteractorModule::InteractorVisualizer::DrawRoomPreview(InteractorModule::W
     EVec3 corners[WallManipulator::kNumRoomCorners];
     interactor.FillRoomEndpointsArray(corners);
 
+    ERShader* pShader;
     bool drawWithWallPreview = false;
     if (interactor.IsValidWallSegment())
     {
@@ -1070,12 +1142,12 @@ int InteractorModule::InteractorVisualizer::DrawPreviewOnAffectedWalls(Interacto
         if (pieceFound)
         {
             vBuf = (EGEVert*)s_pERC->Alloc(kQuadCorners * sizeof(*vBuf), kVertexDataAlign);
-            vBuf[0].color[0] = 0x80;
-            vBuf[0].color[1] = 0x80;
-            vBuf[0].color[2] = 0x80;
-            vBuf[0].color[3] = 0x80;
+            vBuf[0].color[0] = kVertexColorFull;
+            vBuf[0].color[1] = kVertexColorFull;
+            vBuf[0].color[2] = kVertexColorFull;
+            vBuf[0].color[3] = kVertexColorFull;
             vBuf[0].normal[0] = 0;
-            vBuf[0].normal[1] = 0x7f;
+            vBuf[0].normal[1] = kNormalOne;
             vBuf[0].normal[2] = 0;
             vBuf[0].normal[3] = 0;
             vBuf[0].tc = EVec2(1, 1);
@@ -1084,16 +1156,18 @@ int InteractorModule::InteractorVisualizer::DrawPreviewOnAffectedWalls(Interacto
             vBuf[1] = vBuf[0];
             vBuf[1].tc = EVec2(1, 0);
             vBuf[1].vModel.Set(nextPos.x, nextPos.y, interactor.GetAffectedWallHeight(), 1.0f);
+
             vBuf[2] = vBuf[0];
             vBuf[2].tc = EVec2(0, 1);
             vBuf[2].vModel.Set(curPos.x, curPos.y, kPreviewHeight, 1.0f);
+
             vBuf[3] = vBuf[0];
             vBuf[3].tc = EVec2(0, 0);
             vBuf[3].vModel.Set(nextPos.x, nextPos.y, kPreviewHeight, 1.0f);
 
             s_pERC->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
             s_pERC->ModelMatrixId();
-            s_pERC->TriStrip(vBuf, 4);
+            s_pERC->TriStrip(vBuf, kQuadCorners);
 
             wallsAffected++;
         }
@@ -1153,6 +1227,11 @@ void InteractorModule::InteractorVisualizer::DrawBPVisuals(ERC* rc, InteractorMo
 }
 
 static const int kNumWallCapDirections = 4;
+static const float kWallCapHeight = 3.025f;
+static const float kDiagonalWallCapHalfWidth = 0.035f;
+static const float kDiagonalWallCapOffset = 0.015f;
+static const float kDoorSweepHeight = 0.1f;
+static const float kDoorSweepHalfWidth = 0.5f;
 
 void InteractorModule::InteractorVisualizer::DrawBPWallCaps(ERC*, InteractorModule::Interactor& interactor)
 {
@@ -1220,9 +1299,11 @@ void InteractorModule::InteractorVisualizer::DrawBPWallCaps(ERC*, InteractorModu
                         EVec2 pos2Draw;
                         if (pPart->IsDiagonal())
                         {
-                            pos1Draw = pos1 + (pos1 - pos2) * 0.035f + normal * 0.015f;
-                            pos2Draw = pos2 + (pos2 - pos1) * 0.035f + normal * 0.015f;
-                            normal *= 0.035f;
+                            pos1Draw =
+                                pos1 + (pos1 - pos2) * kDiagonalWallCapHalfWidth + normal * kDiagonalWallCapOffset;
+                            pos2Draw =
+                                pos2 + (pos2 - pos1) * kDiagonalWallCapHalfWidth + normal * kDiagonalWallCapOffset;
+                            normal *= kDiagonalWallCapHalfWidth;
                         }
                         else
                         {
@@ -1231,19 +1312,20 @@ void InteractorModule::InteractorVisualizer::DrawBPWallCaps(ERC*, InteractorModu
                             normal *= kWallCapHalfWidth;
                         }
 
-                        DrawWallCapQuad(pShader, pos1Draw, pos2Draw, normal, 3.025f);
+                        DrawWallCapQuad(pShader, pos1Draw, pos2Draw, normal, kWallCapHeight);
+
                         if (isDoor)
                         {
                             pPart->GetNormal(normal);
-                            normal *= 0.5f;
+                            normal *= kDoorSweepHalfWidth;
                             pos1Draw = pos1 + normal;
                             pos2Draw = pos2 + normal;
-                            DrawWallCapQuad(pDoorSweepShader, pos1Draw, pos2Draw, normal, 0.1f);
+                            DrawWallCapQuad(pDoorSweepShader, pos1Draw, pos2Draw, normal, kDoorSweepHeight);
 
                             normal *= -1.0f;
                             pos1Draw = pos1 + normal;
                             pos2Draw = pos2 + normal;
-                            DrawWallCapQuad(pDoorSweepShader, pos1Draw, pos2Draw, normal, 0.1f);
+                            DrawWallCapQuad(pDoorSweepShader, pos1Draw, pos2Draw, normal, kDoorSweepHeight);
                         }
                     }
                 }
@@ -1284,38 +1366,46 @@ void InteractorModule::InteractorVisualizer::DrawWallCapQuad(ERShader* pShader,
     }
 
     float* xyzwBuffer = (float*)vertexData;
+    float* xyzw = xyzwBuffer;
     float* stBuffer = xyzwBuffer + kQuadCorners * kFloatsPerPosition;
     signed char* avNormals =
         (signed char*)vertexData + kQuadCorners * (kFloatsPerPosition + kFloatsPerTexCoord) * sizeof(float);
+    signed char* pNormal = avNormals;
 
-    for (int i = 0; i < kQuadCorners; i++)
+    for (int i = kQuadCorners; i--;)
     {
-        avNormals[i * kBytesPerNormal + 0] = 0;
-        avNormals[i * kBytesPerNormal + 1] = 0x7f;
-        avNormals[i * kBytesPerNormal + 2] = 0;
-        avNormals[i * kBytesPerNormal + 3] = 0x7f;
+        pNormal[0] = 0;
+        pNormal[1] = kNormalOne;
+        pNormal[2] = 0;
+        pNormal[3] = kNormalOne;
+        pNormal += kBytesPerNormal;
 
-        xyzwBuffer[i * kFloatsPerPosition + 2] = height;
-        xyzwBuffer[i * kFloatsPerPosition + 3] = 0.0f;
+        xyzw[2] = height;
+        xyzw[3] = 0.0f;
+        xyzw += kFloatsPerPosition;
     }
 
-    xyzwBuffer[0] = v0[0] + n[0];
-    xyzwBuffer[1] = v0[1] + n[1];
+    xyzw = xyzwBuffer;
+    xyzw[0] = v0[0] + n[0];
+    xyzw[1] = v0[1] + n[1];
     stBuffer[0] = 0.0f;
     stBuffer[1] = 1.0f;
 
-    xyzwBuffer[4] = v1[0] + n[0];
-    xyzwBuffer[5] = v1[1] + n[1];
+    xyzw += kFloatsPerPosition;
+    xyzw[0] = v1[0] + n[0];
+    xyzw[1] = v1[1] + n[1];
     stBuffer[2] = 1.0f;
     stBuffer[3] = 1.0f;
 
-    xyzwBuffer[8] = v0[0] - n[0];
-    xyzwBuffer[9] = v0[1] - n[1];
+    xyzw += kFloatsPerPosition;
+    xyzw[0] = v0[0] - n[0];
+    xyzw[1] = v0[1] - n[1];
     stBuffer[4] = 0.0f;
     stBuffer[5] = 0.0f;
 
-    xyzwBuffer[12] = v1[0] - n[0];
-    xyzwBuffer[13] = v1[1] - n[1];
+    xyzw += kFloatsPerPosition;
+    xyzw[0] = v1[0] - n[0];
+    xyzw[1] = v1[1] - n[1];
     stBuffer[6] = 1.0f;
     stBuffer[7] = 0.0f;
 
@@ -1326,9 +1416,6 @@ void InteractorModule::InteractorVisualizer::DrawBPGrid(ERC* rc, InteractorModul
 {
     float h;
     float k_z;
-    float l;
-    float r;
-    float t;
 
     rc->ModelMatrixId();
     m_Lights.numDir = 0;
@@ -1343,43 +1430,109 @@ void InteractorModule::InteractorVisualizer::DrawBPGrid(ERC* rc, InteractorModul
     }
 
     cFixedWorld* world = GetFixedWorld();
+    int x0 = 1;
+    int y0 = 1;
     int x1 = world->GetYSize() - 1;
     int y1 = world->GetXSize() - 1;
 
-    l = x1 < 1 ? x1 : 1;
-    r = x1 > 1 ? x1 : 1;
-    t = y1 < 1 ? y1 : 1;
-    float b = y1 > 1 ? y1 : 1;
+    float l = x1 < x0 ? x1 : x0;
+    float r = x1 > x0 ? x1 : x0;
+    float t = y1 < y0 ? y1 : y0;
+    float b = y1 > y0 ? y1 : y0;
 
     int lotId = _globals._pCurHouse->GetLotNum();
-    float w = r - l;
     k_z = s_gridDrawOffset[lotId - 1];
+
+#if defined(EA_PLATFORM_PS2)
+    rc->SetMipMap(kPreviewMipMapBias, 0);
+
+    int numCols = 0.5f + (r - l);
+    int numRows = 0.5f + (b - t);
+    int numBars = numCols + 1;
+    int numVerts = numBars * kVertsPerBar;
+
+    float xyzwBuffer[kMaxGridBars * kVertsPerBar * kFloatsPerPosition];
+    float stBuffer[kMaxGridBars * kVertsPerBar * kFloatsPerTexCoord];
+    unsigned int normalBuffer[kMaxGridBars * kVertsPerBar];
+    float* xyzw = xyzwBuffer;
+    float* st = stBuffer;
+    unsigned int* pNormal = normalBuffer;
+
+    float x = l;
+    float s = -(float)(numCols / 2);
+    for (int i = numBars; i--;)
+    {
+        xyzw[0] = x;
+        xyzw[2] = k_z;
+        xyzw[3] = 0.0f;
+        xyzw += kFloatsPerPosition;
+        st[0] = s;
+        st[1] = 0.0f;
+        st += kFloatsPerTexCoord;
+        *pNormal++ = kPackedUpNormal;
+
+        xyzw[0] = x;
+        xyzw[2] = k_z;
+        xyzw[3] = 0.0f;
+        xyzw += kFloatsPerPosition;
+        st[0] = s;
+        st[1] = 1.0f;
+        st += kFloatsPerTexCoord;
+        *pNormal++ = kPackedUpNormal;
+
+        x += 1.0f;
+        s += 1.0f;
+    }
+
+    float y = t;
+    while (numRows--)
+    {
+        float* pos = xyzwBuffer;
+        const float* tc = stBuffer;
+        const unsigned int* normals = normalBuffer;
+        for (int i = numBars; i--;)
+        {
+            pos[1] = y;
+            pos += kFloatsPerPosition;
+            pos[1] = y + 1.0f;
+            pos += kFloatsPerPosition;
+        }
+
+        rc->TriStrip(numVerts, xyzwBuffer, tc, NULL, (const signed char*)normals, NULL, NULL, false);
+        y += 1.0f;
+    }
+#else
+    float w = r - l;
     w = w > 1.0f ? w : 1.0f;
     h = b - t;
     h = h > 1.0f ? h : 1.0f;
 
-    EGEVert v[4];
+    EGEVert v[kQuadCorners];
     v[0].color[0] = 0xFF;
     v[0].color[1] = 0xFF;
     v[0].color[2] = 0xFF;
-    v[0].color[3] = 0x80;
+    v[0].color[3] = kVertexColorFull;
     v[0].normal[0] = 0;
     v[0].normal[1] = 0;
-    v[0].normal[2] = 0x7F;
-    v[0].normal[3] = 0xFF;
+    v[0].normal[2] = kNormalOne;
+    v[0].normal[3] = kNormalW;
     v[0].tc = EVec2(w, 0.0f);
     v[0].vModel.Set(r, t, k_z, 1.0f);
 
     v[1] = v[0];
     v[1].tc = EVec2(0.0f, 0.0f);
     v[1].vModel.Set(l, t, k_z, 1.0f);
+
     v[2] = v[0];
     v[2].tc = EVec2(w, h);
     v[2].vModel.Set(r, b, k_z, 1.0f);
+
     v[3] = v[0];
     v[3].tc = EVec2(0.0f, h);
     v[3].vModel.Set(l, b, k_z, 1.0f);
-    rc->TriStrip(v, 4);
+
+    rc->TriStrip(v, kQuadCorners);
+#endif
 
     BluePrintGrid* pBPG = interactor.GetBluePrintGrid();
     if (pBPG)
@@ -1406,6 +1559,7 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::ObjectManipu
             int lotId = _globals._pCurHouse->GetLotNum();
             float elevation = s_gridDrawOffset[lotId - 1];
             cursorMat.Translate(pos.x, pos.y, elevation);
+
             DrawResource(interactor, kModel_cursor_diamond_shadow, playerColor, &cursorMat);
         }
     }
@@ -1463,6 +1617,7 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::SimInteracto
     }
 
     s_pERC->SetAlpha(1.0f);
+
     EVec3& cursorPos = interactor.GetPos();
     float scale = interactor.GetBeamScale();
     EMat4 cursorMat;
@@ -1562,6 +1717,8 @@ void InteractorModule::InteractorVisualizer::InteractorOrderTableCallback(ELevel
     }
 
     InteractorVisualizer* pVisualizer = InteractorManager::GetSingleton()->GetVisualizer();
+    E_ASSERT(pVisualizer);
+
     pInteractor->SetDrawState(otd->callbackParam2);
     pInteractor->Draw(*pVisualizer);
 
@@ -1602,27 +1759,28 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::PlacementObj
 {
     cXMTObject* pGridObject = placementObject.GetGridObject();
     cXObject* pObjectInHand = placementObject.GetObjectInHand();
-    if (pGridObject == 0 || pObjectInHand == 0)
+    if (!pGridObject || !pObjectInHand)
     {
         return;
     }
 
     ISimInstance* pGridInstance = pGridObject->GetISimInstance();
     ISimInstance* pObjectInHandInstance = pObjectInHand->GetISimInstance();
-    if (pGridInstance == 0 || pObjectInHandInstance == 0)
+    if (!pGridInstance || !pObjectInHandInstance)
     {
         return;
     }
 
     ERModel* pGridModel = pGridInstance->GetModel();
     ERModel* pObjectModel = pObjectInHandInstance->GetModel();
-    if (pGridModel == 0 || pObjectModel == 0)
+    if (!pGridModel || !pObjectModel)
     {
         return;
     }
 
     m_Lights.numDir = 0;
     m_Lights.numPoint = 0;
+
     if (pObjectInHandInstance->GetCursFlags() & kCursFlagPlacementError)
     {
         m_Lights.amb.vColor = EVec3(2.0f, 0.0f, 0.0f);
@@ -1658,7 +1816,7 @@ void InteractorModule::InteractorVisualizer::Draw(InteractorModule::PlacementObj
             break;
         }
 
-        mat44.PostTranslate(mtobjimpl->fYOff + (pos.x + xOffset), mtobjimpl->fXOff + (pos.y + yOffset), 0.0f);
+        mat44.PostTranslate(pos.x + xOffset + mtobjimpl->fYOff, pos.y + yOffset + mtobjimpl->fXOff, 0.0f);
         mat44.PreScale(pGridModel->m_scaler);
         s_pERC->ModelMatrix(&mat44);
         pGridModel->Draw(s_pERC);
@@ -1707,6 +1865,7 @@ void InteractorModule::InteractorVisualizer::DrawResource(InteractorModule::Inte
 
     m_Lights.numDir = 1;
     m_Lights.numPoint = 0;
+
     ESimsCam* pCam = _globals.GetCam();
     m_Lights.dir[0].vDir = pCam->GetTarget() - pCam->GetEye();
 
@@ -1731,7 +1890,7 @@ InteractorModule::InteractorResourceSet* InteractorModule::InteractorVisualizer:
         m_InteractorResourcesMap.find(&interactor);
     if (iter != m_InteractorResourcesMap.end())
     {
-        return 0;
+        return NULL;
     }
 
     InteractorModule::InteractorResourceSet insertSet;
@@ -1757,16 +1916,16 @@ bool InteractorModule::InteractorVisualizer::DestroyResourceSet(InteractorModule
 InteractorModule::InteractorResourceSet* InteractorModule::InteractorVisualizer::GetInteractorResourceSet(
     InteractorModule::Interactor* pInteractor)
 {
-    if (pInteractor == 0)
+    if (!pInteractor)
     {
-        return 0;
+        return NULL;
     }
 
     eastl::pair<InteractorModule::Interactor*, InteractorModule::InteractorResourceSet>* iter =
         m_InteractorResourcesMap.find(pInteractor);
     if (iter == m_InteractorResourcesMap.end())
     {
-        return 0;
+        return NULL;
     }
 
     return &iter->second;

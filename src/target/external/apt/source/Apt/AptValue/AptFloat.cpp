@@ -1,7 +1,7 @@
-#include "target/external/apt/include/apt/AptValue/AptFloat.h"
-#include "target/external/apt/source/Apt/AptValue/AptFloat.inl"
+#include "target/external/apt/source/Apt/_Apt.h"
+#include "target/external/apt/source/Apt/_Apt.inl"
 
-AptFloat* AptFloat::spFirstFree;
+AptFloat* AptFloat::spFirstFree = NULL;
 
 void AptFloat::ClearPool()
 {

@@ -58,14 +58,7 @@ COLTarget::COLTarget()
     , m_CursorTracker(-30, SCREEN_WIDTH, -35, SCREEN_HEIGHT)
 #endif
 {
-    m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &COLTarget::GetVariable);
-    m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &COLTarget::SetVariable);
-    m_getlocFtor = makeFunctor((CBFunctor1wRet<const char*, unsigned short*>*)NULL, *this, &COLTarget::GetLocalizable);
-    m_updateFtor = makeFunctor((CBFunctor0*)NULL, *this, &COLTarget::Update);
-    m_drawFtor = makeFunctor((CBFunctor1<ERC*>*)NULL, *this, &UIObjectBase::Draw);
-
-    m_className = "COLTarget";
-    UIObjectBaseInit();
+    UI_OBJECT_BASE_INIT(COLTarget, "COLTarget");
     InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand(COL_exists);
@@ -76,6 +69,7 @@ COLTarget::COLTarget()
 
     InstallSetVariableCommand(COL_tabChange);
     InstallSetVariableCommand(COL_cancel);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallSetVariableCommand("COL_rgKey");
     InstallSetVariableCommand("COL_rgOffSetX");
     InstallSetVariableCommand("COL_rgOffSetY");
@@ -83,6 +77,7 @@ COLTarget::COLTarget()
     InstallSetVariableCommand("COL_rgSizeX");
     InstallSetVariableCommand("COL_rgSizeY");
     InstallSetVariableCommand("COL_HoverTab");
+#endif
 
     InstallGetLocalizableCommand(COL_desc);
     InstallGetLocalizableCommand(COL_title);
@@ -139,13 +134,13 @@ void COLTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (varcmp("COL_HoverTab", szCommand))
     {
         int tab = 0;
         Sscanf(szParams, "%d", &tab);
         ChangeTab(tab, false);
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     else if (strcmp("COL_rgKey", szCommand) == 0)
     {
         m_WiiMoteToGridInteractor.AddKey(szParams);
@@ -166,7 +161,6 @@ void COLTarget::SetVariable(const char* szCommand, const char* szParams)
     {
         m_WiiMoteToGridInteractor.SetSizeY(AtoI(szParams));
     }
-#endif
     else if (strcmp("COL_Rollover", szCommand) == 0)
     {
         if (_globals.m_pOptionsRecon->m_bRumble)
@@ -174,11 +168,12 @@ void COLTarget::SetVariable(const char* szCommand, const char* szParams)
             _globals.m_pVibrate->VibrateMotorOne(0, 1.0f, 0.05f);
         }
     }
+#endif
 }
 
 char* COLTarget::GetVariable(const char* szVar)
 {
-    char* retStr = (char*)SimsAptMalloc(32);
+    char* retStr = (char*)SimsAptMalloc(kReturnStringSize);
     retStr[0] = 0;
 
     if (varcmp(COL_exists, szVar))
@@ -205,7 +200,7 @@ char* COLTarget::GetVariable(const char* szVar)
         Sprintf(retStr, "%d", kNumCollectiblesTabs);
     }
 
-    strlen(retStr);
+    E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
 
@@ -223,18 +218,20 @@ void COLTarget::Update()
 
 unsigned short* COLTarget::GetLocalizable(const char* szVar)
 {
-    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(4096 * sizeof(*wideStr));
+    unsigned short* wideStr = (unsigned short*)SimsAptMalloc(kLocalizableStringSize * sizeof(*wideStr));
     wideStr[0] = 0;
 
     if (varcmp(COL_desc, szVar))
     {
-        if (m_tab != kCollectiblesTabTreasureMap)
+        switch (m_tab)
         {
-            ewcscpy(wideStr, _globals.GetPDAString("heiroglyphics_complete_msg"));
-        }
-        else
-        {
-            ewcscpy(wideStr, _globals.GetPDAString("treasure_map_complete_msg"));
+            default:
+            case kCollectiblesTabHieroglyphics:
+                ewcscpy(wideStr, _globals.GetPDAString("heiroglyphics_complete_msg"));
+                break;
+            case kCollectiblesTabTreasureMap:
+                ewcscpy(wideStr, _globals.GetPDAString("treasure_map_complete_msg"));
+                break;
         }
     }
     else if (varcmp(COL_title, szVar))
@@ -243,30 +240,34 @@ unsigned short* COLTarget::GetLocalizable(const char* szVar)
     }
     else if (varcmp(COL_tabTitle, szVar))
     {
-        if (m_tab != kCollectiblesTabTreasureMap)
+        switch (m_tab)
         {
-            ewcscpy(wideStr, _globals.GetPDAString("header_hieroglyphics"));
-        }
-        else
-        {
-            ewcscpy(wideStr, _globals.GetPDAString("header_treasure_map"));
+            default:
+            case kCollectiblesTabHieroglyphics:
+                ewcscpy(wideStr, _globals.GetPDAString("header_hieroglyphics"));
+                break;
+            case kCollectiblesTabTreasureMap:
+                ewcscpy(wideStr, _globals.GetPDAString("header_treasure_map"));
+                break;
         }
     }
     else if (varcmp(COL_empty_msg, szVar))
     {
-        if (m_tab != kCollectiblesTabTreasureMap)
+        switch (m_tab)
         {
-            ewcscpy(wideStr, _globals.GetPDAString("no_hieroglyphics_found"));
-        }
-        else
-        {
-            ewcscpy(wideStr, _globals.GetPDAString("no_treasure_maps_found"));
+            default:
+            case kCollectiblesTabHieroglyphics:
+                ewcscpy(wideStr, _globals.GetPDAString("no_hieroglyphics_found"));
+                break;
+            case kCollectiblesTabTreasureMap:
+                ewcscpy(wideStr, _globals.GetPDAString("no_treasure_maps_found"));
+                break;
         }
     }
 
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
     UIQDTarget::UIQDSubstitutionStrings(wideStr);
-    ewcslen(wideStr);
+    E_ASSERT(ewcslen(wideStr) < kLocalizableStringSize);
 
     unsigned short* outString = (unsigned short*)SimsAptMalloc((ewcslen(wideStr) + 1) * sizeof(*outString));
     ewcscpy(outString, wideStr);

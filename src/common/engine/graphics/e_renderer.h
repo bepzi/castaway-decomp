@@ -18,6 +18,9 @@ public:
 };
 
 extern ERenderer* _pRend;
+#if defined(EA_PLATFORM_PS2)
+extern int _numVertices;
+#endif
 
 inline ERenderer* GetCurrentRenderer() { return _pRend; }
 

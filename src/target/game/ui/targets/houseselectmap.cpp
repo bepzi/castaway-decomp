@@ -465,9 +465,9 @@ void CHouseSelectMap::Update()
             m_dt = m_bAnimateEnable ? _dt * m_timeScale : 0.0f;
             float dt = m_dt;
             short nDeltaHours = dt / 3600.0f;
-            float rem = dt - nDeltaHours * 3600.0f;
-            short nDeltaMinutes = rem / 60.0f;
-            short nDeltaSeconds = rem - nDeltaMinutes * 60.0f;
+            dt = dt - nDeltaHours * 3600.0f;
+            short nDeltaMinutes = dt / 60.0f;
+            short nDeltaSeconds = dt - nDeltaMinutes * 60.0f;
 
             m_timeInHours += nDeltaHours + nDeltaMinutes / 60.0f + nDeltaSeconds / 3600.0f;
             while (m_timeInHours >= 24.0f)
@@ -663,17 +663,26 @@ void CHouseSelectMap::Draw(ERC* prc)
 
     if (m_pWorldBg && m_pCamera)
     {
+#if defined(EA_PLATFORM_PS2)
+        float previousAspect = _pGfx->SetScreenAspect(4.0f / 3.0f);
+#endif
+
         m_pCamera->UpdateWin();
         m_pCamera->GetWin()->Select(prc);
 #ifdef E_VIDEO_PAL
         m_pCamera->GetWin()->SetRect(TRect<float>(0.09791666f, 0.0f, 0.90208334f, 1.0f));
 #endif
+#if defined(EA_PLATFORM_REVOLUTION)
         if (_pGfx->GetWiiWideScreen())
         {
             m_pCamera->GetWin()->SetRect(TRect<float>(0.16666663f, 0.0f, 0.8333334f, 1.0f));
         }
+#endif
 
         m_pWorldBg->Draw(prc);
+#if defined(EA_PLATFORM_PS2)
+        _pGfx->SetScreenAspect(previousAspect);
+#endif
     }
 
     if (m_fader.IsActive())
