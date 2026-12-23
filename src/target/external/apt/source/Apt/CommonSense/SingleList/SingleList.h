@@ -10,11 +10,13 @@ namespace CommonSense
         class SingleList
         {
         public:
+            typedef typename Policy::Allocator Allocator;
+
             struct Node
             {
                 Node(const T& value, Node* y) : mData(value), mNext(y) {}
-                void* operator new(size_t nSize) { return Policy::Allocator::Alloc(nSize); }
-                void operator delete(void* p, size_t nSize) { Policy::Allocator::Free(p, nSize); }
+                void* operator new(size_t nSize) { return Allocator::Alloc(nSize); }
+                void operator delete(void* p, size_t nSize) { Allocator::Free(p, nSize); }
 
                 T mData;
                 Node* mNext;

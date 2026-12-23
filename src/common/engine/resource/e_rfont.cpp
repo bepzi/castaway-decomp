@@ -11,7 +11,9 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_window.h"
 #include "common/engine/graphics/e_rc.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderer.h"
+#endif
 #include "common/engine/resource/e_rshader.h"
 #include "common/base/core/e_mat4.h"
 #include "common/engine/graphics/e_3dwindow.h"
@@ -145,11 +147,15 @@ static inline unsigned short GetFontChar(void* szString, bool doubleByte, int i)
 
 inline void ERFont::SelectPageShader(ERC* prc, EFontPage* pPage)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     unsigned char zTest = _ngcRenderer.m_zTest;
     unsigned char zMethod = _ngcRenderer.m_zMethod;
     unsigned char zWrite = _ngcRenderer.m_zWrite;
+#endif
     pPage->m_pRShader->Select(prc, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->ZTest(zTest, zMethod, zWrite, 0);
+#endif
 }
 
 static inline void CenterRectInMatrix(float* pRect, EMat4& m)

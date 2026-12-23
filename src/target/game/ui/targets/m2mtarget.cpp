@@ -7,14 +7,12 @@
 #include "target/game/aptviewer.h"
 #include "target/game/simsmemcardwrap.h"
 #include "target/game/cas/casutils.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "savegametarget.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/core/uisupport.h"
 #include "target/game/ui/core/uiqd.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/aptauxpceorgl.h"
@@ -25,6 +23,11 @@
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
+#include "common/engine/core/e_engine.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/statemachine/trcstate.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#endif
 
 char* M2M_buttonN_Table[M2MTarget::MAX_SS_ITEMS] = { "M2M_button0", "M2M_button1", "M2M_button2", "M2M_button3",
                                                      "M2M_button4", "M2M_button5", "M2M_button6", "M2M_button7" };
@@ -702,7 +705,9 @@ void M2MTarget::SelectionCallback(int selected)
                     m_mode = kModeBootCheckAccepted;
                     break;
                 case kSelection1:
+#if defined(EA_PLATFORM_REVOLUTION)
                     RequestReset(RESET_RETURN_TO_MENU);
+#endif
                     m_bSelectionMade = false;
                     break;
                 case kSelection3:
@@ -786,7 +791,9 @@ void M2MTarget::OnSaveLoadSucceed()
                     break;
                 case kMemSourceNeighborhoodSave:
                     m_destState = StateMachineFlow::GAMESTATE_PREGAME;
+#if defined(EA_PLATFORM_REVOLUTION)
                     TRCStateMachine::Monitor(true, 0);
+#endif
                     break;
             }
 

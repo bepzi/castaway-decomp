@@ -1,6 +1,10 @@
 #ifndef TARGET_GAME_BG_H
 #define TARGET_GAME_BG_H
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcsleep.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2sleep.h"
+#endif
 
 class BG;
 

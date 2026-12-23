@@ -2,9 +2,7 @@
 #include "target/game/ui/targets/tsupport.h"
 #include "target/game/ui/targets/loadgametarget.h"
 #include "target/game/ui/targets/m2mtarget.h"
-#include "target/game/Wii/homebuttonmenu.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/global.h"
 #include "target/game/simsmemcardwrap.h"
 #include "target/game/simulator/core/nghresfile.h"
@@ -13,7 +11,6 @@
 #include "target/game/gamedata.h"
 #include "target/game/simulator/core/globs.h"
 #include "common/engine/core/e_engine.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "target/game/bg.h"
 #include "target/game/aptviewer.h"
 #include "common/engine/resource/e_resloader.h"
@@ -22,6 +19,11 @@
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/cas/casmediator.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/Wii/homebuttonmenu.h"
+#include "target/game/statemachine/trcstate.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#endif
 
 void LoadGameTarget::SetupCreateASim(int lot, int neighborId)
 {
@@ -64,17 +66,21 @@ LoadGameTarget::LoadGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port
     positioning = 3;
 
     InstallUpdate(UIUpdateTable::eHighPriority);
+#if defined(EA_PLATFORM_REVOLUTION)
     m_curDiskOpenCount = gNumDiskErrors;
+#endif
 }
 
 LoadGameTarget::~LoadGameTarget()
 {
     UIObjectBaseClean();
+#if defined(EA_PLATFORM_REVOLUTION)
     _wiiHomeButton.Enable();
     if (m_loadResult != kResultSucceeded)
     {
         TRCStateMachine::Monitor(true, 0);
     }
+#endif
 }
 
 void LoadGameTarget::SelectionCallback(int selection)
@@ -386,6 +392,7 @@ void LoadGameTarget::Update()
         m_state != STATE_FORMATTING && m_state != STATE_LOADSUCCEEDED && m_state != STATE_RETURNFAILED &&
         m_state != STATE_RETURNNOCARD)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         if (m_curDiskOpenCount != gNumDiskErrors)
         {
             HideDialog();
@@ -393,6 +400,7 @@ void LoadGameTarget::Update()
             m_curDiskOpenCount = gNumDiskErrors;
             return;
         }
+#endif
 
         bool bCardInSlot = false;
         EMC_OpStatus ops = SimsMemCardWrap::IsCardInSlot(m_port.device, bCardInSlot);
@@ -732,8 +740,10 @@ void LoadGameTarget::SpawnCheckingDialog(bool amDeleting)
     continueType = 1;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
+#endif
 }
 
 void LoadGameTarget::SpawnWrongDeviceDialog()
@@ -767,8 +777,10 @@ void LoadGameTarget::SpawnWrongDeviceDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnCardDamagedDialog()
@@ -805,8 +817,10 @@ void LoadGameTarget::SpawnCardDamagedDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnCardCorruptDialog()
@@ -832,8 +846,10 @@ void LoadGameTarget::SpawnCardCorruptDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnWrongSaveDialog()
@@ -868,8 +884,10 @@ void LoadGameTarget::SpawnWrongSaveDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnNoSaveDialog()
@@ -895,8 +913,10 @@ void LoadGameTarget::SpawnNoSaveDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnLoadConfirmDialog()
@@ -922,8 +942,10 @@ void LoadGameTarget::SpawnLoadConfirmDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnLoadingDialog()
@@ -949,8 +971,10 @@ void LoadGameTarget::SpawnLoadingDialog()
     continueType = 1;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
+#endif
 }
 
 void LoadGameTarget::SpawnLoadSucceededDialog()
@@ -966,8 +990,10 @@ void LoadGameTarget::SpawnLoadSucceededDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnLoadFailedDialog()
@@ -1002,8 +1028,10 @@ void LoadGameTarget::SpawnLoadFailedDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnMemCardRemovedDialog()
@@ -1026,8 +1054,10 @@ void LoadGameTarget::SpawnMemCardRemovedDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void LoadGameTarget::SpawnFormatDecideDialog()

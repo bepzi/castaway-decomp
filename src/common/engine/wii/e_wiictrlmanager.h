@@ -17,9 +17,6 @@ class EWiiControllerManager;
 struct KPADStatus;
 struct _WiiPadInfo;
 
-class EControllerManager;
-extern EControllerManager* _pCtrlMan;
-
 class EWiiControllerManager : public ENgcControllerManager
 {
 public:

@@ -9,7 +9,6 @@
 #include "common/engine/core/e_engine.h"
 #include "target/game/level/e_rlevel.h"
 #include "common/engine/effects/fastparticleemitter.h"
-#include "common/engine/ngc/e_ngcengine.h"
 
 class EffectsPreRenderVisitor : public Effects::EffectsVisitor
 {

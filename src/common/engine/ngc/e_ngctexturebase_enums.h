@@ -2,14 +2,6 @@
 #define COMMON_ENGINE_NGC_E_NGCTEXTUREBASE_ENUMS_H
 
 #include <revolution/GX/GXTypes.h>
-
-enum ETextureUpdateType
-{
-    E_TEXUPDATE_READWRITE = 0,
-    E_TEXUPDATE_READONLY = 1,
-    E_TEXUPDATE_DISCARD = 2,
-    E_TEXUPDATE_PALETTE = 3,
-    E_TEXUPDATE_UNDEFINED = 4
-};
+#include "common/engine/graphics/e_texture_enums.h"
 
 #endif

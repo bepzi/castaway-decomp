@@ -1,7 +1,6 @@
 #include "common/base/core/e_msgqueue.h"
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_thread.h"
-#include "common/base/ngc/e_ngcsemaphore.h"
 #include "common/engine/core/backgroundcmd.h"
 
 #include "common/engine/core/background.h"

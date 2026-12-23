@@ -232,6 +232,9 @@ class ProjectConfig:
             False  # Include individual modules, disable for large numbers of modules
         )
         self.progress_categories: List[ProgressCategory] = []  # Additional categories
+        self.progress_exclude: List[str] = (
+            []  # Units, or directories ending in "/", to leave out of objdiff.json and the report
+        )
         self.print_progress_categories: Union[bool, List[str]] = (
             True  # Print additional progress categories in the CLI progress output
         )
@@ -1799,6 +1802,11 @@ def generate_objdiff_config(
         build_obj: BuildConfigUnit, module_name: str, progress_categories: List[str]
     ) -> None:
         obj_path, obj_name = build_obj["object"], build_obj["name"]
+        if any(
+            obj_name.startswith(e) if e.endswith("/") else obj_name == e
+            for e in config.progress_exclude
+        ):
+            return
         base_object = Path(obj_name).with_suffix("")
         name = str(Path(module_name) / base_object).replace(os.sep, "/")
         unit_config: Dict[str, Any] = {

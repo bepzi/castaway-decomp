@@ -1,6 +1,10 @@
 #include "common/engine/graphics/e_shader.h"
 #include "common/engine/graphics/e_rc.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcshader.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/engine/ps2/e_ps2shader.h"
+#endif
 #include "common/base/core/e_mutex.h"
 #include "common/engine/graphics/eshaderupdate.h"
 
@@ -195,7 +199,14 @@ void EShader::Validate()
 
 void EShader::SelectForShadowMask(ERC* prc) { Select(prc, 0); }
 
-void EShader::SetShadowAlpha(float alpha) { ENgcShader::SetShadowAlpha(alpha); }
+void EShader::SetShadowAlpha(float alpha)
+{
+#if defined(EA_PLATFORM_REVOLUTION)
+    ENgcShader::SetShadowAlpha(alpha);
+#elif defined(EA_PLATFORM_PS2)
+    EPs2Shader::SetShadowAlpha(alpha);
+#endif
+}
 
 void EShader::ClearZTest()
 {

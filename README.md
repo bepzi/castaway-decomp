@@ -13,7 +13,7 @@ Supported versions:
 Current Status
 ============
 
-Decompilation is finished: we are **100% matched and linked for all game and engine code**, for both Wii releases of the game. We are deliberately not decompiling any Wii-specific library code like Nintendo's RVL SDK, or libc. (We declare stub headers for these libraries to allow `mwcc` to build the code.)
+Decompilation is finished: we are **100% matched and linked for all game and engine code**, for both Wii releases of the game. We are deliberately not decompiling any Wii-specific library code like Nintendo's RVL SDK, or libc. (We declare stub headers for these libraries to allow `mwcc` to build the code.) The progress totals leave this code out.
 
 The goal now is to clean up the code and make it as idiomatic as possible, to faithfully recreate the codebase as it likely existed during the game's development. That means defining missing constants, enums, inline functions, and macros, as well as platform-specific `#ifdef`s to handle the fact that this game released on multiple platforms and in multiple regions. The PS2 build is currently underrepresented.
 
@@ -80,22 +80,6 @@ Building
 - Build:
 
   ```sh
-  ninja
-  ```
-
-PlayStation 2
--------------
-
-`SLUS-21664`, the US PS2 version, is split with [splat](https://github.com/ethteck/splat) and linked back into an identical executable. It is linked from assembly so far; the source files that compile for the PS2 (`PS2_SOURCES` in `configure.py`) are built for objdiff to compare.
-
-- Copy `SLUS_216.64` from the disc to `orig/SLUS-21664/files/SLUS_216.64`.
-
-- Install splat in a virtual environment named `.venv`, then configure and build:
-
-  ```sh
-  python -m venv .venv
-  .venv/bin/python -m pip install -r tools/requirements-ps2.txt
-  python configure.py --version SLUS-21664
   ninja
   ```
 

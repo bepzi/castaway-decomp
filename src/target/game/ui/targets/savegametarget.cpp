@@ -1,9 +1,7 @@
 #include "target/game/ui/targets/savegametarget.h"
 #include "common/engine/utility/qtimer.h"
 #include "target/game/ui/targets/m2mtarget.h"
-#include "target/game/Wii/homebuttonmenu.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/global.h"
 #include "target/game/simsmemcardwrap.h"
 #include "target/game/optionsrecon.h"
@@ -11,8 +9,6 @@
 #include "target/game/simulator/core/gamesound.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ngc/e_ngcengine.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/house.h"
 #include "target/game/simulator/core/neighborhood.h"
@@ -21,9 +17,19 @@
 #include "target/game/bg.h"
 #include "target/game/aptviewer.h"
 #include "common/engine/utility/e_ctrl.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcsleep.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2sleep.h"
+#endif
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/background.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/Wii/homebuttonmenu.h"
+#include "target/game/statemachine/trcstate.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/ngc/e_ngcaudio.h"
+#endif
 
 void SaveGameTarget::RestoreMusic()
 {
@@ -36,7 +42,9 @@ void SaveGameTarget::RestoreMusic()
     {
         _pActualAudio->ResumeMusic();
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     gAudioEnabled = 1;
+#endif
 }
 
 void SaveGameTarget::PauseMusic()
@@ -53,7 +61,9 @@ void SaveGameTarget::PauseMusic()
         _pActualAudio->Update();
         _pActualAudio->Update();
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     gAudioEnabled = 0;
+#endif
 }
 
 SaveGameTarget::SaveGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port_, int saveGameFlags_)
@@ -98,11 +108,13 @@ SaveGameTarget::SaveGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port
 SaveGameTarget::~SaveGameTarget()
 {
     UIObjectBaseClean();
+#if defined(EA_PLATFORM_REVOLUTION)
     _wiiHomeButton.Enable();
     if (m_saveResult != kResultSucceeded)
     {
         TRCStateMachine::Monitor(true, 0);
     }
+#endif
 }
 
 void SaveGameTarget::SelectionCallback(int selection)
@@ -271,7 +283,9 @@ void SaveGameTarget::SelectionCallback(int selection)
                     m_saveResult = kResultSaveSkipped;
                     break;
                 case kSelection1:
+#if defined(EA_PLATFORM_REVOLUTION)
                     RequestReset(RESET_RETURN_TO_MENU);
+#endif
                     m_bSelectionMade = false;
                     break;
             }
@@ -716,8 +730,10 @@ void SaveGameTarget::SpawnCheckingDialog()
     continueType = 1;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
+#endif
 }
 
 void SaveGameTarget::SpawnCardCorruptDialog()
@@ -962,8 +978,10 @@ void SaveGameTarget::SpawnNoSpaceDialog(SaveGameTarget::NoSpaceType type)
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void SaveGameTarget::SpawnOverwriteDialog()
@@ -989,8 +1007,10 @@ void SaveGameTarget::SpawnOverwriteDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void SaveGameTarget::SpawnSaveConfirmDialog()
@@ -1041,8 +1061,10 @@ void SaveGameTarget::SpawnSavingDialog()
 
     PauseMusic();
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
+#endif
 }
 
 void SaveGameTarget::SpawnSaveSucceededDialog()
@@ -1058,8 +1080,10 @@ void SaveGameTarget::SpawnSaveSucceededDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void SaveGameTarget::SpawnSaveFailedDialog()
@@ -1085,8 +1109,10 @@ void SaveGameTarget::SpawnSaveFailedDialog()
     continueType = 0;
 
     SpawnDialog();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }
 
 void SaveGameTarget::SpawnMemCardRemovedDialog()

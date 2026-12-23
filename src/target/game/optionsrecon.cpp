@@ -7,7 +7,7 @@
 #include "target/game/global.h"
 #include "common/base/core/e_checksum.h"
 #include "common/base/e_standard_heap.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/assets/soundevents.h"
 #include "target/game/ui/targets/msstarget.h"
 

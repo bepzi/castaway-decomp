@@ -22,7 +22,7 @@
 #include "target/game/simhead.h"
 #include "target/game/iobject.h"
 #include <cstring>
-#include <extras.h>
+#include <string.h>
 #include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/utility/qtimer.h"
 #include "common/base/core/e_rect.h"
@@ -38,8 +38,6 @@
 #include "common/base/core/e_vec4.h"
 #include "common/engine/graphics/e_shader.h"
 #include "common/engine/graphics/e_graphics.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
 #include <EASTL/vector.h>
 #include "target/game/statemachine/mustates.h"
 #include "common/base/e_standard_heap.h"
@@ -55,10 +53,6 @@
 #include "target/game/aptviewer.h"
 #include "target/game/simulator/core/gamesound.h"
 #include "target/game/gamedata.h"
-#include "common/engine/ngc/e_ngcengine.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "common/engine/ngc/e_ngcrenderer.h"
-#include "target/game/Wii/homebuttonmenu.h"
 #include "target/game/level/e_rlevel.h"
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/manager/e_socialanimationsetman.h"
@@ -69,7 +63,6 @@
 #include "target/game/animation/boar_animator.h"
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/simulator/core/nghresfile.h"
-#include <revolution/SC/scapi.h>
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/manager/effects_emitterman.h"
 #include "common/engine/manager/e_ambientscoreman.h"
@@ -84,7 +77,6 @@
 #include "common/engine/manager/e_soundeventman.h"
 #include "common/engine/manager/e_audiosampleman.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/wii/e_wiimemorycard.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/timeofday.h"
@@ -101,6 +93,15 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/ngc/e_ngcrenderer.h"
+#include "target/game/Wii/homebuttonmenu.h"
+#include "common/engine/wii/e_wiimemorycard.h"
+#include "target/game/statemachine/trcstate.h"
+#include <revolution/SC/scapi.h>
+#endif
 
 static const int kNghNameLength = 16;
 static const float kHomeButtonEnableDelay = 2.4f;
@@ -303,8 +304,10 @@ int ESimsApp::GetDefaultLanguage() const
 
 void ESimsApp::Init()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     _wiiHomeButton.Init();
     _wiiHomeButton.Disable(0, 0);
+#endif
     ERModel::InitializeWhatShouldBeMetaData();
     InitManagerArcOffsets1();
     _quickdataman.SetCurrentLanguage(GetDefaultLanguage());
@@ -494,6 +497,7 @@ void ESimsApp::InitManagerArcOffsets2()
 
 void ESimsApp::ShowInitialDisplay()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     unsigned int shaderIdScreenA;
     int osLanguage = SCGetLanguage();
     switch (osLanguage)
@@ -523,6 +527,9 @@ void ESimsApp::ShowInitialDisplay()
                 _pGfx->GetWiiWideScreen() ? kShader_strapa_16_9_832x456_dutch : kShader_strapa_608x456_dutch;
             break;
     }
+#else
+    unsigned int shaderIdScreenA = kShader_s2c_bg_gradient;
+#endif
 
     ERShader* pBg = _shaderman.AddRef(shaderIdScreenA, NULL, 0);
     EWindow win;
@@ -570,6 +577,7 @@ void ESimsApp::initContinue()
 
     pManager->AddMachine(new MUStateMachine(0, 'MUST'));
     pManager->AddMachine(new LoadingScreenStateMachine(0, 'LdSc'));
+#if defined(EA_PLATFORM_REVOLUTION)
     StateMachine* pTRCStateMachine = pManager->AddMachine(new TRCStateMachine(7, 'TRCS'));
     if (pTRCStateMachine)
     {
@@ -580,6 +588,7 @@ void ESimsApp::initContinue()
     const unsigned short* pLine2 = _globals.GetNewUIString("ngc_ipl_banner_2", NULL);
     EWiiMemoryCard::SetComments(pLine1, pLine2);
     _wiiMemCard.SetLanguage(NGCGetLanguage());
+#endif
 }
 
 void ESimsApp::SetGameState(OVERALL_GAME_STATE state) { EApp::SetGameState(state); }
@@ -700,16 +709,22 @@ static void DrawGame(ERC* prc)
 
 void ESimsApp::UpdateDraw()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     static bool bEnabledHBM;
     static float hbmTime;
+#endif
 
     ERC* prc = m_prc = _pGfx->Open(RC_IMMEDIATE);
     ERLevel* pLevel = _pEngine->GetCurrentLevel();
     if (pLevel)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         bool prevVal = _ngcRenderer.ForceDisableFullSceneAA(true);
+#endif
         pLevel->DrawToShadowMap(prc);
+#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.ForceDisableFullSceneAA(prevVal);
+#endif
     }
 
     int numOfFullScenePasses = GetCurrentRenderer()->GetNumberOfFullScenePasses();
@@ -720,6 +735,7 @@ void ESimsApp::UpdateDraw()
         StateMachineManager::DrawTopmostMachines(prc);
         _gd.CopyrightDraw(prc);
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (!bEnabledHBM)
         {
             hbmTime += _dt;
@@ -735,6 +751,7 @@ void ESimsApp::UpdateDraw()
             _wiiHomeButton.UpdateDraw(
                 ((EWiiControllerManager*)_pCtrlMan)->WasHomeButtonPressed(true, EControllerManager::kMaxControllers));
         }
+#endif
 
         GetCurrentRenderer()->EndFullScenePass(i);
     }
@@ -819,6 +836,7 @@ void ESimsApp::Update()
 
 void ESimsApp::PostFrameUpdate()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     bool wasHomeButtonPressed =
         ((EWiiControllerManager*)_pCtrlMan)->WasHomeButtonPressed(true, EControllerManager::kMaxControllers);
     if (wasHomeButtonPressed)
@@ -833,6 +851,7 @@ void ESimsApp::PostFrameUpdate()
     }
 
     _wiiHomeButton.PostFrameUpdate(wasHomeButtonPressed);
+#endif
 }
 
 void ESimsApp::SetupForMovie() {}

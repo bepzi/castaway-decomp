@@ -3,7 +3,6 @@
 
 #include "common/base/core/e_thread.h"
 #include <string.h>
-#include <extras.h>
 
 class ArcFileInfo
 {

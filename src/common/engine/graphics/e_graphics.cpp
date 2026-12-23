@@ -1,13 +1,17 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_rendersurface.h"
 #include "common/engine/graphics/e_renderer.h"
+#include "common/engine/core/e_scheduler.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcscheduler.h"
+#endif
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_dl.h"
 #include "common/engine/graphics/edlentry.h"
 #include "common/engine/graphics/e_window.h"
-#include "common/engine/ngc/e_ngcengine.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderstatecache.h"
+#endif
 #include "common/engine/core/e_engine.h"
 #include "common/engine/core/e_app.h"
 #include "common/engine/graphics/e_texture.h"
@@ -62,7 +66,7 @@ bool EGraphics::Init()
 void EGraphics::DeselectTextures()
 {
     ERC* prc = Open(RC_IMMEDIATE);
-    for (int r = 0; r < E_NGCRS_MAX_RENDER_PASSES; r++)
+    for (int r = 0; r < E_MAX_RENDER_PASSES; r++)
     {
         prc->Texture(NULL, r);
     }
@@ -237,6 +241,7 @@ void EGraphics::Destroy(ETexture* pTexture)
         return;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     for (int p = 0; p < E_NGCRS_MAX_RENDER_PASSES; p++)
     {
         if (_pRend->GetCurrentTexture(p) == pTexture)
@@ -245,6 +250,7 @@ void EGraphics::Destroy(ETexture* pTexture)
             break;
         }
     }
+#endif
 
     FreeTexture(pTexture);
     m_nTextures--;

@@ -395,7 +395,8 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
         goto done;
     }
 
-    unsigned int uDiff = (unsigned int)result - dir.uDefLoadAddr;
+    unsigned int uDiff;
+    uDiff = (unsigned int)result - dir.uDefLoadAddr;
     if (uDiff && !applyFixups(result, uDiff, pFile, uBaseOffs, dir))
     {
         _quickdataman.Free(result);

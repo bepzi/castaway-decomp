@@ -9,7 +9,7 @@
 #include <EASTL/utility.h>
 #include <EASTL/list.h>
 #include "target/game/camera.h"
-#include "common/engine/ngc/e_ngcaudio.h"
+#include "common/engine/core/e_audio.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/manager/e_audiosampleman.h"
 #include "target/game/simulator/core/gamesound.h"

@@ -2,14 +2,18 @@
 #include "common/engine/utility/interestfade.h"
 #include "common/engine/utility/tgawriter.h"
 #include "common/base/core/e_filesystem.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 #include "common/engine/graphics/e_texture.h"
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_file.h"
 #include "common/engine/utility/textureutils.h"
 #include <string.h>
-#include "common/engine/ngc/e_ngctexturebase_enums.h"
+#include "common/engine/graphics/e_texture_enums.h"
 
 static inline void TGAPutByte(unsigned char* dst, unsigned char v) { memcpy(dst, &v, sizeof(v)); }
 

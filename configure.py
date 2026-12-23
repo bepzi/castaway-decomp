@@ -357,9 +357,7 @@ if PS2:
         "-nostdinc",
         "-I src",
         "-I src/common/Eastl/1.03.00/include",
-        "-I include/rvl",
-        *include_tree("include/libc"),
-        *include_tree("src/target"),
+        "-I include/ps2",
         f"-DBUILD_VERSION={version_num}",
         f"-D{VERSION_DEFINES[config.version]}",
         "-DNDEBUG=1",
@@ -614,23 +612,22 @@ for _lib in config.libs:
             _obj.options["source"] = _obj.name + ".wip-disabled"
 
 # `Matching` above is about the Wii. The PS2 executable is linked from its split assembly, except for the units in
-# PS2_LINKED; the units whose source ee-gcc can compile are built as well, for objdiff to compare. To link a unit from
-# source, give it its own .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
-PS2_SOURCES = {
-    "common/engine/utility/e_cheatmenu.cpp",
-    "target/external/apt/source/Apt/AptRand.cpp",
-    "target/external/apt/source/Apt/AptSpriteMembers.cpp",
-    "target/external/apt/source/Apt/AptStageMembers.cpp",
-}
+# PS2_LINKED; the others are compiled as well, for objdiff to compare. To link a unit from source, give it its own
+# .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
 PS2_LINKED = {
     "target/external/apt/source/Apt/AptRand.cpp",
 }
 if PS2:
+    # EA's code that only the PS2 has. What it replaces (ngc/, wii/) is not in the PS2 split.
+    config.libs.append(EaLib("ps2", "base", [
+        Object(Matching, "common/base/ps2/base_ps2_unity.cpp"),
+    ]))
+    config.libs.append(EaLib("ps2", "engine", [
+        Object(Matching, "common/engine/ps2/engine_ps2_unity.cpp"),  # no source yet
+    ]))
     for _lib in config.libs:
         for _obj in _lib["objects"]:
             _obj.completed = _obj.name in PS2_LINKED
-            if _obj.name not in PS2_SOURCES:
-                _obj.options["source"] = _obj.name + ".wip-disabled"
 
 # Objects that aren't linked into the matching build are still compiled so
 # objdiff can diff them. Define NON_MATCHING for those (and for everything in
@@ -686,6 +683,31 @@ config.progress_categories = [
     ProgressCategory("eastl", "EASTL"),
     ProgressCategory("apt", "Apt (Flash UI)"),
 ]
+# What we don't decompile, so it doesn't count towards the progress. The names are spelled out so that
+# anything of EA's that has no source yet still counts.
+if PS2:
+    config.progress_exclude = [
+        "startup",
+        "sony_libs",
+        # The ELF file's own headers and tables
+        "data/elf_header",
+        "data/rest",
+    ]
+else:
+    config.progress_exclude = [
+        "revolution/",
+        "homebuttonLib/",
+        "MetroTRK/",
+        "MSL_C/",
+        "Runtime.PPCEABI.H/",
+        # Padding between library files, in R42E69 and R42P69
+        "auto_03_80413E6C_text",
+        "auto_07_8045CA88_data",
+        "auto_07_80475E30_data",
+        "auto_03_80415A74_text",
+        "auto_07_80460728_data",
+        "auto_07_80479AD0_data",
+    ]
 config.progress_each_module = args.verbose
 # Optional extra arguments to `objdiff-cli report generate`
 config.progress_report_args = [

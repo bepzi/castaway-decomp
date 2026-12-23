@@ -2,6 +2,7 @@
 #define COMMON_BASE_CORE_E_MAT4_H
 
 #include <stddef.h>
+#include <EABase/eabase.h>
 #include "common/base/e_standard_heap.h"
 
 #include "common/base/core/e_vec3.h"
@@ -73,14 +74,14 @@ public:
     }
     EMat4& operator=(const EMat4& m)
     {
-        ((long long*)d)[0] = ((const long long*)m.d)[0];
-        ((long long*)d)[1] = ((const long long*)m.d)[1];
-        ((long long*)d)[2] = ((const long long*)m.d)[2];
-        ((long long*)d)[3] = ((const long long*)m.d)[3];
-        ((long long*)d)[4] = ((const long long*)m.d)[4];
-        ((long long*)d)[5] = ((const long long*)m.d)[5];
-        ((long long*)d)[6] = ((const long long*)m.d)[6];
-        ((long long*)d)[7] = ((const long long*)m.d)[7];
+        ((int64_t*)d)[0] = ((const int64_t*)m.d)[0];
+        ((int64_t*)d)[1] = ((const int64_t*)m.d)[1];
+        ((int64_t*)d)[2] = ((const int64_t*)m.d)[2];
+        ((int64_t*)d)[3] = ((const int64_t*)m.d)[3];
+        ((int64_t*)d)[4] = ((const int64_t*)m.d)[4];
+        ((int64_t*)d)[5] = ((const int64_t*)m.d)[5];
+        ((int64_t*)d)[6] = ((const int64_t*)m.d)[6];
+        ((int64_t*)d)[7] = ((const int64_t*)m.d)[7];
         return *this;
     }
     void Mult4x4(const EMat4& a, const EMat4& b);

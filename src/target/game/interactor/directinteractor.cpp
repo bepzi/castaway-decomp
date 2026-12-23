@@ -9,7 +9,7 @@
 #include "target/game/player.h"
 #include "common/base/core/e_linkedlist.h"
 #include "target/game/plumbbob.h"
-#include <math_ppc.h>
+#include <math.h>
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_math.h"
 #include "common/base/core/e_vec3.h"

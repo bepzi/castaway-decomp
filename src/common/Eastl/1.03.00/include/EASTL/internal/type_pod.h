@@ -78,7 +78,7 @@ namespace eastl
 
     template <typename T>
     struct is_empty_helper<T, true> : public integral_constant<bool,
-        sizeof(is_empty_helper_t1<T>) == sizeof(is_empty_helper_t2)
+        (sizeof(is_empty_helper_t1<T>) == sizeof(is_empty_helper_t2))
     >{};
 
     template <typename T>
@@ -114,7 +114,7 @@ namespace eastl
     // by using the EASTL_DECLARE_POD macro on a class.
     ///////////////////////////////////////////////////////////////////////
     template <typename T> // There's not much we can do here without some compiler extension.
-    struct is_pod : public integral_constant<bool, is_void<T>::value || is_scalar<T>::value>{};
+    struct is_pod : public integral_constant<bool, (is_void<T>::value || is_scalar<T>::value)>{};
 
     template <typename T, size_t N>
     struct is_pod<T[N]> : public is_pod<T>{};
@@ -192,7 +192,7 @@ namespace eastl
     ///////////////////////////////////////////////////////////////////////
 
     template <typename T> 
-    struct has_trivial_copy : public integral_constant<bool, is_pod<T>::value && !is_volatile<T>::value>{};
+    struct has_trivial_copy : public integral_constant<bool, (is_pod<T>::value && !is_volatile<T>::value)>{};
 
     #define EASTL_DECLARE_TRIVIAL_COPY(T) namespace eastl{ template <> struct has_trivial_copy<T> : public true_type{}; template <> struct has_trivial_copy<const T> : public true_type{}; }
 
@@ -221,7 +221,7 @@ namespace eastl
 
     template <typename T> 
     struct has_trivial_assign : public integral_constant<bool,
-        is_pod<T>::value && !is_const<T>::value && !is_volatile<T>::value
+        (is_pod<T>::value && !is_const<T>::value && !is_volatile<T>::value)
     >{};
 
     #define EASTL_DECLARE_TRIVIAL_ASSIGN(T) namespace eastl{ template <> struct has_trivial_assign<T> : public true_type{}; template <> struct has_trivial_assign<const T> : public true_type{}; }
@@ -273,7 +273,7 @@ namespace eastl
 
     // With current compilers, this is all we can do.
     template <typename T> 
-    struct has_trivial_relocate : public integral_constant<bool, is_pod<T>::value && !is_volatile<T>::value>{};
+    struct has_trivial_relocate : public integral_constant<bool, (is_pod<T>::value && !is_volatile<T>::value)>{};
 
     #define EASTL_DECLARE_TRIVIAL_RELOCATE(T) namespace eastl{ template <> struct has_trivial_relocate<T> : public true_type{}; template <> struct has_trivial_relocate<const T> : public true_type{}; }
 

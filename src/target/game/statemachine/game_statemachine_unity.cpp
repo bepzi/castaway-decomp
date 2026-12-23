@@ -10,4 +10,6 @@
 #include "target/game/statemachine/statemachineflow.cpp"
 #include "target/game/statemachine/thesims.cpp"
 #include "target/game/statemachine/urbzmode.cpp"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.cpp"
+#endif

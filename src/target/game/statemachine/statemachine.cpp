@@ -6,8 +6,10 @@
 #include "target/game/statemachine/thesims.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/statemachine/inlevel.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/statemachine/trcstate.h" // sets the function order
+#endif
 #include "target/game/statemachine/livemode.h"
 #include "target/game/gamedata.h"
 #include <EASTL/algorithm.h>

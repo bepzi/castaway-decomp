@@ -9,9 +9,12 @@
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 #include "common/engine/resource/e_resloader.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
 #include "common/engine/ngc/e_ngctextureutil.h"
-#include "common/engine/wii/e_wiimemorycard.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/e_string.h"
 #include "globs.h"
@@ -739,10 +742,12 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
                 memcpy(pHeaderSwizzled, pHeaderCopy, pHeaderCopy->m_uSize + pHeaderCopy->m_uDataSize);
                 ThumbNailImageFormat* pThumbnailDst =
                     (ThumbNailImageFormat*)((unsigned char*)pHeaderCopy + pHeaderCopy->m_uSize);
+#if defined(EA_PLATFORM_REVOLUTION)
                 ENgcTextureUtil::SwizzleToC8(
                     (unsigned char*)pHeaderSwizzled + pHeaderSwizzled->m_uSize + sizeof(pThumbnailDst->header),
                     ThumbNailImageFormat::kImageSize, ThumbNailImageFormat::kImageSize,
                     (unsigned char*)pThumbnailDst->image);
+#endif
 
                 for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
                 {

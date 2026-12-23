@@ -5,7 +5,9 @@
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/gzsndsys.h"
 #include "common/engine/manager/e_soundeventman.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcaudio.h"
+#endif
 #include "common/engine/core/e_app.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/resource/e_rsoundevent.h"
@@ -73,7 +75,9 @@ void cSoundPlayer::Initialize()
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     _ngcAudio.SetDiscErrorCallback(DiscErrorCallback);
+#endif
 }
 
 void cSoundPlayer::Shutdown()

@@ -1,0 +1,4 @@
+#ifndef PS2_CMATH_H
+#define PS2_CMATH_H
+#include <math.h>
+#endif

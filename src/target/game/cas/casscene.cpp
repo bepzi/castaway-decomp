@@ -24,8 +24,9 @@
 #include "target/game/simulator/core/globs.h"
 #include "common/engine/graphics/e_lights.h"
 #include "target/game/global.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderer.h"
-#include "common/engine/ngc/e_ngcengine.h"
+#endif
 #include "target/game/level/e_rleveltuning.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/cas/casmediator.h"
@@ -110,7 +111,9 @@ CasScene::CasScene()
 {
     mRefCount = 0;
     m_pWin = new E3DWindow;
+#if defined(EA_PLATFORM_REVOLUTION)
     SyncPerEntity(true);
+#endif
 }
 
 CasScene::~CasScene()
@@ -122,7 +125,9 @@ CasScene::~CasScene()
         m_pAmbientPlayer->Stop();
         SAFE_DELETE(m_pAmbientPlayer);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     SyncPerEntity(false);
+#endif
     GetWeatherManager()->Suspend();
 }
 

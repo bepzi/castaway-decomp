@@ -1,0 +1,4 @@
+#ifndef PS2_CCTYPE_H
+#define PS2_CCTYPE_H
+#include <ctype.h>
+#endif

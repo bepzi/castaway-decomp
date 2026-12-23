@@ -132,6 +132,7 @@ void TRCTarget::ShowCoreDialog(long)
     SpawnDialog();
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void TRCTarget::ShowExtensionDialog(_PADDataType type, long)
 {
     if (type != PAD_DATA_TYPE_NUNCHUK)
@@ -146,6 +147,7 @@ void TRCTarget::ShowExtensionDialog(_PADDataType type, long)
     number_of_selections = 0;
     SpawnDialog();
 }
+#endif
 
 void TRCTarget::ShowBatteryLowDialog(long)
 {
@@ -495,4 +497,6 @@ void TRCTarget::SetupWidgets()
     reflow.SubmitReflowBlock();
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void TRCTarget::HideDialog(_PADDataType, long) { HideDialog(); }
+#endif

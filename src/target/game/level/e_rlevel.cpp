@@ -4,7 +4,9 @@
 #include "target/game/level/e_bitarray2d.h"
 #include "target/game/animation/sanimator2.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcgraphics.h"
+#endif
 #include "common/engine/graphics/e_rc.h"
 #include "target/game/level/shadowplane.h"
 #include "target/game/simulator/core/person.h"
@@ -26,7 +28,9 @@
 #include "common/base/core/e_boundtreenode.h"
 #include <EASTL/algorithm.h>
 #include "common/engine/effects/effectsmanager.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderer.h"
+#endif
 #include "common/engine/utility/interestfade.h"
 #include "target/game/simulator/core/object.h"
 #include "common/engine/graphics/e_3dwindow.h"
@@ -1875,10 +1879,14 @@ void ERLevel::Draw(ERC* prc)
 
     if (m_bShadowMapReadyToUse)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.UseShadowTexture(true);
+#endif
         DrawOuterLotInstancesWithShadow(maxReflectionSubModels, false);
         DrawInstancesWithShadow(m_shadowReceiverList);
+#if defined(EA_PLATFORM_REVOLUTION)
         _ngcRenderer.UseShadowTexture(false);
+#endif
     }
 
     while (m_houseObjectList)
@@ -2209,14 +2217,18 @@ void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
 
     m_dd.prc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
     m_dd.prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
     _ngcGfx.PrepareFrameBufferToRenderShadow(m_dd.prc);
+#endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_LIGHTING);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
 }
 
 void ERLevel::PostDrawShadows()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     _ngcGfx.CopyFrameBufferToShadowTexture(m_dd.prc);
+#endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
 }

@@ -1,0 +1,4 @@
+#ifndef PS2_CSTRING_H
+#define PS2_CSTRING_H
+#include <string.h>
+#endif

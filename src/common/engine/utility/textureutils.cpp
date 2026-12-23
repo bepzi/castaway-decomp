@@ -8,7 +8,7 @@
 #include "common/base/core/e_rtquantize4d.h"
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
-#include "common/engine/ngc/e_ngctexturebase_enums.h"
+#include "common/engine/graphics/e_texture_enums.h"
 #include <string.h>
 
 const unsigned char TextureUtils::s_fullAlphaValue = 255;

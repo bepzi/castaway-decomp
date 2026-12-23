@@ -81,7 +81,7 @@ namespace eastl
 
     template <typename T> 
     struct is_array : public integral_constant<bool,
-        sizeof(is_array_tester2(is_array_tester1(is_array_helper<T>::emptyInstance))) == 1
+        (sizeof(is_array_tester2(is_array_tester1(is_array_helper<T>::emptyInstance))) == 1)
     >{};
 
 
@@ -272,7 +272,7 @@ namespace eastl
 
         template <typename T> 
         struct is_class : public integral_constant<bool,
-            sizeof(is_class_helper<T>(0)) == sizeof(yes_type) && !is_union<T>::value
+            (sizeof(is_class_helper<T>(0)) == sizeof(yes_type) && !is_union<T>::value)
         >{};
     #else
         // GCC 2.x version, due to GCC being broken.
@@ -420,7 +420,7 @@ namespace eastl
 
     template <typename T> 
     struct is_object : public integral_constant<bool,
-        !is_reference<T>::value && !is_void<T>::value && !is_function<T>::value
+        (!is_reference<T>::value && !is_void<T>::value && !is_function<T>::value)
     >{};
 
 
@@ -436,7 +436,7 @@ namespace eastl
     //
     ///////////////////////////////////////////////////////////////////////
     template <typename T>
-    struct is_scalar : public integral_constant<bool, is_arithmetic<T>::value || is_enum<T>::value>{};
+    struct is_scalar : public integral_constant<bool, (is_arithmetic<T>::value || is_enum<T>::value)>{};
 
     template <typename T> struct is_scalar<T*> : public true_type {};
     template <typename T> struct is_scalar<T* const> : public true_type {};

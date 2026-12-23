@@ -65,4 +65,6 @@ protected:
     bool m_bPlayerMapped;
 };
 
+extern EControllerManager* _pCtrlMan;
+
 #endif

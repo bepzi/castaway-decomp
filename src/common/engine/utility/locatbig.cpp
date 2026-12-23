@@ -1,4 +1,5 @@
 #include "common/engine/utility/locatbig.h"
+#include <EABase/eabase.h>
 #include <ctype.h>
 #include <string.h>
 
@@ -127,7 +128,7 @@ inline unsigned int BIG_getoffset(const unsigned char* p, int size)
     }
     else
     {
-        unsigned long long big = ((unsigned long long)BIG_getsize(p, size - 4) << 32) | BIG_getsize(p + (size - 4), 4);
+        uint64_t big = ((uint64_t)BIG_getsize(p, size - 4) << 32) | BIG_getsize(p + (size - 4), 4);
         value = (unsigned int)big;
     }
     return value;

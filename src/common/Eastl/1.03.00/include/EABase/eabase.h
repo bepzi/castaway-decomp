@@ -351,6 +351,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
            typedef unsigned long long  uint64_t;
 #    endif
 #  elif defined(EA_PLATFORM_AIRPLAY)
+#  elif defined(EA_PLATFORM_PS2) // long long is 128 bits.
+       typedef signed long         int64_t;
+       typedef unsigned long       uint64_t;
 #  else
        typedef signed long long    int64_t;
        typedef unsigned long long  uint64_t;

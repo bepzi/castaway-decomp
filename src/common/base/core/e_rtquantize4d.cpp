@@ -221,7 +221,7 @@ void ERTQuantize4D::TransformFromYuva(const EVec4& vYuva, unsigned char* color)
 {
     if (m_YUVColorSpace)
     {
-        EA_ALIGNED(EVec3, vInColor, 4)(vYuva[0], vYuva[1], vYuva[2]);
+        EA_ALIGNED(EVec3, vInColor, 4) = EVec3(vYuva[0], vYuva[1], vYuva[2]);
         EVec3 vOutColor = vInColor * m_mInvTrans;
         vOutColor.Clamp(0.0f, 255.0f);
         color[0] = (unsigned char)vOutColor.x;

@@ -27,24 +27,27 @@
 #include "common/engine/manager/e_socialanimationsetman.h"
 #include "common/engine/manager/e_soundtrackdataman.h"
 #include "common/engine/effects/effectsfunctions.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcscheduler.h"
+#endif
 #include "common/base/core/e_thread.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_quat.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
 #include "common/engine/ngc/e_ngcrenderer.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 #include "common/engine/core/e_scheduler.h"
 #include "common/engine/resource/e_resloader.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/engine/graphics/e_window.h"
 #include "common/engine/effects/effectsinterface.h"
 #include "common/engine/manager/e_scratchbuffman.h"
 #include "common/engine/utility/e_memorycard.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "common/engine/wii/e_wiimemorycard.h"
 #include "common/base/core/e_typeinfo.h"
 
 static const int kMaxRetraces = 15;
@@ -371,7 +374,9 @@ void EEngine::Idle()
 {
     for (;;)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         CheckRenderFIFOError();
+#endif
     }
 }
 

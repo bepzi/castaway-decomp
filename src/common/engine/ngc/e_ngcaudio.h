@@ -5,15 +5,11 @@
 #include "common/engine/core/e_audio.h"
 #include "common/base/core/e_mutex.h"
 
-struct EPMDesc;
 struct EVoice;
 struct EVoiceDesc;
 
 static const int kMixSilence = -904;
 static const float kDspSampleRate = 32028.66f;
-
-class EAudio;
-extern EAudio* _pActualAudio;
 
 class ENgcAudio : public EAudio
 {
@@ -59,18 +55,6 @@ private:
     EMutex m_streamAccessMutex;
     EMutex m_voiceAccessMutex;
     void (*m_fpAudioUpdateCB)(ENgcAudio*);
-};
-
-struct EPMDesc
-{
-    EPMDesc(unsigned int id, bool loop);
-    EPMDesc(const char* name, bool looping);
-
-    unsigned int uAudioStreamID;
-    int sLoopStartOffset;
-    int sLoopEndOffset;
-    bool bLooping;
-    bool bPaused;
 };
 
 extern unsigned int gAudioEnabled;

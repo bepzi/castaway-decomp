@@ -3,10 +3,11 @@
 #include "common/engine/manager/e_fontman.h"
 #include "target/game/statemachine/urbzmode.h"
 #include "target/game/wrapper/wrapper.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/wii/e_wiictrlmanager.h"
 #include "target/game/statemachine/trcstate.h"
+#endif
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/statemachine/pregamestate.h"
 #include "target/game/statemachine/urbzmode.h"
@@ -22,8 +23,10 @@
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/resource/e_rfont.h"
 #include "common/engine/utility/e_ctrl.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/wii/e_wiictrlmanager.h"
 #include <revolution/SC/scapi.h>
+#endif
 #include "common/engine/resource/hddthread.h"
 #include "common/engine/utility/qtimer.h"
 #include "common/engine/utility/e_vibrate.h"
@@ -175,6 +178,7 @@ void TheSimsNGCHealthWarningState::Startup()
     m_pLogoPane = new BackgroundPane(0, 1, 0, 1);
     m_pLogoWrapper->AddPane(m_pLogoPane);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     int osLanguage = SCGetLanguage();
     switch (osLanguage)
     {
@@ -215,6 +219,7 @@ void TheSimsNGCHealthWarningState::Startup()
                 _pGfx->GetWiiWideScreen() ? kShader_strapb_16_9_832x456_dutch : kShader_strapb_608x456_dutch;
             break;
     }
+#endif
 
     m_pLogoPane->SetBackgroundShader(m_shaderIdScreenA);
 }
@@ -289,6 +294,7 @@ void TheSimsNGCHealthWarningState::Draw(ERC* prc)
     m_pLogoWrapper->WrapperDraw(prc);
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 TheSimsWiiNunchuckRequiredState::TheSimsWiiNunchuckRequiredState()
     : StateMachineState(TheSimsStateMachine::kStateWiiNunchuckRequired, -1), m_pLogoWrapper(NULL), m_pLogoPane(NULL)
 {
@@ -453,6 +459,7 @@ void TheSimsWiiNunchuckRequiredState::Draw(ERC* prc)
     prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), EVec4(0.0f, 0.0f, 0.0f, 1.0f), 0.0f);
     m_pLogoWrapper->WrapperDraw(prc);
 }
+#endif
 
 TheSimsEAMovieState::TheSimsEAMovieState()
     : StateMachineState(TheSimsStateMachine::kStateEAMovie, -1), m_aptDisabled(false)
@@ -462,7 +469,9 @@ TheSimsEAMovieState::TheSimsEAMovieState()
 void TheSimsEAMovieState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
+#endif
     _pActualAudio->SetMusicVolume(1.0f);
 
     if (_globals.Cheats.m_configSkipStartupMovies || _globals.Cheats.m_configSkipMaxisLogo)
@@ -512,7 +521,9 @@ TheSimsMemCardCheckState::TheSimsMemCardCheckState() : StateMachineState(TheSims
 void TheSimsMemCardCheckState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
+#endif
     _globals.SetUIDrawEnable(true);
     _globals.SetUIUpdateEnable(true);
     _globals._pAptViewer->AllowControllerReading(true);
@@ -538,7 +549,9 @@ TheSimsMaxisLogoState::TheSimsMaxisLogoState()
 void TheSimsMaxisLogoState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
+#endif
     m_pLogoWrapper = new Wrapper("");
     m_pLogoWrapper->WrapperStartup(NULL);
 
@@ -622,7 +635,9 @@ TheSimsSimsIntroMovieState::TheSimsSimsIntroMovieState()
 void TheSimsSimsIntroMovieState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
+#endif
     OwnerSetNextState(TheSimsStateMachine::kStateStartScreen, 0.0f);
     m_bFadeOut = false;
     _gd.SetBlackGraphicsBackgroundColor();
@@ -1099,7 +1114,9 @@ void TheSimsStateMachine::Startup()
 {
     StateMachine::Startup();
     AddState(new TheSimsNGCHealthWarningState());
+#if defined(EA_PLATFORM_REVOLUTION)
     AddState(new TheSimsWiiNunchuckRequiredState());
+#endif
     AddState(new TheSimsNGCLicenseState());
     AddState(new TheSimsMemCardCheckState());
     AddState(new TheSimsEAMovieState());

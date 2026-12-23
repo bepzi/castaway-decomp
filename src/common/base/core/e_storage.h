@@ -68,7 +68,11 @@ inline EStream& operator<<(EStream& s, int d)
     s.Write(&d, sizeof(d));
     return s;
 }
+#ifdef FORCE_WII_MATCH
 inline EStream& operator<<(EStream& s, EA_ALIGNED(float, d, 4))
+#else
+inline EStream& operator<<(EStream& s, float d)
+#endif
 {
     s.Write(&d, sizeof(d));
     return s;

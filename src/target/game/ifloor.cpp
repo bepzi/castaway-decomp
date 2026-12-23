@@ -20,8 +20,10 @@
 #include "common/engine/graphics/e_material.h"
 #include "target/game/efloorvertexspan.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 #include <revolution/BASE/PPCArch.h>
 #include <revolution/OS/OSCache.h>
+#endif
 #include "target/game/interactor/floortile.h"
 #include "target/game/global.h"
 #include "common/engine/manager/e_shaderman.h"
@@ -227,6 +229,13 @@ void LightVertex(const EVec3& xyz,
     *outColor = totalColor;
 }
 
+#if defined(EA_PLATFORM_PS2)
+float NGCFastInvSqrt(float x)
+{
+    __asm__ __volatile__("nop\n\tnop\n\trsqrt.s %0, %1, %0" : "=f"(x) : "f"(1.0f), "0"(x));
+    return x;
+}
+#elif defined(EA_PLATFORM_REVOLUTION)
 float NGCFastInvSqrt(register float x)
 {
     asm {
@@ -234,6 +243,9 @@ float NGCFastInvSqrt(register float x)
     }
     return x;
 }
+#else
+float NGCFastInvSqrt(float x) { return 1.0f / sqrtf(x); }
+#endif
 
 void EIFloor::DoLightingCalculation()
 {
@@ -257,12 +269,17 @@ void EIFloor::DoLightingCalculation()
             const EFloorTileStrip* strip = &curr->m_strips[i];
             LightStripVertices(strip->m_strip, _lightingBuffer, ambDirColor, pointColor,
                                (unsigned int*)((char*)strip->m_vertexData +
-                                               ROUND_UP(strip->m_numVertices * kFloorVertexSize, kVertexDataAlign)));
+                                               ((strip->m_numVertices * kFloorVertexSize + kVertexDataAlign - 1) &
+                                                -kVertexDataAlign)));
+#if defined(EA_PLATFORM_REVOLUTION)
             DCFlushRangeNoSync(strip->m_vertexData, strip->m_vertexDataSize);
+#endif
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     PPCSync();
+#endif
 }
 
 void LightStripVertices(const EFloorStripInfo& strip,

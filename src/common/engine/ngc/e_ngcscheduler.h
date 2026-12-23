@@ -16,9 +16,6 @@ public:
     TGrowPool() { m_blockSize = 24; }
 };
 
-class EScheduler;
-extern EScheduler* _pSched;
-
 class ENgcScheduler : public EScheduler
 {
 public:

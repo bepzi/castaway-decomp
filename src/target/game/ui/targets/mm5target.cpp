@@ -13,7 +13,7 @@
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/gamesound.h"
 #include "common/engine/manager/e_fontman.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include <stdlib.h>
 #include <string.h>
 #include "target/game/ui/core/uiqd.h"

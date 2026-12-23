@@ -1,6 +1,5 @@
 #include "target/game/simulator/core/gzsndsys.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/manager/e_audiosampleman.h"
 #include "common/engine/resource/e_resloader.h"

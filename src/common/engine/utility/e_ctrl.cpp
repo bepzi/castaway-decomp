@@ -335,12 +335,12 @@ float EController::GetStick(int stickIndex, int axisIndexIn, unsigned int filter
 bool EController::StickMoved(int index, float minDelta, unsigned int filterId)
 {
     float tmp = GetStick(index, E_STICK_AXIS_X, filterId) - GetLastStick(index, E_STICK_AXIS_X, filterId);
-    if ((float)__fabs(tmp) >= minDelta)
+    if (fabsf(tmp) >= minDelta)
     {
         return true;
     }
     tmp = GetStick(index, E_STICK_AXIS_Y, filterId) - GetLastStick(index, E_STICK_AXIS_Y, filterId);
-    tmp = (float)__fabs(tmp);
+    tmp = fabsf(tmp);
     return tmp >= minDelta;
 }
 

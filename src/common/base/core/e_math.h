@@ -17,6 +17,13 @@ inline float Sqr(float x) { return x * x; }
 inline float BlendFloat(float t, float a, float b) { return a + t * (b - a); }
 inline float HermiteBlend(float t, float m0, float m1)
 { return m0 * t + (t * (t * (t * ((-2.0f + m1) + m0))) + t * (t * ((3.0f - m1) - 2.0f * m0))); }
+#if defined(EA_PLATFORM_PS2)
+inline float fastsqrtf(float x)
+{
+    __asm__ __volatile__("nop\n\tnop\n\tsqrt.s %0, %0" : "=f"(x) : "0"(x));
+    return x;
+}
+#elif defined(EA_PLATFORM_REVOLUTION)
 inline float fastsqrtf(register float x)
 {
     asm {
@@ -25,6 +32,9 @@ inline float fastsqrtf(register float x)
     }
     return x;
 }
+#else
+inline float fastsqrtf(float x) { return sqrtf(x); }
+#endif
 bool MatrixInvert(float* const* a, int n);
 float SignedRndf();
 extern unsigned int _urandseed;

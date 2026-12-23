@@ -2,7 +2,11 @@
 #include <EASTL/vector.h>
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/core/e_filesystem.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 #include "common/base/e_standard_heap.h"
 #include <string.h>
 #include <stdlib.h>

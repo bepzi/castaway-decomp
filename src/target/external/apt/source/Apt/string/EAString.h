@@ -87,7 +87,7 @@ public:
     bool IsEnoughSize(unsigned int uSize) const;
     EAStringC& Append(const char* pStrText, unsigned int uMaxLength);
     void Format(const char* pStrFormat, ...);
-    void vsFormat(const char* pStrFormat, __va_list_struct* Args);
+    void vsFormat(const char* pStrFormat, va_list Args);
     int Find(const char* pStrText, int iStart) const;
     int Find(char cChar, int iStart) const;
     int Delete(int iFirst, int iCount);

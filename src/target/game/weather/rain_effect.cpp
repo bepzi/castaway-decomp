@@ -17,7 +17,6 @@
 #include "target/game/level/midlotinstance_factory.h"
 #include "target/game/level/e_igameinstance.h"
 #include "common/engine/core/e_engine.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "common/engine/graphics/e_3dwindow.h"
 #include "common/engine/graphics/e_window.h"
 #include "common/engine/graphics/e_animcontroller.h"

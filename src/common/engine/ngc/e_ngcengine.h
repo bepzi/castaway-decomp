@@ -15,9 +15,6 @@ class EEngine;
 class ENgcEngine;
 struct OSContext;
 
-class EEngine;
-extern EEngine* _pEngine;
-
 class ENgcEngine : public EEngine
 {
 public:

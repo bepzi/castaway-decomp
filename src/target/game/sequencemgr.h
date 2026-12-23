@@ -22,7 +22,7 @@
 #include "target/game/cameramanager.h"
 #include "target/game/gamedata.h"
 #include "common/engine/graphics/e_animcontroller.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/utility/e_ctrl.h"
 
 class EMat4;

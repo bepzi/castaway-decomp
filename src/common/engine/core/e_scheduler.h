@@ -29,4 +29,6 @@ private:
     int m_frameCount;
 };
 
+extern EScheduler* _pSched;
+
 #endif

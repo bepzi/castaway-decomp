@@ -1,6 +1,8 @@
 #ifndef COMMON_ENGINE_UTILITY_E_CLOCK_H
 #define COMMON_ENGINE_UTILITY_E_CLOCK_H
 
+#include <EABase/eabase.h>
+
 class EClock;
 
 class EClock
@@ -12,7 +14,7 @@ public:
 protected:
     friend class ENgcClockMan;
 
-    long long m_lastTime;
+    int64_t m_lastTime;
     float m_time;
 };
 

@@ -9,7 +9,7 @@
 #include "target/game/ui/targets/caftarget.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/ui/targets/celtarget.h"
-#include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/core/e_engine.h"
 #include "target/game/aptviewer.h"
 #include "target/game/ui/core/uiaudio.h"
 #include "target/game/weather/weather_manager.h"

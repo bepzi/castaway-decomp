@@ -11,7 +11,6 @@
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"
 #include "common/engine/manager/e_audiosampleman.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 
 SyncAudio* SyncAudio::s_pInstance;
 

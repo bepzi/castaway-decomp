@@ -580,7 +580,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 bool bCalculateOrientation = false;
                 if ((m_pEmitterInitData->m_flags2 & kEmitterFlag2InheritEmitterVelocity) > 0)
                 {
-                    fVlen = PSVECMag((const Vec*)&pState->Velocity0);
+                    fVlen = pState->Velocity0.Mag();
                     if (fVlen > 0.01f)
                     {
                         tmp = 1.0f / fVlen;
@@ -592,7 +592,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 }
                 else
                 {
-                    fVlen = PSVECMag((const Vec*)(&m_pParticleBirthData->m_particleInit.Acceleration.x));
+                    fVlen = m_pParticleBirthData->m_particleInit.Acceleration.Mag();
                     if (fVlen > 0.01f)
                     {
                         tmp = 1.0f / fVlen;
@@ -609,8 +609,8 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                     if (EWindow::m_pCurrent3DWindow)
                     {
                         EMat4* pLookAt = &EWindow::m_pCurrent3DWindow->m_mLookAt;
-                        float VX = PSVECDotProduct((const Vec*)pLookAt, (const Vec*)&V);
-                        float VY = PSVECDotProduct((const Vec*)&(*pLookAt)[2], (const Vec*)&V);
+                        float VX = *(const EVec3*)pLookAt * V;
+                        float VY = *(const EVec3*)&(*pLookAt)[2] * V;
                         pState->Angle0 = -(float)atan2(VX, VY);
                         if (m_pEmitterInitData->m_flags & kEmitterFlagRandomRotationSpeed)
                         {
@@ -900,7 +900,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
             float td = 0.1f * m_terrainColorSphere.w;
             d -= m_terrainColorSphere;
             // POTENTIAL RETAIL BUG: ignores d
-            if (((EVec3&)m_combinedMatrix.d[3]).MagSq() > td * td)
+            if (((EVec3*)m_combinedMatrix.d[3])->MagSq() > td * td)
             {
                 m_runtimeFlags &= ~kRuntimeFlagTerrainColorValid;
             }
@@ -908,7 +908,7 @@ void Effects::FastParticleEmitter::Update(float currentDT, EVec3& ambientColor)
 
         if (!(m_runtimeFlags & kRuntimeFlagTerrainColorValid))
         {
-            (EVec3&)m_terrainColorSphere = (EVec3&)m_combinedMatrix.d[3];
+            (EVec3&)m_terrainColorSphere = *(EVec3*)m_combinedMatrix.d[3];
             m_terrainColor.x = 1.0f;
             m_terrainColor.y = 1.0f;
             m_terrainColor.z = 1.0f;
@@ -1194,7 +1194,7 @@ void Effects::FastParticleEmitter::ComputeDispersionPositionAndVelocity(Effects:
         float dp = m_pEmitterInitData->m_arcAngle;
         float ds = sinf(m_pEmitterInitData->m_minDispersionAngle + m_pEmitterInitData->m_diffDispersionAngle) -
                    sinf(m_pEmitterInitData->m_minDispersionAngle);
-        float d = __fabs(ds * (dP * dp));
+        float d = fabsf(ds * (dP * dp));
         if (d > 1e-12f)
         {
             float ood = 1.0f / fastsqrtf(FLT_MIN + d);

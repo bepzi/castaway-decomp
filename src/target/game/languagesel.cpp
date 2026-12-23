@@ -6,7 +6,6 @@
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/manager/e_resourceman.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "common/engine/resource/e_rfont.h"
 #include "common/engine/resource/e_rquickdata.h"
 #include "common/engine/utility/e_ctrl.h"
@@ -14,6 +13,9 @@
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/ngc/e_ngcengine.h"
+#endif
 
 struct LanguageNames
 { VECTOR<ELocString> languageName; };
@@ -160,7 +162,9 @@ void LanguageSel::MakeMenuSelection(int selValue)
 {
     int selectedLanguage = s_languageMenu[selValue].m_iLanguageIndex;
     _quickdataman.SetCurrentLanguage(selectedLanguage);
+#if defined(EA_PLATFORM_REVOLUTION)
     NGCSetLanguage(selectedLanguage);
+#endif
     if (_quickdataman.GetRef(kQuickData_simsui))
     {
         _quickdataman.Reload(kQuickData_simsui);

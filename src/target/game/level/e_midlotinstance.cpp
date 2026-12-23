@@ -15,7 +15,6 @@
 #include "common/engine/core/e_engine.h"
 #include "common/base/e_standard_macros.h"
 #include "common/base/core/e_quat.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "e_rlevel.h"
 #include "e_lightgrid.h"
 #include "target/game/simulator/core/rooms.h"

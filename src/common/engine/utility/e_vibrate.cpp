@@ -2,7 +2,6 @@
 #include <string.h>
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/utility/e_ctrl.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
 
 unsigned char EVibrate::s_u8SysAlign[6];
 

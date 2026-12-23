@@ -82,6 +82,7 @@ public:
     EEvent m_frameEvent;
 };
 
+extern EEngine* _pEngine;
 extern EClock _sysclock;
 extern EMat4 _mId;
 extern EMat4 _mShadowId;

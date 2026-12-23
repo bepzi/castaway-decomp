@@ -9,7 +9,7 @@
 #include "target/game/animation/sanimator2.h"
 #include "common/engine/resource/rumbledataelement.h"
 #include "target/game/optionsrecon.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/global.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/slots.h"
@@ -46,7 +46,6 @@
 #include "target/game/simulator/qdata/propref.h"
 #include "common/base/core/e_math.h"
 #include <math.h>
-#include <math_ppc.h>
 #include "common/base/core/e_array.h"
 #include "common/engine/manager/e_animman.h"
 #include "target/game/isiminstance.h"

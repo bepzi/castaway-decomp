@@ -45,7 +45,6 @@
 #include "common/base/core/e_string.h"
 #include "common/base/e_standard_heap.h"
 #include "common/engine/graphics/psystem.h"
-#include "common/base/ngc/e_ngcfilesystem.h"
 #include "target/game/assets/fonts.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/timer.h"

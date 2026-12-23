@@ -5,8 +5,10 @@
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/ui/core/uibase.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/Wii/homebuttonmenu.h"
 #include "target/game/Wii/TRCWiiHomeButton.h"
+#endif
 #include "target/game/simulator/core/house.h"
 #include "common/engine/core/e_app.h"
 #include "target/game/ui/core/callback.hpp"
@@ -24,8 +26,10 @@
 #include "target/game/interactor/interactor.h"
 #include "mustates.h"
 #include "loadingscreenstate.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "trcstate.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/statemachine/trcstate.h"
+#endif
 #include "common/engine/resource/e_rbinary.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectmodule.h"
@@ -255,8 +259,10 @@ void InLevelBaseState::Update(float dt)
                     bLaunchFromLiveMode = false;
                     break;
                 case StateMachineFlow::GAMESTATE_MEMORY_TARGET:
+#if defined(EA_PLATFORM_REVOLUTION)
                     TRCStateMachine::Monitor(true, 3);
                     _wiiHomeButton.Enable();
+#endif
                     break;
             }
 

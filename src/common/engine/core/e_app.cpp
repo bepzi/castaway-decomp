@@ -5,12 +5,14 @@
 #include <string.h>
 #include "common/engine/resource/e_rmovie.h"
 #include "common/engine/manager/e_movieman.h"
-#include "common/base/ngc/dvd_fileinfo.h"
-#include "common/engine/ngc/e_ngcengine.h"
-#include "common/engine/ngc/e_ngcaudio.h"
+#include "common/engine/core/e_audio.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/core/e_thread.h"
 #include "common/base/e_standard_trace.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/base/ngc/dvd_fileinfo.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#endif
 
 static const int kApplicationThreadPriority = 24;
 static const int kMaxArgs = 100;
@@ -89,6 +91,7 @@ void EApp::CleanupAfterMovie() {}
 
 void EApp::SystemUpdate()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     static bool bWasInError;
     int status = ENgcEngine::NgcDvdGetDriveStatus();
     switch (status)
@@ -110,6 +113,7 @@ void EApp::SystemUpdate()
     {
         return;
     }
+#endif
 
     if (m_appState == E_APPSTATE_MOVIEPLAY && m_appNextState != E_APPSTATE_MOVIEPLAY)
     {

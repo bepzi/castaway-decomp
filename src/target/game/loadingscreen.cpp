@@ -8,7 +8,9 @@
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/resource/e_rfont.h"
 #include "common/engine/manager/e_shaderman.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderstatecache.h"
+#endif
 #include "common/engine/effects/frameeffects.h"
 #include "common/engine/effects/frameeffectsmanager.h"
 #include "target/game/global.h"
@@ -236,7 +238,9 @@ void CLoadingScreen::DrawTopmost(ERC* prc, float alpha)
     win->SetViewport(TRect<float>(0, 0, 1, 1));
     win->Select(prc);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     SetOrthoProjectionMode(true);
+#endif
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
     prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
@@ -298,7 +302,9 @@ void CLoadingScreen::DrawTopmost(ERC* prc, float alpha)
 
     prc->SetAlpha(1.0f);
     win->SetOrthoProjection(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT_NTSC, 0.0f, 1.0f, 1000.0f);
+#if defined(EA_PLATFORM_REVOLUTION)
     SetOrthoProjectionMode(false);
+#endif
 
     if (m_bLoadingText)
     {

@@ -1,5 +1,5 @@
 #include "target/game/ui/core/uiaudio.h"
-#include "common/engine/ngc/e_ngcaudio.h"
+#include "common/engine/core/e_audio.h"
 #include "common/engine/manager/e_audiosampleman.h"
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"

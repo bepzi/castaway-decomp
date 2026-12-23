@@ -58,7 +58,6 @@
 #include "common/base/core/e_mat4.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
 #include "common/engine/resource/e_rdataset.h"
 #include "common/engine/manager/e_datasetman.h"
 #include "target/game/statemachine/statemachineflow.h"
@@ -75,6 +74,9 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/ui/targets/m2mtarget.h"
 #include "common/engine/graphics/e_graphics.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/statemachine/trcstate.h"
+#endif
 
 namespace CAFTargetPlumbBob
 {
@@ -1172,7 +1174,9 @@ void CAFTarget::HandleCAS()
             {
                 m_pScene->Update(_dt);
             }
+#if defined(EA_PLATFORM_REVOLUTION)
             TRCStateMachine::Monitor(false, 0);
+#endif
 
             if (m_TargetState.targetMode == ENTER_TARGET_NEW_CHARACTER)
             {
@@ -1216,7 +1220,9 @@ void CAFTarget::HandleCAS()
             break;
 
         case CAF_IN_TARGET_STATE:
+#if defined(EA_PLATFORM_REVOLUTION)
             TRCStateMachine::Monitor(true, 0);
+#endif
             if (m_pCharacterTarget && m_pCharacterTarget->isTargetDone() && !m_pCharacterTarget->IsShuttingdown())
             {
                 UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeCreateAFamily);
@@ -1226,7 +1232,9 @@ void CAFTarget::HandleCAS()
             break;
 
         case CAF_FINISHED_TARGET:
+#if defined(EA_PLATFORM_REVOLUTION)
             TRCStateMachine::Monitor(false, 0);
+#endif
             m_mediator.PostEvent(CasEventChangeFocus(CasEventChangeFocus::CAR_ADDSIM, CAF_UI_FOCUS_CREW,
                                                      CAF_UI_FOCUS_NEW_CHARACTER, m_curPartUIFocus));
             m_TargetState.transState = CAF_TRANSITION_OUT;
@@ -1249,7 +1257,9 @@ void CAFTarget::HandleCAS()
                 m_pScene->Update(_dt);
             }
 
+#if defined(EA_PLATFORM_REVOLUTION)
             TRCStateMachine::Monitor(true, 0);
+#endif
             if (m_pCharacterTarget->IsShutdown())
             {
                 if (m_pCharacterTarget->ShouldSaveCharacter())
@@ -1293,7 +1303,9 @@ void CAFTarget::HandleCAS()
             {
                 m_pScene->Update(_dt);
             }
+#if defined(EA_PLATFORM_REVOLUTION)
             TRCStateMachine::Monitor(true, 0);
+#endif
             UpdateRenderer();
 
             bool bSimsCreated = true;

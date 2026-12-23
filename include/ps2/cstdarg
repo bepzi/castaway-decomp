@@ -1,0 +1,4 @@
+#ifndef PS2_CSTDARG_H
+#define PS2_CSTDARG_H
+#include <stdarg.h>
+#endif

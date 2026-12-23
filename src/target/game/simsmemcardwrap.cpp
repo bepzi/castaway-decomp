@@ -1,6 +1,6 @@
 #include "target/game/simsmemcardwrap.h"
 #include "target/game/simulator/core/memorycardcache.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/utility/e_memorycard.h"
 #include "target/game/simulator/core/nghresfile_enums.h"
 
@@ -10,12 +10,14 @@
 #include "target/game/simulator/core/nghresfile.h"
 #include "global.h"
 #include "gamedata.h"
-#include "common/engine/wii/e_wiimemorycard.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/neighborhood.h"
 #include "hoodmanager.h"
 #include "common/engine/core/e_app.h"
 #include "common/engine/core/e_engine.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/wii/e_wiimemorycard.h"
+#endif
 
 static void CheckForFileDescriptorLeaks(const char* fileName, const MemoryDevicePort_t& port_)
 { _pMemoryCard->GetFileRefCount(fileName, port_); }
@@ -103,8 +105,12 @@ EMC_OpStatus SimsMemCardWrap::HasSpaceForSave(MemoryDevice_t device_, bool& bRes
         *status = 0;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     bool fileCheckResult = false;
     ((EWiiMemoryCard*)_pMemoryCard)->IsEnoughFiles(device_, 1, fileCheckResult);
+#else
+    bool fileCheckResult = true;
+#endif
     if (!fileCheckResult && status)
     {
         *status |= kSpaceStatusNoFiles;

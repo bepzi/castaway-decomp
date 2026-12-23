@@ -15,15 +15,18 @@
 #include "common/engine/resource/hddthread.h"
 #include "common/base/core/e_checksum.h"
 
-#include <extras.h>
 #include <string.h>
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 #include "common/engine/manager/e_soundeventman.h"
 #include "common/engine/manager/e_modelman.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/manager/e_textureman.h"
-#include "common/engine/ngc/e_ngcgraphics.h"
+#include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/e_app.h"
 #include "common/base/core/e_file.h"
 #include "target/game/assets/shaders.h"

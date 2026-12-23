@@ -142,7 +142,7 @@ namespace eastl
     ///////////////////////////////////////////////////////////////////////
     template <typename T> 
     struct is_arithmetic : public integral_constant<bool,
-        is_integral<T>::value || is_floating_point<T>::value
+        (is_integral<T>::value || is_floating_point<T>::value)
     >{};
 
 
@@ -156,7 +156,7 @@ namespace eastl
     ///////////////////////////////////////////////////////////////////////
     template <typename T> 
     struct is_fundamental : public integral_constant<bool,
-        is_void<T>::value || is_integral<T>::value || is_floating_point<T>::value
+        (is_void<T>::value || is_integral<T>::value || is_floating_point<T>::value)
     >{};
 
 } // namespace eastl

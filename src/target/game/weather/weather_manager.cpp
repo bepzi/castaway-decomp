@@ -24,7 +24,6 @@
 #include <string.h>
 #include <stdlib.h>
 #include "common/engine/core/e_engine.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "target/game/simulator/core/recon.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/globs.h"

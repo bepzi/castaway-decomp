@@ -2874,7 +2874,7 @@ void ISimsObjectModel::ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3&
     if (pParent && !m_pXOb->IsMultiTile())
     {
         float slotHeight = 0.0f;
-        EA_ALIGNED(EVec3, vOff, 4)(0.0f, 0.0f, 0.0f);
+        EA_ALIGNED(EVec3, vOff, 4) = EVec3(0.0f, 0.0f, 0.0f);
         cXObject* pObject = m_pXOb;
         while (pParent)
         {

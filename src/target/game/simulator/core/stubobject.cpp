@@ -7,7 +7,7 @@
 unsigned int StubObject::MakeNewGUID()
 {
     unsigned int result;
-    long long li;
+    int64_t li;
     GetObjectFolder();
     do
     {

@@ -1,6 +1,6 @@
 #include "target/game/aptstring.h"
 #include "target/game/simulator/core/queue.h"
-#include <math_ppc.h>
+#include <math.h>
 #include "common/base/core/e_math.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_vec4.h"

@@ -1820,7 +1820,16 @@ int GetSimPetPoints() { return 0; }
 
 void SetUIStatusText(const char*, ...) {}
 
-unsigned int GetClockCycleCount() { return OSGetTick(); }
+unsigned int GetClockCycleCount()
+{
+#if defined(EA_PLATFORM_REVOLUTION)
+    return OSGetTick();
+#elif defined(EA_PLATFORM_PS2)
+    unsigned int count;
+    __asm__ __volatile__("mfc0 %0, $9" : "=r"(count));
+    return count;
+#endif
+}
 
 unsigned int LoadHousePreloadDataset(int n, char* s)
 {

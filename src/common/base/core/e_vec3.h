@@ -5,9 +5,11 @@ class EVec2;
 class EVec3;
 
 #include <math.h>
-#include <revolution/MTX.h>
 #include "common/base/core/e_vec2.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include <revolution/MTX.h>
 #include <revolution/MTX/mtxvec.h>
+#endif
 
 class EVec3
 {
@@ -128,7 +130,7 @@ public:
 #if defined(EA_PLATFORM_REVOLUTION)
         return PSVECMag((const Vec*)this);
 #else
-        return sqrtf(MagSq());
+        return fastsqrtf(MagSq());
 #endif
     }
 

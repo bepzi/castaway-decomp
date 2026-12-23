@@ -12,16 +12,18 @@
 #include "common/engine/manager/e_datasetman.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/engine/core/e_engine.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrenderstatecache.h"
+#endif
 #include "common/engine/resource/hddthread.h"
 #include "target/game/global.h"
 #include "target/game/gamedata.h"
 #include "target/game/optionsrecon.h"
 #include "target/game/ui/core/uiaudio.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.h"
+#endif
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
@@ -135,7 +137,9 @@ void TheSimsStartScreenStateMachine::Update(float fDeltaSeconds)
 inline void StartScreenStartState::Startup()
 {
     StateMachineState::Startup();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
+#endif
     g_hddThread.SetPriorityHigh();
 
     s_pVars->m_fStartDoneTime = 0.0f;
@@ -209,7 +213,9 @@ inline void StartScreenStartState::Update(float fDeltaSeconds)
 inline void StartScreenStartState::Draw(ERC* prc)
 {
     StateMachineState::Draw(prc);
+#if defined(EA_PLATFORM_REVOLUTION)
     SetOrthoProjectionMode(true);
+#endif
 
     if (m_pBg != NULL)
     {
@@ -232,5 +238,7 @@ inline void StartScreenStartState::Draw(ERC* prc)
         s_pVars->DrawPressStart(prc);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     SetOrthoProjectionMode(false);
+#endif
 }

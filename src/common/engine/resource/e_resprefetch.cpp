@@ -2,7 +2,6 @@
 #include "common/base/e_standard_macros.h"
 #include "common/engine/manager/e_scratchbuffman.h"
 #include "common/engine/core/e_app.h"
-#include "common/base/ngc/e_ngcsemaphore.h"
 #include "common/base/core/e_event.h"
 
 enum EPrefetchMsgType

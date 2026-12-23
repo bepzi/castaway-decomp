@@ -162,7 +162,7 @@ void EAStringC::Format(const char* pStrFormat, ...)
     vsFormat(pStrFormat, Args);
 }
 
-void EAStringC::vsFormat(const char* const pStrFormat, __va_list_struct* Args)
+void EAStringC::vsFormat(const char* const pStrFormat, va_list Args)
 {
     int iSize = strlen(pStrFormat) * 4;
     int iFilled;

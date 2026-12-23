@@ -17,7 +17,7 @@
 #include "target/game/simulator/core/gamesound.h"
 #include "target/game/player.h"
 #include "common/engine/utility/qtimer.h"
-#include "common/engine/ngc/e_ngcaudio.h"
+#include "common/engine/core/e_audio.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "common/base/e_standard_macros.h"
 

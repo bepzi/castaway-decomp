@@ -4,12 +4,12 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "target/game/simulator/core/tiles.h"
+#include "target/game/simulator/core/penaltyrect.h"
 #include "target/game/simulator/core/routegoal.h"
 #include "target/game/simulator/core/slots.h"
 
 class CCollisionGrid;
 class FTilePt;
-class PenaltyRect;
 class ReconBuffer;
 struct RouteGoal;
 class RoutingSlot;

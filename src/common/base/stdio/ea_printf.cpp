@@ -1,9 +1,17 @@
+#include <EABase/eabase.h>
 #include <stdarg.h>
 #include <string.h>
 #include <math.h>
 #include "common/base/stdio/formatdata.h"
 #include "common/base/stdio/ea_printf.h"
 #include <limits.h>
+
+// What a va_list parameter is: CodeWarrior's va_list is an array.
+#if defined(EA_PLATFORM_REVOLUTION)
+typedef __va_list_struct* VaListArgument;
+#else
+typedef va_list VaListArgument;
+#endif
 
 const int kNoPrecision = INT_MAX;
 const int kMaxWidth = 512;
@@ -230,7 +238,7 @@ static bool StringWriter16To8(const char* pData, size_t nCount, void* pContext8)
     return true;
 }
 
-static char* ReadFormat8(const char* pFormat, FormatData* pFormatData, __va_list_struct** hArguments)
+static char* ReadFormat8(const char* pFormat, FormatData* pFormatData, VaListArgument* hArguments)
 {
     FormatData fd;
     const char* pFormatCurrent = pFormat;
@@ -625,9 +633,9 @@ static char* WriteLong(const FormatData& fd, long lValue, char* pBufferEnd)
     return pCurrent;
 }
 
-static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBufferEnd)
+static char* WriteLongLong(const FormatData& fd, int64_t lValue, char* pBufferEnd)
 {
-    unsigned long long ulValue = lValue;
+    uint64_t ulValue = lValue;
     unsigned int nBase;
     unsigned int nShift = 0;
     unsigned int nAnd = 0;
@@ -660,7 +668,7 @@ static char* WriteLongLong(const FormatData& fd, long long lValue, char* pBuffer
                 nBase = 10;
                 if (lValue < 0)
                 {
-                    ulValue = (unsigned long long)-lValue;
+                    ulValue = (uint64_t)-lValue;
                     bNegative = true;
                 }
                 break;
@@ -907,8 +915,8 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
     nWriteCountSum = 0;
     lValue = 0;
     ulValue = 0;
-    long long llValue = 0;
-    unsigned long long ullValue = 0;
+    int64_t llValue = 0;
+    uint64_t ullValue = 0;
 
     while (*pFormatCurrent)
     {
@@ -941,7 +949,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
             case 'i':
                 if (fd.m_modifier == kModifierLongLong)
                 {
-                    llValue = va_arg(arguments, long long);
+                    llValue = va_arg(arguments, int64_t);
                 }
                 else if (fd.m_modifier == kModifierLong || fd.m_modifier == kModifierLongDouble)
                 {
@@ -950,13 +958,13 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 else if (fd.m_modifier == kModifierInt64)
                 {
                     fd.m_modifier = kModifierLongLong;
-                    llValue = va_arg(arguments, long long);
+                    llValue = va_arg(arguments, int64_t);
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
                     // POTENTIAL RETAIL BUG: read but never printed
-                    va_arg(arguments, long long);
-                    llValue = va_arg(arguments, long long);
+                    va_arg(arguments, int64_t);
+                    llValue = va_arg(arguments, int64_t);
                 }
                 else
                 {
@@ -993,18 +1001,18 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                 }
                 else if (fd.m_modifier == kModifierLongLong)
                 {
-                    ullValue = va_arg(arguments, unsigned long long);
+                    ullValue = va_arg(arguments, uint64_t);
                 }
                 else if (fd.m_modifier == kModifierInt64)
                 {
                     fd.m_modifier = kModifierLongLong;
-                    ullValue = va_arg(arguments, unsigned long long);
+                    ullValue = va_arg(arguments, uint64_t);
                 }
                 else if (fd.m_modifier == kModifierInt128)
                 {
                     // POTENTIAL RETAIL BUG: read but never printed
-                    va_arg(arguments, unsigned long long);
-                    ullValue = va_arg(arguments, unsigned long long);
+                    va_arg(arguments, uint64_t);
+                    ullValue = va_arg(arguments, uint64_t);
                 }
                 else
                 {
@@ -1124,7 +1132,7 @@ static int VprintfCore8(bool (*pWriteFunction8)(const char*, size_t, void*),
                         *(long*)pBufferData8 = nWriteCountSum;
                         break;
                     case kModifierLongLong:
-                        *(long long*)pBufferData8 = nWriteCountSum;
+                        *(int64_t*)pBufferData8 = nWriteCountSum;
                         break;
                     case kModifierNone:
                     default:

@@ -6,7 +6,6 @@
 #include "common/base/core/e_vec2.h"
 #include "target/game/ui/core/uidraw.h"
 #include "target/game/ui/core/uiupdate.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
 #include "target/game/aptauxpceorgl.h"
 
 class EControllerManager;

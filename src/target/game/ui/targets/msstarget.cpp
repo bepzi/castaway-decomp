@@ -3,7 +3,6 @@
 #include "target/game/ui/core/uibase.h"
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"
-#include "common/engine/ngc/e_ngcaudio.h"
 #include "common/base/core/wcharutil.h"
 #include "target/game/aptauxpceorgl.h"
 #include "common/engine/core/e_audio.h"

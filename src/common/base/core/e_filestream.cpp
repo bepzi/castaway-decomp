@@ -1,5 +1,9 @@
 #include "common/base/core/e_storage.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcfilesystem.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2filesystem.h"
+#endif
 
 #include "common/base/core/e_storage.h"
 
@@ -26,7 +30,11 @@ protected:
     bool m_bOwn;
 };
 
+#if defined(EA_PLATFORM_REVOLUTION)
 ENgcFileSystem _eorFileSys;
+#elif defined(EA_PLATFORM_PS2)
+EPs2FileSystem _eorFileSys;
+#endif
 
 EFileStream::~EFileStream() { Close(); }
 

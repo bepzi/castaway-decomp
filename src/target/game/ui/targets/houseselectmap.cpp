@@ -29,7 +29,6 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/base/core/e_string.h"
-#include "common/engine/ngc/e_ngcengine.h"
 
 #include <stdlib.h>
 #include "target/game/assets/animations.h"

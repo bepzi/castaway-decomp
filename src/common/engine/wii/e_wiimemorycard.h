@@ -7,8 +7,6 @@
 
 class MemoryDevicePort_t;
 
-extern EMemoryCard* _pMemoryCard;
-
 class EWiiMemoryCard : public EMemoryCard
 {
 public:

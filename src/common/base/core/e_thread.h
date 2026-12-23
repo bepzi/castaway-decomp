@@ -2,9 +2,11 @@
 #define COMMON_BASE_CORE_E_THREAD_H
 
 #include <stddef.h>
-#include <revolution/OS/OSThread.h>
 #include "common/base/core/e_linkedlist.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include <revolution/OS/OSThread.h>
 #include <revolution/OS.h>
+#endif
 
 class EThread
 {
@@ -37,7 +39,9 @@ public:
     EThread* m_pNextThread;
 
 protected:
+#if defined(EA_PLATFORM_REVOLUTION)
     OSThread m_osThread;
+#endif
     int m_threadId;
     void* m_pStack;
     int m_stackSize;

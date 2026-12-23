@@ -9,7 +9,6 @@
 #include "common/engine/resource/iffmap.h"
 #include <string.h>
 #include <stdlib.h>
-#include <extras.h>
 
 struct TreeSetHeader
 {

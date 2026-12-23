@@ -2,7 +2,11 @@
 #include "common/base/core/e_debug.h"
 #include "common/engine/utility/qtimer.h"
 #include "target/game/gamedata.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/base/ngc/e_ngcsleep.h"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/e_ps2sleep.h"
+#endif
 #include "common/engine/manager/e_animman.h"
 #include "target/game/animation/adult_sim_animator.h"
 #include "target/game/animation/boar_animator.h"
@@ -74,7 +78,9 @@ ESim::ESim(cXPerson* person)
     {
         m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
         s_nNumInitializingSims++;
+#if defined(EA_PLATFORM_REVOLUTION)
         SyncPerEntity(true);
+#endif
     }
 
     m_otd.SetDefaults();
@@ -894,10 +900,12 @@ void ESim::Draw(ELevelDrawData& renderParam)
         if (m_nFramesToSyncEntityOnSimInitWiiHack == 0)
         {
             s_nNumInitializingSims = ESIM_MAX(s_nNumInitializingSims - 1, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
             if (s_nNumInitializingSims == 0)
             {
                 SyncPerEntity(false);
             }
+#endif
         }
     }
 
@@ -1173,7 +1181,9 @@ void ESim::UpdateSkinChange()
             m_pSimModel->UseChangingModels();
             m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
             s_nNumInitializingSims++;
+#if defined(EA_PLATFORM_REVOLUTION)
             SyncPerEntity(true);
+#endif
             m_removeMorphResource = true;
             s_changingSim = NULL;
             m_SkinChangeStage = kSIM_SKINCHANGE_STATE_END;

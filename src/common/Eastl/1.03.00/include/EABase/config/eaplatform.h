@@ -95,6 +95,16 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     #define EA_PLATFORM_DESCRIPTION "Revolution on PowerPC"
     #define EA_PLATFORM_CONSOLE
 
+// PlayStation 2, GCC for the Emotion Engine.
+#elif defined(EA_PLATFORM_PS2) || (defined(__GNUC__) && defined(__R5900__))
+    #undef  EA_PLATFORM_PS2
+    #define EA_PLATFORM_PS2 1
+    #define EA_PLATFORM_NAME "PS2"
+    #define EA_PROCESSOR_MIPS
+    #define EA_SYSTEM_LITTLE_ENDIAN
+    #define EA_PLATFORM_DESCRIPTION "PS2 on MIPS"
+    #define EA_PLATFORM_CONSOLE
+
 // PlayStation 3 PPU (Primary Processing Unit)
 #elif defined(EA_PLATFORM_PS3_PPU) || defined(EA_PLATFORM_PS3) || defined(__PU__) || defined(__PPU__)
     #undef  EA_PLATFORM_PS3_PPU

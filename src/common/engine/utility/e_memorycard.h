@@ -96,4 +96,6 @@ void EMemoryCard::SetChecksum(T* pInData, unsigned int size)
     pInData->m_uChecksum = EChecksum::Compute(pInData, size);
 }
 
+extern EMemoryCard* _pMemoryCard;
+
 #endif

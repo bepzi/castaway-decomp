@@ -69,6 +69,8 @@ struct EShaderRenderPassDef
     EVec2 vUVOffset;
 };
 
+static const int E_MAX_RENDER_PASSES = 2;
+
 struct EShaderDef
 {
     EShaderDef()

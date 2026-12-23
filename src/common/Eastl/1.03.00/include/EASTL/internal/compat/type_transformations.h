@@ -1,0 +1,6 @@
+#ifndef EASTL_INTERNAL_COMPAT_TYPE_TRANSFORMATIONS_H
+#define EASTL_INTERNAL_COMPAT_TYPE_TRANSFORMATIONS_H
+
+#include <EASTL/internal/type_transformations.h>
+
+#endif

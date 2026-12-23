@@ -2,11 +2,17 @@
 #include <EABase/eabase.h>
 #include <math.h>
 #include "common/base/core/e_vec4.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include <revolution/MTX.h>
+#elif defined(EA_PLATFORM_PS2)
+#include <eekernel.h>
+#endif
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_quat.h"
 #include "common/base/e_standard_macros.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include <revolution/MTX/mtx44.h>
+#endif
 
 #pragma push
 #ifdef FORCE_WII_MATCH
@@ -21,7 +27,47 @@ EVec4 operator*(const EVec4& v, const EMat4& m)
                  v.x * m.d[0][3] + v.y * m.d[1][3] + v.z * m.d[2][3] + v.w * m.d[3][3]);
 }
 
-void EMat4::Mult4x4(const EMat4& a, const EMat4& b) { PSMTX44Concat(a.d, b.d, d); }
+void EMat4::Mult4x4(const EMat4& a, const EMat4& b)
+{
+#if defined(EA_PLATFORM_REVOLUTION)
+    PSMTX44Concat(a.d, b.d, d);
+#elif defined(EA_PLATFORM_PS2)
+    DIntr();
+    __asm__ __volatile__(
+        "lqc2 $vf4, 0x0(%2)\n\t"
+        "lqc2 $vf5, 0x10(%2)\n\t"
+        "lqc2 $vf6, 0x20(%2)\n\t"
+        "lqc2 $vf7, 0x30(%2)\n\t"
+        "lqc2 $vf8, 0x0(%1)\n\t"
+        "vmulax.xyzw $ACC, $vf4, $vf8x\n\t"
+        "vmadday.xyzw $ACC, $vf5, $vf8y\n\t"
+        "vmaddaz.xyzw $ACC, $vf6, $vf8z\n\t"
+        "vmaddw.xyzw $vf9, $vf7, $vf8w\n\t"
+        "lqc2 $vf10, 0x10(%1)\n\t"
+        "vmulax.xyzw $ACC, $vf4, $vf10x\n\t"
+        "vmadday.xyzw $ACC, $vf5, $vf10y\n\t"
+        "vmaddaz.xyzw $ACC, $vf6, $vf10z\n\t"
+        "vmaddw.xyzw $vf8, $vf7, $vf10w\n\t"
+        "sqc2 $vf9, 0x0(%0)\n\t"
+        "lqc2 $vf11, 0x20(%1)\n\t"
+        "vmulax.xyzw $ACC, $vf4, $vf11x\n\t"
+        "vmadday.xyzw $ACC, $vf5, $vf11y\n\t"
+        "vmaddaz.xyzw $ACC, $vf6, $vf11z\n\t"
+        "vmaddw.xyzw $vf9, $vf7, $vf11w\n\t"
+        "sqc2 $vf8, 0x10(%0)\n\t"
+        "lqc2 $vf10, 0x30(%1)\n\t"
+        "vmulax.xyzw $ACC, $vf4, $vf10x\n\t"
+        "vmadday.xyzw $ACC, $vf5, $vf10y\n\t"
+        "vmaddaz.xyzw $ACC, $vf6, $vf10z\n\t"
+        "vmaddw.xyzw $vf8, $vf7, $vf10w\n\t"
+        "sqc2 $vf9, 0x20(%0)\n\t"
+        "sqc2 $vf8, 0x30(%0)"
+        :
+        : "r"(this), "r"(&a), "r"(&b)
+        : "memory");
+    EIntr();
+#endif
+}
 
 EMat4& EMat4::PreScale(float s)
 {
@@ -480,8 +526,8 @@ float EMat4::ExtractAxisRotation(const EVec3& vAxis) const
 
 void EMat4::GetLookAtPos(EVec3& vPos, EVec3& vLookAt, EVec3& vUp)
 {
-    vPos = (const EVec3&)d[3];
-    vLookAt = vPos - (const EVec3&)d[2];
+    vPos = *(const EVec3*)d[3];
+    vLookAt = vPos - *(const EVec3*)d[2];
     vUp = EVec4(d[2][1] * d[0][2] - d[2][2] * d[0][1], d[2][2] * d[0][0] - d[2][0] * d[0][2],
                 d[2][0] * d[0][1] - d[2][1] * d[0][0], 1.0f);
 }
@@ -634,8 +680,8 @@ EMat4& EMat4::BlendQuat(float u, const EMat4& mA, const EMat4& mB)
 
     qA.FromMat4(mA);
     qB.FromMat4(mB);
-    vA = (const EVec3&)mA.d[3];
-    vB = (const EVec3&)mB.d[3];
+    vA = *(const EVec3*)mA.d[3];
+    vB = *(const EVec3*)mB.d[3];
 
     BlendQuatSlerp(qBlended, u, qA, qB);
     qBlended.ToMat4(*this);

@@ -10,7 +10,7 @@
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/xprimitives.h"
 #include <EASTL/iterator.h>
-#include <math_ppc.h>
+#include <math.h>
 #include "lottolottransition.h"
 #include "target/game/global.h"
 #include "globs.h"

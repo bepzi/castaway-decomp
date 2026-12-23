@@ -3,7 +3,6 @@
 #include "target/game/simulator/core/nghresfile.h"
 #include "common/base/core/bittricks.h"
 #include "common/engine/utility/e_memorycard.h"
-#include "common/engine/wii/e_wiimemorycard.h"
 
 static const int kCacheSizeGranularity = 8 * 1024;
 static const int kEmptySectionSize = 512;

@@ -12,8 +12,6 @@
 #include "common/engine/utility/e_vibrate.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "common/engine/ngc/e_ngcengine.h"
 #include "common/engine/graphics/e_rc.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/simulator/core/globs.h"
@@ -46,8 +44,12 @@
 #include "target/game/assets/shaders.h"
 #include "target/game/assets/movies.h"
 #include "common/base/e_standard_macros.h"
-#include "common/base/ngc/dvd_fileinfo.h"
 #include "common/engine/graphics/e_window.h"
+#include "common/engine/core/e_engine.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/ngc/e_ngcengine.h"
+#include "common/base/ngc/dvd_fileinfo.h"
+#endif
 
 static const unsigned short* s_NintendoLicenseText = (const unsigned short*)L"Licensed by Nintendo";
 GameData _gd;
@@ -803,6 +805,7 @@ bool GameData::SystemPreUpdate()
     }
     m_bWasCtrlTwoUnplugged = false;
 
+#if defined(EA_PLATFORM_REVOLUTION)
     int status = ENgcEngine::NgcDvdGetDriveStatus();
     switch (status)
     {
@@ -812,6 +815,7 @@ bool GameData::SystemPreUpdate()
         case DVD_STATE_RETRY:
             return false;
     }
+#endif
 
     if (_globals.m_pCheats != NULL)
     {
@@ -825,6 +829,7 @@ float GameData::GetEighteen() { return 18.0f; }
 
 bool GameData::SystemPreDraw(ERC*)
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     int status = ENgcEngine::NgcDvdGetDriveStatus();
     switch (status)
     {
@@ -836,6 +841,9 @@ bool GameData::SystemPreDraw(ERC*)
         case DVD_STATE_RETRY:
             return false;
     }
+#else
+    return true;
+#endif
 }
 
 void GameData::SystemPostDraw(ERC* prc) const

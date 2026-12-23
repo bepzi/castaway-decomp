@@ -94,7 +94,7 @@ namespace EA
             struct DbgIterator : public DbgIteratorBase<T, DbgIterator>
             {
             public:
-                DbgIterator(T* cur, T* begin, T* end) : DbgIteratorBase<T, DbgIterator>(cur, begin, end) {}
+                DbgIterator(T* cur, T* begin, T* end) : BasicString::DbgIteratorBase<T, DbgIterator>(cur, begin, end) {}
                 T* operator->() const
                 {
                     this->Validate();

@@ -24,7 +24,6 @@
 #include "common/engine/manager/e_datasetman.h"
 #include "common/engine/resource/e_rdataset.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
 #include "target/game/interactor/blueprintmode.h"
 #include "target/game/interactor/hutplacemanipulator.h"
 #include "target/game/interactor/wallmanipulator.h"

@@ -398,7 +398,7 @@ void EAnimController::Update(EVec3* pvPosInOut, EVec3* pvRotInOut, EVec3 vScaleI
     }
 
     m_nAccumNodeStateFlags = 0;
-    EA_ALIGNED(EVec3, vAccumPos, 4)(0.0f);
+    EA_ALIGNED(EVec3, vAccumPos, 4) = EVec3(0.0f);
     EVec3 vAccumRot(0.0f);
     TNodeList<EACEventRange*> eventRanges;
 
@@ -3293,7 +3293,7 @@ void EAnimController::UpdateEnableBoneTranslationFlag()
          iter = m_boneConstantDeltaTransMap.Next(iter))
     {
         EVec3* pDelta = m_boneConstantDeltaTransMap.GetValue(iter);
-        if (PSVECMag((const Vec*)pDelta) > 0.0f)
+        if (pDelta->Mag() > 0.0f)
         {
             isTransEnabled = true;
             break;
@@ -3308,7 +3308,7 @@ void EAnimController::UpdateEnableBoneTranslationFlag()
     for (RBIteratorPtrType* iter = m_boneMorphDeltaTransMap.Head(); iter; iter = m_boneMorphDeltaTransMap.Next(iter))
     {
         EVec3* pDelta = m_boneMorphDeltaTransMap.GetValue(iter);
-        if (PSVECMag((const Vec*)pDelta) > 0.0f)
+        if (pDelta->Mag() > 0.0f)
         {
             isTransEnabled = true;
             break;

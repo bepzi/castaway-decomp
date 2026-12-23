@@ -2,7 +2,6 @@
 #define TARGET_EXTERNAL_APT_SOURCE_APT_STRING_EASTRING_INL
 
 #include <string.h>
-#include <extras.h>
 #include "target/external/apt/include/apt/DogmaAllocator.h"
 #include "target/external/apt/source/Apt/string/EAString.h"
 

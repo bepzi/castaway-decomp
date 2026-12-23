@@ -3,9 +3,11 @@
 #include "target/game/loadingscreen.h"
 #include "target/game/ui/targets/tirtarget.h"
 #include "target/game/fader.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.h"
 #include "target/game/Wii/homebuttonmenu.h"
+#endif
 #include "common/base/e_standard_macros.h"
 
 LoadingScreenStateMachine* LoadingScreenStateMachine::s_pSM;
@@ -216,8 +218,10 @@ bool LoadingScreenStateMachine::LoadInProgress()
 
 void IrisTransitionInState::Startup()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(false, 0);
     _wiiHomeButton.Disable(0, 0);
+#endif
     StateMachineState::Startup();
     LoadingScreenStateMachine::GetSingleton()->CreateIris();
 }
@@ -291,6 +295,8 @@ void IrisTransitionOutState::Shutdown()
 {
     StateMachineState::Shutdown();
     LoadingScreenStateMachine::GetSingleton()->DeleteIris();
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCStateMachine::Monitor(true, 0);
     _wiiHomeButton.Enable();
+#endif
 }

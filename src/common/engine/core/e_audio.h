@@ -105,4 +105,18 @@ struct EVoiceDesc
     bool bLooping;
 };
 
+struct EPMDesc
+{
+    EPMDesc(unsigned int id, bool loop);
+    EPMDesc(const char* name, bool looping);
+
+    unsigned int uAudioStreamID;
+    int sLoopStartOffset;
+    int sLoopEndOffset;
+    bool bLooping;
+    bool bPaused;
+};
+
+extern EAudio* _pActualAudio;
+
 #endif

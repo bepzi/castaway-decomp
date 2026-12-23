@@ -2,7 +2,9 @@
 #define TARGET_GAME_UI_TARGETS_TRCTARGET_H
 
 #include "common/base/core/e_vec2.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/wii/e_wiipadinfo.h"
+#endif
 #include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/uireflow.h"
@@ -32,14 +34,18 @@ public:
     bool IsShowing() { return m_dialogState == eTRCState_Loading || m_dialogState == eTRCState_Visible; }
     TRCTarget();
     void ShowCoreDialog(long);
+#if defined(EA_PLATFORM_REVOLUTION)
     void ShowExtensionDialog(_PADDataType type, long);
+#endif
     void ShowBatteryLowDialog(long);
     void SpawnDialog();
     void CalculateBackgroundSize();
     float CalculateMaxOptionWidth();
     EVec2 GetOptionTextSize(unsigned short* text, EVec2 vTL, EVec2 vBR);
     void SetupWidgets();
+#if defined(EA_PLATFORM_REVOLUTION)
     void HideDialog(_PADDataType, long);
+#endif
 
 private:
     eTRCState m_dialogState;

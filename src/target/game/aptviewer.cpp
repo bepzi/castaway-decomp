@@ -8,7 +8,6 @@
 #include "common/engine/utility/qtimer.h"
 #include "target/external/aptxmlimpl/source/AptXmlImpl/dirtyxml.h"
 #include "target/game/aptauxpceorgl.h"
-#include "common/engine/ngc/e_ngcrc.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "target/game/global.h"
@@ -20,6 +19,9 @@
 #include "target/game/ui/targets/g2dtarget.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "common/base/e_standard_macros.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/ngc/e_ngcrc.h"
+#endif
 
 static QTimer s_qtimerInside;
 static QTimer s_qtimerOutside;
@@ -192,7 +194,9 @@ void AptViewer::Draw(ERC* rc)
         return;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     ((ENgcRC*)rc)->TextureCacheInvalidate();
+#endif
     m_mutex.Acquire(ESyncObject::kWaitForever);
     UIDrawTable::Instance()->ExecuteDrawsPreFlash(rc);
     AptAuxPCEorGL_SetRC(rc);

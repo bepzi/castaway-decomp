@@ -23,7 +23,6 @@
 #include "common/engine/manager/e_datasetman.h"
 #include "common/engine/resource/e_rdataset.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
 #include "target/game/interactor/blueprintmode.h"
 #include "target/game/interactor/hutplacemanipulator.h"
 #include "target/game/interactor/wallmanipulator.h"
@@ -2956,8 +2955,8 @@ BBHPriceInfo PCTTarget::calc_wall_value(const InteractorModule::Interactor::Call
 
     if (m_IsPlaceMode)
     {
-        retInfo.value = __abs(pWallData->m_numChangeInNumSegments * m_BuildItemPrice);
-        retInfo.count = __abs(pWallData->m_numChangeInNumSegments);
+        retInfo.value = EABS(pWallData->m_numChangeInNumSegments * m_BuildItemPrice);
+        retInfo.count = EABS(pWallData->m_numChangeInNumSegments);
         retInfo.unitValue = m_BuildItemPrice;
     }
     else
@@ -3074,7 +3073,7 @@ BBHPriceInfo PCTTarget::calc_wallpaper_value(const InteractorModule::Interactor:
 
     if (m_IsPlaceMode)
     {
-        retInfo.value = __abs(pWallpaperData->m_numChangeInNumSegments * m_BuildItemPrice);
+        retInfo.value = EABS(pWallpaperData->m_numChangeInNumSegments * m_BuildItemPrice);
         retInfo.count = pWallpaperData->m_numChangeInNumSegments;
         retInfo.unitValue = m_BuildItemPrice;
     }
