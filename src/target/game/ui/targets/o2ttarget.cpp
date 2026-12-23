@@ -185,11 +185,15 @@ O2TTarget::O2TTarget(int)
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "O2TTarget::O2TTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#else
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "O2TTarget::O2TTarget");
+#endif
 }
 
 O2TTarget::~O2TTarget()
@@ -210,10 +214,14 @@ O2TTarget::~O2TTarget()
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "O2TTarget::~O2TTarget");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "O2TTarget::~O2TTarget");
+#endif
 }
 
 void O2TTarget::Update()

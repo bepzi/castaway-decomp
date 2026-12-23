@@ -863,11 +863,13 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             m_pTabInfo = BB5TabInfoForObjects;
             launch_bbs();
 
+#if defined(EA_PLATFORM_REVOLUTION)
             if (!_globals.Cheats.m_StopReadingDPD)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget::ShowCursor");
                 CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
             }
+#endif
             break;
         case kPCTMode_Tools:
         default:
@@ -880,11 +882,15 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
             install_bbs_icons(m_pTabInfo, EAArrayCount(BB5TabInfoForTools));
             _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_BuildBuySections);
 
+#if defined(EA_PLATFORM_REVOLUTION)
             if (!_globals.Cheats.m_StopReadingDPD)
             {
                 CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PCTTarget::ShowCursor");
                 CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
             }
+#else
+            CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PCTTarget BBS");
+#endif
             break;
     }
 
@@ -957,10 +963,12 @@ PCTTarget::~PCTTarget()
         CURTarget::Instance()->AddVisibilityRef(m_SecondaryCURRefID, "Secondary PCT BBS add from ~");
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PCTTarget::~PCTTarget");
     }
+#endif
 
     _gd.SetBuildBuyPlayer(-1);
     InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy();
@@ -2052,10 +2060,12 @@ bool PCTTarget::on_PCT_SetVisible(bool visible)
             popAptButtonFilter(m_BBSControllerFilterID);
             m_BBSControllerFilterID = 0;
         }
+#if defined(EA_PLATFORM_REVOLUTION)
         if (!m_SecondaryCURRefID)
         {
             CURTarget::Instance()->DelVisibilityRef(m_SecondaryCURRefID, "Secondary PCT BBS del");
         }
+#endif
     }
     else
     {
@@ -3651,7 +3661,11 @@ bool PCTTarget::FlashScreenReady()
     {
         return false;
     }
-    return !pUISM->IsScreenManaged(UIScreenID_BuildBuyHUD);
+    if (pUISM->IsScreenManaged(UIScreenID_BuildBuyHUD))
+    {
+        return false;
+    }
+    return true;
 }
 
 void MakeHutRecipe() { HutRecipe recipe; }

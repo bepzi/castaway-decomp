@@ -112,16 +112,24 @@ public:
     virtual EMovie* AllocMovie() = 0;
     virtual void FreeMovie(EMovie*) = 0;
     virtual void SetUpNormalMapMatrix();
+#if defined(EA_PLATFORM_REVOLUTION)
     bool GetWiiWideScreen() const { return m_bWiiFullScreen; }
     float GetWiiWideScreenXScale() const { return m_WiiWideScreenXScale; }
     float GetWiiWideScreenXOffset() const { return m_WiiWideScreenXOffset; }
     float GetWiiWideScreenXOffsetScaled() const { return m_WiiWideScreenXOffsetScaled; }
+    void SetWiiWideScreen(bool bFullScreen);
+#else // no widescreen mode
+    bool GetWiiWideScreen() const { return false; }
+    float GetWiiWideScreenXScale() const { return 1.0f; }
+    float GetWiiWideScreenXOffset() const { return 0.0f; }
+    float GetWiiWideScreenXOffsetScaled() const { return 0.0f; }
+    void SetWiiWideScreen(bool) {}
+#endif
     int GetScreenXSize() { return m_xScreen; }
     int GetScreenYSize() { return m_yScreen; }
     void SetScreenXOffset(int x) { m_xOffset = x; }
     void SetScreenYOffset(int y) { m_yOffset = y; }
     EGraphics();
-    void SetWiiWideScreen(bool bFullScreen);
     void DeallocateDL(EDL* pDL, RCMode mode);
     void ComputeViewport(EViewport& vp, const TRect<float>& rect);
     void LoadSystemFont();
@@ -164,10 +172,12 @@ protected:
     bool m_allowWireframe;
     bool m_renderOnlyFirstPass;
     float m_AspectRatio;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bWiiFullScreen;
     float m_WiiWideScreenXScale;
     float m_WiiWideScreenXOffset;
     float m_WiiWideScreenXOffsetScaled;
+#endif
 
 public:
     ERC* m_pRCImmediate;

@@ -271,11 +271,15 @@ KFTTarget::KFTTarget(KFTTarget::eKFTType mode, UIObjectBase* parent)
     UIAUDIO::Instance()->PlaySound(kSample_ui_page_turn);
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Crafting);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "KFTTarget::KFTTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#else
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KFTTarget::KFTTarget");
+#endif
     H2DTarget::IncPause(false);
 }
 
@@ -292,10 +296,14 @@ KFTTarget::~KFTTarget()
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Crafting);
     UIObjectBase::popAptButtonFilter(m_filterId);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KFTTarget::~KFTTarget");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "KFTTarget::~KFTTarget");
+#endif
     InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy();
 }
 
@@ -838,14 +846,22 @@ void KFTTarget::VisibilityCallFunction(bool bShow)
     if (bShow)
     {
         UpdatedSelectedItemInfo();
+#if defined(EA_PLATFORM_REVOLUTION)
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "KFTTarget::VisibilityCallFunction Show");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
+#else
+        CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KFTTarget::VisibilityCallFunction Show");
+#endif
         AptViewer_CallFunction("kftShow", NULL, NULL, 0, NULL);
     }
     else
     {
         m_InteractorManager.Initialize();
+#if defined(EA_PLATFORM_REVOLUTION)
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "KFTTarget::VisibilityCallFunction Hide");
+#else
+        CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "KFTTarget::VisibilityCallFunction Hide");
+#endif
         AptViewer_CallFunction("kftHide", NULL, NULL, 0, NULL);
     }
 }

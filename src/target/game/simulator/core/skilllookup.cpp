@@ -27,7 +27,21 @@ public:
     static const int kNumSexes = 2;
 
 public:
-    GlobalSkillTables();
+    GlobalSkillTables()
+    {
+        stdBaseline.CreateInstance();
+        stdGender[Sim::kMale].CreateInstance();
+        stdGender[Sim::kFemale].CreateInstance();
+        stdChimp.CreateInstance();
+        stdBoar.CreateInstance();
+        legacyPerson.CreateInstance();
+        legacyGlobal.CreateInstance();
+
+        for (int i = 0; i < kNumMiscTables; i++)
+        {
+            misc[i].CreateInstance();
+        }
+    }
 
     AUTOPTR<AnimTable> stdBaseline;
     AUTOPTR<AnimTable> stdGender[kNumSexes];
@@ -74,22 +88,6 @@ void InitSkillLookup()
     }
 }
 
-inline GlobalSkillTables::GlobalSkillTables()
-{
-    stdBaseline.CreateInstance();
-    stdGender[Sim::kMale].CreateInstance();
-    stdGender[Sim::kFemale].CreateInstance();
-    stdChimp.CreateInstance();
-    stdBoar.CreateInstance();
-    legacyPerson.CreateInstance();
-    legacyGlobal.CreateInstance();
-
-    for (int i = 0; i < kNumMiscTables; i++)
-    {
-        misc[i].CreateInstance();
-    }
-}
-
 void DestroySkillLookup() { SAFE_DELETE(sTables); }
 
 TreeReturnCode resolveSkillForPassiveInfluence(cXObject* pObj,
@@ -99,8 +97,8 @@ TreeReturnCode resolveSkillForPassiveInfluence(cXObject* pObj,
                                                bool& scale)
 {
     scale = false;
-    signed short animID = param->animID;
     theSkill = NULL;
+    signed short animID = param->animID;
     if (param->GetUsesStackVar())
     {
         animID = elem->GetParams()[animID];

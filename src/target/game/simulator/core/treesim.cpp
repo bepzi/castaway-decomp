@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/treesim.h"
+#include "target/game/simulator/core/bomb.h"
 #include "common/base/core/e_debug.h"
 #include "target/game/simulator/objectdata/behaviornode.h"
 #include "target/game/simulator/core/behavior.h"
@@ -20,24 +21,10 @@ enum NodeTransition
 static const unsigned int kMinTreeStackSize = 512;
 static const int kTreeTypeParamIsFirstNode = 4;
 
-#define TREE_ERROR(n)  \
-    g_bTreeAssert = 1; \
-    fError = n;        \
-    Error(n);
-#define TREE_STOP_IF(cond, n)   \
-    do                          \
-    {                           \
-        if (cond)               \
-        {                       \
-            TREE_ERROR(n)       \
-            return kNA_StopSim; \
-        }                       \
-    } while (0)
-
 bool TreeSim::sInMainSim = true;
 short TreeSim::sMaxIterations = 25000;
-float TreeSim::sTooLongInPrimTime = 2.0e+01f;
-float TreeSim::sTooLongInTickTime = 5.0e+01f;
+float TreeSim::sTooLongInPrimTime = 20.0f;
+float TreeSim::sTooLongInTickTime = 50.0f;
 bool TreeSim::sTraceOnlyOnPrimBreak = true;
 bool TreeSim::sBreakOnCallTreeStringFailure = true;
 
@@ -333,18 +320,19 @@ bool TreeSim::RunCheckTree(Behavior* beh, short stackObjectID, short treeID, sho
                 break;
             }
 
-            NodeAction result = DoNodeAction(elem);
-            if (result == kNA_Continue || result < 0 || result >= 3)
+            switch (DoNodeAction(elem))
             {
-                continue;
+                case kNA_Continue:
+                    break;
+                case kNA_TickFinished:
+                case kNA_StopSim:
+                    if (m_pObject->GetError() == kTreeErrorNone)
+                    {
+                        TREE_ERROR_RETURN(kTreeErrorUnknown1103, false);
+                    }
+                    m_pObject->HandleError();
+                    return false;
             }
-
-            if (m_pObject->GetError() == kTreeErrorNone)
-            {
-                TREE_ERROR(kTreeErrorUnknown1103) return false;
-            }
-            m_pObject->HandleError();
-            return false;
         }
 
         E_ASSERT(elem->GetTreeID());
@@ -385,7 +373,7 @@ NodeAction TreeSim::DoNodeAction(StackElem* elem)
     {
         if (HasMainTreeSim())
         {
-            TREE_ERROR(kTreeErrorUnknown1102) return kNA_StopSim;
+            TREE_ERROR_RETURN(kTreeErrorUnknown1102, kNA_StopSim);
         }
         return kNA_TickFinished;
     }
@@ -394,7 +382,7 @@ NodeAction TreeSim::DoNodeAction(StackElem* elem)
     {
         if (fStack.GetStackSize() < 2)
         {
-            TREE_ERROR(kTreeErrorStackUnderflow) return kNA_StopSim;
+            TREE_ERROR_RETURN(kTreeErrorStackUnderflow, kNA_StopSim);
         }
 
         fStack.Pop();
@@ -434,9 +422,9 @@ NodeAction TreeSim::DoNodeActionNormal(StackElem* elem, BehaviorNode* node)
         ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
         if (elem->fBehavior->GetTree(node->GetTreeID(), tree.AsPPTypeParam(), true))
         {
-            TREE_ERROR(kTreeErrorUnknown1000) return kNA_StopSim;
+            TREE_ERROR_RETURN(kTreeErrorUnknown1000, kNA_StopSim);
         }
-        TREE_ERROR(kTreeErrorUnknown1102) return kNA_StopSim;
+        TREE_ERROR_RETURN(kTreeErrorUnknown1102, kNA_StopSim);
     }
 
     return kNA_Continue;
@@ -483,14 +471,14 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
     switch (transition)
     {
         case kTransitionError:
-            TREE_ERROR(kTreeErrorBadTransition) return kNA_StopSim;
+            TREE_ERROR_RETURN(kTreeErrorBadTransition, kNA_StopSim);
 
         case kTransitionTrue:
         case kTransitionFalse:
         {
             if (fStack.GetStackSize() < 2)
             {
-                TREE_ERROR(kTreeErrorStackUnderflow) return kNA_StopSim;
+                TREE_ERROR_RETURN(kTreeErrorStackUnderflow, kNA_StopSim);
             }
 
             fStack.Pop();
@@ -535,7 +523,7 @@ NodeAction TreeSim::DoNodeActionTransition(StackElem* elem)
         }
 
         default:
-            TREE_ERROR(kTreeErrorBadTransition) return kNA_StopSim;
+            TREE_ERROR_RETURN(kTreeErrorBadTransition, kNA_StopSim);
     }
 }
 

@@ -6,7 +6,7 @@
 
 // The line a statement has in the original file, where the line itself is compiled in (an assertion, an
 // allocation). The matching build needs the original's number; any other build reports its own.
-#ifdef FORCE_WII_MATCH
+#if defined(FORCE_WII_MATCH) || defined(FORCE_PS2_MATCH)
 #define SOURCE_LINE(line) (line)
 #else
 #define SOURCE_LINE(line) __LINE__
@@ -17,18 +17,16 @@
 #define HALF_PI (PI / 2.0f)
 
 #define SAFE_DELETE(p) \
-    do                 \
     {                  \
         delete (p);    \
         (p) = NULL;    \
-    } while (0)
+    }
 
 #define SAFE_DELETE_ARR(p) \
-    do                     \
     {                      \
         delete[] (p);      \
         (p) = NULL;        \
-    } while (0)
+    }
 
 #define SAFE_DEL_REF(p)    \
     do                     \
@@ -38,6 +36,16 @@
             (p)->DelRef(); \
             (p) = NULL;    \
         }                  \
+    } while (0)
+
+#define SAFE_RELEASE(p)     \
+    do                      \
+    {                       \
+        if (p)              \
+        {                   \
+            (p)->Release(); \
+            (p) = NULL;     \
+        }                   \
     } while (0)
 
 inline float ANGLE_DTOR(float deg) { return (PI / 180.0f) * deg; }

@@ -1,6 +1,8 @@
 #ifndef COMMON_ENGINE_GRAPHICS_EDLENTRY_H
 #define COMMON_ENGINE_GRAPHICS_EDLENTRY_H
 
+#include <EABase/eabase.h>
+
 enum EDLVertexFlag
 {
     E_DL_DUAL_TEXCOORDS = 1 << 0,
@@ -45,7 +47,7 @@ struct EDLEntryCommandF32
 };
 
 struct EDLEntry
-{ unsigned long long align_data; };
+{ uint64_t align_data; };
 
 static const int kDLSegmentEntries = 512;
 static const int kDLSegmentSize = kDLSegmentEntries * sizeof(EDLEntry);

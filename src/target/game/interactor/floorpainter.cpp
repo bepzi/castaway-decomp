@@ -1098,7 +1098,7 @@ bool InteractorModule::FloorPainter::RemoveFloor(int* floorPatternCounts)
             pFloorTile = floorset[index];
             if (pFloorTile)
             {
-                price += pFloorTile->cost * floorPatternCounts[index];
+                price += floorPatternCounts[index] * pFloorTile->cost;
             }
         }
 
@@ -1158,7 +1158,7 @@ int InteractorModule::FloorPainter::PaintRoom(int* pReplacedFloorPatternCounts)
                 int price = 0;
                 if (m_params.floorData.floorTile)
                 {
-                    price = m_params.floorData.floorTile->cost * (tileCount - tilesNotPlaced);
+                    price = (tileCount - tilesNotPlaced) * m_params.floorData.floorTile->cost;
                 }
 
                 m_UndoRedoCommand.m_CommandID = kUndoRedoPaintFloor;
@@ -1221,7 +1221,7 @@ bool InteractorModule::FloorPainter::RemoveRoom(int* replacedFloorPatternCounts)
                     pFloorTile = floorset[index];
                     if (pFloorTile)
                     {
-                        price += pFloorTile->cost * replacedFloorPatternCounts[index];
+                        price += replacedFloorPatternCounts[index] * pFloorTile->cost;
                     }
                 }
 

@@ -10,4 +10,6 @@
 #include "target/game/ui/targets/mmstarget.cpp"
 #include "target/game/ui/targets/celtarget.cpp"
 #include "target/game/ui/targets/endgamecreditsmanager.cpp"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/ui/targets/trctarget.cpp"
+#endif

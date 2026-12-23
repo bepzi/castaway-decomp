@@ -158,11 +158,7 @@ CASTargetTSC6::~CASTargetTSC6()
     SAFE_DELETE_ARR(m_pCharState);
     SAFE_DELETE(m_pMediator);
 
-    if (m_pScene)
-    {
-        m_pScene->Release();
-        m_pScene = NULL;
-    }
+    SAFE_RELEASE(m_pScene);
 }
 
 void CASTargetTSC6::Init(bool bSkipUI)
@@ -228,6 +224,7 @@ void CASTargetTSC6::Init(bool bSkipUI)
         InitializeToScreen(m_currentScreenState, CASTargetTSC6::CAS_FASHION_SCREEN);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && m_pMediator->GetCasMode() == CasMediator::kCasModeInGame)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CASTarget::Init");
@@ -237,6 +234,7 @@ void CASTargetTSC6::Init(bool bSkipUI)
             _gpAptViewer->AnalogOnlyNavigation(true);
         }
     }
+#endif
 
     if (!bSkipUI)
     {
@@ -255,11 +253,7 @@ bool CASTargetTSC6::IsShutdown()
             m_shutdownStage += 1;
             ShutdownMediator();
             SAFE_DELETE(m_pK2YTarget);
-            if (m_pScene)
-            {
-                m_pScene->Release();
-                m_pScene = NULL;
-            }
+            SAFE_RELEASE(m_pScene);
             UnloadLastScreen();
         }
         else
@@ -279,11 +273,7 @@ bool CASTargetTSC6::IsShutdown()
             m_shutdownStage += 1;
             ShutdownMediator();
             SAFE_DELETE(m_pK2YTarget);
-            if (m_pScene)
-            {
-                m_pScene->Release();
-                m_pScene = NULL;
-            }
+            SAFE_RELEASE(m_pScene);
             UnloadLastScreen();
         }
         else
@@ -2129,8 +2119,8 @@ void CASTargetTSC6::InitializeToScreen(CASTargetTSC6::CASUIScreenState& currScre
     currScreen.screenName = screenId;
     currScreen.highlightedButton = 0;
     currScreen.numButtons = BuildButtonString(screenId, currScreen.buttonStr, currScreen.fashionDesignButtons);
-    currScreen.extraButtons = GetExtraButtons(screenId);
 #if defined(EA_PLATFORM_REVOLUTION)
+    currScreen.extraButtons = GetExtraButtons(screenId);
     m_WiiMoteToGridInteractor.SetMaxItems(currScreen.numButtons + currScreen.extraButtons);
 #endif
 }
@@ -2146,8 +2136,8 @@ void CASTargetTSC6::OverlayNewFlashScreen(CASTargetTSC6::eScreenName screenId, u
     newScreen.highlightedButton = highlighted;
     newScreen.screenName = screenId;
     newScreen.numButtons = BuildButtonString(screenId, newScreen.buttonStr, newScreen.fashionDesignButtons);
-    newScreen.extraButtons = GetExtraButtons(screenId);
 #if defined(EA_PLATFORM_REVOLUTION)
+    newScreen.extraButtons = GetExtraButtons(screenId);
     m_WiiMoteToGridInteractor.SetMaxItems(newScreen.numButtons + newScreen.extraButtons);
 #endif
 
@@ -2162,8 +2152,8 @@ void CASTargetTSC6::OverlayNewFlashScreenHidePrevious(CASTargetTSC6::eScreenName
     newScreen.highlightedButton = highlighted;
     newScreen.screenName = screenId;
     newScreen.numButtons = BuildButtonString(screenId, newScreen.buttonStr, newScreen.fashionDesignButtons);
-    newScreen.extraButtons = GetExtraButtons(screenId);
 #if defined(EA_PLATFORM_REVOLUTION)
+    newScreen.extraButtons = GetExtraButtons(screenId);
     m_WiiMoteToGridInteractor.SetMaxItems(newScreen.numButtons + newScreen.extraButtons);
 #endif
 
@@ -3346,6 +3336,7 @@ void CASTargetTSC6::Shutdown()
         _gd.m_SimSwitcherLockout = false;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD && GetMediator()->GetCasMode() == CasMediator::kCasModeInGame)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CASTarget::Shutdown");
@@ -3354,6 +3345,7 @@ void CASTargetTSC6::Shutdown()
             _gpAptViewer->AnalogOnlyNavigation(false);
         }
     }
+#endif
 }
 
 void CASTargetTSC6::SpawnYesNoDialog(CASTargetTSC6::eCASDialogNavOptions navOption,
@@ -3578,7 +3570,7 @@ void CASTargetTSC6::AddBonusClothingItem(int nCheatID)
         {
             for (int i = 0; i < nNumAddedClothingItems; i++)
             {
-                if (bodyPart[i] == m_pCASGridTarget->GetCurrentUIFocusBodyPart())
+                if (m_pCASGridTarget->GetCurrentUIFocusBodyPart() == bodyPart[i])
                 {
                     m_pCASGridTarget->Initialize();
                     AptViewer_CallFunction("cgrRefresh", NULL, NULL, 0, NULL);
@@ -3677,7 +3669,7 @@ void CASTargetTSC6::SaveSimToFamilySlot(int nSimNum)
         int neighborId = UIDB::UIDBGetInt("CAS_neighborID");
         for (unsigned int i = 0; i < NghResFile::GetNumSimsPerFamily(); i++)
         {
-            if (neighborId == _gd.m_pFamilyConstructData->m_simCustomData[i].GetNeighborID())
+            if (_gd.m_pFamilyConstructData->m_simCustomData[i].GetNeighborID() == neighborId)
             {
                 nSlotNum = i;
                 break;

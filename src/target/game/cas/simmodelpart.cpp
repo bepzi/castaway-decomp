@@ -72,7 +72,7 @@ bool SimModelPart::ChangeModel(unsigned int nModelID, bool bUpdateTexture, bool 
         return false;
     }
 
-    if (nModelID == GetCurrentModelID())
+    if (GetCurrentModelID() == nModelID)
     {
         return false;
     }

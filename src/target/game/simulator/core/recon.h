@@ -46,7 +46,7 @@ public:
     bool IsWriting() { return fMode == kWriting; }
     bool IsCounting() { return fMode == kCounting; }
     int GetPosition() { return fPosition; }
-    ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool);
+    ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swizzle);
     ReconBuffer();
     ~ReconBuffer();
     void EnableCompression();

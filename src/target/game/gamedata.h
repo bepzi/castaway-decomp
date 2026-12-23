@@ -145,6 +145,7 @@ public:
     bool m_bDrawBlackOneFrame;
     bool m_bWasCtrlOneUnplugged;
     bool m_bWasCtrlTwoUnplugged;
+    bool m_bUnknown;
     int m_iFamilyNum;
     CASTargetTSC6* m_pCharacterTarget;
     CAFTarget* m_pCAFTarget;

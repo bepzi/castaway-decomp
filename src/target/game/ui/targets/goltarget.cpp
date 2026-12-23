@@ -170,11 +170,13 @@ GOLTarget::GOLTarget()
     ChangeTab(0);
     InstallUpdate(UIUpdateTable::eHighPriority);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "GOLTarget::GOLTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Goals);
     m_filterId = pushAptButtonFilterALL("Goals - GOLTarget");
@@ -184,10 +186,12 @@ GOLTarget::~GOLTarget()
 {
     popAptButtonFilter(m_filterId);
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Goals);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "GOLTarget::~GOLTarget");
     }
+#endif
     H2DTarget::ReleasePause(true);
     UIObjectBaseClean();
 }

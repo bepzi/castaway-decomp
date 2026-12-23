@@ -635,6 +635,7 @@ void InteractorModule::SimInteractor::OnCommandReleased(InteractorModule::Intera
     {
         m_StickInputValueRead[kCameraStick].y = 0.0f;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
         m_ControllerCursorPosition.x = 0.0f;
@@ -643,6 +644,7 @@ void InteractorModule::SimInteractor::OnCommandReleased(InteractorModule::Intera
     {
         m_ControllerCursorPosition.y = 0.0f;
     }
+#endif
     else if (cmd == InteractorInputManager::EICMD_SWITCH_SIM_PREV && m_simSwitcherMode && _gd.m_pH2DTarget)
     {
         m_simSwitcherMode = false;
@@ -670,6 +672,7 @@ void InteractorModule::SimInteractor::OnCommandUpdate(InteractorModule::Interact
     {
         m_StickInputValueRead[kCameraStick].y = value;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
         m_ControllerCursorPosition.x = value;
@@ -678,6 +681,7 @@ void InteractorModule::SimInteractor::OnCommandUpdate(InteractorModule::Interact
     {
         m_ControllerCursorPosition.y = value;
     }
+#endif
 }
 
 void InteractorModule::SimInteractor::ResetInputState()

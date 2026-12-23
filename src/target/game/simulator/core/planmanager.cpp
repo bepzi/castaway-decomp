@@ -1360,7 +1360,7 @@ const Plan* PlanManager::GetPlanByGUID(int guid)
     eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr;
     for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
     {
-        if (guid == (*itr)->GUID)
+        if ((*itr)->GUID == guid)
         {
             return *itr;
         }
@@ -1368,7 +1368,7 @@ const Plan* PlanManager::GetPlanByGUID(int guid)
 
     for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
-        if (guid == (*itr)->GUID)
+        if ((*itr)->GUID == guid)
         {
             return *itr;
         }
@@ -1382,7 +1382,7 @@ const Plan* PlanManager::GetPlanByTokenID(short tokenID)
     eastl::fixed_list<const Plan*, MAX_NUM_PLANS, false>::iterator itr;
     for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
     {
-        if ((*itr)->type == kPlanTypeToken && tokenID == (*itr)->tokenID)
+        if ((*itr)->type == kPlanTypeToken && (*itr)->tokenID == tokenID)
         {
             return *itr;
         }
@@ -1390,7 +1390,7 @@ const Plan* PlanManager::GetPlanByTokenID(short tokenID)
 
     for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
-        if ((*itr)->type == kPlanTypeToken && tokenID == (*itr)->tokenID)
+        if ((*itr)->type == kPlanTypeToken && (*itr)->tokenID == tokenID)
         {
             return *itr;
         }

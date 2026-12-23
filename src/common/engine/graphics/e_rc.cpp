@@ -8,7 +8,11 @@
 #include "common/engine/graphics/egepackedparticle.h"
 #include "common/base/core/e_vec2.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 static const int kDLDataAlign = 32;
+#else
+static const int kDLDataAlign = 16;
+#endif
 static const int kNumBoxStripVerts = 10;
 
 ERC::ERC()
@@ -16,10 +20,10 @@ ERC::ERC()
     m_nSegs = 0;
     m_nOpen = 0;
 
-    m_matrixIndices[0] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[1] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[2] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[3] = E_MODELMATRIX_UNSET;
+    for (int i = 0; i < kNumMatrixIndices; i++)
+    {
+        m_matrixIndices[i] = E_MODELMATRIX_UNSET;
+    }
 
     m_matrixIndicesChanged = false;
     m_matrixList = NULL;
@@ -170,11 +174,11 @@ void ERC::TriStrip(int nVerts,
     pCommand->dw[0] = nVerts;
 
     unsigned int* p32 = &pCommand->dw[1];
-    p32[0] = (unsigned int)xyzs;
-    p32[1] = (unsigned int)texcoords;
-    p32[2] = (unsigned int)colors;
-    p32[3] = (unsigned int)normals;
-    p32[4] = (unsigned int)weights;
+    *p32++ = (unsigned int)xyzs;
+    *p32++ = (unsigned int)texcoords;
+    *p32++ = (unsigned int)colors;
+    *p32++ = (unsigned int)normals;
+    *p32++ = (unsigned int)weights;
     EndCommand();
 }
 
@@ -215,12 +219,12 @@ void ERC::TriStrip(int nVerts,
     pCommand->dw[0] = nVerts;
 
     unsigned int* p32 = &pCommand->dw[1];
-    p32[0] = (unsigned int)xyzs;
-    p32[1] = (unsigned int)texcoords;
-    p32[2] = (unsigned int)colors;
-    p32[3] = (unsigned int)normals;
-    p32[4] = (unsigned int)weights;
-    p32[5] = 0;
+    *p32++ = (unsigned int)xyzs;
+    *p32++ = (unsigned int)texcoords;
+    *p32++ = (unsigned int)colors;
+    *p32++ = (unsigned int)normals;
+    *p32++ = (unsigned int)weights;
+    *p32++ = 0;
     EndCommand();
 }
 
@@ -305,11 +309,11 @@ void ERC::PointList(int nVerts,
     pCommand->dw[0] = nVerts;
 
     unsigned int* p32 = &pCommand->dw[1];
-    p32[0] = (unsigned int)xyzs;
-    p32[1] = (unsigned int)texcoords;
-    p32[2] = (unsigned int)colors;
-    p32[3] = (unsigned int)normals;
-    p32[4] = (unsigned int)weights;
+    *p32++ = (unsigned int)xyzs;
+    *p32++ = (unsigned int)texcoords;
+    *p32++ = (unsigned int)colors;
+    *p32++ = (unsigned int)normals;
+    *p32++ = (unsigned int)weights;
     EndCommand();
 }
 
@@ -355,11 +359,11 @@ void ERC::SpriteList(int nVerts,
     pCommand->dw[0] = nVerts;
 
     unsigned int* p32 = &pCommand->dw[1];
-    p32[0] = (unsigned int)xyzs;
-    p32[1] = (unsigned int)texcoords;
-    p32[2] = (unsigned int)colors;
-    p32[3] = (unsigned int)normals;
-    p32[4] = (unsigned int)weights;
+    *p32++ = (unsigned int)xyzs;
+    *p32++ = (unsigned int)texcoords;
+    *p32++ = (unsigned int)colors;
+    *p32++ = (unsigned int)normals;
+    *p32++ = (unsigned int)weights;
     EndCommand();
 }
 
@@ -496,10 +500,10 @@ void ERC::ClipRect(const TRect<float>& rect)
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(3);
     pCommand->command = E_DL_CLIP_RECT;
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = rect.left;
-    pf[1] = rect.top;
-    pf[2] = rect.right;
-    pf[3] = rect.bottom;
+    *pf++ = rect.left;
+    *pf++ = rect.top;
+    *pf++ = rect.right;
+    *pf++ = rect.bottom;
     EndCommand();
 }
 
@@ -519,10 +523,10 @@ void ERC::ModelMatrixList(const EMat4* matrixList, int matrixCount)
     m_matrixList = (EMat4*)Alloc(matrixCount * sizeof(*m_matrixList), kDLDataAlign);
     m_matrixListCount = matrixCount;
     memcpy(m_matrixList, matrixList, matrixCount * sizeof(*m_matrixList));
-    m_matrixIndices[0] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[1] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[2] = E_MODELMATRIX_UNSET;
-    m_matrixIndices[3] = E_MODELMATRIX_UNSET;
+    for (int i = 0; i < kNumMatrixIndices; i++)
+    {
+        m_matrixIndices[i] = E_MODELMATRIX_UNSET;
+    }
     m_matrixListChanged = true;
     m_matrixIndicesChanged = true;
 }
@@ -542,7 +546,7 @@ void ERC::ModelMatrices(const EMat4* matrixList, int matrixCount)
 {
     ModelMatrixList(matrixList, matrixCount);
     int maxNum = kNumMatrixIndices;
-    if (matrixCount < kNumMatrixIndices)
+    if (matrixCount < maxNum)
     {
         maxNum = matrixCount;
     }
@@ -582,10 +586,10 @@ void ERC::FlushQueuedMatrices()
         EDLEntryCommandU8* p = (EDLEntryCommandU8*)NewEntry(1);
         p->command = E_DL_MODEL_MATRIX_INDICES;
         p->db[0] = p->db[1] = p->db[2] = 0;
-        p->db2[0] = m_matrixIndices[0];
-        p->db2[1] = m_matrixIndices[1];
-        p->db2[2] = m_matrixIndices[2];
-        p->db2[3] = m_matrixIndices[3];
+        for (int i = 0; i < kNumMatrixIndices; i++)
+        {
+            p->db2[i] = m_matrixIndices[i];
+        }
     }
     EndCommand();
 }
@@ -781,11 +785,11 @@ void ERC::RectList(int nRects, float* pRects, const EVec4& vColor, float depth)
     pCommand->dw[0] = (unsigned int)pRects;
 
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = vColor.x;
-    pf[1] = vColor.y;
-    pf[2] = vColor.z;
-    pf[3] = vColor.w;
-    pf[4] = depth;
+    *pf++ = vColor.x;
+    *pf++ = vColor.y;
+    *pf++ = vColor.z;
+    *pf++ = vColor.w;
+    *pf++ = depth;
     EndCommand();
 }
 
@@ -804,11 +808,11 @@ void ERC::RectListRot(int nRects, float* pRects, const EVec4& vColor, float dept
     pCommand->dw[0] = (unsigned int)pRects;
 
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = vColor.x;
-    pf[1] = vColor.y;
-    pf[2] = vColor.z;
-    pf[3] = vColor.w;
-    pf[4] = depth;
+    *pf++ = vColor.x;
+    *pf++ = vColor.y;
+    *pf++ = vColor.z;
+    *pf++ = vColor.w;
+    *pf++ = depth;
     EndCommand();
 }
 
@@ -824,19 +828,19 @@ void ERC::Rect(const EVec2& vUpperLeft,
     pCommand->command = E_DL_RECT;
 
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = vUpperLeft.x;
-    pf[1] = vUpperLeft.y;
-    pf[2] = vLowerRight.x;
-    pf[3] = vLowerRight.y;
-    pf[4] = vUpperLeftTC.x;
-    pf[5] = vUpperLeftTC.y;
-    pf[6] = vLowerRightTC.x;
-    pf[7] = vLowerRightTC.y;
-    pf[8] = vColor.x;
-    pf[9] = vColor.y;
-    pf[10] = vColor.z;
-    pf[11] = vColor.w;
-    pf[12] = depth;
+    *pf++ = vUpperLeft.x;
+    *pf++ = vUpperLeft.y;
+    *pf++ = vLowerRight.x;
+    *pf++ = vLowerRight.y;
+    *pf++ = vUpperLeftTC.x;
+    *pf++ = vUpperLeftTC.y;
+    *pf++ = vLowerRightTC.x;
+    *pf++ = vLowerRightTC.y;
+    *pf++ = vColor.x;
+    *pf++ = vColor.y;
+    *pf++ = vColor.z;
+    *pf++ = vColor.w;
+    *pf++ = depth;
     EndCommand();
 }
 
@@ -852,19 +856,19 @@ void ERC::Rect(const EVec2& vUpperLeft,
     pCommand->command = E_DL_RECT;
 
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = vUpperLeft.x;
-    pf[1] = vUpperLeft.y;
-    pf[2] = vLowerRight.x;
-    pf[3] = vLowerRight.y;
-    pf[4] = vUpperLeftTC.x;
-    pf[5] = vUpperLeftTC.y;
-    pf[6] = vLowerRightTC.x;
-    pf[7] = vLowerRightTC.y;
-    pf[8] = vColor->x;
-    pf[9] = vColor->y;
-    pf[10] = vColor->z;
-    pf[11] = vColor->w;
-    pf[12] = depth;
+    *pf++ = vUpperLeft.x;
+    *pf++ = vUpperLeft.y;
+    *pf++ = vLowerRight.x;
+    *pf++ = vLowerRight.y;
+    *pf++ = vUpperLeftTC.x;
+    *pf++ = vUpperLeftTC.y;
+    *pf++ = vLowerRightTC.x;
+    *pf++ = vLowerRightTC.y;
+    *pf++ = vColor->x;
+    *pf++ = vColor->y;
+    *pf++ = vColor->z;
+    *pf++ = vColor->w;
+    *pf++ = depth;
     EndCommand();
 }
 
@@ -875,15 +879,15 @@ void ERC::DirectRect(const EVec2& vPos, const EVec2& vScale, const EVec4& vColor
     pCommand->command = E_DL_DIRECT_RECT;
 
     float* pf = (float*)&pCommand->dw[1];
-    pf[0] = vPos.x;
-    pf[1] = vPos.y;
-    pf[2] = vScale.x;
-    pf[3] = vScale.y;
-    pf[4] = vColor.x;
-    pf[5] = vColor.y;
-    pf[6] = vColor.z;
-    pf[7] = vColor.w;
-    pf[8] = depth;
+    *pf++ = vPos.x;
+    *pf++ = vPos.y;
+    *pf++ = vScale.x;
+    *pf++ = vScale.y;
+    *pf++ = vColor.x;
+    *pf++ = vColor.y;
+    *pf++ = vColor.z;
+    *pf++ = vColor.w;
+    *pf++ = depth;
     EndCommand();
 }
 
@@ -980,7 +984,7 @@ void ERC::AlphaTest(bool enable, int method, float threshold, int renderPass)
     p->command = E_DL_ALPHA_TEST;
     p->db[0] = enable;
     p->db[1] = method;
-    p->db[2] = E_RC_ALPHA_SCALE * threshold;
+    p->db[2] = kAlphaScale * threshold;
     p->dw[0] = renderPass;
     EndCommand();
 }
@@ -1002,7 +1006,7 @@ void ERC::EnableColorModulation(bool) {}
 
 void ERC::SetBlendMode(int a, int b, int c, int d, float alpha, int pass)
 {
-    int k = (unsigned char)(E_RC_ALPHA_SCALE * alpha);
+    int k = (unsigned char)(kAlphaScale * alpha);
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
     EDLEntryCommandU16andU32* pCommand = (EDLEntryCommandU16andU32*)NewEntry(1);
     pCommand->command = E_DL_SET_BLEND_MODE;
@@ -1064,12 +1068,12 @@ void ERC::Vertex(int nVerts,
     pCommand->dw[0] = nVerts;
 
     unsigned int* p32 = &pCommand->dw[1];
-    p32[0] = (unsigned int)xyzs;
-    p32[1] = (unsigned int)texcoords;
-    p32[2] = (unsigned int)colors;
-    p32[3] = (unsigned int)normals;
-    p32[4] = (unsigned int)weights;
-    p32[5] = pos;
+    *p32++ = (unsigned int)xyzs;
+    *p32++ = (unsigned int)texcoords;
+    *p32++ = (unsigned int)colors;
+    *p32++ = (unsigned int)normals;
+    *p32++ = (unsigned int)weights;
+    *p32++ = pos;
     EndCommand();
 }
 
@@ -1212,12 +1216,12 @@ void ERC::CopyScreenToTexture(ETexture* pTexture, const EVec4& rect, const EVec2
     float top = rect.y;
     float right = rect.z;
     float bottom = rect.w;
-    p32[0] = (int)right;
-    p32[1] = (int)top;
-    p32[2] = (int)bottom;
-    p32[3] = (int)left;
-    p32[4] = (int)p.x;
-    p32[5] = (int)p.y;
+    *p32++ = (int)right;
+    *p32++ = (int)top;
+    *p32++ = (int)bottom;
+    *p32++ = (int)left;
+    *p32++ = (int)p.x;
+    *p32++ = (int)p.y;
     EndCommand();
 }
 

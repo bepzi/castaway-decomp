@@ -142,7 +142,9 @@ void FCMTarget::ShowFireCodeMeter()
     m_reflow.OpenReflowBlock();
     m_reflow.Reflow_Id("FCM");
     m_reflow.Reflow_Visibility(true);
+#if defined(EA_PLATFORM_REVOLUTION)
     m_reflow.Reflow_X(-_pGfx->GetWiiWideScreenXOffset());
+#endif
     m_reflow.Reflow_Id("FCM_fullbar");
     m_reflow.Reflow_H(height);
     m_reflow.Reflow_Y(ypos);

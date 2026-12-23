@@ -341,8 +341,6 @@ cflags_ea = [
 # use a different compiler/flags than SKU1_Code. Same flags (`-sym on` included).
 cflags_apt = [*cflags_ea]
 
-# The PS2 build. The game was compiled at -O3 with a double that is a float and assembled with SN's ps2eeas, Apt at
-# -O2 with GNU as. FORCE_WII_MATCH stays undefined: those forms are only for mwcc.
 def include_tree(root: str) -> List[str]:  # mwcc's -ir
     dirs = [Path(root), *sorted(p for p in Path(root).rglob("*") if p.is_dir())]
     return [f"-I {d.as_posix()}" for d in dirs]
@@ -350,9 +348,11 @@ def include_tree(root: str) -> List[str]:  # mwcc's -ir
 
 if PS2:
     cflags_ps2 = [
+        "-g",
         "-G0",
         "-ffast-math",
         "-fno-exceptions",
+        "-fno-rtti",
         "-fpermissive",
         "-nostdinc",
         "-I src",
@@ -362,11 +362,12 @@ if PS2:
         f"-D{VERSION_DEFINES[config.version]}",
         "-DNDEBUG=1",
         "-DEA_PLATFORM_PS2",
+        "-DFORCE_PS2_MATCH",
         "-D_IEEE_LIBM",
         "-DEASTL_STD_ITERATOR_CATEGORY_ENABLED=0",
         "-DEASTL_DEBUGPARAMS_LEVEL=2",
     ]
-    cflags_ea = ["-O3", "-fshort-double", *cflags_ps2]
+    cflags_ea = ["-O3", "-fshort-double", "-fno-builtin", *cflags_ps2]
     cflags_apt = ["-O2", *cflags_ps2]
 
 # mwld version; also the default `mw_version` for every object that does not
@@ -688,6 +689,9 @@ config.progress_categories = [
 if PS2:
     config.progress_exclude = [
         "startup",
+        "libgcc",
+        "libcdvd",
+        "libm",
         "sony_libs",
         # The ELF file's own headers and tables
         "data/elf_header",

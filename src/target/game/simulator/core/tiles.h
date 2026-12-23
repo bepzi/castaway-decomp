@@ -406,7 +406,7 @@ inline void OffsetCoordsInDirection(int dir, int& x, int& y, int n)
 }
 
 template <class T>
-void CardinalRotateCoords(int direction, T& xo, T& yo)
+inline void CardinalRotateCoords(int direction, T& xo, T& yo)
 {
     T x0 = xo;
     T y0 = yo;

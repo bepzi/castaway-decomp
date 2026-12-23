@@ -156,7 +156,7 @@ CLPTarget::CLPTarget()
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CLPTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
-#elif defined(EA_PLATFORM_PS2)
+#else
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CLPTarget::CLPTarget");
 #endif
 
@@ -171,10 +171,14 @@ CLPTarget::~CLPTarget()
     UIObjectBaseClean();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_BuildBuySections);
     popAptButtonFilter(m_filterId);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CLPTarget::~CLPTarget");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CLPTarget::~CLPTarget");
+#endif
 }
 
 void CLPTarget::SetVariable(const char* szVar, const char* zValue)

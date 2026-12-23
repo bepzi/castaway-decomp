@@ -260,7 +260,7 @@ void InventoryItems::AddTokenItem(short tokenid, short count)
     for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* current = *i;
-        if (current->GetCategory() == InventoryItem::kCategoryToken && tokenid == current->GetID())
+        if (current->GetCategory() == InventoryItem::kCategoryToken && current->GetID() == tokenid)
         {
             current->IncrementCount(count);
             CheckForAddGoals(0, tokenid);
@@ -469,7 +469,7 @@ int InventoryItems::GetTokenItemCount(short id) const
     for (InventoryItem* const* i = mItems.begin(); i != mItems.end(); ++i)
     {
         InventoryItem* current = *i;
-        if (current->GetCategory() == InventoryItem::kCategoryToken && id == current->GetID())
+        if (current->GetCategory() == InventoryItem::kCategoryToken && current->GetID() == id)
         {
             return current->GetCount();
         }
@@ -757,7 +757,7 @@ void InventoryItems::PlaceAllItemsOnLot()
         if (!success)
         {
             signed short objPrice = obj->GetDef()->price;
-            GetSimulator()->SetFunds(objPrice + GetSimulator()->GetFunds());
+            GetSimulator()->SetFunds(GetSimulator()->GetFunds() + objPrice);
             GetObjectModule()->AddToKillQueue(obj->GetID(), true);
         }
     }
@@ -1045,7 +1045,7 @@ ClothingItem* InventoryItems::GetClothingItem(short nNeighborID, Character::eBod
         }
 
         ClothingItem* pClothingItem = (ClothingItem*)cur;
-        if (bodyPart == pClothingItem->GetBodyPart() && nNeighborID == pClothingItem->GetNeighborID())
+        if (pClothingItem->GetBodyPart() == bodyPart && pClothingItem->GetNeighborID() == nNeighborID)
         {
             return pClothingItem;
         }
@@ -1069,7 +1069,7 @@ void InventoryItems::GetChooseableClothingItems(eastl::vector<ClothingItem*, eas
         }
 
         ClothingItem* pClothingItem = (ClothingItem*)cur;
-        if (bodyPart != pClothingItem->GetBodyPart() || bMale != pClothingItem->IsMale())
+        if (pClothingItem->GetBodyPart() != bodyPart || pClothingItem->IsMale() != bMale)
         {
             continue;
         }
@@ -1145,7 +1145,7 @@ bool InventoryItems::PutOnClothingItem(short nNeighborID, ClothingItem* pClothin
         return false;
     }
 
-    if (pClothingItem->IsWorn() && nNeighborID != pClothingItem->GetNeighborID())
+    if (pClothingItem->IsWorn() && pClothingItem->GetNeighborID() != nNeighborID)
     {
         return false;
     }

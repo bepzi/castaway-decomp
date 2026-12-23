@@ -43,7 +43,9 @@ struct UIManagedScreenRecord
     UIScreenState active;
     int groupWeAreSuspendedIn;
     int weSuspendedThisGroup;
+#if defined(EA_PLATFORM_REVOLUTION)
     int screenFocusNumber;
+#endif
 };
 
 class UIScreenManager : public UIObjectBase
@@ -63,8 +65,10 @@ public:
     bool UnloadUIScreen(UIScreenID id);
     bool IsScreenManaged(UIScreenID id);
     int SuspendAllActiveScreens();
+#if defined(EA_PLATFORM_REVOLUTION)
     bool ScreenHasFocus(UIScreenID id);
     void FixCurrentFocusNumber();
+#endif
     int SuspendScreenList(const UIScreenID* screenlist);
     bool AddScreen(UIScreenID id, int group);
     int FindRecordIndexByID(UIScreenID id) const;
@@ -80,7 +84,9 @@ public:
 private:
     UIManagedScreenRecord m_activeScreens[kMaxActiveScreens];
     UIScreenID m_loadQueue[kLoadQueueSize];
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_currentFocusNumber;
+#endif
 };
 
 #endif

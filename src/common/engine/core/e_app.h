@@ -14,9 +14,9 @@
 #endif
 
 #if defined(EA_PLATFORM_PS2)
-#define E_APP_STACK_SIZE 0x10000
+static const int kAppStackSize = 64 * 1024;
 #else
-#define E_APP_STACK_SIZE 0x20000
+static const int kAppStackSize = 128 * 1024;
 #endif
 
 class EAHeap;
@@ -39,6 +39,9 @@ public:
     virtual void SetupPaths();
     virtual void SetupForMovie();
     virtual void CleanupAfterMovie();
+#if defined(EA_PLATFORM_PS2)
+    virtual const char* GetUnknownPath() { return m_pUnknownPath; }
+#endif
     virtual char* GetRootDirectory() { return m_pRootPath->c_str(); }
     virtual const char* GetBuildVersion() { return "EOR/Maxis Engine v3.0 built " E_BUILD_TIME_AND_DATE " "; }
     virtual const char* GetAppName() { return "Untitled"; }
@@ -59,7 +62,7 @@ public:
     virtual void UpdateAfterHotSync() {}
     virtual void SystemInit();
     virtual void SystemUpdate();
-    virtual int GetAppStackSize() { return E_APP_STACK_SIZE; }
+    virtual int GetAppStackSize() { return kAppStackSize; }
     virtual void Shutdown() {}
     OVERALL_GAME_STATE GetGameState() const { return gameState; }
     EApp();
@@ -81,6 +84,9 @@ public:
 private:
     OVERALL_GAME_STATE gameState;
     OVERALL_GAME_STATE menuOwner;
+#if defined(EA_PLATFORM_PS2)
+    const char* m_pUnknownPath;
+#endif
     EString* m_pRootPath;
 };
 

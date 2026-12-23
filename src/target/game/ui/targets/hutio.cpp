@@ -45,7 +45,10 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
     do
     {
         int record = *pD;
-        Swizzle4(&record);
+        if (kIsBigEndian)
+        {
+            Swizzle4(&record);
+        }
         int record_marker = record >> 24;
         int record_size = record & 0xff;
         CTilePt cTilePt;
@@ -64,10 +67,13 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
                 int y = pD[2];
                 int rot = pD[3];
                 int guid = pD[4];
-                Swizzle4(&x);
-                Swizzle4(&y);
-                Swizzle4(&rot);
-                Swizzle4(&guid);
+                if (kIsBigEndian)
+                {
+                    Swizzle4(&x);
+                    Swizzle4(&y);
+                    Swizzle4(&rot);
+                    Swizzle4(&guid);
+                }
                 cTilePt = CTilePt(y, x, 1);
                 objectList.AddTail(new HRObjectRecord(cTilePt, rot, guid));
                 break;
@@ -77,8 +83,11 @@ bool HUTIO::ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId)
             {
                 int x = pD[1];
                 int y = pD[2];
-                Swizzle4(&x);
-                Swizzle4(&y);
+                if (kIsBigEndian)
+                {
+                    Swizzle4(&x);
+                    Swizzle4(&y);
+                }
                 cTilePt = CTilePt(y, x, 1);
                 objectFloorList.AddTail(new HRObjectFloorRecord(cTilePt));
                 break;

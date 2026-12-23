@@ -145,15 +145,19 @@ namespace InteractorModule
         int m_ScreenRightCursorCutoff;
         int m_ScreenTopCursorCutoff;
         int m_ScreenBottomCursorCutoff;
+#if defined(EA_PLATFORM_REVOLUTION)
         int m_MiddleScreenWidth;
         int m_MiddleScreenHeight;
+#endif
         int m_CurrentPixelX;
         int m_CurrentPixelY;
         bool m_ForcingEdge;
         EVec2 m_StickInput;
+#if defined(EA_PLATFORM_REVOLUTION)
         EVec2 m_ControllerCursorPosition;
         EVec2 m_LastControllerCursorPosition;
         int m_ControllerCursorSameSpotCount;
+#endif
     };
 } // namespace InteractorModule
 
@@ -351,7 +355,9 @@ namespace InteractorModule
         bool m_bSnapTo;
         bool m_bAction;
         EVec2 m_StickInputValueRead[kNumSticks];
+#if defined(EA_PLATFORM_REVOLUTION)
         EVec2 m_ControllerCursorPosition;
+#endif
         bool m_bStickCentered[kNumSticks];
         int m_DrawState;
         EVec2 m_extents;

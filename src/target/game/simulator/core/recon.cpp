@@ -21,7 +21,7 @@ static FILE* dumpFile;
 static const unsigned short kWideStringMark = 0xFFFE;
 static const unsigned short kWideStringMarkSwapped = 0xFEFF;
 
-ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool)
+ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swizzle)
 {
     fData = data;
     fSize = size;
@@ -35,7 +35,7 @@ ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool)
     fLastStringIndex = 0;
     fNextMask = 0;
     fMarkPos = 0;
-    fSwizzle = true;
+    fSwizzle = kIsBigEndian || swizzle;
 }
 
 ReconBuffer::ReconBuffer()
@@ -52,7 +52,7 @@ ReconBuffer::ReconBuffer()
     fLastStringIndex = 0;
     fNextMask = 0;
     fMarkPos = 0;
-    fSwizzle = true;
+    fSwizzle = kIsBigEndian;
 }
 
 ReconBuffer::~ReconBuffer()
@@ -80,6 +80,12 @@ inline int Precision::GetBitCount() { return fBitCount; }
 
 inline Precision* Scheme::GetPrecision(int i) { return &precsn[i]; }
 
+inline bool Precision::Fits(int intVal)
+{
+    int tmp = intVal & fMask;
+    return tmp == fMask || tmp == 0;
+}
+
 inline int Scheme::GetSize(int intVal)
 {
     if (precsn[0].Fits(intVal))
@@ -89,12 +95,6 @@ inline int Scheme::GetSize(int intVal)
     if (precsn[2].Fits(intVal))
         return 2;
     return precsn[3].Fits(intVal) ? 3 : 4;
-}
-
-inline bool Precision::Fits(int intVal)
-{
-    int tmp = intVal & fMask;
-    return tmp == fMask || tmp == 0;
 }
 
 void ReconBuffer::ReconCmprInt(int* value, Scheme* sch)
@@ -319,10 +319,8 @@ void ReconBuffer::Recon16(short* value, int numelems)
         }
         else
         {
-            dest[0] = src[0];
-            dest[1] = src[1];
-            src += 2;
-            dest += 2;
+            *dest++ = *src++;
+            *dest++ = *src++;
         }
         fPosition += 2;
     }
@@ -387,12 +385,10 @@ void ReconBuffer::Recon32(int* value, int numelems)
         }
         else
         {
-            dest[0] = src[0];
-            dest[1] = src[1];
-            dest[2] = src[2];
-            dest[3] = src[3];
-            src += 4;
-            dest += 4;
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
         }
         fPosition += 4;
     }
@@ -455,12 +451,10 @@ void ReconBuffer::ReconFloat(float* value, int numelems)
         }
         else
         {
-            dest[0] = src[0];
-            dest[1] = src[1];
-            dest[2] = src[2];
-            dest[3] = src[3];
-            src += 4;
-            dest += 4;
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
+            *dest++ = *src++;
         }
         fPosition += 4;
     }
@@ -798,9 +792,12 @@ Memory::HandleNode* ReconBuilder::Compact(ReconObject* recon, int version)
     ReconBuffer rb2(data + sizeof(Header), size, ReconBuffer::kWriting, false);
     recon->DoStream(&rb2, version);
 
-    SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
-    SwapFourByteNumber((unsigned int*)data);
-    SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
+    if (kIsBigEndian)
+    {
+        SwapFourByteNumber((unsigned int*)&((Header*)data)->type);
+        SwapFourByteNumber((unsigned int*)data);
+        SwapFourByteNumber((unsigned int*)&((Header*)data)->version);
+    }
     Memory::HUnlock(hmem);
 
     return hmem;
@@ -815,7 +812,7 @@ int ReconBuilder::Compact(ReconObject* recon, int version, iResFile* pFile, shor
         return -1;
     }
 
-    pFile->Add(res, recon->GetType(), id, empty, false);
+    pFile->Add(res, recon->GetType(), id, empty, !kIsBigEndian);
     int err = pFile->GetError();
     if (err)
     {
@@ -851,9 +848,13 @@ void ReconBuilder::Reconstitute(ReconObject* recon, Memory::HandleNode* hmem, in
     int headerType = *(unsigned int*)(data + 8);
     unsigned int headerSwizzle = (signed char)data[0];
     unsigned int headerVersion = *(unsigned int*)(data + 4);
-    SwapFourByteNumber((unsigned int*)&headerType);
-    SwapFourByteNumber(&headerSwizzle);
-    SwapFourByteNumber(&headerVersion);
+
+    if (kIsBigEndian)
+    {
+        SwapFourByteNumber((unsigned int*)&headerType);
+        SwapFourByteNumber(&headerSwizzle);
+        SwapFourByteNumber(&headerVersion);
+    }
 
     E_ASSERT(recon->GetType());
     ReconBuffer rb(data + sizeof(Header), Memory::HGetSize(hmem), ReconBuffer::kReading, headerSwizzle != 0);

@@ -16,11 +16,7 @@
 #include "common/base/core/e_checksum.h"
 
 #include <string.h>
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
-#endif
+#include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/manager/e_soundeventman.h"
 #include "common/engine/manager/e_modelman.h"
 #include "common/engine/manager/e_animman.h"
@@ -951,7 +947,7 @@ bool EResourceMap::Insert(EResourceManager* manager, unsigned int id, EResource*
         else
         {
             ix = FindIndex(id);
-            if (id == m_entries[ix].id)
+            if (m_entries[ix].id == id)
             {
                 return false;
             }

@@ -103,11 +103,13 @@ COLTarget::COLTarget()
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SLOW_TIME);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_SPEED_TIME);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "COLTarget::COLTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Collectibles);
 }
@@ -117,10 +119,12 @@ COLTarget::~COLTarget()
     _globals._pAptViewer->PopAptButtonFilter(m_filterId);
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Collectibles);
     UIObjectBaseClean();
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::~NV5Target");
     }
+#endif
 }
 
 void COLTarget::SetVariable(const char* szCommand, const char* szParams)

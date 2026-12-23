@@ -393,12 +393,12 @@ int Neighborhood::Save(NghResFile* pFile, int version)
 
     for (FamilyImpl** i = fFamilies.begin(); i != fFamilies.end(); i++)
     {
-        if ((*i)->GetHouseNumber() && fHouseNum == (*i)->GetHouseNumber())
+        if ((*i)->GetHouseNumber() && (*i)->GetHouseNumber() == fHouseNum)
         {
             int objectsValue = sim->GetObjectsValue();
             float archValue = sim->GetArchValue();
             archValue *= gArchValueMultiplier;
-            (*i)->SetHouseValue(sim->GetLotValue() + (objectsValue + (int)archValue));
+            (*i)->SetHouseValue(objectsValue + (int)archValue + sim->GetLotValue());
         }
 
         GetFamilyFriendsCount(*i);
@@ -496,7 +496,7 @@ Neighbor* Neighborhood::FindNeighborByGUID(int guid)
     Neighbor* n = NULL;
     for (i = fNeighbors.begin(); i != fNeighbors.end(); i++)
     {
-        if (*i && guid == (*i)->GetGUID() && !n)
+        if (*i && (*i)->GetGUID() == guid && !n)
         {
             n = *i;
         }
@@ -774,7 +774,7 @@ Family* Neighborhood::GetFamily(int number)
 {
     for (FamilyImpl** i = fFamilies.begin(); i != fFamilies.end(); ++i)
     {
-        if (number == (*i)->GetNumber())
+        if ((*i)->GetNumber() == number)
         {
             return *i;
         }
@@ -787,7 +787,7 @@ Family* Neighborhood::GetFamilyInHouse(int houseNumber)
     FamilyImpl** i;
     for (i = fFamilies.begin(); i != fFamilies.end(); i++)
     {
-        if (houseNumber == (*i)->GetHouseNumber())
+        if ((*i)->GetHouseNumber() == houseNumber)
         {
             return *i;
         }

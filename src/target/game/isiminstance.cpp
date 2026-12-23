@@ -97,7 +97,7 @@ bool ISimInstance::HasInteractions()
 
         hasInteractions = mInteractions.size() != 0;
         m_cachedInterationPresent = hasInteractions;
-        m_cachedInteractionExpires = _framecount + (rand() & 0xf) + 10;
+        m_cachedInteractionExpires = _framecount + 10 + (rand() & 0xf);
     }
 
     return hasInteractions;

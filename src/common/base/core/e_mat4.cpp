@@ -2,11 +2,6 @@
 #include <EABase/eabase.h>
 #include <math.h>
 #include "common/base/core/e_vec4.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include <revolution/MTX.h>
-#elif defined(EA_PLATFORM_PS2)
-#include <eekernel.h>
-#endif
 #include "common/base/core/e_storage.h"
 #include "common/base/core/e_quat.h"
 #include "common/base/e_standard_macros.h"
@@ -249,8 +244,8 @@ EMat4& EMat4::RotateX(float angle)
 
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
-    d[2][1] = -sinAngle;
     d[1][2] = sinAngle;
+    d[2][1] = -sinAngle;
     d[2][2] = cosAngle;
     d[1][1] = cosAngle;
     return *this;
@@ -262,8 +257,8 @@ EMat4& EMat4::RotateY(float angle)
 
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
-    d[0][2] = -sinAngle;
     d[2][0] = sinAngle;
+    d[0][2] = -sinAngle;
     d[2][2] = cosAngle;
     d[0][0] = cosAngle;
     return *this;
@@ -275,8 +270,8 @@ EMat4& EMat4::RotateZ(float angle)
 
     float sinAngle, cosAngle;
     SinCos(angle, sinAngle, cosAngle);
-    d[1][0] = -sinAngle;
     d[0][1] = sinAngle;
+    d[1][0] = -sinAngle;
     d[1][1] = cosAngle;
     d[0][0] = cosAngle;
     return *this;

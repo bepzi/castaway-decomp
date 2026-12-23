@@ -115,9 +115,11 @@ public:
     void SetVisible(bool visible);
     bool GetCursorHighlight();
     void SetCursorState(CURTarget::CursorState state);
+#if defined(EA_PLATFORM_REVOLUTION)
     void SetCursorAlpha(int alpha);
     void SetCursorAlpha_Low();
     void SetCursorAlpha_Max();
+#endif
     void SetCursorHighlight(bool highlight);
     void UpdateFlashCursor();
 
@@ -133,7 +135,9 @@ private:
     int m_ScreenRightCursorCutoff;
     int m_ScreenTopCursorCutoff;
     int m_ScreenBottomCursorCutoff;
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_AlphaValue;
+#endif
     CURTarget::CursorState m_CursorState;
     bool m_bHighlighted; // POTENTIAL RETAIL BUG: constructor leaves it unset
     bool m_bUseClamping;

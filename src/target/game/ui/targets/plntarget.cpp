@@ -125,7 +125,7 @@ PLNTarget::PLNTarget()
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PLNTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
-#elif defined(EA_PLATFORM_PS2)
+#else
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PLNTarget::PLNTarget");
 #endif
 }
@@ -139,10 +139,14 @@ PLNTarget::~PLNTarget()
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PLNTarget::~PLNTarget");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PLNTarget::~PLNTarget");
+#endif
 }
 
 void PLNTarget::SetVariable(const char* szVar, const char* zValue)

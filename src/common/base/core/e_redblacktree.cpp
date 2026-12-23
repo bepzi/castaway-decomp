@@ -148,14 +148,7 @@ ERedBlackTreeNode* ERedBlackTree::FindKeyOrParent(unsigned int key) const
             return pCurrent;
 
         pParent = pCurrent;
-        if (key < pCurrent->key)
-        {
-            pCurrent = pCurrent->pLeft;
-        }
-        else
-        {
-            pCurrent = pCurrent->pRight;
-        }
+        pCurrent = key < pCurrent->key ? pCurrent->pLeft : pCurrent->pRight;
     }
 
     return pParent;
@@ -179,14 +172,7 @@ inline ERedBlackTreeNode* FindParent(ERedBlackTreeNode* pRoot, unsigned int key)
     while (pCurrent != &ERedBlackTree::m_sentinel)
     {
         pParent = pCurrent;
-        if (key < pCurrent->key)
-        {
-            pCurrent = pCurrent->pLeft;
-        }
-        else
-        {
-            pCurrent = pCurrent->pRight;
-        }
+        pCurrent = key < pCurrent->key ? pCurrent->pLeft : pCurrent->pRight;
     }
 
     return pParent;
@@ -196,22 +182,7 @@ RBIteratorPtrType* ERedBlackTree::Insert(unsigned int key, unsigned int value, b
 {
     if (bAllowDuplicates)
     {
-        ERedBlackTreeNode* pParent;
-        ERedBlackTreeNode* pCurrent = m_pRoot;
-        pParent = NULL;
-        while (pCurrent != &m_sentinel)
-        {
-            pParent = pCurrent;
-            if (key < pCurrent->key)
-            {
-                pCurrent = pCurrent->pLeft;
-            }
-            else
-            {
-                pCurrent = pCurrent->pRight;
-            }
-        }
-        return InsertAt(pParent, key, value);
+        return InsertAt(FindParent(m_pRoot, key), key, value);
     }
 
     ERedBlackTreeNode* p = FindKeyOrParent(key);
@@ -443,14 +414,7 @@ RBIteratorPtrType* ERedBlackTree::Find(unsigned int key, unsigned int* pValue) c
             return (RBIteratorPtrType*)pCurrent;
         }
 
-        if (key < pCurrent->key)
-        {
-            pCurrent = pCurrent->pLeft;
-        }
-        else
-        {
-            pCurrent = pCurrent->pRight;
-        }
+        pCurrent = key < pCurrent->key ? pCurrent->pLeft : pCurrent->pRight;
     }
 
     return NULL;

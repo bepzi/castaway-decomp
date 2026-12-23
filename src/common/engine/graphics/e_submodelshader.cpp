@@ -1,7 +1,10 @@
+#include "common/base/core/e_cache.h"
 #include "common/base/core/mdfdata.h"
 #include "common/engine/graphics/esmbuilddisplaylistdata.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcrc.h"
+#include <revolution/GX.h>
+#include <revolution/GD.h>
 #endif
 #include "common/engine/graphics/e_shader.h"
 #include "common/engine/manager/e_shaderman.h"
@@ -9,14 +12,7 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/manager/e_modelman.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcgraphics.h"
-#endif
 #include "target/game/level/e_rlevel.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include <revolution/GX.h>
-#include <revolution/GD.h>
-#endif
 #include "target/game/level/e_istaticsubmodel.h"
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/graphics/e_submodel.h"
@@ -158,7 +154,14 @@ ESubModelShader::ESubModelShader()
 
 ESubModelShader::~ESubModelShader() { Deallocate(); }
 
-void ESubModelShader::DelRefSubResources() { SAFE_DEL_REF(m_pRShader); }
+void ESubModelShader::DelRefSubResources()
+{
+    if (m_pRShader)
+    {
+        m_pRShader->DelRef();
+        m_pRShader = NULL;
+    }
+}
 
 void ESubModelShader::AddRefSubResources()
 {
@@ -245,7 +248,11 @@ void ESubModelShader::DeallocateStripData(ESMSStrip* pStrip, bool bNotPositions)
 void ESubModelShader::Deallocate()
 {
     DeallocateDisplayList(true);
-    SAFE_DEL_REF(m_pRShader);
+    if (m_pRShader)
+    {
+        m_pRShader->DelRef();
+        m_pRShader = NULL;
+    }
     FreeStripResource(false);
     FreeMorphStripResource();
     FreeLatticeResource();
@@ -395,18 +402,14 @@ void ESubModelShader::ReadPositions(EFile* s, ESMSStrip* pStrip, bool)
     {
         pStrip->vertPositions = _pGfx->AllocVertexData(pStrip->nVerts << 3);
         s->Read(pStrip->vertPositions, pStrip->nVerts << 3);
-#if defined(EA_PLATFORM_REVOLUTION)
-        DCStoreRange(pStrip->vertPositions, pStrip->nVerts << 3);
-#endif
+        EStoreDataCache(pStrip->vertPositions, pStrip->nVerts << 3);
         return;
     }
 
     pStrip->vertPositions = _pGfx->AllocVertexData(pStrip->nVerts * (kFloatsPerPosition * sizeof(float)));
     s->Read(pStrip->vertPositions, pStrip->nVerts * (kFloatsPerPosition * sizeof(float)));
     // POTENTIAL RETAIL BUG: stores half the positions
-#if defined(EA_PLATFORM_REVOLUTION)
-    DCStoreRange(pStrip->vertPositions, pStrip->nVerts << 3);
-#endif
+    EStoreDataCache(pStrip->vertPositions, pStrip->nVerts << 3);
 }
 
 void ESubModelShader::ReadNormalsOld(EFile* s, ESMSStrip* pStrip)
@@ -428,9 +431,7 @@ void ESubModelShader::ReadNormalsOld(EFile* s, ESMSStrip* pStrip)
         pStrip->vertNormals[i * 4 + 3] = n[3];
     }
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    DCStoreRange(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
-#endif
+    EStoreDataCache(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
 }
 
 void ESubModelShader::ReadWeights(EFile* s, ESMSStrip* pStrip, bool weighting)
@@ -852,9 +853,7 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
 
         pStrip->pOther = (unsigned char*)_pGfx->AllocVertexData(dlsize);
         s->Read(pStrip->pOther, dlsize);
-#if defined(EA_PLATFORM_REVOLUTION)
-        DCStoreRange(pStrip->pOther, dlsize);
-#endif
+        EStoreDataCache(pStrip->pOther, dlsize);
 
         pStrip->vertIndices = (unsigned short*)&pStrip->pOther[dlIndexOffset];
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -890,9 +889,7 @@ inline void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
 
     pStrip->vertTcs = _pGfx->AllocVertexData(size);
     s->Read(pStrip->vertTcs, size);
-#if defined(EA_PLATFORM_REVOLUTION)
-    DCStoreRange(pStrip->vertTcs, size);
-#endif
+    EStoreDataCache(pStrip->vertTcs, size);
 }
 
 inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
@@ -912,9 +909,7 @@ inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
         c += 4;
     }
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    DCStoreRange(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
-#endif
+    EStoreDataCache(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
 }
 
 inline void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
@@ -929,9 +924,7 @@ inline void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
     {
         s->Read(&pStrip->vertNormals[i * kBytesPerNormal], kBytesPerNormal);
     }
-#if defined(EA_PLATFORM_REVOLUTION)
-    DCStoreRange(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
-#endif
+    EStoreDataCache(pStrip->vertNormals, pStrip->nVerts * kBytesPerNormal);
 }
 
 void ESubModelShader::Read(EFile* s, int modelVersion)
@@ -1005,9 +998,7 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
                 {
                     pStrip->vertColors = (unsigned char*)_pGfx->AllocVertexData(pStrip->nVerts * kBytesPerColor);
                     memcpy(pStrip->vertColors, pStrip->vertNormals, pStrip->nVerts * kBytesPerColor);
-#if defined(EA_PLATFORM_REVOLUTION)
-                    DCStoreRange(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
-#endif
+                    EStoreDataCache(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
                     m_flags |= E_SMS_VERTEX_INTENSITY;
                 }
 
@@ -1536,7 +1527,7 @@ void ESubModelShader::CreateLatticeParameterVerts(TArray<BSplineVolume, TArrayER
 
             for (int k = 0; k < m_numVolumes; k++)
             {
-                if ((unsigned char)m_latticeList[k].lattice->GetId() != m_strips[i].vertColors[j * 4] * 2)
+                if (m_strips[i].vertColors[j * 4] * 2 != (unsigned char)m_latticeList[k].lattice->GetId())
                 {
                     continue;
                 }

@@ -86,7 +86,7 @@ public:
 
 private:
     Queue<Interaction, 12> m_queue;
-    bool m_hudAccessLock;
+    unsigned char m_hudAccessLock;
     unsigned char m_hudNum;
 };
 

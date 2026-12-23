@@ -241,6 +241,8 @@ void LiveModeInitState::Reset()
     _gd.StageInitTiming(NULL, kLiveModeInitFinish + 1);
 }
 
+inline bool ChangeHouseLoadHouse::DatasetPendingAddRefAsync() const { return m_asyncDatasetId != 0; }
+
 void LiveModeInitState::Update(float dt)
 {
     StateMachineState::Update(dt);
@@ -1130,8 +1132,6 @@ void ChangeHouseLoadHouse::Update(float dt)
         ProfileLoadStages_Done();
     }
 }
-
-bool ChangeHouseLoadHouse::DatasetPendingAddRefAsync() const { return m_asyncDatasetId != 0; }
 
 inline ChangeHouseLoadHouse::ChangeHouseLoadHouse(int id) : StateMachineState(id, -1) { m_asyncDatasetId = 0; }
 

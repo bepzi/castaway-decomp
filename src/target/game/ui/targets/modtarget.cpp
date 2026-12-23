@@ -232,8 +232,8 @@ int MODTarget::GetTimeOfDayDisplayValue()
     }
     else if (pWeatherManager && !pWeatherManager->IsSuspended() && pWeatherManager->IsForceRain())
     {
-        hour = GameTime::EpochHour + pWeatherManager->GetCurrentHour();
-        minutes = GameTime::EpochMinute + pWeatherManager->GetCurrentMinute();
+        hour = pWeatherManager->GetCurrentHour() + GameTime::EpochHour;
+        minutes = pWeatherManager->GetCurrentMinute() + GameTime::EpochMinute;
     }
 
     minutes += hour * 60;

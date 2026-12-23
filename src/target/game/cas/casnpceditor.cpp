@@ -33,11 +33,7 @@
 #include "target/game/simulator/core/memorycardcache.h"
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
-#endif
+#include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/simulator/core/objectfolder.h"
 #include "target/game/global.h"
@@ -483,7 +479,7 @@ bool CasNpcEditor::LoadCurrentCharacter()
         CasSimRenderer* pRenderer = GetMediator()->GetSimRenderer();
         pRenderer->UpdateClothingChange();
 
-        if (m_bMale != pSimDesc->GetFlag(kCharacterFlagMale))
+        if (pSimDesc->GetFlag(kCharacterFlagMale) != m_bMale)
         {
             SetBodyPartData();
         }

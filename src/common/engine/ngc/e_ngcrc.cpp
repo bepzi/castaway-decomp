@@ -1505,8 +1505,8 @@ void ENgcRC::ZClear(float xUpperLeft, float yUpperLeft, float xLowerRight, float
 void ENgcRC::AlphaTest(bool enable, int method, float threshold, int renderPass)
 {
     EDLEntryCommandU8andU32 p;
-    threshold = E_RC_ALPHA_SCALE * threshold;
-    threshold = threshold < 0.0f ? 0.0f : threshold > E_RC_ALPHA_SCALE ? E_RC_ALPHA_SCALE : threshold;
+    threshold = kAlphaScale * threshold;
+    threshold = threshold < 0.0f ? 0.0f : threshold > kAlphaScale ? kAlphaScale : threshold;
     p.command = E_DL_ALPHA_TEST;
     p.db[0] = enable;
     p.db[1] = method;
@@ -1527,7 +1527,7 @@ void ENgcRC::Stencil(int write, int test, int value)
 
 void ENgcRC::SetBlendMode(int a, int b, int c, int d, float fix, int pass)
 {
-    int k = (unsigned char)(E_RC_ALPHA_SCALE * fix);
+    int k = (unsigned char)(kAlphaScale * fix);
     EDLEntryCommandU16andU32 p;
     p.command = E_DL_SET_BLEND_MODE;
     p.dn[0] = pass;

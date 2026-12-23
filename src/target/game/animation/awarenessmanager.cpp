@@ -550,27 +550,7 @@ bool AwarenessManager::ClearAwareOfObject(cXObject* obj)
     return false;
 }
 
-bool AwarenessManager::IsTimeToCheckMemoryAwareness(unsigned int animState)
-{
-    float deltaTime = m_pauseMultiplier * (_dt * m_timeMultiplier);
-    bool bRetVal = false;
-    if (0.0f != deltaTime && m_pAwareOfObject == NULL)
-    {
-        m_timeFromLastAwarenessCheck += deltaTime;
-        if (m_timeFromLastAwarenessCheck > AwarenessTweakTool::kAwarenessLookupDelay)
-        {
-            m_timeFromLastAwarenessCheck = 0.0f;
-            if (ShouldAwarenessBeActive(animState) == true)
-            {
-                bRetVal = true;
-            }
-        }
-    }
-
-    return bRetVal;
-}
-
-bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
+inline bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
 {
     bool bRetVal = true;
     if (animState == SAnimator2::kAnimStateSMSkill)
@@ -595,6 +575,26 @@ bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
         if (pTrack == NULL || (pTrack->animDef.flags & E_ANIMDEF_NO_AWARENESS))
         {
             bRetVal = false;
+        }
+    }
+
+    return bRetVal;
+}
+
+bool AwarenessManager::IsTimeToCheckMemoryAwareness(unsigned int animState)
+{
+    float deltaTime = m_pauseMultiplier * (_dt * m_timeMultiplier);
+    bool bRetVal = false;
+    if (0.0f != deltaTime && m_pAwareOfObject == NULL)
+    {
+        m_timeFromLastAwarenessCheck += deltaTime;
+        if (m_timeFromLastAwarenessCheck > AwarenessTweakTool::kAwarenessLookupDelay)
+        {
+            m_timeFromLastAwarenessCheck = 0.0f;
+            if (ShouldAwarenessBeActive(animState) == true)
+            {
+                bRetVal = true;
+            }
         }
     }
 

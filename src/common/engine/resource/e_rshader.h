@@ -43,6 +43,10 @@ struct MultiShaderInfo
     unsigned char* shaderStateIdxList;
     unsigned int* shaderIdList;
 
+    MultiShaderInfo()
+        : type(kBadShader), blendInDuration(0.0f), shaderCount(0), shaderStateIdxList(NULL), shaderIdList(NULL)
+    {
+    }
     ~MultiShaderInfo();
     void Allocate();
 };
@@ -102,6 +106,7 @@ public:
     unsigned char GetCurrentGraphicsState() { return m_currentGraphicsState; }
     bool IsStateChangePending() { return (m_shaderFlags & E_RSHADER_STATECHANGEPENDING) != 0; }
     bool IsMultiShader() const { return (m_shaderFlags & E_RSHADER_MULTISHADER) != 0; }
+    bool IsTimeOfDayShader() const { return (m_shaderFlags & E_RSHADER_TIMEOFDAY) != 0; }
     bool IsMultiTextureShader()
     {
         if (IsMultiShader())

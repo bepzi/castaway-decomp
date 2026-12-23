@@ -1,10 +1,6 @@
 #include "common/base/core/e_msgqueue.h"
 #include "common/base/e_standard_heap.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include <revolution/OS.h>
-#elif defined(EA_PLATFORM_PS2)
-#include <eekernel.h>
-#endif
+#include "common/base/core/e_interrupt.h"
 
 EMsgQueue::EMsgQueue() : m_size(0), m_autoAllocated(false), m_totalSent(0), m_maxSent(0) {}
 
@@ -62,19 +58,11 @@ bool EMsgQueue::Send(unsigned int msg, bool bWait)
     if (!success)
         return false;
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    OSDisableInterrupts();
-#elif defined(EA_PLATFORM_PS2)
-    DIntr();
-#endif
+    EDisableInterrupts();
     m_pMsgs[m_cIn] = msg;
     m_cIn = (m_cIn + 1) % m_size;
     m_totalSent++;
-#if defined(EA_PLATFORM_REVOLUTION)
-    OSEnableInterrupts();
-#elif defined(EA_PLATFORM_PS2)
-    EIntr();
-#endif
+    EEnableInterrupts();
     m_outSema.Release();
 
     if (GetCount() > m_maxSent)
@@ -88,19 +76,11 @@ bool EMsgQueue::Receive(unsigned int* pMsgOut, bool bWait)
     if (!success)
         return false;
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    OSDisableInterrupts();
-#elif defined(EA_PLATFORM_PS2)
-    DIntr();
-#endif
+    EDisableInterrupts();
     if (pMsgOut)
         *pMsgOut = m_pMsgs[m_cOut];
     m_cOut = (m_cOut + 1) % m_size;
-#if defined(EA_PLATFORM_REVOLUTION)
-    OSEnableInterrupts();
-#elif defined(EA_PLATFORM_PS2)
-    EIntr();
-#endif
+    EEnableInterrupts();
     m_inSema.Release();
     return true;
 }

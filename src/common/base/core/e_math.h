@@ -20,7 +20,7 @@ inline float HermiteBlend(float t, float m0, float m1)
 #if defined(EA_PLATFORM_PS2)
 inline float fastsqrtf(float x)
 {
-    __asm__ __volatile__("nop\n\tnop\n\tsqrt.s %0, %0" : "=f"(x) : "0"(x));
+    __asm__ __volatile__("sqrt.s %0, %0" : "=f"(x) : "0"(x));
     return x;
 }
 #elif defined(EA_PLATFORM_REVOLUTION)

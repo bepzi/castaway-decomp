@@ -446,19 +446,19 @@ void EAnimController::Update(EVec3* pvPosInOut, EVec3* pvRotInOut, EVec3 vScaleI
             {
                 EMat4 mRotX;
                 mRotX.RotateX(vTransRot.x);
-                vAccumPos = mRotX * vAccumPos;
+                vAccumPos = vAccumPos * mRotX;
             }
             if (((const EVec3&)vTransRot).y != 0.0f)
             {
                 EMat4 mRotY;
                 mRotY.RotateY(vTransRot.y);
-                vAccumPos = mRotY * vAccumPos;
+                vAccumPos = vAccumPos * mRotY;
             }
             if (((const EVec3&)vTransRot).z != 0.0f)
             {
                 EMat4 mRotZ;
                 mRotZ.RotateZ(vTransRot.z);
-                vAccumPos = mRotZ * vAccumPos;
+                vAccumPos = vAccumPos * mRotZ;
             }
         }
 
@@ -582,7 +582,7 @@ void EAnimController::UpdateTrack(EACTrack* pTrack,
         float prevPos = pTrack->pos;
         if (pTrack->phaseLockMaster == -1 && pTrack->lastSetPosFrame != _framecount)
         {
-            pTrack->pos = prevPos + pTrack->animDef.fps * (pTrack->speed * (_dt * m_globalSpeed));
+            pTrack->pos = prevPos + _dt * m_globalSpeed * pTrack->speed * pTrack->animDef.fps;
             if (pTrack->pos > lengthm1)
             {
                 pTrack->animComplete = true;
@@ -702,11 +702,11 @@ void EAnimController::UpdateTrack(EACTrack* pTrack,
                 if (newPos > prevPos)
                 {
                     distFromLastForward = newPos - prevPos;
-                    distFromLastBackward = prevPos + (lengthm1 - newPos);
+                    distFromLastBackward = (lengthm1 - newPos) + prevPos;
                 }
                 else
                 {
-                    distFromLastForward = newPos + (lengthm1 - prevPos);
+                    distFromLastForward = (lengthm1 - prevPos) + newPos;
                     distFromLastBackward = prevPos - newPos;
                 }
 
@@ -2900,7 +2900,7 @@ void EAnimController::CalcVisibilitySphere(const EMat4& mOrient, EBoundSphere& s
             }
 
             BlendVec3(sphere.vCenter, trackSphere.vCenter, intensity);
-            sphere.radius = sphere.radius + (trackSphere.radius - sphere.radius) * EABS(intensity);
+            sphere.radius = sphere.radius + EABS(intensity) * (trackSphere.radius - sphere.radius);
         }
 
         sphere.vCenter += m_pRCharacter->m_nodes[0].vPivot;
@@ -3147,7 +3147,7 @@ void EAnimController::SetTrackActive(EACTrack* pTrack, bool active)
 
 void EAnimController::Enable(bool enable, const EMat4& mOrient)
 {
-    if (enable == IsEnabled())
+    if (IsEnabled() == enable)
     {
         return;
     }

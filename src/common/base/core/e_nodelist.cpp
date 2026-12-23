@@ -76,7 +76,7 @@ NLIteratorPtrType* ENodeList::Search(unsigned int data) const
 {
     for (NLIteratorPtrType* i = Head(); IsValid(i); i = Next(i))
     {
-        if (data == GetData(i))
+        if (GetData(i) == data)
         {
             return i;
         }

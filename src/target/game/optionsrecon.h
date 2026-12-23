@@ -74,9 +74,11 @@ public:
     signed char m_nLanguageIndex;
     signed char m_nLastLot;
     bool m_bSeenNGHDialog;
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_nGbaId;
     bool m_bVisitingGba;
     bool m_bGbaUnlocked;
+#endif
     unsigned int m_MusicEnabled[kNumMusicGenres];
     unsigned int m_MusicEnabledPreserved[kNumMusicGenres];
 };

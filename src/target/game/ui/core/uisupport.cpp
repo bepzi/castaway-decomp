@@ -443,7 +443,9 @@ CURTarget::CURTarget()
     , m_ScreenRightCursorCutoff(SCREEN_WIDTH)
     , m_ScreenTopCursorCutoff(0)
     , m_ScreenBottomCursorCutoff(SCREEN_HEIGHT)
+#if defined(EA_PLATFORM_REVOLUTION)
     , m_AlphaValue(m_sAlphaValueMax)
+#endif
     , m_CursorState(CURTarget::kCursorState_Arrow)
     , m_bUseClamping(false)
     , m_currentCURRefID(0)
@@ -617,12 +619,16 @@ void CURTarget::SetVisible(bool visible)
     char c_value[16];
     if (visible)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         _pCtrlMan->ToggleDPD(true);
+#endif
         Sprintf(c_value, "%s", "1");
     }
     else
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         _pCtrlMan->ToggleDPD(false);
+#endif
         Sprintf(c_value, "%s", "0");
     }
 
@@ -641,6 +647,7 @@ void CURTarget::SetCursorState(CURTarget::CursorState state)
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void CURTarget::SetCursorAlpha(int alpha)
 {
     if (m_AlphaValue != alpha)
@@ -653,6 +660,7 @@ void CURTarget::SetCursorAlpha(int alpha)
 void CURTarget::SetCursorAlpha_Low() { SetCursorAlpha(m_sAlphaValueLow); }
 
 void CURTarget::SetCursorAlpha_Max() { SetCursorAlpha(m_sAlphaValueMax); }
+#endif
 
 void CURTarget::SetCursorHighlight(bool highlight)
 {
@@ -695,7 +703,9 @@ void CURTarget::UpdateFlashCursor()
     char* const param[1] = { c_value };
     AptViewer_CallFunction("cursorHilite", NULL, NULL, 1, param);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     Sprintf(c_value, "%d", m_AlphaValue);
     char* const paramAlpha[1] = { c_value };
     AptViewer_CallFunction("cursorSetAlpha", NULL, NULL, 1, paramAlpha);
+#endif
 }

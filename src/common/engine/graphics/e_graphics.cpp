@@ -2,9 +2,6 @@
 #include "common/engine/graphics/e_rendersurface.h"
 #include "common/engine/graphics/e_renderer.h"
 #include "common/engine/core/e_scheduler.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcscheduler.h"
-#endif
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_dl.h"
 #include "common/engine/graphics/edlentry.h"
@@ -114,6 +111,7 @@ void EGraphics::GetOutputRect(TRect<float>& rect, int)
     rect.bottom = m_yScreen;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void EGraphics::SetWiiWideScreen(bool bFullScreen)
 {
     m_bWiiFullScreen = bFullScreen;
@@ -132,6 +130,7 @@ void EGraphics::SetWiiWideScreen(bool bFullScreen)
         m_WiiWideScreenXOffsetScaled = 0.0f;
     }
 }
+#endif
 
 int GetWidescreenOffset() { return _pGfx->GetWiiWideScreenXOffset(); }
 

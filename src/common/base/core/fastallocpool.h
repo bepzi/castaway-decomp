@@ -22,26 +22,8 @@ public:
         }
         return bIn;
     }
-    void* Alloc()
-    {
-        AllocBlock* p = m_freeList;
-        if (p)
-        {
-            m_freeList = p->m_next;
-            p->m_buf = 'DESU';
-        }
-        return p;
-    }
-    void Free(void* p)
-    {
-        if (p)
-        {
-            AllocBlock* block = (AllocBlock*)p;
-            block->m_buf = 'EERF';
-            block->m_next = m_freeList;
-            m_freeList = block;
-        }
-    }
+    void* Alloc();
+    void Free(void* p);
     FastAllocPool(char*, void* pPool, int blockSize, int numBlocks);
     void Init(void* pPool, int blockSize, int numBlocks);
 
@@ -81,5 +63,27 @@ public:
 private:
     EMutex m_poolMutex;
 };
+
+inline void* FastAllocPool::Alloc()
+{
+    AllocBlock* p = m_freeList;
+    if (p)
+    {
+        m_freeList = p->m_next;
+        p->m_buf = 'DESU';
+    }
+    return p;
+}
+
+inline void FastAllocPool::Free(void* p)
+{
+    if (p)
+    {
+        AllocBlock* block = (AllocBlock*)p;
+        block->m_buf = 'EERF';
+        block->m_next = m_freeList;
+        m_freeList = block;
+    }
+}
 
 #endif

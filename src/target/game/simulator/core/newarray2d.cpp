@@ -5,6 +5,7 @@
 #include "target/game/simulator/core/recon.h"
 #include "target/game/simulator/utility/mhandle.h"
 #include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/utility/swizzle.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
@@ -115,7 +116,7 @@ void _c2DArray::RemoveArray(const _c2DArray* arr)
 
 int _c2DArray::WriteToDisk(iResFile* pFile, int rType, short id, bool enableCompression)
 {
-    int size = fEntrySize * (fxSize * fySize) + 64;
+    int size = fxSize * fySize * fEntrySize + 64;
     Memory::HandleNode* h = Memory::HAlloc_nodbg(size);
     if (h == NULL)
     {
@@ -130,7 +131,7 @@ int _c2DArray::WriteToDisk(iResFile* pFile, int rType, short id, bool enableComp
 
     StackString<64> resName;
     resName.copy(fName.c_str());
-    pFile->Add(h, rType, id, resName, false);
+    pFile->Add(h, rType, id, resName, !kIsBigEndian);
 
     int err = pFile->GetError();
     if (err != 0)
@@ -152,7 +153,7 @@ void _c2DArray::ClearBytes(signed char value)
     {
         return;
     }
-    memset(*(void**)fData, value, fEntrySize * (fxSize * fySize));
+    memset(*(void**)fData, value, fxSize * fySize * fEntrySize);
 }
 
 bool _c2DArray::SetSize(int newxSize, int newySize)

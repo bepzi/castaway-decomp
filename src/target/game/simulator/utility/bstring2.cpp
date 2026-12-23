@@ -80,14 +80,14 @@ unsigned short* BString2::point() { return reference->ptr; }
 
 size_t& BString2::len() { return reference->len; }
 
+inline unsigned short* BString2::data() const { return length() ? reference->ptr : NULL; }
+
 unsigned short BString2::get_at(size_t pos) const
 {
     if (pos >= length())
         basic_string_ref2::throwrange();
     return *(data() + pos);
 }
-
-unsigned short* BString2::data() const { return length() ? reference->ptr : NULL; }
 
 unsigned short BString2::operator[](size_t pos) const
 {

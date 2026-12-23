@@ -82,7 +82,6 @@
 #include "target/game/simulator/core/timeofday.h"
 #include "target/game/ui/targets/caftarget.h"
 #include "target/game/ui/targets/castarget_tsc6.h"
-#include "target/game/ui/targets/trctarget.h"
 #include "common/engine/resource/e_rshader.h"
 #include "target/game/level/e_levelman.h"
 #include "target/game/simulator/core/commander.h"
@@ -94,6 +93,7 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 #if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/ui/targets/trctarget.h"
 #include "common/engine/wii/e_wiictrlmanager.h"
 #include "common/engine/ngc/e_ngcengine.h"
 #include "common/engine/ngc/e_ngcrenderer.h"
@@ -302,6 +302,8 @@ int ESimsApp::GetDefaultLanguage() const
 #endif
 }
 
+inline void PlayerCheats::StartClock() { _pClockMan->Start(&m_cheatClock); }
+
 void ESimsApp::Init()
 {
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -399,8 +401,6 @@ void ESimsApp::Init()
     ChimpAnimator::InitStaticAnimationElements();
     BoarAnimator::InitStaticAnimationElements();
 }
-
-inline void PlayerCheats::StartClock() { _pClockMan->Start(&m_cheatClock); }
 
 void ESimsApp::InitManagerArcOffsets1()
 {
@@ -700,7 +700,11 @@ static void DrawGame(ERC* prc)
     if (_gd.m_bPreDrawStatus && _globals.IsUIDrawEnabled())
     {
         if (!_globals.m_pCameraDirector || !_globals.m_pCameraDirector->IsInControl() ||
-            !_globals.m_pCameraDirector->GetLetterBox() || !_globals.m_pTRCTarget || _globals.m_pTRCTarget->IsShowing())
+            !_globals.m_pCameraDirector->GetLetterBox()
+#if defined(EA_PLATFORM_REVOLUTION)
+            || !_globals.m_pTRCTarget || _globals.m_pTRCTarget->IsShowing()
+#endif
+        )
         {
             _globals._pAptViewer->Draw(prc);
         }

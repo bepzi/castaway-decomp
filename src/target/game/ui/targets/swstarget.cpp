@@ -228,11 +228,13 @@ SWSTarget::SWSTarget()
         }
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "SWSTarget::SWSTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_SimSwitcherCustom);
 }
 
@@ -241,10 +243,12 @@ SWSTarget::~SWSTarget()
     PopControllerButtonFilter();
     CleanupSimSwitcherAllocations();
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_SimSwitcherCustom);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "SWSTarget::~SWSTarget");
     }
+#endif
     UIObjectBaseClean();
 }
 
@@ -903,7 +907,7 @@ const Interaction* SWSTarget::GetInteractionFromID(cXPerson* pPerson, int id) co
     for (int i = 0; i < count; i++)
     {
         const Interaction* pAction = pPerson->GetIndAction(i, true);
-        if (id == pAction->GetID())
+        if (pAction->GetID() == id)
         {
             return pAction;
         }

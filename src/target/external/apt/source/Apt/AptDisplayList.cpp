@@ -1006,7 +1006,7 @@ void AptDisplayList::mergeState(AptPseudoDisplayList* pNewState, AptNativeHash* 
                     {
                         AptVirtualFunctionTable_Indices eVFT =
                             AptPseudoDisplayList::CharTypeToAptVFT(pNewControl->pControlInfo->pCharacter->eType);
-                        if ((eVFT == pCurrentCIH->getVtblIndex() &&
+                        if ((pCurrentCIH->getVtblIndex() == eVFT &&
                              pNewControl->pControlInfo->pCharacter == pCurrentCIH->pData->pCharacter &&
                              pNewControl->pControlInfo->nFrameCreated == pCurrentCIH->nCreatedOnFrame) ||
                             pCurrentCIH->getVtblIndex() == AptVFT_CharacterAnimationInst)

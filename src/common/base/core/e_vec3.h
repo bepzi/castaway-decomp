@@ -8,7 +8,6 @@ class EVec3;
 #include "common/base/core/e_vec2.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include <revolution/MTX.h>
-#include <revolution/MTX/mtxvec.h>
 #endif
 
 class EVec3

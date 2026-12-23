@@ -264,6 +264,16 @@ void InteractorModule::DirectInteractor::UpdatePlumbBob()
     IsSimulatorPaused();
 }
 
+inline bool InteractorModule::DirectInteractor::CameraDirectorPermitsDirectControl()
+{
+    bool bRetVal = true;
+    if (!m_pCamera || IsCameraDirectorInControl())
+    {
+        bRetVal = false;
+    }
+    return bRetVal;
+}
+
 void InteractorModule::DirectInteractor::UpdateControlStatus()
 {
     m_controlStatus = kDCStatusFreeMove;
@@ -283,16 +293,6 @@ void InteractorModule::DirectInteractor::UpdateControlStatus()
             m_controlStatus = kDCStatusNoFreeMove;
         }
     }
-}
-
-bool InteractorModule::DirectInteractor::CameraDirectorPermitsDirectControl()
-{
-    bool bRetVal = true;
-    if (!m_pCamera || IsCameraDirectorInControl())
-    {
-        bRetVal = false;
-    }
-    return bRetVal;
 }
 
 void InteractorModule::DirectInteractor::SetVelocityModifiers()
@@ -343,6 +343,15 @@ void InteractorModule::DirectInteractor::InterpretFreeMoveInput()
 
     animator->SetDesiredFacing(fDesiredFacing);
     animator->SetDesiredAnimState(desiredAnimState);
+}
+
+inline void InteractorModule::DirectInteractor::UpdateInteractorPos()
+{
+    if (m_pPlayer)
+    {
+        SAnimator2* animator = m_pPlayer->GetSAnimator();
+        m_pos = animator->GetEngineFormatPos();
+    }
 }
 
 void InteractorModule::DirectInteractor::Update(float delta)
@@ -769,15 +778,6 @@ void InteractorModule::DirectInteractor::Update(float delta)
     m_stickMovementOccured = false;
 }
 
-void InteractorModule::DirectInteractor::UpdateInteractorPos()
-{
-    if (m_pPlayer)
-    {
-        SAnimator2* animator = m_pPlayer->GetSAnimator();
-        m_pos = animator->GetEngineFormatPos();
-    }
-}
-
 void InteractorModule::DirectInteractor::SetAdvanceRightISim(cXObject* obj)
 {
     if (obj)
@@ -929,8 +929,8 @@ void InteractorModule::DirectInteractor::StartCancelTimer()
 
 void InteractorModule::DirectInteractor::ClearCancelTimer()
 {
-    m_bCancelTimerActive = false;
     m_fCancelTimer = 0.0f;
+    m_bCancelTimerActive = false;
 }
 
 void InteractorModule::DirectInteractor::CancelQueuedActions()

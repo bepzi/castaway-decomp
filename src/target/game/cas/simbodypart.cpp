@@ -1381,7 +1381,7 @@ unsigned char SimBodyPartHead::CalculateModelIndexFromModelCodeIndexAndStyleInde
     {
         return 0;
     }
-    return (nModelCodeIndex - 1) * GetNumPossibleStyles(nModelCodeIndex) + 1 + nStyleIndex;
+    return GetNumPossibleStyles(nModelCodeIndex) * (nModelCodeIndex - 1) + 1 + nStyleIndex;
 }
 
 unsigned char SimBodyPartHead::CalculateModelCodeIndexFromModelIndex(unsigned char nModelIndex) const

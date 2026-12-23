@@ -51,9 +51,11 @@ void OptionsRecon::ResetToDefaults()
     m_nLastLot = kMaxLastLot;
     m_bSeenNGHDialog = false;
     m_nDelayInitiateFreeWill = kMaxDelayInitiateFreeWill;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_nGbaId = 0;
     m_bVisitingGba = false;
     m_bGbaUnlocked = false;
+#endif
     m_blCameraAutoDriftZoomOn = true;
     m_blCameraInvertRotation = false;
     m_blCameraInvertRotationDC = false;
@@ -71,7 +73,6 @@ void OptionsRecon::ResetToDefaults()
 
 void OptionsRecon::DoStream(ReconBuffer* r, int version)
 {
-    signed char DummyNum;
     r->ReconBool(&m_bFreeWill);
     r->ReconBool(&m_bRumble);
     r->ReconBool(&m_bAutoCenter);
@@ -108,8 +109,10 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
     r->Recon8(&m_nScreenAdjustX, 1);
     r->Recon8(&m_nScreenAdjustY, 1);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (r->IsReading())
     {
+        signed char DummyNum;
         r->Recon8(&DummyNum, 1);
     }
     else
@@ -120,6 +123,9 @@ void OptionsRecon::DoStream(ReconBuffer* r, int version)
     r->Recon32(&m_nGbaId, 1);
     r->ReconBool(&m_bVisitingGba);
     r->ReconBool(&m_bGbaUnlocked);
+#else
+    r->Recon8(&m_nLanguageIndex, 1);
+#endif
     r->ReconBool(&m_blCameraAutoDriftZoomOn);
     r->ReconBool(&m_blCameraInvertRotation);
 
@@ -329,7 +335,7 @@ bool OptionsRecon::GetIsSongEnabledByResourceID(int genre, unsigned int id) cons
 
     for (size_t songindex = 0; songindex < kMaxSongsPerGenre; songindex++)
     {
-        if (id == gMSSMusicIDs[genre][songindex])
+        if (gMSSMusicIDs[genre][songindex] == id)
             return GetIsSongEnabledByIndex(genre, songindex);
     }
     return false;

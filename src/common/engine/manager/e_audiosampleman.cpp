@@ -7,13 +7,13 @@ EAHeap* EAudioSampleManager::GetHeap() { return AudioHeap(); }
 unsigned int EAudioSampleManager::MakeSpace()
 {
     unsigned int nBytesFreed;
-    if (m_freeResourceManager.GetUnreferencedResourceCount())
+    if (!m_freeResourceManager.GetUnreferencedResourceCount())
     {
-        nBytesFreed = m_freeResourceManager.MakeSpace(25);
+        nBytesFreed = 0;
     }
     else
     {
-        nBytesFreed = 0;
+        nBytesFreed = m_freeResourceManager.MakeSpace(25);
     }
     return nBytesFreed;
 }

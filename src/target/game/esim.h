@@ -177,7 +177,9 @@ private:
     friend class SAnimator2;
     friend class ESims3DHead;
 
+#if defined(EA_PLATFORM_REVOLUTION)
     int m_nFramesToSyncEntityOnSimInitWiiHack;
+#endif
     EOrderTableData m_otd;
     EOrderTableData m_otdCensorRect;
     EOrderTableData m_otdSkillMeter;

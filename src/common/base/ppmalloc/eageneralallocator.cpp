@@ -1,11 +1,5 @@
 #include "common/base/ppmalloc/eageneralallocator.h"
 #include "common/base/stdio/ea_printf.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include <revolution/OS/OSMutex.h>
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2interrupt.h"
-#include <eekernel.h>
-#endif
 #include <cstring>
 
 extern "C" void* malloc(size_t size);
@@ -22,137 +16,7 @@ inline bool PPM_IsAligned(const void* p, size_t nAlignment) { return ((size_t)p 
 
 inline size_t PPM_AlignUp(size_t x, size_t nAlignment) { return (x + nAlignment - 1) & ~(nAlignment - 1); }
 
-#if defined(EA_PLATFORM_PS2)
-struct PPMMutexPS2
-{
-    int mSemaId;
-    int mOwnerThreadId;
-    volatile int mnLockCount;
-    volatile int mnWaitCount;
-};
-#endif
-
-inline void* PPMMutexCreate(void* pMutexData)
-{
-    if (pMutexData)
-    {
-#if defined(EA_PLATFORM_REVOLUTION)
-        OSInitMutex((OSMutex*)pMutexData);
-#elif defined(EA_PLATFORM_PS2)
-        PPMMutexPS2* const pMutex = (PPMMutexPS2*)pMutexData;
-        pMutex->mnLockCount = 0;
-        pMutex->mOwnerThreadId = 0;
-        pMutex->mnWaitCount = 0;
-
-        SemaParam param;
-        param.maxCount = 10000;
-        param.initCount = 0;
-        param.option = 0x69696969;
-        pMutex->mSemaId = CreateSema(&param);
-#endif
-    }
-    return pMutexData;
-}
-
-inline void PPMMutexDestroy(void* pMutex)
-{
-#if defined(EA_PLATFORM_PS2)
-    if (((PPMMutexPS2*)pMutex)->mSemaId >= 0)
-    {
-        DeleteSema(((PPMMutexPS2*)pMutex)->mSemaId);
-    }
-#endif
-}
-
-struct PPMAutoMutex
-{
-    PPMAutoMutex(void* pMutex) : mpMutex(pMutex)
-    {
-        if (mpMutex)
-        {
-            PPMMutexLock(mpMutex);
-        }
-    }
-    ~PPMAutoMutex()
-    {
-        if (mpMutex)
-        {
-            PPMMutexUnlock(mpMutex);
-        }
-    }
-
-    void* mpMutex;
-};
-
 volatile InitCallbackNode* EA::Allocator::GeneralAllocator::mpInitCallbackNode;
-
-inline int PPMMutexGetLockCount(const void* pMutex)
-{
-#if defined(EA_PLATFORM_REVOLUTION)
-    return ((const OSMutex*)pMutex)->count;
-#elif defined(EA_PLATFORM_PS2)
-    return ((const PPMMutexPS2*)pMutex)->mnLockCount;
-#endif
-}
-
-#if defined(EA_PLATFORM_REVOLUTION)
-int PPMMutexLock(void* pMutex)
-{
-    OSLockMutex((OSMutex*)pMutex);
-    return ((OSMutex*)pMutex)->count;
-}
-
-int PPMMutexUnlock(void* pMutex)
-{
-    int nReturnValue = ((OSMutex*)pMutex)->count - 1;
-    OSUnlockMutex((OSMutex*)pMutex);
-    return nReturnValue;
-}
-#elif defined(EA_PLATFORM_PS2)
-int PPMMutexLock(void* pMutex)
-{
-    PPMMutexPS2* const pMutexPS2 = (PPMMutexPS2*)pMutex;
-    const int threadId = GetThreadId();
-    if (pMutexPS2->mnLockCount && pMutexPS2->mOwnerThreadId == threadId)
-    {
-        pMutexPS2->mnLockCount++;
-    }
-    else
-    {
-        DisableInterrupts();
-        while (pMutexPS2->mnLockCount)
-        {
-            pMutexPS2->mnWaitCount++;
-            EnableInterrupts();
-            WaitSema(pMutexPS2->mSemaId);
-            DisableInterrupts();
-        }
-        pMutexPS2->mOwnerThreadId = threadId;
-        pMutexPS2->mnLockCount++;
-        EnableInterrupts();
-    }
-    return pMutexPS2->mnLockCount;
-}
-
-int PPMMutexUnlock(void* pMutex)
-{
-    PPMMutexPS2* const pMutexPS2 = (PPMMutexPS2*)pMutex;
-    DisableInterrupts();
-    pMutexPS2->mnLockCount--;
-    const int nReturnValue = pMutexPS2->mnLockCount;
-    if (nReturnValue == 0 && pMutexPS2->mnWaitCount)
-    {
-        pMutexPS2->mnWaitCount--;
-        EnableInterrupts();
-        SignalSema(pMutexPS2->mSemaId);
-    }
-    else
-    {
-        EnableInterrupts();
-    }
-    return nReturnValue;
-}
-#endif
 
 EA::Allocator::GeneralAllocator::GeneralAllocator(
     void* pInitialCore,
@@ -797,21 +661,13 @@ retry:
         const int nLockCount = PPMMutexGetLockCount(mpMutex);
         for (int i = 0; i < nLockCount; i++)
         {
-#if defined(EA_PLATFORM_REVOLUTION)
-            OSUnlockMutex((OSMutex*)mpMutex);
-#else
             PPMMutexUnlock(mpMutex);
-#endif
         }
 
         const bool bResult = mpMallocFailureFunction(this, nSize, nSize + 64, mpMallocFailureFunctionContext);
         for (int i = 0; i < nLockCount; i++)
         {
-#if defined(EA_PLATFORM_REVOLUTION)
-            OSLockMutex((OSMutex*)mpMutex);
-#else
             PPMMutexLock(mpMutex);
-#endif
         }
 
         if (bResult)
@@ -1565,8 +1421,8 @@ size_t EA::Allocator::GeneralAllocator::TrimCore(size_t)
             pCoreBlockSaved->mpNextCoreBlock = pCoreBlock;
             pCoreBlockSaved->mpPrevCoreBlock = pCoreBlock->mpPrevCoreBlock;
             pCoreBlock->mpPrevCoreBlock = pCoreBlockSaved;
-            pCoreBlock = pCoreBlockSaved;
             pCoreBlockSaved->mpPrevCoreBlock->mpNextCoreBlock = pCoreBlockSaved;
+            pCoreBlock = pCoreBlockSaved;
         }
     }
 

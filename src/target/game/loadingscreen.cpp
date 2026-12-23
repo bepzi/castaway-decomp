@@ -245,9 +245,14 @@ void CLoadingScreen::DrawTopmost(ERC* prc, float alpha)
     prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
     prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
     prc->EnableRasterModes(E_RASTER_ALPHABLEND, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
     prc->Rect(EVec2(-_pGfx->GetWiiWideScreenXOffsetScaled(), 0.0f),
               EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
-              EVec4(0.8509804f, 0.8352941f, 0.7372549f, alpha), 0.0f);
+              EVec4(217.0f / 255.0f, 213.0f / 255.0f, 188.0f / 255.0f, alpha), 0.0f);
+#else
+    prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+              EVec4(217.0f / 255.0f, 213.0f / 255.0f, 188.0f / 255.0f, alpha), 0.0f);
+#endif
     prc->ZClear(0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
     prc->ZTest(true, E_ZTEST_LEQUAL, 0, 0);
 

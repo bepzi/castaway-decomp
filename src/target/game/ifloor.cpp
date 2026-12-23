@@ -232,7 +232,7 @@ void LightVertex(const EVec3& xyz,
 #if defined(EA_PLATFORM_PS2)
 float NGCFastInvSqrt(float x)
 {
-    __asm__ __volatile__("nop\n\tnop\n\trsqrt.s %0, %1, %0" : "=f"(x) : "f"(1.0f), "0"(x));
+    __asm__ __volatile__("rsqrt.s %0, %1, %0" : "=f"(x) : "f"(1.0f), "0"(x));
     return x;
 }
 #elif defined(EA_PLATFORM_REVOLUTION)
@@ -521,7 +521,14 @@ void EIFloor::Cleanup()
     m_vertexSpans = NULL;
 }
 
-bool EIFloor::TestCreateFloors() { return EFloorShdTblNode::PreviewTable(); }
+bool EIFloor::TestCreateFloors()
+{
+    if (EFloorShdTblNode::PreviewTable())
+    {
+        return true;
+    }
+    return false;
+}
 
 const char* EIFloor::GetInstName(EInstance::InstType& type)
 {

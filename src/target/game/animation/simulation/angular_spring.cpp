@@ -69,7 +69,7 @@ void AngularSpring::CalculateConstants(float fElasticMod, float fStiffMulFactor,
     m_elasticMod = fElasticMod;
     float radiusSq = m_xArea / PI;
     float fMOI = PI * (radiusSq * radiusSq) / 4.0f;
-    m_stiffness = fMOI * (fStiffMulFactor * m_elasticMod) / (m_length * m_length);
+    m_stiffness = fStiffMulFactor * m_elasticMod * fMOI / (m_length * m_length);
     m_viscousDrag = 1.0f / TWO_PI * (2.0f * fDragMulFactor) * sqrtf(m_stiffness / m_mass);
 }
 
@@ -135,8 +135,8 @@ void AngularSpring::Update(float dt)
 
 void AngularSpring::UpdateAngle(float dt)
 {
-    m_rotAngle += dt * m_angularVel + m_angularAcc * (0.5f * dt * dt);
-    m_twistAngle += dt * m_twistVel + m_twistAcc * (0.5f * dt * dt);
+    m_rotAngle += dt * m_angularVel + 0.5f * dt * dt * m_angularAcc;
+    m_twistAngle += dt * m_twistVel + 0.5f * dt * dt * m_twistAcc;
 }
 
 void AngularSpring::UpdateAngularAcceleration(float dt)

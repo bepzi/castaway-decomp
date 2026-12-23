@@ -55,7 +55,7 @@ char* WeatherManager::ms_szMoonPhaseNames[NUM_MOON_PHASES] = { "New",         "C
                                                                "Full",        "Gibbous-Waning",
                                                                "Half-Waning", "Crescent-Waning" };
 int WeatherManager::SECONDS_BETWEEN_MOON_PHASE_UPDATE = GameTime::SecondsInADay;
-const float WeatherManager::MAX_WIND_SPEED = 1.0e+02f;
+const float WeatherManager::MAX_WIND_SPEED = 100.0f;
 const float WeatherManager::LIGHTNING_DECREASE_PER_FRAME = 0.15f;
 const float WeatherManager::LIGHTNING_CHANCE_TO_INCREASE = 0.25f;
 const float WeatherManager::SUN_MOON_DISTANCE = 100.0f;
@@ -1070,8 +1070,8 @@ void WeatherManager::TriggerEarthquakeEffect()
 void WeatherManager::SetTransitionVariables(float fInterpolationFactor)
 {
     float fPreviousGloom = 0.0f;
-    float fPreviousFogIntensity = 0.0f;
     Weather::RainLevel previousRainLevel = m_pCurrentWeatherSequence->rainLevel;
+    float fPreviousFogIntensity = 0.0f;
     if (m_pPreviousWeatherSequence)
     {
         fPreviousGloom = m_pPreviousWeatherSequence->gloomLevel;
@@ -1287,8 +1287,8 @@ void WeatherManager::ApplyGlobalDamage()
             fMult = m_pCurrentLevelData->weatherDamageMultiplier[i];
         }
 
-        m_fAccumulatedDamage[i] += fMult * m_pRainLevelData->damagePerHour[i];
-        m_fAccumulatedDamage[i] += fMult * m_pWindLevelData->damagePerHour[i];
+        m_fAccumulatedDamage[i] += m_pRainLevelData->damagePerHour[i] * fMult;
+        m_fAccumulatedDamage[i] += m_pWindLevelData->damagePerHour[i] * fMult;
 
         if (m_fAccumulatedDamage[i] >= 1.0f)
         {

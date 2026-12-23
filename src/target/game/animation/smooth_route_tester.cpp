@@ -115,8 +115,8 @@ float SmoothRouteTester::SimulateWalk(EVec2& origin, EVec2& dest, float currentD
             break;
         }
 
-        curPos.x += deltaMovement * cosf(curDir);
-        curPos.y += deltaMovement * sinf(-curDir);
+        curPos.x += cosf(curDir) * deltaMovement;
+        curPos.y += sinf(-curDir) * deltaMovement;
         if (!CanPlace(curPos))
         {
             shouldContinue = false;

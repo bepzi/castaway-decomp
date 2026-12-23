@@ -16,7 +16,7 @@ public:
     RoomScoreConstants();
 };
 
-static float sLightContributionFactor = 3.0e+01f;
+static float sLightContributionFactor = 30.0f;
 RoomManager* RoomManager::sRoomMgr;
 static float sAreaScoreClip;
 static float sAreaScoreLowLimit;
@@ -518,7 +518,7 @@ void RoomManager::SetRoomIntensityColorScale(int roomId, bool notRoom, int color
             continue;
         }
 
-        if ((roomId == pRoom->GetRoomID() && !notRoom) || (roomId != pRoom->GetRoomID() && notRoom))
+        if ((pRoom->GetRoomID() == roomId && !notRoom) || (pRoom->GetRoomID() != roomId && notRoom))
         {
             scaleVect = pRoom->GetRoomIntensityScale();
             scaleVect[color] = scale;
@@ -986,8 +986,9 @@ float Room::GetAmbientLightMultiplier()
         }
     }
 
-    float roomArea = portalCount / GetArea();
-    float portalFactor = ECLAMP(roomArea, 0.0f, 1.0f);
+    float roomArea = GetArea();
+    float portalFactor = portalCount / roomArea;
+    portalFactor = ECLAMP(portalFactor, 0.0f, 1.0f);
     return BlendFloat(portalFactor, 1.0f, 1.25f);
 }
 

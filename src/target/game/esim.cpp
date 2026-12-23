@@ -2,11 +2,7 @@
 #include "common/base/core/e_debug.h"
 #include "common/engine/utility/qtimer.h"
 #include "target/game/gamedata.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcsleep.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2sleep.h"
-#endif
+#include "common/base/core/e_sleep.h"
 #include "common/engine/manager/e_animman.h"
 #include "target/game/animation/adult_sim_animator.h"
 #include "target/game/animation/boar_animator.h"
@@ -74,14 +70,14 @@ ESim::ESim(cXPerson* person)
 {
     m_removeMorphResource = false;
     m_bUpdateSimModel = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!person->GetServiceNPC())
     {
         m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
         s_nNumInitializingSims++;
-#if defined(EA_PLATFORM_REVOLUTION)
         SyncPerEntity(true);
-#endif
     }
+#endif
 
     m_otd.SetDefaults();
     m_otd.pvPos = (EVec3*)&m_mOrient[3];
@@ -894,20 +890,20 @@ void ESim::Draw(ELevelDrawData& renderParam)
         return;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_nFramesToSyncEntityOnSimInitWiiHack > 0)
     {
         m_nFramesToSyncEntityOnSimInitWiiHack--;
         if (m_nFramesToSyncEntityOnSimInitWiiHack == 0)
         {
             s_nNumInitializingSims = ESIM_MAX(s_nNumInitializingSims - 1, 0);
-#if defined(EA_PLATFORM_REVOLUTION)
             if (s_nNumInitializingSims == 0)
             {
                 SyncPerEntity(false);
             }
-#endif
         }
     }
+#endif
 
     if (m_pPerson->GetData(cXObject::kObjDataHidden) != 0)
     {
@@ -1179,9 +1175,9 @@ void ESim::UpdateSkinChange()
         if (!HasQueuedOperation())
         {
             m_pSimModel->UseChangingModels();
+#if defined(EA_PLATFORM_REVOLUTION)
             m_nFramesToSyncEntityOnSimInitWiiHack = kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW;
             s_nNumInitializingSims++;
-#if defined(EA_PLATFORM_REVOLUTION)
             SyncPerEntity(true);
 #endif
             m_removeMorphResource = true;

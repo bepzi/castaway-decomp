@@ -20,7 +20,7 @@ EVec3 InteractorModule::RayInteractor::s_invalidPos(-1000.0f);
 float InteractorModule::RayInteractor::m_CameraSpeedScaleFactor = 2.0f;
 float InteractorModule::RayInteractor::m_ScreenWidth = SCREEN_WIDTH;
 float InteractorModule::RayInteractor::m_ScreenHeight = SCREEN_HEIGHT;
-float InteractorModule::RayInteractor::m_sCameraPanningSpeed = 1.0e+01f;
+float InteractorModule::RayInteractor::m_sCameraPanningSpeed = 10.0f;
 float InteractorModule::RayInteractor::m_LotScaleFactor = 0.1f;
 float InteractorModule::RayInteractor::m_sMinimumCameraTurnRadius = 6.0f;
 InteractorModule::RayInteractor* InteractorModule::RayInteractor::m_SingletonRayInteractor;
@@ -217,8 +217,13 @@ void InteractorModule::RayInteractor::Update(float delta)
 
     if (!BlockInteractorUpdate() && !m_simSwitcherMode)
     {
+#if defined(EA_PLATFORM_REVOLUTION)
         m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bSquareKeyPressed,
                                m_ControllerCursorPosition);
+#else
+        m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bSquareKeyPressed,
+                               EVec2(0.0f));
+#endif
         if (m_bSquareKeyPressed)
         {
             CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Panning);
@@ -619,6 +624,7 @@ void InteractorModule::RayInteractor::OnCommandUpdate(InteractorModule::Interact
     {
         m_StickInputValueRead[kCameraStick].y = value;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
         m_ControllerCursorPosition.x = value;
@@ -627,6 +633,7 @@ void InteractorModule::RayInteractor::OnCommandUpdate(InteractorModule::Interact
     {
         m_ControllerCursorPosition.y = value;
     }
+#endif
 }
 
 void InteractorModule::RayInteractor::ResetInputState()

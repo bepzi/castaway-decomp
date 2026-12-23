@@ -365,6 +365,10 @@ namespace UISimulatorSupport
 }
 namespace UISimulatorSupport
 {
+    bool IsG2DSpawned();
+}
+namespace UISimulatorSupport
+{
     int GetSimoleonsPerPetPoint();
 }
 namespace UISimulatorSupport

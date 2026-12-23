@@ -124,11 +124,13 @@ R2LTarget::R2LTarget()
     _gpAptViewer->AnalogOnlyNavigation(true);
     UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "R2LTarget::R2LTarget");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 }
 
 R2LTarget::~R2LTarget()
@@ -149,10 +151,12 @@ R2LTarget::~R2LTarget()
     _gpAptViewer->AnalogOnlyNavigation(false);
     UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "R2LTarget::~R2LTarget");
     }
+#endif
 }
 
 void R2LTarget::SetVariable(const char* szCommand, const char* szParams)

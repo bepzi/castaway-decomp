@@ -182,7 +182,7 @@ int AptCharacterAnimation::IsImport(int nID)
 {
     for (int i = 0; i < nImports; i++)
     {
-        if (nID == aImports[i].nID)
+        if (aImports[i].nID == nID)
             return i;
     }
     return -1;

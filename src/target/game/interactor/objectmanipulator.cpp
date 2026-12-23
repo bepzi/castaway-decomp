@@ -167,6 +167,7 @@ void InteractorModule::ObjectManipulator::OnCommandUpdate(
         case InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
             m_StickInputValueRead[kCameraStick].y = value;
             break;
+#if defined(EA_PLATFORM_REVOLUTION)
         case InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X:
             m_ControllerCursorPosition.x = value;
             m_bMoveEnabled = true;
@@ -175,6 +176,7 @@ void InteractorModule::ObjectManipulator::OnCommandUpdate(
             m_ControllerCursorPosition.y = value;
             m_bMoveEnabled = true;
             break;
+#endif
         default:
             break;
     }
@@ -197,12 +199,14 @@ void InteractorModule::ObjectManipulator::OnCommandReleased(
         case InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
             m_StickInputValueRead[kCameraStick].y = 0.0f;
             break;
+#if defined(EA_PLATFORM_REVOLUTION)
         case InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X:
             m_ControllerCursorPosition.x = 0.0f;
             break;
         case InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y:
             m_ControllerCursorPosition.y = 0.0f;
             break;
+#endif
         default:
             break;
     }
@@ -973,7 +977,7 @@ void InteractorModule::GrabManipulator::TryGrabbingWorldObjectFromId(short objec
 
                 for (size_t index = 0; index < kPlacementRotationCount; index++)
                 {
-                    if (srcdir == pNewObject->GetData(cXObject::kObjDataDirection))
+                    if (pNewObject->GetData(cXObject::kObjDataDirection) == srcdir)
                     {
                         break;
                     }
@@ -1520,7 +1524,7 @@ void InteractorModule::PlaceManipulator::StartPlacement(
         {
             for (size_t index = 0; index < kPlacementRotationCount; index++)
             {
-                if (m_params.m_Direction == pObject->GetData(cXObject::kObjDataDirection))
+                if (pObject->GetData(cXObject::kObjDataDirection) == m_params.m_Direction)
                 {
                     break;
                 }
@@ -1573,8 +1577,8 @@ void InteractorModule::PlaceManipulator::TryPlacingCurrentObject()
 
         if (cbd.m_RestartPlacement)
         {
-            m_params.m_Direction = saveddirection;
             m_params.m_bSetDirection = true;
+            m_params.m_Direction = saveddirection;
             StartPlacement(&m_params);
         }
         else

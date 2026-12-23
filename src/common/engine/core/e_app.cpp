@@ -37,6 +37,14 @@ EApp::~EApp() { _pApp = NULL; }
 
 void EApp::SetupPaths()
 {
+#if defined(EA_PLATFORM_PS2)
+    m_pUnknownPath = "p:";
+    const char* pUnknownPath = GetArg("-mp");
+    if (pUnknownPath)
+    {
+        m_pUnknownPath = pUnknownPath;
+    }
+#endif
     if (!m_pRootPath)
         m_pRootPath = new EString;
     const char* pPath = GetArg("-rp");

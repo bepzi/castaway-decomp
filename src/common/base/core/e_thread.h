@@ -5,7 +5,6 @@
 #include "common/base/core/e_linkedlist.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include <revolution/OS/OSThread.h>
-#include <revolution/OS.h>
 #endif
 
 class EThread

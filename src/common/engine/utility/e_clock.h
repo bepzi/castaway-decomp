@@ -15,7 +15,9 @@ protected:
     friend class ENgcClockMan;
 
     int64_t m_lastTime;
+#if defined(EA_PLATFORM_REVOLUTION)
     float m_time;
+#endif
 };
 
 class EClockMan

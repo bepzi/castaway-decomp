@@ -29,6 +29,7 @@ ECheats::~ECheats()
 }
 
 #define ADD_CHEAT(name, type, pVar, desc, a, b)                                                  \
+    do                                                                                           \
     {                                                                                            \
         ECheatLookup* pCheat = new ECheatLookup(m_nextCheatIndex, name, type, pVar, desc, a, b); \
         if (pCheat)                                                                              \
@@ -36,7 +37,7 @@ ECheats::~ECheats()
             m_nextCheatIndex++;                                                                  \
             m_cheatLookup.addNode(pCheat, EChecksum::Compute(pCheat->GetName()));                \
         }                                                                                        \
-    }
+    } while (0)
 
 void ECheats::Init(const EGlobal& Globals)
 {
@@ -144,6 +145,7 @@ void ECheats::Init(const EGlobal& Globals)
     ADD_CHEAT("enable_sound", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_audioEnableSound,
               "If set enables sound. Otherwise sound is turned off", true, true);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     ADD_CHEAT("stop_reading_DPD", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_StopReadingDPD,
               "Stop reading the dpd for the cursor", false, true);
     ADD_CHEAT("enable_DPD_Panning", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_UseDpdPanning,
@@ -156,6 +158,7 @@ void ECheats::Init(const EGlobal& Globals)
               "Use CPU smooth skins (slower but prettier)", false, true);
     ADD_CHEAT("use_wii_vertex_intensity", CHEAT_TYPE_BOOL, (void*)&Globals.Cheats.m_UseWiiVertexIntensity,
               "Use Wii vertex intensity", false, true);
+#endif
 
     ADD_CHEAT(
         "skip_to_lot", CHEAT_TYPE_U8, (void*)&Globals.Cheats.m_debugSkipToLot,

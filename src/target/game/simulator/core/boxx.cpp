@@ -76,7 +76,11 @@ cBoxX::cBoxX() : m_bSoundEnabled(true), m_pSystemTimer(0)
 cBoxX::~cBoxX()
 {
     g_bBoxXIsInitted = false;
-    SAFE_DEL_REF(m_pObjectData);
+    if (m_pObjectData)
+    {
+        m_pObjectData->DelRef();
+        m_pObjectData = NULL;
+    }
 }
 
 bool cBoxX::Init()
@@ -516,7 +520,7 @@ bool cBoxX::GetInstanceVolNoPan(int lInstId, cTrack* track, int& lrVol)
                 int myTargetID = _globals._pSelectedSim->GetPersonData(cXPerson::kPersonDataSocialTargetID);
                 if (myTargetID)
                 {
-                    sndVol = g_social_duck * (sndVol * g_social_duck);
+                    sndVol = sndVol * g_social_duck * g_social_duck;
                 }
             }
 
@@ -1344,7 +1348,7 @@ void cSoundModeManager::UpdateMusicVolume()
         switch (m_lMode)
         {
             case snd::kFrontEnd:
-                _pActualAudio->SetMusicVolume(FRONTEND_MUSIC_VOLUME_SCALE * (curVol / (float)kFullVolume));
+                _pActualAudio->SetMusicVolume(kFrontendMusicVolumeScale * (curVol / (float)kFullVolume));
                 break;
             case snd::kCAS:
                 _pActualAudio->SetMusicVolume(0.65f * (curVol / (float)kFullVolume));

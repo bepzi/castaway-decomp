@@ -1028,11 +1028,15 @@ NV5Target::NV5Target(NV5_InventoryMode mode)
     InstallCurrentTabShaders();
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_InventoryScreen);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::NV5Target");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#else
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::NV5Target");
+#endif
 
     if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable || m_Mode == NV5_Mode_FastTools_Menu)
     {
@@ -1052,10 +1056,14 @@ NV5Target::~NV5Target()
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_InventoryScreen);
     UIObjectBase::popAptButtonFilter(m_ControllerFilterID0);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::~NV5Target");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::~NV5Target");
+#endif
     InteractorModule::BlueprintInteractor::BlueprintNotifyQuittingBuildbuy();
 
     if (m_Mode == NV5_Mode_Give_Social || m_Mode == NV5_Mode_Cultivatable || m_Mode == NV5_Mode_FastTools_Menu)
@@ -1672,11 +1680,15 @@ void NV5Target::NV5VisibilityCallFunction(bool bShow, bool bFlowForward)
         m_CurrentCellIndex = 0;
         UpdatedSelectedItemInfo();
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (!_globals.Cheats.m_StopReadingDPD)
         {
             CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
             CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
         }
+#else
+        CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
+#endif
 
         AptViewer_CallFunction("catShow", NULL, NULL, 0, NULL);
     }
@@ -1688,10 +1700,14 @@ void NV5Target::NV5VisibilityCallFunction(bool bShow, bool bFlowForward)
             UnInstall3DObject("CAT_ObjDisp3D");
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (!_globals.Cheats.m_StopReadingDPD)
         {
             CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
         }
+#else
+        CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "NV5Target::NV5VisibilityCallFunction Show");
+#endif
         AptViewer_CallFunction("catHide", NULL, NULL, 0, NULL);
     }
 }
@@ -1874,7 +1890,11 @@ bool NV5Target::FlashScreenReady()
     UIScreenManager* pUISM = _globals.m_pUIScreenManager;
     if (pUISM->IsScreenManaged(UIScreenID_InventoryScreen))
         return false;
-    return !pUISM->IsScreenManaged(UIScreenID_BuildBuyHUD);
+    if (pUISM->IsScreenManaged(UIScreenID_BuildBuyHUD))
+    {
+        return false;
+    }
+    return true;
 }
 
 static const int kTreePerformInventoryAction = 0x20A0;

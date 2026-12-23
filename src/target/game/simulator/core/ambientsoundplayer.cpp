@@ -37,11 +37,7 @@ AmbientSoundPlayer::AmbientSoundPlayer()
 
 AmbientSoundPlayer::~AmbientSoundPlayer()
 {
-    if (m_gzSnd)
-    {
-        m_gzSnd->Release();
-        m_gzSnd = NULL;
-    }
+    SAFE_RELEASE(m_gzSnd);
     m_ambientSound = NULL;
     m_ambientScorePlayer = NULL;
 }

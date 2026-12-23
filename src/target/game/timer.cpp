@@ -42,8 +42,8 @@ void Timer_StartFrame()
     }
     else
     {
-        uPrevTime = uCurrentTime;
         fFrameTime = fDelta;
+        uPrevTime = uCurrentTime;
         fCurrentTime += fDelta;
         uCurrentTime = (int)(60.0f * fCurrentTime);
         uFrameTime = uCurrentTime - uPrevTime;

@@ -13,15 +13,13 @@
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/core/e_audio.h"
 #include "common/engine/core/e_engine.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcrenderstatecache.h"
-#endif
 #include "common/engine/resource/hddthread.h"
 #include "target/game/global.h"
 #include "target/game/gamedata.h"
 #include "target/game/optionsrecon.h"
 #include "target/game/ui/core/uiaudio.h"
 #if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/ngc/e_ngcrenderstatecache.h"
 #include "target/game/statemachine/trcstate.h"
 #endif
 #include "target/game/statemachine/loadingscreenstate.h"
@@ -94,6 +92,12 @@ void StartScreenVars::DrawPressStart(ERC* prc) const
                   E_FAY_TOP, NULL, 2.0f, 1.0f, true);
 }
 
+inline StartScreenStartState::StartScreenStartState(int id) : StateMachineFlow(id, 'FSTA')
+{
+    m_pBg = NULL;
+    m_pLogo = NULL;
+}
+
 void TheSimsStartScreenStateMachine::Startup()
 {
     StateMachine::Startup();
@@ -101,12 +105,6 @@ void TheSimsStartScreenStateMachine::Startup()
     AddState(new StartScreenStartState(kStartScreenStateStart));
     _datasetman.PreloadResource("startscreen");
     LoadingScreenStateMachine::LoadFinishing();
-}
-
-StartScreenStartState::StartScreenStartState(int id) : StateMachineFlow(id, 'FSTA')
-{
-    m_pBg = NULL;
-    m_pLogo = NULL;
 }
 
 StartScreenVars::StartScreenVars() { Startup(); }
@@ -220,15 +218,23 @@ inline void StartScreenStartState::Draw(ERC* prc)
     if (m_pBg != NULL)
     {
         m_pBg->Select(prc, 0);
+#if defined(EA_PLATFORM_REVOLUTION)
         prc->Rect(EVec2(-_pGfx->GetWiiWideScreenXOffsetScaled(), 0.0f),
                   EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+#else
+        prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                  EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
+#endif
     }
 
     if (m_pLogo != NULL)
     {
+        static const float kLogoHalfWidth = 192.0f / SCREEN_WIDTH;
+        static const float kLogoHalfHeight = 96.0f / SCREEN_HEIGHT;
         m_pLogo->Select(prc, 0);
-        prc->Rect(EVec2(0.19999999f, 0.23571427f), EVec2(0.8f, 0.6642857f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+        prc->Rect(EVec2(0.5f - kLogoHalfWidth, 0.45f - kLogoHalfHeight),
+                  EVec2(0.5f + kLogoHalfWidth, 0.45f + kLogoHalfHeight), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                   EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
     }
 

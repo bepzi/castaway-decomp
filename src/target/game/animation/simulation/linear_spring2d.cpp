@@ -29,7 +29,7 @@ void LinearSpring2D::Init()
 void LinearSpring2D::CalculateConstants(float fElasticMod, float fStiffMulFactor, float fDragMulFactor)
 {
     m_elasticModulus = fElasticMod;
-    m_stiffness = m_MOI * (fStiffMulFactor * m_elasticModulus) / (m_length * (m_length * m_length));
+    m_stiffness = fStiffMulFactor * m_elasticModulus * m_MOI / (m_length * m_length * m_length);
     m_viscousDrag = 1.0f / TWO_PI * (2.0f * fDragMulFactor) * sqrtf(m_stiffness / m_mass);
 }
 
@@ -85,7 +85,7 @@ void LinearSpring2D::ComputeTipRotationTranslation(float lengthRatio,
                                                    float mulfac)
 {
     float invAreaRatioSq = 1.0f / (areaRatio * areaRatio);
-    float ratio = invAreaRatioSq * invAreaRatioSq * (lengthRatio * (lengthRatio * lengthRatio));
+    float ratio = invAreaRatioSq * invAreaRatioSq * (lengthRatio * lengthRatio * lengthRatio);
     ratio = ratio < 0.0f ? 0.0f : (ratio > 4.0f ? 4.0f : ratio);
 
     trans = ratio * m_pos;

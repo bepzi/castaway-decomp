@@ -1319,7 +1319,7 @@ void cXObject::UpdateChairFacing()
         }
 
         int opposingDir = (dirCnt + 4) & TILE_DIRECTION_MASK;
-        if (obj->IsChair() && opposingDir == obj->fData[kObjDataDirection])
+        if (obj->IsChair() && obj->fData[kObjDataDirection] == opposingDir)
         {
             facingChairFound = true;
             break;
@@ -1432,7 +1432,7 @@ bool cXObject::TestIntersection(FTilePt& loc, int inLevel)
                         continue;
                     }
 
-                    int flagsInCommon = myExclusivePlacementFlags & obj->GetData(kObjDataExclusivePlacementFlags);
+                    int flagsInCommon = obj->GetData(kObjDataExclusivePlacementFlags) & myExclusivePlacementFlags;
                     if (flagsInCommon & kExclusivePlacementFlagFloor)
                     {
                         gPlacementError = kPlacementErrorObjectInTheWay;

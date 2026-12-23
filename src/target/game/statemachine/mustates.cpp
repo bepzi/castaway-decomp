@@ -87,7 +87,7 @@ public:
     virtual void Reset();
     virtual void Update(float fDeltaSeconds);
     virtual void Draw(ERC*);
-    MUStatesTransitionSaveExistingGame(int id);
+    MUStatesTransitionSaveExistingGame(int id) : StateMachineState(id, -1) {}
 
     MUStatesTransitionSaveExistingGame::eReturnOperation m_returnOperation;
     float m_minimumDisplayTime;
@@ -272,8 +272,6 @@ void MUStateMachine::Startup()
     AddState(new MUStatesTransitionSaveExistingGame(kStateTransitionSaveExistingGame));
     Reset();
 }
-
-MUStatesTransitionSaveExistingGame::MUStatesTransitionSaveExistingGame(int id) : StateMachineState(id, -1) {}
 
 MUStatesTransitionAutoSaveExisting::MUStatesTransitionAutoSaveExisting(int id) : StateMachineState(id, -1) {}
 

@@ -133,8 +133,7 @@ void EInstance::ShadowDirAtPoint(const EVec3& vTargetPos, EVec3& vTotalDir, int 
             if (dirMagSq > 0.0f)
             {
                 float intensity = CalcColorIntensity(l.m_color);
-                intensity *= l.m_radius;
-                float factor = intensity / dirMagSq;
+                float factor = intensity * l.m_radius / dirMagSq;
                 vTotalDir += dir * factor;
             }
         }

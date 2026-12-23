@@ -248,7 +248,7 @@ void InteractorModule::HutPlaceManipulator::StartPlacement(
             {
                 for (size_t index = 0; index < kPlacementRotationCount; index++)
                 {
-                    if (m_params.m_Direction == pObject->GetData(cXObject::kObjDataDirection))
+                    if (pObject->GetData(cXObject::kObjDataDirection) == m_params.m_Direction)
                     {
                         break;
                     }

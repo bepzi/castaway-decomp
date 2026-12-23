@@ -4,22 +4,14 @@
 
 #include <string.h>
 #include "common/base/core/e_mutex.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcsemaphore.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2semaphore.h"
-#endif
+#include "common/base/core/e_semaphore.h"
 #include "common/base/core/e_linkedlist.h"
 #include "common/base/core/e_event.h"
 #include "common/base/core/e_thread.h"
 #include "common/engine/manager/e_resourceman.h"
 #include "common/engine/resource/e_resloader.h"
 #include "common/base/core/e_file.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
-#endif
+#include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/core/e_app.h"
 #include "common/engine/resource/eresloadcmd.h"
 #include "common/engine/resource/eresloadcmdresult.h"

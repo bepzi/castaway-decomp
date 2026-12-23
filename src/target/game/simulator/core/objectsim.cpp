@@ -78,20 +78,6 @@ short tempDataPrim;
 short cXObject::overrideDialogReturnCode = kGlobalEngaged;
 static float* sCurMotiveTabToSort;
 
-#define TREE_ERROR(n)  \
-    g_bTreeAssert = 1; \
-    fError = n;        \
-    Error(n);
-#define TREE_ERROR_IF(cond, n) \
-    do                         \
-    {                          \
-        if (cond)              \
-        {                      \
-            TREE_ERROR(n)      \
-            return kError;     \
-        }                      \
-    } while (0)
-
 bool TryFindSafeLocForSim(cXObject* newObj, FTilePt& loc, int level, cXObject* pTop, int slotNum)
 {
     cFixedWorld* pWorld = GetFixedWorld();
@@ -215,7 +201,7 @@ TreeReturnCode cXObject::TryTestObjectType(StackElem* elem, XPrimParam* param)
             int stitchguid = fTemp[1];
             stitchguid <<= 16;
             stitchguid |= fTemp[2] & 0xFFFF;
-            if (stitchguid == sel->GetGUID())
+            if (sel->GetGUID() == stitchguid)
             {
                 return kTrueComplete;
             }
@@ -236,11 +222,11 @@ TreeReturnCode cXObject::TryTestObjectType(StackElem* elem, XPrimParam* param)
         }
         else
         {
-            if (guid == sel->GetGUID())
+            if (sel->GetGUID() == guid)
             {
                 return kTrueComplete;
             }
-            if (guid == sel->GetMasterSelector()->GetGUID())
+            if (sel->GetMasterSelector()->GetGUID() == guid)
             {
                 return kTrueComplete;
             }
@@ -488,7 +474,7 @@ TreeReturnCode cXObject::TryFindGoodLocation(StackElem* elem,
         obj->Turn(dirDelta / 2);
         if (smokeDir != obj->GetData(kObjDataDirection))
         {
-            TREE_ERROR(kTreeErrorUnknown82) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown82, kError);
         }
 
         if (obj->CanPlace(start, relObj->GetLevel(), NULL, 0))
@@ -1244,7 +1230,7 @@ TreeReturnCode cXObject::TryCallNamedTree(StackElem* elem, XPrimParam* param)
             run = false;
             break;
         default:
-            TREE_ERROR(kTreeErrorBadNamedTree) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadNamedTree, kError);
     }
 
     Behavior* b = treeOwner->GetBehavior();
@@ -1813,12 +1799,12 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
         const ITreeTableEntry* entry = treeTab->GetEntryByIndex(interactionID);
         if (entry == NULL)
         {
-            TREE_ERROR(kTreeErrorBadInteraction) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadInteraction, kError);
         }
     }
     else
     {
-        TREE_ERROR(kTreeErrorUnknown31) return kError;
+        TREE_ERROR_RETURN(kTreeErrorUnknown31, kError);
     }
 
     cXObject* targetObject = GetObjectFromID(elem->fObjectID);
@@ -1827,7 +1813,7 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
         cXPerson* person = targetObject->GetPerson();
         if (targetObject->GetType() != kObjTypePerson || person == NULL)
         {
-            TREE_ERROR(kTreeErrorNotAPerson) return kError;
+            TREE_ERROR_RETURN(kTreeErrorNotAPerson, kError);
         }
 
         int priority = 1;
@@ -1853,7 +1839,7 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
                 priority = Interaction::kPriorityMedium;
                 break;
             default:
-                TREE_ERROR(kTreeErrorBadPushPriority) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadPushPriority, kError);
         }
 
         Interaction interaction(person, object, interactionID, priority);
@@ -1879,7 +1865,7 @@ TreeReturnCode cXObject::TryPushAction(StackElem* elem, XPrimParam* xparam)
         return kFalseComplete;
     }
 
-    TREE_ERROR(kTreeErrorBadStackObject) return kError;
+    TREE_ERROR_RETURN(kTreeErrorBadStackObject, kError);
 }
 
 bool _MotiveLessThan(int a, int b)
@@ -2041,7 +2027,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
         TREE_ERROR_IF(neighbor == NULL || relNeighbor == NULL, kTreeErrorBadStackObject);
         if (_param->relationship2.whichVar == Neighbor::kRelVarMemory)
         {
-            TREE_ERROR(kTreeErrorUnknown86) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown86, kError);
         }
 
         matrix = &neighbor->GetRelations();
@@ -2090,7 +2076,7 @@ TreeReturnCode cXObject::TryRelationship2(StackElem* elem, XPrimParam* _param)
 
             if (_param->relationship2.whichVar == Neighbor::kRelVarMemory)
             {
-                TREE_ERROR(kTreeErrorUnknown86) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown86, kError);
             }
 
             fModule->RelationshipAccessed(aNeighbor, ngh->FindNeighborByID(key), _param->relationship2.whichVar,
@@ -2289,7 +2275,8 @@ TreeReturnCode cXObject::TryTutorial(StackElem* elem, XPrimParam* xparam)
             }
             break;
         default:
-            TREE_ERROR(kTreeErrorBadTutorialCommand) result = kError;
+            TREE_REPORT_ERROR(kTreeErrorBadTutorialCommand);
+            result = kError;
             break;
     }
     return result;
@@ -3458,7 +3445,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                             break;
                         }
                         default:
-                            TREE_ERROR(kTreeErrorBadSearchType) return kError;
+                            TREE_ERROR_RETURN(kTreeErrorBadSearchType, kError);
                     }
                 }
                 else
@@ -3489,7 +3476,7 @@ TreeReturnCode cXObject::TrySetToNext(StackElem* elem, XPrimParam* param)
                             }
                             break;
                         default:
-                            TREE_ERROR(kTreeErrorBadSearchType) return kError;
+                            TREE_ERROR_RETURN(kTreeErrorBadSearchType, kError);
                     }
                 }
             }
@@ -3787,9 +3774,9 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_DEATH_TOMBSTONE_PLAYER1);
                     break;
                 }
-                TREE_ERROR(kTreeErrorUnknown20) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown20, kError);
             }
-            TREE_ERROR(kTreeErrorNotAPerson) return kError;
+            TREE_ERROR_RETURN(kTreeErrorNotAPerson, kError);
         }
 
         case kSimCallChangeActionIcon:
@@ -4360,7 +4347,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             cXObject* obj2 = om->GetObjectFromID(fTemp[1]);
             if (!obj1 || !obj2)
             {
-                TREE_ERROR(kTreeErrorUnknown51) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown51, kError);
             }
 
             CTilePt tile1 = obj1->GetCTilePt();
@@ -4369,7 +4356,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             TileWallsSegment seg2;
             if (!TileWalls::GetWallSegsBetweenTiles(&tile1, &tile2, seg1, seg2))
             {
-                TREE_ERROR(kTreeErrorNoWallBetweenTiles) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNoWallBetweenTiles, kError);
             }
 
             if (fTemp[2] == 1)
@@ -4426,7 +4413,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
             }
             else
             {
-                TREE_ERROR(kTreeErrorUnknown97) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown97, kError);
             }
             break;
         }
@@ -4665,7 +4652,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
         case kSimCallShuffleWants:
             break;
         default:
-            TREE_ERROR(kTreeErrorBadSimCall) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadSimCall, kError);
     }
 
     return result;
@@ -5128,7 +5115,7 @@ TreeReturnCode cXObject::TryUpdate(StackElem* elem, XPrimParam* param)
             TREE_ERROR_IF(obj == NULL, kTreeErrorBadStackObject);
             break;
         default:
-            TREE_ERROR(kTreeErrorUnknown3) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown3, kError);
     }
     TREE_ERROR_IF(obj == NULL, kTreeErrorUnknown3);
 
@@ -5161,7 +5148,7 @@ TreeReturnCode cXObject::TryUpdate(StackElem* elem, XPrimParam* param)
             }
             break;
         default:
-            TREE_ERROR(kTreeErrorUnknown3) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown3, kError);
     }
     return kTrueComplete;
 }
@@ -5252,7 +5239,7 @@ TreeReturnCode cXObject::TryRandom(StackElem*, XPrimParam* param)
     }
     else if (plhs == NULL)
     {
-        TREE_ERROR(kTreeErrorNullVariable) return kError;
+        TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
     }
     return kTrueComplete;
 }
@@ -5917,7 +5904,7 @@ TreeReturnCode cXObject::TryCameraControl(StackElem* elem, XPrimParam* param)
                 }
                 else
                 {
-                    TREE_ERROR(kTreeErrorBadStackObject) return kError;
+                    TREE_ERROR_RETURN(kTreeErrorBadStackObject, kError);
                 }
                 isObject = true;
             }
@@ -6636,7 +6623,7 @@ TreeReturnCode cXObject::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
         case kMotiveFun:
             break;
         default:
-            TREE_ERROR(kTreeErrorBadMotive) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadMotive, kError);
     }
 
     if (InterpValue(param->setMotiveDelta.deltaOwner, param->setMotiveDelta.deltaData, NULL, NULL, &incPerHour, NULL) ==
@@ -6688,7 +6675,7 @@ TreeReturnCode cXObject::TryAnimate(StackElem* elem, const AnimateNewParam* para
     }
     else
     {
-        TREE_ERROR(kTreeErrorBadPrimitive) return kError;
+        TREE_ERROR_RETURN(kTreeErrorBadPrimitive, kError);
     }
 
     bool scale = false;
@@ -6916,7 +6903,7 @@ TreeReturnCode cXObject::TryElement(StackElem* elem, short prim, XPrimParam* par
             result = TryManageClothing(elem, param);
             return result;
         default:
-            TREE_ERROR(kTreeErrorBadPrimitive) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadPrimitive, kError);
     }
 }
 
@@ -7061,7 +7048,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = (TreeReturnCode)(lhs > rhs);
             writingToLHS = true;
@@ -7143,7 +7130,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = (TreeReturnCode)(rhs > lhs);
             writingToLHS = true;
@@ -7193,7 +7180,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7210,7 +7197,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7227,7 +7214,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7244,7 +7231,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7262,7 +7249,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7284,7 +7271,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             writingToLHS = true;
@@ -7306,7 +7293,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             }
             else
             {
-                TREE_ERROR(kTreeErrorNullVariable) return kError;
+                TREE_ERROR_RETURN(kTreeErrorNullVariable, kError);
             }
             result = kTrueComplete;
             break;
@@ -7324,7 +7311,7 @@ TreeReturnCode cXObject::TryExpression(ExpressionParam* expression)
             break;
 
         default:
-            TREE_ERROR(kTreeErrorBadExpressionOperator) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadExpressionOperator, kError);
     }
 
     if (writingToLHS)
@@ -7487,7 +7474,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             break;
 
         case kOwnerJobData:
-            TREE_ERROR(kTreeErrorUnknown58) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown58, kError);
 
         case kOwnerStackObjDynSpriteFlagsByTemp:
             TREE_ERROR_IF(dataField < 0 || dataField >= kNumTemps, kTreeErrorBadTemp);
@@ -7500,7 +7487,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerConstant:
         case kOwnerConstantByTemps:
@@ -7511,7 +7498,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             {
                 if (!XObjLang::GetConstantsID(dataField, &id, &index))
                 {
-                    TREE_ERROR(kTreeErrorBadConstant) return kError;
+                    TREE_ERROR_RETURN(kTreeErrorBadConstant, kError);
                 }
 
                 if (index == XObjLang::kConstantIndexFromTemp)
@@ -7539,7 +7526,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             else if (!(ObjectDataBehaviorConstants*)bc)
             {
-                TREE_ERROR(kTreeErrorBadConstant) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadConstant, kError);
             }
             break;
         }
@@ -7605,7 +7592,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     break;
 
                 default:
-                    TREE_ERROR(kTreeErrorBadRoomDataField) return kError;
+                    TREE_ERROR_RETURN(kTreeErrorBadRoomDataField, kError);
             }
             break;
         }
@@ -7630,7 +7617,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
 
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerMyPersonData:
         {
@@ -7866,7 +7853,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = slot->GetObjectID();
                 break;
             }
-            TREE_ERROR(kTreeErrorBadSlot) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadSlot, kError);
         }
 
         case kOwnerStackObjSlot:
@@ -7879,9 +7866,9 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     data = slot->GetObjectID();
                     break;
                 }
-                TREE_ERROR(kTreeErrorBadSlot) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadSlot, kError);
             }
-            TREE_ERROR(kTreeErrorBadStackObject) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadStackObject, kError);
 
         case kOwnerStackObjMotive:
         {
@@ -7977,7 +7964,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
 
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerStackObjSemiAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -7989,7 +7976,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
 
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerStackObjStaticAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -8001,7 +7988,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
 
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerStackObjTypeAttribute:
             obj = GetObjectFromID(GetCurElem()->fObjectID);
@@ -8013,7 +8000,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 data = **dataRef;
                 break;
             }
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerMyData:
             TREE_ERROR_IF(!ContainsData(dataField), kTreeErrorBadDataField);
@@ -8034,7 +8021,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
             }
             else
             {
-                TREE_ERROR(kTreeErrorUnknown10) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
             }
             if (dataField == kObjDataLockoutCount)
             {
@@ -8088,12 +8075,12 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                 break;
             }
 
-            TREE_ERROR(kTreeErrorUnknown10) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
 
         case kOwnerTempByTemp:
             if (dataField < 0 || dataField >= kNumTemps)
             {
-                TREE_ERROR(kTreeErrorBadTemp) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadTemp, kError);
             }
             TREE_ERROR_IF(fTemp[dataField] < 0 || fTemp[dataField] >= kNumTemps, kTreeErrorBadTemp);
             *dataRef = &fTemp[fTemp[dataField]];
@@ -8559,7 +8546,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
                     data = i.GetTreeTabEntryIndex();
                     break;
                 default:
-                    TREE_ERROR(kTreeErrorBadDataField) return kError;
+                    TREE_ERROR_RETURN(kTreeErrorBadDataField, kError);
             }
             break;
         }
@@ -8727,7 +8714,7 @@ TreeReturnCode cXObject::InterpValue(short ownerField,
         }
 
         default:
-            TREE_ERROR(kTreeErrorBadOwner) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
     }
 
     if (pResultValue)
@@ -8801,13 +8788,13 @@ TreeReturnCode cXObject::InterpWriteValue(short ownerField, short dataField, con
             }
             else
             {
-                TREE_ERROR(kTreeErrorUnknown10) return kError;
+                TREE_ERROR_RETURN(kTreeErrorUnknown10, kError);
             }
             break;
         }
 
         default:
-            TREE_ERROR(kTreeErrorBadOwner) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
     }
 
     return kTrueComplete;
@@ -9226,7 +9213,7 @@ TreeReturnCode cXObject::TryHUDAddItem(StackElem* elem, XPrimParam* param)
         {
             if (controlID != 5)
             {
-                TREE_ERROR(kTreeErrorBadHUDRequest) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadHUDRequest, kError);
             }
 
             cXObject* pObject = GetObjectFromID(elem->fObjectID);
@@ -9241,7 +9228,7 @@ TreeReturnCode cXObject::TryHUDAddItem(StackElem* elem, XPrimParam* param)
         }
 
         default:
-            TREE_ERROR(kTreeErrorUnknown20) return kError;
+            TREE_ERROR_RETURN(kTreeErrorUnknown20, kError);
     }
 
     return kTrueComplete;
@@ -9816,7 +9803,7 @@ TreeReturnCode cXObject::TryFamilyInventory(StackElem* elem, XPrimParam* param)
                     ID = param->familyInventoryParam.guid;
                     break;
                 default:
-                    TREE_ERROR(kTreeErrorBadInventoryCategory) return kError;
+                    TREE_ERROR_RETURN(kTreeErrorBadInventoryCategory, kError);
             }
             SetValueInShortOwnerCombo(param->familyInventoryParam.indexLocation, ID);
             break;
@@ -9833,14 +9820,14 @@ TreeReturnCode cXObject::TryListenForInput(StackElem* elem, XPrimParam* param)
     if (InterpValue(param->listenForInputParam.GetListenerOwner(), param->listenForInputParam.GetListenerData(),
                     &pObjectID, NULL, NULL, NULL) == kError)
     {
-        TREE_ERROR(kTreeErrorUnknown23) return kError;
+        TREE_ERROR_RETURN(kTreeErrorUnknown23, kError);
     }
 
     short listenerID = *pObjectID;
     cXObject* obj = GetObjectFromID(listenerID);
     if (!obj)
     {
-        TREE_ERROR(kTreeErrorUnknown23) return kError;
+        TREE_ERROR_RETURN(kTreeErrorUnknown23, kError);
     }
 
     unsigned short listenFuncTreeID = obj->GetFnTable()->GetTreeID(kOEP_listenForInput);
@@ -9856,14 +9843,14 @@ TreeReturnCode cXObject::TryListenForInput(StackElem* elem, XPrimParam* param)
         if (InterpValue(param->listenForInputParam.GetSimOwner(), param->listenForInputParam.GetSimData(), &pObjectID,
                         NULL, NULL, NULL) == kError)
         {
-            TREE_ERROR(kTreeErrorNotAPerson) return kError;
+            TREE_ERROR_RETURN(kTreeErrorNotAPerson, kError);
         }
         TREE_ERROR_IF(!pObjectID, kTreeErrorNotAPerson);
         simID = *pObjectID;
         obj = GetObjectFromID(simID);
         if (!obj || !obj->GetPerson())
         {
-            TREE_ERROR(kTreeErrorNotAPerson) return kError;
+            TREE_ERROR_RETURN(kTreeErrorNotAPerson, kError);
         }
     }
 
@@ -9904,7 +9891,7 @@ TreeReturnCode cXObject::TrySyncAudio(StackElem* elem, XPrimParam* param)
     retval = syncAudio->TrySyncAudio(command, sampleID, objectID, channel);
     if (retval == kError)
     {
-        TREE_ERROR(syncAudio->GetErrorCode()) return retval;
+        TREE_ERROR_RETURN(syncAudio->GetErrorCode(), retval);
     }
 
     if (param->syncAudioParam.command == SyncAudio::kSyncCommandReserveChannel && retval == kTrueComplete)
@@ -9931,7 +9918,7 @@ TreeReturnCode cXObject::TryNotifyPlans(StackElem* elem, XPrimParam* param)
         }
         else
         {
-            TREE_ERROR(kTreeErrorNotAPerson) return kError;
+            TREE_ERROR_RETURN(kTreeErrorNotAPerson, kError);
         }
     }
     else
@@ -9951,11 +9938,11 @@ TreeReturnCode cXObject::TryNotifyPlans(StackElem* elem, XPrimParam* param)
     if (InterpValue(param->notifyPlansParam.GetLocationOwner(), param->notifyPlansParam.GetLocationData(), NULL, NULL,
                     &data, NULL) == kError)
     {
-        TREE_ERROR(kTreeErrorBadOwner) return kError;
+        TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
     }
     if (param->notifyPlansParam.notification == 0)
     {
-        TREE_ERROR(kTreeErrorBadPlanNotification) return kError;
+        TREE_ERROR_RETURN(kTreeErrorBadPlanNotification, kError);
     }
 
     PlanManager::GetInstance()->SendNotification(param->notifyPlansParam.notification, data, person);
@@ -9986,7 +9973,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
     if (InterpValue(param->manageClothingParam.GetLocationOwner(), param->manageClothingParam.GetLocationData(), NULL,
                     NULL, &location, NULL) == kError)
     {
-        TREE_ERROR(kTreeErrorBadOwner) return kError;
+        TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
     }
 
     const signed short* valuePtr = NULL;
@@ -10001,7 +9988,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             if (InterpValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),
                             &valuePtr, NULL, &value, NULL) == kError)
             {
-                TREE_ERROR(kTreeErrorBadOwner) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
             }
             TREE_ERROR_IF(valuePtr == NULL, kTreeErrorNullVariable);
 
@@ -10024,7 +10011,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             if (InterpValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(), NULL,
                             NULL, &value, NULL) == kError)
             {
-                TREE_ERROR(kTreeErrorBadOwner) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
             }
 
             Weather::DamageEvent damage;
@@ -10051,7 +10038,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             if (InterpValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),
                             &valuePtr, NULL, &value, NULL) == kError)
             {
-                TREE_ERROR(kTreeErrorBadOwner) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
             }
 
             InterpWriteValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),
@@ -10093,7 +10080,7 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
             if (InterpValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),
                             &valuePtr, NULL, &value, NULL) == kError)
             {
-                TREE_ERROR(kTreeErrorBadOwner) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadOwner, kError);
             }
 
             InterpWriteValue(param->manageClothingParam.GetValueOwner(), param->manageClothingParam.GetValueData(),

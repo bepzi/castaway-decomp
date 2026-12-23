@@ -349,7 +349,7 @@ ERShader* UI2D::GetShader(const char* flashName)
             }
 
             record->entry.shader->Update(0.0f, 0, 0, 0);
-            if (record->entry.colorIndex != record->entry.shader->GetCurrentGraphicsState())
+            if (record->entry.shader->GetCurrentGraphicsState() != record->entry.colorIndex)
             {
                 return m_placeHolderShader;
             }

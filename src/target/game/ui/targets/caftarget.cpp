@@ -183,11 +183,13 @@ CAFTarget::CAFTarget(bool bSkipUI)
         _gpAptViewer->AnalogOnlyNavigation(true);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CAFTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 }
 
 CAFTarget::~CAFTarget()
@@ -235,10 +237,12 @@ CAFTarget::~CAFTarget()
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CAFTarget::~CAFTarget");
     }
+#endif
 
     CASTargetTSC6::UnloadGridIconShaders();
     CASTargetTSC6::UnloadIdleAnimations();
@@ -362,11 +366,7 @@ bool CAFTarget::IsShutdown()
                 m_mediator.RemoveListener(m_pScene);
                 m_mediator.SetScene(NULL);
             }
-            if (m_pScene)
-            {
-                m_pScene->Release();
-                m_pScene = NULL;
-            }
+            SAFE_RELEASE(m_pScene);
 
             m_mediator.RemoveListener(this);
             m_mediator.SetCAFTarget(NULL);
@@ -1764,7 +1764,7 @@ unsigned int CAFTarget::PickFreeSimPositionNum(CasSimRenderer* pCurrCharRenderer
         for (unsigned int nCharSlot = 0; nCharSlot < NghResFile::GetNumSimsPerFamily(); nCharSlot++)
         {
             if (m_pSimRenderer[nCharSlot] && m_pSimRenderer[nCharSlot] != pCurrCharRenderer &&
-                nPositionNum == m_pSimRenderer[nCharSlot]->GetPositionNum())
+                m_pSimRenderer[nCharSlot]->GetPositionNum() == nPositionNum)
             {
                 bPositionNumIsFree = false;
                 break;

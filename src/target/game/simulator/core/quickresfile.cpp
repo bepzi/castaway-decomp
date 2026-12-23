@@ -5,6 +5,7 @@
 #include "common/engine/resource/resfile.h"
 #include "target/game/simulator/core/tfindres.h"
 #include "target/game/simulator/utility/stringbuffer.h"
+#include "target/game/simulator/utility/swizzle.h"
 
 QuickResFile::QuickResFile() {}
 
@@ -85,7 +86,7 @@ void QuickResFile::Detach(Memory::HandleNode*) {}
 
 void QuickResFile::Load(Memory::HandleNode*) {}
 
-bool QuickResFile::IsLittleEndian(Memory::HandleNode*) { return false; }
+bool QuickResFile::IsLittleEndian(Memory::HandleNode*) { return !kIsBigEndian; }
 
 void QuickResFile::SetID(Memory::HandleNode*, short) {}
 

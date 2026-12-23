@@ -468,13 +468,13 @@ bool CUnlockDisplay::GetBedOtherHalfIDs(unsigned int id, unsigned int& outModel,
 
     for (size_t i = 0; i < kNumBeds; i++)
     {
-        if (id == modelsL[i])
+        if (modelsL[i] == id)
         {
             outModel = modelsR[i];
             outAnim = animsR[i];
             return true;
         }
-        if (id == modelsR[i])
+        if (modelsR[i] == id)
         {
             outModel = modelsL[i];
             outAnim = animsL[i];

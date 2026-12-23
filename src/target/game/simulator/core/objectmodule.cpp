@@ -116,7 +116,7 @@ void ObjectModule::killDemolishedObjects(iResFile* pFile)
             int guid = obj->GetDef()->guid;
             for (i = 0; i < iSize; i++)
             {
-                if (guid == pGuid[i])
+                if (pGuid[i] == guid)
                 {
                     killList.push_back(obj->GetID());
                 }
@@ -413,7 +413,7 @@ cXPerson* ObjectModule::GetPersonByGUID(int guid)
 {
     for (cXPerson** i = fPeople.begin(); i != fPeople.end(); ++i)
     {
-        if (guid == (*i)->GetSelector()->GetGUID())
+        if ((*i)->GetSelector()->GetGUID() == guid)
         {
             return *i;
         }
@@ -767,7 +767,7 @@ void ObjectModule::UpdateRooms(int inLevel)
             obj->SetLevel(1);
         }
 
-        if (inLevel != 0 && inLevel != obj->GetLevel())
+        if (inLevel != 0 && obj->GetLevel() != inLevel)
         {
             continue;
         }
@@ -785,7 +785,7 @@ void ObjectModule::UpdateRooms(int inLevel)
 
     for (cXObject* obj = GetFirst(); obj; obj = obj->GetNext())
     {
-        if (inLevel == 0 || inLevel == obj->GetLevel())
+        if (inLevel == 0 || obj->GetLevel() == inLevel)
         {
             obj->RunTree(kOEP_roomChanged, 0, NULL);
         }
@@ -969,7 +969,7 @@ void ObjectModule::AddToKillQueue(short id, bool cleanup)
     }
     for (int i = fKillQueue.size() - 1; i >= 0; i--)
     {
-        if (id == fKillQueue[i])
+        if (fKillQueue[i] == id)
         {
             return;
         }

@@ -20,7 +20,14 @@ public:
     T* Ptr() const { return m_p; }
     operator bool() { return m_p != 0; }
 
-    void Release() { SAFE_DEL_REF(m_p); }
+    void Release()
+    {
+        if (m_p)
+        {
+            m_p->DelRef();
+            m_p = NULL;
+        }
+    }
 
 protected:
     T* m_p;

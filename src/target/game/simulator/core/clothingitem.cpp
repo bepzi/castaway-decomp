@@ -55,7 +55,7 @@ void ClothingItem::DoStream(ReconBuffer* r, int version)
 
 void ClothingItem::CopyFromSimBodyPart(SimBodyPart* pSimBodyPart)
 {
-    if (!pSimBodyPart || m_bodyPart != pSimBodyPart->GetType())
+    if (!pSimBodyPart || pSimBodyPart->GetType() != m_bodyPart)
     {
         return;
     }

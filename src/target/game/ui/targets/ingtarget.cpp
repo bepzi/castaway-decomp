@@ -676,11 +676,13 @@ INGTarget::INGTarget()
     m_filterId = UIObjectBase::pushAptButtonFilterALL(INGTargetName);
     m_FridgeManager.Initialize(m_sRefrigeratorLevel);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "INGTarget::ShowCursor");
     }
     else
+#endif
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "INGTarget::INGTarget");
     }

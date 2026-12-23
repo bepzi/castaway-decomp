@@ -3,14 +3,9 @@
 #include "common/engine/manager/e_fontman.h"
 #include "target/game/statemachine/urbzmode.h"
 #include "target/game/wrapper/wrapper.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "target/game/statemachine/trcstate.h"
-#endif
 #include "common/engine/core/e_audio.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/statemachine/pregamestate.h"
-#include "target/game/statemachine/urbzmode.h"
 #include "target/game/statemachine/inlevel.h"
 #include "target/game/statemachine/startscreen.h"
 #include "target/game/statemachine/livemode.h"
@@ -24,7 +19,7 @@
 #include "common/engine/resource/e_rfont.h"
 #include "common/engine/utility/e_ctrl.h"
 #if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/wii/e_wiictrlmanager.h"
+#include "target/game/statemachine/trcstate.h"
 #include <revolution/SC/scapi.h>
 #endif
 #include "common/engine/resource/hddthread.h"
@@ -791,7 +786,9 @@ void TheSimsEnterMainMenuState::Update(float fDeltaSeconds)
             {
                 break;
             }
+#if defined(EA_PLATFORM_REVOLUTION)
             _globals.m_bCacheDataset = false;
+#endif
             NextStage(1);
         case kEnterMainMenuSetDefaults:
             if (BGCall_IsComplete())

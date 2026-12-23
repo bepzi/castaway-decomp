@@ -7,15 +7,17 @@ static int numMatricies;
 static int numKeys;
 static int numEntries;
 
-RelMatrix* RelMatrix::CreateInstance() { return new RelMatrixImpl; }
-
 inline RelMatrixImpl::RelMatrixImpl() {}
+
+RelMatrix* RelMatrix::CreateInstance() { return new RelMatrixImpl; }
 
 void RelMatrix::DestroyInstance(RelMatrix* p) { delete p; }
 
 void RelInt::DoStream(ReconBuffer* rb, int) { rb->Recon32(&n, 1); }
 
 bool RelMatrixImpl::Init() { return true; }
+
+inline RelArray::RelArray() { key = 0; }
 
 void RelMatrixImpl::CopyTo(RelMatrix& dest)
 {
@@ -131,7 +133,7 @@ void RelMatrixImpl::SetValue(int key, int index, int value)
         (*array)->size();
     }
 
-    if (array && *array && (int)(*array)->size() > index && value != (**array)[index].n)
+    if (array && *array && (int)(*array)->size() > index && (**array)[index].n != value)
     {
         (**array)[index].n = value;
     }
@@ -195,8 +197,6 @@ void RelMatrixImpl::DoStream(ReconBuffer* rb, int version)
         }
     }
 }
-
-inline RelArray::RelArray() { key = 0; }
 
 void RelArray::DoStream(ReconBuffer* rb, int version)
 {

@@ -27,17 +27,12 @@
 #include "common/engine/manager/e_socialanimationsetman.h"
 #include "common/engine/manager/e_soundtrackdataman.h"
 #include "common/engine/effects/effectsfunctions.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcscheduler.h"
-#endif
 #include "common/base/core/e_thread.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/core/e_quat.h"
+#include "common/base/core/e_platformfilesystem.h"
 #if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
 #include "common/engine/ngc/e_ngcrenderer.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
 #endif
 #include "common/engine/core/e_scheduler.h"
 #include "common/engine/resource/e_resloader.h"
@@ -67,7 +62,7 @@ EVec3 _vZero;
 EVec3 _vAxes[3];
 int _d_retraces = 1;
 float _dt = 1.0f / 60.0f;
-float _invdt = 6.0e+01f;
+float _invdt = 60.0f;
 int _fps = 60;
 float _cputime = 1.0f / 60.0f;
 float _cputime_m1 = 1.0f / 60.0f;

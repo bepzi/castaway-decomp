@@ -1922,11 +1922,11 @@ bool CasSimDescription::WearClothingItem(unsigned char bodyPartIndex, short nNei
     {
         return false;
     }
-    if (bodyPartIndex != m_pBodyPart[bodyPartIndex]->GetBodyPartIndex())
+    if (m_pBodyPart[bodyPartIndex]->GetBodyPartIndex() != bodyPartIndex)
     {
         return false;
     }
-    if (bodyPartIndex != m_pBodyPart[bodyPartIndex]->GetBodyPartIndex())
+    if (m_pBodyPart[bodyPartIndex]->GetBodyPartIndex() != bodyPartIndex)
     {
         return false;
     }

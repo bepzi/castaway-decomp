@@ -100,15 +100,19 @@ CRDTarget::CRDTarget(UIObjectBase* pCallingTarget)
     m_cheatState = false;
 
     win = new EWindow;
+#if defined(EA_PLATFORM_REVOLUTION)
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "CRDTarget::HideCredits");
+#endif
 }
 
 CRDTarget::~CRDTarget()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_CURRefID)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CRDTarget::HideCredits");
     }
+#endif
     popAptButtonFilter(m_filterId);
 
     if (m_cheatEnabled)
@@ -278,10 +282,12 @@ void CRDTarget::ShowCredits()
 
 void CRDTarget::HideCredits()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_CURRefID)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "CRDTarget::HideCredits");
     }
+#endif
 
     UIReflow reflow;
     if (m_CRDActive && !m_tweenActive)

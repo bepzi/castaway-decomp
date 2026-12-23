@@ -4,7 +4,7 @@
 namespace EA
 {
     template <class T, int N>
-    T RoundUpTo(T x)
+    inline T RoundUpTo(T x)
     { return (x + (N - 1)) & ~(N - 1); }
 } // namespace EA
 

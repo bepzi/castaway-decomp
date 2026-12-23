@@ -445,8 +445,8 @@ void InteractorModule::WallPainter::Update(float delta)
             for (deg = 0; deg < 360; deg += 45)
             {
                 float rad = ANGLE_DTOR(deg);
-                testpos.x = m_anchorPoint.x + rawmag * cosf(rad);
-                testpos.y = m_anchorPoint.y + rawmag * sinf(rad);
+                testpos.x = m_anchorPoint.x + cosf(rad) * rawmag;
+                testpos.y = m_anchorPoint.y + sinf(rad) * rawmag;
 
                 testdist = (m_pos - testpos).Mag();
                 if (testdist < smallestdiff)

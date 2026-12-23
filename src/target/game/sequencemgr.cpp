@@ -170,7 +170,7 @@ EVec3 SequenceManager::kRadioCameraLookAt[eSEQUENCE_RADIO_COUNT] = {
     EVec3(-0.106f, -0.356f, 1.757f),
 };
 
-float indoorObjectCullDistance = 3.0e+01f;
+float indoorObjectCullDistance = 30.0f;
 bool gbDrawUI = true;
 bool gbUpdateUI = true;
 SequenceManager* SequenceManager::s_pSequenceManager;

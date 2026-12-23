@@ -6,7 +6,7 @@ class ObjectSaveIDTable
 public:
     void DoStream(ReconBuffer* r, int);
     HRSelector* findHRSel(short id) const;
-    ObjectSaveIDTable(HouseRecon* pOwner);
+    ObjectSaveIDTable(HouseRecon* pOwner) : m_pOwner(pOwner) {}
 
     HouseRecon* const m_pOwner;
 };
@@ -142,8 +142,6 @@ void HouseRecon::LoadHouseData(iResFile* pFile)
 
     Memory::HUnlock(handle);
 }
-
-inline ObjectSaveIDTable::ObjectSaveIDTable(HouseRecon* pOwner) : m_pOwner(pOwner) {}
 
 inline ObjectSaveTypeTable3::ObjectSaveTypeTable3(HouseRecon* pOwner) : m_pOwner(pOwner) {}
 

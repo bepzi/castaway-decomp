@@ -106,7 +106,7 @@ void collectResInfoForMultSel(ObjSelector* pSel,
         short masterID = pSel->GetDefinition()->masterID;
         for (ObjSelector* p = pFolder->GetNextSelector(NULL); p; p = pFolder->GetNextSelector(p))
         {
-            if (masterID == p->GetDefinition()->masterID && p->GetDefinition()->pResData && p->TestFromSameFile(pSel))
+            if (p->GetDefinition()->masterID == masterID && p->GetDefinition()->pResData && p->TestFromSameFile(pSel))
             {
                 collectResInfoForSel(p, resList);
                 if (pSelList)

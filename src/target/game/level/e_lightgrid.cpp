@@ -276,8 +276,8 @@ void ELightGrid::RoomData::FindClosestLights(const EVec3& pos,
 
 int ELightGrid::RoomData::GetStrongestDirectionalLightIndex() const
 {
-    int nIndexOfStrongestDirectional = -1;
     float fMaxIntensity = -10.0f;
+    int nIndexOfStrongestDirectional = -1;
     for (int i = 0; i < m_nNumDirectional; i++)
     {
         if (m_directional[i].m_light && m_directional[i].m_light->GetIntensity() > fMaxIntensity)
@@ -650,7 +650,7 @@ const signed short* ELightGrid::GetLightsAtLocation(const EVec3& pos, int roomId
     const VertexData* vd = &m_vertices[x][y];
     for (int i = 0; i < VertexData::kNumRooms; i++)
     {
-        if (roomId == vd->m_roomIds[i])
+        if (vd->m_roomIds[i] == roomId)
         {
             return vd->m_lightIds[i];
         }
@@ -663,6 +663,6 @@ void ELightGrid::LightData::Clear()
 {
     m_position = EVec3(0.0f);
     m_color = EVec3(0.0f);
-    m_light = NULL;
     m_radius = 0.0f;
+    m_light = NULL;
 }

@@ -321,7 +321,30 @@ namespace EA
     } // namespace Allocator
 } // namespace EA
 
+void* PPMMutexCreate(void* pMutexData);
+void PPMMutexDestroy(void* pMutex);
 int PPMMutexLock(void* pMutex);
 int PPMMutexUnlock(void* pMutex);
+int PPMMutexGetLockCount(const void* pMutex);
+
+struct PPMAutoMutex
+{
+    PPMAutoMutex(void* pMutex) : mpMutex(pMutex)
+    {
+        if (mpMutex)
+        {
+            PPMMutexLock(mpMutex);
+        }
+    }
+    ~PPMAutoMutex()
+    {
+        if (mpMutex)
+        {
+            PPMMutexUnlock(mpMutex);
+        }
+    }
+
+    void* mpMutex;
+};
 
 #endif

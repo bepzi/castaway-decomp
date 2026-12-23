@@ -191,6 +191,7 @@ void BBHTarget::SetVariable(const char* szCommand, const char*)
     if (strcmp(szCommand, "BBH_loaded") == 0)
     {
         m_BBHLoaded = true;
+#if defined(EA_PLATFORM_REVOLUTION)
         reflow.OpenReflowBlock();
         reflow.Reflow_Id("BBH_Wii_Left_Column_Buttons");
         reflow.Reflow_X(7.0f - _pGfx->GetWiiWideScreenXOffset());
@@ -201,6 +202,7 @@ void BBHTarget::SetVariable(const char* szCommand, const char*)
         reflow.Reflow_Id("BBH_Wii_Grab_Mode_Buttons");
         reflow.Reflow_Visibility(false);
         reflow.SubmitReflowBlock();
+#endif
     }
     else if (strcmp(BBH_show_callback, szCommand) == 0)
     {

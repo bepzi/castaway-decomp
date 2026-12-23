@@ -35,7 +35,14 @@ ERSoundEvent::ERSoundEvent()
 }
 
 inline void ERSoundEvent::operator delete(void* p) { g_soundeventman.Free(p); }
-ERSoundEvent::~ERSoundEvent() { SAFE_DEL_REF(m_trackData); }
+ERSoundEvent::~ERSoundEvent()
+{
+    if (m_trackData)
+    {
+        m_trackData->DelRef();
+        m_trackData = NULL;
+    }
+}
 
 static const int kSoundEventVersion = 1;
 

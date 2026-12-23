@@ -58,9 +58,7 @@ EAHeap* AnimationHeap();
 EAHeap* FlashesHeap();
 EAHeap* TextureHeap();
 EAHeap* ModelHeap();
-#if defined(EA_PLATFORM_PS2)
 EAHeap* DMAHeap();
-#endif
 
 class FPHeap
 {

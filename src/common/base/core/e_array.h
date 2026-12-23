@@ -118,7 +118,7 @@ int TArray<T, T2>::Search(const T& t) const
 {
     for (int i = 0; i < m_size; i++)
     {
-        if (t == m_p[i])
+        if (m_p[i] == t)
         {
             return i;
         }

@@ -69,8 +69,8 @@ void AptRenderingContext::multMatrix(AptMatrix* pA, AptMatrix* pB, AptMatrix* pR
     pResult->b = temp2.a * temp.b + temp2.b * temp.d;
     pResult->c = temp2.c * temp.a + temp2.d * temp.c;
     pResult->d = temp2.c * temp.b + temp2.d * temp.d;
-    pResult->tx = temp.tx + (temp2.tx * temp.a + temp2.ty * temp.c);
-    pResult->ty = temp.ty + (temp2.tx * temp.b + temp2.ty * temp.d);
+    pResult->tx = temp2.tx * temp.a + temp2.ty * temp.c + temp.tx;
+    pResult->ty = temp2.tx * temp.b + temp2.ty * temp.d + temp.ty;
 }
 
 void AptRenderingContext::appendVertexMatrix(AptMatrix* pMatrix)

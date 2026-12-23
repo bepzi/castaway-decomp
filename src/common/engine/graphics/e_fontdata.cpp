@@ -65,7 +65,14 @@ void EFontPage::Load(EFile& s)
     }
 }
 
-void EFontPage::DeallocateShader() { SAFE_DEL_REF(m_pRShader); }
+void EFontPage::DeallocateShader()
+{
+    if (m_pRShader)
+    {
+        m_pRShader->DelRef();
+        m_pRShader = NULL;
+    }
+}
 
 EFontSize::~EFontSize() { Deallocate(); }
 
@@ -75,7 +82,14 @@ void EFontSize::Deallocate()
     DeallocatePages();
 }
 
-inline void DeallocatePageShader(EFontPage* pPage) { SAFE_DEL_REF(pPage->m_pRShader); }
+inline void DeallocatePageShader(EFontPage* pPage)
+{
+    if (pPage->m_pRShader)
+    {
+        pPage->m_pRShader->DelRef();
+        pPage->m_pRShader = NULL;
+    }
+}
 
 void EFontSize::DeallocateShaders()
 {

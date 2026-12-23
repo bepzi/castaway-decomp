@@ -1126,12 +1126,14 @@ void InteractorModule::WallManipulator::OnCommandReleased(
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
             m_StickInputValueRead[kCameraStick].y = 0.0f;
             break;
+#if defined(EA_PLATFORM_REVOLUTION)
         case InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X:
             m_ControllerCursorPosition.x = 0.0f;
             break;
         case InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y:
             m_ControllerCursorPosition.y = 0.0f;
             break;
+#endif
         default:
             break;
     }
@@ -1154,12 +1156,14 @@ void InteractorModule::WallManipulator::OnCommandUpdate(InteractorModule::Intera
         case InteractorModule::InteractorInputManager::EICMD_CAMERA_TRANSLATE_Y:
             m_StickInputValueRead[kCameraStick].y = value;
             break;
+#if defined(EA_PLATFORM_REVOLUTION)
         case InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X:
             m_ControllerCursorPosition.x = value;
             break;
         case InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_Y:
             m_ControllerCursorPosition.y = value;
             break;
+#endif
         default:
             break;
     }
@@ -1845,7 +1849,7 @@ void InteractorModule::WallManipulator::IncrementSellCountForStyle(WallStyle fen
 
     for (int i = 0; i < (int)m_fenceSellList.size(); i++)
     {
-        if (fenceStyle == m_fenceSellList[i].fenceStyle)
+        if (m_fenceSellList[i].fenceStyle == fenceStyle)
         {
             m_fenceSellList[i].sellCount++;
             bFoundit = true;
@@ -2010,7 +2014,7 @@ bool InteractorModule::WallManipulator::OnUndoButton()
             m_UndoRedoCommand.m_CommandID = kUndoRedoRemoveWall;
             m_UndoRedoCommand.m_Price = command.m_Price;
             GetFixedWorld()->UndoWallChanges();
-            SetSimulatorFunds(command.m_Price + GetSimulatorFunds());
+            SetSimulatorFunds(GetSimulatorFunds() + command.m_Price);
             UISimulatorSupport::play_sound(kSample_ui_sell_item);
             break;
         case kUndoRedoRemoveWall:

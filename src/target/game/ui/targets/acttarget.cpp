@@ -573,7 +573,7 @@ const Interaction* ACTTarget::GetInteractionFromID(int id) const
     for (int i = 0; i < count; i++)
     {
         const Interaction* action = pPerson->GetIndAction(i, true);
-        if (id == action->GetID())
+        if (action->GetID() == id)
         {
             return action;
         }

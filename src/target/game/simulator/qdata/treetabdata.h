@@ -135,9 +135,9 @@ public:
     }
     void GetActivationExtents(unsigned char& a, unsigned char& b, unsigned char& c, unsigned char& d) const
     {
-        a = (activationInfo >> 8) & kActivationExtentMask;
-        b = (activationInfo >> 14) & kActivationExtentMask;
-        c = (activationInfo >> 20) & kActivationExtentMask;
+        a = (activationInfo & (kActivationExtentMask << 8)) >> 8;
+        b = (activationInfo & (kActivationExtentMask << 14)) >> 14;
+        c = (activationInfo & (kActivationExtentMask << 20)) >> 20;
         d = activationInfo >> 26;
     }
 

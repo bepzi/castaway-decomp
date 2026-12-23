@@ -14,15 +14,21 @@ struct _E_CtrlToPlayerAssoc
 class EControllerManager
 {
 public:
+#if defined(EA_PLATFORM_PS2)
+    static const int kMaxControllers = 2;
+#else
     static const int kMaxControllers = 4;
+#endif
 
 public:
     virtual ~EControllerManager() {}
     virtual void Update();
     virtual bool Init();
     virtual void Shutdown();
+#if defined(EA_PLATFORM_REVOLUTION)
     virtual void ToggleDPD(bool) {}
     virtual bool IsDPDEnabled() { return false; }
+#endif
     virtual void Flush();
     int GetControllerCount() { return kMaxControllers; }
     bool GetCmdDownAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)

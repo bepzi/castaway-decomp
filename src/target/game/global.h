@@ -187,12 +187,16 @@ struct ECheatVariables
     bool m_configSkipLotIntro;
     bool m_configJuiceDisable;
     bool m_ShowFireCodeValues;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_StopReadingDPD;
     bool m_UseDpdPanning;
     bool m_UseMultiPassShaders;
     bool m_UseNewShaderSystem;
     bool m_UseCPUSmoothSkins;
     bool m_UseWiiVertexIntensity;
+#else
+    static const bool m_StopReadingDPD = true;
+#endif
 };
 
 extern bool gbDrawUI;
@@ -385,10 +389,14 @@ public:
     UIAnalog* m_pUIAnalog;
     G2DTarget* m_pG2DTarget;
     UIScreenManager* m_pUIScreenManager;
+#if defined(EA_PLATFORM_REVOLUTION)
     TRCTarget* m_pTRCTarget;
+#endif
     EdithDialogPrimitive* m_pEdithDialogPrim;
     OptionsRecon* m_pOptionsRecon;
+#if defined(EA_PLATFORM_REVOLUTION)
     bool m_bCacheDataset;
+#endif
     Logger* m_pSystemLogger;
 
 private:

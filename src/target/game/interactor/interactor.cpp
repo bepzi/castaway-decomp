@@ -9,6 +9,7 @@
 #include "target/game/camera.h"
 #include "target/game/gamedata.h"
 #include "target/game/ui/targets/actionmenu.h"
+#include "target/game/ui/targets/uisimulatorsupport.h"
 #include "common/engine/core/e_engine.h"
 #include <EASTL/algorithm.h>
 #include "target/game/interactor/interactortypes.h"
@@ -36,14 +37,18 @@ InteractorModule::CursorMovementTracker::CursorMovementTracker(int left, int rig
     , m_CurrentPixelX(0)
     , m_CurrentPixelY(0)
     , m_ForcingEdge(false)
+#if defined(EA_PLATFORM_REVOLUTION)
     , m_LastControllerCursorPosition(0.0f)
     , m_ControllerCursorSameSpotCount(0)
+#endif
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     m_ScreenLeftCursorCutoff -= GetWidescreenOffset();
     m_ScreenRightCursorCutoff += GetWidescreenOffset();
 
     m_MiddleScreenWidth = m_ScreenLeftCursorCutoff + 0.5f * (m_ScreenRightCursorCutoff - m_ScreenLeftCursorCutoff);
     m_MiddleScreenHeight = m_ScreenTopCursorCutoff + 0.5f * (m_ScreenBottomCursorCutoff - m_ScreenTopCursorCutoff);
+#endif
 
     CURTarget::Instance()->SetPosition(m_CurrentPixelX, m_CurrentPixelY);
 }
@@ -146,6 +151,7 @@ void InteractorModule::CursorMovementTracker::UpdateCurrentFuzzyEdgeInfluence(in
     m_CurrentFuzzyEdgeInfluence = currentFuzzyInfluence * eastl::max(0.0f, edgeVec * moveVec);
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void InteractorModule::CursorMovementTracker::UpdateCursorPositionFromControllerCursor()
 {
     float newPixelX = m_MiddleScreenWidth + m_ControllerCursorPosition.x * m_MiddleScreenWidth;
@@ -205,6 +211,7 @@ void InteractorModule::CursorMovementTracker::UpdateCursorAlpha()
 
 static const int kWidescreenCursorMargin = 120;
 static const int kMaxCursorY = 435;
+#endif
 
 void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
                                                      EVec2& clearOutput,
@@ -212,8 +219,16 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
                                                      bool forceEdge,
                                                      const EVec2& controllerCursorPosition)
 {
+#if defined(EA_PLATFORM_PS2)
+    if (UISimulatorSupport::IsG2DSpawned())
+    {
+        return;
+    }
+#endif
+
     m_StickInput = stickInput;
     m_ForcingEdge = forceEdge;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_ControllerCursorPosition = controllerCursorPosition;
 
     if (UseControllerCursorPosInsteadOfJoystick())
@@ -221,13 +236,38 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
         UpdateCursorPositionFromControllerCursor();
     }
     else
+#endif
     {
         UpdateCursorPositionFromJoystick();
     }
 
+#if defined(EA_PLATFORM_PS2)
+    if (m_CurrentPixelX < m_ScreenLeftCursorCutoff || m_CurrentPixelX > m_ScreenRightCursorCutoff ||
+        m_CurrentPixelY < m_ScreenTopCursorCutoff || m_CurrentPixelY > m_ScreenBottomCursorCutoff)
+    {
+        if (m_CurrentPixelX > m_ScreenRightCursorCutoff)
+        {
+            m_CurrentPixelX = m_ScreenRightCursorCutoff;
+        }
+        if (m_CurrentPixelX < m_ScreenLeftCursorCutoff)
+        {
+            m_CurrentPixelX = m_ScreenLeftCursorCutoff;
+        }
+        if (m_CurrentPixelY > m_ScreenBottomCursorCutoff)
+        {
+            m_CurrentPixelY = m_ScreenBottomCursorCutoff;
+        }
+        if (m_CurrentPixelY < m_ScreenTopCursorCutoff)
+        {
+            m_CurrentPixelY = m_ScreenTopCursorCutoff;
+        }
+    }
+#endif
+
     CURTarget::Instance()->SetPosition(m_CurrentPixelX, m_CurrentPixelY);
     clearOutput.x = m_CurrentPixelX;
     clearOutput.y = m_CurrentPixelY;
+#if defined(EA_PLATFORM_REVOLUTION)
     UpdateCursorAlpha();
 
     if (_pGfx->GetWiiWideScreen())
@@ -262,13 +302,17 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
             edgeOutput.y = -controllerCursorPosition.y * m_CurrentFuzzyEdgeInfluence;
         }
     }
-    else if (forceEdge)
-    {
-        edgeOutput = stickInput;
-    }
     else
+#endif
     {
-        edgeOutput = stickInput * m_CurrentFuzzyEdgeInfluence;
+        if (forceEdge)
+        {
+            edgeOutput = stickInput;
+        }
+        else
+        {
+            edgeOutput = stickInput * m_CurrentFuzzyEdgeInfluence;
+        }
     }
 }
 
@@ -420,6 +464,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
     EVec2 controllerCursorPosition;
     pCtrl->GetControllerCursorPosition(&controllerCursorPosition);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (menuItemCount != 0 && controllerCursorPosition != EVec2(0.0f) && !_globals.Cheats.m_StopReadingDPD)
     {
         unsigned int selectedItem;
@@ -498,6 +543,7 @@ bool InteractorModule::WiiMoteToMenuInteractor::CheckForWiiMoteDpadEmulation(ECo
             *outNewSelectedItem = selectedItem;
         }
     }
+#endif
 
     return retVal;
 }
@@ -702,7 +748,9 @@ InteractorModule::Interactor::Interactor()
 {
     m_StickInputValueRead[kMoveStick] = m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
     m_bStickCentered[kMoveStick] = m_bStickCentered[kCameraStick] = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     m_ControllerCursorPosition = EVec2(0.0f);
+#endif
 }
 
 void InteractorModule::Interactor::Update(float)
@@ -735,6 +783,7 @@ void InteractorModule::Interactor::OnCommandReleased(InteractorModule::Interacto
         // POTENTIAL RETAIL BUG: writes the camera stick
         m_StickInputValueRead[kCameraStick] = EVec2(0.0f);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
         m_ControllerCursorPosition.x = 0.0f;
@@ -743,6 +792,7 @@ void InteractorModule::Interactor::OnCommandReleased(InteractorModule::Interacto
     {
         m_ControllerCursorPosition.y = 0.0f;
     }
+#endif
 }
 
 void InteractorModule::Interactor::OnCommandUpdate(InteractorModule::InteractorInputManager::InteractorCommand cmd,
@@ -757,6 +807,7 @@ void InteractorModule::Interactor::OnCommandUpdate(InteractorModule::InteractorI
         // POTENTIAL RETAIL BUG: writes the camera stick
         m_StickInputValueRead[kCameraStick] = EVec2(value);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_TRACK_CONTROLLER_CURSOR_X)
     {
         m_ControllerCursorPosition.x = value;
@@ -765,6 +816,7 @@ void InteractorModule::Interactor::OnCommandUpdate(InteractorModule::InteractorI
     {
         m_ControllerCursorPosition.y = value;
     }
+#endif
 }
 
 void InteractorModule::Interactor::ResetInputState()

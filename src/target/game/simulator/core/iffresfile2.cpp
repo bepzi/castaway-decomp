@@ -10,6 +10,7 @@
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 #include "target/game/simulator/utility/fileutils.h"
+#include "target/game/simulator/utility/swizzle.h"
 
 #include "target/game/simulator/core/iffresfile2.h"
 #include "common/base/e_standard_macros.h"
@@ -19,8 +20,23 @@ struct IFFHeader
 {
     static const int kMaxNameLength = 64;
 
-    void SetName(const StackString<64>& name);
-    void Swizzle();
+    void SetName(const StackString<64>& name)
+    {
+        name.length();
+        strncpy(fName, name.c_str(), kMaxNameLength - 1);
+        fName[kMaxNameLength - 1] = 0;
+    }
+    void Swizzle()
+    {
+        // the file is big-endian
+        if (!kIsBigEndian)
+        {
+            Swizzle4(&fType);
+            Swizzle4(&fSize);
+            Swizzle2(&fID);
+            Swizzle2(&fFlags);
+        }
+    }
 
     int fType;
     int fSize;
@@ -66,7 +82,7 @@ public:
     IFFResNode* GetNode(unsigned int type, const StackString<64>& name, void (*swiz)(void*, int));
     IFFResNode* GetNode(Memory::HandleNode* h, unsigned int* type, void (*swiz)(void*, int));
     IFFResNode* GetIndNode(unsigned int type, int index, void (*swiz)(void*, int));
-    int GetFragSize();
+    int GetFragSize() { return fFragSize; }
     void RemoveNode(IFFResNode* n);
     int CountTypes();
     unsigned int GetIndexedType(int index);
@@ -76,8 +92,8 @@ public:
     void RemoveAllNodesOfType(unsigned int type);
     signed short GetHighestID(unsigned int type, short lowest);
     void DoStream(ReconBuffer* r, int version);
-    void AddToFragSize(int delta);
-    void SetFragSize(int size);
+    void AddToFragSize(int delta) { fFragSize += delta; }
+    void SetFragSize(int size) { fFragSize = size; }
 
 private:
     int fFragSize;
@@ -507,8 +523,6 @@ int IFFResFile2::Open(const StringBuffer& path)
     return 0;
 }
 
-void IFFResMap::AddToFragSize(int delta) { fFragSize += delta; }
-
 IFFResMap::IFFResMap() : eastl::vector<IFFResList, eastl::allocator>(eastl::allocator("EASTL vector"))
 { fFragSize = 0; }
 
@@ -628,8 +642,6 @@ int IFFResFile2::Close()
     SetError(err);
     return err;
 }
-
-int IFFResMap::GetFragSize() { return fFragSize; }
 
 int IFFResFile2::CloseForReopen()
 {
@@ -1144,13 +1156,6 @@ void IFFResFile2::Write(Memory::HandleNode* res)
     MemFile::Flush();
 }
 
-void IFFHeader::SetName(const StackString<64>& name)
-{
-    name.length();
-    strncpy(fName, name.c_str(), kMaxNameLength - 1);
-    fName[kMaxNameLength - 1] = 0;
-}
-
 void IFFResFile2::Remove(Memory::HandleNode* res)
 {
     unsigned int type;
@@ -1393,8 +1398,6 @@ int IFFResFile2::GetBlockHeader(IFFHeader* header, int fileoffset)
     return 0;
 }
 
-void IFFHeader::Swizzle() {}
-
 int IFFResFile2::SetBlockHeader(IFFHeader* header, int fileoffset)
 {
     int err;
@@ -1493,8 +1496,6 @@ int IFFResFile2::Defrag()
     fResMap->SetFragSize(0);
     return 0;
 }
-
-void IFFResMap::SetFragSize(int size) { fFragSize = size; }
 
 int IFFBehResFile::Open(const StringBuffer& path)
 {

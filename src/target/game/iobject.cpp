@@ -2304,7 +2304,7 @@ void ISimsObjectModel::SetObjOrient()
     int theta = pXOb->GetData(cXObject::kObjDataDirection);
     float ftheta = 0.25f * (PI * theta);
     m_fRot = ftheta;
-    EVec3 vPos(_xoff + pt.GetX(), _yoff + pt.GetY(), 0.0f);
+    EVec3 vPos(pt.GetX() + _xoff, pt.GetY() + _yoff, 0.0f);
     ApplyMatrix(ftheta, vPos, EVec3(1.0f));
 }
 
@@ -2329,7 +2329,7 @@ void ISimsObjectModel::OrentSubObject()
 
     mOr.Id();
     mOr.RotateZ(ftheta);
-    mOr.PostTranslate(_xoff + pt.GetX(), _yoff + pt.GetY(), 0.0f);
+    mOr.PostTranslate(pt.GetX() + _xoff, pt.GetY() + _yoff, 0.0f);
     mOr.SwapXY();
     SetOrient(mOr);
     Init();

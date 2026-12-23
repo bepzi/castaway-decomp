@@ -1,5 +1,6 @@
 #include "target/game/simulator/core/memorycardcache.h"
 #include "target/game/simulator/core/globs.h"
+#include "target/game/simulator/utility/swizzle.h"
 #include "target/game/simulator/core/nghresfile.h"
 #include "common/base/core/bittricks.h"
 #include "common/engine/utility/e_memorycard.h"
@@ -189,7 +190,7 @@ EMC_OpStatus MemoryCardCache::CacheNghSection(NghLayout* pLayout,
                           pLayout->GetSubSectionSize(pLayout->GetSubSectionNumberForOffset(offset)));
     }
 
-    if (m_sourceIsFile && !bIgnoreEndian)
+    if (kIsBigEndian && m_sourceIsFile && !bIgnoreEndian)
     {
         pSecHeader->EndianSwap();
     }

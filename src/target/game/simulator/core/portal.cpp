@@ -247,14 +247,14 @@ signed short cXPortal::FindAvailRouteID(ObjectModule* module)
         for (int i = 0; i < iNumPeople; i++)
         {
             cXPerson* person = module->GetPeople(i);
-            if (routeID == ((cXObject*)person)->GetData(kObjDataRouteID))
+            if (((cXObject*)person)->GetData(kObjDataRouteID) == routeID)
                 goto next;
         }
 
         for (int i = 0; i < iNumPortals; i++)
         {
             cXPortal* portal = module->GetPortal(i);
-            if (routeID == portal->GetData(kObjDataRouteID))
+            if (portal->GetData(kObjDataRouteID) == routeID)
                 goto next;
         }
 

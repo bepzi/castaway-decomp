@@ -663,7 +663,11 @@ EIFenceWall::~EIFenceWall()
     {
         m_pLevel->RemoveWall(this);
     }
-    SAFE_DEL_REF(m_shadowModel);
+    if (m_shadowModel)
+    {
+        m_shadowModel->DelRef();
+        m_shadowModel = NULL;
+    }
 }
 
 void WallLocation(unsigned int id, bool, short& loc, short& lightLoc)
@@ -1802,10 +1806,10 @@ void ERoom::CalRoofOpaque(int player)
             ERoomWall* pRoomWall = TNodeList<ERoomWall*>::GetData(iRoomWallList);
             EVec3 vec(0.0f);
             EVec3 vec1(0.0f);
-            vec.x = vOff.y + pRoomWall->m_c0.GetY();
-            vec.y = vOff.x + pRoomWall->m_c0.GetX();
-            vec1.x = vOff.y + pRoomWall->m_c1.GetY();
-            vec1.y = vOff.x + pRoomWall->m_c1.GetX();
+            vec.x = pRoomWall->m_c0.GetY() + vOff.y;
+            vec.y = pRoomWall->m_c0.GetX() + vOff.x;
+            vec1.x = pRoomWall->m_c1.GetY() + vOff.y;
+            vec1.y = pRoomWall->m_c1.GetX() + vOff.x;
 
             if (bFirst)
             {

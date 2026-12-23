@@ -32,6 +32,7 @@
 #include "target/game/simulator/core/clothingitem.h"
 #include "target/game/simulator/core/ingredientmanager.h"
 #include "target/game/ui/targets/fencedata.h"
+#include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/interactor/interactorutils.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
@@ -317,6 +318,16 @@ namespace UISimulatorSupport
         if (_globals._pSelectedSim)
             return _globals._pSelectedSim->IsPet();
         return false;
+    }
+} // namespace UISimulatorSupport
+
+namespace UISimulatorSupport
+{
+    bool IsG2DSpawned()
+    {
+        if (!_globals.m_pG2DTarget)
+            return false;
+        return _globals.m_pG2DTarget->IsG2DSpawned();
     }
 } // namespace UISimulatorSupport
 
@@ -834,7 +845,11 @@ namespace UISimulatorSupport
             name = GetObjectMenuName(pObj);
             int shaderid = GetShaderForObject(pObj, &pShader);
             pActionMenu->AddMenuItem(pObj, NULL, name, shaderid, pShader, false);
-            SAFE_DEL_REF(pShader);
+            if (pShader)
+            {
+                pShader->DelRef();
+                pShader = NULL;
+            }
         }
 
         pActionMenu->ShowMenu(false);
@@ -986,8 +1001,8 @@ void UISimulatorSupport::FireMarshall::SpawnFirecodeDialog(char* bodyText)
     m_UIDialog.preselected = UIDialog::kSelection0;
     m_UIDialog.title = _globals.GetNewUIString("firecode_dialog_title", NULL);
     m_UIDialog.body = _globals.GetNewUIString(bodyText, NULL);
-    m_UIDialog.number_of_selections = 1;
     m_UIDialog.m_iconShaderId = kShader_icon_warning;
+    m_UIDialog.number_of_selections = 1;
     m_UIDialog.selection0 = _globals.GetNewUIString("ok", NULL);
 
     m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &FireMarshall::DialogSelectionCallback);

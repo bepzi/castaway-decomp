@@ -36,26 +36,24 @@ E_IMPLEMENT_TYPE(ERShader, 2);
 
 static inline EMutex* UpdateListMutex() { return &ERShader::s_updateListMutex; }
 
-ERShader::ERShader() : m_pShader(NULL), m_pCurrentShader(NULL), m_pIncomingResShader(NULL)
+ERShader::ERShader()
+    : m_pShader(NULL)
+    , m_pCurrentShader(NULL)
+    , m_pIncomingResShader(NULL)
+    , m_multiTextureCount(0)
+    , m_prtextureList(NULL)
+    , m_multiTextureIdList(NULL)
+    , m_currentGraphicsState(0)
+    , m_pUpdate(NULL)
+    , m_shaderFlags(0)
+    , m_incomingShaderId(0)
+    , m_timeSinceLastUpdate(0.0f)
+    , m_curStateIdx(0)
+    , m_lastStateIdx(0)
+    , m_hours(0)
+    , m_minutes(0)
+    , m_pInterpParams(NULL)
 {
-    m_multiTextureCount = 0;
-    m_prtextureList = NULL;
-    m_multiTextureIdList = NULL;
-    m_multisi.type = kBadShader;
-    m_multisi.blendInDuration = 0.0f;
-    m_multisi.shaderCount = 0;
-    m_multisi.shaderStateIdxList = NULL;
-    m_multisi.shaderIdList = NULL;
-    m_currentGraphicsState = 0;
-    m_pUpdate = NULL;
-    m_shaderFlags = 0;
-    m_incomingShaderId = 0;
-    m_timeSinceLastUpdate = 0.0f;
-    m_curStateIdx = 0;
-    m_lastStateIdx = 0;
-    m_hours = 0;
-    m_minutes = 0;
-    m_pInterpParams = NULL;
 }
 
 inline MultiShaderInfo::~MultiShaderInfo()
@@ -166,9 +164,13 @@ void ERShader::DelRefSubResources()
     RemoveFromUpdateList();
     DeallocateIncomingShader();
 
-    if (m_shaderFlags & E_RSHADER_MULTISHADER)
+    if (IsMultiShader())
     {
-        SAFE_DEL_REF(m_pCurrentShader);
+        if (m_pCurrentShader)
+        {
+            m_pCurrentShader->DelRef();
+            m_pCurrentShader = NULL;
+        }
         m_curStateIdx = 0;
         m_currentGraphicsState = 0;
         for (int crp = 0; crp < m_rtextureList.GetSize(); crp++)
@@ -203,8 +205,12 @@ void ERShader::DelRefSubResources()
 #pragma auto_inline off
 void ERShader::DeallocateIncomingShader()
 {
-    SAFE_DEL_REF(m_pIncomingResShader);
-    if (m_shaderFlags & E_RSHADER_STATECHANGEPENDING)
+    if (m_pIncomingResShader)
+    {
+        m_pIncomingResShader->DelRef();
+        m_pIncomingResShader = NULL;
+    }
+    if (IsStateChangePending())
     {
         _shaderman.DelRefAsync(m_incomingShaderId, EResourceManager::ENABLE_CACHING);
         m_shaderFlags &= ~E_RSHADER_STATECHANGEPENDING;
@@ -226,7 +232,7 @@ void ERShader::AddRefSubResources()
             unsigned int i;
             for (i = 0; i < _localizationShadersCount; i++)
             {
-                if (_localizationShaders[i] == GetResId())
+                if (GetResId() == _localizationShaders[i])
                 {
                     break;
                 }
@@ -304,7 +310,7 @@ bool ERShader::TryIncrementSubResources()
             unsigned int i;
             for (i = 0; i < _localizationShadersCount; i++)
             {
-                if (_localizationShaders[i] == GetResId())
+                if (GetResId() == _localizationShaders[i])
                 {
                     break;
                 }
@@ -469,13 +475,15 @@ void ERShader::Load(EFile& s)
     EShaderDef sd;
     DoLoad(s, sd);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (sd.nRenderPasses > 1 && sd.rp[1].textureGen == E_TEXGEN_REFLECTION)
     {
         sd.rp.SetSize(1, 0);
         sd.nRenderPasses = 1;
     }
+#endif
 
-    if (!(m_shaderFlags & E_RSHADER_MULTISHADER))
+    if (!IsMultiShader())
     {
         m_pShader = _pGfx->CreateShader(sd);
     }
@@ -710,7 +718,7 @@ void ERShader::DoLoadMultiShader(char* ptr, EShaderDef& sd)
 #pragma auto_inline off
 bool ERShader::SetCurrentShaderForState(unsigned char state)
 {
-    if (!(m_shaderFlags & E_RSHADER_MULTISHADER))
+    if (!IsMultiShader())
     {
         return false;
     }
@@ -718,7 +726,7 @@ bool ERShader::SetCurrentShaderForState(unsigned char state)
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        if (state == m_multisi.shaderStateIdxList[i])
+        if (m_multisi.shaderStateIdxList[i] == state)
         {
             break;
         }
@@ -769,7 +777,7 @@ void ERShader::ChangeCurrentShader(ERShader* pRShader)
 
 unsigned int ERShader::GetMultiShaderStateID(int state)
 {
-    if (!(m_shaderFlags & E_RSHADER_MULTISHADER))
+    if (!IsMultiShader())
     {
         return 0;
     }
@@ -777,7 +785,7 @@ unsigned int ERShader::GetMultiShaderStateID(int state)
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        if ((unsigned char)state == m_multisi.shaderStateIdxList[i])
+        if (m_multisi.shaderStateIdxList[i] == (unsigned char)state)
         {
             break;
         }
@@ -800,7 +808,7 @@ bool ERShader::SetShaderASyncForState(int state)
     {
         return true;
     }
-    if (m_shaderFlags & E_RSHADER_STATECHANGEPENDING)
+    if (IsStateChangePending())
     {
         return false;
     }
@@ -808,7 +816,7 @@ bool ERShader::SetShaderASyncForState(int state)
     int i;
     for (i = 0; i < m_multisi.shaderCount; i++)
     {
-        if ((unsigned char)state == m_multisi.shaderStateIdxList[i])
+        if (m_multisi.shaderStateIdxList[i] == (unsigned char)state)
         {
             break;
         }
@@ -1140,7 +1148,7 @@ void ERShader::Update(float deltaTime, int hr, int minute, int weather)
     m_hours = hr;
     m_minutes = minute;
 
-    if (m_shaderFlags & E_RSHADER_STATECHANGEPENDING)
+    if (IsStateChangePending())
     {
         m_pIncomingResShader = (ERShader*)_shaderman.GetRef(m_incomingShaderId);
         if (!m_pIncomingResShader)
@@ -1311,7 +1319,7 @@ void ERShader::InitDayNightShaders(int hr, int minute)
     for (it = shaderVector.begin(); it != shaderVector.end(); it++)
     {
         ERShader* pShader = *it;
-        if (pShader->m_shaderFlags & E_RSHADER_TIMEOFDAY)
+        if (pShader->IsTimeOfDayShader())
         {
             pShader->SetDayNightShaderToClosestTime(hr, minute);
         }

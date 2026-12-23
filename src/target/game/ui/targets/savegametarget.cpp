@@ -17,11 +17,7 @@
 #include "target/game/bg.h"
 #include "target/game/aptviewer.h"
 #include "common/engine/utility/e_ctrl.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcsleep.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2sleep.h"
-#endif
+#include "common/base/core/e_sleep.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/background.h"
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -485,7 +481,9 @@ void SaveGameTarget::Update()
             }
             else
             {
+#if defined(EA_PLATFORM_REVOLUTION)
                 HideDialogCursor(true);
+#endif
                 SpawnSavingDialog();
                 m_bCardRemovedDuringSave = false;
                 m_saveGamePass = eSTAGE_0_PRESAVE;
@@ -1268,7 +1266,9 @@ bool SaveGameTarget::PerformSaveGame()
             HideDialog();
             _pEngine->SetResetAllowed(true);
             RestoreMusic();
+#if defined(EA_PLATFORM_REVOLUTION)
             HideDialogCursor(false);
+#endif
 
             if (m_bSaveSucceeded)
             {

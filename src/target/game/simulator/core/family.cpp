@@ -79,7 +79,7 @@ FamilyMember* FamilyImpl::GetMemberByGUID(int guid)
 {
     for (FamilyMember* i = fMembers.begin(); i != fMembers.end(); i++)
     {
-        if (guid == i->GetGUID())
+        if (i->GetGUID() == guid)
         {
             return i;
         }
@@ -243,7 +243,7 @@ void FamilyImpl::RemoveMember(int guid)
 {
     for (FamilyMember* i = fMembers.begin(); i != fMembers.end(); i++)
     {
-        if (guid == i->GetGUID())
+        if (i->GetGUID() == guid)
         {
             fMembers.erase(i);
             return;

@@ -218,11 +218,11 @@ void EPictureInPicture::Draw(ERC* prc)
 }
 
 #if defined(EA_PLATFORM_REVOLUTION)
-#define PIP_LEFT (650.0f / SCREEN_WIDTH)
-#define PIP_TOP (40.0f / SCREEN_HEIGHT)
+static const float kPIPLeft = 650.0f / SCREEN_WIDTH;
+static const float kPIPTop = 40.0f / SCREEN_HEIGHT;
 #else
-#define PIP_LEFT (20.0f / SCREEN_WIDTH)
-#define PIP_TOP (20.0f / SCREEN_HEIGHT)
+static const float kPIPLeft = 20.0f / SCREEN_WIDTH;
+static const float kPIPTop = 20.0f / SCREEN_HEIGHT;
 #endif
 
 TRect<float> EPictureInPicture::GetPIPRect()
@@ -230,10 +230,10 @@ TRect<float> EPictureInPicture::GetPIPRect()
     TRect<float> Rect;
     float Size = 0.1f * (m_Size + 1);
     float AspectRatio = _pGfx->GetScreenAspect();
-    Rect.left = PIP_LEFT;
-    Rect.right = PIP_LEFT + Size;
-    Rect.top = PIP_TOP;
-    Rect.bottom = PIP_TOP + Size * AspectRatio;
+    Rect.left = kPIPLeft;
+    Rect.right = kPIPLeft + Size;
+    Rect.top = kPIPTop;
+    Rect.bottom = kPIPTop + Size * AspectRatio;
     return Rect;
 }
 
@@ -302,8 +302,8 @@ void EPictureInPicture::DoPictureInPicture(bool inTurnOn,
         return;
     }
 
-    m_pLastObject = inObject;
     m_IsPiPActive = true;
+    m_pLastObject = inObject;
     m_ObjectId = inObject->GetID();
     m_Zoom = inZoom;
     m_Size = inSize;

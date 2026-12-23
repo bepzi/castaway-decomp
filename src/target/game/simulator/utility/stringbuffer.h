@@ -31,8 +31,6 @@ private:
 // The length of a file path: every string of this length on the Wii is 260 characters on the PS2.
 #if defined(EA_PLATFORM_REVOLUTION)
 static const size_t kMaxPathLength = 1024;
-#elif defined(EA_PLATFORM_PS2)
-static const size_t kMaxPathLength = 260;
 #else
 static const size_t kMaxPathLength = 260;
 #endif

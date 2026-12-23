@@ -430,8 +430,8 @@ bool SpriteSlot::Tick()
         }
         else
         {
-            m_Alpha = 0.0f;
             m_priority = kSpritePriorityLowest;
+            m_Alpha = 0.0f;
             if (m_options & kSpriteOptionDeactivateWhenFaded)
             {
                 m_ticksLeft = 0;
@@ -449,8 +449,8 @@ bool SpriteSlot::Tick()
         {
             m_frame += m_numFrames;
         }
-        m_frameTicks = 0;
         m_frame = m_frame % m_numFrames;
+        m_frameTicks = 0;
         return true;
     }
 

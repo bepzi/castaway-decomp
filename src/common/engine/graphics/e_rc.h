@@ -9,9 +9,9 @@
 #include "common/base/core/e_string.h"
 
 #if defined(EA_PLATFORM_PS2)
-#define E_RC_ALPHA_SCALE 127.0f
+static const float kAlphaScale = 127.0f;
 #else
-#define E_RC_ALPHA_SCALE 255.0f
+static const float kAlphaScale = 255.0f;
 #endif
 
 static const int kFloatsPerPosition = 4;

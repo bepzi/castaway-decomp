@@ -193,11 +193,13 @@ MMUTarget::MMUTarget()
     m_pMMSTarget = new MMSTarget;
     UIAMBIENT::Instance()->InitAmbientSounds(UIAMBIENT::eUIAMBIENT_screen_frontend);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "MMUTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 }
 
 MMUTarget::~MMUTarget()
@@ -217,10 +219,12 @@ MMUTarget::~MMUTarget()
     }
     UIObjectBaseClean();
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "MMUTarget::~MMUTarget");
     }
+#endif
 }
 
 void MMUTarget::SetVariable(const char* szCommand, const char* szParams)

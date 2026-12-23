@@ -3,7 +3,6 @@
 #include "target/game/simulator/core/tfindres.h"
 #include "target/game/simulator/utility/swizzle.h"
 
-void Swizzle2(void* val);
 void Swizzle4(void* val)
 {
     signed short loWord = ((signed short*)val)[0];
@@ -17,6 +16,7 @@ void Swizzle4(void* val)
 void Swizzle2(void* val)
 {
     signed char loByte = ((signed char*)val)[0];
-    ((signed char*)val)[0] = ((signed char*)val)[1];
+    signed char hiByte = ((signed char*)val)[1];
+    ((signed char*)val)[0] = hiByte;
     ((signed char*)val)[1] = loByte;
 }

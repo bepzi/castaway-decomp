@@ -362,20 +362,11 @@ void EAHeap::WarnHeapFull(size_t nSize)
 
 void EAHeap::Compact()
 {
-    void* pMutex = mpMutex;
-    if (pMutex)
-    {
-        PPMMutexLock(pMutex);
-    }
+    PPMAutoMutex autoMutex(mpMutex);
 
     if (mnMaxFastBinChunkSize & kHaveFastChunks)
     {
         ClearFastBins();
-    }
-
-    if (pMutex)
-    {
-        PPMMutexUnlock(pMutex);
     }
 }
 

@@ -9,7 +9,7 @@
 #include "common/engine/graphics/e_submodelshader.h"
 #include <float.h>
 
-float EQuadTree::kActualBBZHeight = 5.0e+01f;
+float EQuadTree::kActualBBZHeight = 50.0f;
 
 EQuadTree::EQuadTree(EQuadTree* pParent, EQuadTree::eQuadrants quadrant) : m_pSMS(NULL), m_parent(pParent)
 {

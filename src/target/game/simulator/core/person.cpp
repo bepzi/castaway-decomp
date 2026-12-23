@@ -53,20 +53,6 @@
 #include "target/game/simulator/objectdata/resourceids.h"
 #include "target/game/simulator/core/bomb.h"
 
-#define TREE_ERROR(n)  \
-    g_bTreeAssert = 1; \
-    fError = n;        \
-    Error(n);
-#define TREE_ERROR_IF(cond, n) \
-    do                         \
-    {                          \
-        if (cond)              \
-        {                      \
-            TREE_ERROR(n)      \
-            return kError;     \
-        }                      \
-    } while (0)
-
 void World_StrippedNames(eastl::vector<StackString<64>, eastl::allocator>& names);
 
 class AutonomyConstantsClient : public GlobalConstantsClient
@@ -796,7 +782,7 @@ TreeReturnCode cXPerson::TrySetMotiveDelta(StackElem* elem, XPrimParam* param)
         case kMotiveFun:
             break;
         default:
-            TREE_ERROR(kTreeErrorBadMotive) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadMotive, kError);
     }
 
     if (InterpValue(smd->deltaOwner, smd->deltaData, NULL, NULL, &incPerHour, NULL) == kError)
@@ -948,7 +934,7 @@ TreeReturnCode cXPerson::TryLookTowards(StackElem* elem, XPrimParam* param)
         }
 
         default:
-            TREE_ERROR(kTreeErrorBadLookTowardsType) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadLookTowardsType, kError);
     }
 }
 
@@ -973,13 +959,13 @@ TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
         {
             if (param->gotoRoutingSlot.paramValue < 0 && param->gotoRoutingSlot.paramValue >= elem->fNumParams)
             {
-                TREE_ERROR(kTreeErrorBadParam) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadParam, kError);
             }
 
             int slotNum = elem->GetParams()[param->gotoRoutingSlot.paramValue];
             if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
             {
-                TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
             }
 
             rs = to->GetRoutingSlot(slotNum);
@@ -989,21 +975,21 @@ TreeReturnCode cXPerson::TryGotoRoutingSlot(StackElem* elem, XPrimParam* param)
             int slotNum = param->gotoRoutingSlot.paramValue;
             if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
             {
-                TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
             }
 
             rs = to->GetRoutingSlot(slotNum);
         }
         else if (param->gotoRoutingSlot.paramType != 2)
         {
-            TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
         }
         else
         {
             int slotNum = param->gotoRoutingSlot.paramValue;
             if (slotNum < 0 || slotNum >= fModule->GetNumGlobalRoutingSlots())
             {
-                TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+                TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
             }
 
             rs = &fModule->GetGlobalRoutingSlot(slotNum);
@@ -1024,13 +1010,13 @@ TreeReturnCode cXPerson::FollowGetRoutingSlot(StackElem* elem, XPrimParam* param
     {
         if (param->followSims.paramValue < 0 && param->followSims.paramValue >= elem->fNumParams)
         {
-            TREE_ERROR(kTreeErrorBadParam) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadParam, kError);
         }
 
         int slotNum = elem->GetParams()[param->followSims.paramValue];
         if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
         {
-            TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
         }
 
         *rs = to->GetRoutingSlot(slotNum);
@@ -1040,21 +1026,21 @@ TreeReturnCode cXPerson::FollowGetRoutingSlot(StackElem* elem, XPrimParam* param
         int slotNum = param->followSims.paramValue;
         if (slotNum < 0 || slotNum >= to->GetNumRoutingSlots())
         {
-            TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
         }
 
         *rs = to->GetRoutingSlot(slotNum);
     }
     else if (param->followSims.paramType != 2)
     {
-        TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+        TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
     }
     else
     {
         int slotNum = param->followSims.paramValue;
         if (slotNum < 0 || slotNum >= fModule->GetNumGlobalRoutingSlots())
         {
-            TREE_ERROR(kTreeErrorBadRoutingSlot) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadRoutingSlot, kError);
         }
 
         *rs = &fModule->GetGlobalRoutingSlot(slotNum);
@@ -1650,7 +1636,7 @@ cXPerson::RoutingState cXPerson::Routing_Initial(bool& bYieldPrimitive, TreeRetu
         }
         else
         {
-            TREE_ERROR(kTreeErrorNoRouteTarget)
+            TREE_REPORT_ERROR(kTreeErrorNoRouteTarget);
             result = kError;
             bYieldPrimitive = true;
         }
@@ -2148,7 +2134,7 @@ void cXPerson::CleanUpAfterFinishingRoute(cXPerson::RoutingState currentState)
             }
 
             XRoute* hisRoute = person->GetCurrentRoute();
-            if (hisRoute && hisRoute->GetMovingPerson() == this && interactionID == hisRoute->GetMovingInteractionID())
+            if (hisRoute && hisRoute->GetMovingPerson() == this && hisRoute->GetMovingInteractionID() == interactionID)
             {
                 hisRoute->SetMoveSuccess(currentState == RoutingState_Succeeded);
                 hisRoute->SetMovingPerson(NULL, 0);
@@ -2516,13 +2502,13 @@ bool cXPerson::MoveOutOfWay(XRoute* inRoute, TileList& desiredPath)
 XRoute* cXPerson::GetCurrentRoute()
 {
     XRoute* temp;
-    if (fRouteStack.empty())
+    if (!fRouteStack.empty())
     {
-        temp = NULL;
+        temp = &fRouteStack.back();
     }
     else
     {
-        temp = &fRouteStack.back();
+        temp = NULL;
     }
     return temp;
 }
@@ -3470,7 +3456,7 @@ TreeReturnCode cXPerson::TryTestInteractingWith(StackElem* elem, XPrimParam* par
     short objectID = elem->fObjectID;
     for (ObjectRecord* i = fObjectRecords.begin(); i != fObjectRecords.end(); i++)
     {
-        if (objectID == i->fObject->GetID())
+        if (i->fObject->GetID() == objectID)
         {
             return kTrueComplete;
         }
@@ -3492,7 +3478,7 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
         case kSuitLocationPerson:
             break;
         default:
-            TREE_ERROR(kTreeErrorBadSuitType) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadSuitType, kError);
     }
 
     if (param->changeSuit.suitLocation == kSuitLocationPerson)
@@ -3509,7 +3495,7 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
         }
 
         SAnimator::OutfitS2C newOutfit = (SAnimator::OutfitS2C)param->changeSuit.suitIndex;
-        if (newOutfit != GetPersonData(kPersonDataOutfit))
+        if (GetPersonData(kPersonDataOutfit) != newOutfit)
         {
             SetPersonData(kPersonDataOutfit, newOutfit);
         }
@@ -3529,7 +3515,7 @@ TreeReturnCode cXPerson::TryChangeSuit(StackElem* elem, XPrimParam* param)
             fileID = elem->fBehavior->GetGlobNamespaceID();
             break;
         default:
-            TREE_ERROR(kTreeErrorBadSuitType) return kError;
+            TREE_ERROR_RETURN(kTreeErrorBadSuitType, kError);
     }
 
     propTable->Load(fileID, kSuitNamesID);
@@ -3600,7 +3586,7 @@ TreeReturnCode cXPerson::executeInterruptOnIdlePrimitve(StackElem* elem, short* 
         }
         if (m_bActionExecuting)
         {
-            TREE_ERROR(kTreeErrorIdleWhileActionExecuting) return kError;
+            TREE_ERROR_RETURN(kTreeErrorIdleWhileActionExecuting, kError);
         }
         else if (m_bActionExecuting)
         {
@@ -3767,7 +3753,7 @@ TreeReturnCode cXPerson::TryFindBestAction(StackElem* elem, XPrimParam* param)
                 continue;
             }
 
-            if (room != -1 && room != obj->GetRoom())
+            if (room != -1 && obj->GetRoom() != room)
             {
                 continue;
             }
@@ -4217,10 +4203,7 @@ void cXPerson::Place(const FTilePt& pt, int level, cXObject* obj, int flags)
 }
 
 TreeReturnCode cXPerson::TrySocialMode(StackElem* elem, XPrimParam* param)
-{
-    TREE_ERROR(kTreeErrorUnknown99)
-    return kError;
-}
+{ TREE_ERROR_RETURN(kTreeErrorUnknown99, kError); }
 
 void cXPerson::SetHilite(int newMask)
 {

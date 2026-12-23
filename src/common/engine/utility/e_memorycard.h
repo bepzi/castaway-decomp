@@ -81,7 +81,7 @@ public:
 };
 
 template <class T>
-EMC_OpStatus EMemoryCard::VerifyChecksum(T* pOutData, unsigned int size)
+inline EMC_OpStatus EMemoryCard::VerifyChecksum(T* pOutData, unsigned int size)
 {
     unsigned int uChecksum = pOutData->m_uChecksum;
     pOutData->m_uChecksum = 0;
@@ -90,7 +90,7 @@ EMC_OpStatus EMemoryCard::VerifyChecksum(T* pOutData, unsigned int size)
     return uChecksum == uNewCheck ? EMC_SUCCESS : EMC_DATACORRUPTED;
 }
 template <class T>
-void EMemoryCard::SetChecksum(T* pInData, unsigned int size)
+inline void EMemoryCard::SetChecksum(T* pInData, unsigned int size)
 {
     pInData->m_uChecksum = 0;
     pInData->m_uChecksum = EChecksum::Compute(pInData, size);

@@ -162,7 +162,7 @@ PAZTarget::PAZTarget(bool launchMode)
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PAZTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
-#elif defined(EA_PLATFORM_PS2)
+#else
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PAZTarget::PAZTarget");
 #endif
 
@@ -186,10 +186,14 @@ PAZTarget::~PAZTarget()
     {
         _gpAptViewer->AnalogOnlyNavigation(false);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PAZTarget::~PAZTarget");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PAZTarget::~PAZTarget");
+#endif
 }
 
 void PAZTarget::SetVariable(const char* szCommand, const char* szValue)

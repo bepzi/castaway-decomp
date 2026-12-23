@@ -7,6 +7,12 @@
 #include "common/base/core/e_math.h"
 #include "common/base/core/e_vec3.h"
 
+#if defined(EA_PLATFORM_PS2)
+#define E_VECTOR_ALIGNMENT 16
+#else
+#define E_VECTOR_ALIGNMENT 4
+#endif
+
 class EVec2;
 class EVec3;
 
@@ -186,7 +192,7 @@ public:
     static EVec4 s_vY;
     static EVec4 s_vZ;
     static EVec4 s_vW;
-};
+} __attribute__((aligned(E_VECTOR_ALIGNMENT)));
 
 inline EVec4 operator*(float scaler, const EVec4& v)
 { return EVec4(scaler * v[0], scaler * v[1], scaler * v[2], scaler * v[3]); }

@@ -114,7 +114,9 @@ ActionMenu::ActionMenu()
     InstallGetVariableCommand(IMU_draw_one);
     InstallGetVariableCommand(IMU_show_arrow_right);
     InstallGetVariableCommand(IMU_show_arrow_left);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallGetVariableCommand(IMU_IsWideScreen);
+#endif
 
     InstallSetVariableCommand(IMU_Choice);
     InstallSetVariableCommand(IMU_Highlight);
@@ -882,11 +884,13 @@ char* ActionMenu::GetVariable(const char* szVar)
         strcpy(retStr, (m_bRightArrow && m_inDirectControl) ? "1" : "0");
         m_bRightArrow_LastSentToApt = m_bRightArrow && m_inDirectControl;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp(IMU_IsWideScreen, szVar))
     {
         Sprintf(wsString, "%d", _pGfx->GetWiiWideScreen());
         strcpy(retStr, wsString);
     }
+#endif
     else if (strcmp(IMU_exists, szVar) == 0)
     {
         strcpy(retStr, "loaded");

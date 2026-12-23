@@ -116,7 +116,7 @@ int RemapWallId(TileWallsSegment id)
 {
     for (int i = 0; i < kNumTileWallsSegments; i++)
     {
-        if (id == s_wallConfigIdMap[i])
+        if (s_wallConfigIdMap[i] == id)
         {
             return i;
         }

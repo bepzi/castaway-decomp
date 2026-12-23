@@ -1,11 +1,7 @@
 #ifndef COMMON_BASE_CORE_E_MUTEX_H
 #define COMMON_BASE_CORE_E_MUTEX_H
 
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcsemaphore.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2semaphore.h"
-#endif
+#include "common/base/core/e_semaphore.h"
 #include "common/base/core/e_syncobject.h"
 
 class EMutex : public ESyncObject

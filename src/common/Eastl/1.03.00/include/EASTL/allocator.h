@@ -269,7 +269,7 @@ namespace eastl
 #  elif (EASTL_DEBUGPARAMS_LEVEL == 1)
                 return ::new(   pName, flags, 0, (char*)0,        0) char[n];
 #  else
-#    ifdef FORCE_WII_MATCH // The next line is 209
+#    if defined(FORCE_WII_MATCH) || defined(FORCE_PS2_MATCH) // The next line is 209
 #line 208
 #    endif
                 return ::new(   pName, flags, 0, __FILE__, __LINE__) char[n];

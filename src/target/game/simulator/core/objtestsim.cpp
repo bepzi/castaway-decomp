@@ -299,6 +299,21 @@ void ObjTestSim::AppendInteractionsForMenu(InteractionList& interactions, int nu
     sMenuBuilder = NULL;
 }
 
+inline void InteractionList::push_back(Interaction* node)
+{
+    node->m_pNextItem = NULL;
+    if (m_pLast)
+    {
+        m_pLast->m_pNextItem = node;
+        m_pLast = node;
+    }
+    else
+    {
+        m_pFirst = node;
+        m_pLast = node;
+    }
+}
+
 int ObjTestSim::RunMenuCheckTree(InteractionList& interactions, Interaction& interaction)
 {
     sInteraction = &interaction;
@@ -427,21 +442,6 @@ size_t InteractionList::size() const
 }
 
 void InteractionList::push_back(const Interaction& x) { push_back(new Interaction(x)); }
-
-inline void InteractionList::push_back(Interaction* node)
-{
-    node->m_pNextItem = NULL;
-    if (m_pLast)
-    {
-        m_pLast->m_pNextItem = node;
-        m_pLast = node;
-    }
-    else
-    {
-        m_pFirst = node;
-        m_pLast = node;
-    }
-}
 
 void InteractionList::push_back(cXPerson* person, cXObject* obj, int treeTabEntryIndex, int priority)
 { push_back(new Interaction(person, obj, treeTabEntryIndex, priority)); }

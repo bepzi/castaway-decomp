@@ -95,9 +95,21 @@ void EdithDialogPrimitive::ResetDialogParameters()
     selection0 = BString2();
     selection1 = BString2();
     selection2 = BString2();
-    SAFE_DEL_REF(m_pIconShader);
-    SAFE_DEL_REF(m_pPictureShader);
-    SAFE_DEL_REF(m_pIconBackgroundShader);
+    if (m_pIconShader)
+    {
+        m_pIconShader->DelRef();
+        m_pIconShader = NULL;
+    }
+    if (m_pPictureShader)
+    {
+        m_pPictureShader->DelRef();
+        m_pPictureShader = NULL;
+    }
+    if (m_pIconBackgroundShader)
+    {
+        m_pIconBackgroundShader->DelRef();
+        m_pIconBackgroundShader = NULL;
+    }
     m_iconHeight = 0;
     m_iconWidth = 0;
     m_timeoutMS = kNoTimeout;

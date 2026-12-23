@@ -111,8 +111,8 @@ void MotiveConstantsClient::UpdateConstants()
     wakeEnergyDelta = -(totalEnergyShift / wakeHours) / kMotiveTicksPerHour;
     sleepEnergyDelta = totalEnergyShift / sleepHours / kMotiveTicksPerHour;
     comfortDecBase = comfortDecLazy;
-    sConstantsUpdated = true;
     comfortDecMultiplier = (comfortDecActive - comfortDecLazy) / 1000.0f;
+    sConstantsUpdated = true;
 }
 
 void Motives::Init()

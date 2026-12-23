@@ -57,7 +57,11 @@ void NamespaceSelector::FlushAllCaches()
     eastl::map<int, int, eastl::less<int>, eastl::allocator> tempStringSets(eastl::allocator("EASTL map"));
     tempStringSets.swap(m_missingStringSets);
     m_soundCache.clear();
-    SAFE_DEL_REF(m_treeSetResource);
+    if (m_treeSetResource)
+    {
+        m_treeSetResource->DelRef();
+        m_treeSetResource = NULL;
+    }
 }
 
 IObjectDataResource* NamespaceSelector::GetCacheItem(

@@ -9,11 +9,9 @@
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 #include "common/engine/resource/e_resloader.h"
+#include "common/base/core/e_platformfilesystem.h"
 #if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
 #include "common/engine/ngc/e_ngctextureutil.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
 #endif
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/e_string.h"
@@ -35,9 +33,7 @@ const int NghResFile::s_nghIndex[kNghResCount] = { 'NGBH', 'NBRS', 'TATT', 'FAMI
 const int NghResFile::s_houseIndex[kHouseResCount] = { 'SIMI', 'HOUS', 'Arry', 'objt', 'ObjM', 'DUMP' };
 const char NghResFile::s_ValidationValue[] = "VALID SAVE GAME";
 
-#if defined(EA_PLATFORM_REVOLUTION)
-const char* NghResFile::s_saveFileName = "SaveGame";
-#elif defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_PS2)
 const char* NghResFile::s_saveFileName = "TSC5SV";
 #else
 const char* NghResFile::s_saveFileName = "SaveGame";
@@ -83,8 +79,6 @@ unsigned int NghResFile::s_nNumSimsPerFamily = kNumSimsPerFamily;
 
 #if defined(EA_PLATFORM_REVOLUTION)
 const char* NghResFile::s_configFileName = NghResFile::s_saveFileName;
-#elif defined(EA_PLATFORM_PS2)
-const char* NghResFile::s_configFileName = "Config";
 #else
 const char* NghResFile::s_configFileName = "Config";
 #endif
@@ -657,7 +651,7 @@ char* NghResFile::ReadSection(unsigned int uSectionOffset,
             return NULL;
         }
 
-        if (uSectionSize == _pResLoader->ReadData(pFile, pMemoryBlock, uSectionOffset, uSectionSize, true, NULL))
+        if (_pResLoader->ReadData(pFile, pMemoryBlock, uSectionOffset, uSectionSize, true, NULL) == uSectionSize)
         {
             errReturn = EMC_SUCCESS;
         }
@@ -685,7 +679,7 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
     unsigned int uSize = pSecHeader->m_uSize;
     unsigned int uCompressedDataSize = pSecHeader->m_uCompressedDataSize;
 
-    if (!bIgnoreEndian)
+    if (kIsBigEndian && !bIgnoreEndian)
     {
         SwapFourByteNumber(&uSize);
         SwapFourByteNumber(&uCompressedDataSize);
@@ -697,7 +691,7 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
         return NULL;
     }
 
-    if (!bIgnoreEndian)
+    if (kIsBigEndian && !bIgnoreEndian)
     {
         SwapFourByteNumber(&pSecHeader->m_uSectionType);
         SwapFourByteNumber(&pSecHeader->m_uSize);
@@ -727,6 +721,7 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
                     return NULL;
                 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
                 if (bIgnoreEndian || pSecHeader->m_uDataSize == 0)
                 {
                     break;
@@ -742,12 +737,10 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
                 memcpy(pHeaderSwizzled, pHeaderCopy, pHeaderCopy->m_uSize + pHeaderCopy->m_uDataSize);
                 ThumbNailImageFormat* pThumbnailDst =
                     (ThumbNailImageFormat*)((unsigned char*)pHeaderCopy + pHeaderCopy->m_uSize);
-#if defined(EA_PLATFORM_REVOLUTION)
                 ENgcTextureUtil::SwizzleToC8(
                     (unsigned char*)pHeaderSwizzled + pHeaderSwizzled->m_uSize + sizeof(pThumbnailDst->header),
                     ThumbNailImageFormat::kImageSize, ThumbNailImageFormat::kImageSize,
                     (unsigned char*)pThumbnailDst->image);
-#endif
 
                 for (int i = 0; i < ThumbNailImageFormat::kNumPaletteEntries; i++)
                 {
@@ -758,6 +751,7 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
                 }
 
                 MainHeap()->Free(pHeaderSwizzled);
+#endif
             }
             else
             {
@@ -877,7 +871,7 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (!bIgnoreEndian)
+            if (kIsBigEndian && !bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
@@ -910,7 +904,7 @@ EMC_OpStatus NghResFile::ReadHostSection(void* pSource, bool bIgnoreEndian)
                 unsigned int uChunkLength = *pChunkLengthArray++;
                 unsigned short resIndex = *pResIndexArray++;
 
-                if (!bIgnoreEndian)
+                if (kIsBigEndian && !bIgnoreEndian)
                 {
                     SwapFourByteNumber((unsigned int*)&type);
                     SwapFourByteNumber(&uStartOffset);
@@ -1012,7 +1006,7 @@ EMC_OpStatus NghResFile::ReadBothSection(void* pSource, bool bIgnoreEndian)
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (!bIgnoreEndian)
+            if (kIsBigEndian && !bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
@@ -1518,7 +1512,7 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
         unsigned int uSize = pSecHeader->m_uSize;
         unsigned int uCompressedDataSize = pSecHeader->m_uCompressedDataSize;
 
-        if (!bIgnoreEndian)
+        if (kIsBigEndian && !bIgnoreEndian)
         {
             SwapFourByteNumber(&uSize);
             SwapFourByteNumber(&uCompressedDataSize);
@@ -1532,7 +1526,7 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             return EMC_DATACORRUPTED;
         }
 
-        if (!bIgnoreEndian)
+        if (kIsBigEndian && !bIgnoreEndian)
         {
             SwapFourByteNumber(&pSecHeader->m_uSectionType);
             SwapFourByteNumber(&pSecHeader->m_uSize);
@@ -1580,7 +1574,7 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             unsigned int uChunkLength = *pChunkLengthArray++;
             unsigned short resIndex = *pResIndexArray++;
 
-            if (!bIgnoreEndian)
+            if (kIsBigEndian && !bIgnoreEndian)
             {
                 SwapFourByteNumber((unsigned int*)&type);
                 SwapFourByteNumber(&uStartOffset);
@@ -2069,7 +2063,10 @@ unsigned int NghResFile::ReadNghVersion(EFile* pFile) const
     if (pFile->Read(buf, sizeof(NghResFileSectionHeader)) == sizeof(NghResFileSectionHeader))
     {
         nNghVersion = ((NghResFileSectionHeader*)buf)->m_uVersion;
-        Swizzle4(&nNghVersion);
+        if (kIsBigEndian)
+        {
+            Swizzle4(&nNghVersion);
+        }
     }
 
     ResourceHeap()->Free(buf);

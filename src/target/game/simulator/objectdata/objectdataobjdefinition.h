@@ -38,8 +38,8 @@ private:
     eastl::basic_string<char, eastl::allocator> m_resourceName;
     unsigned int mRefCount;
     signed short mResID;
-    bool mbOwnData;
-    bool m_bOwnResData;
+    unsigned char mbOwnData;
+    unsigned char m_bOwnResData;
     ObjDefinition* mpData;
 };
 

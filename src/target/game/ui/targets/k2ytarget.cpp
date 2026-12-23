@@ -137,10 +137,12 @@ K2YTarget::~K2YTarget()
     CleanupEntry();
     CleanupRouterString();
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "K2YTarget::~K2YTarget");
     }
+#endif
 
     _gpAptViewer->AnalogOnlyNavigation(false);
 }
@@ -541,11 +543,13 @@ void K2YTarget::StartUp(K2YTarget::KeyboardWorkOrder* workOrder, int numOrders, 
     }
 
     m_Initialized = true;
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "K2YTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#endif
 }
 
 unsigned int K2YTarget::CalculateMaxLengthFromEnum(K2YTarget::K2Y_INPUT_MAXIMUM input_max)

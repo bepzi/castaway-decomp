@@ -1,7 +1,9 @@
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/timeofday.h"
 #include "common/engine/manager/e_quickdataman.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/ui/targets/trctarget.h"
+#endif
 #include "target/game/simulator/core/passiveinfluencemap.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/utility/srand.h"
@@ -398,10 +400,12 @@ bool cSimulator::TickAllObjects()
 
 void cSimulator::Resume()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_globals.m_pTRCTarget->IsShowing())
     {
         return;
     }
+#endif
 
     if (IsPaused())
     {
@@ -669,8 +673,8 @@ void cSimulator::RemoveListener(unsigned short listenerID, unsigned short simID,
 {
     for (unsigned int i = 0; i < listenerEvents.size(); i++)
     {
-        if (listenerID == listenerEvents[i].listenerID && simID == listenerEvents[i].simID &&
-            command == listenerEvents[i].command)
+        if (listenerEvents[i].listenerID == listenerID && listenerEvents[i].simID == simID &&
+            listenerEvents[i].command == command)
         {
             if (listenerEvents[i].bActive == true)
             {
@@ -699,7 +703,7 @@ void cSimulator::RemoveAllForListener(unsigned short listenerID)
 {
     for (unsigned int i = 0; i < listenerEvents.size(); i++)
     {
-        if (listenerID != listenerEvents[i].listenerID)
+        if (listenerEvents[i].listenerID != listenerID)
         {
             continue;
         }
@@ -770,7 +774,7 @@ void cSimulator::ListenForInputs()
         StartListenerFilter();
         for (i = 0; i < listenerEvents.size(); i++)
         {
-            if (listenerSelectedSimID == listenerEvents[i].simID)
+            if (listenerEvents[i].simID == listenerSelectedSimID)
             {
                 listenerEvents[i].bActive = false;
                 TurnOnEvent(listenerEvents[i]);
@@ -785,7 +789,7 @@ void cSimulator::ListenForInputs()
         {
             for (i = 0; i < listenerEvents.size(); i++)
             {
-                if (lastSelectedSimID == listenerEvents[i].simID)
+                if (listenerEvents[i].simID == lastSelectedSimID)
                 {
                     TurnOffEvent(listenerEvents[i]);
                 }
@@ -796,7 +800,7 @@ void cSimulator::ListenForInputs()
         {
             for (i = 0; i < listenerEvents.size(); i++)
             {
-                if (listenerSelectedSimID == listenerEvents[i].simID)
+                if (listenerEvents[i].simID == listenerSelectedSimID)
                 {
                     TurnOnEvent(listenerEvents[i]);
                 }

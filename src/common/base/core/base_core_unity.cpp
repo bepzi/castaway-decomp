@@ -1,3 +1,8 @@
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "common/base/ngc/ppm_ngcmutex.cpp"
+#elif defined(EA_PLATFORM_PS2)
+#include "common/base/ps2/ppm_ps2mutex.cpp"
+#endif
 #include "common/base/ppmalloc/eageneralallocator.cpp"
 #include "common/base/ppmalloc/eageneralallocatordebug.cpp"
 #include "common/base/core/e_bitarray.cpp"

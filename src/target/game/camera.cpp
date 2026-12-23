@@ -502,7 +502,7 @@ float ESimsCam::GetFarPlane() const
 #if defined(EA_PLATFORM_PS2)
     return m_params->m_farPlane;
 #else
-    return 5e+04f;
+    return 50000.0f;
 #endif
 }
 
@@ -517,7 +517,7 @@ void ESimsCam::SetFov(float fov)
 {
     float dz = m_params->GetMaxZoom() - m_params->GetMinZoom();
     float df = m_params->m_maxFov - m_params->m_minFov;
-    m_TargetParams.m_zoom = (dz * (fov - m_params->m_minFov) + df * m_params->GetMinZoom()) / df;
+    m_TargetParams.m_zoom = ((fov - m_params->m_minFov) * dz + m_params->GetMinZoom() * df) / df;
 }
 
 void ESimsCam::ForceFullScreenViewport()
@@ -2589,7 +2589,7 @@ EVec3 ESimsCam::ApplyNoise(const EVec3& eye, const EVec3&, const EVec3&)
         {
             m_activeNoiseSetting = (CameraNoiseSetting)i;
             if (m_params->m_useNoiseAnim[i] && m_noiseCameraAnim[i] &&
-                m_noiseCameraAnim[m_activeNoiseSetting] != m_ac.GetTrackAnimId(E_AC_IDLE_TRACK))
+                m_ac.GetTrackAnimId(E_AC_IDLE_TRACK) != m_noiseCameraAnim[m_activeNoiseSetting])
             {
                 m_ac.StopAllTracks();
                 m_ac.SetTrackAnim(E_AC_IDLE_TRACK, m_noiseCameraAnim[m_activeNoiseSetting], E_AC_BLEND_DEFAULT, -1.0f,
@@ -2626,9 +2626,9 @@ EVec3 ESimsCam::ApplyNoise(const EVec3& eye, const EVec3&, const EVec3&)
         {
             m_noisePos += m_noiseVel * m_noiseVelScale;
             EVec3 targetPos;
-            targetPos.x = m_params->m_vNoise[m_activeNoiseSetting].x * SignedRndf();
-            targetPos.y = m_params->m_vNoise[m_activeNoiseSetting].y * SignedRndf();
-            targetPos.z = m_params->m_vNoise[m_activeNoiseSetting].z * SignedRndf();
+            targetPos.x = SignedRndf() * m_params->m_vNoise[m_activeNoiseSetting].x;
+            targetPos.y = SignedRndf() * m_params->m_vNoise[m_activeNoiseSetting].y;
+            targetPos.z = SignedRndf() * m_params->m_vNoise[m_activeNoiseSetting].z;
             m_noiseNewVel = targetPos - m_noisePos;
             m_noiseVelScale = m_noiseNewVel.Mag();
             m_noiseNewVel.Normalize();
@@ -2827,8 +2827,8 @@ void CameraDirector::Reset()
     m_interpStartTime = 0.0f;
     m_interpOn = false;
     m_interpolationDestinationMat.Id();
-    m_dummyMat = NULL;
     m_interpolationDestinationFOV = 0.0f;
+    m_dummyMat = NULL;
     m_dummyOffsetMat = NULL;
     m_relativeAnim = false;
     m_pAnimRef = NULL;
@@ -2883,8 +2883,8 @@ void CameraDirector::InitCurrentCamera()
 {
     InitSimsCamera();
     m_interpolationDestinationMat.Id();
-    m_dummyMat = NULL;
     m_interpolationDestinationFOV = 0.0f;
+    m_dummyMat = NULL;
     m_dummyOffsetMat = NULL;
     m_animFrame = 0.0f;
     m_animStartRecal = true;

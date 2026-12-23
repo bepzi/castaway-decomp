@@ -195,7 +195,9 @@ public:
         unsigned int numButtons;
         char buttonStr[9];
         unsigned int highlightedButton;
+#if defined(EA_PLATFORM_REVOLUTION)
         unsigned int extraButtons;
+#endif
         CASTargetTSC6::eCASMenuButtons fashionDesignButtons[9];
         CASTargetTSC6::eScreenName screenName;
     };

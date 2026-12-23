@@ -17,7 +17,9 @@
 #include "target/game/ui/targets/acttarget.h"
 #include "target/game/ui/targets/kfttarget.h"
 #include "target/game/ui/targets/g2dtarget.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/ui/targets/trctarget.h"
+#endif
 #include "target/game/aptviewer.h"
 #include "target/game/aptstring.h"
 #include "target/game/camera.h"
@@ -120,13 +122,11 @@ H2DTarget::H2DTarget()
     , m_iSuperHudFade_CursorMovtCounter(0)
 {
     m_SuperHudAlpha = m_fSuperHudFade_MaxAlpha;
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_pGfx->GetWiiWideScreen())
     {
-#if defined(EA_PLATFORM_REVOLUTION)
         m_CursorTracker.SetCutoffs(-110, 760, -35, SCREEN_HEIGHT);
-#endif
     }
-#if defined(EA_PLATFORM_REVOLUTION)
     m_prevCursorPoint = m_CursorPoint = EVec2(0.0f);
     m_CursorTracker.SetEdgeFuzziness(8);
 #endif
@@ -147,7 +147,9 @@ H2DTarget::H2DTarget()
     InstallDraw(UIDrawTable::eLowPriority);
     InstallGetVariableCommand(H2D_exists);
     InstallGetVariableCommand(H2D_MaxHoverItems);
+#if defined(EA_PLATFORM_REVOLUTION)
     InstallGetVariableCommand(H2D_IsWideScreen);
+#endif
 
     InstallSetVariableCommand(H2D_SQUARE);
     InstallSetVariableCommand(H2D_PAUSE);
@@ -182,12 +184,14 @@ H2DTarget::H2DTarget()
     }
 
     UIDB::UIDBSetInt("DisableAnalogNavigation", 1);
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "H2DTarget::ShowCursor");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
     else
+#endif
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "H2DTarget::H2DTarget");
     }
@@ -477,12 +481,14 @@ char* H2DTarget::GetVariable(const char* szVar)
         Sprintf(wsString, "%d", kNumHudItems);
         strcpy(retStr, wsString);
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     else if (UIObjectBase::varcmp(H2D_IsWideScreen, szVar))
     {
         char wsString[8];
         Sprintf(wsString, "%d", _pGfx->GetWiiWideScreen());
         strcpy(retStr, wsString);
     }
+#endif
 
     strlen(retStr);
     return retStr;
@@ -793,7 +799,9 @@ void H2DTarget::Update()
         {
             m_pRSPTarget->HideRelationshipSidePanel();
         }
+#if defined(EA_PLATFORM_REVOLUTION)
         CURTarget::Instance()->SetCursorAlpha(0);
+#endif
     }
 
     if (_globals.m_pG2DTarget->IsG2DActive())
@@ -918,10 +926,12 @@ void H2DTarget::Draw(ERC* prc)
     {
         return;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_globals.m_pTRCTarget->IsShowing())
     {
         return;
     }
+#endif
 
     BString2 gameOverString;
     gameOverString = _globals.GetNewUIString("gameover", NULL);

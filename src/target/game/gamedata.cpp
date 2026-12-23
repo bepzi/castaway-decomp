@@ -48,7 +48,6 @@
 #include "common/engine/core/e_engine.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcengine.h"
-#include "common/base/ngc/dvd_fileinfo.h"
 #endif
 
 static const unsigned short* s_NintendoLicenseText = (const unsigned short*)L"Licensed by Nintendo";

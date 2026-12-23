@@ -5,10 +5,6 @@
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/ui/core/uibase.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "target/game/Wii/homebuttonmenu.h"
-#include "target/game/Wii/TRCWiiHomeButton.h"
-#endif
 #include "target/game/simulator/core/house.h"
 #include "common/engine/core/e_app.h"
 #include "target/game/ui/core/callback.hpp"
@@ -29,6 +25,7 @@
 #include "common/engine/manager/e_ctrlmanager.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.h"
+#include "target/game/Wii/homebuttonmenu.h"
 #endif
 #include "common/engine/resource/e_rbinary.h"
 #include "target/game/simulator/core/globs.h"

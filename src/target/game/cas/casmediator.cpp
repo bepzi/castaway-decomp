@@ -1,4 +1,5 @@
 #include "target/game/cas/casmediator.h"
+#include "common/base/e_standard_macros.h"
 #include <EASTL/vector.h>
 #include <EASTL/algorithm.h>
 #include "cassimstate.h"
@@ -28,11 +29,7 @@ CasMediator::CasMediator() : m_listeners(eastl::allocator("EASTL vector"))
 CasMediator::~CasMediator()
 {
     RemoveAllListeners();
-    if (m_pMediatorScene)
-    {
-        m_pMediatorScene->Release();
-        m_pMediatorScene = NULL;
-    }
+    SAFE_RELEASE(m_pMediatorScene);
 }
 
 void CasMediator::AddListener(CasListener* listener)

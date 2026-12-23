@@ -98,10 +98,12 @@ KPKTarget::KPKTarget()
     m_header = (const unsigned short*)L"A3AURBABNIIR6JAF6X11I783";
     m_pDest = (unsigned short*)L"111Z111ARRQR1II7B6G";
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "K2YTarget::ShowCursor");
     }
+#endif
 }
 
 KPKTarget::~KPKTarget()
@@ -112,10 +114,12 @@ KPKTarget::~KPKTarget()
         m_screenLoaded = false;
     }
     UIObjectBaseClean();
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "K2YTarget::~K2YTarget");
     }
+#endif
 }
 
 void KPKTarget::SetVariable(const char* szCommand, const char* szParams)
@@ -210,7 +214,7 @@ char* KPKTarget::GetVariable(const char* szVar)
 
     if (varcmp(KPK_more, szVar))
     {
-        strcpy(retStr, m_inputLength == (int)ewcslen(m_userString) ? "0" : "1");
+        strcpy(retStr, (int)ewcslen(m_userString) == m_inputLength ? "0" : "1");
     }
     else if (varcmp(KPK_left, szVar))
     {

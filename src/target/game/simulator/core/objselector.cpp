@@ -108,7 +108,7 @@ bool ObjSelector::IsPreloaded() const
 
         for (ObjSelector* pSel = pFolder->GetNextSelector(NULL); pSel && result; pSel = pFolder->GetNextSelector(pSel))
         {
-            if (masterID == pSel->GetDefinition()->masterID && pSel->GetDefinition()->pResData != NULL &&
+            if (pSel->GetDefinition()->masterID == masterID && pSel->GetDefinition()->pResData != NULL &&
                 pSel->TestFromSameFile(this) && pSel->fActualPreloadState != kDataLoaded)
             {
                 result = false;

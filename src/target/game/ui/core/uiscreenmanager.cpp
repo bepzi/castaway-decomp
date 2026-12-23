@@ -86,7 +86,10 @@ UIScreenData UIScreenManager::UIScreenDataTable[75] = {
 
 int UIScreenManager::m_groupNumber;
 
-UIScreenManager::UIScreenManager() : m_currentFocusNumber(0)
+UIScreenManager::UIScreenManager()
+#if defined(EA_PLATFORM_REVOLUTION)
+    : m_currentFocusNumber(0)
+#endif
 {
     m_getFtor = makeFunctor((CBFunctor1wRet<const char*, char*>*)NULL, *this, &UIObjectBase::GetVariable);
     m_setFtor = makeFunctor((CBFunctor2<const char*, const char*>*)NULL, *this, &UIScreenManager::SetVariable);
@@ -106,7 +109,9 @@ UIScreenManager::UIScreenManager() : m_currentFocusNumber(0)
     {
         m_activeScreens[i].id = UIScreenID_None;
         m_activeScreens[i].active = UIScreenState_None;
+#if defined(EA_PLATFORM_REVOLUTION)
         m_activeScreens[i].screenFocusNumber = 0;
+#endif
         m_activeScreens[i].groupWeAreSuspendedIn = 0;
         m_activeScreens[i].weSuspendedThisGroup = 0;
     }
@@ -208,10 +213,12 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
             groupSuspended = SuspendScreenList(screenlist);
         }
 
+#if defined(EA_PLATFORM_REVOLUTION)
         if (pData->rule != UISuspensionRule_Share)
         {
             m_currentFocusNumber++;
         }
+#endif
 
         if (!pData->ppLayout)
         {
@@ -238,7 +245,7 @@ bool UIScreenManager::LoadUIScreen(UIScreenID id)
                 m_loadQueue[i] = id;
                 bDone = true;
             }
-            else if (id == m_loadQueue[i])
+            else if (m_loadQueue[i] == id)
             {
                 bDone = true;
             }
@@ -291,7 +298,7 @@ bool UIScreenManager::UnloadUIScreen(UIScreenID id)
         bool bFound = false;
         for (int i = 0; i < kLoadQueueSize && !bFound; i++)
         {
-            if (id == m_loadQueue[i])
+            if (m_loadQueue[i] == id)
             {
                 bFound = true;
                 PopQueue(i);
@@ -332,6 +339,7 @@ int UIScreenManager::SuspendAllActiveScreens()
     return rg;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 bool UIScreenManager::ScreenHasFocus(UIScreenID id)
 {
     bool rc = true;
@@ -362,6 +370,7 @@ void UIScreenManager::FixCurrentFocusNumber()
         FixCurrentFocusNumber();
     }
 }
+#endif
 
 int UIScreenManager::SuspendScreenList(const UIScreenID* screenlist)
 {
@@ -423,7 +432,9 @@ bool UIScreenManager::AddScreen(UIScreenID id, int group)
     {
         pRec->id = id;
         pRec->weSuspendedThisGroup = group;
+#if defined(EA_PLATFORM_REVOLUTION)
         pRec->screenFocusNumber = m_currentFocusNumber;
+#endif
         pRec->active = UIScreenState_Active;
         rc = true;
     }
@@ -437,7 +448,7 @@ int UIScreenManager::FindRecordIndexByID(UIScreenID id) const
     do
     {
         i++;
-        if (id == m_activeScreens[i].id)
+        if (m_activeScreens[i].id == id)
         {
             found = true;
         }
@@ -569,10 +580,12 @@ void UIScreenManager::SetVariable(const char* szVariable, const char* szParams)
         pRec->active = UIScreenState_None;
         pRec->groupWeAreSuspendedIn = 0;
         pRec->weSuspendedThisGroup = 0;
+#if defined(EA_PLATFORM_REVOLUTION)
         if (pRec->screenFocusNumber == m_currentFocusNumber)
         {
             FixCurrentFocusNumber();
         }
+#endif
     }
 }
 

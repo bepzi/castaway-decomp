@@ -365,7 +365,7 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
         edir.uImageSize = 0;
     }
 
-    if (pFile->Seek(uBaseOffs + dir.uOffsImage, EFile::ST_SET) != uBaseOffs + dir.uOffsImage)
+    if (uBaseOffs + dir.uOffsImage != pFile->Seek(uBaseOffs + dir.uOffsImage, EFile::ST_SET))
     {
         goto done;
     }
@@ -388,7 +388,7 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
     }
 
     uOrigSize = uAllocSize;
-    if (pFile->Read(result, dir.uImageSize) != dir.uImageSize)
+    if (dir.uImageSize != pFile->Read(result, dir.uImageSize))
     {
         _quickdataman.Free(result);
         result = NULL;
@@ -409,13 +409,13 @@ void* ReloadXImage(EFile* pFile, void* pOrig, unsigned int& uOrigSize, int iExtr
         goto done;
     }
 
-    if (pFile->Seek(uBaseOffs + edir.uOffsImage, EFile::ST_SET) != uBaseOffs + edir.uOffsImage)
+    if (uBaseOffs + edir.uOffsImage != pFile->Seek(uBaseOffs + edir.uOffsImage, EFile::ST_SET))
     {
         _quickdataman.Free(result);
         result = NULL;
         goto done;
     }
-    if (pFile->Read((char*)result + (uAllocSize - uExImageSize), edir.uImageSize) != edir.uImageSize)
+    if (edir.uImageSize != pFile->Read((char*)result + (uAllocSize - uExImageSize), edir.uImageSize))
     {
         _quickdataman.Free(result);
         result = NULL;

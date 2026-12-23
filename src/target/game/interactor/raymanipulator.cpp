@@ -80,8 +80,13 @@ void InteractorModule::RayManipulator::Update(float dt)
     ParseControls();
 
     m_bIsPanningMode = IsCmdDown(ECTRL_CMD_PAN);
+#if defined(EA_PLATFORM_REVOLUTION)
     m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bIsPanningMode,
                            m_ControllerCursorPosition);
+#else
+    m_CursorTracker.Update(m_StickInputValueRead[kMoveStick], m_CursorPoint, m_CameraDelta, m_bIsPanningMode,
+                           EVec2(0.0f));
+#endif
     CURTarget::Instance()->SetCursorState(m_BaseCursorState);
 
     UpdateCameraPosition();

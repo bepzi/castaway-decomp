@@ -8,7 +8,9 @@
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/targets/m2mtarget.h"
 #include "target/game/ui/core/uisupport.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/ui/targets/trctarget.h"
+#endif
 #include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/simulator/core/edithdialogprim.h"
 #include "target/game/simulator/core/syncaudio.h"
@@ -231,12 +233,14 @@ EGlobal::EGlobal()
     Cheats.m_disable_PI_AllButMFJH = false;
     Cheats.m_traceSetMotiveDelta = false;
     Cheats.m_ShowFireCodeValues = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     Cheats.m_StopReadingDPD = false;
     Cheats.m_UseDpdPanning = false;
     Cheats.m_UseMultiPassShaders = true;
     Cheats.m_UseNewShaderSystem = false;
     Cheats.m_UseCPUSmoothSkins = false;
     Cheats.m_UseWiiVertexIntensity = true;
+#endif
 
     m_loadLuaRunScript = false;
     m_bGotoNeighborhoodMode = false;
@@ -374,10 +378,12 @@ void EGlobal::LoadIntroRequirements()
     {
         m_pEdithDialogPrim = new EdithDialogPrimitive;
     }
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!m_pTRCTarget)
     {
         m_pTRCTarget = new TRCTarget;
     }
+#endif
 
     UIButtonImages::Startup();
     _pAptViewer->Load("s2c_root", true);
@@ -427,8 +433,8 @@ void EGlobal::SetDefaults()
 
     _pCurCam = NULL;
     _curGameState = EGameStateId(EGameStateId::kNone);
-    _pSelectedSim = NULL;
     _global_house_offx = 0.5f;
+    _pSelectedSim = NULL;
     _global_house_offy = 0.5f;
     _pFloorSet = NULL;
     _pWallSet = NULL;
@@ -634,7 +640,9 @@ void EGlobal::Reset()
 
     SAFE_DELETE(m_pEdithDialogPrim);
     SAFE_DELETE(m_pG2DTarget);
+#if defined(EA_PLATFORM_REVOLUTION)
     SAFE_DELETE(m_pTRCTarget);
+#endif
     SAFE_DELETE(m_pUIAnalog);
     SAFE_DELETE(m_pUIAUDIOTarget);
     SAFE_DELETE(m_pUIDBTarget);
@@ -920,7 +928,7 @@ ELocString EGlobal::GetWantFearCategoryString(int categoryId, int itemId)
         const WantCategory* pData = catTable->pData;
         for (int i = 0; i < (int)catTable->uNumRows; i++)
         {
-            if (categoryId != pData[i].categoryId)
+            if (pData[i].categoryId != categoryId)
             {
                 continue;
             }
@@ -928,7 +936,7 @@ ELocString EGlobal::GetWantFearCategoryString(int categoryId, int itemId)
             const VECTOR<WantItem>& items = pData[i].items;
             for (int nextItem = 0; nextItem < items.size(); nextItem++)
             {
-                if (itemId == items[nextItem].id)
+                if (items[nextItem].id == itemId)
                 {
                     return items[nextItem].string;
                 }

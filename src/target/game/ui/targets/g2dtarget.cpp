@@ -489,6 +489,7 @@ void G2DTarget::HideDialog()
     m_dialogState = eG2DState_Removing;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void G2DTarget::HideDialogCursor(bool hide)
 {
     if (hide)
@@ -500,6 +501,7 @@ void G2DTarget::HideDialogCursor(bool hide)
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "G2DTarget::HideDialogCursor show");
     }
 }
+#endif
 
 void G2DTarget::HideDialogRunCallbacks()
 {
@@ -597,11 +599,15 @@ void G2DTarget::SpawnDialog(UIDialog* dialogSetup)
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_G2D);
     _gd.m_SimSwitcherLockout = true;
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "G2DTarget::SpawnDialog");
         CURTarget::Instance()->SetCursorState(CURTarget::kCursorState_Arrow);
     }
+#else
+    CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "G2DTarget::SpawnDialog");
+#endif
 
     UIAUDIO::Instance()->PlaySound(kSample_ui_warning_dialog);
     m_G2DSpawned = true;
@@ -1146,10 +1152,14 @@ void G2DTarget::UnloadUI()
     m_dialogState = eG2DState_UnloadingUI;
     _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_G2D);
     _gd.m_SimSwitcherLockout = false;
+#if defined(EA_PLATFORM_REVOLUTION)
     if (!_globals.Cheats.m_StopReadingDPD)
     {
         CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "G2DTarget::UnloadUI");
     }
+#else
+    CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "G2DTarget::UnloadUI");
+#endif
 }
 
 bool G2DTarget::CheckPlayerInput(const char*) const { return m_numberOfSelections != 0; }
@@ -1195,4 +1205,6 @@ void UIDialog::HideDialog()
     _globals.m_pG2DTarget->HideDialog();
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void UIDialog::HideDialogCursor(bool hide) { _globals.m_pG2DTarget->HideDialogCursor(hide); }
+#endif

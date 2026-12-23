@@ -2,11 +2,7 @@
 #include "common/engine/utility/interestfade.h"
 #include "common/engine/utility/tgawriter.h"
 #include "common/base/core/e_filesystem.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/base/ngc/e_ngcfilesystem.h"
-#elif defined(EA_PLATFORM_PS2)
-#include "common/base/ps2/e_ps2filesystem.h"
-#endif
+#include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/graphics/e_texture.h"
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"

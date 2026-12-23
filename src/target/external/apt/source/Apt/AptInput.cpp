@@ -223,7 +223,7 @@ void AptAnimationPoolData::_doButtonActions(AptCIH* pInst, int nTransition)
     int i;
     for (i = 0; i < pChar->button.nActionConditions; i++)
     {
-        if (nTransition & pChar->button.aActionConditions[i].nConditions)
+        if (pChar->button.aActionConditions[i].nConditions & nTransition)
         {
             addActionBack(&pChar->button.aActionConditions[i].actions, pInst->pParent, gNullInput);
         }

@@ -34,7 +34,11 @@ EMirrorPortal::EMirrorPortal()
 
 EMirrorPortal::~EMirrorPortal()
 {
-    SAFE_DEL_REF(m_mirrorShader);
+    if (m_mirrorShader)
+    {
+        m_mirrorShader->DelRef();
+        m_mirrorShader = NULL;
+    }
     MainHeap()->Free(m_verts);
     MainHeap()->Free(m_mirrorMatrix);
     m_mirrorMatrix = NULL;
@@ -48,7 +52,11 @@ void EMirrorPortal::SetCorner(int i, const EVec3& v) { m_corners[i] = v; }
 
 void EMirrorPortal::SetMirrorShader(unsigned int shaderId)
 {
-    SAFE_DEL_REF(m_mirrorShader);
+    if (m_mirrorShader)
+    {
+        m_mirrorShader->DelRef();
+        m_mirrorShader = NULL;
+    }
     m_mirrorShader = _shaderman.AddRef(shaderId, NULL, 0);
 }
 

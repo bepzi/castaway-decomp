@@ -3,10 +3,6 @@
 #include "common/engine/core/e_engine.h"
 #include "target/game/level/e_bitarray2d.h"
 #include "target/game/animation/sanimator2.h"
-
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcgraphics.h"
-#endif
 #include "common/engine/graphics/e_rc.h"
 #include "target/game/level/shadowplane.h"
 #include "target/game/simulator/core/person.h"
@@ -29,6 +25,7 @@
 #include <EASTL/algorithm.h>
 #include "common/engine/effects/effectsmanager.h"
 #if defined(EA_PLATFORM_REVOLUTION)
+#include "common/engine/ngc/e_ngcgraphics.h"
 #include "common/engine/ngc/e_ngcrenderer.h"
 #endif
 #include "common/engine/utility/interestfade.h"
@@ -1207,7 +1204,7 @@ void ERLevel::GetAllMidLotInstances(EMidLotInstance::eMidLotObjectType objectTyp
     l.clear();
     for (int i = 0; i < m_numMidlotInstances; i++)
     {
-        if (m_pMidlotInstances[i] && objectType == m_pMidlotInstances[i]->GetObjectType())
+        if (m_pMidlotInstances[i] && m_pMidlotInstances[i]->GetObjectType() == objectType)
         {
             l.push_back(m_pMidlotInstances[i]);
         }
@@ -2234,9 +2231,9 @@ void ERLevel::PostDrawShadows()
 }
 
 #if defined(EA_PLATFORM_REVOLUTION)
-#define OUTER_LOT_SHADOW_ALPHA_BIAS 0.2f
+static const float kOuterLotShadowAlphaBias = 0.2f;
 #else
-#define OUTER_LOT_SHADOW_ALPHA_BIAS 0.3f
+static const float kOuterLotShadowAlphaBias = 0.3f;
 #endif
 
 void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool skipOuterLotFrustumCulling)
@@ -2246,7 +2243,7 @@ void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels, bool s
     m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_UNKNOWN4, 0);
 
     float shadowAlpha = m_sunShadowIntensity;
-    shadowAlpha += OUTER_LOT_SHADOW_ALPHA_BIAS;
+    shadowAlpha += kOuterLotShadowAlphaBias;
 
     for (int i = maxReflectionSubModels; i < m_numouterlotinstances; i++)
     {

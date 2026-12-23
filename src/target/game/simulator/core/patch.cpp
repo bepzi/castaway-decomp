@@ -359,7 +359,11 @@ cTrack::~cTrack()
         SAFE_DELETE(m_pChannel);
     }
     g_pHitMan->GetSoundCache()->onTrackDelete(this);
-    SAFE_DEL_REF(m_soundEvent);
+    if (m_soundEvent)
+    {
+        m_soundEvent->DelRef();
+        m_soundEvent = NULL;
+    }
 }
 
 bool cTrack::OnStartPlaying()
@@ -1280,11 +1284,7 @@ bool cSamplePatch::CreateSnd()
 
 bool cSamplePatch::FreeSnd()
 {
-    if (m_pSnd)
-    {
-        m_pSnd->Release();
-        m_pSnd = NULL;
-    }
+    SAFE_RELEASE(m_pSnd);
     return true;
 }
 
@@ -1359,11 +1359,7 @@ bool cSampleChannel::NoteOn()
 
 bool cSampleChannel::NoteOff()
 {
-    if (m_pSnd)
-    {
-        m_pSnd->Release();
-        m_pSnd = NULL;
-    }
+    SAFE_RELEASE(m_pSnd);
     return true;
 }
 

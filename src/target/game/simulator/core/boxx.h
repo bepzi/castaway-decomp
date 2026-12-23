@@ -4,9 +4,9 @@
 #include <EASTL/map.h>
 
 #if defined(EA_PLATFORM_PS2)
-#define FRONTEND_MUSIC_VOLUME_SCALE 0.5f
+static const float kFrontendMusicVolumeScale = 0.5f;
 #else
-#define FRONTEND_MUSIC_VOLUME_SCALE 1.0f
+static const float kFrontendMusicVolumeScale = 1.0f;
 #endif
 
 class AmbientScorePlayer;

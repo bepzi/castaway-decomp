@@ -38,7 +38,14 @@ void REffectsEmitter::Deallocate()
     }
 }
 
-void REffectsEmitter::DelRefSubResources() { SAFE_DEL_REF(m_pTexture); }
+void REffectsEmitter::DelRefSubResources()
+{
+    if (m_pTexture)
+    {
+        m_pTexture->DelRef();
+        m_pTexture = NULL;
+    }
+}
 
 void REffectsEmitter::AddRefSubResources()
 {
