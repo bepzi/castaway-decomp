@@ -65,7 +65,7 @@ Building
   git clone https://github.com/bepzi/castaway-decomp.git
   ```
 
-- Copy your game's disc image to `orig/R42E69` or `orig/R42P69`.
+- Copy your game's disc image to `orig/R42E69` or `orig/R42P69`. For the PS2 version, see [below](#playstation-2).
   - Supported formats: ISO (GCM), RVZ, WIA, WBFS, CISO, NFS, GCZ, TGC
   - After the initial build, the disc image can be deleted to save space.
 
@@ -80,6 +80,22 @@ Building
 - Build:
 
   ```sh
+  ninja
+  ```
+
+PlayStation 2
+-------------
+
+`SLUS-21664`, the US PS2 version, is split with [splat](https://github.com/ethteck/splat) and linked back into an identical executable. It is linked from assembly so far; the source files that compile for the PS2 (`PS2_SOURCES` in `configure.py`) are built for objdiff to compare.
+
+- Copy `SLUS_216.64` from the disc to `orig/SLUS-21664/files/SLUS_216.64`.
+
+- Install splat in a virtual environment named `.venv`, then configure and build:
+
+  ```sh
+  python -m venv .venv
+  .venv/bin/python -m pip install -r tools/requirements-ps2.txt
+  python configure.py --version SLUS-21664
   ninja
   ```
 

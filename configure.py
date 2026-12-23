@@ -19,6 +19,7 @@ from typing import Any, Dict, List
 
 from tools.project import (
     Object,
+    Platform,
     ProgressCategory,
     ProjectConfig,
     calculate_progress,
@@ -31,9 +32,10 @@ DEFAULT_VERSION = 0
 VERSIONS = [
     "R42E69",  # 0: US
     "R42P69",  # 1: Europe
+    "SLUS-21664",  # 2: US, PlayStation 2
 ]
 # The define EA code gets for each version (docs/europe-version.md).
-VERSION_DEFINES = {"R42E69": "VERSION_NA", "R42P69": "VERSION_EU"}
+VERSION_DEFINES = {"R42E69": "VERSION_NA", "R42P69": "VERSION_EU", "SLUS-21664": "VERSION_NA"}
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
@@ -106,6 +108,13 @@ parser.add_argument(
     help="path to sjiswrap.exe (optional)",
 )
 parser.add_argument(
+    "--splat-python",
+    metavar="BINARY",
+    type=Path,
+    default=Path(".venv") / ("Scripts/python.exe" if is_windows() else "bin/python"),
+    help="path to the Python that has splat, for the PS2 version (default: the one in .venv)",
+)
+parser.add_argument(
     "--ninja",
     metavar="BINARY",
     type=Path,
@@ -140,6 +149,7 @@ args = parser.parse_args()
 config = ProjectConfig()
 config.version = str(args.version)
 version_num = VERSIONS.index(config.version)
+PS2 = config.version == "SLUS-21664"
 
 # Apply arguments
 config.build_dir = args.build_dir
@@ -185,6 +195,23 @@ if args.debug:
 if args.map:
     config.ldflags.append("-mapunused")
     # config.ldflags.append("-listclosure") # For Wii linkers
+
+if PS2:
+    # Split with splat (config/SLUS-21664), built with SN's ee-gcc 2.95.3 and GNU binutils.
+    config.platform = Platform.PS2
+    config.output_name = "SLUS_216.64"
+    config.splat_python = args.splat_python
+    config.binutils_tag = "2.45"
+    config.compilers_tag = "ee-gcc2.95.3-136"
+    config.asflags = [
+        "-no-pad-sections",
+        "-EL",
+        "-march=r5900",
+        "-mabi=eabi",
+        "-G0",
+        f"-I build/{config.version}/include",
+    ]
+    config.ldflags = ["-EL"]
 
 # Use for any additional files that should cause a re-configure when modified
 config.reconfig_deps = []
@@ -314,6 +341,36 @@ cflags_ea = [
 # use a different compiler/flags than SKU1_Code. Same flags (`-sym on` included).
 cflags_apt = [*cflags_ea]
 
+# The PS2 build. The game was compiled at -O3 with a double that is a float and assembled with SN's ps2eeas, Apt at
+# -O2 with GNU as. FORCE_WII_MATCH stays undefined: those forms are only for mwcc.
+def include_tree(root: str) -> List[str]:  # mwcc's -ir
+    dirs = [Path(root), *sorted(p for p in Path(root).rglob("*") if p.is_dir())]
+    return [f"-I {d.as_posix()}" for d in dirs]
+
+
+if PS2:
+    cflags_ps2 = [
+        "-G0",
+        "-ffast-math",
+        "-fno-exceptions",
+        "-fpermissive",
+        "-nostdinc",
+        "-I src",
+        "-I src/common/Eastl/1.03.00/include",
+        "-I include/rvl",
+        *include_tree("include/libc"),
+        *include_tree("src/target"),
+        f"-DBUILD_VERSION={version_num}",
+        f"-D{VERSION_DEFINES[config.version]}",
+        "-DNDEBUG=1",
+        "-DEA_PLATFORM_PS2",
+        "-D_IEEE_LIBM",
+        "-DEASTL_STD_ITERATOR_CATEGORY_ENABLED=0",
+        "-DEASTL_DEBUGPARAMS_LEVEL=2",
+    ]
+    cflags_ea = ["-O3", "-fshort-double", *cflags_ps2]
+    cflags_apt = ["-O2", *cflags_ps2]
+
 # mwld version; also the default `mw_version` for every object that does not
 # override it: `GC/3.0a5.2`, the compiler of EA's code.
 config.linker_version = "GC/3.0a5.2"
@@ -340,6 +397,11 @@ config.extra_clang_flags = [
 # GC/3.0a5.2 matches all of them and loses nothing Wii/1.0 matched.
 # (GC/3.0a3..3.0a5 produce identical code for this object.)
 EA_MW_VERSION = "GC/3.0a5.2"
+
+if PS2:
+    config.linker_version = EA_MW_VERSION = "ee-gcc2.95.3-136"
+    config.clang_target = "mips64el-ps2-none-eabi"
+    config.extra_clang_flags = []
 
 
 # EA code. `subsystem` is both the lib name and its progress category; every
@@ -377,7 +439,8 @@ def EaLib(lib_name: str, subsystem: str, objects: List[Object]) -> Dict[str, Any
     return {
         "lib": lib_name,
         "mw_version": EA_MW_VERSION,
-        "cflags": [*cflags_ea, *EA_INLINE_FLAGS[area]],
+        "cflags": cflags_ea if PS2 else [*cflags_ea, *EA_INLINE_FLAGS[area]],
+        "sn_as": PS2,
         "progress_category": categories,
         "objects": objects,
     }
@@ -550,6 +613,24 @@ for _lib in config.libs:
         if _obj.name in WIP_SOURCES:
             _obj.options["source"] = _obj.name + ".wip-disabled"
 
+# `Matching` above is about the Wii. The PS2 executable is linked from its split assembly; the units whose source
+# ee-gcc can compile are built as well, for objdiff to compare. Add a unit to PS2_LINKED once the executable still
+# matches with it.
+PS2_SOURCES = {
+    "common/engine/utility/e_cheatmenu.cpp",
+    "target/external/apt/source/Apt/AptRand.cpp",
+    "target/external/apt/source/Apt/AptSpriteMembers.cpp",
+    "target/external/apt/source/Apt/AptStageMembers.cpp",
+}
+PS2_LINKED = {
+}
+if PS2:
+    for _lib in config.libs:
+        for _obj in _lib["objects"]:
+            _obj.completed = _obj.name in PS2_LINKED
+            if _obj.name not in PS2_SOURCES:
+                _obj.options["source"] = _obj.name + ".wip-disabled"
+
 # Objects that aren't linked into the matching build are still compiled so
 # objdiff can diff them. Define NON_MATCHING for those (and for everything in
 # --non-matching builds), following the donor projects' convention of
@@ -614,6 +695,15 @@ config.progress_report_args = [
     "--config",
     "functionRelocDiffs=data_value",
 ]
+if PS2:
+    config.objdiff_options = {"mips.instrCategory": "r5900"}
+    config.progress_report_args = [
+        # Most data of the PS2 executable has no name yet, so a relocation cannot be compared by its target.
+        "--config",
+        "functionRelocDiffs=none",
+        "--config",
+        "mips.instrCategory=r5900",
+    ]
 
 if args.mode == "configure":
     # Write build.ninja and objdiff.json

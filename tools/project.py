@@ -16,6 +16,7 @@ import math
 import os
 import platform
 import sys
+from enum import Enum
 from pathlib import Path
 from typing import (
     IO,
@@ -42,6 +43,12 @@ if sys.platform == "cygwin":
         f"\n(Current path: {sys.executable})"
     )
 
+
+class Platform(Enum):
+    GC_WII = "gc_wii"
+    PS2 = "ps2"
+
+
 Library = Dict[str, Any]
 
 
@@ -66,6 +73,7 @@ class Object:
             "progress_category": None,
             "scratch_preset_id": None,
             "shift_jis": None,
+            "sn_as": None,
             "source": name,
             "src_dir": None,
             "strip_prefix": None,
@@ -98,6 +106,7 @@ class Object:
         set_default("mw_version", config.linker_version)
         set_default("scratch_preset_id", config.scratch_preset_id)
         set_default("shift_jis", config.shift_jis)
+        set_default("sn_as", False)
         set_default("src_dir", config.src_dir)
 
         # Validate progress categories
@@ -139,6 +148,8 @@ class ProgressCategory:
 
 class ProjectConfig:
     def __init__(self) -> None:
+        self.platform: Platform = Platform.GC_WII
+
         # Paths
         self.build_dir: Path = Path("build")  # Output build files
         self.src_dir: Path = Path("src")  # C/C++/asm source files
@@ -175,6 +186,8 @@ class ProjectConfig:
             None  # List of precompiled headers
         )
         self.linker_version: Optional[str] = None  # mwld version
+        self.output_name: Optional[str] = None  # File name of the linked executable (PS2)
+        self.splat_python: Optional[Path] = None  # Python that has splat (PS2)
         self.version: Optional[str] = None  # Version name
         self.warn_missing_config: bool = False  # Warn on missing unit configuration
         self.warn_missing_source: bool = False  # Warn on missing source file
@@ -198,6 +211,7 @@ class ProjectConfig:
             True  # Generate compile_commands.json for clangd
         )
         self.extra_clang_flags: List[str] = []  # Extra flags for clangd
+        self.clang_target: str = "powerpc-eabi"  # Target triple for clangd
         self.scratch_preset_id: Optional[int] = (
             None  # Default decomp.me preset ID for scratches
         )
@@ -221,6 +235,7 @@ class ProjectConfig:
         self.print_progress_categories: Union[bool, List[str]] = (
             True  # Print additional progress categories in the CLI progress output
         )
+        self.objdiff_options: Dict[str, str] = {}  # Diff options objdiff applies when it opens the project
         self.progress_report_args: Optional[List[str]] = (
             None  # Flags to `objdiff-cli report generate`
         )
@@ -270,9 +285,13 @@ class ProjectConfig:
         if self.compilers_path:
             return self.compilers_path
         elif self.compilers_tag:
-            return self.build_dir / "compilers"
+            # Kept apart: the Wii objects depend on the compilers folder, so adding to it would rebuild them all
+            return self.build_dir / ("compilers_ps2" if self.is_ps2() else "compilers")
         else:
             sys.exit("ProjectConfig.compilers_tag missing")
+
+    def is_ps2(self) -> bool:
+        return self.platform == Platform.PS2
 
     # Gets the wrapper to use for compiler commands, if set.
     def compiler_wrapper(self) -> Optional[Path]:
@@ -419,7 +438,8 @@ def load_build_config(
         return None
 
     dtk_version = str(config.dtk_tag)[1:]  # Strip v
-    if versiontuple(config_version) < versiontuple(dtk_version):
+    # The PS2 config.json is written by tools/splat_to_config_json.py
+    if not config.is_ps2() and versiontuple(config_version) < versiontuple(dtk_version):
         print("Outdated config.json, regenerating...")
         f.close()
         os.remove(build_config_path)
@@ -450,6 +470,11 @@ def load_build_config(
 # Generate build.ninja, objdiff.json and compile_commands.json
 def generate_build(config: ProjectConfig) -> None:
     config.validate()
+    if config.is_ps2() and not (config.splat_python and config.splat_python.is_file()):
+        sys.exit(
+            f"{config.version} needs splat, and there is no {config.splat_python}."
+            f"\nInstall {config.tools_dir / 'requirements-ps2.txt'} into a virtual environment (see README.md)."
+        )
     objects = config.objects()
     build_config = load_build_config(config, config.out_path() / "config.json")
     generate_build_ninja(config, objects, build_config)
@@ -622,13 +647,13 @@ def generate_build_ninja(
     compilers = config.compilers()
     compilers_implicit: Optional[Path] = None
     if config.compilers_path is None and config.compilers_tag is not None:
-        compilers_implicit = compilers
+        compilers_implicit = compilers / str(config.linker_version) if config.is_ps2() else compilers
         n.build(
-            outputs=compilers,
+            outputs=compilers_implicit,
             rule="download_tool",
             implicit=download_tool,
             variables={
-                "tool": "compilers",
+                "tool": "ee_gcc" if config.is_ps2() else "compilers",
                 "tag": config.compilers_tag,
             },
         )
@@ -637,14 +662,14 @@ def generate_build_ninja(
     if config.binutils_path:
         binutils = config.binutils_path
     elif config.binutils_tag:
-        binutils = config.build_dir / "binutils"
+        binutils = config.build_dir / ("mips_binutils" if config.is_ps2() else "binutils")
         binutils_implicit = binutils
         n.build(
             outputs=binutils,
             rule="download_tool",
             implicit=download_tool,
             variables={
-                "tool": "binutils",
+                "tool": "mips_binutils" if config.is_ps2() else "binutils",
                 "tag": config.binutils_tag,
             },
         )
@@ -660,7 +685,7 @@ def generate_build_ninja(
     n.build(
         outputs="tools",
         rule="phony",
-        inputs=[dtk, sjiswrap, wrapper, compilers, binutils, objdiff],
+        inputs=[dtk, sjiswrap, wrapper, compilers_implicit or compilers, binutils, objdiff],
     )
     n.newline()
 
@@ -709,6 +734,18 @@ def generate_build_ninja(
     # include macros.inc directly as an implicit dependency
     gnu_as_implicit.append(build_path / "include" / "macros.inc")
 
+    link_cmd = mwld_cmd
+    link_implicit = mwld_implicit
+
+    if config.is_ps2():
+        # The split assembly and the link go through GNU binutils
+        gnu_as = binutils / f"mips-linux-gnu-as{EXE}"
+        gnu_as_cmd = f"{gnu_as} $asflags -o $out $in"
+        gnu_as_implicit = [binutils_implicit or gnu_as, build_path / "include" / "macro.inc"]
+        gnu_ld = binutils / f"mips-linux-gnu-ld{EXE}"
+        link_cmd = f"{gnu_ld} $ldflags -o $out @$out.rsp"
+        link_implicit = [binutils_implicit or gnu_ld]
+
     if os.name != "nt":
         transform_dep = config.tools_dir / "transform_dep.py"
         mwcc_cmd += f" && $python {transform_dep} $basefile.d $basefile.d"
@@ -727,7 +764,7 @@ def generate_build_ninja(
     n.comment("Link ELF file")
     n.rule(
         name="link",
-        command=mwld_cmd,
+        command=link_cmd,
         description="LINK $out",
         rspfile="$out.rsp",
         rspfile_content="$in_newline",
@@ -741,6 +778,63 @@ def generate_build_ninja(
         description="DOL $out",
     )
     n.newline()
+
+    ee_gcc_implicit: List[Optional[Path]] = []
+    ee_gcc_sn_implicit: List[Optional[Path]] = []
+    if config.is_ps2():
+        n.comment("Generate PS2 executable")
+        n.rule(
+            name="elf2bin",
+            command=f"{binutils / f'mips-linux-gnu-objcopy{EXE}'} -O binary $in $out",
+            description="BIN $out",
+        )
+        n.newline()
+
+        # The C++ goes through the game's own compiler and one of its two assemblers. GNU as 2.9, which the compiler
+        # runs by itself, assembled Apt; SN's ps2eeas assembled the rest.
+        ee_gcc = compiler_path / "bin" / "ee-gcc.exe"
+        ee_gcc_lib = compilers / str(config.linker_version) / "lib" / "gcc-lib" / "ee" / "2.95.3"
+        set_deps = "set DEPENDENCIES_OUTPUT=$basefile.d&& " if is_windows() else "env DEPENDENCIES_OUTPUT=$basefile.d "
+        ee_gcc_cmd = f"{CHAIN}{set_deps}{wrapper_cmd}{ee_gcc} -B{ee_gcc_lib.as_posix()}/ $cflags"
+        # Both assemblers write symbol tables that GNU ld rejects (local symbols past sh_info). objcopy writes them anew.
+        # It moves .mdebug without updating the file offsets inside, which crashes ld, so that goes, and so do the
+        # compiler's marker labels, which are undefined symbols in an object without code.
+        objcopy = binutils / f"mips-linux-gnu-objcopy{EXE}"
+        fix_object = f"{objcopy} -R .mdebug -N gcc2_compiled. -N __gnu_compiled_cplusplus $out"
+        ee_gcc_implicit = [compilers_implicit or ee_gcc, wrapper_implicit, binutils_implicit or objcopy]
+        n.comment("EE-GCC build")
+        n.rule(
+            name="ee_gcc",
+            command=f"{ee_gcc_cmd} -c -o $out $in && {fix_object}",
+            description="EE-GCC $out",
+            depfile="$basefile.d",
+            deps="gcc",
+        )
+        n.newline()
+
+        sn_as = build_tools_path / "Ps2EeAs-loop5.exe"
+        patch_ps2eeas = config.tools_dir / "patch_ps2eeas.py"
+        n.comment("SN assembler with the short loop limit of the one that built the game")
+        n.rule(
+            name="patch_ps2eeas",
+            command=f"$python {patch_ps2eeas} {ee_gcc_lib / 'Ps2EeAs.exe'} $out",
+            description="PATCH $out",
+        )
+        n.build(
+            outputs=sn_as,
+            rule="patch_ps2eeas",
+            implicit=[patch_ps2eeas, compilers_implicit or ee_gcc_lib / "Ps2EeAs.exe"],
+        )
+        ee_gcc_sn_implicit = [*ee_gcc_implicit, sn_as]
+        n.comment("EE-GCC build (with the SN assembler)")
+        n.rule(
+            name="ee_gcc_sn",
+            command=f"{ee_gcc_cmd} -S -o $basefile.s $in && {wrapper_cmd}{sn_as} -G0 $basefile.s -o $out && {fix_object}",
+            description="EE-GCC $out",
+            depfile="$basefile.d",
+            deps="gcc",
+        )
+        n.newline()
 
     n.comment("MWCC build")
     n.rule(
@@ -895,7 +989,9 @@ def generate_build_ninja(
             self.inputs.append(serialize_path(obj))
 
         def output(self) -> Path:
-            if self.module_id == 0:
+            if config.is_ps2():
+                return build_path / str(config.output_name)
+            elif self.module_id == 0:
                 return build_path / f"{self.name}.dol"
             else:
                 return build_path / self.name / f"{self.name}.{self.kind}"
@@ -910,10 +1006,11 @@ def generate_build_ninja(
             n.comment(f"Link {self.name}")
             if self.module_id == 0:
                 elf_path = build_path / f"{self.name}.elf"
-                elf_ldflags = f"$ldflags -lcf {serialize_path(self.ldscript)}"
+                lcf_flag, map_flag = ("-T", "-Map") if config.is_ps2() else ("-lcf", "-map")
+                elf_ldflags = f"$ldflags {lcf_flag} {serialize_path(self.ldscript)}"
                 if config.generate_map:
                     elf_map = map_path(elf_path)
-                    elf_ldflags += f" -map {serialize_path(elf_map)}"
+                    elf_ldflags += f" {map_flag} {serialize_path(elf_map)}"
                 else:
                     elf_map = None
                 n.build(
@@ -922,7 +1019,7 @@ def generate_build_ninja(
                     inputs=self.inputs,
                     implicit=[
                         self.ldscript,
-                        *mwld_implicit,
+                        *link_implicit,
                     ],
                     implicit_outputs=elf_map,
                     variables={"ldflags": elf_ldflags},
@@ -1015,8 +1112,10 @@ def generate_build_ninja(
 
             # Add appropriate language flag if it doesn't exist already
             # Added directly to the source so it flows to other generation tasks
-            if not any(flag.startswith("-lang") for flag in cflags) and not any(
-                flag.startswith("-lang") for flag in extra_cflags
+            if (
+                not config.is_ps2()  # ee-gcc goes by the file extension
+                and not any(flag.startswith("-lang") for flag in cflags)
+                and not any(flag.startswith("-lang") for flag in extra_cflags)
             ):
                 # Ensure extra_cflags is a unique instance,
                 # and insert into there to avoid modifying shared sets of flags
@@ -1041,7 +1140,10 @@ def generate_build_ninja(
                 "basefile": obj.src_obj_path.with_suffix(""),
             }
 
-            if obj.options["shift_jis"] and obj.options["extab_padding"] is not None:
+            if config.is_ps2():
+                build_rule = "ee_gcc_sn" if obj.options["sn_as"] else "ee_gcc"
+                build_implcit = ee_gcc_sn_implicit if obj.options["sn_as"] else ee_gcc_implicit
+            elif obj.options["shift_jis"] and obj.options["extab_padding"] is not None:
                 build_rule = "mwcc_sjis_extab"
                 build_implcit = mwcc_sjis_extab_implicit
                 variables["extab_padding"] = "".join(
@@ -1134,6 +1236,11 @@ def generate_build_ninja(
         def add_unit(build_obj: BuildConfigUnit, link_step: LinkStep):
             obj_path, obj_name = build_obj["object"], build_obj["name"]
             obj = objects.get(obj_name)
+            if config.is_ps2() and obj_path is not None:
+                # splat writes assembly where dtk writes objects. Built for every unit: objdiff compares against it
+                # even when the source is linked.
+                split_obj = Object(False, obj_name, add_to_all=True, asflags=config.asflags)
+                asm_build(split_obj, build_path / "asm" / f"{obj_name}.s", Path(obj_path))
             if obj is None:
                 if config.warn_missing_config and not build_obj["autogenerated"]:
                     print(f"Missing configuration for {obj_name}")
@@ -1204,13 +1311,13 @@ def generate_build_ninja(
 
         # Check if all compiler versions exist
         for mw_version in used_compiler_versions:
-            mw_path = compilers / mw_version / "mwcceppc.exe"
+            mw_path = compilers / mw_version / ("bin/ee-gcc.exe" if config.is_ps2() else "mwcceppc.exe")
             if config.compilers_path and not os.path.exists(mw_path):
                 sys.exit(f"Compiler {mw_path} does not exist")
 
         # Check if linker exists
         mw_path = compilers / str(config.linker_version) / "mwldeppc.exe"
-        if config.compilers_path and not os.path.exists(mw_path):
+        if not config.is_ps2() and config.compilers_path and not os.path.exists(mw_path):
             sys.exit(f"Linker {mw_path} does not exist")
 
         # Add all build steps needed before we link and after compiling objects
@@ -1232,9 +1339,9 @@ def generate_build_ninja(
         ###
         n.build(
             outputs=link_steps[0].output(),
-            rule="elf2dol",
+            rule="elf2bin" if config.is_ps2() else "elf2dol",
             inputs=link_steps[0].partial_output(),
-            implicit=dtk,
+            implicit=(binutils_implicit if config.is_ps2() else dtk),
             order_only="post-link",
         )
 
@@ -1487,57 +1594,65 @@ def generate_build_ninja(
         )
         n.newline()
 
-        ###
-        # Helper tools
-        ###
-        # TODO: make these rules work for RELs too
-        dol_link_step = link_steps[0]
-        dol_elf_path = dol_link_step.partial_output()
-        n.comment("Check for mismatching symbols")
-        n.rule(
-            name="dol_diff",
-            command=f"{dtk} -L error dol diff $in",
-            description=f"DIFF {dol_elf_path}",
-        )
-        n.build(
-            inputs=[config.config_path, dol_elf_path],
-            outputs="dol_diff",
-            rule="dol_diff",
-        )
-        n.build(
-            outputs="diff",
-            rule="phony",
-            inputs="dol_diff",
-        )
-        n.newline()
+        # dtk compares and updates symbols of GameCube and Wii executables only
+        if not config.is_ps2():
+            ###
+            # Helper tools
+            ###
+            # TODO: make these rules work for RELs too
+            dol_link_step = link_steps[0]
+            dol_elf_path = dol_link_step.partial_output()
+            n.comment("Check for mismatching symbols")
+            n.rule(
+                name="dol_diff",
+                command=f"{dtk} -L error dol diff $in",
+                description=f"DIFF {dol_elf_path}",
+            )
+            n.build(
+                inputs=[config.config_path, dol_elf_path],
+                outputs="dol_diff",
+                rule="dol_diff",
+            )
+            n.build(
+                outputs="diff",
+                rule="phony",
+                inputs="dol_diff",
+            )
+            n.newline()
 
-        n.comment("Apply symbols from linked ELF")
-        n.rule(
-            name="dol_apply",
-            command=f"{dtk} dol apply $in",
-            description=f"APPLY {dol_elf_path}",
-        )
-        n.build(
-            inputs=[config.config_path, dol_elf_path],
-            outputs="dol_apply",
-            rule="dol_apply",
-            implicit=[ok_path],
-        )
-        n.build(
-            outputs="apply",
-            rule="phony",
-            inputs="dol_apply",
-        )
-        n.newline()
+            n.comment("Apply symbols from linked ELF")
+            n.rule(
+                name="dol_apply",
+                command=f"{dtk} dol apply $in",
+                description=f"APPLY {dol_elf_path}",
+            )
+            n.build(
+                inputs=[config.config_path, dol_elf_path],
+                outputs="dol_apply",
+                rule="dol_apply",
+                implicit=[ok_path],
+            )
+            n.build(
+                outputs="apply",
+                rule="phony",
+                inputs="dol_apply",
+            )
+            n.newline()
 
     ###
     # Split DOL
     ###
     build_config_path = build_path / "config.json"
+    split_cmd, split_implicit = f"{dtk} dol split", dtk
+    if config.is_ps2():
+        split_implicit = config.tools_dir / "splat_to_config_json.py"
+        # Only this step runs in splat's Python. ninja reruns a step whose command line changed, so if the versions ran
+        # the others with different Pythons, switching between them would fetch the tools and build the Wii code again.
+        split_cmd = f"{config.splat_python} {split_implicit}"
     n.comment("Split DOL into relocatable objects")
     n.rule(
         name="split",
-        command=f"{dtk} dol split $in $out_dir",
+        command=f"{split_cmd} $in $out_dir",
         description="SPLIT $in",
         depfile="$out_dir/dep",
         deps="gcc",
@@ -1546,7 +1661,7 @@ def generate_build_ninja(
         inputs=config.config_path,
         outputs=build_config_path,
         rule="split",
-        implicit=dtk,
+        implicit=split_implicit,
         variables={"out_dir": build_path},
     )
     n.newline()
@@ -1640,6 +1755,7 @@ def generate_objdiff_config(
             "*.txt",
             "*.json",
         ],
+        "options": config.objdiff_options or None,
         "units": [],
         "progress_categories": [],
     }
@@ -1676,6 +1792,7 @@ def generate_objdiff_config(
         "Wii/1.5": "mwcc_43_188",
         "Wii/1.6": "mwcc_43_202",
         "Wii/1.7": "mwcc_43_213",
+        "ee-gcc2.95.3-136": "ee-gcc2.95.3-136",
     }
 
     def add_unit(
@@ -1743,7 +1860,7 @@ def generate_objdiff_config(
         else:
             cflags_str = make_flags_str(all_cflags)
             unit_config["scratch"] = {
-                "platform": "gc_wii",
+                "platform": config.platform.value,
                 "compiler": compiler_version,
                 "c_flags": cflags_str,
                 "preset_id": obj.options["scratch_preset_id"],
@@ -2007,7 +2124,7 @@ def generate_compile_commands(
                 "clang",
                 "-nostdinc",
                 "-fno-builtin",
-                "--target=powerpc-eabi",
+                f"--target={config.clang_target}",
                 *cflags,
                 "-c",
                 obj.src_path,

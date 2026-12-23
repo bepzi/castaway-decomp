@@ -16,6 +16,7 @@ import os
 import platform
 import shutil
 import stat
+import tarfile
 import urllib.request
 import zipfile
 from typing import Callable, Dict
@@ -36,8 +37,16 @@ def binutils_url(tag):
     return f"{repo}/releases/download/{tag}/{system}-{arch}.zip"
 
 
+def mips_binutils_url(tag: str) -> str:
+    return binutils_url(tag).replace("encounter/gc-wii-binutils", "dbalatoni13/mips-binutils")
+
+
 def compilers_url(tag: str) -> str:
     return f"https://files.decomp.dev/compilers_{tag}.zip"
+
+
+def ee_gcc_url(tag: str) -> str:
+    return f"https://github.com/decompme/compilers/releases/download/compilers/{tag}.tar.gz"
 
 
 def dtk_url(tag: str) -> str:
@@ -92,6 +101,8 @@ TOOLS: Dict[str, Callable[[str], str]] = {
     "binutils": binutils_url,
     "compilers": compilers_url,
     "dtk": dtk_url,
+    "ee_gcc": ee_gcc_url,
+    "mips_binutils": mips_binutils_url,
     "objdiff-cli": objdiff_cli_url,
     "sjiswrap": sjiswrap_url,
     "wibo": wibo_url,
@@ -99,10 +110,14 @@ TOOLS: Dict[str, Callable[[str], str]] = {
 
 
 def download(url, response, output) -> None:
-    if url.endswith(".zip"):
+    if url.endswith((".zip", ".tar.gz")):
         data = io.BytesIO(response.read())
-        with zipfile.ZipFile(data) as f:
-            f.extractall(output)
+        if url.endswith(".zip"):
+            with zipfile.ZipFile(data) as f:
+                f.extractall(output)
+        else:
+            with tarfile.open(fileobj=data, mode="r:gz") as f:
+                f.extractall(output, filter="data")
         # Make all files executable
         for root, _, files in os.walk(output):
             for name in files:
