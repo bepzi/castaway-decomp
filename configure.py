@@ -111,8 +111,7 @@ parser.add_argument(
     "--splat-python",
     metavar="BINARY",
     type=Path,
-    default=Path(".venv") / ("Scripts/python.exe" if is_windows() else "bin/python"),
-    help="path to the Python that has splat, for the PS2 version (default: the one in .venv)",
+    help="path to a Python that has splat, for the PS2 version (optional)",
 )
 parser.add_argument(
     "--ninja",

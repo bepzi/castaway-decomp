@@ -35,6 +35,7 @@ from typing import (
 
 from . import ninja_syntax
 from .ninja_syntax import serialize_path
+from .setup_venv import setup_venv, venv_python, venv_stamp
 
 if sys.platform == "cygwin":
     sys.exit(
@@ -189,7 +190,7 @@ class ProjectConfig:
         )
         self.linker_version: Optional[str] = None  # mwld version
         self.output_name: Optional[str] = None  # File name of the linked executable (PS2)
-        self.splat_python: Optional[Path] = None  # Python that has splat (PS2)
+        self.splat_python: Optional[Path] = None  # If None, set up a virtual environment (PS2)
         self.version: Optional[str] = None  # Version name
         self.warn_missing_config: bool = False  # Warn on missing unit configuration
         self.warn_missing_source: bool = False  # Warn on missing source file
@@ -297,6 +298,13 @@ class ProjectConfig:
 
     def is_ps2(self) -> bool:
         return self.platform == Platform.PS2
+
+    # The virtual environment that has splat, and the packages to install into it.
+    def splat_venv(self) -> Path:
+        return self.build_dir / "splat_venv"
+
+    def splat_requirements(self) -> Path:
+        return self.tools_dir / "requirements-ps2.txt"
 
     # Gets the wrapper to use for compiler commands, if set.
     def compiler_wrapper(self) -> Optional[Path]:
@@ -475,11 +483,8 @@ def load_build_config(
 # Generate build.ninja, objdiff.json and compile_commands.json
 def generate_build(config: ProjectConfig) -> None:
     config.validate()
-    if config.is_ps2() and not (config.splat_python and config.splat_python.is_file()):
-        sys.exit(
-            f"{config.version} needs splat, and there is no {config.splat_python}."
-            f"\nInstall {config.tools_dir / 'requirements-ps2.txt'} into a virtual environment (see README.md)."
-        )
+    if config.is_ps2() and config.splat_python is None:
+        setup_venv(config.splat_requirements(), config.splat_venv())
     objects = config.objects()
     build_config = load_build_config(config, config.out_path() / "config.json")
     generate_build_ninja(config, objects, build_config)
@@ -681,6 +686,27 @@ def generate_build_ninja(
     else:
         sys.exit("ProjectConfig.binutils_tag missing")
 
+    splat_python = config.splat_python
+    splat_implicit: Optional[Path] = None
+    if config.is_ps2() and splat_python is None:
+        splat_python = venv_python(config.splat_venv())
+        splat_implicit = venv_stamp(config.splat_venv())
+        setup_venv_script = config.tools_dir / "setup_venv.py"
+        n.rule(
+            name="setup_venv",
+            command=f"$python {setup_venv_script} $in $venv",
+            description="VENV $venv",
+            generator=True,
+            restat=True,
+        )
+        n.build(
+            outputs=splat_implicit,
+            rule="setup_venv",
+            inputs=config.splat_requirements(),
+            implicit=setup_venv_script,
+            variables={"venv": config.splat_venv()},
+        )
+
     n.newline()
 
     ###
@@ -690,7 +716,7 @@ def generate_build_ninja(
     n.build(
         outputs="tools",
         rule="phony",
-        inputs=[dtk, sjiswrap, wrapper, compilers_implicit or compilers, binutils, objdiff],
+        inputs=[dtk, sjiswrap, wrapper, compilers_implicit or compilers, binutils, objdiff, splat_implicit],
     )
     n.newline()
 
@@ -1700,12 +1726,14 @@ def generate_build_ninja(
     # Split DOL
     ###
     build_config_path = build_path / "config.json"
-    split_cmd, split_implicit = f"{dtk} dol split", dtk
+    split_cmd = f"{dtk} dol split"
+    split_implicit: List[Optional[Path]] = [dtk]
     if config.is_ps2():
-        split_implicit = config.tools_dir / "splat_to_config_json.py"
+        splat_to_config_json = config.tools_dir / "splat_to_config_json.py"
+        split_implicit = [splat_to_config_json, splat_implicit]
         # Only this step runs in splat's Python. ninja reruns a step whose command line changed, so if the versions ran
         # the others with different Pythons, switching between them would fetch the tools and build the Wii code again.
-        split_cmd = f"{config.splat_python} {split_implicit}"
+        split_cmd = f"{splat_python} {splat_to_config_json}"
     n.comment("Split DOL into relocatable objects")
     n.rule(
         name="split",
@@ -1741,6 +1769,7 @@ def generate_build_ninja(
             configure_script,
             python_lib,
             python_lib_dir / "ninja_syntax.py",
+            python_lib_dir / "setup_venv.py",
             *(config.reconfig_deps or []),
         ],
     )
