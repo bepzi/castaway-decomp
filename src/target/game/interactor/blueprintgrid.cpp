@@ -237,7 +237,7 @@ void InteractorModule::BluePrintGrid::Draw(ERC* rc)
         v[0].normal[0] = 0;
         v[0].normal[1] = 0;
         v[0].normal[2] = InteractorVisualizer::kNormalOne;
-        v[0].normal[3] = InteractorVisualizer::kNormalW;
+        v[0].normal[3] = EGEVert::kFullBrightness;
         v[0].tc = EVec2(w, 0.0f);
         v[0].vModel.Set(1.0f + r, t, k_z, 1.0f);
 

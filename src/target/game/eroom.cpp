@@ -1793,7 +1793,7 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
         v->normal[0] = 0;
         v->normal[1] = kVertexNormalOne;
         v->normal[2] = 0;
-        v->normal[3] = 0x80;
+        v->normal[3] = EGEVert::kFullBrightness;
 
         v[0].vModel.Set(v0.x + stepX * i, v0.y + stepY * i, kPreviewWallHeight, 1.0f);
         v[1] = v[0];
@@ -1819,7 +1819,7 @@ int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
     v->normal[0] = 0;
     v->normal[1] = kVertexNormalOne;
     v->normal[2] = 0;
-    v->normal[3] = 0xFF;
+    v->normal[3] = EGEVert::kFullBrightness;
 
     v[0].vModel.Set(v0[0], v0[1], kPreviewWallHeight, 1.0f);
     v[1] = v[0];

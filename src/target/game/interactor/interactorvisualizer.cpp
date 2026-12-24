@@ -352,7 +352,7 @@ void InteractorModule::InteractorVisualizer::DrawFloorRectPreview(ERC* rc, const
     v[0].normal[0] = 0;
     v[0].normal[1] = 0;
     v[0].normal[2] = kNormalOne;
-    v[0].normal[3] = kNormalW;
+    v[0].normal[3] = EGEVert::kFullBrightness;
     v[0].tc = EVec2(w, 0.0f);
     v[0].vModel.Set(r, t, kPreviewHeight, 1.0f);
 
@@ -425,7 +425,7 @@ void InteractorModule::InteractorVisualizer::DrawFloorRoomPreview(ERC* prc, cons
                 v[0].normal[0] = 0;
                 v[0].normal[1] = 0;
                 v[0].normal[2] = kNormalOne;
-                v[0].normal[3] = kNormalW;
+                v[0].normal[3] = EGEVert::kFullBrightness;
                 v[0].tc = EVec2(1.0f, 0.0f);
                 v[0].vModel.Set(r, t, kPreviewHeight, 1.0f);
 
@@ -722,7 +722,7 @@ int InteractorModule::InteractorVisualizer::DrawWallpaperRectPreview(ERShader* p
             vBuf[0].normal[0] = 0;
             vBuf[0].normal[1] = kNormalOne;
             vBuf[0].normal[2] = 0;
-            vBuf[0].normal[3] = kNormalW;
+            vBuf[0].normal[3] = EGEVert::kFullBrightness;
             vBuf[0].tc = EVec2(1, 1);
             vBuf[0].vModel.Set(curPos.x, curPos.y, wallH, 1.0f);
 
@@ -1515,7 +1515,7 @@ void InteractorModule::InteractorVisualizer::DrawBPGrid(ERC* rc, InteractorModul
     v[0].normal[0] = 0;
     v[0].normal[1] = 0;
     v[0].normal[2] = kNormalOne;
-    v[0].normal[3] = kNormalW;
+    v[0].normal[3] = EGEVert::kFullBrightness;
     v[0].tc = EVec2(w, 0.0f);
     v[0].vModel.Set(r, t, k_z, 1.0f);
 
