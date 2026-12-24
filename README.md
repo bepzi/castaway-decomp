@@ -1,21 +1,23 @@
 The Sims 2: Castaway
 =============
 
-A complete decompilation of The Sims 2: Castaway for the Wii. The PlayStation 2 build of the game was also used to assist with matching inline functions and code structure.
+A complete decompilation of The Sims 2: Castaway for the Wii and PlayStation 2.
 
 This repository does **not** contain any game assets or assembly whatsoever. An existing copy of the game is required.
 
 Supported versions:
 
-- `R42E69`: North America, NTSC
-- `R42P69`: Europe, PAL
+- `R42E69`: Wii, North America, NTSC
+- `R42P69`: Wii, Europe, PAL
+- `SLUS-21664`: PS2, NTSC-U
+- `SLES-54903`: PS2, PAL
 
 Current Status
 ============
 
-Decompilation is finished: we are **100% matched and linked for all game and engine code**, for both Wii releases of the game. We are deliberately not decompiling any Wii-specific library code like Nintendo's RVL SDK, or libc. (We declare stub headers for these libraries to allow `mwcc` to build the code.) The progress totals leave this code out.
+Decompilation is finished: we are **100% matched and linked for all game and engine code**, for both Wii releases of the game and both PS2 releases. We are deliberately not decompiling any Wii-specific or PS2-specific library code like Nintendo's RVL SDK, or libc, or Sony's libraries. (We declare stub headers for these libraries to allow the compilers to build the code, and our progress totals leave this code out.)
 
-The goal now is to clean up the code and make it as idiomatic as possible, to faithfully recreate the codebase as it likely existed during the game's development. That means defining missing constants, enums, inline functions, and macros, as well as platform-specific `#ifdef`s to handle the fact that this game released on multiple platforms and in multiple regions. The PS2 build is currently underrepresented.
+The goal now is to clean up the code and make it as idiomatic as possible, to faithfully recreate the codebase as it likely existed during the game's development. That means defining missing constants, enums, inline functions, and macros, as well as platform-specific `#ifdef`s to handle the fact that this game released on multiple platforms and in multiple regions.
 
 Background
 ============
@@ -30,7 +32,7 @@ Dependencies
 Windows
 --------
 
-On Windows, it's **highly recommended** to use native tooling. WSL or msys2 are **not** required.  
+On Windows, it's **highly recommended** to use native tooling. WSL or msys2 are **not** required.
 When running under WSL, [objdiff](#diffing) is unable to get filesystem notifications for automatic rebuilds.
 
 - Install [Python](https://www.python.org/downloads/) and add it to `%PATH%`.
