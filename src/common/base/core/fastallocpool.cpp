@@ -24,7 +24,7 @@ void FastAllocPool::Init(void* pPool, int blockSize, int numBlocks)
     m_allocPool = (AllocBlock*)pPool;
     m_poolBlocks = numBlocks;
     m_blockSize = blockSize;
-    unsigned int alignBits = blockSize | ((unsigned int)pPool & 0xFFFFFF);
+    unsigned int alignBits = blockSize | ((uintptr_t)pPool & 0xFFFFFF);
     m_alignment = alignBits & ~(alignBits - 1);
     char* p = (char*)pPool;
     m_end = p + blockSize * numBlocks - 1;

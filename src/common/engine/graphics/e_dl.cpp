@@ -6,7 +6,7 @@
 
 unsigned char g_dlPoolBuffer[kNumPoolDLs * sizeof(EDL) + kPoolBufferAlign];
 ProtectedAllocPool g_poolDL("EDL",
-                            (void*)(((unsigned int)g_dlPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
+                            (void*)(((uintptr_t)g_dlPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
                             sizeof(EDL),
                             kNumPoolDLs);
 

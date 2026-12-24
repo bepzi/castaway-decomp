@@ -431,7 +431,7 @@ Chunk* EA::Allocator::GeneralAllocator::FindAndSetNewTopChunk()
          pCoreBlock = pCoreBlock->mpPrevCoreBlock)
     {
         Chunk* pChunk = (Chunk*)pCoreBlock->mpCore;
-        Chunk* pFenceChunk = (Chunk*)((unsigned int)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk));
+        Chunk* pFenceChunk = (Chunk*)((size_t)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk));
         while (pChunk < pFenceChunk)
         {
             unsigned int nChunkSize = GetChunkSize(pChunk);
@@ -2058,7 +2058,7 @@ size_t EA::Allocator::GeneralAllocator::TrimCore(size_t)
             continue;
         }
 
-        const Chunk* const pFenceChunk = (const Chunk*)((unsigned int)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk));
+        const Chunk* const pFenceChunk = (const Chunk*)((size_t)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk));
         if (GetPrevChunkIsInUse(pFenceChunk))
         {
             continue;

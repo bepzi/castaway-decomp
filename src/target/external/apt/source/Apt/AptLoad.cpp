@@ -193,7 +193,7 @@ void AptLoader::CompleteLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstT
     AptConstFile* pConstFile = (AptConstFile*)pConstTable;
     if (pConstFile->pMainCharacter)
     {
-        pConstFile->pMainCharacter = (AptCharacter*)(pBase + (int)pConstFile->pMainCharacter);
+        pConstFile->pMainCharacter = (AptCharacter*)(pBase + (intptr_t)pConstFile->pMainCharacter);
     }
 
     pConstFile->pMainCharacter->animation.Resolve(pData, pConstFile, pUserData);

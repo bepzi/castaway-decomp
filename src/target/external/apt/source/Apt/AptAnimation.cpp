@@ -358,8 +358,8 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
                 gAptFuncs.pfnBindTexture(pUserData, i, apCharacters[i]->bitmap.zID);
                 break;
             case AptCharacterType_Morph:
-                apCharacters[i]->morph.pStartCharacter = apCharacters[(int)apCharacters[i]->morph.pStartCharacter];
-                apCharacters[i]->morph.pEndCharacter = apCharacters[(int)apCharacters[i]->morph.pEndCharacter];
+                apCharacters[i]->morph.pStartCharacter = apCharacters[(intptr_t)apCharacters[i]->morph.pStartCharacter];
+                apCharacters[i]->morph.pEndCharacter = apCharacters[(intptr_t)apCharacters[i]->morph.pEndCharacter];
                 break;
 
             case AptCharacterType_Button:
@@ -367,7 +367,7 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
                 for (int j = 0; j < apCharacters[i]->button.nButtonRecords; j++)
                 {
                     apCharacters[i]->button.aButtonRecords[j].pCharacter =
-                        apCharacters[(int)apCharacters[i]->button.aButtonRecords[j].pCharacter];
+                        apCharacters[(intptr_t)apCharacters[i]->button.aButtonRecords[j].pCharacter];
                 }
 
                 AptCharacterButtonSound* pBS = apCharacters[i]->button.pButtonSound;
@@ -375,19 +375,19 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
                 {
                     if (pBS->pIdleToOverUp)
                     {
-                        pBS->pIdleToOverUp = apCharacters[(int)pBS->pIdleToOverUp];
+                        pBS->pIdleToOverUp = apCharacters[(intptr_t)pBS->pIdleToOverUp];
                     }
                     if (pBS->pOverDownToOverUp)
                     {
-                        pBS->pOverDownToOverUp = apCharacters[(int)pBS->pOverDownToOverUp];
+                        pBS->pOverDownToOverUp = apCharacters[(intptr_t)pBS->pOverDownToOverUp];
                     }
                     if (pBS->pOverUpToIdle)
                     {
-                        pBS->pOverUpToIdle = apCharacters[(int)pBS->pOverUpToIdle];
+                        pBS->pOverUpToIdle = apCharacters[(intptr_t)pBS->pOverUpToIdle];
                     }
                     if (pBS->pOverUpToOverDown)
                     {
-                        pBS->pOverUpToOverDown = apCharacters[(int)pBS->pOverUpToOverDown];
+                        pBS->pOverUpToOverDown = apCharacters[(intptr_t)pBS->pOverUpToOverDown];
                     }
                 }
                 break;
@@ -396,7 +396,7 @@ void AptCharacterAnimation::Link(AptCharacter* pMain, void* pUserData)
             case AptCharacterType_Font:
                 for (int j = 0; j < apCharacters[i]->font.nGlyphs; j++)
                 {
-                    apCharacters[i]->font.apGlyphs[j] = apCharacters[(int)apCharacters[i]->font.apGlyphs[j]];
+                    apCharacters[i]->font.apGlyphs[j] = apCharacters[(intptr_t)apCharacters[i]->font.apGlyphs[j]];
                 }
                 break;
         }

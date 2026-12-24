@@ -10,7 +10,7 @@ static const int kNumPoolRotDecomps = 1050;
 
 unsigned char g_rbDecompPoolRotBuffer[kNumPoolRotDecomps * sizeof(ERotDecomp) + kPoolBufferAlign];
 ProtectedAllocPool g_poolRotAnimDecompObjects("RotAnimDeComp",
-                                              (void*)(((unsigned int)g_rbDecompPoolRotBuffer + kPoolBufferAlign - 1) &
+                                              (void*)(((uintptr_t)g_rbDecompPoolRotBuffer + kPoolBufferAlign - 1) &
                                                       ~(kPoolBufferAlign - 1)),
                                               sizeof(ERotDecomp),
                                               kNumPoolRotDecomps);

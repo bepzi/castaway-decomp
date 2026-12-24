@@ -60,7 +60,7 @@ void AptActionInterpreter::shutdown()
         APT_RESOLVE_POINTER(T*, slot, base)   \
     }
 
-#define APT_ALIGN_OPERANDS(pInstruction) (((unsigned int)(pInstruction) + 3) & ~3)
+#define APT_ALIGN_OPERANDS(pInstruction) (((uintptr_t)(pInstruction) + 3) & ~3)
 
 #define APT_OPERANDS(T, pData)                                       \
     pInstruction = (unsigned char*)APT_ALIGN_OPERANDS(pInstruction); \
@@ -402,7 +402,7 @@ void AptActionInterpreter::_parseStream(unsigned char* aStream,
                 }
                 else
                 {
-                    pData->pEnd = (unsigned char*)((char*)pInstruction + (int)pData->pEnd);
+                    pData->pEnd = (unsigned char*)((char*)pInstruction + (intptr_t)pData->pEnd);
                 }
                 break;
             }

@@ -378,7 +378,7 @@ EMC_OpStatus MemoryCardCache::SaveAllToMemoryCard(const MemoryDevicePort_t& port
                 usingRegistry = true;
                 cardWriteSize = saveRec.size;
 
-                if ((unsigned int)cardWriteBuff & (kCardBufferAlign - 1))
+                if ((uintptr_t)cardWriteBuff & (kCardBufferAlign - 1))
                 {
                     memcpy(pWriteBuf, cardWriteBuff, cardWriteSize);
                     cardWriteBuff = pWriteBuf;

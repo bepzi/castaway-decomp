@@ -145,20 +145,20 @@ void* ERQuickdata::getRow(const void* _pTable, const char* pName)
 inline unsigned int ERQuickdata::getRowSize(int i)
 { return m_pImage->table[i].uRowSize ? m_pImage->table[i].uRowSize : 1; }
 
-inline unsigned int ERQuickdata::getTableEnd(int i, unsigned int uStart)
+inline uintptr_t ERQuickdata::getTableEnd(int i, uintptr_t uStart)
 {
     int rowSize = getRowSize(i);
     return uStart + rowSize * m_pImage->table[i].uNumRows;
 }
 
-inline unsigned int ERQuickdata::getTableStart(int i)
+inline uintptr_t ERQuickdata::getTableStart(int i)
 {
-    unsigned int uStart = (unsigned int)m_pImage->table[i].pData;
+    uintptr_t uStart = (uintptr_t)m_pImage->table[i].pData;
     if (uStart == 0)
     {
         while (i-- > 0)
         {
-            uStart = (unsigned int)m_pImage->table[i].pData;
+            uStart = (uintptr_t)m_pImage->table[i].pData;
             if (uStart != 0)
             {
                 uStart = getTableEnd(i, uStart);
@@ -184,7 +184,7 @@ int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
             {
                 return -1;
             }
-            if ((unsigned int)pData < getTableEnd(iMinIndex, (unsigned int)m_pImage->table[iMinIndex].pData))
+            if ((uintptr_t)pData < getTableEnd(iMinIndex, (uintptr_t)m_pImage->table[iMinIndex].pData))
             {
                 return iMinIndex;
             }
@@ -193,12 +193,12 @@ int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
     }
 
     int iMiddle = iMinIndex + iCmp / 2;
-    unsigned int uStart = getTableStart(iMiddle);
-    if ((unsigned int)pData < uStart)
+    uintptr_t uStart = getTableStart(iMiddle);
+    if ((uintptr_t)pData < uStart)
     {
         return findTableIndex(iMinIndex, iMiddle - 1, pData);
     }
-    if ((unsigned int)pData < getTableEnd(iMiddle, uStart))
+    if ((uintptr_t)pData < getTableEnd(iMiddle, uStart))
     {
         return iMiddle;
     }
@@ -316,12 +316,12 @@ static bool applyFixups(void* pImage,
                     break;
                 }
                 case kFixupTwoPointers:
-                    pPtr = (unsigned int*)((unsigned int)pPtr & ~kFixupTypeMask);
+                    pPtr = (unsigned int*)((uintptr_t)pPtr & ~(uintptr_t)kFixupTypeMask);
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;
                     break;
                 case kFixupThreePointers:
-                    pPtr = (unsigned int*)((unsigned int)pPtr & ~kFixupTypeMask);
+                    pPtr = (unsigned int*)((uintptr_t)pPtr & ~(uintptr_t)kFixupTypeMask);
                     pPtr[2] += uDiff;
                     pPtr[1] += uDiff;
                     pPtr[0] += uDiff;

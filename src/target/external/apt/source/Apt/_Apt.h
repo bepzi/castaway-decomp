@@ -26,7 +26,7 @@
 #define APT_RESOLVE_POINTER(T, p, pBase) \
     if (p)                               \
     {                                    \
-        p = (T)((pBase) + (int)p);       \
+        p = (T)((pBase) + (intptr_t)p);  \
     }
 
 #define APT_UNRESOLVE_POINTER(T, p, pBase)    \

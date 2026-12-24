@@ -194,7 +194,7 @@ struct ELevelDrawData
     }
     bool ChangeShaderShadow(ERShader* pShader)
     {
-        m_pCurrShader = (const ERShader*)((unsigned int)pShader | 1);
+        m_pCurrShader = (const ERShader*)((uintptr_t)pShader | 1);
         pShader->SelectForShadowMask(prc);
         return true;
     }

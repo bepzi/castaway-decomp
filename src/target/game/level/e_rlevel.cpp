@@ -97,7 +97,7 @@ float indoorObjectCullDistanceSq = indoorObjectCullDistance * indoorObjectCullDi
 
 static FastAllocPool g_poolOrderTableDataObjects(
     "ERLevel OrderTableData",
-    (void*)(((unsigned int)g_bERLevelOrderTableDataBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
+    (void*)(((uintptr_t)g_bERLevelOrderTableDataBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
     sizeof(EOrderTableData),
     kOrderTablePoolCount);
 

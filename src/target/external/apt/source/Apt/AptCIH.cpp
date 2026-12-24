@@ -78,7 +78,7 @@ void AptCIH::Remove()
 
 void AptCIH::PreDestroy()
 {
-    if (pData && (unsigned int)pData != kAptListHeadData)
+    if (pData && (uintptr_t)pData != kAptListHeadData)
     {
         pData->PreDestroy();
     }
@@ -87,7 +87,7 @@ void AptCIH::PreDestroy()
 
 void AptCIH::DestroyGCPointers()
 {
-    if (pData && (unsigned int)pData != kAptListHeadData)
+    if (pData && (uintptr_t)pData != kAptListHeadData)
     {
         pData->DestroyGCPointers();
     }
@@ -201,7 +201,7 @@ AptNativeHash* AptCIH::getNativeHash() const
     }
     if (pData)
     {
-        if ((unsigned int)pData != kAptListHeadData)
+        if ((uintptr_t)pData != kAptListHeadData)
         {
             return pData->GetNativeHash();
         }

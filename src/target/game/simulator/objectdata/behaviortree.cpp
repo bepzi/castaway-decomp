@@ -20,7 +20,7 @@
 
 unsigned char g_rbTreePoolBuffer[kBehaviorTreePoolCount * sizeof(ResourceBehaviorTree) + kPoolBufferAlign];
 FastAllocPool g_poolResourceBehaviorTree("ResBehavTree",
-                                         (void*)(((unsigned int)g_rbTreePoolBuffer + kPoolBufferAlign - 1) &
+                                         (void*)(((uintptr_t)g_rbTreePoolBuffer + kPoolBufferAlign - 1) &
                                                  ~(kPoolBufferAlign - 1)),
                                          sizeof(ResourceBehaviorTree),
                                          kBehaviorTreePoolCount);

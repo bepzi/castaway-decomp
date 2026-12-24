@@ -20,7 +20,7 @@
 
 unsigned char g_qdBconPoolBuffer[kQdBconPoolCount * sizeof(QuickDataBehaviorConstants) + kPoolBufferAlign];
 FastAllocPool g_poolQdBcon("QdBcon",
-                           (void*)(((unsigned int)g_qdBconPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
+                           (void*)(((uintptr_t)g_qdBconPoolBuffer + kPoolBufferAlign - 1) & ~(kPoolBufferAlign - 1)),
                            sizeof(QuickDataBehaviorConstants),
                            kQdBconPoolCount);
 

@@ -421,10 +421,10 @@ void debugSetScreenGrabPending(const char*) {}
 
 void debugAddSavedInput(AptSavedInputRecord*, int) {}
 
-#define RELOCATE_POINTER(type, pointer, pBase)               \
-    if (pointer)                                             \
-    {                                                        \
-        (pointer) = (type)((char*)(pBase) + (int)(pointer)); \
+#define RELOCATE_POINTER(type, pointer, pBase)                    \
+    if (pointer)                                                  \
+    {                                                             \
+        (pointer) = (type)((char*)(pBase) + (intptr_t)(pointer)); \
     }
 
 static void _loadGeometry(const char* pName, AptAuxLayerInfo* pLevel)
@@ -536,7 +536,7 @@ static void* loadTexture(void* pUserData, int nID)
 
 static void freeTexture(void* texture)
 {
-    unsigned int nTexID = (unsigned int)texture;
+    unsigned int nTexID = (unsigned int)(uintptr_t)texture;
     if (gpShaders[nTexID])
     {
         _pGfx->Destroy(gpShaders[nTexID]);
@@ -573,8 +573,8 @@ static void bindTexture(void* pUserData, int nID, void* texture)
                 case AptAuxUnitType_TriTiled:
                 case AptAuxUnitType_TriClipped:
                 {
-                    int nTexID = (int)pLevel->aIDToChar[pUnit->triTiled.nBitmapCharID].GetData();
-                    if ((int)texture == nTexID)
+                    int nTexID = (int)(intptr_t)pLevel->aIDToChar[pUnit->triTiled.nBitmapCharID].GetData();
+                    if ((int)(intptr_t)texture == nTexID)
                     {
                         pUnit->triTiled.nTextureID = nTexID;
                     }

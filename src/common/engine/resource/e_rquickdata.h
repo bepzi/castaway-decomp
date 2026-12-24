@@ -26,8 +26,8 @@ public:
     void* getRow(const void* _pTable, const char* pName);
     int findTableIndex(int iMinIndex, int iMaxIndex, const void* pData);
     unsigned int getRowSize(int i);
-    unsigned int getTableEnd(int i, unsigned int uStart);
-    unsigned int getTableStart(int i);
+    uintptr_t getTableEnd(int i, uintptr_t uStart);
+    uintptr_t getTableStart(int i);
     void* findRow(const void* pData, unsigned int* pIndex);
     int getRevision() const;
     template <class T>

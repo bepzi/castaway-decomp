@@ -94,7 +94,7 @@ void EGrowPool::FreeUnusedSegments()
     EGrowPoolSegment* pSeg = m_pSegHead;
     while (pSeg)
     {
-        if (((unsigned int)pSeg & (kSegmentSize - 1)) && pSeg > pHighestUnalignedSeg)
+        if (((uintptr_t)pSeg & (kSegmentSize - 1)) && pSeg > pHighestUnalignedSeg)
         {
             pHighestUnalignedSeg = pSeg;
         }
@@ -134,7 +134,7 @@ void EGrowPool::FreeUnusedSegments()
         EGrowPoolObject* pNext = pObj->pNext;
         if (pObj >= pLowestAlignedAddress)
         {
-            pSeg = (EGrowPoolSegment*)((unsigned int)pObj & ~(kSegmentSize - 1));
+            pSeg = (EGrowPoolSegment*)((uintptr_t)pObj & ~(kSegmentSize - 1));
         }
         else
         {

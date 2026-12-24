@@ -59,7 +59,7 @@ void AptMath::ClipStackInit(unsigned int nMaxTransforms)
     {
         m_pAllocatedBase = (ClipTransform_t*)gpNonGCPoolManager->Allocate(nMaxTransforms * sizeof(ClipTransform_t) +
                                                                           kClipStackAlignment);
-        unsigned int temp = (unsigned int)m_pAllocatedBase;
+        uintptr_t temp = (uintptr_t)m_pAllocatedBase;
         if (temp & (kClipStackAlignment - 1))
         {
             temp += kClipStackAlignment;
