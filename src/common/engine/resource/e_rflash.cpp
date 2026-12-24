@@ -10,6 +10,9 @@
 #include "common/engine/manager/e_textureman.h"
 #include "target/game/aptauxgeoinfo.h"
 #include "common/engine/utility/locatbig.h"
+#include "common/base/core/e_typeinfo.h"
+#include "common/base/stdio/ea_printf.h"
+#include "common/base/e_standard_macros.h"
 
 class FlashTexture
 {
@@ -34,10 +37,6 @@ public:
     int m_width;
     int m_height;
 };
-
-#include "common/base/core/e_typeinfo.h"
-#include "common/base/stdio/ea_printf.h"
-#include "common/base/e_standard_macros.h"
 
 E_IMPLEMENT_TYPE(ERFlash, 0);
 E_IMPLEMENT_TYPE_STREAMING(ERFlash)

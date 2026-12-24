@@ -65,6 +65,7 @@
 #include "target/game/pictureinpicture.h"
 #include "common/base/core/e_quat.h"
 #include "common/engine/resource/e_rquickdata.h"
+#include "common/engine/resource/resfile.h"
 #include "common/base/core/e_string.h"
 #include "target/game/simulator/core/objectfolder.h"
 #include "common/engine/utility/qtimer.h"

@@ -211,7 +211,7 @@ if PS2:
         "-G0",
         f"-I config/{config.version}",
     ]
-    config.ldflags = ["-G0", "-strip-unused-data"]
+    config.ldflags = ["-strip-unused-data"]
 
 # Use for any additional files that should cause a re-configure when modified
 config.reconfig_deps = []
@@ -353,7 +353,6 @@ if PS2:
         "-ffast-math",
         "-fno-exceptions",
         "-fno-rtti",
-        "-fpermissive",
         "-nostdinc",
         "-I src",
         "-I src/common/Eastl/1.03.00/include",
@@ -820,6 +819,15 @@ if PS2:
         "libm",
         "multistream",
         "sony_libs",
+        "data/libs/",
+        # The vector unit's microcode
+        "data/vutext",
+        # Header strings and variables of files without code, whose names are unknown
+        "data/rodata_4B37C0.rodata",
+        "data/rodata_4CF700.rodata",
+        "data/rodata_4D64E0.rodata",
+        "data/rodata_5067A0.rodata",
+        "data/bss_50FD00.bss",
         # The ELF file's own headers and tables
         "data/elf_header",
         "data/rest",

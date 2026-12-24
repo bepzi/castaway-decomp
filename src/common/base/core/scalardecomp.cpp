@@ -2,6 +2,8 @@
 #include "common/base/core/scalardecomp.h"
 #include "common/base/core/scalarkeyframe.h"
 #include <float.h>
+#include "common/base/e_standard_heap.h"
+#include "common/base/core/e_bitarray.h"
 
 inline float ScalarDecomp::CalcScale(float scale)
 { return (m_nBitsScalar == kNumFloatBits ? 1.0f : 1.0f / (float)((1 << m_nBitsScalar) - 1)) * scale; }
@@ -333,5 +335,3 @@ void ScalarDecomp::GetV(int sel, int keyframe, float& vOut)
 
     vOut = ((vn - vn_1) * (1.0f + kn.bias) + (vn1 - vn) * (1.0f - kn.bias)) * adjust;
 }
-#include "common/base/e_standard_heap.h"
-#include "common/base/core/e_bitarray.h"

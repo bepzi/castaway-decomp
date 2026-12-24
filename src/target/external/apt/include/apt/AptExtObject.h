@@ -8,6 +8,8 @@ class AptNativeHash;
 class AptExtObject : public AptValueGC
 {
 public:
+    AptExtObject() : AptValueGC(AptVFT_Extension) {}
+
     unsigned int GetSize() const { return mnObjectSize; }
 
 private:

@@ -230,6 +230,29 @@ void StringPool::Teardown()
     }
 }
 
+void StringPool::MeasureChains()
+{
+    static int siStringCount;
+    static int siLongestChain;
+
+    siStringCount = 0;
+    siLongestChain = 0;
+    for (int i = 0; i < spPoolSize; i++)
+    {
+        int iChainLength = 0;
+        for (AptString* pString = spPool[i]; pString; pString = pString->GetNext())
+        {
+            iChainLength++;
+        }
+
+        siStringCount += iChainLength;
+        if (iChainLength > siLongestChain)
+        {
+            siLongestChain = iChainLength;
+        }
+    }
+}
+
 AptString* StringPool::GetFromPool(const char* const pText)
 {
     const unsigned short uHash = EAStringC::CalculateHashValue(pText);

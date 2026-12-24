@@ -196,6 +196,7 @@ public:
     static EAStringC* GetString(StringCode code) { return &saConstant[code]; }
     static void Initialize(int iSize);
     static void Teardown();
+    static void MeasureChains();
     static AptString* GetFromPool(const char* const pText);
     static void RemoveFromPool(AptString* const pString);
     static void ClearTemporaryPool();

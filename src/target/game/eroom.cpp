@@ -1477,7 +1477,7 @@ ERoomWall::ERoomWall(TileWallsSegment theSeg, DiagonalSideSelector side, CTilePt
     if (room == Room::kInvalidRoomID)
     {
         roommgr->ResolveDiagonal(m_c0, &r1, &r2, &s1, &s2);
-        (void)(r1 && r2);
+        E_VERIFY(r1 && r2);
 
         if (side == kLeft)
         {

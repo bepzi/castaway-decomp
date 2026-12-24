@@ -726,7 +726,7 @@ void PowerOff()
 
 static void PowerOffCallback(void*) { _powerOffRequested = true; }
 
-void InstallPowerOffCallback() { sceCdPOffCallback(PowerOffCallback, &_powerOffRequested); }
+void InstallPowerOffCallback() { sceCdPOffCallback(PowerOffCallback, (void*)&_powerOffRequested); }
 
 void EPs2Engine::PreFrameUpdate()
 {

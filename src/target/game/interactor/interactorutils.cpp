@@ -27,6 +27,8 @@
 #include "target/game/simulator/core/objectiterator.h"
 #include "target/game/simulator/core/slots.h"
 #include "common/base/core/e_nodelist.h"
+#include "target/game/interactor/interactortypes.h"
+#include "target/game/interactor/wallmanipulator.h"
 
 namespace InteractorModule
 {
@@ -41,13 +43,7 @@ namespace InteractorModule
         bool m_bPlacedInSlot;
         bool m_bOrientToContainer;
     };
-} // namespace InteractorModule
 
-#include "target/game/interactor/interactortypes.h"
-#include "target/game/interactor/wallmanipulator.h"
-
-namespace InteractorModule
-{
     void UpdateAllObjectsInWorldAfterFirstPickupOrFinalPlace(cXObject* pObject);
 
     static EVec3 white(1.0f, 1.0f, 1.0f);

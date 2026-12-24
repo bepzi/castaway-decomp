@@ -19,8 +19,14 @@ from splat.util import options
 # Where a segment that is never loaded (the section headers after the image) sits while linking.
 UNMAPPED_VRAM = 0x70000000
 
-# The largest alignment to assume for a section that config.yml gives none.
-MAX_ALIGN = 16
+# The largest alignment to assume for a section of a split object.
+MAX_ALIGN = 128
+
+# Uninitialised variables that any number of units may declare ("common"). The linker lays these out by itself, small ones
+# apart, in the order it first reads their names.
+COMMON_SECTIONS = (".scommon", "COMMON")
+VARIABLE = re.compile(r"^dlabel (?P<name>\S+)\n\s*/\* (?P<address>[0-9A-F]+) \*/\s*\.space (?P<size>\w+)", re.MULTILINE)
+SYMBOL = re.compile(r"[\w$.]+")
 
 # A function that still has its address for a name, as splat writes it.
 FUNCTION_BLOCK = re.compile(
@@ -56,9 +62,8 @@ def write_ldscript(path: Path, entries: list) -> None:
             lines += section_lines(entry)
         lines.append("    }")
         if bss:
-            start = min(e.segment.vram_start for e in bss)
             lines.append(f"    _gp = {options.opts.ld_gp_expression};")
-            lines.append(f"    .bss {start:#x} (NOLOAD) :")
+            lines.append("    .bss (NOLOAD) :")
             lines.append("    {")
             for entry in sorted(bss, key=lambda e: e.segment.vram_start):
                 lines += section_lines(entry)
@@ -71,15 +76,27 @@ def write_ldscript(path: Path, entries: list) -> None:
 
 
 def section_lines(entry) -> list[str]:
-    align = entry.segment.align or MAX_ALIGN
+    lines = [f"        . = ALIGN({entry.segment.align});"] if entry.segment.align else []
+    if is_common(entry):
+        return [*lines, f"        *({entry.segment.linker_section});"]
+    return [*lines, f"        *{object_name(entry)}({entry.section_link});"]
+
+
+def section_alignment(entry) -> int:
+    """Return the alignment that the address of a split section shows."""
+    align = MAX_ALIGN
     while (entry.segment.vram_start or 0) % align:
         align //= 2
-    return [f"        . = ALIGN({align});", f"        *{object_name(entry)}({entry.section_link});"]
+    return align
 
 
 def is_unit_data(entry) -> bool:
     """Whether this is a unit's .data, .bss, ... section: splat writes it into the unit's own assembly file."""
     return entry.segment.type.startswith(".")
+
+
+def is_common(entry) -> bool:
+    return entry.segment.linker_section in COMMON_SECTIONS
 
 
 def is_second_code_section(entry) -> bool:
@@ -109,6 +126,37 @@ def append_section(unit_path: Path, section_path: Path) -> None:
     text = section_path.read_text(encoding="UTF-8")
     with unit_path.open("a", encoding="UTF-8") as f:
         f.write("\n" + text[text.index(".section") :])
+
+
+def read_common_variables(asm_path: Path) -> dict[str, str]:
+    """Return the directive that declares each variable of a common section that splat wrote as a .bss section."""
+    variables = {}
+    for m in VARIABLE.finditer(asm_path.read_text(encoding="UTF-8")):
+        address, size = int(m["address"], 16), int(m["size"], 0)
+        align = 8
+        while size <= align // 2 or address % align:
+            align //= 2
+        variables[m["name"]] = f".comm {m['name']}, {size:#x}, {align}"
+    return variables
+
+
+def declare_common_variables(asm_paths: list[Path], variables: dict[str, str]) -> None:
+    """Declare the common variables in the units that use them. splat only refers to them.
+
+    A unit may have declared a variable without using it. The linker read every variable before the ones that follow it
+    in memory, so a unit that is the first to use one also declares those in front of it that no unit has used yet.
+    """
+    texts = [path.read_text(encoding="UTF-8") for path in asm_paths]
+    used = [variables.keys() & set(SYMBOL.findall(text)) for text in texts]
+    first = len(texts)
+    for name in reversed(variables):
+        first = next((i for i, names in enumerate(used[:first]) if name in names), first)
+        if first < len(texts):
+            used[first].add(name)
+    for path, text, names in zip(asm_paths, texts, used):
+        lines = [directive for name, directive in variables.items() if name in names]
+        if lines:
+            path.write_text("\n".join(lines) + "\n\n" + text, encoding="UTF-8")
 
 
 def drop_leftover_labels(asm_path: Path) -> None:
@@ -169,10 +217,15 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
     }
 
     asm_paths = {}
+    code_paths = []
+    alignments = {}
     for entry in linker_entries:
-        if is_unit_data(entry):
+        if is_common(entry):
             continue
         name = unit_name(entry)
+        alignments.setdefault(name, {})[entry.section_link] = section_alignment(entry)
+        if is_unit_data(entry):
+            continue
         if name in asm_paths:
             append_section(asm_paths[name], entry.src_paths[0])
             continue
@@ -184,6 +237,7 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
         if entry.segment.type == "asmtu":
             drop_leftover_labels(entry.src_paths[0])
             add_loop_labels(entry.src_paths[0])
+            code_paths.append(entry.src_paths[0])
         obj_path = (build_folder / "obj").as_posix() + object_name(entry)
         config_json["units"].append(
             {
@@ -192,8 +246,13 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
                 "autogenerated": False,  # TODO
                 "code_size": 0,  # these are not needed
                 "data_size": 0,
+                "section_alignments": alignments[name],
             }
         )
+
+    for entry in linker_entries:
+        if is_common(entry):
+            declare_common_variables(code_paths, read_common_variables(entry.src_paths[0]))
 
     dependencies = [
         options.opts.target_path,

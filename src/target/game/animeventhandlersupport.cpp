@@ -13,19 +13,15 @@
 #include "common/engine/resource/frameeffectsdepthoffielddataelement.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/simulator/core/motive_enums.h"
-
-namespace
-{
-    static const char* kFrameEffectDisableStr = "disable";
-    static const char* kNoteValueSeparator = ":";
-} // namespace
-
 #include "target/game/cas/ezodiac.h"
 #include "target/game/simulator/core/motivecurvemap.h"
 #include "target/game/animeventhandlersupport.h"
 
 namespace
 {
+    static const char* kFrameEffectDisableStr = "disable";
+    static const char* kNoteValueSeparator = ":";
+
     void OverrideMotionBlurSettingsFromTokens(FrameEffectsMotionBlurDataElement* pBlur,
                                               const EString* tokens,
                                               int numTokens)
