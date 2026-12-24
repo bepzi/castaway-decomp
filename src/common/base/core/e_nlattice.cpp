@@ -2,6 +2,8 @@
 #include "common/base/core/e_array.h"
 #include "common/base/core/e_vec3.h"
 
+ENLattice::ENLattice() {}
+
 ENLattice::~ENLattice()
 {
     int nSize = m_processControlPointsArray.GetSize();

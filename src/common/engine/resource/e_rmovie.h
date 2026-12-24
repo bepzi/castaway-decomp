@@ -15,6 +15,7 @@ public:
     ERMovie(EFile* pFile, unsigned int start, unsigned int length, unsigned int id);
     void Start(int x, int y);
     void Stop();
+    void Reset();
     void Update();
     bool IsFinished();
 

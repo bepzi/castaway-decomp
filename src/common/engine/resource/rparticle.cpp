@@ -30,6 +30,7 @@
 #include "common/base/stdio/ea_printf.h"
 
 E_IMPLEMENT_TYPE(RParticle, 0);
+E_IMPLEMENT_TYPE_STREAMING(RParticle)
 
 struct ParticleHeader
 {
@@ -50,7 +51,6 @@ RParticle::RParticle()
     }
 }
 
-inline void RParticle::operator delete(void* p) { _particleman.Free(p); }
 RParticle::~RParticle() { Deallocate(); }
 
 void RParticle::Deallocate()

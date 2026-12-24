@@ -18,6 +18,7 @@ public:
     bool finished() { return fCurrent == NULL; }
     void init(const CTilePt& location, ObjectIterator::IterateType type);
     ObjectIterator(cXObject*, ObjectIterator::IterateType);
+    bool matches(cXObject* obj) const;
     ObjectIterator& operator++();
 
 private:

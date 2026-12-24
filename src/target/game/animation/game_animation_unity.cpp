@@ -21,3 +21,4 @@
 #include "target/game/animation/ik/ik_data.cpp"
 #include "target/game/animation/ik/ik_data_boar.cpp"
 #include "target/game/animation/ik/ik_data_chimp.cpp"
+#include "target/game/animation/ik/ik_manager.cpp"

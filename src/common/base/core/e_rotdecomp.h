@@ -37,12 +37,14 @@ public:
     void Init(EBitArray* pData, int pos);
     void* operator new(size_t size);
     void operator delete(void* p);
+    int GetNumBits() const;
     EQuat GetFrame(float frame);
     void NextSegment(float);
     void LastSegment(float);
     void Reset();
     void ResetEnd();
     void ReadAllQs();
+    void GetKeyframes(ERotKeyframe* pKeyframes);
     void GetKeyframe(int keyframe, ERotKeyframe& out);
     void GetQuatVal(int dataPos, EQuat& q);
     void GetQ(int sel, int keyframe, EQuat& qOut);

@@ -8,9 +8,14 @@
 #include "target/game/aptviewer.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/resource/e_rshader.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/e_standard_macros.h"
+#include "common/base/stdio/ea_printf.h"
+#include "target/game/aptauxpceorgl.h"
+#include <stdlib.h>
+#include <string.h>
 
 struct Style
 {
@@ -313,6 +318,27 @@ PaneItem* WrapperPaneBase::GetSelectedItem(ItemType type)
     return NULL;
 }
 
+int WrapperPaneBase::GetSelectedIndex(ItemType type)
+{
+    PaneItem** itemIter;
+    int iEnabledItemIndex = 0;
+    for (itemIter = m_itemList.begin(); itemIter != m_itemList.end(); ++itemIter)
+    {
+        PaneItem* pItem = *itemIter;
+        if (!pItem->IsType(type) || !pItem->IsEnabled())
+        {
+            continue;
+        }
+
+        if (pItem->IsSelected())
+        {
+            return iEnabledItemIndex;
+        }
+        iEnabledItemIndex++;
+    }
+    return -1;
+}
+
 PaneItem* WrapperPaneBase::GetItemByValue(ItemType type, int iValue)
 {
     for (PaneItem** itemIter = m_itemList.begin(); itemIter != m_itemList.end(); ++itemIter)
@@ -406,6 +432,37 @@ void WrapperPaneBase::SetItemSizeY(ItemType type, int index, float fY)
     pItem->SetSizeY(fY);
 }
 
+void WrapperPaneBase::SetItemShader(ItemType type, int index, unsigned int id)
+{
+    PaneItem* pItem = GetItem(type, index);
+    ((IconItem*)pItem)->ReleaseShader();
+    ((IconItem*)pItem)->SetShader(id);
+}
+
+const unsigned short* WrapperPaneBase::GetItemText(ItemType type, int index)
+{
+    PaneItem* pItem = GetItem(type, index);
+    return ((TextBaseItem*)pItem)->GetText();
+}
+
+ERFont* WrapperPaneBase::GetItemFont(ItemType type, int index)
+{
+    PaneItem* pItem = GetItem(type, index);
+    return ((TextBaseItem*)pItem)->GetFont();
+}
+
+float WrapperPaneBase::GetItemFontSize(ItemType type, int index)
+{
+    PaneItem* pItem = GetItem(type, index);
+    return ((TextBaseItem*)pItem)->GetFontSize();
+}
+
+ItemStyle WrapperPaneBase::GetItemStyle(ItemType type, int index)
+{
+    PaneItem* pItem = GetItem(type, index);
+    return ((TextBaseItem*)pItem)->GetStyle();
+}
+
 EVec2& WrapperPaneBase::GetItemPos(ItemType type, int index)
 {
     PaneItem* pItem = GetItem(type, index);
@@ -480,20 +537,115 @@ void WrapperPaneBase::DeleteItemList()
     FREE_VECTOR(PaneItem*, m_itemList);
 }
 
-const char* WrapperPaneBase::GetCreateButtonName() { return "createButton"; }
-
-void AddTextItemAt(WrapperPaneBase* pPane, float x, float y)
+ButtonItem* WrapperPaneBase::FindButton(const char* szVar, const char*& szProperty)
 {
-    TextBaseItem* pItem = new TextBaseItem(kText);
-    pItem->Reset();
-    delete pItem;
+    if (strncmp(szVar, "button_", kButtonPrefixLen) != 0)
+    {
+        return NULL;
+    }
+    szVar += kButtonPrefixLen;
 
-    pItem = new ButtonItem();
-    pPane->AddItem(pItem);
-    pItem->SetPosX(x);
-    pItem->SetPosY(y);
-    E_ASSERT(pItem->GetPosX());
-    E_ASSERT(pItem->GetPosY());
+    if (m_pContextName != NULL)
+    {
+        if (strncmp(szVar, m_pContextName, m_iContextNameLen) != 0 || szVar[m_iContextNameLen] != '_')
+        {
+            return NULL;
+        }
+        szVar += m_iContextNameLen + 1;
+    }
+
+    for (int i = 0; i < kNumButtons; i++)
+    {
+        int iNameLen = strlen(s_pButtonName[i]);
+        if (strncmp(szVar, s_pButtonName[i], iNameLen) == 0 && szVar[iNameLen] == '_')
+        {
+            if (!(m_flags & (kPaneFlagButtonAccept << i)))
+            {
+                return NULL;
+            }
+            szProperty = szVar + iNameLen + 1;
+            return m_pButton[i];
+        }
+    }
+    return NULL;
+}
+
+char* WrapperPaneBase::GetVariable(const char* szVar)
+{
+    const char* szProperty;
+    ButtonItem* pButton = FindButton(szVar, szProperty);
+    if (pButton == NULL)
+    {
+        return NULL;
+    }
+
+    char* retStr = (char*)SimsAptMalloc(UIObjectBase::kReturnStringSize);
+    retStr[0] = 0;
+
+    float fValue = 0.0f;
+    if (strcmp(szProperty, "x") == 0)
+    {
+        fValue = pButton->GetPosX() * SCREEN_WIDTH;
+    }
+    else if (strcmp(szProperty, "y") == 0)
+    {
+        fValue = pButton->GetPosY() * SCREEN_HEIGHT;
+    }
+    else if (strcmp(szProperty, "width") == 0)
+    {
+        fValue = pButton->GetSizeX() * SCREEN_WIDTH;
+    }
+    Sprintf(retStr, "%f", fValue);
+    return retStr;
+}
+
+bool WrapperPaneBase::SetVariable(const char* szCommand, const char* szValue)
+{
+    const char* szProperty;
+    ButtonItem* pButton = FindButton(szCommand, szProperty);
+    if (pButton == NULL)
+    {
+        return false;
+    }
+
+    if (strcmp(szProperty, "x") == 0)
+    {
+        pButton->SetPosX((float)atof(szValue) / SCREEN_WIDTH);
+        pButton->SetGotAptPosX(true);
+    }
+    else if (strcmp(szProperty, "y") == 0)
+    {
+        pButton->SetPosY((float)atof(szValue) / SCREEN_HEIGHT);
+        pButton->SetGotAptPosY(true);
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
+ButtonItem* WrapperPaneBase::AddButton(int button, const unsigned short* pText, ItemStyle itemStyle)
+{
+    ButtonItem* pButton = new ButtonItem();
+    pButton->SetText(pText);
+    pButton->SetStyle(itemStyle);
+    pButton->SetWaitingToReset(true);
+    AddItem(pButton);
+    m_pButton[button] = pButton;
+    m_flags |= kPaneFlagButtonAccept << button;
+
+    if (m_pContextName != NULL)
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, m_pContextName);
+    }
+    else
+    {
+        _globals._pAptViewer->CallFunction("setButtonContext", NULL, NULL, 1, "");
+    }
+    _globals._pAptViewer->CallFunction("createButton", NULL, NULL, 2, s_pButtonName[button], "center");
+    _globals._pAptViewer->CallFunction("resetButtonContext", NULL, NULL, 0);
+    return pButton;
 }
 
 void WrapperPaneBase::ShowEnabledButtons()
@@ -552,10 +704,9 @@ void WrapperPaneBase::HideEnabledButtons()
 
 void WrapperPaneBase::EnableButton(int button, bool bEnable)
 {
-    ButtonItem* pButton = m_pButton[button];
-    if (pButton != NULL)
+    if (m_flags & (kPaneFlagButtonAccept << button))
     {
-        pButton->Enable(bEnable);
+        m_pButton[button]->Enable(bEnable);
     }
 }
 
@@ -654,6 +805,19 @@ WrapperPaneBase* Wrapper::AddPane(WrapperPaneBase* pPane)
         m_paneList.push_back(pPane);
     }
     return pPane;
+}
+
+WrapperPaneBase* Wrapper::FindPane(int paneId)
+{
+    for (WrapperPaneBase** paneIter = m_paneList.begin(); paneIter != m_paneList.end(); ++paneIter)
+    {
+        WrapperPaneBase* pPane = *paneIter;
+        if (pPane->GetPaneId() == paneId)
+        {
+            return pPane;
+        }
+    }
+    return NULL;
 }
 
 WrapperPaneBase* Wrapper::FindPane(WrapperPaneBase* pState)

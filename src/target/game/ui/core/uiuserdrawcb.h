@@ -73,6 +73,4 @@ private:
     UIUserDrawCBTable::UserDrawCBTableRecord* m_freelist;
 };
 
-extern structDrawCBparams s_drawCBparams;
-
 #endif

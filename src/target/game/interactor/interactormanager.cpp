@@ -24,6 +24,8 @@ InteractorModule::InteractorVisualizer* InteractorModule::InteractorManager::s_p
 
 InteractorModule::InteractorManager::InteractorManager() : m_bIsInitialized(false), m_ChangePlayerInteractorFlags(0) {}
 
+InteractorModule::InteractorManager::~InteractorManager() { Shutdown(); }
+
 void InteractorModule::InteractorManager::Initialize(InteractorModule::InteractorManager::InteractorParams& params)
 {
     m_Params = params;

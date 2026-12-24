@@ -48,7 +48,7 @@ namespace InteractorModule
             kStateFlagSwapRequested = 1 << 13,
         };
 
-        static const int UNLIMITED_STOCK = INT_MAX;
+        static const int UNLIMITED_STOCK;
         static const float m_paperToolHeight;
         static const float m_wallHeight;
 

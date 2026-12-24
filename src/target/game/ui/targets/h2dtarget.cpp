@@ -70,6 +70,7 @@ static const char* const HUD_SetCurrTab = "HUD_SetCurrTab";
 static const char* const HUD_SetNoTab = "HUD_SetNoTab";
 static const char* const H2D_IsWideScreen = "H2D_IsWideScreen";
 static const char* const H2D_MaxHoverItems = "H2D_MaxHoverItems";
+#if defined(EA_PLATFORM_REVOLUTION)
 const float H2DTarget::m_fSuperHudFade_CursorMovtThreshold = 140;
 const float H2DTarget::m_fSuperHudFade_FrameThreshold = 150;
 const float H2DTarget::m_fSuperHudFade_FrameAlphaDecrement = 1;
@@ -77,6 +78,7 @@ const float H2DTarget::m_fSuperHudFade_MaxAlpha = 100;
 const float H2DTarget::m_fCursorXLimit = 1.1f;
 const float H2DTarget::m_fCursorYLimit = 1.1f;
 const float H2DTarget::m_fCursorXLimit_Widescreen = 1.42f;
+#endif
 
 H2DTarget::H2DTarget()
     : m_pMODTarget(NULL)
@@ -521,6 +523,8 @@ bool H2DTarget::DoProcessDPDMovt()
     return ret;
 }
 #endif
+
+bool H2DTarget::IsMoodActive() { return m_pMODTarget && m_pMODTarget->IsMoodActive(); }
 
 char* H2DTarget::GetVariable(const char* szVar)
 {
@@ -976,42 +980,6 @@ void H2DTarget::Update()
     }
 }
 
-int CountWallSellItems(InteractorModule::WallManipulator::CallbackData* pData,
-                       const InteractorModule::WallManipulator::CallbackData* pConstData)
-{
-    int count = 0;
-    if (!pData->m_returnedDoorWindowSellList.empty())
-    {
-        for (eastl::vector<InteractorModule::InvStock, eastl::allocator>::iterator it =
-                 pData->m_returnedDoorWindowSellList.begin();
-             it != pData->m_returnedDoorWindowSellList.end(); ++it)
-        {
-            count++;
-        }
-    }
-
-    for (eastl::vector<InteractorModule::PatternSellCount, eastl::allocator>::const_iterator it =
-             pConstData->m_returnedPaperSellList.begin();
-         it != pConstData->m_returnedPaperSellList.end(); ++it)
-    {
-        count++;
-    }
-
-    for (eastl::vector<InteractorModule::FenceSellCount, eastl::allocator>::const_iterator it =
-             pConstData->m_returnedFenceSellList.begin();
-         it != pConstData->m_returnedFenceSellList.end(); ++it)
-    {
-        count++;
-    }
-
-    if (GetObjectModule()->IsBuyAndBuildDisabled())
-    {
-        count = 0;
-    }
-
-    return count;
-}
-
 void H2DTarget::Draw(ERC* prc)
 {
     if (!m_enableGameOverDraw)
@@ -1060,6 +1028,38 @@ void H2DTarget::Draw(ERC* prc)
     m_pFont->Select(prc);
     prc->ZTest(false, E_ZTEST_LEQUAL, 1, 0);
     paragraph.Draw(prc, &mat, &vColorScale, &vColorTranslate);
+}
+
+int CountWallSellItems(const InteractorModule::WallManipulator::CallbackData* pData)
+{
+    int count = 0;
+    for (eastl::vector<InteractorModule::InvStock, eastl::allocator>::const_iterator it =
+             pData->m_returnedDoorWindowSellList.begin();
+         it != pData->m_returnedDoorWindowSellList.end(); ++it)
+    {
+        count += it->count;
+    }
+
+    for (eastl::vector<InteractorModule::PatternSellCount, eastl::allocator>::const_iterator it =
+             pData->m_returnedPaperSellList.begin();
+         it != pData->m_returnedPaperSellList.end(); ++it)
+    {
+        count += it->sellCount;
+    }
+
+    for (eastl::vector<InteractorModule::FenceSellCount, eastl::allocator>::const_iterator it =
+             pData->m_returnedFenceSellList.begin();
+         it != pData->m_returnedFenceSellList.end(); ++it)
+    {
+        count += it->sellCount;
+    }
+
+    if (count > 0 && GetObjectModule()->IsBuyAndBuildDisabled())
+    {
+        count = 0;
+    }
+
+    return count;
 }
 
 void H2DTarget::IncPause(bool playMusic)
@@ -1165,6 +1165,15 @@ void H2DTarget::SelectedPersonChanged(cXPerson* person)
     }
 }
 
+bool H2DTarget::SpawnRewardMomentDialog(int type, int unlockIndex)
+{
+    m_rmdType = type;
+    m_rmdUnlockIndex = unlockIndex;
+    m_spawnRMD = true;
+    IncPause(false);
+    return true;
+}
+
 void H2DTarget::ACTCancelModeExited()
 {
     if (!m_cancelModeEnabled)
@@ -1194,6 +1203,8 @@ void H2DTarget::SpawnIntroThoughtBalloon(UIDialog* pDialog)
 
     m_pITBTarget->SpawnIntroThoughtBalloon(pDialog);
 }
+
+void H2DTarget::CleanupIntroThoughtBalloon() { SAFE_DELETE(m_pITBTarget); }
 
 void H2DTarget::SpawnModelessDialog(UIDialog* pDialog)
 {
@@ -1423,6 +1434,20 @@ void H2DTarget::DisplayFastForwardState(H2DTarget::eFastForwardState state)
     }
 
     m_reflow.SubmitReflowBlock();
+}
+
+void H2DTarget::ShowPauseIcon(int player)
+{
+    m_reflow.ResetVisibility("H2D_pause_swf", true);
+    m_pausePlayer = player;
+    m_pauseTimer = kFastForwardIconFrames;
+}
+
+void H2DTarget::HidePauseIcon()
+{
+    m_reflow.ResetVisibility("H2D_pause_swf", false);
+    m_pausePlayer = 0;
+    m_pauseTimer = 0;
 }
 
 void H2DTarget::RelationshipChangeOccured(int n)

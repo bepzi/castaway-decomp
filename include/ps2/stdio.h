@@ -19,6 +19,7 @@ typedef struct _FILE FILE;
 FILE* fopen(const char*, const char*);
 int fclose(FILE*);
 size_t fwrite(const void*, size_t, size_t, FILE*);
+int printf(const char*, ...);
 int fprintf(FILE*, const char*, ...);
 int sprintf(char*, const char*, ...);
 int vsnprintf(char*, size_t, const char*, va_list);

@@ -8,10 +8,6 @@ class EGlobalManagerClient
 public:
     EGlobalManagerClient(int priority) { EGlobalManager::Register(this, priority); }
     virtual ~EGlobalManagerClient() { ShutdownGlobalManager(); }
-    virtual bool ManagedStartup() { return true; }
-    virtual void ManagedShutdown() {}
-
-protected:
     void ShutdownGlobalManager()
     {
         if (!EGlobalManager::m_shutdownComplete)
@@ -19,6 +15,8 @@ protected:
             EGlobalManager::Shutdown();
         }
     }
+    virtual bool ManagedStartup() { return true; }
+    virtual void ManagedShutdown() {}
 };
 
 #endif

@@ -19,7 +19,6 @@ public:
     static const unsigned int s_nNumRequiredAnimations;
 
 public:
-    static const char* GetAutoCarryLabel();
     virtual ~AdultSimAnimator();
     virtual bool Initialize(cXPerson* person);
     virtual void DrawCensor(ERC* prc);

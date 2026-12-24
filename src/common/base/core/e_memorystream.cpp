@@ -116,3 +116,9 @@ int EMemoryWriteStream::Write(const void* pSrc, int size)
 
     return size;
 }
+
+unsigned char EMemoryWriteStream::operator[](unsigned int i) const
+{
+    const unsigned char* p = m_blocks[(int)i / kBlockSize];
+    return p[i & (kBlockSize - 1)];
+}

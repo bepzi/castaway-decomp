@@ -35,6 +35,7 @@ public:
     virtual void UpdateMaterialCoefficients();
     static void InitClass();
     static void SetShadowAlpha(float alpha);
+    static void SetExtraGeometryModes(unsigned short modes) { m_extraGeometryModes = modes; }
     static void SetupShadowPass(ERC* prc);
     void SelectPasses(EPs2RC* pRC, int nPasses, int pass0, int hardwarePass0, int pass1, int hardwarePass1);
 
@@ -46,10 +47,10 @@ protected:
     void SelectPass(EPs2RC* pRC, int pass, int hardwarePass);
     void SelectTextureTransform(EPs2RC* pRC, int pass, int hardwarePass);
 
-    void EnableEnvironmentMap(int pass, unsigned short textureMatrixModes, bool reflect)
+    void EnableEnvironmentMap(int pass, unsigned short textureMatrixModes, ETextureGen textureGen)
     {
         ETCTransformSource source = E_TCSRC_REFLECT;
-        if (!reflect)
+        if (textureGen == E_TEXGEN_NORMAL)
         {
             source = E_TCSRC_NORMAL;
         }
@@ -62,12 +63,12 @@ protected:
     {
         if (m_geometryModes & E_GEOMETRY_LIGHTING)
         {
-            m_vAmbientCoefficients.x = m_sd.mat.vAmbientColor.x * kMaterialScale;
-            m_vAmbientCoefficients.y = m_sd.mat.vAmbientColor.y * kMaterialScale;
-            m_vAmbientCoefficients.z = m_sd.mat.vAmbientColor.z * kMaterialScale;
-            m_vDiffuseCoefficients.x = m_sd.mat.vDiffuseColor.x * kMaterialScale;
-            m_vDiffuseCoefficients.y = m_sd.mat.vDiffuseColor.y * kMaterialScale;
-            m_vDiffuseCoefficients.z = m_sd.mat.vDiffuseColor.z * kMaterialScale;
+            m_vAmbientCoefficients[0] = m_sd.mat.vAmbientColor[0] * kMaterialScale;
+            m_vAmbientCoefficients[1] = m_sd.mat.vAmbientColor[1] * kMaterialScale;
+            m_vAmbientCoefficients[2] = m_sd.mat.vAmbientColor[2] * kMaterialScale;
+            m_vDiffuseCoefficients[0] = m_sd.mat.vDiffuseColor[0] * kMaterialScale;
+            m_vDiffuseCoefficients[1] = m_sd.mat.vDiffuseColor[1] * kMaterialScale;
+            m_vDiffuseCoefficients[2] = m_sd.mat.vDiffuseColor[2] * kMaterialScale;
         }
     }
 

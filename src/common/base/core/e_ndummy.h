@@ -23,7 +23,9 @@ public:
     virtual unsigned int Read(unsigned char* buff);
     virtual void Write(EStream& s);
     ENDummy();
+    void Init(const char* szName, int nID, int nKeys);
     void Allocate() { m_dummyPointsArray.SetSize(m_nKeys, 0); }
+    void Deallocate() { m_dummyPointsArray.SetSize(0, 0); }
 
     char m_szName[MAX_NAME_SIZE];
     int m_nID;

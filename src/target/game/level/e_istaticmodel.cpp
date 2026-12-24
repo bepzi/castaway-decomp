@@ -575,7 +575,7 @@ void EIStaticModel::ReplaceTexture(ERTexture* pOldTexture, ERTexture* pNewTextur
     for (int i = 0; i < m_instanceData.m_nDigest; i++)
     {
         ERShader* pShader = m_instanceData.m_pDigest[i].m_pShader;
-        for (int iRenderPass = 0; iRenderPass < pShader->GetNumRenderPasses(); iRenderPass++)
+        for (int iRenderPass = 0; iRenderPass < pShader->GetShader()->GetNumRenderPasses(); iRenderPass++)
         {
             if (pShader->GetRTextureForRenderPass(iRenderPass) == pOldTexture)
             {

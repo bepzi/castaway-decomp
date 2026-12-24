@@ -755,5 +755,3 @@ float AdultSimAnimator::GetMovementVelocityFromStyle(SAnimator2::eWalkRunStyle s
     }
     return fVelocity;
 }
-
-const char* AdultSimAnimator::GetAutoCarryLabel() { return "Auto Carry"; }

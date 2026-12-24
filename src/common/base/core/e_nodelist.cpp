@@ -28,6 +28,17 @@ NLIteratorPtrType* ENodeList::AddTail(unsigned int data)
     return (NLIteratorPtrType*)i;
 }
 
+void ENodeList::AddHead(const ENodeList& list)
+{
+    NLIteratorPtrType* i = list.Tail();
+    while (IsValid(i))
+    {
+        NLIteratorPtrType* last = Last(i);
+        AddHead(GetData(i));
+        i = last;
+    }
+}
+
 void ENodeList::AddTail(const ENodeList& list)
 {
     NLIteratorPtrType* i = list.Head();
@@ -37,6 +48,18 @@ void ENodeList::AddTail(const ENodeList& list)
         AddTail(GetData(i));
         i = next;
     }
+}
+
+NLIteratorPtrType* ENodeList::InsertAfter(NLIteratorPtrType* target, const ENodeList& list)
+{
+    NLIteratorPtrType* i = list.Tail();
+    while (IsValid(i))
+    {
+        NLIteratorPtrType* last = Last(i);
+        InsertAfter(target, GetData(i));
+        i = last;
+    }
+    return Next(target);
 }
 
 NLIteratorPtrType* ENodeList::InsertAfter(NLIteratorPtrType* target, unsigned int data)

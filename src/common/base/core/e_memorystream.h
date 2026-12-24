@@ -71,6 +71,7 @@ public:
             size -= chunk;
         }
     }
+    unsigned char operator[](unsigned int i) const;
     virtual ~EMemoryWriteStream();
     virtual int GetPos() const { return m_pos; }
     virtual int Read(void*, int) { return 0; }

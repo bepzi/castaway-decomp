@@ -1,10 +1,11 @@
+#include "common/engine/core/e_app.h"
+#include "target/game/aptstring.h"
 #include "target/game/ui/targets/fcmtarget.h"
 #include "target/game/global.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/bbhtarget.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "target/game/simulator/core/neighborhood.h"
-#include "target/game/aptstring.h"
 #include "common/base/core/e_vec4.h"
 #include "target/game/optionsrecon.h"
 #include "common/engine/utility/e_vibrate.h"
@@ -16,6 +17,7 @@
 #include "target/game/wstringutil.h"
 #include "target/game/simulator/utility/stringbuffer2.h"
 #include "target/game/simulator/core/globs.h"
+#include "target/game/simulator/core/house.h"
 #include "uisimulatorsupport.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/samples.h"
@@ -514,6 +516,15 @@ void BBHTarget::HideBuildBuyHUD()
     m_displayState = false;
 }
 
+void BBHTarget::RecalculateLotValue()
+{
+    if (m_BBHLoaded && m_recalculateLotValue)
+    {
+        GetHouse()->ComputeAndStoreLotData();
+        m_recalculateLotValue = false;
+    }
+}
+
 void BBHTarget::UpdateBuildBuyHUD()
 {
     static int recordOfDollars = 999999;
@@ -756,4 +767,13 @@ bool BBHTarget::ShowCloneToolCallout()
         case eBBHMode_Wall_Remove:
             return false;
     }
+}
+
+void BBHTarget::SetInventoryMode(bool b)
+{
+    if (b == m_inventoryMode)
+    {
+        return;
+    }
+    m_inventoryMode = b;
 }

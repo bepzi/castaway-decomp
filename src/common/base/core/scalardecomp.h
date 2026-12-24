@@ -14,12 +14,15 @@ public:
     float CalcScale(float scale);
     void* operator new(size_t size);
     void operator delete(void* p);
+    int GetNumBits() const;
     float GetFrame(float frame);
     void NextSegment(float frame);
     void LastSegment(float frame);
     void Reset();
+    void SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame);
     void ResetEnd();
     void ReadAllVs();
+    void GetKeyframes(ScalarKeyframe* pKeyframes);
     void GetKeyframe(int keyframe, ScalarKeyframe& out);
     void GetVal(int pos, float& v);
     void GetVPoint(int keyframe, float& v);

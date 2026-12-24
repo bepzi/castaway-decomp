@@ -143,7 +143,6 @@ static const float kStickDeadZone = 0.1f;
 
 void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
 {
-    static bool cButtonCmdUp = true;
     EController* pCtrl;
     eastl::pair<InteractorCommand, eastl::pair<bool, ECTRL_CMD> >* it;
 
@@ -205,6 +204,7 @@ void InteractorModule::InteractorInputManager::InstanceData::Update(float delta)
         }
         else if (controllerCmd == ECTRL_CMD_VIEW_ACTION_TEXT)
         {
+            static bool cButtonCmdUp = true;
             if (!cButtonCmdUp)
             {
                 cButtonCmdUp = pCtrl->GetCmdUp(ECTRL_CMD_VIEW_ACTION_TEXT, m_controllerFilterID);

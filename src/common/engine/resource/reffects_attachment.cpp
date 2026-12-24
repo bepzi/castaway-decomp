@@ -3,6 +3,7 @@
 #include "common/engine/resource/reffects_attachment.h"
 
 E_IMPLEMENT_TYPE(REffectsAttachment, 1);
+E_IMPLEMENT_TYPE_STREAMING(REffectsAttachment)
 const unsigned char AttachmentNode::kUseEmitterPosForAlphaSort = 128;
 const unsigned char AttachmentNode::kSendEmitterPosToForeground = 64;
 

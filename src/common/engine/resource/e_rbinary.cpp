@@ -5,6 +5,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 E_IMPLEMENT_TYPE(ERBinary, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERBinary)
 
 ERBinary::ERBinary()
 {

@@ -41,6 +41,7 @@ namespace InteractorModule
         void CastRay();
         void CalculateCameraRotationPoint();
         void ClampPosToLot(EVec3& posToUpdate, float* scale_lot_down);
+        void ResetArrow();
         EVec3 GetPositionAlongCamZ(float dist);
         void UpdateCameraPosition();
         float GetCameraSpeedScaledByZoom();
@@ -53,6 +54,7 @@ namespace InteractorModule
                                 float& out_hit_dist);
         bool RaySceneObjectsIntersectTest(EIObjectMan* objMan);
         EInstance* FindClosestWall(EVec3& hit_point, bool force);
+        EInstance* FindClosestWallMultiSampled(EVec3& hit_point);
         EVec3 GetWallCorner(EInstance* instance, const EVec3& hit_pos);
         EVec2 CalculateArrowPos(const EVec3& world_pos);
         EVec2 GetArrowPos();
@@ -60,6 +62,7 @@ namespace InteractorModule
         bool AllowCursorNavigate() const;
         const EVec3& GetCameraRotationPoint() const { return m_CameraRotationPoint; }
 
+        float GetDistanceToLastSelection() const;
         bool CurrentHitPointisValid() const { return m_RayIntersectPos.z >= 0.0f; }
 
     private:

@@ -19,13 +19,14 @@ public:
     };
 
 public:
-    static void MakeString(const char* p);
-    static void AppendRectTags(char* pChar);
     virtual ~UIQDTarget();
     virtual char* GetVariable(const char* szVar);
     UIQDTarget();
     static unsigned short* GetQuickdataText(const char* szVar);
     static bool UIQDSubstitutionStrings(unsigned short* szString);
+    static bool UIQDReplaceTag(unsigned short* szString,
+                               const unsigned short* szTag,
+                               const unsigned short* szReplacement);
 };
 
 #endif

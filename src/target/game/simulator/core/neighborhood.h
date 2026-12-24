@@ -83,6 +83,10 @@ public:
         kNeighborhoodVarResidentHouseNum = 8,
         kNeighborhoodVarAspirationPointsLow = 12,
         kNeighborhoodVarAspirationPointsHigh = 13,
+        kNeighborhoodVarUnknown14 = 14,
+        kNeighborhoodVarUnknown15 = 15,
+        kNeighborhoodVarUnknown16 = 16,
+        kNeighborhoodVarUnknown17 = 17,
         kNeighborhoodVarUnknown18 = 18,
         kNeighborhoodVarPlayer2NeighborID = 19,
         kNeighborhoodVarTownGrowthLevel = 20,
@@ -103,6 +107,9 @@ public:
     signed short GetNeighborhoodVar(int i) const { return fVars[i]; }
     signed short& GetNeighborhoodVarRef(int i) { return fVars[i]; }
     void SetNeighborhoodVar(int i, short val) { fVars[i] = val; }
+    Neighbor* GetPlayer1Neighbor() { return FindNeighborByID(fVars[kNeighborhoodVarPlayer1NeighborID]); }
+    Neighbor* GetPlayer2Neighbor() { return FindNeighborByID(fVars[kNeighborhoodVarPlayer2NeighborID]); }
+    bool IsTutorialActive() const { return fVars[kNeighborhoodVarTutorialStage] != 0; }
     int GetNumNeighborHouses() { return fNeighborHouses.size(); }
     int GetNeighborHouseByIndex(int iIndex)
     {
@@ -113,6 +120,7 @@ public:
         return fNeighborHouses[iIndex];
     }
     void SetHouseNum(int houseNum) { fHouseNum = houseNum; }
+    bool IsNoHouseLoaded() const { return fHouseNum == 0; }
     static bool IsFreeplayLot(int) { return true; }
     bool IsEndSlideShowUp() { return false; }
     IGoalUnlock* GetGoalAndUnlockData() { return &m_goalUnlock; }
@@ -123,6 +131,7 @@ public:
     void PostSim();
     void Unload();
     int Load(NghResFile* pFile);
+    int GetNumberOfFamiliesOnIslands();
     void UpdateFamilyNumbers();
     int Save(NghResFile* pFile, int version);
     void DoStream(ReconBuffer* r, int version);
@@ -148,11 +157,16 @@ public:
     int RemoveFromFamily(Neighbor* n, bool bSilent);
     int AddNewCharacter(Neighbor** outNewNeighbor, bool bIsPet);
     int DeleteCharacter(Neighbor* n);
+    int CountCharacters();
     int GetFamilyFriendsCount(Family* family);
     int GetFamilyNetWorth(Family* family);
     SimCache& GetSimCache();
     int GetTotalAspirationPoints() const;
     void SetTotalAspirationPoints(int points);
+    int GetPlayer1AspirationPoints() const;
+    void SetPlayer1AspirationPoints(int points);
+    int GetPlayer2AspirationPoints() const;
+    void SetPlayer2AspirationPoints(int points);
     int MoveIn(Family* f, int houseNum, bool bIsTransition);
     void UpdateFamilyFriendsCount(Family* f);
     int GetNumberOfPeopleOnIslands();

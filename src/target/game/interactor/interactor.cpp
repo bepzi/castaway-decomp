@@ -867,6 +867,8 @@ void InteractorModule::Interactor::SnapToPos(const EVec3& pos)
 bool InteractorModule::Interactor::EitherStickCentered() const
 { return m_bStickCentered[kMoveStick] || m_bStickCentered[kCameraStick]; }
 
+bool InteractorModule::Interactor::HasMoved() const { return m_pos != m_lastPos; }
+
 int InteractorModule::Interactor::GetPlayerId() const { return m_playerId; }
 
 void InteractorModule::Interactor::SetDrawState(int drawState) { m_DrawState = drawState; }
@@ -887,12 +889,12 @@ void InteractorModule::Interactor::SetBaseCursorStateAndHighlight(CURTarget::Cur
 
 bool InteractorModule::Interactor::BlockInteractorUpdate()
 {
+#if defined(EA_PLATFORM_REVOLUTION)
     bool menuAvail =
         _gd.m_pH2DTarget && _gd.m_pH2DTarget->m_pActionMenu && _gd.m_pH2DTarget->m_pActionMenu->IsMenuAvailable();
-#if defined(EA_PLATFORM_REVOLUTION)
     bool paused = _gd.m_pH2DTarget && _gd.m_pH2DTarget->GetPauseMenuActive();
     return paused || !menuAvail || _gd.m_SimSwitcherLockout;
 #else
-    return !menuAvail || _gd.m_SimSwitcherLockout;
+    return false;
 #endif
 }

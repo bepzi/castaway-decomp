@@ -21,11 +21,7 @@ struct EPrefetchMsg
     EEvent* pReply;
 };
 
-void UseScratchBuff()
-{
-    EScratchBuffUser user;
-    _scratchBuffMan.ReleaseBuffer(&user);
-}
+EResPrefetch _resPrefetch;
 
 EResPrefetch::~EResPrefetch()
 {
@@ -112,6 +108,13 @@ void EResPrefetch::DoBegin(EPrefetchMsg* pMsg)
     delete pMsg;
 }
 #pragma auto_inline reset
+
+void UseScratchBuff()
+{
+    EScratchBuffUser user;
+    _scratchBuffMan.TryAcquireBuffer(&user, __FILE__, __LINE__);
+    _scratchBuffMan.ReleaseBuffer(&user);
+}
 
 void EResPrefetch::LoadAnotherBlock()
 {
@@ -213,3 +216,31 @@ void EResPrefetch::Flush()
     m_msgQueue.Send((unsigned int)&msg, true);
     ev.Wait();
 }
+
+void EResPrefetch::Cancel()
+{
+    EEvent ev(1);
+    EPrefetchMsg msg;
+    msg.pReply = &ev;
+    msg.type = E_PF_CANCEL;
+    msg.pResMan = NULL;
+    msg.pResource = NULL;
+    msg.resId = -1;
+
+    m_msgQueue.Send((unsigned int)&msg, true);
+    ev.Wait();
+}
+
+void EResPrefetch::Begin(EResourceManager* pResMan, EResource* pResource, unsigned int resId)
+{
+    Cancel();
+
+    EPrefetchMsg* pMsg = new EPrefetchMsg;
+    pMsg->type = E_PF_BEGIN;
+    pMsg->resId = resId;
+    pMsg->pResource = pResource;
+    pMsg->pResMan = pResMan;
+    m_msgQueue.Send((unsigned int)pMsg, true);
+}
+
+float EResPrefetch::GetLoadProgress() const { return m_loading ? m_loadProgress : 1.0f; }

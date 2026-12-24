@@ -15,6 +15,7 @@ class HeightFade
 {
 public:
     HeightFade() : m_ceilingAlpha(0.0f) {}
+    void Reset();
     void Setup(const EVec3& eye);
     EVec3 GenerateAdjustedInterestPt(const EVec3& baseEyePoint, EVec3 baseInterestPoint);
     void SetCeilingForceInvisible(bool forceCeilingTransparent);
@@ -24,6 +25,7 @@ private:
     float m_viewHeight;
     float m_ceilingAlpha;
     bool m_forceCeilingTransparent;
+    bool m_isEnabled;
 };
 
 class PyramidFade

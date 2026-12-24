@@ -19,9 +19,11 @@
             EA_DEBUG_BREAK(); \
         }                     \
     } while (0)
+#define E_VERIFY(e) E_ASSERT(e)
 #else
 #define E_ASSERT(e) \
     if ((e) == false) {}
+#define E_VERIFY(e) ((void)(e))
 #endif
 
 #endif

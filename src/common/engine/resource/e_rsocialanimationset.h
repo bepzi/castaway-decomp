@@ -22,7 +22,7 @@ struct AnimSetIndex
 class ERSocialAnimationSet : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERSocialAnimationSet, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERSocialAnimationSet, EResource);
     virtual ~ERSocialAnimationSet();
     ERSocialAnimationSet();
     void Load(EFile* pFile);

@@ -27,6 +27,7 @@ static float kFontZValue = 0.5f;
 #endif
 EVec2 ERFont::m_vScaler(1.0f, 1.0f);
 E_IMPLEMENT_TYPE(ERFont, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERFont)
 
 ERFont::ERFont()
 {
@@ -146,17 +147,21 @@ struct EKerningPair
 static inline unsigned int GetFontChar(void* szString, bool doubleByte, unsigned int i)
 { return doubleByte ? ((unsigned short*)szString)[i] : ((unsigned char*)szString)[i]; }
 
-inline void ERFont::SelectPageShader(ERC* prc, EFontPage* pPage)
+inline void ERFont::SelectPage(ERC* prc, int page)
 {
+    if (m_cPage != page)
+    {
+        m_cPage = page;
 #if defined(EA_PLATFORM_REVOLUTION)
-    unsigned char zTest = _ngcRenderer.m_zTest;
-    unsigned char zMethod = _ngcRenderer.m_zMethod;
-    unsigned char zWrite = _ngcRenderer.m_zWrite;
+        unsigned char zTest = _ngcRenderer.m_zTest;
+        unsigned char zMethod = _ngcRenderer.m_zMethod;
+        unsigned char zWrite = _ngcRenderer.m_zWrite;
 #endif
-    pPage->m_pRShader->Select(prc, 0);
+        m_pCurrentSize->m_pPages[page]->m_pRShader->Select(prc, 0);
 #if defined(EA_PLATFORM_REVOLUTION)
-    prc->ZTest(zTest, zMethod, zWrite, 0);
+        prc->ZTest(zTest, zMethod, zWrite, 0);
 #endif
+    }
 }
 
 static void CenterRectInMatrix(float* pRect, EMat4& m)
@@ -343,11 +348,7 @@ void ERFont::DoDraw(void* szString,
         int numRectsInList = 0;
         if (prc)
         {
-            if (m_cPage != usePage)
-            {
-                m_cPage = usePage;
-                SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
-            }
+            SelectPage(prc, usePage);
 
             EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
             invTextureWidth = 1.0f / pPage->m_xsize;
@@ -668,11 +669,7 @@ void ERFont::DoDrawNormalize(void* szString,
         int numRectsInList = 0;
         if (prc)
         {
-            if (m_cPage != usePage)
-            {
-                m_cPage = usePage;
-                SelectPageShader(prc, m_pCurrentSize->m_pPages[usePage]);
-            }
+            SelectPage(prc, usePage);
 
             EFontPage* pPage = m_pCurrentSize->m_pPages[usePage];
             invTextureWidth = 1.0f / pPage->m_xsize;

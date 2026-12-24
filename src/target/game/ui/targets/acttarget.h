@@ -22,6 +22,7 @@ public:
     };
 
     static const int kNumPositions = 9;
+    static const int kItemSize = 38;
 
 public:
     struct ACTRecord;
@@ -112,11 +113,11 @@ public:
     void ReOrderActionQueue();
     void DebugListValidation() const;
     const Interaction* GetInteractionFromID(int id) const;
+    void EnterCancelMode();
     void CancelCurrentObject();
     void UpdateCancelModeWidgets();
-
-    const char* GetCancelModeCallback();
     void ExitCancelMode();
+    void MoveCancelModeSelection(bool next);
 
 private:
     EVec2 m_pos[kNumPositions];

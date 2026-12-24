@@ -36,6 +36,7 @@ public:
     }
     void* operator new(size_t, void* p) { return p; }
     EString operator+(const char* sz) const { return EString(*this, sz); }
+    explicit EString(char c);
     EString(const char* szSource1, const char* szSource2);
     void SetToNull();
     void Deallocate(char* p);
@@ -53,16 +54,38 @@ public:
     void Empty();
     int Compare(const char* sz) const;
     int CompareNoCase(const char* sz) const;
+    bool MatchesWildcard(const char* szPattern) const;
     EString Mid(int nFirst, int count) const;
     EString Left(int count) const;
+    EString Right(int count) const;
 
+    EString& operator+=(char c);
     EString& operator+=(const char* sz);
+    EString& operator+=(const unsigned short* sz);
+    EString& TrimRight(char c);
+    void Replace(int nIndex, int count, const char* sz);
+    bool Replace(const char* szOld, const char* szNew);
+    void Delete(int nIndex, int count);
+    int ReverseFind(char c) const;
+    void Insert(int nIndex, const char* sz);
+    void Insert(int nIndex, char c);
 
     EString& Convert(int value);
+    EString& Convert(unsigned int value);
+    EString& Convert(const unsigned short* sz);
+    EString& Convert(float fValue);
     EString ExtractFilename() const;
+    EString ExtractPath() const;
     void AppendSlash();
+    void StripFilename();
     EString& MakeLegalFilename();
     EString& MakeLegalSymbolName();
+    EString ChangeExtension(const char* szExtension) const;
+    EString& AppendPath(const char* szPath);
+    EString& PadRight(int nLength, char c);
+    bool EndsWith(const char* sz) const;
+    EString& Prepend(const char* sz);
+    bool Contains(char c) const;
     void ForwardToBackSlashes();
     static void ForwardToBackSlashes(char* sz);
     static void BackToForwardSlashes(char* sz);

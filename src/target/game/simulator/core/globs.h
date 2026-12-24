@@ -33,6 +33,7 @@ public:
 public:
     void Startup();
     void Shutdown();
+    static int GetHouseNumber();
 
     static cSimulator* pSimulator;
     static ObjectFolder* pObjectFolder;
@@ -64,6 +65,8 @@ public:
     bool gSpriteAntialiasingEnabled;
     bool gLampLightingEnabled;
 };
+
+extern Globs* globs;
 
 inline cSimulator* GetSimulator() { return Globs::pSimulator; }
 inline ObjectFolder* GetObjectFolder() { return Globs::pObjectFolder; }

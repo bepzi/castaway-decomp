@@ -18,6 +18,7 @@ public:
     CTilePt();
     CTilePt(const CTilePt& pt);
     CTilePt(const FTilePt& in, int inLevel);
+    CTilePt(const CTilePt& pt, int inLevel);
     CTilePt(int x, int y, int level);
     CTilePt(float x, float y, int level);
     CTilePt(eCTilePtDir dir, int inLevel);
@@ -28,6 +29,9 @@ public:
     bool operator!=(const CTilePt& pt) const;
 
     bool operator<(const CTilePt& pt) const;
+    bool operator>(const CTilePt& pt) const;
+    bool operator<=(const CTilePt& pt) const;
+    bool operator>=(const CTilePt& pt) const;
 
     CTilePt& operator+=(const CTilePt& pt);
     CTilePt& operator-=(const CTilePt& pt);
@@ -40,13 +44,17 @@ public:
     int GetX() const;
     int GetY() const;
     void Get(int* x, int* y) const;
+    void Get(int* x, int* y, int* level) const;
     int SetX(int x);
     int SetY(int y);
     void Set(int x, int y);
     void Set(int x, int y, int level);
+    void Set(const FTilePt& in);
     void Set(float x, float y, int level);
     int GetLevel() const;
     void SetLevel(int level);
+    void SetLevel(const CTilePt& pt);
+    static eCTilePtDir GetExactDirection(const CTilePt& origin, const CTilePt& end);
     static eCTilePtDir GetTileDirection(const CTilePt& origin, const CTilePt& end);
 
     signed char mX;

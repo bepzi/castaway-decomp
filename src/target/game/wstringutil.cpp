@@ -78,6 +78,46 @@ bool SubstituteString(const unsigned short* formatString,
     return true;
 }
 
+bool SubstituteButtonString(const unsigned short* formatString,
+                            const unsigned short* buttonName,
+                            const unsigned short* substring,
+                            StackString2<256>& outBuff)
+{
+    int symbolLen = _sButtonSymbol.length();
+    bool bFound = false;
+
+    outBuff.erase();
+    const unsigned short* pText = formatString;
+    const unsigned short* pLbrack = ewcsstr(pText, _sLbrack.c_str());
+    while (pLbrack != NULL)
+    {
+        const unsigned short* pRbrack = ewcsstr(pLbrack, _sRbrack.c_str());
+        if (pRbrack == NULL)
+        {
+            break;
+        }
+
+        outBuff.append(pText, pLbrack - pText);
+        const unsigned short* pName = pLbrack + 1 + symbolLen;
+        if (ewcsncmp(pLbrack + 1, _sButtonSymbol.c_str(), symbolLen) == 0 && pRbrack - pName == ewcslen(buttonName) &&
+            ewcsncmp(pName, buttonName, pRbrack - pName) == 0)
+        {
+            outBuff.append(substring, -1);
+            bFound = true;
+        }
+        else
+        {
+            outBuff.append(pLbrack, pRbrack - pLbrack + 1);
+        }
+
+        pText = pRbrack + 1;
+        pLbrack = ewcsstr(pText, _sLbrack.c_str());
+    }
+
+    outBuff.append(pText, -1);
+    return bFound;
+}
+
 void GetTimeString(int hours, int mins, const unsigned short*, StackString2<256>& outStr)
 {
     StackString2<256> szTimeFormat;

@@ -2,6 +2,7 @@
 #define TARGET_GAME_SIMULATOR_UTILITY_STRSET_H
 
 #include "common/base/core/e_locstring.h"
+#include "common/engine/resource/e_redithtreeset.h"
 #include "target/game/simulator/core/namespaceselector.h"
 
 class StringBuffer;

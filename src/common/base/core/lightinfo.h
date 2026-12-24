@@ -9,6 +9,7 @@ class SimsLightInfo
 {
 public:
     void Read(EFile* s);
+    void Write(EFile* s) const;
 
     signed short m_type;
     unsigned short m_flags;

@@ -43,10 +43,11 @@ void EBoundTreeNode::DeleteTree()
     }
 }
 
-void EBoundTreeNode::CreateLeaves()
+void EBoundTreeNode::SetChild(int i, EStorable* pChild)
 {
-    for (int i = 0; i < kNumChildren; i++)
+    m_pChildren[i] = pChild;
+    if (pChild && IsBoundTreeNode(pChild))
     {
-        m_pChildren[i] = new EStorable;
+        ((EBoundTreeNode*)pChild)->m_pParent = this;
     }
 }

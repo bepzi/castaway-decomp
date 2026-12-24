@@ -6,6 +6,7 @@
 #include "common/base/e_standard_trace.h"
 #include "common/base/ps2/e_ps2filesystem.h"
 #include "common/base/stdio/ea_printf.h"
+#include "common/engine/core/e_scheduler.h"
 #include "common/engine/ps2/e_ps2audio.h"
 #include "common/engine/ps2/e_ps2graphics.h"
 #include "common/engine/ps2/e_ps2immediaterc.h"
@@ -51,12 +52,16 @@ class EPs2DebugTimers
 {
 public:
     EPs2DebugTimers();
+    void SetName(int timer, const char* pName);
+    void Start(int timer);
+    void Stop(int timer);
+    void AddTime(int timer, int cycles);
 
 protected:
     struct Timer
     {
-        int m_unknown0;
-        int m_unknown4;
+        int m_elapsed;
+        int m_start;
         int m_unknown8;
         char m_name[kMaxDebugTimerName];
     };
@@ -70,12 +75,21 @@ EPs2DebugTimers::EPs2DebugTimers()
 {
     for (int i = 0; i < kNumDebugTimers; i++)
     {
-        m_timers[i].m_unknown0 = 0;
-        m_timers[i].m_unknown4 = 0;
+        m_timers[i].m_elapsed = 0;
+        m_timers[i].m_start = 0;
         m_timers[i].m_unknown8 = 0;
         Sprintf(m_timers[i].m_name, s_debugTimerNames[i]);
     }
 }
+
+void EPs2DebugTimers::SetName(int timer, const char* pName) { Sprintf(m_timers[timer].m_name, pName); }
+
+void EPs2DebugTimers::Start(int timer) { m_timers[timer].m_start = _ps2Engine.GetClockCycles(); }
+
+void EPs2DebugTimers::Stop(int timer)
+{ m_timers[timer].m_elapsed = _ps2Engine.GetClockCycles() - m_timers[timer].m_start; }
+
+void EPs2DebugTimers::AddTime(int timer, int cycles) { m_timers[timer].m_elapsed += cycles; }
 
 EPs2DebugTimers _ps2DebugTimers;
 
@@ -83,6 +97,7 @@ EEngine* _pEngine = NULL;
 EPs2Engine _ps2Engine;
 
 const char* _moduleDirectories[] = { "IOP/", "IOP2/", "IREXTRA/" };
+const int _numModuleDirectories = sizeof(_moduleDirectories) / sizeof(_moduleDirectories[0]);
 
 static bool s_bSaveModuleCache = false;
 volatile bool _powerOffRequested = false;
@@ -345,15 +360,9 @@ void EPs2Engine::FreeModuleCache()
     SAFE_DELETE(m_pModuleCache);
 }
 
-bool EPs2Engine::ReadModuleFile(EString& path, EPs2IopModule*& pModule, unsigned int& size)
+bool EPs2Engine::ReadModuleFile(const char* pPath, EPs2IopModule*& pModule, unsigned int& size)
 {
-    if (!m_bUseHostFiles)
-    {
-        path += ";1";
-    }
-
     char discPath[kMaxModulePath];
-    const char* pPath = path;
     if (!m_bUseHostFiles)
     {
         strcpy(discPath, pPath);
@@ -394,18 +403,30 @@ bool EPs2Engine::ReadModuleFile(EString& path, EPs2IopModule*& pModule, unsigned
 void EPs2Engine::LoadModuleFile(const char* pName, EPs2IopModule*& pModule, unsigned int& size)
 {
     EString path = m_rootPath + "IOP/" + EString(pName).MakeUpper() + ".IRX";
+    if (!m_bUseHostFiles)
+    {
+        path += ";1";
+    }
     if (ReadModuleFile(path, pModule, size))
     {
         return;
     }
 
     path = m_rootPath + "IREXTRA/" + EString(pName).MakeUpper() + ".IRX";
+    if (!m_bUseHostFiles)
+    {
+        path += ";1";
+    }
     if (ReadModuleFile(path, pModule, size))
     {
         return;
     }
 
     path = m_rootPath + "IOP2/" + EString(pName).MakeUpper() + ".IRX";
+    if (!m_bUseHostFiles)
+    {
+        path += ";1";
+    }
     if (ReadModuleFile(path, pModule, size))
     {
         return;
@@ -539,16 +560,45 @@ bool EPs2Engine::LoadModule(const char* pName,
     return moduleId > 0;
 }
 
-bool EPs2Engine::UnloadModule(const char* pName)
+bool EPs2Engine::ModuleExists(const char* pName)
+{
+    const char* directories[] = { "IOP2/", "IREXTRA/", "IOP/", "", NULL };
+    for (int i = 0; directories[i]; i++)
+    {
+        EString path = m_rootPath + directories[i] + pName + ".IRX";
+        if (!m_bUseHostFiles)
+        {
+            path += ";1";
+            path.ForwardToBackSlashes();
+        }
+
+        int file = sceOpen(path, SCE_RDONLY);
+        if (file >= 0)
+        {
+            sceClose(file);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool EPs2Engine::UnloadModule(const char* pName, int* pResult)
 {
     EString name(pName);
     int moduleId = sceSifSearchModuleByName(name);
     if (moduleId >= 0)
     {
         int result;
-        if (sceSifStopModule(moduleId, 1, "", &result) >= 0 && sceSifUnloadModule(moduleId) >= 0)
+        if (sceSifStopModule(moduleId, 1, "", &result) >= 0)
         {
-            return true;
+            if (pResult)
+            {
+                *pResult = result;
+            }
+            if (sceSifUnloadModule(moduleId) >= 0)
+            {
+                return true;
+            }
         }
     }
     return false;
@@ -607,9 +657,9 @@ void EPs2Engine::GetDMARingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "DMA Ring";
     pInfo->m_heapId = kHeapInfoIdDMARing;
-    pInfo->m_totalKB = EPs2ImmediateRC::GetDmaRingSize() >> 10;
-    pInfo->m_freeKB = (EPs2ImmediateRC::GetDmaRingSize() - EPs2ImmediateRC::GetDmaRingUsed()) >> 10;
-    pInfo->m_largestFreeKB = (EPs2ImmediateRC::GetDmaRingSize() >> 10) - (EPs2ImmediateRC::GetDmaRingPeakUsed() >> 10);
+    pInfo->m_totalKB = EPs2ImmediateRC::GetDmaRingSizeKB();
+    pInfo->m_freeKB = (EPs2ImmediateRC::kDmaRingSize - EPs2ImmediateRC::GetDmaRingUsed()) >> 10;
+    pInfo->m_largestFreeKB = EPs2ImmediateRC::GetDmaRingSizeKB() - (EPs2ImmediateRC::GetDmaRingPeakUsed() >> 10);
     pInfo->m_usedKB = (EPs2ImmediateRC::GetDmaRingPeakUsed() + 1023) >> 10;
     pInfo->m_numAllocations = EPs2ImmediateRC::GetDmaRingAllocCount();
     pInfo->m_unknown18 = 0;
@@ -622,17 +672,16 @@ void EPs2Engine::GetDMARingHeapInfo(HeapInfo* pInfo)
     pInfo->m_heapId = kHeapInfoIdDMARing;
     pInfo->m_start = (unsigned int)m_pDmaRing;
     // POTENTIAL RETAIL BUG: adds KB to an address in bytes
-    pInfo->m_end = pInfo->m_start + (EPs2ImmediateRC::GetDmaRingSize() >> 10);
+    pInfo->m_end = pInfo->m_start + EPs2ImmediateRC::GetDmaRingSizeKB();
 }
 
 void EPs2Engine::GetTextureRingMemoryUseInfo(HeapUseInfo* pInfo)
 {
     pInfo->m_name = "Texture Ring";
     pInfo->m_heapId = kHeapInfoIdTextureRing;
-    pInfo->m_totalKB = EPs2Renderer::GetTextureRingSize() >> 10;
-    pInfo->m_freeKB = (EPs2Renderer::GetTextureRingSize() - EPs2Renderer::GetTextureRingUsed()) >> 10;
-    pInfo->m_largestFreeKB =
-        (EPs2Renderer::GetTextureRingSize() >> 10) - (EPs2Renderer::GetTextureRingPeakUsed() >> 10);
+    pInfo->m_totalKB = EPs2Renderer::GetTextureRingSizeKB();
+    pInfo->m_freeKB = (EPs2Renderer::kTextureRingSize - EPs2Renderer::GetTextureRingUsed()) >> 10;
+    pInfo->m_largestFreeKB = EPs2Renderer::GetTextureRingSizeKB() - (EPs2Renderer::GetTextureRingPeakUsed() >> 10);
     pInfo->m_usedKB = (EPs2Renderer::GetTextureRingPeakUsed() + 1023) >> 10;
     pInfo->m_numAllocations = EPs2Renderer::GetTextureRingAllocCount();
     pInfo->m_unknown18 = 0;
@@ -645,7 +694,7 @@ void EPs2Engine::GetTextureRingHeapInfo(HeapInfo* pInfo)
     pInfo->m_heapId = kHeapInfoIdTextureRing;
     pInfo->m_start = (unsigned int)m_pTextureRing;
     // POTENTIAL RETAIL BUG: adds KB to an address in bytes
-    pInfo->m_end = pInfo->m_start + (EPs2Renderer::GetTextureRingSize() >> 10);
+    pInfo->m_end = pInfo->m_start + EPs2Renderer::GetTextureRingSizeKB();
 }
 
 void EPs2Engine::ResetRingPeakUsage()

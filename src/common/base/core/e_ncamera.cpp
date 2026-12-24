@@ -17,6 +17,14 @@ ENCamera::ENCamera()
 
 ENCamera::~ENCamera() {}
 
+void ENCamera::Init(const char* szName, int nID, int nKeys)
+{
+    strcpy(m_szName, szName);
+    m_nID = nID;
+    m_nKeys = nKeys;
+    Allocate();
+}
+
 void ENCamera::Write(EStream& s)
 {
     int nVersion = kVersion;

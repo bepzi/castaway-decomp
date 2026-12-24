@@ -13,6 +13,7 @@ const unsigned short* ewcschr(const unsigned short* s, unsigned short c);
 unsigned short* ewcsstr(const unsigned short* s, const unsigned short* pattern);
 const unsigned short* ewcscat(unsigned short* out, const unsigned short* in);
 size_t IntToWString(int value, unsigned short* outBuff, size_t outBuffSize, int width);
+size_t FloatToWString(float fValue, unsigned short* outBuff, size_t outBuffSize);
 size_t CopyCharStrToWString(const char* pIn, unsigned short* pOut, size_t nMax);
 size_t CopyWStringToCharStr(const unsigned short* pIn, char* pOut, size_t nMax);
 

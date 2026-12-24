@@ -34,6 +34,7 @@ TLinkedList<ERShaderUpdate, offsetof(ERShaderUpdate, pLast), offsetof(ERShaderUp
 EMutex ERShader::s_updateListMutex;
 unsigned char ERShader::m_defaultShaderState = 0;
 E_IMPLEMENT_TYPE(ERShader, 2);
+E_IMPLEMENT_TYPE_STREAMING(ERShader)
 
 ERShader::ERShader()
     : m_pShader(NULL)
@@ -54,8 +55,6 @@ ERShader::ERShader()
     , m_pInterpParams(NULL)
 {
 }
-
-inline void ERShader::operator delete(void* p) { _shaderman.Free(p); }
 
 inline void* ERShaderUpdate::operator new(size_t size) { return _shaderman.Alloc(size, 8); }
 
@@ -1146,12 +1145,12 @@ bool ERShader::HasCommonTexture(ERShader* pA, ERShader* pB)
     {
         return false;
     }
-    if (pA->GetNumRenderPasses() != pB->GetNumRenderPasses())
+    if (pA->GetShader()->GetNumRenderPasses() != pB->GetShader()->GetNumRenderPasses())
     {
         return false;
     }
 
-    unsigned int numRP = pA->GetNumRenderPasses();
+    unsigned int numRP = pA->GetShader()->GetNumRenderPasses();
     for (unsigned int i = 0; i < numRP; i++)
     {
         if (pA->m_rtextureIdList[i] != pB->m_rtextureIdList[i])

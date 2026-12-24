@@ -11,6 +11,14 @@ FastAllocPool::FastAllocPool(char*, void* pPool, int blockSize, int numBlocks)
 
 FastAllocPool::~FastAllocPool() {}
 
+void FastAllocPool::Reset()
+{
+    if (m_allocPool)
+    {
+        Init(m_allocPool, m_blockSize, m_poolBlocks);
+    }
+}
+
 void FastAllocPool::Init(void* pPool, int blockSize, int numBlocks)
 {
     m_allocPool = (AllocBlock*)pPool;

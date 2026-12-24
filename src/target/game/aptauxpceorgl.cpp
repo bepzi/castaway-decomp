@@ -68,6 +68,8 @@ static const float kCustomControlDepth = 0.5f;
 static const float kStencilCustomControlDepth = 0.25f;
 #endif
 
+extern structDrawCBparams s_drawCBparams;
+
 static const int kMaxFlashNameLength = 256;
 static const int kMaxAllocStringLength = 4096;
 static const int kMaxDrawStringLength = 2048;
@@ -100,6 +102,7 @@ struct LoadParams
 
 static LoadParams* aFinishedLoads[kMaxFinishedLoads];
 static int nFinishedLoads = 0;
+int nPendingLoads = 0;
 static ERC* gPrc;
 static EClock* aptClock = NULL;
 static UIObjectBase* gpUiObjectList[kMaxUiObjects];
@@ -149,6 +152,13 @@ bool debugLoadSavedInputs(const char* szName)
     efclose(savedInputsFile);
     savedInputsFile = NULL;
     return true;
+}
+
+void debugToggleLoopSavedInputs()
+{
+    static bool bLoop;
+    bLoop = !bLoop;
+    AptDebugSetLoopSavedInputs(bLoop);
 }
 
 void* SimsAptMalloc(size_t nSize)
@@ -1802,22 +1812,21 @@ void UCS2ToUTF8(unsigned short* pSrc, int nLen, char* pDst)
 
     for (int i = 0; i < nLen; i++)
     {
-        if (*pSrc <= 0x7F)
+        if (pSrc[i] <= 0x7F)
         {
-            *pDst++ = *pSrc;
+            *pDst++ = pSrc[i];
         }
-        else if (*pSrc <= 0x7FF)
+        else if (pSrc[i] <= 0x7FF)
         {
-            *pDst++ = ((*pSrc & 0x7C0) >> 6) | 0xC0;
-            *pDst++ = (*pSrc & 0x3F) | 0x80;
+            *pDst++ = ((pSrc[i] & 0x7C0) >> 6) | 0xC0;
+            *pDst++ = (pSrc[i] & 0x3F) | 0x80;
         }
         else
         {
-            *pDst++ = ((*pSrc & 0xF000) >> 12) | 0xE0;
-            *pDst++ = ((*pSrc & 0xFC0) >> 6) | 0x80;
-            *pDst++ = (*pSrc & 0x3F) | 0x80;
+            *pDst++ = ((pSrc[i] & 0xF000) >> 12) | 0xE0;
+            *pDst++ = ((pSrc[i] & 0xFC0) >> 6) | 0x80;
+            *pDst++ = (pSrc[i] & 0x3F) | 0x80;
         }
-        pSrc++;
     }
 }
 

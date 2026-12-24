@@ -148,6 +148,8 @@ public:
     virtual void MovieFrame(EMovie* pMovie);
     virtual void SetAlpha(float alpha);
     virtual void SetFogValues(float, const EVec4&);
+    float GetFogValue() const { return m_fogValue; }
+    EVec4 GetFogColor() const { return m_vFogColor; }
     virtual void SetAlphaPlane(float, EVec4, float, float);
     virtual void* AllocVertexData(size_t) { return NULL; }
     virtual void ParticleListInfo(EGEParticleListInfo*);
@@ -159,6 +161,7 @@ public:
     virtual void GeometrySetup() {}
     virtual void FlushQueuedMatrices();
     virtual void Unknown92(const EVec3* pColors);
+    void* operator new(size_t size);
     void operator delete(void* p);
     void SinglePassDisplayList(EDL* pDL);
     void SetMipBias(float scale);
@@ -175,7 +178,9 @@ public:
     void SetMicroProgram(int program);
     void Flush();
 
-    static unsigned int GetDmaRingSize() { return kDmaRingSize; }
+    bool HasPacket() const { return m_pPacket != NULL; }
+
+    static unsigned int GetDmaRingSizeKB() { return kDmaRingSize >> 10; }
     static unsigned int GetDmaRingUsed() { return s_dmaRingUsed; }
     static unsigned int GetDmaRingPeakUsed() { return s_dmaRingPeakUsed; }
     static unsigned int GetDmaRingAllocCount() { return s_dmaRingAllocCount; }
@@ -209,7 +214,14 @@ public:
 private:
     void SendPacket();
     void FinishPacket();
+    void RestartPacket()
+    {
+        FinishPacket();
+        OpenPacket();
+    }
+    bool IsRingUsed(unsigned char* pStart, int size);
     void* AllocRing(int size);
+    void WaitForRing(unsigned char* pStart, int size);
     void LoadMicroProgram(int program);
     void UpdateAlpha();
     void SendState();
@@ -217,103 +229,19 @@ private:
     void SelectMipMaps();
     void MakeMipMaps(EPs2Texture* pTexture);
 
-    void OpenPacket()
-    {
-        m_packetOpen = true;
-        m_pPacketStart = m_pPacket = (EPs2Quadword*)kScratchpad;
-        m_packetSize = kMaxPacketSize;
-    }
-
-    EPs2Quadword* AddDmaTag(unsigned int tag, const void* pAddress)
-    {
-        m_pPacket->words[0] = tag;
-        m_pPacket->words[1] = (unsigned int)pAddress;
-        EPs2Quadword* pTag = m_pPacket;
-        m_pPacket++;
-        return pTag;
-    }
-
-    void AddTag(unsigned int tag, const void* pAddress, unsigned int vifCode0, unsigned int vifCode1)
-    {
-        m_pPacket->Word(0) = tag;
-        m_pPacket->Word(1) = (unsigned int)pAddress;
-        m_pPacket->Word(2) = vifCode0;
-        m_pPacket->Word(3) = vifCode1;
-        m_pPacket++;
-    }
-
-    void AddFlush()
-    {
-        EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt, NULL);
-        pTag->Word(2) = SCE_VIF1_SET_FLUSH();
-        pTag->Word(3) = SCE_VIF1_SET_NOP();
-    }
-
-    EPs2Quadword* AddUnpack(int nQuadwords, int vuAddress = 0)
-    {
-        m_pPacket->Word(0) = kDmaTagCnt | nQuadwords;
-        m_pPacket->Word(1) = 0;
-        m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
-        m_pPacket->Word(3) = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | vuAddress, nQuadwords, SCE_VIF1_V4_32);
-        m_pPacket++;
-        EPs2Quadword* pData = m_pPacket;
-        m_pPacket += nQuadwords;
-        return pData;
-    }
-
-    EPs2Quadword* AddUnpackToAddress(int nQuadwords, int vuAddress)
-    {
-        AddTag(kDmaTagCnt | nQuadwords, NULL, SCE_VIF1_SET_NOP(),
-               SCE_VIF1_SET_UNPACK(vuAddress, nQuadwords, SCE_VIF1_V4_32));
-        EPs2Quadword* pData = m_pPacket;
-        m_pPacket += nQuadwords;
-        return pData;
-    }
-
-    void AddUnpackRef(const void* pData, int nQuadwords, int vuAddress = 0)
-    {
-        m_pPacket->Word(0) = kDmaTagRef | nQuadwords;
-        m_pPacket->Word(1) = (unsigned int)pData;
-        m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
-        m_pPacket->Word(3) = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | vuAddress, nQuadwords, SCE_VIF1_V4_32);
-        m_pPacket++;
-    }
-
-    void AddCall(const void* pPacket)
-    {
-        m_pPacket->Word(0) = kDmaTagCall;
-        m_pPacket->Word(1) = (unsigned int)pPacket;
-        m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
-        m_pPacket->Word(3) = SCE_VIF1_SET_NOP();
-        m_pPacket++;
-    }
-
-    uint64_t* BeginGsPacket(int size)
-    {
-        int nRegisters = size >> 1;
-        int nQuadwords = nRegisters + 1;
-        AddTag(kDmaTagCnt | nQuadwords, NULL, SCE_VIF1_SET_NOP(),
-               SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, nQuadwords, SCE_VIF1_V4_32));
-        m_gsPacketSize = size;
-        m_pGsPacket = m_pPacket;
-        m_pPacket += nQuadwords;
-        m_pGsPacket->low = SCE_GIF_SET_TAG(nRegisters, 1, 0, 0, SCE_GIF_PACKED, 1);
-        m_pGsPacket->high = SCE_GIF_PACKED_AD;
-        return &m_pGsPacket[1].low;
-    }
-
-    void RunMicroProgram(unsigned int address)
-    { AddTag(kDmaTagCnt, NULL, SCE_VIF1_SET_NOP(), SCE_VIF1_SET_MSCAL(address)); }
-
+    void OpenPacket();
+    bool HasPacketSpace(int nQuadwords) const;
+    void AddTag(unsigned int tag, int nQuadwords, const void* pAddress, unsigned int vifCode0, unsigned int vifCode1);
+    EPs2Quadword* AddUnpack(int vuAddress, int nQuadwords);
+    EPs2Quadword* AddUnpackToAddress(int vuAddress, int nQuadwords);
+    EPs2Quadword* AddDmaTag(unsigned int tag, int nQuadwords, const void* pAddress);
+    void AddFlush();
+    void AddUnpackRef(int vuAddress, int nQuadwords, const void* pData);
+    void AddCall(const void* pPacket);
+    uint64_t* BeginGsPacket(int size);
+    void RunMicroProgram(unsigned int address);
     bool IsMicroProgramLoaded(int program) const { return m_microProgram == program; }
-
-    void UseMicroProgram(int program)
-    {
-        if (!IsMicroProgramLoaded(program))
-        {
-            LoadMicroProgram(program);
-        }
-    }
+    void UseMicroProgram(int program);
 
     static const int kMaxPacketSize = 16368;
 

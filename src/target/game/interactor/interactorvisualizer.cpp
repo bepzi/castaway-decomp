@@ -1737,6 +1737,27 @@ void InteractorModule::InteractorVisualizer::SetupDrawCallback(EHouse*, int play
     }
 }
 
+void InteractorModule::InteractorVisualizer::Draw(ERC* prc, int playerId)
+{
+    s_pERC = prc;
+    Interactor* pInteractor = InteractorManager::GetSingleton()->GetPlayerInteractor(playerId, INVALID_TYPE);
+    if (pInteractor)
+    {
+        pInteractor->Draw(*this);
+    }
+}
+
+void InteractorModule::InteractorVisualizer::DrawResource(InteractorModule::Interactor& interactor,
+                                                          int modelId,
+                                                          const EVec3& color,
+                                                          const EVec3& pos)
+{
+    EMat4 orientation;
+    orientation.Id();
+    orientation.PostTranslate(pos.x, pos.y, pos.z);
+    DrawResource(interactor, modelId, color, &orientation);
+}
+
 bool InteractorModule::InteractorVisualizer::SelectShader(InteractorModule::Interactor& interactor, int shaderId)
 {
     InteractorResourceSet* pResourceSet = GetInteractorResourceSet(&interactor);
@@ -1897,6 +1918,20 @@ InteractorModule::InteractorResourceSet* InteractorModule::InteractorVisualizer:
     eastl::pair<eastl::pair<InteractorModule::Interactor*, InteractorModule::InteractorResourceSet>*, bool> result;
     result = m_InteractorResourcesMap.insert(eastl::make_pair(&interactor, insertSet));
     return &result.first->second;
+}
+
+bool InteractorModule::InteractorVisualizer::AddOrderTableData(InteractorModule::Interactor& interactor,
+                                                               const EOrderTableData& data)
+{
+    eastl::pair<InteractorModule::Interactor*, InteractorModule::InteractorResourceSet>* iter =
+        m_InteractorResourcesMap.find(&interactor);
+    if (iter == m_InteractorResourcesMap.end())
+    {
+        return false;
+    }
+
+    iter->second.AddOrderTableData(data);
+    return true;
 }
 
 bool InteractorModule::InteractorVisualizer::DestroyResourceSet(InteractorModule::Interactor& interactor)

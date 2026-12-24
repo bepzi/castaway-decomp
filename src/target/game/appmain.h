@@ -94,6 +94,8 @@ extern EBtnToCmdAssoc g_simsCtrlCommands[];
 extern PlayerCheats g_playerCheats;
 extern int g_simsCtrlNumCommands;
 extern float gRebootTimer;
+extern bool gRebootRequested;
+extern int gScreenShotCount;
 extern volatile int aProfile;
 
 #endif

@@ -4,6 +4,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 E_IMPLEMENT_TYPE(ERSoundTrackData, 1);
+E_IMPLEMENT_TYPE_STREAMING(ERSoundTrackData)
 
 ERSoundTrackData::ERSoundTrackData() {}
 

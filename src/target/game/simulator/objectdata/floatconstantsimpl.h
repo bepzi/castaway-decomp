@@ -30,6 +30,7 @@ public:
     virtual bool Has(const char* name);
     virtual int Load(unsigned int fileID, short id);
     static FloatConstantsQuickData* CreateInstance();
+    static void DestroyInstance(FloatConstantsQuickData* p);
     FloatConstantsQuickData();
     int Load(iResFile* pFile, short id);
     static const FloatConstantItem* findItem(const FloatConstantItem* begin,

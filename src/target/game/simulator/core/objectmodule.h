@@ -57,9 +57,9 @@ public:
     };
 
 public:
-    static const char* GetSituationInfoLabel();
     virtual ~ObjectModule() {}
     virtual bool DoCommand(short cmd, int info);
+    cXObject* GetDisabler(int i) { return fDisablers[i]; }
     signed short AddObject(cXObject* obj, short newID) { return AddObject(obj, newID, false); }
     bool IsKillingAllObjects() const { return m_KillingAllObjects; }
     cXObject* GetFirst() { return fFirst; }
@@ -114,12 +114,14 @@ public:
     void ClearAwarenessOfObject(cXObject* objToBeCleared);
     void CleanupPeople(cXObject* respect);
     void BroadcastMessage(const char* message, int param);
+    void ShowSituationInfo(short personID);
     void UpdateWallAdjacencies();
     void InvalidateAllRoutes();
     void RelationshipAccessed(Neighbor* from, Neighbor* to, int, bool changed);
     void OffsetObjectMap(const CTilePt& inOffset);
     void OffsetWorld(const CTilePt& inOffset);
     bool SetTutorialObject(cXObject* obj);
+    cXObject* GetObjectByCategory(short category);
     void ComputeStats(int* familyObjectsValue,
                       int* lotObjectsValue,
                       bool* outHasPhone,

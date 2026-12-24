@@ -1,6 +1,7 @@
 #include "target/game/simulator/core/objectmodule.h"
 #include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/slots.h"
+#include <stdio.h>
 #include <string.h>
 #include "target/game/ui/targets/actionmenu.h"
 #include "target/game/simulator/core/portal.h"
@@ -24,6 +25,8 @@ static const int kFirstHighPileID = 16384;
 
 static const int kIdleStatusMask = 0xFFFF;
 static const int kSimFlagShift = 16;
+
+static const bool kDumpObjectWorth = false;
 
 ObjectModule::ObjectModule()
     : fInited(false)
@@ -1160,8 +1163,6 @@ signed short ObjectModule::AddObject(cXObject* obj, short newID, bool eol)
     return newID;
 }
 
-const char* ObjectModule::GetSituationInfoLabel() { return "show situation info"; }
-
 void ObjectModule::RemoveObject(cXObject* obj)
 {
     short id = obj->GetID();
@@ -1352,6 +1353,14 @@ void ObjectModule::BroadcastMessage(const char* message, int param)
     }
 }
 
+void ObjectModule::ShowSituationInfo(short personID)
+{
+    for (cXObject* srch = fFirst; srch; srch = srch->GetNext())
+    {
+        srch->RunTree("show situation info", personID, NULL);
+    }
+}
+
 void ObjectModule::UpdateWallAdjacencies()
 {
     for (cXObject* srch = fFirst; srch; srch = srch->GetNext())
@@ -1492,6 +1501,19 @@ bool ObjectModule::SetTutorialObject(cXObject* obj)
     return true;
 }
 
+cXObject* ObjectModule::GetObjectByCategory(short category)
+{
+    for (cXObject* obj = GetFirst(); obj; obj = obj->GetNext())
+    {
+        if (obj->GetData(cXObject::kObjDataCategory) == category)
+        {
+            return obj;
+        }
+    }
+
+    return NULL;
+}
+
 void ObjectModule::ComputeStats(int* familyObjectsValue,
                                 int* lotObjectsValue,
                                 bool* outHasPhone,
@@ -1503,6 +1525,16 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
     *outHasPhone = false;
     *outHasBaby = false;
     *hasUserPlacedObjects = false;
+
+    FILE* objWorthFile = NULL;
+    FILE* lotWorthFile = NULL;
+    if (kDumpObjectWorth)
+    {
+        objWorthFile = fopen("./ObjWorth.txt", "w");
+        lotWorthFile = fopen("./LotWorth.txt", "w");
+        fprintf(objWorthFile, "Name\tID\tValue\n");
+        fprintf(lotWorthFile, "Name\tID\tValue\n");
+    }
 
     cXObject* next;
     for (cXObject* srch = GetFirst(); srch; srch = next)
@@ -1540,6 +1572,10 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
         if (srch->IsDeletedByEvict())
         {
             *familyObjectsValue += srch->GetCurrentValue();
+            if (kDumpObjectWorth)
+            {
+                fprintf(objWorthFile, "%s\t%d\t%d\n", srch->GetName(), srch->GetID(), srch->GetCurrentValue());
+            }
         }
         else
         {
@@ -1550,9 +1586,19 @@ void ObjectModule::ComputeStats(int* familyObjectsValue,
                     break;
                 default:
                     *lotObjectsValue += srch->GetCurrentValue();
+                    if (kDumpObjectWorth)
+                    {
+                        fprintf(lotWorthFile, "%s\t%d\t%d\n", srch->GetName(), srch->GetID(), srch->GetCurrentValue());
+                    }
                     break;
             }
         }
+    }
+
+    if (kDumpObjectWorth)
+    {
+        fclose(objWorthFile);
+        fclose(lotWorthFile);
     }
 }
 

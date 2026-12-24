@@ -51,7 +51,15 @@ TreeBranchManager::TreeBranchManager()
 
 TreeBranchManager::~TreeBranchManager()
 {
-    for (int i = 0; i < WindTree::kTotalBranchOrientations; i++)
+    for (unsigned int j = 0; j < WindTree::kTotalBranchControllers; j++)
+    {
+        for (unsigned int i = 0; i < WindTree::kTotalBranchOrientations; i++)
+        {
+            delete m_pBranchInstances[j][i];
+        }
+    }
+
+    for (unsigned int i = 0; i < WindTree::kTotalBranchOrientations; i++)
     {
         delete m_pAngularSprings[i];
     }
@@ -657,6 +665,14 @@ void TreeBranchManager::DoAnimation()
         {
             m_pBranchInstances[j][i]->DoAnimation();
         }
+    }
+}
+
+void TreeBranchManager::CalculateConstants(float fElasticMod, float fStiffMulFactor, float fDragMulFactor)
+{
+    for (unsigned int i = 0; i < WindTree::kTotalBranchOrientations; i++)
+    {
+        m_pAngularSprings[i]->CalculateConstants(fElasticMod, fStiffMulFactor, fDragMulFactor);
     }
 }
 

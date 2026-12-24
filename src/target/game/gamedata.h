@@ -134,6 +134,7 @@ public:
     void GotoLiveMode() const;
     bool CopyrightUpdate(float fDeltaTime);
     void CopyrightDraw(ERC* prc);
+    void DrawFade(ERC* prc, float fAlpha) const;
     unsigned int GetLocalizedSims2Logo() const;
     unsigned int GetLocalizedEAMovie() const;
     unsigned int GetIntroMovie() const;
@@ -149,6 +150,7 @@ public:
     bool GotoXamMode(int hudMode, int lotNum, int temp3) const;
     bool CustomUiMode(int mode) const;
     int SetBuildBuyPlayer(int player);
+    void UnlockFreePlay();
 
     GameData::GameState m_gameState;
     EMemoryMeterWin m_memoryMeterWin;

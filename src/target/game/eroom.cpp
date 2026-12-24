@@ -1734,6 +1734,20 @@ void ERoomWall::getWallNormalOnSideOfCursor(const EVec3& v0, const EVec3& v1, co
     vNorm.y = vWallDir.x;
 }
 
+float ERoomWall::GetDistToCursor(const EVec2& vCursorPos)
+{
+    EVec3 v0 = m_c0.GetEVec3M();
+    EVec3 v1 = m_c1.GetEVec3M();
+    GetWallDims(m_seg, m_side, v0, v1);
+
+    EVec2 vNorm;
+    getWallNormalOnSideOfCursor(v0, v1, vCursorPos, vNorm);
+
+    EVec2 vToCursor(vCursorPos.x - v0.x, vCursorPos.y - v0.y);
+    float dist = vToCursor * vNorm;
+    return EABS(dist);
+}
+
 int ERoomWall::DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos)
 {
     EVec3 v0 = m_c0.GetEVec3M();

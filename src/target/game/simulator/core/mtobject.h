@@ -38,7 +38,14 @@ public:
     virtual cXMTObject* GetAnchorTile();
     cXMTObject* GetFirstMultiTileObject() { return fLeadObject ? fLeadObject : this; }
     cXMTObject* GetNextMultiTileObject() { return fMultiNext; }
-    bool IsLeadObject() { return fLeadObject ? this == fLeadObject : true; }
+    bool IsLeadObject()
+    {
+        if (fLeadObject)
+        {
+            return this == fLeadObject;
+        }
+        return true;
+    }
     ISimInstance* GetISimInstanceBaseVer() { return TreeSim::GetISimInstance(); }
     cXMTObject(ObjSelector* sel, cXMTObject* leader, ObjectModule* module);
     void SetLeader(cXMTObject* leader);

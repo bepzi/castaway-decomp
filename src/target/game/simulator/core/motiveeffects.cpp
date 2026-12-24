@@ -1,6 +1,7 @@
 #include "target/game/simulator/core/motivecurve.h"
 
 #include "target/game/simulator/core/motiveeffects.h"
+#include "target/game/simulator/core/motivecurvemap.h"
 #include "target/game/simulator/objectdata/itreetablead.h"
 #include "igoalunlock.h"
 #include "motive.h"

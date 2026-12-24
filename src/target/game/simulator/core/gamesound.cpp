@@ -13,6 +13,7 @@
 #include "common/engine/resource/e_rsoundevent.h"
 #include "common/base/e_standard_macros.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void DiscErrorCallback(bool bError)
 {
     static snd::eMode iSavedGameSoundMode = snd::kLive;
@@ -31,6 +32,7 @@ void DiscErrorCallback(bool bError)
         GetSoundPlayer()->SetGameMode(iSavedGameSoundMode);
     }
 }
+#endif
 
 cSoundPlayer::cSoundPlayer()
 {
@@ -239,6 +241,21 @@ void cSoundPlayer::PlayBySource(const char* eventName, short sourceID, int preLo
     PlayBySource(id, sourceID, preLoadMod, isFootStep);
 }
 
+void cSoundPlayer::PlayImmediate(const char* eventName, short sourceID)
+{
+    if (!fInitialized || !m_SoundOn || !eventName)
+    {
+        return;
+    }
+
+    ERSoundEvent* pEvent = (ERSoundEvent*)g_soundeventman.GetRef(EResourceManager::CalcId(eventName, true));
+    if (pEvent)
+    {
+        g_pBoxX->MappedEvent(pEvent, sourceID, 0.0f, false);
+        pEvent->DelRef();
+    }
+}
+
 void cSoundPlayer::PerhapsPlayFootstep(const char* eventName, short sourceID)
 {
     if (!fInitialized || !m_SoundOn || sourceID == kSilentSourceID)
@@ -255,6 +272,30 @@ void cSoundPlayer::QuietBySourceID(int sourceID)
     if (fInitialized && m_SoundOn)
     {
         g_pBoxX->Event(cBoxX::kKillInstance, 0, sourceID, NULL, 0.0f, false);
+    }
+}
+
+void cSoundPlayer::PauseSFX()
+{
+    if (fInitialized && m_SoundOn)
+    {
+        if (g_pBoxX)
+        {
+            g_pBoxX->Event(cBoxX::kPauseSFX, 0, 0, NULL, 0.0f, false);
+        }
+        NotifyViewChange();
+    }
+}
+
+void cSoundPlayer::ResumeSFX()
+{
+    if (fInitialized && m_SoundOn)
+    {
+        if (g_pBoxX)
+        {
+            g_pBoxX->Event(cBoxX::kUnpauseSFX, 0, 0, NULL, 0.0f, false);
+        }
+        NotifyViewChange();
     }
 }
 
@@ -315,6 +356,14 @@ void cSoundPlayer::NotifyViewChange()
     if (fInitialized && m_SoundOn)
     {
         g_pBoxX->Event(cBoxX::kViewChange, 0, 0, NULL, 0.0f, false);
+    }
+}
+
+void cSoundPlayer::TurnOnTv(int sourceID)
+{
+    if (fInitialized && m_SoundOn)
+    {
+        g_pBoxX->Event(cBoxX::kTurnOnTv, 0, sourceID, NULL, 0.0f, false);
     }
 }
 

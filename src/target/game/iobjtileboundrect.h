@@ -26,6 +26,8 @@ public:
     void Set(const CTilePt& cPtIn);
     bool PtInRect(const CTilePt& cPt);
     bool Contains(const EIObjTileBoundRect& other);
+    void Clip(const EIObjTileBoundRect& other);
+    float GetOverlapArea(const EIObjTileBoundRect& other);
     void GetCenter(EVec2& vOut);
 
 protected:

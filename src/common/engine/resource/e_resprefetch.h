@@ -26,7 +26,10 @@ public:
     virtual void AcquireBuffer(void* pBuff, unsigned int);
     virtual void ReleasedBuffer(EScratchBuffUser*);
     virtual ~EResPrefetch();
+    int GetQueuedMsgCount() { return m_msgQueue.GetCount(); }
+    bool IsIdle() const { return !m_loading; }
     virtual bool CanReleaseBuffer() { return !m_loading && (m_msgQueue.GetCount() ? true : false); }
+    bool IsLoadComplete() const { return m_loadProgress >= 1.0f; }
     virtual void Main();
     virtual void TerminateThread();
     bool Init();
@@ -34,6 +37,9 @@ public:
     void DoBegin(EPrefetchMsg* pMsg);
     void LoadAnotherBlock();
     void Flush();
+    void Cancel();
+    void Begin(EResourceManager* pResMan, EResource* pResource, unsigned int resId);
+    float GetLoadProgress() const;
     void Reset()
     {
         m_pResMan = NULL;

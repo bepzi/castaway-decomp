@@ -14,6 +14,7 @@ struct ENLatticePoints
 class ENLattice
 {
 public:
+    ENLattice();
     virtual ~ENLattice();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
@@ -21,6 +22,13 @@ public:
     EVec3 ReflectVector(EVec3 d0, EVec3 d1);
     EVec3 GetProcessPoint(int i, int x, int y, int z);
     void Allocate() { m_controlPointsArray.SetSize(m_nKeys, 0); }
+    void Deallocate() { m_controlPointsArray.SetSize(0, 0); }
+    void GetDimensions(int& x, int& y, int& z) const
+    {
+        x = m_nNumXControlPoints;
+        y = m_nNumYControlPoints;
+        z = m_nNumZControlPoints;
+    }
 
     static const int kVersion = 0;
     static const int kNumBorderControlPoints = 2;

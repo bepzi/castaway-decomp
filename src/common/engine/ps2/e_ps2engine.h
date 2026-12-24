@@ -61,7 +61,8 @@ public:
                     int numRetries = -1,
                     bool bStart = false,
                     CacheMode cacheMode = kUseCache);
-    bool UnloadModule(const char* pName);
+    bool ModuleExists(const char* pName);
+    bool UnloadModule(const char* pName, int* pResult = NULL);
 
     void* GetDmaRing() const { return m_pDmaRing; }
     void* GetTextureRing() const { return m_pTextureRing; }
@@ -74,7 +75,7 @@ protected:
     void SaveModuleCache();
     void FreeModuleCache();
     void LoadModuleFile(const char* pName, EPs2IopModule*& pModule, unsigned int& size);
-    bool ReadModuleFile(EString& path, EPs2IopModule*& pModule, unsigned int& size);
+    bool ReadModuleFile(const char* pPath, EPs2IopModule*& pModule, unsigned int& size);
     void GetModuleData(const char* pName, CacheMode cacheMode, unsigned char*& pData, unsigned int& size);
     void FreeModuleData(unsigned char* pData);
 
@@ -89,6 +90,8 @@ protected:
 };
 
 extern EPs2Engine _ps2Engine;
+extern const char* _moduleDirectories[];
+extern const int _numModuleDirectories;
 
 extern volatile bool _powerOffRequested;
 

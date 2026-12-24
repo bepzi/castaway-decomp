@@ -72,13 +72,17 @@ public:
     EQuat GetInvert() const { return EQuat(-x, -y, -z, w); }
     void ToMat4(EMat4& m) const;
     void FromMat4(const EMat4& m);
+    void GetAxis(EVec3& vRotAxis) const;
+    void GetAxisAngle(EVec3& vRotAxis, float& rotAngle) const;
     float ExtractAxisRotation(const EVec3& vAxis) const;
     EQuat& SetEuler(float rotX, float rotY, float rotZ);
     EQuat& Set(float rotX, float rotY, float rotZ);
     EQuat& Slerp(float u, const EQuat& qA, EQuat qB);
     EQuat& SlerpNoFlip(float u, const EQuat& qA, const EQuat& qB);
+    EQuat& Align(const EQuat& q);
     EQuat& Scale(float u, const EQuat& q);
     EQuat& Set(const EVec3& vAxis, float angle);
+    EQuat& Set(const EVec3& vFrom, const EVec3& vTo);
 
     union
     {

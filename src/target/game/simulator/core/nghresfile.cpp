@@ -708,19 +708,22 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
     unsigned int uSize = pSecHeader->m_uSize;
     unsigned int uCompressedDataSize = pSecHeader->m_uCompressedDataSize;
 
-    if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    if (!bIgnoreEndian)
     {
         SwapFourByteNumber(&uSize);
         SwapFourByteNumber(&uCompressedDataSize);
         SwapFourByteNumber(&pSecHeader->m_uChecksum);
     }
+#endif
 
     if (EMemoryCard::VerifyChecksum<NghResFileSectionHeader>(pSecHeader, uCompressedDataSize + uSize) != EMC_SUCCESS)
     {
         return NULL;
     }
 
-    if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+    if (!bIgnoreEndian)
     {
         SwapFourByteNumber(&pSecHeader->m_uSectionType);
         SwapFourByteNumber(&pSecHeader->m_uSize);
@@ -729,6 +732,7 @@ NghResFileSectionHeader* NghResFile::DecompressSection(NghResFileSectionHeader* 
         SwapFourByteNumber(&pSecHeader->m_uVersion);
         SwapFourByteNumber(&pSecHeader->m_uNumEntries);
     }
+#endif
 
     NghResFileSectionHeader* pHeaderCopy = (NghResFileSectionHeader*)MainHeap()->MallocAlignedWrapper(
         pSecHeader->m_uSize + pSecHeader->m_uDataSize, MemoryCardCache::kCardBufferAlign, 0, 0);
@@ -1556,12 +1560,14 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
         unsigned int uSize = pSecHeader->m_uSize;
         unsigned int uCompressedDataSize = pSecHeader->m_uCompressedDataSize;
 
-        if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+        if (!bIgnoreEndian)
         {
             SwapFourByteNumber(&uSize);
             SwapFourByteNumber(&uCompressedDataSize);
             SwapFourByteNumber(&pSecHeader->m_uChecksum);
         }
+#endif
 
         if (EMemoryCard::VerifyChecksum<NghResFileSectionHeader>(pSecHeader, uCompressedDataSize + uSize) !=
             EMC_SUCCESS)
@@ -1570,7 +1576,8 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             return EMC_DATACORRUPTED;
         }
 
-        if (kIsBigEndian && !bIgnoreEndian)
+#if defined(EA_SYSTEM_BIG_ENDIAN)
+        if (!bIgnoreEndian)
         {
             SwapFourByteNumber(&pSecHeader->m_uSectionType);
             SwapFourByteNumber(&pSecHeader->m_uSize);
@@ -1579,6 +1586,7 @@ EMC_OpStatus NghResFile::LoadHouseContents(unsigned int uHouseNum, void* pSource
             SwapFourByteNumber(&pSecHeader->m_uVersion);
             SwapFourByteNumber(&pSecHeader->m_uNumEntries);
         }
+#endif
 
         char* pHeaderCopy = (char*)MainHeap()->MallocAlignedWrapper(pSecHeader->m_uSize + pSecHeader->m_uDataSize,
                                                                     MemoryCardCache::kCardBufferAlign, 0, 0);
@@ -2066,6 +2074,27 @@ int NghResFile::LoadFromFile(const char* fileName)
     GetEORGlobals()->EndSaveGame();
     _eorFileSys.Destroy(pDefaultNghFile);
     return 0;
+}
+
+EMC_OpStatus NghResFile::LoadAllHouseContents()
+{
+    EMC_OpStatus errReturn = EMC_SUCCESS;
+    for (unsigned int i = 0; i < s_nNumHouses; i++)
+    {
+        unsigned int uHouseNum = i + 1;
+        if (AreHouseContentsLoaded(uHouseNum))
+        {
+            continue;
+        }
+
+        errReturn = LoadHouseContents(uHouseNum, NULL, false);
+        if (errReturn != EMC_SUCCESS)
+        {
+            return errReturn;
+        }
+    }
+
+    return errReturn;
 }
 
 EMC_OpStatus NghResFile::SaveToMemoryCardCache()
@@ -2632,6 +2661,7 @@ MemoryCardCache* NghResFile::GetMemoryCardCache()
     return m_pMemoryCardCache;
 }
 
+#if defined(EA_SYSTEM_BIG_ENDIAN)
 void NghResFile::SwapTwoByteNumber(unsigned short* pNumber)
 {
     unsigned char* pFakeArray = (unsigned char*)pNumber;
@@ -2651,6 +2681,7 @@ void NghResFile::SwapFourByteNumber(unsigned int* pNumber)
     pFakeArray[2] = pFakeArray[1];
     pFakeArray[1] = nBuffer;
 }
+#endif
 
 void NghResFileSectionHeader::EndianSwap()
 {
@@ -2663,11 +2694,10 @@ void NghResFileSectionHeader::EndianSwap()
     Swizzle4(&m_uNumEntries);
 }
 
-NghResFile::RegistryNode NghResFile::GetRegistryNode(NghResFile::RegistryID id)
+bool NghResFile::HasSaveSection(NghResFile::RegistryID id)
 {
-    RegistryNode node;
-    FindNodeInRegistry(id, node);
-    return node;
+    RegistryNode regNode;
+    return FindNodeInRegistry(id, regNode) && regNode.saveSection;
 }
 
 bool NghResFile::RegisterSection(NghResFile::RegistryID id,
@@ -2916,8 +2946,7 @@ int ThumbnailCompresser::Decode(unsigned char* inBuffer, int inBufferLen, unsign
         memcpy(outBuffer, inBuffer + 1, inBufferLen - 1);
         return inBufferLen - 1;
     }
-
-    if (inBuffer[0] == kTHUMB_COMPRESSED)
+    else if (inBuffer[0] == kTHUMB_COMPRESSED)
     {
         inBuffer++;
 

@@ -1,25 +1,26 @@
+#include "common/engine/manager/e_resourceman.h"
 #include "target/game/aptauxpceorgl.h"
-#include "target/game/ui/targets/g2dtarget.h"
+#include "target/game/ui/core/uibase.h"
+#include "target/game/gamedata.h"
 #include "target/game/global.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "common/engine/utility/e_memorycard.h"
+#include "target/game/interactor/interactormanager.h"
+#include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/ui/targets/h2dtarget.h"
 #include "target/game/ui/targets/acttarget.h"
 #include <EASTL/list.h>
-#include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/callback.hpp"
 #include <EASTL/iterator.h>
-#include "target/game/gamedata.h"
-#include "target/game/interactor/interactormanager.h"
 #include "target/game/ui/core/uireflow.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/castarget_tsc6_enums.h"
 #include "target/game/simulator/core/interaction.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/ui/core/uiaudio.h"
-#include "target/game/aptstring.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
-
 #include "target/game/cas/ezodiac.h"
 #include "target/game/simulator/core/motivecurvemap.h"
 
@@ -107,8 +108,18 @@ static const char* const AQU_item17 = "AQU_item17";
     m_items[INDEX].callbackName = (char*)AQU_item_tween##INDEX
 
 ACTTarget::ACTTarget()
+    : m_ACTLoaded(false)
+    , m_ACTActive(false)
+    , m_tweenActive(false)
+    , m_displayState(false)
+    , m_head(NULL)
+    , m_tail(NULL)
+    , m_cancelModeEnabled(false)
+    , m_selectedCancelModeItem(NULL)
+    , m_previousCancelModeItem(NULL)
 {
     UI_OBJECT_BASE_INIT(ACTTarget, "ACTTarget");
+    InstallUpdate(UIUpdateTable::eHighPriority);
 
     InstallGetVariableCommand(AQU_exists);
 
@@ -171,6 +182,8 @@ ACTTarget::ACTTarget()
     Install2DObject(AQU_shdr16, kShader_empty, 0);
     Install2DObject(AQU_shdr17, kShader_empty, 0);
 
+    _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_ActionQueue);
+
     SET_ITEM_NAMES(0);
     SET_ITEM_NAMES(1);
     SET_ITEM_NAMES(2);
@@ -192,7 +205,23 @@ ACTTarget::ACTTarget()
 
     for (int i = 0; i < kNumPositions; i++)
     {
-        m_pos[i].x = (float)i;
+        m_pos[i].x = kItemSize / 2 + i * kItemSize;
+        m_pos[i].y = kItemSize / 2;
+    }
+
+    for (int i = 0; i < kMaxItems; i++)
+    {
+        m_items[i].active = false;
+        m_items[i].exiting = false;
+        m_items[i].needsToExit = false;
+        m_items[i].post = -1;
+        m_items[i].x = 0;
+        m_items[i].y = 0;
+        m_items[i].tweenx = 0;
+        m_items[i].tweeny = 0;
+        m_items[i].tweenActive = false;
+        m_items[i].next = NULL;
+        m_items[i].prev = NULL;
     }
 }
 
@@ -671,6 +700,27 @@ const Interaction* ACTTarget::GetInteractionFromID(int id) const
     return NULL;
 }
 
+void ACTTarget::EnterCancelMode()
+{
+    if (!m_head)
+    {
+        return;
+    }
+
+    m_cancelModeEnabled = true;
+    m_previousCancelModeItem = NULL;
+    m_selectedCancelModeItem = m_head;
+    UpdateCancelModeWidgets();
+
+    UIReflow reflow;
+    reflow.ResetAlpha("AQU_SelectorIcon", 0);
+    reflow.OpenTweenBlock("AQU_SelectorIcon", 250, 0, "NO_CALLBACK");
+    reflow.Tween_Alpha(255);
+    reflow.SubmitTweenBlock();
+
+    UIAUDIO::Instance()->PlaySound(kSample_ui_select);
+}
+
 void ACTTarget::CancelCurrentObject()
 {
     if (!m_selectedCancelModeItem)
@@ -753,8 +803,6 @@ void ACTTarget::UpdateCancelModeWidgets()
     }
 }
 
-const char* ACTTarget::GetCancelModeCallback() { return "NO_CALLBACK"; }
-
 void ACTTarget::ExitCancelMode()
 {
     m_cancelModeEnabled = false;
@@ -765,4 +813,20 @@ void ACTTarget::ExitCancelMode()
     UIReflow reflow;
     reflow.ResetVisibility("AQU_SelectorIcon", false);
     _gd.m_pH2DTarget->ACTCancelModeExited();
+}
+
+void ACTTarget::MoveCancelModeSelection(bool next)
+{
+    if (!m_cancelModeEnabled || !m_selectedCancelModeItem)
+    {
+        return;
+    }
+
+    ACTRecord* rec = next ? m_selectedCancelModeItem->next : m_selectedCancelModeItem->prev;
+    if (rec && rec->nth < kNumPositions)
+    {
+        m_previousCancelModeItem = m_selectedCancelModeItem;
+        m_selectedCancelModeItem = rec;
+        UpdateCancelModeWidgets();
+    }
 }

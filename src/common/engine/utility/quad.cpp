@@ -1,5 +1,16 @@
 #include "common/engine/utility/quad.h"
 
+void Quad::GetClockwiseCorners(EVec2* pCorners) const
+{
+    static const int kClockwise[kNumCorners] = { E_QUAD_LOWER_LEFT, E_QUAD_UPPER_LEFT, E_QUAD_UPPER_RIGHT,
+                                                 E_QUAD_LOWER_RIGHT };
+
+    for (int i = 0; i < kNumCorners; i++)
+    {
+        pCorners[i] = EVec2(m_corner[kClockwise[i]].x, m_corner[kClockwise[i]].y);
+    }
+}
+
 bool Quad::IsInQuad(const EVec3* pos) const
 {
     const EVec3* p0 = m_corner;

@@ -1,5 +1,4 @@
 #include "common/engine/resource/e_redithtreeset.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/manager/e_edithtreesetman.h"
 #include "common/base/core/e_typeinfo.h"
 #include "common/base/core/e_dataheader.h"
@@ -42,8 +41,6 @@ public:
     void* data;
 };
 
-E_IMPLEMENT_TYPE(EREdithTreeSet, 0);
-
 int IffMapCompare(const void* a, const void* b)
 {
     if (((const IffMap*)a)->id < ((const IffMap*)b)->id)
@@ -52,6 +49,11 @@ int IffMapCompare(const void* a, const void* b)
     }
     return ((const IffMap*)a)->id > ((const IffMap*)b)->id;
 }
+
+E_IMPLEMENT_TYPE(EREdithTreeSet, 0);
+E_IMPLEMENT_TYPE_STREAMING(EREdithTreeSet)
+
+unsigned int EREdithTreeSet::kMaxTreesToPrint = 0xFFFFFFFF;
 
 EREdithTreeSet::EREdithTreeSet()
 {

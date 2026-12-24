@@ -1,8 +1,9 @@
 #include "common/engine/ps2/e_ps2dl.h"
 #include "common/engine/graphics/e_graphics_enums.h"
 #include "common/engine/ps2/e_ps2renderer.h"
+#include "common/engine/ps2/e_ps2retainedrc.h"
 
-EPs2DL* EPs2DL::s_pPending;
+EPs2DL* EPs2DL::s_pPending = NULL;
 
 EPs2DL::EPs2DL() : EDL(kSegmentSize)
 {
@@ -33,7 +34,7 @@ EPs2DL::~EPs2DL()
 
 void EPs2DL::Release()
 {
-    if (_ps2Renderer.m_renderedFrame >= m_frame)
+    if (_ps2Renderer.GetRenderedFrame() >= m_frame)
     {
         m_pNextPending = NULL;
         delete this;
@@ -51,7 +52,7 @@ void EPs2DL::DeletePending()
     while (*ppLink)
     {
         EPs2DL* pDL = *ppLink;
-        if (_ps2Renderer.m_renderedFrame >= pDL->m_frame)
+        if (_ps2Renderer.GetRenderedFrame() >= pDL->m_frame)
         {
             *ppLink = pDL->m_pNextPending;
             delete pDL;

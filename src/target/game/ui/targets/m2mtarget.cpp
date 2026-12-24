@@ -312,25 +312,28 @@ void M2MTarget::SetVariable(const char* szCommand, const char*)
     }
     else if (strcmp("M2M_DPAD_UP", szCommand) == 0)
     {
-        if (m_widgetState == WIDGETSTATE_VISIBLE)
+        if (m_widgetState != WIDGETSTATE_VISIBLE)
         {
-            UpdateSelection(-1);
+            return;
         }
+        UpdateSelection(-1);
     }
     else if (strcmp("M2M_DPAD_DOWN", szCommand) == 0)
     {
-        if (m_widgetState == WIDGETSTATE_VISIBLE)
+        if (m_widgetState != WIDGETSTATE_VISIBLE)
         {
-            UpdateSelection(1);
+            return;
         }
+        UpdateSelection(1);
     }
     else if (strcmp("M2M_SELECT_BUTTON", szCommand) == 0) {}
     else if (strcmp("M2M_CANCEL_BUTTON", szCommand) == 0)
     {
-        if (m_widgetState == WIDGETSTATE_VISIBLE)
+        if (m_widgetState != WIDGETSTATE_VISIBLE)
         {
-            OnCancel();
+            return;
         }
+        OnCancel();
     }
 }
 
@@ -946,11 +949,13 @@ int M2MTarget::OnGetNumItems(const MemoryDevicePort_t& port) const
 
 int M2MTarget::GetDevice() const { return m_port.device; }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void M2MTarget::SetDevice(MemoryDevice_t device)
 {
     m_port.device = device;
     UIDB::UIDBSetInt("SelectedSaveGame", device);
 }
+#endif
 
 void M2MTarget::SpawnNoSpaceDialog(M2MTarget::NoSpaceType dialogType)
 {

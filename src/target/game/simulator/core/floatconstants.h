@@ -14,6 +14,7 @@ public:
     virtual bool Has(const char* name) = 0;
     virtual int Load(unsigned int fileID, short id) = 0;
     static FloatConstants* CreateInstance();
+    static void DestroyInstance(FloatConstants* p);
     FloatConstants() {}
 };
 

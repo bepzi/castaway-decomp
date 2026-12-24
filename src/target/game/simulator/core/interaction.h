@@ -74,7 +74,6 @@ private:
 public:
     virtual ~Interaction();
     virtual CTilePt* GetCTilePt() const;
-    virtual bool SetShader(EActionIcon*) const { return false; }
     float GetAttenuation() const { return fAttenuation; }
     signed short GetTreeID() const { return fTreeID; }
     signed short* GetStackVars() { return fStackVars; }
@@ -146,6 +145,7 @@ public:
     cXObject* GetIconObject() const;
     void SetIconObject(cXObject* iconObject);
     Interaction::tColor GetTextColor() const;
+    void SetTextColor(Interaction::tColor color);
     void SetPushToHead(bool b)
     {
         fFlags &= ~kInteractionFlagPushToHead;
@@ -230,6 +230,8 @@ public:
             fFlags |= kInteractionFlagJoin;
         }
     }
+
+    virtual bool SetShader(EActionIcon*) const { return false; }
 
     static int sLastUniqueID;
 };

@@ -4,6 +4,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 E_IMPLEMENT_TYPE(ERSocialAnimationSet, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERSocialAnimationSet)
 
 ERSocialAnimationSet::ERSocialAnimationSet() {}
 

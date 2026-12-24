@@ -18,6 +18,7 @@ public:
 
     bool Acquire(unsigned int timeout);
     bool Release();
+    bool TryAcquire();
 
 protected:
     ESyncObject* m_pObject;

@@ -1,5 +1,6 @@
 #include "target/game/simulator/core/lothelper.h"
 #include "common/engine/manager/e_datasetman.h"
+#include "common/engine/resource/e_rdataset.h"
 #include "target/game/simulator/core/recon.h"
 
 const float LotHelper::m_PulseSecondsMin = 1.0f;

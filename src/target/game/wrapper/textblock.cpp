@@ -1,5 +1,6 @@
 #include "target/game/wrapper/textblock.h"
 #include "common/base/core/e_vec4.h"
+#include "common/engine/graphics/e_rc.h"
 #include "common/engine/resource/e_rfont.h"
 #include "common/base/core/wcharutil.h"
 #include "target/game/simulator/utility/bstring2.h"

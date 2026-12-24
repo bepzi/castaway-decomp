@@ -65,6 +65,7 @@ public:
     static const unsigned char kPetOwnershipMatrixIndex = 0;
 
 public:
+    OwnableItem() {}
     virtual ~OwnableItem() {}
 
     struct OwnerInfo;
@@ -81,7 +82,6 @@ public:
     virtual void LoadItemInfo(cXObject* obj, Family* fam, short index);
     virtual cXObject* MakeObject(Family* fam, short index);
     virtual void SetupOwnershipInfo(cXObject* obj);
-    OwnableItem() {}
     OwnableItem(cXObject* obj);
     OwnableItem(unsigned int guid);
     void AddOwner(OwnableItem::OwnerInfo& oi);

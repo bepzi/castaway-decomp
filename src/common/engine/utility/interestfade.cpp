@@ -2,7 +2,6 @@
 #include <EABase/eabase.h>
 #include "target/game/level/e_instance.h"
 
-char _profStatPrintBuff[32];
 TrapezoidFade _interestFade;
 PyramidFade g_pyramidFade;
 LineFade g_lineFade;
@@ -402,6 +401,12 @@ void LineFade::SetEnabled(bool b)
 static const float kCeilingFadeStartHeight = 2.5f;
 static const double kCeilingFadeEndHeight = 3.0;
 static const float kCeilingFadeRange = 0.5f;
+
+void HeightFade::Reset()
+{
+    m_ceilingAlpha = 0.0f;
+    m_forceCeilingTransparent = false;
+}
 
 void HeightFade::Setup(const EVec3& eye)
 {

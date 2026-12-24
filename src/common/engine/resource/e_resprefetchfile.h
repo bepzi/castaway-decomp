@@ -21,9 +21,8 @@ public:
     virtual void* GetSystemHandle() const;
 
 protected:
-    size_t CopyFromStream(void* pBuf, size_t nSize)
+    size_t CopyFromStream(unsigned char* dst, size_t nSize)
     {
-        unsigned char* dst = (unsigned char*)pBuf;
         size_t bytesCopied = 0;
         for (; bytesCopied < nSize; bytesCopied++)
         {

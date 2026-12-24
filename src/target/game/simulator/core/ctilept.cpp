@@ -36,6 +36,13 @@ CTilePt::CTilePt(const FTilePt& in, int inLevel)
     mLevel = inLevel;
 }
 
+CTilePt::CTilePt(const CTilePt& pt, int inLevel)
+{
+    mX = pt.mX;
+    mY = pt.mY;
+    mLevel = inLevel;
+}
+
 CTilePt::CTilePt(int x, int y, int level)
 {
     mX = x;
@@ -112,6 +119,19 @@ int CTilePt::GetRow() const { return mX + mY; }
 
 int CTilePt::GetColumn() const { return mX - mY; }
 
+bool CTilePt::operator>(const CTilePt& pt) const
+{
+    if (pt.mX == mX)
+    {
+        return pt.mY < mY;
+    }
+    return pt.mX < mX;
+}
+
+bool CTilePt::operator<=(const CTilePt& pt) const { return !(*this > pt); }
+
+bool CTilePt::operator>=(const CTilePt& pt) const { return !(pt > *this); }
+
 FTilePt CTilePt::ToFTilePt() const
 {
     FTilePt aPt;
@@ -132,6 +152,13 @@ void CTilePt::Get(int* x, int* y) const
     *y = mY;
 }
 
+void CTilePt::Get(int* x, int* y, int* level) const
+{
+    *x = mX;
+    *y = mY;
+    *level = mLevel;
+}
+
 int CTilePt::SetX(int x) { return mX = x; }
 
 int CTilePt::SetY(int y) { return mY = y; }
@@ -149,6 +176,12 @@ void CTilePt::Set(int x, int y, int level)
     mLevel = level;
 }
 
+void CTilePt::Set(const FTilePt& in)
+{
+    mX = in.x.Integer();
+    mY = in.y.Integer();
+}
+
 void CTilePt::Set(float x, float y, int level)
 {
     mLevel = level;
@@ -159,6 +192,41 @@ void CTilePt::Set(float x, float y, int level)
 int CTilePt::GetLevel() const { return mLevel; }
 
 void CTilePt::SetLevel(int level) { mLevel = level; }
+
+void CTilePt::SetLevel(const CTilePt& pt) { mLevel = pt.mLevel; }
+
+eCTilePtDir CTilePt::GetExactDirection(const CTilePt& origin, const CTilePt& end)
+{
+    int delta_row = end.GetRow() - origin.GetRow();
+    int delta_column = end.GetColumn() - origin.GetColumn();
+    int delta_x = end.GetX() - origin.GetX();
+    int delta_y = end.GetY() - origin.GetY();
+
+    if (delta_x == 0)
+    {
+        if (delta_y < 0)
+        {
+            return kNE;
+        }
+        if (delta_y > 0)
+        {
+            return kSW;
+        }
+    }
+    else if (delta_y == 0)
+    {
+        return delta_x < 0 ? kNW : kSE;
+    }
+    else if (delta_column == 0)
+    {
+        return delta_row < 0 ? kN : kS;
+    }
+    else if (delta_row == 0)
+    {
+        return delta_column < 0 ? kW : kE;
+    }
+    return kNone;
+}
 
 eCTilePtDir CTilePt::GetTileDirection(const CTilePt& origin, const CTilePt& end)
 {

@@ -54,6 +54,131 @@ int log2down(int value)
     return result;
 }
 
+EVec2 RotateVector(EVec2 vector, float angleRadians)
+{
+    float cosAngle = cosf(angleRadians);
+    float sinAngle = sinf(angleRadians);
+    return EVec2(cosAngle * vector.x - sinAngle * vector.y, sinAngle * vector.x + cosAngle * vector.y);
+}
+
+bool IsPowerOfTwo(int value) { return value > 0 && (value & (value - 1)) == 0; }
+
+float ClampValue(float value, float minimum, float maximum)
+{
+    if (value < minimum)
+    {
+        return minimum;
+    }
+    if (value > maximum)
+    {
+        return maximum;
+    }
+    return value;
+}
+
+bool IsPointInRect(EVec2 point, EVec2 rectMin, EVec2 rectMax)
+{
+    if (point.x >= rectMin.x && point.y >= rectMin.y && point.x <= rectMax.x && point.y <= rectMax.y)
+    {
+        return true;
+    }
+    return false;
+}
+
+bool DoRectsOverlap(EVec2 minA, EVec2 maxA, EVec2 minB, EVec2 maxB)
+{
+    if (minA.x <= maxB.x && maxA.x >= minB.x && minA.y <= maxB.y && maxA.y >= minB.y)
+    {
+        return true;
+    }
+    return false;
+}
+
+float WrapValue(float value, float minimum, float maximum)
+{
+    if (value < minimum)
+    {
+        value += maximum - minimum;
+    }
+    else if (value > maximum)
+    {
+        value -= maximum - minimum;
+    }
+    return value;
+}
+
+float ApplyDeadZone(float value, float deadZone)
+{
+    if (value > deadZone)
+    {
+        value -= deadZone;
+    }
+    else if (value < -deadZone)
+    {
+        value += deadZone;
+    }
+    else
+    {
+        value = 0.0f;
+    }
+    return value;
+}
+
+float EaseIn(float t, float start, float end) { return start + (end - start) * t * t; }
+
+float TriangleWave(float t)
+{
+    if (t > 0.5f)
+    {
+        t = 1.0f - t;
+    }
+    return t;
+}
+
+int GetHighestBit(unsigned int value)
+{
+    for (int i = 31; i > 0; i--)
+    {
+        if (value & (1 << i))
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
+float GetSign(float value)
+{
+    if (value > 0.0f)
+    {
+        return 1.0f;
+    }
+    if (value < 0.0f)
+    {
+        return -1.0f;
+    }
+    return 0.0f;
+}
+
+EVec2 RotateAboutPoint(EVec2 point, EVec2 center, float angleRadians)
+{
+    EVec2 offset = point - center;
+    float cosAngle = cosf(angleRadians);
+    float sinAngle = sinf(angleRadians);
+    return EVec2(center.x + cosAngle * offset.x - sinAngle * offset.y,
+                 center.y + sinAngle * offset.x + cosAngle * offset.y);
+}
+
+void SwapValues(int& a, int& b)
+{
+    int temp = b;
+    b = a;
+    a = temp;
+}
+
+bool IsPointInTriangle(EVec2 point, EVec2 a, EVec2 b, EVec2 c)
+{ return !IsRightOfLine(point, a, b) && !IsRightOfLine(point, b, c) && !IsRightOfLine(point, c, a); }
+
 bool IsRectTouchingArc(EVec2 eye, EVec2 target, float angleRadians, EVec2 rectMin, EVec2 rectMax)
 {
     static const int kNumCorners = 4;

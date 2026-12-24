@@ -12,6 +12,7 @@ public:
     bool CreateFile(const char*);
     bool DeleteFile(const char*);
     bool FileExists(const char* name);
+    int GetFileSize(const char* name);
 
     static CTGFileManager sTheMgr;
 };

@@ -30,11 +30,13 @@ struct EPs2ArchiveStream
 };
 
 static const int kDiscBufferAlignment = 64;
-static const int kUnusedBufferSize = 2048;
-static const int kDumpBufferSize = 65536;
+static const int kDumpBufferSize = 65536 + kDiscBufferAlignment;
 static const int kSkipBufferSize = 1024;
 static const int kFastLoadThreadPriority = 92;
 static const int kFastLoadStackSize = 16384;
+static const int kReadThreadPriority = 94;
+static const int kReadStackSize = 4096;
+static const int kClearedStackSize = 2048;
 static const int kMonitorThreadPriority = 93;
 static const int kMonitorStackSize = 4096;
 static const int kVBlanksAfterDiscError = 15;
@@ -55,7 +57,7 @@ extern unsigned char _gp[];
 
 EPs2DiscFileManager _discFileMan;
 
-static EA_ALIGNED(char, s_unusedBuffer[kUnusedBufferSize], 64);
+static EA_ALIGNED(char, s_readStack[kReadStackSize], 64);
 static EPs2DiscStream s_streams[EPs2DiscFileManager::kNumStreams];
 static EA_ALIGNED(char, s_dumpBuffer[kDumpBufferSize], 64);
 
@@ -280,6 +282,34 @@ int EPs2DiscFileManager::FastLoadCallback()
 
 int EPs2DiscFileManager::CommandDoneCallback(int, int, int, int) { return 0; }
 
+void EPs2DiscFileManager::ReadThreadMain(void* pParam)
+{
+    EPs2DiscReadRequest* pRequest = (EPs2DiscReadRequest*)pParam;
+    if (pRequest)
+    {
+        _discFileMan.Read(*pRequest);
+        delete pRequest;
+    }
+    ExitDeleteThread();
+}
+
+bool EPs2DiscFileManager::StartReadThread(EPs2DiscReadRequest* pRequest)
+{
+    ThreadParam param;
+    param.initPriority = kReadThreadPriority;
+    param.entry = ReadThreadMain;
+    param.stack = s_readStack;
+    param.stackSize = sizeof(s_readStack);
+    param.gpReg = _gp;
+
+    int threadId = CreateThread(&param);
+    if (threadId < 0)
+    {
+        return false;
+    }
+    return StartThread(threadId, pRequest) >= 0;
+}
+
 void EPs2DiscFileManager::MonitorThreadMain(void*)
 {
     SOUND_EnableTickCounter();
@@ -442,7 +472,8 @@ void EPs2DiscFileManager::InitStreams()
 
 bool EPs2DiscFileManager::Init(int maxFiles, int maxRequests)
 {
-    memset(s_unusedBuffer, 0, sizeof(s_unusedBuffer));
+    // POTENTIAL RETAIL BUG: clears only half of the stack
+    memset(s_readStack, 0, kClearedStackSize);
     if (SOUND_InitCommands() < 0)
     {
         return false;
@@ -639,6 +670,24 @@ bool EPs2DiscFileManager::Close(unsigned int handle)
     return true;
 }
 
+int EPs2DiscFileManager::GetStream(unsigned int handle)
+{
+    if (handle == 0 || handle >= m_numFiles)
+    {
+        return kInvalidIndex;
+    }
+    return m_pFiles[handle].m_stream;
+}
+
+int EPs2DiscFileManager::GetChildStream(unsigned int handle)
+{
+    if (handle == 0 || handle >= m_numFiles)
+    {
+        return kInvalidIndex;
+    }
+    return m_pFiles[handle].m_childStream;
+}
+
 int EPs2DiscFileManager::GetLSN(unsigned int handle)
 {
     EPs2DiscFile* pFile = GetFile(handle);
@@ -669,6 +718,14 @@ EPs2DiscFile* EPs2DiscFileManager::GetFile(unsigned int handle)
         return NULL;
     }
     return &m_pFiles[handle];
+}
+
+bool EPs2DiscFileManager::SetPriority(unsigned int handle, unsigned int priority)
+{
+    EPs2DiscFileInfo info = GetFileInfo(handle, true);
+    info.m_fields = EPs2DiscFileInfo::kFieldPriority;
+    info.m_priority = priority;
+    return SetFileInfo(info, false, true);
 }
 
 unsigned int EPs2DiscFileManager::Read(unsigned int handle, unsigned int size, void* pBuffer, int64_t offset)
@@ -1707,6 +1764,49 @@ unsigned int EPs2DiscFileManager::ReadStreamingNoWait(unsigned int handle,
     return bytesRead;
 }
 
+bool EPs2DiscFileManager::WaitForStreaming(unsigned int handle, unsigned int size, bool bLock)
+{
+    if (bLock)
+    {
+        m_mutex.Acquire(ESyncObject::kWaitForever);
+    }
+
+    EPs2DiscFile* pFile = GetFile(handle);
+    if (!pFile || !pFile->m_bOpen)
+    {
+        if (bLock)
+        {
+            m_mutex.Release();
+        }
+        return false;
+    }
+
+    if (bLock)
+    {
+        pFile->m_mutex.Acquire(ESyncObject::kWaitForever);
+    }
+
+    unsigned int usedSize = 0;
+    while (pFile->m_bStreaming)
+    {
+        usedSize = pFile->m_pRingBuffer->GetUsedSize();
+        if (usedSize >= size || pFile->m_bStreamingDone)
+        {
+            break;
+        }
+        pFile->m_mutex.Release();
+        pFile->m_pStreamingEvent->Wait();
+        pFile->m_mutex.Acquire(ESyncObject::kWaitForever);
+    }
+
+    if (bLock)
+    {
+        pFile->m_mutex.Release();
+        m_mutex.Release();
+    }
+    return usedSize >= size;
+}
+
 unsigned int EPs2DiscFileManager::ReadStreaming(unsigned int handle,
                                                 void* pBuffer,
                                                 unsigned int size,
@@ -1864,6 +1964,8 @@ EPs2DiscRingBuffer::~EPs2DiscRingBuffer()
     m_blockSize = 0;
     m_bFull = false;
 }
+
+char* EPs2DiscRingBuffer::Wrap(char* p) { return p >= m_pBase + m_size ? p - m_size : p; }
 
 char* EPs2DiscRingBuffer::GetWritePointer() { return m_pWrite; }
 

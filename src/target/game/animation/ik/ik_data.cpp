@@ -224,3 +224,15 @@ void IKData::ComputeIK(EAnimController* pAC, EMat4&)
     EQuat midQ(normalToPlaneMid, midBoneRotation);
     ComputeIKBoneOrient(pAC, rootQ, midQ);
 }
+
+float IKData::GetMidBoneAngle()
+{
+    EVec3 rootToMid = m_boneOrient[kRootBone][3] - m_boneOrient[kMidBone][3];
+    EVec3 midToEnd = m_boneOrient[kMidBone][3] - m_boneOrient[kEndBone][3];
+    EVec3 rootToEnd = m_boneOrient[kRootBone][3] - m_boneOrient[kEndBone][3];
+
+    float cosBoneAngle = ((rootToMid.MagSq() + midToEnd.MagSq()) - rootToEnd.MagSq()) /
+                         (2.0f * m_boneLength[kRootBone] * m_boneLength[kMidBone]);
+    cosBoneAngle = ECLAMP(cosBoneAngle, -1.0f, 1.0f);
+    return PI - acosf(cosBoneAngle);
+}

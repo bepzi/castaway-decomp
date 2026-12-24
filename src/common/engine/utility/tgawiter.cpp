@@ -120,6 +120,16 @@ bool TGAWriter::Write(const char* szFileName,
     return true;
 }
 
+bool TGAWriter::Write(const char* szFileName, ETexture* pTexture, bool bWriteTDF)
+{ return Write(szFileName, pTexture, bWriteTDF, false, NULL, false); }
+
+bool TGAWriter::Write(const char* szFileName,
+                      ETexture* pTexture,
+                      bool bWriteTDF,
+                      bool bWriteSDF,
+                      TDF_INFO* pTDFOverride)
+{ return Write(szFileName, pTexture, bWriteTDF, bWriteSDF, pTDFOverride, false); }
+
 bool TGAWriter::OpenTGA(const char* fileName, TGA_INFO& info)
 {
     unsigned int rowSize = info.width * (info.bits / 8);

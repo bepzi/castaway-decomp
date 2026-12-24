@@ -5,6 +5,7 @@
 #include "common/base/e_standard_macros.h"
 
 class MotiveCurve;
+class StringSet;
 
 class MotiveCurve : public PiecewiseFn
 {
@@ -26,6 +27,7 @@ public:
     MotiveCurve* end() { return fCurves + fNumCurves; }
     MotiveCurve& operator[](int i) { return fCurves[i]; }
     void LoadFromFile(unsigned int fileID, short id);
+    bool LoadFromStringSet(StringSet* points);
 
 protected:
     MotiveCurve* fCurves;

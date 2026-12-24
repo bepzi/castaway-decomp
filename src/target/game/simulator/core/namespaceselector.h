@@ -6,7 +6,6 @@
 #include "target/game/simulator/objectdata/objectdataid.h"
 #include "target/game/simulator/objectdata/iobjectdataresource.h"
 #include "common/base/core/iconsoleunknown.h"
-#include "common/engine/resource/e_redithtreeset.h"
 #include <EASTL/allocator.h>
 #include <EASTL/functional.h>
 #include <EASTL/list.h>
@@ -38,7 +37,10 @@ public:
     ObjectDataBehaviorConstants* GetBehaviorConstants(short id);
     SoundInfo* GetSoundInfo(short id);
     StringSet* GetStringSet(short id);
+    bool IsBehaviorConstantsCached(short id);
+    bool IsSoundInfoCached(short id);
     bool IsCached(short id, eastl::list<NamespaceSelector::DataCache, eastl::allocator>& dataCache);
+    bool IsStringSetCached(short id);
     void FlushAllCaches();
     IObjectDataResource* GetCacheItem(short id,
                                       eastl::list<NamespaceSelector::DataCache, eastl::allocator>& dataCache,

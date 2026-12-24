@@ -19,7 +19,6 @@ struct structDrawCBparams;
 class CRDTarget : public UIObjectBase
 {
 public:
-    static bool MakePhotoShader(ETexture* pTexture, int nPasses);
     virtual ~CRDTarget();
     virtual void SetVariable(const char* szCommand, const char*);
     virtual char* GetVariable(const char* szVar);
@@ -31,6 +30,7 @@ public:
     void HideCredits();
     void StartCredits();
     void EndCredits();
+    void CreateFadeMask();
     void InitCreditsTextFetch();
     void ScrollingCallback(ERC* prc, const structDrawCBparams* params);
     void ShowPhoto();

@@ -44,10 +44,23 @@ public:
         m_pText = pText;
         SetDirty();
     }
+    const unsigned short* GetText() const { return m_pText; }
     void SetPos(EVec2& vPos) { m_vPos = vPos; }
     void SetPosX(float x) { m_vPos.x = x; }
     void SetPosY(float y) { m_vPos.y = y; }
     EVec2& GetPos() { return m_vPos; }
+    void SetDisplaySize(EVec2& vSize)
+    {
+        m_vDisplaySize = vSize;
+        SetDirty();
+    }
+    EVec2& GetDisplaySize() { return m_vDisplaySize; }
+    void SetDisplayPadSize(EVec2& vSize)
+    {
+        m_vDisplayPadSize = vSize;
+        SetDirty();
+    }
+    EVec2& GetDisplayPadSize() { return m_vDisplayPadSize; }
     EVec2& GetActualSize()
     {
         if (m_flags & kFlagDirty)
@@ -69,6 +82,7 @@ public:
         m_pFont = pFont;
         SetDirty();
     }
+    ERFont* GetFont() const { return m_pFont; }
     void SetFontSize(float fFontSize)
     {
         m_fFontSize = fFontSize;

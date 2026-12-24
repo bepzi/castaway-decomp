@@ -10,6 +10,7 @@
 #include "rooms.h"
 #include "objectmodule.h"
 #include "globs.h"
+#include "common/engine/core/e_app.h"
 
 class cAudioInfo
 {

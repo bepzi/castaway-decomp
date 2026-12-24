@@ -92,10 +92,10 @@ bool EPs2Shader::Create(EShaderDef& sd)
         switch (m_sd.rp[i].textureGen)
         {
             case E_TEXGEN_NORMAL:
-                EnableEnvironmentMap(i, textureMatrixModes, false);
+                EnableEnvironmentMap(i, textureMatrixModes, E_TEXGEN_NORMAL);
                 break;
             case E_TEXGEN_REFLECTION:
-                EnableEnvironmentMap(i, textureMatrixModes, true);
+                EnableEnvironmentMap(i, textureMatrixModes, E_TEXGEN_REFLECTION);
                 break;
         }
     }
@@ -120,36 +120,6 @@ bool EPs2Shader::Create(EShaderDef& sd)
 }
 
 void EPs2Shader::UnknownCreate() {}
-
-void EPs2Shader::Select(ERC* prc, unsigned int)
-{
-    if (this == m_gLastShaderSet)
-    {
-        return;
-    }
-
-    EPs2RC* pRC = (EPs2RC*)prc;
-    m_gLastShaderSet = this;
-    pRC->m_pShader = this;
-
-    pRC->m_hardware.modes.geometryModes = m_geometryModes | m_extraGeometryModes;
-    if (_ps2Gfx.m_renderOnlyFirstPass)
-    {
-        pRC->m_hardware.modes.geometryModes &= ~kSecondPassGeometryModes;
-    }
-
-    if (m_geometryModes & E_GEOMETRY_LIGHTING)
-    {
-        pRC->Unknown92(&m_vAmbientCoefficients);
-    }
-
-    if (m_sd.nRenderPasses <= E_MAX_RENDER_PASSES)
-    {
-        SelectAllPasses(pRC);
-    }
-
-    pRC->m_dirtyFlags |= kDirtyModes;
-}
 
 inline void EPs2Shader::SelectPass(EPs2RC* pRC, int pass, int hardwarePass)
 {
@@ -199,6 +169,36 @@ inline void EPs2Shader::SelectPass(EPs2RC* pRC, int pass, int hardwarePass)
     {
         pRC->m_hardware.modes.texCoordSources[hardwarePass] = m_passes[pass].texCoordSource;
     }
+}
+
+void EPs2Shader::Select(ERC* prc, unsigned int)
+{
+    if (this == m_gLastShaderSet)
+    {
+        return;
+    }
+
+    EPs2RC* pRC = (EPs2RC*)prc;
+    m_gLastShaderSet = this;
+    pRC->m_pShader = this;
+
+    pRC->m_hardware.modes.geometryModes = m_geometryModes | m_extraGeometryModes;
+    if (_ps2Gfx.m_renderOnlyFirstPass)
+    {
+        pRC->m_hardware.modes.geometryModes &= ~kSecondPassGeometryModes;
+    }
+
+    if (m_geometryModes & E_GEOMETRY_LIGHTING)
+    {
+        pRC->Unknown92(&m_vAmbientCoefficients);
+    }
+
+    if (m_sd.nRenderPasses <= E_MAX_RENDER_PASSES)
+    {
+        SelectAllPasses(pRC);
+    }
+
+    pRC->m_dirtyFlags |= kDirtyModes;
 }
 
 void EPs2Shader::SelectAllPasses(EPs2RC* pRC)
@@ -256,7 +256,8 @@ void EPs2Shader::SelectForShadowMask(ERC* prc)
         E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_FIX, E_BLEND_DST);
     pRC->m_hardware.contexts[0].alpha.fields.fix = s_shadowAlpha;
     pRC->m_render.passes[0].blendFix = s_shadowAlpha;
-    pRC->m_dirtyFlags |= kDirtyPass0 | kDirtyModes;
+    pRC->m_dirtyFlags |= kDirtyPass0;
+    pRC->m_dirtyFlags |= kDirtyModes;
 }
 
 void EPs2Shader::SetupShadowPass(ERC* prc)

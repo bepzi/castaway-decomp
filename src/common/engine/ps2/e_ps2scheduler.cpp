@@ -23,4 +23,14 @@ void EPs2Scheduler::RendFrameComplete(ESchedCommand*) {}
 
 int EPs2Scheduler::GetLastRetraceCount() { return 0; }
 
+int EPs2Scheduler::GetVBlankCount() { return m_vblankCount; }
+
+void EPs2Scheduler::ResetVBlankCount() { m_vblankCount = 0; }
+
+int EPs2Scheduler::GetFrameCount() { return m_frameCount; }
+
+void EPs2Scheduler::ResetFrameCount() { m_frameCount = 0; }
+
+EPs2Scheduler::EPs2Scheduler() { _pSched = this; }
+
 EPs2Scheduler::~EPs2Scheduler() {}

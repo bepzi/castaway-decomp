@@ -181,6 +181,29 @@ Neighbor::Neighbor(short id, ObjSelector* sel) : fID(id), fSelector(sel)
     }
 }
 
+Neighbor::Neighbor(const Neighbor& other) : fRelations(RelMatrix::CreateInstance()) { *this = other; }
+
+Neighbor& Neighbor::operator=(const Neighbor& other)
+{
+    if (this != &other)
+    {
+        other.fRelations->CopyTo(*fRelations);
+        fPersonDataVersion = other.fPersonDataVersion;
+        fID = other.fID;
+        fGUID = other.fGUID;
+        fSelector = other.fSelector;
+        fCurrentHouse = other.fCurrentHouse;
+        m_Person = other.m_Person;
+        fFriendCount = other.fFriendCount;
+        fEnemyCount = other.fEnemyCount;
+        m_relationshipDirty = other.m_relationshipDirty;
+        fOriginalFileName = other.fOriginalFileName;
+        memcpy(fNeighborPersonData, other.fNeighborPersonData, sizeof(fNeighborPersonData));
+        fMotives = other.fMotives;
+    }
+    return *this;
+}
+
 RelMatrix& Neighbor::GetRelations() const { return *fRelations; }
 
 int Neighbor::GetLatestPersDataVersion() { return 9; }
@@ -492,6 +515,20 @@ bool Neighbor::GetMiscRelFlag(const Neighbor* pOther, int flag) const
     return (value & flag) != 0;
 }
 
+void Neighbor::SetMiscRelFlag(short otherNeighborID, int flag, bool b)
+{
+    int flags = GetMiscRelFlags(otherNeighborID);
+    if (b)
+    {
+        flags |= flag;
+    }
+    else
+    {
+        flags &= ~flag;
+    }
+    fRelations->SetValue(otherNeighborID, kRelVarMiscFlags, flags);
+}
+
 bool Neighbor::IsMarriedTo(Neighbor* pOtherNeighbor) const
 {
     if (pOtherNeighbor && !IsPet() && !pOtherNeighbor->IsPet())
@@ -528,6 +565,46 @@ bool Neighbor::IsPackTo(Neighbor* pDog) const
     return false;
 }
 
+void Neighbor::SetMarriedTo(Neighbor* pOtherNeighbor)
+{
+    if (pOtherNeighbor)
+    {
+        SetMiscRelFlag(pOtherNeighbor->GetID(), kMarriageBit, true);
+    }
+}
+
+void Neighbor::SetMasterTo(Neighbor* pDog)
+{
+    if (pDog)
+    {
+        pDog->SetMiscRelFlag(GetID(), kMasterBit, true);
+    }
+}
+
+void Neighbor::SetMineTo(Neighbor* pCat)
+{
+    if (pCat)
+    {
+        pCat->SetMiscRelFlag(GetID(), kMineBit, true);
+    }
+}
+
+void Neighbor::SetPackTo(Neighbor* pDog)
+{
+    if (pDog)
+    {
+        pDog->SetMiscRelFlag(GetID(), kPackBit, true);
+    }
+}
+
+void Neighbor::SetParentTo(Neighbor* pChild)
+{
+    if (pChild)
+    {
+        pChild->SetMiscRelFlag(GetID(), kParentBit, true);
+    }
+}
+
 bool Neighbor::GetRelationship(const Neighbor* pOther, int& value) const
 {
     if (!pOther)
@@ -553,7 +630,50 @@ bool Neighbor::GetRelationshipById(int otherNeighborId, int& value) const
     return true;
 }
 
+void Neighbor::SetRelationshipById(int otherNeighborId, int value)
+{
+    if (fRelations->GetArraySize(otherNeighborId) == 0)
+    {
+        fRelations->SetArraySize(otherNeighborId, kRelVarValue + 1);
+    }
+    fRelations->SetValue(otherNeighborId, kRelVarValue, value);
+}
+
 void Neighbor::RemoveAllRelationships() { fRelations->Clear(); }
+
+Neighbor* Neighbor::GetBestFriend() const
+{
+    Neighbor* bestFriend = NULL;
+    int highestLevel = Rel_None;
+    RelMatrix& relMatrix = GetRelations();
+    int numTotalRelations = relMatrix.CountKeys();
+
+    for (int i = 0; i < numTotalRelations; i++)
+    {
+        int key = relMatrix.GetNthKey(i);
+        int numValues = relMatrix.GetArraySize(key);
+        int memoryFullValue = 0;
+        if (numValues > kRelVarMemory)
+        {
+            memoryFullValue = relMatrix.GetValue(key, kRelVarMemory);
+        }
+
+        if (numValues <= kRelVarValue)
+        {
+            continue;
+        }
+
+        int relValue = relMatrix.GetValue(key, kRelVarValue);
+        int level = CalculateRelationshipLevel(relValue, memoryFullValue);
+        if (level > highestLevel)
+        {
+            highestLevel = level;
+            bestFriend = GetNeighborhood()->FindNeighborByID((short)key);
+        }
+    }
+
+    return bestFriend;
+}
 
 void Neighbor::SetSimType(PersistentData::tSimType type) { SetNeighborPersonData(kNeighborDataSimType, type); }
 
@@ -628,6 +748,25 @@ void Neighbor::SaveToCharacter(ENeighborhoodCustomChar& data)
     SAFE_DEL_REF(thumbShader);
 }
 
+void Neighbor::RandomizePersonality(int points)
+{
+    int i;
+    for (i = kNeighborDataNice; i <= kNeighborDataNeat; i++)
+    {
+        SetNeighborPersonData(i, 0);
+    }
+
+    while (points > 0)
+    {
+        i = SRand(kNeighborDataNeat - kNeighborDataNice + 1) + kNeighborDataNice;
+        if (GetNeighborPersonData(i) < kMaxSkillPoints)
+        {
+            SetNeighborPersonData(i, GetNeighborPersonData(i) + kPersonalityPointsPerLevel);
+            points--;
+        }
+    }
+}
+
 void Neighbor::ResetInterests()
 {
     if (!IsPet())
@@ -666,6 +805,12 @@ signed char Neighbor::sOldNeighborPersondataIndexArray[kNumOldPersonDataFields] 
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 18, 19, 20, 21, 22, 23, 24, 25,
     26, 27, 32, 33, 37, -1, 38, 40, -1, 35, -1, 39, -1, 41, 44, 36, 7,  -1, -1, -1, 42, -1, 28, 29, 30, 31
 };
+
+void Neighbor::SetAspiration(float value)
+{
+    fMotives.Motive[kMotiveAspiration] = value;
+    fMotives.oldMotive[kMotiveAspiration] = value;
+}
 
 bool Neighbor::isValidNeighborPersonDataField(short idx)
 { return TranslasteToNewNeighborPersonDataIndex(idx, false) != -1; }

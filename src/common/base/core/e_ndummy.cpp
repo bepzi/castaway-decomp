@@ -14,6 +14,14 @@ ENDummy::ENDummy()
 
 ENDummy::~ENDummy() {}
 
+void ENDummy::Init(const char* szName, int nID, int nKeys)
+{
+    strcpy(m_szName, szName);
+    m_nID = nID;
+    m_nKeys = nKeys;
+    Allocate();
+}
+
 void ENDummy::Write(EStream& s)
 {
     int nVersion = kVersion;

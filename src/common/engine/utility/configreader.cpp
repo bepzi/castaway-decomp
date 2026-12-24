@@ -275,6 +275,20 @@ void ConfigReader::AddItem(char*& pCurPos, int nSectionIndex)
     AdvanceToNextLine(pCurPos);
 }
 
+ConfigReader::Section* ConfigReader::FindSection(const char* szSectionName)
+{
+    for (Section** iter = m_lSectionList.begin(); iter != m_lSectionList.end(); ++iter)
+    {
+        Section* pSection = *iter;
+        if (strnicmp(pSection->szSectionName, szSectionName, MAX_LINE_LEN) == 0)
+        {
+            return pSection;
+        }
+    }
+
+    return NULL;
+}
+
 int ConfigReader::GetItemIndex(int nSectionIndex, const char* szItemName)
 {
     if (szItemName && *szItemName && nSectionIndex >= 0 && nSectionIndex < (int)m_lSectionList.size())
@@ -293,6 +307,17 @@ int ConfigReader::GetItemIndex(int nSectionIndex, const char* szItemName)
     }
 
     return INVALID_INDEX;
+}
+
+char* ConfigReader::GetItemName(int nSectionIndex, int nItemIndex)
+{
+    if (nSectionIndex >= 0 && nSectionIndex < (int)m_lSectionList.size() && nItemIndex >= 0 &&
+        nItemIndex < (int)m_lSectionList[nSectionIndex]->m_lItemList.size())
+    {
+        return m_lSectionList[nSectionIndex]->m_lItemList[nItemIndex].m_szItemName;
+    }
+
+    return NULL;
 }
 
 char* ConfigReader::GetValue(int nSectionIndex, int nItemIndex)

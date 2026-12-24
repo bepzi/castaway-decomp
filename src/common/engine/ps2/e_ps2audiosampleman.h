@@ -12,6 +12,22 @@ struct EPs2SpuBlock
     void operator delete(void* p) { _pAudiosampleman->Free(p); }
     unsigned int GetSize() const { return m_pNext->m_address - m_address; }
 
+    void UnlinkFree(EPs2SpuBlock*& pFirstFree)
+    {
+        if (m_pPrevFree)
+        {
+            m_pPrevFree->m_pNextFree = m_pNextFree;
+        }
+        else
+        {
+            pFirstFree = m_pNextFree;
+        }
+        if (m_pNextFree)
+        {
+            m_pNextFree->m_pPrevFree = m_pPrevFree;
+        }
+    }
+
     EPs2SpuBlock* m_pPrev;
     EPs2SpuBlock* m_pNext;
     EPs2SpuBlock* m_pPrevFree;
@@ -34,6 +50,8 @@ public:
     void LogSamplePlay(ERSampledata* pSample);
     void FreeSpuMemory(unsigned int address);
     void FreeSampleMemory(ERSampledata* pSample);
+    void SetBadSample(ERSampledata* pSample);
+    bool GetSampleFormat(unsigned int id, unsigned int& dataSize, unsigned int& sampleRate);
 
 private:
     static const unsigned int kSpuHeapStart = 0x25040;
@@ -53,22 +71,6 @@ private:
 
     bool IsFree(const EPs2SpuBlock* pBlock) const
     { return pBlock->m_pNextFree || pBlock->m_pPrevFree || pBlock == m_pFreeSpuBlocks; }
-
-    void UnlinkFreeBlock(EPs2SpuBlock* pBlock)
-    {
-        if (pBlock->m_pPrevFree)
-        {
-            pBlock->m_pPrevFree->m_pNextFree = pBlock->m_pNextFree;
-        }
-        else
-        {
-            m_pFreeSpuBlocks = pBlock->m_pNextFree;
-        }
-        if (pBlock->m_pNextFree)
-        {
-            pBlock->m_pNextFree->m_pPrevFree = pBlock->m_pPrevFree;
-        }
-    }
 
     EPs2SpuBlock* m_pSpuBlocks;
     EPs2SpuBlock* m_pFreeSpuBlocks;

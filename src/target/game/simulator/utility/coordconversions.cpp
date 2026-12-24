@@ -25,14 +25,22 @@ float AltToIso(const float& inAlt)
     return inAlt * k1Over2Root6;
 }
 
-float TilesToWorld(const float& inTiles) { return kWorldUnitsPerTile * inTiles; }
+float IsoToAlt(const float& inIso)
+{
+    static float k2Root6 = 2.0 * fastsqrtf(6.0f);
+    return inIso * k2Root6;
+}
 
 float AltToWorld(const float& inAlt) { return kWorldUnitsPerTile * AltToIso(inAlt); }
 
-float SubtilesToWorld(const float& inSubtiles) { return kWorldUnitsPerSubtile * inSubtiles; }
+float WorldToAlt(const float& inWorld) { return IsoToAlt(inWorld / kWorldUnitsPerTile); }
 
-EVec3 IsoFracsToWorld(const EVec3& inLoc)
-{ return EVec3(kWorldUnitsPerSubtile * inLoc.y, AltToWorld(inLoc.z), kWorldUnitsPerSubtile * inLoc.x); }
+EVec3 IsoToWorld(const EVec3& inLoc)
+{
+    float x = kWorldUnitsPerTile * inLoc.y;
+    float z = kWorldUnitsPerTile * inLoc.x;
+    return EVec3(x, AltToWorld(inLoc.z), z);
+}
 
 EVec3 IsoFracsToWorld(const float& x, const float& y, const float& z)
 { return EVec3(kWorldUnitsPerSubtile * y, AltToWorld(z), kWorldUnitsPerSubtile * x); }
@@ -93,13 +101,6 @@ EMat4 RotationTf(RotationAxis inAxis, const float& inAngle)
             break;
     }
     return result;
-}
-
-float IsoDistance(const FTilePt& inPt1, const FTilePt& inPt2)
-{
-    float dx = inPt1.x.whole - inPt2.x.whole;
-    float dy = inPt1.y.whole - inPt2.y.whole;
-    return sqrtf(dx * dx + dy * dy);
 }
 
 signed short GetObjectDirectionFromWorldDirectionVector(const EVec3& v3Direction)
@@ -176,9 +177,26 @@ EVec3 GetWorldDirectionVectorFromObjectDirection(short dir)
     return EVec3(0.0f, 0.0f, 0.0f);
 }
 
+float IsoDistance(const FTilePt& inPt1, const FTilePt& inPt2)
+{
+    float dx = inPt1.x.whole - inPt2.x.whole;
+    float dy = inPt1.y.whole - inPt2.y.whole;
+    return sqrtf(dx * dx + dy * dy);
+}
+
 void AltToString(const float& inAlt, StringBuffer& outString)
 {
     char numStr[64];
     Sprintf(numStr, "%f", inAlt);
+    outString.append(numStr, -1);
+}
+
+void IsoToString(const FTilePt& inLoc, StringBuffer& outString)
+{
+    char numStr[64];
+    Sprintf(numStr, "%d", inLoc.x.whole);
+    outString.append(numStr, -1);
+    outString.appendChar(',');
+    Sprintf(numStr, "%d", inLoc.y.whole);
     outString.append(numStr, -1);
 }

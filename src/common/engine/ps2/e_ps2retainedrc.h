@@ -1,12 +1,33 @@
 #ifndef COMMON_ENGINE_PS2_E_PS2RETAINEDRC_H
 #define COMMON_ENGINE_PS2_E_PS2RETAINEDRC_H
 
-#include "common/engine/ps2/e_ps2dl.h"
+#include "common/engine/graphics/e_dl.h"
 #include "common/engine/ps2/e_ps2packet.h"
 #include "common/engine/ps2/e_ps2rc.h"
 #include "common/engine/ps2/e_ps2vu1.h"
 #include <libvifpk.h>
 #include <string.h>
+
+static const int kBuildVuBufferSize = 270;
+static const int kVertsInBatchReserve = 4;
+static const int kStripOverlap = 2;
+static const int kNumVectorComponents = 4;
+static const int kNumTexCoordComponents = 2;
+static const int kNumDualTexCoordComponents = 4;
+static const int kUnpackComponentsShift = 26;
+
+class EPs2DL;
+
+struct EPs2DLBuffer
+{ EPs2DLBuffer* pNext; };
+
+struct EPs2DLSegment
+{
+    EPs2DLSegment* pNext;
+    unsigned int numMatrices;
+    unsigned char matrixIndices[4];
+    unsigned int size;
+};
 
 enum EPs2StripProgram
 {
@@ -50,6 +71,56 @@ struct EPs2VertexStreams
     EPs2VertexStream streams[kMaxStreams];
 };
 
+static inline void AddMorphStream(EPs2VertexStreams& streams, const short* pMorph)
+{ streams.Add(pMorph, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_16), kNumVectorComponents * sizeof(short)); }
+
+static inline void AddColorAndMorphStreams(EPs2VertexStreams& streams,
+                                           const unsigned char* colors,
+                                           const unsigned char* weights,
+                                           short** pCallDL)
+{
+    streams.Add(colors, SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_UNSIGNED, 0, SCE_VIF1_V4_8), kNumVectorComponents);
+    streams.Add(weights, SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_UNSIGNED, 0, SCE_VIF1_V4_8), kNumVectorComponents);
+    AddMorphStream(streams, pCallDL ? pCallDL[0] : NULL);
+    AddMorphStream(streams, pCallDL ? pCallDL[1] : NULL);
+    AddMorphStream(streams, pCallDL ? pCallDL[2] : NULL);
+    AddMorphStream(streams, pCallDL ? pCallDL[3] : NULL);
+}
+
+static inline void AddVertexStreams(EPs2VertexStreams& streams,
+                                    const float* xyzs,
+                                    const float* texcoords,
+                                    const unsigned char* colors,
+                                    const signed char* normals,
+                                    const unsigned char* weights,
+                                    short** pCallDL,
+                                    bool dualTexcoords)
+{
+    int numComponents = dualTexcoords ? kNumDualTexCoordComponents : kNumTexCoordComponents;
+    streams.Add(xyzs, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_32), kNumVectorComponents * sizeof(float));
+    streams.Add(normals, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_8), kNumVectorComponents);
+    streams.Add(texcoords, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_S_32) | ((numComponents - 1) << kUnpackComponentsShift),
+                numComponents * sizeof(float));
+    AddColorAndMorphStreams(streams, colors, weights, pCallDL);
+}
+
+static inline void AddVertexStreams(EPs2VertexStreams& streams,
+                                    const short* xyzs,
+                                    const short* texcoords,
+                                    const unsigned char* colors,
+                                    const signed char* normals,
+                                    const unsigned char* weights,
+                                    short** pCallDL,
+                                    bool dualTexcoords)
+{
+    int numComponents = dualTexcoords ? kNumDualTexCoordComponents : kNumTexCoordComponents;
+    streams.Add(xyzs, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_16), kNumVectorComponents * sizeof(short));
+    streams.Add(normals, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_8), kNumVectorComponents);
+    streams.Add(texcoords, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_S_16) | ((numComponents - 1) << kUnpackComponentsShift),
+                numComponents * sizeof(short));
+    AddColorAndMorphStreams(streams, colors, weights, pCallDL);
+}
+
 struct EPs2StripRelocation
 {
     unsigned int offset;
@@ -81,7 +152,6 @@ struct EPs2StripPacket
 class EPs2RetainedRC : public EPs2RC
 {
 public:
-    EPs2RetainedRC() {}
     virtual ~EPs2RetainedRC();
     void* operator new(size_t size);
     void operator delete(void* p);
@@ -224,6 +294,7 @@ protected:
     void SetVifCycle(unsigned int vifCode);
     int CopySegments(EPs2DLSegment* pSource, EPs2DLSegment* pDest);
     void ReservePacket(unsigned int size);
+    static void ConvertColors(int nVerts, const void* pSource, unsigned char** ppDest, unsigned int* pVifCode);
     unsigned int GetProgramAddress(unsigned int program);
     void RunMicroProgram(unsigned int address, bool);
     void AddVertexFlags(int flags);
@@ -232,68 +303,18 @@ protected:
     EPs2DL* GetDL() const { return (EPs2DL*)m_pdl; }
     int GetPacketSize() const { return (char*)m_pPacket - (char*)m_pPacketStart; }
 
-    void PadPacket(int numWords)
-    {
-        while (numWords-- != 0)
-        {
-            *m_pPacket++ = 0;
-        }
-    }
-
-    void SetDmaTagSize()
-    {
-        int nQuadwords = (m_pPacket - m_pDmaTag) / kWordsPerQuadword - 1;
-        *m_pDmaTag |= nQuadwords > 0 ? nQuadwords : 0;
-    }
-
+    void PadPacket(int numWords);
+    void AlignPacket();
+    void SetDmaTagSize();
     int GetPartialQuadword() const { return (m_pPacket - m_pDmaTag) & (kWordsPerQuadword - 1); }
-
-    void CloseDmaTag()
-    {
-        if (m_pDmaTag)
-        {
-            PadPacket(-GetPartialQuadword() & (kWordsPerQuadword - 1));
-            SetDmaTagSize();
-        }
-    }
-
-    void OpenDmaRef(int nQuadwords, unsigned int address)
-    {
-        if (m_pDmaTag)
-        {
-            PadPacket((kWordsPerQuadword - GetPartialQuadword()) & (kWordsPerQuadword - 1));
-            SetDmaTagSize();
-        }
-
-        m_pDmaTag = nQuadwords ? NULL : m_pPacket;
-        *m_pPacket++ = kDmaTagRef | nQuadwords;
-        *m_pPacket++ = address;
-    }
-
-    void OpenDmaCnt()
-    {
-        CloseDmaTag();
-        m_pDmaTag = m_pPacket;
-        *m_pPacket++ = kDmaTagCnt;
-        *m_pPacket++ = 0;
-    }
-
-    void OpenDmaRet()
-    {
-        CloseDmaTag();
-        m_pDmaTag = m_pPacket;
-        *m_pPacket++ = kDmaTagRet;
-        *m_pPacket++ = 0;
-    }
-
-    void AddUnpack(unsigned int vifCode, int value)
-    {
-        ReservePacket(sizeof(value) + kUnpackOverhead);
-        UseVifCycle(SCE_VIF1_SET_STCYCL(1, 1));
-        *m_pPacket++ = vifCode;
-        memcpy(m_pPacket, &value, sizeof(value));
-        m_pPacket++;
-    }
+    void CloseDmaTag();
+    void OpenDmaCall(const void* pPacket);
+    void AddWord(unsigned int word);
+    void OpenDmaCnt();
+    void OpenDmaRet();
+    void AddMscal(unsigned int address);
+    void AddData(const void* pData, int numWords);
+    void AddUnpack(unsigned int vifCode, int value, int size);
 
     bool m_segmentOpen;
     EPs2DLSegment* m_pFirstSegment;

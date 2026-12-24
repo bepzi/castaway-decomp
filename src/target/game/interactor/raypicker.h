@@ -23,7 +23,6 @@ class RayPicker
 public:
     static const int kTestInterval = 5; // in frames
 
-    static const char* GetDumpFileName();
     void SetMultisamplingOn(bool on) { m_bUseMultisampling = on; }
 
     static bool IntersectRayAABB(const EVec3 p, const EVec3& d, const EBound3& a, float& tmin, EVec3& q)
@@ -82,6 +81,14 @@ public:
         eastl::vector<ISimInstance*, eastl::allocator>& final_hit_list,
         bool&,
         bool&);
+    eastl::vector<EInstance*, eastl::allocator>& CreateImageMultiSampledWithWalls(
+        const eastl::vector<ISimInstance*, eastl::allocator>& hit_objects_vector,
+        int screen_x,
+        int screen_y,
+        const eastl::vector<EInstance*, eastl::allocator>& vWalls,
+        eastl::vector<EInstance*, eastl::allocator>& final_hit_list,
+        bool& out_hitFloor,
+        bool& out_hitWall);
     EInstance* FindClosestArchitectureHit(ESimsCam* pCamera,
                                           unsigned int screen_x,
                                           unsigned int screen_y,

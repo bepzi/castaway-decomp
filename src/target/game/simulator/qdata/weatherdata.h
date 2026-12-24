@@ -32,6 +32,4 @@ namespace Weather
     };
 } // namespace Weather
 
-#include "target/game/weather/weather_manager.h"
-
 #endif

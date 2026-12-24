@@ -7,6 +7,8 @@
 #include "target/game/simulator/core/simulator.h"
 #include "common/base/e_standard_macros.h"
 
+Family* Family::CreateInstance(int number) { return new FamilyImpl(number); }
+
 void Family::DestroyInstance(Family* p) { delete p; }
 
 Family::~Family() {}

@@ -13,6 +13,13 @@ namespace EA
 } // namespace EA
 struct InitCallbackNode;
 
+void* PPMMutexCreate(void* pMutexData);
+void PPMMutexDestroy(void* pMutex);
+int PPMMutexLock(void* pMutex);
+int PPMMutexUnlock(void* pMutex);
+int PPMMutexGetLockCount(const void* pMutex);
+bool PPM_IsFilledWith(const void* pData, unsigned char nFill, size_t nSize);
+
 enum HeapValidationLevel
 {
     kHeapValidationLevelNone = 0,
@@ -60,7 +67,30 @@ namespace EA
                 EA::Allocator::GeneralAllocator::CoreBlock* mpNextCoreBlock;
             };
 
+            struct BlockReport
+            {
+                const Chunk* mpChunk;
+                const void* mpData;
+                size_t mnSize;
+                int mnBlockType;
+            };
+
+            struct Snapshot
+            {
+                size_t mnBlockCount;
+                const void* mpBlocks[1];
+            };
+
+            typedef void (*BlockReportFunction)(const BlockReport* pReport, void* pContext);
+
         public:
+            enum BlockType
+            {
+                kBlockTypeFree = 1 << 0,
+                kBlockTypeUsed = 1 << 1,
+                kBlockTypeInternal = 1 << 2
+            };
+
             enum Option
             {
                 kOptionEnableMutex = 1,
@@ -149,6 +179,18 @@ namespace EA
             static Chunk* GetChunkAtOffset(const Chunk* pChunk, unsigned int nOffset)
             { return (Chunk*)((char*)pChunk + nOffset); }
             static bool GetPrevChunkIsInUse(const Chunk* pChunk) { return (pChunk->mnSize & kChunkFlagPrevInUse) != 0; }
+            static bool GetChunkIsInUse(const Chunk* pChunk)
+            { return GetPrevChunkIsInUse(GetChunkAtOffset(pChunk, GetChunkSize(pChunk))); }
+            static int GetChunkBlockType(const Chunk* pChunk)
+            {
+                if (!GetChunkIsInUse(pChunk) || GetChunkIsFastBin(pChunk))
+                {
+                    return kBlockTypeFree;
+                }
+                return GetChunkIsInternal(pChunk) ? kBlockTypeInternal : kBlockTypeUsed;
+            }
+            static const Chunk* GetFenceChunk(const CoreBlock* pCoreBlock)
+            { return (const Chunk*)((const char*)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk)); }
             static void SetChunkSize(Chunk* pChunk, unsigned int nSize)
             { pChunk->mnSize = (pChunk->mnSize & kChunkFlagMask) | nSize; }
             Chunk* GetBin(int i) { return (Chunk*)((char*)&mpBinArray[i * 2] - 2 * sizeof(Chunk*)); }
@@ -158,6 +200,13 @@ namespace EA
             static int GetLargeBinIndex(unsigned int nSize);
             static int GetBinIndex(unsigned int nSize)
             { return nSize < kMinLargeBinChunkSize ? nSize / kDataAlignment : GetLargeBinIndex(nSize); }
+            static Chunk* SplitChunk(Chunk* pChunk, unsigned int nSize)
+            {
+                Chunk* const pRemainderChunk = GetChunkAtOffset(pChunk, nSize);
+                pRemainderChunk->mnSize = (GetChunkSize(pChunk) - nSize) | kChunkFlagPrevInUse;
+                SetChunkSize(pChunk, nSize);
+                return pRemainderChunk;
+            }
             static void LinkChunk(Chunk* pChunk, Chunk* pPrev, Chunk* pNext)
             {
                 pChunk->mpPrevChunk = pPrev;
@@ -184,13 +233,6 @@ namespace EA
                 GetChunkAtOffset(pChunk, nChunkSize + kFenceChunkSize)->mnPriorSize = kFenceChunkSize;
                 GetChunkAtOffset(pChunk, nChunkSize + kFenceChunkSize)->mnSize = kFenceChunkSize | kChunkFlagPrevInUse;
                 return pChunk;
-            }
-            static void LinkCoreBlock(CoreBlock* pCoreBlock, CoreBlock* pNext)
-            {
-                pCoreBlock->mpNextCoreBlock = pNext;
-                pCoreBlock->mpPrevCoreBlock = pNext->mpPrevCoreBlock;
-                pNext->mpPrevCoreBlock = pCoreBlock;
-                pCoreBlock->mpPrevCoreBlock->mpNextCoreBlock = pCoreBlock;
             }
             static void SetFreeChunkSize(Chunk* pChunk, unsigned int nSize)
             {
@@ -237,11 +279,38 @@ namespace EA
             void SetMallocFailureFunction(
                 bool (*pMallocFailureFunction)(EA::Allocator::GeneralAllocator*, size_t, size_t, void*),
                 void* pContext);
+            void SetTraceFunction(void (*pTraceFunction)(const char*, void*), void* pContext);
+            void SetTraceDelimiters(unsigned char cFieldDelimiter, unsigned char cRecordDelimiter);
             static unsigned int GetPageSize();
+            Chunk* GetBinForChunkSize(unsigned int nChunkSize);
             Chunk* FindAndSetNewTopChunk();
+            bool GetChunkIsFence(const Chunk* pChunk) const;
             void AdjustHighFence();
+            void DisableHighFence(bool bDisable);
+            static void AddInitCallback(void (*pInitCallbackFunction)(EA::Allocator::GeneralAllocator*,
+                                                                      unsigned char,
+                                                                      void*),
+                                        void* pContext,
+                                        volatile InitCallbackNode* pNode);
+            static void SetChunkIsInternal(Chunk* pChunk, bool bInternal);
+            void SetAutoHeapValidation(HeapValidationLevel eLevel, size_t nFrequency);
+            bool AutoValidateHeap();
+            bool ValidateHeap(HeapValidationLevel eLevel);
+            bool CheckChunk(const Chunk* pChunk);
+            bool CheckFreeChunk(const Chunk* pChunk);
+            bool CheckUsedChunk(const Chunk* pChunk);
+            bool CheckAllocatedChunk(const Chunk* pChunk, size_t nDataSize);
+            bool CheckTopChunk();
+            bool CheckMMappedChunks();
+            bool CheckBins();
+            bool CheckCoreBlocks();
+            void ReportBlocks(BlockReportFunction pReportFunction, void* pContext, int nBlockTypes);
+            static void TraceReportedBlock(const BlockReport* pReport, void* pContext);
+            static void CountReportedBlock(const BlockReport* pReport, void* pContext);
+            static void AddReportedBlock(const BlockReport* pReport, void* pContext);
             static void AssertionFailureFunctionDefault(const char* pExpression, void* pContext);
             void SetAssertionFailureFunction(void (*pAssertionFailureFunction)(const char*, void*), void* pContext);
+            void AssertionFailure(const char* pExpression) const;
             static void TraceFunctionDefault(const char* pTraceText, void* pContext);
             int DescribeData(const void* pData,
                              size_t nDataSize,
@@ -249,18 +318,34 @@ namespace EA
                              unsigned short* pBuffer16,
                              size_t nBufferLength) const;
             size_t DescribeChunk(const Chunk* pChunk, char* pBuffer, size_t nBufferLength, bool bAppendDelimiter) const;
+            void TraceFreeBlocks();
+            void TraceChunk(const Chunk* pChunk) const;
+            void TraceHeapMap(size_t nBytesPerCharacter);
+            void TraceSnapshot(const Snapshot* pSnapshot) const;
+            void TraceAllocatedMemory();
+            size_t CountBlocks(int nBlockTypes);
+            Snapshot* TakeSnapshot();
+            void FreeSnapshot(Snapshot* pSnapshot);
+            static bool IsInSnapshot(const Snapshot* pSnapshot, const void* pData);
+            bool HasUsedBlocks();
             void* Malloc(size_t nSize, int nAllocationFlags);
             void* MallocInternal(size_t nSize, int);
             void Free(void* pData);
             void FreeInternal(void* pData);
             void* MallocAligned(size_t nSize, size_t nAlignment, size_t nAlignmentOffset, int nAllocationFlags);
             void* MallocAlignedInternal(size_t nSize, size_t nAlignment, size_t nAlignmentOffset, int nAllocationFlags);
+            void* Realloc(void* pData, size_t nSize, int nAllocationFlags);
             void* ReallocInternal(void* pData, size_t nSize, int nAllocationFlags);
             void* Calloc(size_t nElementCount, size_t nElementSize, int nAllocationFlags);
             void* CallocInternal(size_t nElementCount, size_t nElementSize, int nAllocationFlags);
+            void** MallocMultiple(size_t nElementCount,
+                                  size_t nElementSize,
+                                  void** ppResultArray,
+                                  int nAllocationFlags);
             void ClearFastBins();
             size_t GetUsableSize(const void* pData);
             void SetAllocatorName(const char* pName);
+            void LinkCoreBlock(CoreBlock* pCoreBlock, CoreBlock* pNext);
             void UnlinkCoreBlock(EA::Allocator::GeneralAllocator::CoreBlock* pCoreBlock);
             EA::Allocator::GeneralAllocator::CoreBlock* FindCoreBlockForAddress(const void* pAddress) const;
             bool AddCore(void* pCore,
@@ -273,6 +358,20 @@ namespace EA
             Chunk* AddCoreInternal(size_t nMinSize);
             bool FreeCore(EA::Allocator::GeneralAllocator::CoreBlock* pCoreBlock, bool bShutdown);
             size_t TrimCore(size_t);
+            void Lock()
+            {
+                if (mpMutex)
+                {
+                    PPMMutexLock(mpMutex);
+                }
+            }
+            void Unlock()
+            {
+                if (mpMutex)
+                {
+                    PPMMutexUnlock(mpMutex);
+                }
+            }
 
         protected:
             bool mbInitialized;
@@ -329,12 +428,6 @@ namespace EA
         };
     } // namespace Allocator
 } // namespace EA
-
-void* PPMMutexCreate(void* pMutexData);
-void PPMMutexDestroy(void* pMutex);
-int PPMMutexLock(void* pMutex);
-int PPMMutexUnlock(void* pMutex);
-int PPMMutexGetLockCount(const void* pMutex);
 
 struct PPMAutoMutex
 {

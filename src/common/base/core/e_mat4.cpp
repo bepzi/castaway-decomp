@@ -118,6 +118,21 @@ void EMat4::GetColumn(int i, EVec3& v)
     pColumn[2] = d[2][i];
 }
 
+void EMat4::GetColumn(int i, EVec4& v) const
+{
+    v.x = d[0][i];
+    v.y = d[1][i];
+    v.z = d[2][i];
+    v.w = d[3][i];
+}
+
+void EMat4::SetColumn(int i, const EVec3& v)
+{
+    d[0][i] = v.x;
+    d[1][i] = v.y;
+    d[2][i] = v.z;
+}
+
 EMat4& EMat4::Normalize()
 {
     for (int i = 0; i < 3; i++)
@@ -218,6 +233,13 @@ float EMat4::GetScaleY()
     return tmp.Mag();
 }
 
+float EMat4::GetScaleZ()
+{
+    EVec3 tmp;
+    GetColumn(2, tmp);
+    return tmp.Mag();
+}
+
 EMat4& EMat4::RotateX(float angle)
 {
     Id();
@@ -313,7 +335,7 @@ void EMat4::InvertOrthonormal(const EMat4& m)
 
     for (int i = 0; i < 3; i++)
     {
-        d[3][i] = -(m._30 * d[0][i] + m._31 * d[1][i] + m._32 * d[2][i]);
+        d[3][i] = -(m[3][0] * d[0][i] + m[3][1] * d[1][i] + m[3][2] * d[2][i]);
     }
     _33 = 1.0f;
 }
@@ -357,6 +379,25 @@ EMat4& EMat4::Rotate(const EVec3& vAxis, float angle)
     return *this;
 }
 
+EMat4& EMat4::PreRotateX(float angle)
+{
+    float sinAngle, cosAngle;
+    SinCos(angle, sinAngle, cosAngle);
+    float nsinAngle = -sinAngle;
+
+    float a = d[1][0];
+    d[1][0] = cosAngle * a + sinAngle * d[2][0];
+    d[2][0] = nsinAngle * a + cosAngle * d[2][0];
+    a = d[1][1];
+    d[1][1] = cosAngle * a + sinAngle * d[2][1];
+    d[2][1] = nsinAngle * a + cosAngle * d[2][1];
+    a = d[1][2];
+    d[1][2] = cosAngle * a + sinAngle * d[2][2];
+    d[2][2] = nsinAngle * a + cosAngle * d[2][2];
+
+    return *this;
+}
+
 EMat4& EMat4::PostRotateX(float angle)
 {
     float sinAngle, cosAngle;
@@ -375,6 +416,25 @@ EMat4& EMat4::PostRotateX(float angle)
     a = d[3][1];
     d[3][1] = a * cosAngle + d[3][2] * nsinAngle;
     d[3][2] = a * sinAngle + d[3][2] * cosAngle;
+
+    return *this;
+}
+
+EMat4& EMat4::PreRotateY(float angle)
+{
+    float sinAngle, cosAngle;
+    SinCos(angle, sinAngle, cosAngle);
+    float nsinAngle = -sinAngle;
+
+    float a = d[0][0];
+    d[0][0] = cosAngle * a + nsinAngle * d[2][0];
+    d[2][0] = sinAngle * a + cosAngle * d[2][0];
+    a = d[0][1];
+    d[0][1] = cosAngle * a + nsinAngle * d[2][1];
+    d[2][1] = sinAngle * a + cosAngle * d[2][1];
+    a = d[0][2];
+    d[0][2] = cosAngle * a + nsinAngle * d[2][2];
+    d[2][2] = sinAngle * a + cosAngle * d[2][2];
 
     return *this;
 }
@@ -572,6 +632,31 @@ EMat4& EMat4::LookAtDirect(const EVec3& vOldUnitDir, const EVec3& vNewUnitDir, f
     return *this;
 }
 
+EMat4& EMat4::LookDirection(const EVec3& vDir, const EVec3& vUp)
+{
+    EVec3 zbody = -vDir;
+    zbody.Normalize();
+
+    EVec3 xbody = vUp / zbody;
+    xbody.Normalize();
+
+    EVec3 ybody = zbody / xbody;
+    ybody.Normalize();
+
+    (*this)[0] = xbody;
+    (*this)[0][3] = 0.0f;
+    (*this)[1] = ybody;
+    (*this)[1][3] = 0.0f;
+    (*this)[2] = zbody;
+    (*this)[2][3] = 0.0f;
+    d[3][0] = 0.0f;
+    d[3][1] = 0.0f;
+    d[3][2] = 0.0f;
+    d[3][3] = 1.0f;
+
+    return *this;
+}
+
 EMat4& EMat4::Projection(float fovYDegrees, float aspect, float nearPlane, float farPlane)
 {
     float fovy = ANGLE_DTOR(fovYDegrees) * 0.5f;
@@ -614,6 +699,16 @@ EMat4& EMat4::Ortho(float left, float right, float bottom, float top, float near
     d[3][2] = -(farPlane + nearPlane) / fmn;
 #endif
     return *this;
+}
+
+void EMat4::Decompose(EVec3& vPos, EQuat& qRot, EVec3& vScale) const
+{
+    EMat4 m = *this;
+    EVec3 vRowScale(m.GetScaleX(), m.GetScaleY(), m.GetScaleZ());
+    m.Normalize();
+    vPos = m[3];
+    qRot.FromMat4(m);
+    vScale = vRowScale;
 }
 
 static inline EQuat SlerpTarget(const EQuat* pqFrom, const EQuat& qTo)

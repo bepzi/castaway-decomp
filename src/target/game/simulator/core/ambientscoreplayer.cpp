@@ -1,23 +1,21 @@
 #include <EASTL/vector.h>
 #include <EASTL/algorithm.h>
 #include "target/game/simulator/core/globs.h"
-#include "common/engine/manager/e_ambientscoreman.h"
 
 #include "common/base/core/e_vec3.h"
 #include <EASTL/allocator.h>
 #include "target/game/simulator/core/ambientsoundplayer.h"
 #include "common/engine/resource/e_rambientscore.h"
+#include "common/engine/manager/e_ambientscoreman.h"
 #include "target/game/simulator/core/ambientscoreplayer.h"
 #include "target/game/simulator/core/world.h"
-#include "target/game/level/e_rlevel.h"
 #include "target/game/simulator/core/gamesound.h"
-#include "common/engine/manager/e_animman.h"
-#include "target/game/simulator/core/tiles.h"
+#include "common/engine/graphics/e_animcontroller.h"
+#include "target/game/level/e_igameinstance.h"
+#include "common/engine/resource/reffects_attachment.h"
 #include "target/game/simulator/utility/srand.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "target/game/weather/weather_manager.h"
-#include "target/game/simulator/core/motive_enums.h"
-
 #include "target/game/cas/ezodiac.h"
 #include "target/game/simulator/core/motivecurvemap.h"
 #include "common/base/e_standard_macros.h"
@@ -499,6 +497,25 @@ AmbientSoundPlayer* AmbientScorePlayer::AddNewAmbientSoundPlayer(const ERAmbient
         }
     }
     return NULL;
+}
+
+bool AmbientScorePlayer::RemoveAmbientSoundPlayer(const ERAmbientSound* pAmbientSound)
+{
+    for (int i = 0; i < m_maxSounds; i++)
+    {
+        if (m_ambientSoundPlayers[i].IsValid() && m_ambientSoundPlayers[i].GetAmbientSound() == pAmbientSound)
+        {
+            if (!m_ambientSoundPlayers[i].Stop())
+            {
+                return false;
+            }
+
+            m_ambientSoundPlayers[i].SetAmbientSound(NULL);
+            m_numPlayingSounds--;
+            return true;
+        }
+    }
+    return false;
 }
 
 void AmbientScorePlayer::RemoveFinishedSounds()

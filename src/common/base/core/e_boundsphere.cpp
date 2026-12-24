@@ -1,4 +1,5 @@
 #include "common/base/core/e_boundsphere.h"
+#include "common/base/core/e_mat4.h"
 
 EBoundSphere& EBoundSphere::Combine(const EBoundSphere& bs1, const EBoundSphere& bs2)
 {
@@ -30,4 +31,25 @@ EBoundSphere& EBoundSphere::Combine(const EBoundSphere& bs1, const EBoundSphere&
     }
 
     return *this;
+}
+
+void EBoundSphere::Set(float x, float y, float z)
+{
+    vCenter.Set(x, y, z);
+    radius = 0.0f;
+}
+
+void EBoundSphere::Transform(const EMat4& m)
+{
+    vCenter = vCenter * m;
+    radius *= m.GetMaxScale();
+}
+
+void EBoundSphere::Compute(const EVec3* pPoints, int n)
+{
+    *this = pPoints[0];
+    for (int i = 1; i < n; i++)
+    {
+        Combine(*this, EBoundSphere(pPoints[i], 0.0f));
+    }
 }

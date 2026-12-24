@@ -24,3 +24,34 @@ void cXObject::HandleError()
         Cleanup(NULL);
     }
 }
+
+void cXObject::ClearErrorFlags()
+{
+    SetMiscFlag(kMF_HasError, false);
+    fModule->SetSimFlag(GetID(), ObjectModule::kSF_HasError, false);
+}
+
+void cXObject::GetErrorText(StringBuffer& text)
+{
+    StackElem* elem = GetCurElem();
+    Behavior* behavior = elem ? elem->fBehavior : NULL;
+    if (!behavior)
+    {
+        return;
+    }
+
+    StackString<64> name;
+    text.copy(GetSelector()->GetName());
+    text.appendChar(':');
+    elem->GetBehaviorFileName(name);
+    text.append(name, -1);
+    text.appendChar(':');
+    if (behavior->GetTreeName(elem->GetTreeID(), name))
+    {
+        text.append(name, -1);
+    }
+    text.appendChar(':');
+    text.appendNum(elem->fNodeNum);
+    text.appendChar(':');
+    text.appendNum(GetError());
+}

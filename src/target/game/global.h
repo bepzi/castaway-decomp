@@ -88,6 +88,17 @@ enum WantCategoryID
     kWantCategoryPetTrick = 9
 };
 
+enum PlanSkill
+{
+    kPlanSkillCleaning = 9,
+    kPlanSkillCooking = 10,
+    kPlanSkillCharisma = 11,
+    kPlanSkillMechanical = 12,
+    kPlanSkillCreativity = 15,
+    kPlanSkillBody = 17,
+    kPlanSkillLogic = 18
+};
+
 class EGameStateId
 {
 public:

@@ -53,6 +53,7 @@
 static const unsigned short* s_NintendoLicenseText = (const unsigned short*)L"Licensed by Nintendo";
 #endif
 
+bool g_unlockFreePlay = false;
 GameData _gd;
 QTimer GameData::s_stageTimer;
 QTimer GameData::s_frameTimer;
@@ -68,6 +69,7 @@ float GameData::s_fStageDeltaRecip[kMaxStages];
 float GameData::s_fStageDeltaActual[kMaxStages];
 float GameData::s_fStageTotal;
 static const int kNoCtrlMessageBuffSize = 80;
+int _nNoCtrlMessageLines;
 static unsigned short _sNoCtrlMessageBuff[kNoCtrlMessageBuffSize];
 
 GameData::GameData()
@@ -1149,6 +1151,16 @@ void GameData::CopyrightDraw(ERC* prc)
     }
 }
 
+void GameData::DrawFade(ERC* prc, float fAlpha) const
+{
+    if (fAlpha > 0.0f)
+    {
+        _globals.m_pWhiteShader->Select(prc, 0);
+        prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+                  EVec4(0.0f, 0.0f, 0.0f, fAlpha), 0.0f);
+    }
+}
+
 unsigned int GameData::GetLocalizedSims2Logo() const
 {
     switch (_quickdataman.GetCurrentLanguage())
@@ -1436,6 +1448,12 @@ int GameData::SetBuildBuyPlayer(int player)
     }
 
     return previous;
+}
+
+void GameData::UnlockFreePlay()
+{
+    m_bFreePlayUnlocked = true;
+    m_gameState = kGameState_FreePlay;
 }
 
 float GameData::GetFourteen() { return 14.0f; }

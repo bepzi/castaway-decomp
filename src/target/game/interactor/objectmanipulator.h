@@ -182,6 +182,7 @@ namespace InteractorModule
         virtual void OnCommandRepeated(InteractorModule::InteractorInputManager::InteractorCommand cmd, float);
         GrabManipulator();
         void CancelCurrentGrab();
+        void FinishCurrentGrab();
         void TryGrabbingWorldObject();
         void TryGrabbingWorldObjectFromId(short objectId);
         void DestroyObjectInHand(InteractorModule::GrabManipulator::eDestroyObjectContext context);

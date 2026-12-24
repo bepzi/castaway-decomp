@@ -53,6 +53,7 @@ public:
                                                    bool bForce);
     bool KillAllAmbientSounds();
     AmbientSoundPlayer* AddNewAmbientSoundPlayer(const ERAmbientSound* pAmbientSound);
+    bool RemoveAmbientSoundPlayer(const ERAmbientSound* pAmbientSound);
     void RemoveFinishedSounds();
 
     friend class AmbientSoundPlayer;

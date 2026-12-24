@@ -120,6 +120,26 @@ InventoryItems* InventoryItems::GetInventoryByNeighborID(short nNeighborID)
     return pFamily->GetInventory();
 }
 
+const InventoryTokens* InventoryItems::GetTokenFromTool(short toolClass, short toolLevel)
+{
+    const ERQTable<InventoryTokens>* pInventoryTable;
+    GetObjectFolder()->GetObjectsDatabase()->GetTable<InventoryTokens>("InventoryTokens", &pInventoryTable);
+    if (!pInventoryTable)
+    {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < pInventoryTable->uNumRows; i++)
+    {
+        if (pInventoryTable->pData[i].toolClass == toolClass && pInventoryTable->pData[i].toolLevel == toolLevel)
+        {
+            return &pInventoryTable->pData[i];
+        }
+    }
+
+    return NULL;
+}
+
 const InventoryTokens* InventoryItems::GetTokenFromID(short tokenID)
 {
     if (tokenID == kTokenNone)
@@ -991,6 +1011,28 @@ void InventoryItems::ResolveToolToToken(short toolClass, short toolLevel, short&
     }
 }
 
+void InventoryItems::DegradeClothingItem(short nNeighborID, Character::eBodyPart bodyPart)
+{
+    Neighborhood* pNeighborhood = GetNeighborhood();
+    Neighbor* pNeighbor = pNeighborhood->FindNeighborByID(nNeighborID);
+    if (!pNeighbor)
+    {
+        return;
+    }
+
+    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+    if (!pSimDesc)
+    {
+        return;
+    }
+
+    BitFlags<unsigned int> nDegRepResult = pSimDesc->GetBodyPart(bodyPart)->Degrade();
+    if (nDegRepResult[Sim::kDegRepResultDegradationStateChanged] || nDegRepResult[Sim::kDegRepResultStyleChanged])
+    {
+        pNeighbor->UpdateSimModel(nDegRepResult);
+    }
+}
+
 void InventoryItems::RepairClothingItem(short nNeighborID, Character::eBodyPart bodyPart)
 {
     Neighborhood* pNeighborhood = GetNeighborhood();
@@ -1061,6 +1103,27 @@ ClothingItem* InventoryItems::GetClothingItem(short nNeighborID, Character::eBod
     return NULL;
 }
 
+void InventoryItems::GetUnwornClothingItems(eastl::vector<ClothingItem*, eastl::allocator>& itemList,
+                                            Character::eBodyPart bodyPart,
+                                            bool bMale)
+{
+    itemList.clear();
+    for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
+    {
+        InventoryItem* cur = *i;
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing)
+        {
+            continue;
+        }
+
+        ClothingItem* pClothingItem = (ClothingItem*)cur;
+        if (pClothingItem->GetBodyPart() == bodyPart && pClothingItem->IsMale() == bMale && !pClothingItem->IsWorn())
+        {
+            itemList.push_back(pClothingItem);
+        }
+    }
+}
+
 void InventoryItems::GetChooseableClothingItems(eastl::vector<ClothingItem*, eastl::allocator>& itemList,
                                                 Character::eBodyPart bodyPart,
                                                 bool bMale,
@@ -1128,6 +1191,33 @@ ClothingItem* InventoryItems::GetChoosableClothingItemByID(short clothingID, sho
     return NULL;
 }
 
+bool InventoryItems::CanPutOnClothingItem(short nNeighborID, ClothingItem* pClothingItem)
+{
+    if (nNeighborID <= 0 || !pClothingItem)
+    {
+        return false;
+    }
+
+    Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(nNeighborID);
+    if (!pNeighbor)
+    {
+        return false;
+    }
+
+    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+    if (!pSimDesc)
+    {
+        return false;
+    }
+
+    if (pClothingItem->IsMale() != pSimDesc->GetFlag(kCharacterFlagMale))
+    {
+        return false;
+    }
+
+    return !pClothingItem->IsWorn() || pClothingItem->GetNeighborID() == nNeighborID;
+}
+
 bool InventoryItems::PutOnClothingItem(short nNeighborID, ClothingItem* pClothingItem)
 {
     if (nNeighborID <= 0 || !pClothingItem)
@@ -1174,6 +1264,51 @@ bool InventoryItems::PutOnClothingItem(short nNeighborID, ClothingItem* pClothin
     pSimBodyPart->SetClothingItem(pClothingItem);
     pClothingItem->SetNeighborID(nNeighborID);
     return pNeighbor->UpdateSimModel(BitFlags<unsigned int>(1 << Sim::kDegRepResultStyleChanged));
+}
+
+void InventoryItems::TakeOffClothingItem(ClothingItem* pClothingItem)
+{
+    if (!pClothingItem || !pClothingItem->IsWorn())
+    {
+        return;
+    }
+
+    Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(pClothingItem->GetNeighborID());
+    if (!pNeighbor)
+    {
+        return;
+    }
+
+    CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+    if (!pSimDesc)
+    {
+        return;
+    }
+
+    SimBodyPart* pSimBodyPart = pSimDesc->GetBodyPart(pClothingItem->GetBodyPart());
+    pSimBodyPart->SetToDefault(pClothingItem->IsMale());
+    pSimBodyPart->SetClothingItem(NULL);
+    pClothingItem->SetNeighborID(0);
+}
+
+int InventoryItems::GetWornClothingCount(short nNeighborID)
+{
+    int count = 0;
+    for (InventoryItem** i = mItems.begin(); i != mItems.end(); ++i)
+    {
+        InventoryItem* cur = *i;
+        if (cur->GetCategory() != InventoryItem::kCategoryClothing)
+        {
+            continue;
+        }
+
+        ClothingItem* pClothingItem = (ClothingItem*)cur;
+        if (pClothingItem->GetNeighborID() == nNeighborID)
+        {
+            count++;
+        }
+    }
+    return count;
 }
 
 signed short InventoryItems::GetClothingCount(short clothingID)

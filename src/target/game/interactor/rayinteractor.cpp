@@ -25,6 +25,7 @@ const unsigned short InteractorModule::RayInteractor::m_TextureWidth = 128;
 const unsigned short InteractorModule::RayInteractor::m_TextureHeight = 64;
 const unsigned char InteractorModule::RayInteractor::m_TextureDepth = 32;
 InteractorModule::RayInteractor* InteractorModule::RayInteractor::m_SingletonRayInteractor = NULL;
+float InteractorModule::RayInteractor::m_FloorPosScaleFactor = 5.0f;
 float InteractorModule::RayInteractor::m_CameraSpeedScaleFactor = 2.0f;
 float InteractorModule::RayInteractor::m_ScreenWidth = SCREEN_WIDTH;
 float InteractorModule::RayInteractor::m_ScreenHeight = SCREEN_HEIGHT;
@@ -679,6 +680,27 @@ void InteractorModule::RayInteractor::ResetInputState()
     m_CursorTracker.Reset();
 }
 
+void InteractorModule::RayInteractor::SetPlumbBob(PlumbBob* pPlumbBob)
+{
+    if (m_pPlumbBob)
+    {
+        m_pPlumbBob->SetShadow(TakePlumbBobShadowId());
+    }
+
+    m_pPlumbBob = pPlumbBob;
+    if (m_pPlumbBob)
+    {
+        m_savePlumbBobShadowId = m_pPlumbBob->SetShadow(kModel_cursor_diamond_shadow);
+    }
+}
+
+void InteractorModule::RayInteractor::ImmediatelyCutCursorAndCameraToPos(const EVec3& pos)
+{
+    m_bRequestedImmediateCutTo = true;
+    m_pos = pos;
+    m_pCamera->ForceTarget(pos);
+}
+
 void InteractorModule::RayInteractor::ResetCursor()
 {
     m_CursorTracker.SetCursor(m_ScreenWidth / 2.0f, m_ScreenHeight / 2.0f);
@@ -810,6 +832,25 @@ void InteractorModule::RayInteractor::CastRay()
 
     hit_pos.z = kRayFloorHeight;
     m_RayIntersectPos = hit_pos;
+}
+
+void InteractorModule::RayInteractor::ClearObjectHighlights(EIObjectMan* objMan)
+{
+    TNodeList<ISimInstance*> allObjects(true);
+    objMan->GetObjects(allObjects);
+    for (NLIteratorPtrType* i = allObjects.Head(); i; i = ENodeList::Next(i))
+    {
+        ISimInstance* instance = TNodeList<ISimInstance*>::GetData(i);
+        if (m_playerId == 0)
+        {
+            instance->SetHighlight(kCursFlagHighlightPlayer1, false);
+        }
+        else
+        {
+            instance->SetHighlight(kCursFlagHighlightPlayer2, false);
+        }
+    }
+    m_bObjectHighlighted = false;
 }
 
 bool InteractorModule::RayInteractor::RaySceneObjectsIntersectTest(EIObjectMan* objMan)

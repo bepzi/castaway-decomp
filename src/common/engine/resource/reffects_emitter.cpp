@@ -12,6 +12,7 @@
 #include "common/base/e_standard_macros.h"
 
 E_IMPLEMENT_TYPE(REffectsEmitter, 1);
+E_IMPLEMENT_TYPE_STREAMING(REffectsEmitter)
 
 REffectsEmitter::REffectsEmitter()
 {

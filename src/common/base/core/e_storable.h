@@ -90,6 +90,7 @@ public:
     virtual void Write(EStream&) {}
     virtual void Load(EFile&) {}
     EStorable* CreateCopy() const;
+    EStorable* CreateNew() const;
     bool IsExactType(ETypeInfo* pType) const;
     bool IsDerivedFrom(ETypeInfo* pType) const;
     EStorable* DynamicCast(ETypeInfo* pType);

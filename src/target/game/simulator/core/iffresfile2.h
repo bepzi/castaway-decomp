@@ -57,6 +57,7 @@ public:
     virtual void SetInfo(Memory::HandleNode* res, short id, const StringBuffer& name, char);
     virtual ~IFFResFile2();
     IFFResFile2();
+    void SetOptimizeTarget() { fOptimizeTarget = true; }
     int WriteHeader(MemFile* file, int mapOffset);
     int LoadNode(IFFResNode* rc, void (*Swizzle)(void*, int), int type);
     int LowLevelRemove(IFFResNode* spot);

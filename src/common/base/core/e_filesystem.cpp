@@ -44,6 +44,53 @@ EFileSystem::FileCreator::FileCreator(EFileCreatorFn pfnCreator,
 }
 #pragma auto_inline reset
 
+int EFileSystem::FileCreator::ScoreItem(int mine, int wanted, int matchScore)
+{
+    if (mine == wanted)
+    {
+        return matchScore;
+    }
+    else if (mine == EFile::DT_UNSPECIFIED)
+    {
+        return 0;
+    }
+    else
+    {
+        return SCORE_MISMATCH;
+    }
+}
+
+int EFileSystem::FileCreator::Score(EFile::DeviceType eDevice,
+                                    EFile::IOMode eMode,
+                                    EFile::AccessMode eAccess,
+                                    const char* pszExt) const
+{
+    int score = 0;
+    score |= ScoreItem(m_device, eDevice, SCORE_DEVICE_MATCH);
+    score |= ScoreItem(m_ioMode, eMode, SCORE_IO_MODE_MATCH);
+    if (score < 0)
+    {
+        return score;
+    }
+
+    score |= ScoreItem(m_accMode, eAccess, SCORE_ACCESS_MATCH);
+    score &= ~SCORE_MISMATCH;
+
+    if (pszExt && *pszExt)
+    {
+        if (*pszExt == '.')
+        {
+            pszExt++;
+        }
+        if (m_ext[0] && strncmp(m_ext, pszExt, sizeof(m_ext) - 1) == 0)
+        {
+            score |= SCORE_EXT_MATCH;
+        }
+    }
+
+    return score;
+}
+
 EFileSystem::CreatorFn EFileSystem::FindCreator(EFile::DeviceType eDevice,
                                                 EFile::IOMode eMode,
                                                 EFile::AccessMode eAccess,

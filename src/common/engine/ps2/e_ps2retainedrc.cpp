@@ -2,69 +2,89 @@
 #include "common/base/e_standard_heap.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/egevert.h"
+#include "common/engine/ps2/e_ps2dl.h"
 #include "common/engine/ps2/e_ps2immediaterc.h"
 #include <string.h>
 
-static const int kBuildVuBufferSize = 270;
-static const int kVertsInBatchReserve = 4;
-static const int kStripOverlap = 2;
 static const unsigned int kDmaAddressMask = 0x8fffffff;
 static const int kModelMatrixCallWord = 2;
-static const int kNumVectorComponents = 4;
-static const int kNumTexCoordComponents = 2;
-static const int kNumDualTexCoordComponents = 4;
-static const int kUnpackComponentsShift = 26;
 static const int kVertexSkipDraw = 0x8000;
 static const int kVertexOdd = 1 << 5;
 
-static inline void AddMorphStream(EPs2VertexStreams& streams, const short* pMorph)
-{ streams.Add(pMorph, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_16), kNumVectorComponents * sizeof(short)); }
-
-static inline void AddColorAndMorphStreams(EPs2VertexStreams& streams,
-                                           const unsigned char* colors,
-                                           const unsigned char* weights,
-                                           short** pCallDL)
+inline void EPs2RetainedRC::PadPacket(int numWords)
 {
-    streams.Add(colors, SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_UNSIGNED, 0, SCE_VIF1_V4_8), kNumVectorComponents);
-    streams.Add(weights, SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_UNSIGNED, 0, SCE_VIF1_V4_8), kNumVectorComponents);
-    AddMorphStream(streams, pCallDL ? pCallDL[0] : NULL);
-    AddMorphStream(streams, pCallDL ? pCallDL[1] : NULL);
-    AddMorphStream(streams, pCallDL ? pCallDL[2] : NULL);
-    AddMorphStream(streams, pCallDL ? pCallDL[3] : NULL);
+    while (numWords-- != 0)
+    {
+        *m_pPacket++ = 0;
+    }
 }
 
-static inline void AddVertexStreams(EPs2VertexStreams& streams,
-                                    const float* xyzs,
-                                    const float* texcoords,
-                                    const unsigned char* colors,
-                                    const signed char* normals,
-                                    const unsigned char* weights,
-                                    short** pCallDL,
-                                    bool dualTexcoords)
+inline void EPs2RetainedRC::SetDmaTagSize()
 {
-    int numComponents = dualTexcoords ? kNumDualTexCoordComponents : kNumTexCoordComponents;
-    streams.Add(xyzs, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_32), kNumVectorComponents * sizeof(float));
-    streams.Add(normals, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_8), kNumVectorComponents);
-    streams.Add(texcoords, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_S_32) | ((numComponents - 1) << kUnpackComponentsShift),
-                numComponents * sizeof(float));
-    AddColorAndMorphStreams(streams, colors, weights, pCallDL);
+    int nQuadwords = (m_pPacket - m_pDmaTag) / kWordsPerQuadword - 1;
+    *m_pDmaTag |= nQuadwords > 0 ? nQuadwords : 0;
 }
 
-static inline void AddVertexStreams(EPs2VertexStreams& streams,
-                                    const short* xyzs,
-                                    const short* texcoords,
-                                    const unsigned char* colors,
-                                    const signed char* normals,
-                                    const unsigned char* weights,
-                                    short** pCallDL,
-                                    bool dualTexcoords)
+inline void EPs2RetainedRC::AlignPacket()
+{ PadPacket((kWordsPerQuadword - GetPartialQuadword()) & (kWordsPerQuadword - 1)); }
+
+inline void EPs2RetainedRC::CloseDmaTag()
 {
-    int numComponents = dualTexcoords ? kNumDualTexCoordComponents : kNumTexCoordComponents;
-    streams.Add(xyzs, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_16), kNumVectorComponents * sizeof(short));
-    streams.Add(normals, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_V4_8), kNumVectorComponents);
-    streams.Add(texcoords, SCE_VIF1_SET_UNPACK(0, 0, SCE_VIF1_S_16) | ((numComponents - 1) << kUnpackComponentsShift),
-                numComponents * sizeof(short));
-    AddColorAndMorphStreams(streams, colors, weights, pCallDL);
+    AlignPacket();
+    SetDmaTagSize();
+}
+
+inline void EPs2RetainedRC::OpenDmaCall(const void* pPacket)
+{
+    if (m_pDmaTag)
+    {
+        CloseDmaTag();
+    }
+    m_pDmaTag = m_pPacket;
+    m_pPacket[0] = kDmaTagCall;
+    m_pPacket[1] = (unsigned int)pPacket;
+    m_pPacket += 2;
+}
+
+inline void EPs2RetainedRC::AddWord(unsigned int word) { *m_pPacket++ = word; }
+
+inline void EPs2RetainedRC::OpenDmaCnt()
+{
+    if (m_pDmaTag)
+    {
+        CloseDmaTag();
+    }
+    m_pDmaTag = m_pPacket;
+    *m_pPacket++ = kDmaTagCnt;
+    *m_pPacket++ = 0;
+}
+
+inline void EPs2RetainedRC::OpenDmaRet()
+{
+    if (m_pDmaTag)
+    {
+        CloseDmaTag();
+    }
+    m_pDmaTag = m_pPacket;
+    *m_pPacket++ = kDmaTagRet;
+    *m_pPacket++ = 0;
+}
+
+inline void EPs2RetainedRC::AddMscal(unsigned int address) { *m_pPacket++ = SCE_VIF1_SET_MSCAL(address); }
+
+inline void EPs2RetainedRC::AddData(const void* pData, int numWords)
+{
+    memcpy(m_pPacket, pData, numWords * sizeof(unsigned int));
+    m_pPacket += numWords;
+}
+
+inline void EPs2RetainedRC::AddUnpack(unsigned int vifCode, int value, int size)
+{
+    ReservePacket(size + kUnpackOverhead);
+    UseVifCycle(SCE_VIF1_SET_STCYCL(1, 1));
+    *m_pPacket++ = vifCode;
+    memcpy(m_pPacket, &value, size);
+    m_pPacket += size >> kWordShift;
 }
 
 void EPs2RetainedRC::BeginSegment()
@@ -172,7 +192,10 @@ void EPs2RetainedRC::EndSegment()
     *m_pPacket++ = SCE_VIF1_SET_STCYCL(1, 1);
     *m_pPacket++ = SCE_VIF1_SET_FLUSH();
     OpenDmaRet();
-    CloseDmaTag();
+    if (m_pDmaTag)
+    {
+        CloseDmaTag();
+    }
     m_segmentOpen = false;
     m_pLastSegment->size = GetPacketSize() >> kQuadwordShift;
 }
@@ -334,6 +357,22 @@ void EPs2RetainedRC::TriStrip(const EGEVert* pVerts, int nVerts)
     EPs2VertexFormat format;
     _ps2Vu1Programs.GetVertexFormat((const float*)NULL, NULL, false, 0, 0, NULL, format);
     AddStrip(nVerts, streams, format);
+}
+
+void EPs2RetainedRC::ConvertColors(int nVerts, const void* pSource, unsigned char** ppDest, unsigned int* pVifCode)
+{
+    const EGEVert* pVerts = (const EGEVert*)pSource;
+    unsigned char* pDest = *ppDest;
+    for (int i = 0; i < nVerts; i++)
+    {
+        pDest[0] = pVerts[i].color[0];
+        pDest[1] = pVerts[i].color[1];
+        pDest[2] = pVerts[i].color[2];
+        pDest[3] = pVerts[i].color[3];
+        pDest += kNumVectorComponents;
+    }
+    *ppDest = pDest;
+    *pVifCode = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_UNSIGNED, 0, SCE_VIF1_V4_8);
 }
 
 unsigned int EPs2RetainedRC::GetProgramAddress(unsigned int program)
@@ -503,7 +542,7 @@ void EPs2RetainedRC::AddStrip(int nVerts, const EPs2VertexStreams& streams, cons
         m_pdl->m_stripSum += nBatchVerts;
         m_pdl->m_nStrips++;
 
-        AddUnpack(SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, 1, SCE_VIF1_S_32), nBatchVerts);
+        AddUnpack(SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, 1, SCE_VIF1_S_32), nBatchVerts, sizeof(nBatchVerts));
 
         int vuAddress = 1;
         int nStreams = streams.numStreams;
@@ -542,11 +581,10 @@ void EPs2RetainedRC::AddStrip(int nVerts, const EPs2VertexStreams& streams, cons
             *m_pPacket++ = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | vuAddress, count, 0) | vifCode;
 
             int numWords = size >> kWordShift;
-            memcpy(m_pPacket, pData, numWords * sizeof(unsigned int));
-            m_pPacket += numWords;
+            AddData(pData, numWords);
         }
 
-        *m_pPacket++ = SCE_VIF1_SET_MSCAL(format.entry);
+        AddMscal(format.entry);
 
         nVerts -= nAdvance;
         first += nAdvance;
@@ -650,7 +688,7 @@ void EPs2RetainedRC::AddStripRef(int nVerts, const EPs2VertexStreams& streams, c
         m_pdl->m_nStrips++;
 
         int vuAddress = 1;
-        AddUnpack(SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, 1, SCE_VIF1_S_32), nBatchVerts);
+        AddUnpack(SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, 1, SCE_VIF1_S_32), nBatchVerts, sizeof(nBatchVerts));
         ReservePacket((nUsedStreams + 1) * kQuadwordSize);
 
         int nStreams = streams.numStreams;
@@ -665,11 +703,17 @@ void EPs2RetainedRC::AddStripRef(int nVerts, const EPs2VertexStreams& streams, c
             int vertexSize = stream.vertexSize;
             unsigned int address = (unsigned int)stream.pData & kDmaAddressMask;
             int alignment = kQuadwordSize / vertexSize - 1;
-            address += first * vertexSize;
+            address += vertexSize * first;
             int count = (nBatchVerts + alignment) & ~alignment;
             int nQuadwords = (count * vertexSize) >> kQuadwordShift;
 
-            OpenDmaRef(nQuadwords, address);
+            if (m_pDmaTag)
+            {
+                CloseDmaTag();
+            }
+            m_pDmaTag = nQuadwords ? NULL : m_pPacket;
+            *m_pPacket++ = kDmaTagRef | nQuadwords;
+            *m_pPacket++ = address;
 
             m_vifCycle = SCE_VIF1_SET_STCYCL(1, format.quadwordsPerVertex);
             *m_pPacket++ = m_vifCycle;
@@ -677,7 +721,7 @@ void EPs2RetainedRC::AddStripRef(int nVerts, const EPs2VertexStreams& streams, c
         }
 
         OpenDmaCnt();
-        *m_pPacket++ = SCE_VIF1_SET_MSCAL(format.entry);
+        AddMscal(format.entry);
 
         nVerts -= nAdvance;
         first += nAdvance;

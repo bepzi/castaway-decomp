@@ -124,7 +124,9 @@ public:
     void OnSlotSelectItemSelected(int n, MemoryDevicePort_t& port) const;
     int OnGetNumItems(const MemoryDevicePort_t& port) const;
     int GetDevice() const;
+#if defined(EA_PLATFORM_REVOLUTION)
     void SetDevice(MemoryDevice_t device);
+#endif
     void SpawnNoSpaceDialog(M2MTarget::NoSpaceType dialogType);
     void SpawnConfirmStartNewGameDialog();
     void SpawnContinueNoMemCardDialog();

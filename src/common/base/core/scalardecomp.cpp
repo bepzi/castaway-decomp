@@ -55,6 +55,12 @@ void* ScalarDecomp::operator new(size_t size) { return MainHeap()->MallocWrapper
 
 void ScalarDecomp::operator delete(void* p) { MainHeap()->Free(p); }
 
+int ScalarDecomp::GetNumBits() const
+{
+    static const int kNumHeaderBits = kNumKeyframeCountBits + 3 * kNumBitCountBits + 2 * kNumFloatBits;
+    return kNumHeaderBits + m_nKeyframes * m_nBitsKeyframe;
+}
+
 float ScalarDecomp::GetFrame(float frame)
 {
     if (!(frame >= 0.0f && frame <= (m_nFrames - 1)))
@@ -175,15 +181,17 @@ void ScalarDecomp::LastSegment(float frame)
     GetVPoint(m_currentKeyframe, m_vn);
 }
 
-void ScalarDecomp::Reset()
+inline void ScalarDecomp::SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame)
 {
-    m_currentKeyframe = 0;
-    m_currentSplineStartFrame = 0;
-    m_lastFrame = FLT_MAX;
-    int nextTimePos = m_startDataPos + m_nBitsKeyframe;
-    m_currentSplineEndFrame = m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
+    m_currentKeyframe = keyframe;
+    m_currentSplineStartFrame = startFrame;
+    m_lastFrame = lastFrame;
+    int nextTimePos = m_startDataPos + (keyframe + 1) * m_nBitsKeyframe;
+    m_currentSplineEndFrame = startFrame + m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
     ReadAllVs();
 }
+
+void ScalarDecomp::Reset() { SetCurrentKeyframe(0, 0, FLT_MAX); }
 
 void ScalarDecomp::ResetEnd()
 {
@@ -202,6 +210,23 @@ void ScalarDecomp::ReadAllVs()
     int nextFrame = m_currentKeyframe + 1;
     GetV(E_SPLINE_CONTROL_A, nextFrame, m_anp1);
     GetVPoint(nextFrame, m_vnp1);
+}
+
+void ScalarDecomp::GetKeyframes(ScalarKeyframe* pKeyframes)
+{
+    int startPos = m_startDataPos;
+    int currentTime = -1;
+    for (int i = 0; i < m_nKeyframes; i++)
+    {
+        ScalarKeyframe& out = pKeyframes[i];
+        int currentPos = startPos;
+        currentTime += m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        out.time = currentTime;
+        currentPos += m_nBitsDeltaTime;
+        out.bias = m_biasScale * m_pData->GetSignedBits(currentPos, m_nBitsBias);
+        GetVal(currentPos + m_nBitsBias, out.v);
+        startPos += m_nBitsKeyframe;
+    }
 }
 
 void ScalarDecomp::GetKeyframe(int keyframe, ScalarKeyframe& out)

@@ -9,6 +9,14 @@ void EVec3::ToU8s(unsigned char* pOut) const
     }
 }
 
+void EVec3::FromU8s(const unsigned char* pIn)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        d[i] = pIn[i] / 255.0f;
+    }
+}
+
 void EVec3::ToS8s(signed char* p) const
 {
     for (int i = 0; i < 3; i++)

@@ -11,16 +11,17 @@
 #include "common/engine/core/e_app.h"
 #include "common/base/core/e_file.h"
 
-EPs2Movie* _pCurrentMovie;
+EPs2Movie* _pCurrentMovie = NULL;
 static bool s_librariesUninitialized = true;
 static const float kUnknownSizeFactor = 0.000151f;
+static const int kMovieBufferAlignment = 64;
 
 static inline void ReleaseBus() { __asm__ __volatile__("nop; nop; nop; nop; nop; nop"); }
 
-inline void* EPs2Movie::AllocBuffer(unsigned int size)
-{ return _pApp->GetMovieHeap()->MallocAlignedWrapper(size, kBufferAlignment, 0, 0); }
+static inline void* AllocBuffer(unsigned int size)
+{ return _pApp->GetMovieHeap()->MallocAlignedWrapper(size, kMovieBufferAlignment, 0, 0); }
 
-inline void EPs2Movie::FreeBuffer(void*& pBuffer)
+static inline void FreeBuffer(void*& pBuffer)
 {
     if (pBuffer)
     {
@@ -589,3 +590,12 @@ int EPs2Movie::VideoStreamCallback(sceMpeg*, sceMpegCbData* pCallbackData, void*
 }
 
 int EPs2Movie::BackgroundCallback(sceMpeg*, sceMpegCbData*, void*) { return true; }
+
+void EPs2Movie::SkipFrames(int numFrames)
+{
+    for (int i = 0; i < numFrames && !IsFinished(); i++)
+    {
+        sceMpegGetPicture(&m_mpeg, m_pImage, kMaxMacroblocks);
+        FillReadBuffer(kReadUntilBlockFree);
+    }
+}

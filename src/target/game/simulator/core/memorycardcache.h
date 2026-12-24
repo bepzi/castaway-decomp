@@ -46,6 +46,7 @@ public:
     static EMC_OpStatus LoadMemoryCardToCache(const MemoryDevicePort_t& port_);
     static EMC_OpStatus SaveMemoryCardCacheToCard(const MemoryDevicePort_t& port_);
     static unsigned int GetTotalSaveGameSize();
+    static unsigned int GetNumSections();
     MemoryCardCache()
         : m_configCache(NULL)
         , m_cache(NULL)

@@ -1,8 +1,18 @@
 #include <eekernel.h>
 #include <stdlib.h>
+#include "common/engine/ps2/e_ps2engine.h"
+#include "common/engine/ps2/e_ps2renderer.h"
+#include "common/engine/graphics/e_texture.h"
+#include "common/engine/resource/e_resource.h"
+#include "common/engine/ps2/e_ps2shader.h"
+#include "common/engine/ps2/e_ps2immediaterc.h"
+#include "common/engine/ps2/e_ps2retainedrc.h"
+#include "common/engine/ps2/e_ps2graphics.h"
+#include "common/engine/core/e_app.h"
 #include "common/engine/ps2/e_ps2audio.h"
 #include "common/engine/ps2/e_ps2audiosampleman.h"
 #include "common/engine/ps2/e_ps2raudiosample.h"
+#include "common/engine/ps2/e_ps2movie.h"
 #include "common/engine/ps2/ps2discfileman.h"
 #include "common/engine/manager/e_audiostreamman.h"
 #include "common/base/core/e_chunkpool.h"
@@ -14,7 +24,7 @@ static TChunkPool<EAudioEventClient, kEventClientsPerChunk> s_eventClientPool;
 static int s_unknownThreadId;
 
 EPs2Audio _ps2Audio;
-EAudio* _pActualAudio;
+EAudio* _pActualAudio = NULL;
 
 inline void* EAudioEventClient::operator new(size_t) { return s_eventClientPool.Alloc(); }
 
@@ -473,7 +483,8 @@ bool EPs2Audio::IsPlayingMusic() { return m_bMusicPlaying; }
 int EPs2Audio::GetNumMessages()
 {
     EAutoMutex lock(m_voiceMutex);
-    return m_msgQueue.GetCount();
+    int numMessages = m_msgQueue.GetCount();
+    return numMessages;
 }
 
 void EPs2Audio::SendMessage(MessageType type, EVoiceMessage* pVoiceMessage)
@@ -771,8 +782,9 @@ void EPs2Audio::UnbindVoice(EVoice* volatile voice)
 {
     int index = voice - m_voices;
     EVoiceMessage* pMessage = new EVoiceMessage;
+    EVoiceDesc& desc = pMessage->desc;
     pMessage->voiceIndex = index;
-    pMessage->desc.SetPlaying(false);
+    desc.SetPlaying(false);
     pMessage->bUnbind = true;
     voice->pPendingMessage = NULL;
     SendMessage(kMessageVoice, pMessage);

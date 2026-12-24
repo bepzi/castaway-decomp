@@ -3,6 +3,19 @@
 
 EHashTable::EHashTable(int tableSize) { InitTable(tableSize); }
 
+EHashTable::EHashTable(const EHashTable& s)
+{
+    InitTable(s.m_tableSize);
+    *this += s;
+}
+
+EHashTable& EHashTable::operator=(const EHashTable& s)
+{
+    RemoveAll();
+    *this += s;
+    return *this;
+}
+
 EHashTable::~EHashTable()
 {
     RemoveAll();
@@ -18,6 +31,17 @@ void EHashTable::InitTable(int tableSize)
 }
 
 void EHashTable::ClearTable() { memset(m_table, 0, m_tableSize * sizeof(*m_table)); }
+
+unsigned int& EHashTable::operator[](unsigned int key)
+{
+    unsigned int hash = Hash(key);
+    HTIteratorPtrType* i = Find(hash, key);
+    if (!i)
+    {
+        i = InsertNew(hash, key, 0);
+    }
+    return ((EHashTableNode*)i)->value;
+}
 
 HTIteratorPtrType* EHashTable::Insert(unsigned int key, unsigned int value, bool bAllowDuplicates)
 {
@@ -134,6 +158,27 @@ void EHashTable::RemoveAll()
     ClearTable();
 }
 
+void EHashTable::MoveContents(EHashTable& source)
+{
+    if (this == &source)
+    {
+        return;
+    }
+
+    RemoveAll();
+    if (m_tableSize != source.m_tableSize)
+    {
+        MainHeap()->Free(m_table);
+        m_table = NULL;
+        InitTable(source.m_tableSize);
+    }
+
+    m_list.Set(source.m_list.Head(), source.m_list.Tail());
+    memcpy(m_table, source.m_table, m_tableSize * sizeof(*m_table));
+    source.m_list.Set(NULL, NULL);
+    source.ClearTable();
+}
+
 int EHashTable::GetSize() const { return m_list.GetSize(); }
 
 void EHashTable::AutoSizeTable()
@@ -171,4 +216,14 @@ void EHashTable::SetTableSize(int tableSize)
         pHead = pNode;
         pNode = pNode->pListNext;
     }
+}
+
+EHashTable& EHashTable::operator+=(const EHashTable& s)
+{
+    for (HTIteratorPtrType* i = s.Head(); i; i = Next(i))
+    {
+        unsigned int key = GetKey(i);
+        InsertNew(Hash(key), key, GetValue(i));
+    }
+    return *this;
 }

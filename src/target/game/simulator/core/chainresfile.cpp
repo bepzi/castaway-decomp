@@ -1,5 +1,4 @@
 #include "target/game/simulator/core/chainresfile.h"
-#include "target/game/simulator/core/mtobject.h"
 
 ChainResFile::ChainResFile() {}
 
@@ -193,7 +192,8 @@ signed short ChainResFile::CountTypes()
     iResFile::SetError(0);
     eastl::vector<int, eastl::allocator> typeVector;
     BuildTypeVector(typeVector);
-    return typeVector.size();
+    signed short count = typeVector.size();
+    return count;
 }
 
 void ChainResFile::BuildTypeVector(eastl::vector<int, eastl::allocator>& typeVec)
@@ -657,14 +657,15 @@ bool ChainResFile::TypeWritable(unsigned int type)
 {
     for (int ct = 0; ct < kMaxFiles; ct++)
     {
-        ChainMemberFile* f = &fFiles[ct];
-        if (!f->file)
+        ChainMemberFile& f = fFiles[ct];
+        if (!f.file)
         {
             break;
         }
 
         bool hasType = false;
-        for (unsigned int* i = f->types.begin(); i != f->types.end(); i++)
+        unsigned int* i;
+        for (i = f.types.begin(); i != f.types.end(); i++)
         {
             if (*i == type)
             {
@@ -672,11 +673,11 @@ bool ChainResFile::TypeWritable(unsigned int type)
             }
         }
 
-        if (hasType && !f->prohibited && f->file->Writable())
+        if (hasType && !f.prohibited && f.file->Writable())
         {
             return true;
         }
-        if (!hasType && f->prohibited && f->file->Writable())
+        else if (!hasType && f.prohibited && f.file->Writable())
         {
             return true;
         }
@@ -684,6 +685,3 @@ bool ChainResFile::TypeWritable(unsigned int type)
 
     return false;
 }
-
-bool IsLeaderRelMatrix(cXMTObject* obj)
-{ return &obj->GetFirstMultiTileObject()->GetRelMatrix() == &obj->GetRelMatrix(); }

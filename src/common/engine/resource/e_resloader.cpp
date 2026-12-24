@@ -11,6 +11,7 @@
 #include "common/base/core/e_file.h"
 #include "common/base/core/e_platformfilesystem.h"
 #include "common/engine/core/e_app.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/resource/eresloadcmd.h"
 #include "common/engine/resource/eresloadcmdresult.h"
 #include "common/engine/resource/queuelist.h"
@@ -40,45 +41,37 @@ private:
     char* m_pData;
 };
 
+EResourceLoader::EResourceLoader() {}
+
+EResourceLoader::~EResourceLoader() {}
+
+EResLoadCmdResult::EResLoadCmdResult() : bFinished(false), id(0), uLength(0) {}
+
+EResLoadCmd::EResLoadCmd()
+{
+    cmd = kResLoadCmdNone;
+    pManager = NULL;
+    id = 0;
+    pSourceFile = NULL;
+    uStartOffset = 0;
+    uLength = 0;
+    pResult = NULL;
+    bWait = true;
+    nInitialCount = 1;
+    LSN = -1;
+}
+
 class EResLoaderMsgPriQueue
 {
 public:
-    EResLoaderMsgPriQueue()
-    {
-        m_size = 0;
-        m_autoAllocated = false;
-        m_totalSent = 0;
-        m_maxSent = 0;
-        m_QueueHead = NULL;
-        m_QueueCurPos = NULL;
-        m_FreeList = NULL;
-        m_CmdPool = NULL;
-        m_count = 0;
-    }
-    ~EResLoaderMsgPriQueue()
-    {
-        if (m_size)
-        {
-            Destroy();
-        }
-    }
+    EResLoaderMsgPriQueue();
+    ~EResLoaderMsgPriQueue();
     int GetCount() { return m_count; }
-    int GetMaxSent() { return m_maxSent; }
-    int GetTotalSent() { return m_totalSent; }
-    int GetSize() { return m_size; }
-    void Destroy()
-    {
-        m_size = 0;
-        m_inSema.Destroy();
-        m_outSema.Destroy();
-        if (m_autoAllocated)
-        {
-            MainHeap()->Free(m_CmdPool);
-            m_CmdPool = NULL;
-            m_autoAllocated = false;
-        }
-    }
     bool Create(int size);
+    void Destroy();
+    bool IsEmpty();
+    void GetStats(int& count, int& maxSent, int& totalSent, int& size);
+    int GetNumLoads(EResourceManager* pManager);
     bool IsInQueue(EResourceManager* pManager, unsigned int id);
     bool CollapseDelRef(EResourceManager* pManager, unsigned int id);
     bool Send(unsigned int msg, bool bWait);
@@ -102,112 +95,34 @@ private:
     friend class EResourceLoaderImpl;
 };
 
-#if defined(EA_PLATFORM_PS2)
-static const int kLoaderThreadPriority = 95;
-#else
-static const int kLoaderThreadPriority = 17;
-#endif
-static const int kLoaderStackSize = 32768;
-static const int kSectorShift = 11; // 2048 byte sectors
-static const int kMaxOpenAttempts = 10;
-
-class EResourceLoaderImpl : public EResourceLoader, private EThread
+EResLoaderMsgPriQueue::EResLoaderMsgPriQueue()
 {
-public:
-    static const int kNumGlobalIndices = 2;
-    static const int kMaxQueuedCommands = 1500;
-    static const int kMaxCommandsBeforeWait = 243;
+    m_size = 0;
+    m_autoAllocated = false;
+    m_totalSent = 0;
+    m_maxSent = 0;
+    m_QueueHead = NULL;
+    m_QueueCurPos = NULL;
+    m_FreeList = NULL;
+    m_CmdPool = NULL;
+    m_count = 0;
+}
 
-public:
-    virtual void Init();
-    virtual void Shutdown();
-    virtual void TerminateThread();
-    virtual bool IsCallingThread();
-    virtual void Update();
-    virtual void FlushCommandQueue();
-    virtual EResIndexWord* AddManager(EResourceManager* pManager);
-    virtual void RemoveManager(EResourceManager* pManager);
-    virtual EResource* Load(EResourceManager* pManager,
-                            unsigned int id,
-                            EFile* pSourceFile,
-                            unsigned int uStartOffset,
-                            unsigned int uLength,
-                            bool bWait);
-    virtual bool CollapseDelRef(EResourceManager* pManager, unsigned int id);
-    virtual void Unload(EResourceManager* pManager, unsigned int id);
-    virtual bool IsInQueue(EResourceManager* pManager, unsigned int id);
-    virtual unsigned int ReadData(EFile* pSourceFile,
-                                  void* pBuffer,
-                                  unsigned int uStartOffset,
-                                  unsigned int uLength,
-                                  bool bWait,
-                                  EResLoadCmdResult* pResult);
-    virtual unsigned int ReadData(EResourceManager* manager,
-                                  void* pBuffer,
-                                  unsigned int uStartOffset,
-                                  unsigned int uLength,
-                                  bool bWait,
-                                  EResLoadCmdResult* pResult);
-    virtual unsigned int WriteData(EFile* pDestFile,
-                                   void* pBuffer,
-                                   unsigned int uStartOffset,
-                                   unsigned int uLength,
-                                   bool bWait,
-                                   EResLoadCmdResult* pResult);
-    virtual void GetQueueStats(int& count, int& maxSent, int& totalSent, int& size);
-    virtual int GetQueuedCommandCount();
-    virtual bool IsBusy();
-    virtual EResourceManager* FindResourceManager(const char* szDataType);
-    virtual void OpenFiles();
-    virtual void CloseArchiveFile(EResourceManager* manager);
-    virtual void AddRefDelRefAllResources();
-    virtual bool FreeUnreferencedResources();
-    virtual bool FreeOverFlowUnreferencedResources();
-    virtual bool FreeUnreferencedResources(const char* resourceType);
-    virtual int GetUnreferencedResourceCount();
-    virtual int GetUnreferencedResourceCount(const char* resourceType);
-    virtual void EnableReloads(bool allowReloads) { m_allowReloads = allowReloads; }
-    virtual void PauseLoads() { m_pauseLoads = true; }
-    virtual void UnPauseLoads()
+EResLoaderMsgPriQueue::~EResLoaderMsgPriQueue()
+{
+    if (m_size)
     {
-        m_pauseLoads = false;
-        m_pauseLoadingNow.Signal();
+        Destroy();
     }
-    virtual bool AreLoadsPaused() { return m_pauseLoads; }
-    virtual ~EResourceLoaderImpl();
-    virtual void Main();
-    EResourceLoaderImpl();
-    void sendCommand(EResLoadCmd* pCmd);
-    EResourceManager* FindResourceManagerInternal(const char* szDataType);
-    void freeGlobalIndex();
-    void allocateGlobalIndex();
-    EResIndexWord* getIndexPointer(const EString& dataType);
-    bool ProcessMessage(unsigned int msg);
-    EResource* DoLoadResource(EResourceManager* pManager,
-                              unsigned int id,
-                              EFile* pSourceFile,
-                              unsigned int uStartOffset,
-                              unsigned int uLength);
+}
 
-private:
-    TLinkedList<EResourceManager, offsetof(EResourceManager, m_pLast), offsetof(EResourceManager, m_pNext)>
-        m_resManList;
-    bool m_bInitialized;
-    void* m_pGlobalIndex[kNumGlobalIndices];
-    EMutex m_dataMutex;
-    EResLoaderMsgPriQueue m_commandQueue;
-    bool m_allowReloads;
-    volatile bool m_isbusy;
-    bool m_pauseLoads;
-    EEvent m_pauseLoadingNow;
-};
-
-EResourceLoaderImpl _resLoader;
-EResourceLoader* _pResLoader;
-
-EResourceLoader::~EResourceLoader() {}
-
-EResLoadCmdResult::EResLoadCmdResult() : bFinished(false), id(0), uLength(0) {}
+bool EResLoaderMsgPriQueue::IsEmpty()
+{
+    m_mutex.Lock();
+    bool isEmpty = m_QueueHead == NULL;
+    m_mutex.Unlock();
+    return isEmpty;
+}
 
 bool EResLoaderMsgPriQueue::Create(int size)
 {
@@ -255,6 +170,44 @@ bool EResLoaderMsgPriQueue::Create(int size)
     }
 
     return false;
+}
+
+void EResLoaderMsgPriQueue::Destroy()
+{
+    m_size = 0;
+    m_inSema.Destroy();
+    m_outSema.Destroy();
+    if (m_autoAllocated)
+    {
+        MainHeap()->Free(m_CmdPool);
+        m_CmdPool = NULL;
+        m_autoAllocated = false;
+    }
+}
+
+void EResLoaderMsgPriQueue::GetStats(int& count, int& maxSent, int& totalSent, int& size)
+{
+    count = m_count;
+    maxSent = m_maxSent;
+    totalSent = m_totalSent;
+    size = m_size;
+}
+
+int EResLoaderMsgPriQueue::GetNumLoads(EResourceManager* pManager)
+{
+    int count = 0;
+    m_mutex.Lock();
+    for (QueueList* pQueue = m_QueueHead; pQueue; pQueue = pQueue->Next())
+    {
+        EResLoadCmd* cmd = (EResLoadCmd*)pQueue->Msg();
+        if (cmd && cmd->cmd == kResLoadCmdLoadResource && cmd->pManager == pManager)
+        {
+            count++;
+        }
+    }
+
+    m_mutex.Unlock();
+    return count;
 }
 
 bool EResLoaderMsgPriQueue::IsInQueue(EResourceManager* pManager, unsigned int id)
@@ -406,13 +359,111 @@ bool EResLoaderMsgPriQueue::Receive(unsigned int* pMsgOut, bool bWait)
     return true;
 }
 
-void EResourceLoaderImpl::GetQueueStats(int& count, int& maxSent, int& totalSent, int& size)
+#if defined(EA_PLATFORM_PS2)
+static const int kLoaderThreadPriority = 95;
+#else
+static const int kLoaderThreadPriority = 17;
+#endif
+static const int kLoaderStackSize = 32768;
+static const int kSectorShift = 11; // 2048 byte sectors
+static const int kMaxOpenAttempts = 10;
+
+class EResourceLoaderImpl : public EResourceLoader, private EThread
 {
-    count = m_commandQueue.GetCount();
-    maxSent = m_commandQueue.GetMaxSent();
-    totalSent = m_commandQueue.GetTotalSent();
-    size = m_commandQueue.GetSize();
-}
+public:
+    static const int kNumGlobalIndices = 2;
+    static const int kMaxQueuedCommands = 1500;
+    static const int kMaxCommandsBeforeWait = 243;
+
+public:
+    virtual void Init();
+    virtual void Shutdown();
+    virtual void TerminateThread();
+    virtual bool IsCallingThread();
+    virtual void Update();
+    virtual void FlushCommandQueue();
+    virtual EResIndexWord* AddManager(EResourceManager* pManager);
+    virtual void RemoveManager(EResourceManager* pManager);
+    virtual EResource* Load(EResourceManager* pManager,
+                            unsigned int id,
+                            EFile* pSourceFile,
+                            unsigned int uStartOffset,
+                            unsigned int uLength,
+                            bool bWait);
+    virtual bool CollapseDelRef(EResourceManager* pManager, unsigned int id);
+    virtual void Unload(EResourceManager* pManager, unsigned int id);
+    virtual bool IsInQueue(EResourceManager* pManager, unsigned int id);
+    virtual unsigned int ReadData(EFile* pSourceFile,
+                                  void* pBuffer,
+                                  unsigned int uStartOffset,
+                                  unsigned int uLength,
+                                  bool bWait,
+                                  EResLoadCmdResult* pResult);
+    virtual unsigned int ReadData(EResourceManager* manager,
+                                  void* pBuffer,
+                                  unsigned int uStartOffset,
+                                  unsigned int uLength,
+                                  bool bWait,
+                                  EResLoadCmdResult* pResult);
+    virtual unsigned int WriteData(EFile* pDestFile,
+                                   void* pBuffer,
+                                   unsigned int uStartOffset,
+                                   unsigned int uLength,
+                                   bool bWait,
+                                   EResLoadCmdResult* pResult);
+    virtual void GetQueueStats(int& count, int& maxSent, int& totalSent, int& size);
+    virtual int GetQueuedCommandCount();
+    virtual bool IsBusy();
+    virtual EResourceManager* FindResourceManager(const char* szDataType);
+    virtual void OpenFiles();
+    virtual void CloseArchiveFile(EResourceManager* manager);
+    virtual void AddRefDelRefAllResources();
+    virtual bool FreeUnreferencedResources();
+    virtual bool FreeOverFlowUnreferencedResources();
+    virtual bool FreeUnreferencedResources(const char* resourceType);
+    virtual int GetUnreferencedResourceCount();
+    virtual int GetUnreferencedResourceCount(const char* resourceType);
+    virtual void EnableReloads(bool allowReloads) { m_allowReloads = allowReloads; }
+    virtual void PauseLoads() { m_pauseLoads = true; }
+    virtual void UnPauseLoads()
+    {
+        m_pauseLoads = false;
+        m_pauseLoadingNow.Signal();
+    }
+    virtual bool AreLoadsPaused() { return m_pauseLoads; }
+    virtual ~EResourceLoaderImpl();
+    virtual void Main();
+    EResourceLoaderImpl();
+    void sendCommand(EResLoadCmd* pCmd);
+    EResourceManager* FindResourceManagerInternal(const char* szDataType);
+    void freeGlobalIndex();
+    void allocateGlobalIndex();
+    EResIndexWord* getIndexPointer(const EString& dataType);
+    bool ProcessMessage(unsigned int msg);
+    EResource* DoLoadResource(EResourceManager* pManager,
+                              unsigned int id,
+                              EFile* pSourceFile,
+                              unsigned int uStartOffset,
+                              unsigned int uLength);
+
+private:
+    TLinkedList<EResourceManager, offsetof(EResourceManager, m_pLast), offsetof(EResourceManager, m_pNext)>
+        m_resManList;
+    bool m_bInitialized;
+    void* m_pGlobalIndex[kNumGlobalIndices];
+    EMutex m_dataMutex;
+    EResLoaderMsgPriQueue m_commandQueue;
+    bool m_allowReloads;
+    volatile bool m_isbusy;
+    bool m_pauseLoads;
+    EEvent m_pauseLoadingNow;
+};
+
+EResourceLoaderImpl _resLoader;
+EResourceLoader* _pResLoader;
+
+void EResourceLoaderImpl::GetQueueStats(int& count, int& maxSent, int& totalSent, int& size)
+{ m_commandQueue.GetStats(count, maxSent, totalSent, size); }
 
 int EResourceLoaderImpl::GetQueuedCommandCount() { return m_commandQueue.GetCount(); }
 

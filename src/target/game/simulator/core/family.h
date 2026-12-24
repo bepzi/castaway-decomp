@@ -65,6 +65,7 @@ public:
     virtual bool GetStatRef(int, const short**) = 0;
     virtual signed short FindInstancedFamilyMember() = 0;
     virtual bool ShouldSerializeMotives() = 0;
+    static Family* CreateInstance(int number);
     static void DestroyInstance(Family* p);
     Family() {}
 };

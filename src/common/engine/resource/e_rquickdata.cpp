@@ -11,7 +11,6 @@ ERQuickdata::ERQuickdata()
     m_uImageSize = 0;
 }
 
-inline void ERQuickdata::operator delete(void* p) { _quickdataman.Free(p); }
 ERQuickdata::~ERQuickdata() { reset(); }
 
 void ERQuickdata::reset()
@@ -146,10 +145,10 @@ void* ERQuickdata::getRow(const void* _pTable, const char* pName)
 inline unsigned int ERQuickdata::getRowSize(int i)
 { return m_pImage->table[i].uRowSize ? m_pImage->table[i].uRowSize : 1; }
 
-inline unsigned int ERQuickdata::getTableSize(int i)
+inline unsigned int ERQuickdata::getTableEnd(int i, unsigned int uStart)
 {
     int rowSize = getRowSize(i);
-    return rowSize * m_pImage->table[i].uNumRows;
+    return uStart + rowSize * m_pImage->table[i].uNumRows;
 }
 
 inline unsigned int ERQuickdata::getTableStart(int i)
@@ -162,7 +161,7 @@ inline unsigned int ERQuickdata::getTableStart(int i)
             uStart = (unsigned int)m_pImage->table[i].pData;
             if (uStart != 0)
             {
-                uStart += getTableSize(i);
+                uStart = getTableEnd(i, uStart);
                 break;
             }
         }
@@ -185,7 +184,7 @@ int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
             {
                 return -1;
             }
-            if ((unsigned int)pData < (unsigned int)m_pImage->table[iMinIndex].pData + getTableSize(iMinIndex))
+            if ((unsigned int)pData < getTableEnd(iMinIndex, (unsigned int)m_pImage->table[iMinIndex].pData))
             {
                 return iMinIndex;
             }
@@ -199,7 +198,7 @@ int ERQuickdata::findTableIndex(int iMinIndex, int iMaxIndex, const void* pData)
     {
         return findTableIndex(iMinIndex, iMiddle - 1, pData);
     }
-    if ((unsigned int)pData < uStart + getTableSize(iMiddle))
+    if ((unsigned int)pData < getTableEnd(iMiddle, uStart))
     {
         return iMiddle;
     }
@@ -222,6 +221,15 @@ void* ERQuickdata::findRow(const void* pData, unsigned int* pIndex)
         }
     }
     return result;
+}
+
+int ERQuickdata::getRevision() const
+{
+    if (m_pImage)
+    {
+        return m_pImage->dbRevision;
+    }
+    return 0;
 }
 
 class U32Reader

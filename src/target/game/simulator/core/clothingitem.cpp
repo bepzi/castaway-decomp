@@ -151,6 +151,130 @@ unsigned int ClothingItem::GetSmallIconID()
     return nIconTextureID;
 }
 
+bool ClothingItem::DegradeToState(unsigned char nDegradationState)
+{
+    if (IsWorn())
+    {
+        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(m_nNeighborID);
+        if (!pNeighbor)
+        {
+            return false;
+        }
+
+        CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+        if (!pSimDesc)
+        {
+            return false;
+        }
+
+        BitFlags<unsigned int> nDegRepResult;
+        bool bChanged = true;
+        bool bNeedToUpdateSimModel = false;
+        while (bChanged && pSimDesc->GetDegradationState(m_bodyPart) < nDegradationState)
+        {
+            bChanged = false;
+            nDegRepResult = pSimDesc->GetBodyPart(m_bodyPart)->Degrade();
+            if (nDegRepResult[Sim::kDegRepResultDegradationStateChanged] ||
+                nDegRepResult[Sim::kDegRepResultStyleChanged])
+            {
+                bNeedToUpdateSimModel = true;
+                bChanged = true;
+            }
+        }
+
+        if (bNeedToUpdateSimModel)
+        {
+            pNeighbor->UpdateSimModel(nDegRepResult);
+        }
+    }
+    else
+    {
+        SimBodyPart* pSimBodyPart = SimBodyPart::CreateInstance(m_bodyPart, m_bMale);
+        pSimBodyPart->CopyFromClothingItem(this);
+        pSimBodyPart->SetClothingItem(this);
+
+        bool bChanged = true;
+        while (bChanged && m_nDegradationState < nDegradationState)
+        {
+            bChanged = false;
+            BitFlags<unsigned int> nDegRepResult = pSimBodyPart->Degrade();
+            CopyFromSimBodyPart(pSimBodyPart);
+            SetCurrentHitPoints(pSimBodyPart->GetHitPointsPerDegradationState());
+            if (nDegRepResult[Sim::kDegRepResultDegradationStateChanged] ||
+                nDegRepResult[Sim::kDegRepResultStyleChanged])
+            {
+                bChanged = true;
+            }
+        }
+
+        delete pSimBodyPart;
+    }
+    return true;
+}
+
+void ClothingItem::Degrade()
+{
+    if (IsWorn())
+    {
+        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(m_nNeighborID);
+        if (!pNeighbor)
+        {
+            return;
+        }
+
+        CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+        if (!pSimDesc)
+        {
+            return;
+        }
+
+        BitFlags<unsigned int> nDegRepResult = pSimDesc->GetBodyPart(m_bodyPart)->Degrade();
+        pNeighbor->UpdateSimModel(nDegRepResult);
+    }
+    else
+    {
+        SimBodyPart* pSimBodyPart = SimBodyPart::CreateInstance(m_bodyPart, m_bMale);
+        pSimBodyPart->CopyFromClothingItem(this);
+        pSimBodyPart->SetClothingItem(this);
+        pSimBodyPart->Degrade();
+        CopyFromSimBodyPart(pSimBodyPart);
+        SetCurrentHitPoints(pSimBodyPart->GetHitPointsPerDegradationState());
+        delete pSimBodyPart;
+    }
+}
+
+void ClothingItem::Repair()
+{
+    if (IsWorn())
+    {
+        Neighbor* pNeighbor = GetNeighborhood()->FindNeighborByID(m_nNeighborID);
+        if (!pNeighbor)
+        {
+            return;
+        }
+
+        CasSimDescription* pSimDesc = pNeighbor->GetSelector()->GetSimDescription();
+        if (!pSimDesc)
+        {
+            return;
+        }
+
+        BitFlags<unsigned int> nDegRepResult = pSimDesc->Repair(m_bodyPart);
+        pNeighbor->UpdateSimModel(nDegRepResult);
+    }
+    else
+    {
+        SimBodyPart* pSimBodyPart = SimBodyPart::CreateInstance(m_bodyPart, m_bMale);
+        pSimBodyPart->CopyFromClothingItem(this);
+        pSimBodyPart->SetClothingItem(this);
+        pSimBodyPart->Repair();
+        CopyFromSimBodyPart(pSimBodyPart);
+        SetCurrentHitPoints(pSimBodyPart->GetHitPointsPerDegradationState());
+        SetIsDamaged(false);
+        delete pSimBodyPart;
+    }
+}
+
 void ClothingItem::RepairToFull()
 {
     if (IsWorn())

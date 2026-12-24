@@ -11,4 +11,6 @@ const float DirectControlTweakTool::kSidestepStopMotionTrackPos = 0.7f;
 const float DirectControlTweakTool::kCameraZoomVelocityFactor = 0.5f;
 const float DirectControlTweakTool::s_simRadius = 0.24f;
 
+DirectControlTweakTool::DirectControlTweakTool() {}
+
 DirectControlTweakTool::~DirectControlTweakTool() {}

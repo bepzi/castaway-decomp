@@ -525,3 +525,5 @@ EMC_OpStatus MemoryCardCache::SaveMemoryCardCacheToCard(const MemoryDevicePort_t
 { return GetNghResFile()->GetMemoryCardCache()->SaveAllToMemoryCard(port_); }
 
 unsigned int MemoryCardCache::GetTotalSaveGameSize() { return GetNghResFile()->GetLayout()->GetTotalSize(); }
+
+unsigned int MemoryCardCache::GetNumSections() { return GetNghResFile()->GetLayout()->GetSectionCnt(); }

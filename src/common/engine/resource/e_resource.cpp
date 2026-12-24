@@ -1,13 +1,12 @@
 #include "common/engine/resource/e_resource.h"
-#include "common/engine/resource/e_resprefetch.h"
 #include "common/engine/manager/e_resourceman.h"
 #include "common/base/core/e_file.h"
 #include "common/base/core/e_string.h"
 
 E_IMPLEMENT_TYPE(EResource, 0);
-EResPrefetch _resPrefetch;
+E_IMPLEMENT_TYPE_STREAMING(EResource)
 
-inline EResource::EResource()
+EResource::EResource()
 {
     m_pManager = NULL;
     m_resId = 0;
@@ -54,7 +53,7 @@ void EResource::Load(EFile& s)
     }
 }
 
-inline void EResource::DelRef()
+void EResource::DelRef()
 {
     if (m_pManager)
     {

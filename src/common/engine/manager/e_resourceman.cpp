@@ -379,6 +379,15 @@ void EResourceManager::DelRefAll()
     }
 }
 
+static inline bool IsReferenced(const EResource* pResource)
+{
+    if (pResource->GetNumRefs() != 0)
+    {
+        return true;
+    }
+    return false;
+}
+
 #pragma auto_inline off
 EResource* EResourceManager::GetRef(unsigned int id)
 {
@@ -387,10 +396,10 @@ EResource* EResourceManager::GetRef(unsigned int id)
         return NULL;
     }
 
-    EAutoMutex lock(m_dataMutex);
+    EAutoMutex mutex(m_dataMutex);
     EResource* pResource;
     bool isLoaded = m_resourceMap.Find(id, &pResource);
-    if (isLoaded && pResource->IsReferenced())
+    if (isLoaded && IsReferenced(pResource))
     {
         return pResource;
     }
@@ -488,12 +497,12 @@ bool EResourceManager::TryIncrementResource(unsigned int id, EResource** pResour
                 {
                     m_freeResourceManager.RemoveItem(*pResource);
                 }
-                (*pResource)->m_loadingCount++;
+                (*pResource)->IncLoadingCount();
                 m_dataMutex.Release();
                 (*pResource)->AddRefSubResources();
                 m_dataMutex.Acquire(ESyncObject::kWaitForever);
                 (*pResource)->m_nRefs++;
-                (*pResource)->m_loadingCount--;
+                (*pResource)->DecLoadingCount();
                 result = true;
             }
             else if ((*pResource)->m_loadingCount == 0)

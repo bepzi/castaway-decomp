@@ -38,6 +38,8 @@ public:
     ~EControllerData() {}
     void Clear(bool bClearWasUp);
     void Reset(bool keepUp);
+    void SetPressedFirst(int button, bool value);
+    void SetGotEvent(int button, bool value);
 
     void operator=(const EControllerData& d);
 
@@ -153,6 +155,10 @@ void EControllerData::Reset(bool keepUp)
         bPressedFirst.Set(i, false);
     }
 }
+
+void EControllerData::SetPressedFirst(int button, bool value) { bPressedFirst.Set(button, value); }
+
+void EControllerData::SetGotEvent(int button, bool value) { bGotEvent.Set(button, value); }
 
 void EControllerData::operator=(const EControllerData& d)
 {

@@ -58,10 +58,14 @@ Behavior::~Behavior()
     s_cacheTreesRefCount = 0;
 }
 
-bool Behavior::HasTree(short treeID)
+bool Behavior::GetTreeName(short treeID, StringBuffer& name)
 {
     ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
-    return GetTree(treeID, tree.AsPPTypeParam(), true);
+    if (!GetTree(treeID, tree.AsPPTypeParam(), true))
+    {
+        return false;
+    }
+    return tree->GetResourceName(name);
 }
 
 unsigned int Behavior::GetNamespaceID() { return fOwner->GetNamespaceID(); }
@@ -164,6 +168,8 @@ bool Behavior::IsNodeReachable(short treeID, int nodeNum)
     return false;
 }
 
+bool Behavior::IsPrimitive(short treeID) { return GetTreeClass(treeID) == kTreeClassPrimitive; }
+
 unsigned int Behavior::GetResFileID(short treeID)
 {
     if (treeID < kGlobalBaseID || treeID > kSemiGlobalMaxID)
@@ -206,6 +212,23 @@ signed short Behavior::GetBaseID(short treeClass)
     }
 
     return baseID;
+}
+
+signed short Behavior::GetMaxID(short treeClass)
+{
+    switch (treeClass)
+    {
+        case kTreeClassPrimitive:
+            return kGlobalBaseID - 1;
+        case kTreeClassGlobal:
+            return kGlobalMaxID;
+        case kTreeClassPrivate:
+            return kPrivateMaxID;
+        case kTreeClassSemiGlobal:
+            return kSemiGlobalMaxID;
+    }
+
+    return 0;
 }
 
 signed short Behavior::GetTreeClass(short treeID)
@@ -322,6 +345,78 @@ bool Behavior::GetConstants(short id, ObjectDataBehaviorConstants** bc)
         (*bc)->AddRef();
     }
     return *bc != NULL;
+}
+
+bool Behavior::CallsTree(short treeID, short calledTreeID)
+{
+    ConsoleAutoRefCount<ObjectDataBehaviorTree> tree(NULL);
+    if (!GetTree(treeID, tree.AsPPTypeParam(), true))
+    {
+        return false;
+    }
+
+    for (int i = 0; i < tree->GetNumNodes(); i++)
+    {
+        if (tree->GetNode(i)->GetTreeID() == calledTreeID)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Behavior::GetNodeText(short treeID, short nodeNum, StringBuffer& text)
+{
+    BehaviorNode* node;
+    if (!GetNodeRef(treeID, nodeNum, &node))
+    {
+        text.copy("non-existent node");
+        return;
+    }
+
+    if (node->GetTreeID() < kGlobalBaseID)
+    {
+        fLanguage->GetNodeText(this, treeID, node, text);
+    }
+    else
+    {
+        GetTreeText(node->GetTreeID(), text);
+    }
+}
+
+void Behavior::GetTreeClassName(short treeClass, StringBuffer& name)
+{
+    switch (treeClass)
+    {
+        case kTreeClassPrimitive:
+            name.copy("Primitives");
+            break;
+        case kTreeClassGlobal:
+            name.copy("Global");
+            break;
+        case kTreeClassPrivate:
+            name.copy("Private");
+            break;
+        case kTreeClassSemiGlobal:
+            name.copy("Semi-global");
+            break;
+        default:
+            name.copy("unknown");
+            break;
+    }
+}
+
+void Behavior::GetTreeText(short treeID, StringBuffer& text)
+{
+    if (treeID < kGlobalBaseID)
+    {
+        fLanguage->GetPrimName(treeID, text);
+    }
+    else if (!GetTreeName(treeID, text))
+    {
+        text.copy("***error***");
+    }
 }
 
 void Behavior::Init(Language* pLanguage, ObjSelector* pOwner)
@@ -551,23 +646,3 @@ signed short IFFBehavior::GetTreeIDByName(const char* name)
 }
 
 IMPLEMENT_CONSOLE_UNKNOWN(IFFBehavior, kIID_Behavior)
-
-const char* Behavior::GetMissingNodeName() { return "non-existent node"; }
-
-const char* Behavior::GetTreeScopeName(short treeClass)
-{
-    switch (treeClass)
-    {
-        case kTreeClassPrimitive:
-            return "Primitives";
-        case kTreeClassGlobal:
-            return "Global";
-        case kTreeClassPrivate:
-            return "Private";
-        case kTreeClassSemiGlobal:
-            return "Semi-global";
-    }
-    return "unknown";
-}
-
-const char* Behavior::GetErrorName() { return "***error***"; }

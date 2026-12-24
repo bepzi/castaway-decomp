@@ -106,8 +106,11 @@ public:
     static const int kNUM_FRAMES_TO_SYNC_ENTITY_ON_INITIAL_SIM_DRAW = 5;
 
 public:
-    E_DECLARE_ALIGNED_TYPE(ESim, ISimInstance);
+    E_DECLARE_INSTANCE_TYPE(ESim, ISimInstance);
     ESim() {}
+    void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+    void* operator new(size_t, void* p) { return p; }
+    void operator delete(void* p) { MainHeap()->Free(p); }
     virtual ~ESim();
     virtual void Update();
     virtual void DoAnimation();

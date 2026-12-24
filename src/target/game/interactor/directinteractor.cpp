@@ -1,4 +1,7 @@
+#include "common/base/core/e_mat4.h"
+#include "common/base/core/e_vec4.h"
 #include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/manager/e_resourceman.h"
 #include "common/engine/resource/e_rtexture.h"
 #include "common/engine/resource/e_rshader.h"
 #include "target/game/interactor/interactor.h"
@@ -12,14 +15,16 @@
 #include "target/game/level/e_istaticmodel.h"
 #include "target/game/level/e_rlevel.h"
 #include "target/game/eroom.h"
+#include "target/game/isiminstance.h"
+#include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/interactor/directinteractor.h"
+#include "target/game/player.h"
 #include "common/base/core/e_debug.h"
 #include "common/base/e_standard_macros.h"
 #include "common/engine/utility/e_misc.h"
 #include "common/base/core/e_nodelist.h"
 #include "target/game/flashpimenu.h"
 #include "target/game/gamedata.h"
-#include "target/game/player.h"
 #include "common/base/core/e_linkedlist.h"
 #include "target/game/plumbbob.h"
 #include <math.h>
@@ -41,12 +46,8 @@
 #include "target/game/ui/targets/actionmenu.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/slots.h"
-#include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/global.h"
-#include "common/base/core/e_vec4.h"
-#include "common/base/core/e_mat4.h"
 #include "common/base/core/e_bound3.h"
-#include "target/game/isiminstance.h"
 #include "target/game/iobject.h"
 #include "target/game/physics.h"
 #include "target/game/statemachine/statemachineflow.h"
@@ -66,11 +67,17 @@ namespace InteractorModule
 {
     extern const float c_SelectionConeAngle;
     extern const float c_MaxWalkStickMagnitude;
+    extern const float c_MaxTurningStickMagnitude;
+    extern const float c_MaxIdleStickMagnitude;
     const float c_SelectionConeAngle = ANGLE_DTOR(20.0f);
     const float c_MaxWalkStickMagnitude = 0.98f * 0.98f;
+    const float c_MaxTurningStickMagnitude = 0.0f;
+    const float c_MaxIdleStickMagnitude = 0.0f;
 } // namespace InteractorModule
 
 EVec3 InteractorModule::DirectInteractor::s_invalidPos(-1000.0f);
+
+void InteractorModule::DirectInteractor::SwapControlModes() { m_swapControlModes = true; }
 
 InteractorModule::DirectInteractor::DirectInteractor()
     : m_controlStatus(kDCStatusNoFreeMove)
@@ -202,11 +209,11 @@ SAnimator2::eAnimState InteractorModule::DirectInteractor::GetDesiredAnimState(b
     else
     {
         float fStickMagnitude = stick.Mag();
-        if (fStickMagnitude <= 0.0f)
+        if (fStickMagnitude <= c_MaxIdleStickMagnitude)
         {
             desiredAnimState = SAnimator2::kAnimStateFMIdle;
         }
-        else if (fStickMagnitude <= 0.0f)
+        else if (fStickMagnitude <= c_MaxTurningStickMagnitude)
         {
             desiredAnimState = SAnimator2::kAnimStateFMTurning;
         }
@@ -375,6 +382,18 @@ inline void InteractorModule::DirectInteractor::UpdateInteractorPos()
         SAnimator2* animator = m_pPlayer->GetSAnimator();
         m_pos = animator->GetEngineFormatPos();
     }
+}
+
+bool InteractorModule::DirectInteractor::HasStickMoved(const EVec2& stick)
+{
+    static EVec2 last_stick = EVec2(0.0f);
+    if (stick != last_stick)
+    {
+        last_stick = stick;
+        return true;
+    }
+
+    return false;
 }
 
 void InteractorModule::DirectInteractor::Update(float delta)
@@ -1503,13 +1522,40 @@ void InteractorModule::DirectInteractor::ResetIdleTime()
 
 void InteractorModule::DirectInteractor::SetPlumbBobPos(const EVec3& pos) { m_pPlumbBob->PhysicsSetPos(pos); }
 
-bool DirectInteractorIsWallDown(EIWallPart* pWall) { return pWall->IsDown(); }
+static const float kMaxWallDistance = 10000.0f;
 
-void DirectInteractorDirtyLights(ELevelDrawData& drawData) { drawData.DirtyLights(); }
+float InteractorModule::DirectInteractor::GetDistanceToClosestWall()
+{
+    float closestDistance = kMaxWallDistance;
+    ERLevel* pLevel = _globals._pCurHouse->GetRLevel();
+    int numInstances = pLevel->GetNumInstances();
+    for (int i = 0; i < numInstances; ++i)
+    {
+        EInstance* pInstance = pLevel->GetInstance(i);
+        if (!pInstance->IsWall() || ((EIWallPart*)pInstance)->IsDown())
+        {
+            continue;
+        }
 
-const EVec2& DirectInteractorHouseOffset(EHouse* pHouse) { return pHouse->GetHouseOff(); }
+        EBound3 wallBound(pInstance->GetBounds());
+        EVec3 bboxMin(wallBound.vMin);
+        EVec3 bboxMax(wallBound.vMax);
+        EVec3 delta = (bboxMin + bboxMax) * 0.5f - m_pos;
+        delta.z = 0.0f;
+        closestDistance = EMIN(closestDistance, delta.Mag());
+    }
 
-Behavior* DirectInteractorSelectorBehavior(ObjSelector* pSelector) { return pSelector->GetBehavior(); }
+    return closestDistance;
+}
+
+void InteractorModule::DirectInteractor::RunObjectTree(cXObject* pObj, short treeID)
+{
+    short params[kNumNodeParams] = { 0, 0, 0, 0 };
+    if (m_pPlayer && pObj)
+    {
+        m_pPlayer->RunCheckTree(pObj->GetBehavior(), pObj->GetID(), treeID, params);
+    }
+}
 
 void InteractorModule::DirectInteractor::ClearUsingEdithMenu()
 {

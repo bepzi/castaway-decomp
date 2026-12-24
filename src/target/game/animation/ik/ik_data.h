@@ -28,9 +28,6 @@ public:
 
 public:
     virtual void ComputeIK(EAnimController* pAC, EMat4&);
-    virtual void AdjustTargetHeight(EVec3& target, float height) { target.z += height; }
-    virtual void SetTargetAngle(float targetAngle) { m_targetAngle = targetAngle; }
-    virtual void ComputeIKBoneOrient(EAnimController* pAC, EQuat& rootQ, EQuat& midQ);
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
     void operator delete(void* p) { MainHeap()->Free(p); }
     bool IsIKEnabled() const { return m_IKEnabled; }
@@ -39,13 +36,18 @@ public:
         m_lockBone = m;
         m_IKValueStored = true;
     }
+    EVec3& GetTargetLockPos() { return m_lockBone[3]; }
     bool IsTargetPosUpdateNeeded() { return m_IKEnabled && !m_IKValueStored; }
     void SetAnimationResID(unsigned int id) { m_AnimationResId = id; }
     unsigned int GetAnimationResID() const { return m_AnimationResId; }
+    bool IsLeg() { return !m_bIsArm; }
     bool IsArm() { return m_bIsArm; }
     void SetIsArm(bool bIsArm) { m_bIsArm = bIsArm; }
     bool IsLeft() { return m_bIsLeft; }
     void SetIsLeft(bool bIsLeft) { m_bIsLeft = bIsLeft; }
+    virtual void AdjustTargetHeight(EVec3& target, float height) { target.z += height; }
+    virtual void SetTargetAngle(float targetAngle) { m_targetAngle = targetAngle; }
+    virtual void ComputeIKBoneOrient(EAnimController* pAC, EQuat& rootQ, EQuat& midQ);
     IKData();
     void Init(unsigned int rootBoneIdx, unsigned int midBoneIdx, unsigned int endBoneIdx);
     unsigned int GetIKBoneIdx(IKData::eIKBoneIndices idx) const;
@@ -56,6 +58,7 @@ public:
     void PreRotateMatrixWithQuatNoTrans(EMat4& mat, EQuat& quat);
     void UpdateBoneInAnimController(EAnimController* pAC, unsigned int boneIdx, EMat4& updMat, EMat4& bindPoseInv);
     void UpdateChildBones(EAnimController* pAC, unsigned int boneIdx, EMat4& newMat, EMat4& boneOrientInv, EMat4&);
+    float GetMidBoneAngle();
 
 protected:
     EMat4 m_lockBone;

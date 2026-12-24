@@ -396,6 +396,12 @@ void EPs2Renderer::ProcessRenderQueue(bool fromInterrupt)
     } while (!stop);
 }
 
+void EPs2Renderer::ProcessQueues(bool fromInterrupt)
+{
+    ProcessTextureQueue(fromInterrupt);
+    ProcessRenderQueue(fromInterrupt);
+}
+
 void EPs2Renderer::ProcessTextureQueue(bool fromInterrupt)
 {
     bool stop = true;
@@ -448,6 +454,55 @@ void EPs2Renderer::AddTextureCommand(EPs2RendCommand* pCommand)
     }
 }
 
+void EPs2Renderer::QueueDisplayList(void* pData, void* pRingEnd, int dataSize)
+{
+    DisableInterrupts();
+    m_numQueuedDisplayLists++;
+    EPs2RendCommand* pCommand = s_commandPool.Alloc();
+    pCommand->type = kCommandDisplayList;
+    pCommand->fence = m_queuedTextureLoads;
+    pCommand->pData = pData;
+    pCommand->dataSize = dataSize;
+    pCommand->pRingEnd = pRingEnd;
+    AddRenderCommand(pCommand);
+    EnableInterrupts();
+    SignalPendingEvent();
+}
+
+void EPs2Renderer::QueueTexture(EPs2Texture* pTexture)
+{
+    pTexture->m_textureBatch = m_textureBatch;
+    pTexture->m_pNextToSend = m_pTexturesToSend;
+    m_pTexturesToSend = pTexture;
+    if (pTexture->m_pImageData)
+    {
+        m_numTexturesToSend++;
+    }
+
+    if (pTexture->m_hasPalette)
+    {
+        m_numTexturesToSend++;
+    }
+
+    SendTextures();
+}
+
+inline bool EPs2Renderer::IsTextureRingUsed(unsigned char* pStart, int size)
+{
+    unsigned char* pWrite = s_pTextureRingWrite;
+    unsigned char* pRead = s_pTextureRingRead;
+    if (pWrite == pRead)
+    {
+        return false;
+    }
+
+    if (pRead < pWrite)
+    {
+        return pStart < pWrite && pStart + size >= pRead;
+    }
+    return pStart < pWrite || pStart + size >= pRead;
+}
+
 void* EPs2Renderer::AllocTextureRing(int size)
 {
     size = (size + kTextureRingAlignment - 1) & ~(kTextureRingAlignment - 1);
@@ -467,21 +522,6 @@ void* EPs2Renderer::AllocTextureRing(int size)
 
     s_pTextureRingWrite = pStart + size;
     return pStart;
-}
-
-void EPs2Renderer::QueueDisplayList(void* pData, void* pRingEnd, int dataSize)
-{
-    DisableInterrupts();
-    m_numQueuedDisplayLists++;
-    EPs2RendCommand* pCommand = s_commandPool.Alloc();
-    pCommand->type = kCommandDisplayList;
-    pCommand->fence = m_queuedTextureLoads;
-    pCommand->pData = pData;
-    pCommand->dataSize = dataSize;
-    pCommand->pRingEnd = pRingEnd;
-    AddRenderCommand(pCommand);
-    EnableInterrupts();
-    SignalPendingEvent();
 }
 
 static inline uint64_t* AddTextureTransfer(uint64_t* p,
@@ -553,24 +593,6 @@ void EPs2Renderer::SendTextures()
     SignalPendingEvent();
 }
 
-void EPs2Renderer::QueueTexture(EPs2Texture* pTexture)
-{
-    pTexture->m_textureBatch = m_textureBatch;
-    pTexture->m_pNextToSend = m_pTexturesToSend;
-    m_pTexturesToSend = pTexture;
-    if (pTexture->m_pImageData)
-    {
-        m_numTexturesToSend++;
-    }
-
-    if (pTexture->m_hasPalette)
-    {
-        m_numTexturesToSend++;
-    }
-
-    SendTextures();
-}
-
 void EPs2Renderer::NextTextureBatch()
 {
     if (m_useSecondBatchHalf)
@@ -633,6 +655,17 @@ void EPs2Renderer::QueueCompletionEvent(EEvent& event)
     SignalPendingEvent();
 }
 
+void EPs2Renderer::QueueEndFrame(uint64_t frame)
+{
+    DisableInterrupts();
+    EPs2RendCommand* pCommand = s_commandPool.Alloc();
+    pCommand->type = kCommandEndFrame;
+    pCommand->fence = frame;
+    AddRenderCommand(pCommand);
+    EnableInterrupts();
+    SignalPendingEvent();
+}
+
 void EPs2Renderer::Suspend()
 {
     _ps2ImmediateRC.Flush();
@@ -657,8 +690,8 @@ void EPs2Renderer::Resume() { s_suspended = false; }
 
 int EPs2Renderer::SetupFrameBuffer()
 {
-    unsigned int block =
-        _ps2Gfx.m_pDisplayBlock->address / EPs2VramManager::kBlockSize + m_frameBuffer * kFrameBufferBlocks;
+    unsigned int block = _ps2Gfx.m_pDisplayBlock->address / EPs2VramManager::kBlockSize;
+    block += m_frameBuffer * kFrameBufferBlocks;
     _ps2Gfx.m_pDisplayTexture->SetFrameBufferAddress(block, kFrameBufferWidth, _ps2Gfx.m_displayHeight);
     return m_frameBuffer;
 }
@@ -746,17 +779,16 @@ void EPs2Renderer::VBlank()
 
 void EPs2Renderer::EndFrame()
 {
-    uint64_t frame = m_frame;
-    DisableInterrupts();
-    EPs2RendCommand* pCommand = s_commandPool.Alloc();
-    pCommand->type = kCommandEndFrame;
-    pCommand->fence = frame;
-    AddRenderCommand(pCommand);
-    EnableInterrupts();
-    SignalPendingEvent();
+    QueueEndFrame(m_frame);
     m_frame++;
 
-    _ps2Gfx.DeletePendingObjects();
+    EPs2Graphics::DeletePendingObjects();
+}
+
+void EPs2Renderer::EndFrameAndWait()
+{
+    EndFrame();
+    WaitForCompletion(m_textureBatch - 1, m_frame - 1);
 }
 
 void EPs2Renderer::SendMovieFrame(void* pData)

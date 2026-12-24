@@ -11,6 +11,7 @@ static const float kInfiniteDuration = -3.1415f;
 static const float kMaxDuration = 10.0f;
 static const float kMotorTwoRange = 220.0f;
 static const float kMotorTwoMinimum = 35.0f;
+static const float kFramesPerSecond = 60.0f;
 static const int kFunctionVibrate = 1;
 static const int kSubFunctionLowSpeed = 1;
 static const int kSubFunctionHighSpeed = 2;
@@ -58,6 +59,10 @@ static inline void SendDirect(VibrateControl* pControl)
         memcpy(pControl->LastDirect, pControl->Direct, sizeof(pControl->LastDirect));
     }
 }
+
+float VibrateControl::GetMotorOneFrames() const { return Actuators[kMotorOne].Duration * kFramesPerSecond; }
+
+float VibrateControl::GetMotorTwoFrames() const { return Actuators[kMotorTwo].Duration * kFramesPerSecond; }
 
 EVibrate::EVibrate()
 {
@@ -193,12 +198,48 @@ void EVibrate::StopAllVibration()
     StopVibration(1);
 }
 
+void EVibrate::Pause()
+{
+    if (!m_Initialized || m_Pause)
+    {
+        return;
+    }
+
+    m_Pause = true;
+    if (IsControllerReady(0))
+    {
+        _ps2CtrlMan.PauseVibration(&m_VControls[0]);
+    }
+    if (IsControllerReady(1))
+    {
+        _ps2CtrlMan.PauseVibration(&m_VControls[1]);
+    }
+}
+
 void EVibrate::ExecutePause(VibrateControl* pControl)
 {
     memcpy(pControl->LastDirect, pControl->Direct, sizeof(pControl->LastDirect));
     pControl->Direct[VibrateControl::kMotorOne] = 0;
     pControl->Direct[VibrateControl::kMotorTwo] = 0;
     scePadSetActDirect(pControl->Port, pControl->Slot, pControl->Direct);
+}
+
+void EVibrate::Resume()
+{
+    if (!m_Initialized || !m_Pause)
+    {
+        return;
+    }
+
+    m_Pause = false;
+    if (IsControllerReady(0))
+    {
+        _ps2CtrlMan.ResumeVibration(&m_VControls[0]);
+    }
+    if (IsControllerReady(1))
+    {
+        _ps2CtrlMan.ResumeVibration(&m_VControls[1]);
+    }
 }
 
 void EVibrate::ExecuteResume(VibrateControl* pControl)
@@ -251,6 +292,38 @@ void EVibrate::ExecuteVibrateMotorTwo(VibrateControl* pControl, float Intensity,
     SendDirect(pControl);
 }
 
+bool EVibrate::VibrateMotorOne(unsigned char Port, float Intensity, float Duration)
+{
+    if (!m_Initialized)
+    {
+        return false;
+    }
+
+    if (IsInvalidPort(Port) || !IsControllerOn(Port))
+    {
+        return false;
+    }
+
+    _ps2CtrlMan.VibrateMotorOne(&m_VControls[Port], Intensity, Duration);
+    return true;
+}
+
+bool EVibrate::VibrateMotorTwo(unsigned char Port, float Intensity, float Duration)
+{
+    if (!m_Initialized)
+    {
+        return false;
+    }
+
+    if (IsInvalidPort(Port) || !IsControllerOn(Port))
+    {
+        return false;
+    }
+
+    _ps2CtrlMan.VibrateMotorTwo(&m_VControls[Port], Intensity, Duration);
+    return true;
+}
+
 bool EVibrate::VibrateAll(unsigned char Port, float I1, float I2, float D1, float D2)
 {
     if (!m_Initialized || IsInvalidPort(Port) || !IsControllerOn(Port))
@@ -292,12 +365,10 @@ bool EVibrate::StopMotorOne(unsigned char port)
     if (m_VControls[port].Direct[VibrateControl::kMotorOne] == 0)
     {
         m_VControls[port].Actuators[VibrateControl::kMotorOne].Duration = kInfiniteDuration;
-    }
-    else
-    {
-        _ps2CtrlMan.StopMotorOne(&m_VControls[port]);
+        return true;
     }
 
+    _ps2CtrlMan.StopMotorOne(&m_VControls[port]);
     return true;
 }
 
@@ -319,12 +390,10 @@ bool EVibrate::StopMotorTwo(unsigned char port)
     if (m_VControls[port].Direct[VibrateControl::kMotorTwo] == 0)
     {
         m_VControls[port].Actuators[VibrateControl::kMotorTwo].Duration = kInfiniteDuration;
-    }
-    else
-    {
-        _ps2CtrlMan.StopMotorTwo(&m_VControls[port]);
+        return true;
     }
 
+    _ps2CtrlMan.StopMotorTwo(&m_VControls[port]);
     return true;
 }
 

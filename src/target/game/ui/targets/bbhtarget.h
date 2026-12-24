@@ -75,6 +75,7 @@ public:
     bool IsBuildBuyHUDActive() const;
     void ShowBuildBuyHUD();
     void HideBuildBuyHUD();
+    void RecalculateLotValue();
     void UpdateBuildBuyHUD();
     void SetSellingPig(bool b);
     void SetBBHMode(BBHTarget::eBBHMode mode);
@@ -85,6 +86,7 @@ public:
     ELocString GetCurrentToolName();
     void UpdateCornerIcon();
     bool ShowCloneToolCallout();
+    void SetInventoryMode(bool b);
 
 private:
     bool m_BBHLoaded;

@@ -20,6 +20,7 @@ public:
 
 public:
     virtual ~BlendingTweakTool();
+    BlendingTweakTool();
 };
 
 #endif

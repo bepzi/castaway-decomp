@@ -2,6 +2,8 @@
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_version.h"
 #include "common/engine/core/e_app.h"
+#include "common/engine/graphics/e_shaderdef.h"
+#include "target/game/simulator/core/neighbor.h"
 #include "target/game/simulator/core/objectitem.h"
 #include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/core/tiles.h"
@@ -116,11 +118,14 @@ static const float kMaxCheatButtonGapMS = 1000.0f;
 static const int kMaxScreenShotNameLength = 256;
 
 float gRebootTimer = 0.0f;
+bool gRebootRequested = false;
 char ESimsApp::m_nameOfNgh[kNghNameLength];
 PlayerCheats g_playerCheats;
 int ESimsApp::s_startLot = 1;
 char rebootName[256];
+int rebootArgc;
 ESimsApp _app;
+int gScreenShotCount = 0;
 volatile int aProfile = 0;
 
 void ESimsApp::SetStartLot(int lot) const

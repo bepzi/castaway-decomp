@@ -15,7 +15,6 @@
 #include "common/engine/graphics/e_shaderdef.h"
 #include "common/engine/graphics/e_texturedef.h"
 #include "common/engine/manager/e_shaderman.h"
-#include "common/engine/ps2/e_ps2background.h"
 #include "common/engine/ps2/e_ps2dl.h"
 #include "common/engine/ps2/e_ps2immediaterc.h"
 #include "common/engine/ps2/e_ps2movie.h"
@@ -38,17 +37,12 @@ static const int kRasterCenter = 2048;
 static const int kDisplayUnitsPerPixel = 3;
 static const int kScreenShotAlignment = 128;
 static const unsigned int kDeviceTimeout = 0x10000;
+static const int kBackgroundWidthLog2 = 3;
+static const int kBackgroundSizeLog2 = 6;
+static const int kBackgroundImageSize = 1 << kBackgroundSizeLog2;
+static const int kBackgroundPaletteSize = 256;
 
 #define GIF_FIFO_REGISTER(reg, value) (((u_long128)(reg) << 64) | (u_long128)(value))
-
-struct EPs2DisplayRegisters
-{
-    sceGsDispEnv circuit2;
-    tGS_DISPFB1 dispfb1;
-    tGS_DISPLAY1 display1;
-} __attribute__((aligned(16)));
-
-static EPs2DisplayRegisters s_display;
 
 template <class T>
 static inline uint64_t ToRegister(const T& fields)
@@ -58,6 +52,74 @@ static inline int ToSubpixels(int pixels) { return pixels << 4; }
 
 EGraphics* _pGfx = NULL;
 EPs2Graphics _ps2Gfx;
+EPs2DisplayRegisters _ps2Display;
+
+static unsigned char s_backgroundImage[kBackgroundImageSize][kBackgroundImageSize] __attribute__((aligned(16))) = {
+    { 0x51, 0x57, 0x74, 0x7f, 0x7e, 0x77, 0x67, 0x51 }, { 0x53, 0x59, 0x78, 0x81, 0x84, 0x79, 0x68, 0x52 },
+    { 0x63, 0x69, 0x7c, 0x05, 0x06, 0x7e, 0x6d, 0x62 }, { 0x54, 0x6e, 0x84, 0x0d, 0x0d, 0x85, 0x71, 0x55 },
+    { 0x56, 0x71, 0x03, 0x10, 0x10, 0x06, 0x74, 0x5d }, { 0x5e, 0x77, 0x08, 0x1a, 0x1c, 0x0d, 0x79, 0x5e },
+    { 0x61, 0x79, 0x0f, 0x17, 0x18, 0x12, 0x80, 0x5a }, { 0x66, 0x7f, 0x11, 0x26, 0x26, 0x1a, 0x84, 0x66 },
+    { 0x68, 0x84, 0x15, 0x29, 0x28, 0x16, 0x03, 0x6a }, { 0x6c, 0x03, 0x22, 0x30, 0x32, 0x20, 0x0a, 0x6c },
+    { 0x6f, 0x07, 0x27, 0x1f, 0x36, 0x2b, 0x0e, 0x6f }, { 0x72, 0x0e, 0x28, 0x3d, 0x3b, 0x2f, 0x10, 0x71 },
+    { 0x76, 0x10, 0x30, 0x44, 0x44, 0x33, 0x19, 0x74 }, { 0x78, 0x19, 0x35, 0x49, 0x49, 0x37, 0x15, 0x7d },
+    { 0x7b, 0x1d, 0x3a, 0x9e, 0x9d, 0x3b, 0x18, 0x7b }, { 0x80, 0x17, 0x3e, 0x97, 0x98, 0x40, 0x21, 0x80 },
+    { 0x82, 0x25, 0x42, 0xa3, 0xa3, 0x49, 0x2b, 0x83 }, { 0x01, 0x2a, 0x4a, 0xa6, 0xa7, 0x9c, 0x2e, 0x02 },
+    { 0x03, 0x28, 0x9f, 0xab, 0xac, 0x96, 0x30, 0x05 }, { 0x06, 0x2f, 0x97, 0xb0, 0x8c, 0x99, 0x34, 0x09 },
+    { 0x0a, 0x31, 0x9a, 0x8f, 0x90, 0xa4, 0x50, 0x08 }, { 0x0d, 0x33, 0xa4, 0x92, 0x94, 0xa7, 0x39, 0x0d },
+    { 0x0e, 0x36, 0xa7, 0x8b, 0xb2, 0xad, 0x3b, 0x0b }, { 0x0f, 0x39, 0xaa, 0xb4, 0xb6, 0xae, 0x3f, 0x0f },
+    { 0x10, 0x3d, 0xae, 0xb5, 0xb7, 0xb1, 0x44, 0x12 }, { 0x13, 0x3e, 0xb0, 0xb9, 0xba, 0x8d, 0x43, 0x1b },
+    { 0x19, 0x44, 0x8c, 0xbb, 0xbd, 0x8e, 0x48, 0x19 }, { 0x1c, 0x45, 0x8f, 0xbd, 0xc0, 0x88, 0x4f, 0x1a },
+    { 0x1c, 0x42, 0x91, 0xc3, 0xc2, 0x89, 0x4b, 0x1c }, { 0x1d, 0x42, 0x92, 0xc2, 0xc5, 0x8a, 0x9c, 0x1e },
+    { 0x1d, 0x43, 0x88, 0xc5, 0xc4, 0x87, 0x9d, 0x1d }, { 0x1d, 0x48, 0x89, 0xc4, 0xcb, 0xb2, 0x9d, 0x15 },
+    { 0x15, 0x48, 0x88, 0xc7, 0xca, 0xb3, 0x9d, 0x16 }, { 0x15, 0x47, 0x89, 0xc8, 0xcc, 0xb2, 0x95, 0x16 },
+    { 0x15, 0x48, 0x94, 0xc8, 0xcd, 0xb3, 0xa0, 0x1e }, { 0x1e, 0x48, 0x89, 0xc7, 0xc9, 0xb3, 0x9d, 0x1e },
+    { 0x1d, 0x48, 0x88, 0xc6, 0xc8, 0xb2, 0x9f, 0x1e }, { 0x1d, 0x42, 0x92, 0xc5, 0xc6, 0x87, 0x9f, 0x14 },
+    { 0x1d, 0x41, 0x91, 0xc1, 0xc2, 0x8a, 0x9c, 0x1c }, { 0x1c, 0x41, 0x90, 0xbf, 0xc3, 0x93, 0x4e, 0x1c },
+    { 0x1a, 0x44, 0x8d, 0xbe, 0xbf, 0x91, 0x46, 0x1a }, { 0x11, 0x3f, 0x8c, 0xbb, 0xbc, 0x8f, 0x43, 0x19 },
+    { 0x12, 0x3c, 0xaf, 0xb8, 0xb9, 0x8c, 0x42, 0x13 }, { 0x10, 0x38, 0xac, 0xb6, 0xb5, 0xb0, 0x45, 0x10 },
+    { 0x0b, 0x37, 0xa9, 0xb3, 0xb4, 0xac, 0x3e, 0x0b }, { 0x0e, 0x34, 0xa1, 0x94, 0x87, 0xa9, 0x3d, 0x0e },
+    { 0x0c, 0x32, 0xa3, 0x8e, 0x86, 0xa1, 0x39, 0x0c }, { 0x07, 0x31, 0x98, 0x8c, 0x8d, 0xa2, 0x1f, 0x07 },
+    { 0x05, 0x2e, 0xa0, 0xae, 0xaf, 0x97, 0x32, 0x06 }, { 0x02, 0x2d, 0x4d, 0xa9, 0xa8, 0x9d, 0x2f, 0x02 },
+    { 0x84, 0x26, 0x48, 0xa5, 0xa1, 0x4c, 0x28, 0x84 }, { 0x7f, 0x18, 0x3f, 0x9a, 0x9b, 0x43, 0x2c, 0x7f },
+    { 0x7a, 0x15, 0x3b, 0x96, 0x96, 0x3e, 0x24, 0x7c }, { 0x79, 0x1a, 0x36, 0x4c, 0x4d, 0x3a, 0x16, 0x79 },
+    { 0x77, 0x12, 0x32, 0x42, 0x43, 0x35, 0x1c, 0x77 }, { 0x73, 0x0b, 0x2f, 0x3e, 0x3e, 0x31, 0x13, 0x73 },
+    { 0x71, 0x0c, 0x2b, 0x37, 0x39, 0x28, 0x0f, 0x70 }, { 0x6d, 0x05, 0x23, 0x33, 0x34, 0x2c, 0x0c, 0x64 },
+    { 0x6b, 0x01, 0x17, 0x2f, 0x2f, 0x18, 0x06, 0x6b }, { 0x67, 0x82, 0x1c, 0x2b, 0x2b, 0x1d, 0x85, 0x65 },
+    { 0x58, 0x7b, 0x12, 0x24, 0x25, 0x13, 0x82, 0x59 }, { 0x5f, 0x7d, 0x0d, 0x1d, 0x1e, 0x0b, 0x7b, 0x60 },
+    { 0x5b, 0x73, 0x04, 0x12, 0x19, 0x08, 0x78, 0x5c }, { 0x55, 0x6f, 0x00, 0x0b, 0x0b, 0x02, 0x75, 0x55 },
+};
+
+static unsigned int s_backgroundPalette[kBackgroundPaletteSize] __attribute__((aligned(16))) = {
+    0x80a76a41, 0x80a86a40, 0x80a86b41, 0x80a86c41, 0x80a96d41, 0x80a86c41, 0x80a96d41, 0x80a96e41, 0x80ac7343,
+    0x80ad7443, 0x80ad7343, 0x80ad7443, 0x80ae7743, 0x80af7843, 0x80af7844, 0x80b07944, 0x80aa6f42, 0x80a96d42,
+    0x80aa6e42, 0x80ab7142, 0x80aa6f42, 0x80ab7042, 0x80ab7042, 0x80ac7243, 0x80b07a44, 0x80ad7543, 0x80ae7543,
+    0x80ad7443, 0x80ae7643, 0x80ae7743, 0x80af7744, 0x80b68546, 0x80b17b45, 0x80b17c45, 0x80b17a44, 0x80b17b44,
+    0x80b07a44, 0x80b17b44, 0x80b27c44, 0x80b27c45, 0x80b58246, 0x80b58246, 0x80b58346, 0x80b68446, 0x80b68446,
+    0x80b78546, 0x80b78646, 0x80b78646, 0x80b37f45, 0x80b47f45, 0x80b27d45, 0x80b27e45, 0x80b27d44, 0x80b37d45,
+    0x80b48046, 0x80b48145, 0x80b88846, 0x80b88747, 0x80b88747, 0x80b98847, 0x80b98947, 0x80b98847, 0x80b98a47,
+    0x80b98b47, 0x80bb8b47, 0x80ba8c47, 0x80bb8d48, 0x80bb8d48, 0x80ba8b48, 0x80ba8b48, 0x80bc8f48, 0x80bb8e48,
+    0x80b78547, 0x80974b3b, 0x80974c3b, 0x80974c3b, 0x8099503c, 0x809a513c, 0x809b523c, 0x809d573d, 0x80bc8e48,
+    0x80bc8f48, 0x80bc9048, 0x80bc9048, 0x80bc9048, 0x80bd9048, 0x80bc9049, 0x80bc8f49, 0x809d573e, 0x809d583d,
+    0x809c563d, 0x809b533c, 0x809b533c, 0x809a523d, 0x809c543d, 0x809c553d, 0x809c553d, 0x809d563d, 0x80984f3c,
+    0x80984f3c, 0x80a05d3e, 0x809e593e, 0x809e583e, 0x809e593e, 0x80a15f3f, 0x80a25f3f, 0x80a2603f, 0x80a2613f,
+    0x80a3613f, 0x80a2613f, 0x80a36140, 0x80a36240, 0x809f5a3e, 0x809f5a3e, 0x809f5a3e, 0x809f5b3e, 0x80a05c3e,
+    0x80a05d3e, 0x80a05d3f, 0x80a15e3f, 0x80a46340, 0x80a46440, 0x80a56640, 0x80a56540, 0x80a56640, 0x80a36340,
+    0x80a66840, 0x80a66740, 0x80a66640, 0x80a76941, 0x80a66840, 0x80a76841, 0x80a76941, 0x80a76a41, 0x80c7a44c,
+    0x80c9a74d, 0x80c7a24c, 0x80c7a34c, 0x80c8a44c, 0x80c8a54c, 0x80c9a54c, 0x80bd9249, 0x80be9349, 0x80bf9449,
+    0x80c8a54c, 0x80c8a54d, 0x80c9a64d, 0x80c9a64d, 0x80c5a04c, 0x80c6a14c, 0x80c7a34c, 0x80c6a24c, 0x80bf9549,
+    0x80bf9549, 0x80c09649, 0x80c0964a, 0x80bd9149, 0x80bd9249, 0x80bd9148, 0x80bd9148, 0x80be9249, 0x80c1994a,
+    0x80c0974a, 0x80c1974a, 0x80c1984a, 0x80c1984a, 0x80c2994a, 0x80c29a4a, 0x80c59f4b, 0x80c59f4c, 0x80caa84d,
+    0x80caa84d, 0x80caa94d, 0x80cbab4e, 0x80cbaa4e, 0x80ccac4e, 0x80c39c4a, 0x80c39b4a, 0x80c39c4b, 0x80c39c4b,
+    0x80c49d4b, 0x80c39c4b, 0x80c49e4b, 0x80c49e4b, 0x80ccac4e, 0x80cdad4e, 0x80ceae4e, 0x80ceae4e, 0x80ceaf4e,
+    0x80cfb04f, 0x80cfb04f, 0x80cfb14f, 0x80d0b24f, 0x80d0b34f, 0x80d1b44f, 0x80d0b34f, 0x80d2b750, 0x80d1b650,
+    0x80d1b64f, 0x80d3b750, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x80d3b850, 0x80d3b950, 0x80d3b950, 0x80d3b850, 0x80d4b950, 0x80d3b951, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000,
+};
 
 extern char _screenShotMemory[];
 extern char _screenShotMemorySize[];
@@ -205,20 +267,20 @@ void EPs2Graphics::DoSetupFrameBuffer(int buffer)
 void EPs2Graphics::DoSwapBuffer(int buffer)
 {
     int page = m_displayBasePage + buffer * (_ps2Renderer.m_movieMode ? kMovieDisplayPages : kDisplayPages);
-    s_display.dispfb1.FBP = page;
-    s_display.circuit2.dispfb.FBP = page;
+    _ps2Display.dispfb1.FBP = page;
+    _ps2Display.circuit2.dispfb.FBP = page;
 
-    *GS_PMODE = ToRegister(s_display.circuit2.pmode);
-    *GS_SMODE2 = ToRegister(s_display.circuit2.smode2);
-    *GS_DISPFB1 = ToRegister(s_display.dispfb1);
-    *GS_DISPFB2 = ToRegister(s_display.circuit2.dispfb);
+    *GS_PMODE = ToRegister(_ps2Display.circuit2.pmode);
+    *GS_SMODE2 = ToRegister(_ps2Display.circuit2.smode2);
+    *GS_DISPFB1 = ToRegister(_ps2Display.dispfb1);
+    *GS_DISPFB2 = ToRegister(_ps2Display.circuit2.dispfb);
 
-    tGS_DISPLAY1 display1 = s_display.display1;
+    tGS_DISPLAY1 display1 = _ps2Display.display1;
     display1.DX += m_xOffset * kDisplayUnitsPerPixel;
     display1.DY -= m_yOffset;
     *GS_DISPLAY1 = ToRegister(display1);
 
-    tGS_DISPLAY2 display2 = s_display.circuit2.display;
+    tGS_DISPLAY2 display2 = _ps2Display.circuit2.display;
     display2.DX += m_xOffset * kDisplayUnitsPerPixel;
     display2.DY -= m_yOffset;
     *GS_DISPLAY2 = ToRegister(display2);
@@ -489,23 +551,23 @@ void EPs2Graphics::SetupFrameBuffers(bool init)
     sceGsDispEnv displayEnv;
     sceGsSetDefDispEnv(&displayEnv, m_displayPsm, m_xScreen, m_displayHeight, 0, 0);
 
-    s_display.circuit2.pmode = displayEnv.pmode;
-    s_display.circuit2.pmode.ALP = kMergeAlpha;
-    s_display.circuit2.pmode.EN1 = 1;
-    s_display.circuit2.pmode.EN2 = 1;
-    s_display.circuit2.smode2 = displayEnv.smode2;
+    _ps2Display.circuit2.pmode = displayEnv.pmode;
+    _ps2Display.circuit2.pmode.ALP = kMergeAlpha;
+    _ps2Display.circuit2.pmode.EN1 = 1;
+    _ps2Display.circuit2.pmode.EN2 = 1;
+    _ps2Display.circuit2.smode2 = displayEnv.smode2;
 
-    s_display.dispfb1 = displayEnv.dispfb;
-    s_display.display1 = displayEnv.display;
-    s_display.circuit2.dispfb = displayEnv.dispfb;
-    s_display.circuit2.dispfb.DBY = 1;
-    s_display.circuit2.display = displayEnv.display;
-    s_display.circuit2.display.DH--;
-    s_display.circuit2.bgcolor = displayEnv.bgcolor;
+    _ps2Display.dispfb1 = displayEnv.dispfb;
+    _ps2Display.display1 = displayEnv.display;
+    _ps2Display.circuit2.dispfb = displayEnv.dispfb;
+    _ps2Display.circuit2.dispfb.DBY = 1;
+    _ps2Display.circuit2.display = displayEnv.display;
+    _ps2Display.circuit2.display.DH--;
+    _ps2Display.circuit2.bgcolor = displayEnv.bgcolor;
 
-    s_display.dispfb1.FBP = m_displayBasePage;
-    s_display.circuit2.dispfb.FBP = m_displayBasePage;
-    s_display.circuit2.dispfb.DBY = 1;
+    _ps2Display.dispfb1.FBP = m_displayBasePage;
+    _ps2Display.circuit2.dispfb.FBP = m_displayBasePage;
+    _ps2Display.circuit2.dispfb.DBY = 1;
 
     if (m_pDisplayTexture)
     {
@@ -576,6 +638,9 @@ ETexture* EPs2Graphics::GetFrameBufferTexture(int buffer)
     return m_pDrawTexture;
 }
 
+unsigned int EPs2Graphics::GetFrameBufferBlock(int buffer)
+{ return ((EPs2Texture*)GetFrameBufferTexture(buffer))->m_imageBlock; }
+
 ETexture* EPs2Graphics::GetDepthBufferTexture() { return m_pDepthTexture; }
 
 void EPs2Graphics::SetMovieMode(bool enable) { m_movieMode = enable; }
@@ -607,22 +672,23 @@ ERC* EPs2Graphics::AllocRC(RCMode) { return NULL; }
 
 void EPs2Graphics::FreeRC(ERC* pRC, RCMode) {}
 
-EDL* EPs2Graphics::AllocDL(RCMode mode) { return new EPs2DL; }
+EDL* EPs2Graphics::AllocDL(RCMode mode)
+{ return new (DMAHeap()->MallocAlignedWrapper(sizeof(EPs2DL), 16, 0, 0)) EPs2DL; }
 
 void EPs2Graphics::FreeDL(EDL* pDL, RCMode mode)
 {
-    m_deleteMutex.Lock();
+    LockDeletes();
     ((EPs2DL*)pDL)->Release();
-    m_deleteMutex.Unlock();
+    UnlockDeletes();
 }
 
 ETexture* EPs2Graphics::AllocTexture() { return new EPs2Texture; }
 
 void EPs2Graphics::FreeTexture(ETexture* pTexture)
 {
-    m_deleteMutex.Lock();
+    LockDeletes();
     ((EPs2Texture*)pTexture)->Release();
-    m_deleteMutex.Unlock();
+    UnlockDeletes();
 }
 
 EShader* EPs2Graphics::AllocShader() { return new EPs2Shader; }
@@ -1007,6 +1073,19 @@ bool EPs2Graphics::InitScreenShotAllocator()
     return false;
 }
 
+void EPs2Graphics::GetFrameImage(unsigned int* pPixels, int block, int size, int psm)
+{
+    GetVramImage(pPixels, block, m_xScreen, m_yScreen / 2, psm);
+    GetVramImage(pPixels + size / 2 / sizeof(unsigned int), block + size / 2 / EPs2VramManager::kBlockSize, m_xScreen,
+                 m_yScreen / 2, psm);
+}
+
+void EPs2Graphics::ScreenToRaster(int x, int y, EVec2& raster)
+{
+    raster.x = x + (kRasterCenter - m_xScreen / 2);
+    raster.y = y + (kRasterCenter - m_yScreen / 2);
+}
+
 void EPs2Graphics::GetScissorRect(TRect<float>* pRect, TRect<float>& rect, TRect<float>& offset)
 {
     pRect->left = rect.left - offset.left;
@@ -1381,18 +1460,18 @@ void EPs2Graphics::BeginFrame()
         _ps2Renderer.m_movieMode = m_movieMode;
         if (m_movieMode)
         {
-            s_display.dispfb1.PSM = SCE_GS_PSMCT32;
-            s_display.circuit2.dispfb.PSM = SCE_GS_PSMCT32;
+            _ps2Display.dispfb1.PSM = SCE_GS_PSMCT32;
+            _ps2Display.circuit2.dispfb.PSM = SCE_GS_PSMCT32;
             *GIF_MODE &= ~(GIF_MODE_M3R_M | GIF_MODE_IMT_M);
         }
         else
         {
-            s_display.dispfb1.PSM = SCE_GS_PSMCT16S;
-            s_display.circuit2.dispfb.PSM = SCE_GS_PSMCT16S;
+            _ps2Display.dispfb1.PSM = SCE_GS_PSMCT16S;
+            _ps2Display.circuit2.dispfb.PSM = SCE_GS_PSMCT16S;
             *GIF_MODE = (*GIF_MODE | GIF_MODE_IMT_M) & ~GIF_MODE_M3R_M;
         }
 
-        tGS_PMODE pmode = s_display.circuit2.pmode;
+        tGS_PMODE pmode = _ps2Display.circuit2.pmode;
         pmode.EN1 = 0;
         pmode.EN2 = 0;
         *GS_PMODE = ToRegister(pmode);
@@ -1408,16 +1487,17 @@ void EPs2Graphics::BeginFrame()
     m_insideBeginEnd = true;
 }
 
-static unsigned int s_unknownUsed = 0;
-static unsigned int s_unknownPeakUsed = 0;
+static unsigned int s_frameDataUsed = 0;
+static unsigned int s_frameDataPeakUsed = 0;
+static const char* s_pszRemovedCode = "Removed code.";
 
 void EPs2Graphics::EndFrame()
 {
-    if (s_unknownUsed > s_unknownPeakUsed)
+    if (s_frameDataUsed > s_frameDataPeakUsed)
     {
-        s_unknownPeakUsed = s_unknownUsed;
+        s_frameDataPeakUsed = s_frameDataUsed;
     }
-    s_unknownUsed = 0;
+    s_frameDataUsed = 0;
 
     DeselectTextures();
     m_insideBeginEnd = false;
@@ -1483,8 +1563,8 @@ void EPs2Graphics::DrawDepthAlphaPlane(ERC* prc, EVec4 color)
     if (pRC->m_fogChanged || s_alphaRampDepth != m_alphaPlaneDepth)
     {
         s_alphaRampDepth = m_alphaPlaneDepth;
-        EVec4 fogColor = pRC->m_vFogColor;
-        pTexture->CreateAlphaRamp(EVec4(fogColor), pRC->m_fogValue, m_alphaPlaneDepth);
+        EVec4 fogColor = pRC->GetFogColor();
+        pTexture->CreateAlphaRamp(EVec4(fogColor), pRC->GetFogValue(), m_alphaPlaneDepth);
         pRC->m_fogChanged = false;
     }
     pTexture->SetDepthAlpha(true);
@@ -1514,11 +1594,11 @@ void EPs2Graphics::DrawAlphaPlanes(ERC* prc)
 void EPs2Graphics::DrawAlphaPlane(ERC* prc)
 {
     EPs2ImmediateRC* pRC = (EPs2ImmediateRC*)prc;
-    if (pRC->m_fogValue != 0.0f)
+    if (pRC->GetFogValue() != 0.0f)
     {
         if (m_alphaPlaneMode == E_PS2_ALPHA_PLANE_DEPTH)
         {
-            DrawDepthAlphaPlane(prc, pRC->m_vFogColor);
+            DrawDepthAlphaPlane(prc, pRC->GetFogColor());
         }
         else if (m_alphaPlaneMode == E_PS2_ALPHA_PLANE_LAYERS)
         {
@@ -1527,31 +1607,37 @@ void EPs2Graphics::DrawAlphaPlane(ERC* prc)
     }
 }
 
+static inline bool IsMainThread() { return _pApp->IsCallingThread(); }
+
+inline void EPs2Graphics::FlushAndWait(uint64_t textureBatch, uint64_t frame)
+{
+    _ps2ImmediateRC.Flush();
+    _ps2Renderer.WaitForCompletion(textureBatch, frame);
+}
+
 void EPs2Graphics::Flush()
 {
-    if (!_pApp->IsCallingThread())
+    if (!IsMainThread())
     {
         return;
     }
 
-    m_deleteMutex.Lock();
+    LockDeletes();
     uint64_t textureBatch = EPs2Texture::GetLastPendingBatch();
     uint64_t displayListFrame = EPs2DL::GetLastPendingFrame();
-    _ps2ImmediateRC.Flush();
-
-    _ps2Renderer.WaitForCompletion(textureBatch, displayListFrame);
+    FlushAndWait(textureBatch, displayListFrame);
 
     EPs2Texture::DeletePendingTextures();
     EPs2DL::DeletePending();
-    m_deleteMutex.Unlock();
+    UnlockDeletes();
 }
 
 void EPs2Graphics::DeletePendingObjects()
 {
-    m_deleteMutex.Lock();
+    _ps2Gfx.LockDeletes();
     EPs2Texture::DeletePendingTextures();
     EPs2DL::DeletePending();
-    m_deleteMutex.Unlock();
+    _ps2Gfx.UnlockDeletes();
 }
 
 ETexture* EPs2Graphics::CreateTexture(const ETextureDef& tsd)
@@ -1593,6 +1679,29 @@ void EPs2Graphics::UnknownBeginDisplayCopy() {}
 
 void EPs2Graphics::UnknownEndDisplayCopy() {}
 
-void* EPs2Graphics::AllocVertexData(size_t size) { return NULL; }
+void* EPs2Graphics::AllocVertexData(size_t size)
+{
+    DebugPrint(s_pszRemovedCode);
+    return NULL;
+}
 
-void EPs2Graphics::FreeVertexData(void* data) {}
+void EPs2Graphics::FreeVertexData(void* data) { DebugPrint(s_pszRemovedCode); }
+
+void* EPs2Graphics::AllocFrameData(size_t size, int alignment)
+{
+    void* pData = DMAHeap()->MallocAlignedWrapper(size, alignment, 0, 0);
+    if (pData)
+    {
+        s_frameDataUsed += size;
+    }
+    return pData;
+}
+
+void EPs2Graphics::FreeFrameData(void*& pData)
+{
+    if (pData)
+    {
+        DMAHeap()->Free(pData);
+        pData = NULL;
+    }
+}

@@ -3,6 +3,8 @@
 
 static const float kLandDistance = 0.01f;
 
+bool g_tracePhysics = false;
+
 Physics::Physics() : m_physicsPos(0.0f), m_physicsVelocity(0.0f), m_physicsAcceleration(0.0f)
 {
     m_physicsVelocityDrag = 0.0f;

@@ -6,7 +6,7 @@
 class EPs2Scheduler : public EScheduler
 {
 public:
-    EPs2Scheduler() { _pSched = this; }
+    EPs2Scheduler();
     virtual ~EPs2Scheduler();
     virtual bool Init();
     virtual void QueueSetupFrameBuffer(int);
@@ -18,6 +18,10 @@ public:
     virtual void RenderingComplete(ESchedCommand*);
     virtual void RendFrameComplete(ESchedCommand*);
     virtual int GetLastRetraceCount();
+    int GetVBlankCount();
+    void ResetVBlankCount();
+    int GetFrameCount();
+    void ResetFrameCount();
 };
 
 extern EPs2Scheduler _ps2Scheduler;

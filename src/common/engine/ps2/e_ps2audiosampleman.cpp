@@ -9,19 +9,22 @@ static const int kDefaultAdsr1 = 15;
 static const int kDefaultAdsr2 = 8128;
 static const int kLoopTrimSize = 64;
 
-inline void ERSampledata::SetNoSample(const char* pszReason)
+inline void ERSampledata::SetDefaultHeader(const char* pszName, unsigned int spuAddress)
 {
-    m_pHeader->m_spuAddress = EPs2AudioSampleManager::kNoSampleAddress;
+    m_pHeader->m_spuAddress = spuAddress;
     m_pHeader->m_adsr1 = kDefaultAdsr1;
     m_pHeader->m_adsr2 = kDefaultAdsr2;
     m_pHeader->m_volumeLeft = SOUND_MAX_VOLUME;
     m_pHeader->m_volumeRight = SOUND_MAX_VOLUME;
     m_pHeader->m_pitch = SOUND_BASE_PITCH;
-    strcpy(m_pHeader->m_name, pszReason);
+    strcpy(m_pHeader->m_name, pszName);
 }
 
 EPs2AudioSampleManager _ps2AudioSampleMan;
 EAudioSampleManager* _pAudiosampleman;
+static int s_numBadSamples = 0;
+
+EAudioSampleManager::EAudioSampleManager() { _pAudiosampleman = this; }
 
 EAudioSampleManager::~EAudioSampleManager() {}
 
@@ -78,6 +81,19 @@ int EPs2AudioSampleManager::EstimateSampleLength(unsigned int id)
 
     return (int)(header.m_dataSize * (1000.0f * EPs2VagHeader::kSamplesPerBlock / EPs2VagHeader::kBlockSize)) /
            header.m_sampleRate;
+}
+
+bool EPs2AudioSampleManager::GetSampleFormat(unsigned int id, unsigned int& dataSize, unsigned int& sampleRate)
+{
+    EPs2VagHeader header;
+    if (!GetSampleHeader(id, &header))
+    {
+        return false;
+    }
+
+    dataSize = header.m_dataSize;
+    sampleRate = header.m_sampleRate;
+    return true;
 }
 
 void EPs2AudioSampleManager::Shutdown() { EResourceManager::Shutdown(); }
@@ -141,7 +157,7 @@ EResource* EPs2AudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
         if (!bHeaderRead)
         {
             FreeSpuMemory(address);
-            pSample->SetNoSample("Load Failed");
+            pSample->SetDefaultHeader("Load Failed", kNoSampleAddress);
             pFile->Seek(uLength, EFile::ST_CURRENT);
         }
         else
@@ -186,11 +202,21 @@ EResource* EPs2AudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
         pSample->SetResId(id);
 
         pSample->m_pHeader = new EPs2VagHeader;
-        pSample->SetNoSample("OUT OF SPU MEM");
+        pSample->SetDefaultHeader("OUT OF SPU MEM", kNoSampleAddress);
         pFile->Seek(uLength, EFile::ST_CURRENT);
     }
 
     return pSample;
+}
+
+void EPs2AudioSampleManager::SetBadSample(ERSampledata* pSample)
+{
+    if (pSample)
+    {
+        FreeSampleMemory(pSample);
+        pSample->SetNoSample("Bad Sample");
+        s_numBadSamples++;
+    }
 }
 
 int EPs2AudioSampleManager::LoadToSpu(EFile* pFile, int size, unsigned int address, bool bLooping)
@@ -259,7 +285,7 @@ unsigned int EPs2AudioSampleManager::AllocSpuMemory(int size, EPs2SpuBlock** ppB
 
         if (rest == 0)
         {
-            UnlinkFreeBlock(pBlock);
+            pBlock->UnlinkFree(m_pFreeSpuBlocks);
             pBlock->m_pNextFree = NULL;
             pBlock->m_pPrevFree = NULL;
             address = pBlock->m_address;
@@ -348,7 +374,7 @@ inline void EPs2AudioSampleManager::ResortGrownBlock(EPs2SpuBlock* pBlock)
         {
             if (pLarger != pBlock->m_pNextFree)
             {
-                UnlinkFreeBlock(pBlock);
+                pBlock->UnlinkFree(m_pFreeSpuBlocks);
                 pBlock->m_pNextFree = pLarger;
                 pBlock->m_pPrevFree = pLarger->m_pPrevFree;
                 pLarger->m_pPrevFree = pBlock;
@@ -392,7 +418,7 @@ void EPs2AudioSampleManager::FreeSpuMemory(unsigned int address)
         EPs2SpuBlock* pNext = pBlock->m_pNext;
         pBlock->m_pNext = pNext->m_pNext;
         pNext->m_pNext->m_pPrev = pBlock;
-        UnlinkFreeBlock(pNext);
+        pNext->UnlinkFree(m_pFreeSpuBlocks);
         delete pNext;
     }
 

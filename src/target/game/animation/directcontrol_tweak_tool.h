@@ -16,6 +16,7 @@ public:
 
 public:
     virtual ~DirectControlTweakTool();
+    DirectControlTweakTool();
 };
 
 #endif

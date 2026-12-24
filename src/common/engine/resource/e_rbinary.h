@@ -13,7 +13,7 @@ class ETypeInfo;
 class ERBinary : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERBinary, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERBinary, EResource);
     virtual ~ERBinary();
     void* GetData() { return m_pData; }
     unsigned int GetDataSize() { return m_dataSize; }

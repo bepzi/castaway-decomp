@@ -13,6 +13,14 @@ EFloatTreeSentinel EFloatTree::m_sentinel = {
 
 EFloatTree::EFloatTree() : m_pRoot((EFloatTreeNode*)&m_sentinel) {}
 
+EFloatTree::EFloatTree(const EFloatTree& s) : m_pRoot((EFloatTreeNode*)&m_sentinel)
+{
+    for (FTIteratorPtrType* i = (FTIteratorPtrType*)s.m_list.Head(); i; i = Next(i))
+    {
+        Insert(GetKey(i), ((EFloatTreeNode*)i)->value, true);
+    }
+}
+
 void EFloatTree::RotateLeft(EFloatTreeNode* x)
 {
     EFloatTreeNode* y = x->pRight;
@@ -179,13 +187,26 @@ inline EFloatTreeNode* FindParent(EFloatTreeNode* pCurrent, float key)
     return pParent;
 }
 
-float EFloatTree::GetRootKey() const
+unsigned int& EFloatTree::operator[](float key)
 {
-    if (m_pRoot == (EFloatTreeNode*)&m_sentinel)
+    EFloatTreeNode* p = FindKeyOrParent(m_pRoot, key);
+    if (p && p->key == key)
     {
-        return -1.0f;
+        return p->value;
     }
-    return m_pRoot->key;
+    FTIteratorPtrType* i = InsertAt(p, key, 0);
+    return ((EFloatTreeNode*)i)->value;
+}
+
+FTIteratorPtrType* EFloatTree::SetValue(float key, unsigned int value)
+{
+    EFloatTreeNode* p = FindKeyOrParent(m_pRoot, key);
+    if (p && p->key == key)
+    {
+        p->value = value;
+        return (FTIteratorPtrType*)p;
+    }
+    return InsertAt(p, key, value);
 }
 
 FTIteratorPtrType* EFloatTree::Insert(float key, unsigned int value, bool bAllowDuplicates)
@@ -312,6 +333,17 @@ void EFloatTree::RemoveFixup(EFloatTreeNode* x)
     x->color = FT_BLACK;
 }
 
+bool EFloatTree::Remove(float key)
+{
+    FTIteratorPtrType* i = Find(key, NULL);
+    if (i)
+    {
+        Remove(i);
+        return true;
+    }
+    return false;
+}
+
 void EFloatTree::Remove(FTIteratorPtrType* i)
 {
     EFloatTreeNode* y;
@@ -403,6 +435,26 @@ void EFloatTree::Remove(FTIteratorPtrType* i)
     }
 
     delete z;
+}
+
+FTIteratorPtrType* EFloatTree::Find(float key, unsigned int* pValue) const
+{
+    EFloatTreeNode* pCurrent = m_pRoot;
+    while (pCurrent != (EFloatTreeNode*)&m_sentinel)
+    {
+        if (key == pCurrent->key)
+        {
+            if (pValue)
+            {
+                *pValue = pCurrent->value;
+            }
+            return (FTIteratorPtrType*)pCurrent;
+        }
+
+        pCurrent = key < pCurrent->key ? pCurrent->pLeft : pCurrent->pRight;
+    }
+
+    return NULL;
 }
 
 void EFloatTree::RemoveAll()

@@ -131,6 +131,7 @@ public:
     TreeReturnCode TryAnimateObject(short graphicState, short* pLocalForEvent);
     TreeReturnCode PreloadAnimation(short graphicState);
     void BlendHighlights(ELights* pLights, bool*);
+    void AddCursorLight(ELights* pLights);
     bool IsVisible();
     void UpdateAnimController();
     bool ShouldPlaceOnWaterSurface();

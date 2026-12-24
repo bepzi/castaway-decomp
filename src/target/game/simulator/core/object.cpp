@@ -39,6 +39,8 @@ const bool EdithVariableSet::s_VariablesUsed[kNumVariables] = {
     true, true, true, false, true,  true, true, true, true,  true, true, true, true, true, true
 };
 
+const unsigned char EdithVariableSet::s_ForcedInstanceVarsCount;
+
 const bool EdithVariableSet::s_IsForcedInstanceVariable[kNumVariables] = {
     false, true,  false, true,  true,  false, false, false, true,  false, false, true, false, true,  true,  false,
     false, false, false, false, false, false, false, false, false, false, false, true, true,  true,  false, false,
@@ -1696,6 +1698,16 @@ float cXObject::CalcShortDistance(cXObject* to) const
     return ApproxSqrt(sdist);
 }
 
+float cXObject::CalcAverageDistance(cXObject* to) const
+{
+    const float fracIncs = kFracsPerTile;
+    const float rsfracIncs = 1.0f / (fracIncs * fracIncs);
+    FTilePt location = GetAverageLocation();
+    FTilePt toLocation = to->GetAverageLocation();
+    float sdist = toLocation.SquareDist(location) * rsfracIncs;
+    return ApproxSqrt(sdist);
+}
+
 float cXObject::CalcShortDistanceIn16thsOfTiles(cXObject* to)
 {
     FTilePt location1 = fLocation;
@@ -2258,6 +2270,42 @@ int cXObject::GetTileWidth()
     return fDef->tileWidth;
 }
 
+void cXObject::GetMultiTileSize(int* width, int* height)
+{
+    int minX = GetCTilePt().GetX();
+    int minY = GetCTilePt().GetY();
+    int maxX = minX;
+    int maxY = minY;
+
+    cXMTObject* mt = GetMTObject();
+    if (mt)
+    {
+        for (cXMTObject* srch = mt->GetFirstMultiTileObject(); srch; srch = srch->GetNextMultiTileObject())
+        {
+            CTilePt pt = srch->GetCTilePt();
+            if (pt.GetX() < minX)
+            {
+                minX = pt.GetX();
+            }
+            if (pt.GetY() < minY)
+            {
+                minY = pt.GetY();
+            }
+            if (pt.GetX() > maxX)
+            {
+                maxX = pt.GetX();
+            }
+            if (pt.GetY() > maxY)
+            {
+                maxY = pt.GetY();
+            }
+        }
+    }
+
+    *width = maxX - minX + 1;
+    *height = maxY - minY + 1;
+}
+
 bool cXObject::IsInteractionLeader()
 {
     if (IsMultiTile() && GetDef()->interactionGroup > 0)
@@ -2489,7 +2537,8 @@ void cXObject::SetWasPlacedByPlayer(bool value)
 void cXObject::SetBeingKilled(bool value)
 {
     short currflags = fData[kObjDataFlags];
-    SetData(kObjDataFlags, value ? (currflags | kObjFlagBeingKilled) : (currflags & ~kObjFlagBeingKilled));
+    short newflags = value ? (currflags | kObjFlagBeingKilled) : (currflags & ~kObjFlagBeingKilled);
+    SetData(kObjDataFlags, newflags);
 }
 
 TileWallsSegment cXObject::GetRequiredSegment()
@@ -2618,6 +2667,8 @@ int cXObject::GetLevel() const { return fLevel; }
 void cXObject::SetLevel(int level) { fLevel = level; }
 
 CTilePt cXObject::GetCTilePt() const { return CTilePt(fLocation.x.Integer(), fLocation.y.Integer(), fLevel); }
+
+TileWalls cXObject::GetWalls() const { return GetFixedWorld()->GetWall(GetCTilePt()); }
 
 TreeReturnCode cXObject::SyncObjectIsReady(signed char data_arg, float* animPosOverrideSecs)
 {
@@ -2845,6 +2896,7 @@ void cXObject::ClearAttributes()
 static const short kDefaultTurnIncrement = 2;
 static const int kNumCategoryVariables = 46;
 
+const short EdithVariableSet::s_InvalidReference = 0;
 bool EdithVariableSet::s_serializing = false;
 bool EdithVariableSet::s_bTaggedGraphicField = false;
 
@@ -2974,8 +3026,6 @@ signed char EdithVariableSet::s_indexLookup[kNumVariables] = {
     -1, 1,  -1, -1, -1, 2,  -1, -1, -1, -1, 3,  -1, -1, -1, -1, 7,  -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 6,  -1, -1, -1, -1, -1
 };
-
-const short EdithVariableSet::s_InvalidReference = 0;
 
 const signed short& EdithVariableSet::operator[](int index) const
 {

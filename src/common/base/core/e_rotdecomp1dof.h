@@ -18,12 +18,15 @@ public:
     float CalcAngleScale(float scale);
     void* operator new(size_t size);
     void operator delete(void* p);
+    int GetNumBits() const;
     EQuat GetFrame(float frame);
     void NextSegment(float);
     void LastSegment(float);
     void Reset();
+    void SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame);
     void ResetEnd();
     void ReadAllAngles();
+    void GetKeyframes(ERotDecomp1DofKeyframe* pKeyframes);
     void GetKeyframe(int keyframe, ERotDecomp1DofKeyframe& out);
     float GetAngle(int sel, int keyframe);
     float ReadAngle(int pos)

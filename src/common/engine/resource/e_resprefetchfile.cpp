@@ -39,12 +39,12 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
         size_t bytesFromDisk = nSize - bytesLeftInBuffer;
         if (bytesLeftInBuffer == 0)
         {
-            bytesRead = m_pResMan->ReadData(pBuf, m_diskPos, nSize);
+            bytesRead += m_pResMan->ReadData(pBuf, m_diskPos, nSize);
             m_diskPos += nSize;
         }
         else
         {
-            bytesRead = CopyFromStream(pBuf, bytesLeftInBuffer);
+            bytesRead += CopyFromStream((unsigned char*)pBuf, bytesLeftInBuffer);
 
             if (bytesFromDisk != 0)
             {
@@ -57,7 +57,7 @@ size_t EResPrefetchFile::Read(void* pBuf, size_t nSize)
     }
     else
     {
-        bytesRead = CopyFromStream(pBuf, nSize);
+        bytesRead += CopyFromStream((unsigned char*)pBuf, nSize);
     }
 
     return bytesRead;

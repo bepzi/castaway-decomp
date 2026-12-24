@@ -201,6 +201,7 @@ public:
         }
     }
     void ToU8s(unsigned char* out) const;
+    void FromU8s(const unsigned char* in);
 
     union
     {

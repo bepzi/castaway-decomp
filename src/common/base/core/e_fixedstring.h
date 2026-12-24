@@ -11,9 +11,28 @@ public:
     ~EFixedString();
     EFixedString& MakeCopy(const char* szSource);
     EFixedString& operator=(const EFixedString& s) { return MakeCopy(s.m_p); }
+    int GetLength() const;
     EFixedString& MakeUpper();
+    EFixedString& MakeLower();
+    bool IsNumeric() const;
+    bool StartsWith(const char* szString) const;
+    bool EndsWith(const char* szString) const;
+    void Truncate(int count);
+    void Mid(EFixedString& ret, int first, int count) const;
+    void Right(EFixedString& ret, int count) const;
     int FindNoCase(const char* szString) const;
+    bool MatchesWildcard(const char* szPattern) const;
+    EFixedString& Append(char c);
+    int Find(const char* szString) const;
     void Remove(EFixedString& scratch, char c);
+    EFixedString& TrimRight();
+    EFixedString& TrimLeft();
+    int Compare(const char* szString) const;
+    void StripExtension();
+    bool Contains(const char* szString) const;
+    void ExtractPath(EFixedString& ret) const;
+    void SplitPath(EFixedString& path, EFixedString& name, EFixedString& extension) const;
+    void AppendSlash();
     int Find(char c) const
     {
         int i = 0;
@@ -39,6 +58,7 @@ public:
         }
         return -1;
     }
+    void ExtractFilename(EFixedString& ret) const;
     void ExtractExtension(EFixedString& ret) const;
     static bool CharsEqualNoCase(char a, char b);
     operator char*() const { return m_p; }

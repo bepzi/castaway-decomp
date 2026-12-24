@@ -84,9 +84,17 @@ namespace InteractorModule
         virtual void Draw(InteractorModule::InteractorVisualizer& v);
         virtual float GetBeamScale();
         virtual void ResetSnapTimer();
+        void SetupCutToSim() { m_bSetupCutToSimWasRequested = true; }
         FadeSquare* GetFadeSquare(int i) { return &m_fadeSquare[i]; }
+        unsigned int TakePlumbBobShadowId()
+        {
+            unsigned int id = m_savePlumbBobShadowId;
+            m_savePlumbBobShadowId = -1;
+            return id;
+        }
         SimInteractor();
         void ParseControls();
+        void SetPlumbBob(PlumbBob* pPlumbBob);
         void ImmediatelyCutCursorAndCameraToPos(const EVec3& pos);
         void ExecuteActionMenu();
         void ReturnPlumbobToSim(PlumbBob*, EVec3&);

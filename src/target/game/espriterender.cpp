@@ -533,29 +533,29 @@ bool ESpriteRender::SetUpRect(ERC* prc,
 
     EGEParticleListInfo info;
     memset(&info, 0, sizeof(info));
-    info.unknown0[0] = -1.0f;
-    info.unknown0[2] = -1.0f;
-    info.unknown2[0] = 1.0f;
-    info.unknown1[0] = 1.0f;
+    info.negClrRatio = -1.0f;
+    info.negSclRatio = -1.0f;
+    info.ooSR = 1.0f;
+    info.ooCR = 1.0f;
     info.width = xSize;
     info.height = ySize;
     info.color0 = vColor;
     info.color1 = vColor;
     info.color2 = vColor;
     info.color3 = vColor;
-    info.unknown7[0] = 1.0f;
-    info.unknown7[1] = 1.0f;
-    info.unknown7[2] = 1.0f;
-    info.unknown7[3] = 0.0f;
+    info.scale0 = 1.0f;
+    info.scale1 = 1.0f;
+    info.scale2 = 1.0f;
+    info.pad2 = 0.0f;
     prc->ParticleListInfo(&info);
 
     EGESpriteParticle particle;
     particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
     particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
     particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
-    particle.unknownC = 0.0f;
+    particle.lifeRatio = 0.0f;
     particle.rot = PI / 4.0f;
-    particle.unknown14 = 0.0f;
+    particle.rot180 = 0.0f;
 
     void* pParticles = prc->ParticleListBegin(1, kParticleType_Sprite);
     if (pParticles)
@@ -626,29 +626,29 @@ bool ESpriteRender::SetUpDoubleRect(ERC* prc,
 
     EGEParticleListInfo info;
     memset(&info, 0, sizeof(info));
-    info.unknown0[0] = -1.0f;
-    info.unknown0[2] = -1.0f;
-    info.unknown2[0] = 1.0f;
-    info.unknown1[0] = 1.0f;
+    info.negClrRatio = -1.0f;
+    info.negSclRatio = -1.0f;
+    info.ooSR = 1.0f;
+    info.ooCR = 1.0f;
     info.width = xSize;
     info.height = ySize;
     info.color0 = vColor;
     info.color1 = vColor;
     info.color2 = vColor;
     info.color3 = vColor;
-    info.unknown7[0] = 1.0f;
-    info.unknown7[1] = 1.0f;
-    info.unknown7[2] = 1.0f;
-    info.unknown7[3] = 0.0f;
+    info.scale0 = 1.0f;
+    info.scale1 = 1.0f;
+    info.scale2 = 1.0f;
+    info.pad2 = 0.0f;
     prc->ParticleListInfo(&info);
 
     EGESpriteParticle particle;
     particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
     particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
     particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
-    particle.unknownC = 0.0f;
+    particle.lifeRatio = 0.0f;
     particle.rot = PI / 4.0f;
-    particle.unknown14 = 0.0f;
+    particle.rot180 = 0.0f;
     memcpy(prc->ParticleListBegin(1, kParticleType_Sprite), &particle, sizeof(particle));
     prc->ParticleListEnd(1);
     prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_DEFAULT, 0.0f);
@@ -668,9 +668,9 @@ bool ESpriteRender::SetUpDoubleRect(ERC* prc,
     particle.x = 0.5f * (vUpperLeft.x + vLowerRight.x);
     particle.y = 0.5f * (vUpperLeft.y + vLowerRight.y);
     particle.z = 0.5f * (vUpperLeft.z + vLowerRight.z);
-    particle.unknownC = 0.0f;
+    particle.lifeRatio = 0.0f;
     particle.rot = PI / 4.0f;
-    particle.unknown14 = 0.0f;
+    particle.rot180 = 0.0f;
     memcpy(prc->ParticleListBegin(1, kParticleType_Sprite), &particle, sizeof(particle));
     prc->ParticleListEnd(1);
     prc->ViewMatrix(&pWin->m_mLookAt, E_VIEWPLANEBIAS_DEFAULT, 0.0f);

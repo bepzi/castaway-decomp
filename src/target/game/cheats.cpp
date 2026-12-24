@@ -8,6 +8,7 @@
 #include "common/base/core/e_checksum.h"
 #include "target/game/cheats.h"
 #include "common/engine/utility/e_cheatmenu.h"
+#include "common/engine/utility/e_profile.h"
 #include "target/game/simulator/utility/thashlist.h"
 #include "target/game/appmain.h"
 #include <ctype.h>

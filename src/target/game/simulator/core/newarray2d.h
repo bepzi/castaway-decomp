@@ -42,8 +42,13 @@ public:
     void ClearBytes(signed char value);
     bool SetSize(int newxSize, int newySize);
     void DoStream(ReconBuffer* r, bool compressionEnabledForWriting);
+    void CopyFrom(const BString& name);
     void CopyFrom(const _c2DArray* src);
+    void GetName(BString& name) const;
+    void FreeData();
     static _c2DArray* GetArray(const BString& name);
+    static _c2DArray* GetLargestArray();
+    static int GetTotalMemory();
     void SetName(const BString& name);
 
 private:

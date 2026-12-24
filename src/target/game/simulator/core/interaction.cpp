@@ -298,3 +298,9 @@ static const int kTextColorMask = 7;
 
 Interaction::tColor Interaction::GetTextColor() const
 { return (Interaction::tColor)((fFlags & (kTextColorMask << kTextColorShift)) >> kTextColorShift); }
+
+void Interaction::SetTextColor(Interaction::tColor color)
+{
+    fFlags &= ~(kTextColorMask << kTextColorShift);
+    fFlags |= color << kTextColorShift;
+}

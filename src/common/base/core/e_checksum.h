@@ -7,6 +7,7 @@ public:
     static unsigned int Compute(const void* data, int len);
     static unsigned int Compute(const char* str);
     static unsigned int ComputeSymbol(const char* str, unsigned int seed);
+    static unsigned int Update(const char* str, unsigned int crc);
     static unsigned int ComputeLower(const char* str);
 
     static unsigned int m_table[256];

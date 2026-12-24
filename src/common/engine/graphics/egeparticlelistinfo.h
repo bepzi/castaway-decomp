@@ -5,24 +5,35 @@
 
 enum EGEParticleType
 {
-    kParticleType_Unknown0 = 0,
-    kParticleType_Sprite = 1
+    kParticleType_Cell = 0,
+    kParticleType_Sprite = 1,
+    kParticleType_Ballistic = 2
 };
 
 struct EGEParticleListInfo
 {
-    float unknown0[4];
-    float unknown1[4];
-    float unknown2[2];
+    float negClrRatio;
+    float negClrRatio2;
+    float negSclRatio;
+    float pad0;
+    float ooCR;
+    float ooCR2MinusCR;
+    float ooOneMinusCR2;
+    float pad1;
+    float ooSR;
+    float ooOneMinusSR;
     float width;
     float height;
     EVec4 color0;
     EVec4 color1;
     EVec4 color2;
     EVec4 color3;
-    float unknown7[4];
-    float unknown8[4];
-    float unknown9[4];
+    float scale0;
+    float scale1;
+    float scale2;
+    float pad2;
+    EVec4 offset;
+    EVec4 gravity;
 };
 
 struct EGESpriteParticle
@@ -30,11 +41,11 @@ struct EGESpriteParticle
     float x;
     float y;
     float z;
-    float unknownC;
+    float lifeRatio;
     float rot;
-    float unknown14;
-    float unknown18;
-    float unknown1C;
+    float rot180;
+    float pad0;
+    float pad1;
 };
 
 #endif

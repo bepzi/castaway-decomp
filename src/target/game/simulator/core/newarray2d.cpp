@@ -316,6 +316,8 @@ void _c2DArray::DoStream(ReconBuffer* r, bool compressionEnabledForWriting)
     }
 }
 
+void _c2DArray::CopyFrom(const BString& name) { CopyFrom(GetArray(name)); }
+
 void _c2DArray::CopyFrom(const _c2DArray* src)
 {
     if (!src || src->fEntrySize != fEntrySize || fxSize != src->fxSize || fySize != src->fySize)
@@ -330,6 +332,17 @@ void _c2DArray::CopyFrom(const _c2DArray* src)
     }
 }
 
+void _c2DArray::GetName(BString& name) const { name = fName; }
+
+void _c2DArray::FreeData()
+{
+    if (fData)
+    {
+        GetFreeFn()(fData);
+        fData = NULL;
+    }
+}
+
 _c2DArray* _c2DArray::GetArray(const BString& name)
 {
     for (_c2DArray* srch = sArrayList; srch; srch = srch->fNextArray)
@@ -340,6 +353,32 @@ _c2DArray* _c2DArray::GetArray(const BString& name)
         }
     }
     return NULL;
+}
+
+_c2DArray* _c2DArray::GetLargestArray()
+{
+    _c2DArray* largest = NULL;
+    int maxSize = 0;
+    for (_c2DArray* srch = sArrayList; srch; srch = srch->fNextArray)
+    {
+        int size = srch->fxSize * srch->fySize * srch->fEntrySize + srch->fxSize * 4;
+        if (!largest || size > maxSize)
+        {
+            largest = srch;
+            maxSize = size;
+        }
+    }
+    return largest;
+}
+
+int _c2DArray::GetTotalMemory()
+{
+    int total = 0;
+    for (_c2DArray* srch = sArrayList; srch; srch = srch->fNextArray)
+    {
+        total += sizeof(*srch) + srch->fxSize * srch->fySize * srch->fEntrySize;
+    }
+    return total;
 }
 
 void _c2DArray::SetName(const BString& name)

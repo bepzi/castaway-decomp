@@ -52,6 +52,7 @@ class RelMatrix;
 class RoutingSlot;
 class SpriteSlot;
 class StackElem;
+class TileWalls;
 namespace Weather
 {
     struct Armor;
@@ -362,6 +363,32 @@ public:
     virtual void Initialize();
     virtual void Reset(bool simonce);
     virtual void PostLoad(int, Globs::TransitionType transitionType);
+    void Kill() { fModule->KillObject(fID); }
+    int GetNumAttr() { return fNumAttr; }
+    int GetNumSemiAttr() { return fNumSemiAttr; }
+    int GetNumStaticAttr() { return fNumStaticAttr; }
+    bool RunTree(const char* treeName, short stackObjectID, short* locals)
+    { return RunTree(GetBehavior(), stackObjectID, treeName, locals); }
+    int GetHilite() { return fMiscFlags & HILITE_MASK; }
+    void SetMiscFlag(cXObject::MiscFlag f, bool on)
+    {
+        fMiscFlags &= ~f;
+        if (on)
+        {
+            fMiscFlags |= f;
+        }
+    }
+    bool GetMiscFlag(cXObject::MiscFlag f) { return (fMiscFlags & f) != 0; }
+    bool GetObjAnimFlag(cXObject::ObjAnimFlags flag) { return (flag & GetData(kObjDataObjAnimFlags)) != 0; }
+    void SetObjAnimFlags(int flags) { SetData(kObjDataObjAnimFlags, GetData(kObjDataObjAnimFlags) | flags); }
+    void SetDirectControl(bool b) { m_bDirectControl = b; }
+    cXObject* GetSyncObject() { return m_SyncObject; }
+    void ClearSyncObject() { m_SyncObject = NULL; }
+    bool WaitingForSync() { return m_WaitingForSync; }
+    void SetSyncAnimStartFrame(int f) { m_SyncAnimStartFrame = f; }
+    bool RunTree(const char* treeName) { return RunTree(GetBehavior(), 0, treeName, NULL); }
+    static bool GetFreeWill() { return sFreeWill; }
+    static bool GetFreeWillClassic() { return sFreeWillClassic; }
     virtual void PreSave() {}
     virtual void ApplyDamage(const Weather::DamageEvent& damage, short nArmorMultiplier);
     virtual void CalcArmorAgainstDamage(const Weather::DamageEvent& damage, Weather::Armor& armor);
@@ -382,28 +409,6 @@ public:
     virtual unsigned char SetColorIndex(unsigned char index);
     virtual bool IsInteractionTile(bool inWorldOnly);
     virtual void GetNumTiles(int& x, int& y);
-    void Kill() { fModule->KillObject(fID); }
-    int GetNumAttr() { return fNumAttr; }
-    int GetNumSemiAttr() { return fNumSemiAttr; }
-    int GetNumStaticAttr() { return fNumStaticAttr; }
-    int GetHilite() { return fMiscFlags & HILITE_MASK; }
-    void SetMiscFlag(cXObject::MiscFlag f, bool on)
-    {
-        fMiscFlags &= ~f;
-        if (on)
-        {
-            fMiscFlags |= f;
-        }
-    }
-    bool GetMiscFlag(cXObject::MiscFlag f) { return (fMiscFlags & f) != 0; }
-    bool GetObjAnimFlag(cXObject::ObjAnimFlags flag) { return (flag & GetData(kObjDataObjAnimFlags)) != 0; }
-    void SetDirectControl(bool b) { m_bDirectControl = b; }
-    cXObject* GetSyncObject() { return m_SyncObject; }
-    void ClearSyncObject() { m_SyncObject = NULL; }
-    bool WaitingForSync() { return m_WaitingForSync; }
-    void SetSyncAnimStartFrame(int f) { m_SyncAnimStartFrame = f; }
-    bool RunTree(const char* treeName) { return RunTree(GetBehavior(), 0, treeName, NULL); }
-    static bool GetFreeWill() { return sFreeWill; }
     int HierCountSlots() { return fHierSlots.size(); }
     bool RequiresWallAdjacency() { return GetFnTable()->GetTreeID(kOEP_wallAdjacencyChanged) != 0; }
     ObjFnTable* GetFnTable() const { return fObjSel->GetFnTable(); }
@@ -424,9 +429,12 @@ public:
     void SetData(int i, short v) { fData.WriteVar(i, v); }
     void SetTemp(int i, short v) { fTemp[i] = v; }
     void SetAttr(int i, short v) { fAttrs[i] = v; }
+    void SetSemiAttr(int i, short v) { fSemiAttrs[i] = v; }
+    void SetStaticAttr(int i, short v) { fStaticAttrs[i] = v; }
     ObjectFolder* GetFolder() { return fObjSel->GetFolder(); }
     bool SimIndependent() { return fData[kObjDataSimIndependent] != 0; }
     void EnableSim(bool b) { fModule->SetSimFlag(fID, ObjectModule::kSF_Enabled, b); }
+    bool IsSimEnabled() { return fModule->GetSimFlag(fID, ObjectModule::kSF_Enabled); }
     int GetIdleStatus() { return fModule->GetIdleStatus(fID); }
     void SetIdleStatus(int ticks) { fModule->SetIdleStatus(fID, ticks); }
     void ClearIdleStatus() { fModule->ClearIdleStatus(fID); }
@@ -462,6 +470,7 @@ public:
     bool IsMultiTile() { return !fDef->IsSingleTile(); }
     signed short GetFlags() { return fData[kObjDataFlags]; }
     signed short GetWallPlacementFlags() { return fData[kObjDataWallPlacementFlags]; }
+    signed short GetPlacementFlags() { return fData[kObjDataPlacementFlags]; }
     RelMatrix& GetRelMatrix() { return *fInstMatrix; }
     int GetNumRoutingSlots() { return fRoutingSlots.size(); }
     RoutingSlot* GetRoutingSlot(int i) { return &fRoutingSlots[i]; }
@@ -476,6 +485,7 @@ public:
     bool IsFireproof() { return (fData[kObjDataFlags] & kObjFlagFireproof) != 0; }
     bool WaterSurfacePlacement() { return (fData[kObjDataPlacementFlags] & kPlacementFlagWaterSurface) != 0; }
     bool HasZeroExtent() { return (GetFlags() & kObjFlagZeroExtent) != 0; }
+    bool IsInFloor() { return (GetFlags() & kObjFlagInFloor) != 0; }
     bool CanIntersectPeople()
     {
         return HasZeroExtent() ? (GetFlags() & kObjFlagNoPersonIntersection) == 0 :
@@ -498,6 +508,7 @@ public:
         return false;
     }
     virtual void TagGraphicsField() { m_taggedGraphicsField = true; }
+    const char* GetName() const { return fObjSel->GetName(); }
     virtual void ReconStream(ReconBuffer* r, int version, bool placeHolder);
     virtual int ReconType();
     static int GetPersonWidth();
@@ -541,6 +552,7 @@ public:
     bool TestIntersection(FTilePt& loc, int inLevel);
     void SetLocation(const FTilePt& loc, int inLevel);
     float CalcShortDistance(cXObject* to) const;
+    float CalcAverageDistance(cXObject* to) const;
     float CalcShortDistanceIn16thsOfTiles(cXObject* to);
     float CalcDistanceWithPentalties(cXObject* to) const;
     void ReconHeader(ReconBuffer* r, int version);
@@ -548,6 +560,7 @@ public:
     bool FindGoodLocation(const FindGoodLocationParams& fglp, FTilePt* outLoc);
     void UpdateWallAdjacency();
     int GetTileWidth();
+    void GetMultiTileSize(int* width, int* height);
     bool IsInteractionLeader();
     cXObject* GetInteractionLeader();
     bool IsDeletedByEvict();
@@ -564,6 +577,7 @@ public:
     int GetLevel() const;
     void SetLevel(int level);
     CTilePt GetCTilePt() const;
+    TileWalls GetWalls() const;
     TreeReturnCode SyncObjectIsReady(signed char data_arg, float* animPosOverrideSecs);
     bool SetSyncObject(signed char data_arg, cXObject* owner_object);
     bool SyncObjectIsReady(float* animPosOverrideSecs);
@@ -579,6 +593,8 @@ public:
     void SetObjAnimFlag(cXObject::ObjAnimFlags flag, bool on);
     void CalcRoomScoreImpact();
     void HandleError();
+    void GetErrorText(StringBuffer& text);
+    void ClearErrorFlags();
     bool AllowIdleOptimization();
     TreeReturnCode TryUserEvent(StackElem* elem, XPrimParam* param);
     TreeReturnCode TryTestObjectType(StackElem* elem, XPrimParam* param);

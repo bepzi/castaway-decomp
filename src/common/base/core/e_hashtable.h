@@ -11,9 +11,12 @@ class EHashTable
 public:
     HTIteratorPtrType* FindFirst(unsigned int key, unsigned int* pValue) const { return Find(key, pValue); }
     EHashTable(int tableSize);
+    EHashTable(const EHashTable& s);
+    EHashTable& operator=(const EHashTable& s);
     ~EHashTable();
     void InitTable(int tableSize);
     void ClearTable();
+    unsigned int& operator[](unsigned int key);
     HTIteratorPtrType* Insert(unsigned int key, unsigned int value, bool bAllowDuplicates);
     HTIteratorPtrType* InsertNew(unsigned int hash, unsigned int key, unsigned int value);
     void Remove(HTIteratorPtrType* i);
@@ -22,9 +25,11 @@ public:
     HTIteratorPtrType* FindNext(HTIteratorPtrType* i, unsigned int* pValue) const;
     HTIteratorPtrType* Find(unsigned int index, unsigned int key) const;
     void RemoveAll();
+    void MoveContents(EHashTable& source);
     int GetSize() const;
     void AutoSizeTable();
     void SetTableSize(int tableSize);
+    EHashTable& operator+=(const EHashTable& s);
     unsigned int GetTableSize() const { return m_tableSize; }
     unsigned int Hash(unsigned int key) const { return key % m_tableSize; }
     HTIteratorPtrType* Head() const { return (HTIteratorPtrType*)m_list.Head(); }

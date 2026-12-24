@@ -31,11 +31,11 @@
 #include "target/game/hoodmanager.h"
 #include "target/game/statemachine/statemachineflow.h"
 #include "xprimparam.h"
+#include "target/game/ifloor.h"
 #include "target/game/iobject.h"
 #include "target/game/cameramanager.h"
 #include "target/game/camera.h"
 #include "killsoundsparam.h"
-#include "target/game/ifloor.h"
 #include "expressionparam.h"
 #include "inventory.h"
 #include "clothingitem.h"
@@ -10423,6 +10423,8 @@ TreeReturnCode cXObject::TryManageClothing(StackElem* elem, XPrimParam* param)
 
 eastl::vector<StackString<64>, eastl::allocator> JobNameList;
 eastl::vector<StackString<64>, eastl::allocator> JobControlNameList;
+
+const char* GetJobHUDVariableName() { return "JobName"; }
 
 char* GetJobHUDControlName(short index)
 {

@@ -84,7 +84,7 @@ int SwizzleBlock4Bit(const unsigned char* pIn, unsigned char* pOut)
     return 0;
 }
 
-static inline int SwizzleBlock8Bit(const unsigned char* pIn, unsigned char* pOut)
+int SwizzleBlock8Bit(const unsigned char* pIn, unsigned char* pOut)
 {
     int out = 0;
     for (unsigned int column = 0; column < kNumColumns; column++)

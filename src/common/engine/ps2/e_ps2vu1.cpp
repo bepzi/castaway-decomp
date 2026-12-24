@@ -198,6 +198,35 @@ void EPs2Vu1Programs::LoadProgram(int program)
     SendPacket(s_vu1Packet);
 }
 
+void EPs2Vu1Programs::BuildResetPacket(unsigned int* pPacket)
+{
+    *pPacket++ = kDmaTagCnt;
+    *pPacket++ = 0;
+    *pPacket++ = SCE_VIF1_SET_FLUSHE();
+    *pPacket++ = SCE_VIF1_SET_NOP();
+
+    *pPacket++ = kDmaTagRet | 4;
+    *pPacket++ = 0;
+    *pPacket++ = SCE_VIF1_SET_NOP();
+    *pPacket++ = SCE_VIF1_SET_MSKPATH3(0);
+    *pPacket++ = SCE_VIF1_SET_STMOD(0);
+    *pPacket++ = SCE_VIF1_SET_STMASK();
+    *pPacket++ = 0;
+    *pPacket++ = SCE_VIF1_SET_STROW();
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = SCE_VIF1_SET_STCOL();
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = 0;
+    *pPacket++ = SCE_VIF1_SET_STCYCL(1, 1);
+    *pPacket++ = SCE_VIF1_SET_BASE(kVu1BufferBase);
+    *pPacket++ = SCE_VIF1_SET_OFFSET(kVu1BufferOffset);
+}
+
 void EPs2Vu1Programs::Init()
 {
     EPs2Vu1Region regions[kNumRegions];

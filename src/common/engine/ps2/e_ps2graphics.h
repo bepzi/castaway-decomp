@@ -54,6 +54,13 @@ enum EPs2AlphaPlaneMode
     E_PS2_ALPHA_PLANE_LAYERS = 2
 };
 
+struct EPs2DisplayRegisters
+{
+    sceGsDispEnv circuit2;
+    tGS_DISPFB1 dispfb1;
+    tGS_DISPLAY1 display1;
+} __attribute__((aligned(16)));
+
 struct EPs2AlphaPlane
 {
     EVec4 color;
@@ -77,10 +84,14 @@ public:
     virtual float GetFarZVal() { return 0.0f; }
     virtual int GetLargestAvailableTextureMemoryBlock() { return m_vram.GetLargestAvailable(); }
     virtual void DiscardAllVram() { m_vram.DiscardAll(); }
+    void UpdateLargestAvailableTextureMemoryBlock() { m_vram.UpdateLargestAvailable(); }
     EPs2VramBlock* AllocVram(const EPs2VramDef& def) { return m_vram.Alloc(def); }
     void FreeVram(EPs2VramBlock* pBlock, bool lock) { m_vram.Free(pBlock, lock); }
     void LockVram() { m_vram.Lock(); }
     void UnlockVram() { m_vram.Unlock(); }
+    void LockDeletes() { m_deleteMutex.Lock(); }
+    void UnlockDeletes() { m_deleteMutex.Unlock(); }
+    void FlushAndWait(uint64_t textureBatch, uint64_t frame);
     virtual bool NeedFlushToDestroy(EDL*) { return false; }
     virtual bool NeedFlushToDestroy(ETexture*) { return false; }
     virtual bool NeedFlushToDestroy(ERenderSurface*) { return true; }
@@ -122,6 +133,8 @@ public:
     virtual void FreeRenderSurface(ERenderSurface* pSurf);
     virtual EMovie* AllocMovie();
     virtual void FreeMovie(EMovie* pMovie);
+    void* AllocFrameData(size_t size, int alignment);
+    void FreeFrameData(void*& pData);
     void BeginScreenShot(const char* fn, int tilesX, int tilesY);
     void CaptureScreenShotTile(const char* fn, int x, int y, int tilesX, int tilesY, bool bWriteFile);
     void WriteScreenShotRow(int tilesX, int tilesY);
@@ -156,13 +169,32 @@ public:
                 break;
         }
     }
+    int GetFrameSize(int format, int width, int height)
+    {
+        int psm;
+        int bytesPerPixel;
+        GetFrameFormatInfo(format, psm, bytesPerPixel);
+        return width * height * bytesPerPixel;
+    }
+    int GetFramePitch(int format, int width)
+    {
+        int psm;
+        int bytesPerPixel;
+        GetFrameFormatInfo(format, psm, bytesPerPixel);
+        return width * bytesPerPixel;
+    }
+    void LockVramBlock(EPs2VramBlock* pBlock) { m_vram.LockBlock(pBlock); }
+    void UnlockVramBlock(EPs2VramBlock* pBlock) { m_vram.UnlockBlock(pBlock); }
     void GetBufferInfo(int buffer, int& width, int& height, int& basePage, int& psm, int& zBasePage, int& zPsm);
+    unsigned int GetFrameBufferBlock(int buffer);
+    void ScreenToRaster(int x, int y, EVec2& raster);
     void ResetDevices();
     bool WaitForVif1();
     bool WaitVifAndGif();
     static int StoreImage(sceGsStoreImage* pImage, u_long128* pData);
     void GetVramImage(void* pData, short block, short width, short height, short psm);
-    void DeletePendingObjects();
+    void GetFrameImage(unsigned int* pPixels, int block, int size, int psm);
+    static void DeletePendingObjects();
 
 protected:
     void SetupFrameBuffers(bool init);
@@ -219,5 +251,6 @@ public:
 };
 
 extern EPs2Graphics _ps2Gfx;
+extern EPs2DisplayRegisters _ps2Display;
 
 #endif

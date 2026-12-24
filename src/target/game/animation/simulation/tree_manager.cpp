@@ -16,7 +16,7 @@ TreeManager::TreeManager() { Init(); }
 
 TreeManager::~TreeManager()
 {
-    for (int i = 0; i < NUM_TREE_TRUNKS; i++)
+    for (unsigned int i = 0; i < NUM_TREE_TRUNKS; i++)
     {
         delete m_pTreeTrunk[i];
     }
@@ -123,6 +123,14 @@ LinearSpring2D* TreeManager::GetTreeTrunkSpring(WindTree::eTreeType type)
         return m_pTreeTrunk[type];
     }
     return NULL;
+}
+
+void TreeManager::CalculateConstants(float fElasticMod, float fStiffMulFactor, float fDragMulFactor)
+{
+    for (unsigned int i = 0; i < NUM_TREE_TRUNKS; i++)
+    {
+        m_pTreeTrunk[i]->CalculateConstants(fElasticMod, fStiffMulFactor, fDragMulFactor);
+    }
 }
 
 void TreeManager::Reset()

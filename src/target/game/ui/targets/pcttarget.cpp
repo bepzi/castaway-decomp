@@ -19,7 +19,7 @@
 #include "target/game/interactor/interactor.h"
 #include "target/game/simulator/core/objselector.h"
 #include "common/engine/manager/e_datasetman.h"
-#include "common/engine/resource/e_rdataset.h"
+#include "target/game/iobject.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/interactor/blueprintmode.h"
 #include "target/game/interactor/hutplacemanipulator.h"
@@ -35,6 +35,7 @@
 #include "common/base/core/wcharutil.h"
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/simulator/core/objectmodule.h"
+#include "target/game/simulator/core/world.h"
 #include <string.h>
 #include "target/game/camera.h"
 #include "target/game/eorhouse.h"
@@ -47,6 +48,7 @@
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/ui/targets/hutio.h"
 #include "target/game/interactor/interactorutils.h"
+#include "target/game/assets/binaries.h"
 #include "target/game/assets/datasets.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
@@ -181,6 +183,9 @@ enum ObjectCatalogSection
 static const int kNumBuyTabs = 12;
 static const int kNumBuildTabs = 7;
 static const int kCellsPerColumn = 6;
+static const int kTestPlotSize = 3;
+static const bool kTestHutRecipe = false;
+static const bool kTestCatalogObjects = false;
 
 static const PCTTarget::PCTTabInfo BB5TabInfoForObjects[kNumBuyTabs + kNumBuildTabs] = {
     { PCTTarget::kPCTType_Object, kBuildModeTypeNone, kObjFunctionFlagSeating, kShader_cat_seating, "cat_tab_seating",
@@ -729,9 +734,37 @@ PCTTarget::PCTTarget(PCTTarget::ePCTMode pctmode)
     if (_gd.IsAuthorMode())
     {
         HUTIO hutio;
+        if (kTestHutRecipe)
+        {
+            HutRecipe* pHutRecipe = new HutRecipe();
+            hutio.ReadHutRecipe(pHutRecipe, kBinary_hut_recipe_01_bin);
+            hutio.MakeHutPlacementObject(pHutRecipe);
+
+            CTilePt cPlacePt;
+            bool bFound = false;
+            for (int y = 0; y < GetFixedWorld()->GetYSize() && !bFound; y++)
+            {
+                for (int x = 0; x < GetFixedWorld()->GetXSize() && !bFound; x++)
+                {
+                    CTilePt cTilePt(x, y, 1);
+                    if (hutio.IsValidFinalHutLocation(pHutRecipe, cTilePt, 0))
+                    {
+                        cPlacePt = cTilePt;
+                        bFound = true;
+                    }
+                }
+            }
+
+            hutio.DeleteHutPlacementObject();
+            if (bFound)
+            {
+                hutio.PlaceHut(pHutRecipe, cPlacePt, 0);
+            }
+            delete pHutRecipe;
+        }
     }
 
-    EResource* pTemp = _datasetman.AddRef(kDataset_buildbuy, NULL, 0);
+    EResource* pTemp = (EResource*)_datasetman.AddRef(kDataset_buildbuy, NULL, 0);
     if (pTemp)
     {
         pTemp->DelRef();
@@ -1662,12 +1695,6 @@ unsigned short* PCTTarget::GetLocalizable(const char* zVarName)
     return pResultString;
 }
 
-int PCT_GetPlotPattern(int index)
-{
-    static int plotPattern[18] = { -1, 1, 0, 0, 1, 0, 1, -1, 0, -1, -1, -1, -1, 0, 0, 1, 1, 1 };
-    return plotPattern[index];
-}
-
 void PCTTarget::Update()
 {
     ePCTInteractorState s = get_interactor_state();
@@ -1693,6 +1720,55 @@ void PCTTarget::Update()
     }
 
     m_FireMarshall.LaunchWarnings();
+
+    if (kTestCatalogObjects)
+    {
+        static int plotX = 1;
+        static int plotY = 1;
+        cFixedWorld* pWorld = GetFixedWorld();
+        static int worldSizeX = pWorld->GetXSize();
+        static int worldSizeY = pWorld->GetYSize();
+        static int plotPattern[kTestPlotSize * kTestPlotSize][2] = {
+            { -1, 1 }, { 0, 0 }, { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, -1 }, { -1, 0 }, { 0, 1 }, { 1, 1 },
+        };
+        static int plotIndex = 0;
+        static size_t selectorIndex = 0;
+        static cXObject* pObject = NULL;
+
+        if (!pObject && selectorIndex < m_SelectorCount)
+        {
+            pObject = InteractorModule::CreateObjectFromGUID(m_pSelectorArray[selectorIndex]->GetGUID());
+            selectorIndex++;
+        }
+
+        if (pObject && plotY < worldSizeY)
+        {
+            FTilePt tile(plotX + plotPattern[plotIndex][0], plotY + plotPattern[plotIndex][1]);
+            bool bCanPlace = pObject->UserCanPlace(tile, 1, NULL, 0);
+            if (bCanPlace)
+            {
+                pObject->UserPlace(tile, 1, NULL, 0);
+            }
+
+            plotIndex++;
+            if (bCanPlace || plotIndex == EAArrayCount(plotPattern))
+            {
+                if (!bCanPlace)
+                {
+                    GetObjectModule()->KillObject(pObject->GetID());
+                }
+
+                pObject = NULL;
+                plotIndex = 0;
+                plotX += kTestPlotSize;
+                if (plotX >= worldSizeX)
+                {
+                    plotX = 1;
+                    plotY += kTestPlotSize;
+                }
+            }
+        }
+    }
 }
 
 size_t PCTTarget::get_cell_info_array_index(size_t gridindex) const
@@ -2591,9 +2667,6 @@ void PCTTarget::sell_dialog_selection_callback(int selection)
         m_pBBHTarget->SetCurrentPriceAndShaderID(NULL, 0);
     }
 }
-
-bool PCTTarget::enter_hut_place_mode(InteractorModule::HutPlaceManipulator::HutPlaceManipulatorParams* pParams)
-{ return InteractorModule::InteractorManager::GetSingleton()->ChangeActiveInteractor(pParams); }
 
 bool PCTTarget::enter_place_mode(PCTTarget::cCellInfo* pCellInfo)
 {
@@ -3817,6 +3890,26 @@ bool PCTTarget::install_bbs_icons(const PCTTarget::PCTTabInfo* pTabInfo, int cou
     return true;
 }
 
+const PCTTarget::PCTTabInfo* PCTTarget::get_tab_info(unsigned int index) const
+{
+    if (m_pTabInfo && index < m_TabCount)
+    {
+        return &m_pTabInfo[index];
+    }
+
+    return NULL;
+}
+
+const PCTTarget::PCTTabInfo* PCTTarget::get_current_tab_info() const
+{
+    if (m_pTabInfo && m_CurrentTabIndex < m_TabCount)
+    {
+        return &m_pTabInfo[m_CurrentTabIndex];
+    }
+
+    return NULL;
+}
+
 bool PCTTarget::FlashScreenReady()
 {
     UIScreenManager* pUISM = _globals.m_pUIScreenManager;
@@ -3830,5 +3923,3 @@ bool PCTTarget::FlashScreenReady()
     }
     return true;
 }
-
-void MakeHutRecipe() { HutRecipe recipe; }

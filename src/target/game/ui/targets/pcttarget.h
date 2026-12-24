@@ -144,7 +144,6 @@ public:
     bool GrabManipulatorCallback(const InteractorModule::Interactor::CallbackData* pData);
     void delete_dialog_selection_callback(int selection);
     void sell_dialog_selection_callback(int selection);
-    bool enter_hut_place_mode(InteractorModule::HutPlaceManipulator::HutPlaceManipulatorParams* pParams);
     bool enter_place_mode(PCTTarget::cCellInfo* pCellInfo);
     bool PickedUpObject(cXObject* pObject, bool bIsCloneMode);
     bool PlaceModeCallback(const InteractorModule::Interactor::CallbackData* pData);
@@ -166,6 +165,8 @@ public:
     bool on_undo();
     bool launch_bbs();
     bool install_bbs_icons(const PCTTarget::PCTTabInfo* pTabInfo, int count);
+    const PCTTarget::PCTTabInfo* get_tab_info(unsigned int index) const;
+    const PCTTarget::PCTTabInfo* get_current_tab_info() const;
     static bool FlashScreenReady();
 
 private:

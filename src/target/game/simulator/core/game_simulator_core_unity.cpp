@@ -7,6 +7,7 @@
 #include "target/game/simulator/core/buckets.cpp"
 #include "target/game/simulator/core/catalogresource.cpp"
 #include "target/game/simulator/core/chainresfile.cpp"
+#include "target/game/simulator/core/cloneobject.cpp"
 #include "target/game/simulator/core/commander.cpp"
 #include "target/game/simulator/core/ctilept.cpp"
 #include "target/game/simulator/core/edithdialogprim.cpp"

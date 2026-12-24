@@ -45,3 +45,16 @@ void EILight::Init()
     EInstance::Init();
     Setup();
 }
+
+EVec3 EILight::CalcScaledColor()
+{
+    if (!IsEnabled())
+    {
+        return EVec3(0.0f);
+    }
+
+    EVec3 vColor = m_intensity * m_vColor;
+    EVec3 vScale = m_useIntensityScale ? m_intensityColorScale : EVec3(1.0f);
+    vColor = vColor.Mult(vScale);
+    return vColor;
+}

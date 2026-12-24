@@ -21,12 +21,20 @@ private:
     friend class EResourceManager;
 
 public:
-    E_DECLARE_TYPE(EResource, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EResource, EStorable);
     virtual ~EResource();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Load(EFile& s);
+    bool IsManaged() const { return m_pManager != NULL; }
     virtual bool IsSafeToDelete() { return true; }
+    unsigned int GetResId() const { return m_resId; }
+    void SetResId(unsigned int id) { m_resId = id; }
+    int GetNumRefs() const { return m_nRefs; }
+    void SetResSize(unsigned int size) { m_size = size; }
+    unsigned int GetResSize() const { return m_size; }
+    const char* GetResName() const { return "N/A"; }
+    void SetResName(const char*) {}
     void* operator new(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
     void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { MainHeap()->Free(p); }
@@ -36,15 +44,8 @@ public:
     virtual void AddRefSubResources() {}
     virtual bool TryIncrementSubResources() { return true; }
     virtual void DetachClone() {}
-    bool IsManaged() const { return m_pManager != NULL; }
-    unsigned int GetResId() const { return m_resId; }
-    void SetResId(unsigned int id) { m_resId = id; }
-    int GetNumRefs() const { return m_nRefs; }
-    bool IsReferenced() const { return GetNumRefs() != 0; }
-    void SetResSize(unsigned int size) { m_size = size; }
-    unsigned int GetResSize() const { return m_size; }
-    const char* GetResName() const { return "N/A"; }
-    void SetResName(const char*) {}
+    void IncLoadingCount() { m_loadingCount++; }
+    void DecLoadingCount() { m_loadingCount--; }
     EResource();
     void DelRef();
     void Detach();

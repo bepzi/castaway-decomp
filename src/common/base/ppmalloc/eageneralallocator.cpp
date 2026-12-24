@@ -24,10 +24,42 @@ static const size_t kSizeTextLength = 31;
 static const size_t kMaxDataTextLength = 256;
 static const size_t kDataTextOverhead = 10;
 static const size_t kAttributesTextLength = 25;
+static const size_t kMaxChunkTextLength = 2560;
+static const size_t kHeapMapWidth = 80;
 
 inline bool PPM_IsAligned(const void* p, size_t nAlignment) { return ((size_t)p & (nAlignment - 1)) == 0; }
 
 inline size_t PPM_AlignUp(size_t x, size_t nAlignment) { return (x + (nAlignment - 1)) & ~(nAlignment - 1); }
+
+bool PPM_IsFilledWith(const void* pData, unsigned char nFill, size_t nSize)
+{
+    const unsigned char* pData8 = (const unsigned char*)pData;
+    const unsigned char* pData8End = pData8 + nSize;
+    const unsigned int* pData32End = (const unsigned int*)pData8 + nSize / sizeof(unsigned int);
+
+    if (nSize >= sizeof(unsigned int) && ((size_t)pData8 & (sizeof(unsigned int) - 1)) == 0)
+    {
+        const unsigned int nFill32 = (nFill << 24) | (nFill << 16) | (nFill << 8) | nFill;
+        const unsigned int* pData32 = (const unsigned int*)pData8;
+        while (pData32 < pData32End)
+        {
+            if (*pData32++ != nFill32)
+            {
+                return false;
+            }
+        }
+        pData8 = (const unsigned char*)pData32;
+    }
+
+    while (pData8 < pData8End)
+    {
+        if (*pData8++ != nFill)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 
 volatile InitCallbackNode* EA::Allocator::GeneralAllocator::mpInitCallbackNode = NULL;
 
@@ -345,7 +377,22 @@ void EA::Allocator::GeneralAllocator::SetMallocFailureFunction(
     mpMallocFailureFunctionContext = pContext;
 }
 
+void EA::Allocator::GeneralAllocator::SetTraceFunction(void (*pTraceFunction)(const char*, void*), void* pContext)
+{
+    mpTraceFunction = pTraceFunction;
+    mpTraceFunctionContext = pContext;
+}
+
+void EA::Allocator::GeneralAllocator::SetTraceDelimiters(unsigned char cFieldDelimiter, unsigned char cRecordDelimiter)
+{
+    mcTraceFieldDelimiter = cFieldDelimiter;
+    mcTraceRecordDelimiter = cRecordDelimiter;
+}
+
 unsigned int EA::Allocator::GeneralAllocator::GetPageSize() { return kPageSize; }
+
+Chunk* EA::Allocator::GeneralAllocator::GetBinForChunkSize(unsigned int nChunkSize)
+{ return GetBin(GetBinIndex(nChunkSize)); }
 
 inline int EA::Allocator::GeneralAllocator::GetLargeBinIndex(unsigned int nSize)
 {
@@ -420,7 +467,270 @@ found:
     return pBestFit;
 }
 
+bool EA::Allocator::GeneralAllocator::GetChunkIsFence(const Chunk* pChunk) const
+{
+    if (GetChunkSize(pChunk) < sizeof(Chunk))
+    {
+        const CoreBlock* const pCoreBlock = FindCoreBlockForAddress(pChunk);
+        if (pCoreBlock && pChunk >= GetFenceChunk(pCoreBlock))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void EA::Allocator::GeneralAllocator::AdjustHighFence() {}
+
+void EA::Allocator::GeneralAllocator::DisableHighFence(bool bDisable)
+{
+    mbHighFenceInternallyDisabled = bDisable;
+    if (bDisable)
+    {
+        mpHighFence = NULL;
+    }
+}
+
+void EA::Allocator::GeneralAllocator::AddInitCallback(void (*pInitCallbackFunction)(EA::Allocator::GeneralAllocator*,
+                                                                                    unsigned char,
+                                                                                    void*),
+                                                      void* pContext,
+                                                      volatile InitCallbackNode* pNode)
+{
+    pNode->mpInitCallbackFunction = pInitCallbackFunction;
+    pNode->mpContext = pContext;
+    pNode->mpNext = (InitCallbackNode*)mpInitCallbackNode;
+    mpInitCallbackNode = pNode;
+}
+
+void EA::Allocator::GeneralAllocator::SetChunkIsInternal(Chunk* pChunk, bool bInternal)
+{
+    if (bInternal)
+    {
+        pChunk->mnSize |= kChunkFlagInternal;
+    }
+    else
+    {
+        pChunk->mnSize &= ~kChunkFlagInternal;
+    }
+}
+
+void EA::Allocator::GeneralAllocator::SetAutoHeapValidation(HeapValidationLevel eLevel, size_t nFrequency)
+{
+    mAutoHeapValidationLevel = eLevel;
+    mnAutoHeapValidationFrequency = nFrequency;
+    mnAutoHeapValidationEventCount = 0;
+}
+
+bool EA::Allocator::GeneralAllocator::AutoValidateHeap()
+{
+    if (mAutoHeapValidationLevel != kHeapValidationLevelNone &&
+        ++mnAutoHeapValidationEventCount >= mnAutoHeapValidationFrequency)
+    {
+        mnAutoHeapValidationEventCount = 0;
+        return ValidateHeap(mAutoHeapValidationLevel);
+    }
+    return true;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckChunk(const Chunk* pChunk)
+{
+    bool bReturnValue = true;
+    if (++mnCheckChunkReentrancyCount == 1)
+    {
+        const unsigned int nChunkSize = GetChunkSize(pChunk);
+        if (GetChunkIsMMapped(pChunk))
+        {
+            bReturnValue = PPM_IsAligned((const char*)pChunk - pChunk->mnPriorSize, mnPageSize) &&
+                           (pChunk->mnPriorSize + nChunkSize) % mnPageSize == 0;
+        }
+        else
+        {
+            const CoreBlock* const pCoreBlock = FindCoreBlockForAddress(pChunk);
+            bReturnValue = pCoreBlock && (const char*)pChunk >= pCoreBlock->mpCore && nChunkSize >= kMinChunkSize &&
+                           PPM_IsAligned(GetDataPtrFromChunkPtr(pChunk), kDataAlignment) &&
+                           GetChunkAtOffset(pChunk, nChunkSize) <= GetFenceChunk(pCoreBlock);
+        }
+    }
+    mnCheckChunkReentrancyCount--;
+    return bReturnValue;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckFreeChunk(const Chunk* pChunk)
+{
+    bool bReturnValue = CheckChunk(pChunk);
+    if (bReturnValue)
+    {
+        const unsigned int nChunkSize = GetChunkSize(pChunk);
+        const Chunk* const pNextChunk = GetChunkAtOffset(pChunk, nChunkSize);
+        bReturnValue = !GetPrevChunkIsInUse(pNextChunk) && pNextChunk->mnPriorSize == nChunkSize &&
+                       GetPrevChunkIsInUse(pChunk) && GetChunkIsInUse(pNextChunk) &&
+                       GetNextChunk(GetPrevChunk(pChunk)) == pChunk && GetPrevChunk(GetNextChunk(pChunk)) == pChunk;
+    }
+    return bReturnValue;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckUsedChunk(const Chunk* pChunk)
+{
+    if (!CheckChunk(pChunk))
+    {
+        return false;
+    }
+    if (GetChunkIsMMapped(pChunk))
+    {
+        return true;
+    }
+
+    const Chunk* const pNextChunk = GetChunkAtOffset(pChunk, GetChunkSize(pChunk));
+    if (!GetPrevChunkIsInUse(pNextChunk))
+    {
+        return false;
+    }
+
+    if (!GetPrevChunkIsInUse(pChunk))
+    {
+        const Chunk* const pPrevChunk = GetChunkAtOffset(pChunk, -pChunk->mnPriorSize);
+        if (GetChunkSize(pPrevChunk) != pChunk->mnPriorSize || !CheckFreeChunk(pPrevChunk))
+        {
+            return false;
+        }
+    }
+    return GetChunkIsInUse(pNextChunk) || CheckFreeChunk(pNextChunk);
+}
+
+bool EA::Allocator::GeneralAllocator::CheckAllocatedChunk(const Chunk* pChunk, size_t nDataSize)
+{
+    const unsigned int nChunkSize = GetChunkSizeFromDataSize(nDataSize);
+    if (!CheckUsedChunk(pChunk) || pChunk == mpTopChunk || GetChunkIsFastBin(pChunk))
+    {
+        return false;
+    }
+    return GetChunkSize(pChunk) >= nChunkSize && GetChunkSize(pChunk) <= nChunkSize + kMinChunkSize;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckTopChunk()
+{
+    bool bReturnValue = true;
+    if (mpTopChunk != GetInitialTopChunk())
+    {
+        bReturnValue = GetNextChunk(mpTopChunk) == mpTopChunk && CheckFreeChunk(mpTopChunk);
+    }
+    return bReturnValue;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckMMappedChunks()
+{
+    int nCount = 0;
+    for (const Chunk* pChunk = GetNextChunk(&mHeadMMapChunk); pChunk != &mHeadMMapChunk; pChunk = GetNextChunk(pChunk))
+    {
+        if (!GetChunkIsMMapped(pChunk) || !CheckChunk(pChunk))
+        {
+            return false;
+        }
+        nCount++;
+    }
+    return nCount == mnMMapCount;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckBins()
+{
+    for (int i = 0; i < kNumFastBins; i++)
+    {
+        for (const Chunk* pChunk = mpFastBinArray[i]; pChunk; pChunk = GetNextChunk(pChunk))
+        {
+            if (!GetChunkIsFastBin(pChunk) || GetFastBinIndex(GetChunkSize(pChunk)) != i || !CheckUsedChunk(pChunk))
+            {
+                return false;
+            }
+        }
+    }
+
+    for (int i = 1; i < kNumBins; i++)
+    {
+        const Chunk* const pBin = GetBin(i);
+        for (const Chunk* pChunk = pBin->mpNextChunk; pChunk != pBin; pChunk = pChunk->mpNextChunk)
+        {
+            const unsigned int nChunkSize = GetChunkSize(pChunk);
+            if (!CheckFreeChunk(pChunk) || (i > 1 && GetBinIndex(nChunkSize) != i))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool EA::Allocator::GeneralAllocator::CheckCoreBlocks()
+{
+    for (const CoreBlock* pCoreBlock = mHeadCoreBlock.mpPrevCoreBlock; pCoreBlock != &mHeadCoreBlock;
+         pCoreBlock = pCoreBlock->mpPrevCoreBlock)
+    {
+        for (const Chunk* pChunk = (const Chunk*)pCoreBlock->mpCore; pChunk < GetFenceChunk(pCoreBlock);
+             pChunk = GetChunkAtOffset(pChunk, GetChunkSize(pChunk)))
+        {
+            if (GetChunkSize(pChunk) < kMinChunkSize)
+            {
+                return false;
+            }
+            if (!(GetChunkIsInUse(pChunk) ? CheckUsedChunk(pChunk) : CheckFreeChunk(pChunk)))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool EA::Allocator::GeneralAllocator::ValidateHeap(HeapValidationLevel eLevel)
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    if (mbHeapValidationActive)
+    {
+        return true;
+    }
+
+    mbHeapValidationActive = true;
+    bool bReturnValue = true;
+    if (eLevel >= kHeapValidationLevelBasic)
+    {
+        bReturnValue = CheckTopChunk() && CheckMMappedChunks();
+    }
+    if (eLevel >= kHeapValidationLevelDetail)
+    {
+        bReturnValue = bReturnValue && CheckBins();
+    }
+    if (eLevel >= kHeapValidationLevelFull)
+    {
+        bReturnValue = bReturnValue && CheckCoreBlocks();
+    }
+    mbHeapValidationActive = false;
+    return bReturnValue;
+}
+
+void EA::Allocator::GeneralAllocator::ReportBlocks(BlockReportFunction pReportFunction, void* pContext, int nBlockTypes)
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    BlockReport report;
+    for (const CoreBlock* pCoreBlock = mHeadCoreBlock.mpPrevCoreBlock; pCoreBlock != &mHeadCoreBlock;
+         pCoreBlock = pCoreBlock->mpPrevCoreBlock)
+    {
+        for (const Chunk* pChunk = (const Chunk*)pCoreBlock->mpCore; pChunk < GetFenceChunk(pCoreBlock);
+             pChunk = GetChunkAtOffset(pChunk, GetChunkSize(pChunk)))
+        {
+            const int nBlockType = GetChunkBlockType(pChunk);
+            if (!(nBlockType & nBlockTypes))
+            {
+                continue;
+            }
+
+            report.mpChunk = pChunk;
+            report.mpData = GetDataPtrFromChunkPtr(pChunk);
+            report.mnSize = GetChunkSize(pChunk) - kChunkOverhead;
+            report.mnBlockType = nBlockType;
+            pReportFunction(&report, pContext);
+        }
+    }
+}
 
 void EA::Allocator::GeneralAllocator::AssertionFailureFunctionDefault(const char* pExpression, void* pContext)
 { TraceFunctionDefault(pExpression, pContext); }
@@ -430,6 +740,14 @@ void EA::Allocator::GeneralAllocator::SetAssertionFailureFunction(void (*pAssert
 {
     mpAssertionFailureFunction = pAssertionFailureFunction;
     mpAssertionFailureFunctionContext = pContext;
+}
+
+void EA::Allocator::GeneralAllocator::AssertionFailure(const char* pExpression) const
+{
+    if (mpAssertionFailureFunction)
+    {
+        mpAssertionFailureFunction(pExpression, mpAssertionFailureFunctionContext);
+    }
 }
 
 void EA::Allocator::GeneralAllocator::TraceFunctionDefault(const char*, void*) {}
@@ -567,6 +885,162 @@ size_t EA::Allocator::GeneralAllocator::DescribeChunk(const Chunk* pChunk,
     }
     return pBuffer - pBufferStart;
 }
+
+void EA::Allocator::GeneralAllocator::TraceHeapMap(size_t nBytesPerCharacter)
+{
+    if (!mpTraceFunction)
+    {
+        return;
+    }
+
+    char buffer[kHeapMapWidth + 2];
+    Lock();
+    for (const CoreBlock* pCoreBlock = mHeadCoreBlock.mpPrevCoreBlock; pCoreBlock != &mHeadCoreBlock;
+         pCoreBlock = pCoreBlock->mpPrevCoreBlock)
+    {
+        const Chunk* const pFenceChunk = GetFenceChunk(pCoreBlock);
+        const Chunk* pChunk = (const Chunk*)pCoreBlock->mpCore;
+        const char* pAddress = pCoreBlock->mpCore;
+        size_t nLength = 0;
+        while (pChunk < pFenceChunk)
+        {
+            pAddress += nBytesPerCharacter;
+            int nBlockTypes = 0;
+            while (pChunk < pFenceChunk && (const char*)pChunk < pAddress)
+            {
+                nBlockTypes |= GetChunkBlockType(pChunk);
+                const Chunk* const pNextChunk = GetChunkAtOffset(pChunk, GetChunkSize(pChunk));
+                if ((const char*)pNextChunk > pAddress)
+                {
+                    break;
+                }
+                pChunk = pNextChunk;
+            }
+
+            buffer[nLength++] = nBlockTypes == kBlockTypeFree ? '.' : (nBlockTypes & kBlockTypeFree) ? '+' : '#';
+            if (nLength == kHeapMapWidth || pChunk >= pFenceChunk)
+            {
+                buffer[nLength++] = mcTraceRecordDelimiter;
+                buffer[nLength] = 0;
+                mpTraceFunction(buffer, mpTraceFunctionContext);
+                nLength = 0;
+            }
+        }
+    }
+    Unlock();
+}
+
+void EA::Allocator::GeneralAllocator::TraceFreeBlocks()
+{
+    if (!mpTraceFunction)
+    {
+        return;
+    }
+
+    Lock();
+    if (mpTopChunk != GetInitialTopChunk())
+    {
+        TraceChunk(mpTopChunk);
+    }
+
+    for (int i = 0; i < kNumFastBins; i++)
+    {
+        for (const Chunk* pChunk = mpFastBinArray[i]; pChunk; pChunk = GetNextChunk(pChunk))
+        {
+            TraceChunk(pChunk);
+        }
+    }
+
+    for (int i = kNumBins - 1; i > 0; i--)
+    {
+        const Chunk* const pBin = GetBin(i);
+        for (const Chunk* pChunk = GetNextChunk(pBin); pChunk != pBin; pChunk = GetNextChunk(pChunk))
+        {
+            TraceChunk(pChunk);
+        }
+    }
+    Unlock();
+}
+
+void EA::Allocator::GeneralAllocator::TraceChunk(const Chunk* pChunk) const
+{
+    if (mpTraceFunction)
+    {
+        char buffer[kMaxChunkTextLength];
+        DescribeChunk(pChunk, buffer, sizeof(buffer), true);
+        mpTraceFunction(buffer, mpTraceFunctionContext);
+    }
+}
+
+void EA::Allocator::GeneralAllocator::TraceReportedBlock(const BlockReport* pReport, void* pContext)
+{ ((const GeneralAllocator*)pContext)->TraceChunk(pReport->mpChunk); }
+
+void EA::Allocator::GeneralAllocator::TraceSnapshot(const Snapshot* pSnapshot) const
+{
+    const void* const* const ppBlocksEnd = pSnapshot->mpBlocks + pSnapshot->mnBlockCount;
+    for (const void* const* ppBlock = pSnapshot->mpBlocks; ppBlock != ppBlocksEnd; ppBlock++)
+    {
+        TraceChunk(GetChunkPtrFromDataPtr(*ppBlock));
+    }
+}
+
+void EA::Allocator::GeneralAllocator::TraceAllocatedMemory()
+{
+    ReportBlocks(TraceReportedBlock, this,
+                 mbTraceInternalMemory ? kBlockTypeUsed | kBlockTypeInternal : kBlockTypeUsed);
+}
+
+size_t EA::Allocator::GeneralAllocator::CountBlocks(int nBlockTypes)
+{
+    size_t nBlockCount = 0;
+    ReportBlocks(CountReportedBlock, &nBlockCount, nBlockTypes);
+    return nBlockCount;
+}
+
+EA::Allocator::GeneralAllocator::Snapshot* EA::Allocator::GeneralAllocator::TakeSnapshot()
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    const size_t nBlockCount = CountBlocks(kBlockTypeUsed);
+    Snapshot* const pSnapshot = (Snapshot*)MallocInternal(sizeof(Snapshot) + nBlockCount * sizeof(void*), 0);
+    if (pSnapshot)
+    {
+        SetChunkIsInternal(GetChunkPtrFromDataPtr(pSnapshot), true);
+        pSnapshot->mnBlockCount = 0;
+        ReportBlocks(AddReportedBlock, pSnapshot, kBlockTypeUsed);
+    }
+    return pSnapshot;
+}
+
+void EA::Allocator::GeneralAllocator::FreeSnapshot(Snapshot* pSnapshot)
+{
+    if (pSnapshot)
+    {
+        Free(pSnapshot);
+    }
+}
+
+void EA::Allocator::GeneralAllocator::CountReportedBlock(const BlockReport*, void* pContext) { ++*(size_t*)pContext; }
+
+void EA::Allocator::GeneralAllocator::AddReportedBlock(const BlockReport* pReport, void* pContext)
+{
+    Snapshot* const pSnapshot = (Snapshot*)pContext;
+    pSnapshot->mpBlocks[pSnapshot->mnBlockCount++] = pReport->mpData;
+}
+
+bool EA::Allocator::GeneralAllocator::IsInSnapshot(const Snapshot* pSnapshot, const void* pData)
+{
+    const void* const* const ppBlocksEnd = pSnapshot->mpBlocks + pSnapshot->mnBlockCount;
+    for (const void* const* ppBlock = pSnapshot->mpBlocks; ppBlock < ppBlocksEnd; ppBlock++)
+    {
+        if (*ppBlock == pData)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool EA::Allocator::GeneralAllocator::HasUsedBlocks() { return CountBlocks(kBlockTypeUsed) != 0; }
 
 void* EA::Allocator::GeneralAllocator::Malloc(size_t nSize, int nAllocationFlags)
 {
@@ -919,19 +1393,7 @@ void EA::Allocator::GeneralAllocator::FreeInternal(void* pData)
     }
 
     Chunk* const pNextChunk = GetChunkAtOffset(pChunk, nChunkSize);
-    bool bIsFence;
-    CoreBlock* pCoreBlock;
-    if (GetChunkSize(pNextChunk) < sizeof(Chunk) && (pCoreBlock = FindCoreBlockForAddress(pNextChunk)) != NULL &&
-        (char*)pNextChunk >= (char*)pCoreBlock + pCoreBlock->mnSize - sizeof(Chunk))
-    {
-        bIsFence = true;
-    }
-    else
-    {
-        bIsFence = false;
-    }
-
-    if (bIsFence && nChunkSize >= mnTrimThreshold)
+    if (GetChunkIsFence(pNextChunk) && nChunkSize >= mnTrimThreshold)
     {
         TrimCore(mnTopPad);
     }
@@ -1152,6 +1614,13 @@ void* EA::Allocator::GeneralAllocator::MallocAlignedInternal(size_t nSize,
         }                                      \
     }
 
+void* EA::Allocator::GeneralAllocator::Realloc(void* pData, size_t nSize, int nAllocationFlags)
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    void* pReturnValue = ReallocInternal(pData, nSize, nAllocationFlags);
+    return pReturnValue;
+}
+
 void* EA::Allocator::GeneralAllocator::ReallocInternal(void* pData, size_t nSize, int nAllocationFlags)
 {
     void* pReturnValue = NULL;
@@ -1253,6 +1722,42 @@ void* EA::Allocator::GeneralAllocator::CallocInternal(size_t nElementCount, size
     }
 
     return pReturnValue;
+}
+
+void** EA::Allocator::GeneralAllocator::MallocMultiple(size_t nElementCount,
+                                                       size_t nElementSize,
+                                                       void** ppResultArray,
+                                                       int nAllocationFlags)
+{
+    PPMAutoMutex autoMutex(mpMutex);
+    const size_t nElementChunkSize = GetChunkSizeFromDataSize(nElementSize);
+    const size_t nElementsSize = nElementCount * nElementChunkSize;
+    const size_t nArraySize = ppResultArray ? 0 : GetChunkSizeFromDataSize(nElementCount * sizeof(void*));
+    const int nMMapMaxAllowed = mnMMapMaxAllowed;
+    mnMMapMaxAllowed = 0;
+    void* const pData = MallocInternal(nElementsSize + nArraySize - kChunkOverhead, nAllocationFlags);
+    mnMMapMaxAllowed = nMMapMaxAllowed;
+    if (!pData)
+    {
+        return NULL;
+    }
+
+    Chunk* pChunk = GetChunkPtrFromDataPtr(pData);
+    if (!ppResultArray)
+    {
+        ppResultArray = (void**)pData;
+        pChunk = SplitChunk(pChunk, nArraySize);
+    }
+
+    for (size_t i = 0; i < nElementCount; i++)
+    {
+        ppResultArray[i] = GetDataPtrFromChunkPtr(pChunk);
+        if (i + 1 < nElementCount)
+        {
+            pChunk = SplitChunk(pChunk, nElementChunkSize);
+        }
+    }
+    return ppResultArray;
 }
 
 void EA::Allocator::GeneralAllocator::ClearFastBins()
@@ -1364,6 +1869,14 @@ void EA::Allocator::GeneralAllocator::SetAllocatorName(const char* pName)
         strncpy(mszAllocatorName, pName, sizeof(mszAllocatorName));
         mszAllocatorName[sizeof(mszAllocatorName) - 1] = 0;
     }
+}
+
+void EA::Allocator::GeneralAllocator::LinkCoreBlock(CoreBlock* pCoreBlock, CoreBlock* pNext)
+{
+    pCoreBlock->mpNextCoreBlock = pNext;
+    pCoreBlock->mpPrevCoreBlock = pNext->mpPrevCoreBlock;
+    pNext->mpPrevCoreBlock = pCoreBlock;
+    pCoreBlock->mpPrevCoreBlock->mpNextCoreBlock = pCoreBlock;
 }
 
 void EA::Allocator::GeneralAllocator::UnlinkCoreBlock(CoreBlock* pCoreBlock)

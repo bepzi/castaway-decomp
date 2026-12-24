@@ -1,6 +1,5 @@
 #include "target/game/ui/core/uisupport.h"
 #include "target/game/global.h"
-#include "target/game/simulator/core/planmanager.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/targets/csptarget.h"
 #include "target/game/simulator/utility/bstring2.h"

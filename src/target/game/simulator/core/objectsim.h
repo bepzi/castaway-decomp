@@ -7,6 +7,7 @@ class cXObject;
 class ObjSelector;
 
 TreeReturnCode StartFireAtObjectLoc(cXObject* obj, ObjSelector* const fireSel);
+const char* GetJobHUDVariableName();
 char* GetJobHUDControlName(short index);
 
 #endif

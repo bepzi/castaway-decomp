@@ -3,6 +3,7 @@
 
 #include "common/base/core/e_vec3.h"
 
+class EMat4;
 class EVec3;
 
 class EBoundSphere
@@ -48,6 +49,9 @@ public:
     }
 
     EBoundSphere& Combine(const EBoundSphere& bs1, const EBoundSphere& bs2);
+    void Set(float x, float y, float z);
+    void Transform(const EMat4& m);
+    void Compute(const EVec3* pPoints, int n);
 
     EVec3 vCenter;
     float radius;

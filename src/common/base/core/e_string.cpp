@@ -1,10 +1,20 @@
 #include "common/base/core/e_string.h"
 #include "common/base/core/e_path.h"
 #include "common/base/core/e_storage.h"
+#include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_vprintf.h"
+#include <ctype.h>
 #include <string.h>
 
 char EString::m_null[1] = { 0 };
+
+EString::EString(char c)
+{
+    char sz[2];
+    sz[0] = c;
+    sz[1] = 0;
+    MakeCopy(sz);
+}
 
 EString::EString(const char* szSource1, const char* szSource2)
 {
@@ -101,6 +111,15 @@ int EString::Tokenize(const char* szDelimiters, TArray<EString, TArrayDefaultAll
         nStartPos = nEndPos + 1;
     }
     return arrayTokens.GetSize();
+}
+
+EString& EString::operator+=(const unsigned short* sz)
+{
+    char szBuffer[1024];
+    CopyWStringToCharStr(sz, szBuffer, sizeof(szBuffer));
+    EString t(m_p, szBuffer);
+    *this = t;
+    return *this;
 }
 
 void EString::MakeCopy(const char* szSource)
@@ -214,6 +233,43 @@ int EString::CompareNoCase(const char* sz) const
     return stricmp(m_p, sz);
 }
 
+bool EString::MatchesWildcard(const char* szPattern) const
+{
+    const char* p = m_p;
+    const char* pStar = NULL;
+    const char* pMatch = NULL;
+    while (*p)
+    {
+        if (*szPattern == '*')
+        {
+            pStar = ++szPattern;
+            pMatch = p + 1;
+        }
+        else if (*szPattern == '?' || tolower(*szPattern) == tolower(*p))
+        {
+            szPattern++;
+            p++;
+        }
+        else if (pStar)
+        {
+            szPattern = pStar;
+            p = pMatch++;
+        }
+        else
+        {
+            return false;
+        }
+    }
+    for (; *szPattern; szPattern++)
+    {
+        if (*szPattern != '*')
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 EString EString::Mid(int nFirst, int count) const
 {
     if (count == -1)
@@ -231,6 +287,23 @@ EString EString::Left(int count) const
     return t;
 }
 
+EString EString::Right(int count) const
+{
+    int length = strlen(m_p);
+    count = count < 0 ? 0 : (count > length ? length : count);
+    return EString(m_p + length - count);
+}
+
+EString& EString::operator+=(char c)
+{
+    char sz[2];
+    sz[0] = c;
+    sz[1] = 0;
+    EString t = *this + sz;
+    *this = t;
+    return *this;
+}
+
 EString& EString::operator+=(const char* sz)
 {
     EString t = *this + sz;
@@ -238,10 +311,102 @@ EString& EString::operator+=(const char* sz)
     return *this;
 }
 
+EString& EString::TrimRight(char c)
+{
+    int length = strlen(m_p);
+    while (length > 0 && m_p[length - 1] == c)
+    {
+        length--;
+    }
+    m_p[length] = 0;
+    return *this;
+}
+
+void EString::Replace(int nIndex, int count, const char* sz)
+{
+    int length = GetLength();
+    if (nIndex > length)
+    {
+        nIndex = length;
+    }
+    if (nIndex + count > length)
+    {
+        count = length - nIndex;
+    }
+
+    int insertLength = sz ? strlen(sz) : 0;
+    char* p = AllocBuffer(length - count + insertLength + 1);
+    if (p)
+    {
+        memcpy(p, m_p, nIndex);
+        memcpy(p + nIndex, sz, insertLength);
+        strcpy(p + nIndex + insertLength, m_p + nIndex + count);
+        Deallocate(m_p);
+        m_p = p;
+    }
+}
+
+bool EString::Replace(const char* szOld, const char* szNew)
+{
+    const char* p = strstr(m_p, szOld);
+    if (!p)
+    {
+        return false;
+    }
+
+    Replace(p - m_p, strlen(szOld), szNew);
+    return true;
+}
+
+void EString::Delete(int nIndex, int count) { Replace(nIndex, count, m_null); }
+
+int EString::ReverseFind(char c) const
+{
+    const char* p = strrchr(m_p, c);
+    return p ? p - m_p : -1;
+}
+
+void EString::Insert(int nIndex, const char* sz) { Replace(nIndex, 0, sz); }
+
+void EString::Insert(int nIndex, char c)
+{
+    char sz[2];
+    sz[0] = c;
+    sz[1] = 0;
+    Replace(nIndex, 0, sz);
+}
+
 EString& EString::Convert(int value)
 {
     char buffer[40];
     Snprintf(buffer, sizeof(buffer), "%d", value);
+    buffer[sizeof(buffer) - 1] = 0;
+    *this = buffer;
+    return *this;
+}
+
+EString& EString::Convert(unsigned int value)
+{
+    char buffer[40];
+    Snprintf(buffer, sizeof(buffer), "%u", value);
+    buffer[sizeof(buffer) - 1] = 0;
+    *this = buffer;
+    return *this;
+}
+
+EString& EString::Convert(const unsigned short* sz)
+{
+    Deallocate(m_p);
+    int length = ewcslen(sz);
+    m_p = AllocBuffer(length + 1);
+    CopyWStringToCharStr(sz, m_p, length + 1);
+    return *this;
+}
+
+EString& EString::Convert(float fValue)
+{
+    char buffer[40];
+    Snprintf(buffer, sizeof(buffer), "%f", fValue);
     buffer[sizeof(buffer) - 1] = 0;
     *this = buffer;
     return *this;
@@ -267,10 +432,22 @@ EString EString::ExtractFilename() const
     return EString(::ExtractFilename(szBuffer, m_p));
 }
 
+EString EString::ExtractPath() const
+{
+    char szBuffer[kMaxFileNameLength];
+    return EString(::ExtractPath(szBuffer, m_p));
+}
+
 void EString::AppendSlash()
 {
     char szBuffer[kMaxFileNameLength];
     *this = ::AppendSlash(szBuffer, m_p);
+}
+
+void EString::StripFilename()
+{
+    char szBuffer[kMaxFileNameLength];
+    *this = ::ExtractPath(szBuffer, m_p);
 }
 
 EString& EString::MakeLegalFilename()
@@ -293,6 +470,62 @@ EString& EString::MakeLegalSymbolName()
         }
     }
     return *this;
+}
+
+EString EString::ChangeExtension(const char* szExtension) const
+{
+    int nDot = ReverseFind('.');
+    if (nDot == -1)
+    {
+        return *this + szExtension;
+    }
+    return Left(nDot) + szExtension;
+}
+
+EString& EString::AppendPath(const char* szPath)
+{
+    char szBuffer[kMaxFileNameLength];
+    ::AppendSlash(szBuffer, m_p);
+    strcat(szBuffer, szPath);
+    *this = szBuffer;
+    return *this;
+}
+
+EString& EString::PadRight(int nLength, char c)
+{
+    while (GetLength() < nLength)
+    {
+        *this += c;
+    }
+    return *this;
+}
+
+bool EString::EndsWith(const char* sz) const
+{
+    int nStart = GetLength() - strlen(sz);
+    if (nStart < 0)
+    {
+        return false;
+    }
+    return strcmp(m_p + nStart, sz) == 0;
+}
+
+EString& EString::Prepend(const char* sz)
+{
+    Replace(0, 0, sz);
+    return *this;
+}
+
+bool EString::Contains(char c) const
+{
+    for (const char* p = m_p; *p; p++)
+    {
+        if (*p == c)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void EString::ForwardToBackSlashes()

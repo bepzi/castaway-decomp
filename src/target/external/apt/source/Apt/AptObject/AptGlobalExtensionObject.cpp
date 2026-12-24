@@ -1,4 +1,5 @@
-#include "target/external/apt/source/Apt/_Apt.h"
-#include "target/external/apt/source/Apt/_Apt.inl"
+#include <stddef.h>
 
-AptGlobalExtensionObject* gpGlobalExtensionObject;
+class AptGlobalExtensionObject;
+
+AptGlobalExtensionObject* gpGlobalExtensionObject = NULL;

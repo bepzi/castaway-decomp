@@ -20,54 +20,17 @@ namespace EA
 
             size_t GetBucket(const void* pKey) const { return ((size_t)pKey / kKeyAlignment) % mnBucketCount; }
 
-            bool Find(const void* pKey, void*** pppValue) const
-            {
-                if (mpBuckets)
-                {
-                    for (Node* pNode = mpBuckets[GetBucket(pKey)]; pNode; pNode = pNode->mpNext)
-                    {
-                        if (pNode->mpKey == pKey)
-                        {
-                            if (pppValue)
-                            {
-                                *pppValue = &pNode->mpValue;
-                            }
-                            return true;
-                        }
-                    }
-                }
-                return false;
-            }
+            typedef void* (*MallocFunction)(size_t, void*);
+            typedef void (*FreeFunction)(void*, void*);
 
-            bool Add(const void* pKey, void* pValue)
-            {
-                if ((mnNodeCount + 1) * 4 >= mnBucketCount * 2)
-                {
-                    size_t nNewBucketCount = mnBucketCount * 2 + 1;
-                    if (nNewBucketCount < mnMinBucketCount)
-                    {
-                        nNewBucketCount = mnMinBucketCount;
-                    }
-                    if (!Resize(nNewBucketCount))
-                    {
-                        return false;
-                    }
-                }
-
-                Node* const pNode = (Node*)mpMallocFunction(sizeof(Node), mpContext);
-                if (pNode)
-                {
-                    const size_t nBucket = GetBucket(pKey);
-                    Node* const pNext = mpBuckets[nBucket];
-                    pNode->mpKey = pKey;
-                    pNode->mpNext = pNext;
-                    pNode->mpValue = pValue;
-                    mpBuckets[nBucket] = pNode;
-                    mnNodeCount++;
-                }
-                return pNode != NULL;
-            }
-
+            void Init(size_t nMinBucketCount,
+                      MallocFunction pMallocFunction,
+                      FreeFunction pFreeFunction,
+                      void* pContext);
+            void Shutdown();
+            bool Find(const void* pKey, void*** pppValue) const;
+            bool Add(const void* pKey, void* pValue);
+            void* Remove(const void* pKey);
             bool Resize(size_t nBucketCount);
 
         private:
@@ -81,8 +44,8 @@ namespace EA
             size_t mnBucketCount;
             size_t mnMinBucketCount;
             size_t mnNodeCount;
-            void* (*mpMallocFunction)(size_t, void*);
-            void (*mpFreeFunction)(void*, void*);
+            MallocFunction mpMallocFunction;
+            FreeFunction mpFreeFunction;
             void* mpContext;
         };
 
@@ -171,8 +134,38 @@ namespace EA
                 uint64_t mnTotalFreeVolume;
             };
 
-            void FormatAllocationCount(char* pBuffer) const;
+            GeneralAllocatorDebug(
+                void* pInitialCore,
+                size_t nInitialCoreSize,
+                bool bShouldFreeInitialCore,
+                bool bShouldTrimInitialCore,
+                size_t (*pInitialCoreFreeFunction)(EA::Allocator::GeneralAllocator*, void*, size_t, void*),
+                void* pInitialCoreFreeFunctionContext);
+            ~GeneralAllocatorDebug();
+            bool Init(void* pInitialCore,
+                      size_t nInitialCoreSize,
+                      bool bShouldFreeInitialCore,
+                      bool bShouldTrimInitialCore,
+                      size_t (*pInitialCoreFreeFunction)(EA::Allocator::GeneralAllocator*, void*, size_t, void*),
+                      void* pInitialCoreFreeFunctionContext);
+            bool Shutdown();
+            void SetExternalDebugDataEnabled(bool bEnabled);
+            void SetDelayedFreePolicy(DelayedFreePolicy ePolicy, unsigned int nValue);
+            void ClearDelayedFrees();
+            void SetMetricsEnabled(bool bEnabled);
+            void TraceMetrics(const Metrics& metrics) const;
+            Metrics GetMetrics(bool bIncludeOverhead, bool bIncludeDebugData);
+            void TraceMetricsDifference(const Metrics& metrics, const Metrics& previousMetrics) const;
+            void* Malloc(size_t nSize, int nAllocationFlags);
+            void Free(void* pData);
+            void* MallocAligned(size_t nSize, size_t nAlignment, size_t nAlignmentOffset, int nAllocationFlags);
+            void* Realloc(void* pData, size_t nSize, int nAllocationFlags);
             void* Calloc(size_t nElementCount, size_t nElementSize, int nAllocationFlags);
+            bool CheckGuards();
+            bool CheckDelayedFrees();
+            bool GetAllocationName(const void* pData, char* pBuffer, size_t nBufferLength);
+            bool HasExternalDebugData(const void* pData);
+            void* CopyDebugData(void* pDest, const void* pSource, unsigned short nId);
 
         protected:
             void FlushDelayedFrees(DelayedFreePolicy ePolicy, unsigned int nValue);
@@ -184,6 +177,7 @@ namespace EA
                                size_t nAlignmentOffset);
             bool WriteBlockInfo(BlockInfo* pInfo, void* pData, bool bFill);
             bool AddExternalDebugData(const void* pData, size_t nSize, RecordField* pDebugData, int nUnknown);
+            void FillDelayedFree(Chunk* pChunk);
             bool VerifyDelayedFreeFill(const Chunk* pChunk);
             size_t DescribeAllocation(const Chunk* pChunk, char* pBuffer, size_t nBufferLength, bool bAppendDelimiter);
             size_t GetDebugDataSize(const void* pData, DebugDataPlacement ePlacement, const void** ppDebugData);
@@ -221,6 +215,10 @@ namespace EA
                 mnDelayedFreeVolume -= nSize;
                 FreeDelayedChunk(pChunk);
             }
+
+            static size_t GetChunkUsableSize(const Chunk* pChunk);
+            static void* MallocExternalDebugData(size_t nSize, void* pContext);
+            static void FreeExternalDebugData(void* pData, void* pContext);
 
             static size_t GetChunkDataEnd(const Chunk* pChunk)
             { return !GetChunkIsMMapped(pChunk) ? GetChunkSize(pChunk) + kChunkOverhead : GetChunkSize(pChunk); }
@@ -286,6 +284,18 @@ namespace EA
                 {
                     PPMAutoMutex autoMutex(pAllocator->mpMutex);
                     pAllocator->FreeInternal(pData);
+                }
+            }
+
+            void RemoveExternalDebugData(const void* pData)
+            {
+                if (mbExternalDebugDataEnabled)
+                {
+                    void* const pDebugData = mExternalDebugData.Remove(pData);
+                    if (pDebugData)
+                    {
+                        FreeDebugData(pDebugData);
+                    }
                 }
             }
 

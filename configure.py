@@ -367,7 +367,7 @@ if PS2:
         "-DEASTL_STD_ITERATOR_CATEGORY_ENABLED=0",
         "-DEASTL_DEBUGPARAMS_LEVEL=2",
     ]
-    cflags_ea = ["-O3", "-fshort-double", "-fshort-wchar", "-fno-builtin", *cflags_ps2]
+    cflags_ea = ["-O3", "-mmad", "-fshort-double", "-fshort-wchar", "-fno-builtin", *cflags_ps2]
     cflags_apt = ["-O2", "-mvu0-use-vf0-vf31", *cflags_ps2]
 
 # mwld version; also the default `mw_version` for every object that does not
@@ -494,7 +494,7 @@ config.warn_missing_source = False
 config.libs = [
     # ---------------------------------------------------- EA: game
     EaLib("game_animation", "game_animation", [
-        Object(Matching, "target/game/animation/game_animation_unity.cpp"),  # unity: 23 files
+        Object(Matching, "target/game/animation/game_animation_unity.cpp"),  # unity: 24 files
     ]),
     EaLib("game_cas", "game_cas", [
         Object(Matching, "target/game/cas/game_cas_unity.cpp"),  # unity: 21 files
@@ -510,9 +510,9 @@ config.libs = [
         Object(Matching, "target/game/simulator/core/bomb.cpp"),
         Object(Matching, "target/game/simulator/objectdata/objectdatafactory.cpp"),
         Object(Matching, "target/game/simulator/core/game_simulator_core2_unity.cpp"),  # unity: 35 files
-        Object(Matching, "target/game/simulator/core/game_simulator_core_unity.cpp"),  # unity: 50 files
+        Object(Matching, "target/game/simulator/core/game_simulator_core_unity.cpp"),  # unity: 51 files
         Object(Matching, "target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp"),  # unity: 6 files
-        Object(Matching, "target/game/simulator/utility/game_simulator_utility_unity.cpp"),  # unity: 12 files
+        Object(Matching, "target/game/simulator/utility/game_simulator_utility_unity.cpp"),  # unity: 13 files
     ]),
     EaLib("game_statemachine", "game_statemachine", [
         Object(Matching, "target/game/statemachine/game_statemachine_unity.cpp"),  # unity: 13 files
@@ -521,12 +521,12 @@ config.libs = [
         Object(Matching, "target/game/ui/core/game_ui_core_unity.cpp"),  # unity: 17 files
         Object(Matching, "target/game/ui/targets/game_ui_targets_cas_unity.cpp"),  # unity: 5 files
         Object(Matching, "target/game/ui/targets/game_ui_targets_s2c_unity.cpp"),  # unity: 18 files
-        Object(Matching, "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp"),  # unity: 21 files
+        Object(Matching, "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp"),  # unity: 22 files
         Object(Matching, "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp"),  # unity: 13 files
     ]),
     EaLib("game_app", "game_app", [
-        Object(Matching, "target/game/game_misc_unity.cpp"),  # unity: 6 files
-        Object(Matching, "target/game/game_unity.cpp"),  # unity: 53 files
+        Object(Matching, "target/game/game_misc_unity.cpp"),  # unity: 8 files
+        Object(Matching, "target/game/game_unity.cpp"),  # unity: 54 files
         Object(Matching, "target/game/Wii/game_wii_unity.cpp"),  # unity: 2 files
         Object(Matching, "target/game/weather/weather_unity.cpp"),  # unity: 2 files
     ]),
@@ -536,10 +536,10 @@ config.libs = [
     ]),
     EaLib("engine_effects", "engine_effects", [
         Object(Matching, "common/engine/effects/engine_effects2_unity.cpp"),  # unity: 3 files
-        Object(Matching, "common/engine/effects/engine_effects_unity.cpp"),  # unity: 6 files
+        Object(Matching, "common/engine/effects/engine_effects_unity.cpp"),  # unity: 8 files
     ]),
     EaLib("engine_graphics", "engine_graphics", [
-        Object(Matching, "common/engine/graphics/engine_graphics_unity.cpp"),  # unity: 20 files
+        Object(Matching, "common/engine/graphics/engine_graphics_unity.cpp"),  # unity: 23 files
     ]),
     EaLib("engine_manager", "engine_manager", [
         # Auto-inlining: the static initializer inlines EResourceManager() (see
@@ -554,12 +554,12 @@ config.libs = [
     ]),
     EaLib("engine_utility", "engine_utility", [
         Object(Matching, "common/engine/utility/e_cheatmenu.cpp"),
-        Object(Matching, "common/engine/utility/engine_utility_unity.cpp"),  # unity: 16 files
+        Object(Matching, "common/engine/utility/engine_utility_unity.cpp"),  # unity: 18 files
     ]),
     # ---------------------------------------------------- EA: base
     EaLib("base", "base", [
         Object(Matching, "common/base/core/base_core_engine_dependencies_unity.cpp"),  # unity: 4 files
-        Object(Matching, "common/base/core/base_core_unity.cpp"),  # unity: 46 files
+        Object(Matching, "common/base/core/base_core_unity.cpp"),  # unity: 57 files
         Object(Matching, "common/base/ngc/base_ngc_unity.cpp"),  # unity: 7 files
     ]),
     # --------------------------------------------------- EA: EASTL
@@ -633,15 +633,20 @@ for _lib in config.libs:
 # .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
 PS2_LINKED = {
     "common/base/core/base_core_engine_dependencies_unity.cpp",
+    "common/base/core/base_core_unity.cpp",
     "common/base/ps2/base_ps2_unity.cpp",
     "common/Eastl/1.03.00/source/fixed_pool.cpp",
     "common/Eastl/1.03.00/source/hashtable.cpp",
     "common/Eastl/1.03.00/source/red_black_tree.cpp",
+    "common/Eastl/1.03.00/source/string.cpp",
     "common/engine/core/engine_core_unity.cpp",
     "common/engine/effects/engine_effects2_unity.cpp",
     "common/engine/effects/engine_effects_unity.cpp",
     "common/engine/graphics/engine_graphics_unity.cpp",
     "common/engine/manager/engine_manager_unity.cpp",
+    "common/engine/ps2/engine_ps2_unity.cpp",
+    "common/engine/resource/engine_resource_unity.cpp",
+    "common/engine/utility/engine_utility_unity.cpp",
     "common/engine/utility/e_cheatmenu.cpp",
     "target/external/apt/source/Apt/Apt.cpp",
     "target/external/apt/source/Apt/AptActionInterpreter.cpp",
@@ -660,6 +665,7 @@ PS2_LINKED = {
     "target/external/apt/source/Apt/AptMiscObjects.cpp",
     "target/external/apt/source/Apt/AptMovie.cpp",
     "target/external/apt/source/Apt/AptNativeHash.cpp",
+    "target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.cpp",
     "target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp",
     "target/external/apt/source/Apt/AptObject/AptObject.cpp",
     "target/external/apt/source/Apt/AptObject/AptScriptColour.cpp",
@@ -685,13 +691,23 @@ PS2_LINKED = {
     "target/external/apt/source/Apt/DogmaAllocator.cpp",
     "target/external/apt/source/Apt/string/EAString.cpp",
     "target/external/apt/source/Apt/string/StringPool.cpp",
+    "target/game/animation/game_animation_unity.cpp",
     "target/game/cas/game_cas_unity.cpp",
+    "target/game/game_misc_unity.cpp",
+    "target/game/game_unity.cpp",
+    "target/game/interactor/game_interactor_unity.cpp",
+    "target/game/level/game_level_unity.cpp",
+    "target/game/simulator/core/bomb.cpp",
+    "target/game/simulator/core/game_simulator_core_unity.cpp",
     "target/game/simulator/core/syncaudio.cpp",
     "target/game/simulator/core/game_simulator_core2_unity.cpp",
     "target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp",
     "target/game/simulator/objectdata/objectdatafactory.cpp",
+    "target/game/simulator/utility/game_simulator_utility_unity.cpp",
     "target/game/statemachine/game_statemachine_unity.cpp",
+    "target/game/ui/core/game_ui_core_unity.cpp",
     "target/game/ui/targets/game_ui_targets_cas_unity.cpp",
+    "target/game/ui/targets/game_ui_targets_s2c_unity.cpp",
     "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp",
     "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp",
     "target/game/weather/weather_unity.cpp",

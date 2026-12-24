@@ -6,11 +6,13 @@
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_thread.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/ps2/e_ps2movie.h"
 #include "common/engine/utility/e_clock.h"
 
 class EFile;
+class EPs2Movie;
 class ERSampledata;
+
+extern EPs2Movie* _pCurrentMovie;
 
 struct EVoiceMessage
 {

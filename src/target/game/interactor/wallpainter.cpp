@@ -15,6 +15,7 @@
 
 const float InteractorModule::WallPainter::m_paperToolHeight = 3.5f;
 const float InteractorModule::WallPainter::m_wallHeight = 3.0f;
+const int InteractorModule::WallPainter::UNLIMITED_STOCK = -1;
 
 namespace InteractorModule
 {
@@ -57,7 +58,6 @@ void InteractorModule::WallPainter::OnCreate()
 void InteractorModule::WallPainter::OnDestroy()
 { InteractorManager::GetSingleton()->GetVisualizer()->DestroyResources(*this); }
 
-static const int kUnlimitedSegments = -1;
 void InteractorModule::WallPainter::OnStart(const InteractorModule::Interactor::InteractorParams* pParams)
 {
     InteractorInputManager::ButtonSemantic butSems[] = {
@@ -152,8 +152,8 @@ void InteractorModule::WallPainter::CommitTransaction(
 {
     CallbackData cbd;
     cbd.m_itemID = m_params.m_paperData.id;
-    // POTENTIAL RETAIL BUG: never true, UNLIMITED_STOCK isn't -1 here
-    if (m_segmentsThatRemainToBeBuilt == kUnlimitedSegments)
+    // POTENTIAL RETAIL BUG: never true, CalculateAvailableItemCount returns INT_MAX for an unlimited stock
+    if (m_segmentsThatRemainToBeBuilt == UNLIMITED_STOCK)
     {
         cbd.m_numChangeInNumSegments = 0;
     }
@@ -279,7 +279,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                 bIsValid = true;
             }
             else if (m_affectedWalls <= m_segmentsThatRemainToBeBuilt ||
-                     m_segmentsThatRemainToBeBuilt == kUnlimitedSegments)
+                     m_segmentsThatRemainToBeBuilt == UNLIMITED_STOCK)
             {
                 bIsValid = true;
             }
@@ -322,7 +322,6 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                     DiagonalSideSelector side = kNotSpecified;
                     EorGetAdjacentTile(segment, whichSide, side, curTile, endTile);
 
-                    int level = 1;
                     while (!gWorld->OutOfBounds(curTile) && !(curTile == endTile))
                     {
                         walls = gWorld->GetWall(curTile);
@@ -344,7 +343,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                             }
                         }
 
-                        if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != kUnlimitedSegments &&
+                        if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != UNLIMITED_STOCK &&
                             m_affectedWalls > m_segmentsThatRemainToBeBuilt)
                         {
                             bIsValid = false;
@@ -352,7 +351,7 @@ void InteractorModule::WallPainter::ValidateWallSegment()
                         }
 
                         curTile += CTilePt::sDirections[tileDir];
-                        curTile.mLevel = level;
+                        curTile.mLevel = 1;
                     }
 
                     if (m_affectedWalls == 0)
@@ -949,7 +948,7 @@ bool InteractorModule::WallPainter::FinalizePaperForRoom()
     const CTilePt* i;
     WallPattern pattern = (WallPattern)_globals.GetWallIndex(m_paperTileType);
 
-    bool bUnlimited = _globals.Cheats.m_cheatEnableFreeItems || m_segmentsThatRemainToBeBuilt == kUnlimitedSegments;
+    bool bUnlimited = _globals.Cheats.m_cheatEnableFreeItems || m_segmentsThatRemainToBeBuilt == UNLIMITED_STOCK;
     if (!bUnlimited && m_affectedWalls > m_segmentsThatRemainToBeBuilt && !(m_StateFlags & kStateFlagSellMode))
     {
         return false;
@@ -1162,13 +1161,13 @@ bool InteractorModule::WallPainter::SubmitPaperLine(const EVec2& v0,
     DiagonalSideSelector side = kNotSpecified;
     EorGetAdjacentTile(theSeg, whichSide, side, inTile, endPoint);
 
-    if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != kUnlimitedSegments &&
+    if ((m_StateFlags & kStateFlagBuyMode) && m_segmentsThatRemainToBeBuilt != UNLIMITED_STOCK &&
         m_affectedWalls > m_segmentsThatRemainToBeBuilt && !_globals.Cheats.m_cheatEnableFreeItems)
     {
         return false;
     }
 
-    if (m_segmentsThatRemainToBeBuilt != kUnlimitedSegments && bBuyMode == true)
+    if (m_segmentsThatRemainToBeBuilt != UNLIMITED_STOCK && bBuyMode == true)
     {
         m_segmentsThatRemainToBeBuilt -= m_affectedWalls;
     }
@@ -1309,12 +1308,12 @@ int InteractorModule::WallPainter::CalculateAvailableItemCount(int priceperitem)
     int result;
     if (_globals.Cheats.m_cheatEnableFreeItems)
     {
-        result = UNLIMITED_STOCK;
+        result = INT_MAX;
     }
     else
     {
         int funds = GetSimulatorFunds();
-        result = priceperitem != 0 ? funds / priceperitem : UNLIMITED_STOCK;
+        result = priceperitem != 0 ? funds / priceperitem : INT_MAX;
     }
 
     return result;

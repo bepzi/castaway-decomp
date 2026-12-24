@@ -25,7 +25,7 @@ public:
         EResource* m_resource;
     };
 
-    E_DECLARE_TYPE(ERDataset, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERDataset, EResource);
     virtual ~ERDataset();
     virtual void Load(EFile& pFile) {}
     virtual void DelRefSubResources();

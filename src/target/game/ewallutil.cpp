@@ -3,6 +3,7 @@
 #include "target/game/eroom_enums.h"
 #include "target/game/global.h"
 #include "target/game/walltile.h"
+#include "target/game/interactor/floortile.h"
 #include <string.h>
 #include "target/game/assets/models.h"
 
@@ -128,6 +129,16 @@ unsigned int RemapWallpaperId(unsigned int)
 {
     const WallSet& tiles = _globals.GetWallSet();
     return tiles[0]->shaderID;
+}
+
+unsigned int RemapFloorId(unsigned int id)
+{
+    const FloorSet& tiles = _globals.GetFloorSet();
+    if (id >= tiles.size())
+    {
+        id = 0;
+    }
+    return tiles[id]->shaderID;
 }
 
 unsigned int RemapWallShadowId(unsigned int id)

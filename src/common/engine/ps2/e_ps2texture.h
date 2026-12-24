@@ -30,6 +30,9 @@ public:
     virtual ~EPs2Texture();
     void* operator new(size_t size) { return _textureman.Alloc(size, 16); }
     void operator delete(void* p) { _textureman.Free(p); }
+    static unsigned char* AllocData(int size, int alignment)
+    { return (unsigned char*)_textureman.Alloc(size, alignment); }
+    static void FreeData(void* pData) { _textureman.Free(pData); }
     virtual bool Lock() { return false; }
     virtual void Unlock() {}
     virtual void Invalidate() {}

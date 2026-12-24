@@ -62,6 +62,7 @@ protected:
     FlashPiMenu::DirectControlData m_dcData;
 };
 
+int CountTaggedInteractions(InteractionList& interactions);
 void ColorStringForFlash(BString2& text, Interaction::tColor color);
 bool ColorIsHigherPriority(Interaction::tColor a, Interaction::tColor b);
 const unsigned short* GetObjectMenuName(cXObject* pObj);

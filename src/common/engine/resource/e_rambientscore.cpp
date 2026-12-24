@@ -1,8 +1,10 @@
 #include "common/engine/resource/e_rambientscore.h"
 #include <EASTL/vector.h>
+#include <string.h>
 #include "common/base/core/e_file.h"
 
 E_IMPLEMENT_TYPE(ERAmbientScore, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERAmbientScore)
 
 ERAmbientSound::ERAmbientSound()
 {
@@ -53,6 +55,13 @@ void ERAmbientSound::Load(EFile* pFile)
     {
         pFile->Read(&m_samples[i], sizeof(m_samples[i]));
     }
+}
+
+void ERAmbientScore::SetName(const char* name)
+{
+    delete[] m_name;
+    m_name = new char[strlen(name) + 1];
+    strcpy(m_name, name);
 }
 
 ERAmbientScore::ERAmbientScore()

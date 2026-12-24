@@ -67,11 +67,13 @@ extern "C"
     static char* local_fcvt(double value, int precision, int* dec, int* sign, char* pConversionBuffer)
     {
         float fval = value;
+        float fract;
         float integer;
         float tmp;
         int neg = 0;
         int expcnt = 0;
         char* buf = pConversionBuffer;
+        char* t = buf;
         char* p = pConversionBuffer + (kFcvtBufferSize - 1);
         __ieee_float_shape_type ieeef;
 
@@ -106,7 +108,7 @@ extern "C"
             fval = -fval;
         }
 
-        float fract = modf(fval, &integer);
+        fract = modf(fval, &integer);
         if (fval >= 1)
         {
             for (; integer; ++expcnt)
@@ -116,9 +118,8 @@ extern "C"
             }
         }
 
-        char* t = buf;
         *t++ = 0;
-        buf = t;
+        ++buf;
         if (expcnt)
         {
             for (++p; expcnt--;)
@@ -151,7 +152,7 @@ extern "C"
                 {
                     if (*scan == '.')
                     {
-                        --scan;
+                        scan -= 1;
                     }
                     if (++*scan <= '9')
                     {
@@ -178,7 +179,7 @@ extern "C"
 
                     if (*scan == '.')
                     {
-                        --scan;
+                        scan -= 1;
                     }
                     if (*scan != '0')
                     {
@@ -1333,7 +1334,7 @@ int Snprintf(char* pDestination, size_t n, const char* pFormat, ...)
 int Vsprintf(char* pDestination, const char* pFormat, VaListArgument arguments)
 { return Vsnprintf(pDestination, INT_MAX, pFormat, arguments); }
 
-static bool local_isspace(const char c)
+bool local_isspace(const char c)
 {
     if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f')
     {

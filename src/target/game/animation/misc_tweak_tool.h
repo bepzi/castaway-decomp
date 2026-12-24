@@ -31,6 +31,7 @@ public:
 
 public:
     virtual ~MiscTweakTool();
+    MiscTweakTool();
 };
 
 #endif

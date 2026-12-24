@@ -70,6 +70,9 @@ float gHouseSizeWeight;
 int gMoneyForNewFamily;
 float gYardScoreMultiplier;
 static NeighborhoodConstants NeighborhoodConstants_sTheClient;
+static bool sNeighborhoodConstantsLoaded = false;
+
+ConstantsClient* GetNeighborhoodConstantsClient() { return &NeighborhoodConstants_sTheClient; }
 
 void NeighborhoodConstants::UpdateConstants()
 {
@@ -339,6 +342,21 @@ int Neighborhood::Load(NghResFile* pFile)
 
     SetNeighborhoodVar(kNeighborhoodVarPlayer2NeighborID, 0);
     return err;
+}
+
+int Neighborhood::GetNumberOfFamiliesOnIslands()
+{
+    int count = 0;
+    FamilyImpl** i;
+    for (i = fFamilies.begin(); i != fFamilies.end(); i++)
+    {
+        int famNum = (*i)->GetNumber();
+        if (famNum >= kFirstIslandFamily && famNum <= kLastIslandFamily)
+        {
+            count++;
+        }
+    }
+    return count;
 }
 
 void Neighborhood::UpdateFamilyNumbers()
@@ -1027,6 +1045,20 @@ int Neighborhood::DeleteCharacter(Neighbor* n)
     return 0;
 }
 
+int Neighborhood::CountCharacters()
+{
+    int count = 0;
+    Neighbor** i;
+    for (i = fNeighbors.begin(); i != fNeighbors.end(); i++)
+    {
+        if (*i && (*i)->IsCharacter())
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
 int Neighborhood::GetFamilyFriendsCount(Family* family)
 {
     FamilyImpl* f = (FamilyImpl*)family;
@@ -1061,7 +1093,8 @@ SimCache& Neighborhood::GetSimCache() { return m_SimCache; }
 int Neighborhood::GetTotalAspirationPoints() const
 {
     int points = GetNeighborhoodVar(kNeighborhoodVarAspirationPointsLow);
-    return points + GetNeighborhoodVar(kNeighborhoodVarAspirationPointsHigh) * kAspirationPointsHighUnit;
+    points += GetNeighborhoodVar(kNeighborhoodVarAspirationPointsHigh) * kAspirationPointsHighUnit;
+    return points;
 }
 
 void Neighborhood::SetTotalAspirationPoints(int points)
@@ -1072,6 +1105,40 @@ void Neighborhood::SetTotalAspirationPoints(int points)
     }
     SetNeighborhoodVar(kNeighborhoodVarAspirationPointsLow, points % kAspirationPointsHighUnit);
     SetNeighborhoodVar(kNeighborhoodVarAspirationPointsHigh, points / kAspirationPointsHighUnit);
+}
+
+int Neighborhood::GetPlayer1AspirationPoints() const
+{
+    int points = GetNeighborhoodVar(kNeighborhoodVarUnknown14);
+    points += GetNeighborhoodVar(kNeighborhoodVarUnknown15) * kAspirationPointsHighUnit;
+    return points;
+}
+
+void Neighborhood::SetPlayer1AspirationPoints(int points)
+{
+    if (points > kMaxAspirationPoints)
+    {
+        points = kMaxAspirationPoints;
+    }
+    SetNeighborhoodVar(kNeighborhoodVarUnknown14, points % kAspirationPointsHighUnit);
+    SetNeighborhoodVar(kNeighborhoodVarUnknown15, points / kAspirationPointsHighUnit);
+}
+
+int Neighborhood::GetPlayer2AspirationPoints() const
+{
+    int points = GetNeighborhoodVar(kNeighborhoodVarUnknown16);
+    points += GetNeighborhoodVar(kNeighborhoodVarUnknown17) * kAspirationPointsHighUnit;
+    return points;
+}
+
+void Neighborhood::SetPlayer2AspirationPoints(int points)
+{
+    if (points > kMaxAspirationPoints)
+    {
+        points = kMaxAspirationPoints;
+    }
+    SetNeighborhoodVar(kNeighborhoodVarUnknown16, points % kAspirationPointsHighUnit);
+    SetNeighborhoodVar(kNeighborhoodVarUnknown17, points / kAspirationPointsHighUnit);
 }
 
 int Neighborhood::MoveIn(Family* f, int houseNum, bool bIsTransition)

@@ -7,11 +7,13 @@ class EMsgQueue
 {
 public:
     EMsgQueue();
+    EMsgQueue(int size);
     ~EMsgQueue();
     bool Create(int size);
     void Destroy();
     bool Send(unsigned int msg, bool bWait);
     bool Receive(unsigned int* pMsgOut, bool bWait);
+    int Flush();
     int GetCount();
     int GetSize() { return m_size; }
 

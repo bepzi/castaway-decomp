@@ -15,3 +15,12 @@ bool ESingleLock::Release()
 
     return !m_bAcquired;
 }
+
+bool ESingleLock::TryAcquire()
+{
+    if (m_bAcquired)
+    {
+        return true;
+    }
+    return Acquire(0);
+}

@@ -1,3 +1,4 @@
+#include "target/game/simulator/utility/bitgrid.cpp"
 #include "target/game/simulator/utility/bstring.cpp"
 #include "target/game/simulator/utility/bstring2.cpp"
 #include "target/game/simulator/utility/coordconversions.cpp"

@@ -33,6 +33,7 @@ public:
     virtual void Update();
     virtual ~EPs2Movie();
     virtual void ShowNextFrame();
+    void SkipFrames(int numFrames);
     int GetWidth() const { return m_mpeg.width; }
     int GetHeight() const { return m_mpeg.height; }
 
@@ -54,7 +55,6 @@ private:
     static const int kMpegWorkSize = 1484800;
     static const int kImageSize = kMaxMacroblocks * kMacroblockBytes;
     static const int kFramePacketSize = 152320;
-    static const int kBufferAlignment = 64;
     static const int kNumStreamingBlocks = 2;
     static const int kReadBufferSize = 262144;
     static const int kVideoBufferSize = 262144;
@@ -73,8 +73,6 @@ private:
     static int AudioStreamCallback(sceMpeg* pMpeg, sceMpegCbData* pData, void* pUser);
 
     static unsigned int RoundToIopTransfer(unsigned int size) { return size & ~(kIopTransferSize - 1); }
-    static void* AllocBuffer(unsigned int size);
-    static void FreeBuffer(void*& pBuffer);
 
     void UpdateAudio();
     void SendAudio(char* pData, unsigned int size, unsigned int iopBuffer, unsigned int iopBufferSize, bool bWait);

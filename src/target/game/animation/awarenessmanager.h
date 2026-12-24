@@ -88,6 +88,7 @@ public:
     bool IsMemoryAwarenessAnimPending() const { return (m_stateFlags & kStateFlagMemoryAwarenessAnimPending) != 0; }
     bool IsAutoCarryActive() const { return (m_stateFlags & kStateFlagAutoCarryActive) != 0; }
     void SetTimeMultiplier(float timeMultiplier) { m_timeMultiplier = timeMultiplier; }
+    void SetPauseMultiplier(float pauseMultiplier) { m_pauseMultiplier = pauseMultiplier; }
     AwarenessManager();
     void Reset();
     void ClearPendingCarryAnim();

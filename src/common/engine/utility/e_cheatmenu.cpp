@@ -1,3 +1,4 @@
+#include "common/base/e_standard_heap.h"
 #include "common/engine/utility/e_cheatmenu.h"
 #include "common/engine/utility/e_debugmenu.h"
 

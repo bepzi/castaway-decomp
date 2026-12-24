@@ -26,7 +26,9 @@ public:
     void SmoothRouteList(TileList* pTile, eastl::vector<int, eastl::allocator>& noSmoothArr, int beginIdx);
     void SmoothRouteList(TileList* pTile);
     EVec2 ConvertFTilePtToEVec2(FTilePt& pt);
+    int GetNoSmoothIdx(int i);
     bool SmoothThisSegment(int i);
+    int GetNumNoSmoothIdx() { return m_NoSmoothIdxArr.size(); }
 
 private:
     SAnimator2* m_pAnimator;

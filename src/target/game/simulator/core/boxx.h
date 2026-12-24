@@ -37,6 +37,8 @@ public:
     void UpdateLoadMusic();
     char* GetFrontEndMusicTrack(bool bCurrent);
     void StartFrontEndMusic(bool bCurrent);
+    char* GetDemoMusicTrack(bool bCurrent);
+    void NextDemoTrack();
     void StartMusicTrack(const char* trackName, float volumeScalar);
     void StartBuildBuyMusic();
     void StartCASMusic();

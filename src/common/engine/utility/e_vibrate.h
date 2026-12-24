@@ -22,6 +22,9 @@ struct VibrateControl
     static const int kMaxActuators = 2;
     static const int kNumDirectBytes = 6;
 
+    float GetMotorOneFrames() const;
+    float GetMotorTwoFrames() const;
+
     ActState Actuators[kMaxActuators];
     bool VibrationOn;
     unsigned char Port;
@@ -63,9 +66,12 @@ public:
     void StopAllVibration();
     bool UpdateVibration();
 #if defined(EA_PLATFORM_PS2)
+    bool VibrateMotorTwo(unsigned char Port, float Intensity, float Duration);
     bool StopMotorOne(unsigned char port);
     bool StopMotorTwo(unsigned char port);
     bool StopVibration(unsigned char port);
+    void Pause();
+    void Resume();
 
     static bool ExecuteTurnOn(VibrateControl* pControl);
     static void ExecuteTurnOff(VibrateControl* pControl);

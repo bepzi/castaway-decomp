@@ -31,6 +31,7 @@ public:
                                  ERCharacter*,
                                  EACNodeState* nodes);
     LinearSpring2D* GetTreeTrunkSpring(WindTree::eTreeType type);
+    void CalculateConstants(float fElasticMod, float fStiffMulFactor, float fDragMulFactor);
     void Reset();
 
     static TreeManager* s_pTreeManager;

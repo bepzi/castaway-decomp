@@ -20,6 +20,7 @@ public:
 
 int RemapWallId(TileWallsSegment id);
 unsigned int RemapWallpaperId(unsigned int);
+unsigned int RemapFloorId(unsigned int id);
 unsigned int RemapWallShadowId(unsigned int id);
 extern TileWallsSegment s_wallConfigIdMap[kNumTileWallsSegments];
 extern EWallSetup g_wallConfigs[kNumTileWallsSegments];

@@ -76,11 +76,27 @@ static const float kHighlightOtherMin = 0.7f;
 static const float kHighlightDirZ = -0.2f;
 
 float _newlightint = 1.1f;
+bool _ISOM_bCursorLight = false;
+float _cursorLightRadius = 9.0f;
+float _cursorLightHeight = 2.25f;
+bool _ISOM_bCursorLightOnly = false;
+float _cursorLightRed = 0.2f;
+float _cursorLightGreen = 0.6f;
+float _cursorLightBlue = 0.35f;
+bool _ISOM_bCursorLightPulse = false;
+float _cursorLightMin = 0.7f;
+float _cursorLightMax = 1.3f;
+float _cursorLightPeriod = 1.2f;
 EVec3 _hlcolor(1.0f, 1.0f, 0.65f);
 EVec3 _hlcolor2(1.1f, 0.65f, 0.65f);
 ERShader* ISimsObjectModel::m_pWhiteShader = NULL;
 bool _ISOM_bUpdateWarn = false;
 bool _ISOM_bInitWarn = false;
+bool _ISOM_bCursorLightDir = false;
+float _cursorLightDirScale = 0.8f;
+float _cursorLightDirX = -0.7f;
+float _cursorLightDirY = 0.0f;
+float _cursorLightDirZ = 0.7f;
 E_IMPLEMENT_TYPE(ISimsObjectModel, 0);
 E_IMPLEMENT_TYPE(ISimsWallObjectModel, 0);
 E_IMPLEMENT_TYPE(ISimsMultiTileObjectModel, 0);
@@ -1481,6 +1497,62 @@ void ISimsObjectModel::BlendHighlights(ELights* pLights, bool*)
         pLights->dir[2].vDir.Normalize();
         pLights->numDir = 3;
     }
+}
+
+void ISimsObjectModel::AddCursorLight(ELights* pLights)
+{
+    if (!_ISOM_bCursorLight)
+    {
+        return;
+    }
+
+    float intensity = 1.0f;
+    if (_ISOM_bCursorLightPulse)
+    {
+        m_cursorLightTime += _dt;
+        if (m_cursorLightTime > _cursorLightPeriod)
+        {
+            m_cursorLightTime = 0.0f;
+        }
+        float mu = HermiteBlend(m_cursorLightTime / _cursorLightPeriod, 0.0f, 0.0f);
+        intensity = BlendFloat(mu, _cursorLightMin, _cursorLightMax);
+    }
+
+    ESimsCam* cam = _gd.GetPlayerCamera();
+    EVec3 vColor(_cursorLightRed, _cursorLightGreen, _cursorLightBlue);
+    vColor *= intensity;
+
+    ELights lights;
+    if (_ISOM_bCursorLightOnly)
+    {
+        lights.amb = pLights->amb;
+    }
+    else
+    {
+        lights = *pLights;
+    }
+
+    EPointLight& point = lights.point[0];
+    point.vPos = cam->GetCursorPos() + EVec3(0.0f, 0.0f, _cursorLightHeight);
+    point.radius = _cursorLightRadius;
+    point.vColor = vColor;
+    lights.numPoint = 1;
+
+    if (_ISOM_bCursorLightDir && lights.numDir < ELights::kMaxDirLights)
+    {
+        float angle = -ANGLE_DTOR(cam->GetRotAng());
+        float cosine = cosf(angle);
+        float sine = sinf(angle);
+
+        EDirLight& dir = lights.dir[lights.numDir++];
+        dir.vDir.x = cosine * _cursorLightDirX - sine * _cursorLightDirY;
+        dir.vDir.y = sine * _cursorLightDirX + cosine * _cursorLightDirY;
+        dir.vDir.z = _cursorLightDirZ;
+        dir.vColor = _cursorLightDirScale * vColor;
+    }
+
+    POINT_LIGHTS_TO_DIRECTIONAL(lights, m_instanceData.m_boundSphere.vCenter);
+    *pLights = lights;
 }
 
 void ISimsObjectModel::DoLightingCalculation()

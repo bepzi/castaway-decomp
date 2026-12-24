@@ -3,6 +3,7 @@
 #include "common/base/core/fvec3.h"
 #include "target/game/simulator/core/passiveinfluencemap.h"
 #include "target/game/simulator/core/world.h"
+#include "target/game/animation/autorun_tweak_tool.h"
 #include "target/game/animation/awareness_tweak_tool.h"
 #include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/manager/e_animman.h"
@@ -21,7 +22,9 @@
 #include "target/game/simulator/core/icongroup.h"
 #include "target/game/assets/models.h"
 
+float AwarenessManager::kMaxDistance = 100000.0f;
 float AwarenessManager::kAwarenessSmallEpsilon = 0.0001f;
+const char* g_szAutoCarry = "Auto Carry";
 
 AwarenessManager::AwarenessManager()
 {
@@ -158,16 +161,13 @@ void AwarenessManager::SetIsRaining(bool newVal)
     }
 }
 
-static const float kPlayerAutoRunDistance = 4.0f;
-static const float kNpcAutoRunDistance = 5.0f;
-
 bool AwarenessManager::AwarenessAutoRunCheck(float fRouteDistance) const
 {
     float autoRunTestDistance;
     bool bRetVal = false;
     if (m_stateFlags & kStateFlagPlayerControl)
     {
-        autoRunTestDistance = kPlayerAutoRunDistance;
+        autoRunTestDistance = AutorunTweakTool::kPlayerAutoRunDistance;
         if (fRouteDistance >= autoRunTestDistance)
         {
             bRetVal = true;
@@ -175,7 +175,7 @@ bool AwarenessManager::AwarenessAutoRunCheck(float fRouteDistance) const
     }
     else if (GetSimulator()->GetGlobal(cSimulator::kSimGlobalIsRaining))
     {
-        autoRunTestDistance = kNpcAutoRunDistance;
+        autoRunTestDistance = AutorunTweakTool::kNpcAutoRunDistance;
         if (fRouteDistance >= autoRunTestDistance)
         {
             bRetVal = true;
@@ -399,6 +399,37 @@ bool AwarenessManager::SetAwarenessTargetAngle(cXObject* awarenessTargetObject)
     return bRetVal;
 }
 
+inline bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
+{
+    bool bRetVal = true;
+    if (animState == SAnimator2::kAnimStateSMSkill)
+    {
+        bRetVal = false;
+    }
+    else if (m_pPerson->IsInSocialMode() == true)
+    {
+        bRetVal = false;
+    }
+    else if (m_pPerson->GetCurrentInteractionStackObject() != NULL && !m_pSAnimator->IsRouting())
+    {
+        bRetVal = false;
+    }
+    else if (m_pPerson->GetPersonData(cXPerson::kPersonDataLocomotionState) > SAnimator2::SANIMATOR2_LOCOMOTION_LAND)
+    {
+        bRetVal = false;
+    }
+    else
+    {
+        EACTrack* pTrack = m_pAC->GetExecutingTrack();
+        if (pTrack == NULL || (pTrack->animDef.flags & E_ANIMDEF_NO_AWARENESS))
+        {
+            bRetVal = false;
+        }
+    }
+
+    return bRetVal;
+}
+
 void AwarenessManager::handlePassiveInfluenceAnimation(unsigned int animState)
 {
     if (!(m_stateFlags & kStateFlagPassiveInfluenceAnimStarted))
@@ -549,37 +580,6 @@ bool AwarenessManager::ClearAwareOfObject(cXObject* obj)
         return true;
     }
     return false;
-}
-
-inline bool AwarenessManager::ShouldAwarenessBeActive(unsigned int animState)
-{
-    bool bRetVal = true;
-    if (animState == SAnimator2::kAnimStateSMSkill)
-    {
-        bRetVal = false;
-    }
-    else if (m_pPerson->IsInSocialMode() == true)
-    {
-        bRetVal = false;
-    }
-    else if (m_pPerson->GetCurrentInteractionStackObject() != NULL && !m_pSAnimator->IsRouting())
-    {
-        bRetVal = false;
-    }
-    else if (m_pPerson->GetPersonData(cXPerson::kPersonDataLocomotionState) > SAnimator2::SANIMATOR2_LOCOMOTION_LAND)
-    {
-        bRetVal = false;
-    }
-    else
-    {
-        EACTrack* pTrack = m_pAC->GetExecutingTrack();
-        if (pTrack == NULL || (pTrack->animDef.flags & E_ANIMDEF_NO_AWARENESS))
-        {
-            bRetVal = false;
-        }
-    }
-
-    return bRetVal;
 }
 
 bool AwarenessManager::IsTimeToCheckMemoryAwareness(unsigned int animState)

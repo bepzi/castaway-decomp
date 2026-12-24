@@ -3,6 +3,9 @@
 
 char* MakeLegalFilename(char* szDest, const char* szSource);
 char* ExtractFilename(char* szDest, const char* szSource);
+void CollapsePath(char* sz);
 char* AppendSlash(char* szDest, const char* szSource);
+char* MakeRelativePath(char* szDest, const char* szSource, const char* szBase);
+char* ExtractPath(char* szDest, const char* szSource);
 
 #endif

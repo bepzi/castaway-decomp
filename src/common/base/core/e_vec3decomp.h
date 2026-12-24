@@ -17,12 +17,15 @@ public:
     void Init(EBitArray* pData, int pos);
     void* operator new(size_t size);
     void operator delete(void* p);
+    int GetNumBits() const;
     EVec3 GetFrame(float frame);
     void NextSegment(float);
     void LastSegment(float);
     void Reset();
+    void SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame);
     void ResetEnd();
     void ReadAllVs();
+    void GetKeyframes(EVec3Keyframe* pKeyframes);
     void GetKeyframe(int keyframe, EVec3Keyframe& out);
     void GetVecVal(int pos, EVec3& v);
     void GetVPoint(int keyframe, EVec3& v, bool& continuous);

@@ -430,10 +430,36 @@ RBIteratorPtrType* ERedBlackTree::Find(unsigned int key, unsigned int* pValue) c
     return NULL;
 }
 
+RBIteratorPtrType* ERedBlackTree::FindEntry(unsigned int key, unsigned int value) const
+{
+    for (RBIteratorPtrType* i = Head(); IsValid(i); i = Next(i))
+    {
+        if (GetKey(i) == key && GetValue(i) == value)
+        {
+            return i;
+        }
+    }
+    return NULL;
+}
+
 void ERedBlackTree::RemoveAll()
 {
     m_list.DeleteAll();
     m_pRoot = &m_sentinel;
+}
+
+void ERedBlackTree::RemoveValue(unsigned int value)
+{
+    RBIteratorPtrType* i = Head();
+    while (IsValid(i))
+    {
+        RBIteratorPtrType* next = Next(i);
+        if (GetValue(i) == value)
+        {
+            Remove(i);
+        }
+        i = next;
+    }
 }
 
 int ERedBlackTree::GetSize() const { return m_list.GetSize(); }
@@ -461,4 +487,28 @@ void ERedBlackTree::SetValues(const ERedBlackTree& s, bool allowDuplicates)
             SetValue(key, value);
         }
     }
+}
+
+bool ERedBlackTree::operator==(const ERedBlackTree& s) const
+{
+    RBIteratorPtrType* i = Head();
+    RBIteratorPtrType* j = s.Head();
+    while (IsValid(i))
+    {
+        if (!IsValid(j))
+        {
+            return false;
+        }
+        if (GetKey(i) != GetKey(j))
+        {
+            return false;
+        }
+        if (GetValue(i) != GetValue(j))
+        {
+            return false;
+        }
+        i = Next(i);
+        j = Next(j);
+    }
+    return !IsValid(j);
 }

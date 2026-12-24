@@ -16,21 +16,23 @@ class ETypeInfo;
 class TArrayERSoundEventAllocator
 {
 public:
-    static void Free(void* p);
-    static void* Alloc(unsigned long n);
-    static void* AllocAligned(unsigned long n, unsigned long a);
+    static void Free(void* p) { g_soundeventman.Free(p); }
+    static void* Alloc(unsigned long n) { return g_soundeventman.Alloc(n, 8); }
+    static void* AllocAligned(unsigned long n, unsigned long a) { return g_soundeventman.Alloc(n, a); }
 };
 
 class ERSoundEvent : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERSoundEvent, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERSoundEvent, EResource);
     virtual ~ERSoundEvent();
     void* operator new(size_t size) { return g_soundeventman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
-    void operator delete(void* p);
+    void operator delete(void* p) { g_soundeventman.Free(p); }
     virtual void Refresh(EFile* pFile);
     int GetEventType() { return m_eventType; }
+    int GetProbability() { return m_prob; }
+    void SetProbability(int probability) { m_prob = probability; }
     ERSoundEvent();
     void Load(EFile* binaryFile);
     void AddRefSoundsEffects();

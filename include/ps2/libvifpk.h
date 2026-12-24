@@ -16,6 +16,8 @@
 #define SCE_VIF1_SET_MSCAL(vuaddr) SCE_VIF1_SET(0x14, 0, vuaddr)
 #define SCE_VIF1_SET_MSCALF(vuaddr) SCE_VIF1_SET(0x15, 0, vuaddr)
 #define SCE_VIF1_SET_MSCNT() SCE_VIF1_SET(0x17, 0, 0)
+#define SCE_VIF1_SET_STMASK() SCE_VIF1_SET(0x20, 0, 0)
+#define SCE_VIF1_SET_STROW() SCE_VIF1_SET(0x30, 0, 0)
 #define SCE_VIF1_SET_STCOL() SCE_VIF1_SET(0x31, 0, 0)
 #define SCE_VIF1_SET_DIRECT(count) SCE_VIF1_SET(0x50, 0, count)
 #define SCE_VIF1_SET_UNPACK(vuaddr, num, type) SCE_VIF1_SET(0x60 | (type), num, vuaddr)

@@ -104,17 +104,6 @@ enum PlanWorkbenchLevel
     kPlanWorkbenchWood = 2
 };
 
-enum PlanSkill
-{
-    kPlanSkillCleaning = 9,
-    kPlanSkillCooking = 10,
-    kPlanSkillCharisma = 11,
-    kPlanSkillMechanical = 12,
-    kPlanSkillCreativity = 15,
-    kPlanSkillBody = 17,
-    kPlanSkillLogic = 18
-};
-
 enum ToolProp
 {
     kToolPropHand = 0,

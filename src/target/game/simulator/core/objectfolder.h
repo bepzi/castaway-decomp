@@ -11,6 +11,7 @@
 #include "target/game/simulator/utility/bstring.h"
 #include "target/game/simulator/core/behaviorfinder.h"
 #include "target/game/simulator/core/commander.h"
+#include "common/engine/resource/e_redithtreeset.h"
 #include "target/game/simulator/core/namespaceselector.h"
 #include "target/game/simulator/objectdata/objectdataobjdefinition.h"
 #include "target/game/cas/cassimdescription.h"
@@ -35,16 +36,16 @@ namespace Sim
 }
 class StringBuffer;
 class iResFile;
+struct RumbleDataElement;
 
 static const unsigned int kInvalidNamespaceID = 0xFFFFFFFF;
 
 class ObjectFolder : public BehaviorFinder, public Commander
 {
 public:
-    static const char* GetRumbleTableName();
-    virtual void ReconBehavior(Behavior** behavior, ReconBuffer* r, int version);
     virtual ~ObjectFolder();
     virtual bool DoCommand(short command, int info);
+    virtual void ReconBehavior(Behavior** behavior, ReconBuffer* r, int version);
     static unsigned int GetGlobNamespaceID() { return fGlobalFileID; }
     void FlushNamespaceCaches() { m_namespaceSels.clear(); }
     BehaviorFinder* GetBehaviorFinder() { return this; }
@@ -56,6 +57,7 @@ public:
     ObjSelector* GetSubTileSelector(ObjSelector* original, int x, int y, int levelOff);
     ObjSelector* GetLeadSelector(ObjSelector* original);
     ObjSelector* GetNthSubSelector(ObjSelector* original, int n);
+    int GetSubSelectorGUIDs(ObjSelector* original, eastl::vector<int, eastl::allocator>& guids);
     ObjSelector* GetMasterSelector(ObjSelector* original);
     void Init(const char* scenPath, bool skipDisabled);
     void Destroy();
@@ -70,11 +72,13 @@ public:
                      const Sim::NPC* pNPCBody);
     void OpenResFile(ObjSelector* sel);
     void LoadDatabase();
+    const RumbleDataElement* GetRumbleData(const char* name);
     void ReconSelector(ObjSelector** selector, ReconBuffer* r, bool bUseSaveTypes, int version);
     signed short GetGuid16FromGuid(int guid);
     int GetGuidFromGuid16(short guid16);
     bool GuidAlreadyExists(int guid);
     void AddNewGuid(int guid);
+    iResFile* GetFileByName(const char* name);
     iResFile* GetFileByID(unsigned int fileID);
     void LoadUserData(iResFile* file);
     void SaveUserData(iResFile* file);
@@ -97,8 +101,12 @@ public:
     int Save(iResFile* file);
     int Load(iResFile* file);
     void DoStream(ReconBuffer* rb, int version);
+    void ClearTypeAttributes();
     void GetTreeTable(ObjSelector* sel);
+    bool HasTreeTable(int guid);
     void ClearAllCaches();
+    void ClearCache(ObjSelector* pSelector);
+    bool IsNamespaceCached(unsigned int id);
     NamespaceSelector* GetNamespaceSelector(unsigned int id);
 
     static unsigned int fGlobalFileID;

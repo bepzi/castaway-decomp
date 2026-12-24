@@ -9,6 +9,7 @@ static float c_intensityLarge[2] = { 0.28f, 0.4f };
 static float c_intensityRegular[2] = { 0.24f, 0.4f };
 static float c_intensitySmall[2] = { 0.22f, 0.4f };
 float _portalOffset = 0.8f;
+float _portalIntensity = 0.16f;
 E_IMPLEMENT_TYPE(EIPortalPointLight, 0);
 
 E_IMPLEMENT_TYPE_STREAMING(EIPortalPointLight)

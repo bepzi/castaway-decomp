@@ -53,27 +53,37 @@ public:
     void QueueSetupFrameBuffer();
     void QueueSwapBuffer();
     void QueueCompletionEvent(EEvent& event);
+    void QueueEndFrame(uint64_t frame);
     void NextTextureBatch();
     void EndFrame();
+    void EndFrameAndWait();
     void Suspend();
     void Resume();
     int SetupFrameBuffer();
     void SendMovieFrame(void* pData);
+    uint64_t GetFrame() const { return m_frame; }
+    uint64_t GetRenderedFrame() { return m_renderedFrame; }
+    uint64_t GetRenderedTextureBatch() { return m_renderedTextureBatch; }
+    uint64_t GetLoadedTextureBatch() { return m_loadedTextureBatch; }
     void WaitForVBlank() { m_vblankEvent.Wait(); }
     void WaitForCompletion(uint64_t textureBatch, uint64_t frame)
     {
-        uint64_t lastFrame = m_frame - 1;
-        do
+        uint64_t lastFrame = GetFrame() - 1;
+        while (GetRenderedFrame() < lastFrame || GetLoadedTextureBatch() < textureBatch || GetRenderedFrame() < frame)
         {
-        } while (m_renderedFrame < lastFrame || m_loadedTextureBatch < textureBatch || m_renderedFrame < frame);
+        }
     }
+    uint64_t GetCompletedTextureLoads() { return m_completedTextureLoads; }
+    int GetNumQueuedDisplayLists() { return m_numQueuedDisplayLists; }
 
-    static unsigned int GetTextureRingSize() { return kTextureRingSize; }
+    static unsigned int GetTextureRingSizeKB() { return kTextureRingSize >> 10; }
     static unsigned int GetTextureRingUsed() { return s_textureRingUsed; }
     static unsigned int GetTextureRingPeakUsed() { return s_textureRingPeakUsed; }
     static unsigned int GetTextureRingAllocCount() { return s_textureRingAllocCount; }
     static void ResetTextureRingUsed() { s_textureRingUsed = 0; }
     static void ResetTextureRingPeakUsed() { s_textureRingPeakUsed = 0; }
+
+    bool HasMoreDisplayListsQueued(int count) const { return m_numQueuedDisplayLists > count; }
 
     unsigned int m_textureBatchBlock;
     unsigned int m_textureBatchSize;
@@ -116,22 +126,9 @@ protected:
     void AddTextureCommand(EPs2RendCommand* pCommand);
     void ProcessRenderQueue(bool fromInterrupt);
     void ProcessTextureQueue(bool fromInterrupt);
+    void ProcessQueues(bool fromInterrupt);
     void* AllocTextureRing(int size);
-    bool IsTextureRingUsed(unsigned char* pStart, int size)
-    {
-        unsigned char* pWrite = s_pTextureRingWrite;
-        unsigned char* pRead = s_pTextureRingRead;
-        if (pWrite == pRead)
-        {
-            return false;
-        }
-
-        if (pRead < pWrite)
-        {
-            return pStart < pWrite && pStart + size >= pRead;
-        }
-        return pStart < pWrite || pStart + size >= pRead;
-    }
+    bool IsTextureRingUsed(unsigned char* pStart, int size);
     void SendTextures();
     void SignalPendingEvent()
     {

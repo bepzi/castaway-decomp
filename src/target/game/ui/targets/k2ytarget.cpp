@@ -31,6 +31,15 @@ K2YTarget::KeyboardWorkOrder::KeyboardWorkOrder()
     m_DestinationString = NULL;
 }
 
+K2YTarget::KeyboardWorkOrder::KeyboardWorkOrder(char* titleLookup,
+                                                const unsigned short* defaultText,
+                                                unsigned short* destinationString)
+{
+    m_TitleLookup = titleLookup;
+    m_DefaultText = defaultText;
+    m_DestinationString = destinationString;
+}
+
 void K2YTarget::KeyboardWorkOrder::Initialize(char* titleLookup,
                                               const unsigned short* defaultText,
                                               unsigned short* destinationString)

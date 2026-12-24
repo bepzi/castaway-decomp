@@ -34,6 +34,7 @@
 #include "common/engine/resource/resfile.h"
 #include "common/engine/resource/globalresfile.h"
 #include "common/engine/resource/e_rquickdata.h"
+#include "common/engine/resource/rumbledataelement.h"
 #include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/wcharutil.h"
@@ -45,6 +46,7 @@
 const char* gTemplatePersonName = "templateperson";
 const char* gTemplatePetName = "templatepet";
 unsigned int ObjectFolder::fGlobalFileID = 0xFFFFFFFF;
+bool gTraceDataLoading = false;
 
 static void ConvertToBackslash(StringBuffer& str)
 {
@@ -292,6 +294,33 @@ ObjSelector* ObjectFolder::GetNthSubSelector(ObjSelector* original, int n)
     }
 
     return NULL;
+}
+
+int ObjectFolder::GetSubSelectorGUIDs(ObjSelector* original, eastl::vector<int, eastl::allocator>& guids)
+{
+    ObjSelector* subsel = NULL;
+    const ObjDefinition* header = original->GetDefinition();
+    signed short masterID = header->masterID;
+    if (header->IsSingleTile())
+    {
+        return 0;
+    }
+
+    while ((subsel = GetNextSelector(subsel)) != NULL)
+    {
+        if (!subsel->TestFromSameFile(original))
+        {
+            continue;
+        }
+
+        header = subsel->GetDefinition();
+        if (header->masterID == masterID && !header->IsMasterObject())
+        {
+            guids.push_back(header->guid);
+        }
+    }
+
+    return guids.size();
 }
 
 ObjSelector* ObjectFolder::GetMasterSelector(ObjSelector* original)
@@ -727,7 +756,14 @@ void ObjectFolder::LoadDatabase()
     _edithtreesetman.DelRefAll();
 }
 
-const char* ObjectFolder::GetRumbleTableName() { return "RumbleDataElement"; }
+const RumbleDataElement* ObjectFolder::GetRumbleData(const char* name)
+{
+    const ERQTable<RumbleDataElement>* pTable;
+    const RumbleDataElement* pRumble;
+    m_pObjectData->GetTable<RumbleDataElement>("RumbleDataElement", &pTable);
+    m_pObjectData->GetRow<RumbleDataElement>(pTable, name, &pRumble);
+    return pRumble;
+}
 
 void ObjectFolder::ReconSelector(ObjSelector** selector, ReconBuffer* r, bool bUseSaveTypes, int version)
 {
@@ -786,7 +822,11 @@ static const int kGuid16Modulus = 61578;
 
 signed short ObjectFolder::GetGuid16FromGuid(int guid) { return guid % kGuid16Modulus; }
 
-int ObjectFolder::GetGuidFromGuid16(short guid16) { return m_guid16Map[guid16]; }
+int ObjectFolder::GetGuidFromGuid16(short guid16)
+{
+    E_ASSERT(m_guid16Map.find(guid16) != m_guid16Map.end());
+    return m_guid16Map[guid16];
+}
 
 bool ObjectFolder::GuidAlreadyExists(int guid)
 {
@@ -848,6 +888,20 @@ void ObjectFolder::ReconBehavior(Behavior** behavior, ReconBuffer* r, int versio
     {
         *behavior = NULL;
     }
+}
+
+iResFile* ObjectFolder::GetFileByName(const char* name)
+{
+    const ERQTable<ResFile>* pTable;
+    const ResFile* pResFileData;
+    m_pObjectData->GetTable<ResFile>("ResFile", &pTable);
+    m_pObjectData->GetRow<ResFile>(pTable, name, &pResFileData);
+    if (!pResFileData)
+    {
+        return NULL;
+    }
+
+    return fQuickFileList->Get(pResFileData);
 }
 
 iResFile* ObjectFolder::GetFileByID(unsigned int fileID)
@@ -1266,6 +1320,14 @@ void ObjectFolder::DoStream(ReconBuffer* rb, int version)
     }
 }
 
+void ObjectFolder::ClearTypeAttributes()
+{
+    for (ObjectTypeAttrBlock** i = fTypeAttrBlocks.begin(); i != fTypeAttrBlocks.end(); i++)
+    {
+        (*i)->Clear();
+    }
+}
+
 bool ObjectFolder::DoCommand(short command, int info) { return true; }
 
 void ObjectFolder::GetTreeTable(ObjSelector* sel)
@@ -1325,6 +1387,12 @@ void ObjectFolder::GetTreeTable(ObjSelector* sel)
     }
 }
 
+bool ObjectFolder::HasTreeTable(int guid)
+{
+    ObjSelector* sel = GetSelectorByGUID(guid);
+    return sel && sel->fTreeTable;
+}
+
 void ObjectFolder::ClearAllCaches()
 {
     FlushNamespaceCaches();
@@ -1371,6 +1439,16 @@ void UserDataSaveLoad::DoStream(ReconBuffer* r, int version)
     }
 }
 
+void ObjectFolder::ClearCache(ObjSelector* pSelector)
+{
+    if (pSelector)
+    {
+        pSelector->ResetAnimTables();
+        pSelector->fTreeTable = (ITreeTable*)NULL;
+        pSelector->mpFnTable = (ObjFnTable*)NULL;
+    }
+}
+
 NamespaceSelector* ObjectFolder::GetNamespaceSelector(unsigned int id)
 {
     if (id == -1)
@@ -1387,4 +1465,13 @@ NamespaceSelector* ObjectFolder::GetNamespaceSelector(unsigned int id)
 
     m_namespaceSels[id] = NamespaceSelector(id);
     return &m_namespaceSels[id];
+}
+
+bool ObjectFolder::IsNamespaceCached(unsigned int id)
+{
+    if (id == -1)
+    {
+        return false;
+    }
+    return m_namespaceSels.find(id) != m_namespaceSels.end();
 }

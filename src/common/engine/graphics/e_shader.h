@@ -38,6 +38,7 @@ public:
     virtual void SetAlternateShader(EShader*) {}
     EMaterial* GetMaterial() const { return (EMaterial*)&m_sd.mat; }
     const EShaderDef* GetShaderDef() const { return &m_sd; }
+    unsigned int GetNumRenderPasses() const { return m_sd.nRenderPasses; }
     bool IsAlphaShader() const { return m_sd.IsAlphaShader(); }
     const char* GetName() const { return "Shader"; }
     virtual void SetAlphaTestThreshold(float threshold, int pass) { m_sd.rp[pass].alphaTestThreshold = threshold; }

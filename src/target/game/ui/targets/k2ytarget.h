@@ -43,6 +43,7 @@ public:
     struct KeyboardWorkOrder
     {
         KeyboardWorkOrder();
+        KeyboardWorkOrder(char* titleLookup, const unsigned short* defaultText, unsigned short* destinationString);
         void Initialize(char* titleLookup, const unsigned short* defaultText, unsigned short* destinationString);
 
         char* m_TitleLookup;

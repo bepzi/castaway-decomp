@@ -2,7 +2,7 @@
 
 Commander* Commander::sList = NULL;
 int Commander::sId = 0;
-Globs* globs = NULL;
+bool gTraceCommands = false;
 
 Commander::Commander()
 {

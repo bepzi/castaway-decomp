@@ -197,6 +197,7 @@ public:
                  bool doAlloc);
     void DrawWall(ERC* prc);
     static void getWallNormalOnSideOfCursor(const EVec3& v0, const EVec3& v1, const EVec2&, EVec2& vNorm);
+    float GetDistToCursor(const EVec2& vCursorPos);
     int DrawWallpaperPreview(ERC* prc, const EVec2& vCursorPos);
     int CountWalls();
     bool HasSegment(TileWallsSegment seg, CTilePt& c0, CTilePt& c1) const;

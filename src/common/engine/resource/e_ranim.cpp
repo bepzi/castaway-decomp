@@ -11,11 +11,24 @@
 
 unsigned long ERAnim::m_allocatedAnims = 0;
 E_IMPLEMENT_TYPE(ERAnim, 1);
+E_IMPLEMENT_TYPE_STREAMING(ERAnim)
 ERAnim::ERAnim()
 {
     m_nFrames = 0;
     m_vTransAccum = m_vRotAccum = EVec3(1.0f);
     m_allocatedAnims++;
+}
+
+const EAnimEvent* ERAnim::FindEvent(EAnimEventType type, int frame) const
+{
+    for (int i = 0; i < m_events.GetSize(); i++)
+    {
+        if (m_events[i].type == type && m_events[i].frame == frame)
+        {
+            return &m_events[i];
+        }
+    }
+    return NULL;
 }
 
 #if defined(EA_PLATFORM_PS2)
@@ -110,9 +123,8 @@ unsigned int CopyERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>
     return buff - start;
 }
 
-static inline unsigned int CopyERAnimMorphWeightChannelArray(
-    TArray<EMorphWeightChannelNodeDataPos, TArrayERAnimAllocator>& array,
-    char* buff)
+unsigned int CopyERAnimMorphWeightChannelArray(TArray<EMorphWeightChannelNodeDataPos, TArrayERAnimAllocator>& array,
+                                               char* buff)
 {
     unsigned int size;
     char* start = buff;
@@ -125,7 +137,7 @@ static inline unsigned int CopyERAnimMorphWeightChannelArray(
     return buff - start;
 }
 
-static inline unsigned int CopyERAnimFloatArray(TArray<float, TArrayERAnimAllocator>& array, char* buff)
+unsigned int CopyERAnimFloatArray(TArray<float, TArrayERAnimAllocator>& array, char* buff)
 {
     unsigned int size;
     char* start = buff;
@@ -151,7 +163,7 @@ inline unsigned int ERAnimBitArray::Copy(char* buff)
     return buff - start;
 }
 
-static inline unsigned int CopyERAnimEventArray(TArray<EAnimEvent, TArrayERAnimAllocator>& array, char* buff)
+unsigned int CopyERAnimEventArray(TArray<EAnimEvent, TArrayERAnimAllocator>& array, char* buff)
 {
     unsigned int size;
     char* start = buff;
@@ -169,7 +181,7 @@ static inline unsigned int CopyERAnimEventArray(TArray<EAnimEvent, TArrayERAnimA
     return buff - start;
 }
 
-static void ReadERAnimNoteArray(TArray<EAnimNote, TArrayERAnimAllocator>& array, EFile* s)
+void ReadERAnimNoteArray(TArray<EAnimNote, TArrayERAnimAllocator>& array, EFile* s)
 {
     int size;
     s->Read(&size, sizeof(size));
@@ -190,7 +202,7 @@ static void ReadERAnimNoteArray(TArray<EAnimNote, TArrayERAnimAllocator>& array,
     }
 }
 
-static void ReadERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>& array, EFile* s)
+void ReadERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>& array, EFile* s)
 {
     int size;
     s->Read(&size, sizeof(size));
@@ -209,9 +221,7 @@ static void ReadERAnimNodeArray(TArray<EAnimNodeDataPos, TArrayERAnimAllocator>&
     }
 }
 
-static inline void ReadERAnimMorphWeightChannelArray(
-    TArray<EMorphWeightChannelNodeDataPos, TArrayERAnimAllocator>& array,
-    EFile* s)
+void ReadERAnimMorphWeightChannelArray(TArray<EMorphWeightChannelNodeDataPos, TArrayERAnimAllocator>& array, EFile* s)
 {
     int size;
     s->Read(&size, sizeof(size));
@@ -222,7 +232,7 @@ static inline void ReadERAnimMorphWeightChannelArray(
     }
 }
 
-static inline void ReadERAnimFloatArray(TArray<float, TArrayERAnimAllocator>& array, EFile* s)
+void ReadERAnimFloatArray(TArray<float, TArrayERAnimAllocator>& array, EFile* s)
 {
     int size;
     s->Read(&size, sizeof(size));
@@ -243,7 +253,7 @@ inline void ERAnimBitArray::Read(EFile* s)
     s->Read(m_p, count * sizeof(*m_p));
 }
 
-static void ReadERAnimEventArray(TArray<EAnimEvent, TArrayERAnimAllocator>& array, EFile* s)
+void ReadERAnimEventArray(TArray<EAnimEvent, TArrayERAnimAllocator>& array, EFile* s)
 {
     int size;
     s->Read(&size, sizeof(size));

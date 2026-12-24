@@ -63,13 +63,17 @@ public:
     void QuietAll();
     void PlayBySource(unsigned int eventID, short sourceID, int preLoadMod, bool isFootStep);
     void PlayBySource(const char* eventName, short sourceID, int preLoadMod, bool isFootStep);
+    void PlayImmediate(const char* eventName, short sourceID);
     void PerhapsPlayFootstep(const char* eventName, short sourceID);
     void QuietBySourceID(int sourceID);
+    void PauseSFX();
+    void ResumeSFX();
     void PauseMusic();
     void ResumeMusic();
     void PauseSounds();
     void ResumeSounds();
     void NotifyViewChange();
+    void TurnOnTv(int sourceID);
     int GetSFXVolume();
     int GetMusicVolume();
     void SetOldFXVolume(int lVolume);

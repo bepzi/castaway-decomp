@@ -14,6 +14,17 @@ ObjectIterator::ObjectIterator(cXObject* root, ObjectIterator::IterateType type)
     fType = type;
 }
 
+bool ObjectIterator::matches(cXObject* obj) const
+{
+    switch (fType)
+    {
+        case kAll:
+            return obj != NULL;
+        default:
+            return false;
+    }
+}
+
 ObjectIterator& ObjectIterator::operator++()
 {
     if (fCurrent == NULL)

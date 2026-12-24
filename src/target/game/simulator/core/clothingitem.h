@@ -24,6 +24,7 @@ class cXObject;
 class ClothingItem : public InventoryItem
 {
 public:
+    ClothingItem() {}
     virtual ~ClothingItem() {}
     virtual signed short GetID() const { return m_nID; }
     virtual signed short GetCount() const { return 1; }
@@ -56,9 +57,6 @@ public:
     virtual bool IsClothing() { return true; }
     virtual bool IsDye() { return false; }
     virtual bool IsDyable();
-    virtual void ClearAttributes() {}
-    virtual void SetupOwnershipInfo(cXObject*) {}
-    ClothingItem() {}
     bool IsMale() const { return m_bMale; }
     bool IsWorn() const { return m_nNeighborID != 0; }
     signed short GetNeighborID() const { return m_nNeighborID; }
@@ -72,6 +70,8 @@ public:
     void SetCurrentHitPoints(int n) { m_nCurrentHitPoints = n; }
     bool GetIsDamaged() const { return m_bIsDamaged; }
     void SetIsDamaged(bool b) { m_bIsDamaged = b; }
+    virtual void ClearAttributes() {}
+    virtual void SetupOwnershipInfo(cXObject*) {}
     ClothingItem(short nID, bool bMale);
     void CopyFromSimBodyPart(SimBodyPart* pSimBodyPart);
     const Sim::BodyPartGeometryTSC6* GetClothingSetData() const;
@@ -79,6 +79,9 @@ public:
     const ClothingItems* GetClothingItemLookup() const;
     CatalogToken* GetCatalogToken() const;
     unsigned int GetSmallIconID();
+    bool DegradeToState(unsigned char nDegradationState);
+    void Degrade();
+    void Repair();
     void RepairToFull();
     static signed short FindClothingItemID(const char* szBodyPartName, const char* szClothingSetName);
 

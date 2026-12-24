@@ -7,7 +7,6 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "common/engine/resource/e_resource.h"
-#include "common/engine/manager/e_ambientscoreman.h"
 
 class EFile;
 class ETypeInfo;
@@ -72,11 +71,12 @@ public:
 class ERAmbientScore : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERAmbientScore, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERAmbientScore, EResource);
     virtual ~ERAmbientScore();
     virtual void Refresh(EFile* pFile);
     ERAmbientScore();
     void Load(EFile* pFile, unsigned int);
+    void SetName(const char* name);
 
     int m_version;
     int m_sign;

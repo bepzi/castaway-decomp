@@ -22,7 +22,7 @@ static const int kMagFilterShift = 5;
 static const int kMinFilterShift = 6;
 static const int kClampTShift = 2;
 
-EPs2Texture* EPs2Texture::s_pPending;
+EPs2Texture* EPs2Texture::s_pPending = NULL;
 
 static inline int BitsToBytes(int bits) { return (bits + 7) / 8; }
 
@@ -55,8 +55,8 @@ void EPs2Texture::FreeData()
     }
     else
     {
-        _textureman.Free(m_pPaletteData);
-        _textureman.Free(m_pImageData);
+        FreeData(m_pPaletteData);
+        FreeData(m_pImageData);
     }
     m_pPaletteData = NULL;
     m_pImageData = NULL;
@@ -234,7 +234,7 @@ int EPs2Texture::AllocPalette(int bitsPerImagePixel, int bitsPerEntry, int numEn
     m_pPaletteData = NULL;
     if (size)
     {
-        m_pPaletteData = (unsigned char*)_textureman.Alloc(size, kDataAlignment);
+        m_pPaletteData = AllocData(size, kDataAlignment);
         if (!m_pPaletteData)
         {
             return 0;
@@ -387,11 +387,11 @@ bool EPs2Texture::Create(const ETextureDef& td)
             }
             else if (uploadSize > kLargeImageSize)
             {
-                m_pImageData = (unsigned char*)_textureman.Alloc(uploadSize, kLargeImageAlignment);
+                m_pImageData = AllocData(uploadSize, kLargeImageAlignment);
             }
             else
             {
-                m_pImageData = (unsigned char*)_textureman.Alloc(uploadSize, kDataAlignment);
+                m_pImageData = AllocData(uploadSize, kDataAlignment);
             }
             if (!m_pImageData)
             {
@@ -653,7 +653,7 @@ void EPs2Texture::UpdateEnd()
 
 void EPs2Texture::Release()
 {
-    if (_ps2Renderer.m_loadedTextureBatch >= m_textureBatch)
+    if (_ps2Renderer.GetLoadedTextureBatch() >= m_textureBatch)
     {
         delete this;
     }
@@ -670,7 +670,7 @@ void EPs2Texture::DeletePendingTextures()
     while (*ppLink)
     {
         EPs2Texture* pTexture = *ppLink;
-        if (_ps2Renderer.m_loadedTextureBatch >= pTexture->m_textureBatch)
+        if (_ps2Renderer.GetLoadedTextureBatch() >= pTexture->m_textureBatch)
         {
             *ppLink = pTexture->m_pNextPending;
             delete pTexture;

@@ -588,3 +588,17 @@ void EHouse::InsertHouseObject(EOrderTableData* pData)
 }
 
 void EHouse::Refresh() const { _quickdataman.MakeSpace(); }
+
+void EHouse::InsertCursor(const EVec3& vPos)
+{
+    m_cursorPosition = vPos;
+
+    EMat4 mOrient;
+    mOrient.Id();
+    mOrient.Translate(vPos);
+    m_cursorInstance.SetOrient(mOrient);
+
+    m_cursorOrderTableData.pvPos = &m_cursorPosition;
+    m_cursorOrderTableData.instanceAlpha = m_iconAlpha;
+    InsertHouseObject(&m_cursorOrderTableData);
+}

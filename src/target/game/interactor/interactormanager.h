@@ -58,6 +58,7 @@ namespace InteractorModule
         };
 
         InteractorManager();
+        ~InteractorManager();
         void Initialize(InteractorModule::InteractorManager::InteractorParams& params);
         void Shutdown();
         void Update(float delta);

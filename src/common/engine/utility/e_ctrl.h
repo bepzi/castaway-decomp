@@ -145,7 +145,10 @@ public:
     EController();
     void UpdateAutoRepeat();
     void ClearAllData();
+    void ClearAppData(bool bClearWasUp);
     void SetCommandMap(EBtnToCmdAssoc* commands, int numCommands);
+    void InvertHorizontalAxis(int stick);
+    void InvertVerticalAxis(int stick);
     bool IsInUse();
     bool GetControllerCursorPosition(EVec2* pPos);
     bool GetNunchukTilt(float* pTilt);
@@ -154,6 +157,8 @@ public:
     void UpdateStickData(int stick, int axis, float value);
     void UpdateCursorData(float x, float y);
     void UpdateNunchukTiltData(float tilt);
+    void SwapAxes(int stick);
+    void AddButtons(unsigned int buttons);
     float GetStick(int stickIndex, int axisIndexIn, unsigned int filterId);
     bool StickMoved(int index, float minDelta, unsigned int filterId);
     float GetLastStick(int stickIndex, int axisIndexIn, unsigned int filterId);
@@ -162,7 +167,9 @@ public:
     bool GetCmdResult(unsigned int nCommandId, unsigned int state1, unsigned int state2, bool excl);
     unsigned int AddFilter(unsigned int buttonMask, const char*, int priority);
     void RemoveFilter(unsigned int filterId);
+    bool SetFilterMask(unsigned int filterId, unsigned int buttonMask);
     void AddCmdToFilter(unsigned int filterId, unsigned int nCommandId);
+    void AddCmdsToFilter(unsigned int filterId, const unsigned int* pCommands, int numCommands);
     void RemoveCmdFromFilter(unsigned int filterId, unsigned int nCommandId);
     void AddBtnToFilter(unsigned int filterId, unsigned int buttons);
     void RemoveBtnFromFilter(unsigned int filterId, unsigned int buttons);
@@ -202,10 +209,5 @@ protected:
     EControllerData* m_pControllerAppData;
     bool m_bEnableVibration;
 };
-
-namespace ProfileMenu
-{
-    extern bool s_enableProfiling;
-}
 
 #endif

@@ -13,21 +13,6 @@
 #include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
-#include <common/Eastl/1.03.00/include/EASTL/string.h>
-
-void UIQDTarget::AppendRectTags(char* pChar)
-{
-    strcat(pChar, "<x>");
-    strcat(pChar, "<y>");
-    strcat(pChar, "<w>");
-    strcat(pChar, "<h>");
-}
-
-void UIQDTarget::MakeString(const char* p)
-{
-    eastl::string s;
-    s = p;
-}
 
 UIQDTarget::UIQDTarget()
 {
@@ -481,5 +466,47 @@ bool UIQDTarget::UIQDSubstitutionStrings(unsigned short* szString)
 
         MainHeap()->Free(tString);
     }
+    return rc;
+}
+
+bool UIQDTarget::UIQDReplaceTag(unsigned short* szString,
+                                const unsigned short* szTag,
+                                const unsigned short* szReplacement)
+{
+    if (!ewcschr(szString, szTag[0]))
+    {
+        return false;
+    }
+
+    bool rc = false;
+    int tagLength = ewcslen(szTag);
+    unsigned short* tString = (unsigned short*)MainHeap()->MallocWrapper(kLocalizableStringSize * sizeof(*tString), 0);
+    tString[0] = 0;
+
+    int t = 0;
+    int i = 0;
+    while (szString[i])
+    {
+        if (szString[i] == L'<' && ewcsncmp(&szString[i], szTag, tagLength) == 0)
+        {
+            E_ASSERT(t + ewcslen(szReplacement) < kLocalizableStringSize);
+            i += tagLength;
+            ewcscpy(&tString[t], szReplacement);
+            t += ewcslen(szReplacement);
+            rc = true;
+        }
+        else
+        {
+            tString[t++] = szString[i++];
+            tString[t] = 0;
+        }
+    }
+
+    if (rc)
+    {
+        ewcscpy(szString, tString);
+    }
+
+    MainHeap()->Free(tString);
     return rc;
 }

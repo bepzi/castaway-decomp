@@ -60,10 +60,11 @@ inline EFile& operator>>(EFile& s, ECharacterNode& node)
 class ERCharacter : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERCharacter, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERCharacter, EResource);
     void* operator new(size_t size) { return _characterman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { _characterman.Free(p); }
+    const ECharacterNode& GetNode(int i) const { return m_nodes[i]; }
     virtual ~ERCharacter();
     virtual void Load(EFile& s);
     virtual void Refresh(EFile* pFile);

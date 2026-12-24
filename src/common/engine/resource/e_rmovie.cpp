@@ -1,6 +1,12 @@
 #include "common/engine/resource/e_rmovie.h"
 #include "common/engine/graphics/e_graphics.h"
 
+void DestroyMovie(EMovie*& pMovie)
+{
+    _pGfx->Destroy(pMovie);
+    pMovie = NULL;
+}
+
 ERMovie::ERMovie(EFile* pFile, unsigned int start, unsigned int length, unsigned int id)
 {
     m_pFile = pFile;
@@ -12,8 +18,7 @@ ERMovie::ERMovie(EFile* pFile, unsigned int start, unsigned int length, unsigned
     m_pMovie = _pGfx->CreateMovie();
     if (!m_pMovie->Load(pFile, start, length, id))
     {
-        _pGfx->Destroy(m_pMovie);
-        m_pMovie = NULL;
+        DestroyMovie(m_pMovie);
     }
 }
 
@@ -21,8 +26,7 @@ ERMovie::~ERMovie()
 {
     if (m_pMovie)
     {
-        _pGfx->Destroy(m_pMovie);
-        m_pMovie = NULL;
+        DestroyMovie(m_pMovie);
     }
 }
 
@@ -39,6 +43,14 @@ void ERMovie::Stop()
     if (m_pMovie)
     {
         m_pMovie->Stop();
+    }
+}
+
+void ERMovie::Reset()
+{
+    if (m_pMovie)
+    {
+        m_pMovie->Reset();
     }
 }
 

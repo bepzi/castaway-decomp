@@ -75,6 +75,8 @@ public:
     };
 
 public:
+    void* operator new(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
+    void operator delete(void* p) { MainHeap()->Free(p); }
     virtual ~EFile();
     virtual void Destroy() = 0;
     virtual size_t Read(void*, size_t) = 0;
@@ -86,11 +88,11 @@ public:
     virtual void* GetSystemHandle() const = 0;
     virtual unsigned int GetLSN() { return 0; }
     virtual bool Allocate(unsigned int&) { return false; }
-    void* operator new(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
-    void operator delete(void* p) { MainHeap()->Free(p); }
     size_t GetLength() const { return m_length; }
     EFile();
+    static void SimulateError(bool bSimulate);
     void SetName(const char* szName);
+    size_t Printf(const char* pszFormat, ...);
     EStorable* ReadStructure(unsigned int nObjects);
 
 protected:

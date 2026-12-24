@@ -5,6 +5,14 @@
 
 EMsgQueue::EMsgQueue() : m_size(0), m_autoAllocated(false), m_totalSent(0), m_maxSent(0) {}
 
+EMsgQueue::EMsgQueue(int size) : m_autoAllocated(false), m_totalSent(0), m_maxSent(0)
+{
+    if (!Create(size))
+    {
+        m_size = 0;
+    }
+}
+
 EMsgQueue::~EMsgQueue()
 {
     if (m_size)
@@ -98,6 +106,17 @@ bool EMsgQueue::Receive(unsigned int* pMsgOut, bool bWait)
     EEnableInterrupts();
     m_inSema.Release();
     return true;
+}
+
+int EMsgQueue::Flush()
+{
+    unsigned int msg;
+    int count = 0;
+    while (Receive(&msg, false))
+    {
+        count++;
+    }
+    return count;
 }
 
 int EMsgQueue::GetCount()

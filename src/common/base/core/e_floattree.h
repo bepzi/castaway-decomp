@@ -40,15 +40,19 @@ class EFloatTree
 {
 public:
     EFloatTree();
+    EFloatTree(const EFloatTree& s);
     ~EFloatTree() { RemoveAll(); }
     void RotateLeft(EFloatTreeNode* x);
     void RotateRight(EFloatTreeNode* x);
     void InsertFixup(EFloatTreeNode* x);
-    float GetRootKey() const;
+    unsigned int& operator[](float key);
+    FTIteratorPtrType* SetValue(float key, unsigned int value);
     FTIteratorPtrType* Insert(float key, unsigned int value, bool bAllowDuplicates);
     FTIteratorPtrType* InsertAt(EFloatTreeNode* pParent, float key, unsigned int value);
     void RemoveFixup(EFloatTreeNode* x);
+    bool Remove(float key);
     void Remove(FTIteratorPtrType* i);
+    FTIteratorPtrType* Find(float key, unsigned int* pValue) const;
     void RemoveAll();
     static FTIteratorPtrType* Last(FTIteratorPtrType* i) { return (FTIteratorPtrType*)((EFloatTreeNode*)i)->pLast; }
     static FTIteratorPtrType* Next(FTIteratorPtrType* i) { return (FTIteratorPtrType*)((EFloatTreeNode*)i)->pNext; }

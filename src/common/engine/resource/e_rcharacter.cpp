@@ -6,6 +6,7 @@
 #include "common/base/core/e_filecommonoperextract.h"
 
 E_IMPLEMENT_TYPE(ERCharacter, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERCharacter)
 
 ERCharacter::ERCharacter() {}
 

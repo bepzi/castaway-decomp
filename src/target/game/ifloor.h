@@ -84,6 +84,7 @@ public:
     virtual const char* GetInstName(EInstance::InstType& type);
     virtual unsigned short GetNumRoomID() { return m_numRoomID; }
     EIFloor();
+    void DrawHighlight(ERC* prc);
     void DrawStencil(ELevelDrawData& renderParam, int stencilValue);
     void* operator new(size_t);
     void operator delete(void* p);

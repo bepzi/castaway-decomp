@@ -13,6 +13,7 @@
 #include "common/base/e_standard_macros.h"
 
 static LightingParameters sLightingParameters;
+Globs* globs = NULL;
 cSimulator* Globs::pSimulator;
 ObjectFolder* Globs::pObjectFolder;
 ObjectModule* Globs::pObjectModule;
@@ -32,6 +33,8 @@ LightingParameters* Globs::pLightingParameters;
 LightingParameters::LightingParameters() { memset(this, 0, sizeof(*this)); }
 
 LightingParameters::~LightingParameters() {}
+
+int Globs::GetHouseNumber() { return pNeighborhood->GetHouseNumber(); }
 
 void Globs::Startup()
 {

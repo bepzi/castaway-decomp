@@ -82,12 +82,15 @@ public:
     static const int kSpeedStatePaused = -4;
 
     static unsigned int m_nPauseRefCount;
+#if defined(EA_PLATFORM_REVOLUTION)
     static const float m_fSuperHudFade_CursorMovtThreshold;
     static const float m_fSuperHudFade_FrameThreshold;
     static const float m_fSuperHudFade_FrameAlphaDecrement;
     static const float m_fSuperHudFade_MaxAlpha;
     static const float m_fCursorXLimit;
     static const float m_fCursorYLimit;
+    static const float m_fCursorXLimit_Widescreen;
+#endif
 
 public:
     virtual ~H2DTarget();
@@ -104,12 +107,15 @@ public:
     bool DoProcessDPDMovt();
     void SetSuperHUDAlpha(float alpha);
 #endif
+    bool IsMoodActive();
     static void IncPause(bool playMusic);
     static void ReleasePause(bool playMusic);
     bool CloseSidePanels() const;
     void SelectedPersonChanged(cXPerson* person);
+    bool SpawnRewardMomentDialog(int type, int unlockIndex);
     void ACTCancelModeExited();
     void SpawnIntroThoughtBalloon(UIDialog* pDialog);
+    void CleanupIntroThoughtBalloon();
     void SpawnModelessDialog(UIDialog* pDialog);
     void TryCreateTutorialDialog(UISimulatorSupport::TutorialGUIManager::TutorialUnlockIndex index,
                                  char* titleid,
@@ -137,6 +143,8 @@ public:
     void RewardMomentDialogClosed();
     bool ShouldH2DBeVisible() const;
     void DisplayFastForwardState(H2DTarget::eFastForwardState state);
+    void ShowPauseIcon(int player);
+    void HidePauseIcon();
     void RelationshipChangeOccured(int n);
     void UpdateSpeedControls();
     bool EnableSpeedControls(bool enableSpeedControls);
@@ -214,9 +222,6 @@ private:
     int m_iSuperHudFade_CursorMovtCounter;
     int m_SuperHudAlpha;
 #endif
-
-public:
-    static const float m_fCursorXLimit_Widescreen;
 };
 
 #endif

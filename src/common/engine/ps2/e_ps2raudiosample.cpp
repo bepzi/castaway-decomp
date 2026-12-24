@@ -19,6 +19,9 @@ ERSampledata::~ERSampledata()
     m_pHeader = NULL;
 }
 
+void ERSampledata::SetNoSample(const char* pszReason)
+{ SetDefaultHeader(pszReason, EPs2AudioSampleManager::kNoSampleAddress); }
+
 bool ERSampledata::Load(EFile* pFile, int offset)
 {
     m_pHeader = new EPs2VagHeader;
@@ -95,5 +98,15 @@ bool ERSampledata::ReadHeader(EPs2VagHeader* pHeader, EFile* pFile, bool bAtEnd,
     }
 
     pHeader->m_looping = false;
+    return bOk;
+}
+
+bool ERSampledata::Reload(EFile* pFile, int offset)
+{
+    bool bOk = ReadHeader(m_pHeader, pFile, true, offset);
+    if (!bOk)
+    {
+        SetNoSample("Failed Load");
+    }
     return bOk;
 }

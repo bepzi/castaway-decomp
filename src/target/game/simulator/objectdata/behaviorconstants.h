@@ -4,6 +4,7 @@
 #include "common/base/core/fastallocpool.h"
 #include "target/game/simulator/qdata/bhavdata.h"
 #include <stddef.h>
+#include "common/engine/resource/e_redithtreeset.h"
 #include "target/game/simulator/core/namespaceselector.h"
 #include "target/game/simulator/objectdata/objectdataid.h"
 #include "target/game/simulator/objectdata/behaviortree_enums.h"

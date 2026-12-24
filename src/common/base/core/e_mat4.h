@@ -20,6 +20,7 @@
 #endif
 
 class EMat4;
+class EQuat;
 class EStream;
 class EVec3;
 class EVec4;
@@ -92,19 +93,15 @@ public:
                      v.x * d[0][1] + v.y * d[1][1] + v.z * d[2][1] + d[3][1],
                      v.x * d[0][2] + v.y * d[1][2] + v.z * d[2][2] + d[3][2]);
     }
-#if defined(EA_PLATFORM_PS2)
-    void Copy(const EMat4& m)
-    {
-        ((u_long128*)d)[0] = ((const u_long128*)m.d)[0];
-        ((u_long128*)d)[1] = ((const u_long128*)m.d)[1];
-        ((u_long128*)d)[2] = ((const u_long128*)m.d)[2];
-        ((u_long128*)d)[3] = ((const u_long128*)m.d)[3];
-    }
-#endif
     EMat4& operator=(const EMat4& m)
     {
 #if defined(EA_PLATFORM_PS2)
-        Copy(m);
+        u_long128* pDst = (u_long128*)d;
+        const u_long128* pSrc = (const u_long128*)m.d;
+        pDst[0] = pSrc[0];
+        pDst[1] = pSrc[1];
+        pDst[2] = pSrc[2];
+        pDst[3] = pSrc[3];
 #else
         ((long long*)d)[0] = ((const long long*)m.d)[0];
         ((long long*)d)[1] = ((const long long*)m.d)[1];
@@ -123,12 +120,8 @@ public:
     EMat4& PreTranslate(const EVec3& v);
     EMat4& Set(float f);
     void GetColumn(int i, EVec3& v);
-    void SetColumn(int i, const EVec3& v)
-    {
-        d[0][i] = v.x;
-        d[1][i] = v.y;
-        d[2][i] = v.z;
-    }
+    void GetColumn(int i, EVec4& v) const;
+    void SetColumn(int i, const EVec3& v);
     EMat4& Normalize();
     EMat4& Transpose(const EMat4& m);
     EMat4& Transpose();
@@ -137,13 +130,16 @@ public:
     EMat4& Scale(const EVec3& v);
     float GetScaleX();
     float GetScaleY();
+    float GetScaleZ();
     EMat4& RotateX(float angle);
     EMat4& RotateY(float angle);
     EMat4& RotateZ(float angle);
     bool Invert(const EMat4& m);
     void InvertOrthonormal(const EMat4& m);
     EMat4& Rotate(const EVec3& vAxis, float angle);
+    EMat4& PreRotateX(float angle);
     EMat4& PostRotateX(float angle);
+    EMat4& PreRotateY(float angle);
     EMat4& PostRotateY(float angle);
     EMat4& PreRotateZ(float angle);
     EMat4& PostRotateZ(float angle);
@@ -157,8 +153,10 @@ public:
     EMat4& LookAtPos(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp);
     EMat4& LookAt(const EVec3& vEye, const EVec3& vAt, const EVec3& vUp);
     EMat4& LookAtDirect(const EVec3& vOldUnitDir, const EVec3& vNewUnitDir, float multiplier);
+    EMat4& LookDirection(const EVec3& vDir, const EVec3& vUp);
     EMat4& Projection(float fovYDegrees, float aspect, float nearPlane, float farPlane);
     EMat4& Ortho(float left, float right, float bottom, float top, float nearPlane, float farPlane);
+    void Decompose(EVec3& vPos, EQuat& qRot, EVec3& vScale) const;
     EMat4& BlendQuat(float u, const EMat4& mA, const EMat4& mB);
     EVec3 ToEulerXYZ() const;
 

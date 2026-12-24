@@ -4,6 +4,7 @@
 #include "target/game/simulator/core/animreftable.h"
 #include "target/game/simulator/core/resfile.h"
 #include "target/game/simulator/core/globs.h"
+#include "target/game/simulator/core/namespaceselector.h"
 #include "target/game/simulator/core/behavior.h"
 #include "target/game/simulator/core/objectfolder.h"
 #include "common/engine/resource/resfile.h"
@@ -61,6 +62,9 @@ AnimRef* AnimTableImpl::GetEntry(int entryNum)
 
 const char* GetAnimTableEntryName(AnimTable* table, int entryNum)
 {
-    char* name = table->GetEntryName(entryNum);
-    return name ? name : "?";
+    if (entryNum < 0 || entryNum >= table->CountEntries())
+    {
+        return "?";
+    }
+    return table->GetEntryName(entryNum);
 }

@@ -33,23 +33,12 @@ struct _latticeheader
 class BSplineVolume
 {
 public:
-    BSplineVolume()
-    {
-        m_storedDeltas = false;
-        m_morphDirty = true;
-        memset(&m_header, 0, sizeof(m_header));
-        m_weightList = NULL;
-        m_ctrlPntNodeList = NULL;
-        m_aaakCtrlPointDeltas = NULL;
+    static const int kIndexShiftU = 24;
+    static const int kIndexShiftV = 16;
+    static const int kIndexMask = 0xFF;
 
-        float scale = 0.5f;
-        float tension = 0.0f;
-        float continuity = 2.0f - tension;
-        m_tens = scale * tension;
-        m_cont = scale * continuity;
-        m_tenscont = m_tens - m_cont;
-        m_conttens = m_cont - m_tens;
-    }
+public:
+    BSplineVolume();
     virtual ~BSplineVolume();
     virtual void Read(EStream& s);
     virtual void Read(EFile* s);
@@ -63,25 +52,12 @@ public:
     void BlendVolumes();
     EVec3 GetPosition(EVec3* pos, int idx) const;
     int GetId() const { return m_header.id; }
-    int GetNumKeyframes() const
-    {
-        if (!m_ctrlPntNodeList || m_header.numTotalKeys <= 1)
-        {
-            return 0;
-        }
-        return m_header.numTotalKeys - 1;
-    }
+    int GetNumKeyframes() const;
     const float& GetWeight(int key) const { return m_weightList[key]; }
-    bool SetWeight(int key, float weight)
-    {
-        if (m_weightList[key] != weight)
-        {
-            m_weightList[key] = weight;
-            m_morphDirty = true;
-            return true;
-        }
-        return m_morphDirty;
-    }
+    bool SetWeight(int key, float weight);
+    static int GetIndexU(int index) { return (index >> kIndexShiftU) & kIndexMask; }
+    static int GetIndexV(int index) { return (index >> kIndexShiftV) & kIndexMask; }
+    static int GetIndexW(int index) { return index & kIndexMask; }
 
 protected:
     _latticeheader m_header;

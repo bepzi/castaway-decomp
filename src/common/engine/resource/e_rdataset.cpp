@@ -9,6 +9,7 @@
 #include "common/engine/manager/e_datasetman.h"
 
 E_IMPLEMENT_TYPE(ERDataset, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERDataset)
 
 ERDataset::ERDataset() {}
 

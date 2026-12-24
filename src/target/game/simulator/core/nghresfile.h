@@ -178,6 +178,7 @@ public:
     virtual void SetInfo(Memory::HandleNode*, short, const StringBuffer&, char);
     unsigned int GetCurrentHouse() const { return m_uCurrentHouse + 1; }
     NghLayout* GetLayout() { return m_pLayout; }
+    static unsigned int GetNumThumbnails() { return s_nNumThumbnails; }
     static unsigned int GetNumHouses() { return s_nNumHouses; }
     static unsigned int GetNumModifiableFamilies() { return s_nNumModifiableFamilies; }
     static unsigned int GetNumSimsPerFamily() { return s_nNumSimsPerFamily; }
@@ -239,6 +240,7 @@ public:
     void SetLayout(NghLayout* pLayout);
     int SaveToFileInMemoryBlocks(const char* szFileName);
     int LoadFromFile(const char* fileName);
+    EMC_OpStatus LoadAllHouseContents();
     EMC_OpStatus SaveToMemoryCardCache();
     unsigned int ReadNghVersion(EFile* pFile) const;
     EMC_OpStatus CopyDefaultNghToCache(const char* inFileName);
@@ -248,9 +250,11 @@ public:
     EMC_OpStatus CopyHouse(int dstHouseNum, NghResFile& srcFile, int srcHouseNum);
     void GetDefaultNghPath(const char* fileName, StackString<kMaxPathLength>& outPath) const;
     MemoryCardCache* GetMemoryCardCache();
+#if defined(EA_SYSTEM_BIG_ENDIAN)
     void SwapTwoByteNumber(unsigned short* pNumber);
     void SwapFourByteNumber(unsigned int* pNumber);
-    RegistryNode GetRegistryNode(RegistryID id);
+#endif
+    bool HasSaveSection(NghResFile::RegistryID id);
     bool RegisterSection(NghResFile::RegistryID id,
                          void (*saveSection)(NghResFile::SectionID, NghResFile::SaveRecord&),
                          void (*loadSection)(NghResFile::SectionID, const NghResFile::SaveRecord&),
@@ -317,11 +321,12 @@ public:
 public:
     ~NghLayout() { m_section = NULL; }
     unsigned int GetVersion() const { return m_version; }
-    unsigned int GetSubSectionCnt() const { return m_subSectionCnt; }
+    const NghSection* GetSection(unsigned int i) const;
     unsigned int GetSubSectionSize(unsigned int i) const;
     unsigned int GetSectionOffset(unsigned int i) const;
     unsigned int GetSectionTotalSize(unsigned int i) const;
-    const NghSection* GetSection(unsigned int i) const;
+    unsigned int GetSectionCnt() const { return m_sectionCnt; }
+    unsigned int GetSubSectionCnt() const { return m_subSectionCnt; }
     unsigned int GetSectionMaxSize() const { return m_sectionMaxSize; }
     unsigned int GetTotalSize() const { return m_size; }
     unsigned int GetNumHouses() const { return m_numHouses; }

@@ -66,6 +66,12 @@ void* EVec3Decomp::operator new(size_t size) { return MainHeap()->MallocWrapper(
 
 void EVec3Decomp::operator delete(void* p) { MainHeap()->Free(p); }
 
+int EVec3Decomp::GetNumBits() const
+{
+    static const int kNumHeaderBits = kNumKeyframeCountBits + 3 * kNumBitCountBits + 6 * kNumFloatBits;
+    return kNumHeaderBits + m_nKeyframes * m_nBitsKeyframe;
+}
+
 EVec3 EVec3Decomp::GetFrame(float frame)
 {
     if (!(frame >= 0.0f && frame <= (m_nFrames - 1)))
@@ -175,15 +181,17 @@ void EVec3Decomp::LastSegment(float)
     GetVPoint(m_currentKeyframe, m_vn, m_vnContinuous);
 }
 
-void EVec3Decomp::Reset()
+inline void EVec3Decomp::SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame)
 {
-    m_currentKeyframe = 0;
-    m_currentSplineStartFrame = 0;
-    m_lastFrame = FLT_MAX;
-    int nextTimePos = m_startDataPos + m_nBitsKeyframe;
-    m_currentSplineEndFrame = m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
+    m_currentKeyframe = keyframe;
+    m_currentSplineStartFrame = startFrame;
+    m_lastFrame = lastFrame;
+    int nextTimePos = m_startDataPos + (keyframe + 1) * m_nBitsKeyframe;
+    m_currentSplineEndFrame = startFrame + m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
     ReadAllVs();
 }
+
+void EVec3Decomp::Reset() { SetCurrentKeyframe(0, 0, FLT_MAX); }
 
 void EVec3Decomp::ResetEnd()
 {
@@ -202,6 +210,25 @@ void EVec3Decomp::ReadAllVs()
     int nextFrame = m_currentKeyframe + 1;
     GetV(E_SPLINE_CONTROL_A, nextFrame, m_anp1);
     GetVPoint(nextFrame, m_vnp1, m_vnp1Continuous);
+}
+
+void EVec3Decomp::GetKeyframes(EVec3Keyframe* pKeyframes)
+{
+    int startPos = m_startDataPos;
+    int currentTime = -1;
+    for (int i = 0; i < m_nKeyframes; i++)
+    {
+        EVec3Keyframe& out = pKeyframes[i];
+        int currentPos = startPos;
+        currentTime += m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        out.time = currentTime;
+        currentPos += m_nBitsDeltaTime;
+        out.bias = m_biasScale * m_pData->GetSignedBits(currentPos, m_nBitsBias);
+        currentPos += m_nBitsBias;
+        out.c1continuous = m_pData->GetBit(currentPos);
+        GetVecVal(currentPos + 1, out.v);
+        startPos += m_nBitsKeyframe;
+    }
 }
 
 void EVec3Decomp::GetKeyframe(int keyframe, EVec3Keyframe& out)

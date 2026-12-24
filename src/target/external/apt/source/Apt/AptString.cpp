@@ -438,12 +438,12 @@ AptValue* AptString::objectMemberLookup(AptValue* const pContext, const AptNativ
 
 void AptString::Format(const char* szFormat, ...)
 {
-    EAStringC sValue;
+    static char szBuffer[2048];
     va_list Args;
     va_start(Args, szFormat);
-    sValue.vsFormat(szFormat, Args);
+    vsnprintf(szBuffer, sizeof(szBuffer), szFormat, Args);
     va_end(Args);
-    cpy(sValue.c_str());
+    cpy(szBuffer);
 }
 
 AptString* AptString::Create(const char* szValue)

@@ -10,12 +10,15 @@ enum FSReadWriteMode
 class EFileStream : public EStream
 {
 public:
+    EFileStream();
     EFileStream(EFile* pFile, FSReadWriteMode mode, bool bOwn);
     virtual ~EFileStream();
     virtual EFile* GetFile();
     virtual int GetPos() const;
     virtual int Read(void* p, int size);
     virtual int Write(const void* p, int n);
+    void Open(EFile* pFile, FSReadWriteMode mode, bool bOwn);
+    bool Open(const char* pszFileName, FSReadWriteMode mode);
     void Close();
 
 protected:
@@ -30,10 +33,17 @@ ENgcFileSystem _eorFileSys;
 EPs2FileSystem _eorFileSys;
 #endif
 
+EFileStream::EFileStream() : m_pEorFile(NULL) {}
+
 EFileStream::~EFileStream() { Close(); }
 
-EFileStream::EFileStream(EFile* pFile, FSReadWriteMode mode, bool bOwn) : m_pEorFile(pFile), m_mode(mode), m_bOwn(bOwn)
+EFileStream::EFileStream(EFile* pFile, FSReadWriteMode mode, bool bOwn) { Open(pFile, mode, bOwn); }
+
+void EFileStream::Open(EFile* pFile, FSReadWriteMode mode, bool bOwn)
 {
+    m_pEorFile = pFile;
+    m_mode = mode;
+    m_bOwn = bOwn;
 }
 
 void EFileStream::Close()
@@ -79,6 +89,21 @@ int EFileStream::Write(const void* p, int n)
         return 0;
     }
     return m_pEorFile->Write(p, n);
+}
+
+bool EFileStream::Open(const char* pszFileName, FSReadWriteMode mode)
+{
+    Close();
+
+    EFile* pFile = NULL;
+    if (!_eorFileSys.Create(pFile, pszFileName, mode == FS_READ ? "rb" : "wb", EFile::DT_UNSPECIFIED,
+                            EFile::AM_UNSPECIFIED, 0))
+    {
+        return false;
+    }
+
+    Open(pFile, mode, true);
+    return true;
 }
 
 EFile* EFileStream::GetFile() { return m_pEorFile; }

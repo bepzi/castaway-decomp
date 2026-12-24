@@ -33,6 +33,15 @@ FTilePt SmoothRouteTester::GetFTilePt(EVec2& pt)
     return fpt;
 }
 
+float SmoothRouteTester::GetDeltaDir(EVec2& dirVec, float curDir)
+{
+    float desiredDir = atan2f(-dirVec.y, dirVec.x);
+    FixAngle(desiredDir);
+    float deltaDir = desiredDir - curDir;
+    FixAngle(deltaDir);
+    return deltaDir;
+}
+
 bool SmoothRouteTester::MomentumSmooth(TileList* pTile,
                                        eastl::vector<int, eastl::allocator>& noSmoothList,
                                        int firstIdx)

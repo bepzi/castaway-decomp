@@ -279,6 +279,21 @@ void FlashPiMenu::AddObjectInteractionsToMenu(cXObject* pObj, bool singleMenu, b
     }
 }
 
+int CountTaggedInteractions(InteractionList& interactions)
+{
+    int count = 0;
+    InteractionList::iterator it = interactions.begin();
+    while (it != interactions.end())
+    {
+        if (it->GetName().find('/', 1) != -1)
+        {
+            count++;
+        }
+        ++it;
+    }
+    return count;
+}
+
 void ColorStringForFlash(BString2& text, Interaction::tColor color)
 {
     if (color == Interaction::kColorNormal)

@@ -223,6 +223,56 @@ char* BIG_locateentryz(const void* bigfileptr, const char* name, int* entrynum, 
 char* BIG_locateentry(const void* bigfileptr, const char* name, int* entrynum, int* entryoffset, int* entrysize)
 { return BIG_locateentryz(bigfileptr, name, entrynum, entryoffset, entrysize); }
 
+void* BIG_locatez(const void* bigfileptr, const char* name)
+{
+    int offset;
+    if (!BIG_locateentryz(bigfileptr, name, NULL, &offset, NULL))
+    {
+        return NULL;
+    }
+    return (char*)bigfileptr + offset;
+}
+
+void* BIG_locate(const void* bigfileptr, const char* name)
+{
+    int offset;
+    if (!BIG_locateentry(bigfileptr, name, NULL, &offset, NULL))
+    {
+        return NULL;
+    }
+    return (char*)bigfileptr + offset;
+}
+
+void* BIG_locatesize(const void* bigfileptr, const char* name, int* entrysize)
+{
+    int offset;
+    if (!BIG_locateentry(bigfileptr, name, NULL, &offset, entrysize))
+    {
+        return NULL;
+    }
+    return (char*)bigfileptr + offset;
+}
+
+void* BIG_locateindex(const void* bigfileptr, int entrynum)
+{
+    int offset;
+    if (!BIG_locateentry(bigfileptr, NULL, &entrynum, &offset, NULL))
+    {
+        return NULL;
+    }
+    return (char*)bigfileptr + offset;
+}
+
+void* BIG_locateindexsize(const void* bigfileptr, int entrynum, int* entrysize)
+{
+    int offset;
+    if (!BIG_locateentry(bigfileptr, NULL, &entrynum, &offset, entrysize))
+    {
+        return NULL;
+    }
+    return (char*)bigfileptr + offset;
+}
+
 int BIG_count(const void* pBig)
 {
     int count = 0;

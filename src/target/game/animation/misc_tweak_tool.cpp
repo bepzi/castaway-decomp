@@ -25,4 +25,6 @@ const float MiscTweakTool::kBoarMoveRunVelocity = 64.0f;
 const float MiscTweakTool::kChimpMoveWalkVelocity = 16.0f;
 const float MiscTweakTool::kChimpMoveRunVelocity = 72.0f;
 
+MiscTweakTool::MiscTweakTool() {}
+
 MiscTweakTool::~MiscTweakTool() {}

@@ -17,4 +17,8 @@ EVec3 AwarenessTweakTool::kMaxHeadNodeAwarenessAngle() { return EVec3(0.6f, 0.0f
 
 EVec3 AwarenessTweakTool::kMaxTorsoNodeAwarenessAngle() { return EVec3(0.0f, 0.0f, 50.0f * 0.0174532925f); }
 
+EVec3 AwarenessTweakTool::kMaxPetHeadNodeAwarenessAngle() { return EVec3(0.6f, 0.0f, 70.0f * 0.0174532925f); }
+
+AwarenessTweakTool::AwarenessTweakTool() {}
+
 AwarenessTweakTool::~AwarenessTweakTool() {}

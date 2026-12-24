@@ -42,6 +42,5 @@ public:
 };
 
 bool GlobalDispatch(short command, int info);
-extern Globs* globs;
 
 #endif

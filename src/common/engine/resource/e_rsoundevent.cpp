@@ -9,11 +9,7 @@
 #include "common/base/e_standard_macros.h"
 
 E_IMPLEMENT_TYPE(ERSoundEvent, 1);
-
-void TArrayERSoundEventAllocator::Free(void* p) { g_soundeventman.Free(p); }
-void* TArrayERSoundEventAllocator::Alloc(unsigned long n) { return g_soundeventman.Alloc(n, 8); }
-void* TArrayERSoundEventAllocator::AllocAligned(unsigned long n, unsigned long a)
-{ return g_soundeventman.Alloc(n, a); }
+E_IMPLEMENT_TYPE_STREAMING(ERSoundEvent)
 
 ERSoundEvent::ERSoundEvent()
     : m_volume(0)
@@ -33,7 +29,6 @@ ERSoundEvent::ERSoundEvent()
 {
 }
 
-inline void ERSoundEvent::operator delete(void* p) { g_soundeventman.Free(p); }
 ERSoundEvent::~ERSoundEvent()
 {
     if (m_trackData)

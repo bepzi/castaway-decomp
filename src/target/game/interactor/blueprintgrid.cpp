@@ -38,6 +38,7 @@ enum GridColor
 };
 
 unsigned int InteractorModule::BluePrintGrid::m_Palette[kNumColors];
+InteractorModule::GridMode InteractorModule::BluePrintGrid::m_gridMode = kGridModeNormal;
 bool InteractorModule::BluePrintGrid::m_bGridModeHasChanged = true;
 cXObject* InteractorModule::BluePrintGrid::m_pObjectInHand = NULL;
 

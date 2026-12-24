@@ -88,7 +88,9 @@ extern "C"
 class EPs2Vu1Programs
 {
 public:
+    EPs2Vu1Programs() {}
     static void LoadProgram(int program);
+    static void BuildResetPacket(unsigned int* pPacket);
     void Init();
     void GetVertexFormat(const float* texcoords,
                          const unsigned char* weights,

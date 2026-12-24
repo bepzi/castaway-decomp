@@ -99,6 +99,7 @@ public:
     void Read(void* pDest, int size);
 
 private:
+    char* Wrap(char* p);
     void AdvanceRead(int size);
 
     char* m_pBase;
@@ -206,9 +207,12 @@ public:
     unsigned int Open(const char* pszFileName);
     bool Close(unsigned int handle);
     unsigned int Read(unsigned int handle, unsigned int size, void* pBuffer, int64_t offset);
+    bool SetPriority(unsigned int handle, unsigned int priority);
     int Read(const EPs2DiscReadRequest& request);
     EPs2DiscFileInfo GetFileInfo(unsigned int handle, bool bLock);
     bool SetFileInfo(const EPs2DiscFileInfo& info, bool bReplaceFields, bool bLock);
+    int GetStream(unsigned int handle);
+    int GetChildStream(unsigned int handle);
     int GetLSN(unsigned int handle);
 
     bool Play(const EPs2DiscReadRequest& request, int adsr1, int adsr2);
@@ -218,6 +222,7 @@ public:
     bool SetVolume(int volumeLeft, int volumeRight, int handle);
 
     bool StartStreaming(unsigned int handle, int64_t offset, int64_t size, int numBlocks, bool bUseStreamBuffer);
+    bool WaitForStreaming(unsigned int handle, unsigned int size, bool bLock);
     unsigned int ReadStreaming(unsigned int handle, void* pBuffer, unsigned int size, bool* pDone, bool bLock);
     unsigned int ReadStreamingNoWait(unsigned int handle, void* pBuffer, unsigned int size, bool* pDone, bool bLock);
     void StopStreaming(unsigned int handle);
@@ -254,6 +259,8 @@ public:
 private:
     static int FastLoadCallback();
     static int CommandDoneCallback(int, int, int, int);
+    static void ReadThreadMain(void* pParam);
+    static bool StartReadThread(EPs2DiscReadRequest* pRequest);
     static void MonitorThreadMain(void*);
     static bool StartMonitorThread();
     static void StopMonitorThread();

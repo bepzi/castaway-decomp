@@ -40,10 +40,10 @@ public:
 #include "common/base/e_standard_macros.h"
 
 E_IMPLEMENT_TYPE(ERFlash, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERFlash)
 
 ERFlash::ERFlash() { m_bigFileData = NULL; }
 
-inline void ERFlash::operator delete(void* p) { _flashman.Free(p); }
 ERFlash::~ERFlash() { Deallocate(); }
 
 void ERFlash::Deallocate()
@@ -124,6 +124,8 @@ bool FlashBigFile::IsTexture(int index)
 }
 
 static const int kFirstEntryNameOffset = 24;
+
+const char* FlashBigFile::GetFirstEntryName() const { return (const char*)m_header + kFirstEntryNameOffset; }
 
 void FlashBigFile::LoadFiles(EFile* file)
 {
@@ -227,9 +229,7 @@ FlashTexture* FlashBigFile::CreateTexture(int index)
 
     ERTexture* pTex = new ERTexture;
     char texNameBuf2[64];
-    unsigned char* header = m_header;
-    Sprintf(texNameBuf2, "%.32s%.16s", header + kFirstEntryNameOffset,
-            BIG_locateentry(header, NULL, &index, NULL, NULL));
+    Sprintf(texNameBuf2, "%.32s%.16s", GetFirstEntryName(), BIG_locateentry(m_header, NULL, &index, NULL, NULL));
 
     pTex->Load(texData);
     FlashTexture* pFlashTex = new FlashTexture;

@@ -23,6 +23,8 @@ public:
     virtual bool ReadKeyboardEvent(EKeyboardEvent* pEvent);
     virtual void SetLayout(int layout);
     virtual ~EPs2Keyboard() {}
+    bool IsLoaded();
+    unsigned short GetCharacter(int keyCode);
 
 protected:
     static void ReadFinished(void* pKeyboard);

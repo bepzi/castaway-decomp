@@ -1,6 +1,29 @@
 #include "target/game/ui/core/uidraw.h"
+#include "target/game/ui/targets/k2ytarget.h"
+#include "common/base/core/e_array.h"
+#include "common/base/core/e_rect.h"
+#include "common/engine/resource/e_rfont.h"
+#include "common/engine/resource/e_rflash.h"
+#include <EASTL/string.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const int kTagLength = 3;
+static const int kMaxLines = 32;
+
+struct TextLine
+{
+    const char* pStart;
+    const char* pEnd;
+    float x;
+    float y;
+};
 
 UIDrawTable* UIDrawTable::s_pInstance = NULL;
+static const char* s_szTagX = "<x>";
+static const char* s_szTagY = "<y>";
+static const char* s_szTagW = "<w>";
+static const char* s_szTagH = "<h>";
 
 UIDrawTable::UIDrawTable() : m_head(NULL), m_tail(NULL), m_freelist(NULL)
 {
@@ -189,5 +212,112 @@ void UIDrawTable::ExecuteDrawsPostFlash(ERC* prc)
             (*record->entry.ftor)(prc);
         }
         record = next;
+    }
+}
+
+int GetTagValue(const char* szText, const char* szTag)
+{
+    const char* pTag = strstr(szText, szTag);
+    if (pTag != NULL)
+    {
+        return atoi(pTag + kTagLength);
+    }
+    return 0;
+}
+
+bool IsDigit(char c) { return c >= '0' && c <= '9'; }
+
+bool IsSpace(char c) { return c == ' '; }
+
+template <class T>
+const char* ParseTextBox(const char* szText, TRect<T>& box)
+{
+    T x = (T)GetTagValue(szText, s_szTagX);
+    T y = (T)GetTagValue(szText, s_szTagY);
+    T w = (T)GetTagValue(szText, s_szTagW);
+    T h = (T)GetTagValue(szText, s_szTagH);
+    box.Set(x, y, x + w, y + h);
+
+    while (*szText == '<')
+    {
+        szText += kTagLength;
+        while (IsDigit(*szText))
+        {
+            szText++;
+        }
+    }
+    while (IsSpace(*szText))
+    {
+        szText++;
+    }
+    return szText;
+}
+
+void DrawTextBox(ERC* prc, ERFont* pFont, const char* szText, TArray<TextLine, TArrayDefaultAllocator>& lines)
+{
+    EVec4 vTextColor(1.0f, 1.0f, 1.0f, 1.0f);
+    EVec4 vShadowColor(0.0f, 0.0f, 0.0f, 1.0f);
+    EVec2 vShadowOffset(1.0f, 1.0f);
+
+    TRect<float> box(0.0f, 0.0f, 0.0f, 0.0f);
+    const char* pText = ParseTextBox(szText, box);
+    const char* p = pText;
+    const char* pLineEnds[kMaxLines];
+    int numLines = 0;
+
+    EWindow* pWin = EWindow::GetCurrent3DWindow();
+    eastl::string line;
+    while (*p && numLines < kMaxLines)
+    {
+        const char* pWord = p;
+        while (*p && !IsSpace(*p))
+        {
+            p++;
+        }
+        while (IsSpace(*p))
+        {
+            p++;
+        }
+
+        eastl::string test(line);
+        test.append(pWord, p);
+        if (!line.empty() && pFont->GetStringSize(test.c_str(), pWin, false).x > box.Width())
+        {
+            pLineEnds[numLines++] = pWord;
+            line.assign(pWord, p);
+        }
+        else
+        {
+            line.swap(test);
+        }
+    }
+    if (numLines < kMaxLines)
+    {
+        pLineEnds[numLines++] = p;
+    }
+
+    float fLineSpacing = pFont->GetLineSpacing(pWin, false);
+    int maxLines = (int)(box.Height() / fLineSpacing);
+    if (numLines > maxLines)
+    {
+        numLines = maxLines;
+    }
+    lines.SetSize(numLines, 0);
+
+    EVec2 vPos(box.left, box.top);
+    for (int i = 0; i < numLines; i++)
+    {
+        line.assign(pText, pLineEnds[i]);
+        pFont->SetColor(vShadowColor);
+        pFont->Draw(prc, line.c_str(), vPos + vShadowOffset, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR,
+                    NULL, false);
+        pFont->SetColor(vTextColor);
+        pFont->Draw(prc, line.c_str(), vPos, E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, false);
+        lines[i].pStart = pText;
+        lines[i].pEnd = pLineEnds[i];
+        lines[i].x = vPos.x;
+        lines[i].y = vPos.y;
+        pText = pLineEnds[i];
+        vPos.y += fLineSpacing;
     }
 }

@@ -314,6 +314,14 @@ namespace InteractorModule
             const cXObject* m_pObject;
         };
 
+        static void NotifyClient(InteractorModule::Interactor::ClientNotificationState s,
+                                 InteractorModule::Interactor::CallbackData& d,
+                                 const InteractorModule::Interactor::InteractorParams& p)
+        {
+            d.state = s;
+            d.uiUserData = p.uiCallbackUserData;
+            p.fnNotificationCallBack(&d);
+        }
         virtual ~Interactor() {}
         virtual void OnCreate() = 0;
         virtual void OnDestroy() = 0;
@@ -339,20 +347,13 @@ namespace InteractorModule
         virtual void PreDraw(InteractorModule::InteractorVisualizer&) = 0;
         virtual void Draw(InteractorModule::InteractorVisualizer&) = 0;
         virtual void SnapToPos(const EVec3& pos);
-        static void NotifyClient(InteractorModule::Interactor::ClientNotificationState s,
-                                 InteractorModule::Interactor::CallbackData& d,
-                                 const InteractorModule::Interactor::InteractorParams& p)
-        {
-            d.state = s;
-            d.uiUserData = p.uiCallbackUserData;
-            p.fnNotificationCallBack(&d);
-        }
         void AddIdleTime(float t) { m_idleTime += t; }
         InteractorModule::BluePrintGrid* GetBluePrintGrid() { return s_pBPG; }
         Interactor();
         EVec3& GetPos();
         EVec3& GetSnappedPos();
         bool EitherStickCentered() const;
+        bool HasMoved() const;
         int GetPlayerId() const;
         void SetDrawState(int drawState);
         int GetDrawState() const;

@@ -135,6 +135,7 @@ static const int kFrameBufferWidthShift = 16;
 static const unsigned int kMipMapFilterMask = (unsigned int)SCE_GS_SET_TEX1(1, 7, 1, 7, 0, 0, 0);
 static const unsigned int kMipMapFilter =
     (unsigned int)SCE_GS_SET_TEX1(0, 0, SCE_GS_LINEAR, SCE_GS_LINEAR_MIPMAP_LINEAR, 0, 0, 0);
+static const int kPagesPerLevel[EPs2ImmediateRC::kMaxMipMaps] = { 32, 8, 2, 1, 1, 1 };
 static const uint64_t kClampToEdge = SCE_GS_SET_CLAMP(SCE_GS_CLAMP, SCE_GS_CLAMP, 0, 0, 0, 0);
 
 static const unsigned int kPrimitiveSpaceSize = 4096;
@@ -204,6 +205,114 @@ static inline void CopyQuadwords(EPs2Quadword* pDest, const void* pSource, int n
     }
 }
 
+inline void EPs2ImmediateRC::OpenPacket()
+{
+    m_packetOpen = true;
+    m_pPacketStart = m_pPacket = (EPs2Quadword*)kScratchpad;
+    m_packetSize = kMaxPacketSize;
+}
+
+inline bool EPs2ImmediateRC::HasPacketSpace(int nQuadwords) const
+{
+    if (!m_packetOpen)
+    {
+        return false;
+    }
+    return (char*)(m_pPacket + nQuadwords) - (char*)m_pPacketStart <= m_packetSize;
+}
+
+inline void EPs2ImmediateRC::AddTag(unsigned int tag,
+                                    int nQuadwords,
+                                    const void* pAddress,
+                                    unsigned int vifCode0,
+                                    unsigned int vifCode1)
+{
+    m_pPacket->Word(0) = tag | nQuadwords;
+    m_pPacket->Word(1) = (unsigned int)pAddress;
+    m_pPacket->Word(2) = vifCode0;
+    m_pPacket->Word(3) = vifCode1;
+    m_pPacket++;
+}
+
+inline EPs2Quadword* EPs2ImmediateRC::AddUnpack(int vuAddress, int nQuadwords)
+{
+    m_pPacket->Word(0) = kDmaTagCnt | nQuadwords;
+    m_pPacket->Word(1) = 0;
+    m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
+    m_pPacket->Word(3) = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | vuAddress, nQuadwords, SCE_VIF1_V4_32);
+    m_pPacket++;
+    EPs2Quadword* pData = m_pPacket;
+    m_pPacket += nQuadwords;
+    return pData;
+}
+
+inline EPs2Quadword* EPs2ImmediateRC::AddUnpackToAddress(int vuAddress, int nQuadwords)
+{
+    AddTag(kDmaTagCnt, nQuadwords, NULL, SCE_VIF1_SET_NOP(),
+           SCE_VIF1_SET_UNPACK(vuAddress, nQuadwords, SCE_VIF1_V4_32));
+    m_pPacket += nQuadwords;
+    return m_pPacket - nQuadwords;
+}
+
+inline EPs2Quadword* EPs2ImmediateRC::AddDmaTag(unsigned int tag, int nQuadwords, const void* pAddress)
+{
+    m_pPacket->words[0] = tag | nQuadwords;
+    m_pPacket->words[1] = (unsigned int)pAddress;
+    EPs2Quadword* pTag = m_pPacket;
+    m_pPacket++;
+    return pTag;
+}
+
+inline void EPs2ImmediateRC::AddFlush()
+{
+    EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt, 0, NULL);
+    pTag->Word(2) = SCE_VIF1_SET_FLUSH();
+    pTag->Word(3) = SCE_VIF1_SET_NOP();
+}
+
+inline void EPs2ImmediateRC::AddUnpackRef(int vuAddress, int nQuadwords, const void* pData)
+{
+    m_pPacket->Word(0) = kDmaTagRef | nQuadwords;
+    m_pPacket->Word(1) = (unsigned int)pData;
+    m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
+    m_pPacket->Word(3) = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | vuAddress, nQuadwords, SCE_VIF1_V4_32);
+    m_pPacket++;
+}
+
+inline void EPs2ImmediateRC::AddCall(const void* pPacket)
+{
+    m_pPacket->Word(0) = kDmaTagCall;
+    m_pPacket->Word(1) = (unsigned int)pPacket;
+    m_pPacket->Word(2) = SCE_VIF1_SET_NOP();
+    m_pPacket->Word(3) = SCE_VIF1_SET_NOP();
+    m_pPacket++;
+}
+
+inline uint64_t* EPs2ImmediateRC::BeginGsPacket(int size)
+{
+    int nRegisters = size >> 1;
+    int nQuadwords = nRegisters + 1;
+    AddTag(kDmaTagCnt, nQuadwords, NULL, SCE_VIF1_SET_NOP(),
+           SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS, nQuadwords, SCE_VIF1_V4_32));
+    m_gsPacketSize = size;
+    m_pGsPacket = m_pPacket;
+    m_pPacket += nQuadwords;
+    m_pGsPacket->low = SCE_GIF_SET_TAG(nRegisters, 1, 0, 0, SCE_GIF_PACKED, 1);
+    m_pGsPacket->high = SCE_GIF_PACKED_AD;
+    return &m_pGsPacket[1].low;
+}
+
+inline void EPs2ImmediateRC::RunMicroProgram(unsigned int address)
+{ AddTag(kDmaTagCnt, 0, NULL, SCE_VIF1_SET_NOP(), SCE_VIF1_SET_MSCAL(address)); }
+
+inline void EPs2ImmediateRC::UseMicroProgram(int program)
+{
+    if (!IsMicroProgramLoaded(program))
+    {
+        LoadMicroProgram(program);
+    }
+}
+
 void EPs2ImmediateRC::UpdateState(int skipMipMaps)
 {
     if (m_dirtyFlags & kDirtyTextures)
@@ -226,6 +335,8 @@ EPs2ImmediateRC::EPs2ImmediateRC() : m_fogChanged(true), m_fogValue(0.0f), m_vFo
 }
 
 EPs2ImmediateRC::~EPs2ImmediateRC() {}
+
+void* EPs2ImmediateRC::operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, kQuadwordSize, 0, 0); }
 
 void EPs2ImmediateRC::operator delete(void* p) { MainHeap()->Free(p); }
 
@@ -279,7 +390,7 @@ void EPs2ImmediateRC::BeginCommand(int command, int) {}
 
 void EPs2ImmediateRC::SendPacket()
 {
-    AddTag(kDmaTagEnd, NULL, SCE_VIF1_SET_NOP(), SCE_VIF1_SET_NOP());
+    AddTag(kDmaTagEnd, 0, NULL, SCE_VIF1_SET_NOP(), SCE_VIF1_SET_NOP());
     m_packetOpen = false;
 
     WaitForDisplayListSlot();
@@ -329,7 +440,7 @@ void EPs2ImmediateRC::TriStrip(const EGEVert* pVerts, int nVerts)
 
     int nQuadwords = nVerts * kQuadwordsPerVert;
     ReservePacket(nQuadwords + kStripHeaderQuadwords + kNumTags);
-    EPs2Quadword* pData = AddUnpack(nQuadwords + kStripHeaderQuadwords);
+    EPs2Quadword* pData = AddUnpack(0, nQuadwords + kStripHeaderQuadwords);
     pData->ints[0] = nVerts;
     EPs2Quadword* pVertData = pData + kStripHeaderQuadwords;
     CopyQuadwords(pVertData, pVerts, nQuadwords);
@@ -351,7 +462,6 @@ void EPs2ImmediateRC::TriStrip(const EGEVert* pVerts, int nVerts)
         int count = nBatchVerts;                                                                           \
         int stride = (components) * (componentSize);                                                       \
         int size = count * stride;                                                                         \
-        int address = (stream);                                                                            \
         while (size & (kQuadwordSize - 1))                                                                 \
         {                                                                                                  \
             size += stride;                                                                                \
@@ -359,7 +469,9 @@ void EPs2ImmediateRC::TriStrip(const EGEVert* pVerts, int nVerts)
         }                                                                                                  \
         int nQuadwords = size >> kQuadwordShift;                                                           \
         const void* pSource = pStream;                                                                     \
-        EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt | nQuadwords, NULL);                                     \
+        int address = (stream);                                                                            \
+        E_ASSERT(HasPacketSpace(nQuadwords));                                                              \
+        EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt, nQuadwords, NULL);                                      \
         m_pPacket += nQuadwords;                                                                           \
         pTag->words[2] = SCE_VIF1_SET_NOP();                                                               \
         pTag->words[3] = SCE_VIF1_SET_UNPACK(SCE_VIF1_UNPACK_TOPS | (address + 1), count, type) | (flags); \
@@ -435,11 +547,12 @@ void EPs2ImmediateRC::TriStrip(int nVerts,
             nAdvance = nVerts;
         }
 
-        AddUnpack(1)->ints[0] = nBatchVerts;
+        AddUnpack(0, 1)->ints[0] = nBatchVerts;
 
         int nQuadwords = (nBatchVerts * kNumXyzComponents * (int)sizeof(float)) >> kQuadwordShift;
         const void* pSource = xyzs + first * kNumXyzComponents;
-        EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt | nQuadwords, NULL);
+        E_ASSERT(HasPacketSpace(nQuadwords));
+        EPs2Quadword* pTag = AddDmaTag(kDmaTagCnt, nQuadwords, NULL);
         m_pPacket += nQuadwords;
         pTag->words[2] = SCE_VIF1_SET_STCYCL(1, format.quadwordsPerVertex);
         pTag->words[3] =
@@ -480,7 +593,7 @@ void EPs2ImmediateRC::TriStrip(int nVerts,
             }
         }
 
-        EPs2Quadword* pEndTag = AddDmaTag(kDmaTagCnt, NULL);
+        EPs2Quadword* pEndTag = AddDmaTag(kDmaTagCnt, 0, NULL);
         pEndTag->words[2] = SCE_VIF1_SET_STCYCL(1, 1);
         pEndTag->words[3] = SCE_VIF1_SET_MSCAL(format.entry);
 
@@ -554,7 +667,7 @@ void EPs2ImmediateRC::Rect(const EVec2& vUpperLeft,
 
     ReservePacket(kQuadwordsPerRect + kRectHeaderQuadwords + kNumTags);
     unsigned int fog = kVertexFog;
-    float* pData = AddUnpack(kQuadwordsPerRect + kRectHeaderQuadwords)->floats;
+    float* pData = AddUnpack(0, kQuadwordsPerRect + kRectHeaderQuadwords)->floats;
     *(int*)pData++ = 1;
     *(int*)pData++ = 0;
     *(int*)pData++ = z;
@@ -594,7 +707,7 @@ void EPs2ImmediateRC::RectList(int nRects, float* pRects, const EVec4& vColor, f
 
     int nQuadwords = nRects * kQuadwordsPerRect;
     ReservePacket(nQuadwords + kRectHeaderQuadwords + kNumTags);
-    EPs2Quadword* pData = AddUnpack(nQuadwords + kRectHeaderQuadwords);
+    EPs2Quadword* pData = AddUnpack(0, nQuadwords + kRectHeaderQuadwords);
     pData[0].words[0] = nRects;
     pData[0].words[1] = 0;
     pData[0].words[2] = z;
@@ -625,7 +738,7 @@ void EPs2ImmediateRC::RectListRot(int nRects, float* pRects, const EVec4& vColor
         int nQuadwords = nBatchRects * kQuadwordsPerRotatedRect;
         ReservePacket(nQuadwords + kRectHeaderQuadwords + kNumTags);
 
-        EPs2Quadword* pData = AddUnpack(nQuadwords + kRectHeaderQuadwords);
+        EPs2Quadword* pData = AddUnpack(0, nQuadwords + kRectHeaderQuadwords);
         pData[0].words[0] = nBatchRects;
         pData[0].words[1] = kVertexSkipsTriangle | kVertexFog;
         pData[0].words[2] = z;
@@ -645,8 +758,8 @@ void EPs2ImmediateRC::RectListRot(int nRects, float* pRects, const EVec4& vColor
 void EPs2ImmediateRC::ParticleListInfo(EGEParticleListInfo* pInfo)
 {
     ReservePacket(kNumParticleInfoQuadwords + kNumTags);
-    AddDmaTag(kDmaTagCnt, NULL)->high = SCE_VIF1_SET_FLUSHE();
-    CopyQuadwords(AddUnpackToAddress(kNumParticleInfoQuadwords, kVuParticleInfo), pInfo, kNumParticleInfoQuadwords);
+    AddDmaTag(kDmaTagCnt, 0, NULL)->high = SCE_VIF1_SET_FLUSHE();
+    CopyQuadwords(AddUnpackToAddress(kVuParticleInfo, kNumParticleInfoQuadwords), pInfo, kNumParticleInfoQuadwords);
 }
 
 void* EPs2ImmediateRC::ParticleListBegin(unsigned int nParticles, unsigned int type)
@@ -660,7 +773,7 @@ void* EPs2ImmediateRC::ParticleListBegin(unsigned int nParticles, unsigned int t
 
     int nQuadwords = nParticles * quadwordsPerParticle;
     ReservePacket(nQuadwords + kParticleHeaderQuadwords + kNumTags + 1);
-    m_pParticlePacket = AddUnpack(nQuadwords + kParticleHeaderQuadwords);
+    m_pParticlePacket = AddUnpack(0, nQuadwords + kParticleHeaderQuadwords);
     m_pParticlePacket->ints[0] = nParticles;
     m_pParticleData = m_pParticlePacket + kParticleHeaderQuadwords;
     return m_pParticleData;
@@ -702,7 +815,7 @@ void EPs2ImmediateRC::DisplayList(EDL* pDL)
                 Prefetch(_scratchpadSegment.pNext);
                 for (unsigned int i = 0; i < _scratchpadSegment.numMatrices; i++)
                 {
-                    AddUnpackRef(&m_matrixList[_scratchpadSegment.matrixIndices[i]], kNumMatrixQuadwords, address);
+                    AddUnpackRef(address, kNumMatrixQuadwords, &m_matrixList[_scratchpadSegment.matrixIndices[i]]);
                     address += kNumMatrixQuadwords;
                 }
             }
@@ -740,7 +853,7 @@ void EPs2ImmediateRC::SinglePassDisplayList(EDL* pDL)
             for (unsigned int i = 0; i < _scratchpadSegment.numMatrices; i++)
             {
                 int index = _scratchpadSegment.matrixIndices[i];
-                EPs2Quadword* pData = AddUnpack(kNumMatrixQuadwords, address);
+                EPs2Quadword* pData = AddUnpack(address, kNumMatrixQuadwords);
                 CopyQuadwords(pData, &m_matrixList[index], kNumMatrixQuadwords);
                 address += kNumMatrixQuadwords;
             }
@@ -820,7 +933,7 @@ void EPs2ImmediateRC::LoadMicroProgram(int program)
     const void* pData = (const EPs2Quadword*)info.pCode + 1;
     int nQuadwords = info.size >> kQuadwordShift;
     ReservePacket(1);
-    EPs2Quadword* pTag = AddDmaTag(kDmaTagRef | nQuadwords, pData);
+    EPs2Quadword* pTag = AddDmaTag(kDmaTagRef, nQuadwords, pData);
     pTag->Word(2) = SCE_VIF1_SET_FLUSH();
     pTag->Word(3) = SCE_VIF1_SET_NOP();
     m_microProgram = program;
@@ -891,7 +1004,7 @@ void EPs2ImmediateRC::Scissor(TRect<float>* pRect)
 void EPs2ImmediateRC::Material(EMaterial* pMaterial)
 {
     ReservePacket(kNumMaterialQuadwords + kNumTags);
-    EVec4* pColors = (EVec4*)AddUnpack(kNumMaterialQuadwords);
+    EVec4* pColors = (EVec4*)AddUnpack(0, kNumMaterialQuadwords);
     pColors[0].x = pMaterial->vAmbientColor.x * kColorScale;
     pColors[0].y = pMaterial->vAmbientColor.y * kColorScale;
     pColors[0].z = pMaterial->vAmbientColor.z * kColorScale;
@@ -906,7 +1019,7 @@ void EPs2ImmediateRC::Material(EMaterial* pMaterial)
 void EPs2ImmediateRC::Unknown92(const EVec3* pColors)
 {
     ReservePacket(kNumMaterialQuadwords + kNumTags);
-    EVec4* pData = (EVec4*)AddUnpack(kNumMaterialQuadwords);
+    EVec4* pData = (EVec4*)AddUnpack(0, kNumMaterialQuadwords);
     pData[0].x = pColors[0].x;
     pData[0].y = pColors[0].y;
     pData[0].z = pColors[0].z;
@@ -926,7 +1039,7 @@ void EPs2ImmediateRC::Lights(ELights* pLights)
     }
 
     ReservePacket(kNumLightQuadwords + kNumTags);
-    EPs2Quadword* pData = AddUnpack(kNumLightQuadwords);
+    EPs2Quadword* pData = AddUnpack(0, kNumLightQuadwords);
     pData[0].floats[0] = pLights->amb.vColor.x;
     pData[0].floats[1] = pLights->amb.vColor.y;
     pData[0].floats[2] = pLights->amb.vColor.z;
@@ -1172,28 +1285,28 @@ void EPs2ImmediateRC::TextureMatrix(const EMat4* pmTexture,
     EnableGeometryModes(modeFlags);
 
     ReservePacket(kNumMatrixQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(kNumMatrixQuadwords), pmTexture, kNumMatrixQuadwords);
+    CopyQuadwords(AddUnpack(0, kNumMatrixQuadwords), pmTexture, kNumMatrixQuadwords);
     RunMicroProgram(address);
 }
 
 void EPs2ImmediateRC::WindowMatrix(const EMat4* pmWindow)
 {
     ReservePacket(kNumMatrixQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(kNumMatrixQuadwords), pmWindow, kNumMatrixQuadwords);
+    CopyQuadwords(AddUnpack(0, kNumMatrixQuadwords), pmWindow, kNumMatrixQuadwords);
     RunMicroProgram(EPs2Vu1Programs::s_windowMatrixEntry >> kVu1InstructionShift);
 }
 
 void EPs2ImmediateRC::Viewport(EViewport* pViewport)
 {
     ReservePacket(kNumViewportQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(kNumViewportQuadwords), pViewport, kNumViewportQuadwords);
+    CopyQuadwords(AddUnpack(0, kNumViewportQuadwords), pViewport, kNumViewportQuadwords);
     RunMicroProgram(EPs2Vu1Programs::s_viewportEntry >> kVu1InstructionShift);
 }
 
 void EPs2ImmediateRC::ProjectionMatrix(const EMat4* pmProjection)
 {
     ReservePacket(kNumMatrixQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(kNumMatrixQuadwords), pmProjection, kNumMatrixQuadwords);
+    CopyQuadwords(AddUnpack(0, kNumMatrixQuadwords), pmProjection, kNumMatrixQuadwords);
     RunMicroProgram(EPs2Vu1Programs::s_projectionMatrixEntry >> kVu1InstructionShift);
 }
 
@@ -1220,7 +1333,7 @@ void EPs2ImmediateRC::ViewMatrix(const EMat4* pmView, int viewPlaneBias, float b
     _ps2ViewPlane = EVec4(vDirection, -distance);
 
     ReservePacket(kNumMatrixQuadwords + 1 + kNumTags);
-    EPs2Quadword* pData = AddUnpack(kNumMatrixQuadwords + 1);
+    EPs2Quadword* pData = AddUnpack(0, kNumMatrixQuadwords + 1);
     EMat4* pmData = (EMat4*)pData;
     (*pmData)[0] = (*pmView)[0];
     (*pmData)[1] = (*pmView)[1];
@@ -1409,7 +1522,7 @@ void EPs2ImmediateRC::SendState()
     if (m_dirtyFlags & kDirtyModes)
     {
         m_hardware.modes.alpha = m_render.alpha;
-        CopyQuadwords(AddUnpackToAddress(kNumModeQuadwords, kVuModes), &m_hardware.modes, kNumModeQuadwords);
+        CopyQuadwords(AddUnpackToAddress(kVuModes, kNumModeQuadwords), &m_hardware.modes, kNumModeQuadwords);
     }
     m_dirtyFlags &= ~kDirtyAll;
 }
@@ -1651,8 +1764,6 @@ static inline uint64_t* DrawMipMap(uint64_t* pRegister,
 
 void EPs2ImmediateRC::MakeMipMaps(EPs2Texture* pTexture)
 {
-    static const int kPagesPerLevel[kMaxMipMaps] = { 32, 8, 2, 1, 1, 1 };
-
     m_numMipMaps = 1;
     m_pMipMapTexture = pTexture;
     int log2Width = pTexture->m_log2Width;
@@ -1743,7 +1854,7 @@ void EPs2ImmediateRC::ModelMatrices(const EMat4* matrixList, int matrixCount)
 
     int nQuadwords = matrixCount * kNumMatrixQuadwords;
     ReservePacket(nQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(nQuadwords), matrixList, nQuadwords);
+    CopyQuadwords(AddUnpack(0, nQuadwords), matrixList, nQuadwords);
     if (matrixCount == 1)
     {
         RunMicroProgram(EPs2Vu1Programs::s_modelMatrixEntry >> kVu1InstructionShift);
@@ -1762,10 +1873,10 @@ void EPs2ImmediateRC::ModelMatrixList(const EMat4* matrixList, int matrixCount)
 
 void EPs2ImmediateRC::ModelMatrixIndex(int matrixNum, int listIndex) {}
 
-void EPs2ImmediateRC::ModelMatrixId()
+inline void EPs2ImmediateRC::ModelMatrixId()
 {
     ReservePacket(kNumTags);
-    AddUnpackRef(&_mId, kNumMatrixQuadwords);
+    AddUnpackRef(0, kNumMatrixQuadwords, &_mId);
     RunMicroProgram(EPs2Vu1Programs::s_modelMatrixEntry >> kVu1InstructionShift);
 }
 
@@ -1779,7 +1890,7 @@ void EPs2ImmediateRC::VertexMorphWeightsList(float* pWeights)
     }
 
     ReservePacket(kNumMorphWeightQuadwords + kNumTags);
-    CopyQuadwords(AddUnpack(kNumMorphWeightQuadwords), pWeights, kNumMorphWeightQuadwords);
+    CopyQuadwords(AddUnpack(0, kNumMorphWeightQuadwords), pWeights, kNumMorphWeightQuadwords);
     RunMicroProgram(EPs2Vu1Programs::s_morphWeightsEntry >> kVu1InstructionShift);
 }
 
@@ -1789,11 +1900,10 @@ void EPs2ImmediateRC::CopyDepthToAlpha(EPs2Texture* pDepth,
                                        unsigned int width,
                                        unsigned int height)
 {
-    unsigned int left = (kPrimitiveSpaceSize - width) / 2;
-    unsigned int top = (kPrimitiveSpaceSize - height) / 2;
     unsigned short destPage = pDest->m_imageBlock / EPs2VramManager::kBlocksPerPage;
     unsigned short zPage = pZBuffer->m_imageBlock / EPs2VramManager::kBlocksPerPage;
-    int nColumns = width / kColumnWidth;
+    unsigned int left = (kPrimitiveSpaceSize - width) / 2;
+    unsigned int top = (kPrimitiveSpaceSize - height) / 2;
 
     EPs2ContextRegisters& context = m_hardware.contexts[0];
     uint64_t clamp = context.clamp.value;
@@ -1818,6 +1928,7 @@ void EPs2ImmediateRC::CopyDepthToAlpha(EPs2Texture* pDepth,
     m_dirtyFlags |= kDirtyPass0;
     SendState();
 
+    int nColumns = width / kColumnWidth;
     int size = (nColumns / 2 * kNumSpriteRegisters + kNumSpriteSetupRegisters) * 2;
     ReservePacket((size >> 1) + kNumGsPacketTags);
     uint64_t* pRegister = BeginGsPacket(size);
@@ -1895,6 +2006,22 @@ void EPs2ImmediateRC::DrawFullScreenTexture()
     AddFlush();
 }
 
+inline bool EPs2ImmediateRC::IsRingUsed(unsigned char* pStart, int size)
+{
+    unsigned char* pWrite = m_pRingWrite;
+    unsigned char* pRead = (unsigned char*)m_pRingRead;
+    if (pWrite == pRead)
+    {
+        return false;
+    }
+
+    if (pRead < pWrite)
+    {
+        return pStart < pWrite && pStart + size >= pRead;
+    }
+    return pStart < pWrite || pStart + size >= pRead;
+}
+
 void* EPs2ImmediateRC::AllocRing(int size)
 {
     size = (size + kDmaRingAlignment - 1) & ~(kDmaRingAlignment - 1);
@@ -1907,6 +2034,11 @@ void* EPs2ImmediateRC::AllocRing(int size)
     }
     m_pRingWrite = pData + size;
     return pData;
+}
+
+void EPs2ImmediateRC::WaitForRing(unsigned char* pStart, int size)
+{
+    while (IsRingUsed(pStart, size)) {}
 }
 
 void EPs2ImmediateRC::MovieFrame(EMovie* pMovie) {}

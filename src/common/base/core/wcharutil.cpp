@@ -114,6 +114,13 @@ const unsigned short* ewcscat(unsigned short* out, const unsigned short* in)
     return result;
 }
 
+size_t FloatToWString(float fValue, unsigned short* outBuff, size_t outBuffSize)
+{
+    char szTempBuff[32];
+    Sprintf(szTempBuff, "%f", fValue); // POTENTIAL RETAIL BUG: large values need more than 32 characters
+    return CopyCharStrToWString(szTempBuff, outBuff, outBuffSize);
+}
+
 size_t IntToWString(int value, unsigned short* outBuff, size_t outBuffSize, int width)
 {
     char szTempBuff[32];

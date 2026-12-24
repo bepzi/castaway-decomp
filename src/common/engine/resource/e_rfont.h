@@ -6,7 +6,6 @@
 
 #include "common/engine/graphics/e_fontdata.h"
 #include "common/engine/resource/e_resource.h"
-#include "common/engine/manager/e_fontman.h"
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec4.h"
 
@@ -84,7 +83,7 @@ enum EFontMatrixType
 class ERFont : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERFont, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERFont, EResource);
     virtual ~ERFont();
     virtual void Load(EFile& s);
     EVec2 GetStringSize(const char* szString, EWindow* pWin, bool bNormalized)
@@ -172,7 +171,7 @@ public:
     void Select(ERC*);
     float GetLineSpacing(EWindow* pWin, bool normalized);
     void ProcessFontFX(fontFXcommand* fxData, EMat4* transMat, int charPos);
-    static void SelectPageShader(ERC* prc, EFontPage* pPage);
+    void SelectPage(ERC* prc, int page);
 
     static EVec2 m_vScaler;
 

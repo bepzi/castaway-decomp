@@ -25,12 +25,14 @@
 static const char* const G2D_loaded = "G2D_loaded";
 bool G2DTarget::m_bInitComplete = false;
 unsigned int g_g2dDialogTimeout = 60000;
+const float G2DTarget::G2D_DIALOG_TIMEOUT_AUTOTEST = 500.0f;
 char* G2D_buttonN_Table[sReflowMemory::kNumButtons] = { "G2D_button0", "G2D_button1", "G2D_button2" };
-const float G2DTarget::G2D_DIALOG_TIMEOUT_AUTOTEST = 0.5f;
 
 static const float kG2DTitleFontSize = 14.0f;
 static const float kG2DBodyFontSize = 12.0f;
 static const float kG2DOptionHeight = 30.0f;
+
+inline void G2DDummyPrintf(const char*, ...) {}
 
 G2DTarget::G2DTarget()
     : m_G2DLoaded(false)
@@ -165,8 +167,6 @@ char* G2DTarget::GetVariable(const char* szVar)
     E_ASSERT(strlen(retStr) < kReturnStringSize);
     return retStr;
 }
-
-void G2DDummyPrintf(const char*, ...) {}
 
 unsigned short* G2DTarget::GetLocalizable(const char* szVar)
 {
@@ -604,7 +604,7 @@ void G2DTarget::SpawnDialog(UIDialog* dialogSetup)
 
     if (_globals.Cheats.m_debugEnableModalDialogTimeout)
     {
-        m_originalTimerValue = m_nDialogTimer = G2D_DIALOG_TIMEOUT_AUTOTEST;
+        m_originalTimerValue = m_nDialogTimer = G2D_DIALOG_TIMEOUT_AUTOTEST / 1000.0f;
     }
     else if (dialogSetup->m_timeoutMS == UIDialog::kNoTimeout)
     {
@@ -1067,7 +1067,10 @@ void G2DTarget::ChangeContinueType(int continueType)
     if (continueType < 0 || continueType > 2)
     {
         G2DDummyPrintf("G2DTarget::ChangeContinueType - invalid continue type {%d}\n", continueType);
-        return;
+    }
+    if (m_numberOfSelections == 0 && continueType != 1)
+    {
+        continueType = 1;
     }
 
     m_continueType = continueType;

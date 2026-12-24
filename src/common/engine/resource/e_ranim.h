@@ -57,7 +57,7 @@ public:
 class ERAnim : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERAnim, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERAnim, EResource);
     virtual ~ERAnim();
     void* operator new(size_t size) { return _animman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
@@ -68,6 +68,7 @@ public:
     void Load(EFile* s);
     void OldLoadFromFile(EFile* s, unsigned int version);
     void OldLoad(EFile* s);
+    const EAnimEvent* FindEvent(EAnimEventType type, int frame) const;
 
     int m_duration;
     int m_nFrames;

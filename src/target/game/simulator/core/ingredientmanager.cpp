@@ -33,6 +33,8 @@ IngredientManager::IngredientManager()
     }
 }
 
+IngredientManager::~IngredientManager() {}
+
 bool IngredientManager::GetIngredientTypes(const IngredientType** dst, size_t count) const
 {
     const ERQTable<IngredientType>* pIngredientTypeTable;
@@ -59,6 +61,33 @@ bool IngredientManager::GetIngredientTypes(const IngredientType** dst, size_t co
     }
 
     return true;
+}
+
+bool IngredientManager::GetIngredientTokensOfType(short typeID, const IngredientToken** dst, size_t count) const
+{
+    const ERQTable<IngredientToken>* pIngredientTable;
+    if (!dst)
+    {
+        return false;
+    }
+
+    if (!count)
+    {
+        return false;
+    }
+
+    memset(dst, 0, count * sizeof(*dst));
+    GetObjectFolder()->GetObjectsDatabase()->GetTable("Ingredient", &pIngredientTable);
+    size_t found = 0;
+    for (size_t i = 0; i < pIngredientTable->uNumRows && found < count; i++)
+    {
+        if (pIngredientTable->pData[i].m_Type->m_ID == typeID)
+        {
+            dst[found++] = &pIngredientTable->pData[i];
+        }
+    }
+
+    return found > 0;
 }
 
 bool IngredientManager::GetIngredientTokens(const IngredientToken** dst, size_t count) const

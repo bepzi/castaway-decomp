@@ -860,14 +860,34 @@ def generate_build_ninja(
         set_deps = f"set {set_deps}&& " if is_windows() else f"env {set_deps} "
         ee_gcc_cmd = (
             f"{CHAIN}cd $working_dir && {set_deps}{f'{from_working_dir(wrapper)} ' if wrapper else ''}"
-            f"{from_working_dir(ee_gcc)} -B{from_working_dir(ee_gcc_lib)}/ $cflags"
+            f"{from_working_dir(ee_gcc)} -B{from_working_dir(ee_gcc_lib)}/ -B{from_working_dir(build_tools_path)}/ $cflags"
         )
         transform_gcc_dep = config.tools_dir / "transform_gcc_dep.py"
         leave_working_dir = f"cd $root && $python {transform_gcc_dep} $basefile.d $working_dir"
         fix_gcc_names = config.tools_dir / "fix_gcc_names.py"
         fix_object = f"$python {fix_gcc_names} $out"
+
+        patch_sn_tools = config.tools_dir / "patch_sn_tools.py"
+        cc1plus = build_tools_path / "cc1plus.exe"
+        sn_as = build_tools_path / "Ps2EeAs-loop5.exe"
+        n.comment("SN compiler and assembler, made to behave like the ones that built the game")
+        n.rule(
+            name="patch_sn_tools",
+            command=f"$python {patch_sn_tools} $source $out",
+            description="PATCH $out",
+        )
+        for source, output in ((ee_gcc_lib / "cc1plus.exe", cc1plus), (ee_gcc_lib / "Ps2EeAs.exe", sn_as)):
+            n.build(
+                outputs=output,
+                rule="patch_sn_tools",
+                variables={"source": source},
+                implicit=[patch_sn_tools, compilers_implicit or source],
+            )
+        n.newline()
+
         ee_gcc_implicit = [
             compilers_implicit or ee_gcc,
+            cc1plus,
             wrapper_implicit,
             transform_gcc_dep,
             fix_gcc_names,
@@ -882,19 +902,6 @@ def generate_build_ninja(
         )
         n.newline()
 
-        sn_as = build_tools_path / "Ps2EeAs-loop5.exe"
-        patch_ps2eeas = config.tools_dir / "patch_ps2eeas.py"
-        n.comment("SN assembler with the short loop limit of the one that built the game")
-        n.rule(
-            name="patch_ps2eeas",
-            command=f"$python {patch_ps2eeas} {ee_gcc_lib / 'Ps2EeAs.exe'} $out",
-            description="PATCH $out",
-        )
-        n.build(
-            outputs=sn_as,
-            rule="patch_ps2eeas",
-            implicit=[patch_ps2eeas, compilers_implicit or ee_gcc_lib / "Ps2EeAs.exe"],
-        )
         ee_gcc_sn_implicit = [*ee_gcc_implicit, sn_as]
         n.comment("EE-GCC build (with the SN assembler)")
         n.rule(

@@ -15,6 +15,7 @@ class TokenItem : public InventoryItem
 public:
     static const int kMaxCount = 999;
 
+    TokenItem() {}
     virtual ~TokenItem() {}
     virtual signed short GetID() const { return mID; }
     virtual signed short GetCount() const { return mCount; }
@@ -52,7 +53,6 @@ public:
     virtual bool IsDyable() { return false; }
     virtual void ClearAttributes() {}
     virtual void SetupOwnershipInfo(cXObject*) {}
-    TokenItem() {}
     TokenItem(short tokenID, short count);
 
 private:

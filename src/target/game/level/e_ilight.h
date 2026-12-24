@@ -38,6 +38,7 @@ public:
     static void SetHaveLightsChanged(bool b) { m_haveLightsChanged = b; }
     static bool HaveLightsChanged() { return m_haveLightsChanged; }
     EILight();
+    EVec3 CalcScaledColor();
 
     bool m_shadows;
     bool m_sourceCastsShadows;

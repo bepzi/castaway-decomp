@@ -21,6 +21,7 @@ public:
     SmoothRouteTester(SAnimator2*);
     bool CanPlace(EVec2& pt);
     static FTilePt GetFTilePt(EVec2& pt);
+    float GetDeltaDir(EVec2& dirVec, float curDir);
     bool MomentumSmooth(TileList* pTile, eastl::vector<int, eastl::allocator>& noSmoothList, int firstIdx);
     float SimulateWalk(EVec2& origin, EVec2& dest, float currentDir, bool& shouldContinue, float deltaT);
     float GetAngularVelocity(float uniformVelocity, float distance, float theta, bool& canRotate);

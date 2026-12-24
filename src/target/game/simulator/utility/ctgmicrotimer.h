@@ -6,8 +6,10 @@
 void QueryPerformanceCounter(int64_t* tempNow);
 bool QueryPerformanceFrequency(int64_t* freq);
 void InitPerformanceCounter();
+void ResetPerformanceCounter();
 unsigned int GetTimeDate();
 int timeGetTime();
+int GetTickCount();
 class CTGMicroTimer
 {
 public:

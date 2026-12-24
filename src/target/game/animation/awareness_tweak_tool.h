@@ -19,8 +19,10 @@ public:
 
 public:
     virtual ~AwarenessTweakTool();
+    AwarenessTweakTool();
     static EVec3 kMaxHeadNodeAwarenessAngle();
     static EVec3 kMaxTorsoNodeAwarenessAngle();
+    static EVec3 kMaxPetHeadNodeAwarenessAngle();
 };
 
 #endif

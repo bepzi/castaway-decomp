@@ -11,6 +11,7 @@ struct EResLoadCmdResult;
 class EResourceLoader
 {
 public:
+    EResourceLoader();
     virtual ~EResourceLoader();
     virtual void Init() = 0;
     virtual void Shutdown() = 0;

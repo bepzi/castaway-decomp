@@ -13,19 +13,12 @@ class FastAllocPool
 {
 public:
     virtual ~FastAllocPool();
-    bool BlockIsInPool(const void* p) const
-    {
-        bool bIn = false;
-        if (p >= m_allocPool && p <= m_end)
-        {
-            bIn = true;
-        }
-        return bIn;
-    }
+    bool BlockIsInPool(const void* p) const;
     void* Alloc();
     void Free(void* p);
     FastAllocPool(char*, void* pPool, int blockSize, int numBlocks);
     void Init(void* pPool, int blockSize, int numBlocks);
+    void Reset();
 
     void* GetStart() const { return m_allocPool; }
     void* GetEnd() const { return m_end; }
@@ -58,10 +51,25 @@ public:
         EAutoMutex lock(m_poolMutex);
         FastAllocPool::Free(p);
     }
+    void Reset()
+    {
+        EAutoMutex lock(m_poolMutex);
+        FastAllocPool::Reset();
+    }
 
 private:
     EMutex m_poolMutex;
 };
+
+inline bool FastAllocPool::BlockIsInPool(const void* p) const
+{
+    bool bIn = false;
+    if (p >= m_allocPool && p <= m_end)
+    {
+        bIn = true;
+    }
+    return bIn;
+}
 
 inline void* FastAllocPool::Alloc()
 {

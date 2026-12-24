@@ -6,7 +6,9 @@ class EBoundSphere;
 class EFile;
 class EStorable;
 class EStream;
+class EVec2;
 class EVec3;
+class EVec4;
 
 #include <EABase/eabase.h>
 #include "common/base/core/e_debug.h"
@@ -22,6 +24,7 @@ public:
     virtual int ReadString(char* szBuffer, int bufferSize);
     virtual int WriteString(const char* sz);
     virtual EFile* GetFile();
+    void CopyFrom(EStream& s, int size);
     virtual int GetPos() const = 0;
     virtual int Read(void*, int) = 0;
     virtual int Write(const void*, int) = 0;
@@ -117,10 +120,14 @@ inline EStream& operator>>(EStream& s, float& d)
 }
 EStream& operator<<(EStream& s, EStorable* pD);
 EStream& operator>>(EStream& s, EStorable*& pD);
+EStream& operator<<(EStream& s, const EVec4& v);
 EStream& operator<<(EStream& s, const EVec3& v);
+EStream& operator<<(EStream& s, const EVec2& v);
 EStream& operator<<(EStream& s, const EBound3& b);
 EStream& operator<<(EStream& s, const EBoundSphere& b);
+EStream& operator>>(EStream& s, EVec4& v);
 EStream& operator>>(EStream& s, EVec3& v);
+EStream& operator>>(EStream& s, EVec2& v);
 EStream& operator>>(EStream& s, EBound3& b);
 EStream& operator>>(EStream& s, EBoundSphere& b);
 

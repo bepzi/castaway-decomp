@@ -18,3 +18,11 @@ void EVec4::ToU8s(unsigned char* out) const
         out[i] = ECLAMP(fv, 0.0f, 255.0f);
     }
 }
+
+void EVec4::FromU8s(const unsigned char* in)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        d[i] = in[i] / 255.0f;
+    }
+}

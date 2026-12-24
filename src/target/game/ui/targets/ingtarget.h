@@ -38,10 +38,12 @@ public:
     RefrigeratorIngredient();
     void GetName(unsigned short* output);
     void GetDescription(unsigned short* output);
-    const unsigned short* GetPriceLabel();
     void GetCostString(unsigned short* output, int a, bool b);
+    const unsigned short* GetPriceLabel();
+    void GetMotLabel(unsigned short* output, int which);
     void GetMotValue(unsigned short* output, int which);
     int GetMotValueInt(int which);
+    CatalogRating GetMotCatalogRating(int which);
     unsigned int GetShader();
     unsigned int GetLargeShader();
     int GetCount();
@@ -147,6 +149,7 @@ public:
     PlateManager();
     bool AddIngredient(RefrigeratorIngredient* pIng, int index);
     bool RemoveIngredient(RefrigeratorIngredient* pIng, int index);
+    void ReturnIngredients();
     void ConsumeIngredients();
     int GetMealCost();
     bool ReadyForMeal();
@@ -191,6 +194,7 @@ public:
     bool EndDialog(bool bAccepted);
     RefrigeratorIngredient* GetCurrentIngredient();
     RefrigeratorIngredient* GetCurrentMixIngredient();
+    void SetRecipeState(int state);
     void exit_ingredients_dialog_selection_callback(int selection);
     void ShowExitDialog();
     void ShowHelpDialog();

@@ -94,6 +94,7 @@ public:
     static InventoryItems* GetTribeInventory();
     static InventoryItems* GetInitialFamilyInventory();
     static InventoryItems* GetInventoryByNeighborID(short nNeighborID);
+    static const InventoryTokens* GetTokenFromTool(short toolClass, short toolLevel);
     static const InventoryTokens* GetTokenFromID(short tokenID);
     static signed short GetTokenIDFromGUID(int guid);
     static const ClothingItems* GetClothingItemLookupFromID(short nID);
@@ -131,17 +132,24 @@ public:
     static void RunOnAddTree(Family* family, cXObject* obj, short index);
     bool DoesSimHaveTool(short toolClass, short toolLevel, short& toolToken) const;
     void ResolveToolToToken(short toolClass, short toolLevel, short& tokenID, short& tokenMaxID) const;
+    void DegradeClothingItem(short nNeighborID, Character::eBodyPart bodyPart);
     void RepairClothingItem(short nNeighborID, Character::eBodyPart bodyPart);
     void RepairAllClothingItemsToFull();
     bool IsClothingDamaged(short nNeighborID, Character::eBodyPart bodyPart);
     ClothingItem* GetClothingItem(short nNeighborID, Character::eBodyPart bodyPart);
+    void GetUnwornClothingItems(eastl::vector<ClothingItem*, eastl::allocator>& itemList,
+                                Character::eBodyPart bodyPart,
+                                bool bMale);
     void GetChooseableClothingItems(eastl::vector<ClothingItem*, eastl::allocator>& itemList,
                                     Character::eBodyPart bodyPart,
                                     bool bMale,
                                     short nNeighborID);
     void GetAllClothingItems(eastl::vector<ClothingItem*, eastl::allocator>& itemList);
     ClothingItem* GetChoosableClothingItemByID(short clothingID, short neighborID, bool bMale);
+    bool CanPutOnClothingItem(short nNeighborID, ClothingItem* pClothingItem);
     bool PutOnClothingItem(short nNeighborID, ClothingItem* pClothingItem);
+    void TakeOffClothingItem(ClothingItem* pClothingItem);
+    int GetWornClothingCount(short nNeighborID);
     signed short GetClothingCount(short clothingID);
     void GimmeAllTools();
     void GimmeAllFood(short number);

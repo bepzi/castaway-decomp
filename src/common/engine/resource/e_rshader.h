@@ -39,10 +39,10 @@ enum ERShaderFlags
 class ERShader : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERShader, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERShader, EResource);
     void* operator new(size_t size) { return _shaderman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
-    void operator delete(void* p);
+    void operator delete(void* p) { _shaderman.Free(p); }
     EShader* GetShader()
     {
         if (m_pShader)
@@ -55,7 +55,11 @@ public:
         }
         return NULL;
     }
-    unsigned int GetNumRenderPasses() { return GetShader()->GetShaderDef()->nRenderPasses; }
+    void SetShader(EShader* pShader)
+    {
+        Deallocate();
+        m_pShader = pShader;
+    }
     ERTexture* GetRTextureForRenderPass(int iRenderPass) { return m_rtextureList[iRenderPass]; }
     ERShader* GetCurrentShader()
     {
@@ -64,6 +68,18 @@ public:
             return m_pCurrentShader;
         }
         return NULL;
+    }
+    void SetCurrentShader(ERShader* pShader)
+    {
+        if (m_pCurrentShader)
+        {
+            m_pCurrentShader->DelRef();
+        }
+        m_pCurrentShader = pShader;
+        if (m_pCurrentShader)
+        {
+            m_pCurrentShader->AddRef();
+        }
     }
     bool SupportsMultiShaderStates() { return m_multisi.type == kObjectSpecific; }
     unsigned char GetCurrentGraphicsState() { return m_currentGraphicsState; }

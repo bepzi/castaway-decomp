@@ -29,6 +29,7 @@
 #include "target/game/global.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/graphics/e_shader.h"
+#include "common/engine/graphics/e_lights.h"
 #include "common/engine/graphics/e_shaderdef.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_3dwindow.h"
@@ -106,6 +107,9 @@ TRedBlackTree<unsigned int, EIFloor*> EIFloor::m_floors;
 ERShader* EIFloor::m_sCeilingShader = NULL;
 EFloorShdTblNode EFloorShdTblNode::_eFloorOrderTable[kMaxFloorTiles];
 bool EFloorShdTblNode::m_bTableInited = false;
+bool _bHighlightFloors = false;
+int _highlightRoomID = 0;
+float _highlightTime = 0.0f;
 TNodeList<EFloorStripInfo> EFloorShdTblNode::m_stripsForLighting[kNumStripLists];
 #if defined(EA_PLATFORM_REVOLUTION)
 static EVec3 _lightingBuffer[ELightGrid::kGridSize * ELightGrid::kGridSize];
@@ -713,6 +717,29 @@ void EFloorShdTblNode::EmptyTable()
 }
 
 E_IMPLEMENT_TYPE_STREAMING(EIFloor)
+
+void EIFloor::DrawHighlight(ERC* prc)
+{
+    if (!_bHighlightFloors || m_roomID != _highlightRoomID)
+    {
+        return;
+    }
+
+    _highlightTime += _dt;
+    float intensity = 0.5f + 0.5f * sinf(TWO_PI * _highlightTime);
+
+    ELights lights;
+    lights.amb.vColor = _hlcolor;
+    lights.amb.vColor *= intensity;
+    prc->Lights(&lights);
+    prc->ModelMatrixId();
+    prc->Texture(NULL, 0);
+
+    for (EFloorTileGroup* curr = m_tileGroups; curr != NULL; curr = curr->m_next)
+    {
+        prc->DisplayList(curr->m_dl);
+    }
+}
 
 EIFloor::EIFloor()
 {

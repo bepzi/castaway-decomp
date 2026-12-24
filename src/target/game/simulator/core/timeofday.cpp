@@ -93,12 +93,12 @@ int GameTime::GetElapsedSeconds()
     cSimulator* pSimulator = GetSimulator();
     if (pSimulator)
     {
-        nSeconds = pSimulator->GetGlobal(cSimulator::kSimGlobalSecond);
-        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalMinute) * SecondsInAMinute;
-        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalHour) * SecondsInAnHour;
-        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalDay) - EpochDay) * SecondsInADay;
+        nSeconds = (pSimulator->GetGlobal(cSimulator::kSimGlobalYear) - EpochYear) * SecondsInAYear;
         nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalMonth) - EpochMonth) * SecondsInAMonth;
-        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalYear) - EpochYear) * SecondsInAYear;
+        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalDay) - EpochDay) * SecondsInADay;
+        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalHour) * SecondsInAnHour;
+        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalMinute) * SecondsInAMinute;
+        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalSecond);
     }
 
     return nSeconds - m_nSecondsSinceEpoch;

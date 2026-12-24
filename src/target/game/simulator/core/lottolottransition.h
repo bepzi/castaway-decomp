@@ -67,6 +67,7 @@ public:
                            short& energyCost,
                            float& timeCost,
                            short& hygieneCost);
+    static bool IsTransitionAvailable(short transitionID);
     static LotToLotTransition::LotNode* FindLotNode(LotToLotTransition::LotNode* nodes, unsigned char id)
     {
         int first = 0;

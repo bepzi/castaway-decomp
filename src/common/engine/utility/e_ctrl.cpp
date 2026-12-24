@@ -88,6 +88,8 @@ void EController::UpdateAutoRepeat()
 
 void EController::ClearAllData() { m_pControllerThreadData->Clear((m_status & kStatusFlagStable) != 0); }
 
+void EController::ClearAppData(bool bClearWasUp) { m_pControllerAppData->Clear(bClearWasUp); }
+
 int EBtnToCmdAssoc::CompareControllerCommands(const void* pA, const void* pB)
 {
     if (((const EBtnToCmdAssoc*)pA)->nCommandId < ((const EBtnToCmdAssoc*)pB)->nCommandId)
@@ -104,6 +106,12 @@ void EController::SetCommandMap(EBtnToCmdAssoc* commands, int numCommands)
     m_numCommands = numCommands;
     qsort(commands, numCommands, sizeof(EBtnToCmdAssoc), EBtnToCmdAssoc::CompareControllerCommands);
 }
+
+void EController::InvertHorizontalAxis(int stick)
+{ m_axisDirection[stick][E_STICK_AXIS_X] = -m_axisDirection[stick][E_STICK_AXIS_X]; }
+
+void EController::InvertVerticalAxis(int stick)
+{ m_axisDirection[stick][E_STICK_AXIS_Y] = -m_axisDirection[stick][E_STICK_AXIS_Y]; }
 
 bool EController::IsInUse()
 {
@@ -327,6 +335,10 @@ void EController::UpdateCursorData(float x, float y)
 void EController::UpdateNunchukTiltData(float tilt) { m_pControllerThreadData->tilt = tilt; }
 #endif
 
+void EController::SwapAxes(int stick) { m_bAxesSwapped[stick] = !m_bAxesSwapped[stick]; }
+
+void EController::AddButtons(unsigned int buttons) { m_pControllerThreadData->buttons |= buttons; }
+
 #pragma auto_inline off
 float EController::GetStick(int stickIndex, int axisIndexIn, unsigned int filterId)
 {
@@ -549,8 +561,28 @@ void EController::RemoveFilter(unsigned int filterId)
     m_filterStackTop--;
 }
 
+bool EController::SetFilterMask(unsigned int filterId, unsigned int buttonMask)
+{
+    int index = GetFilterIndex(filterId);
+    if (index < 0)
+    {
+        return false;
+    }
+
+    m_filterStack[index].m_filterMask = buttonMask;
+    return true;
+}
+
 void EController::AddCmdToFilter(unsigned int filterId, unsigned int nCommandId)
 { AddBtnToFilter(filterId, GetCmdButtonMask(nCommandId)); }
+
+void EController::AddCmdsToFilter(unsigned int filterId, const unsigned int* pCommands, int numCommands)
+{
+    for (int i = 0; i < numCommands; i++)
+    {
+        AddBtnToFilter(filterId, GetCmdButtonMask(pCommands[i]));
+    }
+}
 
 void EController::RemoveCmdFromFilter(unsigned int filterId, unsigned int nCommandId)
 { RemoveBtnFromFilter(filterId, GetCmdButtonMask(nCommandId)); }

@@ -60,6 +60,7 @@ namespace InteractorModule
         virtual bool ChooseAction(Interaction* pAction);
         virtual void PreDraw(InteractorModule::InteractorVisualizer& vis);
         virtual void Draw(InteractorModule::InteractorVisualizer& vis);
+        void SwapControlModes();
         DirectInteractor();
         void ParseControls();
         SAnimator2::eAnimState GetDesiredAnimState(bool bFlag, const EVec2& stick);
@@ -71,6 +72,7 @@ namespace InteractorModule
         void SendNeutralFreeMoveInput();
         void InterpretFreeMoveInput();
         void UpdateInteractorPos();
+        bool HasStickMoved(const EVec2& stick);
         void SetAdvanceRightISim(cXObject* obj);
         void SetAdvanceLeftISim(cXObject* obj);
         void SetExpandedMenuISim(cXObject* obj);
@@ -88,6 +90,8 @@ namespace InteractorModule
         void SetupCamera();
         void SetAutonomous();
         void SetPlumbBobPos(const EVec3& pos);
+        float GetDistanceToClosestWall();
+        void RunObjectTree(cXObject* pObj, short treeID);
         void ClearUsingEdithMenu();
         DCStatus GetControlStatus() { return m_controlStatus; }
         bool IsAutonomous() { return m_bAutonomy; }

@@ -23,6 +23,15 @@ EStorable* EStorable::CreateCopy() const
     return pNewDataStructure;
 }
 
+EStorable* EStorable::CreateNew() const
+{
+    if (this)
+    {
+        return GetTypeInfo()->m_pfnNew();
+    }
+    return NULL;
+}
+
 bool EStorable::IsExactType(ETypeInfo* pType) const
 {
     if (this)

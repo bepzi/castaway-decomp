@@ -313,3 +313,14 @@ void LotToLotTransition::GetTransitionCost(signed char transitionID,
     timeCost = t->m_TimeCost;
     hygieneCost = t->m_HygieneCost;
 }
+
+bool LotToLotTransition::IsTransitionAvailable(short transitionID)
+{
+    Initialize();
+    Transition* t = FindTransition(m_Transitions, transitionID);
+    if (t)
+    {
+        return t->IsAvailable();
+    }
+    return false;
+}

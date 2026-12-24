@@ -7,28 +7,13 @@
 class ArcFileInfo
 {
 public:
-    ArcFileInfo() : m_name(NULL), m_manager(NULL), m_sourceLen(0), m_copyStart(0), m_upToDate(false) {}
+    ArcFileInfo();
 
 private:
     friend class HDDThread;
 
-    bool IsCurrent()
-    {
-        if (m_manager && m_name)
-        {
-            return m_upToDate;
-        }
-        return false;
-    }
-
-    bool IsNamed(const char* name)
-    {
-        if (!name || !m_name)
-        {
-            return false;
-        }
-        return stricmp(m_name, name) == 0;
-    }
+    bool IsCurrent();
+    bool IsNamed(const char* name);
 
     char* m_name;
     char* m_manager;
@@ -43,33 +28,23 @@ public:
     static const int kMaxArcFiles = 32;
 
 public:
-    HDDThread()
-    {
-        m_doDelete = false;
-        m_doCopy = true;
-        m_doFormat = false;
-        m_doTest = false;
-        memset(m_readSpeed, 0, sizeof(m_readSpeed));
-        memset(m_writeSpeed, 0, sizeof(m_writeSpeed));
-        memset(m_sceReadSpeed, 0, sizeof(m_sceReadSpeed));
-        memset(m_sceWriteSpeed, 0, sizeof(m_sceWriteSpeed));
-    }
+    HDDThread();
     virtual void Main();
-    int FindArc(const char* name)
-    {
-        for (int i = 0; i < kMaxArcFiles; i++)
-        {
-            if (m_arcInfo[i].IsNamed(name))
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
+    unsigned int GetSizeToCopy();
+    void InvalidateArc(const char* name);
+    void StopCopy();
+    bool CopyArc(int i);
+    bool LoadArcSizes(const char* path);
+    bool SaveArcSizes(const char* path);
+    int FindArc(const char* name);
     bool ArcIsCurrent(const char* name);
     bool ArcIsCurrent(int i);
+    unsigned int GetArcSourceLen(int i);
+    unsigned int GetArcCopyStart(int i);
     void SetPriorityHigh();
     void SetPriorityLow();
+    void Pause();
+    void Resume();
 
 private:
     ArcFileInfo m_arcInfo[kMaxArcFiles];

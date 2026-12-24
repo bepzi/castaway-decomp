@@ -79,11 +79,15 @@ public:
     }
 
     void GetCorners(EVec3* pCorners) const;
+    void Inflate(float f);
     void Add(EVec3* pPoints, int n);
     void Add(EVec3* pPoints, int n, const EMat4& m);
+    bool Intersect(const EVec3& vStart, const EVec3& vEnd) const;
+    bool Intersect(const EVec3& vStart, const EVec3& vEnd, EVec3& vHit) const;
     EVec3 Average(const EVec3* pPoints, int n) const;
     void Compute(const EBound3& b, const EMat4& m);
     void CalcBoundSphere(EBoundSphere& bsOut);
+    void CalcBoundSphere(EBoundSphere& bsOut, const EMat4& m) const;
     void Compute(const EVec3& v, float r);
     void Compute(const EBoundSphere& s);
     bool Overlap2D(const EVec3& p) const

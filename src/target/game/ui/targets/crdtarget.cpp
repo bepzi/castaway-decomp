@@ -7,16 +7,15 @@
 #include "target/game/ui/core/uiqd.h"
 #include "target/game/aptstring.h"
 #include "target/game/aptauxpceorgl.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/resource/e_rfont.h"
 #include "common/engine/utility/e_ctrl.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/base/core/e_array.h"
 #include "common/engine/graphics/e_texture.h"
 #include "common/engine/graphics/e_shaderdef.h"
 #include "common/base/core/e_mat4.h"
-
 #include "common/engine/graphics/e_texturedef.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/uireflow.h"
@@ -41,6 +40,7 @@ static const int kCreditsFadeDurationMS = 250;
 static const int kCreditsPhotoScrollFrames = 3600;
 static const int kNumCreditsBlocks = 20;
 static const int kCreditsTextSize = 5377;
+static const int kCreditsFadeMaskSize = 64;
 
 CRDTarget::CRDTarget(UIObjectBase* pCallingTarget)
     : m_CRDLoaded(false)
@@ -346,12 +346,40 @@ void CRDTarget::EndCredits()
     }
 }
 
-bool CRDTarget::MakePhotoShader(ETexture* pTexture, int nPasses)
+void CRDTarget::CreateFadeMask()
 {
-    EShaderDef def;
-    pTexture->Invalidate();
-    def.rp.SetSize(nPasses, 0);
-    return &def.rp[0] != NULL;
+    EShaderDef sd;
+
+    def.xsize = kCreditsFadeMaskSize;
+    def.ysize = kCreditsFadeMaskSize;
+    def.bitsPerImagePixel = 32;
+    def.imageFormat = E_TEX_IMAGE_RGBA;
+    pAlphaTex = _pGfx->CreateTexture(def);
+
+    int pitchX;
+    int pitchY;
+    pAlphaTex->UpdateBegin(E_TEXUPDATE_DISCARD);
+    unsigned char* pPixel = (unsigned char*)pAlphaTex->UpdateMipLevel(0, pitchX, pitchY);
+    for (int y = 0; y < kCreditsFadeMaskSize; y++)
+    {
+        for (int x = 0; x < kCreditsFadeMaskSize; x++)
+        {
+            pPixel[0] = 255;
+            pPixel[1] = 255;
+            pPixel[2] = 255;
+            pPixel[3] = y * 255 / (kCreditsFadeMaskSize - 1);
+            pPixel += 4;
+        }
+    }
+    pAlphaTex->UpdateEnd();
+    pAlphaTex->Invalidate();
+
+    sd.geometryModes = 0;
+    EShaderRenderPassDef& rpd = sd.rp[0];
+    rpd.pTexture = pAlphaTex;
+    rpd.rasterModes = E_RASTER_ALPHABLEND | E_RASTER_TEXTURE;
+    rpd.combine = E_COMBINE_MODULATE;
+    pShad = _pGfx->CreateShader(sd);
 }
 
 void CRDTarget::InitCreditsTextFetch()

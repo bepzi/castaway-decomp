@@ -71,6 +71,8 @@ public:
     void Init(unsigned int start, unsigned int size);
     EPs2VramBlock* Alloc(const EPs2VramDef& def);
     void Free(EPs2VramBlock* pBlock, bool lock);
+    void LockBlock(EPs2VramBlock* pBlock);
+    void UnlockBlock(EPs2VramBlock* pBlock);
     void DiscardAll();
     void UpdateLargestAvailable();
     int GetLargestAvailable();

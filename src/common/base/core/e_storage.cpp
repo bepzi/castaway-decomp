@@ -7,6 +7,8 @@
 #include "common/base/core/e_typeinfo.h"
 #include "common/base/core/e_memorystream.h"
 #include "common/base/core/e_boundsphere.h"
+#include "common/base/core/e_vec2.h"
+#include "common/base/core/e_vec4.h"
 
 static const unsigned char kObjectEndMarker = 0xB7;
 static const int kMaxTruncatedStringSize = 80;
@@ -283,9 +285,33 @@ int EStream::WriteString(const char* sz)
 
 EFile* EStream::GetFile() { return NULL; }
 
+void EStream::CopyFrom(EStream& s, int size)
+{
+    char buffer[16];
+    while (size > 0)
+    {
+        int count = size < (int)sizeof(buffer) ? size : sizeof(buffer);
+        s.Read(buffer, count);
+        Write(buffer, count);
+        size -= count;
+    }
+}
+
+EStream& operator<<(EStream& s, const EVec4& v)
+{
+    s << v[0] << v[1] << v[2] << v[3];
+    return s;
+}
+
 EStream& operator<<(EStream& s, const EVec3& v)
 {
     s << v[0] << v[1] << v[2];
+    return s;
+}
+
+EStream& operator<<(EStream& s, const EVec2& v)
+{
+    s << v[0] << v[1];
     return s;
 }
 
@@ -302,9 +328,21 @@ EStream& operator<<(EStream& s, const EBoundSphere& b)
     return s;
 }
 
+EStream& operator>>(EStream& s, EVec4& v)
+{
+    s >> v[0] >> v[1] >> v[2] >> v[3];
+    return s;
+}
+
 EStream& operator>>(EStream& s, EVec3& v)
 {
     s >> v[0] >> v[1] >> v[2];
+    return s;
+}
+
+EStream& operator>>(EStream& s, EVec2& v)
+{
+    s >> v[0] >> v[1];
     return s;
 }
 

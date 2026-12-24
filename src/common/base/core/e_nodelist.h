@@ -33,7 +33,9 @@ public:
     void Remove(NLIteratorPtrType* i);
     NLIteratorPtrType* AddHead(unsigned int data);
     NLIteratorPtrType* AddTail(unsigned int data);
+    void AddHead(const ENodeList& list);
     void AddTail(const ENodeList& list);
+    NLIteratorPtrType* InsertAfter(NLIteratorPtrType* target, const ENodeList& list);
     NLIteratorPtrType* InsertAfter(NLIteratorPtrType* target, unsigned int data);
     NLIteratorPtrType* InsertBefore(NLIteratorPtrType* target, unsigned int data)
     {

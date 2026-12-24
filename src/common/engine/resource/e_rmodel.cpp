@@ -29,7 +29,16 @@ static const unsigned int kModelVersionMax = 69;
 static eastl::hash_map<unsigned int, bool>* weWantFourBones;
 #endif
 static float _collideAnimMaxRot = ANGLE_DTOR(90.0f);
+
+EVec3 RotateByCollideAnim(const EVec3& v, const EVec3& vAxis, float amount)
+{
+    EMat4 rot;
+    rot.Rotate(vAxis, amount * _collideAnimMaxRot);
+    return rot.VectorRotate(v);
+}
+
 E_IMPLEMENT_TYPE(ERModel, 4);
+E_IMPLEMENT_TYPE_STREAMING(ERModel)
 
 #if defined(EA_PLATFORM_REVOLUTION)
 void ERModel::InitializeWhatShouldBeMetaData()
@@ -67,8 +76,6 @@ ERModel::ERModel()
     m_localBoundBox.vMin = m_localBoundBox.vMax = EVec3(0.0f);
     memset(m_lightPosition, 0, sizeof(m_lightPosition));
 }
-
-inline void ERModel::operator delete(void* p) { _modelman.Free(p); }
 
 ERModel::~ERModel()
 {
@@ -136,11 +143,11 @@ bool ERModel::TryIncrementSubResources()
     return true;
 }
 
-static inline bool ReadFlag(EFile* s)
+void ReadFlag(bool& flag, EFile* s)
 {
     unsigned char b;
     s->Read(&b, 1);
-    return b != 0;
+    flag = b != 0;
 }
 
 template <class T, class A>
@@ -194,7 +201,7 @@ void ERModel::LoadFromFile(EFile* s)
     CopyTArray(m_dummies, s);
     CopyTArray(m_cameras, s);
     CopyTArray(m_lightInfos, s);
-    m_mdfData.drawSorted = ReadFlag(s);
+    ReadFlag(m_mdfData.drawSorted, s);
     s->Read(&m_scaler, sizeof(m_scaler));
 
     unsigned int size;
@@ -212,14 +219,14 @@ void ERModel::LoadFromFile(EFile* s)
     s->Read(&m_localBoundBox, sizeof(m_localBoundBox));
 
     s->Read(&m_flags, 1);
-    m_matsInDLs = ReadFlag(s);
-    m_mdfData.intVerts = ReadFlag(s);
-    m_mdfData.drawSorted = ReadFlag(s);
+    ReadFlag(m_matsInDLs, s);
+    ReadFlag(m_mdfData.intVerts, s);
+    ReadFlag(m_mdfData.drawSorted, s);
     if (resourceHeader.m_nVersion >= kModelVersionShadowFlags)
     {
-        m_mdfData.castsShadows = ReadFlag(s);
-        m_mdfData.receivesShadows = ReadFlag(s);
-        m_mdfData.dynamicSubdivision = ReadFlag(s);
+        ReadFlag(m_mdfData.castsShadows, s);
+        ReadFlag(m_mdfData.receivesShadows, s);
+        ReadFlag(m_mdfData.dynamicSubdivision, s);
     }
 
     FinishLoad(m_flags);
@@ -256,9 +263,9 @@ void ERModel::LoadModel(EFile* s)
     }
 
     s->Read(&m_flags, 1);
-    m_matsInDLs = ReadFlag(s);
-    m_mdfData.intVerts = ReadFlag(s);
-    m_mdfData.drawSorted = ReadFlag(s);
+    ReadFlag(m_matsInDLs, s);
+    ReadFlag(m_mdfData.intVerts, s);
+    ReadFlag(m_mdfData.drawSorted, s);
     FinishLoad(m_flags);
 }
 
@@ -394,6 +401,54 @@ static inline void MakePlane(EVec4& plane, const EVec3& point, const EVec3& norm
     plane.w = -(point * (EVec3&)plane);
 }
 
+void ERModel::DrawHierarchicalSorted(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates, int nNodes)
+{
+    E3DWindow* pWindow = EWindow::m_pCurrent3DWindow;
+    if (!nNodes || !mNodes || !pWindow)
+    {
+        return;
+    }
+
+    if (m_matsInDLs)
+    {
+        prc->ModelMatrixList(mNodes, nNodes);
+    }
+    else
+    {
+        prc->ModelMatrices(mNodes, nNodes);
+    }
+
+    EVec4 vPlane;
+    MakePlane(vPlane, pWindow->m_lookPos, pWindow->m_lookDir);
+    TFloatTree<ESubModel*> sortedSubModels;
+    for (int cSubModel = 0; cSubModel < m_subModels.GetSize(); cSubModel++)
+    {
+        if (m_subModels[cSubModel].m_nNode >= 0)
+        {
+            if (nodeStates[m_subModels[cSubModel].m_nNode].flags & E_ACNS_HIDDEN)
+            {
+                continue;
+            }
+
+            float dist = vPlane.x * mNodes[m_subModels[cSubModel].m_nNode][3].x +
+                         vPlane.y * mNodes[m_subModels[cSubModel].m_nNode][3].y +
+                         vPlane.z * mNodes[m_subModels[cSubModel].m_nNode][3].z + vPlane.w;
+            sortedSubModels.Insert(dist, &m_subModels[cSubModel], true);
+        }
+        else
+        {
+            m_subModels[cSubModel].Draw(prc);
+        }
+    }
+
+    FTIteratorPtrType* fi = sortedSubModels.Tail();
+    while (fi)
+    {
+        TFloatTree<ESubModel*>::GetValue(fi)->Draw(prc);
+        fi = EFloatTree::Last(fi);
+    }
+}
+
 void ERModel::DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates, int nNodes)
 {
     if (!nNodes)
@@ -464,39 +519,39 @@ void ERModel::DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates
 
 struct EWeldVert
 {
-    EVec3 GetPos(bool intVerts) const
-    {
-        if (intVerts)
-        {
-            const short* ps = (const short*)pvPos;
-            return EVec3(ps[0], ps[1], ps[2]);
-        }
-
-        return *(EVec3*)pvPos;
-    }
-
-    void SetPos(const EVec3& v, bool intVerts)
-    {
-        if (intVerts)
-        {
-            short* ps = (short*)pvPos;
-            for (int d = 0; d < 3; d++)
-            {
-                float f = v[d];
-                f += f < 0.0f ? -0.5f : 0.5f;
-                ps[d] = (short)f;
-            }
-        }
-        else
-        {
-            *(EVec3*)pvPos = v;
-        }
-    }
-
     void* pvPos;
     signed char* normal;
     bool changed;
 };
+
+EVec3 ERModel::GetWeldVertPos(const EWeldVert* pwv)
+{
+    if (IsIntVerts())
+    {
+        const short* ps = (const short*)pwv->pvPos;
+        return EVec3(ps[0], ps[1], ps[2]);
+    }
+
+    return *(EVec3*)pwv->pvPos;
+}
+
+void ERModel::SetWeldVertPos(EWeldVert* pwv, const EVec3& v)
+{
+    if (IsIntVerts())
+    {
+        short* ps = (short*)pwv->pvPos;
+        for (int d = 0; d < 3; d++)
+        {
+            float f = v[d];
+            f += f < 0.0f ? -0.5f : 0.5f;
+            ps[d] = (short)f;
+        }
+    }
+    else
+    {
+        *(EVec3*)pwv->pvPos = v;
+    }
+}
 
 void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
 {
@@ -629,7 +684,7 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                                 continue;
                             }
 
-                            EVec3 pwvPos = pwv->GetPos(IsIntVerts());
+                            EVec3 pwvPos = GetWeldVertPos(pwv);
                             if ((pwvPos - vPos).MagSq() < wd2)
                             {
                                 vTotalPos[cnm] += pwvPos;
@@ -659,7 +714,7 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                                 continue;
                             }
 
-                            EVec3 pwvPos = pwv->GetPos(IsIntVerts());
+                            EVec3 pwvPos = GetWeldVertPos(pwv);
                             if ((pwvPos - vPos).MagSq() < wd2)
                             {
                                 vTotalPos[cnm] += pwvPos;
@@ -704,10 +759,10 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                                     continue;
                                 }
 
-                                EVec3 pwvPos = pwv->GetPos(IsIntVerts());
+                                EVec3 pwvPos = GetWeldVertPos(pwv);
                                 if ((pwvPos - vPos).MagSq() < wd2)
                                 {
-                                    pwv->SetPos(vAveragePos, IsIntVerts());
+                                    SetWeldVertPos(pwv, vAveragePos);
                                     if (pwv->normal)
                                     {
                                         vAverageNormal.ToS8s(pwv->normal);
@@ -732,10 +787,10 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
                                     continue;
                                 }
 
-                                EVec3 pwvPos = pwv->GetPos(IsIntVerts());
+                                EVec3 pwvPos = GetWeldVertPos(pwv);
                                 if ((pwvPos - vPos).MagSq() < wd2)
                                 {
-                                    pwv->SetPos(vAveragePos, IsIntVerts());
+                                    SetWeldVertPos(pwv, vAveragePos);
                                     if (pwv->normal)
                                     {
                                         vAverageNormal.ToS8s(pwv->normal);
@@ -757,6 +812,219 @@ void ERModel::WeldSharedVerts(ERModel* pOther, float weldDistance)
     }
 }
 
+void ERModel::WeldVerts(float weldDistance)
+{
+    if (!IsWeldable())
+    {
+        return;
+    }
+
+    weldDistance /= m_scaler;
+    bool intVerts = IsIntVerts();
+
+    int longestAxis = 0;
+    float longestAxisLength = 0.0f;
+    for (int d = 0; d < 3; d++)
+    {
+        float axisLength = m_boundBox.Size(d);
+        if (d == 0 || axisLength > longestAxisLength)
+        {
+            longestAxisLength = axisLength;
+            longestAxis = d;
+        }
+    }
+
+    EAllocGroup ag(4096);
+    TFloatTree<EWeldVert*> weldVerts;
+    int csm;
+    for (csm = 0; csm < m_subModels.GetSize(); csm++)
+    {
+        ESubModel* psm = &m_subModels[csm];
+        for (int csms = 0; csms < psm->GetSubModelShaders().GetSize(); csms++)
+        {
+            ESubModelShader* psms = &psm->GetSubModelShaders()[csms];
+            for (int cstrip = 0; cstrip < psms->GetStrips().GetSize(); cstrip++)
+            {
+                ESMSStrip* pstrip = &psms->GetStrips()[cstrip];
+                for (unsigned int cv = 0; cv < pstrip->nVerts; cv++)
+                {
+                    EWeldVert* pwv = (EWeldVert*)ag.Alloc(sizeof(*pwv), kVertexDataAlign);
+                    float longestAxisValue;
+                    if (intVerts)
+                    {
+                        pwv->pvPos = (short*)pstrip->vertPositions + cv * kShortsPerPosition;
+                        longestAxisValue = ((const short*)pwv->pvPos)[(unsigned int)longestAxis];
+                    }
+                    else
+                    {
+                        pwv->pvPos = (float*)pstrip->vertPositions + cv * kFloatsPerPosition;
+                        longestAxisValue = ((const float*)pwv->pvPos)[(unsigned int)longestAxis];
+                    }
+
+                    if (pstrip->vertNormals)
+                    {
+                        pwv->normal = pstrip->vertNormals + cv * kBytesPerNormal;
+                    }
+                    else
+                    {
+                        pwv->normal = NULL;
+                    }
+
+                    pwv->changed = false;
+                    weldVerts.Insert(longestAxisValue, pwv, true);
+                }
+            }
+        }
+    }
+
+    for (csm = 0; csm < m_subModels.GetSize(); csm++)
+    {
+        ESubModel* psm = &m_subModels[csm];
+        for (int csms = 0; csms < psm->GetSubModelShaders().GetSize(); csms++)
+        {
+            ESubModelShader* psms = &psm->GetSubModelShaders()[csms];
+            for (int cstrip = 0; cstrip < psms->GetStrips().GetSize(); cstrip++)
+            {
+                ESMSStrip* pstrip = &psms->GetStrips()[cstrip];
+                for (unsigned int cv = 0; cv < pstrip->nVerts; cv++)
+                {
+                    EVec3 vPos;
+                    if (intVerts)
+                    {
+                        for (int d = 0; d < 3; d++)
+                        {
+                            vPos[d] = ((const short*)pstrip->vertPositions)[cv * kShortsPerPosition + d];
+                        }
+                    }
+                    else
+                    {
+                        vPos = *(EVec3*)((float*)pstrip->vertPositions + cv * kFloatsPerPosition);
+                    }
+
+                    float axisPos = vPos[longestAxis];
+                    EVec3 vTotalPos(0.0f);
+                    EVec3 vTotalNormal(0.0f);
+                    int nWelds = 0;
+                    FTIteratorPtrType* i = weldVerts.Insert(axisPos, NULL, true);
+
+                    for (FTIteratorPtrType* li = weldVerts.Last(i); li != NULL; li = weldVerts.Last(li))
+                    {
+                        if (axisPos - weldVerts.GetKey(li) > weldDistance)
+                        {
+                            break;
+                        }
+
+                        EWeldVert* pwv = weldVerts.GetValue(li);
+                        if (pwv->changed)
+                        {
+                            continue;
+                        }
+
+                        EVec3 pwvPos = GetWeldVertPos(pwv);
+                        if ((pwvPos - vPos).MagSq() < weldDistance * weldDistance)
+                        {
+                            vTotalPos += pwvPos;
+                            if (pwv->normal)
+                            {
+                                EVec3 vNormal;
+                                vNormal.FromS8s(pwv->normal);
+                                vTotalNormal += vNormal;
+                            }
+                            nWelds++;
+                        }
+                    }
+
+                    for (FTIteratorPtrType* ni = weldVerts.Next(i); ni != NULL; ni = weldVerts.Next(ni))
+                    {
+                        if (weldVerts.GetKey(ni) - axisPos > weldDistance)
+                        {
+                            break;
+                        }
+
+                        EWeldVert* pwv = weldVerts.GetValue(ni);
+                        if (pwv->changed)
+                        {
+                            continue;
+                        }
+
+                        EVec3 pwvPos = GetWeldVertPos(pwv);
+                        if ((pwvPos - vPos).MagSq() < weldDistance * weldDistance)
+                        {
+                            vTotalPos += pwvPos;
+                            if (pwv->normal)
+                            {
+                                EVec3 vNormal;
+                                vNormal.FromS8s(pwv->normal);
+                                vTotalNormal += vNormal;
+                            }
+                            nWelds++;
+                        }
+                    }
+
+                    if (nWelds > 1)
+                    {
+                        EVec3 vAveragePos = vTotalPos / nWelds;
+                        EVec3 vAverageNormal = vTotalNormal / nWelds;
+                        vAverageNormal.Normalize();
+
+                        for (FTIteratorPtrType* li = weldVerts.Last(i); li != NULL; li = weldVerts.Last(li))
+                        {
+                            if (axisPos - weldVerts.GetKey(li) > weldDistance)
+                            {
+                                break;
+                            }
+
+                            EWeldVert* pwv = weldVerts.GetValue(li);
+                            if (pwv->changed)
+                            {
+                                continue;
+                            }
+
+                            EVec3 pwvPos = GetWeldVertPos(pwv);
+                            if ((pwvPos - vPos).MagSq() < weldDistance * weldDistance)
+                            {
+                                SetWeldVertPos(pwv, vAveragePos);
+                                if (pwv->normal)
+                                {
+                                    vAverageNormal.ToS8s(pwv->normal);
+                                }
+                                pwv->changed = true;
+                            }
+                        }
+
+                        for (FTIteratorPtrType* ni = weldVerts.Next(i); ni != NULL; ni = weldVerts.Next(ni))
+                        {
+                            if (weldVerts.GetKey(ni) - axisPos > weldDistance)
+                            {
+                                break;
+                            }
+
+                            EWeldVert* pwv = weldVerts.GetValue(ni);
+                            if (pwv->changed)
+                            {
+                                continue;
+                            }
+
+                            EVec3 pwvPos = GetWeldVertPos(pwv);
+                            if ((pwvPos - vPos).MagSq() < weldDistance * weldDistance)
+                            {
+                                SetWeldVertPos(pwv, vAveragePos);
+                                if (pwv->normal)
+                                {
+                                    vAverageNormal.ToS8s(pwv->normal);
+                                }
+                                pwv->changed = true;
+                            }
+                        }
+                    }
+
+                    weldVerts.Remove(i);
+                }
+            }
+        }
+    }
+}
+
 void ERModel::RebuildAfterWelding()
 {
 #if defined(EA_PLATFORM_PS2)
@@ -771,6 +1039,14 @@ void ERModel::RebuildAfterWelding()
     }
     m_morphDirty = true;
 #endif
+}
+
+void ERModel::BuildDisplayLists()
+{
+    for (int i = 0; i < m_subModels.GetSize(); i++)
+    {
+        m_subModels[i].BuildDisplayList(IsWeldable(), GetResName(), false, 0.0f, 0.0f);
+    }
 }
 
 void ERModel::AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions)
@@ -1261,6 +1537,54 @@ bool ERModel::HasModifiableColor()
         }
     }
     return false;
+}
+
+bool ERModel::RaycastIntersection(const EVec3& ray_pos,
+                                  const EVec3& ray_dir,
+                                  EMat4* mNodes,
+                                  EVec3& hit_pos,
+                                  float& hit_dist,
+                                  RaycastLastHit* lastHit)
+{
+    bool bHit = false;
+    for (int i = 0; i < m_subModels.GetSize(); i++)
+    {
+        EMat4 mOrient = *GetScaleMatrix();
+        int nNode = m_subModels[i].m_nNode;
+        if (mNodes && nNode >= 0)
+        {
+            mOrient = mOrient * mNodes[nNode];
+        }
+
+        EMat4 mInvOrient;
+        mInvOrient.Invert(mOrient);
+        EVec3 modelRayPos = ray_pos * mInvOrient;
+        EVec3 modelRayDir = mInvOrient.VectorRotate(ray_dir);
+        if (IsIntVerts())
+        {
+            modelRayPos *= kModelFixedToFloat;
+        }
+
+        EVec3 modelHitPos;
+        float modelHitDist = hit_dist;
+        if (m_subModels[i].RaycastIntersection(ray_pos, modelRayPos, modelRayDir, modelHitPos, modelHitDist, true, true,
+                                               lastHit) &&
+            modelHitDist < hit_dist)
+        {
+            if (IsIntVerts())
+            {
+                modelHitPos *= kModelFloatToFixed;
+            }
+            hit_pos = modelHitPos * mOrient;
+            hit_dist = modelHitDist;
+            bHit = true;
+            if (lastHit)
+            {
+                lastHit->iSubModel = i;
+            }
+        }
+    }
+    return bHit;
 }
 
 void ERModel::TransformModelUV(const EVec2& scale,

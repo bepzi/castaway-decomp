@@ -1,6 +1,8 @@
 #ifndef COMMON_BASE_CORE_E_BITARRAY_H
 #define COMMON_BASE_CORE_E_BITARRAY_H
 
+class EStream;
+
 static const int kNumFloatBits = 32;
 static const int kNumKeyframeCountBits = 20;
 static const int kNumBitCountBits = 5;
@@ -29,13 +31,35 @@ public:
     virtual void* AllocateMemory(unsigned long size);
     virtual void FreeMemory(void* ptr);
     EBitArray();
+    EBitArray(const EBitArray& src);
+    EBitArray& operator=(const EBitArray& src);
+    bool operator==(const EBitArray& src) const;
     void Deallocate();
+    void RemoveAll() { Deallocate(); }
     void SetBit(unsigned int pos, bool bit);
+    void SetBit(unsigned int pos) { SetBit(pos, true); }
     void ClearBit(unsigned int pos) { SetBit(pos, false); }
+    void SetAllBits(bool bit);
+    void Invert();
+    EBitArray operator~() const;
+    EBitArray operator&(const EBitArray& src) const;
+    EBitArray operator|(const EBitArray& src) const;
+    void Add(bool bit);
     void SetGrowBy(int growBy);
     void SetSize(int size, int allocSize);
     void Trim();
+    void SetRange(int pos, int nBits, bool bit);
+    void Copy(int pos, const EBitArray& src, int srcPos, int nBits);
+    void Insert(int pos, const EBitArray& src);
+    void Remove(int pos, int nBits);
+    void Replace(int pos, int nBits, const EBitArray& src);
     int GetElementCount() const;
+    void Write(EStream& s) const;
+    void Read(EStream& s);
+    static int GetBitsRequired(unsigned int value);
+    static int GetSignedBitsRequired(int value);
+    int GetSize() const { return m_size; }
+    bool IsEmpty() const { return m_size == 0; }
     bool GetBit(unsigned int pos) const
     {
         if (pos >= m_size)
@@ -78,6 +102,19 @@ public:
             return GetBits(pos, n);
         }
         return 0;
+    }
+    float GetFloat(int pos) const { return BitsToFloat(GetBits(pos, kNumFloatBits)); }
+    void ToggleBit(unsigned int pos) { SetBit(pos, !GetBit(pos)); }
+    void CopyBit(unsigned int dest, unsigned int src) { SetBit(dest, GetBit(src)); }
+    bool operator[](int pos) const { return GetBit(pos); }
+    void SetSize(int size) { SetSize(size, 0); }
+    void Grow() { SetSize(m_size, m_allocSize + m_growBy); }
+    void Reserve(int allocSize)
+    {
+        if (allocSize > m_allocSize)
+        {
+            SetSize(m_size, allocSize);
+        }
     }
 
 protected:

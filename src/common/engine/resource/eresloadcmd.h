@@ -21,19 +21,7 @@ enum EResCommands
 
 struct EResLoadCmd
 {
-    EResLoadCmd()
-    {
-        cmd = kResLoadCmdNone;
-        pManager = NULL;
-        id = 0;
-        pSourceFile = NULL;
-        uStartOffset = 0;
-        uLength = 0;
-        pResult = NULL;
-        bWait = true;
-        nInitialCount = 1;
-        LSN = -1;
-    }
+    EResLoadCmd();
 
     EResCommands cmd;
     EResourceManager* pManager;

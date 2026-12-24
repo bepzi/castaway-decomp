@@ -71,8 +71,6 @@ void RefrigeratorIngredient::GetDescription(unsigned short* output)
     }
 }
 
-const unsigned short* RefrigeratorIngredient::GetPriceLabel() { return _globals.GetNewUIString("fc_price", NULL); }
-
 void RefrigeratorIngredient::GetCostString(unsigned short* output, int a, bool b)
 {
     if (!m_pIngredient || !output)
@@ -90,6 +88,34 @@ void RefrigeratorIngredient::GetCostString(unsigned short* output, int a, bool b
         }
         UIObjectBase::makeMoneyString(m_pIngredient->m_Cost * INGTarget::GetMealMultiplier(), output + len, true);
     }
+}
+
+const unsigned short* RefrigeratorIngredient::GetPriceLabel() { return _globals.GetNewUIString("fc_price", NULL); }
+
+void RefrigeratorIngredient::GetMotLabel(unsigned short* output, int which)
+{
+    if (!m_pIngredient || !output)
+    {
+        return;
+    }
+
+    const char* label;
+    switch (which)
+    {
+        case kMotiveUnknown0:
+        case kMotiveEnergy:
+        default:
+            label = "energy";
+            break;
+        case kMotiveHunger:
+            label = "hunger";
+            break;
+        case kMotiveBladder:
+            label = "bladder";
+            break;
+    }
+
+    ewcscpy(output, _globals.GetNewUIString(label, NULL));
 }
 
 void RefrigeratorIngredient::GetMotValue(unsigned short* output, int which)
@@ -114,6 +140,21 @@ int RefrigeratorIngredient::GetMotValueInt(int which)
             return m_pIngredient->m_HungerModifier;
         case kMotiveBladder:
             return m_pIngredient->m_BladderModifier;
+    }
+}
+
+CatalogRating RefrigeratorIngredient::GetMotCatalogRating(int which)
+{
+    switch (which)
+    {
+        case kMotiveUnknown0:
+        case kMotiveEnergy:
+        default:
+            return kCatalogRatingEnergy;
+        case kMotiveHunger:
+            return kCatalogRatingHunger;
+        case kMotiveBladder:
+            return kCatalogRatingBladder;
     }
 }
 
@@ -440,6 +481,18 @@ bool PlateManager::RemoveIngredient(RefrigeratorIngredient* pIng, int index)
     m_Ingredients[index] = NULL;
     pIng->MoveToFridge(m_PlateCost);
     return true;
+}
+
+void PlateManager::ReturnIngredients()
+{
+    for (int i = 0; i < kMaxIngredients; i++)
+    {
+        if (m_Ingredients[i])
+        {
+            m_Ingredients[i]->MoveToFridge(m_PlateCost);
+            m_Ingredients[i] = NULL;
+        }
+    }
 }
 
 void PlateManager::ConsumeIngredients()
@@ -1360,6 +1413,25 @@ RefrigeratorIngredient* INGTarget::GetCurrentIngredient()
 
 RefrigeratorIngredient* INGTarget::GetCurrentMixIngredient() { return m_PlateManager.GetItem(m_CurrentMixCellIndex); }
 
+void INGTarget::SetRecipeState(int state)
+{
+    if (state == m_RecipeState)
+    {
+        return;
+    }
+
+    if (state == 1)
+    {
+        _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_Recipes);
+    }
+    else
+    {
+        _globals.m_pUIScreenManager->UnloadUIScreen(UIScreenID_Recipes);
+    }
+
+    m_RecipeState = state;
+}
+
 void INGTarget::onHelpDialogSelection(int)
 {
     m_HelpIndex++;
@@ -1383,16 +1455,16 @@ void INGTarget::exit_ingredients_dialog_selection_callback(int selection)
 
 void INGTarget::ShowExitDialog()
 {
-    UIDialog& dialog = m_HelpDialog;
-    dialog.m_cbFtor =
+    m_HelpDialog.body = _globals.GetNewUIString("fc_exit_prompt", NULL);
+    m_HelpDialog.number_of_selections = 2;
+    m_HelpDialog.selection0 = _globals.GetNewUIString("yes", NULL);
+    m_HelpDialog.selection1 = _globals.GetNewUIString("no", NULL);
+    m_HelpDialog.preselected = UIDialog::kSelection0;
+    m_HelpDialog.m_cbFtor =
         makeFunctor((CBFunctor1<int>*)NULL, *this, &INGTarget::exit_ingredients_dialog_selection_callback);
-    dialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, dialog, &UIDialog::ZeroInputCallback);
-    dialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, dialog, &UIDialog::DialogClosedCallback);
-
-    dialog.body = _globals.GetNewUIString("fc_exit_prompt", NULL);
-    dialog.selection0 = _globals.GetNewUIString("yes", NULL);
-    dialog.selection1 = _globals.GetNewUIString("no", NULL);
-    dialog.SpawnDialog();
+    m_HelpDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_HelpDialog, &UIDialog::ZeroInputCallback);
+    m_HelpDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_HelpDialog, &UIDialog::DialogClosedCallback);
+    m_HelpDialog.SpawnDialog();
 }
 
 void INGTarget::ShowHelpDialog()

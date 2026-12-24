@@ -80,6 +80,7 @@ public:
 
 public:
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+    void operator delete(void* p) { MainHeap()->Free(p); }
     float GetWindForceMultiplier() const { return m_windForceMultiplier; }
     TreeBranchManager();
     ~TreeBranchManager();
@@ -106,6 +107,7 @@ public:
     void Draw(ERC* prc);
     void SetLevel(ERLevel* pLevel);
     void DoAnimation();
+    void CalculateConstants(float fElasticMod, float fStiffMulFactor, float fDragMulFactor);
     void RemoveEdithObjectInstance(ISimInstance* pInstance);
     void RemoveMidLotObjectInstance(TreeInstance* pInstance);
     void Reset();

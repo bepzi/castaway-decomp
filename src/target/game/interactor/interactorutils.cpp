@@ -1,4 +1,5 @@
 #include "target/game/interactor/interactorutils.h"
+#include "target/game/interactor/directinteractor.h"
 #include "target/game/simulator/core/mtobject.h"
 #include "target/game/simulator/core/treesim.h"
 #include "target/game/simulator/qdata/objdefinition.h"
@@ -30,10 +31,7 @@
 namespace InteractorModule
 {
     bool CanObjectBeDestroyed(cXObject* pObject);
-}
 
-namespace InteractorModule
-{
     struct PlacementData
     {
         PlacementData();
@@ -111,20 +109,14 @@ namespace InteractorModule
             InteractorManager::GetSingleton()->ChangeActiveInteractor(&simparams);
         }
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void ShutdownInteractorModule()
     {
         CameraManager::GetSingleton()->SetCamera(NULL);
         CameraManager::GetSingleton()->SetCamera(NULL);
         InteractorManager::GetSingleton()->Shutdown();
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void GetPersonPosition(EVec3* pos, const cXPerson* person, bool bIn2d, bool bUseMaxZ)
     {
         if (!person)
@@ -167,10 +159,7 @@ namespace InteractorModule
             }
         }
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void SnapPositionToTile(const EVec3& inputPos, EVec3& outputPos, InteractorModule::IMSnapType TileSnapType)
     {
         if (TileSnapType != IM_SNAP_NONE)
@@ -205,10 +194,7 @@ namespace InteractorModule
 
         outputPos.z = inputPos.z;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     float GetCameraRelativeStickAngle(EVec2& stickValueRead, ESimsCam* pCamera, float* pfRawStickAngle)
     {
         EVec3 vStick(stickValueRead[0], stickValueRead[1], 0.0f);
@@ -239,10 +225,7 @@ namespace InteractorModule
 
         return fStickAngle;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void MoveCursorAlongCameraTargetVector(EVec3& posToUpdate, EVec2& stickValueRead, ESimsCam* pCamera, float velocity)
     {
         if (!pCamera)
@@ -299,10 +282,7 @@ namespace InteractorModule
 
         pCamera->ValidateCursorPosition(&posToUpdate);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void MoveCursorOneTileAlongCameraTargetVector(EVec3& posToUpdate,
                                                   EVec2& stickValueRead,
                                                   ESimsCam* pCamera,
@@ -367,10 +347,7 @@ namespace InteractorModule
 
         pCamera->ValidateCursorPosition(&posToUpdate);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void ClampPosToWorld(EVec3& posToUpdate)
     {
         float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
@@ -378,25 +355,38 @@ namespace InteractorModule
         posToUpdate[0] = (posToUpdate[0] < 1.0f) ? 1.0f : ((posToUpdate[0] > xSize) ? xSize : posToUpdate[0]);
         posToUpdate[1] = (posToUpdate[1] < 1.0f) ? 1.0f : ((posToUpdate[1] > ySize) ? ySize : posToUpdate[1]);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
-    bool IsPosOutsideWorld(const EVec2& posToCheck)
+    void ClampPosToWorld(EVec2& posToUpdate, float border)
     {
-        float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
-        float ySize = Globs::pFixedWorld->GetXSize() - 1.0f;
-        if (posToCheck[0] < 1.0f || posToCheck[0] > xSize || posToCheck[1] < 1.0f || posToCheck[1] > ySize)
+        float xSize = Globs::pFixedWorld->GetYSize() - border;
+        float ySize = Globs::pFixedWorld->GetXSize() - border;
+        posToUpdate[0] = (posToUpdate[0] < border) ? border : ((posToUpdate[0] > xSize) ? xSize : posToUpdate[0]);
+        posToUpdate[1] = (posToUpdate[1] < border) ? border : ((posToUpdate[1] > ySize) ? ySize : posToUpdate[1]);
+    }
+
+    void ClampPosToRadius(EVec3& posToUpdate, const EVec3& center, float radius)
+    {
+        posToUpdate.x -= center.x;
+        posToUpdate.y -= center.y;
+        posToUpdate.z = 0.0f;
+        if (posToUpdate.Mag() > radius)
         {
-            return true;
+            posToUpdate.Normalize();
+            posToUpdate *= radius;
         }
 
-        return false;
+        posToUpdate += center;
+        posToUpdate.z = 0.0f;
+        ClampPosToWorld(posToUpdate);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
+    bool IsPosOutsideWorld(const EVec2& posToCheck)
+    {
+        CTilePt tile(posToCheck[1], posToCheck[0], 0);
+        return tile.GetX() < 1 || tile.GetX() > GetFixedWorld()->GetXSize() - 1 || tile.GetY() < 1 ||
+               tile.GetY() > GetFixedWorld()->GetYSize() - 1;
+    }
+
     bool IsPosOutsideWorld(const EVec3& posToCheck)
     {
         float xSize = Globs::pFixedWorld->GetYSize() - 1.0f;
@@ -412,27 +402,23 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
-    void AddObjectTreeID(cXObject* pObj, short treeID, eastl::vector<short, eastl::allocator>& treeIDs)
+    void MoveObjectToPos(cXObject* pObject, const EVec3& pos)
     {
-        if (pObj->GetBehavior())
+        FTilePt loc(pos.y, pos.x);
+        pObject->UserPlace(loc, pObject->GetLevel(), NULL, 0);
+    }
+
+    void SwapControlModes(int playerId)
+    {
+        DirectInteractor* pInteractor =
+            (DirectInteractor*)InteractorManager::GetSingleton()->GetPlayerInteractor(playerId, DIRECT_INTERACTOR);
+        if (pInteractor)
         {
-            treeIDs.reserve(1);
-            treeIDs.push_back(treeID);
+            pInteractor->SwapControlModes();
         }
     }
 
-    void ClearObjectTreeIDs(eastl::vector<short, eastl::allocator>& treeIDs) { treeIDs.clear(); }
-
-    void EraseObjectTreeIDs(eastl::vector<short, eastl::allocator>& treeIDs, short* first, short* last)
-    { treeIDs.erase(first, last); }
-} // namespace InteractorModule
-
-namespace InteractorModule
-{
     cXObject* CreateObjectFromGUID(unsigned int GUID)
     {
         ObjSelector* pSelector = GetObjectFolder()->GetSelectorByGUID(GUID);
@@ -444,10 +430,7 @@ namespace InteractorModule
 
         return NULL;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool DestroyObject(cXObject* pObj)
     {
         bool usingPlaceInteractor = false;
@@ -476,10 +459,7 @@ namespace InteractorModule
 
         return true;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool CanObjectBeDestroyed(cXObject* pObject)
     {
         short movementFlags = pObject->GetData(cXObject::kObjDataMovementFlags);
@@ -514,15 +494,34 @@ namespace InteractorModule
 
         return bCanBeDeleted;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
+    void GetObjectTileIDs(cXObject* pObject, eastl::vector<short, eastl::allocator>& objectIDs)
+    {
+        objectIDs.clear();
+        if (pObject->IsMultiTile())
+        {
+            cXMTObject* mtobj = pObject->GetMTObject()->GetFirstMultiTileObject();
+            int tileCount = 0;
+            for (cXMTObject* tile = mtobj; tile; tile = tile->GetNextMultiTileObject())
+            {
+                tileCount++;
+            }
+
+            objectIDs.reserve(tileCount);
+            for (cXMTObject* tile = mtobj; tile; tile = tile->GetNextMultiTileObject())
+            {
+                objectIDs.push_back(tile->GetID());
+            }
+        }
+        else
+        {
+            objectIDs.reserve(1);
+            objectIDs.push_back(pObject->GetID());
+        }
+    }
+
     cXObject* GetObjectFromInt16(short objectId) { return GetObjectModule()->GetObjectFromID(objectId); }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     cXObject* GetLeadObjectImpl(cXObject* pObject)
     {
         if (pObject)
@@ -538,10 +537,9 @@ namespace InteractorModule
 
         return NULL;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
+    int GetPlacementError() { return gPlacementError; }
+
     bool IsObjectInRange(cXObject* pObject)
     {
         if (pObject)
@@ -553,10 +551,7 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     static bool CoreIsLegalToPlace(cXObject* pObj, FTilePt& tileLoc, int& inLevel)
     {
         if (pObj)
@@ -571,19 +566,13 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     static bool IsLegalToPlaceMultiTileAtLocation(cXObject* pObject, FTilePt& tileLoc)
     {
         int inLevel;
         return CoreIsLegalToPlace(GetLeadObjectImpl(pObject), tileLoc, inLevel);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     static bool IsLegalToPlaceSingleTileAtLocation(cXObject* pObject,
                                                    FTilePt& tileLoc,
                                                    InteractorModule::PlacementData* pPlaceDataResult)
@@ -665,10 +654,7 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool IsLegalToPlaceAtLocation(cXObject* pObject,
                                   FTilePt& tileLoc,
                                   InteractorModule::PlacementData* pPlaceDataResult)
@@ -691,10 +677,7 @@ namespace InteractorModule
 
         return IsLegalToPlaceSingleTileAtLocation(pObject, tileLoc, pPlaceDataResult);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool FinalUserPlaceObject(cXObject* pObject, InteractorModule::PlacementData* pPlaceDataResult)
     {
         if (!pObject)
@@ -740,10 +723,7 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void UpdateAllObjectsInWorldAfterFirstPickupOrFinalPlace(cXObject* pObject)
     {
         GetFixedWorld()->ComputeRooms(0);
@@ -760,15 +740,9 @@ namespace InteractorModule
             house.ReCalcHouse();
         }
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void RecomputeLightingGrid(cXObject*) {}
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void SetDirection(int dir, cXObject* pObject)
     {
         if (!pObject)
@@ -898,10 +872,7 @@ namespace InteractorModule
             }
         }
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     int GetVisibleSideOfWall(ESimsCam* cam, const EVec3& v0, const EVec3& v1, EVec3* vOut)
     {
         EVec2 v0P;
@@ -961,10 +932,7 @@ namespace InteractorModule
 
         return side;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void ConvertVertsToTiles(const EVec3& va, const EVec3& vb, CTilePt& c0, CTilePt& c1)
     {
         EVec2 v0(va);
@@ -1032,10 +1000,7 @@ namespace InteractorModule
         c0.Set(v0[1], v0[0], 0);
         c1.Set(v1[1], v1[0], 0);
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void GetAdjacentTileCoordinates(eCTilePtDir dir, int n, EVec3& pos)
     {
         switch (dir)
@@ -1072,10 +1037,7 @@ namespace InteractorModule
 
         pos.z = 0.0f;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     unsigned short GetRoomIdFromPoint(CTilePt& wherePt)
     {
         cFixedWorld* gWorld = GetFixedWorld();
@@ -1109,10 +1071,7 @@ namespace InteractorModule
 
         return room;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void ForcePointDir(CTilePt& c0, CTilePt& c1)
     {
         CTilePt c0P(c0);
@@ -1186,10 +1145,7 @@ namespace InteractorModule
         c0 = c0P;
         c1 = c1P;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     void EorGetAdjacentTile(TileWallsSegment& theSeg,
                             int whichSide,
                             DiagonalSideSelector& sel,
@@ -1225,10 +1181,7 @@ namespace InteractorModule
             }
         }
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool IsCameraDirectorInControl()
     {
         if (_globals.m_pCameraDirector && _globals.m_pCameraDirector->IsInControl())
@@ -1238,10 +1191,7 @@ namespace InteractorModule
 
         return false;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool SetCameraFilter(int playerId)
     {
         InteractorInputManager::InstanceData* pInstanceData =
@@ -1260,10 +1210,7 @@ namespace InteractorModule
         pCamera->SetControllerFilterId(pInstanceData->GetControllerFilterId());
         return true;
     }
-} // namespace InteractorModule
 
-namespace InteractorModule
-{
     bool ClearCameraFilter(int playerId)
     {
         InteractorInputManager::InstanceData* pInstanceData =

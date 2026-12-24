@@ -17,11 +17,11 @@ class FlashTexture;
 class ERFlash : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERFlash, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERFlash, EResource);
     virtual ~ERFlash();
     void* operator new(size_t size) { return _flashman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
-    void operator delete(void* p);
+    void operator delete(void* p) { _flashman.Free(p); }
     ERFlash();
     void Deallocate();
     void Load(EFile* pFile, unsigned int);
@@ -37,6 +37,7 @@ public:
     FlashBigFile();
     ~FlashBigFile();
     bool IsTexture(int index);
+    const char* GetFirstEntryName() const;
     void LoadFiles(EFile* file);
     void* GetDataSection(const char* name);
     AptAuxGeoInfo* GetGeometry(const char* name);

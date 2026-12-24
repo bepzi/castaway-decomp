@@ -1,7 +1,11 @@
 #include "common/base/core/e_file.h"
+#include "common/base/stdio/ea_vprintf.h"
 
 static const int kMaxPathPartLength = 255;
+static const int kPrintfBufferSize = 1024;
 static const int kStringBufferSize = 64;
+
+bool EFile::m_bSimulateError = false;
 
 EFile::EFile()
     : m_streamingStructure(false)
@@ -24,6 +28,8 @@ EFile::~EFile()
     m_Path = NULL;
     m_Name = NULL;
 }
+
+void EFile::SimulateError(bool bSimulate) { m_bSimulateError = bSimulate; }
 
 void SplitPath(const char* path, char* drive, char* dir, char* fname, char* ext)
 {
@@ -138,6 +144,16 @@ void EFile::SetName(const char* szName)
 
     m_Path = CopyString(path);
     m_Name = CopyString(name);
+}
+
+size_t EFile::Printf(const char* pszFormat, ...)
+{
+    char buffer[kPrintfBufferSize];
+    DECLARE_VA_LIST(argList);
+    va_start(argList, pszFormat);
+    Vsnprintf(buffer, sizeof(buffer), pszFormat, argList);
+    va_end(argList);
+    return Write(buffer, strlen(buffer));
 }
 
 EStorable* EFile::ReadStructure(unsigned int nObjects)

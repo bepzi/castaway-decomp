@@ -201,6 +201,8 @@ void InteractorModule::RayManipulator::ClampPosToLot(EVec3& posToUpdate, float* 
     posToUpdate[2] = k_z;
 }
 
+void InteractorModule::RayManipulator::ResetArrow() { m_bResetArrow = true; }
+
 EVec3 InteractorModule::RayManipulator::GetPositionAlongCamZ(float dist)
 {
     E3DWindow* win = _globals.GetWin();
@@ -277,6 +279,13 @@ bool InteractorModule::RayManipulator::UpdateInteractorOnFloorPosition()
 {
     m_pos = m_RayIntersectPos;
     return true;
+}
+
+float InteractorModule::RayManipulator::GetDistanceToLastSelection() const
+{
+    EVec3 delta(m_RayIntersectPos);
+    delta -= m_LastSelectedRayIntersectPos;
+    return delta.Mag();
 }
 
 void InteractorModule::RayManipulator::UpdateFloorOffset(float floorOffset) { m_FloorOffset = floorOffset; }
@@ -488,6 +497,44 @@ EInstance* InteractorModule::RayManipulator::FindClosestWall(EVec3& hit_point, b
     float hit_dist = -1.0f;
     EInstance* nearest_wall = m_RayPicker.FindClosestBasedOnBBox(m_vNearestWalls, m_pCamera, (int)m_CursorPoint.x,
                                                                  (int)m_CursorPoint.y, hit_dist, hit_point);
+    m_NearestWall = (EIWallPart*)nearest_wall;
+    m_PreviousWallHitPos = hit_point;
+    return nearest_wall;
+}
+
+EInstance* InteractorModule::RayManipulator::FindClosestWallMultiSampled(EVec3& hit_point)
+{
+    m_RayHitObjectList.clear();
+    m_FinalObjectsHitByRay.clear();
+    m_vNearestWalls.clear();
+    m_NearestWall = NULL;
+    m_FinalObjectsHitByRayWithWalls.clear();
+
+    if (!m_pCamera)
+    {
+        return NULL;
+    }
+
+    float dist = -1.0f;
+    m_RayPicker.FindClosestArchitectureHit(m_pCamera, (int)m_CursorPoint.x, (int)m_CursorPoint.y, dist, m_vNearestWalls,
+                                           true);
+    if (m_vNearestWalls.empty())
+    {
+        return NULL;
+    }
+
+    bool rayPickerHitWall = false;
+    bool rayPickerHitFloor = false;
+    m_RayPicker.CreateImageMultiSampledWithWalls(m_RayHitObjectList, m_CursorPoint.x, m_CursorPoint.y, m_vNearestWalls,
+                                                 m_FinalObjectsHitByRayWithWalls, rayPickerHitFloor, rayPickerHitWall);
+    if (!rayPickerHitWall || m_FinalObjectsHitByRayWithWalls.empty())
+    {
+        return NULL;
+    }
+
+    float hit_dist = -1.0f;
+    EInstance* nearest_wall = m_RayPicker.FindClosestBasedOnBBox(
+        m_FinalObjectsHitByRayWithWalls, m_pCamera, (int)m_CursorPoint.x, (int)m_CursorPoint.y, hit_dist, hit_point);
     m_NearestWall = (EIWallPart*)nearest_wall;
     m_PreviousWallHitPos = hit_point;
     return nearest_wall;

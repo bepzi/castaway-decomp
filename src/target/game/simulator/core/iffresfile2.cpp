@@ -108,6 +108,7 @@ public:
     void FreeAllHandles();
     void RemoveAllNodes();
     void RemoveAllNodesOfType(unsigned int type);
+    bool HasNodesOfType(unsigned int type);
     signed short GetHighestID(unsigned int type, short lowest);
     void DoStream(ReconBuffer* r, int version);
     void AddToFragSize(int delta) { fFragSize += delta; }
@@ -415,6 +416,8 @@ void IFFResMap::RemoveAllNodesOfType(unsigned int type)
         erase(i);
     }
 }
+
+bool IFFResMap::HasNodesOfType(unsigned int type) { return GetResList(type, false) != end(); }
 
 signed short IFFResMap::GetHighestID(unsigned int type, short lowest)
 {

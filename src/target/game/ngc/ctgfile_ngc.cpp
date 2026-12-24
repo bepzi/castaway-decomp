@@ -5,6 +5,10 @@
 #include <string.h>
 #include "common/base/ngc/e_ngcfilesystem.h"
 
+CTGFileManager CTGFileManager::sTheMgr;
+
+CTGFile::~CTGFile() {}
+
 class CTGFileImpl : private CTGFile
 {
 public:
@@ -28,8 +32,9 @@ public:
     virtual bool WriteString(const char* buf);
     virtual bool Flush();
     virtual bool FlushCache();
-    virtual char* GetName();
+    virtual char* GetName() { return msFilename.c_str(); }
     CTGFileImpl(void*, int, int, bool);
+    bool SeekRelative(int offset);
 
     friend class CTGFileManager;
 
@@ -37,10 +42,6 @@ private:
     StackString<kMaxPathLength> msFilename;
     FILE* m_pFile;
 };
-
-CTGFileManager CTGFileManager::sTheMgr;
-
-CTGFile::~CTGFile() {}
 
 CTGFileImpl::CTGFileImpl(void*, int, int, bool) { m_pFile = NULL; }
 
@@ -79,6 +80,12 @@ int CTGFileImpl::Write(void*, int) { return 0; }
 bool CTGFileImpl::Seek(int pos)
 {
     efseek(m_pFile, pos, SEEK_SET);
+    return true;
+}
+
+bool CTGFileImpl::SeekRelative(int offset)
+{
+    efseek(m_pFile, offset, SEEK_CUR);
     return true;
 }
 
@@ -204,4 +211,15 @@ bool CTGFileManager::FileExists(const char* name)
     return pFile != NULL;
 }
 
-char* CTGFileImpl::GetName() { return msFilename.c_str(); }
+int CTGFileManager::GetFileSize(const char* name)
+{
+    int size = 0;
+    FILE* pFile = efopen(name, "rb");
+    if (pFile)
+    {
+        efseek(pFile, 0, SEEK_END);
+        size = eftell(pFile);
+        efclose(pFile);
+    }
+    return size;
+}

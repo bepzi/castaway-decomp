@@ -92,6 +92,7 @@ enum ShoeType
 
 static const float kNoDesiredFacing = -10000.0f;
 static const float kFastTimeMultiplier = 2.0f;
+static const float kTileMultipleFactor = 16.0f;
 static const float kAnimFrameDuration = 0.03333333f;
 static const float kFullTurn = TWO_PI;
 
@@ -259,14 +260,25 @@ public:
         kTrackCleanupWalkToTurn = 1 << 0
     };
 
+    static const float s_unknown0;
+    static const float s_unknown1;
     static const float s_minIntensity;
-    static const float kTileMultipleFactor;
+    static const float kSimSphereRadius;
+    static const int kNumAnimationNames = 8;
+    static const int kMaxAnimationNameLength = 128;
     static const int mkFootprintSoundNameLength = 256;
 
 public:
     typedef TRedBlackTree<unsigned int, EBoneParticle*> ParticleTree;
     typedef TRedBlackTree<unsigned int, ParticleTree*> ParticleTreeMap;
 
+    void* operator new(size_t size)
+    {
+        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
+        memset(result, 0, size);
+        return result;
+    }
+    void operator delete(void* ptr) { MainHeap()->Free(ptr); }
     virtual ~SAnimator2();
     virtual bool Initialize(cXPerson* pPerson);
     virtual void Render(int);
@@ -297,6 +309,14 @@ public:
     virtual void DrawProps(ERC* prc, bool InWindow, EShader*);
     virtual void GetBonePos(SAnimator::BoneIdx bone, EVec3& pos);
     virtual EVec3& GetPos() { return m_Pos; }
+    float GetTimeMultiplier() { return m_TimeMultiplier; }
+    cXPerson* GetPerson() { return m_pPerson; }
+    ESim* GetSim() { return m_pSim; }
+    eAnimState GetAnimState() { return m_AnimState; }
+    eFollowMode GetFollowMode() { return m_FollowMode; }
+    signed char GetPortalMode() { return m_PortalWalkMode; }
+    eWalkRunStyle GetWalkRunStyle() const { return m_WalkRunStyle; }
+    void SetWalkRunStyle(eWalkRunStyle style) { m_WalkRunStyle = style; }
     virtual void GetBonePosAndDirForParticle(unsigned int bone, EMat4& mat);
     virtual void AttachParticleEffect(unsigned int bone, unsigned int effectId, int effectTypeAndFlags);
     virtual void DetachParticleEffect(unsigned int bone, unsigned int effectId, int effectTypeAndFlags);
@@ -311,6 +331,11 @@ public:
     virtual cXObject* GetAwareOfObject();
     virtual float GetZRotation();
     virtual float GetXRotation() { return 0; }
+    void SetDesiredAnimState(eAnimState s) { m_DesiredAnimState = s; }
+    void SetCameraZoomRatio(float r) { m_CameraZoomRatio = r; }
+    bool GetPlayerControl() { return (m_StateFlags & kStateFlagPlayerControl) ? true : false; }
+    void setAnimationDirectionToPersonDirection() { m_Dir = getPersonDirection(); }
+    CasSimDescription* GetNonCostumedSimDescription() const { return m_pNonCostumedSimDesc; }
     virtual bool rotateAnimation(float DeltaTime, float DesiredDir, float DeltaDir);
     virtual void handleSitToIdleAnimation() {}
     virtual void handleMoodAnimations() {}
@@ -318,6 +343,14 @@ public:
     virtual void lockHandsUpCarryNodes() {}
     virtual void lockCarryArmNodes(float*, EACTrack*) {}
     virtual void lockCarryArmNodes(float*, int) {}
+    float GetPauseMultiplier() { return m_pauseMultiplier; }
+    void SetBoneIndex(int idx, int boneIdx) { boneIndex[idx] = boneIdx; }
+    int GetBoneIndex(int i) { return boneIndex[i]; }
+    bool IsRouting() { return m_FollowState == kFollowDestListState; }
+    bool IsDirectControlEnabled() { return m_AnimState >= kAnimStateFMIdle && m_AnimState <= kAnimStateFMRunning; }
+    int GetLastCostume() { return m_LastCostume; }
+    void SetLastCostume(int c) { m_LastCostume = c; }
+    int GetMinMovementIndex() const { return m_MinMovementIndex; }
     virtual float GetTrackScaleVelocityFactor() { return 1.0f; }
     virtual float GetMovementVelocityFromStyle(eWalkRunStyle) = 0;
     virtual float GetMinWalkTurnRadius() const { return 0.001f; }
@@ -334,6 +367,9 @@ public:
                                          StackElem* elem);
     virtual void SetFXNodeArrayBlendFactor(EACTrack*) {}
     virtual bool IsPlayingSittingAnim() { return false; }
+    static bool ShouldUpdateWallArray() { return s_bwallArrayDirty; }
+    static void SetWallArrayDirty() { s_bwallArrayDirty = true; }
+    IKData* GetIKData(eIKBones b) { return m_pikData[b]; }
     virtual bool IsSmoothRouteEnabled();
     virtual void GetAllIKBoneIndices(eIKBones,
                                      unsigned int& rootBoneIdx,
@@ -355,7 +391,8 @@ public:
     void UpdateCheckDrawCurtain();
     void UpdateSetTimeMultiplier();
     void UpdateProcessSkillEvents();
-    unsigned int GetExecutingTrackFlags();
+    bool IsSkillTrackExecuting();
+    void ClearAnimationNames();
     void adjustAnimationPlayRates();
     void ClearLowMotivePendingAnim();
     TreeReturnCode resolveSkillForPrimitive(StackElem* elem,
@@ -464,6 +501,7 @@ public:
     void cleanupParticlesDelayed(ParticleTreeMap* pActiveParticleTree);
     void cleanupParticlesImmediate(ParticleTreeMap* pActiveParticleTree);
     void cleanupParticles(ParticleTreeMap* pActiveParticleTree);
+    void cleanupAllParticles();
     void playRumble(const RumbleDataElement* pRumble);
     void footstepEvent(const char* anim_event);
     bool startSkill(const AnimRef* skill,
@@ -499,8 +537,14 @@ public:
     int shouldUseLowMotiveWalk();
     bool IsSimulatorControlled();
     void SetPlayerControl(bool isPlayerControlled);
+    void SetAwarenessPauseMultiplier(float pauseMultiplier);
     eWalkRunStyle StartAutoRun(float fRouteDistance);
-    bool UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim, const RoutingSlot& slot);
+    bool UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim);
+    void StartFollowingDCSim(cXObject* pTarget, ESim* pTargetSim, const RoutingSlot& slot);
+    TreeReturnCode UpdateFollowRoute(cXObject* pTarget, ESim* pTargetSim);
+    void StopFollowingDCSim();
+    bool CreateGoHereObject(cXObject* pTarget);
+    void CleanupGoHereObject();
     EAnimController& GetAnimController() const;
     bool PendingAnimationLoaded(TreeReturnCode& result, const AnimateNewParam* param);
     TreeReturnCode PreloadOnly(bool& shouldReturn,
@@ -535,6 +579,7 @@ public:
     static void DeallocateStaticAnimationElements();
     StdAnimIdx GetLocomotionAnimIndex(StdAnimIdx idx);
     void HandleIKEvent(const EAnimNote& event);
+    float GetLowestRaycastElevation();
     float GetIKLeftRightDelta();
     float GetIKFrontBackDelta();
     bool IsFrontBackLower();
@@ -548,43 +593,6 @@ public:
     bool GetOffSetForSocialMode(float& offset);
     float GetSimTerrainOffset();
     void UpdateRaycastElevations();
-    void* operator new(size_t size)
-    {
-        void* result = MainHeap()->MallocAlignedWrapper(size, 16, 0, 0);
-        memset(result, 0, size);
-        return result;
-    }
-    void operator delete(void* ptr) { MainHeap()->Free(ptr); }
-    float GetTimeMultiplier() { return m_TimeMultiplier; }
-    cXPerson* GetPerson() { return m_pPerson; }
-    ESim* GetSim() { return m_pSim; }
-    eAnimState GetAnimState() { return m_AnimState; }
-    eFollowMode GetFollowMode() { return m_FollowMode; }
-    signed char GetPortalMode() { return m_PortalWalkMode; }
-    eWalkRunStyle GetWalkRunStyle() const { return m_WalkRunStyle; }
-    void SetWalkRunStyle(eWalkRunStyle style) { m_WalkRunStyle = style; }
-    void SetDesiredAnimState(eAnimState s) { m_DesiredAnimState = s; }
-    void SetCameraZoomRatio(float r) { m_CameraZoomRatio = r; }
-    bool GetPlayerControl() { return (m_StateFlags & kStateFlagPlayerControl) ? true : false; }
-    void setAnimationDirectionToPersonDirection() { m_Dir = getPersonDirection(); }
-    CasSimDescription* GetNonCostumedSimDescription() const { return m_pNonCostumedSimDesc; }
-    float GetPauseMultiplier() { return m_pauseMultiplier; }
-    void SetBoneIndex(int idx, int boneIdx) { boneIndex[idx] = boneIdx; }
-    int GetBoneIndex(int i) { return boneIndex[i]; }
-    bool IsRouting() { return m_FollowState == kFollowDestListState; }
-    bool IsDirectControlEnabled() { return m_AnimState >= kAnimStateFMIdle && m_AnimState <= kAnimStateFMRunning; }
-    int GetLastCostume() { return m_LastCostume; }
-
-    void SetLastCostume(int c) { m_LastCostume = c; }
-
-    int GetMinMovementIndex() const { return m_MinMovementIndex; }
-
-    static bool ShouldUpdateWallArray() { return s_bwallArrayDirty; }
-
-    static void SetWallArrayDirty() { s_bwallArrayDirty = true; }
-
-    IKData* GetIKData(eIKBones b) { return m_pikData[b]; }
-
     void ResetAwarenessManager() { m_pAwarenessManager->Reset(); }
 
     float getPersonDirection()
@@ -733,7 +741,7 @@ protected:
     bool m_UpdateFootprints;
     int m_MinMovementIndex;
     int m_bFirstFollowRoute;
-    char m_AnimationName[8][128];
+    char m_AnimationName[kNumAnimationNames][kMaxAnimationNameLength];
     ParticleTreeMap m_activeParticles;
     ParticleTreeMap m_activeRelationshipParticles;
     unsigned int m_CurrentAnimationId;
@@ -787,6 +795,7 @@ protected:
     EBoneParticle* m_pWaterEffect;
 
     static float s_censor_rect_Z_offset;
+    static float s_censor_rect_Y_offset;
     static float kMinWalkAnimDistance;
     static eastl::vector<EIWallPart*, eastl::allocator> s_wallPartArray;
     static bool s_bwallArrayDirty;

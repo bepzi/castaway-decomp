@@ -875,6 +875,18 @@ void InteractorModule::GrabManipulator::CancelCurrentGrab()
     SetIsCursorModelEnabled(true);
 }
 
+void InteractorModule::GrabManipulator::FinishCurrentGrab()
+{
+    CallbackData cbd(m_params.m_IsCloneMode);
+    cbd.m_pCurrentObject = m_PlacementObject.GetObjectInHand();
+    NotifyClient(InteractorModule::Interactor::CNS_OPERATION_STATE_SUCCESS, cbd, m_params);
+
+    m_GrabOffset.Set(0.0f);
+    SetBaseCursorState(CURTarget::kCursorState_Grab);
+    SetIsCursorModelEnabled(true);
+    m_params.m_IsCloneMode = false;
+}
+
 void InteractorModule::GrabManipulator::TryGrabbingWorldObject()
 {
     TNodeList<ISimInstance*> objList(true);

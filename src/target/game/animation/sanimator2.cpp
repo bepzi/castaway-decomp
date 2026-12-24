@@ -1,4 +1,12 @@
 #include "common/base/core/e_mat4.h"
+#include "common/engine/core/e_app.h"
+#include "common/engine/graphics/e_animcontroller.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/resource/e_rfont.h"
+#include "common/engine/resource/e_rsoundevent.h"
+#include "common/engine/resource/reffects_attachment.h"
+#include "target/game/level/e_instance.h"
+#include "common/engine/resource/rparticle.h"
 #include "target/game/simulator/core/tiles.h"
 #include "target/game/animation/awarenessmanager.h"
 #include "common/base/core/e_debug.h"
@@ -9,10 +17,10 @@
 #include "target/game/animation/directcontrol_tweak_tool.h"
 #include "target/game/animation/smooth_route_interpolator.h"
 #include "target/game/animation/ik/ik_data.h"
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/animation/sanimator2.h"
 #include "common/engine/resource/rumbledataelement.h"
 #include "target/game/optionsrecon.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/global.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/slots.h"
@@ -22,17 +30,16 @@
 #include "common/base/core/e_vec2.h"
 #include "common/engine/graphics/e_submodelshader.h"
 #include "common/base/core/e_vec3.h"
-#include "target/game/cas/cassimdescription.h"
 #include "common/base/core/bitflags.h"
 #include "target/game/cas/simbodypart.h"
 #include "target/game/simulator/core/objselector.h"
 #include "target/game/simulator/core/treesim.h"
 #include "target/game/esim.h"
-#include "common/engine/graphics/e_animcontroller.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "target/game/level/e_istaticsubmodel.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/boneparticle.h"
-#include "common/engine/resource/reffects_attachment.h"
 #include "common/engine/manager/effects_attachmentman.h"
 #include <EASTL/algorithm.h>
 #include "target/game/simulator/core/simulator.h"
@@ -62,7 +69,6 @@
 #include "target/game/simulator/core/objectfolder.h"
 #include "common/engine/utility/qtimer.h"
 #include "target/game/simulator/core/queue.h"
-#include "target/game/level/e_instance.h"
 #include "target/game/level/e_istaticmodel.h"
 #include "target/game/simulator/core/interaction.h"
 #include "target/game/simulator/core/findgoodlocationparams.h"
@@ -110,10 +116,13 @@
 
 eastl::vector<EIWallPart*, eastl::allocator> SAnimator2::s_wallPartArray;
 float SAnimator2::s_censor_rect_Z_offset = -0.5f;
+float SAnimator2::s_censor_rect_Y_offset = 0.0f;
 float SAnimator2::kMinWalkAnimDistance = 0.2f;
 bool SAnimator2::s_bwallArrayDirty = true;
+const float SAnimator2::s_unknown0 = 0.0f;
+const float SAnimator2::s_unknown1 = 0.0f;
 const float SAnimator2::s_minIntensity = 0.0001f;
-const float SAnimator2::kTileMultipleFactor = 16.0f;
+const float SAnimator2::kSimSphereRadius = 3.0f;
 
 static const float kWaterStartElevation = -1.75f;
 static const float kWaterEndElevation = -1.55f;
@@ -126,7 +135,6 @@ static const float kNearTargetTurnRate = 100.0f * TWO_PI;
 
 static const float kMinMoveDistance = 0.0001f;
 static const float kPausedRampUpTime = 1000000000000.0f;
-static const float kSimSphereRadius = 3.0f;
 static const int kNumLongIdles = 3;
 static const int kMinCensorNodeCount = 51;
 
@@ -782,7 +790,15 @@ void SAnimator2::UpdateProcessSkillEvents()
     }
 }
 
-unsigned int SAnimator2::GetExecutingTrackFlags() { return m_pSim->m_AC.ExecutingFlags(); }
+bool SAnimator2::IsSkillTrackExecuting() { return IS_TRACK_EXECUTING(E_AC_IS_SKILL_TRACK); }
+
+void SAnimator2::ClearAnimationNames()
+{
+    for (int i = 0; i < kNumAnimationNames; i++)
+    {
+        strcpy(m_AnimationName[i], "");
+    }
+}
 
 void SAnimator2::adjustAnimationPlayRates()
 {
@@ -976,6 +992,31 @@ TreeReturnCode SAnimator2::loadSkillAnim(const AnimRef* skill)
     }
 
     return kTrueComplete;
+}
+
+inline void SAnimator2::clearSuspendedCarry()
+{
+    if (m_StateFlags & kStateFlagCarrySuspended)
+    {
+        m_StateFlags &= ~kStateFlagCarrySuspended;
+        m_pSim->m_AC.ResumeTrack(E_AC_CARRY_TRACK);
+        m_pSim->m_AC.SetTrackBlendSmooth(E_AC_CARRY_TRACK, 1.0f, BlendingTweakTool::kDefaultBlendTime,
+                                         kBlendSmoothThreshold);
+    }
+}
+
+inline void SAnimator2::SetIdleAnimPlaybackParameters(EACTrack* pTrack)
+{
+    if (!pTrack)
+    {
+        return;
+    }
+
+    m_pSim->m_AC.SetTrackSpeed(pTrack, m_TimeMultiplier);
+    if (pTrack->pRAnim->GetResId() != kAnimation_s_idle_to_sit)
+    {
+        pTrack->animDef.endAction = E_ANIMDEF_END_LOOP;
+    }
 }
 
 TreeReturnCode SAnimator2::TryIdleAnimate(StackElem* elem, IdleAnimateParam* param)
@@ -1228,6 +1269,12 @@ TreeReturnCode SAnimator2::TryAnimate(StackElem* elem, const AnimateNewParam* pa
 
 void SAnimator2::SetAnimDisplacements(float, float, float) {}
 
+inline SAnimator2::eFollowMode SAnimator2::determineFirstFollowMode(const TileList*)
+{
+    UpdatePortalMode();
+    return kFollowStart;
+}
+
 inline void SAnimator2::determineWalkRunStyle(float routeDistance)
 {
     eWalkRunStyle runWalkStyle;
@@ -1272,12 +1319,6 @@ inline void SAnimator2::determineWalkRunStyle(float routeDistance)
         m_LastWalkRunStyle = m_WalkRunStyle;
         m_WalkRunStyle = runWalkStyle;
     }
-}
-
-inline SAnimator2::eFollowMode SAnimator2::determineFirstFollowMode(const TileList*)
-{
-    UpdatePortalMode();
-    return kFollowStart;
 }
 
 void SAnimator2::BeginFollow(float routeDistance)
@@ -1372,54 +1413,6 @@ TreeReturnCode SAnimator2::FollowOneStep()
     return result;
 }
 
-bool SAnimator2::EndFollow()
-{
-    bool bRetVal = true;
-    m_bFirstFollowRoute = 0;
-    m_PortalModeSet = false;
-    m_PortalWalkMode = kPortalWalkNone;
-
-    if (!(m_pSim->m_AC.ExecutingFlags() & E_AC_IS_IDLE_TRACK))
-    {
-        StartDefaultIdle();
-    }
-
-    if (!(m_StateFlags & kStateFlagWalkToTurn) && m_pMonitoredTrack)
-    {
-        DetachMonitoredTrack();
-    }
-
-    if (m_FollowState == kFollowDestListState)
-    {
-        bRetVal = false;
-    }
-
-    if (m_FollowMode != kFollowDone)
-    {
-        setFollowDone();
-    }
-
-    m_FollowState = kNotFollowingDestListState;
-    m_pSim->m_AC.BlendAllOutgoingTracks(0.0f, 0.1f, false);
-    UnloadSMOptionalMotionAnims();
-    EndAutoRun();
-    return bRetVal;
-}
-
-inline void SAnimator2::SetIdleAnimPlaybackParameters(EACTrack* pTrack)
-{
-    if (!pTrack)
-    {
-        return;
-    }
-
-    m_pSim->m_AC.SetTrackSpeed(pTrack, m_TimeMultiplier);
-    if (pTrack->pRAnim->GetResId() != kAnimation_s_idle_to_sit)
-    {
-        pTrack->animDef.endAction = E_ANIMDEF_END_LOOP;
-    }
-}
-
 inline void SAnimator2::StartDefaultIdle()
 {
     EACTrack* pTrack;
@@ -1465,6 +1458,40 @@ inline void SAnimator2::StartDefaultIdle()
     SetIdleAnimPlaybackParameters(pTrack);
     SetSkillName(SkillId);
     selectIdleOverlay();
+}
+
+bool SAnimator2::EndFollow()
+{
+    bool bRetVal = true;
+    m_bFirstFollowRoute = 0;
+    m_PortalModeSet = false;
+    m_PortalWalkMode = kPortalWalkNone;
+
+    if (!(m_pSim->m_AC.ExecutingFlags() & E_AC_IS_IDLE_TRACK))
+    {
+        StartDefaultIdle();
+    }
+
+    if (!(m_StateFlags & kStateFlagWalkToTurn) && m_pMonitoredTrack)
+    {
+        DetachMonitoredTrack();
+    }
+
+    if (m_FollowState == kFollowDestListState)
+    {
+        bRetVal = false;
+    }
+
+    if (m_FollowMode != kFollowDone)
+    {
+        setFollowDone();
+    }
+
+    m_FollowState = kNotFollowingDestListState;
+    m_pSim->m_AC.BlendAllOutgoingTracks(0.0f, 0.1f, false);
+    UnloadSMOptionalMotionAnims();
+    EndAutoRun();
+    return bRetVal;
 }
 
 int SAnimator2::IsFollowing() { return m_FollowState != kNotFollowingDestListState; }
@@ -1647,6 +1674,12 @@ inline void SAnimator2::DetachMonitoredTrack()
     m_pMonitoredTrack = NULL;
 }
 
+inline void SAnimator2::updateDesiredAndDeltaDir(float& DesiredDir, float& DeltaDir)
+{
+    DesiredDir = getDesiredDir();
+    DeltaDir = getDeltaDirFromDesiredDir(DesiredDir);
+}
+
 inline void SAnimator2::setFirstFollowMode(SAnimator2::eFollowMode mode)
 {
     m_FollowState = kFollowDestListState;
@@ -1656,6 +1689,25 @@ inline void SAnimator2::setFirstFollowMode(SAnimator2::eFollowMode mode)
         m_StateFlags &= ~(kStateFollowMask | kStateFlagFollowDone);
         m_pSim->m_AC.BlendAllOutgoingTracks(0.0f, 0.1f, true);
         m_pMonitoredTrack = NULL;
+    }
+}
+
+inline void SAnimator2::setFollowMiddle()
+{
+    m_FollowMode = kFollowMiddle;
+    m_StateFlags &= ~kStateFollowMask;
+    setMovementVelocityFromAnimation();
+}
+
+inline void SAnimator2::setFollowEnd()
+{
+    m_LastDir = m_Dir;
+    m_FollowMode = kFollowEnd;
+    m_StateFlags &= ~kStateFollowMask;
+    m_LastSpeed = 0.0f;
+    if (m_pMonitoredTrack)
+    {
+        DetachMonitoredTrack();
     }
 }
 
@@ -2055,31 +2107,6 @@ void SAnimator2::UpdatePortalMode()
     m_PortalModeSet = true;
 }
 
-inline void SAnimator2::updateDesiredAndDeltaDir(float& DesiredDir, float& DeltaDir)
-{
-    DesiredDir = getDesiredDir();
-    DeltaDir = getDeltaDirFromDesiredDir(DesiredDir);
-}
-
-inline void SAnimator2::setFollowEnd()
-{
-    m_LastDir = m_Dir;
-    m_FollowMode = kFollowEnd;
-    m_StateFlags &= ~kStateFollowMask;
-    m_LastSpeed = 0.0f;
-    if (m_pMonitoredTrack)
-    {
-        DetachMonitoredTrack();
-    }
-}
-
-inline void SAnimator2::setFollowMiddle()
-{
-    m_FollowMode = kFollowMiddle;
-    m_StateFlags &= ~kStateFollowMask;
-    setMovementVelocityFromAnimation();
-}
-
 void SAnimator2::moveAnimation()
 {
     float DesiredDir;
@@ -2299,6 +2326,61 @@ inline float SAnimator2::getAnimDuration(ERAnim* anim)
     return duration;
 }
 
+inline void SAnimator2::setSideStepSpeedFromAnimation(const AnimRef* SkillId)
+{
+    EVec3 vTrans;
+    EACTrack tempTrack;
+
+    if (!(m_MotionFlags & kMotionFlagSidestepVelocity))
+    {
+        ERAnim* animPointer = _animman.AddRef(SkillId->id, NULL, 0);
+        if (animPointer)
+        {
+            float duration = getAnimDuration(animPointer) * (DirectControlTweakTool::kSidestepStopMotionTrackPos -
+                                                             DirectControlTweakTool::kSidestepStartMotionTrackPos);
+            duration *= 0.5f;
+            if (duration != 0.0f)
+            {
+                tempTrack.pRAnim = animPointer;
+                m_pSim->m_AC.CreateStreams(&tempTrack);
+
+                EAnimNodeDataPos* pNodeDataPos = animPointer->m_nodes;
+                EACTrackNodeStreams* pStreams = tempTrack.nodeStreams;
+                pNodeDataPos++;
+                pStreams++;
+                int trans = pNodeDataPos->trans;
+                if (trans != 0)
+                {
+                    if (trans > 0)
+                    {
+                        vTrans = (EVec3&)animPointer->m_constantData[trans];
+                    }
+                    else
+                    {
+                        vTrans = pStreams->pTransDecomp->GetFrame((animPointer->m_nFrames - 1) / 2.0f);
+                    }
+
+                    float distance = fabsf(vTrans.y);
+                    if (distance > kMinWalkAnimDistance)
+                    {
+                        distance *= kTileMultipleFactor;
+                        m_RoutingSidestepVelocity = distance / duration;
+                    }
+                }
+
+                m_pSim->m_AC.DestroyStreams(&tempTrack);
+                tempTrack.pRAnim = NULL;
+            }
+            else
+            {
+                _animman.DelRef(animPointer, EResourceManager::ENABLE_CACHING);
+            }
+
+            m_MotionFlags |= kMotionFlagSidestepVelocity;
+        }
+    }
+}
+
 void SAnimator2::setMovementVelocityFromAnimation()
 {
     EVec3 vTrans;
@@ -2472,6 +2554,16 @@ inline void SAnimator2::initShuffleRotation(float DeltaDir)
 
     m_StateFlags &= ~kStateFlagTurnStarted;
     m_LastDir = m_Dir;
+}
+
+inline bool SAnimator2::getIsLeftFootUp()
+{
+    float trackPos = m_pSim->m_AC.GetTrackPos(E_AC_MAIN_TRACK);
+    if (trackPos >= 0.25f && trackPos < 0.75f)
+    {
+        return false;
+    }
+    return true;
 }
 
 inline int SAnimator2::getShuffleDirFromDeltaDir(float DeltaDir)
@@ -3285,57 +3377,80 @@ void SAnimator2::updateRenderAnimation()
 
 void SAnimator2::updateParticles()
 {
-    ParticleTreeMap* pList = &m_activeParticles;
-    RBIteratorPtrType* i = pList->Head();
+    RBIteratorPtrType* i = m_activeParticles.Head();
 
-    E_ASSERT(m_pPerson->IsSelected() || m_pPerson->IsInSocialMode());
+    // POTENTIAL RETAIL BUG: bForeground is not used
+    bool bForeground = m_pPerson->IsSelected() || m_pPerson->IsInSocialMode();
 
     while (i)
     {
-        ParticleTree* pTree = ParticleTreeMap::GetValue(i);
-        RBIteratorPtrType* i2 = pTree->Head();
+        ParticleTree* pList = ParticleTreeMap::GetValue(i);
+        RBIteratorPtrType* i2 = pList->Head();
         while (i2)
         {
             EBoneParticle* pValue = ParticleTree::GetValue(i2);
-            pValue->Update();
+
+            // POTENTIAL RETAIL BUG: both branches pick the same particle
+            EBoneParticle* pParticle;
+            if (pValue->m_pEmit && pValue->m_pType)
+            {
+                pParticle = pValue;
+            }
+            else
+            {
+                pParticle = pValue;
+            }
+
+            pParticle->Update();
             i2 = ParticleTree::Next(i2);
 
-            if (pValue->m_pFastParticleEmitter)
+            if (pParticle->m_pFastParticleEmitter)
             {
                 Effects::Effect::ClientParams& params =
-                    ((Effects::Effect*)pValue->m_pFastParticleEmitter)->GetClientParams();
+                    ((Effects::Effect*)pParticle->m_pFastParticleEmitter)->GetClientParams();
                 params.SetForegroundEffect(false);
             }
             else
             {
-                pValue->m_effectClientParams.m_bForegroundEffect = false;
+                pParticle->m_effectClientParams.m_bForegroundEffect = false;
             }
         }
 
         i = ParticleTreeMap::Next(i);
     }
 
-    pList = &m_activeRelationshipParticles;
-    i = pList->Head();
+    i = m_activeRelationshipParticles.Head();
     while (i)
     {
-        ParticleTree* pTree = ParticleTreeMap::GetValue(i);
-        RBIteratorPtrType* i2 = pTree->Head();
+        ParticleTree* pList = ParticleTreeMap::GetValue(i);
+        RBIteratorPtrType* i2 = pList->Head();
         while (i2)
         {
             EBoneParticle* pValue = ParticleTree::GetValue(i2);
-            pValue->Update();
+
+            // POTENTIAL RETAIL BUG: both branches pick the same particle
+            EBoneParticle* pParticle;
+            if (pValue->m_pEmit && pValue->m_pType)
+            {
+                pParticle = pValue;
+            }
+            else
+            {
+                pParticle = pValue;
+            }
+
+            pParticle->Update();
             i2 = ParticleTree::Next(i2);
 
-            if (pValue->m_pFastParticleEmitter)
+            if (pParticle->m_pFastParticleEmitter)
             {
                 Effects::Effect::ClientParams& params =
-                    ((Effects::Effect*)pValue->m_pFastParticleEmitter)->GetClientParams();
+                    ((Effects::Effect*)pParticle->m_pFastParticleEmitter)->GetClientParams();
                 params.SetForegroundEffect(false);
             }
             else
             {
-                pValue->m_effectClientParams.m_bForegroundEffect = false;
+                pParticle->m_effectClientParams.m_bForegroundEffect = false;
             }
         }
 
@@ -3530,6 +3645,67 @@ inline void SAnimator2::getTurnSkillID(const AnimRef*& SkillId, int ShuffleDir, 
     }
 }
 
+inline void SAnimator2::getSidestepSkillIDs(const AnimRef*& ForwardSkillID,
+                                            const AnimRef*& SideSkillID,
+                                            float angle,
+                                            bool& fwdScale,
+                                            bool& sideScale)
+{
+    bool bForward = true;
+    bool bRight = true;
+    fwdScale = false;
+    sideScale = false;
+    if (angle < -HALF_PI || angle > HALF_PI)
+    {
+        bForward = false;
+    }
+    if (angle > 0.0f)
+    {
+        bRight = false;
+    }
+
+    if (bRight == true)
+    {
+        GetStdAnimRef(m_pPerson, kAnimStepRight, SideSkillID, sideScale);
+        if (bForward == true)
+        {
+            GetStdAnimRef(m_pPerson, kAnimStepForwardRightFoot, ForwardSkillID, fwdScale);
+        }
+        else
+        {
+            GetStdAnimRef(m_pPerson, kAnimStepBackwardRightFoot, ForwardSkillID, fwdScale);
+        }
+    }
+    else
+    {
+        GetStdAnimRef(m_pPerson, kAnimStepLeft, SideSkillID, sideScale);
+        if (bForward == true)
+        {
+            GetStdAnimRef(m_pPerson, kAnimStepForwardLeftFoot, ForwardSkillID, fwdScale);
+        }
+        else
+        {
+            GetStdAnimRef(m_pPerson, kAnimStepBackwardLeftFoot, ForwardSkillID, fwdScale);
+        }
+    }
+}
+
+inline void SAnimator2::getMotionCurveSkillID(const AnimRef*& SkillId, bool& scale)
+{
+    if (m_WalkRunStyle == kWalkingStyle)
+    {
+        GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimWalkCurve), SkillId, scale);
+    }
+    else if (m_WalkRunStyle == kRunningStyle)
+    {
+        GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimRunCurve), SkillId, scale);
+    }
+    else
+    {
+        SkillId = NULL;
+    }
+}
+
 inline void SAnimator2::getWalkRunSkillID(const AnimRef*& SkillId, bool& scale)
 {
     scale = false;
@@ -3650,115 +3826,6 @@ inline void SAnimator2::UpdateNPCAutoRun()
     SetSkillName(SkillId);
 }
 
-void SAnimator2::SetupWalkRunCurveBlendTrack(EACTrack* pTrack)
-{
-    float trackPos = m_pSim->m_AC.GetTrackPos(m_pMonitoredTrack);
-    if (trackPos > 0.0f)
-    {
-        m_pSim->m_AC.SetTrackPos(pTrack, trackPos, false);
-    }
-}
-
-inline void SAnimator2::getSidestepSkillIDs(const AnimRef*& ForwardSkillID,
-                                            const AnimRef*& SideSkillID,
-                                            float angle,
-                                            bool& fwdScale,
-                                            bool& sideScale)
-{
-    bool bForward = true;
-    bool bRight = true;
-    fwdScale = false;
-    sideScale = false;
-    if (angle < -HALF_PI || angle > HALF_PI)
-    {
-        bForward = false;
-    }
-    if (angle > 0.0f)
-    {
-        bRight = false;
-    }
-
-    if (bRight == true)
-    {
-        GetStdAnimRef(m_pPerson, kAnimStepRight, SideSkillID, sideScale);
-        if (bForward == true)
-        {
-            GetStdAnimRef(m_pPerson, kAnimStepForwardRightFoot, ForwardSkillID, fwdScale);
-        }
-        else
-        {
-            GetStdAnimRef(m_pPerson, kAnimStepBackwardRightFoot, ForwardSkillID, fwdScale);
-        }
-    }
-    else
-    {
-        GetStdAnimRef(m_pPerson, kAnimStepLeft, SideSkillID, sideScale);
-        if (bForward == true)
-        {
-            GetStdAnimRef(m_pPerson, kAnimStepForwardLeftFoot, ForwardSkillID, fwdScale);
-        }
-        else
-        {
-            GetStdAnimRef(m_pPerson, kAnimStepBackwardLeftFoot, ForwardSkillID, fwdScale);
-        }
-    }
-}
-
-inline void SAnimator2::setSideStepSpeedFromAnimation(const AnimRef* SkillId)
-{
-    EVec3 vTrans;
-    EACTrack tempTrack;
-
-    if (!(m_MotionFlags & kMotionFlagSidestepVelocity))
-    {
-        ERAnim* animPointer = _animman.AddRef(SkillId->id, NULL, 0);
-        if (animPointer)
-        {
-            float duration = getAnimDuration(animPointer) * (DirectControlTweakTool::kSidestepStopMotionTrackPos -
-                                                             DirectControlTweakTool::kSidestepStartMotionTrackPos);
-            duration *= 0.5f;
-            if (duration != 0.0f)
-            {
-                tempTrack.pRAnim = animPointer;
-                m_pSim->m_AC.CreateStreams(&tempTrack);
-
-                EAnimNodeDataPos* pNodeDataPos = animPointer->m_nodes;
-                EACTrackNodeStreams* pStreams = tempTrack.nodeStreams;
-                pNodeDataPos++;
-                pStreams++;
-                int trans = pNodeDataPos->trans;
-                if (trans != 0)
-                {
-                    if (trans > 0)
-                    {
-                        vTrans = (EVec3&)animPointer->m_constantData[trans];
-                    }
-                    else
-                    {
-                        vTrans = pStreams->pTransDecomp->GetFrame((animPointer->m_nFrames - 1) / 2.0f);
-                    }
-
-                    float distance = fabsf(vTrans.y);
-                    if (distance > kMinWalkAnimDistance)
-                    {
-                        distance *= kTileMultipleFactor;
-                        m_RoutingSidestepVelocity = distance / duration;
-                    }
-                }
-
-                m_pSim->m_AC.DestroyStreams(&tempTrack);
-                tempTrack.pRAnim = NULL;
-            }
-            else
-            {
-                _animman.DelRef(animPointer, EResourceManager::ENABLE_CACHING);
-            }
-
-            m_MotionFlags |= kMotionFlagSidestepVelocity;
-        }
-    }
-}
-
 inline float SAnimator2::getSidestepIntensity()
 {
     float intensity = sinf(m_MotionBlendingFactor);
@@ -3820,47 +3887,12 @@ inline void SAnimator2::initSidestep()
     m_StateFlags |= kStateFlagMotionStarted;
 }
 
-void SAnimator2::handleSidestepAnimation()
+void SAnimator2::SetupWalkRunCurveBlendTrack(EACTrack* pTrack)
 {
-    if (m_FollowMode == kFollowSidestep && !(m_StateFlags & kStateFlagMotionStarted))
+    float trackPos = m_pSim->m_AC.GetTrackPos(m_pMonitoredTrack);
+    if (trackPos > 0.0f)
     {
-        initSidestep();
-    }
-}
-
-inline void SAnimator2::initWalkRunFadeOut()
-{
-    const AnimRef* SkillId;
-    EACTrack* pTrack = NULL;
-    bool scale;
-    GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimStandingLoop), SkillId, scale);
-    EACTrack* pNewTrack = m_pSim->m_AC.SetTrackAnim(E_AC_IDLE_TRACK, SkillId->id, E_AC_BLEND_EXTERNAL, -1.0f, &pTrack);
-    UpdateTrackScale(pNewTrack, scale);
-    SetSkillName(SkillId);
-
-    if (pTrack != NULL)
-    {
-        if (m_pMonitoredTrack != NULL)
-        {
-            DetachMonitoredTrack();
-        }
-        m_pMonitoredTrack = pTrack;
-    }
-}
-
-inline void SAnimator2::getMotionCurveSkillID(const AnimRef*& SkillId, bool& scale)
-{
-    if (m_WalkRunStyle == kWalkingStyle)
-    {
-        GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimWalkCurve), SkillId, scale);
-    }
-    else if (m_WalkRunStyle == kRunningStyle)
-    {
-        GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimRunCurve), SkillId, scale);
-    }
-    else
-    {
-        SkillId = NULL;
+        m_pSim->m_AC.SetTrackPos(pTrack, trackPos, false);
     }
 }
 
@@ -3958,6 +3990,34 @@ inline void SAnimator2::initWalkRun()
 
     m_StateFlags |= kStateFlagMotionStarted;
     m_StateFlags &= ~kStateFlagWalkRunStyleChanged;
+}
+
+inline void SAnimator2::initWalkRunFadeOut()
+{
+    const AnimRef* SkillId;
+    EACTrack* pTrack = NULL;
+    bool scale;
+    GetStdAnimRef(m_pPerson, GetLocomotionAnimIndex(kAnimStandingLoop), SkillId, scale);
+    EACTrack* pNewTrack = m_pSim->m_AC.SetTrackAnim(E_AC_IDLE_TRACK, SkillId->id, E_AC_BLEND_EXTERNAL, -1.0f, &pTrack);
+    UpdateTrackScale(pNewTrack, scale);
+    SetSkillName(SkillId);
+
+    if (pTrack != NULL)
+    {
+        if (m_pMonitoredTrack != NULL)
+        {
+            DetachMonitoredTrack();
+        }
+        m_pMonitoredTrack = pTrack;
+    }
+}
+
+void SAnimator2::handleSidestepAnimation()
+{
+    if (m_FollowMode == kFollowSidestep && !(m_StateFlags & kStateFlagMotionStarted))
+    {
+        initSidestep();
+    }
 }
 
 void SAnimator2::handleWalkRunAnimation()
@@ -4212,16 +4272,6 @@ void SAnimator2::handleFreeMoveWalkRunAnimation()
     }
 
     m_pPerson->SetDirectControl(false);
-}
-
-inline bool SAnimator2::getIsLeftFootUp()
-{
-    float trackPos = m_pSim->m_AC.GetTrackPos(E_AC_MAIN_TRACK);
-    if (trackPos >= 0.25f && trackPos < 0.75f)
-    {
-        return false;
-    }
-    return true;
 }
 
 void SAnimator2::handleRunStopAnimation()
@@ -5750,6 +5800,12 @@ void SAnimator2::cleanupParticles(ParticleTreeMap* pActiveParticleTree)
     }
 }
 
+void SAnimator2::cleanupAllParticles()
+{
+    cleanupParticlesImmediate(&m_activeParticles);
+    cleanupParticlesImmediate(&m_activeRelationshipParticles);
+}
+
 void SAnimator2::playRumble(const RumbleDataElement* pRumble)
 {
     int ControlNum = -1;
@@ -5908,6 +5964,23 @@ bool SAnimator2::startSkill(const AnimRef* skill,
     return true;
 }
 
+inline bool SAnimator2::ShouldEndSkillTrack()
+{
+    bool bRetVal = false;
+    if (m_pSim->m_AC.IsTrackAnimComplete(E_AC_IS_SKILL_TRACK))
+    {
+        bRetVal = true;
+    }
+    else if ((m_StateFlags & kStateFlagPlayerControl) && IS_TRACK_EXECUTING(E_AC_SKILL_IDLE_TRACK))
+    {
+        if (m_pPerson->CountActions(false) > 0)
+        {
+            bRetVal = true;
+        }
+    }
+    return bRetVal;
+}
+
 bool SAnimator2::MakeSureAllAnimEventsAreDone(const AnimRef* animId, int& iStartTime)
 {
     ERAnim* pAnim = (ERAnim*)_animman.GetRef(animId->id);
@@ -5924,23 +5997,6 @@ bool SAnimator2::MakeSureAllAnimEventsAreDone(const AnimRef* animId, int& iStart
     }
 
     return m_eventQueue.size() == 0;
-}
-
-inline bool SAnimator2::ShouldEndSkillTrack()
-{
-    bool bRetVal = false;
-    if (m_pSim->m_AC.IsTrackAnimComplete(E_AC_IS_SKILL_TRACK))
-    {
-        bRetVal = true;
-    }
-    else if ((m_StateFlags & kStateFlagPlayerControl) && IS_TRACK_EXECUTING(E_AC_SKILL_IDLE_TRACK))
-    {
-        if (m_pPerson->CountActions(false) > 0)
-        {
-            bRetVal = true;
-        }
-    }
-    return bRetVal;
 }
 
 bool SAnimator2::isAnimationDone()
@@ -5995,17 +6051,6 @@ void SAnimator2::setPersonDirection(float dir)
 
     TempDir = TempDir % kTileDirectionCount;
     m_pPerson->SetData(cXObject::kObjDataDirection, TempDir);
-}
-
-inline void SAnimator2::clearSuspendedCarry()
-{
-    if (m_StateFlags & kStateFlagCarrySuspended)
-    {
-        m_StateFlags &= ~kStateFlagCarrySuspended;
-        m_pSim->m_AC.ResumeTrack(E_AC_CARRY_TRACK);
-        m_pSim->m_AC.SetTrackBlendSmooth(E_AC_CARRY_TRACK, 1.0f, BlendingTweakTool::kDefaultBlendTime,
-                                         kBlendSmoothThreshold);
-    }
 }
 
 inline void SAnimator2::stopCarry()
@@ -6587,6 +6632,9 @@ void SAnimator2::SetPlayerControl(bool isPlayerControlled)
     m_pAwarenessManager->SetPlayerControl(isPlayerControlled);
 }
 
+void SAnimator2::SetAwarenessPauseMultiplier(float pauseMultiplier)
+{ m_pAwarenessManager->SetPauseMultiplier(pauseMultiplier); }
+
 inline SAnimator2::eWalkRunStyle SAnimator2::StartAutoRun(float fRouteDistance)
 {
     m_autoRunSet = m_pAwarenessManager->AwarenessAutoRunCheck(fRouteDistance);
@@ -6598,7 +6646,7 @@ inline SAnimator2::eWalkRunStyle SAnimator2::StartAutoRun(float fRouteDistance)
     return kWalkingStyle;
 }
 
-bool SAnimator2::UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim, const RoutingSlot& slot)
+bool SAnimator2::UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim)
 {
     FindGoodLocationParams params;
     FTilePt targetTile(pTarget->GetLocation());
@@ -6606,6 +6654,11 @@ bool SAnimator2::UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim, const R
     params.SetStartLocation(targetTile, pTarget->GetLevel());
     params.SetStayInRoom(false);
     params.SetPreferEmptyTiles(false);
+    m_bNoDirectRouteAvailable = !m_pPerson->FindGoodLocation(params, &targetTile);
+    if (m_bNoDirectRouteAvailable)
+    {
+        return false;
+    }
 
     m_RoutingInteraction.SetAvailable(true);
     m_RoutingInteraction.SetDebugOverride(true);
@@ -6614,12 +6667,90 @@ bool SAnimator2::UpdateFollowTarget(cXObject* pTarget, ESim* pTargetSim, const R
     pTargetSim->GetShadow()->GetPos(targetPos);
     if (targetTile != m_LastTileOfTargetSim || targetPos != m_LastPosOfTargetSim)
     {
-        m_CurrentRoutingSlot = slot;
+        m_pPathFindingGoalObject = pTarget;
+        m_LastTileOfTargetSim = targetTile;
+        m_LastPosOfTargetSim = targetPos;
         m_bFollowingNewRoute = true;
         return true;
     }
 
     return false;
+}
+
+void SAnimator2::StartFollowingDCSim(cXObject* pTarget, ESim* pTargetSim, const RoutingSlot& slot)
+{
+    m_bFollowingDCSim = true;
+    m_pPathFindingGoalObject = pTarget;
+    m_LastTileOfTargetSim = pTarget->GetLocation();
+    m_LastTileOfTargetSim.CenterOnTile();
+    pTargetSim->GetShadow()->GetPos(m_LastPosOfTargetSim);
+    m_CurrentRoutingSlot = slot;
+    m_bNoDirectRouteAvailable = false;
+    m_bFollowingNewRoute = false;
+    m_bWaitingForNewRoute = false;
+    m_bTerminateCurrentRoute = false;
+}
+
+TreeReturnCode SAnimator2::UpdateFollowRoute(cXObject* pTarget, ESim* pTargetSim)
+{
+    if (UpdateFollowTarget(pTarget, pTargetSim))
+    {
+        m_CurrentStackElem.fPrimState = cXPerson::RoutingState_ReRoute;
+    }
+    else if (m_bNoDirectRouteAvailable)
+    {
+        return kFalseComplete;
+    }
+
+    return m_pPerson->GotoRoutingSlot(pTarget, &m_CurrentRoutingSlot, m_CurrentStackElem.fPrimState);
+}
+
+void SAnimator2::StopFollowingDCSim()
+{
+    m_bFollowingDCSim = false;
+    m_pPathFindingGoalObject = NULL;
+    m_bNoDirectRouteAvailable = false;
+    m_bFollowingNewRoute = false;
+    m_bWaitingForNewRoute = false;
+    m_bTerminateCurrentRoute = false;
+    CleanupGoHereObject();
+}
+
+bool SAnimator2::CreateGoHereObject(cXObject* pTarget)
+{
+    short objectID = 0;
+    ObjSelector* destSel = GetObjectFolder()->GetSelectorByGUID(kGUID_destination_gohereandshow);
+    if (destSel)
+    {
+        objectID = GetObjectModule()->MakeNewOutOfWorldObject(destSel, NULL);
+    }
+
+    if (objectID == 0)
+    {
+        return false;
+    }
+
+    cXObject* pGoHereObject = GetObjectModule()->GetObjectFromID(objectID);
+    if (!pGoHereObject)
+    {
+        return false;
+    }
+
+    pGoHereObject->Place(pTarget->GetLocation(), pTarget->GetLevel(), NULL, 0);
+    m_GoHereObject = pGoHereObject;
+    return true;
+}
+
+void SAnimator2::CleanupGoHereObject()
+{
+    if (m_GoHereObject == NULL)
+    {
+        return;
+    }
+
+    short id = m_GoHereObject->GetID();
+    m_GoHereObject = NULL;
+    GetObjectModule()->KillObject(id);
 }
 
 EAnimController& SAnimator2::GetAnimController() const { return m_pSim->m_AC; }
@@ -7304,6 +7435,19 @@ void SAnimator2::HandleIKEvent(const EAnimNote& event)
     }
 
     pIKData->SetEnableIK(bTurnOn);
+}
+
+float SAnimator2::GetLowestRaycastElevation()
+{
+    float minOffset = 30.0f;
+    for (unsigned int i = 0; i < kRaycastTotal; i++)
+    {
+        if (m_raycast_elevation[i] < minOffset)
+        {
+            minOffset = m_raycast_elevation[i];
+        }
+    }
+    return minOffset;
 }
 
 float SAnimator2::GetIKLeftRightDelta()

@@ -29,6 +29,8 @@ unsigned int ENgcAudioSampleManager::m_pZeroBuffer;
 static unsigned int AramHeapBegin;
 static const int kSampleAllocAlign = 8192;
 
+EAudioSampleManager::EAudioSampleManager() { _pAudiosampleman = this; }
+
 EAudioSampleManager::~EAudioSampleManager() {}
 
 ENgcAudioSampleManager::~ENgcAudioSampleManager() {}

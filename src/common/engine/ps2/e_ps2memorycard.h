@@ -107,6 +107,7 @@ protected:
     };
 
     unsigned int BytesToKB(unsigned int size);
+    static EMC_OpStatus ResultToStatus(int result);
     void GetFilePath(char* pPath, const char* pFileName, const MemoryDevicePort_t& port);
     void GetSaveDirectory(char* pPath, const MemoryDevicePort_t& port);
     void GetMainFilePath(char* pPath, const MemoryDevicePort_t& port);

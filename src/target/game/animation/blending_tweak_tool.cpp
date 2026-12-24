@@ -14,4 +14,6 @@ const float BlendingTweakTool::kAwarenessBlendTime = 0.4f;
 const float BlendingTweakTool::kCarryBlendTime = 0.6f;
 const float BlendingTweakTool::kFastRemoveBlendTime = 0.1f;
 
+BlendingTweakTool::BlendingTweakTool() {}
+
 BlendingTweakTool::~BlendingTweakTool() {}

@@ -68,6 +68,7 @@ extern Queue<LoadingFlashItems, 256> loadingQueue;
 bool GetAptAuxAsyncFlashLoadQueueEmpty();
 void SetAptAuxAsyncFlashLoadQueueEmpty(bool aptAuxAsyncFlashLoadQueueEmpty);
 bool debugLoadSavedInputs(const char* szName);
+void debugToggleLoopSavedInputs();
 void* SimsAptMalloc(size_t nSize);
 void SimsAptFreeFunc(void* p);
 void debugSetScreenGrabPending(const char*);

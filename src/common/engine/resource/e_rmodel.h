@@ -21,9 +21,11 @@
 
 struct EACNodeState;
 struct EAttachmentVert;
+struct EWeldVert;
 class EBound3;
 class EBoundSphere;
 class EFile;
+class RaycastLastHit;
 class EMat4;
 class ENDummy;
 class ERC;
@@ -47,10 +49,10 @@ class ERModel : public EResource
 public:
     static const int kMorphTargetsPerRegion = 2;
 
-    E_DECLARE_TYPE(ERModel, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERModel, EResource);
     void* operator new(size_t size) { return _modelman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
-    void operator delete(void* p);
+    void operator delete(void* p) { _modelman.Free(p); }
     virtual ~ERModel();
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();
@@ -58,6 +60,10 @@ public:
     virtual bool TryIncrementSubResources();
     void CalcOrientedBoundBox(const EMat4& mOrient, EBound3& boxOut) { boxOut.Compute(m_boundBox, mOrient); }
     ENDummy* GetDummy(int i) { return &m_dummies[i]; }
+    ENCamera* GetCamera(int i) { return &m_cameras[i]; }
+    ENLattice* GetLattice(int i) { return &m_lattices[i]; }
+    void SetAttachID(signed char id) { m_attachID = id; }
+    void ClearAttachID() { m_attachID = -1; }
     bool IsHierarchical() { return m_mdfData.hierarchical; }
     bool IsWeldable() { return m_mdfData.weldable; }
     bool AreMatsInDLs() { return m_matsInDLs; }
@@ -80,9 +86,14 @@ public:
     void DrawGeometry(ERC* prc);
     void DrawAsShadow(ERC* prc);
     void Draw(ERC* prc);
+    void DrawHierarchicalSorted(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates, int nNodes);
     void DrawHierarchical(ERC* prc, EMat4* mNodes, EACNodeState* nodeStates, int nNodes);
+    EVec3 GetWeldVertPos(const EWeldVert* pwv);
+    void SetWeldVertPos(EWeldVert* pwv, const EVec3& v);
     void WeldSharedVerts(ERModel* pOther, float weldDistance);
+    void WeldVerts(float weldDistance);
     void RebuildAfterWelding();
+    void BuildDisplayLists();
     void AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions);
     bool RegisterCurrentBrowseMorphTarget(ERModel* pMorphTarget, int currentBrowseMorphTargetIndex);
     ERModel* RegisterCurrentBrowseMorphTarget(unsigned int morphTargetId, int currentBrowseMorphTargetIndex);
@@ -110,6 +121,12 @@ public:
     void CreateLatticeParameterVerts();
     void FreeLatticeResource();
     bool HasModifiableColor();
+    bool RaycastIntersection(const EVec3& ray_pos,
+                             const EVec3& ray_dir,
+                             EMat4* mNodes,
+                             EVec3& hit_pos,
+                             float& hit_dist,
+                             RaycastLastHit* lastHit);
     void TransformModelUV(const EVec2& scale,
                           const EVec2& translate,
                           unsigned int altShaderID,

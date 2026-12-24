@@ -242,6 +242,8 @@ void SmoothRouteInterpolator::SmoothRouteList(TileList* pTile)
 inline EVec2 SmoothRouteInterpolator::ConvertFTilePtToEVec2(FTilePt& pt)
 { return EVec2(pt.x.ToFloat(), pt.y.ToFloat()); }
 
+int SmoothRouteInterpolator::GetNoSmoothIdx(int i) { return m_NoSmoothIdxArr[i]; }
+
 bool SmoothRouteInterpolator::SmoothThisSegment(int i)
 {
     int listSize = m_NoSmoothIdxArr.size();

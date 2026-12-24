@@ -3,6 +3,7 @@
 #include "common/base/core/e_dataheader.h"
 
 E_IMPLEMENT_TYPE(REffectsSequencer, 1);
+E_IMPLEMENT_TYPE_STREAMING(REffectsSequencer)
 
 REffectsSequencer::REffectsSequencer() {}
 

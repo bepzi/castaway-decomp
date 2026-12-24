@@ -16,6 +16,7 @@ public:
 
 public:
     AnimatorFactory();
+    ~AnimatorFactory();
     SAnimator2* CreateAnimator(AnimatorFactory::AnimatorType type);
     static AnimatorFactory* GetSingleton();
 

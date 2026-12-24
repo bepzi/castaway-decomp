@@ -50,7 +50,7 @@ void StringBuffer2::append(const unsigned short* str, int len)
     {
         fMem[myLen + i] = str[i];
     }
-    E_ASSERT(myLen + i < capacity());
+    E_VERIFY(myLen + i < capacity());
     fMem[myLen + i] = 0;
 }
 
@@ -231,6 +231,8 @@ void StringBuffer2::assignDebug(const char* str)
 {
     int len = strlen(str) + 1;
     unsigned short* s = new unsigned short[len];
+    E_ASSERT(s);
+
     CopyCharStrToWString(str, s, len);
     copy(s);
     delete[] s;

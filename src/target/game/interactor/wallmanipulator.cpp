@@ -1245,7 +1245,6 @@ int InteractorModule::WallManipulator::GetWallLineCost(const EVec3& v0,
     bool done = false;
     CTilePt inTile(c0);
     int totalWallsBuilt = 0;
-    int level = 1;
 
     while (!done)
     {
@@ -1271,7 +1270,7 @@ int InteractorModule::WallManipulator::GetWallLineCost(const EVec3& v0,
         }
 
         inTile = inTile + CTilePt::sDirections[tileDir];
-        inTile.mLevel = level;
+        inTile.mLevel = 1;
         done = gWorld->OutOfBuildingBounds(inTile, false) || inTile == c1;
     }
 

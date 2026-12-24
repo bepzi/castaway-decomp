@@ -14,7 +14,7 @@ class ERQuickdata : public EResource
 public:
     virtual ~ERQuickdata();
     void* operator new(size_t size) { return _quickdataman.Alloc(size, 8); }
-    void operator delete(void* p);
+    void operator delete(void* p) { _quickdataman.Free(p); }
     ERQuickdata();
     void reset();
     void UnlockImage();
@@ -26,9 +26,10 @@ public:
     void* getRow(const void* _pTable, const char* pName);
     int findTableIndex(int iMinIndex, int iMaxIndex, const void* pData);
     unsigned int getRowSize(int i);
-    unsigned int getTableSize(int i);
+    unsigned int getTableEnd(int i, unsigned int uStart);
     unsigned int getTableStart(int i);
     void* findRow(const void* pData, unsigned int* pIndex);
+    int getRevision() const;
     template <class T>
     bool FindRow(const T* pRow, const char** ppName, unsigned int* pIndex)
     { return FindRow(pRow, (const ERQTable<T>**)0, ppName, pIndex); }

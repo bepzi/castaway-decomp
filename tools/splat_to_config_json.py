@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 import json
 import re
+import shutil
 import splat
 import splat.scripts.split as split
 from splat.util import options
@@ -56,6 +57,7 @@ def write_ldscript(path: Path, entries: list) -> None:
         lines.append("    }")
         if bss:
             start = min(e.segment.vram_start for e in bss)
+            lines.append(f"    _gp = {options.opts.ld_gp_expression};")
             lines.append(f"    .bss {start:#x} (NOLOAD) :")
             lines.append("    {")
             for entry in sorted(bss, key=lambda e: e.segment.vram_start):
@@ -85,7 +87,14 @@ def is_second_code_section(entry) -> bool:
     return entry.segment.linker_section is not None
 
 
+def is_data_only_unit(entry) -> bool:
+    """Whether this is data of a unit without code. splat writes each section of such a unit into a file of its own."""
+    return entry.segment.type in ("data", "rodata", "bss") and entry.segment.name.endswith((".cpp", ".c"))
+
+
 def unit_name(entry) -> str:
+    if is_data_only_unit(entry):
+        return entry.segment.name
     if is_unit_data(entry) or is_second_code_section(entry):
         return entry.segment.name.removesuffix(entry.section_link)
     return entry.src_paths[0].relative_to(options.opts.asm_path).as_posix().removesuffix(".s")
@@ -95,8 +104,8 @@ def object_name(entry) -> str:
     return "/" + unit_name(entry).removesuffix(".cpp").removesuffix(".c") + ".o"
 
 
-def append_code_section(unit_path: Path, section_path: Path) -> None:
-    """Add a second code section to its unit's assembly file, which splat only does for data."""
+def append_section(unit_path: Path, section_path: Path) -> None:
+    """Add a section that splat wrote into a file of its own to its unit's assembly file."""
     text = section_path.read_text(encoding="UTF-8")
     with unit_path.open("a", encoding="UTF-8") as f:
         f.write("\n" + text[text.index(".section") :])
@@ -164,10 +173,14 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
         if is_unit_data(entry):
             continue
         name = unit_name(entry)
-        if is_second_code_section(entry):
-            append_code_section(asm_paths[name], entry.src_paths[0])
+        if name in asm_paths:
+            append_section(asm_paths[name], entry.src_paths[0])
             continue
         asm_paths[name] = entry.src_paths[0]
+        if is_data_only_unit(entry):
+            asm_paths[name] = options.opts.asm_path / f"{name}.s"
+            asm_paths[name].parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(entry.src_paths[0], asm_paths[name])
         if entry.segment.type == "asmtu":
             drop_leftover_labels(entry.src_paths[0])
             add_loop_labels(entry.src_paths[0])

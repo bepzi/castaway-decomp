@@ -11,6 +11,10 @@ FloatConstantsQuickData* FloatConstantsQuickData::CreateInstance() { return new 
 
 FloatConstants* FloatConstants::CreateInstance() { return new FloatConstantsQuickData; }
 
+void FloatConstantsQuickData::DestroyInstance(FloatConstantsQuickData* p) { delete p; }
+
+void FloatConstants::DestroyInstance(FloatConstants* p) { delete p; }
+
 FloatConstantsQuickData::FloatConstantsQuickData() : mDataID(0xFFFFFFFF, 0)
 {
     m_pData = NULL;

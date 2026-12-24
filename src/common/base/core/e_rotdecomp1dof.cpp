@@ -71,6 +71,12 @@ void* ERotDecomp1Dof::operator new(size_t size) { return MainHeap()->MallocWrapp
 
 void ERotDecomp1Dof::operator delete(void* p) { MainHeap()->Free(p); }
 
+int ERotDecomp1Dof::GetNumBits() const
+{
+    static const int kNumHeaderBits = kNumKeyframeCountBits + 3 * kNumBitCountBits + 5 * kNumFloatBits;
+    return kNumHeaderBits + m_nKeyframes * m_nBitsKeyframe;
+}
+
 static inline void WrapAngle(float& a, float ref)
 {
     while (a - ref > PI)
@@ -202,15 +208,17 @@ void ERotDecomp1Dof::LastSegment(float)
     m_qn = GetAngleVal(m_currentKeyframe);
 }
 
-void ERotDecomp1Dof::Reset()
+inline void ERotDecomp1Dof::SetCurrentKeyframe(int keyframe, int startFrame, float lastFrame)
 {
-    m_currentKeyframe = 0;
-    m_currentSplineStartFrame = 0;
-    m_lastFrame = FLT_MAX;
-    int nextTimePos = m_startDataPos + m_nBitsKeyframe;
-    m_currentSplineEndFrame = m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
+    m_currentKeyframe = keyframe;
+    m_currentSplineStartFrame = startFrame;
+    m_lastFrame = lastFrame;
+    int nextTimePos = m_startDataPos + (keyframe + 1) * m_nBitsKeyframe;
+    m_currentSplineEndFrame = startFrame + m_pData->GetBits(nextTimePos, m_nBitsDeltaTime) + 1;
     ReadAllAngles();
 }
+
+void ERotDecomp1Dof::Reset() { SetCurrentKeyframe(0, 0, FLT_MAX); }
 
 void ERotDecomp1Dof::ResetEnd()
 {
@@ -229,6 +237,24 @@ void ERotDecomp1Dof::ReadAllAngles()
     int nextFrame = m_currentKeyframe + 1;
     m_qnp1 = GetAngleVal(nextFrame);
     m_anp1 = GetAngle(E_SPLINE_CONTROL_A, nextFrame);
+}
+
+void ERotDecomp1Dof::GetKeyframes(ERotDecomp1DofKeyframe* pKeyframes)
+{
+    int startPos = m_startDataPos;
+    int currentTime = -1;
+    for (int i = 0; i < m_nKeyframes; i++)
+    {
+        ERotDecomp1DofKeyframe& out = pKeyframes[i];
+        int currentPos = startPos;
+        currentTime += m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        out.time = currentTime;
+        currentPos += m_nBitsDeltaTime;
+        out.bias = m_biasScale * m_pData->GetSignedBits(currentPos, m_nBitsBias);
+        currentPos += m_nBitsBias;
+        out.angle = ReadAngle(currentPos);
+        startPos += m_nBitsKeyframe;
+    }
 }
 
 void ERotDecomp1Dof::GetKeyframe(int keyframe, ERotDecomp1DofKeyframe& out)

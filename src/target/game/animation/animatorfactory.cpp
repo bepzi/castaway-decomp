@@ -8,6 +8,8 @@ AnimatorFactory* AnimatorFactory::s_pSingleton = NULL;
 
 AnimatorFactory::AnimatorFactory() {}
 
+AnimatorFactory::~AnimatorFactory() {}
+
 SAnimator2* AnimatorFactory::CreateAnimator(AnimatorFactory::AnimatorType type)
 {
     SAnimator2* anim = NULL;

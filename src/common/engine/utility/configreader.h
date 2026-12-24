@@ -53,7 +53,9 @@ public:
     void AdvanceToNextLine(char*& pCurPos);
     bool AddSection(char*& pCurPos);
     void AddItem(char*& pCurPos, int nSectionIndex);
+    Section* FindSection(const char* szSectionName);
     int GetItemIndex(int nSectionIndex, const char* szItemName);
+    char* GetItemName(int nSectionIndex, int nItemIndex);
     char* GetValue(int nSectionIndex, int nItemIndex);
     bool GetBoolValue(int nSectionIndex, int nItemIndex, bool& bValue);
     bool GetFloatValue(int nSectionIndex, int nItemIndex, float& fValue);

@@ -48,6 +48,7 @@ public:
     void CleanUpRoomLights();
     void InsertHouseObject(EOrderTableData* pData);
     void Refresh() const;
+    void InsertCursor(const EVec3& vPos);
 
     bool m_bForNeighborHoodMode;
     EIObjectMan* m_pObjectMan;

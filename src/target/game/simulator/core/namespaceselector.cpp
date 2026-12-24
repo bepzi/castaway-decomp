@@ -37,6 +37,10 @@ SoundInfo* NamespaceSelector::GetSoundInfo(short id)
 StringSet* NamespaceSelector::GetStringSet(short id)
 { return (StringSet*)GetCacheItem(id, m_stringCache, kIID_StringSet, kStringCacheSize); }
 
+bool NamespaceSelector::IsBehaviorConstantsCached(short id) { return IsCached(id, m_constantsCache); }
+
+bool NamespaceSelector::IsSoundInfoCached(short id) { return IsCached(id, m_soundCache); }
+
 bool NamespaceSelector::IsCached(short id, eastl::list<NamespaceSelector::DataCache, eastl::allocator>& dataCache)
 {
     for (eastl::list<NamespaceSelector::DataCache, eastl::allocator>::iterator it = dataCache.begin();
@@ -49,6 +53,8 @@ bool NamespaceSelector::IsCached(short id, eastl::list<NamespaceSelector::DataCa
     }
     return false;
 }
+
+bool NamespaceSelector::IsStringSetCached(short id) { return IsCached(id, m_stringCache); }
 
 void NamespaceSelector::FlushAllCaches()
 {

@@ -265,8 +265,10 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     bool bDestTextureSwizzled;
     int pitchX;
     int pitchY;
+    unsigned int x;
+    unsigned int y;
+    unsigned int srcOffset;
     unsigned int destOffset;
-    unsigned int srcWidth;
 
     if (pSrc == NULL || pDest == NULL)
     {
@@ -283,7 +285,7 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
 
     bSrcTextureSwizzled = PrepareTextureForUpdateBegin(pSrc);
     bDestTextureSwizzled = PrepareTextureForUpdateBegin(pDest);
-    srcWidth = pSrc->GetXSize();
+    unsigned int srcWidth = pSrc->GetXSize();
     unsigned int srcHeight = pSrc->GetYSize();
     unsigned int destWidth = pDest->GetXSize();
 
@@ -294,11 +296,11 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
 
     if (pTintColor != NULL)
     {
-        for (unsigned int y = 0; y < srcHeight; y++)
+        for (y = 0; y < srcHeight; y++)
         {
-            unsigned int srcOffset = y * srcWidth;
+            srcOffset = y * srcWidth;
             destOffset = y * destWidth;
-            for (unsigned int x = 0; x < srcWidth; x++)
+            for (x = 0; x < srcWidth; x++)
             {
                 unsigned int color = srcPixels[srcOffset + x];
                 unsigned char colorArray[4];
@@ -313,13 +315,12 @@ bool TextureUtils::CopyTexture32To32(ETexture* pSrc, ETexture* pDest, float* pTi
     }
     else
     {
-        for (unsigned int y = 0; y < srcHeight; y++)
+        for (y = 0; y < srcHeight; y++)
         {
-            unsigned int srcOffset = y * srcWidth;
-            destOffset = y * destWidth;
-            unsigned int* destRow = destPixels + destOffset;
-            unsigned int* srcRow = srcPixels + srcOffset;
-            memcpy(destRow, srcRow, srcWidth * sizeof(unsigned int));
+            destOffset = y * destWidth * sizeof(unsigned int);
+            srcOffset = y * srcWidth * sizeof(unsigned int);
+            memcpy((unsigned char*)destPixels + destOffset, (unsigned char*)srcPixels + srcOffset,
+                   srcWidth * sizeof(unsigned int));
         }
     }
 

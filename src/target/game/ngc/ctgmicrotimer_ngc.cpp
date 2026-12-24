@@ -61,3 +61,11 @@ int timeGetTime()
     }
     return 1000.0f * _clock.GetSec();
 }
+
+int GetTickCount() { return 1000.0f * _clock.GetSec(); }
+
+void ResetPerformanceCounter()
+{
+    _clock.Start();
+    _bInitialized = true;
+}

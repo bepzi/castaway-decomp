@@ -173,6 +173,28 @@ public:
         }
     }
     bool IsWaitingToReset() { return (m_flags & kFlagWaitingToReset) != 0; }
+    void SetGotAptPosX(bool b)
+    {
+        if (b)
+        {
+            m_flags |= kFlagGotAptPosX;
+        }
+        else
+        {
+            m_flags &= ~kFlagGotAptPosX;
+        }
+    }
+    void SetGotAptPosY(bool b)
+    {
+        if (b)
+        {
+            m_flags |= kFlagGotAptPosY;
+        }
+        else
+        {
+            m_flags &= ~kFlagGotAptPosY;
+        }
+    }
     bool IsGotAptPosX() { return (m_flags & kFlagGotAptPosX) != 0; }
     bool IsGotAptPosY() { return (m_flags & kFlagGotAptPosY) != 0; }
     bool IsType(ItemType type) const { return m_itemType == type; }
@@ -215,6 +237,7 @@ public:
     virtual void SetPosY(float y) { m_textBlock.SetPosY(y); }
     virtual float GetPosY() { return m_textBlock.GetPos().y; }
     void SetText(const unsigned short* pText);
+    const unsigned short* GetText() const { return m_textBlock.GetText(); }
     void SetStyle(ItemStyle itemStyle);
     void SetFontSize(float fFontSize)
     {
@@ -227,7 +250,12 @@ public:
         m_textBlock.SetFont(pFont);
         SetDirtySize(true);
     }
+    ERFont* GetFont() const { return m_textBlock.GetFont(); }
     ItemStyle GetStyle() const { return m_itemStyle; }
+    void SetDisplaySize(EVec2& vSize) { m_textBlock.SetDisplaySize(vSize); }
+    EVec2& GetDisplaySize() { return m_textBlock.GetDisplaySize(); }
+    void SetDisplayPadSize(EVec2& vSize) { m_textBlock.SetDisplayPadSize(vSize); }
+    EVec2& GetDisplayPadSize() { return m_textBlock.GetDisplayPadSize(); }
 
 private:
     TextBlock m_textBlock;
@@ -321,9 +349,9 @@ public:
     };
 
     static const int kPaneButtonMask = 0xFF00;
+    static const int kButtonPrefixLen = 7;
 
 public:
-    static const char* GetCreateButtonName();
     virtual ~WrapperPaneBase() { Shutdown(); }
     virtual void Startup();
     virtual void Shutdown();
@@ -332,6 +360,7 @@ public:
     virtual void DrawItems(ERC* prc, bool bDrawBeforeApt);
     void SetSelected(ItemType type, int enabledItemIndex);
     PaneItem* GetSelectedItem(ItemType type);
+    int GetSelectedIndex(ItemType type);
     PaneItem* GetItemByValue(ItemType type, int iValue);
     PaneItem* GetItem(ItemType type, int index);
     void SetItemText(ItemType type, int index, const unsigned short* text);
@@ -344,6 +373,11 @@ public:
     void SetItemSize(ItemType type, int index, EVec2& vSize);
     void SetItemSizeX(ItemType type, int index, float fX);
     void SetItemSizeY(ItemType type, int index, float fY);
+    void SetItemShader(ItemType type, int index, unsigned int id);
+    const unsigned short* GetItemText(ItemType type, int index);
+    ERFont* GetItemFont(ItemType type, int index);
+    float GetItemFontSize(ItemType type, int index);
+    ItemStyle GetItemStyle(ItemType type, int index);
     EVec2& GetItemPos(ItemType type, int index);
     float GetItemPosX(ItemType type, int index);
     float GetItemPosY(ItemType type, int index);
@@ -356,6 +390,10 @@ public:
     void DeleteItemList();
     void ShowEnabledButtons();
     void HideEnabledButtons();
+    ButtonItem* FindButton(const char* szVar, const char*& szProperty);
+    char* GetVariable(const char* szVar);
+    bool SetVariable(const char* szCommand, const char* szValue);
+    ButtonItem* AddButton(int button, const unsigned short* pText, ItemStyle itemStyle);
     void EnableButton(int button, bool bEnable);
     WrapperPaneBase(int paneId, int iItemCntMax)
         : m_paneId(paneId)
@@ -370,25 +408,82 @@ public:
         , m_pContextName(NULL)
         , m_iContextNameLen(0)
     { Startup(); }
+    int GetPaneId() const { return m_paneId; }
     void EnableDraw()
     {
         m_flags |= kPaneFlagDrawEnabled;
         ShowEnabledButtons();
-    }
-    bool IsDrawEnabled() { return (m_flags & kPaneFlagDrawEnabled) != 0; }
-    void SetAlpha(float fAlpha) { m_fAlpha = fAlpha; }
-    float GetAlpha() { return m_fAlpha; }
-    PaneItem* AddItem(PaneItem* pItem)
-    {
-        m_itemList.push_back(pItem);
-        return pItem;
     }
     void DisableDraw()
     {
         m_flags &= ~kPaneFlagDrawEnabled;
         HideEnabledButtons();
     }
+    bool IsDrawEnabled() { return (m_flags & kPaneFlagDrawEnabled) != 0; }
+    void SetAlpha(float fAlpha) { m_fAlpha = fAlpha; }
+    float GetAlpha() { return m_fAlpha; }
+    void SetState(PaneState state) { m_state = state; }
+    PaneState GetState() const { return m_state; }
+    void Accept() { m_state = kAccepted; }
+    void Decline() { m_state = kDeclined; }
+    void Alt1() { m_state = kAlt1; }
+    bool IsRunning() const { return m_state == kRunning; }
+    PaneItem* AddItem(PaneItem* pItem)
+    {
+        m_itemList.push_back(pItem);
+        return pItem;
+    }
+
+    TextItem* GetTextItem(int index) { return (TextItem*)GetItem(kText, index); }
+    MenuItem* GetMenuItem(int index) { return (MenuItem*)GetItem(kMenu, index); }
+    ButtonItem* GetButtonItem(int index) { return (ButtonItem*)GetItem(kButton, index); }
     IconItem* GetIconItem(int index) { return (IconItem*)GetItem(kIcon, index); }
+
+    void SetTextItemText(int index, const unsigned short* pText) { SetItemText(kText, index, pText); }
+    void SetTextItemFont(int index, ERFont* pFont) { SetItemFont(kText, index, pFont); }
+    void SetTextItemFontSize(int index, float fSize) { SetItemFontSize(kText, index, fSize); }
+    void SetTextItemStyle(int index, ItemStyle style) { SetItemStyle(kText, index, style); }
+    void SetTextItemPos(int index, EVec2& vPos) { SetItemPos(kText, index, vPos); }
+    void SetTextItemPosX(int index, float fX) { SetItemPosX(kText, index, fX); }
+    void SetTextItemPosY(int index, float fY) { SetItemPosY(kText, index, fY); }
+    void SetTextItemSize(int index, EVec2& vSize) { SetItemSize(kText, index, vSize); }
+    void SetTextItemSizeX(int index, float fX) { SetItemSizeX(kText, index, fX); }
+    void SetTextItemSizeY(int index, float fY) { SetItemSizeY(kText, index, fY); }
+
+    void SetMenuItemText(int index, const unsigned short* pText) { SetItemText(kMenu, index, pText); }
+    void SetMenuItemFont(int index, ERFont* pFont) { SetItemFont(kMenu, index, pFont); }
+    void SetMenuItemFontSize(int index, float fSize) { SetItemFontSize(kMenu, index, fSize); }
+    void SetMenuItemStyle(int index, ItemStyle style) { SetItemStyle(kMenu, index, style); }
+    void SetMenuItemPos(int index, EVec2& vPos) { SetItemPos(kMenu, index, vPos); }
+    void SetMenuItemPosX(int index, float fX) { SetItemPosX(kMenu, index, fX); }
+    void SetMenuItemPosY(int index, float fY) { SetItemPosY(kMenu, index, fY); }
+    void SetMenuItemSize(int index, EVec2& vSize) { SetItemSize(kMenu, index, vSize); }
+    void SetMenuItemSizeX(int index, float fX) { SetItemSizeX(kMenu, index, fX); }
+    void SetMenuItemSizeY(int index, float fY) { SetItemSizeY(kMenu, index, fY); }
+
+    void SetButtonItemText(int index, const unsigned short* pText) { SetItemText(kButton, index, pText); }
+    void SetButtonItemFont(int index, ERFont* pFont) { SetItemFont(kButton, index, pFont); }
+    void SetButtonItemFontSize(int index, float fSize) { SetItemFontSize(kButton, index, fSize); }
+    void SetButtonItemStyle(int index, ItemStyle style) { SetItemStyle(kButton, index, style); }
+    void SetButtonItemPos(int index, EVec2& vPos) { SetItemPos(kButton, index, vPos); }
+    void SetButtonItemPosX(int index, float fX) { SetItemPosX(kButton, index, fX); }
+    void SetButtonItemPosY(int index, float fY) { SetItemPosY(kButton, index, fY); }
+    void SetButtonItemSize(int index, EVec2& vSize) { SetItemSize(kButton, index, vSize); }
+    void SetButtonItemSizeX(int index, float fX) { SetItemSizeX(kButton, index, fX); }
+    void SetButtonItemSizeY(int index, float fY) { SetItemSizeY(kButton, index, fY); }
+
+    const unsigned short* GetButtonText(int button) const { return m_pButton[button]->GetText(); }
+    ERFont* GetButtonFont(int button) const { return m_pButton[button]->GetFont(); }
+    float GetButtonFontSize(int button) const { return m_pButton[button]->GetFontSize(); }
+
+    void SetIconItemShader(int index, unsigned int id) { SetItemShader(kIcon, index, id); }
+    void SetIconItemPos(int index, EVec2& vPos) { SetItemPos(kIcon, index, vPos); }
+    void SetIconItemPosX(int index, float fX) { SetItemPosX(kIcon, index, fX); }
+    void SetIconItemPosY(int index, float fY) { SetItemPosY(kIcon, index, fY); }
+    void SetIconItemSize(int index, EVec2& vSize) { SetItemSize(kIcon, index, vSize); }
+    void SetIconItemSizeX(int index, float fX) { SetItemSizeX(kIcon, index, fX); }
+    void SetIconItemSizeY(int index, float fY) { SetItemSizeY(kIcon, index, fY); }
+
     void SetButtonContext(const char* pContextName)
     {
         m_pContextName = pContextName;
@@ -401,14 +496,120 @@ public:
             m_iContextNameLen = strlen(pContextName);
         }
     }
+
+    void SetIconItemColor(int index, const EVec4& vColor)
+    {
+        IconItem* pItem = GetIconItem(index);
+        if (pItem != NULL)
+        {
+            EVec4 tColor(vColor);
+            pItem->SetColor(tColor);
+        }
+    }
+    void SetIconItemAlpha(int index, float alpha)
+    {
+        IconItem* pItem = GetIconItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetAlpha(alpha);
+        }
+    }
+
+    void SetTextItemColor(int index, const EVec4& vColor)
+    {
+        TextItem* pItem = GetTextItem(index);
+        if (pItem != NULL)
+        {
+            EVec4 tColor(vColor);
+            pItem->SetColor(tColor);
+        }
+    }
+    void SetTextItemAlpha(int index, float alpha)
+    {
+        TextItem* pItem = GetTextItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetAlpha(alpha);
+        }
+    }
+    void SetTextItemShadowAlpha(int index, float shadowAlpha)
+    {
+        TextItem* pItem = GetTextItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetShadowAlpha(shadowAlpha);
+        }
+    }
+    void SetTextItemShadowSize(int index, float shadowSize)
+    {
+        TextItem* pItem = GetTextItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetShadowSize(shadowSize);
+        }
+    }
+
+    void SetMenuItemColor(int index, const EVec4& vColor)
+    {
+        MenuItem* pItem = GetMenuItem(index);
+        if (pItem != NULL)
+        {
+            EVec4 tColor(vColor);
+            pItem->SetColor(tColor);
+        }
+    }
+    void SetMenuItemAlpha(int index, float alpha)
+    {
+        MenuItem* pItem = GetMenuItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetAlpha(alpha);
+        }
+    }
+    void SetMenuItemShadowAlpha(int index, float shadowAlpha)
+    {
+        MenuItem* pItem = GetMenuItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetShadowAlpha(shadowAlpha);
+        }
+    }
+    void SetMenuItemShadowSize(int index, float shadowSize)
+    {
+        MenuItem* pItem = GetMenuItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetShadowSize(shadowSize);
+        }
+    }
+
+    void SetButtonItemColor(int index, const EVec4& vColor)
+    {
+        ButtonItem* pItem = GetButtonItem(index);
+        if (pItem != NULL)
+        {
+            EVec4 tColor(vColor);
+            pItem->SetColor(tColor);
+        }
+    }
+    void SetButtonItemAlpha(int index, float alpha)
+    {
+        ButtonItem* pItem = GetButtonItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetAlpha(alpha);
+        }
+    }
+    void SetButtonItemShadowAlpha(int index, float shadowAlpha)
+    {
+        ButtonItem* pItem = GetButtonItem(index);
+        if (pItem != NULL)
+        {
+            pItem->SetShadowAlpha(shadowAlpha);
+        }
+    }
+
     eastl::vector<PaneItem*, eastl::allocator>& GetItemList() { return m_itemList; }
-    void SetTextItemText(int index, const unsigned short* pText) { SetItemText(kText, index, pText); }
-
-    void SetTextItemFontSize(int index, float fSize) { SetItemFontSize(kText, index, fSize); }
-
-    void SetTextItemStyle(int index, ItemStyle style) { SetItemStyle(kText, index, style); }
-
-    void SetTextItemPos(int index, EVec2& vPos) { SetItemPos(kText, index, vPos); }
 
 private:
     int m_paneId;
@@ -423,36 +624,6 @@ private:
     const char* m_pContextName;
     int m_iContextNameLen;
     ButtonItem* m_pButton[kNumButtons];
-};
-
-class DialogPaneBase : public WrapperPaneBase
-{
-public:
-    virtual ~DialogPaneBase() {}
-    virtual void Startup();
-    virtual void Shutdown();
-
-private:
-    TextItem* m_pTitle;
-    TextItem* m_pBody;
-};
-
-class BackgroundPane : public WrapperPaneBase
-{
-public:
-    virtual ~BackgroundPane() {}
-    BackgroundPane(int paneId, int iItemCntMax, int iIconItems, int iTextItems) : WrapperPaneBase(paneId, iItemCntMax)
-    {
-        WrapperPaneBase::Startup();
-        for (int i = 0; i < iIconItems; i++)
-        {
-            AddItem(new IconItem());
-        }
-        for (int i = 0; i < iTextItems; i++)
-        {
-            AddItem(new TextItem());
-        }
-    }
 };
 
 class MenuPane : public WrapperPaneBase
@@ -480,6 +651,58 @@ private:
     float m_fMenuWidth;
 };
 
+class DialogPaneBase : public WrapperPaneBase
+{
+public:
+    DialogPaneBase(int paneId, int iItemCntMax) : WrapperPaneBase(paneId, iItemCntMax), m_pTitle(NULL), m_pBody(NULL)
+    { Startup(); }
+    virtual ~DialogPaneBase() {}
+    virtual void Startup();
+    virtual void Shutdown();
+    void SetTitleText(const unsigned short* pText) { m_pTitle->SetText(pText); }
+    void SetTitleFont(ERFont* pFont) { m_pTitle->SetFont(pFont); }
+    void SetTitleFontSize(float fFontSize) { m_pTitle->SetFontSize(fFontSize); }
+    void SetTitleStyle(ItemStyle itemStyle) { m_pTitle->SetStyle(itemStyle); }
+    void SetTitlePos(EVec2& vPos) { m_pTitle->SetPos(vPos); }
+    void SetTitleSize(EVec2& vSize) { m_pTitle->SetSize(vSize); }
+    void SetBodyText(const unsigned short* pText) { m_pBody->SetText(pText); }
+    void SetBodyFont(ERFont* pFont) { m_pBody->SetFont(pFont); }
+    void SetBodyFontSize(float fFontSize) { m_pBody->SetFontSize(fFontSize); }
+    void SetBodyStyle(ItemStyle itemStyle) { m_pBody->SetStyle(itemStyle); }
+    void SetBodyPos(EVec2& vPos) { m_pBody->SetPos(vPos); }
+    void SetBodySize(EVec2& vSize) { m_pBody->SetSize(vSize); }
+    void SetBodyDisplaySize(EVec2& vSize) { m_pBody->SetDisplaySize(vSize); }
+    EVec2& GetBodyDisplaySize() { return m_pBody->GetDisplaySize(); }
+    float GetBodyDisplaySizeX() { return m_pBody->GetDisplaySize().x; }
+    float GetBodyDisplaySizeY() { return m_pBody->GetDisplaySize().y; }
+    void SetBodyDisplayPadSize(EVec2& vSize) { m_pBody->SetDisplayPadSize(vSize); }
+    EVec2& GetBodyDisplayPadSize() { return m_pBody->GetDisplayPadSize(); }
+    float GetBodyDisplayPadSizeX() { return m_pBody->GetDisplayPadSize().x; }
+    float GetBodyDisplayPadSizeY() { return m_pBody->GetDisplayPadSize().y; }
+
+private:
+    TextItem* m_pTitle;
+    TextItem* m_pBody;
+};
+
+class BackgroundPane : public WrapperPaneBase
+{
+public:
+    virtual ~BackgroundPane() {}
+    BackgroundPane(int paneId, int iItemCntMax, int iIconItems, int iTextItems) : WrapperPaneBase(paneId, iItemCntMax)
+    {
+        WrapperPaneBase::Startup();
+        for (int i = 0; i < iIconItems; i++)
+        {
+            AddItem(new IconItem());
+        }
+        for (int i = 0; i < iTextItems; i++)
+        {
+            AddItem(new TextItem());
+        }
+    }
+};
+
 class Wrapper : public UIObjectBase
 {
 public:
@@ -492,6 +715,7 @@ public:
     void WrapperUpdate();
     void WrapperDraw(ERC* prc);
     WrapperPaneBase* AddPane(WrapperPaneBase* pPane);
+    WrapperPaneBase* FindPane(int paneId);
     WrapperPaneBase* FindPane(WrapperPaneBase* pState);
     Wrapper(const char* pAssetName)
         : m_pAssetName(pAssetName), m_pMsgHandler(NULL), m_bUsesApt(true), m_bDrawOverApt(true)

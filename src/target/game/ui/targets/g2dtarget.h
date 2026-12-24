@@ -46,10 +46,6 @@ public:
     static const int kBoxFrameHeight = 40;
 
 public:
-    virtual ~UIDialog();
-    virtual void SelectionCallback(int) {}
-    virtual void ZeroInputCallback() {}
-    virtual void DialogClosedCallback() {}
     UIDialog()
         : number_of_selections(0)
         , preselected(kSelection0)
@@ -76,6 +72,10 @@ public:
         selection1 = (const unsigned short*)L"";
         selection2 = (const unsigned short*)L"";
     }
+    virtual ~UIDialog();
+    virtual void SelectionCallback(int) {}
+    virtual void ZeroInputCallback() {}
+    virtual void DialogClosedCallback() {}
     void SpawnDialog();
     void HideDialog();
     void HideDialogCursor(bool hide);
@@ -136,6 +136,7 @@ public:
     virtual char* GetVariable(const char* szVar);
     virtual unsigned short* GetLocalizable(const char* szVar);
     virtual void Update();
+    static bool IsInitComplete() { return m_bInitComplete; }
     bool HasPendingTransition() const
     { return !(m_dialogState == eG2DState_None || m_dialogState == eG2DState_Visible); }
     G2DTarget();
@@ -232,7 +233,6 @@ private:
 #endif
 };
 
-void G2DDummyPrintf(const char*, ...);
 extern char* G2D_buttonN_Table[sReflowMemory::kNumButtons];
 extern unsigned int g_g2dDialogTimeout;
 

@@ -1,5 +1,6 @@
 #include "target/game/boneparticle.h"
 #include "target/game/simulator/core/person.h"
+#include "common/base/core/e_debug.h"
 #include "common/engine/effects/effect.h"
 #include "common/engine/manager/effects_emitterman.h"
 #include "common/engine/effects/effectsmanager.h"
@@ -15,6 +16,7 @@ EBoneParticle::EBoneParticle(cXPerson* pPerson, const AnimParticleData* pParticl
     m_pREffectsEmitter = NULL;
     m_effectId = pParticleData->m_effectId;
     m_effectType = pParticleData->GetEffectType();
+    E_ASSERT(m_effectType < kNumAttachmentTypes);
     m_effectClientParams.m_sortOffset = pParticleData->m_sortOffset;
     m_effectClientParams.m_bUseEmitterPosForAlphaSort =
         pParticleData->GetFlag(AttachmentNode::kUseEmitterPosForAlphaSort);

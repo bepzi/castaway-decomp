@@ -16,14 +16,14 @@ class ETypeInfo;
 class ERTexture : public EResource
 {
 public:
-    E_DECLARE_TYPE(ERTexture, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERTexture, EResource);
     virtual ~ERTexture();
-    void operator delete(void* p);
     virtual void Load(EFile& s);
     virtual bool IsSafeToDelete();
     virtual void Refresh(EFile* pFile);
     void* operator new(size_t size) { return _textureman.Alloc(size, 8); }
     void* operator new(size_t, void* p) { return p; }
+    void operator delete(void* p) { _textureman.Free(p); }
     ERTexture();
     void Attach(ETexture* pTexture);
     void Deallocate();

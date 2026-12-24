@@ -86,28 +86,45 @@ void EQuat::FromMat4(const EMat4& m)
     *apkQuat[k] = (m.d[i][k] + m.d[k][i]) * fRoot;
 }
 
-static inline void GetAxisAngle(const EQuat& q, EVec3& vRotAxis, float& rotAngle)
+static const float kMinAxisLengthSq = 5.0e-07f;
+
+void EQuat::GetAxis(EVec3& vRotAxis) const
 {
-    float fSqrLength = q.x * q.x + q.y * q.y + q.z * q.z;
-    if (fSqrLength < 5.0e-07f)
+    float fSqrLength = x * x + y * y + z * z;
+    if (fSqrLength < kMinAxisLengthSq)
+    {
+        vRotAxis.Set(1.0f, 0.0f, 0.0f);
+        return;
+    }
+
+    float fInvLength = 1.0f / fastsqrtf(fSqrLength);
+    vRotAxis.x = x * fInvLength;
+    vRotAxis.y = y * fInvLength;
+    vRotAxis.z = z * fInvLength;
+}
+
+void EQuat::GetAxisAngle(EVec3& vRotAxis, float& rotAngle) const
+{
+    float fSqrLength = x * x + y * y + z * z;
+    if (fSqrLength < kMinAxisLengthSq)
     {
         rotAngle = 0.0f;
         vRotAxis.Set(1.0f, 0.0f, 0.0f);
         return;
     }
 
-    rotAngle = 2.0f * acosf(q.w);
+    rotAngle = 2.0f * acosf(w);
     float fInvLength = 1.0f / fastsqrtf(fSqrLength);
-    vRotAxis.x = q.x * fInvLength;
-    vRotAxis.y = q.y * fInvLength;
-    vRotAxis.z = q.z * fInvLength;
+    vRotAxis[0] = x * fInvLength;
+    vRotAxis[1] = y * fInvLength;
+    vRotAxis[2] = z * fInvLength;
 }
 
 float EQuat::ExtractAxisRotation(const EVec3& vAxis) const
 {
     EVec3 vRotAxis;
     float rotAngle;
-    GetAxisAngle(*this, vRotAxis, rotAngle);
+    GetAxisAngle(vRotAxis, rotAngle);
     float dot = vRotAxis * vAxis;
     return dot * rotAngle;
 }
@@ -205,6 +222,18 @@ EQuat& EQuat::SlerpNoFlip(float u, const EQuat& qA, const EQuat& qB)
     return *this;
 }
 
+EQuat& EQuat::Align(const EQuat& q)
+{
+    if (Dot(q) < 0.0f)
+    {
+        x = -x;
+        y = -y;
+        z = -z;
+        w = -w;
+    }
+    return *this;
+}
+
 EQuat& EQuat::Scale(float u, const EQuat& q)
 {
     if (u == 0.0f)
@@ -233,5 +262,14 @@ EQuat& EQuat::Set(const EVec3& vAxis, float angle)
     y = vAxis.y * sinAngle;
     z = vAxis.z * sinAngle;
     w = cosAngle;
+    return *this;
+}
+
+EQuat& EQuat::Set(const EVec3& vFrom, const EVec3& vTo)
+{
+    EVec3 vHalf = vFrom + vTo;
+    vHalf.Normalize();
+    EVec3 vAxis = vFrom / vHalf;
+    *this = EQuat(vAxis.x, vAxis.y, vAxis.z, vFrom * vHalf);
     return *this;
 }

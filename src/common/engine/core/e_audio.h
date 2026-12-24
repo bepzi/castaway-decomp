@@ -15,6 +15,7 @@ struct EVoiceDesc;
 class EAudio
 {
 public:
+    EAudio() {}
     virtual ~EAudio();
     virtual void InitAudio() = 0;
     virtual void Shutdown() = 0;

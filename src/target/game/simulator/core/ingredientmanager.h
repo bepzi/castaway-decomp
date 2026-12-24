@@ -16,7 +16,9 @@ public:
     static const int kTypesPerFoodResult = 4;
 
     IngredientManager();
+    ~IngredientManager();
     bool GetIngredientTypes(const IngredientType** dst, size_t count) const;
+    bool GetIngredientTokensOfType(short typeID, const IngredientToken** dst, size_t count) const;
     bool GetIngredientTokens(const IngredientToken** dst, size_t count) const;
     static int less_int16_t(const void* a, const void* b);
     static bool get_ingredient_type_array(const FoodResult* pFoodResult, short* types);

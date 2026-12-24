@@ -15,7 +15,7 @@ struct IffMap;
 class EREdithTreeSet : public EResource
 {
 public:
-    E_DECLARE_TYPE(EREdithTreeSet, EResource);
+    E_DECLARE_INSTANCE_TYPE(EREdithTreeSet, EResource);
     virtual ~EREdithTreeSet();
     virtual void Read(EStream&);
     virtual void Write(EStream&);

@@ -131,10 +131,13 @@ namespace InteractorModule
         void Draw(InteractorModule::SocialModeInteractor&);
         static void InteractorOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);
         void SetupDrawCallback(EHouse*, int playerId);
+        void Draw(ERC* prc, int playerId);
+        void DrawResource(InteractorModule::Interactor& interactor, int modelId, const EVec3& color, const EVec3& pos);
         bool SelectShader(InteractorModule::Interactor& interactor, int shaderId);
         void Draw(InteractorModule::PlacementObject& placementObject, EVec3& pos);
         void DrawResource(InteractorModule::Interactor& interactor, int modelId, const EVec3& color, EMat4* pOrientMat);
         InteractorModule::InteractorResourceSet* CreateResourceSet(InteractorModule::Interactor& interactor);
+        bool AddOrderTableData(InteractorModule::Interactor& interactor, const EOrderTableData& data);
         bool DestroyResourceSet(InteractorModule::Interactor& interactor);
         InteractorModule::InteractorResourceSet* GetInteractorResourceSet(InteractorModule::Interactor* pInteractor);
         void SetDefaultLights();

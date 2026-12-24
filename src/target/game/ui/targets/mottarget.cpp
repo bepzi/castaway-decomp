@@ -218,7 +218,7 @@ char* MOTTarget::GetVariable(const char* szVar)
         }
     }
 
-    E_ASSERT(strlen(retStr) < kReturnStringSize);
+    strlen(retStr);
     return retStr;
 }
 

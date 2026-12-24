@@ -1,5 +1,6 @@
 #include "common/base/ppmalloc/eageneralallocator.h"
 #include "common/base/ps2/e_ps2interrupt.h"
+#include <EASTL/allocator.h>
 #include <eekernel.h>
 
 static const int kMaxSemaphoreCount = 10000;

@@ -18,6 +18,8 @@
 #include "target/game/eorhouse.h"
 #include "common/base/core/e_automutex.h"
 #include "common/engine/core/e_app.h"
+#include "target/game/esim.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "target/game/appmain.h"
 #include <stdlib.h>
 #include "target/game/optionsrecon.h"
@@ -29,6 +31,7 @@
 #include "common/base/core/e_math.h"
 #include "common/engine/resource/e_rquickdata.h"
 #include "target/game/statemachine/livemode.h"
+#include "target/game/statemachine/inlevel.h"
 #include "target/game/simulator/core/simulator.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/quickdatas.h"
@@ -1560,6 +1563,7 @@ void cSoundModeManager::UpdateLoadMusic()
 }
 
 static const int kNumFrontEndTracks = 9;
+static const int kFirstDemoTrack = 1;
 static const int kFirstBuildBuyTrack = 1;
 static const int kLastBuildBuyTrack = 4;
 static const int kFirstCASTrack = 5;
@@ -1588,6 +1592,24 @@ char* cSoundModeManager::GetFrontEndMusicTrack(bool bCurrent)
 
 void cSoundModeManager::StartFrontEndMusic(bool bCurrent)
 { StartMusicTrack(GetFrontEndMusicTrack(bCurrent), kFrontEndMusicVolume); }
+
+char* cSoundModeManager::GetDemoMusicTrack(bool bCurrent)
+{
+    if (bCurrent)
+    {
+        return s_frontEndTracks[m_curDemoTrack];
+    }
+    return s_frontEndTracks[kFirstDemoTrack];
+}
+
+void cSoundModeManager::NextDemoTrack()
+{
+    m_curDemoTrack++;
+    if (m_curDemoTrack >= kNumFrontEndTracks)
+    {
+        m_curDemoTrack = kFirstDemoTrack;
+    }
+}
 
 void cSoundModeManager::StartMusicTrack(const char* trackName, float volumeScalar)
 {

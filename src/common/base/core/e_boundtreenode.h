@@ -19,11 +19,11 @@ public:
     static const int kNumChildren = 2;
 
 public:
-    E_DECLARE_TYPE(EBoundTreeNode, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EBoundTreeNode, EStorable);
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     void DeleteTree();
-    void CreateLeaves();
+    void SetChild(int i, EStorable* pChild);
     static bool IsBoundTreeNode(EStorable* p) { return p->IsExactType(&m_typeInfo); }
     EBoundTreeNode();
 

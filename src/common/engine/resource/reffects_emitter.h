@@ -2,6 +2,7 @@
 #define COMMON_ENGINE_RESOURCE_REFFECTS_EMITTER_H
 
 #include <new>
+#include <string.h>
 #include "common/base/core/e_typeinfo.h"
 
 #include "common/engine/effects/fastparticlebirthdata.h"
@@ -31,13 +32,16 @@ public:
     };
 
 public:
-    E_DECLARE_TYPE(REffectsEmitter, EResource);
+    E_DECLARE_INSTANCE_TYPE(REffectsEmitter, EResource);
     virtual ~REffectsEmitter();
     virtual void Refresh(EFile* pFile);
     virtual void DelRefSubResources();
     virtual void AddRefSubResources();
     virtual bool TryIncrementSubResources();
     REffectsEmitter();
+    void SetInitData(const void* pData, unsigned int size) { memcpy(m_pEmitterInitData, pData, size); }
+    void SetBirthData(const void* pData, unsigned int size) { memcpy(m_pParticleBirthData, pData, size); }
+    bool IsRefreshed() const { return m_resourceFlags & kResourceFlagRefreshed; }
     void Deallocate();
     void OldLoad(EFile* binaryFile);
     void Load(EFile* binaryFile);

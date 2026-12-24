@@ -86,6 +86,15 @@ unsigned int EChecksum::ComputeSymbol(const char* str, unsigned int seed)
     return crc ^ 0xFFFFFFFF;
 }
 
+unsigned int EChecksum::Update(const char* str, unsigned int crc)
+{
+    while (*str)
+    {
+        crc = (crc >> 8) ^ m_table[(crc & 0xFF) ^ *str++];
+    }
+    return crc;
+}
+
 unsigned int EChecksum::ComputeLower(const char* str)
 {
     EString s(str);

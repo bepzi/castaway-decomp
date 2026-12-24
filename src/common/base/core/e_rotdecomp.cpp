@@ -244,6 +244,25 @@ void ERotDecomp::ReadAllQs()
     GetQ(E_SPLINE_CONTROL_A, nextKeyframe, m_anp1);
 }
 
+void ERotDecomp::GetKeyframes(ERotKeyframe* pKeyframes)
+{
+    int startPos = m_startDataPos;
+    int currentTime = -1;
+    for (int i = 0; i < m_nKeyframes; i++)
+    {
+        ERotKeyframe& out = pKeyframes[i];
+        int currentPos = startPos;
+        currentTime += m_pData->GetBits(currentPos, m_nBitsDeltaTime) + 1;
+        out.time = currentTime;
+        currentPos += m_nBitsDeltaTime;
+        out.bias = m_biasScale * m_pData->GetSignedBits(currentPos, m_nBitsBias);
+        currentPos += m_nBitsBias;
+        out.c1continuous = m_pData->GetBit(currentPos);
+        GetQuatVal(currentPos + 1, out.q);
+        startPos += m_nBitsKeyframe;
+    }
+}
+
 void ERotDecomp::GetKeyframe(int keyframe, ERotKeyframe& out)
 {
     ERotKeyframe* pKeyFrame = GetCachedKeyFrame(keyframe);
@@ -378,6 +397,12 @@ void ERotDecomp::GetQ(int sel, int keyframe, EQuat& qOut)
     t.Lerp(0.5f, g1, g2).Normalize();
     qOut.Lerp(-2.0f * (f * adjust), *qn, t).Normalize();
 #endif
+}
+
+int ERotDecomp::GetNumBits() const
+{
+    static const int kNumHeaderBits = kNumKeyframeCountBits + 3 * kNumBitCountBits;
+    return kNumHeaderBits + m_nKeyframes * m_nBitsKeyframe;
 }
 
 ERotKeyframe* ERotDecomp::GetCachedKeyFrame(int index)

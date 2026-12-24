@@ -61,12 +61,15 @@ namespace InteractorModule
         RayInteractor();
         void ParseControls();
         bool CurrentHitPointisValid() const;
+        void SetPlumbBob(PlumbBob* pPlumbBob);
+        void ImmediatelyCutCursorAndCameraToPos(const EVec3& pos);
         void ResetCursor();
         void ExecuteActionMenu();
         void ReturnPlumbobToSim(PlumbBob*, EVec3&);
         bool IsSimulatorPaused();
         void SetupCamera();
         void CastRay();
+        void ClearObjectHighlights(EIObjectMan* objMan);
         bool RaySceneObjectsIntersectTest(EIObjectMan* objMan);
         void UpdateCameraPosition();
         bool UpdateInteractorOnFloorPosition();
@@ -75,6 +78,14 @@ namespace InteractorModule
         EVec3 GetPositionAlongCamZ(float dist);
         void CalculateCameraRotationPoint();
         void ClampPosToLot(EVec3& posToUpdate, float* scale_lot_down);
+        static InteractorModule::RayInteractor* GetSingleton() { return m_SingletonRayInteractor; }
+        void SetupCutToSim() { m_bSetupCutToSimWasRequested = true; }
+        unsigned int TakePlumbBobShadowId()
+        {
+            unsigned int id = m_savePlumbBobShadowId;
+            m_savePlumbBobShadowId = -1;
+            return id;
+        }
         const EVec3& GetCameraRotationPoint() const { return m_CameraRotationPoint; }
         EVec3& GetCurrentIntersectPos() { return m_RayIntersectPos; }
 

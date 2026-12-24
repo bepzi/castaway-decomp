@@ -5,6 +5,10 @@
 #include "target/game/cheats_enums.h"
 #include "common/base/core/e_linkedlist.h"
 
+class EControllerManager;
+class ERC;
+class ERFont;
+class EVec2;
 class HeightFade;
 class LineFade;
 class PyramidFade;
@@ -23,14 +27,18 @@ public:
     EDebugMenuItem* m_pNext;
 };
 
-class EControllerManager;
-
 class EDebugMenu
 {
 public:
-    static void GetDefaultScales(float* pValues);
+    static const int kMaxTextLength = 128;
+
+public:
     static void SelectedItemInput(EDebugMenuItem* pItem, EDebugMenuButton button, float fAmount, char* pText);
     static bool GetCmdPressed(EControllerManager* pManager, unsigned int nCommandId, unsigned int* pCtrlIdOut);
+    void RemoveAll();
+    void ComputeMaxWidth(ERFont* pFont);
+    void Add(EDebugMenuItem& item);
+    void Draw(ERC* prc, ERFont* pFont, const EVec2& vPos, float fontSize);
     EDebugMenu()
     {
         m_enable = true;
@@ -49,7 +57,6 @@ protected:
 };
 
 extern EDebugMenu _debugmenu;
-extern char _profStatPrintBuff[32];
 extern TrapezoidFade _interestFade;
 extern PyramidFade g_pyramidFade;
 extern LineFade g_lineFade;

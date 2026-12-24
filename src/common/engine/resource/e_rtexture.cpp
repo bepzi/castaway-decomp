@@ -11,10 +11,10 @@
 #endif
 
 E_IMPLEMENT_TYPE(ERTexture, 0);
+E_IMPLEMENT_TYPE_STREAMING(ERTexture)
 
 ERTexture::ERTexture() : m_pTexture(NULL) {}
 
-inline void ERTexture::operator delete(void* p) { _textureman.Free(p); }
 ERTexture::~ERTexture() { Deallocate(); }
 
 void ERTexture::Attach(ETexture* pTexture)

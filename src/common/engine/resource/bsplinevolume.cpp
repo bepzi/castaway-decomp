@@ -1,5 +1,6 @@
 #include <EASTL/vector.h>
 #include "common/base/core/e_array.h"
+#include "common/engine/resource/e_resource.h"
 #include "common/engine/manager/tarraymodelallocator.h"
 #include "common/base/core/e_nlattice.h"
 #include "common/base/core/e_ndummy.h"
@@ -15,6 +16,7 @@ typedef TArray<BSplineVolume, TArrayERModelAllocator> BSplineVolumeArray;
 typedef TArray<ENLattice, TArrayERModelAllocator> ENLatticeArray;
 typedef TArray<ENDummy, TArrayERModelAllocator> ENDummyArray;
 typedef TArray<ENCamera, TArrayERModelAllocator> ENCameraArray;
+#include "common/engine/graphics/e_texture.h"
 #include "common/engine/resource/shaderinterpolationparams.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/resource/e_rmodel.h"
@@ -31,10 +33,6 @@ typedef TArray<ENCamera, TArrayERModelAllocator> ENCameraArray;
 static const int kVolumeVersion = 0;
 static const int kNumKnots = 4;
 
-static const int kIndexShiftU = 24;
-static const int kIndexShiftV = 16;
-static const int kIndexMask = 0xFF;
-
 #if defined(EA_PLATFORM_PS2)
 #define ALLOC_VOLUME_MEMORY(size) MainHeap()->MallocAlignedWrapper(size, 16, 0, 0)
 #define FREE_VOLUME_MEMORY(p) MainHeap()->Free(p)
@@ -43,30 +41,31 @@ static const int kIndexMask = 0xFF;
 #define FREE_VOLUME_MEMORY(p) _modelman.Free(p)
 #endif
 
-float BSplineBasis(int i, float t)
+void BSplineBasis(float t, float* basis)
 {
-    switch (i)
-    {
-        case 0:
-            return 0.5f * (1.0f - t) * (1.0f - t);
-        case 1:
-            return 0.5f * (1.0f + 2.0f * t * (1.0f - t));
-        default:
-            return 0.5f * t * t;
-    }
+    basis[0] = 0.5f * (1.0f - t) * (1.0f - t);
+    basis[1] = 0.5f * (1.0f + 2.0f * t - 2.0f * t * t);
+    basis[2] = 0.5f * t * t;
 }
 
-float BSplineClamp(float t)
+float BSplineClamp(float t) { return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t; }
+
+inline BSplineVolume::BSplineVolume()
 {
-    if (t < 0.0f)
-    {
-        return 0.0f;
-    }
-    if (t > 1.0f)
-    {
-        return 1.0f;
-    }
-    return t;
+    m_storedDeltas = false;
+    m_morphDirty = true;
+    memset(&m_header, 0, sizeof(m_header));
+    m_weightList = NULL;
+    m_ctrlPntNodeList = NULL;
+    m_aaakCtrlPointDeltas = NULL;
+
+    float scale = 0.5f;
+    float tension = 0.0f;
+    float continuity = 2.0f - tension;
+    m_tens = scale * tension;
+    m_cont = scale * continuity;
+    m_tenscont = m_tens - m_cont;
+    m_conttens = m_cont - m_tens;
 }
 
 BSplineVolume::~BSplineVolume() { Free(); }
@@ -315,6 +314,26 @@ unsigned int BSplineVolume::Read(unsigned char* buff)
 }
 
 void BSplineVolume::Write(EStream&) {}
+
+int BSplineVolume::GetNumKeyframes() const
+{
+    if (!m_ctrlPntNodeList || m_header.numTotalKeys <= 1)
+    {
+        return 0;
+    }
+    return m_header.numTotalKeys - 1;
+}
+
+bool BSplineVolume::SetWeight(int key, float weight)
+{
+    if (m_weightList[key] != weight)
+    {
+        m_weightList[key] = weight;
+        m_morphDirty = true;
+        return true;
+    }
+    return m_morphDirty;
+}
 
 void* BSplineVolume::AllocateControlPoints(int iNumUCtrlPoints, int iNumVCtrlPoints, int iNumWCtrlPoints, int size)
 {
@@ -585,9 +604,9 @@ EVec3 BSplineVolume::GetPosition(EVec3* pos, int idx) const
 
     EVec3 tempPoint = *pos;
     EVec3 pt[kNumKnots][kNumKnots];
-    int ioffset = (idx >> kIndexShiftU) & kIndexMask;
-    int joffset = (idx >> kIndexShiftV) & kIndexMask;
-    int koffset = idx & kIndexMask;
+    int ioffset = GetIndexU(idx);
+    int joffset = GetIndexV(idx);
+    int koffset = GetIndexW(idx);
     EVec3 knots[kNumKnots];
 
     for (int ix = 0; ix < kNumKnots; ix++)

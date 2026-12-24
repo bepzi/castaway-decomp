@@ -37,15 +37,18 @@ class ERSampledata : public EResource
 public:
     ERSampledata();
     virtual ~ERSampledata();
-    bool Load(EFile* pFile, int offset);
     void* operator new(size_t size) { return _pAudiosampleman->Alloc(size, 8); }
     void operator delete(void* p) { _pAudiosampleman->Free(p); }
+
+    bool Load(EFile* pFile, int offset);
 
 protected:
     friend class EPs2Audio;
     friend class EPs2AudioSampleManager;
 
+    bool Reload(EFile* pFile, int offset);
     void SetNoSample(const char* pszReason);
+    void SetDefaultHeader(const char* pszName, unsigned int spuAddress);
     bool ReadHeader(EPs2VagHeader* pHeader, EFile* pFile, bool bAtEnd, int offset);
 
     EPs2VagHeader* m_pHeader;

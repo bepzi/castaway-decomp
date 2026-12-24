@@ -4,6 +4,8 @@
 #include "target/game/interactor/socialmodeinteractor.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 
+InteractorModule::SocialModeInteractor::SocialModeInteractor() {}
+
 InteractorModule::SocialModeInteractor::~SocialModeInteractor() {}
 
 void InteractorModule::SocialModeInteractor::OnCreate()
@@ -88,6 +90,18 @@ void InteractorModule::SocialModeInteractor::PreDraw(InteractorModule::Interacto
 void InteractorModule::SocialModeInteractor::Draw(InteractorModule::InteractorVisualizer& v) { v.Draw(*this); }
 
 float InteractorModule::SocialModeInteractor::GetSelectionRadius() { return 0; }
+
+bool InteractorModule::SocialModeInteractor::ExecuteActionMenu(InteractionList& interactions)
+{
+    if (!_gd.m_pHUDTarget || !_gd.m_pHUDTarget->IsMenuAvailable())
+    {
+        return false;
+    }
+
+    ResetChosenAction();
+    FlashPiMenu* pPiMenu = _gd.GetPlayerPiMenu();
+    return pPiMenu && pPiMenu->CreateInteractionMenu(_globals._pSelectedSim, interactions);
+}
 
 bool InteractorModule::SocialModeInteractor::ChooseAction(Interaction* pInteraction)
 {

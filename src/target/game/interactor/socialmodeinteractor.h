@@ -4,6 +4,7 @@
 #include "target/game/interactor/interactorinputmanager.h"
 
 class Interaction;
+class InteractionList;
 namespace InteractorModule
 {
     struct InteractorInfo;
@@ -33,6 +34,19 @@ namespace InteractorModule
         virtual bool ChooseAction(Interaction* pInteraction);
         virtual void PreDraw(InteractorModule::InteractorVisualizer& v);
         virtual void Draw(InteractorModule::InteractorVisualizer& v);
+        bool GetChosenAction(signed short& actionID) const
+        {
+            if (m_ChosenActionID == kNoActionChosen)
+            {
+                return false;
+            }
+
+            actionID = m_ChosenActionID;
+            return true;
+        }
+
+        SocialModeInteractor();
+        bool ExecuteActionMenu(InteractionList& interactions);
         void ResetChosenAction();
 
     private:

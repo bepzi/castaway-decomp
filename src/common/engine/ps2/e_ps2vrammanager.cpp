@@ -274,6 +274,35 @@ void EPs2VramManager::WakeWaitingAlloc(EPs2VramBlock* pBlock, bool unlock)
     }
 }
 
+void EPs2VramManager::LockBlock(EPs2VramBlock* pBlock)
+{
+    Lock();
+    if (!pBlock->locked)
+    {
+        pBlock->locked = true;
+        m_unlockedBlocks.Remove(pBlock);
+        m_lockedBlocks.AddTail(pBlock);
+    }
+    Unlock();
+}
+
+void EPs2VramManager::UnlockBlock(EPs2VramBlock* pBlock)
+{
+    if (!pBlock)
+    {
+        return;
+    }
+
+    Lock();
+    if (pBlock->locked)
+    {
+        pBlock->locked = false;
+        m_lockedBlocks.Remove(pBlock);
+        m_unlockedBlocks.AddTail(pBlock);
+    }
+    WakeWaitingAlloc(pBlock, true);
+}
+
 void EPs2VramManager::DiscardUnlockedBlocks()
 {
     EPs2VramBlock* pNext;

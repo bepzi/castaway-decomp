@@ -5,16 +5,8 @@
 #include "common/base/e_standard_heap.h"
 #include "common/engine/graphics/e_dl.h"
 
-struct EPs2DLBuffer
-{ EPs2DLBuffer* pNext; };
-
-struct EPs2DLSegment
-{
-    EPs2DLSegment* pNext;
-    unsigned int numMatrices;
-    unsigned char matrixIndices[4];
-    unsigned int size;
-};
+struct EPs2DLBuffer;
+struct EPs2DLSegment;
 
 class EPs2DL : public EDL
 {
@@ -23,7 +15,7 @@ public:
 
     EPs2DL();
     virtual ~EPs2DL();
-    void* operator new(size_t size) { return DMAHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { DMAHeap()->Free(p); }
     void Release();
     int GetMicroProgram() const { return m_microProgram; }

@@ -722,6 +722,20 @@ void InteractorModule::SimInteractor::ResetInputState()
     m_bSetupCutToSimWasRequested = false;
 }
 
+void InteractorModule::SimInteractor::SetPlumbBob(PlumbBob* pPlumbBob)
+{
+    if (m_pPlumbBob)
+    {
+        m_pPlumbBob->SetShadow(TakePlumbBobShadowId());
+    }
+
+    m_pPlumbBob = pPlumbBob;
+    if (m_pPlumbBob)
+    {
+        m_savePlumbBobShadowId = m_pPlumbBob->SetShadow(kModel_cursor_diamond_shadow);
+    }
+}
+
 void InteractorModule::SimInteractor::ImmediatelyCutCursorAndCameraToPos(const EVec3& pos)
 {
     m_bRequestedImmediateCutTo = true;

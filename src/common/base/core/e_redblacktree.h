@@ -48,12 +48,16 @@ public:
     bool Remove(unsigned int key);
     void Remove(RBIteratorPtrType* i);
     RBIteratorPtrType* Find(unsigned int key, unsigned int* pValue) const;
+    RBIteratorPtrType* FindEntry(unsigned int key, unsigned int value) const;
     void RemoveAll();
+    void RemoveValue(unsigned int value);
     int GetSize() const;
 
     ERedBlackTree& operator=(const ERedBlackTree& s);
 
     void SetValues(const ERedBlackTree& s, bool allowDuplicates);
+
+    bool operator==(const ERedBlackTree& s) const;
 
     static ERedBlackTreeNode m_sentinel;
 

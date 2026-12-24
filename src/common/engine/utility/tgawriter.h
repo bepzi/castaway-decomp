@@ -74,6 +74,8 @@ public:
                bool bWriteSDF,
                TDF_INFO* pTDFOverride,
                bool bCatalogThumbnail);
+    bool Write(const char* szFileName, ETexture* pTexture, bool bWriteTDF);
+    bool Write(const char* szFileName, ETexture* pTexture, bool bWriteTDF, bool bWriteSDF, TDF_INFO* pTDFOverride);
     bool OpenTGA(const char* fileName, TGA_INFO& info);
     bool WriteTGARows(void* pPixelData, unsigned int width, unsigned int height);
     bool CloseTGA();

@@ -148,10 +148,7 @@ public:
         float mag = Mag();
         if (mag != 0.0f)
         {
-            float invMag = 1.0f / mag;
-            x *= invMag;
-            y *= invMag;
-            z *= invMag;
+            *this *= 1.0f / mag;
         }
 #endif
         return *this;
@@ -167,6 +164,7 @@ public:
     }
 
     void ToU8s(unsigned char* pOut) const;
+    void FromU8s(const unsigned char* pIn);
     void ToS8s(signed char* p) const;
     void FromS8s(signed char* p);
 

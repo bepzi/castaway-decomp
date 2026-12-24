@@ -27,38 +27,6 @@ EPs2MemoryCard _ps2MemCard;
 static inline sceMcTblGetDir* AlignEntries(char* pBuffer)
 { return (sceMcTblGetDir*)(((unsigned int)pBuffer + kDmaAlignment - 1) & ~(kDmaAlignment - 1)); }
 
-static inline EMC_OpStatus ResultToStatus(int result)
-{
-    if (result >= 0)
-    {
-        return EMC_SUCCESS;
-    }
-
-    switch (result)
-    {
-        case sceMcResSucceed:
-            return EMC_SUCCESS;
-        case sceMcResNoFormat:
-            return EMC_NOTFORMATED;
-        case sceMcResFullDevice:
-            return EMC_NOSPACE;
-        case sceMcResNoEntry:
-            return EMC_NOFILE;
-        case sceMcResDeniedPermit:
-        case sceMcResUpLimitHandle:
-        case sceMcResFailReplace:
-            return EMC_FAILURE;
-        case sceMcIniErrKernel:
-            return EMC_FAILURE;
-        case sceMcIniErrOldMcserv:
-            return EMC_FAILURE;
-        case sceMcIniErrOldMcman:
-            return EMC_FAILURE;
-        default:
-            return EMC_NOCARD;
-    }
-}
-
 static inline bool IsHDDReady() { return _eorFileSys.HDDInitialized() && _eorFileSys.HDDSaveInitialized(); }
 
 static inline bool IsMemoryCard(MemoryDevice_t device)
@@ -107,6 +75,38 @@ EMC_OpStatus EPs2MemoryCard::IsSpaceAvailable(MemoryDevice_t device, unsigned in
 unsigned int EPs2MemoryCard::BytesToKB(unsigned int size) { return (size + 1023) >> 10; }
 
 EPs2MemoryCard::~EPs2MemoryCard() {}
+
+EMC_OpStatus EPs2MemoryCard::ResultToStatus(int result)
+{
+    if (result >= 0)
+    {
+        return EMC_SUCCESS;
+    }
+
+    switch (result)
+    {
+        case sceMcResSucceed:
+            return EMC_SUCCESS;
+        case sceMcResNoFormat:
+            return EMC_NOTFORMATED;
+        case sceMcResFullDevice:
+            return EMC_NOSPACE;
+        case sceMcResNoEntry:
+            return EMC_NOFILE;
+        case sceMcResDeniedPermit:
+        case sceMcResUpLimitHandle:
+        case sceMcResFailReplace:
+            return EMC_FAILURE;
+        case sceMcIniErrKernel:
+            return EMC_FAILURE;
+        case sceMcIniErrOldMcserv:
+            return EMC_FAILURE;
+        case sceMcIniErrOldMcman:
+            return EMC_FAILURE;
+        default:
+            return EMC_NOCARD;
+    }
+}
 
 EMC_OpStatus EPs2MemoryCard::InitMemoryCard()
 {

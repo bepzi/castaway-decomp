@@ -31,7 +31,7 @@ public:
     virtual void RendFrameComplete(ESchedCommand*) = 0;
     virtual int GetLastRetraceCount() = 0;
 
-private:
+protected:
     friend class EEngine;
     friend class ENgcRenderer;
     friend class EPs2Renderer;
