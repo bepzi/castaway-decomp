@@ -194,7 +194,7 @@ segments:
       - [0x3A8EF0, .rodata, target/game/cas/game_cas_unity.cpp]
       - [0x3AF8C0, .rodata, target/game/interactor/game_interactor_unity.cpp]
       - [0x3B18B0, .rodata, target/game/level/game_level_unity.cpp]
-      - [0x3B3840, rodata, rodata_4B37C0]
+      - [0x3B3840, rodata, unknown/rodata_4B37C0]
       - [0x3B3880, .rodata, target/game/game_misc_unity.cpp]
       - [0x3B4B10, .rodata, target/game/simulator/core/game_simulator_core2_unity.cpp]
       - [0x3B8AF0, .rodata, target/game/simulator/core/game_simulator_core_unity.cpp]
@@ -204,14 +204,14 @@ segments:
       - [0x3BF830, .rodata, target/game/ui/core/game_ui_core_unity.cpp]
       - [0x3C57E0, .rodata, target/game/ui/targets/game_ui_targets_cas_unity.cpp]
       - [0x3C8F80, .rodata, target/game/ui/targets/game_ui_targets_s2c_unity.cpp]
-      - [0x3CF780, rodata, rodata_4CF700]
+      - [0x3CF780, rodata, unknown/rodata_4CF700]
       - [0x3CF7C0, .rodata, target/game/ui/targets/game_ui_targets_tsc5_unity.cpp]
       - [0x3D44B0, .rodata, target/game/ui/targets/game_ui_targets_tsc6_unity.cpp]
-      - [0x3D6560, rodata, rodata_4D64E0]
+      - [0x3D6560, rodata, unknown/rodata_4D64E0]
       - [0x3D65A0, .rodata, target/game/game_unity.cpp]
       - [0x3DC250, .rodata, target/game/weather/weather_unity.cpp]
       - [0x3DC5F0, .rodata, libgcc]
-      - [0x3DCCC0, rodata, libs/rodata_4DCC40]
+      - [0x3DCC80, rodata, libs/rodata_4DCC00]
       - [0x3DD448, .rodata, target/external/apt/source/Apt/Apt.cpp]
       - [0x3DDF40, .rodata, target/external/apt/source/Apt/AptActionInterpreter.cpp]
       - [0x3DF8C0, .rodata, target/external/apt/source/Apt/AptAnimation.cpp]
@@ -266,7 +266,7 @@ segments:
       - [0x402010, .rodata, common/engine/ps2/engine_ps2_unity.cpp]
       - [0x4048F0, .rodata, common/engine/resource/engine_resource_unity.cpp]
       - [0x405DA0, .rodata, common/engine/utility/engine_utility_unity.cpp]
-      - [0x406820, rodata, rodata_5067A0]
+      - [0x406820, rodata, unknown/rodata_5067A0]
       - [0x406860, .rodata, multistream]
       - [0x408418, .rodata, common/Eastl/1.03.00/source/fixed_pool.cpp]
       - [0x408468, .rodata, common/Eastl/1.03.00/source/hashtable.cpp]
@@ -282,7 +282,7 @@ segments:
       - { type: .bss, vram: 0x50A980, name: target/game/cas/game_cas_unity.cpp }
       - { type: .bss, vram: 0x50AB70, name: target/game/interactor/game_interactor_unity.cpp }
       - { type: .bss, vram: 0x50AC60, name: target/game/level/game_level_unity.cpp }
-      - { type: bss, vram: 0x50FD00, name: bss_50FD00 }
+      - { type: bss, vram: 0x50FD00, name: unknown/bss_50FD00 }
       - { type: .bss, vram: 0x50FD10, name: target/game/game_misc_unity.cpp }
       - { type: .bss, vram: 0x50FF80, name: target/game/simulator/core/game_simulator_core2_unity.cpp }
       - { type: .bss, vram: 0x5105F0, name: target/game/simulator/core/game_simulator_core_unity.cpp }

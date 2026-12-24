@@ -1,0 +1,322 @@
+name: The Sims 2 Castaway PS2 Europe
+options:
+  basename: SLES_549.03
+  target_path: orig/SLES-54903/files/SLES_549.03
+  elf_path: build/SLES-54903/SLES_549.03
+  base_path: ../..
+  cache_path: build/SLES-54903/.splache
+  platform: ps2
+  compiler: EEGCC
+  asm_path: build/SLES-54903/asm
+  src_path: src
+  asset_path: build/SLES-54903/assets
+  build_path: build/SLES-54903/obj
+  generate_asm_macros_files: False
+  asm_nonmatching_label_macro: ""
+  named_regs_for_c_funcs: False
+  find_file_boundaries: False
+  disasm_unknown: True
+  rodata_string_guesser_level: 0
+  pair_rodata_to_text: False
+  create_undefined_funcs_auto: True
+  undefined_funcs_auto_path: build/SLES-54903/undefined_funcs_auto.txt
+  create_undefined_syms_auto: True
+  undefined_syms_auto_path: build/SLES-54903/undefined_syms_auto.txt
+  symbol_addrs_path: config/SLES-54903/symbols.txt
+  ld_script_path: build/SLES-54903/ldscript.ld
+  section_order: [".text", ".vutext", ".data", ".rodata", ".gcc_except_table", ".sbss", ".bss"]
+  subalign: 8
+  ld_bss_is_noload: True
+  ld_gp_expression: ALIGN(128) + 0x7FF0
+segments:
+  - [0x0, databin, elf_header]
+  - name: main
+    type: code
+    start: 0x80
+    vram: 0x100000
+    bss_size: 0xAF090
+    subsegments:
+      - [0x80, asm, startup]
+      - [0x180, asmtu, target/game/simulator/core/syncaudio.cpp]
+      - [0x2578, asmtu, target/game/simulator/objectdata/objectdatafactory.cpp]
+      - [0x2640, asmtu, target/game/animation/game_animation_unity.cpp]
+      - [0x24C90, asmtu, target/game/cas/game_cas_unity.cpp]
+      - [0x4A1B8, asmtu, target/game/interactor/game_interactor_unity.cpp]
+      - [0x7C278, asmtu, target/game/level/game_level_unity.cpp]
+      - [0x98E18, asmtu, target/game/game_misc_unity.cpp]
+      - [0x9E870, asmtu, target/game/simulator/core/game_simulator_core2_unity.cpp]
+      - [0xE6770, asmtu, target/game/simulator/core/game_simulator_core_unity.cpp]
+      - [0x158960, asmtu, target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp]
+      - [0x15E1A8, asmtu, target/game/simulator/utility/game_simulator_utility_unity.cpp]
+      - [0x1646A0, asmtu, target/game/statemachine/game_statemachine_unity.cpp]
+      - [0x172960, asmtu, target/game/ui/core/game_ui_core_unity.cpp]
+      - [0x181998, asmtu, target/game/ui/targets/game_ui_targets_cas_unity.cpp]
+      - [0x196010, asmtu, target/game/ui/targets/game_ui_targets_s2c_unity.cpp]
+      - [0x1C1AA0, asmtu, target/game/ui/targets/game_ui_targets_tsc5_unity.cpp]
+      - [0x1EBA98, asmtu, target/game/ui/targets/game_ui_targets_tsc6_unity.cpp]
+      - [0x1FCD90, asmtu, target/game/game_unity.cpp]
+      - [0x252E30, asmtu, target/game/weather/weather_unity.cpp]
+      - [0x258220, asmtu, libgcc]
+      - [0x25D8C0, asmtu, libscf]
+      - [0x25DA18, asmtu, libcdvd]
+      - [0x25EA60, asmtu, libm]
+      - [0x2625B0, asmtu, target/external/apt/source/Apt/Apt.cpp]
+      - [0x265C20, asmtu, target/external/apt/source/Apt/AptActionInterpreter.cpp]
+      - [0x27CD00, asmtu, target/external/apt/source/Apt/AptAnimation.cpp]
+      - [0x280778, asmtu, target/external/apt/source/Apt/AptArray.cpp]
+      - [0x282FE8, asmtu, target/external/apt/source/Apt/AptCharacter.cpp]
+      - [0x28B2B8, asmtu, target/external/apt/source/Apt/AptCIH.cpp]
+      - [0x28EC10, asmtu, target/external/apt/source/Apt/AptDate.cpp]
+      - [0x293CB8, asmtu, target/external/apt/source/Apt/AptDisplayList.cpp]
+      - [0x297120, asmtu, target/external/apt/source/Apt/ps2/AptFastStack.cpp]
+      - [0x297230, asmtu, target/external/apt/source/Apt/AptGC.cpp]
+      - [0x2975B0, asmtu, target/external/apt/source/Apt/AptInput.cpp]
+      - [0x298D30, asmtu, target/external/apt/source/Apt/AptLoad.cpp]
+      - [0x29C438, asmtu, target/external/apt/source/Apt/AptMath.cpp]
+      - [0x29C678, asmtu, target/external/apt/source/Apt/AptMiscObjects.cpp]
+      - [0x2A2E00, asmtu, target/external/apt/source/Apt/AptMovie.cpp]
+      - [0x2A3BF8, asmtu, target/external/apt/source/Apt/AptNativeHash.cpp]
+      - [0x2A4EB8, asmtu, target/external/apt/source/Apt/AptRand.cpp]
+      - [0x2A5150, asmtu, target/external/apt/source/Apt/AptRenderingContext.cpp]
+      - [0x2A56D0, asmtu, target/external/apt/source/Apt/AptSound.cpp]
+      - [0x2A5E90, asmtu, target/external/apt/source/Apt/AptSpriteMembers.cpp]
+      - [0x2A6010, asmtu, target/external/apt/source/Apt/AptStageMembers.cpp]
+      - [0x2A61B8, asmtu, target/external/apt/source/Apt/AptString.cpp]
+      - [0x2A8FF8, asmtu, target/external/apt/source/Apt/AptTextFormat.cpp]
+      - [0x2A9CC8, asmtu, target/external/apt/source/Apt/AptValue.cpp]
+      - [0x2AE778, asmtu, target/external/apt/source/Apt/AptValueFactory.cpp]
+      - [0x2AE7A8, asmtu, target/external/apt/source/Apt/AptValueGCAllocator.cpp]
+      - [0x2AEBC0, asmtu, target/external/apt/source/Apt/DogmaAllocator.cpp]
+      - [0x2AF1F0, asmtu, target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp]
+      - [0x2AF348, asmtu, target/external/apt/source/Apt/AptObject/AptObject.cpp]
+      - [0x2AF950, asmtu, target/external/apt/source/Apt/AptObject/AptScriptColour.cpp]
+      - [0x2B0C30, asmtu, target/external/apt/source/Apt/AptObject/AptScriptFunction.cpp]
+      - [0x2B26A8, asmtu, target/external/apt/source/Apt/AptObject/AptXml.cpp]
+      - [0x2B3520, asmtu, target/external/apt/source/Apt/AptObject/AptXmlNode.cpp]
+      - [0x2B4900, asmtu, target/external/apt/source/Apt/AptValue/AptBoolean.cpp]
+      - [0x2B4A58, asmtu, target/external/apt/source/Apt/AptValue/AptFloat.cpp]
+      - [0x2B4BB0, asmtu, target/external/apt/source/Apt/AptValue/AptInteger.cpp]
+      - [0x2B4D08, asmtu, target/external/apt/source/Apt/AptValue/AptValueVector.cpp]
+      - [0x2B4E48, asmtu, target/external/apt/source/Apt/string/EAString.cpp]
+      - [0x2B6B38, asmtu, target/external/apt/source/Apt/string/StringPool.cpp]
+      - [0x2BC6A0, asmtu, target/external/apt/source/Apt/AptCharacterInstButton.cpp]
+      - [0x2BC760, asmtu, target/external/apt/source/Apt/AptXmlMembers.cpp]
+      - [0x2BC8D0, asmtu, target/external/apt/source/Apt/AptObject/AptXmlAttributes.cpp]
+      - [0x2BCA70, asmtu, common/base/core/base_core_engine_dependencies_unity.cpp]
+      - [0x2C2240, asmtu, common/base/core/base_core_unity.cpp]
+      - [0x2E21E0, asmtu, common/base/ps2/base_ps2_unity.cpp]
+      - [0x2E3D80, asmtu, common/engine/utility/e_cheatmenu.cpp]
+      - [0x2E3E90, asmtu, common/engine/core/engine_core_unity.cpp]
+      - [0x2E6090, asmtu, common/engine/effects/engine_effects2_unity.cpp]
+      - [0x2E94C0, asmtu, common/engine/effects/engine_effects_unity.cpp]
+      - [0x2EB8C0, asmtu, common/engine/graphics/engine_graphics_unity.cpp]
+      - [0x30E6E8, asmtu, common/engine/manager/engine_manager_unity.cpp]
+      - [0x315D00, asmtu, common/engine/ps2/engine_ps2_unity.cpp]
+      - [0x33BB68, asmtu, common/engine/resource/engine_resource_unity.cpp]
+      - [0x359BE8, asmtu, common/engine/utility/engine_utility_unity.cpp]
+      - [0x365FF8, asmtu, multistream]
+      - [0x36CC00, asmtu, common/Eastl/1.03.00/source/fixed_pool.cpp]
+      - [0x36CC80, asmtu, common/Eastl/1.03.00/source/hashtable.cpp]
+      - [0x36CFA0, asmtu, common/Eastl/1.03.00/source/red_black_tree.cpp]
+      - [0x36D848, asmtu, sony_libs]
+      - [0x38DF50, databin, vutext]
+      - {start: 0x3931A0, type: asmtu, name: target/game/animation/game_animation_unity.cpp.text.animation, linker_section: .text.animation}
+      - {start: 0x393800, type: .data, name: target/game/simulator/core/syncaudio.cpp, align: 128}
+      - [0x393808, .data, target/game/animation/game_animation_unity.cpp]
+      - [0x393868, .data, target/game/cas/game_cas_unity.cpp]
+      - [0x393958, .data, target/game/interactor/game_interactor_unity.cpp]
+      - [0x393A40, .data, target/game/level/game_level_unity.cpp]
+      - [0x393C28, .data, target/game/game_misc_unity.cpp]
+      - [0x393C58, .data, target/game/simulator/core/game_simulator_core2_unity.cpp]
+      - [0x393DD8, .data, target/game/simulator/core/game_simulator_core_unity.cpp]
+      - [0x394240, .data, target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp]
+      - [0x394248, .data, target/game/simulator/utility/game_simulator_utility_unity.cpp]
+      - [0x394250, .data, target/game/statemachine/game_statemachine_unity.cpp]
+      - [0x394298, .data, target/game/ui/core/game_ui_core_unity.cpp]
+      - [0x39B088, .data, target/game/ui/targets/game_ui_targets_cas_unity.cpp]
+      - [0x39B0D8, .data, target/game/ui/targets/game_ui_targets_s2c_unity.cpp]
+      - [0x39B300, .data, target/game/ui/targets/game_ui_targets_tsc5_unity.cpp]
+      - [0x39B6F8, .data, target/game/ui/targets/game_ui_targets_tsc6_unity.cpp]
+      - [0x39C068, .data, target/game/game_unity.cpp]
+      - [0x39C9B8, .data, target/game/weather/weather_unity.cpp]
+      - [0x39CA10, data, libs/data_49C990]
+      - [0x39F9E8, .data, target/external/apt/source/Apt/Apt.cpp]
+      - [0x39FA18, .data, target/external/apt/source/Apt/AptActionInterpreter.cpp]
+      - [0x39FD5C, pad]
+      - [0x39FD60, .data, target/external/apt/source/Apt/AptArray.cpp]
+      - [0x39FE74, pad]
+      - [0x39FE78, .data, target/external/apt/source/Apt/AptCharacter.cpp]
+      - [0x39FFD4, pad]
+      - [0x39FFD8, .data, target/external/apt/source/Apt/AptCIH.cpp]
+      - [0x3A0010, .data, target/external/apt/source/Apt/AptDate.cpp]
+      - [0x3A0208, .data, target/external/apt/source/Apt/AptInput.cpp]
+      - [0x3A0290, .data, target/external/apt/source/Apt/AptMath.cpp]
+      - [0x3A029C, pad]
+      - [0x3A02A0, .data, target/external/apt/source/Apt/AptMiscObjects.cpp]
+      - [0x3A05A4, .data, target/external/apt/source/Apt/AptRand.cpp]
+      - [0x3A05A8, .data, target/external/apt/source/Apt/AptSound.cpp]
+      - [0x3A0618, .data, target/external/apt/source/Apt/AptSpriteMembers.cpp]
+      - [0x3A0CB8, .data, target/external/apt/source/Apt/AptStageMembers.cpp]
+      - [0x3A0D00, .data, target/external/apt/source/Apt/AptString.cpp]
+      - [0x3A0DB0, .data, target/external/apt/source/Apt/AptTextFormat.cpp]
+      - [0x3A0ED8, .data, target/external/apt/source/Apt/AptValue.cpp]
+      - [0x3A1048, data, target/external/apt/source/Apt/AptObject/AptGlobalExtensionObject.cpp]
+      - [0x3A104C, .data, target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp]
+      - [0x3A1050, .data, target/external/apt/source/Apt/AptObject/AptScriptColour.cpp]
+      - [0x3A1060, .data, target/external/apt/source/Apt/AptObject/AptScriptFunction.cpp]
+      - [0x3A1074, .data, target/external/apt/source/Apt/AptObject/AptXml.cpp]
+      - [0x3A1084, .data, target/external/apt/source/Apt/AptObject/AptXmlNode.cpp]
+      - [0x3A109C, .data, target/external/apt/source/Apt/AptValue/AptBoolean.cpp]
+      - [0x3A10A0, .data, target/external/apt/source/Apt/AptValue/AptFloat.cpp]
+      - [0x3A10A4, .data, target/external/apt/source/Apt/AptValue/AptInteger.cpp]
+      - [0x3A10A8, .data, target/external/apt/source/Apt/string/EAString.cpp]
+      - [0x3A10B8, .data, target/external/apt/source/Apt/string/StringPool.cpp]
+      - [0x3A10C4, pad]
+      - [0x3A10C8, .data, target/external/apt/source/Apt/AptXmlMembers.cpp]
+      - [0x3A1330, .data, common/base/core/base_core_engine_dependencies_unity.cpp]
+      - [0x3A1350, .data, common/base/core/base_core_unity.cpp]
+      - [0x3A1808, .data, common/base/ps2/base_ps2_unity.cpp]
+      - [0x3A1830, .data, common/engine/core/engine_core_unity.cpp]
+      - [0x3A1880, .data, common/engine/effects/engine_effects2_unity.cpp]
+      - [0x3A1894, .data, common/engine/effects/engine_effects_unity.cpp]
+      - [0x3A18B0, .data, common/engine/graphics/engine_graphics_unity.cpp]
+      - [0x3A18D8, .data, common/engine/manager/engine_manager_unity.cpp]
+      - [0x3A18F0, .data, common/engine/ps2/engine_ps2_unity.cpp]
+      - [0x3A5BF0, .data, common/engine/resource/engine_resource_unity.cpp]
+      - [0x3A5C18, .data, common/engine/utility/engine_utility_unity.cpp]
+      - [0x3A5C48, data, libs/data_4A5BC8]
+      - [0x3A6438, .data, common/Eastl/1.03.00/source/hashtable.cpp]
+      - [0x3A6440, data, common/Eastl/1.03.00/source/string.cpp]
+      - [0x3A6448, data, libs/data_4A63C8]
+      - {start: 0x3A8680, type: .rodata, name: target/game/simulator/core/syncaudio.cpp, align: 128}
+      - [0x3A8900, rodata, target/game/simulator/core/bomb.cpp]
+      - [0x3A8940, .rodata, target/game/simulator/objectdata/objectdatafactory.cpp]
+      - [0x3A89E0, .rodata, target/game/animation/game_animation_unity.cpp]
+      - [0x3AA8F0, .rodata, target/game/cas/game_cas_unity.cpp]
+      - [0x3B12C0, .rodata, target/game/interactor/game_interactor_unity.cpp]
+      - [0x3B32B0, .rodata, target/game/level/game_level_unity.cpp]
+      - [0x3B5240, rodata, unknown/rodata_4B51C0]
+      - [0x3B5280, .rodata, target/game/game_misc_unity.cpp]
+      - [0x3B6510, .rodata, target/game/simulator/core/game_simulator_core2_unity.cpp]
+      - [0x3BA4F0, .rodata, target/game/simulator/core/game_simulator_core_unity.cpp]
+      - [0x3BE930, .rodata, target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp]
+      - [0x3BF4F0, .rodata, target/game/simulator/utility/game_simulator_utility_unity.cpp]
+      - [0x3BF860, .rodata, target/game/statemachine/game_statemachine_unity.cpp]
+      - [0x3C1280, .rodata, target/game/ui/core/game_ui_core_unity.cpp]
+      - [0x3C7230, .rodata, target/game/ui/targets/game_ui_targets_cas_unity.cpp]
+      - [0x3CA9D0, .rodata, target/game/ui/targets/game_ui_targets_s2c_unity.cpp]
+      - [0x3D11D0, rodata, unknown/rodata_4D1150]
+      - [0x3D1210, .rodata, target/game/ui/targets/game_ui_targets_tsc5_unity.cpp]
+      - [0x3D5F00, .rodata, target/game/ui/targets/game_ui_targets_tsc6_unity.cpp]
+      - [0x3D7FB0, rodata, unknown/rodata_4D7F30]
+      - [0x3D7FF0, .rodata, target/game/game_unity.cpp]
+      - [0x3DDE10, .rodata, target/game/weather/weather_unity.cpp]
+      - [0x3DE1B0, .rodata, libgcc]
+      - [0x3DE840, rodata, libs/rodata_4DE7C0]
+      - [0x3DF028, .rodata, target/external/apt/source/Apt/Apt.cpp]
+      - [0x3DFB20, .rodata, target/external/apt/source/Apt/AptActionInterpreter.cpp]
+      - [0x3E14A0, .rodata, target/external/apt/source/Apt/AptAnimation.cpp]
+      - [0x3E2540, .rodata, target/external/apt/source/Apt/AptArray.cpp]
+      - [0x3E32C0, .rodata, target/external/apt/source/Apt/AptCharacter.cpp]
+      - [0x3E44B0, .rodata, target/external/apt/source/Apt/AptCIH.cpp]
+      - [0x3E51B0, .rodata, target/external/apt/source/Apt/AptDate.cpp]
+      - [0x3E6188, .rodata, target/external/apt/source/Apt/AptDisplayList.cpp]
+      - [0x3E6E30, .rodata, target/external/apt/source/Apt/ps2/AptFastStack.cpp]
+      - [0x3E7620, .rodata, target/external/apt/source/Apt/AptGC.cpp]
+      - [0x3E7F70, .rodata, target/external/apt/source/Apt/AptInput.cpp]
+      - [0x3E8A48, .rodata, target/external/apt/source/Apt/AptLoad.cpp]
+      - [0x3E9430, .rodata, target/external/apt/source/Apt/AptMath.cpp]
+      - [0x3E9D90, .rodata, target/external/apt/source/Apt/AptMiscObjects.cpp]
+      - [0x3EB590, .rodata, target/external/apt/source/Apt/AptMovie.cpp]
+      - [0x3EBF20, .rodata, target/external/apt/source/Apt/AptNativeHash.cpp]
+      - [0x3EC990, .rodata, target/external/apt/source/Apt/AptRand.cpp]
+      - [0x3ED2E0, .rodata, target/external/apt/source/Apt/AptRenderingContext.cpp]
+      - [0x3EDC30, .rodata, target/external/apt/source/Apt/AptSound.cpp]
+      - [0x3EE8A0, .rodata, target/external/apt/source/Apt/AptSpriteMembers.cpp]
+      - [0x3EF730, .rodata, target/external/apt/source/Apt/AptStageMembers.cpp]
+      - [0x3F01F0, .rodata, target/external/apt/source/Apt/AptString.cpp]
+      - [0x3F0F20, .rodata, target/external/apt/source/Apt/AptTextFormat.cpp]
+      - [0x3F1B60, .rodata, target/external/apt/source/Apt/AptValue.cpp]
+      - [0x3F30B0, .rodata, target/external/apt/source/Apt/AptValueFactory.cpp]
+      - [0x3F3A00, .rodata, target/external/apt/source/Apt/AptValueGCAllocator.cpp]
+      - [0x3F4350, .rodata, target/external/apt/source/Apt/DogmaAllocator.cpp]
+      - [0x3F4CA0, .rodata, target/external/apt/source/Apt/AptObject/AptGlobalObject.cpp]
+      - [0x3F5678, .rodata, target/external/apt/source/Apt/AptObject/AptObject.cpp]
+      - [0x3F61A8, .rodata, target/external/apt/source/Apt/AptObject/AptScriptColour.cpp]
+      - [0x3F6D70, .rodata, target/external/apt/source/Apt/AptObject/AptScriptFunction.cpp]
+      - [0x3F7D90, .rodata, target/external/apt/source/Apt/AptObject/AptXml.cpp]
+      - [0x3F8920, .rodata, target/external/apt/source/Apt/AptObject/AptXmlNode.cpp]
+      - [0x3F94D0, .rodata, target/external/apt/source/Apt/AptValue/AptBoolean.cpp]
+      - [0x3F9EA8, .rodata, target/external/apt/source/Apt/AptValue/AptFloat.cpp]
+      - [0x3FA880, .rodata, target/external/apt/source/Apt/AptValue/AptInteger.cpp]
+      - [0x3FB258, .rodata, target/external/apt/source/Apt/AptValue/AptValueVector.cpp]
+      - [0x3FBBA8, .rodata, target/external/apt/source/Apt/string/EAString.cpp]
+      - [0x3FC500, .rodata, target/external/apt/source/Apt/string/StringPool.cpp]
+      - [0x3FD740, .rodata, target/external/apt/source/Apt/AptCharacterInstButton.cpp]
+      - [0x3FE0C0, .rodata, target/external/apt/source/Apt/AptXmlMembers.cpp]
+      - [0x3FECE0, .rodata, target/external/apt/source/Apt/AptObject/AptXmlAttributes.cpp]
+      - [0x3FF6B8, .rodata, common/base/core/base_core_engine_dependencies_unity.cpp]
+      - [0x3FF870, .rodata, common/base/core/base_core_unity.cpp]
+      - [0x400870, .rodata, common/base/ps2/base_ps2_unity.cpp]
+      - [0x400C80, .rodata, common/engine/utility/e_cheatmenu.cpp]
+      - [0x400CC0, .rodata, common/engine/core/engine_core_unity.cpp]
+      - [0x401420, .rodata, common/engine/effects/engine_effects2_unity.cpp]
+      - [0x401580, .rodata, common/engine/effects/engine_effects_unity.cpp]
+      - [0x401A00, .rodata, common/engine/graphics/engine_graphics_unity.cpp]
+      - [0x402DF0, .rodata, common/engine/manager/engine_manager_unity.cpp]
+      - [0x403BD0, .rodata, common/engine/ps2/engine_ps2_unity.cpp]
+      - [0x4064B0, .rodata, common/engine/resource/engine_resource_unity.cpp]
+      - [0x407960, .rodata, common/engine/utility/engine_utility_unity.cpp]
+      - [0x4083E0, rodata, unknown/rodata_508360]
+      - [0x408420, .rodata, multistream]
+      - [0x409FD8, .rodata, common/Eastl/1.03.00/source/fixed_pool.cpp]
+      - [0x40A028, .rodata, common/Eastl/1.03.00/source/hashtable.cpp]
+      - [0x40A468, .rodata, common/Eastl/1.03.00/source/red_black_tree.cpp]
+      - [0x40A4A0, rodata, common/Eastl/1.03.00/source/string.cpp]
+      - [0x40A4E0, .rodata, sony_libs]
+      - [0x40C100, databin, libs/gcc_except_table]
+      - { type: bss, vram: 0x50C200, name: small_common, linker_section: .scommon, align: 128 }
+      - { type: bss, vram: 0x50C300, name: libs/bss_50C300, align: 128 }
+      - { type: bss, vram: 0x50C480, name: target/game/simulator/core/bomb.cpp }
+      - { type: .bss, vram: 0x50C484, name: target/game/simulator/objectdata/objectdatafactory.cpp }
+      - { type: .bss, vram: 0x50C490, name: target/game/animation/game_animation_unity.cpp }
+      - { type: .bss, vram: 0x50C500, name: target/game/cas/game_cas_unity.cpp }
+      - { type: .bss, vram: 0x50C6F0, name: target/game/interactor/game_interactor_unity.cpp }
+      - { type: .bss, vram: 0x50C7E0, name: target/game/level/game_level_unity.cpp }
+      - { type: bss, vram: 0x511880, name: unknown/bss_511880 }
+      - { type: .bss, vram: 0x511890, name: target/game/game_misc_unity.cpp }
+      - { type: .bss, vram: 0x511B00, name: target/game/simulator/core/game_simulator_core2_unity.cpp }
+      - { type: .bss, vram: 0x512170, name: target/game/simulator/core/game_simulator_core_unity.cpp }
+      - { type: .bss, vram: 0x512510, name: target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp }
+      - { type: .bss, vram: 0x512E28, name: target/game/simulator/utility/game_simulator_utility_unity.cpp }
+      - { type: .bss, vram: 0x512E70, name: target/game/statemachine/game_statemachine_unity.cpp }
+      - { type: .bss, vram: 0x512EA0, name: target/game/ui/core/game_ui_core_unity.cpp }
+      - { type: .bss, vram: 0x513100, name: target/game/ui/targets/game_ui_targets_cas_unity.cpp }
+      - { type: .bss, vram: 0x513110, name: target/game/ui/targets/game_ui_targets_s2c_unity.cpp }
+      - { type: .bss, vram: 0x513130, name: target/game/ui/targets/game_ui_targets_tsc5_unity.cpp }
+      - { type: .bss, vram: 0x513420, name: target/game/game_unity.cpp }
+      - { type: .bss, vram: 0x52B090, name: target/game/weather/weather_unity.cpp }
+      - { type: bss, vram: 0x52B098, name: libs/bss_52B098 }
+      - { type: .bss, vram: 0x52B398, name: target/external/apt/source/Apt/Apt.cpp }
+      - { type: .bss, vram: 0x52B4D8, name: target/external/apt/source/Apt/AptActionInterpreter.cpp }
+      - { type: .bss, vram: 0x52B538, name: target/external/apt/source/Apt/AptArray.cpp }
+      - { type: .bss, vram: 0x52B540, name: target/external/apt/source/Apt/AptRand.cpp }
+      - { type: .bss, vram: 0x52BF10, name: target/external/apt/source/Apt/AptString.cpp }
+      - { type: .bss, vram: 0x52C710, name: target/external/apt/source/Apt/AptValue.cpp }
+      - { type: .bss, vram: 0x52C790, name: target/external/apt/source/Apt/string/StringPool.cpp }
+      - { type: .bss, vram: 0x52CA60, name: common/base/core/base_core_engine_dependencies_unity.cpp }
+      - { type: .bss, vram: 0x530510, name: common/base/core/base_core_unity.cpp }
+      - { type: .bss, vram: 0x57CBB0, name: common/base/ps2/base_ps2_unity.cpp }
+      - { type: .bss, vram: 0x57CBB0, name: common/engine/utility/e_cheatmenu.cpp }
+      - { type: .bss, vram: 0x57CBC0, name: common/engine/core/engine_core_unity.cpp }
+      - { type: .bss, vram: 0x57CE70, name: common/engine/effects/engine_effects2_unity.cpp }
+      - { type: .bss, vram: 0x57CE80, name: common/engine/effects/engine_effects_unity.cpp }
+      - { type: .bss, vram: 0x57D140, name: common/engine/graphics/engine_graphics_unity.cpp }
+      - { type: .bss, vram: 0x583C00, name: common/engine/manager/engine_manager_unity.cpp }
+      - { type: .bss, vram: 0x595200, name: common/engine/ps2/engine_ps2_unity.cpp }
+      - { type: .bss, vram: 0x5A9C80, name: common/engine/resource/engine_resource_unity.cpp }
+      - { type: .bss, vram: 0x5AA200, name: common/engine/utility/engine_utility_unity.cpp }
+      - { type: bss, vram: 0x5AA550, name: libs/bss_5AA550 }
+      - { type: bss, vram: 0x5B9308, name: common, linker_section: COMMON }
+  - [0x40C248, databin, rest]
+  - [0x411DCC]

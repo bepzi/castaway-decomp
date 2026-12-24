@@ -20,6 +20,7 @@
 #include "common/engine/resource/e_rfont.h"
 #include "target/game/ui/targets/castarget_tsc6.h"
 #if defined(EA_PLATFORM_PS2)
+#include <libscf.h>
 #include "common/engine/core/e_audio.h"
 #include "common/engine/ps2/e_ps2engine.h"
 #include "common/engine/ps2/e_ps2graphics.h"
@@ -319,7 +320,35 @@ const char* ESimsApp::GetBuildVersion() { return BUILD_PLATFORM " The Sims 2 Con
 
 int ESimsApp::GetDefaultLanguage() const
 {
-#ifdef E_LOCALIZATION
+#if defined(E_LOCALIZATION) && defined(EA_PLATFORM_PS2)
+    int language;
+    switch (sceScfGetLanguage())
+    {
+        case SCE_FRENCH_LANGUAGE:
+            language = kLanguageFrench;
+            break;
+        case SCE_GERMAN_LANGUAGE:
+            language = kLanguageGerman;
+            break;
+        case SCE_ITALIAN_LANGUAGE:
+            language = kLanguageItalian;
+            break;
+        case SCE_SPANISH_LANGUAGE:
+            language = kLanguageSpanish;
+            break;
+        case SCE_DUTCH_LANGUAGE:
+            language = kLanguageDutch;
+            break;
+        case SCE_ENGLISH_LANGUAGE:
+        case SCE_JAPANESE_LANGUAGE:
+        case SCE_PORTUGUESE_LANGUAGE:
+        default:
+            language = kLanguageEnglish;
+            break;
+    }
+
+    return language;
+#elif defined(E_LOCALIZATION) && defined(EA_PLATFORM_REVOLUTION)
     int language = NGCGetLanguage();
     return language;
 #else
@@ -411,9 +440,6 @@ void ESimsApp::Init()
     }
 
     initContinue();
-#if defined(EA_PLATFORM_PS2)
-    InstallPowerOffCallback();
-#endif
 
 #ifdef E_LOCALIZATION
     const ERQTable<LocalizationShaders>* pLocalizationShaderTable;
@@ -427,6 +453,10 @@ void ESimsApp::Init()
             _localizationShaders[i] = pLocalizationShaderTable->pData[i].shader;
         }
     }
+#endif
+
+#if defined(EA_PLATFORM_PS2)
+    InstallPowerOffCallback();
 #endif
 
     _datasetman.DelRef("introload", EResourceManager::ENABLE_CACHING);
@@ -553,7 +583,11 @@ static const float kLogoAspectRatio = 1.4f;
 void ESimsApp::ShowInitialDisplay()
 {
     ERShader* pBg = _shaderman.AddRef(kShader_s2c_bg_gradient, NULL, 0);
+#if defined(E_LOCALIZATION) && defined(EA_PLATFORM_PS2)
+    ERShader* pLogo = _shaderman.AddRef(kShader_s2cpets_logo_plumbob, NULL, 0);
+#else
     ERShader* pLogo = _shaderman.AddRef(kShader_s2cpets_logo_eng, NULL, 0);
+#endif
     EWindow win;
     float scale = kInitialLogoScale;
 

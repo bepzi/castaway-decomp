@@ -800,7 +800,7 @@ def generate_build_ninja(
             f"{CHAIN}{gnu_as} $asflags -o $out $in"
             f" && {binutils / f'mips-linux-gnu-objcopy{EXE}'} $alignflags $out"
         )
-        gnu_as_implicit = [binutils_implicit or gnu_as, config.config_path.with_name("macro.inc")]
+        gnu_as_implicit = [binutils_implicit or gnu_as, Path("include") / "ps2" / "macro.inc"]
         link_cmd = f"{wrapper_cmd}{ps2ld} $ldflags -o $out @$out.rsp"
         link_implicit = [ps2ld, wrapper_implicit]
 

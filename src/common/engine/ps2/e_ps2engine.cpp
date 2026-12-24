@@ -38,7 +38,11 @@ static const unsigned int kDmaRingSize = 768 * 1024;
 static const unsigned int kTextureRingSize = 120 * 1024;
 static const unsigned int kRingAlignment = 16;
 
+#if defined(VERSION_EU)
+static const int kSkuNumber = 2;
+#else
 static const int kSkuNumber = 1;
+#endif
 static const int kMaxModulePath = 128;
 static const int kMaxModuleArguments = 256;
 static const char kModuleArgumentSeparator = '`';

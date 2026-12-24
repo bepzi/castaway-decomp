@@ -726,11 +726,8 @@ void DialogPaneBase::Shutdown() { WrapperPaneBase::Shutdown(); }
 int MenuPane::GetSelectedMenuItemValue()
 {
     PaneItem* pItem = GetSelectedItem(kMenu);
-    if (pItem != NULL)
-    {
-        return pItem->GetValue();
-    }
-    return -1;
+    int value = pItem != NULL ? pItem->GetValue() : -1;
+    return value;
 }
 
 void Wrapper::WrapperStartup(UIObjectBase* msgHandler) { m_pMsgHandler = msgHandler; }

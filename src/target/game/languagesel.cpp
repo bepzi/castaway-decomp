@@ -28,12 +28,29 @@ struct LanguageEntry
     ELocString m_languageLabel;
 };
 
-static LanguageEntry s_languageMenu[7] = {
+static LanguageEntry s_languageMenu[] = {
     { kLanguageEnglish, 0, kShader_flag_ukgd },     { kLanguageGerman, 2, kShader_flag_germ },
     { kLanguageFrench, 1, kShader_flag_frnc },      { kLanguageItalian, 4, kShader_flag_ital },
     { kLanguageSpanish, 3, kShader_flag_span },     { kLanguageDutch, 5, kShader_flag_dutc },
+#if !defined(EA_PLATFORM_REVOLUTION)
+    { kLanguageDanish, 8, kShader_flag_dans },      { kLanguageFinnish, 10, kShader_flag_finn },
+    { kLanguageNorwegian, 9, kShader_flag_norw },   { kLanguageSwedish, 7, kShader_flag_swed },
+    { kLanguagePolish, 6, kShader_flag_poln },
+#endif
     { kLanguagePortuguese, 11, kShader_flag_port },
+#if !defined(EA_PLATFORM_REVOLUTION)
+    { kLanguageGreek, 12, kShader_flag_grce },
+#endif
 };
+static const int kNumLanguages = sizeof(s_languageMenu) / sizeof(s_languageMenu[0]);
+
+#if defined(EA_PLATFORM_REVOLUTION)
+static const float kMenuTop = 0.15f;
+static const float kIconSize = 38.4f;
+#else
+static const float kMenuTop = 0.1f;
+static const float kIconSize = 32.0f;
+#endif
 
 static void SetLanguageEntries()
 {
@@ -43,7 +60,7 @@ static void SetLanguageEntries()
     if (languageNames.size() >= 1)
     {
         LanguageEntry* pEntry = s_languageMenu;
-        for (int i = 0; i < 7; i++, pEntry++)
+        for (int i = 0; i < kNumLanguages; i++, pEntry++)
         {
             pEntry->m_languageLabel = languageNames[pEntry->m_qlangId];
         }
@@ -56,15 +73,15 @@ void LanguageSel::SetupMenuPane()
     float fFontSize = 16.0f;
     EVec2 vPos;
     m_pMenuPane->SetBackgroundShader(kShader_s2c_bg_gradient);
-    EVec2 vIconSize(38.4f / SCREEN_WIDTH, 38.4f / SCREEN_HEIGHT_NTSC);
-    EVec2 vOffset(0.25f, 0.15f);
+    EVec2 vIconSize(kIconSize / SCREEN_WIDTH, kIconSize / SCREEN_HEIGHT_NTSC);
+    EVec2 vOffset(0.25f, kMenuTop);
     float xPadding = 0.15f + vIconSize.x / 2.0f;
     float yPadding = vIconSize.y;
     vPos = vOffset;
 
     IconItem* pSelIcon = new IconItem();
     pSelIcon->SetDrawBeforeApt(true);
-    pSelIcon->SetValue(7);
+    pSelIcon->SetValue(kNumLanguages);
     pSelIcon->SetShader(kShader_whitelight);
     EVec2 selIconPos(vOffset);
     selIconPos.x += 0.13f;
@@ -75,7 +92,7 @@ void LanguageSel::SetupMenuPane()
     pSelIcon->SetAlpha(0.1f);
     m_pMenuPane->AddItem(pSelIcon);
 
-    for (int i = 0; i < 7; i++)
+    for (int i = 0; i < kNumLanguages; i++)
     {
         MenuItem* pMenuItem = new MenuItem();
         pMenuItem->SetValue(i);
@@ -116,15 +133,25 @@ void LanguageSel::Startup()
     SetDefaultMenuStyle(kNormalMenuText);
     SetDefaultButtonStyle(kWhiteWithDropShadow);
 
-    m_pMenuPane = new MenuPane(0, 9, 0, 0);
+    m_pMenuPane = new MenuPane(0, kNumLanguages + 2, 0, 0);
     AddPane(m_pMenuPane);
     SetupMenuPane();
     m_pMenuPane->SetButtonContext("lang");
     m_pMenuPane->SetMenuWidth(m_pMenuPane->CalculateMenuWidthPixels());
 
     m_iCurrentItem = 0;
-    m_iDefaultItem = 0;
-    m_pMenuPane->SetSelectedMenuItem(0);
+#if !defined(EA_PLATFORM_REVOLUTION)
+    int currentLanguage = _quickdataman.GetCurrentLanguage();
+    for (int i = 0; i < kNumLanguages; i++)
+    {
+        if (s_languageMenu[i].m_iLanguageIndex == currentLanguage)
+        {
+            m_iCurrentItem = i;
+        }
+    }
+#endif
+    m_iDefaultItem = m_iCurrentItem;
+    m_pMenuPane->SetSelectedMenuItem(m_iCurrentItem);
     m_pMenuPane->SetSelected(kIcon, m_iCurrentItem + 1);
     IconItem* markerIcon = m_pMenuPane->GetIconItem(0);
     IconItem* selIcon = m_pMenuPane->GetIconItem(m_iCurrentItem + 1);
@@ -138,7 +165,7 @@ void LanguageSel::Startup()
 void LanguageSel::Shutdown()
 {
     LanguageEntry* pEntry = s_languageMenu;
-    for (int i = 0; i < 7; i++, pEntry++)
+    for (int i = 0; i < kNumLanguages; i++, pEntry++)
     {
         pEntry->m_languageLabel.SetPtr(NULL);
     }
@@ -190,7 +217,11 @@ void LanguageSel::Update()
     WrapperUpdate();
 
     unsigned int button = 0;
+#if defined(EA_PLATFORM_REVOLUTION)
     int numControllers = _pCtrlMan->GetControllerCount();
+#else
+    int numControllers = 1;
+#endif
     for (int controllerId = 0; controllerId < numControllers; controllerId++)
     {
         EController* ctrl = _pCtrlMan->GetController(controllerId);
@@ -198,23 +229,23 @@ void LanguageSel::Update()
     }
 
     int selValue = m_pMenuPane->GetSelectedMenuItemValue();
+    int enabledItemIndex = selValue;
     if ((button & E_BTN_DPAD_UP) || (button & E_BTN_DPAD_DOWN))
     {
-        int enabledItemIndex = selValue;
         if (button & E_BTN_DPAD_UP)
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_browse);
             enabledItemIndex--;
             if (enabledItemIndex < 0)
             {
-                enabledItemIndex = 6;
+                enabledItemIndex = kNumLanguages - 1;
             }
         }
         else
         {
             UIAUDIO::Instance()->PlaySound(kSample_ui_browse);
             enabledItemIndex++;
-            if (enabledItemIndex >= 7)
+            if (enabledItemIndex >= kNumLanguages)
             {
                 enabledItemIndex = 0;
             }

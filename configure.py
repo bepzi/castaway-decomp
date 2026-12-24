@@ -30,12 +30,18 @@ from tools.project import (
 # Game versions
 DEFAULT_VERSION = 0
 VERSIONS = [
-    "R42E69",  # 0: US
-    "R42P69",  # 1: Europe
+    "R42E69",  # 0: US, Wii
+    "R42P69",  # 1: Europe, Wii
     "SLUS-21664",  # 2: US, PlayStation 2
+    "SLES-54903",  # 3: Europe, PlayStation 2
 ]
-# The define EA code gets for each version (docs/europe-version.md).
-VERSION_DEFINES = {"R42E69": "VERSION_NA", "R42P69": "VERSION_EU", "SLUS-21664": "VERSION_NA"}
+PS2_EXECUTABLES = {"SLUS-21664": "SLUS_216.64", "SLES-54903": "SLES_549.03"}
+VERSION_DEFINES = {
+    "R42E69": "VERSION_NA",
+    "R42P69": "VERSION_EU",
+    "SLUS-21664": "VERSION_NA",
+    "SLES-54903": "VERSION_EU",
+}
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
@@ -148,7 +154,7 @@ args = parser.parse_args()
 config = ProjectConfig()
 config.version = str(args.version)
 version_num = VERSIONS.index(config.version)
-PS2 = config.version == "SLUS-21664"
+PS2 = config.version in PS2_EXECUTABLES
 
 # Apply arguments
 config.build_dir = args.build_dir
@@ -196,9 +202,9 @@ if args.map:
     # config.ldflags.append("-listclosure") # For Wii linkers
 
 if PS2:
-    # Split with splat (config/SLUS-21664), built with SN's ee-gcc 2.95.3 and GNU binutils.
+    # Split with splat, built with SN's ee-gcc 2.95.3 and GNU binutils.
     config.platform = Platform.PS2
-    config.output_name = "SLUS_216.64"
+    config.output_name = PS2_EXECUTABLES[config.version]
     config.splat_python = args.splat_python
     config.binutils_tag = "2.45"
     config.compilers_tag = "ee-gcc2.95.3-136"
@@ -209,7 +215,7 @@ if PS2:
         "-march=r5900",
         "-mabi=eabi",
         "-G0",
-        f"-I config/{config.version}",
+        "-I include/ps2",
     ]
     config.ldflags = ["-strip-unused-data"]
 
@@ -629,7 +635,7 @@ for _lib in config.libs:
 
 # `Matching` above is about the Wii. The PS2 executable is linked from its split assembly, except for the units in
 # PS2_LINKED; the others are compiled as well, for objdiff to compare. To link a unit from source, give it its own
-# .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
+# .data, .bss, ... in the config.yml of both PS2 versions, then add it to PS2_LINKED.
 PS2_LINKED = {
     "common/base/core/base_core_engine_dependencies_unity.cpp",
     "common/base/core/base_core_unity.cpp",
@@ -714,27 +720,52 @@ PS2_LINKED = {
 
 # When each unit of the original was compiled, for the units that contain the time.
 PS2_BUILD_TIMES = {
-    "common/base/ps2/base_ps2_unity.cpp": "16:04:12",
-    "common/engine/core/engine_core_unity.cpp": "16:04:23",
-    "common/engine/graphics/engine_graphics_unity.cpp": "16:04:26",
-    "common/engine/manager/engine_manager_unity.cpp": "16:04:27",
-    "common/engine/ps2/engine_ps2_unity.cpp": "16:04:27",
-    "common/engine/resource/engine_resource_unity.cpp": "16:04:28",
-    "target/game/animation/game_animation_unity.cpp": "16:04:46",
-    "target/game/cas/game_cas_unity.cpp": "16:04:48",
-    "target/game/game_unity.cpp": "16:06:01",
-    "target/game/interactor/game_interactor_unity.cpp": "16:04:48",
-    "target/game/level/game_level_unity.cpp": "16:04:51",
-    "target/game/simulator/core/game_simulator_core2_unity.cpp": "16:05:07",
-    "target/game/simulator/core/game_simulator_core_unity.cpp": "16:05:07",
-    "target/game/simulator/core/syncaudio.cpp": "16:04:47",
-    "target/game/statemachine/game_statemachine_unity.cpp": "16:05:22",
-    "target/game/ui/core/game_ui_core_unity.cpp": "16:05:22",
-    "target/game/ui/targets/game_ui_targets_cas_unity.cpp": "16:05:33",
-    "target/game/ui/targets/game_ui_targets_s2c_unity.cpp": "16:05:37",
-    "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp": "16:05:46",
-    "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp": "16:05:47",
-    "target/game/weather/weather_unity.cpp": "16:06:04",
+    "SLUS-21664": {
+        "common/base/ps2/base_ps2_unity.cpp": "16:04:12",
+        "common/engine/core/engine_core_unity.cpp": "16:04:23",
+        "common/engine/graphics/engine_graphics_unity.cpp": "16:04:26",
+        "common/engine/manager/engine_manager_unity.cpp": "16:04:27",
+        "common/engine/ps2/engine_ps2_unity.cpp": "16:04:27",
+        "common/engine/resource/engine_resource_unity.cpp": "16:04:28",
+        "target/game/animation/game_animation_unity.cpp": "16:04:46",
+        "target/game/cas/game_cas_unity.cpp": "16:04:48",
+        "target/game/game_unity.cpp": "16:06:01",
+        "target/game/interactor/game_interactor_unity.cpp": "16:04:48",
+        "target/game/level/game_level_unity.cpp": "16:04:51",
+        "target/game/simulator/core/game_simulator_core2_unity.cpp": "16:05:07",
+        "target/game/simulator/core/game_simulator_core_unity.cpp": "16:05:07",
+        "target/game/simulator/core/syncaudio.cpp": "16:04:47",
+        "target/game/statemachine/game_statemachine_unity.cpp": "16:05:22",
+        "target/game/ui/core/game_ui_core_unity.cpp": "16:05:22",
+        "target/game/ui/targets/game_ui_targets_cas_unity.cpp": "16:05:33",
+        "target/game/ui/targets/game_ui_targets_s2c_unity.cpp": "16:05:37",
+        "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp": "16:05:46",
+        "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp": "16:05:47",
+        "target/game/weather/weather_unity.cpp": "16:06:04",
+    },
+    "SLES-54903": {
+        "common/base/ps2/base_ps2_unity.cpp": "18:12:29",
+        "common/engine/core/engine_core_unity.cpp": "18:12:40",
+        "common/engine/graphics/engine_graphics_unity.cpp": "18:12:43",
+        "common/engine/manager/engine_manager_unity.cpp": "18:12:44",
+        "common/engine/ps2/engine_ps2_unity.cpp": "18:12:44",
+        "common/engine/resource/engine_resource_unity.cpp": "18:12:45",
+        "target/game/animation/game_animation_unity.cpp": "18:13:03",
+        "target/game/cas/game_cas_unity.cpp": "18:13:04",
+        "target/game/game_unity.cpp": "18:14:18",
+        "target/game/interactor/game_interactor_unity.cpp": "18:13:05",
+        "target/game/level/game_level_unity.cpp": "18:13:08",
+        "target/game/simulator/core/game_simulator_core2_unity.cpp": "18:13:25",
+        "target/game/simulator/core/game_simulator_core_unity.cpp": "18:13:25",
+        "target/game/simulator/core/syncaudio.cpp": "18:13:04",
+        "target/game/statemachine/game_statemachine_unity.cpp": "18:13:38",
+        "target/game/ui/core/game_ui_core_unity.cpp": "18:13:38",
+        "target/game/ui/targets/game_ui_targets_cas_unity.cpp": "18:13:50",
+        "target/game/ui/targets/game_ui_targets_s2c_unity.cpp": "18:13:53",
+        "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp": "18:14:03",
+        "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp": "18:14:04",
+        "target/game/weather/weather_unity.cpp": "18:14:21",
+    },
 }
 
 if PS2:
@@ -748,11 +779,12 @@ if PS2:
     config.libs.append(AptLib([
         Object(Matching, "target/external/apt/source/Apt/ps2/AptFastStack.cpp"),
     ]))
+    _build_times = PS2_BUILD_TIMES[config.version]
     for _lib in config.libs:
         for _obj in _lib["objects"]:
             _obj.completed = _obj.name in PS2_LINKED
-            if _obj.name in PS2_BUILD_TIMES:
-                _build_time = f"-DE_BUILD_TIME={PS2_BUILD_TIMES[_obj.name]}"
+            if _obj.name in _build_times:
+                _build_time = f"-DE_BUILD_TIME={_build_times[_obj.name]}"
                 _obj.options["extra_cflags"] = [*_obj.options["extra_cflags"], _build_time]
 
 # Objects that aren't linked into the matching build are still compiled so
@@ -815,6 +847,7 @@ if PS2:
     config.progress_exclude = [
         "startup",
         "libgcc",
+        "libscf",
         "libcdvd",
         "libm",
         "multistream",
@@ -823,11 +856,7 @@ if PS2:
         # The vector unit's microcode
         "data/vutext",
         # Header strings and variables of files without code, whose names are unknown
-        "data/rodata_4B37C0.rodata",
-        "data/rodata_4CF700.rodata",
-        "data/rodata_4D64E0.rodata",
-        "data/rodata_5067A0.rodata",
-        "data/bss_50FD00.bss",
+        "data/unknown/",
         # The ELF file's own headers and tables
         "data/elf_header",
         "data/rest",
