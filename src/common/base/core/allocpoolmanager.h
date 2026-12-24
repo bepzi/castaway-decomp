@@ -2,9 +2,9 @@
 #define COMMON_BASE_CORE_ALLOCPOOLMANAGER_H
 
 #include "common/base/core/e_debug.h"
+#include "common/base/e_standard_heap.h"
 
 class EAutoMutex;
-class EAHeap;
 
 template <class T>
 class AllocPoolManager

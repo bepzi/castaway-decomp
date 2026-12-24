@@ -3,11 +3,12 @@
 
 #include <stddef.h>
 #include <EASTL/allocator.h>
-#include "common/base/core/allocpoolmanager.h"
 #include "common/base/ppmalloc/eageneralallocator.h"
 
 class EAHeap;
 class ProtectedAllocPool;
+template <class T>
+class AllocPoolManager;
 
 class EAHeap : public EA::Allocator::GeneralAllocator
 {
