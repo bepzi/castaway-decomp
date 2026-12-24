@@ -137,16 +137,16 @@ namespace EA
                 }
             }
 
-            int Size() const { return mSize; }
+            int Size() const { return this->mSize; }
             void Swap(BasicString& other)
             {
                 int size = other.mSize;
-                other.mSize = mSize;
-                mSize = size;
+                other.mSize = this->mSize;
+                this->mSize = size;
 
                 int capa = other.Capacity();
-                other.Capacity(Capacity());
-                Capacity(capa);
+                other.Capacity(this->Capacity());
+                this->Capacity(capa);
 
                 bool doingSmallString = DoingSmallStringOptimization();
                 bool otherDoingSmallString = other.DoingSmallStringOptimization();
@@ -179,19 +179,19 @@ namespace EA
                     Policy::Copy(s, s + Policy::kSmallStringSize + 1, other.mSmallString);
                 }
             }
-            DbgIterator Begin() { return DbgIteratorFactory(mString, mString + mSize).Begin(); }
-            DbgIterator End() { return DbgIteratorFactory(mString, mString + mSize).End(); }
+            DbgIterator Begin() { return DbgIteratorFactory(mString, mString + this->mSize).Begin(); }
+            DbgIterator End() { return DbgIteratorFactory(mString, mString + this->mSize).End(); }
 
             void Reserve(int capacity)
             {
-                if (capacity <= Capacity())
+                if (capacity <= this->Capacity())
                 {
                     return;
                 }
 
                 if (capacity <= Policy::kSmallStringSize)
                 {
-                    Capacity(capacity);
+                    this->Capacity(capacity);
                     return;
                 }
 
@@ -204,13 +204,13 @@ namespace EA
                 T* string = ReAlloc(0, 0, capacity + 1);
                 Policy::Copy(Begin(), End(), string);
 
-                Capacity(capacity);
+                this->Capacity(capacity);
                 if (!DoingSmallStringOptimization())
                 {
                     ReAlloc(mString, 0, 0);
                 }
                 mString = string;
-                mString[mSize] = T();
+                mString[this->mSize] = T();
             }
 
             void PushBack(const T& c) { Insert(&c, &c + 1, End()); }
@@ -225,12 +225,12 @@ namespace EA
                     return;
                 }
 
-                int newSize = mSize + distance;
-                if (newSize < Capacity())
+                int newSize = this->mSize + distance;
+                if (newSize < this->Capacity())
                 {
                     if (at == End())
                     {
-                        T* pDest = mString + mSize;
+                        T* pDest = mString + this->mSize;
                         Policy::Copy(begin, end, pDest);
                         mString[newSize] = T();
                     }
@@ -240,11 +240,11 @@ namespace EA
                         Policy::Copy(begin, end, at);
                         mString[newSize] = T();
                     }
-                    mSize = newSize;
+                    this->mSize = newSize;
                     return;
                 }
 
-                int newCapacity = Capacity() * Policy::GrowthFactor();
+                int newCapacity = this->Capacity() * Policy::GrowthFactor();
                 if (newCapacity < newSize)
                 {
                     newCapacity = newSize;

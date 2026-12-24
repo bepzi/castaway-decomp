@@ -125,7 +125,7 @@ public:
         }
         return 0;
     }
-    virtual ObjectDataID GetDataID() const { return ObjectDataID::ObjectDataID(-1, 0); }
+    virtual ObjectDataID GetDataID() const { return ObjectDataID(-1, 0); }
     virtual bool LoadFromDataID(const ObjectDataID& id)
     {
         short resID = id.GetResourceID();

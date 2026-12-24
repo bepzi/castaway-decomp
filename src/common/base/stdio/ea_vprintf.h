@@ -13,7 +13,18 @@
 #if defined(EA_PLATFORM_PS2) || defined(EA_PLATFORM_REVOLUTION)
 typedef __va_list_struct* VaListArgument;
 #else
-typedef va_list VaListArgument;
+// As a parameter, a va_list that is an array becomes a pointer. This is the type it has then.
+template <class T>
+struct VaListParameter
+{
+    typedef T Type;
+};
+template <class T, size_t N>
+struct VaListParameter<T[N]>
+{
+    typedef T* Type;
+};
+typedef VaListParameter<va_list>::Type VaListArgument;
 #endif
 
 int Vsnprintf(char* pDestination, size_t n, const char* pFormat, VaListArgument arguments);
