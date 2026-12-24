@@ -40,6 +40,8 @@ public:
 
 public:
     virtual ~CUnlockDisplay();
+    void Show() { m_bHide = false; }
+    void Hide() { m_bHide = true; }
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
     CUnlockDisplay();
     void makeObjects();
@@ -51,6 +53,7 @@ public:
     void Draw(ERC* prc);
     void SetDirectLight(float r, float g, float b, int index);
     void SetAmbientLight(float r, float g, float b);
+    void DrawObjects(ERC* prc);
     void SetMultiColorNumber(int colorIndex);
     void SetDirectLightDir(EVec3 vDir, bool bRelative, int index);
     bool GetBedOtherHalfIDs(unsigned int id, unsigned int& outModel, unsigned int& outAnim);

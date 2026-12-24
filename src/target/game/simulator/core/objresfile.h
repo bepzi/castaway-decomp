@@ -8,8 +8,7 @@ class StringBuffer;
 class ObjResFile : public StdResFile
 {
 public:
-    static const char* GetXmlExtension();
-    static void DeleteResFile(StdResFile* file);
+    static StdResFile* OpenXmlFile(StdResFile* file, StringBuffer& name);
     virtual ~ObjResFile();
     virtual void* _dyncastimpl(SCID id)
     {

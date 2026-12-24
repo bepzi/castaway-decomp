@@ -35,6 +35,7 @@ public:
     virtual int Save() = 0;
     virtual signed short GetID() = 0;
     static StringSet* CreateInstance();
+    static StringSet* CreateLocInstance();
     static void DestroyInstance(StringSet* p);
     StringSet() {}
 };

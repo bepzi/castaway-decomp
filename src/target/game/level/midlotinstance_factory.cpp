@@ -5,6 +5,14 @@ MidLotInstanceFactory* MidLotInstanceFactory::s_pSingleton = NULL;
 
 MidLotInstanceFactory::MidLotInstanceFactory() {}
 
+void MidLotInstanceFactory::DestroyMidLotInstance(EMidLotInstance* pLot)
+{
+    if (pLot)
+    {
+        pLot->SafeDelete();
+    }
+}
+
 EMidLotInstance* MidLotInstanceFactory::CreateMidLotInstance(EMidLotInstance::eMidLotObjectType lotType,
                                                              MidLotObject* pLotData)
 {

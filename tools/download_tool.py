@@ -45,6 +45,11 @@ def compilers_url(tag: str) -> str:
     return f"https://files.decomp.dev/compilers_{tag}.zip"
 
 
+def ps2ld_url(tag: str) -> str:
+    repo = "https://raw.githubusercontent.com/AngheloAlf/SN-Systems-ProDG_for_PS2_3.01"
+    return f"{repo}/{tag}/ProDG%20for%20PlayStation2/ps2ld.exe"
+
+
 def ee_gcc_url(tag: str) -> str:
     return f"https://github.com/decompme/compilers/releases/download/compilers/{tag}.tar.gz"
 
@@ -104,6 +109,7 @@ TOOLS: Dict[str, Callable[[str], str]] = {
     "ee_gcc": ee_gcc_url,
     "mips_binutils": mips_binutils_url,
     "objdiff-cli": objdiff_cli_url,
+    "ps2ld": ps2ld_url,
     "sjiswrap": sjiswrap_url,
     "wibo": wibo_url,
 }

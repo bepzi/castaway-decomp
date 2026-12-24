@@ -2,6 +2,8 @@
 #define COMMON_BASE_PS2_E_PS2FILE_H
 
 #include "common/base/core/e_file.h"
+#include "common/base/ps2/e_ps2filesystem.h"
+#include "common/base/core/e_semaphore.h"
 #include "common/base/core/e_thread.h"
 
 class EPs2File : public EFile

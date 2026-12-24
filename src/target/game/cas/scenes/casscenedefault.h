@@ -36,8 +36,8 @@ public:
 
     static const int kNumSimRestCups = 3;
     static const unsigned int CAS_DEFAULT_ROOM_ID;
-    static const unsigned int kMirrorModelID = kModel_cas_default_clothing_mirror;
-    static const unsigned int kMirrorPortalShaderID = kShader_mirror;
+    static const unsigned int kMirrorModelID;
+    static const unsigned int kMirrorPortalShaderID;
     static const float kMirrorCornerOffset;
     static const eSlideShowProps kCASSnapShotProps[CAS_SCENE_TOTAL_SLIDES][CAS_TOTAL_POSITIONS];
     static const float kSceneFOV;
@@ -50,15 +50,15 @@ public:
     static const int kSimBoatLocatorBones[CAS_TOTAL_POSITIONS];
     static const float kSnapShotIntervalDuration[CAS_SCENE_TOTAL_SLIDES];
     static const unsigned int kSnapShotBoatAnimations[CAS_SCENE_TOTAL_SLIDES];
-    static const unsigned int kSnapShotCameraSound = kSample_snapshot_camera;
+    static const unsigned int kSnapShotCameraSound;
     static const unsigned int kSnapShotSamples[CAS_SCENE_TOTAL_SLIDES];
     static const float kFadeOutTime;
     static const float kFadeInTime;
     static const float kLightingTimeOfDayBeginHours;
-    static const unsigned int kLeftPropBone = kAdultNode_handprop1_L;
-    static const unsigned int kLeftAltPropBone = kAdultNode_handprop1_L;
-    static const unsigned int kRightPropBone = kAdultNode_handprop1_R;
-    static const unsigned int kRightAltPropBone = kAdultNode_handprop1_R;
+    static const unsigned int kLeftPropBone;
+    static const unsigned int kLeftAltPropBone;
+    static const unsigned int kRightPropBone;
+    static const unsigned int kRightAltPropBone;
 
 public:
     virtual ~CasSceneDefault();

@@ -13,6 +13,26 @@
 TileWallsSegment TileWalls::sRotateSegmentLookup[kNumRotations][1 << kNumTileWallsSegments];
 DiagonalSideSelector TileWalls::sRotateDiagonalLookup[kNumRotations][kNumDiagonalSelectors];
 
+TileWalls::TileWalls(TileWallsSegment inSegs)
+{
+    mSegments = inSegs;
+    mPlacement = 0;
+    for (unsigned int i = 0; i < kNumTileWallsSegments; i++)
+    {
+        mStyles[i] = kNoStyle;
+    }
+    for (unsigned int j = 0; j < kNumPatterns; j++)
+    {
+        mPatterns[j] = 0;
+    }
+
+    mRotation = 0;
+    mBelowLeftHasDiagonal = false;
+    mBelowRightHasDiagonal = false;
+    mAboveLeftHasDiagonal = false;
+    mAboveRightHasDiagonal = false;
+}
+
 TileWalls::TileWalls(const TileWallStorage& in,
                      bool inAboveLeftHasDiagonal,
                      bool inAboveRightHasDiagonal,
@@ -492,6 +512,16 @@ bool TileWalls::HasDiagonalNotFence() const
 {
     if (((mSegments & kHorizDiag) && !IsFenceStyle(GetStyle(kHorizDiag))) ||
         ((mSegments & kVertDiag) && !IsFenceStyle(GetStyle(kVertDiag))))
+    {
+        return true;
+    }
+    return false;
+}
+
+bool TileWalls::HasDiagonalFence() const
+{
+    if (((mSegments & kHorizDiag) && IsFenceStyle(GetStyle(kHorizDiag))) ||
+        ((mSegments & kVertDiag) && IsFenceStyle(GetStyle(kVertDiag))))
     {
         return true;
     }

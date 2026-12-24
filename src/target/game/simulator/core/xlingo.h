@@ -25,6 +25,7 @@ public:
 
     XObjLang(ObjSelector* selector);
     static bool GetConstantsID(short id, short* constid, int* constidx);
+    static void GetDialogIconList(StringBuffer& text);
     ObjSelector* GetSelector() { return fLangSelector; }
 
 private:

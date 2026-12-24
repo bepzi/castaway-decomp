@@ -437,6 +437,16 @@ void CUnlockDisplay::SetDirectLight(float r, float g, float b, int index)
 
 void CUnlockDisplay::SetAmbientLight(float r, float g, float b) { m_lights.amb.vColor = EVec3(r, g, b); }
 
+void CUnlockDisplay::DrawObjects(ERC* prc)
+{
+    CUnlockDisplayObject* pObj = m_objectList;
+    while (pObj != NULL)
+    {
+        pObj->Draw(prc);
+        pObj = pObj->m_next;
+    }
+}
+
 void CUnlockDisplay::SetMultiColorNumber(int colorIndex)
 {
     CUnlockDisplayObject* pObj = m_objectList;

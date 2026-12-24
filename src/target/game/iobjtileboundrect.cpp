@@ -21,6 +21,9 @@ void EIObjTileBoundRect::Set(const CTilePt& cPtIn)
     m_vLRBT.Set(fx - 0.5f, 0.5f + fx, fy - 0.5f, 0.5f + fy);
 }
 
+bool EIObjTileBoundRect::Contains(const EIObjTileBoundRect& other)
+{ return PtInRect(other.m_vLRBT[0], other.m_vLRBT[2]) && PtInRect(other.m_vLRBT[1], other.m_vLRBT[3]); }
+
 bool EIObjTileBoundRect::PtInRect(const CTilePt& cPt) { return PtInRect((float)cPt.GetX(), (float)cPt.GetY()); }
 
 void EIObjTileBoundRect::GetCenter(EVec2& vOut)

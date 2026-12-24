@@ -528,6 +528,8 @@ void FlashPiMenu::CleanupGoHereObject()
     }
 }
 
+void FlashPiMenu::RequestExit() { m_bExit = true; }
+
 void FlashPiMenu::Die()
 {
     if (m_bExit)

@@ -284,8 +284,11 @@ public:
     void ProcessEvents(TNodeList<EACEventRange*>& eventRanges, bool addToRunList);
     void UpdateTrack(EACTrack* pTrack, EVec3& vAccumPos, EVec3& vAccumRot, TNodeList<EACEventRange*>& eventRanges);
     float GetSlavePos(EACTrack* pTrack, EACTrack* pMasterTrack);
+    float GetSlavePos(eTrackFlags trackFlags, eTrackFlags masterTrackFlags);
     void Compute(const EMat4& mOrient, int frame);
     void CalcTightBoundBox(const EMat4& mOrient, EBound3& bOut, bool* includeNodes);
+    void CalcTightBoundSphere(const EMat4& mOrient, EBoundSphere& sphereOut);
+    void ClearMorphWeights();
     void AnimateSpecial(ERAnim* pAnim,
                         float pos,
                         EACTrackNodeStreams* pNodeStreams,
@@ -302,8 +305,13 @@ public:
     void ComputeNonUniformScaleMatrices(const EMat4& mOrient);
     bool RunTimeBoneTranslation(EMat4& mLocal, int boneIdx, bool initMatrix);
     void ComputeUniformScaleMatrices(const EMat4& mOrient);
+    void ScaleNodeMatrices(float scale);
     void ComputeMatrices(const EMat4& mOrient);
+    void RecalcNodeMatrix(int nIndex);
+    void CopyNodeMatrices(EMat4* pmNodesOut);
     void AllocNodeMatrices();
+    void AllocInvNodeMatrices();
+    void CalcBoundBox(const EMat4& mOrient, EBound3& bOut);
     void StopAllTracks();
     void DeactivateTrack(EACTrack* pTrack);
     void RemoveTrackFromOutgoingList(EACTrack* pTrack);
@@ -313,6 +321,7 @@ public:
     void CreateStreams(EACTrack* pTrack);
     void DestroyStreams(EACTrack* pTrack);
     void StopTrack(eTrackFlags trackFlags);
+    void StopSlaveTracks(eTrackFlags trackFlags);
     unsigned int GetTrackAnimId(eTrackFlags trackFlags);
     EACTrack* SetStaticBlendTrack(eTrackFlags trackFlags,
                                   unsigned int animId,
@@ -329,13 +338,17 @@ public:
     EACTrack* SetTrackAnim(eTrackFlags trackFlags, const char* name);
     void SetTrackIntensity(eTrackFlags trackFlags, float intensity);
     void SetTrackIntensity(EACTrack* pTrack, float intensity, bool setBlend);
+    void SetTrackTargetIntensity(eTrackFlags trackFlags, float intensity);
     float GetTrackIntensity(eTrackFlags trackFlags);
     float GetTrackSpeed(eTrackFlags trackFlags);
     void BlendAllOutgoingTracks(float intensity, float duration, bool includeExternal);
     void SetTrackBlend(EACTrack* pTrack, float blend);
     void SetTrackBlendSmooth(EACTrack* pTrack, float target, float speed, float threshold);
     void SetTrackBlendSmooth(eTrackFlags trackFlags, float target, float speed, float threshold);
+    void SetTrackBlendHermite(EACTrack* pTrack, float target);
+    void SetTrackBlendHermite(eTrackFlags trackFlags, float target);
     void SetTrackBlendHermite(EACTrack* pTrack, float target, float duration, float m1, float m2);
+    void SetTrackBlendHermite(eTrackFlags trackFlags, float target, float duration, float m1, float m2);
     void BlendTrackIntensity(EACTrack* pTrack);
     void SetTrackPhaseLock(EACTrack* pTrackToBeLocked, EACTrack* pMasterTrack, float offset);
     void SetProceduralTrack(
@@ -344,6 +357,7 @@ public:
         void (*pfnComputeCallback)(unsigned int, EACTrack*, const EMat4&, ERCharacter*, EACNodeState*),
         unsigned int userParam);
     void RestartTrack(eTrackFlags trackFlags);
+    void SetTrackTime(eTrackFlags trackFlags, float time);
     void SetTrackFrame(eTrackFlags trackFlags, float frame, bool setFrame);
     void SetTrackBlendFactors(EACTrack* pTrack, float* pFactors);
     void SetTrackBlendFactors(eTrackFlags trackFlags, float* pFactors);
@@ -354,16 +368,19 @@ public:
     void SetTrackPos(EACTrack* pTrack, float pos, bool setFrame);
     void SetTrackPos(eTrackFlags trackFlags, float pos, bool setFrame);
     bool IsTrackAnimComplete(eTrackFlags trackFlags);
+    float GetTrackLength(eTrackFlags trackFlags);
     EAnimDef* GetTrackAnimDef(eTrackFlags trackFlags);
     void SetTrackSpeed(EACTrack* pTrack, float speed);
     void SetTrackSpeed(eTrackFlags trackFlags, float speed);
     void SetAllTrackSpeed(float speed);
+    unsigned int VisibilityTest(const EMat4& mOrient, E3DWindow* pWin);
     unsigned int VisibilityTestNoCompute(const EBoundSphere& sphere, E3DWindow* pWin);
     void CalcVisibilitySphere(const EMat4& mOrient, EBoundSphere& sphereOut);
     EVec3 GetAnimRootNodeTrans(EACTrack* pTrack);
     void Draw(ERC* prc, ERModel* pRModel, const EMat4& mOrient);
     void SetVertexMorphWeights(ERC* prc) const;
     EVec3 CalcNodePos(int nIndex);
+    EQuat CalcNodeRot(int nIndex);
     EMat4& GetNodeMatrix(int nIndex);
     unsigned int GetNodeChildrenSize(unsigned int nIndex);
     unsigned int GetNodeChildNodeIdx(unsigned int nIndex, unsigned int nChild);
@@ -372,9 +389,15 @@ public:
     void CalcNodeBindPose(int nIndex, EMat4& mOrientOut);
     void GetUnscaledNodeMatrix(int nIndex, EMat4& mNodeOut);
     void CalcNodeOrient(int nIndex, EMat4& mOrientOut);
+    void SetNodeVisibility(int nIndex, bool visible);
+    void ClearNodeVisibility(int nIndex);
     void SetTrackActive(EACTrack* pTrack, bool active);
     void Enable(bool enable, const EMat4& mOrient);
+    void SetTrackActive(eTrackFlags trackFlags, bool active);
+    void GetTrackInfo(EACTrack* pTrack, unsigned int& animId, float& pos);
+    void SetTrackScale(eTrackFlags trackFlags, float scale);
     void SetTrackScale(EACTrack* pTrack, float scale);
+    float GetTrackScale(EACTrack* pTrack);
     void MirrorBones(EACNodeState* pNodeStates);
     void UnsetAllTrackCleanup(unsigned int flags);
     void SetTrackCleanup(EACTrack* pTrack,
@@ -383,6 +406,7 @@ public:
                          unsigned int flags);
     bool IsMirrorNeeded();
     void AddBoneConstantTranslations(unsigned int boneId, EVec3* pTrans);
+    void AddBoneMorphTranslations(unsigned int boneId, EVec3* pTrans);
     void UpdateEnableBoneTranslationFlag();
     void AvoidInitialization(int nTrackIdx, EACTrack* pTrack);
     void FindAndBlendStaticallyBlendedTracks(EACTrack* pTrack);
@@ -396,6 +420,7 @@ public:
     void UpdateMirrorForTrack(eTrackFlags trackFlags, bool mirror);
     void UpdateTrackPhaseLockOffset(eTrackFlags trackFlags, float offset);
     void IgnoreComputeThisFrame();
+    void ForceCompute(const EMat4& mOrient);
     int GetTrackIndex(eTrackFlags flags);
     EACTrack* GetTrack(eTrackFlags flags);
 

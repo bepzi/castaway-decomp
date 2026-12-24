@@ -2,21 +2,6 @@
 #include <EABase/eabase.h>
 #include <float.h>
 
-static inline void QuantizeColor(unsigned short* c, const EVec4& v)
-{
-    c[0] = (unsigned short)(256.0f * v[0]);
-    c[1] = (unsigned short)(256.0f * v[1]);
-    c[2] = (unsigned short)(256.0f * v[2]);
-    c[3] = (unsigned short)(256.0f * v[3]);
-}
-static inline void DequantizeColor(EVec4& v, const unsigned short* c)
-{
-    v[0] = c[0] / 256.0f;
-    v[1] = c[1] / 256.0f;
-    v[2] = c[2] / 256.0f;
-    v[3] = c[3] / 256.0f;
-}
-
 ERTQuantize4D::ERTQuantize4D()
 {
     m_mode = kModeUninitialized;
@@ -155,7 +140,7 @@ ERTQ4Node* ERTQuantize4D::InitializeNode(unsigned char id,
     node->id = id;
     node->level = level;
     node->children = 0;
-    QuantizeColor(node->vMidColor, vMidColor);
+    QuantizeColor(vMidColor, node->vMidColor);
 
     node->number_colors = 0;
     node->number_unique = 0;
@@ -248,7 +233,7 @@ void ERTQuantize4D::Classify(const EVec4& vColor, int count)
 
     ERTQ4Node* node = IndexToNode(m_root);
     unsigned short c[4];
-    QuantizeColor(c, vColor);
+    QuantizeColor(vColor, c);
 
     for (unsigned int level = 1; level <= m_depth; level++)
     {
@@ -260,7 +245,7 @@ void ERTQuantize4D::Classify(const EVec4& vColor, int count)
             EVec4 vChildMidColor;
             EVec4 vParentMidColor;
             float bisect = 255.997f / (1 << level);
-            DequantizeColor(vParentMidColor, node->vMidColor);
+            DequantizeColor(node->vMidColor, vParentMidColor);
             for (int m = 0; m < 4; m++)
             {
                 vChildMidColor[m] = vParentMidColor[m] + ((id & (1 << m)) ? bisect : -bisect);
@@ -448,7 +433,7 @@ int ERTQuantize4D::GetClosestColor(unsigned char* color)
         {
             ERTQ4Node* node = IndexToNode(m_root);
             unsigned short c[4];
-            QuantizeColor(c, vColor);
+            QuantizeColor(vColor, c);
 
             while (true)
             {

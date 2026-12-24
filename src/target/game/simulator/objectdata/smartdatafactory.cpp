@@ -4,6 +4,7 @@
 #include <EASTL/utility.h>
 #include "common/base/core/iconsoleunknown.h"
 #include "target/game/simulator/core/slots.h"
+#include "target/game/eorhouse.h"
 #include <EASTL/vector.h>
 #include "target/game/simulator/core/soundinfo.h"
 

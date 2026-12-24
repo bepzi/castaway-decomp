@@ -113,6 +113,16 @@ bool SimpleOkDialog::SpawnSimpleOkDialog(const unsigned short* titleText, const 
     title = titleText;
     body = bodyText;
 
+    selection0 = (const unsigned short*)_globals.GetNewUIString("ok", NULL);
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+    preselected = kSelection0;
+    smallDialogFlag = 1;
+    continueType = 0;
+    positioning = 3;
+    timeoutEnabled = 1;
+
     UI_DIALOG_INIT(SimpleOkDialog, "Simple Ok Dialog");
 
     SpawnDialog();

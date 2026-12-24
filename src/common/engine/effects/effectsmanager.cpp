@@ -5,6 +5,7 @@
 #include "common/engine/core/e_engine.h"
 #include "common/engine/effects/fastparticleemitter.h"
 #include "common/engine/resource/reffects_emitter.h"
+#include "common/engine/resource/reffects_sequencer.h"
 
 Effects::EffectsManager* Effects::EffectsManager::s_pSingleton = NULL;
 
@@ -226,6 +227,9 @@ Effects::EffectsManager::EffectEntry* Effects::EffectsManager::FindEffectInList(
 
 bool Effects::EffectsManager::ForEachActiveEffect(Effects::EffectsVisitor& visitor)
 { return ForEachEffectInList(visitor, m_activeEffectList); }
+
+bool Effects::EffectsManager::ForEachDeletedEffect(Effects::EffectsVisitor& visitor)
+{ return ForEachEffectInList(visitor, m_deleteEffectList); }
 
 bool Effects::EffectsManager::ForEachEffectInList(Effects::EffectsVisitor& visitor,
                                                   TNodeList<Effects::EffectsManager::EffectEntry*>& list)

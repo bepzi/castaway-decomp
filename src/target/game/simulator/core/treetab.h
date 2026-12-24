@@ -13,6 +13,14 @@ class ITreeTableEntry;
 class TreeTableAdScratch : public ITreeTableAd
 {
 public:
+    TreeTableAdScratch()
+    {
+        fPersonalityAd = 0;
+        fMin = 0;
+        fRange = 0;
+        mRefCount = 0;
+    }
+
     virtual ~TreeTableAdScratch() {}
 
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
@@ -37,14 +45,6 @@ public:
     virtual void SetRange(int range) { fRange = range; }
 
     friend class TTabScratchEntry;
-
-    TreeTableAdScratch()
-    {
-        fPersonalityAd = 0;
-        fMin = 0;
-        fRange = 0;
-        mRefCount = 0;
-    }
 
 private:
     signed short fPersonalityAd;

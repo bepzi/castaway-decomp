@@ -460,4 +460,12 @@ void KNLTarget::UpdateSwfArrowState(KNLTarget::KNLArrowState leftState,
     }
 }
 
+void KNLTarget::SetKennelParameters(int maximumDays, int costPerDay)
+{
+    m_sMaximumKennelDays = maximumDays;
+    m_sCostPerKennelDay = costPerDay;
+}
+
+int KNLTarget::GetUserEnteredDays() { return m_sUserEnteredDays; }
+
 int KNLTarget::GetCostPerDay() { return KNLTarget::m_sCostPerKennelDay; }

@@ -21,6 +21,13 @@ int Timer_Init(EClock* pClock)
     return 1;
 }
 
+int Timer_Reset()
+{
+    fCurrentTime = _pClockMan->GetSec(gpClock);
+    uCurrentTime = (int)(1000.0f * fCurrentTime);
+    return 1;
+}
+
 void Timer_StartFrame()
 {
     if (fDelta == 0.0f)
@@ -50,4 +57,10 @@ void Timer_StartFrame()
     }
 }
 
+float Timer_GetFrameTime() { return fFrameTime; }
+
+float Timer_GetCurrentTime() { return fCurrentTime; }
+
 unsigned int Timer_GetTicks() { return uFrameTime; }
+
+unsigned int Timer_GetCurrentTicks() { return uCurrentTime; }

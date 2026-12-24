@@ -1,5 +1,7 @@
 #include "common/engine/effects/effectsfunctions.h"
 #include "common/engine/effects/effectsmath.h"
+#include "common/base/core/e_vec2.h"
+#include "common/base/e_standard_macros.h"
 
 namespace Effects
 {
@@ -53,4 +55,8 @@ namespace Effects
             gRandTable2[i] = MinStdRand();
         }
     }
+
+    void Rand2UnitCircle(EVec2& dest) { SinCosf(TWO_PI * Rand2f(), dest[1], dest[0]); }
+
+    void Mat4SetRandomYaw34(EMat4& dest) { Mat4SetEulerAngles34(TWO_PI * Rand2f(), 0.0f, 0.0f, dest); }
 } // namespace Effects

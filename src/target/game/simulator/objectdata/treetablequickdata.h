@@ -54,7 +54,7 @@ public:
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
-    virtual ITreeTableAd* GetAd(int motiveNum) { return NULL; }
+    virtual const ITreeTableAd* GetAd(int motiveNum) const;
     virtual int GetIndex() const { return mpTreeTableEntry->GetIndex(); }
     virtual int GetOrderIndex() const { return mpTreeTableEntry->GetOrderIndex(); }
     virtual bool GetAvailableToVisitors() const { return mpTreeTableEntry->GetAvailableToVisitors(); }
@@ -101,7 +101,6 @@ public:
     virtual void SetImmediate(bool) {}
     virtual void SetAllowConsecutive(bool) {}
     virtual void SetAvailableToGhosts(bool) {}
-    virtual const ITreeTableAd* GetAd(int motiveNum) const;
     virtual void SetAvailableToAdults(bool) {}
     virtual void SetAvailableToCats(bool) {}
     virtual void SetAvailableToLargeDogs(bool) {}
@@ -117,6 +116,7 @@ public:
     virtual void SetIgnorePrefixTree(bool) {}
     virtual void SetMustRun(bool) {}
     virtual void SetAllowDynamicAds(bool) {}
+    virtual ITreeTableAd* GetAd(int motiveNum) { return NULL; }
     virtual void SetAd(int, const ITreeTableAd&) {}
     virtual void SetActionTreeID(short) {}
     virtual const unsigned short* GetName() const;
@@ -161,13 +161,13 @@ public:
     virtual int CountEntries() const { return mpTreeTable ? mpTreeTable->CountEntries() : 0; }
     virtual signed short GetPrefixCheckTreeID() const { return mpTreeTable ? mpTreeTable->GetPrefixCheckTreeID() : 0; }
     virtual ITreeTableEntry* GetNthEntry(int num) const;
-    virtual ITreeTableEntry* GetNthEntry(int num) { return NULL; }
     virtual ITreeTableEntry* GetEntryByIndex(int resID) const;
     virtual ITreeTableEntry* GetEntryByTreeID(short checkTreeID, short actionTreeID) const;
     virtual ITreeTableEntry* GetNthOrderedEntry(int num) const;
+    virtual void SwapEntries(int, int) {}
+    virtual ITreeTableEntry* GetNthEntry(int num) { return NULL; }
     virtual ITreeTableEntry* GetEntryByIndex(int resID) { return NULL; }
     virtual ITreeTableEntry* GetNthOrderedEntry(int num) { return NULL; }
-    virtual void SwapEntries(int, int) {}
     virtual void SetName(const StringBuffer&) {}
     virtual bool AreOrderIndicesValid() const { return true; }
     virtual int Save(unsigned int fileID, short resID) { return kResErrNotWritable; }
@@ -180,6 +180,7 @@ public:
     virtual ~TreeTableQuickData();
     virtual int Load(unsigned int fileID, short resID);
     TreeTableQuickData();
+    static TreeTableQuickData* CreateInstance();
     const TreeTable* GetImplementation() const { return mpTreeTable; }
 
 private:

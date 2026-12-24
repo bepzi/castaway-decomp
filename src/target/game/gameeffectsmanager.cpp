@@ -12,6 +12,7 @@ class EffectsPreRenderVisitor : public Effects::EffectsVisitor
 {
 public:
     EffectsPreRenderVisitor() {}
+    virtual ~EffectsPreRenderVisitor() {}
     virtual bool Visit(Effects::Effect&) { return true; }
     virtual bool Visit(Effects::FastParticleEmitter& emitter);
     virtual bool Visit(Effects::EffectsSequencer&) { return true; }

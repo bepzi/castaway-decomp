@@ -3,25 +3,13 @@
 
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec3.h"
+#include "target/game/simulator/core/tiles_enums.h"
 #include "target/game/simulator/utility/irect.h"
 
 struct FInt;
 class FTilePt;
 class IPoint;
 class IRect;
-enum TileDirection
-{
-    kTileDirectionNorth,
-    kTileDirectionNorthEast,
-    kTileDirectionEast,
-    kTileDirectionSouthEast,
-    kTileDirectionSouth,
-    kTileDirectionSouthWest,
-    kTileDirectionWest,
-    kTileDirectionNorthWest,
-
-    kTileDirectionCount
-};
 
 #define TILE_DIRECTION_MASK 7
 

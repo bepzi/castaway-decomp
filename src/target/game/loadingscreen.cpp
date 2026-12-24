@@ -22,16 +22,6 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
 
-static EVec3 s_camEye(0.0f, -2.75f, 0.0f);
-#if defined(EA_PLATFORM_PS2)
-static EVec3 s_camTarget(0.0f, 0.0f, 0.25f);
-#else
-static EVec3 s_camTarget(0.0f, 0.0f, 0.0f);
-#endif
-static EVec3 s_camUp(0.0f, 0.0f, 1.0f);
-static EVec3 s_glowColor(0.12f, 0.12f, 0.12f);
-static EVec3 s_plumbBobLightColor(0.0f, 1.0f, 0.0f);
-
 static const int kMessageNumberUnset = 123456789;
 static const int kMessageNumberStep = 17;
 
@@ -67,8 +57,19 @@ static const float kRightFootY = 0.7f;
 static const float kLoadingTextSize = 16.0f;
 static const float kLoadingTextY = 0.85f;
 
-int CLoadingScreen::m_messageNumber = kMessageNumberUnset;
 static bool s_bDrawPressStart;
+static EVec3 s_camEye(0.0f, -2.75f, 0.0f);
+#if defined(EA_PLATFORM_PS2)
+static EVec3 s_camTarget(0.0f, 0.0f, 0.25f);
+#else
+static EVec3 s_camTarget(0.0f, 0.0f, 0.0f);
+#endif
+static EVec3 s_camUp(0.0f, 0.0f, 1.0f);
+static EVec3 s_glowColor(0.12f, 0.12f, 0.12f);
+static EVec3 s_plumbBobLightColor(0.0f, 1.0f, 0.0f);
+static EVec3 s_plumbBobLightDir(0.5773f, 0.5773f, -0.5773f);
+static EVec3 s_plumbBobAmbientColor(0.4f, 0.4f, 0.6f);
+int CLoadingScreen::m_messageNumber = kMessageNumberUnset;
 
 CLoadingScreen::CLoadingScreen(CLoadingScreen::eLoadingScreenMode mode, const char*)
     : m_bDrawEnable(false)

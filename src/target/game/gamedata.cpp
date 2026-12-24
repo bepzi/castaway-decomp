@@ -49,17 +49,13 @@
 #include "common/engine/core/e_engine.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcengine.h"
-#endif
 
 static const unsigned short* s_NintendoLicenseText = (const unsigned short*)L"Licensed by Nintendo";
+#endif
+
 GameData _gd;
 QTimer GameData::s_stageTimer;
 QTimer GameData::s_frameTimer;
-float GameData::s_fStageDelta[kMaxStages];
-float GameData::s_fStageDeltaRecip[kMaxStages];
-float GameData::s_fStageDeltaActual[kMaxStages];
-static const int kNoCtrlMessageBuffSize = 80;
-static unsigned short _sNoCtrlMessageBuff[kNoCtrlMessageBuffSize];
 int GameData::s_iStage;
 int GameData::s_iStageCntMax;
 const float* GameData::s_pStageDelta;
@@ -67,7 +63,12 @@ float GameData::s_fScaleFactor;
 float GameData::s_fWorstIterationTime;
 int GameData::s_iWorstIterationStageStart;
 int GameData::s_iWorstIterationStageEnd;
+float GameData::s_fStageDelta[kMaxStages];
+float GameData::s_fStageDeltaRecip[kMaxStages];
+float GameData::s_fStageDeltaActual[kMaxStages];
 float GameData::s_fStageTotal;
+static const int kNoCtrlMessageBuffSize = 80;
+static unsigned short _sNoCtrlMessageBuff[kNoCtrlMessageBuffSize];
 
 GameData::GameData()
     : m_gameState(kGameState_Startup)
@@ -1219,6 +1220,24 @@ unsigned int GameData::GetLocalizedEAMovie() const
     }
 }
 
+unsigned int GameData::GetIntroMovie() const
+{
+    if (_iVideoMode == E_VIDEO_MODE_PAL)
+    {
+        return kMovie_s2c_intro_pal;
+    }
+    return kMovie_s2c_intro;
+}
+
+unsigned int GameData::GetAttractMovie() const
+{
+    if (_iVideoMode == E_VIDEO_MODE_PAL)
+    {
+        return kMovie_s2c_attract_pal;
+    }
+    return kMovie_s2c_attract;
+}
+
 void GameData::SetBlackGraphicsBackgroundColor() const { _pGfx->SetBackgroundColor(EVec3(0.0f), 0xff, true); }
 
 void GameData::SetUglyGraphicsBackgroundColor() const { _pGfx->SetBackgroundColor(EVec3(0.0f), 0xff, true); }
@@ -1420,5 +1439,3 @@ int GameData::SetBuildBuyPlayer(int player)
 }
 
 float GameData::GetFourteen() { return 14.0f; }
-
-extern const int MAX_INTERACTIONS = 10000;

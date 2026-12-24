@@ -75,8 +75,9 @@ static const float kHighlightOtherScale = 1.5f;
 static const float kHighlightOtherMin = 0.7f;
 static const float kHighlightDirZ = -0.2f;
 
-EVec3 _hlcolor2(1.1f, 0.65f, 0.65f);
 float _newlightint = 1.1f;
+EVec3 _hlcolor(1.0f, 1.0f, 0.65f);
+EVec3 _hlcolor2(1.1f, 0.65f, 0.65f);
 ERShader* ISimsObjectModel::m_pWhiteShader = NULL;
 bool _ISOM_bUpdateWarn = false;
 bool _ISOM_bInitWarn = false;
@@ -96,8 +97,10 @@ namespace
         bound.Add(extraPts, 2);
     }
 
-    float QuarterTurn() { return HALF_PI; }
+    float GetHeadingAngle(const EVec3& dir) { return atan2f(dir.y, dir.x) + HALF_PI; }
 } // namespace
+
+E_IMPLEMENT_TYPE_STREAMING(ISimsObjectModel)
 
 ISimsObjectModel::ISimsObjectModel()
 {
@@ -1915,6 +1918,14 @@ void ISimsObjectModel::AnimateLights()
     }
 }
 
+unsigned int ISimsObjectModel::GetPrivateAnimRef(short animIndex)
+{
+    AUTOPTR<AnimTable> table;
+    table.CreateInstance();
+    table->Load(m_pXOb->GetSelector()->GetNamespaceID(), kObjectAnimTableID + kAnimTableBaseID);
+    return table->GetEntry(animIndex)->id;
+}
+
 unsigned int ISimsObjectModel::GetAnimRefByIndex(short animIndex, bool)
 {
     AUTOPTR<AnimTable> privatetable;
@@ -2222,6 +2233,7 @@ void ISimsObjectModel::Create(cXObject* pXOb, EHouse* pHouse)
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 unsigned int ISimsObjectModel::GetTreeAnimationId(WindTree::eTreeType treeType, unsigned int id)
 {
     switch (treeType)
@@ -2299,6 +2311,7 @@ unsigned int ISimsObjectModel::GetTreeModelId(WindTree::eTreeType treeType, unsi
 
     return id;
 }
+#endif
 
 WindTree::eTreeType ISimsObjectModel::GetTreeType()
 {
@@ -2349,6 +2362,8 @@ void ISimsObjectModel::OrentSubObject()
     SetOrient(mOr);
     Init();
 }
+
+E_IMPLEMENT_TYPE_STREAMING(ISimsWallObjectModel)
 
 ISimsWallObjectModel::ISimsWallObjectModel() {}
 
@@ -2481,6 +2496,8 @@ void ISimsWallObjectModel::SetObjOrient()
     }
 }
 
+E_IMPLEMENT_TYPE_STREAMING(ISimsMultiTileObjectModel)
+
 ISimsMultiTileObjectModel::ISimsMultiTileObjectModel() {}
 
 ISimsMultiTileObjectModel::~ISimsMultiTileObjectModel() {}
@@ -2588,6 +2605,8 @@ void ISimsMultiTileObjectModel::SetObjOrient()
     }
 }
 
+E_IMPLEMENT_TYPE_STREAMING(ISimsCounterTopObject)
+
 ISimsCounterTopObject::ISimsCounterTopObject() {}
 
 ISimsCounterTopObject::~ISimsCounterTopObject() {}
@@ -2678,6 +2697,8 @@ void ISimsCounterTopObject::SetObjOrient()
 
 inline bool ISimsCounterTopObject::IsSinkId(cXObject* pOb)
 { return pOb && pOb->GetDef() && pOb->GetDef()->pResData && pOb->GetDef()->pResData->bIsSink; }
+
+E_IMPLEMENT_TYPE_STREAMING(IShrubObject)
 
 IShrubObject::IShrubObject() {}
 

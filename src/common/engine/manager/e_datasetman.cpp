@@ -18,6 +18,19 @@ ERDataset* EDatasetManager::AddRef(const char* name, EFile* pFile, int flags)
     return (ERDataset*)EResourceManager::AddRef(name, NULL, 0);
 }
 
+void EDatasetManager::AddRef(EResource* pResource)
+{
+    if (!pResource)
+    {
+        return;
+    }
+    if (pResource == kDummyDataset)
+    {
+        return;
+    }
+    EResourceManager::AddRef(pResource);
+}
+
 EResource* EDatasetManager::AddRefAsync(const char* name)
 {
     if (!m_loadEnabled)
@@ -79,3 +92,7 @@ EResource* EDatasetManager::GetRef(unsigned int id)
     }
     return EResourceManager::GetRef(id);
 }
+
+void EDatasetManager::SetLoadEnabled(bool bEnabled) { m_loadEnabled = bEnabled; }
+
+bool EDatasetManager::IsLoadEnabled() { return m_loadEnabled; }

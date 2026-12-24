@@ -83,13 +83,13 @@ private:
 public:
     E_DECLARE_ALIGNED_ZEROED_TYPE(ISimsObjectModel, ISimInstance)
 
+    virtual ~ISimsObjectModel();
     virtual void Update();
     virtual void DoAnimation();
     virtual void DoLightingCalculation();
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual void Draw(ELevelDrawData& renderParam);
     virtual void DrawAsShadow(ELevelDrawData& renderParam);
-    virtual ~ISimsObjectModel();
     virtual void Create(cXObject* pXOb, EHouse* pHouse);
     virtual void SetObjOrient();
     virtual void CreateShadow();
@@ -136,13 +136,16 @@ public:
     bool ShouldPlaceOnWaterSurface();
     bool ShouldPlaceOnTerrain();
     void AnimateLights();
+    unsigned int GetPrivateAnimRef(short animIndex);
     unsigned int GetAnimRefByIndex(short animIndex, bool);
     ObjAnimDef& GetAnimDef(int graphic, bool);
     int processAnimEvents(const ERAnim* pAnim, int iStartTime, int interval, bool bBackward);
     bool animEventHandler(const ERAnim* pAnim, const EAnimNote& event, int unused, int preLoadMod);
     void SetInitalObjectState();
+#if defined(EA_PLATFORM_REVOLUTION)
     unsigned int GetTreeAnimationId(WindTree::eTreeType treeType, unsigned int id);
     unsigned int GetTreeModelId(WindTree::eTreeType treeType, unsigned int id);
+#endif
     void OrientSubObjects();
     void ApplyMatrix(float ftheta, const EVec3& vPos, const EVec3& vScale);
     void DrawCursorHighLight(ERC* prc, EVec3& vPos, bool bDoAnimation);
@@ -150,6 +153,17 @@ public:
     unsigned int GetNumAnimationTracks() const { return m_nTracks; }
     bool ShouldAnimStartBlendIn(unsigned int animId) { return m_curState.GetAnimationID() != 0 && animId != 0; }
     bool ShouldAnimStartImmediate(unsigned int animId) { return animId != 0; }
+    void SetHeld(bool held)
+    {
+        if (held)
+        {
+            m_cursFlags |= kCursFlagHeld;
+        }
+        else
+        {
+            m_cursFlags &= ~kCursFlagHeld;
+        }
+    }
     bool ShouldKillAllAnimTracks(unsigned int animId) { return animId == 0; }
 
     EHouse* m_pEHouse;

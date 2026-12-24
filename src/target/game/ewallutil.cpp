@@ -9,6 +9,11 @@
 TileWallsSegment s_wallConfigIdMap[kNumTileWallsSegments] = { kBottomLeft, kTopRight, kBottomRight,
                                                               kTopLeft,    kVertDiag, kHorizDiag };
 
+EWallSetup g_wallConfigs[kNumTileWallsSegments] = {
+    EWallSetup(0.5f, 0.0f, 0.0f),  EWallSetup(0.0f, -0.5f, 2.0f), EWallSetup(0.0f, 0.5f, 2.0f),
+    EWallSetup(-0.5f, 0.0f, 0.0f), EWallSetup(0.0f, 0.0f, 2.0f),  EWallSetup(0.0f, 0.0f, 0.0f),
+};
+
 WallTable g_wallTable = {
     { { kModel_wall_straight, kModel_wall_straight_both_extends, kModel_wall_straight_right_extends,
         kModel_wall_straight_left_extends, kModel_wall_straight_right_cap, kModel_wall_straight_left_cap,
@@ -105,11 +110,6 @@ DiagWallTable g_diagWallTable = {
     { kModel_wall_diagonal, kModel_wall_diagonal_both_extends, kModel_wall_diagonal_right_extends,
       kModel_wall_diagonal_left_extends, kModel_wall_diagonal_right_cap, kModel_wall_diagonal_left_cap,
       kModel_wall_diagonal_bothcap, kModel_wall_diagonal_right_extends_cap, kModel_wall_diagonal_left_extends_cap }
-};
-
-EWallSetup g_wallConfigs[kNumTileWallsSegments] = {
-    EWallSetup(0.5f, 0.0f, 0.0f),  EWallSetup(0.0f, -0.5f, 2.0f), EWallSetup(0.0f, 0.5f, 2.0f),
-    EWallSetup(-0.5f, 0.0f, 0.0f), EWallSetup(0.0f, 0.0f, 2.0f),  EWallSetup(0.0f, 0.0f, 0.0f),
 };
 
 int RemapWallId(TileWallsSegment id)

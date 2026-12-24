@@ -7,6 +7,7 @@
 #include <new>
 
 class EInstance;
+class EFile;
 class EStream;
 class ETypeInfo;
 class EVec3;
@@ -14,7 +15,7 @@ class EVec3;
 class EIPortalPointLight : public EIPointLight
 {
 public:
-    E_DECLARE_TYPE(EIPortalPointLight, EILight);
+    E_DECLARE_INSTANCE_TYPE(EIPortalPointLight, EILight)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Update();
@@ -35,5 +36,9 @@ protected:
 };
 
 extern float _portalOffset;
+
+EStream& operator<<(EStream& s, EIPortalPointLight* pD);
+EStream& operator>>(EStream& s, EIPortalPointLight*& pD);
+EFile& operator>>(EFile& s, EIPortalPointLight*& pD);
 
 #endif

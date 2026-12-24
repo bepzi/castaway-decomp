@@ -18,6 +18,8 @@ struct pool
     int pad[3];
 };
 
+extern "C" int PoolCreate(pool** ppPool, const char* sName, int nSize, int nNodes);
+extern "C" void PoolDestroy(pool** ppPool);
 extern "C" void* PoolAlloc(pool* p);
 extern "C" int PoolFree(pool* p, void* pData);
 

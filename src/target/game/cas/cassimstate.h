@@ -21,6 +21,7 @@ public:
     virtual void HandleEventMorphCharacter(const CasEventMorphCharacter& event);
     CasSimState();
     CasSimState(const CasSimDescription& description, int charId);
+    void SetSimDescription(const CasSimDescription& description, int charId);
     CasSimDescription* GetSimDescription();
 
 private:

@@ -151,6 +151,8 @@ struct ESMSStrip
         stripId = 0;
     }
 
+    short** GetMorphDeltas(bool morph) { return morph ? vertMorphDeltas : NULL; }
+
     void SetNormal(unsigned int vertex, const signed char* pNormal)
     {
         E_ASSERT(vertNormals && vertex < nVerts);
@@ -201,6 +203,8 @@ static const int kMinIndex16Verts = 255;
 class ESubModelShader
 {
 public:
+    static const unsigned int kDefaultModifiableColor = 0xffffff;
+
     bool HasNormals() const
     {
         if (m_flags & E_SMS_NORMALS)
@@ -229,7 +233,12 @@ public:
     void FreeStripResource(bool bNotPositions);
     void FreeMorphStripResource();
     void FreeLatticeResource();
-    unsigned int CreateRCPrimitive(unsigned int stripLength, ERC* prc, ESMSStrip* pStrip, bool, bool, bool);
+    unsigned int CreateRCPrimitive(unsigned int stripLength,
+                                   ERC* prc,
+                                   ESMSStrip* pStrip,
+                                   bool,
+                                   bool wallMode,
+                                   bool morph);
     void CreateVertexMorphRCPrimitive(unsigned int stripLength, ERC* prc, ESMSStrip* pStrip);
     void ReadPositions(EFile* s, ESMSStrip* pStrip, bool weighting);
     void ReadTexCoords(EFile* s, ESMSStrip* pStrip);
@@ -252,7 +261,9 @@ public:
     int ReadMorphDeltas(const unsigned char* pData, ESMSStrip* pStrip);
     unsigned int ReadIndices(const unsigned char* pData, ESMSStrip* pStrip, int modelVersion, int* pSize);
     int Read(const unsigned char* pData, int modelVersion);
+    void RemoveEmptyStrips();
 #endif
+    static const char* GetComponentName(unsigned int component);
     void DrawWireFrame(ERC*);
     void AllocateStripsMorph();
     void AllocateMorphTargetArray(unsigned int numCurrentBrowseMorphTargets, unsigned int numMorphRegions);
@@ -272,6 +283,8 @@ public:
     void BuildDisplayList(bool, const char* owner, bool wallMode, float minX, float maxX);
     void GetMinMaxX(float* pMin, float* pMax);
     bool CanColorBeModified();
+    void ModifyColor(unsigned int color);
+    unsigned int GetModifiableColor();
     void TransformModelUV(const EVec2& scale,
                           const EVec2& translate,
                           unsigned int shaderId,

@@ -6,6 +6,8 @@
 
 E_IMPLEMENT_TYPE(EIDirLight, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EIDirLight)
+
 EIDirLight::EIDirLight() { m_vDir.Set(0.0f, 0.0f, -1.0f); }
 
 void EIDirLight::Write(EStream& s)

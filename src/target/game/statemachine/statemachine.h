@@ -26,6 +26,15 @@ public:
         kFlagAutoTestLog = 1 << 1
     };
 
+    StateMachineState(int stateId, int nextStateId)
+        : m_stateId(stateId)
+        , m_nextStateId(nextStateId)
+        , m_parentStateMachine(NULL)
+        , m_stage(-1)
+        , m_bitFlags(0)
+        , m_bStateChangeDoesUpdate(true)
+    {
+    }
     virtual ~StateMachineState() {}
     virtual void Startup() {}
     virtual void Shutdown() {}
@@ -38,15 +47,6 @@ public:
     void OwnerReturnFromState(int returnVal);
     int OwnerGetReturnVal() const;
     void OwnerResetReturnVal();
-    StateMachineState(int stateId, int nextStateId)
-        : m_stateId(stateId)
-        , m_nextStateId(nextStateId)
-        , m_parentStateMachine(NULL)
-        , m_stage(-1)
-        , m_bitFlags(0)
-        , m_bStateChangeDoesUpdate(true)
-    {
-    }
     int GetStateId() const { return m_stateId; }
     StateMachine* GetStateMachine() { return m_parentStateMachine; }
     void SetStage(int stage) { m_stage = stage; }
@@ -118,6 +118,10 @@ public:
 
     StateMachineState* GetCurState() const { return m_pCurState; }
 
+    StateMachineState* GetLastState() const { return m_pLastState; }
+
+    StateMachineState* GetCallingState() const { return m_pCallingState; }
+
     void SetCallingState(StateMachineState* pState) { m_pCallingState = pState; }
 
     float GetSecondsInCurState() const { return m_fSecondsInCurState; }
@@ -142,6 +146,19 @@ private:
 class StateMachine : public StateMachineState
 {
 public:
+    StateMachine(int stateId, int machId)
+        : StateMachineState(stateId, -1)
+        , m_machineId(machId)
+        , m_parentStateMachineManager(NULL)
+        , m_bPauseUpdate(false)
+        , m_fDeltaSeconds(0.0f)
+        , m_pPendingCall(NULL)
+        , m_bPendingReturn(false)
+        , m_iPendingReturnVal(kReturnNone)
+        , m_iReturnVal(kReturnNone)
+        , m_bEnabled(true)
+    {
+    }
     virtual ~StateMachine() {}
     virtual void Startup() { StateMachineState::Startup(); }
     virtual void Shutdown()
@@ -157,7 +174,12 @@ public:
     void CallState(int stateId);
     void ReturnFromState(int returnVal);
     int GetCurStateId() const;
+    int GetCurStateStage() const;
+    int GetPushedStateId() const;
+    int GetLastStateId() const;
+    int GetCallingStateId() const;
     StateMachineState* AddState(StateMachineState* pState);
+    void RemoveAllStates();
     void DeleteAllStates();
     float GetTimeInState() const;
     StateMachineState* FindStateById(int stateId);
@@ -165,19 +187,6 @@ public:
     void SetState(StateMachineState* pState);
     void PushStatus();
     void PopStatus();
-    StateMachine(int stateId, int machId)
-        : StateMachineState(stateId, -1)
-        , m_machineId(machId)
-        , m_parentStateMachineManager(NULL)
-        , m_bPauseUpdate(false)
-        , m_fDeltaSeconds(0.0f)
-        , m_pPendingCall(NULL)
-        , m_bPendingReturn(false)
-        , m_iPendingReturnVal(kReturnNone)
-        , m_iReturnVal(kReturnNone)
-        , m_bEnabled(true)
-    {
-    }
     int GetMachineId() const { return m_machineId; }
     float GetFrameDeltaTime() const { return m_fDeltaSeconds; }
     int GetReturnVal() const { return m_iReturnVal; }

@@ -3,6 +3,12 @@
 #include "common/base/e_standard_macros.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/simulator/core/tiles.h"
+#include "target/game/simulator/utility/stringbuffer.h"
+#include "common/base/stdio/ea_printf.h"
+
+static const float kWorldUnitsPerTile = 3.0f;
+static const float kWorldUnitsPerSubtile = 0.1875f;
+static const float kSubtilesPerWorldUnit = 5.3333335f;
 
 enum RotationAxis
 {
@@ -19,10 +25,14 @@ float AltToIso(const float& inAlt)
     return inAlt * k1Over2Root6;
 }
 
-float AltToWorld(const float& inAlt) { return 3.0f * AltToIso(inAlt); }
+float TilesToWorld(const float& inTiles) { return kWorldUnitsPerTile * inTiles; }
 
-static const float kWorldUnitsPerSubtile = 0.1875f;
-static const float kSubtilesPerWorldUnit = 5.3333335f;
+float AltToWorld(const float& inAlt) { return kWorldUnitsPerTile * AltToIso(inAlt); }
+
+float SubtilesToWorld(const float& inSubtiles) { return kWorldUnitsPerSubtile * inSubtiles; }
+
+EVec3 IsoFracsToWorld(const EVec3& inLoc)
+{ return EVec3(kWorldUnitsPerSubtile * inLoc.y, AltToWorld(inLoc.z), kWorldUnitsPerSubtile * inLoc.x); }
 
 EVec3 IsoFracsToWorld(const float& x, const float& y, const float& z)
 { return EVec3(kWorldUnitsPerSubtile * y, AltToWorld(z), kWorldUnitsPerSubtile * x); }
@@ -85,32 +95,61 @@ EMat4 RotationTf(RotationAxis inAxis, const float& inAngle)
     return result;
 }
 
+float IsoDistance(const FTilePt& inPt1, const FTilePt& inPt2)
+{
+    float dx = inPt1.x.whole - inPt2.x.whole;
+    float dy = inPt1.y.whole - inPt2.y.whole;
+    return sqrtf(dx * dx + dy * dy);
+}
+
 signed short GetObjectDirectionFromWorldDirectionVector(const EVec3& v3Direction)
 {
-    float fX = ANGLE_RTOD(acosf(v3Direction.x));
-    float fY = ANGLE_RTOD(asinf(v3Direction.y));
+    float fX = acosf(v3Direction.x);
+    fX = ANGLE_RTOD(fX);
+    float fY = asinf(v3Direction.y);
+    fY = ANGLE_RTOD(fY);
 
     if (fX < 22.5f)
+    {
         return kTileDirectionWest;
-    if (fX < 67.5f)
+    }
+    else if (fX < 67.5f)
     {
         if (fY < -22.5)
+        {
             return kTileDirectionSouthWest;
-        return kTileDirectionNorthWest;
+        }
+        else
+        {
+            return kTileDirectionNorthWest;
+        }
     }
-    if (fX < 112.5f)
+    else if (fX < 112.5f)
     {
         if (fY < 0.0f)
+        {
             return kTileDirectionSouth;
-        return kTileDirectionNorth;
+        }
+        else
+        {
+            return kTileDirectionNorth;
+        }
     }
-    if (fX < 157.5f)
+    else if (fX < 157.5f)
     {
         if (fY < -22.5)
+        {
             return kTileDirectionSouthEast;
-        return kTileDirectionNorthEast;
+        }
+        else
+        {
+            return kTileDirectionNorthEast;
+        }
     }
-    return kTileDirectionEast;
+    else
+    {
+        return kTileDirectionEast;
+    }
 }
 
 EVec3 GetWorldDirectionVectorFromObjectDirection(short dir)
@@ -135,4 +174,11 @@ EVec3 GetWorldDirectionVectorFromObjectDirection(short dir)
             return EVec3(0.7071f, 0.7071f, 0.0f);
     }
     return EVec3(0.0f, 0.0f, 0.0f);
+}
+
+void AltToString(const float& inAlt, StringBuffer& outString)
+{
+    char numStr[64];
+    Sprintf(numStr, "%f", inAlt);
+    outString.append(numStr, -1);
 }

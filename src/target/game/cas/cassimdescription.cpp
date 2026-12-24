@@ -3,14 +3,14 @@
 #include "target/game/simulator/qdata/createsimdata.h"
 #include "target/game/simulator/core/clothingitem.h"
 #include "target/game/cas/caseventchangecharacter.h"
-#include "morphutilities.h"
+#include "target/game/cas/morphutilities.h"
 #include "target/game/simulator/core/recon.h"
 #include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/resource/e_rquickdata.h"
 #include "target/game/global.h"
 #include "common/base/core/wcharutil.h"
-#include "textureblendinfo.h"
-#include "casutils.h"
+#include "target/game/cas/textureblendinfo.h"
+#include "target/game/cas/casutils.h"
 #include "common/engine/effects/effectsfunctions.h"
 #include "target/game/simulator/core/planmanager.h"
 #include "target/game/simulator/core/inventory.h"
@@ -18,7 +18,7 @@
 #include "target/game/simulator/core/neighbor.h"
 #include "target/game/simulator/core/family.h"
 #include "target/game/simulator/core/globs.h"
-#include "simbodypart.h"
+#include "target/game/cas/simbodypart.h"
 #include "target/game/simulator/qdata/weatherdata.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/quickdatas.h"
@@ -26,6 +26,14 @@
 #include "common/base/core/e_math.h"
 
 static const int kMaxAspirationValue = 11;
+
+const char CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_NUM_MAPS][4] = { "ul", "ur", "ll", "lr" };
+const unsigned char CasSimDescription::s_nudeTattooIndex[Sim::kNUM_TATTOO_LOCATIONS_TSC6][Character::kNumSimGenders] = {
+    { 0, 0 },
+    { 0, 0 },
+    { 0, 0 },
+    { 0, 0 }
+};
 
 CasSimDescription::CasSimDescription(bool bMale)
     : m_nThumbnailIndex(kINVALID_THUMBNAIL_INDEX)
@@ -663,6 +671,15 @@ void CasSimDescription::SetModelCodeIndex(Character::eBodyPart part, unsigned ch
 unsigned char& CasSimDescription::ModelCodeIndex(Character::eBodyPart part)
 { return m_pBodyPart[GetBodyPartIndex(part)]->ModelCodeIndex(); }
 
+unsigned char CasSimDescription::GetModelIndex(Character::eBodyPart part) const
+{ return m_pBodyPart[GetBodyPartIndex(part)]->ModelIndex(); }
+
+void CasSimDescription::SetModelIndex(Character::eBodyPart part, unsigned char newIndex)
+{ m_pBodyPart[GetBodyPartIndex(part)]->ModelIndex() = newIndex; }
+
+unsigned char& CasSimDescription::ModelIndex(Character::eBodyPart part)
+{ return m_pBodyPart[GetBodyPartIndex(part)]->ModelIndex(); }
+
 unsigned char CasSimDescription::GetStyleIndex(Character::eBodyPart part) const
 { return m_pBodyPart[GetBodyPartIndex(part)]->StyleIndex(); }
 
@@ -681,6 +698,15 @@ void CasSimDescription::SetTextureIndex(Character::eBodyPart part, unsigned char
 unsigned char& CasSimDescription::TextureIndex(Character::eBodyPart part)
 { return m_pBodyPart[GetBodyPartIndex(part)]->TextureIndex(); }
 
+unsigned char CasSimDescription::GetDegradationState(Character::eBodyPart part) const
+{ return m_pBodyPart[GetBodyPartIndex(part)]->DegradationState(); }
+
+void CasSimDescription::SetDegradationState(Character::eBodyPart part, unsigned char newState)
+{ m_pBodyPart[GetBodyPartIndex(part)]->DegradationState() = newState; }
+
+unsigned char& CasSimDescription::DegradationState(Character::eBodyPart part)
+{ return m_pBodyPart[GetBodyPartIndex(part)]->DegradationState(); }
+
 float CasSimDescription::GetMorphTargetValue(Sim::eMorphTargetRegion region) const
 { return m_fMorphTargetValues[region]; }
 
@@ -688,6 +714,13 @@ float& CasSimDescription::MorphTargetValue(Sim::eMorphTargetRegion region) { ret
 
 void CasSimDescription::SetMorphTargetValue(Sim::eMorphTargetRegion region, float f)
 { m_fMorphTargetValues[region] = f; }
+
+EString CasSimDescription::GetFullName() const
+{
+    EString strFullName;
+    strFullName.Format("%S %S", m_firstName, m_lastName);
+    return strFullName;
+}
 
 char* CasSimDescription::GetTypeCode() const
 {
@@ -698,6 +731,15 @@ char* CasSimDescription::GetTypeCode() const
     return m_pBodyPartTypeInfoTable->typeCode[Character::kSimFemale];
 }
 
+const char* CasSimDescription::GetBodyTypeName() const
+{
+    if (m_nBodyType < Sim::kNUM_BODYTYPES)
+    {
+        return m_pBodyPartTypeInfoTable->bodyTypes[m_nBodyType];
+    }
+    return "unknown";
+}
+
 const char* CasSimDescription::GetSkinColorName() const
 {
     if (m_nSkinColor < kNumSkinColors)
@@ -706,6 +748,9 @@ const char* CasSimDescription::GetSkinColorName() const
     }
     return "";
 }
+
+const char* CasSimDescription::GetClothingSetName(Character::eBodyPart bodyPart) const
+{ return m_pBodyPart[GetBodyPartIndex(bodyPart)]->GetClothingSetName(); }
 
 SimBodyPart* CasSimDescription::GetBodyPart(Character::eBodyPart bodyPart) const
 { return m_pBodyPart[GetBodyPartIndex(bodyPart)]; }
@@ -908,6 +953,12 @@ unsigned int CasSimDescription::GetCompositeTextureID(const char* szBaseName, Si
     return EResourceManager::CalcId(strName.c_str(), true);
 }
 
+unsigned int CasSimDescription::GetModelID(Character::eBodyPart bodyPart) const
+{ return m_pBodyPart[GetBodyPartIndex(bodyPart)]->GetModelID(); }
+
+unsigned int CasSimDescription::GetTextureID(Character::eBodyPart bodyPart, bool bLowRes) const
+{ return m_pBodyPart[GetBodyPartIndex(bodyPart)]->GetTextureID(bLowRes); }
+
 unsigned int CasSimDescription::GetSkinTexturesDatasetID(bool bLowRes) const
 {
     if (m_nSkinColor < kNumSkinColors)
@@ -918,6 +969,13 @@ unsigned int CasSimDescription::GetSkinTexturesDatasetID(bool bLowRes) const
     }
     return 0;
 }
+
+unsigned char CasSimDescription::GetNumPossibleModelCodes(Character::eBodyPart bodyPart) const
+{ return m_pBodyPart[GetBodyPartIndex(bodyPart)]->GetNumPossibleModelCodes(); }
+
+unsigned char CasSimDescription::GetNumPossibleStyles(Character::eBodyPart bodyPart,
+                                                      unsigned char nModelCodeIndex) const
+{ return m_pBodyPart[GetBodyPartIndex(bodyPart)]->GetNumPossibleStyles(nModelCodeIndex); }
 
 unsigned int CasSimDescription::GetValidClothingSetIndexes(
     Character::eBodyPart bodyPart,
@@ -1114,6 +1172,25 @@ void CasSimDescription::RemoveClothesForTattoo()
     }
 }
 
+BitFlags<unsigned int> CasSimDescription::Degrade(Character::eBodyPart bodyPart)
+{
+    SimBodyPart* pSimBodyPart = m_pBodyPart[GetBodyPartIndex(bodyPart)];
+    BitFlags<unsigned int> nDegRepResult = pSimBodyPart->Degrade();
+    if (nDegRepResult)
+    {
+        ClothingItem* pClothingItem = pSimBodyPart->GetClothingItem();
+        if (pClothingItem)
+        {
+            pClothingItem->CopyFromSimBodyPart(pSimBodyPart);
+        }
+
+        pSimBodyPart->SetCurrentHitPoints(pSimBodyPart->GetHitPointsPerDegradationState());
+        pSimBodyPart->SetIsDamaged(true);
+    }
+
+    return nDegRepResult;
+}
+
 BitFlags<unsigned int> CasSimDescription::Repair(Character::eBodyPart bodyPart)
 {
     SimBodyPart* pSimBodyPart = m_pBodyPart[GetBodyPartIndex(bodyPart)];
@@ -1137,6 +1214,17 @@ BitFlags<unsigned int> CasSimDescription::DegradeSkin()
     if (m_nSkinDegradationState + 1 < m_pBodyPartTypeInfoTable->skinNumDegradationStates)
     {
         m_nSkinDegradationState = m_nSkinDegradationState + 1;
+        nDegRepResult.setFlag(Sim::kDegRepResultDegradationStateChanged, true);
+    }
+    return nDegRepResult;
+}
+
+BitFlags<unsigned int> CasSimDescription::RepairSkin()
+{
+    BitFlags<unsigned int> nDegRepResult(0);
+    if (m_nSkinDegradationState > 0)
+    {
+        m_nSkinDegradationState = m_nSkinDegradationState - 1;
         nDegRepResult.setFlag(Sim::kDegRepResultDegradationStateChanged, true);
     }
     return nDegRepResult;
@@ -1771,8 +1859,6 @@ bool CasSimDescription::ChangeEventTypeHasMoreThanOneOption(CasEventChangeCharac
     return maxIndex > 1;
 }
 
-const char* CasSimDescription::GetPartDumpFormat() { return "%4s: C%02u/MC%02u/M%02u/S%02u/T%02u/D%02u :: (%s)/(%s)"; }
-
 bool CasSimDescription::ChangeToCostume(const char* szCostumeName)
 {
     const Sim::CostumesTSC6* pCostumeData = CasUtils::GetCostumeData(szCostumeName);
@@ -2057,10 +2143,13 @@ BitFlags<unsigned int> CasSimDescription::ApplyDamage(short nNeighborID,
     return simDamageResult;
 }
 
-const char CasSimDescription::s_SimPartsMapNames[Sim::kSIMPARTS_NUM_MAPS][4] = { "ul", "ur", "ll", "lr" };
-const unsigned char CasSimDescription::s_nudeTattooIndex[Sim::kNUM_TATTOO_LOCATIONS_TSC6][Character::kNumSimGenders] = {
-    { 0, 0 },
-    { 0, 0 },
-    { 0, 0 },
-    { 0, 0 }
-};
+EString CasSimDescription::GetBodyPartInfo(Character::eBodyPart bodyPart) const
+{
+    EString strInfo;
+    SimBodyPart* pBodyPart = m_pBodyPart[GetBodyPartIndex(bodyPart)];
+    strInfo.Format("%4s: C%02u/MC%02u/M%02u/S%02u/T%02u/D%02u :: (%s)/(%s)", GetBodyPartName(bodyPart),
+                   pBodyPart->GetClothingSetIndex(), pBodyPart->ModelCodeIndex(), pBodyPart->ModelIndex(),
+                   pBodyPart->StyleIndex(), pBodyPart->TextureIndex(), pBodyPart->DegradationState(),
+                   pBodyPart->GetModelName().c_str(), pBodyPart->GetTextureName(false).c_str());
+    return strInfo;
+}

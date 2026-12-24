@@ -15,6 +15,10 @@ public:
 
     bool operator==(const ObjectDataID& other) const;
 
+    bool operator!=(const ObjectDataID& other) const;
+
+    bool IsValid() const;
+
     void SetNamespaceID(unsigned int namespaceID);
     void SetResourceID(unsigned short resourceID);
 

@@ -34,6 +34,13 @@ void SplitPath(const StringBuffer& fullPath, StringBuffer& directory, StringBuff
     extension.append(fullPath.c_str() + lastDot, -1);
 }
 
+void ExtractDirectory(const StringBuffer& path, StringBuffer& directory)
+{
+    StackString<kMaxPathLength> name;
+    StackString<kMaxPathLength> ext;
+    SplitPath(path, directory, name, ext);
+}
+
 void ExtractFileName(const StringBuffer& path, StringBuffer& name)
 {
     StackString<kMaxPathLength> ext;

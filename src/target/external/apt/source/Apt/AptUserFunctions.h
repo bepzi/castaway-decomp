@@ -23,6 +23,7 @@ enum AptGetBytesEnum
 struct AptUserFunctions
 {
     AptUserFunctions();
+    void ClearSavedInputFunctions();
 
     void* (*pfnMemAlloc)(size_t);
     void (*pfnMemFree)(void*);

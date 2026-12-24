@@ -23,8 +23,6 @@ public:
         kStateCheckingDelay = 11
     };
 
-    static const float kCheckingDelay;
-
 public:
     BootTarget();
     virtual ~BootTarget();
@@ -33,17 +31,18 @@ public:
     virtual void DialogClosedCallback();
     virtual void Update();
     bool IsFinished();
+    void SpawnNoSpaceDialog();
     void SpawnHDDNoSpaceDialog();
+    void SpawnNoCardDialog();
+    void SpawnNoMemCardsDialog();
     void SpawnHDDUnformattedDialog();
     void SpawnHDDNoFoldersDialog();
     void SpawnHDDNoFilesDialog();
     void SpawnCheckingDialog();
-    void SpawnNoSpaceDialog();
-    void SpawnNoMemCardsDialog();
     bool HaveCardsChanged();
+    bool HasSavedGame();
     bool CheckDevices();
     bool CanSave();
-    void StartSecondCardCheck();
     bool HasAnyDevice() const
     {
         if (!m_bCard1InSlot && !m_bCard2InSlot && !m_bHDDReady)

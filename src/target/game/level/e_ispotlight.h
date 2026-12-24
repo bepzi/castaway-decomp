@@ -6,13 +6,14 @@
 #include "common/base/core/e_typeinfo.h"
 #include <new>
 
+class EFile;
 class EStream;
 class ETypeInfo;
 
 class EISpotLight : public EILight
 {
 public:
-    E_DECLARE_TYPE(EISpotLight, EILight);
+    E_DECLARE_INSTANCE_TYPE(EISpotLight, EILight)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Setup();
@@ -30,5 +31,9 @@ protected:
     float m_cosFalloffStartAngle;
     float m_cosFalloffEndAngle;
 };
+
+EStream& operator<<(EStream& s, EISpotLight* pD);
+EStream& operator>>(EStream& s, EISpotLight*& pD);
+EFile& operator>>(EFile& s, EISpotLight*& pD);
 
 #endif

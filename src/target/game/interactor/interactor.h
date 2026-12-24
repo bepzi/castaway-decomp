@@ -7,6 +7,7 @@
 #include "target/game/ui/core/uisupport.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/interactor/interactorinputmanager.h"
+#include "common/engine/utility/e_ctrl.h"
 #include "target/game/interactor/interactorutils.h"
 #include "common/engine/utility/interestfade.h"
 #include "target/game/simulator/core/tiles.h"

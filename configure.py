@@ -202,15 +202,16 @@ if PS2:
     config.splat_python = args.splat_python
     config.binutils_tag = "2.45"
     config.compilers_tag = "ee-gcc2.95.3-136"
+    config.ps2ld_tag = "d74f6fe08d24e7cf0df48cb570d85ad04db167c5"
     config.asflags = [
         "-no-pad-sections",
         "-EL",
         "-march=r5900",
         "-mabi=eabi",
         "-G0",
-        f"-I build/{config.version}/include",
+        f"-I config/{config.version}",
     ]
-    config.ldflags = ["-EL"]
+    config.ldflags = ["-G0", "-strip-unused-data"]
 
 # Use for any additional files that should cause a re-configure when modified
 config.reconfig_deps = []
@@ -631,17 +632,29 @@ for _lib in config.libs:
 # PS2_LINKED; the others are compiled as well, for objdiff to compare. To link a unit from source, give it its own
 # .data, .bss, ... in config/SLUS-21664/config.yml, then add it to PS2_LINKED.
 PS2_LINKED = {
+    "common/base/core/base_core_engine_dependencies_unity.cpp",
+    "common/base/ps2/base_ps2_unity.cpp",
     "common/Eastl/1.03.00/source/fixed_pool.cpp",
     "common/Eastl/1.03.00/source/hashtable.cpp",
     "common/Eastl/1.03.00/source/red_black_tree.cpp",
+    "common/engine/core/engine_core_unity.cpp",
+    "common/engine/effects/engine_effects2_unity.cpp",
+    "common/engine/effects/engine_effects_unity.cpp",
+    "common/engine/graphics/engine_graphics_unity.cpp",
+    "common/engine/manager/engine_manager_unity.cpp",
     "common/engine/utility/e_cheatmenu.cpp",
+    "target/external/apt/source/Apt/Apt.cpp",
     "target/external/apt/source/Apt/AptActionInterpreter.cpp",
     "target/external/apt/source/Apt/AptAnimation.cpp",
     "target/external/apt/source/Apt/AptArray.cpp",
+    "target/external/apt/source/Apt/AptCIH.cpp",
     "target/external/apt/source/Apt/AptCharacter.cpp",
+    "target/external/apt/source/Apt/AptCharacterInstButton.cpp",
     "target/external/apt/source/Apt/AptDate.cpp",
+    "target/external/apt/source/Apt/AptDisplayList.cpp",
     "target/external/apt/source/Apt/ps2/AptFastStack.cpp",
     "target/external/apt/source/Apt/AptGC.cpp",
+    "target/external/apt/source/Apt/AptInput.cpp",
     "target/external/apt/source/Apt/AptLoad.cpp",
     "target/external/apt/source/Apt/AptMath.cpp",
     "target/external/apt/source/Apt/AptMiscObjects.cpp",
@@ -672,7 +685,43 @@ PS2_LINKED = {
     "target/external/apt/source/Apt/DogmaAllocator.cpp",
     "target/external/apt/source/Apt/string/EAString.cpp",
     "target/external/apt/source/Apt/string/StringPool.cpp",
+    "target/game/cas/game_cas_unity.cpp",
+    "target/game/simulator/core/syncaudio.cpp",
+    "target/game/simulator/core/game_simulator_core2_unity.cpp",
+    "target/game/simulator/objectdata/game_simulator_objectdata_unity.cpp",
+    "target/game/simulator/objectdata/objectdatafactory.cpp",
+    "target/game/statemachine/game_statemachine_unity.cpp",
+    "target/game/ui/targets/game_ui_targets_cas_unity.cpp",
+    "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp",
+    "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp",
+    "target/game/weather/weather_unity.cpp",
 }
+
+# When each unit of the original was compiled, for the units that contain the time.
+PS2_BUILD_TIMES = {
+    "common/base/ps2/base_ps2_unity.cpp": "16:04:12",
+    "common/engine/core/engine_core_unity.cpp": "16:04:23",
+    "common/engine/graphics/engine_graphics_unity.cpp": "16:04:26",
+    "common/engine/manager/engine_manager_unity.cpp": "16:04:27",
+    "common/engine/ps2/engine_ps2_unity.cpp": "16:04:27",
+    "common/engine/resource/engine_resource_unity.cpp": "16:04:28",
+    "target/game/animation/game_animation_unity.cpp": "16:04:46",
+    "target/game/cas/game_cas_unity.cpp": "16:04:48",
+    "target/game/game_unity.cpp": "16:06:01",
+    "target/game/interactor/game_interactor_unity.cpp": "16:04:48",
+    "target/game/level/game_level_unity.cpp": "16:04:51",
+    "target/game/simulator/core/game_simulator_core2_unity.cpp": "16:05:07",
+    "target/game/simulator/core/game_simulator_core_unity.cpp": "16:05:07",
+    "target/game/simulator/core/syncaudio.cpp": "16:04:47",
+    "target/game/statemachine/game_statemachine_unity.cpp": "16:05:22",
+    "target/game/ui/core/game_ui_core_unity.cpp": "16:05:22",
+    "target/game/ui/targets/game_ui_targets_cas_unity.cpp": "16:05:33",
+    "target/game/ui/targets/game_ui_targets_s2c_unity.cpp": "16:05:37",
+    "target/game/ui/targets/game_ui_targets_tsc5_unity.cpp": "16:05:46",
+    "target/game/ui/targets/game_ui_targets_tsc6_unity.cpp": "16:05:47",
+    "target/game/weather/weather_unity.cpp": "16:06:04",
+}
+
 if PS2:
     # EA's code that only the PS2 has. What it replaces (ngc/, wii/) is not in the PS2 split.
     config.libs.append(EaLib("ps2", "base", [
@@ -687,6 +736,9 @@ if PS2:
     for _lib in config.libs:
         for _obj in _lib["objects"]:
             _obj.completed = _obj.name in PS2_LINKED
+            if _obj.name in PS2_BUILD_TIMES:
+                _build_time = f"-DE_BUILD_TIME={PS2_BUILD_TIMES[_obj.name]}"
+                _obj.options["extra_cflags"] = [*_obj.options["extra_cflags"], _build_time]
 
 # Objects that aren't linked into the matching build are still compiled so
 # objdiff can diff them. Define NON_MATCHING for those (and for everything in

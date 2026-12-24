@@ -1123,6 +1123,23 @@ int PlanManager::GetNumUnlockedPlans()
     return count;
 }
 
+void PlanManager::FilterPlans(int filter, int crafting_object)
+{
+    filteredPlans.clear();
+    currentFilter = filter;
+    currentCraftObject = crafting_object;
+
+    PlanList::iterator itr;
+    for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
+    {
+        const Plan* plan = *itr;
+        if (DoesPlanBelongInFilter(filter, plan, crafting_object))
+        {
+            filteredPlans.push_back(plan);
+        }
+    }
+}
+
 const Plan* PlanManager::GetPlan(int filter, const Plan* lastPlan, int crafting_object)
 {
     if (cheatShowAllPlans)
@@ -1458,6 +1475,28 @@ const Plan* PlanManager::GetPlanByTokenID(short tokenID)
     for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
     {
         if ((*itr)->type == kPlanTypeToken && (*itr)->tokenID == tokenID)
+        {
+            return *itr;
+        }
+    }
+
+    return NULL;
+}
+
+const Plan* PlanManager::GetPlanByTokenObjectID(short tokenID)
+{
+    PlanList::iterator itr;
+    for (itr = unlockedPlans.begin(); itr != unlockedPlans.end(); itr++)
+    {
+        if ((*itr)->type == kPlanTypeTokenObject && (*itr)->tokenID == tokenID)
+        {
+            return *itr;
+        }
+    }
+
+    for (itr = lockedPlans.begin(); itr != lockedPlans.end(); itr++)
+    {
+        if ((*itr)->type == kPlanTypeTokenObject && (*itr)->tokenID == tokenID)
         {
             return *itr;
         }

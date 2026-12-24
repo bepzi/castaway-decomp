@@ -23,9 +23,9 @@
 #include "common/engine/manager/e_modelman.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_shaderman.h"
-#include "common/engine/manager/e_textureman.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/e_app.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "common/base/core/e_file.h"
 #include "target/game/assets/shaders.h"
 
@@ -227,6 +227,14 @@ EFile* EResourceManager::GetArchiveFile()
     return m_pArchiveFile;
 }
 
+bool EResourceManager::OpenArchiveFile() { return GetArchiveFile() != NULL; }
+
+bool EResourceManager::IsArchiveFileOpen()
+{
+    EAutoMutex lock(m_dataMutex);
+    return m_pArchiveFile != NULL;
+}
+
 void EResourceManager::CloseArchiveFile()
 {
     m_dataMutex.Acquire(ESyncObject::kWaitForever);
@@ -340,6 +348,20 @@ void EResourceManager::AddDelRefAll()
     {
         AddRef(tempArray[cur].m_id, NULL, 0);
         DelRef(tempArray[cur].m_id, ENABLE_CACHING);
+    }
+}
+
+void EResourceManager::AddRefAllAsync()
+{
+    if (!m_pIndex)
+    {
+        return;
+    }
+
+    int count = GetIndexCount();
+    for (int cur = 0; cur < count; cur++)
+    {
+        AddRefAsync(GetIndexIds()[cur]);
     }
 }
 
@@ -554,6 +576,13 @@ EResource* EResourceManager::AddRefAsync(const char* name)
 }
 
 EResource* EResourceManager::AddRefAsync(unsigned int id) { return addRef(id, NULL, 0, false); }
+
+bool EResourceManager::TryAddRef(const char* name, EResource** ppResource)
+{
+    unsigned int id = CalcId(name, true);
+    EAutoMutex mutex(m_dataMutex);
+    return TryIncrementResource(id, ppResource);
+}
 
 void EResourceManager::AddRef(EResource* pResource)
 {
@@ -774,7 +803,7 @@ bool AudioHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size
     return totalFreed != 0;
 }
 
-static bool FreeManagerMemory(EResourceManager& manager, size_t failSize)
+bool FreeManagerMemory(EResourceManager& manager, size_t failSize)
 {
     if (manager.GetUnreferencedResourceCount())
     {

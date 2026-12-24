@@ -33,6 +33,7 @@ public:
     {
         LightData() : m_radius(0.0f), m_light(NULL) {}
         void Clear();
+        void Evaluate();
 
         EVec3 m_position;
         float m_radius;
@@ -105,6 +106,8 @@ public:
         static const int kNumRooms = 4;
         static const int kMaxLightsPerRoom = 4;
 
+        void AddRoom(int roomId);
+
         char m_roomIds[kNumRooms];
         signed short m_lightIds[kNumRooms][kMaxLightsPerRoom];
     };
@@ -132,6 +135,7 @@ public:
     void GetLightWeightsAtLocation(const EVec3& pos, int roomId, ELightGrid::LightWeight* lightWeights);
     void GetDirectional(EDirLight& DirLight, int roomId);
     const signed short* GetLightsAtLocation(const EVec3& pos, int roomId) const;
+    const ELightGrid::LightData* FindLightData(const EILight* light) const;
 
 private:
     int m_initStage;

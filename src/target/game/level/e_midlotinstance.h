@@ -30,9 +30,23 @@ namespace Effects
     class EParticleObj;
 }
 class InstanceData;
-struct MidLotObject;
 class NLIteratorPtrType;
 class REffectsAttachment;
+
+struct MidLotObject
+{
+    MidLotObject() : charID(0), modelID(0), animID(0), magicCookie(0), searchShaderID(0), replaceShaderID(0) {}
+
+    EVec3 fTransform;
+    EVec3 fRotation;
+    EVec3 fScale;
+    unsigned int charID;
+    unsigned int modelID;
+    unsigned int animID;
+    unsigned int magicCookie;
+    unsigned int searchShaderID;
+    unsigned int replaceShaderID;
+};
 
 class EMidLotInstance : public EBaseInstance
 {
@@ -72,6 +86,11 @@ public:
     };
 
 public:
+    void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
+    void operator delete(void* p) { MainHeap()->Free(p); }
+    unsigned int GetModelID() const { return m_pObjectData->modelID; }
+    unsigned int GetAnimID() const { return m_pObjectData->animID; }
+    unsigned int GetCharID() const { return m_pObjectData->charID; }
     virtual void DrawShadow(ELevelDrawData& renderParam);
     virtual void DrawWithShadow(ELevelDrawData& renderParam, EMat4& shadowMatrix, float shadowAlpha);
     virtual unsigned int VisibilityTest(E3DWindow& win);
@@ -89,8 +108,6 @@ public:
     virtual void SetupBounds();
     virtual void SetupCharacter();
     virtual void DrawDigest(ERC* prc, const DigestGeomShaderPtr* pDigest);
-    void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
-    void operator delete(void* p) { MainHeap()->Free(p); }
     void SetLevel(ERLevel* pLevel) { m_pLevel = pLevel; }
     EAnimController& GetAnimController() { return m_AC; }
     EMat4* GetDrawMatrix() { return &m_mOrient; }
@@ -114,6 +131,7 @@ public:
     static void MidlotOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);
     void FreezeAnimation();
     void LightingCalculation();
+    void ReplaceShader();
 
     static EVec3 s_vDistantPointToForceSkySortOrder;
 
@@ -136,21 +154,6 @@ protected:
     unsigned int m_iAnimDuration;
     TNodeList<Effects::EParticleObj*> m_pParticleObjs;
     bool m_bFreezeAnimation;
-};
-
-struct MidLotObject
-{
-    MidLotObject() : charID(0), modelID(0), animID(0), magicCookie(0), searchShaderID(0), replaceShaderID(0) {}
-
-    EVec3 fTransform;
-    EVec3 fRotation;
-    EVec3 fScale;
-    unsigned int charID;
-    unsigned int modelID;
-    unsigned int animID;
-    unsigned int magicCookie;
-    unsigned int searchShaderID;
-    unsigned int replaceShaderID;
 };
 
 #endif

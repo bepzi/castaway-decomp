@@ -14,10 +14,20 @@ public:
     void copy(const unsigned short* str);
     void copy(const StringBuffer2& other);
     void append(const StringBuffer2& other, int len);
+    int compare(const StringBuffer2& other) const;
+    int compareNoCase(const StringBuffer2& other) const;
+    int compareNoCase(const unsigned short* s2, int s2_len) const;
     unsigned short charAt(int pos) const;
     unsigned short* AddrAt(int pos);
+    void toLower();
+    void appendChar(unsigned short c);
     void appendNum(int num);
     int find(const unsigned short* str, int startPos) const;
+    bool equals(const StringBuffer2& other) const;
+    void appendNum(unsigned int num);
+    void appendNum(long num);
+    bool saveDebug(const char* fileName) const;
+    void appendNum(int num, int digits);
     void assignDebug(const char* str);
 
 private:

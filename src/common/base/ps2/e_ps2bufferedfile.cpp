@@ -1,6 +1,8 @@
 #include "common/base/ps2/e_ps2bufferedfile.h"
 #include <string.h>
 
+EPs2BufferedFile::EPs2BufferedFile() : m_position(0), m_bufferPosition(-1), m_bufferedSize(0) { AllocateBuffer(); }
+
 EPs2BufferedFile::~EPs2BufferedFile() {}
 
 void EPs2BufferedFile::Destroy()
@@ -92,5 +94,11 @@ size_t EPs2BufferedFile::Seek(int offset, EFile::SeekType type)
 }
 
 bool EPs2BufferedFile::Flush() { return false; }
+
+bool EPs2BufferedFile::AllocateBuffer()
+{
+    m_buffer = (unsigned char*)MainHeap()->MallocAlignedWrapper(kBufferSize, 64, 0, 0);
+    return m_buffer != NULL;
+}
 
 void EPs2BufferedFile::FreeBuffer() { MainHeap()->Free(m_buffer); }

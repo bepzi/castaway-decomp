@@ -299,6 +299,7 @@ public:
     PlanManager();
     void LoadPlans();
     void UnloadPlans();
+    void FilterPlans(int filter, int crafting_object);
     const Plan* GetPlan(int filter, const Plan* lastPlan, int crafting_object);
     const Plan* GetAnyPlan(int filter, const Plan* lastPlan, int crafting_object);
     void SendNotification(signed char notification, short data, cXPerson* person);
@@ -306,6 +307,7 @@ public:
     const Plan* GetPlanByID(short planID);
     const Plan* GetPlanByGUID(int guid);
     const Plan* GetPlanByTokenID(short tokenID);
+    const Plan* GetPlanByTokenObjectID(short tokenID);
     void DoStream(ReconBuffer* rb, int);
     void Reset();
     void LockEverything();

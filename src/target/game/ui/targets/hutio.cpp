@@ -4,6 +4,7 @@
 #include <EASTL/algorithm.h>
 #include "common/engine/resource/e_rbinary.h"
 #include "common/engine/manager/e_binaryman.h"
+#include "target/game/iobject.h"
 #include "target/game/memorymeterwin.h"
 #include "target/game/interactor/objectmanipulator.h"
 #include "target/game/simulator/core/world.h"
@@ -278,6 +279,57 @@ bool HUTIO::PlaceHut(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt, int dir
         return false;
     }
     return true;
+}
+
+bool HUTIO::PlaceFloors(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt)
+{
+    if (!pHutRecipe || !pHutRecipe->IsInitialized())
+    {
+        return false;
+    }
+
+    bool rc = true;
+    cFixedWorld* world = GetFixedWorld();
+    world->PrepareFloorUndoBuffer();
+    for (NLIteratorPtrType* fit = pHutRecipe->m_floorList.Head(); fit != NULL; fit = ENodeList::Next(fit))
+    {
+        HRFloorRecord* rec = TNodeList<HRFloorRecord*>::GetData(fit);
+        CTilePt cTilePt = rec->cTilePt + in_cOffsetPt;
+        if (!world->OutOfBounds(cTilePt))
+        {
+            world->SetFloor(cTilePt, rec->pattern);
+        }
+        else
+        {
+            rc = false;
+        }
+    }
+
+    if (rc)
+    {
+        world->CommitFloorChanges();
+    }
+    else
+    {
+        world->UndoFloorChanges();
+    }
+    return rc;
+}
+
+bool HUTIO::RemoveObjects(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt)
+{
+    bool rc = false;
+    for (const CTilePt* it = pHutRecipe->m_footprintList.begin(); it != pHutRecipe->m_footprintList.end(); ++it)
+    {
+        CTilePt cTilePt = *it + in_cOffsetPt;
+        short objectID = GetObjectModule()->GetTileObjectID(cTilePt);
+        if (objectID)
+        {
+            GetObjectModule()->KillObject(objectID);
+            rc = true;
+        }
+    }
+    return rc;
 }
 
 bool HUTIO::AddObject(const CTilePt& cTilePt, int direction, int guid)

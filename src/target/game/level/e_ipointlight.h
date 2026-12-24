@@ -7,6 +7,7 @@
 #include "common/base/core/e_typeinfo.h"
 #include <new>
 
+class EFile;
 class EStream;
 class ETypeInfo;
 class EVec3;
@@ -14,7 +15,7 @@ class EVec3;
 class EIPointLight : public EILight
 {
 public:
-    E_DECLARE_TYPE(EIPointLight, EILight);
+    E_DECLARE_INSTANCE_TYPE(EIPointLight, EILight)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void LightingParameters(EVec3& vDirectionOut, float& radiusOut, EVec3& vLightPosOut, EVec3& vLightColorOut);
@@ -38,5 +39,9 @@ public:
     float m_falloffEndDistance;
     bool m_distanceFalloffEnabled;
 };
+
+EStream& operator<<(EStream& s, EIPointLight* pD);
+EStream& operator>>(EStream& s, EIPointLight*& pD);
+EFile& operator>>(EFile& s, EIPointLight*& pD);
 
 #endif

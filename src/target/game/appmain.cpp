@@ -1,14 +1,37 @@
 #include "target/game/panelstateman.h"
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_version.h"
+#include "common/engine/core/e_app.h"
+#include "target/game/simulator/core/objectitem.h"
+#include "target/game/simulator/core/objectfolder.h"
+#include "target/game/simulator/core/tiles.h"
 #include "target/game/pictureinpicture.h"
+#include "target/game/level/e_rlevel.h"
 #include "target/game/eroom.h"
+#include "common/engine/graphics/e_rc.h"
 #include "target/game/appmain.h"
 #include "target/game/e_simsdataman.h"
 #include "target/game/simcache.h"
 #include "target/game/statemachine/statemachine.h"
 #include "target/game/memorymeterwin.h"
 #include "target/game/camera.h"
+#include "common/engine/resource/e_rfont.h"
+#include "target/game/ui/targets/castarget_tsc6.h"
+#if defined(EA_PLATFORM_PS2)
+#include "common/engine/core/e_audio.h"
+#include "common/engine/ps2/e_ps2engine.h"
+#include "common/engine/ps2/e_ps2graphics.h"
+#include "target/game/unlockdisplay.h"
+#elif defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/ui/targets/trctarget.h"
+#include "common/engine/wii/e_wiictrlmanager.h"
+#include "common/engine/ngc/e_ngcengine.h"
+#include "common/engine/ngc/e_ngcrenderer.h"
+#include "target/game/Wii/homebuttonmenu.h"
+#include "common/engine/wii/e_wiimemorycard.h"
+#include "target/game/statemachine/trcstate.h"
+#include <revolution/SC/scapi.h>
+#endif
 #include "target/game/ibasesiminstance.h"
 #include "target/game/isiminstance.h"
 #include "target/game/esim.h"
@@ -18,9 +41,6 @@
 #include "target/game/aptstring.h"
 #include "target/game/loadingscreen.h"
 #include "target/game/AptXmlInterfaces.h"
-#include "target/game/cheats.h"
-#include "target/game/plumbbob.h"
-#include "target/game/simhead.h"
 #include <cstring>
 #include <string.h>
 #include "common/engine/manager/e_quickdataman.h"
@@ -42,7 +62,6 @@
 #include "target/game/statemachine/mustates.h"
 #include "common/base/e_standard_heap.h"
 #include "target/game/statemachine/thesims.h"
-#include "common/engine/core/e_app.h"
 #include "target/game/global.h"
 #include "target/game/weather/weather_manager.h"
 #include "target/game/ui/core/uiambient.h"
@@ -52,7 +71,6 @@
 #include "target/game/aptviewer.h"
 #include "target/game/simulator/core/gamesound.h"
 #include "target/game/gamedata.h"
-#include "target/game/level/e_rlevel.h"
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/manager/e_socialanimationsetman.h"
 #include "common/engine/manager/e_soundtrackdataman.h"
@@ -62,7 +80,6 @@
 #include "target/game/animation/boar_animator.h"
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/simulator/core/nghresfile.h"
-#include "common/engine/graphics/e_rc.h"
 #include "common/engine/manager/effects_emitterman.h"
 #include "common/engine/manager/e_ambientscoreman.h"
 #include "common/engine/manager/e_datasetman.h"
@@ -78,8 +95,9 @@
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/timeofday.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "target/game/ui/targets/caftarget.h"
-#include "target/game/ui/targets/castarget_tsc6.h"
+#include "common/engine/resource/e_rflash.h"
 #include "common/engine/resource/e_rshader.h"
 #include "target/game/level/e_levelman.h"
 #include "target/game/simulator/core/commander.h"
@@ -90,20 +108,6 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/ctgmicrotimer.h"
-#if defined(EA_PLATFORM_PS2)
-#include "common/engine/core/e_audio.h"
-#include "common/engine/ps2/e_ps2engine.h"
-#include "common/engine/ps2/e_ps2graphics.h"
-#elif defined(EA_PLATFORM_REVOLUTION)
-#include "target/game/ui/targets/trctarget.h"
-#include "common/engine/wii/e_wiictrlmanager.h"
-#include "common/engine/ngc/e_ngcengine.h"
-#include "common/engine/ngc/e_ngcrenderer.h"
-#include "target/game/Wii/homebuttonmenu.h"
-#include "common/engine/wii/e_wiimemorycard.h"
-#include "target/game/statemachine/trcstate.h"
-#include <revolution/SC/scapi.h>
-#endif
 
 static const int kNghNameLength = 16;
 static const float kHomeButtonEnableDelay = 2.4f;
@@ -111,12 +115,12 @@ static const float kRebootHoldTime = 3.0f;
 static const float kMaxCheatButtonGapMS = 1000.0f;
 static const int kMaxScreenShotNameLength = 256;
 
+float gRebootTimer = 0.0f;
 char ESimsApp::m_nameOfNgh[kNghNameLength];
 PlayerCheats g_playerCheats;
+int ESimsApp::s_startLot = 1;
 char rebootName[256];
 ESimsApp _app;
-int ESimsApp::s_startLot = 1;
-float gRebootTimer;
 volatile int aProfile = 0;
 
 void ESimsApp::SetStartLot(int lot) const
@@ -938,6 +942,7 @@ void ESimsApp::UpdateDraw()
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void ESimsApp::UpdateReset() const
 {
     if (!_pCtrlMan)
@@ -959,6 +964,7 @@ void ESimsApp::UpdateReset() const
         gRebootTimer = 0.0f;
     }
 }
+#endif
 
 void ESimsApp::Update()
 {
@@ -1010,6 +1016,13 @@ void ESimsApp::SetupForMovie() {}
 void ESimsApp::CleanupAfterMovie() {}
 
 EAHeap* ESimsApp::GetMovieHeap() { return ResourceHeap(); }
+
+void ESimsApp::TakeBigScreenshot(int tilesX, int tilesY)
+{
+    m_takeBigScreenshot = true;
+    m_screenShotTilesX = tilesX;
+    m_screenShotTilesY = tilesY;
+}
 
 bool PlayerCheats::Capture(EController* pCtrl)
 {
@@ -1140,6 +1153,8 @@ unsigned short PlayerCheats::CreateBtnMask() const
     }
     return mask;
 }
+
+bool PlayerCheats::IsButtonGapExpired() const { return m_fCurrentMS > kMaxCheatButtonGapMS; }
 
 inline PlayerCheats::~PlayerCheats() {}
 

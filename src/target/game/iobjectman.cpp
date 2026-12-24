@@ -21,6 +21,12 @@ void EIObjectMan::Init() {}
 
 EIObjectMan::~EIObjectMan() {}
 
+bool EIObjectMan::HasObject(unsigned int handle) const
+{
+    ISimInstance* pInst;
+    return m_objects.Find(handle, &pInst) != NULL;
+}
+
 void EIObjectMan::TurnOffAllHighlights(unsigned int flag)
 {
     unsigned int flags = 0;
@@ -250,6 +256,8 @@ ISimInstance* EIObjectMan::AllocSimsObjectInstance(cXObject* pXOb)
     return pRetVal;
 }
 
+bool EIObjectMan::IsEmpty() const { return m_objects.Head() == NULL; }
+
 void EIObjectMan::PostLoad() { ReOrientHouse(false); }
 
 bool APlacementObject(unsigned int guid)
@@ -351,4 +359,34 @@ void EIObjectMan::ReOrientHouse(bool)
             pInst->SetObjOrient();
         }
     }
+}
+
+unsigned int EIObjectMan::GetHandle(const cXObject* pXOb)
+{
+    if (!pXOb)
+    {
+        return -1;
+    }
+
+    for (RBIteratorPtrType* it = m_objects.Head(); it != NULL; it = ERedBlackTree::Next(it))
+    {
+        ISimInstance* pInst = m_objects.GetValue(it);
+        if (pInst->GetXOb() == pXOb)
+        {
+            return m_objects.GetKey(it);
+        }
+    }
+
+    return -1;
+}
+
+ISimInstance* EIObjectMan::GetObject(unsigned int handle) const
+{
+    ISimInstance* pInst;
+    if (!m_objects.Find(handle, &pInst))
+    {
+        return NULL;
+    }
+
+    return pInst;
 }

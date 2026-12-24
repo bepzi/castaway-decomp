@@ -1,5 +1,6 @@
 #include "common/base/e_standard_macros.h"
 #include "common/base/core/e_event.h"
+#include "common/base/e_standard_heap.h"
 #include "common/base/core/e_msgqueue.h"
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_thread.h"
@@ -23,11 +24,7 @@ public:
     static const int kBackgroundThreadPriority = 0;
 #endif
 
-    BackgroundImpl()
-    {
-        m_bInitialized = false;
-        _pBackground = this;
-    }
+    BackgroundImpl();
     virtual void Init();
     virtual void Shutdown();
     virtual void TerminateThread();
@@ -46,6 +43,12 @@ public:
 };
 
 BackgroundImpl _background;
+
+BackgroundImpl::BackgroundImpl()
+{
+    m_bInitialized = false;
+    _pBackground = this;
+}
 
 BackgroundImpl::~BackgroundImpl() {}
 

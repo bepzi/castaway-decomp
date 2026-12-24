@@ -9,6 +9,7 @@ public:
     static const int kBufferSize = 4096;
 
 public:
+    EPs2BufferedFile();
     virtual ~EPs2BufferedFile();
     virtual void Destroy();
     virtual size_t Read(void* pBuffer, size_t nSize);
@@ -18,6 +19,7 @@ public:
     virtual bool Flush();
     bool FillBuffer();
     unsigned int ReadFromBuffer(void* pBuffer, unsigned int nSize);
+    bool AllocateBuffer();
     void FreeBuffer();
 
 protected:

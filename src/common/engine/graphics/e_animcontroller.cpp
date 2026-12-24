@@ -1,8 +1,8 @@
+#include "common/engine/resource/e_rcharacter.h"
 #include "common/engine/graphics/e_graphics.h"
 #include <EABase/eabase.h>
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/graphics/e_quadtree.h"
-#include "common/engine/resource/e_rcharacter.h"
 #include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/core/e_engine.h"
 #include "common/base/e_standard_macros.h"
@@ -32,8 +32,8 @@ static const int kNumOutgoingTempStates = 2;
 static const int kStaticBlendTempState = kNumOutgoingTempStates;
 static const int kNumTempStates = kStaticBlendTempState + 1;
 
-EA_ALIGNED(EACNodeState, tempNodeStates[kNumTempStates][kMaxNodes], 32);
-EA_ALIGNED(float, tempMorphWeightStates[kNumTempStates][EACAttributeStates::kNumMorphWeights], 32);
+EA_ALIGNED(EACNodeState, tempNodeStates[kNumTempStates][kMaxNodes], 16);
+EA_ALIGNED(float, tempMorphWeightStates[kNumTempStates][EACAttributeStates::kNumMorphWeights], 16);
 
 EACTrack::EACTrack()
 {
@@ -830,6 +830,17 @@ float EAnimController::GetSlavePos(EACTrack* pTrack, EACTrack* pMasterTrack)
     return newPos;
 }
 
+float EAnimController::GetSlavePos(eTrackFlags trackFlags, eTrackFlags masterTrackFlags)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    EACTrack* pMasterTrack = GetTrack(masterTrackFlags);
+    if (pTrack && pMasterTrack)
+    {
+        return GetSlavePos(pTrack, pMasterTrack);
+    }
+    return 0.0f;
+}
+
 inline bool EAnimController::AnimateTrack(EACTrack* pTrack, EACAttributeStates& attributeStates, const EMat4* pOrient)
 {
     bool animated = false;
@@ -919,6 +930,25 @@ void EAnimController::AllocNodeMatrices()
     }
 }
 
+void EAnimController::AllocInvNodeMatrices()
+{
+    if (GetNodeCount() != 0)
+    {
+        m_mInvNodes = (EMat4*)_frag.Alloc(GetNodeCount() * sizeof(*m_mInvNodes), 16);
+    }
+    else
+    {
+        m_mInvNodes = NULL;
+    }
+}
+
+void EAnimController::CalcBoundBox(const EMat4& mOrient, EBound3& bOut)
+{
+    EBoundSphere sphere;
+    CalcVisibilitySphere(mOrient, sphere);
+    bOut = EBound3(sphere);
+}
+
 void EAnimController::CalcTightBoundBox(const EMat4& mOrient, EBound3& bOut, bool* includeNodes)
 {
     Compute(mOrient, _framecount);
@@ -942,6 +972,21 @@ void EAnimController::CalcTightBoundBox(const EMat4& mOrient, EBound3& bOut, boo
         {
             bOut += v;
         }
+    }
+}
+
+void EAnimController::CalcTightBoundSphere(const EMat4& mOrient, EBoundSphere& sphereOut)
+{
+    EBound3 bound;
+    CalcTightBoundBox(mOrient, bound, NULL);
+    bound.CalcBoundSphere(sphereOut);
+}
+
+void EAnimController::ClearMorphWeights()
+{
+    for (int i = 0; i < EACAttributeStates::kNumMorphWeights; i++)
+    {
+        m_currentFrameAttributeStates.m_morphWeightStates[i] = 0.0f;
     }
 }
 
@@ -1375,13 +1420,12 @@ void EAnimController::AnimateMorphChannels(EACTrack* pTrack, EACAttributeStates&
         {
             currMorphWeightValue = pAnim->m_constantData[morphChannelPos];
         }
-        else if (pTrack->morphWeightStreams[channelIndex].pMorphWeightDecomp)
-        {
-            currMorphWeightValue = pTrack->morphWeightStreams[channelIndex].pMorphWeightDecomp->GetFrame(pTrack->pos);
-        }
         else
         {
-            currMorphWeightValue = 0.0f;
+            currMorphWeightValue =
+                pTrack->morphWeightStreams[channelIndex].pMorphWeightDecomp ?
+                    pTrack->morphWeightStreams[channelIndex].pMorphWeightDecomp->GetFrame(pTrack->pos) :
+                    0.0f;
         }
 
         if (pTrack->scale != 1.0f)
@@ -1592,6 +1636,20 @@ void EAnimController::ComputeUniformScaleMatrices(const EMat4& mOrient)
     } while (nodeCounter != 0);
 }
 
+void EAnimController::ScaleNodeMatrices(float scale)
+{
+    int nodeCounter = GetNodeCount();
+    EMat4* pmNode = m_mNodes;
+    EACNodeState* pNodeState = m_currentFrameAttributeStates.m_nodeStates;
+    do
+    {
+        pmNode->PreScale(scale);
+        pNodeState->vTrans = (*pmNode)[3];
+        pmNode++;
+        pNodeState++;
+    } while (--nodeCounter != 0);
+}
+
 void EAnimController::ComputeMatrices(const EMat4& mOrient)
 {
     if (GetNodeCount() == 0)
@@ -1628,6 +1686,42 @@ void EAnimController::ComputeMatrices(const EMat4& mOrient)
         pNodeState++;
     } while (--nodeCounter != 0);
 }
+
+void EAnimController::RecalcNodeMatrix(int nIndex)
+{
+    if (nIndex <= 0 || nIndex >= GetNodeCount())
+    {
+        return;
+    }
+
+    ECharacterNode* pCNode = m_pRCharacter->m_nodes + nIndex;
+    EACNodeState* pNodeState = &m_currentFrameAttributeStates.m_nodeStates[nIndex];
+    EMat4 mLocal;
+    if ((pNodeState->flags & E_ACNS_NON_UNIFORM_SCALE) && !pCNode->localRotIsIdentity)
+    {
+        EMat4 mInvLocalOrient = pCNode->mInvLocalRot;
+        mInvLocalOrient.PreTranslate(-pCNode->vPivot);
+
+        EMat4 mLocalOrient;
+        (pCNode->qLocal * pNodeState->qRot).ToMat4(mLocalOrient);
+        mLocalOrient.PreScale(pNodeState->vScale);
+        mLocalOrient.PostTranslate(pNodeState->vTrans + pCNode->vPivot);
+        mLocal = mInvLocalOrient * mLocalOrient;
+    }
+    else
+    {
+        pNodeState->qRot.ToMat4(mLocal);
+        mLocal.PreScale(pNodeState->vScale);
+        mLocal.PreTranslate(-pCNode->vPivot);
+        mLocal.PostTranslate(pNodeState->vTrans + pCNode->vPivot);
+    }
+
+    m_mNodes[nIndex].Mult4x4(mLocal, m_mNodes[pCNode->nParentIndex]);
+    pNodeState->vTrans = m_mNodes[nIndex][3];
+}
+
+void EAnimController::CopyNodeMatrices(EMat4* pmNodesOut)
+{ memcpy(pmNodesOut, m_mNodes, GetNodeCount() * sizeof(*m_mNodes)); }
 
 void EAnimController::StopAllTracks()
 {
@@ -1947,6 +2041,20 @@ void EAnimController::DestroyStreams(EACTrack* pTrack)
 }
 
 void EAnimController::StopTrack(eTrackFlags trackFlags) { DeactivateTrack(GetTrack(trackFlags)); }
+
+void EAnimController::StopSlaveTracks(eTrackFlags trackFlags)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    if (pTrack)
+    {
+        RBIteratorPtrType* si = pTrack->slaveTracks.Head();
+        while (si)
+        {
+            DeactivateTrack(pTrack->slaveTracks.GetValue(si));
+            si = pTrack->slaveTracks.Head();
+        }
+    }
+}
 
 unsigned int EAnimController::GetTrackAnimId(eTrackFlags trackFlags)
 {
@@ -2410,6 +2518,17 @@ void EAnimController::SetTrackIntensity(EACTrack* pTrack, float intensity, bool 
     }
 }
 
+void EAnimController::SetTrackTargetIntensity(eTrackFlags trackFlags, float intensity)
+{
+    intensity = ECLAMP(intensity, 0.0f, 1.0f);
+
+    EACTrack* pTrack = GetTrack(trackFlags);
+    if (pTrack && pTrack->active == true)
+    {
+        pTrack->blendTarget = intensity;
+    }
+}
+
 float EAnimController::GetTrackIntensity(eTrackFlags trackFlags)
 {
     EACTrack* pTrack = GetTrack(trackFlags);
@@ -2507,6 +2626,18 @@ void EAnimController::SetTrackBlendSmooth(eTrackFlags trackFlags, float target, 
     SetTrackBlendSmooth(pTrack, target, speed, threshold);
 }
 
+void EAnimController::SetTrackBlendHermite(EACTrack* pTrack, float target)
+{
+    SetTrackBlendHermite(pTrack, target, pTrack->animDef.blendDuration, pTrack->animDef.blendM1,
+                         pTrack->animDef.blendM2);
+}
+
+void EAnimController::SetTrackBlendHermite(eTrackFlags trackFlags, float target)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    SetTrackBlendHermite(pTrack, target);
+}
+
 void EAnimController::SetTrackBlendHermite(EACTrack* pTrack, float target, float duration, float m1, float m2)
 {
     if (!pTrack)
@@ -2542,6 +2673,12 @@ void EAnimController::SetTrackBlendHermite(EACTrack* pTrack, float target, float
     {
         SetTrackActive(pTrack, true);
     }
+}
+
+void EAnimController::SetTrackBlendHermite(eTrackFlags trackFlags, float target, float duration, float m1, float m2)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    SetTrackBlendHermite(pTrack, target, duration, m1, m2);
 }
 
 void EAnimController::BlendTrackIntensity(EACTrack* pTrack)
@@ -2669,6 +2806,15 @@ void EAnimController::RestartTrack(eTrackFlags trackFlags)
         EACTrack* pSlave = pTrack->slaveTracks.GetValue(si);
         pSlave->pos = GetSlavePos(pSlave, pTrack);
         si = pTrack->slaveTracks.Next(si);
+    }
+}
+
+void EAnimController::SetTrackTime(eTrackFlags trackFlags, float time)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    if (pTrack && pTrack->active == true)
+    {
+        pTrack->time = time;
     }
 }
 
@@ -2815,6 +2961,16 @@ bool EAnimController::IsTrackAnimComplete(eTrackFlags trackFlags)
     return true;
 }
 
+float EAnimController::GetTrackLength(eTrackFlags trackFlags)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    if (pTrack && pTrack->active == true && pTrack->pRAnim.Ptr())
+    {
+        return pTrack->pRAnim->m_nFrames / pTrack->animDef.fps;
+    }
+    return 0.0f;
+}
+
 EAnimDef* EAnimController::GetTrackAnimDef(eTrackFlags trackFlags)
 {
     EACTrack* pTrack = GetTrack(trackFlags);
@@ -2894,6 +3050,14 @@ void EAnimController::SetAllTrackSpeed(float speed)
             m_pTracks[i].speed = -speed;
         }
     }
+}
+
+unsigned int EAnimController::VisibilityTest(const EMat4& mOrient, E3DWindow* pWin)
+{
+    EBoundSphere sphere;
+    Compute(mOrient, _framecount);
+    CalcVisibilitySphere(mOrient, sphere);
+    return VisibilityTestNoCompute(sphere, pWin);
 }
 
 unsigned int EAnimController::VisibilityTestNoCompute(const EBoundSphere& sphere, E3DWindow* pWin)
@@ -3014,6 +3178,13 @@ EVec3 EAnimController::CalcNodePos(int nIndex)
     return mOrient * (m_pRCharacter->m_nodes[nIndex].vPivot * (1.0f / GetModelScaler()));
 }
 
+EQuat EAnimController::CalcNodeRot(int nIndex)
+{
+    EQuat qRot;
+    qRot.FromMat4(GetNodeMatrix(nIndex));
+    return qRot;
+}
+
 EMat4& EAnimController::GetNodeMatrix(int nIndex)
 {
     if (m_mNodes && nIndex >= 0 && nIndex < GetNodeCount())
@@ -3101,24 +3272,20 @@ void EAnimController::CalcNodeBindPose(int nIndex, EMat4& mOrientOut)
     {
         return;
     }
-    if (!m_pRCharacter.Ptr())
-    {
-        return;
-    }
-    if (!m_pRCharacter->m_nodes)
-    {
-        return;
-    }
 
-    ECharacterNode& node = m_pRCharacter->m_nodes[nIndex];
-    if (node.localRotIsIdentity)
+    ERCharacter* pRCharacter = m_pRCharacter.Ptr();
+    if (pRCharacter && pRCharacter->m_nodes)
     {
-        mOrientOut.Translate(node.vPivot);
-    }
-    else
-    {
-        mOrientOut = node.mLocalRot;
-        mOrientOut.PostTranslate(node.vPivot);
+        ECharacterNode& node = pRCharacter->m_nodes[nIndex];
+        if (node.localRotIsIdentity)
+        {
+            mOrientOut.Translate(node.vPivot);
+        }
+        else
+        {
+            mOrientOut = node.mLocalRot;
+            mOrientOut.PostTranslate(node.vPivot);
+        }
     }
 }
 
@@ -3176,6 +3343,35 @@ void EAnimController::CalcNodeOrient(int nIndex, EMat4& mOrientOut)
     }
 
     mOrientOut = mLocal * mNode;
+}
+
+void EAnimController::SetNodeVisibility(int nIndex, bool visible)
+{
+    if (nIndex < 0 || nIndex >= GetNodeCount())
+    {
+        return;
+    }
+
+    unsigned int flags = m_currentFrameAttributeStates.m_nodeStates[nIndex].flags | E_ACNS_VISIBILITY_OVERRIDE;
+    if (visible)
+    {
+        flags &= ~E_ACNS_HIDDEN;
+    }
+    else
+    {
+        flags |= E_ACNS_HIDDEN;
+    }
+    m_currentFrameAttributeStates.m_nodeStates[nIndex].flags = flags;
+}
+
+void EAnimController::ClearNodeVisibility(int nIndex)
+{
+    if (nIndex < 0 || nIndex >= GetNodeCount())
+    {
+        return;
+    }
+
+    m_currentFrameAttributeStates.m_nodeStates[nIndex].flags &= ~E_ACNS_VISIBILITY_OVERRIDE;
 }
 
 void EAnimController::SetTrackActive(EACTrack* pTrack, bool active)
@@ -3241,6 +3437,23 @@ void EAnimController::Enable(bool enable, const EMat4& mOrient)
     m_flags &= ~E_AC_ENABLED;
 }
 
+void EAnimController::SetTrackActive(eTrackFlags trackFlags, bool active)
+{
+    EACTrack* pTrack = GetTrack(trackFlags);
+    if (pTrack)
+    {
+        SetTrackActive(pTrack, active);
+    }
+}
+
+void EAnimController::GetTrackInfo(EACTrack* pTrack, unsigned int& animId, float& pos)
+{
+    animId = pTrack->animID;
+    pos = pTrack->pos;
+}
+
+void EAnimController::SetTrackScale(eTrackFlags trackFlags, float scale) { SetTrackScale(GetTrack(trackFlags), scale); }
+
 void EAnimController::SetTrackScale(EACTrack* pTrack, float scale)
 {
     if (scale <= 0.0f)
@@ -3257,6 +3470,15 @@ void EAnimController::SetTrackScale(EACTrack* pTrack, float scale)
     }
 
     pTrack->scale = scale;
+}
+
+float EAnimController::GetTrackScale(EACTrack* pTrack)
+{
+    if (pTrack && pTrack->active == true)
+    {
+        return pTrack->scale;
+    }
+    return 1.0f;
 }
 
 void EAnimController::MirrorBones(EACNodeState* pNodeStates)
@@ -3351,6 +3573,9 @@ bool EAnimController::IsMirrorNeeded()
 
 void EAnimController::AddBoneConstantTranslations(unsigned int boneId, EVec3* pTrans)
 { m_boneConstantDeltaTransMap.SetValue(boneId, (unsigned int)pTrans); }
+
+void EAnimController::AddBoneMorphTranslations(unsigned int boneId, EVec3* pTrans)
+{ m_boneMorphDeltaTransMap.SetValue(boneId, (unsigned int)pTrans); }
 
 void EAnimController::UpdateEnableBoneTranslationFlag()
 {
@@ -3665,4 +3890,10 @@ void EAnimController::IgnoreComputeThisFrame()
     }
 
     m_lastComputeFrame = _framecount;
+}
+
+void EAnimController::ForceCompute(const EMat4& mOrient)
+{
+    m_lastComputeFrame = _framecount - 1;
+    Compute(mOrient, _framecount);
 }

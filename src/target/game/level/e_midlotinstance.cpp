@@ -660,3 +660,21 @@ void EMidLotInstance::SafeDelete()
     Deallocate();
     delete this;
 }
+
+void EMidLotInstance::ReplaceShader()
+{
+    if (m_pObjectData->searchShaderID == 0 || m_pObjectData->replaceShaderID == 0)
+    {
+        return;
+    }
+
+    for (int i = 0; i < m_instanceData.m_nDigest; i++)
+    {
+        if (m_instanceData.m_pDigest[i].m_pShader->GetResId() == m_pObjectData->searchShaderID)
+        {
+            m_instanceData.m_pDigest[i].m_pShader->DelRef();
+            m_instanceData.m_pDigest[i].m_pShader = _shaderman.AddRef(m_pObjectData->replaceShaderID, NULL, 0);
+            break;
+        }
+    }
+}

@@ -13,6 +13,8 @@ EVec3 CasSceneInGame::kMirrorClothingCorners[EMirrorPortal::kMaxCorners] = {
     EVec3(-1.072f, 0.205f, 1.946f),
 };
 const unsigned int CasSceneInGame::CAS_INGAME_ROOM_ID = kModel_casroom_02;
+const unsigned int CasSceneInGame::kMirrorModelID = kModel_cas_default_clothing_mirror2;
+const unsigned int CasSceneInGame::kMirrorPortalShaderID = kShader_mirror;
 const float CasSceneInGame::kMirrorCornerOffset = 0.006f;
 const float CasSceneInGame::kSceneFOV = 45.0f;
 #if defined(EA_PLATFORM_PS2)

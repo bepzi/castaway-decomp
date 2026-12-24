@@ -16,9 +16,12 @@ public:
     virtual bool HDDIsUnformatted();
     EPs2FileSystem();
 
+    static void MakeHostPath(EFixedString& path, const char* fileName);
     static void MakePath(EFixedString& path, const char* fileName, EFile::DeviceType device);
 };
 
 extern EPs2FileSystem _eorFileSys;
+
+extern "C" char* efgets(char* s, int n, FILE* stream);
 
 #endif

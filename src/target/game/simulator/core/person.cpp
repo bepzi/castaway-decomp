@@ -62,6 +62,12 @@ public:
     AutonomyConstantsClient();
 };
 
+const int cXPerson::kSimTicksPerMotiveTick;
+const int kMinMotiveCurvePoints = 1;
+const int kMaxMotiveTick = INT_MAX;
+const int kNoMotiveTick = INT_MIN;
+const size_t cXPerson::kMaxMotiveCurvePoints;
+
 eastl::vector<TilePt, eastl::allocator> PassiveInfluenceMovable::m_TileVector;
 eastl::vector<TilePt, eastl::allocator> PassiveInfluencePortal::m_TileVector;
 Queue<cXPerson*, cXPerson::ROUTING_QUEUE_MAX_SIZE> cXPerson::s_RoutingQueue;
@@ -72,15 +78,19 @@ MotiveCurveArray<kNumMoodWeightCurves> cXPerson::sBoarMoodWeightCurves;
 int cXPerson::s_nNumRoutedThisFrame = 0;
 int cXPerson::s_nNumTrappedThisFrame;
 CCollisionGrid* cXPerson::m_sCollisionGrid = NULL;
+bool gTraceAutonomy = false;
+bool gTraceRouting = false;
 float gMinAutonomyFamilyScore = 0.2f;
 float gMinAutonomyVisitorScore = 0.05f;
 float gMinAutonomySittingScore = 0.1f;
 int gInteractionRandCount = 5;
+float gScoreDistanceAttenuation = 0.00005f;
 float gFunctionalScoreDistanceAttenuation = 3.0f;
 bool cXPerson::sUseScalingInteractionRange = true;
 bool cXPerson::sDumpTFBA = false;
 short cXPerson::sDumpTFBACount = 10;
 bool cXPerson::sbAllowingCheckTreeAds = false;
+int gLowMotiveLevel = -65;
 bool cXPerson::sMoodCurvesSetup = false;
 static AutonomyConstantsClient sTheAutonomyClient;
 static bool sAutonomyConstantsLoaded = false;
@@ -499,6 +509,12 @@ void MotiveInc::DoStream(ReconBuffer* r, int)
     r->ReconInt(&whichMotive, 1);
     r->ReconFloat(&incPerTick, 1);
     r->ReconFloat(&limit, 1);
+}
+
+void TypedMotiveInc::DoStream(ReconBuffer* r, int version)
+{
+    MotiveInc::DoStream(r, version);
+    r->Recon8(&typeToAffectFlags, 1);
 }
 
 bool TypedMotiveInc::ShouldMotiveBeApplied(cXPerson* person)
@@ -1372,6 +1388,30 @@ bool cXPerson::PopFromRoutingQueue(cXPerson* pPerson)
         if (!s_RoutingQueue.Contains(pPerson))
         {
             pPerson->m_bInRoutingQueue = false;
+        }
+        return true;
+    }
+
+    return false;
+}
+
+bool cXPerson::PopFromTrappedQueue(cXPerson* pPerson)
+{
+    if (!pPerson)
+    {
+        return false;
+    }
+    if (pPerson->IsTrappedQueueEmpty())
+    {
+        return true;
+    }
+
+    if (s_TrappedQueue.Peek(0) == pPerson)
+    {
+        s_TrappedQueue.Dequeue(pPerson);
+        if (!s_TrappedQueue.Contains(pPerson))
+        {
+            pPerson->m_bInTrappedQueue = false;
         }
         return true;
     }
@@ -3011,6 +3051,8 @@ float* cXPerson::GetMotiveRef(int i) { return &fMotives.Motive[i]; }
 
 void cXPerson::SetMotive(int i, float v) { fMotives.Motive[i] = v; }
 
+void cXPerson::SetMotiveAtLeast(int i, float v, float minimum) { fMotives.Motive[i] = EMAX(v, minimum); }
+
 void cXPerson::SimMotives()
 {
     if (fData[kObjDataHidden] != 0)
@@ -3151,6 +3193,15 @@ bool cXPerson::RunImmediateAction(Interaction* interaction)
     }
 
     return true;
+}
+
+void cXPerson::ShowSpriteOverInactivePeople(int priority, bool show)
+{
+    SpriteSlot& slot = fSpriteSlots[0];
+    if (slot.GetPriority() <= priority)
+    {
+        slot.SetShowOverInactivePeople(show);
+    }
 }
 
 bool cXPerson::IsIdle() { return !m_bActionExecuting; }
@@ -4356,14 +4407,6 @@ void cXPerson::ForceLocation()
     SetPersonData(kPersonDataLocomotionState, SAnimator2::SANIMATOR2_LOCOMOTION_LAND);
 }
 
-int cXPerson::SetSpriteShowOverInactivePeople(int i, bool show)
-{
-    SpriteSlot& slot = fSpriteSlots[i];
-    int priority = slot.GetPriority();
-    slot.SetShowOverInactivePeople(show);
-    return priority;
-}
-
 bool cXPerson::GosubObjectTree(cXObject* obj, short* locals, short stackObjectID, bool hasIcon)
 {
     if (cXObject::GosubObjectTree(obj, locals, stackObjectID, hasIcon))
@@ -5048,6 +5091,36 @@ int cXPerson::TranslasteToOldPersonDataIndex(int idx, bool)
     return -1;
 }
 
+int cXPerson::GetHighestActionPriority(bool bIncludeCurrent)
+{
+    int highest = -INT_MAX;
+    int numActions = CountActions(bIncludeCurrent);
+    for (int i = 0; i < numActions; i++)
+    {
+        const Interaction* action = GetIndAction(i, bIncludeCurrent);
+        if (action && action->GetPriority() > highest)
+        {
+            highest = action->GetPriority();
+        }
+    }
+    return highest;
+}
+
+int cXPerson::GetLowestActionPriority(bool bIncludeCurrent)
+{
+    int lowest = INT_MAX;
+    int numActions = CountActions(bIncludeCurrent);
+    for (int i = 0; i < numActions; i++)
+    {
+        const Interaction* action = GetIndAction(i, bIncludeCurrent);
+        if (action && action->GetPriority() < lowest)
+        {
+            lowest = action->GetPriority();
+        }
+    }
+    return lowest;
+}
+
 CCollisionGrid* cXPerson::GetStaticCollisionGrid()
 {
     if (m_sCollisionGrid == NULL)
@@ -5058,6 +5131,19 @@ CCollisionGrid* cXPerson::GetStaticCollisionGrid()
 }
 
 void cXPerson::DeleteCollisionGrid() { SAFE_DELETE(m_sCollisionGrid); }
+
+void cXPerson::GetFullName(char* szName, int size)
+{
+    CasSimDescription* pSimDesc = GetSimDescription();
+    if (!pSimDesc)
+    {
+        return;
+    }
+
+    EString strName;
+    strName.Format("%S %S", pSimDesc->m_firstName, pSimDesc->m_lastName);
+    strncpy(szName, strName, size);
+}
 
 void cXPerson::ApplyDamage(const Weather::DamageEvent& damage, short nArmorMultiplier)
 {

@@ -75,6 +75,7 @@ public:
     static bool IsFlowRequestPending() { return m_stateRequest != m_stateCurrent; }
     static StateMachineFlow::eGameState GetFlowRequest() { return m_stateRequest; }
     static StateMachineFlow::eGameState GetCurrentState() { return m_stateCurrent; }
+    static StateMachineFlow::eGameState GetLastState() { return m_stateLast; }
     StateMachineFlow(int id, int type);
 
     static StateMachineFlow::eGameState m_stateRequest;

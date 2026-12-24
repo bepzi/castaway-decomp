@@ -42,6 +42,7 @@ public:
     void TryQuit_DialogSelectionCallback(int sel);
     void DestroyKeyboard();
     void LaunchKeyboard();
+    void SetLastName(const unsigned short* lastName);
 
     static Neighbor* m_spNeighbor;
 

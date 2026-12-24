@@ -1,3 +1,4 @@
+#include "target/game/esim.h"
 #include "target/game/ui/targets/bbhtarget.h"
 #include "common/base/core/e_debug.h"
 #include "target/game/ui/targets/nv5target.h"
@@ -595,6 +596,13 @@ void UIInventoryManager::RemoveItem(NV5_InventoryTabEnum tabNum, int index)
 {
     UIInventoryItem* item = GetItem(tabNum, index);
     m_pFamilyInventory->RemoveItem(item->GetSimulatorIndex(), 1);
+    RebuildAll();
+}
+
+void UIInventoryManager::RemoveItems(NV5_InventoryTabEnum tabNum, int index, int count)
+{
+    UIInventoryItem* item = GetItem(tabNum, index);
+    m_pFamilyInventory->RemoveItem(item->GetSimulatorIndex(), count);
     RebuildAll();
 }
 

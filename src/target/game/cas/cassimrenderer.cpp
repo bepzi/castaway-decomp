@@ -17,21 +17,21 @@
 #include "target/game/e_simsdataman.h"
 #include "target/game/simrenderer.h"
 #include "target/game/simulator/core/gamesound.h"
-#include "simimagemaker.h"
+#include "target/game/cas/simimagemaker.h"
 #include "common/engine/resource/e_ranim.h"
 #include "common/engine/manager/e_resourceman.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "common/engine/manager/e_ctrlmanager.h"
-#include "casscene.h"
-#include "casmediator.h"
+#include "target/game/cas/casscene.h"
+#include "target/game/cas/casmediator.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/e_engine.h"
 #include "common/engine/manager/e_animman.h"
 #include "target/game/simulator/core/globs.h"
-#include "caseventchangecharacter.h"
-#include "caseventchangefocus.h"
-#include "caseventinitcharacter.h"
-#include "cassimdescription.h"
+#include "target/game/cas/caseventchangecharacter.h"
+#include "target/game/cas/caseventchangefocus.h"
+#include "target/game/cas/caseventinitcharacter.h"
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/ui/core/uidb.h"
 #include "common/base/core/wcharutil.h"
 #include "common/base/core/e_string.h"
@@ -442,6 +442,61 @@ void CasSimRenderer::Draw(ERC* prc)
     }
 }
 
+static const int kNumDebugPages = 2;
+static const float kDebugMessageSize = 0.2f;
+static const float kDebugLineSize = 0.05f;
+
+void CasSimRenderer::DrawDebugInfo(void (*pPrint)(float, const char*, ...))
+{
+    static int s_nPage = 0;
+    const char* szNextScreenButton = "L1";
+
+    CasSimDescription* pSimDesc = m_pSimModel->GetSimDescription();
+    if (!pSimDesc)
+    {
+        pPrint(kDebugMessageSize, "No Sim description");
+        return;
+    }
+
+    if (_pCtrlMan->GetController(0)->GetBtnPressed(E_BTN_L, 0))
+    {
+        s_nPage = (s_nPage + 1) % kNumDebugPages;
+    }
+
+    pPrint(kDebugLineSize, "Page %d/%d (%s: next screen)", s_nPage + 1, kNumDebugPages, szNextScreenButton);
+    if (s_nPage == 0)
+    {
+        pPrint(kDebugLineSize, "body type: %s [%d]", pSimDesc->GetBodyTypeName(), pSimDesc->GetBodyType());
+        pPrint(kDebugLineSize, "makeup: %s [%d : %08X]", pSimDesc->GetTattooClothingSetName(Sim::kTATTOO_FACE).c_str(),
+               pSimDesc->GetTattooIndex(Sim::kTATTOO_FACE), pSimDesc->GetTattooTextureID(Sim::kTATTOO_FACE, false));
+        for (unsigned int bodyPart = m_pSimModel->GetBodyPartStart(); bodyPart <= m_pSimModel->GetBodyPartEnd();
+             bodyPart++)
+        {
+            pPrint(kDebugLineSize, pSimDesc->GetBodyPartInfo((Character::eBodyPart)bodyPart).c_str());
+        }
+    }
+    else
+    {
+        bool bInGame = !m_pSimModel->IsHighResolution();
+        pPrint(kDebugLineSize, "Skin UL: %s", pSimDesc->GetSkinTextureName(Sim::kSIMPARTS_MAP_UL, bInGame).c_str());
+        pPrint(kDebugLineSize, "Skin UR: %s", pSimDesc->GetSkinTextureName(Sim::kSIMPARTS_MAP_UR, bInGame).c_str());
+        pPrint(kDebugLineSize, "Skin LR: %s", pSimDesc->GetSkinTextureName(Sim::kSIMPARTS_MAP_LR, bInGame).c_str());
+
+        pPrint(kDebugLineSize, "torso morph: %1.3f",
+               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_TORSO));
+        pPrint(kDebugLineSize, "arms morph: %1.3f",
+               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_ARMS));
+        pPrint(kDebugLineSize, "legs morph: %1.3f",
+               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_LEGS));
+        pPrint(kDebugLineSize, "head morph: %1.3f",
+               pSimDesc->GetLatticeMorphValue(Sim::kLATTICE_MORPH_REGION_SIM_HEAD));
+        pPrint(kDebugLineSize, "eyes morph: %1.3f", pSimDesc->GetMorphTargetValue(Sim::kMORPH_TARGET_REGION_SIM_EYES));
+        pPrint(kDebugLineSize, "nose morph: %1.3f", pSimDesc->GetMorphTargetValue(Sim::kMORPH_TARGET_REGION_SIM_NOSE));
+        pPrint(kDebugLineSize, "lips morph: %1.3f", pSimDesc->GetMorphTargetValue(Sim::kMORPH_TARGET_REGION_SIM_MOUTH));
+        pPrint(kDebugLineSize, "chin morph: %1.3f", pSimDesc->GetMorphTargetValue(Sim::kMORPH_TARGET_REGION_SIM_CHIN));
+    }
+}
+
 void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
 {
     ERAnim* pAnim = (ERAnim*)_animman.GetRef(animId);
@@ -482,39 +537,6 @@ void CasSimRenderer::processEvents(int animId, int iStartTime, int interval)
             break;
         }
     }
-}
-
-void CasSimRenderer::DrawDebugInfo(void (*pPrint)(float, const char*))
-{
-    SimModelTSC6* pModel = m_pSimModel;
-    if (!pModel)
-    {
-        pPrint(0.2f, "No Sim description");
-        return;
-    }
-
-    pPrint(0.05f, "Page %d/%d (%s: next screen)");
-    for (unsigned int bodyPart = pModel->GetBodyPartStart(); bodyPart <= pModel->GetBodyPartEnd(); bodyPart++)
-    {
-        pPrint(0.05f, "body type: %s [%d]");
-    }
-    if (pModel->IsHighResolution())
-    {
-        pPrint(0.05f, "makeup: %s [%d : %08X]");
-    }
-
-    pPrint(0.05f, "Skin UL: %s");
-    pPrint(0.05f, "Skin UR: %s");
-    pPrint(0.05f, "Skin LR: %s");
-
-    pPrint(0.05f, "torso morph: %1.3f");
-    pPrint(0.05f, "arms morph: %1.3f");
-    pPrint(0.05f, "legs morph: %1.3f");
-    pPrint(0.05f, "head morph: %1.3f");
-    pPrint(0.05f, "eyes morph: %1.3f");
-    pPrint(0.05f, "nose morph: %1.3f");
-    pPrint(0.05f, "lips morph: %1.3f");
-    pPrint(0.05f, "chin morph: %1.3f");
 }
 
 void CasSimRenderer::DoSoundEvents(float fDeltaSeconds)
@@ -694,6 +716,18 @@ void CasSimRenderer::PlayPersonalityAnim(short personalityVal)
         default:
             m_nFlags.setFlag(kFlagPersonalityAnimPending, false);
             break;
+    }
+}
+
+void CasSimRenderer::PlaySitIdleFidget()
+{
+    if (rand() % 2 == 0)
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimSitIdleFidgetA]);
+    }
+    else
+    {
+        SetNextAnimation(m_casSimAnimations[kCasSimAnimSitIdleFidgetB]);
     }
 }
 

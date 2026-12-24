@@ -26,11 +26,15 @@ public:
     virtual ~EQuadTree();
     EQuadTree(EQuadTree* pParent, EQuadTree::eQuadrants quadrant);
     EQuadTree(const EVec3& vMin, const EVec3& vMax);
+    EQuadTree* GetRoot();
+    void SetChild(EQuadTree::eQuadrants quadrant, EQuadTree* pChild);
+    void RemoveChild(EQuadTree* pChild);
     EBound3 GetChildBoundingBox(EQuadTree::eQuadrants quadrant);
     void SetupBoundingBoxFromParent(EQuadTree::eQuadrants quadrant);
     void SetQuadTreeSMS(ESubModelShader* pSMS);
     void SetActualBoundingBoxFromSMS();
     EQuadTree* ComputeParentForSMS(EBound3& smsBB, unsigned int depth);
+    ESubModelShader* GetSMSForPoint(const EVec3& vPos);
     void UpdateActualBoundingBox();
     void GetSMSListForRayIntersection(EVec3 ray, TArray<ESubModelShader*, TArrayDefaultAllocator>& smsArray);
     void GetSMSListForFrustumVisibility(E3DWindow* pWin, TArray<unsigned int, TArrayDefaultAllocator>& smsIdArray);
@@ -38,6 +42,7 @@ public:
                                         TArray<unsigned int, TArrayDefaultAllocator>& smsIdArray,
                                         TArray<unsigned int, TArrayDefaultAllocator>& smsCheckArray,
                                         TArray<EVec3, TArrayDefaultAllocator>& smsCenters);
+    void GetSMSList(TArray<unsigned int, TArrayDefaultAllocator>& smsIdArray);
 
     static unsigned int kTriangleThreshold;
     static float kActualBBZHeight;

@@ -3,6 +3,7 @@
 #include "common/engine/resource/e_resource.h"
 #include "common/engine/core/e_ordertabledata.h"
 #include "common/base/core/e_vec3.h"
+#include "common/base/core/e_vec4.h"
 #include "common/engine/resource/e_rshader.h"
 #include "e_rlevel.h"
 #include "common/engine/core/e_engine.h"
@@ -12,11 +13,17 @@
 class Emitter : public EInstance
 {
 public:
+    Emitter(pemitter* pEmitter);
     virtual ~Emitter();
     virtual unsigned int VisibilityTest(E3DWindow&);
     virtual void Draw(ELevelDrawData&);
     virtual const char* GetInstName(EInstance::InstType& type);
     void Destroy();
+    void Pause(bool bPause);
+    void SetPos(const EVec3& vPos);
+    void SetScale(float fScale);
+    void Reset();
+    static void GetFacingOrient(const EVec3& vDir, float fSpin, EMat4& mOrient);
     static void PEmitterSubmitParticlesCB(ELevelDrawData& renderParam, EOrderTableData* pOTD);
 
 private:
@@ -30,6 +37,14 @@ public:
 int g_nParticleSprites = 0;
 ERC* g_pRC = NULL;
 PVector4* g_pParticleVectors = NULL;
+
+#if defined(EA_PLATFORM_REVOLUTION)
+static EMat4 g_DefaultFacingMat;
+#endif
+
+static const float kMaxFacingZ = 0.75f;
+
+Emitter::Emitter(pemitter* pEmitter) { m_pEmitter = pEmitter; }
 
 void Emitter::Destroy()
 {
@@ -46,6 +61,33 @@ Emitter::~Emitter()
         Destroy();
     }
 }
+
+void Emitter::Pause(bool bPause)
+{
+    if (m_pEmitter)
+    {
+        if (bPause)
+        {
+            m_pEmitter->nFlags |= PEMITTER_FLAG_PAUSED;
+        }
+        else
+        {
+            m_pEmitter->nFlags &= ~PEMITTER_FLAG_PAUSED;
+        }
+    }
+}
+
+void Emitter::SetPos(const EVec3& vPos)
+{
+    if (m_pEmitter)
+    {
+        m_pEmitter->LcsWcs.m[3][0] = vPos.x;
+        m_pEmitter->LcsWcs.m[3][1] = vPos.y;
+        m_pEmitter->LcsWcs.m[3][2] = vPos.z;
+    }
+}
+
+void Emitter::SetScale(float fScale) { m_pEmitter->fScale = fScale; }
 
 void Emitter::PEmitterSubmitParticlesCB(ELevelDrawData& renderParam, EOrderTableData* pOTD)
 {
@@ -101,6 +143,19 @@ void Emitter::Draw(ELevelDrawData&)
     }
 }
 
+void Emitter::GetFacingOrient(const EVec3& vDir, float fSpin, EMat4& mOrient)
+{
+    static EVec4 UnitVec(0.0f, 0.0f, 1.0f, 0.0f);
+
+    EVec3 vFrom(UnitVec.x, UnitVec.y, UnitVec.z);
+    if (vDir.z > kMaxFacingZ)
+    {
+        vFrom = EVec3(1.0f, 0.0f, 0.0f);
+    }
+    mOrient.LookAtDirect(vFrom, vDir, 1.0f);
+    mOrient.PreRotateZ(fSpin * PI);
+}
+
 const char* Emitter::GetInstName(EInstance::InstType& type)
 {
     ERShader* pShader = (ERShader*)m_pEmitter->pTex;
@@ -111,3 +166,5 @@ const char* Emitter::GetInstName(EInstance::InstType& type)
     }
     return "Unnamed Emitter";
 }
+
+void Emitter::Reset() { PEmitterReset(m_pEmitter); }

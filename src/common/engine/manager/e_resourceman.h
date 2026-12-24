@@ -101,6 +101,7 @@ public:
     virtual EResource* AllocateAndLoadResource(EFile*, unsigned int, unsigned int) = 0;
     bool IsValid(unsigned int id) { return GetSize(id) != 0; }
     void SetDiscOffset(unsigned int offset) { m_DiscOffset = offset; }
+    const char* GetResName(unsigned int) const { return ""; }
 
     struct ResourceIndexRecord
     {
@@ -129,38 +130,53 @@ public:
         unsigned int m_len;
     };
 
-    static bool LookupId(EResourceManager* pMan, unsigned int id, unsigned int& pos, unsigned int& len)
-    { return pMan->LookupId(id, pos, len); }
     EResourceManager();
     void CalcPath();
+    bool OpenArchiveFile();
+    bool IsArchiveFileOpen();
     void CloseArchiveFile();
+    bool HasIndex() const { return m_pIndex != NULL; }
+    const ResourceIndexHeader* GetIndexHeader() const { return (const ResourceIndexHeader*)m_pIndex; }
     bool IsIndexExtended() const { return !m_pIndex[0]; }
+    bool HasIndexExtraData() const
+    {
+        if (IsIndexExtended())
+        {
+            return GetIndexHeader()->m_extraSize != 0;
+        }
+        return false;
+    }
     EResIndexWord* GetIndexIds() const
     {
         int headerSize = IsIndexExtended() ? sizeof(ResourceIndexHeader) : sizeof(EResIndexWord);
         return (EResIndexWord*)((char*)m_pIndex + headerSize);
     }
     ResourceIndexEntry* GetIndexEntries() const { return (ResourceIndexEntry*)(GetIndexIds() + GetIndexCount()); }
-    void GetIndexRecord(int index, ResourceIndexRecord& record) const
+    int GetIndexCount() const;
+    int GetIndexExtraSize() const { return GetIndexHeader()->m_extraSize; }
+    unsigned int GetIndexUnknown4() const { return GetIndexHeader()->m_unknown4; }
+    char* GetIndexExtraData() const
+    { return (char*)GetIndexIds() + GetIndexCount() * (sizeof(EResIndexWord) + sizeof(ResourceIndexEntry)); }
+    bool GetIndexRecord(int index, ResourceIndexRecord& record) const
     {
         record.m_id = GetIndexIds()[index];
-        if (m_pIndex)
+        if (HasIndex())
         {
             const ResourceIndexEntry& entry = GetIndexEntries()[index];
             record.m_pos = entry.m_pos;
             record.m_len = entry.m_len;
+            return true;
         }
+        return false;
     }
-    int GetIndexCount() const;
-    const ResourceIndexHeader* GetIndexHeader() const { return (const ResourceIndexHeader*)m_pIndex; }
-    bool HasIndexExtraData() const { return IsIndexExtended() ? GetIndexHeader()->m_extraSize != 0 : false; }
-    char* GetIndexExtraData() const
-    { return (char*)GetIndexIds() + GetIndexCount() * (sizeof(EResIndexWord) + sizeof(ResourceIndexEntry)); }
+    static bool LookupId(EResourceManager* pMan, unsigned int id, unsigned int& pos, unsigned int& len)
+    { return pMan->LookupId(id, pos, len); }
     static int BinarySearch(unsigned int id, EResIndexWord* ids, int count);
     int FindInIndex(unsigned int id) const;
     bool LookupId(unsigned int id, unsigned int& posOut, unsigned int& lengthOut);
     void AddRefAll();
     void AddDelRefAll();
+    void AddRefAllAsync();
     void DelRefAll();
     EResource* GetRef(unsigned int id);
     EResource* GetRef(const char* szName);
@@ -174,6 +190,7 @@ public:
     void AddResource(EResource* pResource, unsigned int id, bool loadable);
     EResource* AddRef(unsigned int id, EFile* pSourceFile, int length);
     EResource* AddRef(const char* name, EFile* pSourceFile, int length);
+    bool TryAddRef(const char* name, EResource** ppResource);
     void AddRef(EResource* pResource);
     void DelRef(unsigned int id, DelRefMode allowCaching);
     void DelRef(const char* name, DelRefMode allowCaching);
@@ -220,14 +237,6 @@ private:
     eastl::map<unsigned int, unsigned int> m_resIdTranslation;
 };
 
-bool ResourceHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t, size_t, void*);
-bool AudioHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool ShaderHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool TextureHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool AnimationHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool ModelHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool FlashesHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
-bool AptHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
 extern EFlashManager _flashman;
 extern EFontManager _fontman;
 

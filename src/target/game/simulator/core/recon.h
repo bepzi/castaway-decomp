@@ -48,9 +48,11 @@ public:
     bool IsWriting() { return fMode == kWriting; }
     bool IsCounting() { return fMode == kCounting; }
     int GetPosition() { return fPosition; }
+    static void SetDumpFile(const char* name);
     ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swizzle);
     ReconBuffer();
     ~ReconBuffer();
+    void EnableStringTable(unsigned int fileID, short resID, char language);
     void EnableCompression();
     void ReconCmprInt(int* value, Scheme* sch);
     void ReconBits(int bitCount, int* bitVal);
@@ -99,7 +101,6 @@ public:
 class ReconObject
 {
 public:
-    ReconObject() {}
     virtual ~ReconObject();
     virtual void DoStream(ReconBuffer*, int);
     virtual int GetType();

@@ -37,6 +37,11 @@ public:
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnDownMask, &EController::GetBtnDownMask, false,
                                    pCtrlIdOut, filterId);
     }
+    bool GetCmdDownExclAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnDownMask, &EController::GetBtnDownMask, true,
+                                   pCtrlIdOut, filterId);
+    }
     bool GetCmdPressedAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
     {
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnPressedMask, &EController::GetBtnDownMask, false,
@@ -52,16 +57,32 @@ public:
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnReleasedMask, &EController::GetBtnUpMask, false,
                                    pCtrlIdOut, filterId);
     }
+    bool GetCmdReleasedExclAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnReleasedMask, &EController::GetBtnUpMask, true,
+                                   pCtrlIdOut, filterId);
+    }
     bool GetCmdUpAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
     {
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnUpMask, &EController::GetBtnUpMask, false,
                                    pCtrlIdOut, filterId);
+    }
+    bool GetCmdUpExclAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnUpMask, &EController::GetBtnUpMask, true, pCtrlIdOut,
+                                   filterId);
     }
     bool GetCmdRepeatAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
     {
         return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnRepeatMask, &EController::GetBtnDownMask, false,
                                    pCtrlIdOut, filterId);
     }
+    bool GetCmdRepeatExclAllCtrl(unsigned int nCommandId, unsigned int* pCtrlIdOut, unsigned int filterId)
+    {
+        return GetCmdResultAllCtrl(nCommandId, &EController::GetBtnRepeatMask, &EController::GetBtnDownMask, true,
+                                   pCtrlIdOut, filterId);
+    }
+    static unsigned int GetControllerMask(int index) { return 1 << index; }
     EControllerManager();
     void MapPlayerToController(unsigned int);
     void SwapPlayerControls(unsigned int, unsigned int);
@@ -77,6 +98,11 @@ public:
                              bool excl,
                              unsigned int* pCtrlIdOut,
                              unsigned int filterId);
+    int FindCmdController(unsigned int nCommandId,
+                          unsigned int (EController::*getmask1)(unsigned int),
+                          unsigned int (EController::*getmask2)(unsigned int),
+                          bool excl,
+                          unsigned int filterId);
     void MapControllerCommands(EBtnToCmdAssoc* pMap, int numCommands);
 
     static EController* _ctrlPads[kMaxControllers];

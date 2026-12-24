@@ -4,6 +4,15 @@
 #include <errno.h>
 #include <sifdev.h>
 
+static const int kOpenFlags[EFile::_IOM_COUNT] = { 0,
+                                                   SCE_RDONLY,
+                                                   SCE_WRONLY | SCE_CREAT | SCE_TRUNC,
+                                                   SCE_RDWR | SCE_CREAT,
+                                                   SCE_WRONLY | SCE_APPEND | SCE_CREAT,
+                                                   SCE_RDWR | SCE_APPEND | SCE_CREAT,
+                                                   SCE_WRONLY | SCE_APPEND | SCE_CREAT,
+                                                   SCE_RDWR | SCE_APPEND | SCE_CREAT };
+
 EPs2File::~EPs2File() {}
 
 EFile* EPs2File::Creator(EFile* pFile,
@@ -45,14 +54,6 @@ bool EPs2File::Open(const char* fileName,
                     EFile::AccessMode access,
                     unsigned int fileAttr)
 {
-    static const int kOpenFlags[_IOM_COUNT] = { 0,
-                                                SCE_RDONLY,
-                                                SCE_WRONLY | SCE_CREAT | SCE_TRUNC,
-                                                SCE_RDWR | SCE_CREAT,
-                                                SCE_WRONLY | SCE_APPEND | SCE_CREAT,
-                                                SCE_RDWR | SCE_APPEND | SCE_CREAT,
-                                                SCE_WRONLY | SCE_APPEND | SCE_CREAT,
-                                                SCE_RDWR | SCE_APPEND | SCE_CREAT };
     static const int kPermissions = 0666;
 
     bool bResult = false;

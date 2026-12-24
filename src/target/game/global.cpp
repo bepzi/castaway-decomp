@@ -42,6 +42,7 @@
 #include "common/engine/resource/e_rquickdata.h"
 #include "common/base/core/wcharutil.h"
 #include "common/engine/resource/housedata.h"
+#include "common/engine/resource/e_rambientscore.h"
 #include "common/engine/resource/genderstrings.h"
 #include "common/engine/resource/pdastrings.h"
 #include "common/engine/resource/memcardstrings.h"
@@ -54,6 +55,7 @@
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/ui/targets/h2dtarget.h"
 #include "target/game/esim.h"
+#include "target/game/interactor/floortile.h"
 #include "target/game/interactor/interactormanager.h"
 #include "target/game/interactor/interactor.h"
 #include "target/game/simulator/core/objectiterator.h"
@@ -85,6 +87,8 @@ EGlobal _globals;
 EVec2 _defULTextureCoord = EVec2(0.0f, 1.0f);
 EVec2 _defLRTextureCoord = EVec2(1.0f, 0.0f);
 
+extern const int MAX_INTERACTIONS = 10000;
+
 EVec4 _vBlueBack = EVec4(0.015625f, 0.015625f, 0.332f, 0.33f);
 EVec4 _BLUEBLACK = EVec4(0.171875f, 0.140625f, 0.390625f, 1.0f);
 EVec4 _WHITE = EVec4(1.0f);
@@ -102,11 +106,8 @@ EVec4 _ORANGE = EVec4(0.992f, 0.773f, 0.259f, 1.0f);
 EVec4 _LT_BLUE = EVec4(0.255f, 0.608f, 0.996f, 1.0f);
 EVec4 _PRESSED = EVec4(0.46f, 0.66f, 0.46f, 1.0f);
 
-static ELocString _emptyString;
 static const unsigned short* const _pEmptyString = (const unsigned short*)L"";
-
-const int EGlobal::kFirstPlayerCheat = 10000;
-const int EGlobal::kInitialCheatValue = 0;
+static ELocString _emptyString;
 
 static const int kMaxDefaultStringLength = 1028;
 static const int kMaxNghFamilyNameLength = 64;
@@ -704,6 +705,19 @@ ESimsCam* EGlobal::GetCam() { return _pCurCam; }
 
 void EGlobal::SetCameraDirector(CameraDirector* p0) { _pCurCameraDirector = p0; }
 
+void EGlobal::UpdateCamera()
+{
+    if (_pCurCameraDirector)
+    {
+        _pCurCameraDirector->Update();
+    }
+
+    if (_pCurCam)
+    {
+        _pCurCam->Update();
+    }
+}
+
 void EGlobal::TransformToWorld(const EVec2& vScreenIn, EVec3& vWorldOut)
 {
     if (GetWin())
@@ -734,6 +748,8 @@ ELocString EGlobal::HouseNameText(const char* pRef)
         return pData->houseName;
     }
 }
+
+ELocString EGlobal::HouseIntroText(const char*) const { return _emptyString; }
 
 unsigned int EGlobal::GetHouseLevelId(const char* houseName)
 {
@@ -1006,77 +1022,6 @@ ELocString EGlobal::GetMemCardString(const char* pRef)
     return _emptyString;
 }
 
-const char* EGlobal::GetShiftJISTableName() { return "Shift_JISMapping"; }
-
-struct ShiftJISMapping
-{
-    unsigned short unicode;
-    unsigned short shiftJIS;
-};
-
-static const int kShiftJISLeadByte = 0x82;
-static const int kShiftJISUpperA = 0x60;
-static const int kShiftJISLowerA = 0x81;
-static const int kShiftJISZero = 0x4F;
-static const unsigned short kShiftJISAsterisk = 0x9681;
-
-size_t EGlobal::ConvertToShiftJIS(const unsigned short* src, unsigned short* dst, size_t dstSize) const
-{
-    const ERQTable<ShiftJISMapping>* pTab;
-    m_pUiData->GetTable(GetShiftJISTableName(), &pTab);
-
-    const ShiftJISMapping* pMappings = pTab->pData;
-    int numMappings = pTab->uNumRows;
-    int i = 0;
-    size_t bytesLeft = dstSize;
-    dst[0] = 0;
-
-    while (bytesLeft >= 2 * sizeof(*dst) && src[i])
-    {
-        unsigned short sjis = kShiftJISAsterisk;
-        if (src[i] >= 'A' && src[i] <= 'Z')
-        {
-            sjis = (src[i] - 'A' + kShiftJISUpperA) << 8;
-            sjis |= kShiftJISLeadByte;
-        }
-        else if (src[i] >= 'a' && src[i] <= 'z')
-        {
-            sjis = (src[i] - 'a' + kShiftJISLowerA) << 8;
-            sjis |= kShiftJISLeadByte;
-        }
-        else if (src[i] >= '0' && src[i] <= '9')
-        {
-            sjis = (src[i] - '0' + kShiftJISZero) << 8;
-            sjis |= kShiftJISLeadByte;
-        }
-        else if (src[i] == '\n')
-        {
-            sjis = src[i];
-        }
-        else
-        {
-            for (int j = 0; j < numMappings; j++)
-            {
-                if (pMappings[j].unicode == src[i])
-                {
-                    sjis = pMappings[j].shiftJIS;
-                    break;
-                }
-            }
-        }
-
-        dst[i++] = sjis;
-        bytesLeft -= sizeof(*dst);
-    }
-
-    size_t length = i * sizeof(*dst);
-    if (length < dstSize)
-    {
-        dst[i] = 0;
-    }
-    return length;
-}
-
 void EGlobal::GetNghFamilyName(BString2& name) const
 {
     if (!name.length())
@@ -1147,6 +1092,90 @@ void EGlobal::GetNghHouseName(BString2& name)
     }
 
     delete[] newName;
+}
+
+struct ShiftJISMapping
+{
+    unsigned short unicode;
+    unsigned short shiftJIS;
+};
+
+static const int kShiftJISLeadByte = 0x82;
+static const int kShiftJISUpperA = 0x60;
+static const int kShiftJISLowerA = 0x81;
+static const int kShiftJISZero = 0x4F;
+static const unsigned short kShiftJISAsterisk = 0x9681;
+
+size_t EGlobal::ConvertToShiftJIS(const unsigned short* src, unsigned short* dst, size_t dstSize) const
+{
+    const ERQTable<ShiftJISMapping>* pTab;
+    m_pUiData->GetTable("Shift_JISMapping", &pTab);
+
+    const ShiftJISMapping* pMappings = pTab->pData;
+    int numMappings = pTab->uNumRows;
+    int i = 0;
+    size_t bytesLeft = dstSize;
+    dst[0] = 0;
+
+    while (bytesLeft >= 2 * sizeof(*dst) && src[i])
+    {
+        unsigned short sjis = kShiftJISAsterisk;
+        if (src[i] >= 'A' && src[i] <= 'Z')
+        {
+            sjis = (src[i] - 'A' + kShiftJISUpperA) << 8;
+            sjis |= kShiftJISLeadByte;
+        }
+        else if (src[i] >= 'a' && src[i] <= 'z')
+        {
+            sjis = (src[i] - 'a' + kShiftJISLowerA) << 8;
+            sjis |= kShiftJISLeadByte;
+        }
+        else if (src[i] >= '0' && src[i] <= '9')
+        {
+            sjis = (src[i] - '0' + kShiftJISZero) << 8;
+            sjis |= kShiftJISLeadByte;
+        }
+        else if (src[i] == '\n')
+        {
+            sjis = src[i];
+        }
+        else
+        {
+            for (int j = 0; j < numMappings; j++)
+            {
+                if (pMappings[j].unicode == src[i])
+                {
+                    sjis = pMappings[j].shiftJIS;
+                    break;
+                }
+            }
+        }
+
+        dst[i++] = sjis;
+        bytesLeft -= sizeof(*dst);
+    }
+
+    size_t length = i * sizeof(*dst);
+    if (length < dstSize)
+    {
+        dst[i] = 0;
+    }
+    return length;
+}
+
+int EGlobal::GetFloorIndex(const FloorTile* pTile) const
+{
+    const VECTOR<FloorTile*>& tiles = *_pFloorSet;
+    int iSize = tiles.size();
+    for (int i = 0; i < iSize; i++)
+    {
+        if (tiles[i] == pTile)
+        {
+            return i;
+        }
+    }
+
+    return 0;
 }
 
 int EGlobal::GetWallIndex(const WallTile* pTile) const
@@ -1685,6 +1714,9 @@ void EGlobal::SetBackgroundColor(float r, float g, float b) const
     _pGfx->SetBackgroundColor(EVec3(r, g, b), old_background_alpha, _pGfx->FrameBufferClearRequestFlag());
 }
 
+void EGlobal::ResetBackgroundColor() const
+{ _pGfx->SetBackgroundColor(EVec3(0.0f, 0.0f, 0.0f), 0, _pGfx->FrameBufferClearRequestFlag()); }
+
 void EGlobal::UseOptionsScreenAdjustXY() const
 {
     bool bChanged = false;
@@ -1891,6 +1923,8 @@ bool SetSimulatorFunds(int funds)
 }
 
 int GetSimPetPoints() { return 0; }
+
+void AddSimulatorFunds(int amount) { SetSimulatorFunds(GetSimulatorFunds() + amount); }
 
 void SetUIStatusText(const char*, ...) {}
 

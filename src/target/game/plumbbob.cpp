@@ -4,8 +4,8 @@
 #include "target/game/assets/models.h"
 #include "common/base/e_standard_macros.h"
 
-PlumbBobParms PlumbBob::s_plumbBobParms;
 PlumbBob* PlumbBob::s_pPlumbBob;
+PlumbBobParms PlumbBob::s_plumbBobParms;
 
 static const float kEffectScaleSpeed = 3.0f;
 static const float kMinEffectScale = 0.8f;
@@ -14,6 +14,26 @@ static const float kMaxEffectScale = 1.25f;
 static const float kMorphScaleSpeed = 6.0f;
 static const float kMaxMorphScale = 1.2f;
 static const float kMaxMorphDuration = 3.0f;
+
+void PlumbBobStack::Push(const EVec3& targetPos, PlumbBobOwner* pOwner)
+{
+    if (m_stackDepth < kMaxStackDepth)
+    {
+        PlumbBobStackEntry& entry = m_stack[m_stackDepth++];
+        entry.m_targetPos = targetPos;
+        entry.m_pOwner = pOwner;
+    }
+}
+
+void PlumbBobStack::Pop(EVec3& targetPos, PlumbBobOwner*& pOwner)
+{
+    if (m_stackDepth > 0)
+    {
+        m_stackDepth--;
+        targetPos = m_stack[m_stackDepth].m_targetPos;
+        pOwner = m_stack[m_stackDepth].m_pOwner;
+    }
+}
 
 void PlumbBobStack::Reset() { m_stackDepth = 0; }
 
@@ -89,6 +109,14 @@ void PlumbBob::Startup()
     }
 }
 
+void PlumbBob::Reset()
+{
+    m_ownerStack.Reset();
+    m_pOwner = NULL;
+    SetModel(kModel_diamond);
+    SetPlayerColor();
+}
+
 void PlumbBob::Shutdown()
 {
     m_ownerStack.Reset();
@@ -157,6 +185,34 @@ void PlumbBob::SetScaleFromTween(float tween)
     else
     {
         m_pModel->m_scale = 1.0f;
+    }
+}
+
+void PlumbBob::MorphToArrow() { m_morphTarget = PLUMB_BOB_MORPHTARGET_ARROW; }
+
+void PlumbBob::SetMorphTarget(PlumbBob_MorphState target)
+{
+    if (m_morphTarget != target)
+    {
+        m_morphTarget = target;
+        m_morphDuration_secs = 0.0f;
+    }
+}
+
+void PlumbBob::StartPopEffect()
+{
+    if (m_effect == PLUMB_BOB_EFFECT_NONE)
+    {
+        m_effect = PLUMB_BOB_EFFECT_POP;
+        m_scaleDirection = 1;
+    }
+}
+
+void PlumbBob::SetHeightOffset(float offset)
+{
+    if (m_pModel)
+    {
+        m_pModel->m_baseHeightOffset = offset;
     }
 }
 
@@ -372,6 +428,8 @@ void PlumbBob::Draw(ERC* prc)
     m_pModel->Draw(prc);
 }
 
+void PlumbBob::UpdateModel() { m_pModel->Update(); }
+
 PlumbBobParms::PlumbBobParms()
     : m_height(0.62f)
     , m_ambScale(0.3f)
@@ -392,6 +450,12 @@ PlumbBobParms::PlumbBobParms()
     m_playerColor = EVec3(0.51f, 1.99f, 0.72f);
     m_bobRange[0] = -0.03f;
     m_bobRange[1] = 0.03f;
+    Calculate();
+}
+
+void PlumbBobParms::SetPiBurpDuration(float duration)
+{
+    m_pi_burp_dur = duration;
     Calculate();
 }
 

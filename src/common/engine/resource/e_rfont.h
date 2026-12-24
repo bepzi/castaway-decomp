@@ -6,6 +6,7 @@
 
 #include "common/engine/graphics/e_fontdata.h"
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_fontman.h"
 #include "common/base/core/e_vec2.h"
 #include "common/base/core/e_vec4.h"
 

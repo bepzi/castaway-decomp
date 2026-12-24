@@ -96,6 +96,8 @@ public:
     virtual void DoSwapBuffer(int);
     virtual EVec2 GetFrameBufferTextureCoordinate(EVec2 v);
     virtual void ProcessFrameEffects() {}
+    void EnableFirstPassOnly() { m_renderOnlyFirstPass = true; }
+    void DisableFirstPassOnly() { m_renderOnlyFirstPass = false; }
     virtual bool ManagedStartup() { return true; }
     virtual void DoSetupFrameBuffer(int);
     virtual void SelectFrameBuffer(int) {}
@@ -121,8 +123,8 @@ public:
 #else // no widescreen mode
     bool GetWiiWideScreen() const { return false; }
     float GetWiiWideScreenXScale() const { return 1.0f; }
-    float GetWiiWideScreenXOffset() const { return 0.0f; }
-    float GetWiiWideScreenXOffsetScaled() const { return 0.0f; }
+    int GetWiiWideScreenXOffset() const { return 0; }
+    int GetWiiWideScreenXOffsetScaled() const { return 0; }
     void SetWiiWideScreen(bool) {}
 #endif
     int GetScreenXSize() { return m_xScreen; }
@@ -136,6 +138,7 @@ public:
     void ComputeViewport(EViewport& vp, const TRect<float>& rect);
     void LoadSystemFont();
     void DrawTiming();
+    void DrawSystemText(ERC* prc, const char* szText, float x, float y);
     void DisplayTiming(bool enable, const EVec2& vPos);
     void SetCensorRect(const EVec3& ul, const EVec3& lr, bool brighten);
 

@@ -12,6 +12,8 @@ E_IMPLEMENT_TYPE(ISimInstance, 0);
 
 IBaseSimInstance::~IBaseSimInstance() {}
 
+E_IMPLEMENT_TYPE_STREAMING(ISimInstance)
+
 void ISimInstance::SetPlacementError(bool on) { SetHighlight(kCursFlagPlacementError, on); }
 
 ISimInstance::ISimInstance()

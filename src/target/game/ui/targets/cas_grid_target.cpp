@@ -4,13 +4,15 @@
 #include "target/game/global.h"
 #include "target/game/cas/casmediator.h"
 #include "target/game/cas/cassimdescription.h"
-#include "castarget_tsc6.h"
+#include "target/game/ui/targets/castarget_tsc6.h"
 #include "target/game/cas/simmodel.h"
 #include "target/game/ui/core/uidb.h"
 #include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/cas/casutils.h"
+#include "target/game/simulator/core/inventory.h"
+#include "target/game/simulator/core/inventoryitem.h"
 #include "target/game/ui/core/uiqd.h"
 #include "common/engine/utility/e_vibrate.h"
 #include "target/game/optionsrecon.h"
@@ -323,6 +325,25 @@ void CASGridTarget::Update()
 #endif
 }
 
+bool CASGridTarget::IsOptionAvailable(int option)
+{
+    signed short nNeighborID = CasUtils::GetCASNeighborID();
+    InventoryItems* pInventory = CasUtils::GetCASInventory();
+    if (!pInventory)
+    {
+        return true;
+    }
+
+    InventoryItem* pItem = pInventory->GetItemByInstanceID(m_partList[option].m_nClothingItemInstanceID);
+    if (!pItem)
+    {
+        return true;
+    }
+
+    signed short nOwnerID = pItem->GetOwnerID();
+    return nOwnerID == 0 || nOwnerID == nNeighborID;
+}
+
 bool CASGridTarget::ConvertUiFocusToBodyPart(unsigned int focus, Character::eBodyPart& bodyPart)
 {
     switch (focus)
@@ -384,6 +405,54 @@ Character::eBodyPart CASGridTarget::GetCurrentUIFocusBodyPart()
     Character::eBodyPart bodyPart = Character::kSIM_UNUSED_BODY_PART_TSC6;
     ConvertUiFocusToBodyPart(m_partUIFocus, bodyPart);
     return bodyPart;
+}
+
+char* CASGridTarget::GetNewInventoryList()
+{
+    int numItems = m_partList.size();
+    if (numItems == 0)
+    {
+        return NULL;
+    }
+
+    char* retData = (char*)SimsAptMalloc(numItems * kGRID_STRING_ELEMENT_SIZE + 1);
+    strcpy(retData, "");
+    char* retInsert = retData;
+
+    for (int i = 0; i < numItems; i++)
+    {
+        if (m_partList[i].m_nClothingItemInstanceID > 0)
+        {
+            Sprintf(retInsert, i < 10 ? "0%d," : "%d,", i);
+            retInsert += strlen(retInsert);
+        }
+    }
+
+    return retData;
+}
+
+char* CASGridTarget::GetDeletableList()
+{
+    int numItems = m_partList.size();
+    if (numItems == 0)
+    {
+        return NULL;
+    }
+
+    char* retData = (char*)SimsAptMalloc(numItems * kGRID_STRING_ELEMENT_SIZE + 1);
+    strcpy(retData, "");
+    char* retInsert = retData;
+
+    for (int i = 0; i < numItems; i++)
+    {
+        if ((m_partList[i].m_nFlags & Sim::ClothingSetIndexInfo::kFlagUndeletable) == 0)
+        {
+            Sprintf(retInsert, i < 10 ? "0%d," : "%d,", i);
+            retInsert += strlen(retInsert);
+        }
+    }
+
+    return retData;
 }
 
 bool CASGridTarget::ConvertCurUIFocusToChangeEvent(int& changeEvent)

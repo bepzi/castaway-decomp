@@ -2,6 +2,7 @@
 #include "target/game/level/e_ilight.h"
 #include "target/game/level/e_iportalpointlight.h"
 #include "target/game/esim.h"
+#include "common/engine/core/e_app.h"
 #include "target/game/global.h"
 #include "target/game/simulator/core/treesim.h"
 #include "target/game/simulator/core/person.h"
@@ -78,6 +79,22 @@ void ELightGrid::RoomData::Flush()
     m_nNumDirectional = 0;
     m_portalLightsBegin = m_portalLightsEnd = 0;
     m_pointLightsBegin = m_pointLightsEnd = kFirstPointLight;
+}
+
+void ELightGrid::VertexData::AddRoom(int roomId)
+{
+    for (int i = 0; i < kNumRooms; i++)
+    {
+        if (m_roomIds[i] == roomId)
+        {
+            return;
+        }
+        if (m_roomIds[i] == -1)
+        {
+            m_roomIds[i] = roomId;
+            return;
+        }
+    }
 }
 
 void ELightGrid::Update(const TNodeList<EILight*>& lights, EInstance**, int, int numRooms)
@@ -682,10 +699,29 @@ const signed short* ELightGrid::GetLightsAtLocation(const EVec3& pos, int roomId
     return m_lightVertexDummy;
 }
 
+const ELightGrid::LightData* ELightGrid::FindLightData(const EILight* light) const
+{
+    for (int i = 0; i < kMaxLights; i++)
+    {
+        if (m_lights[i].m_light == light)
+        {
+            return &m_lights[i];
+        }
+    }
+
+    return NULL;
+}
+
 void ELightGrid::LightData::Clear()
 {
     m_position = EVec3(0.0f);
     m_color = EVec3(0.0f);
     m_radius = 0.0f;
     m_light = NULL;
+}
+
+void ELightGrid::LightData::Evaluate()
+{
+    EVec3 crap;
+    m_light->LightingParameters(crap, m_radius, m_position, m_color);
 }

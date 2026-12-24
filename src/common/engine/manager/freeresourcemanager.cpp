@@ -39,6 +39,26 @@ void FreeResourceManager::AddItem(EResource* res)
     m_mutex.Release();
 }
 
+bool FreeResourceManager::HasItem(EResource* res)
+{
+    if (!m_resMutex)
+    {
+        return false;
+    }
+
+    m_mutex.Acquire(ESyncObject::kWaitForever);
+    bool bFound = false;
+    for (int i = 0; i < m_numEntries; i++)
+    {
+        if (m_entries[i] == res)
+        {
+            bFound = true;
+        }
+    }
+    m_mutex.Release();
+    return bFound;
+}
+
 bool FreeResourceManager::RemoveItem(EResource* res)
 {
     m_mutex.Acquire(ESyncObject::kWaitForever);

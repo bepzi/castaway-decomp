@@ -15,6 +15,7 @@ public:
 
     FreeResourceManager(EThreadMutex* resMutex);
     void AddItem(EResource* res);
+    bool HasItem(EResource* res);
     bool RemoveItem(EResource* res);
     unsigned int MakeSpaceExceptInThisHeap(EAHeap* myHeap, int max);
     unsigned int MakeSpace(int max);

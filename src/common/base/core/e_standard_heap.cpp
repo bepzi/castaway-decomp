@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <string.h>
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/ppmalloc/eageneralallocator.h"
 #include "common/base/e_standard_heap.h"
@@ -7,7 +8,6 @@
 #include "common/base/core/e_mutex.h"
 #include "common/base/core/e_thread.h"
 #include "common/engine/utility/e_clock.h"
-#include "common/engine/manager/e_resourceman.h"
 #include "common/engine/core/e_engine.h"
 
 EAHeap* g_ResourceHeap;
@@ -413,7 +413,17 @@ EAHeap* EAHeap::FindHeapForAddress(const void* p) const
     return NULL;
 }
 
+size_t EAHeap::Trim() { return TrimCore(0); }
+
 void EAHeap::AllocatorAssertionFailureFunction(const char*, void*) {}
+
+void EAHeap::ResetPools()
+{
+    if (s_protectedPoolManager)
+    {
+        s_protectedPoolManager->ResetPools(s_poolBlocks);
+    }
+}
 
 FPHeap::FPHeap(const char* name, void* core, size_t coreSize, EAHeap* parent, EAHeap* sibling)
     : m_baseHeap(name, core, coreSize, parent, sibling)
@@ -456,6 +466,14 @@ void operator delete[](void* address) { MainHeap()->Free(address); }
 extern "C" void* malloc(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
 
 extern "C" void free(void* pAddress) { MainHeap()->Free(pAddress); }
+
+void* operator new(size_t size, const char*) { return MainHeap()->MallocWrapper(size, 0); }
+
+void* operator new[](size_t size, const char*) { return MainHeap()->MallocWrapper(size, 0); }
+
+void* operator new(size_t size, const char*, int) { return MainHeap()->MallocWrapper(size, 0); }
+
+void* operator new[](size_t size, const char*, int) { return MainHeap()->MallocWrapper(size, 0); }
 
 void* operator new[](size_t size, const char*, int flags, unsigned int, const char*, int)
 { return MainHeap()->MallocWrapper(size, flags); }

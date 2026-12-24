@@ -86,12 +86,12 @@ public:
     virtual void HandleEventMorphCharacter(const CasEventMorphCharacter& event);
     virtual void HandleEventResetCharacterDraw(const CasEventResetCharacterDraw& event);
     virtual void HandleEventSetMorphRegion(const CasEventSetMorphRegion& event);
-    void DrawDebugInfo(void (*pPrint)(float, const char*));
     CasSimRenderer(int charId, bool bInCAFMode);
     void CharacterModelCached();
     bool AllMorphDataDeallocated();
     void Update(float fDeltaSeconds);
     void Draw(ERC* prc);
+    void DrawDebugInfo(void (*pPrint)(float, const char*, ...));
     void processEvents(int animId, int iStartTime, int interval);
     void DoSoundEvents(float fDeltaSeconds);
     ETexture* CreateImage(Sim::eImageModelSetType imageModelSetType,
@@ -108,6 +108,7 @@ public:
     unsigned int SetNextAnimation(unsigned int animID);
     bool CheckPending();
     void PlayPersonalityAnim(short personalityVal);
+    void PlaySitIdleFidget();
     void SetBoneTranslationOffsets(bool b);
     void SetupSimCommon(bool bResetAll);
     void SetupSim();
@@ -135,6 +136,7 @@ public:
     SimModelTSC6* GetSimModel() { return m_pSimModel; }
     void SetUseFidgetAnimations(bool b) { m_nFlags.setFlag(kFlagUseFidgetAnimations, b); }
     bool GetRenderCharacter() const { return m_nFlags[kFlagRenderCharacter]; }
+    void SetRenderCharacter(bool b) { m_nFlags.setFlag(kFlagRenderCharacter, b); }
 
     EAnimController& GetAnimController() { return m_ac; }
 

@@ -43,7 +43,6 @@ public:
     static const int kNumIcons = 3;
 
 public:
-    static const unsigned short* GetNeighborhoodName(bool bFree);
 #if defined(EA_PLATFORM_REVOLUTION)
     static void ClearButtonIcons();
 #endif
@@ -61,11 +60,16 @@ public:
     void OnStartGameComplete(bool bSuccess);
     void LaunchNewGame();
     void LaunchSavedGame();
+    void LaunchSelectedLot();
     unsigned short* GetListItemName(const char* szVar);
     unsigned short* GetNGHListItemName(const char* szVar) const;
     unsigned short* GetLotListItemName(const char* szVar) const;
+    void OnNeighborhoodSelected(const char* szParams);
+    void OnLotSelected(const char* szParams);
+    void SetDevelopmentMenuVariable(const char* szCommand, const char* szParams);
     void OnCancelKeyPressed(const char*, const char*);
     void OnSquareKeyPressed(const char*, const char*);
+    void LaunchKeyboard();
     void RemoveKeyboard();
     void CreateNewGameDialog();
     void OnNewGameDialogClose(int selection);

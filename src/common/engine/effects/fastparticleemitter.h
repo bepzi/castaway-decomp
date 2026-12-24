@@ -16,6 +16,7 @@ class EVec4;
 namespace Effects
 {
     class EffectsVisitor;
+    struct FastParticleEmitterDescription;
     struct FastParticleEmitterInitData;
     struct FastParticleQuad;
 } // namespace Effects
@@ -81,13 +82,21 @@ namespace Effects
         static void InitModule();
         static void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
         static void operator delete(void* p) { MainHeap()->Free(p); }
+        void SyncTimers(const FastParticleEmitter& other)
+        {
+            m_lastDt = other.m_lastDt;
+            m_timeToNextBurst = other.m_timeToNextBurst;
+            m_systemLifetimeTimer = other.m_systemLifetimeTimer;
+        }
         FastParticleEmitter();
         FastParticleEmitter(const Effects::Effect::ClientParams& params);
         void FreeParticlePackets();
+        void SharedInitPart1();
         bool SharedInitPart2();
         bool PreRollParticles();
         bool AllocateParticlePackets(int n);
         bool Init(REffectsEmitter& resourceData);
+        bool Init(const Effects::FastParticleEmitterDescription& description);
         float UpdateBurst(int currentCount, float T, int* nbAddedParticles, EVec3& ambientColor);
         int AddBurst(int nbParticles, float T0, EVec3& ambientColor);
         void RotateEmitter(float dt);

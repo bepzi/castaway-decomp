@@ -182,6 +182,8 @@ ITreeTableEntry* TreeTableQuickData::GetNthOrderedEntry(int num) const
     return GetNthEntry(index);
 }
 
+TreeTableQuickData* TreeTableQuickData::CreateInstance() { return new TreeTableQuickData; }
+
 IMPLEMENT_CONSOLE_UNKNOWN(TreeTableAdQuickData, kIID_ITreeTableAd)
 
 IMPLEMENT_CONSOLE_UNKNOWN(TreeTableEntryQuickData, kIID_ITreeTableEntry)

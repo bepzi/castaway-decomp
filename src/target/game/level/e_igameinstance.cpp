@@ -6,6 +6,8 @@
 
 E_IMPLEMENT_TYPE(EIGameInstance, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EIGameInstance)
+
 void DigestGeomShaderPtr::UpdateShaderFlags(bool&)
 {
     EShader* shader = m_pShader->GetShader();

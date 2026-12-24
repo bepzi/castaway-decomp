@@ -5,10 +5,15 @@
 
 class EFile;
 class EResource;
+class REffectsEmitter;
 
 class EffectsEmitterManager : public EResourceManager
 {
 public:
+    REffectsEmitter* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (REffectsEmitter*)EResourceManager::AddRef(id, pFile, length); }
+    REffectsEmitter* AddRef(const char* name, EFile* pFile, int length)
+    { return (REffectsEmitter*)EResourceManager::AddRef(name, pFile, length); }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
 };
 

@@ -151,6 +151,18 @@ void EShader::ChangeMaterial(EMaterial& mat)
     UpdateMaterialCoefficients();
 }
 
+bool EShader::HasAlphaTest() const
+{
+    for (int i = 0; i < m_sd.nRenderPasses; i++)
+    {
+        if (m_sd.rp[i].passFlags & E_PASS_ALPHATEST)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 ETexture* EShader::GetTexture(int i) const
 {
     if (m_sd.shaderFlags & E_SHADER_MULTITEXTURE)
@@ -165,6 +177,34 @@ ETexture* EShader::GetTexture(int i) const
         return m_sd.rp[i].pTexture;
     }
     return NULL;
+}
+
+bool EShader::ReplaceTexture(ETexture* pOldTexture, ETexture* pNewTexture)
+{
+    bool replaced = false;
+    if (m_sd.shaderFlags & E_SHADER_MULTITEXTURE)
+    {
+        for (int i = 0; i < m_sd.rp[0].textureCount; i++)
+        {
+            if (m_sd.rp[0].ppTextureList[i] == pOldTexture)
+            {
+                m_sd.rp[0].ppTextureList[i] = pNewTexture;
+                replaced = true;
+            }
+        }
+    }
+    else
+    {
+        for (int i = 0; i < m_sd.nRenderPasses; i++)
+        {
+            if (m_sd.rp[i].pTexture == pOldTexture)
+            {
+                m_sd.rp[i].pTexture = pNewTexture;
+                replaced = true;
+            }
+        }
+    }
+    return replaced;
 }
 
 void EShader::Validate()
@@ -195,6 +235,45 @@ void EShader::Validate()
             }
         }
     }
+}
+
+void EShader::GetTextureTransform(int pass, EMat4& mTransform) const
+{
+    mTransform.Scale(1.0f);
+    if (m_sd.shaderFlags & E_SHADER_TEXTURETRANSFORM)
+    {
+        mTransform.Translate(m_sd.rp[pass].vUVOffset.x, m_sd.rp[pass].vUVOffset.y, 0.0f);
+        mTransform.PreScale(m_sd.rp[pass].vUVScale.x, m_sd.rp[pass].vUVScale.y, 1.0f);
+    }
+    if (m_sd.shaderFlags & E_SHADER_SCROLL)
+    {
+        EMat4 mScroll;
+        mScroll.Translate(m_pUpdate->vScrollPos[pass].x, m_pUpdate->vScrollPos[pass].y, 0.0f);
+        mTransform = mTransform * mScroll;
+    }
+}
+
+void EShader::SetAlpha(float alpha)
+{
+    m_sd.mat.vDiffuseColor.w = alpha;
+    if (alpha < 1.0f)
+    {
+        for (int i = 0; i < m_sd.nRenderPasses; i++)
+        {
+            m_sd.rp[i].rasterModes |= E_RASTER_ALPHABLEND;
+            m_sd.rp[i].blendSettings = E_BLEND_SETTINGS(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST);
+            m_sd.rp[i].passFlags &= ~E_PASS_ZWRITE;
+        }
+    }
+    else
+    {
+        for (int i = 0; i < m_sd.nRenderPasses; i++)
+        {
+            m_sd.rp[i].rasterModes &= ~E_RASTER_ALPHABLEND;
+            m_sd.rp[i].passFlags |= E_PASS_ZWRITE;
+        }
+    }
+    UpdateMaterialCoefficients();
 }
 
 void EShader::SelectForShadowMask(ERC* prc) { Select(prc, 0); }

@@ -24,6 +24,8 @@ class IHRecord
 {
 public:
     virtual ~IHRecord() {}
+    void InsertAfter(IHRecord* record);
+    void InsertBefore(IHRecord* record);
 
     IHRecord* prev;
     IHRecord* next;
@@ -54,6 +56,7 @@ public:
     }
     static void Load(NghResFile::SectionID section, const NghResFile::SaveRecord& saveRec);
     static void AllocateLoadBuffers();
+    static int GetCharacterFromSection(NghResFile::SectionID section);
     static void SaveComplete(NghResFile::SectionID, const NghResFile::SaveRecord&);
     static void SerializeUIData(int, const unsigned int*, SerializeUIGameData::eUIGameData_Direction, bool);
     static void Save(NghResFile::SectionID, NghResFile::SaveRecord&) {}

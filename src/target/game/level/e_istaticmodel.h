@@ -17,6 +17,7 @@ class EOrderTableData;
 class ERC;
 class ERModel;
 class ERTexture;
+class EFile;
 class EStream;
 class ETypeInfo;
 class EVec3;
@@ -68,13 +69,17 @@ public:
     void SetupBounds();
     static void AnimOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);
     void ChangeShader(unsigned int oldId, unsigned int newId);
+    void ChangeShader(ERShader* pOldShader, unsigned int newId);
+    void ChangeShader(ERShader* pOldShader, ERShader* pNewShader);
     bool HasMultiShader();
+    void ReplaceTexture(ERTexture* pOldTexture, ERTexture* pNewTexture);
     void ReplaceBaseTexture(ERTexture* pTexture,
                             unsigned int altShaderID,
                             ERTexture* pAltTexture,
                             EIStaticModel::ERenderPassReplaceTexture eReplaceRenderPassTexture);
     void DrawImmediate(ERC* prc, EAnimController* pAC);
     void DrawImmediateNoShader(ERC* prc, EAnimController* pAC);
+    void DrawImmediate(ERC* prc, EAnimController* pAC, unsigned int shaderId);
     EMat4* GetDrawMatrix() { return &m_mOrient; }
     unsigned int GetModelId() const { return m_instanceData.m_modelId; }
     ERModel* GetModel() const { return m_instanceData.m_pModel; }
@@ -89,5 +94,9 @@ protected:
 
     static float s_ghostAlphaFixed;
 };
+
+EStream& operator<<(EStream& s, EIStaticModel* pD);
+EStream& operator>>(EStream& s, EIStaticModel*& pD);
+EFile& operator>>(EFile& s, EIStaticModel*& pD);
 
 #endif

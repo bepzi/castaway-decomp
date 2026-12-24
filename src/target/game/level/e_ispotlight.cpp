@@ -5,6 +5,8 @@
 
 E_IMPLEMENT_TYPE(EISpotLight, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EISpotLight)
+
 EISpotLight::EISpotLight()
 {
     m_vDir.Set(0.0f, 0.0f, -1.0f);

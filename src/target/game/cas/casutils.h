@@ -39,14 +39,18 @@ public:
     static Character::eBodyPart GetS2CEquivalentBodyPart(Character::eBodyPart bodyPart);
     static const char* GetBodyPartName(Character::eBodyPart bodyPart);
     static Character::eBodyPart GetBodyPartByName(const char* szBodyPartName);
+    static unsigned char GetNumSkinColors();
+    static unsigned char GetNumClothingSets(bool bMale, Character::eBodyPart bodyPart);
     static unsigned char GetClothingSetIndexByName(bool bMale,
                                                    Character::eBodyPart bodyPart,
                                                    const char* szClothingSetName);
-    static unsigned char GetNumSkinColors();
     static unsigned char GetNumTattooTextures(bool bMale, Sim::eTattooLocation tattooLocation);
     static const char* GetTattooTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex);
     static EString GetTattooIconTextureName(bool bMale, Sim::eTattooLocation tattooLocation, unsigned char nIndex);
     static unsigned int GetNoneIconTextureID();
+    static bool IsHair(Character::eBodyPart bodyPart);
+    static bool HasBodyTattoo(Character::eBodyPart bodyPart);
+    static bool IsAccessory(Character::eBodyPart bodyPart);
     static bool UseArchetype();
     static signed short GetCASNeighborID();
     static InventoryItems* GetCASInventory();

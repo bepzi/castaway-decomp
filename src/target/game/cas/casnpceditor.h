@@ -1,6 +1,7 @@
 #ifndef TARGET_GAME_CAS_CASNPCEDITOR_H
 #define TARGET_GAME_CAS_CASNPCEDITOR_H
 
+#include "common/engine/resource/e_rfont.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/cas/caseventresetcharacter_enums.h"
 #include "target/game/cas/simbodypart_enums.h"
@@ -31,8 +32,8 @@ public:
     };
 
     static const float LOAD_PREVIEW_TIME;
-    static const unsigned int SUCCESS_SOUND = kSample_ui_object_place;
-    static const unsigned int FAILURE_SOUND = kSample_ui_sm_fail;
+    static const unsigned int SUCCESS_SOUND;
+    static const unsigned int FAILURE_SOUND;
 
 public:
     struct _IconImageInfo;
@@ -71,6 +72,7 @@ public:
     bool SaveAllIcons();
     bool SaveIcon();
     bool GetNpcData(unsigned int npcIndex, UserDataSaveLoad* npcData) const;
+    bool HasNpcChanged();
     bool IsLoadInProgress() const;
     void DoInitialLoad();
     bool ReadIconConfig();

@@ -22,7 +22,6 @@
 #include "target/game/cameramanager.h"
 #include "target/game/gamedata.h"
 #include "common/engine/graphics/e_animcontroller.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/utility/e_ctrl.h"
 
 class EMat4;
@@ -151,6 +150,7 @@ public:
     float GetCurrentSlideDuration();
     EVec3 GetCurrentSlideCameraPos();
     EVec3 GetCurrentSlideCameraLookAt();
+    unsigned int GetCurrentSlideBackground(SequenceManager::eAssetIndex eAsset);
     unsigned int GetNextSlideBackground(SequenceManager::eAssetIndex eAsset);
     void RenderSequence(ERC* prc);
     void PositionsSimsForCurrent();
@@ -188,6 +188,7 @@ public:
     void LoadCommonModel(SequenceManager::eCommonModels eType);
     void LoadAllCommonModels();
     void ReleaseCommonModel(SequenceManager::eCommonModels eType);
+    void ReleaseAllCommonModels();
     void SetCommonModelShaderState(SequenceManager::eCommonModels eType);
     void PositionCommonModelsForNewSlide();
     void UpdateCommonModels();

@@ -7,6 +7,7 @@
 #include "common/base/core/e_typeinfo.h"
 #include <new>
 
+class EFile;
 class EStream;
 class ETypeInfo;
 class EVec3;
@@ -14,7 +15,7 @@ class EVec3;
 class EIDirLight : public EILight
 {
 public:
-    E_DECLARE_TYPE(EIDirLight, EILight);
+    E_DECLARE_INSTANCE_TYPE(EIDirLight, EILight)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void LightingParameters(EVec3& vLightDirOut, float& radiusOut, EVec3& vLightPosOut, EVec3& vLightColorOut);
@@ -27,5 +28,9 @@ public:
 private:
     EVec3 m_vDir;
 };
+
+EStream& operator<<(EStream& s, EIDirLight* pD);
+EStream& operator>>(EStream& s, EIDirLight*& pD);
+EFile& operator>>(EFile& s, EIDirLight*& pD);
 
 #endif

@@ -1,5 +1,45 @@
 #include "common/engine/graphics/pool.h"
+#include "common/base/e_standard_heap.h"
 #include <stddef.h>
+
+static const int kPoolAlign = 16;
+
+extern "C" int PoolCreate(pool** ppPool, const char*, int nSize, int nNodes)
+{
+    int nNodeSize = nSize + sizeof(poolnodeheader);
+    pool* p = (pool*)MainHeap()->MallocAlignedWrapper(sizeof(pool) + nNodes * nNodeSize, kPoolAlign, 0, 0);
+    if (!p)
+    {
+        return -1;
+    }
+
+    p->nSize = nSize;
+    p->nNodes = nNodes;
+    p->nUsed = 0;
+    p->pHead = NULL;
+    p->pUsed = NULL;
+
+    poolnodeheader* pNode = (poolnodeheader*)(p + 1);
+    for (int i = 0; i < nNodes; i++)
+    {
+        pNode->pPrev = NULL;
+        pNode->pNext = p->pHead;
+        p->pHead = pNode;
+        pNode = (poolnodeheader*)((char*)pNode + nNodeSize);
+    }
+
+    *ppPool = p;
+    return 0;
+}
+
+extern "C" void PoolDestroy(pool** ppPool)
+{
+    if (*ppPool)
+    {
+        MainHeap()->Free(*ppPool);
+        *ppPool = NULL;
+    }
+}
 
 extern "C" void* PoolAlloc(pool* p)
 {

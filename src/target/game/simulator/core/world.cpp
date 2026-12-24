@@ -10,6 +10,7 @@
 #include "target/game/simulator/core/house.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "target/game/interactor/floortile.h"
+#include "target/game/walltile.h"
 #include "target/game/animation/sanimator2.h"
 #include "target/game/collisionmap.h"
 #include "target/game/simulator/core/objectmodule.h"
@@ -36,20 +37,43 @@ static short kFlagLayrerRsrcID = 8;
 static short kExtFloorRsrcID = 11;
 static short kExtWallRsrcID = 12;
 
-int cFixedWorld::CountFences()
+unsigned char GetFenceNumber(WallStyle style)
 {
     const FenceSet& fenceSet = _globals.GetFenceSet();
-    int found = 0;
-    unsigned int count = fenceSet.size();
-    for (unsigned int i = 0; i < count; i++)
+    int index = -1;
+    int count = fenceSet.size();
+    for (int i = 0; i < count; i++)
     {
-        if (fenceSet.begin()[i])
+        const FenceData* fence = fenceSet[i];
+        if (fence && fence->type == style)
         {
-            found++;
+            index = i;
         }
     }
+    return index + 1;
+}
 
-    return found;
+void AddWallCost(const TileWallStorage& wall, int& cost)
+{
+    const WallSet& wallSet = _globals.GetWallSet();
+    cost += wallSet[wall.mTopLeftPattern]->cost;
+    cost += wallSet[wall.mTopRightPattern]->cost;
+    cost += wallSet[wall.mBottomLeftPattern]->cost;
+    cost += wallSet[wall.mBottomRightPattern]->cost;
+
+    const FenceSet& fenceSet = _globals.GetFenceSet();
+    int count = fenceSet.size();
+    for (int i = 0; i < count; i++)
+    {
+        if (fenceSet[i] && fenceSet[i]->type == wall.mTopLeftStyle)
+        {
+            cost += fenceSet[i]->cost;
+        }
+        if (fenceSet[i] && fenceSet[i]->type == wall.mTopRightStyle)
+        {
+            cost += fenceSet[i]->cost;
+        }
+    }
 }
 
 cFixedWorld::cFixedWorld(int xSize, int ySize)
@@ -1260,20 +1284,36 @@ void cFixedWorld::UpdateRoomStyles()
     }
 }
 
-int cFixedWorld::CountObjects(const CTilePt& pt)
+bool cFixedWorld::IsAreaClear(const CTilePt& topLeft, int width, int height, const cXObject* pIgnore)
 {
-    ObjectIterator begin(pt, ObjectIterator::kAll);
-    int count = 0;
-    for (ObjectIterator i(begin); !i.finished(); ++i)
+    for (int x = topLeft.GetX(); x < topLeft.GetX() + width; x++)
     {
-        count++;
+        for (int y = topLeft.GetY(); y < topLeft.GetY() + height; y++)
+        {
+            CTilePt tile(x, y, topLeft.GetLevel());
+            if (OutOfBounds(tile) || HasWalls(tile))
+            {
+                return false;
+            }
+
+            ObjectIterator begin(tile, ObjectIterator::kAll);
+            for (ObjectIterator i(begin); !i.finished(); ++i)
+            {
+                if (*i != pIgnore && (*i)->GetType() != kObjTypePerson)
+                {
+                    return false;
+                }
+            }
+        }
     }
-    return count;
+    return true;
 }
 
 bool cFixedWorld::HasWalls(const CTilePt& in) { return (*m_WallLayer)(in).mSegments != kNoWalls; }
 
 TileWallStorage& cFixedWorld::GetWallStorage(const CTilePt& in) { return (*m_WallLayer)(in); }
+
+void cFixedWorld::SetWallStorage(const CTilePt& in, const TileWallStorage& inWall) { (*m_WallLayer)(in) = inWall; }
 
 bool cFixedWorld::MayEditTile(const CTilePt& inWhere) const
 {

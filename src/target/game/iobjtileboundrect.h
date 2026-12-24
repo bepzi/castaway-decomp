@@ -25,6 +25,7 @@ public:
     void AddTilePt(const CTilePt& cPt);
     void Set(const CTilePt& cPtIn);
     bool PtInRect(const CTilePt& cPt);
+    bool Contains(const EIObjTileBoundRect& other);
     void GetCenter(EVec2& vOut);
 
 protected:

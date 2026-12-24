@@ -172,6 +172,32 @@ void EInstance::CalcShadowLight(EVec3& vDir, short modelLocation)
     TruncateLightDirection(vDir);
 }
 
+void NormalizeLightWeights(ELightGrid::LightWeight* pWeights)
+{
+    float total = 0.0f;
+    for (int i = 0; i < ELightGrid::kMaxLightWeights; i++)
+    {
+        if (pWeights[i].m_lightId == -1)
+        {
+            break;
+        }
+        total += pWeights[i].m_weight;
+    }
+
+    if (total > 0.0f)
+    {
+        float scale = 1.0f / total;
+        for (int i = 0; i < ELightGrid::kMaxLightWeights; i++)
+        {
+            if (pWeights[i].m_lightId == -1)
+            {
+                break;
+            }
+            pWeights[i].m_weight *= scale;
+        }
+    }
+}
+
 void EInstance::ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation)
 {
     vTotalDir = EVec3(0.0f);

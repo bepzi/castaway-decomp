@@ -4125,7 +4125,7 @@ TreeReturnCode cXObject::TryGenericSimCall(StackElem* elem, XPrimParam* param)
                 break;
             }
 
-            if (_gd.m_pHUDTarget->GetHudTransitionTarget() == HUDTarget::kHudTransitionUnknown3)
+            if (_gd.m_pHUDTarget->GetHudTransitionTarget() == HUDTarget::kHudTransitionCreateASim)
             {
                 result = kEngaged;
                 break;

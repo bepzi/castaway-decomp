@@ -44,6 +44,7 @@ public:
     void ReCalcHouse();
     void UpdateRoomLights();
     void InitRoomLighting();
+    EIAmbLight* GetRoomAmbientLight(int room) const;
     void CleanUpRoomLights();
     void InsertHouseObject(EOrderTableData* pData);
     void Refresh() const;

@@ -114,6 +114,7 @@ public:
     RouteGoal& GetNthGoal(int n);
     void SetCurrentGoal(int goal);
     void ClearCurrentGoal();
+    int GetMaxScore();
     RoutingSlot* GetRoutingSlot();
     void AddGoal(const RouteGoal& goal);
     RouteGoal& GetCurrentGoal();

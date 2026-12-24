@@ -230,13 +230,13 @@ private:
 class TheSimsMainMenuState : public StateMachineFlow
 {
 public:
+    TheSimsMainMenuState(int id) : StateMachineFlow(id, 'FMAI') {}
     virtual ~TheSimsMainMenuState() {}
     virtual void Startup();
     virtual void Shutdown();
     virtual void Reset();
     virtual void Update(float fDeltaSeconds);
     virtual void Draw(ERC*);
-    TheSimsMainMenuState(int id) : StateMachineFlow(id, 'FMAI') {}
     void LeavingMainMenuCleanup() const;
 };
 

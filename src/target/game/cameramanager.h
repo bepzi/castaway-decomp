@@ -7,6 +7,7 @@ class CameraManager
 {
 public:
     CameraManager();
+    ~CameraManager();
     void Initialize() const;
     void Update() const;
     static CameraManager* GetSingleton();

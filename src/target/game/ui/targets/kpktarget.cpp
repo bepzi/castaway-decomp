@@ -80,7 +80,6 @@ KPKTarget::KPKTarget()
 #endif
 {
     UI_OBJECT_BASE_INIT(KPKTarget, "KPKTarget");
-    *m_userDrawCBFtor = makeFunctor((CBFunctor2<ERC*, structDrawCBparams*>*)NULL, *this, &KPKTarget::DrawUserText);
     m_CursorString = _globals.GetNewUIString("k2y_cursor", NULL);
 
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -104,6 +103,13 @@ KPKTarget::KPKTarget()
     InstallGetLocalizableCommand(KPK_user_text);
     InstallGetLocalizableCommand(KPK_header);
 #endif
+
+    if (m_initialized)
+    {
+        m_userDrawCBFtor = new CBFunctor2<ERC*, structDrawCBparams*>();
+        *m_userDrawCBFtor = makeFunctor((CBFunctor2<ERC*, structDrawCBparams*>*)NULL, *this, &KPKTarget::DrawUserText);
+        m_pUserDrawCBTable->InstallEntry(KPK_user_text, m_userDrawCBFtor, m_className);
+    }
 
     InstallAudio("KPK_Browse", 0);
     InstallAudio("KPK_Bounds", 0);

@@ -2,7 +2,7 @@
 #define TARGET_GAME_CAS_CASEVENTINITCHARACTER_H
 
 #include "target/game/cas/casevent.h"
-#include "cassimdescription.h"
+#include "target/game/cas/cassimdescription.h"
 
 class CasSimDescription;
 

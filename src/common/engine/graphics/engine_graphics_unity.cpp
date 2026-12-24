@@ -17,6 +17,7 @@
 #include "common/engine/graphics/e_window.cpp"
 #include "common/engine/graphics/ll.cpp"
 #include "common/engine/graphics/pool.cpp"
+#include "common/engine/graphics/pemitter.cpp"
 #if defined(EA_PLATFORM_PS2)
 #include "common/engine/graphics/ps2/psystemps2.cpp"
 #endif

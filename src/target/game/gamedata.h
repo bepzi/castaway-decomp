@@ -3,6 +3,7 @@
 
 #include "target/game/memorymeterwin.h"
 #include "target/game/player.h"
+#include "target/game/statemachine/mustates.h"
 #include "common/engine/utility/qtimer.h"
 
 class CAFTarget;
@@ -135,6 +136,8 @@ public:
     void CopyrightDraw(ERC* prc);
     unsigned int GetLocalizedSims2Logo() const;
     unsigned int GetLocalizedEAMovie() const;
+    unsigned int GetIntroMovie() const;
+    unsigned int GetAttractMovie() const;
     void SetBlackGraphicsBackgroundColor() const;
     void SetUglyGraphicsBackgroundColor() const;
     void UseConfigOptions() const;

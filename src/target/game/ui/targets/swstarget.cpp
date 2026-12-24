@@ -15,8 +15,8 @@
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/neighborhood.h"
 #include "target/game/simulator/core/objectmodule.h"
-#include "h2dtarget.h"
-#include "actionmenu.h"
+#include "target/game/ui/targets/h2dtarget.h"
+#include "target/game/ui/targets/actionmenu.h"
 #include "target/game/ui/core/uisupport.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/core/uidb.h"
@@ -679,7 +679,14 @@ SWSTarget::SWSRecord::SWSRecord(cXPerson* in_pPerson,
     }
 }
 
-SWSTarget::SWSRecord::~SWSRecord() { SAFE_DEL_REF(pShader); }
+SWSTarget::SWSRecord::~SWSRecord()
+{
+    if (!pShader)
+        return;
+
+    pShader->DelRef();
+    pShader = NULL;
+}
 
 void SWSTarget::InitSimSwitcher()
 {

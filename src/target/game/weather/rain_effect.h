@@ -20,6 +20,7 @@ class RainEffect
 {
 public:
     static const float INVISIBLE_RAIN_OFFSET;
+    static const float VISIBLE_RAIN_OFFSET;
 
 public:
     RainEffect(unsigned int nModelID, unsigned int nCharacterID, unsigned int nAnimID);
@@ -49,8 +50,6 @@ private:
     ERAnim* m_pBlendAnim;
     float m_fBlendDuration;
     EVec2 m_vHouseOffset;
-
-    static float VISIBLE_RAIN_OFFSET;
 };
 
 #endif

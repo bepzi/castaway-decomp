@@ -19,6 +19,7 @@ static const float kMinStepTime = 0.0006f;
 extern pool* g_pPSystemPool;
 extern pool* g_pPEmitterPool;
 extern pool* g_pParticlePool;
+extern int g_bPSystemStarted;
 extern PVector4* g_TurbulanceTable;
 
 void ParticleProcess(pemitter* pEmitter, float fTDelta);

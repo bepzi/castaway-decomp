@@ -1,3 +1,4 @@
+#include "common/engine/core/e_app.h"
 #include "target/game/simulator/core/passiveinfluencemap.h"
 #include "common/base/core/e_debug.h"
 #include <EASTL/vector.h>
@@ -28,6 +29,7 @@
 static const int kDefaultLockoutTicks = 30;
 static const float kReferenceFrameTime = 0.0333f;
 
+bool gPassiveInfluenceEnabled = true;
 PassiveInfluenceMap* PassiveInfluenceMap::s_passiveInfluenceMap = NULL;
 PassiveInfluenceSystem* PassiveInfluenceSystem::s_passiveInfluenceSystem = NULL;
 short PassiveInfluencePortal::lotToDisplayTextFor = 0;

@@ -1,4 +1,7 @@
 #include "target/game/physics.h"
+#include "common/base/stdio/ea_printf.h"
+
+static const float kLandDistance = 0.01f;
 
 Physics::Physics() : m_physicsPos(0.0f), m_physicsVelocity(0.0f), m_physicsAcceleration(0.0f)
 {
@@ -9,28 +12,51 @@ Physics::Physics() : m_physicsPos(0.0f), m_physicsVelocity(0.0f), m_physicsAccel
 
 Physics::~Physics() {}
 
-const char* Physics::GetMoveTraceFormat(int index)
+bool Physics::PhysicsMove(const EVec3& vTarget, float fTime)
 {
-    if (index == 0)
+    Printf("PhysicsMove:\n");
+
+    EVec3 vDrag = m_physicsVelocity * m_physicsVelocityDrag;
+    m_physicsVelocity += (m_physicsAcceleration - vDrag) * fTime;
+    float fSpeed = m_physicsVelocity.Mag();
+    if (fSpeed > m_physicsVelocityMax)
     {
-        return "PhysicsMove:\n";
+        m_physicsVelocity *= m_physicsVelocityMax / fSpeed;
     }
-    if (index == 1)
+    Printf("    vel=%f,%f,%f - %f\n", m_physicsVelocity.x, m_physicsVelocity.y, m_physicsVelocity.z, fSpeed);
+
+    EVec3 vNewPos = m_physicsPos + m_physicsVelocity * fTime;
+    EVec3 vBefore = vTarget - m_physicsPos;
+    EVec3 vAfter = vTarget - vNewPos;
+    if (vBefore * vAfter < 0.0f)
     {
-        return "    vel=%f,%f,%f - %f\n";
+        Printf("    overshot, landed\n");
+        m_physicsPos = vTarget;
+        return true;
     }
-    if (index == 2)
+
+    float fDistance = vAfter.Mag();
+    if (fDistance < kLandDistance)
     {
-        return "    overshot, landed\n";
+        Printf("    close enough %f<%f, landed\n", fDistance, kLandDistance);
+        m_physicsPos = vTarget;
+        return true;
     }
-    return "    close enough %f<%f, landed\n";
+
+    m_physicsPos = vNewPos;
+    return false;
 }
 
-const char* Physics::GetGravitateTraceFormat(int index)
+void Physics::PhysicsGravitate(const EVec3& vTarget)
 {
-    if (index == 0)
+    Printf("PhysicsGravitate:\n");
+
+    EVec3 vDelta = vTarget - m_physicsPos;
+    float fDistance = vDelta.Mag();
+    Printf("  delta=%f,%f,%f - %f\n", vDelta.x, vDelta.y, vDelta.z, fDistance);
+
+    if (fDistance > 0.0f)
     {
-        return "PhysicsGravitate:\n";
+        m_physicsAcceleration = vDelta * (m_physicsAccelerationScale / fDistance);
     }
-    return "  delta=%f,%f,%f - %f\n";
 }

@@ -38,5 +38,6 @@ private:
     bool m_bInGame;
 };
 extern unsigned short gSimPartsMapSizeMultiplier_CAS;
+extern unsigned short gSimPartsMapSizeMultiplier_Game;
 
 #endif

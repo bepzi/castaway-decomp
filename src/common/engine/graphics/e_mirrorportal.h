@@ -33,7 +33,14 @@ public:
     void InitRC(ERC* prc);
     void PushPortal(E3DWindow& win);
     void PopPortal(E3DWindow& win);
+    void SelectMirrorShader(ERC* prc);
     void BuildPortalGeometry();
+    void DrawPortal(ERC* prc);
+    void DrawOutline(ERC* prc);
+    void DrawNormal(ERC* prc);
+    void DrawAxes(ERC* prc, float length);
+    void DrawVolume(ERC* prc, const EVec3& offset);
+    void DrawBoundCircle(ERC* prc);
 
 private:
     float m_fov;

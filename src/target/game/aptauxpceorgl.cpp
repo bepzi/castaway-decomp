@@ -72,15 +72,6 @@ static const int kMaxFlashNameLength = 256;
 static const int kMaxAllocStringLength = 4096;
 static const int kMaxDrawStringLength = 2048;
 
-struct LoadParams
-{
-    char szName[kMaxFlashNameLength];
-    AptAuxLayerInfo* pLevel;
-    AptSharedPtr<AptFile> pAsyncLoadContext;
-    void* pMainData;
-    void* pConstTable;
-};
-
 static const size_t kMaxLevels = 60;
 static const int kMaxTextures = 350;
 static const int kMaxUiObjects = 1;
@@ -93,10 +84,20 @@ static float colourScale[4];
 static float colourTranslate[4];
 static EMat4 vertexMatrix;
 static bool bAptAuxAsyncFlashLoadQueueEmpty = true;
+static AptAuxLayerInfo gLevelInfo[kMaxLevels];
 static FILE* savedInputsFile;
 static AptSavedInputRecord* gaSavedInputs;
 static int gnSavedInputFileSize;
-static AptAuxLayerInfo gLevelInfo[kMaxLevels];
+
+struct LoadParams
+{
+    char szName[kMaxFlashNameLength];
+    AptAuxLayerInfo* pLevel;
+    AptSharedPtr<AptFile> pAsyncLoadContext;
+    void* pMainData;
+    void* pConstTable;
+};
+
 static LoadParams* aFinishedLoads[kMaxFinishedLoads];
 static int nFinishedLoads = 0;
 static ERC* gPrc;
@@ -104,10 +105,6 @@ static EClock* aptClock = NULL;
 static UIObjectBase* gpUiObjectList[kMaxUiObjects];
 static bool gbFinishedFlashInit = false;
 static const char* gszFlashInitFile = NULL;
-static EVec2 pWXH[kMaxTextures];
-static ERTexture* gpTextures[kMaxTextures];
-static EShader* gpShaders[kMaxTextures];
-static int gTextureSlots[kMaxTextures];
 int iUseStencil = 0;
 int iUseStencilCCR = 0;
 #if defined(EA_PLATFORM_PS2)
@@ -116,9 +113,13 @@ int _clampAptColorsAt128 = 1;
 int _clampAptColorsAt128 = 0;
 #endif
 ERFont* gpFont = NULL;
+static EVec2 pWXH[kMaxTextures];
+static ERTexture* gpTextures[kMaxTextures];
+static EShader* gpShaders[kMaxTextures];
+static int gTextureSlots[kMaxTextures];
 psystem* g_pTextParticleSystem;
-AptViewer* _gpAptViewer;
 AllocatedString allocStrings[kMaxAllocStrings];
+AllocatedString defaultAllocString;
 
 bool GetAptAuxAsyncFlashLoadQueueEmpty() { return bAptAuxAsyncFlashLoadQueueEmpty; }
 
@@ -126,6 +127,29 @@ void SetAptAuxAsyncFlashLoadQueueEmpty(bool aptAuxAsyncFlashLoadQueueEmpty)
 { bAptAuxAsyncFlashLoadQueueEmpty = aptAuxAsyncFlashLoadQueueEmpty; }
 
 static unsigned int GetGameFontID() { return kFont_frankfur; }
+
+bool debugLoadSavedInputs(const char* szName)
+{
+    char szFilename[64];
+    strcpy(szFilename, "flash/");
+    strcat(szFilename, szName);
+
+    savedInputsFile = efopen(szFilename, "rb");
+    if (!savedInputsFile)
+    {
+        return false;
+    }
+
+    efseek(savedInputsFile, 0, SEEK_END);
+    gnSavedInputFileSize = eftell(savedInputsFile);
+    efseek(savedInputsFile, 0, SEEK_SET);
+
+    gaSavedInputs = (AptSavedInputRecord*)MainHeap()->MallocWrapper(gnSavedInputFileSize, 0);
+    efread(gaSavedInputs, 1, gnSavedInputFileSize, savedInputsFile);
+    efclose(savedInputsFile);
+    savedInputsFile = NULL;
+    return true;
+}
 
 void* SimsAptMalloc(size_t nSize)
 {
@@ -140,8 +164,6 @@ void SimsAptFreeFunc(void* p)
         AptHeap()->Free(p);
     }
 }
-
-const char* GetAptAuxFlashFolder() { return "flash/"; }
 
 static void command(const char*, const char*) {}
 
@@ -1196,11 +1218,16 @@ static void deallocateString(void* string, unsigned int)
 
 static void hardwareInit(float, float) {}
 
-const char* FreeAptAuxFileName(EString* name)
+bool AptAuxIsFlashLoaded(const LoadingFlashItems& item)
 {
-    const char* s = name->c_str();
-    delete name;
-    return s;
+    ERFlash* flash = (ERFlash*)_flashman.GetRef(EResourceManager::CalcId(item.szBaseFilename->c_str(), true));
+    if (!flash)
+    {
+        return false;
+    }
+
+    flash->DelRef();
+    return true;
 }
 
 void AptAuxCheckFlashLoadingForBeingDone()
@@ -1671,6 +1698,8 @@ static void DrawTriTiledClipped(AptAuxUnit* pUnit, AptMaskRenderOperation maskOp
 
 void AptAuxPCEorGL_SetRC(ERC* prc) { gPrc = prc; }
 
+void AptAuxPCEorGL_SetFont(ERFont* pFont) { gpFont = pFont; }
+
 UIObjectBase* AptAuxPCEorGL_SetUiObject(UIObjectBase* uiObject)
 {
     if (!uiObject)
@@ -1746,6 +1775,16 @@ bool AptAuxPCEorGL_LoadFile(const char* szName)
     AptLoadAnimation(fullPath, "_level0");
     return true;
 }
+
+void AptAuxPCEorGL_Update(unsigned int nDeltaTime)
+{
+    AptAuxCheckFlashLoadingForBeingDone();
+    AptUpdate(nDeltaTime);
+}
+
+void AptAuxPCEorGL_Render() { AptRender(); }
+
+void AptAuxPCEorGL_FlushInputQueue() { AptFlushInputQueue(); }
 
 void UCS2ToUTF8(unsigned short* pSrc, int nLen, char* pDst)
 {

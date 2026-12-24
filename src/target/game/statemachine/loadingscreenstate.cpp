@@ -12,6 +12,8 @@
 
 LoadingScreenStateMachine* LoadingScreenStateMachine::s_pSM = NULL;
 
+inline void LssDummyPrintf(const char*, ...) {}
+
 void LoadingScreenWaitingForLoadState::Update(float fDeltaSeconds)
 {
     StateMachineState::Update(fDeltaSeconds);
@@ -49,8 +51,6 @@ void LoadingScreenUpdateState::DrawTopmost(ERC* prc)
     LssDummyPrintf("  LoadingScreenUpdateState() alpha=%3.1f\n", alpha);
     loadingScreen->DrawTopmost(prc, alpha);
 }
-
-void LssDummyPrintf(const char*, ...) {}
 
 bool LoadingScreenStateMachine::IsIrisTransitionInComplete()
 {
@@ -110,7 +110,10 @@ bool LoadingScreenStateMachine::IsIrisLoaded()
 
 LoadingScreenStateMachine::LoadingScreenStateMachine(int id, int type)
     : StateMachine(id, type), m_pLoadingScreen(NULL), m_pIrisTransition(NULL), m_startLoad(false), m_finishLoad(false)
-{ s_pSM = this; }
+{
+    E_ASSERT(s_pSM == NULL);
+    s_pSM = this;
+}
 
 LoadingScreenStateMachine::~LoadingScreenStateMachine() { s_pSM = NULL; }
 

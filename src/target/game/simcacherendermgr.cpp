@@ -15,12 +15,28 @@ CachedSimRenderManager::CachedSimRenderManager()
     }
 }
 
+void CachedSimRenderManager::Shutdown()
+{
+    for (int i = 0; i < kNumRenderers; i++)
+    {
+        RemoveOneRenderer(i);
+    }
+}
+
 void CachedSimRenderManager::RemoveOneRenderer(unsigned int i)
 {
     if (m_SimCacheRenderers[i] != NULL)
     {
         SAFE_DELETE(m_SimCacheRenderers[i]);
         m_bSimCacheRenderToggles[i] = false;
+    }
+}
+
+void CachedSimRenderManager::RemoveAllCachedSimsForRendering()
+{
+    for (int i = 0; i < kNumRenderers; i++)
+    {
+        RemoveOneRenderer(i);
     }
 }
 
@@ -53,6 +69,14 @@ void CachedSimRenderManager::TurnOffAllSims()
 }
 
 void CachedSimRenderManager::SetSimRenderToggle(unsigned int index, bool b) { m_bSimCacheRenderToggles[index] = b; }
+
+void CachedSimRenderManager::SetAllSimPositions(EVec3 vPos)
+{
+    for (int i = 0; i < kNumRenderers; i++)
+    {
+        SetSimPosition(i, vPos);
+    }
+}
 
 void CachedSimRenderManager::SetSimPosition(unsigned int index, EVec3 vPos)
 {

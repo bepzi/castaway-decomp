@@ -4,6 +4,11 @@
 #include "common/base/core/e_vec3.h"
 #include "common/base/core/e_vec4.h"
 
+namespace Level
+{
+    struct LightingEntry;
+}
+
 class LevelLightingTuning
 {
 public:
@@ -24,6 +29,8 @@ public:
     void ProcessMoonYawOffsetOverride(float& f) { ProcessOverride<float>(f, m_moonPitchYawOffset.z); }
     void ProcessOutsideMaxGloomIntensity(float& f) { ProcessOverride<float>(f, m_fMaxOutsideGloomIntensity); }
     void ProcessSkylightMaxGloomIntensity(float& f) { ProcessOverride<float>(f, m_fMaxSkylightGloomIntensity); }
+    void CopyLighting(const Level::LightingEntry& lighting);
+    void OverrideLighting(Level::LightingEntry& lighting);
     LevelLightingTuning();
 
     friend class EHouse;

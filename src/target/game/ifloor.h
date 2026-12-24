@@ -36,7 +36,11 @@ public:
 public:
     EFloorShdTblNode();
     ~EFloorShdTblNode();
+    void LoadShader(unsigned int shaderId);
     void CleanUp();
+    bool ContainsTile(const CTilePt& pt) const;
+    void AddStrip(const EFloorStripInfo& strip);
+    static void InitTable();
     static bool CheckForObjectsInFloor(const CTilePt& pt);
     static void EmptyTable();
     static bool PreviewTable();
@@ -52,35 +56,10 @@ protected:
     TNodeList<EFloorStripInfo> m_stripList;
 };
 
-class EFloorStripInfo
-{
-public:
-    ~EFloorStripInfo();
-    unsigned char GetCol1() const;
-    unsigned char GetCol0() const;
-    unsigned char GetRow() const;
-    EFloorStripInfo();
-    void SetCol1(unsigned char v);
-    void SetCol0(unsigned char v);
-    void SetRow(unsigned char v);
-
-protected:
-    union
-    {
-        struct
-        {
-            unsigned char m_room;
-            unsigned char m_row;
-            unsigned char m_col0;
-            unsigned char m_col1;
-        } m_bitf;
-        unsigned int m_mask;
-    } m_data;
-};
-
 class EFloorTileGroup
 {
 public:
+    EFloorTileGroup(unsigned int shaderId);
     ~EFloorTileGroup();
 
     EFloorTileGroup* m_next;
@@ -95,7 +74,7 @@ class EIFloor : public EInstance
 {
 public:
     void* operator new(size_t, void* p) { return p; }
-    E_DECLARE_TYPE(EIFloor, EInstance);
+    E_DECLARE_INSTANCE_TYPE(EIFloor, EInstance)
     virtual ~EIFloor() { Cleanup(); }
     virtual void Update() {}
     virtual void DoLightingCalculation();
@@ -109,6 +88,7 @@ public:
     void* operator new(size_t);
     void operator delete(void* p);
     static void DestroyFloors();
+    static bool HasFloor(unsigned int roomId);
     static void CreateFloors(EHouse* house);
     static void LoadCeilingShader();
     static void UnloadCeilingShader();

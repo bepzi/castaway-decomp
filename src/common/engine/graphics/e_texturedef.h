@@ -1,6 +1,8 @@
 #ifndef COMMON_ENGINE_GRAPHICS_E_TEXTUREDEF_H
 #define COMMON_ENGINE_GRAPHICS_E_TEXTUREDEF_H
 
+#include <stddef.h>
+
 enum ETextureDefFlags
 {
     E_TEXDEF_TILE_S = 1 << 0,
@@ -39,7 +41,8 @@ enum ETextureImageFormat
 enum ETexturePaletteFormat
 {
     E_TEX_PALETTE_NONE = 0,
-    E_TEX_PALETTE_RGBA32 = 2
+    E_TEX_PALETTE_RGBA = 2,
+    E_TEX_PALLETE_RGB5A3 = 3
 };
 
 struct ETextureDef

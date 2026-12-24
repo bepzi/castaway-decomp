@@ -17,7 +17,6 @@ class cXObject;
 class cXPortal : public cXMTObject
 {
 public:
-    static const char* GetPortalScoresString(int index);
     virtual ~cXPortal();
     virtual void Initialize();
     virtual void PostLoad(int version, Globs::TransitionType type);
@@ -39,6 +38,8 @@ public:
     static cXPortal* FindBestPortal(ObjectModule* module, cXObject* start, cXObject* goal);
     static void FailedPortalTree(ObjectModule* module, cXObject* from, cXPortal* to);
     static void BeginningPortalTree(ObjectModule* module, cXObject* from, cXPortal* to);
+    static void DumpRouteScores(ObjectModule* module, short routeID);
+    int GetCustomWallStyleID();
     float GetRouteScore(short routeID)
     {
         if (routeID >= 1 && (unsigned short)routeID <= fRouteScoreTable.size())

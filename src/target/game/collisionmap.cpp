@@ -1,5 +1,6 @@
 #include "target/game/collisionmap.h"
 #include "target/game/intersection.h"
+#include "target/game/level/e_istaticsubmodel.h"
 #include "common/engine/graphics/e_submodelshader.h"
 
 #include "target/game/eroom_enums.h"

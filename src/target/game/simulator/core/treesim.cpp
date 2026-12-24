@@ -1,3 +1,4 @@
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/simulator/core/treesim.h"
 #include "target/game/simulator/core/bomb.h"
 #include "common/base/core/e_debug.h"
@@ -5,6 +6,7 @@
 #include "target/game/simulator/core/behavior.h"
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/recon.h"
+#include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/objectdata/behaviortree.h"
 #include "target/game/ibasesiminstance.h"
 #include "target/game/simulator/core/behaviorfinder.h"
@@ -28,77 +30,6 @@ float TreeSim::sTooLongInPrimTime = 20.0f;
 float TreeSim::sTooLongInTickTime = 50.0f;
 bool TreeSim::sTraceOnlyOnPrimBreak = true;
 bool TreeSim::sBreakOnCallTreeStringFailure = true;
-
-const char* TreeSim::GetNoBehaviorName() { return "No behavior"; }
-
-char* PrimNames[kPrimitiveCount] = { "kIdle",
-                                     "kGenericSimCall",
-                                     "kExpression",
-                                     "kFindBestAction",
-                                     "kGrab",
-                                     "kDrop",
-                                     "kChangeSuit",
-                                     "kUpdate",
-                                     "kRandom",
-                                     "kBurn",
-                                     "kTutorial",
-                                     "kDistanceTo",
-                                     "kDirectionTo",
-                                     "kPushAction",
-                                     "kFindFunctionalObject",
-                                     "kTreeBreak",
-                                     "kFindGoodLocation",
-                                     "kIdleForInput",
-                                     "kKillObject",
-                                     "kMakeNewCharacter",
-                                     "kCallFunctionalTree",
-                                     "kSyncAudio",
-                                     "kLookTowards",
-                                     "kPlaySound",
-                                     "kRelationship",
-                                     "kBudget",
-                                     "kRelationship2",
-                                     "kGotoRelative",
-                                     "kCallNamedTree",
-                                     "kSetMotiveDelta",
-                                     "kGosubFoundAction",
-                                     "kSetToNext",
-                                     "kTestObjectType",
-                                     "kFind5WorstMotives",
-                                     "kUIEffect",
-                                     "kUserEvent",
-                                     "kDialog",
-                                     "kTestInteractingWith",
-                                     "kTwitchOMaticCommand",
-                                     "kInventoryCommand",
-                                     "kCameraControl",
-                                     "kSetBalloon",
-                                     "kCreateObject",
-                                     "kDropOnto",
-                                     "kAnimateNew",
-                                     "kGotoRoutingSlot",
-                                     "kSnap",
-                                     "kNotifyPlans",
-                                     "kKillSounds",
-                                     "kNotifyStackObject",
-                                     "kMakeActionString",
-                                     "kPreloadObject",
-                                     "kRoomEffect",
-                                     "kCheckObject",
-                                     "kManageClothing",
-                                     "kAnimateObject",
-                                     "kCompleteGoal",
-                                     "kHUDCreate",
-                                     "kHUDAddItem",
-                                     "kHUDManage",
-                                     "kHUDData",
-                                     "kStartParticleEffect",
-                                     "kSocialMode",
-                                     "kMemory",
-                                     "kIdleAnimate",
-                                     "kPassiveInfluence",
-                                     "kWantsAndFearsNotify",
-                                     "kChangeWantFearTree" };
 
 TreeStack::TreeStack(TreeSim& treeSim) : fFrames(), fTreeSim(treeSim)
 {
@@ -168,6 +99,18 @@ void StackElem::ReconStream(ReconBuffer* r, int version, BehaviorFinder* bLoader
     r->Recon16(GetLocals(), fNumLocalVars);
     r->Recon32(&fPrimState, 1);
     bLoader->ReconBehavior(&fBehavior, r, version);
+}
+
+void StackElem::GetBehaviorFileName(StringBuffer& name) const
+{
+    if (!fBehavior)
+    {
+        name.append("No behavior", -1);
+        return;
+    }
+
+    iResFile* file = GetObjectFolder()->GetFileByID(fBehavior->GetNamespaceID());
+    file->GetFileName(name);
 }
 
 ISimInstance* TreeSim::GetISimInstance()
@@ -799,4 +742,82 @@ void StackElem::SetBreak(bool b)
     {
         fTreeID &= ~kTreeIDBreak;
     }
+}
+
+char* PrimNames[kPrimitiveCount] = { "kIdle",
+                                     "kGenericSimCall",
+                                     "kExpression",
+                                     "kFindBestAction",
+                                     "kGrab",
+                                     "kDrop",
+                                     "kChangeSuit",
+                                     "kUpdate",
+                                     "kRandom",
+                                     "kBurn",
+                                     "kTutorial",
+                                     "kDistanceTo",
+                                     "kDirectionTo",
+                                     "kPushAction",
+                                     "kFindFunctionalObject",
+                                     "kTreeBreak",
+                                     "kFindGoodLocation",
+                                     "kIdleForInput",
+                                     "kKillObject",
+                                     "kMakeNewCharacter",
+                                     "kCallFunctionalTree",
+                                     "kSyncAudio",
+                                     "kLookTowards",
+                                     "kPlaySound",
+                                     "kRelationship",
+                                     "kBudget",
+                                     "kRelationship2",
+                                     "kGotoRelative",
+                                     "kCallNamedTree",
+                                     "kSetMotiveDelta",
+                                     "kGosubFoundAction",
+                                     "kSetToNext",
+                                     "kTestObjectType",
+                                     "kFind5WorstMotives",
+                                     "kUIEffect",
+                                     "kUserEvent",
+                                     "kDialog",
+                                     "kTestInteractingWith",
+                                     "kTwitchOMaticCommand",
+                                     "kInventoryCommand",
+                                     "kCameraControl",
+                                     "kSetBalloon",
+                                     "kCreateObject",
+                                     "kDropOnto",
+                                     "kAnimateNew",
+                                     "kGotoRoutingSlot",
+                                     "kSnap",
+                                     "kNotifyPlans",
+                                     "kKillSounds",
+                                     "kNotifyStackObject",
+                                     "kMakeActionString",
+                                     "kPreloadObject",
+                                     "kRoomEffect",
+                                     "kCheckObject",
+                                     "kManageClothing",
+                                     "kAnimateObject",
+                                     "kCompleteGoal",
+                                     "kHUDCreate",
+                                     "kHUDAddItem",
+                                     "kHUDManage",
+                                     "kHUDData",
+                                     "kStartParticleEffect",
+                                     "kSocialMode",
+                                     "kMemory",
+                                     "kIdleAnimate",
+                                     "kPassiveInfluence",
+                                     "kWantsAndFearsNotify",
+                                     "kChangeWantFearTree" };
+
+const char* GetPrimName(short primCode)
+{
+    if (primCode < 0 || primCode >= kPrimitiveCount)
+    {
+        return NULL;
+    }
+    return PrimNames[primCode];
 }

@@ -1,3 +1,6 @@
+#include "common/engine/graphics/e_rc.h"
+#include "common/engine/resource/e_rshader.h"
+#include "target/game/simulator/core/rooms.h"
 #include "target/game/weather/rain_effect.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/resource/e_ranim.h"
@@ -9,7 +12,6 @@
 #include "target/game/eorhouse.h"
 #include "target/game/cameramanager.h"
 #include "target/game/simulator/core/globs.h"
-#include "target/game/simulator/core/rooms.h"
 #include "target/game/simulator/core/world.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "target/game/level/midlotinstance_factory.h"
@@ -23,7 +25,8 @@
 #include "common/base/core/e_boundsphere.h"
 #include "common/base/e_standard_macros.h"
 
-const float RainEffect::INVISIBLE_RAIN_OFFSET = -100.0f;
+const float RainEffect::INVISIBLE_RAIN_OFFSET = 100.0f;
+const float RainEffect::VISIBLE_RAIN_OFFSET = 15.0f;
 
 static const float kMaxWindowDist = 15.0f;
 static const float kWindowDistStep = 2.0f;
@@ -32,7 +35,7 @@ static const float kRainFallSpeed = 100.0f;
 
 RainEffect::RainEffect(unsigned int nModelID, unsigned int nCharacterID, unsigned int nAnimID)
     : m_pModel(NULL)
-    , m_fRainModelRadius(15.0f)
+    , m_fRainModelRadius(VISIBLE_RAIN_OFFSET)
     , m_pCharacter(NULL)
     , m_pAnim(NULL)
     , m_midLotObjectData()
@@ -279,7 +282,7 @@ void RainEffect::Draw(ERC* prc)
         }
         else
         {
-            vRealPos.z = INVISIBLE_RAIN_OFFSET;
+            vRealPos.z = -INVISIBLE_RAIN_OFFSET;
         }
     }
     cam_matrix[3] = vRealPos;

@@ -1,6 +1,8 @@
 #ifndef COMMON_ENGINE_EFFECTS_PS2_EFFECTSMATHPS2_H
 #define COMMON_ENGINE_EFFECTS_PS2_EFFECTSMATHPS2_H
 
+#define EFFECTS_TABLE_ALIGNMENT 64
+
 // Maps the low 23 bits of a random number to [0, 1).
 #define RANDOM_BITS_TO_FLOAT(f, bits) \
     __asm__ __volatile__(             \

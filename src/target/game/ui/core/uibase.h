@@ -79,6 +79,7 @@ public:
                                        const char* const* params);
     static unsigned int get_blank_shader_id();
     static bool play_error_sound();
+    static bool makePaddedNumberString(int number, int numDigits, unsigned short* pDst);
     bool InstallSetVariableCommand(const char* cmd);
     bool InstallGetVariableCommand(const char* cmd);
     void UIObjectBaseInit();
@@ -144,7 +145,9 @@ inline void UTF8ToUCS2(const char* pSrc, int len, unsigned short* pDst) { UTF8To
 #include "target/game/ui/core/ui2d.h"
 #include "target/game/ui/core/ui3d.h"
 #include "target/game/ui/core/uiaudio.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/manager/e_ctrlmanager.h"
+#endif
 #include <string.h>
 
 inline void UIObjectBase::UIObjectBaseInit()
@@ -163,38 +166,36 @@ inline void UIObjectBase::UIObjectBaseInit()
 
 inline void UIObjectBase::UIObjectBaseClean()
 {
-    if (!m_initialized)
+    if (m_initialized)
     {
-        return;
-    }
+        m_pGVCTable->UnInstallAllCommands(m_getFtor);
+        m_pSVCTable->UnInstallAllCommands(m_setFtor);
+        m_pGLCTable->UnInstallAllCommands(m_getlocFtor);
 
-    m_pGVCTable->UnInstallAllCommands(m_getFtor);
-    m_pSVCTable->UnInstallAllCommands(m_setFtor);
-    m_pGLCTable->UnInstallAllCommands(m_getlocFtor);
-
-    if (m_updateFtor)
-    {
-        m_pUpdateTable->UnInstallEntry(m_updateFtor);
-    }
-    if (m_drawFtor)
-    {
-        m_pDrawTable->UnInstallEntry(m_drawFtor);
-    }
-    if (m_pUserDrawCBTable)
-    {
-        m_pUserDrawCBTable->UnInstallAllName(m_className);
-    }
-    if (m_pUi2d)
-    {
-        m_pUi2d->UnInstallAllEntries(m_className);
-    }
-    if (m_pUi3d)
-    {
-        m_pUi3d->UnInstallAllEntries(m_className);
-    }
-    if (m_pAudio)
-    {
-        m_pAudio->UnInstallAllEntries(m_className);
+        if (m_updateFtor)
+        {
+            m_pUpdateTable->UnInstallEntry(m_updateFtor);
+        }
+        if (m_drawFtor)
+        {
+            m_pDrawTable->UnInstallEntry(m_drawFtor);
+        }
+        if (m_pUserDrawCBTable)
+        {
+            m_pUserDrawCBTable->UnInstallAllName(m_className);
+        }
+        if (m_pUi2d)
+        {
+            m_pUi2d->UnInstallAllEntries(m_className);
+        }
+        if (m_pUi3d)
+        {
+            m_pUi3d->UnInstallAllEntries(m_className);
+        }
+        if (m_pAudio)
+        {
+            m_pAudio->UnInstallAllEntries(m_className);
+        }
     }
 }
 

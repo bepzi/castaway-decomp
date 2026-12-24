@@ -36,6 +36,22 @@ void SimModelPart::Reset() { DeallocateModel(); }
 
 void SimModelPart::SetSimDescription(CasSimDescription& simDesc) { m_pBodyPart = simDesc.GetBodyPart(GetType()); }
 
+EString SimModelPart::GetCurrentTextureName()
+{
+    if (!m_pModel || !m_pModel->GetModel())
+    {
+        return "no model";
+    }
+
+    ERTexture* pTexture = GetQuadrantTexture(GetLayoutMapNumber());
+    if (!pTexture)
+    {
+        return "no texture";
+    }
+
+    return pTexture->GetResName();
+}
+
 unsigned int SimModelPart::GetCurrentModelID() const
 {
     if (!m_pModel || !m_pModel->GetModel())
@@ -46,6 +62,15 @@ unsigned int SimModelPart::GetCurrentModelID() const
 }
 
 unsigned int SimModelPart::GetExpectedModelID() const { return m_pBodyPart->GetModelID(); }
+
+bool SimModelPart::NeedsUpdate()
+{
+    if (GetCurrentModelID() != GetExpectedModelID())
+    {
+        return true;
+    }
+    return GetModelFlag(kModelFlagModified);
+}
 
 bool SimModelPart::Update(bool bUpdateModel, bool bUpdateTexture, bool bMorphAfterModelChange)
 {

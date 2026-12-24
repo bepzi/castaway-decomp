@@ -16,6 +16,9 @@ typedef struct _FILE FILE;
 #define SEEK_CUR 1
 #define SEEK_END 2
 
+FILE* fopen(const char*, const char*);
+int fclose(FILE*);
+size_t fwrite(const void*, size_t, size_t, FILE*);
 int fprintf(FILE*, const char*, ...);
 int sprintf(char*, const char*, ...);
 int vsnprintf(char*, size_t, const char*, va_list);

@@ -30,6 +30,7 @@ public:
     static const size_t kNumTextureParts = 4;
     static const size_t kNumRenderableBodyParts = 14;
     static const Character::eBodyPart s_simBodyPartRenderOrder[kNumRenderableBodyParts];
+    static const int kSimPartsMapSize;
 
 public:
     virtual ~SimModelTSC6();
@@ -84,10 +85,15 @@ public:
     SimModelTSC6();
     void DeallocateAllSkinTextures();
     void DeallocateChangingData();
+    bool HasChangingData() const;
     CasSimDescription* GetSimDescription();
     CasSimDescription& GetSimDescriptionRef();
+    SimModelPart* FindSimModelPartByCurrentModelID(unsigned int nModelID);
+    SimModelPart* FindSimModelPartByExpectedModelID(unsigned int nModelID);
     SimModelPart* GetSimModelPart(Character::eBodyPart bodyPart);
     void SetSimModelPart(Character::eBodyPart bodyPart, SimModelPart* pSimModelPart);
+    SimModelPart* GetSimModelPartByIndex(unsigned char bodyPartIndex);
+    void SetSimModelPartByIndex(unsigned char bodyPartIndex, SimModelPart* pSimModelPart);
     void UseChangingModels();
     bool PrepareChangingModels();
     void WeldChangedBodyParts();
@@ -101,6 +107,7 @@ public:
                         unsigned int& nNumParts);
     void GetPortraitModels(Character::eBodyPart* bodyParts, unsigned int nMaxBodyParts, unsigned int& nNumParts);
     void GetSimHeadModels(Character::eBodyPart* bodyParts, unsigned int nMaxBodyParts, unsigned int& nNumParts);
+    void ReapplySkinToModels();
     void ApplyAllLatticeMorphs(SimModelPart** ppSimModelParts);
     void DeallocateMorphResources(SimModelPart** ppSimModelParts);
     void ApplyAllMorphTargets(bool bUnregisterMorphTargets, SimModelPart** ppSimModelParts);

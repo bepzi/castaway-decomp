@@ -4,9 +4,9 @@
 #include "target/game/cas/simmodelpart_enums.h"
 #include "target/game/cas/morphutilities.h"
 #include "common/base/core/e_math.h"
-#include "casutils.h"
-#include "simbodypart.h"
-#include "cassimdescription.h"
+#include "target/game/cas/casutils.h"
+#include "target/game/cas/simbodypart.h"
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/level/e_istaticmodel.h"
 #include "common/engine/resource/e_rmodel.h"
 
@@ -14,6 +14,8 @@ MorphTargetParam* MorphTargetParam::s_pInstance = NULL;
 LatticeParam* LatticeParam::s_pInstance = NULL;
 
 MorphTargetParam::MorphTargetParam() { m_pBodyPartTypeInfoTable = CasUtils::GetBodyPartTypeInfoTable(); }
+
+MorphTargetParam::~MorphTargetParam() {}
 
 MorphTargetParam* MorphTargetParam::Instance()
 {
@@ -134,6 +136,8 @@ Sim::eMorphTargetRegion MorphTargetParam::ConvertEventRegionToMorphTargetParamRe
 }
 
 LatticeParam::LatticeParam() { m_pBodyPartTypeInfoTable = CasUtils::GetBodyPartTypeInfoTable(); }
+
+LatticeParam::~LatticeParam() {}
 
 LatticeParam* LatticeParam::Instance()
 {
@@ -557,6 +561,27 @@ bool MorphUtilities::ApplySimBodyLatticeToBodyPart(Character::eBodyPart bodyPart
     }
 
     return morphed;
+}
+
+void MorphUtilities::GetMorphTargetIndexAndWeight(float morphValue, float& morphTargetWeight, int& morphTargetIndex)
+{
+    if (morphValue >= m_pBodyPartTypeInfoTable->morphTargetValues[0] &&
+        morphValue < m_pBodyPartTypeInfoTable->morphTargetValueNormal)
+    {
+        morphTargetIndex = 0;
+        morphTargetWeight = m_pBodyPartTypeInfoTable->morphTargetValueNormal - morphValue;
+    }
+    else if (morphValue > m_pBodyPartTypeInfoTable->morphTargetValueNormal &&
+             morphValue <= m_pBodyPartTypeInfoTable->morphTargetValues[1])
+    {
+        morphTargetIndex = 1;
+        morphTargetWeight = morphValue - m_pBodyPartTypeInfoTable->morphTargetValueNormal;
+    }
+    else
+    {
+        morphTargetIndex = -1;
+        morphTargetWeight = 0.0f;
+    }
 }
 
 void MorphUtilities::GetSimFacialMorphTargetIndicesAndWeights(float morphValue,

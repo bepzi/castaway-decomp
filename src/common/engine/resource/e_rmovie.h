@@ -2,6 +2,7 @@
 #define COMMON_ENGINE_RESOURCE_E_RMOVIE_H
 
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_movieman.h"
 
 class EFile;
 class EMovie;

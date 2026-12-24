@@ -9,6 +9,7 @@ class EStream;
 class EVec3;
 
 #include <EABase/eabase.h>
+#include "common/base/core/e_debug.h"
 #include "common/base/core/e_nodelist.h"
 #include "common/base/core/e_redblacktree.h"
 #include "common/base/core/e_array.h"
@@ -158,7 +159,9 @@ EStream& operator<<(EStream& s, const TRedBlackTree<K, V>& d)
     for (RBIteratorPtrType* i = d.Head(); d.IsValid(i); i = d.Next(i))
     {
         s << d.GetKey(i) << d.GetValue(i);
+        count--;
     }
+    E_ASSERT(count == 0);
     return s;
 }
 

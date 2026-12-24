@@ -42,6 +42,7 @@ public:
 
 public:
     LatticeParam();
+    ~LatticeParam();
     static LatticeParam* Instance();
     float GetMorphValStart(Character::eSpecies species, Sim::eLatticeMorphRegion region) const;
     float GetMorphValNormal(Character::eSpecies species, Sim::eLatticeMorphRegion region) const;
@@ -66,6 +67,7 @@ class MorphTargetParam
 {
 public:
     MorphTargetParam();
+    ~MorphTargetParam();
     static MorphTargetParam* Instance();
     unsigned int GetNumTargetIndices(Character::eSpecies species, Sim::eMorphTargetRegion) const;
     float GetMorphValStart(Character::eSpecies species, Sim::eMorphTargetRegion) const;
@@ -100,6 +102,7 @@ public:
                                        Sim::eLatticeMorphRegion morphRegion,
                                        LatticeParam::eMorphLattice lattice,
                                        float morphValue);
+    void GetMorphTargetIndexAndWeight(float morphValue, float& morphTargetWeight, int& morphTargetIndex);
     void GetSimFacialMorphTargetIndicesAndWeights(float morphValue,
                                                   float& morphTargetWeightPrimary,
                                                   int& morphTargetIndexPrimary,

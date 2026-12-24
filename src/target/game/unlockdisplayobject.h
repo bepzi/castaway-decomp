@@ -55,6 +55,7 @@ public:
     void SetRot(const EVec3& v) { m_vRot = v; }
     EVec3 GetRot() { return m_vRot; }
     void SetRotAdd(const EVec3& v) { m_vRotAdd = v; }
+    EVec3 GetRotAdd() { return m_vRotAdd; }
     void SetAnimationLoops(unsigned int loops) { m_animationLoops = loops; }
     bool IsReady() { return m_bReady; }
     void SetTrigger() { m_bTrigger = true; }

@@ -20,14 +20,7 @@ class EResPrefetch;
 class EScratchBuffMan
 {
 public:
-    EScratchBuffMan()
-    {
-        m_pBuffer = NULL;
-        m_pCurrentOwner = NULL;
-        m_pFile = NULL;
-        m_line = 0;
-        m_buffSize = 0xDEADBEEF;
-    }
+    EScratchBuffMan();
     ~EScratchBuffMan();
     void Init();
     void TryAcquireBuffer(EScratchBuffUser* pUser, const char* pfile, int line);

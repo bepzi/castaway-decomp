@@ -54,23 +54,17 @@ bool XObjLang::GetConstantsID(short id, short* constid, int* constidx)
     return true;
 }
 
-int FindDialogIcon(unsigned int shaderID)
+void XObjLang::GetDialogIconList(StringBuffer& text)
 {
     const ERQTable<DialogIconTable>* pDialogIconTable;
     _globals.m_pUrbzUiData->GetTable<DialogIconTable>("DialogIconTable", &pDialogIconTable);
     if (pDialogIconTable)
     {
-        for (unsigned int i = 0; i < pDialogIconTable->pData->icons.size(); i++)
+        for (int i = 0; i < pDialogIconTable->pData->icons.size(); i++)
         {
-            const DialogIcon& dialogIcon = pDialogIconTable->pData->icons[i];
-            if (dialogIcon.iconShader == shaderID)
-            {
-                return i;
-            }
+            text.append("Shader: ", -1);
+            text.appendNum(pDialogIconTable->pData->icons[i].iconShader);
+            text.appendChar('\n');
         }
     }
-
-    return -1;
 }
-
-const char* GetShaderLabel() { return "Shader: "; }

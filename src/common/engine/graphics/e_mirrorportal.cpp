@@ -14,6 +14,9 @@
 #include "common/base/e_standard_macros.h"
 
 static const float kMaxMirrorAngle = 175.0f;
+static const int kNumWallVerts = 2 * (EMirrorPortal::kMaxCorners + 1);
+static const int kNumVolumeVerts = kNumWallVerts + EMirrorPortal::kMaxCorners;
+static const int kNumCircleSegments = 16;
 
 EMirrorPortal::EMirrorPortal() : m_fov(45.0f)
 {
@@ -171,6 +174,14 @@ void EMirrorPortal::PopPortal(E3DWindow& win)
     win.LookAtMatrixChanged();
 }
 
+void EMirrorPortal::SelectMirrorShader(ERC* prc)
+{
+    if (m_mirrorShader)
+    {
+        m_mirrorShader->GetShader()->Select(prc, 0);
+    }
+}
+
 void EMirrorPortal::BuildPortalGeometry()
 {
     for (int i = 0; i < m_numCorners; i++)
@@ -212,4 +223,123 @@ void EMirrorPortal::BuildPortalGeometry()
     m_verts[2].tc.y = 1.0f;
     m_verts[3].tc.x = 1.0f;
     m_verts[3].tc.y = 1.0f;
+}
+
+static inline void SetDebugVert(EGEVert& v, const EVec3& pos, unsigned int r, unsigned int g, unsigned int b)
+{
+    v.vModel = pos;
+    v.vModel.w = 1.0f;
+
+    v.normal[0] = 0;
+    v.normal[1] = 0;
+    v.normal[2] = 0;
+    v.normal[3] = 0;
+
+    v.color[0] = r;
+    v.color[1] = g;
+    v.color[2] = b;
+    v.color[3] = 0xff;
+}
+
+void EMirrorPortal::DrawPortal(ERC* prc)
+{
+    EGEVert verts[kMaxCorners];
+    SetDebugVert(verts[0], m_corners[0], 0xff, 0, 0);
+    SetDebugVert(verts[1], m_corners[1], 0xff, 0, 0);
+    SetDebugVert(verts[2], m_corners[3], 0xff, 0, 0);
+    SetDebugVert(verts[3], m_corners[2], 0xff, 0, 0);
+    prc->SetAlpha(0.5f);
+    prc->TriStrip(verts, kMaxCorners);
+}
+
+void EMirrorPortal::DrawOutline(ERC* prc)
+{
+    EGEVert verts[kMaxCorners + 1];
+    for (int i = 0; i < m_numCorners; i++)
+    {
+        SetDebugVert(verts[i], m_corners[i], 0xff, 0xff, 0xff);
+    }
+    verts[m_numCorners] = verts[0];
+    prc->LineStrip(verts, m_numCorners + 1);
+}
+
+void EMirrorPortal::DrawNormal(ERC* prc)
+{
+    EVec3 center = (m_corners[0] + m_corners[2]) * 0.5f;
+    EVec3 normal = (m_corners[1] - m_corners[0]) / (m_corners[2] - m_corners[1]);
+    normal.Normalize();
+
+    EGEVert verts[2];
+    SetDebugVert(verts[0], center, 0xff, 0xff, 0xff);
+    SetDebugVert(verts[1], center + normal, 0xff, 0xff, 0xff);
+    prc->LineList(verts, 2);
+}
+
+void EMirrorPortal::DrawAxes(ERC* prc, float length)
+{
+    EVec3 origin = (m_corners[0] + m_corners[2]) * 0.5f;
+    EVec3 xAxis = m_corners[1] - m_corners[0];
+    EVec3 yAxis = m_corners[2] - m_corners[1];
+    EVec3 zAxis = xAxis / yAxis;
+    xAxis.Normalize();
+    yAxis.Normalize();
+    zAxis.Normalize();
+
+    EGEVert verts[6];
+    SetDebugVert(verts[0], origin, 0xff, 0, 0);
+    SetDebugVert(verts[1], origin + xAxis * length, 0xff, 0, 0);
+    SetDebugVert(verts[2], origin, 0, 0xff, 0);
+    SetDebugVert(verts[3], origin + yAxis * length, 0, 0xff, 0);
+    SetDebugVert(verts[4], origin, 0, 0, 0xff);
+    SetDebugVert(verts[5], origin + zAxis * length, 0, 0, 0xff);
+    prc->LineList(verts, 6);
+}
+
+void EMirrorPortal::DrawVolume(ERC* prc, const EVec3& offset)
+{
+    EGEVert verts[kNumVolumeVerts];
+    for (int i = 0; i < kNumVolumeVerts; i++)
+    {
+        int corner;
+        bool isFar;
+        if (i < kNumWallVerts)
+        {
+            corner = (i / 2) % kMaxCorners;
+            isFar = (i & 1) != 0;
+        }
+        else
+        {
+            int capVert = i - kNumWallVerts;
+            corner = capVert ^ (capVert >> 1);
+            isFar = true;
+        }
+
+        SetDebugVert(verts[i], m_corners[corner], 0xff, 0xff, 0);
+        if (isFar)
+        {
+            verts[i].vModel += offset;
+        }
+    }
+    prc->SetAlpha(0.5f);
+    prc->TriStrip(verts, kNumVolumeVerts);
+}
+
+void EMirrorPortal::DrawBoundCircle(ERC* prc)
+{
+    EVec3 center = (m_corners[0] + m_corners[2]) * 0.5f;
+    EVec3 xAxis = m_corners[1] - m_corners[0];
+    EVec3 yAxis = m_corners[2] - m_corners[1];
+    float radius = (m_corners[0] - center).Mag();
+    xAxis.Normalize();
+    yAxis.Normalize();
+
+    EGEVert verts[kNumCircleSegments + 1];
+    for (int i = 0; i <= kNumCircleSegments; i++)
+    {
+        float angle = i * (TWO_PI / kNumCircleSegments);
+        float x = radius * cosf(angle);
+        float y = radius * sinf(angle);
+        SetDebugVert(verts[i], center + xAxis * x + yAxis * y, 0xff, 0xff, 0);
+    }
+    prc->LineStrip(verts, kNumCircleSegments + 1);
 }

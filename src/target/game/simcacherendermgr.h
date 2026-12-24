@@ -15,11 +15,14 @@ public:
 
 public:
     CachedSimRenderManager();
+    void Shutdown();
     void RemoveOneRenderer(unsigned int i);
+    void RemoveAllCachedSimsForRendering();
     void AddSimForRendering(unsigned int index);
     void AddAllCachedSimsForRendering();
     void TurnOffAllSims();
     void SetSimRenderToggle(unsigned int index, bool b);
+    void SetAllSimPositions(EVec3 vPos);
     void SetSimPosition(unsigned int index, EVec3 vPos);
     void SetSimAnimation(unsigned int index, const char* szAnim);
     void GetSimBoneOrientation(unsigned int index, int bone, EMat4& mOrient);

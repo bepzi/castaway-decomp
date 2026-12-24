@@ -9,7 +9,7 @@
 #include "target/game/simulator/objectdata/behaviortree_enums.h"
 #include "target/game/simulator/core/objselector_enums.h"
 #include "common/base/core/e_vector.h"
-#include "target/game/simulator/core/tiles.h"
+#include "target/game/simulator/core/tiles_enums.h"
 
 class ESpriteRender;
 class ObjSelector;
@@ -183,6 +183,7 @@ public:
     bool IsFreePos() { return (flags & kFlagFreePos) != 0; }
 
     static int GetHeightMask(StdHeight h) { return 1 << (h - 1); }
+    bool IsHeightAllowed(int allowedHeightFlags) const { return (allowedHeightFlags & (1 << (height - 1))) != 0; }
 
     bool IsTS2ObjectSlot() const { return (flags & kFlagTS2ObjectSlot) != 0; }
 
@@ -374,6 +375,7 @@ public:
     bool IsFacingTowardsObject() const { return facing == kFacingTowardsObject; }
     void FaceTowardsObject() { facing = kFacingTowardsObject; }
     bool IsFacingAwayFromObject() const { return facing == kFacingAwayFromObject; }
+    void FaceAwayFromObject() { facing = kFacingAwayFromObject; }
     int GetFacingDirection() const { return facing; }
     bool HasRandomScoring() const { return (rsFlags & kRSFlagRandomScoring) != 0; }
     bool GetAllowFailureTrees() const { return (rsFlags & kRSFlagAllowFailureTrees) != 0; }
@@ -479,6 +481,15 @@ public:
         if (b)
         {
             rsFlags |= kRSFlagAllowDifferentAlts;
+        }
+    }
+
+    void SetUseAverageObjectLocation(bool b)
+    {
+        rsFlags &= ~kRSFlagUseAverageObjectLocation;
+        if (b)
+        {
+            rsFlags |= kRSFlagUseAverageObjectLocation;
         }
     }
 

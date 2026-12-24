@@ -16,6 +16,9 @@
 #include "common/engine/utility/e_ctrl.h"
 #include "target/game/interactor/interactormanager.h"
 #include "target/game/global.h"
+#include "target/game/cheats.h"
+#include "target/game/plumbbob.h"
+#include "target/game/simhead.h"
 #include "target/game/simulator/core/gamesound.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include <math.h>
@@ -32,12 +35,12 @@
 #include "target/game/assets/animations.h"
 #include "target/game/assets/characters.h"
 
+ESimsCam::CameraMode ESimsCam::m_modeDef = ESimsCam::CAM_MODE_TRACK_SIM;
 NewControlParms ESimsCam::s_newControlParms;
 SimsCameraParameters ESimsCam::s_params;
-const float ESimsCam::CAMERA_DPAD_ROTATION_DELTA = 90.0f;
-ESimsCam::CameraMode ESimsCam::m_modeDef = ESimsCam::CAM_MODE_TRACK_SIM;
 static bool old_camera_mode = false;
 
+static const float CAMERA_DPAD_ROTATION_DELTA = 90.0f;
 static const float kUseDefaultRotAng = 3.4e38f;
 static const float kMaxValidLookAtHeight = 5000.0f;
 static const float kCameraMaxTimeStep = 0.25f;
@@ -2594,6 +2597,17 @@ void ESimsCam::SetAnimationMode(CameraAnimationMode animationMode,
     m_animationObject2 = animationObject2;
 }
 
+void ESimsCam::GetAnimationMode(CameraAnimationMode& animationMode,
+                                cXObject*& animationObject1,
+                                cXObject*& animationObject2) const
+{
+    animationMode = m_animationMode;
+    animationObject1 = m_animationObject1;
+    animationObject2 = m_animationObject2;
+}
+
+EVec3 ESimsCam::GetCursorDelta() { return GetCursorPos() - m_lastCursorPosition; }
+
 bool ESimsCam::CursorNotActive()
 {
     InteractorModule::Interactor* pInteractor =
@@ -2847,6 +2861,28 @@ float ESimsCam::ReadPlayerControllerRotationX()
     return fRet;
 #else
     return pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_X, m_ControllerFilterId);
+#endif
+}
+
+float ESimsCam::ReadPlayerControllerRotationY()
+{
+    EController* pCtrl = _pCtrlMan->GetController(_pCtrlMan->GetPlayerControllerIndex());
+#if defined(EA_PLATFORM_REVOLUTION)
+    float fRet = 0.0f;
+    bool bU = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_UP, m_ControllerFilterId);
+    bool bD = pCtrl->GetCmdDown(ECTRL_CMD_ANALOG_ONLY_NAVIGATE_DOWN, m_ControllerFilterId);
+    if (bU)
+    {
+        fRet = -1.0f;
+    }
+    else if (bD)
+    {
+        fRet = 1.0f;
+    }
+
+    return fRet;
+#else
+    return pCtrl->GetStick(E_STICK_LEFT, E_STICK_AXIS_Y, m_ControllerFilterId);
 #endif
 }
 

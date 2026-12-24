@@ -40,6 +40,7 @@ public:
     TRect<float> GetPIPRect();
     float ClampToPixelX(float x);
     float ClampToPixelY(float y);
+    void SetZoomAndSize(int zoom, int size);
     void resetPiP();
     void setupPortal();
 

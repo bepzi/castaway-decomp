@@ -47,12 +47,19 @@ public:
     EDL* m_pDL;
 };
 
+class EFile;
+class EStream;
+
 class EIGameInstance : public EInstance
 {
 public:
-    E_DECLARE_TYPE(EIGameInstance, EInstance);
+    E_DECLARE_INSTANCE_TYPE(EIGameInstance, EInstance)
     virtual ~EIGameInstance();
     EIGameInstance();
 };
+
+EStream& operator<<(EStream& s, EIGameInstance* pD);
+EStream& operator>>(EStream& s, EIGameInstance*& pD);
+EFile& operator>>(EFile& s, EIGameInstance*& pD);
 
 #endif

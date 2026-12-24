@@ -46,6 +46,8 @@ static const float kLampLightHeight = 5.0f;
 static const int kHalfTilesPerTile = 2;
 static const int kNumDiagonalSides = 2;
 
+ConstantsClient* GetRoomScoreConstantsClient() { return &sTheClient; }
+
 void RoomScoreConstants::UpdateConstants()
 {
     unsigned int fileID = GetFileID();
@@ -247,6 +249,20 @@ void RoomManager::ComputeRooms()
     areRoomsDirty = false;
 }
 
+Room* RoomManager::GetUnusedRoom()
+{
+    RoomMap::iterator i;
+    for (i = fRooms.begin(); i != fRooms.end(); ++i)
+    {
+        Room* aRoom = (*i).second;
+        if (!aRoom->Used())
+        {
+            return aRoom;
+        }
+    }
+    return NULL;
+}
+
 Room* RoomManager::GetRoom(unsigned short inRoomID)
 {
     if (VALIDROOMID(inRoomID))
@@ -296,16 +312,15 @@ void RoomManager::UpdateRooms()
     }
 }
 
-void AddDiagonal(RoomManager::DiagonalMap& diagonals, const CTilePt& pt, const DiagonalNode& a, const DiagonalNode& b)
+void RoomManager::OffsetWorld(const CTilePt& inOffset)
 {
-    RoomManager::DiagonalPair nodes(a, b);
-    RoomManager::DiagonalMap::iterator i;
-    i = diagonals.find(pt);
-    diagonals.insert(RoomManager::DiagonalMap::value_type(pt, nodes));
-    if (i != diagonals.end())
+    DiagonalMap tempDiagonals;
+    DiagonalMap::iterator i;
+    for (i = fDiagonals.begin(); i != fDiagonals.end(); ++i)
     {
-        (*i).second = nodes;
+        tempDiagonals.insert(DiagonalMap::value_type((*i).first + inOffset, (*i).second));
     }
+    fDiagonals.swap(tempDiagonals);
 }
 
 bool RoomManager::ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRoom, Room::Sides inSide)

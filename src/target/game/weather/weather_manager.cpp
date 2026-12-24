@@ -23,7 +23,9 @@
 #include "target/game/simulator/qdata/levellightingdata.h"
 #include <string.h>
 #include <stdlib.h>
+#include "common/engine/core/e_app.h"
 #include "common/engine/core/e_engine.h"
+#include "target/game/isiminstance.h"
 #include "target/game/simulator/core/recon.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/globs.h"
@@ -56,7 +58,7 @@ char* WeatherManager::ms_szMoonPhaseNames[NUM_MOON_PHASES] = { "New",         "C
                                                                "Half-Waning", "Crescent-Waning" };
 int WeatherManager::SECONDS_BETWEEN_MOON_PHASE_UPDATE = GameTime::SecondsInADay;
 const float WeatherManager::MAX_WIND_SPEED = 100.0f;
-const float WeatherManager::LIGHTNING_DECREASE_PER_FRAME = 0.15f;
+const float WeatherManager::LIGHTNING_DECREASE_PER_FRAME = -0.15f;
 const float WeatherManager::LIGHTNING_CHANCE_TO_INCREASE = 0.25f;
 const float WeatherManager::SUN_MOON_DISTANCE = 100.0f;
 const float WeatherManager::SUN_MOON_MAX_HEIGHT = 50.0f;
@@ -944,8 +946,7 @@ void WeatherManager::Draw(ERC* prc)
 
     if (m_fCurrentLightningLevel > 0.0f)
     {
-        float fChange =
-            -LIGHTNING_DECREASE_PER_FRAME / 2.0f + 0.5f * (-LIGHTNING_DECREASE_PER_FRAME * Effects::Rand2f());
+        float fChange = LIGHTNING_DECREASE_PER_FRAME / 2.0f + 0.5f * (LIGHTNING_DECREASE_PER_FRAME * Effects::Rand2f());
         float fNoise = Effects::Rand2f();
 
         float fSpeedMultiplier;

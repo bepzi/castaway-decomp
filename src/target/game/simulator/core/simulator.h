@@ -213,6 +213,7 @@ public:
     float TranslateSpeedToFloat(cSimulator::SimSpeed speed);
     void SetGameTime(short year, short month, short day, short hour, short minute, short second);
     void SetGameTime(GameTime time);
+    void SetTimeOfDay(short hour, short minute, short second);
     int GetFunds() const;
     void SetFunds(int funds);
     bool AddListener(unsigned short listenerID, unsigned short simID, ECTRL_CMD command, unsigned short callbackParam);

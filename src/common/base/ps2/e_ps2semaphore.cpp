@@ -2,7 +2,15 @@
 #include "common/base/ps2/e_ps2interrupt.h"
 #include <eekernel.h>
 
+static ESemaphore* s_pTracedSemaphore;
+
 ESemaphore::ESemaphore() { m_id = -1; }
+
+ESemaphore::ESemaphore(int maxCount, int initialCount)
+{
+    m_id = -1;
+    Create(maxCount, initialCount);
+}
 
 ESemaphore::~ESemaphore()
 {
@@ -11,6 +19,8 @@ ESemaphore::~ESemaphore()
         Destroy();
     }
 }
+
+void ESemaphore::Trace() { s_pTracedSemaphore = this; }
 
 bool ESemaphore::Create(int maxCount, int initialCount)
 {

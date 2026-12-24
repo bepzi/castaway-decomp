@@ -12,8 +12,8 @@
 #include "common/base/core/e_rect.h"
 #include "target/game/cas/caseventchangefocus.h"
 #include "common/base/core/e_vec3.h"
-#include "castweaktool.h"
-#include "casmediator.h"
+#include "target/game/cas/castweaktool.h"
+#include "target/game/cas/casmediator.h"
 #include "common/engine/graphics/e_3dwindow.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/manager/e_ctrlmanager.h"
@@ -31,6 +31,7 @@
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/core/rooms.h"
 #include "target/game/cas/scenes/casscenedefault.h"
+#include "common/engine/resource/e_rambientscore.h"
 
 enum CameraAngleIndex
 {

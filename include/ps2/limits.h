@@ -6,5 +6,6 @@
 #define CHAR_MAX SCHAR_MAX
 #define USHRT_MAX 65535
 #define INT_MAX 2147483647
+#define INT_MIN (-INT_MAX - 1)
 
 #endif

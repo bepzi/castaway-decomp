@@ -7,6 +7,7 @@
 #include <EASTL/algorithm.h>
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 
 static const char* const kTextVariableNames[] = { "CHT_Title", "CHT_Name", "CHT_Desc" };
 

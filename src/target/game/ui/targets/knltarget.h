@@ -1,7 +1,6 @@
 #ifndef TARGET_GAME_UI_TARGETS_KNLTARGET_H
 #define TARGET_GAME_UI_TARGETS_KNLTARGET_H
 
-#include "target/game/ui/core/uisupport.h"
 #include "target/game/global.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/ui/core/uibase.h"
@@ -51,6 +50,8 @@ public:
     void HideKNLMenu_Begin();
     void UpdateSelectionState(int newState);
     void UpdateSwfArrowState(KNLTarget::KNLArrowState leftState, KNLTarget::KNLArrowState rightState, bool openReflow);
+    static void SetKennelParameters(int maximumDays, int costPerDay);
+    static int GetUserEnteredDays();
     static int GetCostPerDay();
 
 private:

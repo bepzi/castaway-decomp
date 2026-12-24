@@ -3,6 +3,8 @@
 
 #include "common/engine/effects/effectsmath.h"
 
+class EVec2;
+
 namespace Effects
 {
     inline unsigned int Rand2()
@@ -21,6 +23,8 @@ namespace Effects
 
     void PreComputeRand32Table();
     void SetSeed2(int seed);
+    void Rand2UnitCircle(EVec2& dest);
+    void Mat4SetRandomYaw34(EMat4& dest);
 } // namespace Effects
 
 #endif

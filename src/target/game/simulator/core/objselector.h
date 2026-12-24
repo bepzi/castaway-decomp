@@ -119,10 +119,12 @@ public:
     ObjSelector();
     ~ObjSelector();
     bool IsPreloaded() const;
+    bool ForceDataPreload(bool bWait);
     iResFile* loadFile();
     signed short GetEffectiveTreeTableID();
     bool TestFromSameFile(const ObjSelector* other) const;
     ObjSelector* GetMasterSelector();
+    ObjSelector* GetNthSubSelector(int n);
     int GetGUID() const;
     ELocString GetSelectorCatalogName();
     ELocString GetSelectorCatalogDescription();
@@ -133,12 +135,18 @@ public:
     void SetUserLastName(const BString2& newLastName);
     void GetUserFullName(BString2& outString);
     int GetNpcShaderId(int guid, CasSimDescription* pDesc, bool preferLarge);
+    bool GetLargeThumbnail(ERShader** ppShader);
     bool GetThumbnail(ERShader** ppShader);
     void SetThumbnail(ETexture* pTexture);
     void SetThumbnail(ERShader* pShader);
     void DestroyThumbnail();
+    int GetThumbnailGraphicIndex();
+    void UpdateThumbnail();
+    bool IsThumbnailLoaded();
+    bool HasThumbnail();
     bool GetIsMultiTileSubObject();
     bool GetIsPerson();
+    int GetShadowBrightness();
     int GetInitTreeVersion();
     int GetMainTreeVersion();
     int GetCatalogRating(int which);
@@ -242,9 +250,9 @@ public:
 class ThumbnailLoader
 {
 public:
-    static const char* GetThumbnail3Name();
     void DoStream(ReconBuffer* r, int);
     static ETexture* CreateEmptyThumbnail();
+    static ETexture* CreateScaledThumbnail(ETexture* pSource, int xsize, int ysize);
     ThumbnailLoader(ObjSelector* pSelector) : m_pSelector(pSelector) {}
 
 private:

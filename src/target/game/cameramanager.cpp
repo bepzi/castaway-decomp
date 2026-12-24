@@ -6,6 +6,8 @@ CameraManager* CameraManager::s_pCameraManager = NULL;
 
 CameraManager::CameraManager() { m_pCamera = NULL; }
 
+CameraManager::~CameraManager() {}
+
 void CameraManager::Initialize() const {}
 
 void CameraManager::Update() const

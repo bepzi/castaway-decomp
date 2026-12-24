@@ -17,8 +17,8 @@ class CasSceneInGame : public CasScene
 {
 public:
     static const unsigned int CAS_INGAME_ROOM_ID;
-    static const unsigned int kMirrorModelID = kModel_cas_default_clothing_mirror2;
-    static const unsigned int kMirrorPortalShaderID = kShader_mirror;
+    static const unsigned int kMirrorModelID;
+    static const unsigned int kMirrorPortalShaderID;
     static const float kMirrorCornerOffset;
     static const float kSceneFOV;
     static const float kSceneNearPlaneDistance;

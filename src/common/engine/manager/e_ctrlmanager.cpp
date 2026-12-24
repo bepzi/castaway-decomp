@@ -104,6 +104,24 @@ bool EControllerManager::GetCmdResultAllCtrl(unsigned int nCommandId,
     return bResult;
 }
 
+int EControllerManager::FindCmdController(unsigned int nCommandId,
+                                          unsigned int (EController::*getmask1)(unsigned int),
+                                          unsigned int (EController::*getmask2)(unsigned int),
+                                          bool excl,
+                                          unsigned int filterId)
+{
+    for (int i = 0; i < kMaxControllers; i++)
+    {
+        EController* pController = GetController(i);
+        if (pController->GetCmdResult(nCommandId, (pController->*getmask1)(filterId),
+                                      (pController->*getmask2)(filterId), excl))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 void EControllerManager::MapControllerCommands(EBtnToCmdAssoc* pMap, int numCommands)
 {
     _ctrlPads[0]->SetCommandMap(pMap, numCommands);

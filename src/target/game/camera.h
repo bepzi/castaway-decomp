@@ -354,8 +354,6 @@ public:
 class ESimsCam
 {
 public:
-    static const float CAMERA_DPAD_ROTATION_DELTA;
-
     enum CameraMode
     {
         CAM_MODE_ZOOM = 0,
@@ -496,6 +494,10 @@ public:
                           cXObject* animationObject1,
                           cXObject* animationObject2,
                           bool);
+    void GetAnimationMode(CameraAnimationMode& animationMode,
+                          cXObject*& animationObject1,
+                          cXObject*& animationObject2) const;
+    EVec3 GetCursorDelta();
     bool CursorNotActive();
     void SetActiveNoiseSetting(CameraNoiseSetting noiseSetting);
     EVec3 ApplyNoise(const EVec3& eye, const EVec3&, const EVec3&);
@@ -506,6 +508,7 @@ public:
     float ReadControllerZoom();
     float ReadControllerRotation();
     float ReadPlayerControllerRotationX();
+    float ReadPlayerControllerRotationY();
     static ESimsCam::CameraParameters& GetDefaultCameraParam(ESimsCam::eCameraParamIdx idx);
     float GetCameraTerrainOffset() const { return m_CameraTerrainOffset; }
 

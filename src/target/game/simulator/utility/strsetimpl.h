@@ -70,17 +70,6 @@ public:
     virtual int LoadLocRes(unsigned int fileID, short resID)
     { return LoadLocRes(GetObjectFolder()->GetFileByID(fileID), resID); }
     virtual int Save(unsigned int fileID, short resID) { return Save(GetObjectFolder()->GetFileByID(fileID), resID); }
-    virtual int LoadDef(bool, bool) { return 0; }
-    virtual int Save() { return 0; }
-    virtual signed short GetID()
-    {
-        if (m_pStringSet)
-        {
-            return m_pStringSet->resID;
-        }
-        return 0;
-    }
-    virtual ObjectDataID GetDataID() const { return ObjectDataID::ObjectDataID(-1, 0); }
     void SetInfo(iResFile* file, short resID, unsigned int type, bool cst, char nLanguage)
     {
         const ResFile* pResFile;
@@ -95,6 +84,48 @@ public:
             }
         }
     }
+    void SetLocInfo(iResFile* file, short resID, unsigned int type, bool cst, char nLanguage)
+    {
+        const ResFile* pResFile;
+        if (file)
+        {
+            m_pWStringSet = NULL;
+            m_pStringSet = NULL;
+            if ((pResFile = file->GetResFileData()))
+            {
+                m_pWStringSet = FindRes(pResFile->locStringSet.begin(), pResFile->locStringSet.end(), resID);
+            }
+        }
+    }
+    int LoadRes(iResFile* file, short resID)
+    {
+        int err;
+        SetInfo(file, resID, 'STR#', false, -1);
+        err = LoadDef(false, true);
+        if (err)
+        {
+            SetInfo(file, resID, 'CST\0', true, -1);
+            err = LoadDef(false, true);
+        }
+        return err;
+    }
+    int LoadLocRes(iResFile* file, short resID)
+    {
+        SetLocInfo(file, resID, 'STR#', false, -1);
+        return -(int)!m_pWStringSet;
+    }
+    int Save(iResFile*, short) { return 0; }
+    virtual int LoadDef(bool, bool) { return 0; }
+    virtual int Save() { return 0; }
+    virtual signed short GetID()
+    {
+        if (m_pStringSet)
+        {
+            return m_pStringSet->resID;
+        }
+        return 0;
+    }
+    virtual ObjectDataID GetDataID() const { return ObjectDataID::ObjectDataID(-1, 0); }
     virtual bool LoadFromDataID(const ObjectDataID& id)
     {
         short resID = id.GetResourceID();
@@ -133,38 +164,8 @@ public:
         return 0;
     }
     static StringSet* CreateInstance();
+    static StringSet* CreateLocInstance();
     QuickStringSet();
-    void SetLocInfo(iResFile* file, short resID, unsigned int type, bool cst, char nLanguage)
-    {
-        const ResFile* pResFile;
-        if (file)
-        {
-            m_pWStringSet = NULL;
-            m_pStringSet = NULL;
-            if ((pResFile = file->GetResFileData()))
-            {
-                m_pWStringSet = FindRes(pResFile->locStringSet.begin(), pResFile->locStringSet.end(), resID);
-            }
-        }
-    }
-    int LoadRes(iResFile* file, short resID)
-    {
-        int err;
-        SetInfo(file, resID, 'STR#', false, -1);
-        err = LoadDef(false, true);
-        if (err)
-        {
-            SetInfo(file, resID, 'CST\0', true, -1);
-            err = LoadDef(false, true);
-        }
-        return err;
-    }
-    int LoadLocRes(iResFile* file, short resID)
-    {
-        SetLocInfo(file, resID, 'STR#', false, -1);
-        return -(int)!m_pWStringSet;
-    }
-    int Save(iResFile*, short) { return 0; }
 
     const WStringSet* m_pWStringSet;
     const AStringSet* m_pStringSet;

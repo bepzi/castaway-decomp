@@ -8,8 +8,8 @@
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/ctilept.h"
 #include "common/engine/manager/e_fontman.h"
-#include "h2dtarget.h"
-#include "actionmenu.h"
+#include "target/game/ui/targets/h2dtarget.h"
+#include "target/game/ui/targets/actionmenu.h"
 #include "target/game/global.h"
 #include "target/game/gamedata.h"
 #include "common/engine/manager/e_ctrlmanager.h"
@@ -24,6 +24,7 @@
 
 #include "target/game/simulator/core/object_enums.h"
 #include "target/game/ui/core/uidb.h"
+#include "target/game/cas/casmediator.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/statemachine/statemachineflow.h"
@@ -627,8 +628,37 @@ bool HUDTarget::ApplyMotiveCurveArray(unsigned int namespaceID, short curveTable
     return true;
 }
 
+void HUDTarget::GotoCAS(int neighborId, int playerNum)
+{
+    char strPlayerNum[8];
+    char strLotNumber[8];
+    char strNeighborId[8];
+    if (m_transitionRequested != kHudTransitionNone)
+        return;
+
+    m_transitionRequested = kHudTransitionCreateASim;
+    int lotNumber = _globals._pCurHouse->GetLotNum();
+    UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeInGame);
+    UIDB::UIDBSetInt("CAS_lotnumber", lotNumber);
+    UIDB::UIDBSetInt("CAS_neighborID", neighborId);
+    UIDB::UIDBSetInt("PlayerNumber", playerNum);
+
+    Sprintf(strPlayerNum, "%d", playerNum);
+    Sprintf(strLotNumber, "%d", lotNumber);
+    Sprintf(strNeighborId, "%d", neighborId);
+    _gpAptViewer->NewCallFunction("gotoCAS", NULL, NULL, 3, strPlayerNum, strLotNumber, strNeighborId);
+}
+
 void HUDTarget::GotoMainMenu()
 {
     m_transitionRequested = kHudTransitionMainMenu;
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_MAINMENU);
 }
+
+void HUDTarget::RequestTransition(unsigned int transition, int playerNum)
+{
+    m_transitionRequested = transition;
+    m_jobActivePlayerNum = playerNum;
+}
+
+int HUDTarget::GetMotiveCurveTableSize() const { return m_hudJobLevel + 2; }

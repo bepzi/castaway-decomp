@@ -352,14 +352,14 @@ void EGraphics::ComputeViewport(EViewport& vp, const TRect<float>& rect)
     float halfHeight = 0.5f * (rect.bottom - rect.top);
     float halfDepth = 0.5f * (farZ - nearZ);
 
-    vp.vScale.x = halfWidth;
-    vp.vScale.y = -halfHeight;
-    vp.vOffset.x = halfWidth + rect.left;
-    vp.vOffset.y = halfHeight + rect.top;
-    vp.vScale.z = halfDepth;
-    vp.vOffset.z = nearZ + halfDepth;
-    vp.vScale.w = 1.0f;
-    vp.vOffset.w = 0.0f;
+    vp.vScale[0] = halfWidth;
+    vp.vScale[1] = -halfHeight;
+    vp.vOffset[0] = halfWidth + rect.left;
+    vp.vOffset[1] = halfHeight + rect.top;
+    vp.vScale[2] = halfDepth;
+    vp.vOffset[2] = nearZ + halfDepth;
+    vp.vScale[3] = 1.0f;
+    vp.vOffset[3] = 0.0f;
 }
 
 void EGraphics::SetUpNormalMapMatrix()
@@ -435,6 +435,14 @@ void EGraphics::DrawTiming()
 #endif
 
     Close(prc);
+}
+
+void EGraphics::DrawSystemText(ERC* prc, const char* szText, float x, float y)
+{
+    if (m_pFont)
+    {
+        m_pFont->Draw(prc, szText, EVec2(x, y), E_FAX_LEFT, E_FAY_TOP, NULL, NULL, E_MATTYPE_APPLYCHAR, NULL, true);
+    }
 }
 
 void EGraphics::DisplayTiming(bool enable, const EVec2& vPos)

@@ -121,7 +121,7 @@ public:
     };
 
 public:
-    E_DECLARE_TYPE(EInstance, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EInstance, EStorable)
     virtual ~EInstance();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
@@ -143,29 +143,6 @@ public:
     }
     virtual unsigned int GetUpdatePriority() { return 50; }
     virtual void RegisterFloor() {}
-    virtual void GetShadowCenter(EVec3&) const {}
-    virtual const EBound3& GetBounds() const { return m_bPos; }
-    virtual void GetBoundSphere(EBoundSphere& bsOut);
-    virtual void ReadInstanceData(EStream&, bool) {}
-    virtual bool CanReloadInstanceData() { return false; }
-    virtual ERLevel* GetLevel() { return m_pLevel; }
-    virtual EInstance* GetOwner() { return this; }
-    virtual unsigned short GetNumRoomID() { return 0; }
-    virtual unsigned short GetRoomID(unsigned int) { return 0; }
-    virtual unsigned int GetInstanceFlags() { return m_instanceFlags; }
-    virtual unsigned int GetSubModelId() { return 0; }
-    virtual EIStaticSubModel* GetStaticSubModel() { return NULL; }
-    virtual void GetVelocity(EVec3& v) { v.Set(0.0f); }
-    virtual void GetPos(EVec3& v) { v.Set(0.0f); }
-    virtual void GetOrient(EMat4& m) { m.Id(); }
-    virtual bool HasModifiableColor() { return false; }
-    virtual void ModifyColor(unsigned int) {}
-    virtual unsigned int GetModifiableColor(unsigned int) { return 0; }
-    virtual void AddedToLevel(ERLevel*) {}
-    virtual void AboutToBeRemovedFromLevel(ERLevel*) {}
-    virtual void RemovedFromLevel(ERLevel*) {}
-    virtual bool HasInteractions() { return false; }
-    virtual void RealizeShaderTuning() {}
     void ResetLocation()
     {
         short lightLocationId;
@@ -216,32 +193,20 @@ public:
         m_otherSideData = data;
         m_otherSideFn = fn;
     }
-
-    void (*GetThisSideFn())(unsigned int, bool, short&, short&) { return m_thisSideFn; }
-
     unsigned int GetThisSideData() { return m_thisSideData; }
-    void (*GetOtherSideFn())(unsigned int, bool, short&, short&) { return m_otherSideFn; }
-
+    void (*GetThisSideFn())(unsigned int, bool, short&, short&) { return m_thisSideFn; }
     unsigned int GetOtherSideData() { return m_otherSideData; }
+    void (*GetOtherSideFn())(unsigned int, bool, short&, short&) { return m_otherSideFn; }
     void RegisterThisSideFn(unsigned int data, void (*fn)(unsigned int, bool, short&, short&))
     {
         m_thisSideData = data;
         m_thisSideFn = fn;
     }
-    EInstance();
-    void SetBounds(const EBound3& b);
-    void RemoveFromLevel();
-    void ShadowDirAtPoint(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation);
-    void CalcShadowLight(EVec3& vDir, short modelLocation);
-    void ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation);
-    void CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bool);
-    void InsertInOrderTable(EOrderTableData& otd);
     void RegisterHiddenFn(unsigned int data, bool (*fn)(unsigned int))
     {
         m_hiddenData = data;
         m_hiddenFn = fn;
     }
-
     bool IsHidden()
     {
         if (m_hiddenFn)
@@ -250,10 +215,40 @@ public:
         }
         return false;
     }
-
     void SetShadowInterpolated(bool isShadowInterpolated) { m_isShadowInterpolated = isShadowInterpolated; }
-
+    virtual void GetShadowCenter(EVec3&) const {}
+    virtual const EBound3& GetBounds() const { return m_bPos; }
+    virtual void GetBoundSphere(EBoundSphere& bsOut);
+    virtual void ReadInstanceData(EStream&, bool) {}
+    virtual bool CanReloadInstanceData() { return false; }
+    virtual ERLevel* GetLevel() { return m_pLevel; }
+    virtual EInstance* GetOwner() { return this; }
+    virtual unsigned short GetNumRoomID() { return 0; }
+    virtual unsigned short GetRoomID(unsigned int) { return 0; }
+    virtual unsigned int GetInstanceFlags() { return m_instanceFlags; }
+    virtual unsigned int GetSubModelId() { return 0; }
+    virtual EIStaticSubModel* GetStaticSubModel() { return NULL; }
+    virtual void GetVelocity(EVec3& v) { v.Set(0.0f); }
+    virtual void GetPos(EVec3& v) { v.Set(0.0f); }
+    virtual void GetOrient(EMat4& m) { m.Id(); }
+    virtual bool HasModifiableColor() { return false; }
+    virtual void ModifyColor(unsigned int) {}
+    virtual unsigned int GetModifiableColor(unsigned int) { return 0; }
+    virtual void AddedToLevel(ERLevel*) {}
+    virtual void AboutToBeRemovedFromLevel(ERLevel*) {}
+    virtual void RemovedFromLevel(ERLevel*) {}
     bool IsShadow() { return m_shadowOwner != NULL; }
+    virtual bool HasInteractions() { return false; }
+    virtual void RealizeShaderTuning() {}
+
+    EInstance();
+    void SetBounds(const EBound3& b);
+    void RemoveFromLevel();
+    void ShadowDirAtPoint(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation);
+    void CalcShadowLight(EVec3& vDir, short modelLocation);
+    void ShadowDirAtPointWeighted(const EVec3& vTargetPos, EVec3& vTotalDir, int modelLocation);
+    void CalcLights(const EVec3& vTargetPos, ELights& lightsOut, bool, bool);
+    void InsertInOrderTable(EOrderTableData& otd);
 
     static int GetContext() { return 0; }
 

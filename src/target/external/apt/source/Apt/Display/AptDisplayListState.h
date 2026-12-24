@@ -24,6 +24,7 @@ struct AptDisplayListState
 {
     void* operator new(size_t nSize) { return gpNonGCPoolManager->Allocate(nSize); }
     void findInst(int nDepth, const EAStringC* pName, AptCIH** ppPrev, AptCIH** ppItem);
+    void validateLinks() const;
     void RegisterReferences(const AptValue* pFrom) const;
     AptCIH* insert(AptCIH* pPrev, AptCIH* pNewItem);
     AptCIH* insert(int nDepth, AptVirtualFunctionTable_Indices eType, AptCharacterInst* pInst);

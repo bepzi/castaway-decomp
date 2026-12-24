@@ -43,11 +43,14 @@ public:
     void UnregisterCurrentBrowseMorphTarget(int currentBrowseMorphTargetIndex);
     void UnregisterUserSelectedMorphTarget(int userSelectedMorphTargetIndex);
     void PromoteCurrentBrowseMorphTarget(int* currentBrowseMorphTargetIndexArray, int morphRegionIndex);
+    bool CreateLatticeList(TArray<BSplineVolume, TArrayERModelAllocator>* volumeList);
     void CreateLatticeParameterVerts(TArray<BSplineVolume, TArrayERModelAllocator>* volumeList);
     void FreeStripResource();
     void FreeMorphStripResource();
     void FreeLatticeResource();
     bool HasModifiableColor();
+    void ModifyColor(unsigned int color);
+    bool GetModifiableColor(unsigned int& color);
     void TransformModelUV(const EVec2& scale,
                           const EVec2& translate,
                           unsigned int altShaderID,

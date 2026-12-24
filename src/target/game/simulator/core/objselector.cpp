@@ -1,3 +1,5 @@
+#include "common/engine/resource/e_rshader.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "target/game/simulator/core/objselector.h"
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_string.h"
@@ -26,21 +28,20 @@
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/quickresfile.h"
 #include "target/game/level/e_bitarray2d.h"
-#include "target/game/esim.h"
 #include "target/game/global.h"
+#include "target/game/esim.h"
 #include "target/game/relationshiptable.h"
 #include "target/game/cas/cassimdescription.h"
-#include "common/engine/resource/e_rshader.h"
-#include "common/engine/resource/e_rtexture.h"
 #include "common/engine/graphics/e_texturedef.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/utility/textureutils.h"
 #include <string.h>
-#include "common/engine/resource/e_rsoundevent.h"
 #include "target/game/simulator/core/sndevthitpatch.h"
 #include "target/game/simulator/objectdata/resourceids.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/simulator/utility/fileutils.h"
+
+class TArrayERSoundEventAllocator;
 
 enum RatingSkillFlag
 {
@@ -121,6 +122,8 @@ bool ObjSelector::IsPreloaded() const
     return result;
 }
 
+bool ObjSelector::ForceDataPreload(bool bWait) { return GetObjectFolder()->ForceDataPreload(this, bWait); }
+
 iResFile* ObjSelector::loadFile()
 {
     fFolder->OpenResFile(this);
@@ -154,6 +157,8 @@ ObjSelector* ObjSelector::GetMasterSelector()
     }
     return fMaster;
 }
+
+ObjSelector* ObjSelector::GetNthSubSelector(int n) { return GetObjectFolder()->GetNthSubSelector(this, n); }
 
 int ObjSelector::GetGUID() const
 {
@@ -271,6 +276,26 @@ void ResetResources(EShader* pShader,
     {
         pTexture->ClearTileFlags();
     }
+}
+
+bool ObjSelector::GetLargeThumbnail(ERShader** ppShader)
+{
+    int npcShaderId = GetNpcShaderId(GetGUID(), fCharacterDescription, true);
+    if (npcShaderId)
+    {
+        ERShader* pShader = _shaderman.AddRef(npcShaderId, NULL, 0);
+        if (pShader)
+        {
+            if (pShader->GetShader() && pShader->GetShader()->GetTexture(0))
+            {
+                *ppShader = pShader;
+                return true;
+            }
+            pShader->DelRef();
+        }
+    }
+
+    return GetThumbnail(ppShader);
 }
 
 bool ObjSelector::GetThumbnail(ERShader** ppShader)
@@ -423,10 +448,54 @@ void ObjSelector::DestroyThumbnail()
     }
 }
 
+int ObjSelector::GetThumbnailGraphicIndex() { return GetDefinition()->thumbnailGraphicIndex; }
+
+void ObjSelector::UpdateThumbnail()
+{
+    DestroyThumbnail();
+
+    if (fSimulatorPerson)
+    {
+        ESim* pSim = fSimulatorPerson->GetESimPerson();
+        if (pSim && pSim->GetIsModelLoaded())
+        {
+            pSim->CreateThumbnail();
+        }
+    }
+}
+
+bool ObjSelector::IsThumbnailLoaded()
+{
+    if (!fThumbnailShader || !fThumbnailShader->GetShader())
+    {
+        return false;
+    }
+    return true;
+}
+
+bool ObjSelector::HasThumbnail()
+{
+    if (fThumbnailShader || (fNPCharacter && fNPCharacter->thumbnail))
+    {
+        return true;
+    }
+    if (!fCharacterDescription)
+    {
+        return false;
+    }
+    if (GetNpcShaderId(GetGUID(), fCharacterDescription, false))
+    {
+        return true;
+    }
+    return GetNghResFile()->GetResIDFromThumbGUID(GetGUID()) != 0;
+}
+
 bool ObjSelector::GetIsMultiTileSubObject()
 { return !GetDefinition()->IsSingleTile() && !GetDefinition()->IsMasterObject(); }
 
 bool ObjSelector::GetIsPerson() { return GetDefinition()->type == kObjTypePerson; }
+
+int ObjSelector::GetShadowBrightness() { return GetDefinition()->shadowBrightness; }
 
 int ObjSelector::GetInitTreeVersion()
 {
@@ -812,7 +881,7 @@ ETexture* ThumbnailLoader::CreateEmptyThumbnail()
 #else
     td.imageFormat = E_TEX_IMAGE_PAL;
 #endif
-    td.paletteFormat = E_TEX_PALETTE_RGBA32;
+    td.paletteFormat = E_TEX_PALETTE_RGBA;
     td.name = "*thumbnail2*";
 
     ETexture* pTexture = _pGfx->CreateTexture(td);
@@ -865,4 +934,46 @@ ETexture* ThumbnailLoader::CreateEmptyThumbnail()
     return pTexture;
 }
 
-const char* ThumbnailLoader::GetThumbnail3Name() { return "*thumbnail3*"; }
+ETexture* ThumbnailLoader::CreateScaledThumbnail(ETexture* pSource, int xsize, int ysize)
+{
+    ETextureDef td;
+    memcpy(&td, &pSource->m_textureDef, sizeof(td));
+    td.xsize = xsize;
+    td.ysize = ysize;
+    td.name = "*thumbnail3*";
+
+    ETexture* pTexture = _pGfx->CreateTexture(td);
+    if (!pTexture)
+    {
+        return NULL;
+    }
+
+    bool bSourceSwizzled = TextureUtils::PrepareTextureForUpdateBegin(pSource);
+    pSource->UpdateBegin(E_TEXUPDATE_READONLY);
+    pTexture->UpdateBegin(E_TEXUPDATE_DISCARD);
+
+    int sourcePitchX;
+    int sourcePitchY;
+    int pitchX;
+    int pitchY;
+    unsigned char* pSourceData = (unsigned char*)pSource->UpdateMipLevel(0, sourcePitchX, sourcePitchY);
+    unsigned char* pData = (unsigned char*)pTexture->UpdateMipLevel(0, pitchX, pitchY);
+
+    for (int y = 0; y < ysize; y++)
+    {
+        for (int x = 0; x < xsize; x++)
+        {
+            int sourceX = x * pSource->GetXSize() / xsize;
+            int sourceY = y * pSource->GetYSize() / ysize;
+            pData[y * pitchX + x] = pSourceData[sourceY * sourcePitchX + sourceX];
+        }
+    }
+
+    memcpy(pTexture->UpdatePalette(), pSource->UpdatePalette(),
+           ThumbNailImageFormat::kNumPaletteEntries * kBytesPerPaletteEntry);
+
+    pTexture->UpdateEnd();
+    pSource->UpdateEnd();
+    TextureUtils::PostUpdateEnd(pSource, bSourceSwizzled);
+    return pTexture;
+}

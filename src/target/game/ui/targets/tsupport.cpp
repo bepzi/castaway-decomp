@@ -64,6 +64,46 @@ void SerializeUIGameData::SaveComplete(NghResFile::SectionID, const NghResFile::
 
 void SerializeUIGameData::SerializeUIData(int, const unsigned int*, SerializeUIGameData::eUIGameData_Direction, bool) {}
 
+int SerializeUIGameData::GetCharacterFromSection(NghResFile::SectionID section)
+{
+    int character = 0;
+    if (section == NghResFile::UIxxSection2ID)
+    {
+        character = 1;
+    }
+    else if (section == NghResFile::UIxxSection3ID)
+    {
+        character = 2;
+    }
+    else if (section == NghResFile::UIxxSection4ID)
+    {
+        character = 3;
+    }
+    return character;
+}
+
+void IHRecord::InsertAfter(IHRecord* record)
+{
+    prev = record;
+    next = record->next;
+    record->next = this;
+    if (next)
+    {
+        next->prev = this;
+    }
+}
+
+void IHRecord::InsertBefore(IHRecord* record)
+{
+    next = record;
+    prev = record->prev;
+    record->prev = this;
+    if (prev)
+    {
+        prev->next = this;
+    }
+}
+
 void FillNumberField(char* buffer, int i, int minFieldSize)
 {
     char formatBuffer[10];

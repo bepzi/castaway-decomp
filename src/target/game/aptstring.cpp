@@ -6,6 +6,7 @@
 #include "common/base/core/e_vec4.h"
 #include "common/base/core/wcharutil.h"
 #include "common/engine/resource/e_rfont.h"
+#include "common/engine/resource/rparticle.h"
 #include "common/engine/core/e_engine.h"
 #include "common/base/e_standard_macros.h"
 #include "common/engine/resource/e_rshader.h"
@@ -16,8 +17,8 @@
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/global.h"
 
-AllocatedString defaultAllocString;
 Queue<LoadingFlashItems, 256> loadingQueue;
+
 static EVec4 WT_COLOR = EVec4(0.0f, 0.0625f, 0.53125f, 1.0f);
 EMat4 AptFormat::s_restoreMatrix;
 
@@ -1246,6 +1247,33 @@ int AptParagraph::GetWideHexValue(const unsigned short* str, int offset, int fie
         else if (buf[pos] >= L'a' && buf[pos] <= L'f')
         {
             value += (buf[pos] - L'a' + 10) * power;
+        }
+
+        power *= 16;
+    }
+
+    return value;
+}
+
+int AptParagraph::GetHexValue(const char* str, int offset, int fieldWidth) const
+{
+    str += offset;
+
+    int value = 0;
+    int power = 1;
+    for (int pos = fieldWidth - 1; pos >= 0; pos--)
+    {
+        if (str[pos] >= '0' && str[pos] <= '9')
+        {
+            value += (str[pos] - '0') * power;
+        }
+        else if (str[pos] >= 'A' && str[pos] <= 'F')
+        {
+            value += (str[pos] - 'A' + 10) * power;
+        }
+        else if (str[pos] >= 'a' && str[pos] <= 'f')
+        {
+            value += (str[pos] - 'a' + 10) * power;
         }
 
         power *= 16;

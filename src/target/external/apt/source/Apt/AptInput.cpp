@@ -345,6 +345,58 @@ void AptAnimationPoolData::setValidFocusButton()
     }
 }
 
+static void _transformVertex(const AptMatrix* pMatrix, const float* pVertex, float* pResult)
+{
+    pResult[0] = pMatrix->a * pVertex[0] + pMatrix->c * pVertex[1] + pMatrix->tx;
+    pResult[1] = pMatrix->b * pVertex[0] + pMatrix->d * pVertex[1] + pMatrix->ty;
+}
+
+static float _getEdgeSide(const float* pStart, const float* pEnd, float fX, float fY)
+{ return (pEnd[0] - pStart[0]) * (fY - pStart[1]) - (pEnd[1] - pStart[1]) * (fX - pStart[0]); }
+
+static bool _isPointInTriangle(float fX, float fY, const float* pA, const float* pB, const float* pC)
+{
+    float fSideA = _getEdgeSide(pA, pB, fX, fY);
+    float fSideB = _getEdgeSide(pB, pC, fX, fY);
+    float fSideC = _getEdgeSide(pC, pA, fX, fY);
+    if (fSideA >= 0.0f && fSideB >= 0.0f && fSideC >= 0.0f)
+    {
+        return true;
+    }
+    return fSideA <= 0.0f && fSideB <= 0.0f && fSideC <= 0.0f;
+}
+
+AptCIH* AptAnimationPoolData::_getButtonUnderMouse()
+{
+    float afVertices[3][2];
+
+    for (int i = mBILCount - 1; i >= 0; i--)
+    {
+        ButtonHitTestRecord* pRecord = &aButtonInstanceList[i];
+        if (isInputMasked(pRecord->pCIH))
+        {
+            continue;
+        }
+
+        AptCharacterButton* pButton = &pRecord->pCIH->pData->pCharacter->button;
+        const short* pIndex = pButton->mHitTestIndexTable;
+        for (int j = 0; j < pButton->mHitTestTriangles; j++)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                _transformVertex(&pRecord->matrix, &pButton->mHitTestVertexTable[2 * *pIndex++], afVertices[k]);
+            }
+
+            if (_isPointInTriangle(nXMousePos, nYMousePos, afVertices[0], afVertices[1], afVertices[2]))
+            {
+                return pRecord->pCIH;
+            }
+        }
+    }
+
+    return NULL;
+}
+
 void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
                                            AptInputState eState,
                                            unsigned int input,
@@ -441,6 +493,41 @@ void AptAnimationPoolData::ProcessInputSet(AptInputType eType,
 
         nCount++;
     }
+}
+
+void AptAnimationPoolData::ProcessDrag()
+{
+    if (!pDragMC || !pDragMC->isCIH(false))
+    {
+        return;
+    }
+
+    float fX = nXMousePos - mDragPos.tx;
+    float fY = nYMousePos - mDragPos.ty;
+    if (mDragPos.a != kNoDragLimit)
+    {
+        if (fX < mDragPos.a)
+        {
+            fX = mDragPos.a;
+        }
+        else if (fX > mDragPos.c)
+        {
+            fX = mDragPos.c;
+        }
+
+        if (fY < mDragPos.b)
+        {
+            fY = mDragPos.b;
+        }
+        else if (fY > mDragPos.d)
+        {
+            fY = mDragPos.d;
+        }
+    }
+
+    AptCIH* pInst = pDragMC->c_cih(false);
+    pInst->setProceduralProperty(AptProceduralProperty_X, fX, true);
+    pInst->setProceduralProperty(AptProceduralProperty_Y, fY, true);
 }
 
 void AptAnimationPoolData::ProcessListenerEvents(AptInputType eType,

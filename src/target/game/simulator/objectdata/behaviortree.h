@@ -29,8 +29,11 @@ public:
     signed short GetStructVersion() const;
     signed short GetNumNodes() const;
     unsigned char GetType() const;
+    void SetType(unsigned char type);
     unsigned char GetNumParams() const;
+    void SetNumParams(unsigned char numParams);
     unsigned char GetNumLocals() const;
+    void SetNumLocals(unsigned char numLocals);
     unsigned char GetTreeVersion() const;
     BehaviorNode* GetNode(unsigned int i) const;
     void SetResID(short resID);

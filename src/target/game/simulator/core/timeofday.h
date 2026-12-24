@@ -44,9 +44,12 @@ public:
     void AddTime(short year, short month, short day, short hour, short minute, short second);
     void GetTimeParts(short& year, short& month, short& day, short& hour, short& minute, short& second);
     void SetToCurrentTime();
+    int GetElapsedSeconds();
     int GetDeltaSeconds(GameTime other);
     static GameTime Now();
     static GameTime GetGameStartTime();
+    static GameTime GetTimeFromNow(short hours, short minutes);
+    static bool IsHourBetween(short hour, short startHour, short endHour);
     float GetTimeInHours();
     int GetSecondsSinceEpoch() { return m_nSecondsSinceEpoch; }
     GameTime& operator=(const GameTime& other)

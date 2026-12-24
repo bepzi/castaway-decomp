@@ -119,7 +119,19 @@ class SimBodyPart
 public:
     static const unsigned char kMaxArmorValue = 255;
 
+    SimBodyPart();
     virtual ~SimBodyPart();
+    unsigned char GetClothingSetIndex() { return m_nClothingSetIndex; }
+    unsigned char& ModelCodeIndex() { return m_nModelCodeIndex; }
+    unsigned char& ModelIndex() { return m_nModelIndex; }
+    unsigned char& StyleIndex() { return m_nStyleIndex; }
+    unsigned char& TextureIndex() { return m_nTextureIndex; }
+    unsigned char& DegradationState() { return m_nDegradationState; }
+    BitFlags<unsigned int>& Flags() { return m_nFlags; }
+    ClothingItem* GetClothingItem() { return m_pClothingItem; }
+    void SetClothingItem(ClothingItem* pItem) { m_pClothingItem = pItem; }
+    bool GetFlag(int n) { return m_nFlags[n]; }
+    void SetFlag(int n, bool b) { m_nFlags.setFlag(n, b); }
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
     virtual bool IsValid(bool bAutoFix, bool bThrowBombs);
@@ -200,17 +212,6 @@ public:
     virtual unsigned int GetValidClothingSetIndexes(eastl::vector<Sim::ClothingSetIndexInfo, eastl::allocator>& l);
     virtual unsigned char GetClothingSetUIIndex() const;
     virtual unsigned char GetDegradationModelCodeIndex() const { return m_nModelCodeIndex; }
-    unsigned char GetClothingSetIndex() { return m_nClothingSetIndex; }
-    unsigned char& ModelCodeIndex() { return m_nModelCodeIndex; }
-    unsigned char& ModelIndex() { return m_nModelIndex; }
-    unsigned char& StyleIndex() { return m_nStyleIndex; }
-    unsigned char& TextureIndex() { return m_nTextureIndex; }
-    unsigned char& DegradationState() { return m_nDegradationState; }
-    BitFlags<unsigned int>& Flags() { return m_nFlags; }
-    ClothingItem* GetClothingItem() { return m_pClothingItem; }
-    void SetClothingItem(ClothingItem* pItem) { m_pClothingItem = pItem; }
-    bool GetFlag(int n) { return m_nFlags[n]; }
-    SimBodyPart();
     void Init(CasSimDescription* pSimDesc);
     void Init(bool bMale);
     void CopyFromClothingItem(ClothingItem* pClothingItem);
@@ -246,6 +247,7 @@ protected:
 class SimBodyPartHead : public SimBodyPart
 {
 public:
+    SimBodyPartHead() {}
     virtual ~SimBodyPartHead() {}
     virtual void Validate();
     virtual bool IsLayered() const { return true; }
@@ -266,12 +268,16 @@ public:
     virtual bool GetIsDamaged() { return false; }
     virtual int GetCurrentHitPoints() { return 0; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartHead() {}
 };
 
 class SimBodyPartFacialFeature : public SimBodyPart
 {
 public:
+    SimBodyPartFacialFeature()
+    {
+        m_nCurrentHitPoints = 0;
+        m_bIsDamaged = false;
+    }
     virtual ~SimBodyPartFacialFeature() {}
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
@@ -298,11 +304,6 @@ public:
     virtual void SetCurrentHitPoints(int currentHitPoints) { m_nCurrentHitPoints = currentHitPoints; }
     virtual unsigned int GetValidClothingSetIndexes(eastl::vector<Sim::ClothingSetIndexInfo, eastl::allocator>& l);
     virtual unsigned char GetClothingSetUIIndex() const;
-    SimBodyPartFacialFeature()
-    {
-        m_nCurrentHitPoints = 0;
-        m_bIsDamaged = false;
-    }
 
 private:
     int m_nCurrentHitPoints;
@@ -314,6 +315,11 @@ class SimBodyPartHair : public SimBodyPart
 public:
     static const int kHairBottomModelCodeIndex = 1;
 
+    SimBodyPartHair()
+    {
+        m_nCurrentHitPoints = 0;
+        m_bIsDamaged = false;
+    }
     virtual ~SimBodyPartHair() {}
     virtual void DoStream(ReconBuffer* r, int version);
     virtual void CopyFrom(const SimBodyPart* pBodyPart);
@@ -349,11 +355,6 @@ public:
     virtual unsigned int GetValidClothingSetIndexes(eastl::vector<Sim::ClothingSetIndexInfo, eastl::allocator>& l);
     virtual unsigned char GetClothingSetUIIndex() const;
     virtual unsigned char GetDegradationModelCodeIndex() const { return 0; }
-    SimBodyPartHair()
-    {
-        m_nCurrentHitPoints = 0;
-        m_bIsDamaged = false;
-    }
     char* GetModelCodeForTexture() const;
 
 private:
@@ -364,6 +365,7 @@ private:
 class SimBodyPartGlasses : public SimBodyPart
 {
 public:
+    SimBodyPartGlasses() {}
     virtual ~SimBodyPartGlasses() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_GLASSES_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -376,12 +378,12 @@ public:
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_GLASSES; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartGlasses() {}
 };
 
 class SimBodyPartTorso : public SimBodyPart
 {
 public:
+    SimBodyPartTorso() {}
     virtual ~SimBodyPartTorso() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_TORSO_TSC6; }
@@ -402,12 +404,12 @@ public:
     virtual void UpdateRelatedData();
     virtual BitFlags<unsigned int> Degrade();
     virtual BitFlags<unsigned int> Repair();
-    SimBodyPartTorso() {}
 };
 
 class SimBodyPartLowerBody : public SimBodyPart
 {
 public:
+    SimBodyPartLowerBody() {}
     virtual ~SimBodyPartLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_LOWERBODY_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -424,12 +426,12 @@ public:
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
     virtual unsigned char CalculateStyleIndexFromModelIndex(unsigned char nModelIndex) const;
-    SimBodyPartLowerBody() {}
 };
 
 class SimBodyPartShoes : public SimBodyPart
 {
 public:
+    SimBodyPartShoes() {}
     virtual ~SimBodyPartShoes() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SHOES_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -446,12 +448,12 @@ public:
     virtual unsigned char CalculateModelIndexFromModelCodeIndexAndStyleIndex(unsigned char nModelCodeIndex,
                                                                              unsigned char nStyleIndex) const;
     virtual unsigned char CalculateStyleIndexFromModelIndex(unsigned char nModelIndex) const;
-    SimBodyPartShoes() {}
 };
 
 class SimBodyPartHat : public SimBodyPart
 {
 public:
+    SimBodyPartHat() {}
     virtual ~SimBodyPartHat() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAT_TSC6; }
@@ -471,12 +473,12 @@ public:
     virtual void UpdateRelatedData();
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartHat() {}
 };
 
 class SimBodyPartNecklaceEarring : public SimBodyPart
 {
 public:
+    SimBodyPartNecklaceEarring() {}
     virtual ~SimBodyPartNecklaceEarring() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_NECKLACE_EARRING_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -489,12 +491,12 @@ public:
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_NECKLACE_EARRING; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartNecklaceEarring() {}
 };
 
 class SimBodyPartArmAccessory : public SimBodyPart
 {
 public:
+    SimBodyPartArmAccessory() {}
     virtual ~SimBodyPartArmAccessory() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ARM_ACCESSORY_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -511,12 +513,12 @@ public:
     virtual unsigned char CalculateStyleIndexFromModelIndex(unsigned char nModelIndex) const;
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartArmAccessory() {}
 };
 
 class SimBodyPartBelt : public SimBodyPart
 {
 public:
+    SimBodyPartBelt() {}
     virtual ~SimBodyPartBelt() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_BELT_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -530,12 +532,12 @@ public:
     virtual unsigned int GetModelID() const;
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartBelt() {}
 };
 
 class SimBodyPartAddonUpperBody : public SimBodyPart
 {
 public:
+    SimBodyPartAddonUpperBody() {}
     virtual ~SimBodyPartAddonUpperBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_UPPER_BODY_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -549,12 +551,12 @@ public:
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_ADDON_UPPER_BODY; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartAddonUpperBody() {}
 };
 
 class SimBodyPartAddonLowerBody : public SimBodyPart
 {
 public:
+    SimBodyPartAddonLowerBody() {}
     virtual ~SimBodyPartAddonLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_LOWER_BODY_TSC6; }
     virtual unsigned char GetBodyPartIndex() const
@@ -568,7 +570,6 @@ public:
     virtual Sim::eImageModelSetType GetImageModelSetType() const { return Sim::kIMAGE_MODEL_SET_TYPE_ADDON_LOWER_BODY; }
     virtual bool GetIsDamaged() { return false; }
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
-    SimBodyPartAddonLowerBody() {}
 };
 
 class SimBodyPartSleeves : public SimBodyPart
@@ -576,6 +577,7 @@ class SimBodyPartSleeves : public SimBodyPart
 public:
     static const int kDefaultModelIndexOffset = 2;
 
+    SimBodyPartSleeves() { m_nModelIndexOffset = kDefaultModelIndexOffset; }
     virtual ~SimBodyPartSleeves() {}
     virtual void Validate();
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SLEEVES_TSC6; }
@@ -598,7 +600,6 @@ public:
     virtual BitFlags<unsigned int> ApplyDamage(const Weather::DamageEvent&, short) { return BitFlags<unsigned int>(0); }
     virtual BitFlags<unsigned int> Degrade() { return BitFlags<unsigned int>(0); }
     virtual BitFlags<unsigned int> Repair() { return BitFlags<unsigned int>(0); }
-    SimBodyPartSleeves() { m_nModelIndexOffset = kDefaultModelIndexOffset; }
     void CalculateModelOffset();
     void SwitchToMatchTorsoSettings();
 
@@ -609,6 +610,7 @@ private:
 class SimBodyPartUnused : public SimBodyPart
 {
 public:
+    SimBodyPartUnused() {}
     virtual ~SimBodyPartUnused() {}
     virtual bool IsValid(bool bAutoFix, bool bThrowBombs) { return true; }
     virtual bool IsValidClothingSetIndex(bool bAutoFix, bool bThrowBombs) { return true; }
@@ -669,7 +671,6 @@ public:
     virtual BitFlags<unsigned int> Degrade() { return BitFlags<unsigned int>(0); }
     virtual BitFlags<unsigned int> Repair() { return BitFlags<unsigned int>(0); }
     virtual unsigned char GetClothingSetUIIndex() const { return 0; }
-    SimBodyPartUnused() {}
 };
 
 #endif

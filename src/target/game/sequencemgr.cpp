@@ -11,6 +11,7 @@
 #include "common/base/core/e_vec3.h"
 
 #include "target/game/sequencemgr.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/e_standard_macros.h"
 #include "target/game/assets/animations.h"
 #include "target/game/assets/characters.h"
@@ -90,6 +91,7 @@ const unsigned int SequenceManager::kCatSamples[eSEQUENCE_CAT_COUNT] = {
     kSample_snapshot_end_radio_scene3, kSample_snapshot_end_radio_scene5, kSample_snapshot_end_cat_scene4,
     kSample_snapshot_end_cat_scene5
 };
+const unsigned int SequenceManager::kCatamaranAltAnimation;
 
 EVec3 SequenceManager::kCatamaranLocator(-3.0f, 0.0f, 0.0f);
 
@@ -175,6 +177,9 @@ const unsigned int SequenceManager::kCommonModelBills3[eASSET_COUNT] = { kCharac
                                                                          kAnimation_o_paybills_bill_table_pose3 };
 const unsigned int SequenceManager::kCommonModelBills4[eASSET_COUNT] = { kCharacter_ispropbills, kModel_ispropbills,
                                                                          kAnimation_o_paybills_bill_table_pose4 };
+const int SequenceManager::kStaticSimRightPropBone;
+const int SequenceManager::kStaticSimLeftPropBone;
+const int SequenceManager::kStaticCatamaranPropBone;
 
 SequenceManager* SequenceManager::s_pSequenceManager = NULL;
 
@@ -566,6 +571,19 @@ EVec3 SequenceManager::GetCurrentSlideCameraLookAt()
             return kRadioCameraLookAt[m_eSequenceRadioCurrent] + GetCurrentOffset();
         default:
             return kDefaultStageCameraLookAt;
+    }
+}
+
+unsigned int SequenceManager::GetCurrentSlideBackground(SequenceManager::eAssetIndex eAsset)
+{
+    switch (m_eCurrentSequence)
+    {
+        case eSEQUENCE_CATAMARAN:
+            return GetCatBackgroundResourceID(m_eSequenceCatCurrent, eAsset);
+        case eSEQUENCE_RADIORESCUE:
+            return GetRadioBackgroundResourceID(m_eSequenceRadioCurrent, eAsset);
+        default:
+            return 0;
     }
 }
 
@@ -1305,6 +1323,15 @@ void SequenceManager::ReleaseCommonModel(SequenceManager::eCommonModels eType)
     m_commonObjectData[eType].charID = 0;
     m_commonObjectData[eType].modelID = 0;
     m_bCommonObjectLoadInProgress[eType] = false;
+}
+
+void SequenceManager::ReleaseAllCommonModels()
+{
+    for (unsigned int i = 0; i < eCOMMON_COUNT; i++)
+    {
+        ReleaseCommonModel((eCommonModels)i);
+    }
+    m_bCommonObjectLoadNeeded = true;
 }
 
 void SequenceManager::SetCommonModelShaderState(SequenceManager::eCommonModels eType)

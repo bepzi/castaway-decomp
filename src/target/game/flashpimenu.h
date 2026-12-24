@@ -1,6 +1,7 @@
 #ifndef TARGET_GAME_FLASHPIMENU_H
 #define TARGET_GAME_FLASHPIMENU_H
 
+#include "target/game/iobject.h"
 #include "common/base/core/e_nodelist.h"
 
 class BString2;
@@ -49,6 +50,7 @@ public:
     void AddObjectInteractionsToMenu(cXObject* pObj, bool singleMenu, bool shortMenu);
     bool CreateInteractionMenu(cXObject* pLeadObj, InteractionList& interactions);
     void CleanupGoHereObject();
+    void RequestExit();
     void Die();
     void CreateGoHereObjectForMenu();
     bool ChooseAction(cXObject* pObj, Interaction* pAction, bool calledFromMenu);

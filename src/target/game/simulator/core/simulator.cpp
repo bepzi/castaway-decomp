@@ -9,6 +9,8 @@
 #include "target/game/simulator/utility/srand.h"
 #include "target/game/simulator/core/house.h"
 #include "target/game/simulator/core/person.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "target/game/appmain.h"
 #include "target/game/global.h"
 #include "target/game/aptviewer.h"
 #include "target/game/aptauxpceorgl.h"
@@ -613,6 +615,16 @@ void cSimulator::SetGameTime(GameTime time)
     m_nSimGlobals[kSimGlobalTimeOfDay] = ComputeTimeOfDay();
 }
 
+void cSimulator::SetTimeOfDay(short hour, short minute, short second)
+{
+    m_nSimGlobals[kSimGlobalHour] = hour;
+    m_nSimGlobals[kSimGlobalMinute] = minute;
+    m_nSimGlobals[kSimGlobalSecond] = second;
+    m_currentGameTime = GameTime::Now();
+    m_nSimGlobals[kSimGlobalTimeOfDay] = ComputeTimeOfDay();
+    bSkipATimeAdvance = true;
+}
+
 int cSimulator::GetFunds() const { return m_Funds; }
 
 void cSimulator::SetFunds(int funds)
@@ -637,6 +649,8 @@ bool cSimulator::AddListener(unsigned short listenerID,
                              ECTRL_CMD command,
                              unsigned short callbackParam)
 {
+    E_ASSERT(listenerID != 0);
+
     for (unsigned int i = 0; i < listenerEvents.size(); i++)
     {
         if (listenerEvents[i].listenerID == listenerID && listenerEvents[i].simID == simID &&

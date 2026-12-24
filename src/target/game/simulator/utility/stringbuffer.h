@@ -20,8 +20,11 @@ public:
     int compareNoCase(const StringBuffer& other) const;
     int compareNoCase(const char* s2, int s2_len) const;
     char charAt(int pos) const;
+    void toLower();
     void appendChar(char c);
     void appendNum(int num);
+    int find(const char* str, int startPos) const;
+    void assignDebug(const unsigned short* str);
 
 private:
     char* fMem;

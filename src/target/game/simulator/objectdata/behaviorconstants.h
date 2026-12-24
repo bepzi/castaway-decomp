@@ -52,14 +52,18 @@ static const unsigned int kIID_ObjectDataBehaviorConstants = 0xEBD8CAB4;
 class ObjectDataBehaviorConstants : public IObjectDataResource
 {
 public:
+    virtual void SetValueCount(int count);
+    virtual signed short GetValue(int index) const { return values[index]; }
     virtual ObjectDataID GetDataID() const { return m_objDataID; }
     virtual bool GetResourceName(StringBuffer& name) const;
     virtual bool SetResourceName(const StringBuffer&);
-    virtual void SetValueCount(int count);
-    virtual signed short GetValue(int index) const { return values[index]; }
     virtual ~ObjectDataBehaviorConstants();
     ObjectDataBehaviorConstants();
+    ObjectDataBehaviorConstants& operator=(const ObjectDataBehaviorConstants& other);
     signed short CountValues() const;
+    const char* GetValueName(int index) const;
+    void SetValueName(int index, const char* name);
+    void SetValue(int index, signed short value);
     bool IsTuning() const;
     void SetIsTuning(bool tuning);
 
@@ -74,6 +78,8 @@ protected:
 class QuickDataBehaviorConstants : public ObjectDataBehaviorConstants
 {
 public:
+    QuickDataBehaviorConstants() { mRefCount = 0; }
+    virtual ~QuickDataBehaviorConstants() {}
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
@@ -91,10 +97,8 @@ public:
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeQuickData; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int, int) { return false; }
     virtual void SetValueCount(int);
-    virtual ~QuickDataBehaviorConstants() {}
     void* operator new(size_t size);
     void operator delete(void* p);
-    QuickDataBehaviorConstants() { mRefCount = 0; }
 
 private:
     const BehaviorConstants* m_qdConsts;
@@ -104,6 +108,8 @@ private:
 class IFFBehaviorConstants : public ObjectDataBehaviorConstants
 {
 public:
+    IFFBehaviorConstants() : mResName(""), mRefCount(0) {}
+    virtual ~IFFBehaviorConstants() {}
     virtual bool QueryInterface(unsigned int iid, void** ppvObject);
     virtual unsigned int AddRef();
     virtual unsigned int Release();
@@ -114,9 +120,7 @@ public:
     virtual bool SetResourceName(const StringBuffer& name);
     virtual tObjectDataType GetDataSourceType() const { return kObjectDataTypeIFF; }
     virtual bool LoadOnlyNameAndIDFromIndex(unsigned int fileID, int index);
-    virtual ~IFFBehaviorConstants() {}
     void LoadData(iResFile* file, Memory::HandleNode* handle);
-    IFFBehaviorConstants() : mResName(""), mRefCount(0) {}
 
 private:
     StackString<64> mResName;

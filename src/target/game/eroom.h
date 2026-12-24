@@ -95,17 +95,17 @@ public:
     };
 
 public:
-    E_DECLARE_TYPE(EIWallPart, EIStaticModel);
+    E_DECLARE_INSTANCE_TYPE(EIWallPart, EIStaticModel)
     void* operator new(size_t, void* p) { return p; }
     virtual ~EIWallPart();
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual void Draw(ELevelDrawData&);
     virtual void DrawShadow(ELevelDrawData& renderParam);
     virtual void SetOrient(const EMat4& mat);
+    static bool isDiagonal(TileWallsSegment s) { return (s & (kHorizDiag | kVertDiag)) != 0; }
     virtual void RealizeShaderTuning() {}
     virtual bool IsOpaque();
     bool IsDiagonal() const { return (m_seg & (kHorizDiag | kVertDiag)) != 0; }
-    static bool isDiagonal(TileWallsSegment s) { return (s & (kHorizDiag | kVertDiag)) != 0; }
     bool IsDown() { return m_mode[GetContext()] == kDown; }
     void SetForceFadeOff(bool b) { m_forceFadeOff = b; }
     bool IsWindow() { return m_bIsWindow; }
@@ -262,6 +262,8 @@ public:
     int DrawWallpaperPreview(ERC* prc, unsigned short room, const EVec2& vCursorPos);
     TNodeList<ERoomWall*>* GetWallListByDirection(int dir);
     bool IsRoomWallsOpaque(int room, int player);
+    float GetRoomShortDistToCam(int room, int player);
+    float GetRoomAlpha(int room, int player);
     void CalAllRoomOpaque(int player);
     bool IsRoomRoofOpaque(int room, int player);
     void CalRoofOpaque(int player);

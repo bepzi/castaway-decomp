@@ -10,7 +10,6 @@
 #include "target/game/ui/core/uirouter.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/core/uiscreenmanager.h"
-#include "target/game/ui/core/uisupport.h"
 #include "target/game/aptviewer.h"
 #include "target/game/global.h"
 #include "target/game/wstringutil.h"
@@ -106,5 +105,23 @@ unsigned int UIObjectBase::get_blank_shader_id() { return kShader_empty; }
 bool UIObjectBase::play_error_sound()
 {
     UIAUDIO::Instance()->PlaySound(kSample_ui_error);
+    return true;
+}
+
+bool UIObjectBase::makePaddedNumberString(int number, int numDigits, unsigned short* pDst)
+{
+    if (!pDst)
+    {
+        return false;
+    }
+    char tempbuff[32] = { 0 };
+    int len = Sprintf(tempbuff, "%d", number);
+    int numZeros = 0;
+    while (numZeros + len < numDigits)
+    {
+        pDst[numZeros++] = L'0';
+    }
+    UTF8ToUCS2(tempbuff, len, pDst + numZeros);
+    pDst[numZeros + len] = 0;
     return true;
 }

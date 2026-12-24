@@ -14,6 +14,7 @@ class CachedSimRenderer
 public:
     CachedSimRenderer(SimModelTSC6* pSimModel);
     ~CachedSimRenderer();
+    void SetSimModel(SimModelTSC6* pSimModel);
     void SetupAnimController();
     void SetPos(EVec3& pos);
     void SetAnim(const char* szAnim);
@@ -51,6 +52,15 @@ CachedSimRenderer::CachedSimRenderer(SimModelTSC6* pSimModel) : m_pSimModel(pSim
 }
 
 CachedSimRenderer::~CachedSimRenderer() {}
+
+void CachedSimRenderer::SetSimModel(SimModelTSC6* pSimModel)
+{
+    m_pSimModel = pSimModel;
+    if (m_pSimModel)
+    {
+        SetupAnimController();
+    }
+}
 
 void CachedSimRenderer::SetupAnimController()
 {

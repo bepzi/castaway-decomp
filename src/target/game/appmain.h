@@ -46,6 +46,7 @@ public:
     void UpdateShaders(float dt) const;
     void UpdateAudio() const;
     void UpdateDraw();
+    void TakeBigScreenshot(int tilesX, int tilesY);
     void UpdateReset() const;
 
     EGameStateMan* m_pGameStateMan;
@@ -74,6 +75,7 @@ public:
     bool IsSingleButton(unsigned short mask) const;
     void PurgeBtnMemory();
     unsigned short CreateBtnMask() const;
+    bool IsButtonGapExpired() const;
     ~PlayerCheats();
     PlayerCheats();
 

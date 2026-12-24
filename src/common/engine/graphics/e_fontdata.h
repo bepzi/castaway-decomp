@@ -22,7 +22,7 @@ static const int kFontHashTableSize = 237;
 class EFontCharacter : public EStorable
 {
 public:
-    E_DECLARE_TYPE(EFontCharacter, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EFontCharacter, EStorable)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Load(EFile& s);
@@ -36,12 +36,12 @@ public:
 class EFontPage : public EStorable
 {
 public:
-    E_DECLARE_TYPE(EFontPage, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EFontPage, EStorable)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Load(EFile& s);
     void DeallocateShader();
-    EFontPage() : m_shaderId(0), m_pRShader(NULL) {}
+    EFontPage();
 
     unsigned int m_shaderId;
     ERShader* m_pRShader;
@@ -62,13 +62,8 @@ inline TArray<EFontPage*, TArrayDefaultAllocator>::TArray()
 class EFontSize : public EStorable
 {
 public:
-    E_DECLARE_TYPE(EFontSize, EStorable);
-    EFontSize() : m_characters(kFontHashTableSize)
-    {
-        m_lineSize = 0;
-        m_size = 0;
-        m_superSample = 1;
-    }
+    E_DECLARE_INSTANCE_TYPE(EFontSize, EStorable)
+    EFontSize();
     virtual ~EFontSize();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
@@ -87,7 +82,7 @@ public:
 class EFontData : public EStorable
 {
 public:
-    E_DECLARE_TYPE(EFontData, EStorable);
+    E_DECLARE_INSTANCE_TYPE(EFontData, EStorable)
     virtual ~EFontData();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);

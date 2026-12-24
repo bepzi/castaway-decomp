@@ -9,7 +9,7 @@
 #include "target/game/ui/core/uibase.h"
 #include <string.h>
 #include "target/game/statemachine/statemachineflow.h"
-#include "uisimulatorsupport.h"
+#include "target/game/ui/targets/uisimulatorsupport.h"
 #include "target/game/assets/shaders.h"
 #include "target/game/ui/targets/m2mtarget.h"
 
@@ -140,6 +140,9 @@ ELocString SVQTarget::GetQuitWithoutSavingString()
     return _globals.GetMemCardString("xbox_yesno_nosavebeforequit_body");
 #endif
 }
+
+ELocString SVQTarget::GetMemCardQuitWithoutSavingString()
+{ return _globals.GetMemCardString(MEMCARD_TEXT_ID("yesno_nosavebeforequit")); }
 
 ELocString SVQTarget::GetWantToSaveString() { return _globals.GetNewUIString("pause_save_quit_body", NULL); }
 

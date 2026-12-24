@@ -14,6 +14,9 @@
 extern "C" {
 #endif
 
+FILE* fopen(const char*, const char*);
+int fclose(FILE*);
+size_t fwrite(const void*, size_t, size_t, FILE*);
 int fprintf(FILE*, const char*, ...);
 
 #ifdef __cplusplus

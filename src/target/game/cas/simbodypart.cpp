@@ -2,7 +2,7 @@
 #include "target/game/cas/cassimdescription.h"
 #include "target/game/simulator/core/inventory.h"
 #include "target/game/simulator/core/inventoryitem.h"
-#include "casutils.h"
+#include "target/game/cas/casutils.h"
 #include "common/base/core/e_math.h"
 #include "common/engine/manager/e_resourceman.h"
 #include <string.h>
@@ -2249,16 +2249,3 @@ unsigned char SimBodyPartSleeves::CalculateModelIndexFromModelCodeIndexAndStyleI
 
 unsigned char SimBodyPartSleeves::CalculateStyleIndexFromModelIndex(unsigned char nModelIndex) const
 { return (nModelIndex - m_nModelIndexOffset) % GetNumPossibleStyles(0); }
-
-const char* GetBodyPartResourceName(const EResource* pModel, const EResource* pTexture)
-{
-    if (pModel == NULL)
-    {
-        return "no model";
-    }
-    if (pTexture == NULL)
-    {
-        return "no texture";
-    }
-    return pTexture->GetResName();
-}

@@ -86,6 +86,8 @@ namespace UISimulatorSupport
     {
     public:
         FireMarshall();
+        static bool HasSavedWallFenceValue();
+        static void GetSavedWallFenceValue(float& value);
         void EnforceFireCode();
         void LaunchWarnings();
         static float GetObjectFireValue(bool recalculate);
@@ -233,6 +235,7 @@ namespace UISimulatorSupport
         virtual void AddToInventory(InventoryItems* pInventory, int count) const;
         virtual void SetRecentlyUnlockedStatus(bool);
         UICatalogItemIngredient();
+        void Initialize(short tokenID);
         void Initialize(const IngredientToken* pIngredient);
 
     private:
@@ -322,6 +325,10 @@ namespace UISimulatorSupport
 namespace UISimulatorSupport
 {
     void ConvertSpacesToUnderscores(unsigned short* widestring);
+}
+namespace UISimulatorSupport
+{
+    bool get_motive_text(ObjSelector* pSel, unsigned short* pDst);
 }
 namespace UISimulatorSupport
 {

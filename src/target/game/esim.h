@@ -108,12 +108,12 @@ public:
 public:
     E_DECLARE_ALIGNED_TYPE(ESim, ISimInstance);
     ESim() {}
+    virtual ~ESim();
     virtual void Update();
     virtual void DoAnimation();
     virtual void DoLightingCalculation();
     virtual unsigned int VisibilityTest(E3DWindow& win);
     virtual void Draw(ELevelDrawData& renderParam);
-    virtual ~ESim();
     virtual void SetXOb(cXObject*) {}
     virtual EIStaticModel* GetShadow() { return m_pShadow; }
     virtual EVec3 GetObCenter();
@@ -133,6 +133,7 @@ public:
     bool TryCacheModel(bool bDeleteModel);
     bool IsAdult();
     bool IsMale();
+    bool IsChild();
     bool IsPet();
     bool IsChimp();
     bool IsBoar();
@@ -148,6 +149,7 @@ public:
     void DrawSimAndNpcCommonItems(ERC* prc);
     static void SkillMeterOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* pData);
     void DrawCursorHighLight(ERC* prc, bool bDoAnimation);
+    void LoadShowerCurtain();
     void UpdateShowerCurtain();
     void UpdateSkinChange();
     bool CreateSkinAsync();
@@ -155,6 +157,7 @@ public:
     void tProcessCommand(unsigned int cmd);
     bool HasQueuedOperation() const;
     void UpdateQueuedOperation();
+    void QueueOperation(unsigned int command);
     void DrawSim(bool bDrawOn);
     int GetPlayerIndex();
     void UpdatePlumbBob();
@@ -162,6 +165,11 @@ public:
     void ChangeClothing();
     unsigned int GetPlumbBobState() const { return m_plumbBobState; }
     bool GetIsModelLoaded() { return m_bIsModelLoaded; }
+    void SetUseVanityDraw(bool b)
+    {
+        m_bUseVanityDraw = b;
+        m_bDontDrawCurtainWhenChangingSkin = b;
+    }
     bool GetIsChangingOutfit() const { return m_bCurrentlyChangingOutfit || m_bUpdateSimModel; }
     void UpdateSimModel() { m_bUpdateSimModel = true; }
     void SetSkillMeterRenderer(ESpriteRender* r) { m_pSkillMeterRenderer = r; }

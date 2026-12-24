@@ -51,6 +51,7 @@ public:
     };
 
 public:
+    TileWalls(TileWallsSegment inSegs);
     TileWalls(const TileWallStorage& in,
               bool inAboveLeftHasDiagonal,
               bool inAboveRightHasDiagonal,
@@ -81,6 +82,7 @@ public:
     bool HasFenceNotWall(TileWallsSegment inSeg) const;
     bool HasDiagonal() const;
     bool HasDiagonalNotFence() const;
+    bool HasDiagonalFence() const;
     WallPattern GetPattern(TileWallsSegment inSeg, DiagonalSideSelector inSel) const;
     TileWallsSegment SetPattern(WallPattern inPattern, TileWallsSegment inSeg, DiagonalSideSelector inSel);
     WallStyle GetStyle(TileWallsSegment inSeg) const;

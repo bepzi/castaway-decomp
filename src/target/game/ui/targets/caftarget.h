@@ -161,6 +161,7 @@ public:
     void DrawRenderer(ERC* prc);
     void DrawTarget(ERC* prc);
     void DrawPlumbBob(ERC* prc);
+    CasMediator* GetCharacterTargetMediator();
     void onButtonSelect();
     bool IsFreeFamilySlot();
     int GetFirstFreeFamilySlot();

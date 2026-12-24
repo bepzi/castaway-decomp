@@ -84,6 +84,13 @@ const unsigned int ERLevel::kMidLotObjectResIDs[EMidLotInstance::kMidLotObjectTy
                                                                                          kModel_accessorycoffeegood,
                                                                                          kModel_ispropmicrophone,
                                                                                          kModel_ispapayatreetrunk };
+const unsigned int ERLevel::kMidLotObjectSim0CupAnimID;
+const unsigned int ERLevel::kMidLotObjectSim3CupAnimID;
+const unsigned int ERLevel::kMidLotObjectSim5sCupAnimID;
+const unsigned int ERLevel::kMidLotObjectLeftCupAnimID;
+const unsigned int ERLevel::kMidLotObjectSim2sPoleAnimID;
+const unsigned int ERLevel::kMidLotObjectSim14sPoleAnimID;
+const unsigned int ERLevel::kMidLotObjectSim5sPoleAnimID;
 
 float indoorObjectCullDistance = 30.0f;
 float indoorObjectCullDistanceSq = indoorObjectCullDistance * indoorObjectCullDistance;
@@ -802,6 +809,57 @@ ERLevel* ERLevel::AllocAndLoadLevel(EFile& s)
     return pRLevel;
 }
 
+void ERLevel::Append(EFile* pFile)
+{
+    if (!pFile)
+    {
+        return;
+    }
+
+    ERLevel* level = AllocAndLoadLevel(*pFile);
+
+    int i;
+    for (i = level->m_numInstances - 1; i >= 0; i--)
+    {
+        level->m_instances[i]->m_pLevel = NULL;
+        AddInstanceToLevelHead(level->m_instances[i]);
+        PrepareInstance(level->m_instances[i]);
+    }
+
+    for (i = 0; i < level->m_numRoofs; i++)
+    {
+        m_roofs[m_numRoofs++] = level->m_roofs[i];
+        level->m_roofs[i] = NULL;
+    }
+
+    for (i = 0; i < level->m_numWets; i++)
+    {
+        m_wets[m_numWets++] = level->m_wets[i];
+        level->m_wets[i] = NULL;
+    }
+
+    for (i = 0; i < level->m_numSorted; i++)
+    {
+        m_sorted[m_numSorted++] = level->m_sorted[i];
+        level->m_sorted[i] = NULL;
+    }
+
+    level->m_numRoofs = 0;
+    level->m_numSorted = 0;
+    level->m_numWets = 0;
+    level->m_numInstances = 0;
+    level->DelRef();
+    m_isFloorLightingCompleted = false;
+}
+
+void ERLevel::KeepInstances()
+{
+    for (int i = 0; i < m_numInstances; i++)
+    {
+        m_instances[i]->m_instanceFlags |= E_INSTANCE_UNKNOWN14;
+    }
+}
+
 void ERLevel::DestroyInstancesOriginallyReadByLevel()
 {
     for (int i = m_numInstances - 1; i >= 0; i--)
@@ -883,6 +941,8 @@ void ERLevel::InsertInstance(EInstance* pInstance, EInstance*)
     AddInstanceToLevel(pInstance);
     PrepareInstance(pInstance);
 }
+
+bool ERLevel::IsInstanceListFull() { return m_numInstances >= kMaxInstances; }
 
 void ERLevel::InsertWall(EInstance* pWall, bool drawShadow)
 {
@@ -1176,6 +1236,27 @@ void ERLevel::NotifyInstanceMoved(EInstance* pInstance)
     }
 }
 
+void ERLevel::RebuildShaders()
+{
+    for (int i = 0; i < m_numInstances; i++)
+    {
+        m_instances[i]->RebuildShaders();
+    }
+
+    for (NLIteratorPtrType* i = m_shadowCasterList.Head(); i; i = ENodeList::Next(i))
+    {
+        m_shadowCasterList.GetData(i)->RebuildShaders();
+    }
+
+    for (int c = 0; c < m_roomCount + 1; c++)
+    {
+        if (m_floorPerRoom[c])
+        {
+            m_floorPerRoom[c]->RebuildShaders();
+        }
+    }
+}
+
 void ERLevel::AddInstanceToIdMap(EInstance* pInstance)
 {
     if (pInstance->m_instanceId)
@@ -1203,6 +1284,22 @@ void ERLevel::RemoveInstanceFromIdMap(EInstance* pInstance)
         i = m_idmap.FindNext(i, &pMapInstance);
     }
 }
+
+EInstance* ERLevel::FindInstance(unsigned int instanceId)
+{
+    EInstance* pInstance;
+    if (m_idmap.FindFirst(instanceId, &pInstance))
+    {
+        return pInstance;
+    }
+    return NULL;
+}
+
+HTIteratorPtrType* ERLevel::FindFirstInstance(unsigned int instanceId, EInstance** ppInstance)
+{ return m_idmap.FindFirst(instanceId, ppInstance); }
+
+HTIteratorPtrType* ERLevel::FindNextInstance(HTIteratorPtrType* i, EInstance** ppInstance)
+{ return m_idmap.FindNext(i, ppInstance); }
 
 EMidLotInstance* ERLevel::FindMidLotInstance(EMidLotInstance::eMidLotObjectType objectType)
 {
@@ -1242,14 +1339,6 @@ void ERLevel::Init()
     m_idmap.AutoSizeTable();
     m_orderTableNextNear = 0.0f;
     m_orderTableNextFar = 100.0f;
-}
-
-void ERLevel::RebuildShaders()
-{
-    for (int i = 0; i < m_numInstances; i++)
-    {
-        m_instances[i]->RebuildShaders();
-    }
 }
 
 static void UnregisterFloorOTDsFromList(EOrderTableData** ppOTDList, EInstance* pInstance)
@@ -2504,6 +2593,8 @@ void ERLevel::InsertInDOFForegroundObjectList(EOrderTableData& otd)
         pTail->pNext = pOTD;
     }
 }
+
+void ERLevel::DrawDOFForegroundObjectList() { DrawOrderTableSlot(m_DOFForegroundItems); }
 
 void ERLevel::DrawOrderTableEntry(EOrderTableData* pDrawNode, ERC* prc)
 {

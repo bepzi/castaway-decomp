@@ -21,6 +21,7 @@ public:
     void InitAllocPools(const unsigned int* poolBlockCounts);
     void* AttemptPoolAlloc(unsigned int size, unsigned int align);
     T* FindPoolForBlock(void* p);
+    void ResetPools(const unsigned int* poolBlockCounts);
 
 private:
     unsigned char* InitPoolByIndex(int index, const unsigned int* poolBlockCounts, unsigned char* address);
@@ -148,6 +149,16 @@ T* AllocPoolManager<T>::FindPoolForBlock(void* p)
     }
 
     return NULL;
+}
+
+template <class T>
+void AllocPoolManager<T>::ResetPools(const unsigned int* poolBlockCounts)
+{
+    for (int i = 0; i < kNumPools; i++)
+    {
+        T& pool = m_pools[i];
+        pool.Init(pool.GetStart(), (i + 1) * kBlockSizeStep, poolBlockCounts[i]);
+    }
 }
 
 #endif

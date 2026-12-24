@@ -42,13 +42,27 @@ EVec3 CharacterImageMaker::kDefaultDirLightDir[ELights::kMaxDirLights] = {
 EVec3 CharacterImageMaker::kDefaultCameraPos(-0.23f, 1.6f, 1.62f);
 EVec3 CharacterImageMaker::kDefaultCameraTarget(0.02f, 0.0f, 1.67f);
 EVec3 CharacterImageMaker::kDefaultCameraUp(0.0f, 0.0f, 1.0f);
-const float CharacterImageMaker::kDefaultCameraFOV = 14.0f;
+const unsigned int CharacterImageMaker::kDefaultImageWidth = 32;
+const unsigned int CharacterImageMaker::kDefaultImageHeight = 32;
+const unsigned int CharacterImageMaker::kDefaultImageDepth = 8;
+const int CharacterImageMaker::kDefaultLightNumDir = 3;
+const int CharacterImageMaker::kDefaultLightNumPoint = 0;
 const unsigned char CharacterImageMaker::kClearPinkArray[4] = { 255, 0, 255 };
 const unsigned char CharacterImageMaker::kCatalogBackgroundColorArray[4] = { 90, 90, 110 };
+#if defined(EA_PLATFORM_PS2)
+const unsigned char CharacterImageMaker::BACKGROUND_THRESHOLD_VALUE = 0xFD;
+const unsigned char CharacterImageMaker::BACKGROUND_THRESHOLD_VALUE_16 = 0xF8;
+#else
+const unsigned char CharacterImageMaker::BACKGROUND_THRESHOLD_VALUE = 0xA2;
+const unsigned char CharacterImageMaker::BACKGROUND_THRESHOLD_VALUE_16 = 200;
+#endif
+const unsigned char CharacterImageMaker::FURCARD_BACKGROUND_THRESHOLD_VALUE = 0x80;
+const unsigned char CharacterImageMaker::ONE_MINUS_FURCARD_BACKGROUND_THRESHOLD_VALUE = 0x7F;
 const unsigned int SimImageMaker::kDefaultAnimID[Character::kNumSimGenders] = { kAnimation_af_cas_idle,
                                                                                 kAnimation_am_cas_idle };
 const unsigned int SimImageMaker::kSkeletonID[Character::kNumSimGenders] = { kCharacter_female_adult,
                                                                              kCharacter_female_adult };
+const float CharacterImageMaker::kDefaultCameraFOV = 14.0f;
 
 CharacterImageMaker::CharacterImageMaker()
     : m_width(kDefaultImageWidth)
@@ -239,7 +253,7 @@ ETexture* CharacterImageMaker::CopyToFinalImage(ETexture* pOriginalTexture, bool
         td.imageFormat = E_TEX_IMAGE_PAL;
 #endif
         td.flags &= ~E_TEXDEF_TILE_MASK;
-        td.paletteFormat = E_TEX_PALETTE_RGBA32;
+        td.paletteFormat = E_TEX_PALETTE_RGBA;
         td.bitsPerPaletteEntry = 32;
     }
     else

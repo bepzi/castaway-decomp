@@ -2,6 +2,7 @@
 #include "target/game/interactor/interactor.h"
 #include "target/game/interactor/interactorinputmanager.h"
 #include "target/game/interactor/socialmodeinteractor.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 
 InteractorModule::SocialModeInteractor::~SocialModeInteractor() {}
 

@@ -68,6 +68,7 @@ public:
     static const int kNumClipPlanes = 5;
 
     virtual void Select(ERC* prc);
+    TRect<float> GetViewport() const { return m_rViewportIn; }
     virtual void InputCoordinatesChanged();
     virtual void OutputCoordinatesChanged();
     virtual E3DWindow* Cast3DWindow() { return this; }
@@ -87,8 +88,8 @@ public:
                                    float scale_z,
                                    float scale_x_correction,
                                    float scale_y_correction);
-    void CalcNormalizedProjection();
     void SetOrthoProjection(float left, float right, float bottom, float top, float nearPlane, float farPlane);
+    void SetOrthoProjection(float width, float height, float nearPlane, float farPlane);
     void SetLookAt(const EMat4& mLookAt);
     void SetLookAt(const EVec3& eye, const EVec3& target, const EVec3& up);
     void SetViewport(const TRect<float>& rect);
@@ -103,10 +104,13 @@ public:
     void CalcLookAtDotProjection();
     bool TransformToScreen(const EVec3& vWorld, EVec2& vScreenOut);
     bool TransformToScreen(const EVec3& vWorld, EVec3& vScreenOut, float zOffset);
+    bool TransformToScreen(const EVec3& vWorld, EVec4& vScreenOut);
+    void TransformToScreen(const EVec3* pWorld, EVec3* pScreenOut, int nVerts);
     bool TransformToWorld(const EVec2& vScreen, EVec3& vWorldOut);
     void GetFOVLengths(float* right, float* bottom);
-    float GetViewHeight();
+    float GetFarPlaneHeight();
     void SetFrustumType(int type);
+    void GetCenterAtZ(float z, EVec3& out);
     inline void GetFlatCornerAtZ(float z, EVec3& out, const EVec3& corner);
     void GetCornerAtZ(float z, EVec3& out, const EVec3& corner);
     void Get3DQuadFromScreenAtZ(float z, Quad* quad);

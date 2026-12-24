@@ -1,10 +1,11 @@
 #ifndef TARGET_GAME_PLAYER_H
 #define TARGET_GAME_PLAYER_H
 
+#include "target/game/simulator/core/neighbor.h"
+
 class ESimsCam;
 class EVec3;
 class FlashPiMenu;
-class Neighbor;
 
 class Player
 {

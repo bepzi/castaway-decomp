@@ -1,5 +1,6 @@
 #include "target/game/simulator/utility/stringbuffer2.h"
 #include "common/base/core/e_debug.h"
+#include "common/base/core/e_filesystem.h"
 #include <string.h>
 #include "common/base/core/wcharutil.h"
 #include "common/base/stdio/ea_printf.h"
@@ -71,6 +72,43 @@ void StringBuffer2::copy(const StringBuffer2& other)
 
 void StringBuffer2::append(const StringBuffer2& other, int len) { append(other.c_str(), len); }
 
+int StringBuffer2::compare(const StringBuffer2& other) const { return ewcscmp(c_str(), other.c_str()); }
+
+int StringBuffer2::compareNoCase(const StringBuffer2& other) const
+{ return compareNoCase(other.c_str(), other.length()); }
+
+int StringBuffer2::compareNoCase(const unsigned short* s2, int s2_len) const
+{
+    const unsigned short* s1 = c_str();
+    int len1 = length();
+    int len = len1;
+    if (len > s2_len)
+    {
+        len = s2_len;
+    }
+
+    for (int i = 0; i < len; i++)
+    {
+        unsigned short c1 = s1[i];
+        unsigned short c2 = s2[i];
+        if (c1 >= 'A' && c1 <= 'Z')
+        {
+            c1 += 'a' - 'A';
+        }
+        if (c2 >= 'A' && c2 <= 'Z')
+        {
+            c2 += 'a' - 'A';
+        }
+
+        int diff = c1 - c2;
+        if (diff)
+        {
+            return diff;
+        }
+    }
+    return len1 - s2_len;
+}
+
 unsigned short StringBuffer2::charAt(int pos) const
 {
     if (pos >= 0 && pos < length())
@@ -87,6 +125,26 @@ unsigned short* StringBuffer2::AddrAt(int pos)
         return &c_str()[pos];
     }
     return NULL;
+}
+
+void StringBuffer2::toLower()
+{
+    int len = length();
+    for (int i = 0; i < len; i++)
+    {
+        if (fMem[i] >= 'A' && fMem[i] <= 'Z')
+        {
+            fMem[i] += 'a' - 'A';
+        }
+    }
+}
+
+void StringBuffer2::appendChar(unsigned short c)
+{
+    unsigned short str[2];
+    str[0] = c;
+    str[1] = 0;
+    append(str, -1);
 }
 
 static const int kMaxNumberLength = 32;
@@ -123,6 +181,50 @@ int StringBuffer2::find(const unsigned short* str, int startPos) const
         }
     }
     return -1;
+}
+
+bool StringBuffer2::equals(const StringBuffer2& other) const { return compare(other) == 0; }
+
+void StringBuffer2::appendNum(unsigned int num)
+{
+    char numStr[kMaxNumberLength];
+    unsigned short numStr2[kMaxNumberLength];
+    Sprintf(numStr, "%u", num);
+    CopyCharStrToWString(numStr, numStr2, kMaxNumberLength);
+    append(numStr2, -1);
+}
+
+void StringBuffer2::appendNum(long num)
+{
+    char numStr[kMaxNumberLength];
+    unsigned short numStr2[kMaxNumberLength];
+    Sprintf(numStr, "%ld", num);
+    CopyCharStrToWString(numStr, numStr2, kMaxNumberLength);
+    append(numStr2, -1);
+}
+
+bool StringBuffer2::saveDebug(const char* fileName) const
+{
+    FILE* pFile = efopen(fileName, "wb");
+    if (!pFile)
+    {
+        return false;
+    }
+
+    fwrite(c_str(), sizeof(unsigned short), length(), pFile);
+    efclose(pFile);
+    return true;
+}
+
+void StringBuffer2::appendNum(int num, int digits)
+{
+    char format[kMaxNumberLength];
+    char numStr[kMaxNumberLength];
+    unsigned short numStr2[kMaxNumberLength];
+    Sprintf(format, "%%0%dd", digits);
+    Sprintf(numStr, format, num);
+    CopyCharStrToWString(numStr, numStr2, kMaxNumberLength);
+    append(numStr2, -1);
 }
 
 void StringBuffer2::assignDebug(const char* str)

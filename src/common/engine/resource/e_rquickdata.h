@@ -1,8 +1,8 @@
 #ifndef COMMON_ENGINE_RESOURCE_E_RQUICKDATA_H
 #define COMMON_ENGINE_RESOURCE_E_RQUICKDATA_H
 
-#include "common/engine/manager/e_quickdataman.h"
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_quickdataman.h"
 
 class EFile;
 struct QD_IMAGE;

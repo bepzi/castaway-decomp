@@ -36,7 +36,9 @@
 #endif
 #include "common/engine/core/e_scheduler.h"
 #include "common/engine/resource/e_resloader.h"
+#include "common/engine/resource/e_rshader.h"
 #include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/graphics/e_animcontroller.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/core/e_audio.h"
 #include "common/engine/graphics/e_window.h"

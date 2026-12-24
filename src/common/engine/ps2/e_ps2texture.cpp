@@ -476,7 +476,7 @@ int EPs2Texture::GetPalettePsm()
     {
         case E_TEX_PALETTE_NONE:
             return SCE_GS_PSMCT32;
-        case E_TEX_PALETTE_RGBA32:
+        case E_TEX_PALETTE_RGBA:
             switch (m_textureDef.bitsPerPaletteEntry)
             {
                 case 32:

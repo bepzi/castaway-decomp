@@ -31,6 +31,7 @@ class FTilePt;
 class Family;
 struct FenceSet;
 struct FloorSet;
+struct FloorTile;
 class G2DTarget;
 class IBaseSimInstance;
 class ISimInstance;
@@ -241,7 +242,6 @@ public:
     static const int kCheatLength = 6;
 
 public:
-    static const char* GetShiftJISTableName();
     const FloorSet& GetFloorSet() const { return *_pFloorSet; }
     const WallSet& GetWallSet() const { return *_pWallSet; }
     const FenceSet& GetFenceSet() const { return *_pFenceSet; }
@@ -294,9 +294,11 @@ public:
     void SetCam(ESimsCam*);
     ESimsCam* GetCam();
     void SetCameraDirector(CameraDirector*);
+    void UpdateCamera();
     void TransformToWorld(const EVec2& vScreenIn, EVec3& vWorldOut);
     ELocString GetLiveModeMenuUIString(const char*) const;
     ELocString HouseNameText(const char* pRef);
+    ELocString HouseIntroText(const char*) const;
     unsigned int GetHouseLevelId(const char* houseName);
     unsigned int GetHouseGrassShaderId(const char* houseName);
     const Level::LightingSequence* GetHouseLightingSequence(int lotNum) const;
@@ -314,6 +316,7 @@ public:
     size_t ConvertToShiftJIS(const unsigned short* src, unsigned short* dst, size_t dstSize) const;
     void GetNghFamilyName(BString2& name) const;
     void GetNghHouseName(BString2& name);
+    int GetFloorIndex(const FloorTile* pTile) const;
     int GetWallIndex(const WallTile* pTile) const;
     cXPerson* GetSelectedPerson() const;
     void SetSelectedPerson(cXPerson* newSelection);
@@ -341,6 +344,7 @@ public:
     bool CheckForZeroExtentOverride(const CTilePt& pt, const cXObject* pObjToIgnore) const;
     bool CheckForZeroExtentOverride(cXObject* pObj) const;
     void SetBackgroundColor(float r, float g, float b) const;
+    void ResetBackgroundColor() const;
     void UseOptionsScreenAdjustXY() const;
     unsigned int GetPlayerCheats() const;
     bool IsPlayerCheatOn(int nCheat) const;
@@ -443,8 +447,8 @@ public:
 private:
     signed short m_nTransitionSelectedNeighborID;
 
-    static const int kFirstPlayerCheat;
-    static const int kInitialCheatValue;
+    static const int kInitialCheatValue = 0;
+    static const int kFirstPlayerCheat = 10000;
 };
 
 void OrientObjectInstance(cXObject* pObj);
@@ -458,6 +462,7 @@ void CollectInteractionsForObject(cXObject* pXObj,
 int GetSimulatorFunds();
 bool SetSimulatorFunds(int funds);
 int GetSimPetPoints();
+void AddSimulatorFunds(int amount);
 void SetUIStatusText(const char*, ...);
 unsigned int GetClockCycleCount();
 unsigned int LoadHousePreloadDataset(int n, char* s);

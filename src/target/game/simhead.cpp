@@ -71,6 +71,12 @@ ESims3DHead::~ESims3DHead() {}
 
 void ESims3DHead::Update() {}
 
+void ESims3DHead::ReloadShaders()
+{
+    ResetShaders();
+    InitShaders();
+}
+
 void ESims3DHead::Draw(ERC* prc, structDrawCBparams* params)
 {
     if (_globals.m_pCameraDirector && _globals.m_pCameraDirector->IsInControl() &&

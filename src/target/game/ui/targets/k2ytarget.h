@@ -1,10 +1,14 @@
 #ifndef TARGET_GAME_UI_TARGETS_K2YTARGET_H
 #define TARGET_GAME_UI_TARGETS_K2YTARGET_H
 
+#include "common/engine/core/e_app.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/cas/caslistener.h"
 #include "common/base/core/e_vec2.h"
-#include "target/game/interactor/interactor.h"
 #include "target/game/ui/core/uibase.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/interactor/interactor.h"
+#endif
 
 enum eK2yboardMode
 {

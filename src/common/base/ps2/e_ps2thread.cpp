@@ -8,6 +8,8 @@ static const int kAttachedStackFillSize = 3072;
 
 extern unsigned char _gp[];
 
+static int s_mainThreadId = kInvalidThreadId;
+
 static void ThreadMain(void* pThis);
 
 EThread::EThread()
@@ -21,6 +23,10 @@ EThread::EThread()
     , m_szName("")
 {
 }
+
+EThread::EThread(int id)
+    : m_pLastThread(NULL), m_pNextThread(NULL), m_threadId(id), m_stackAutoAllocated(false), m_szName("")
+{ Attach(id); }
 
 EThread::~EThread()
 {
@@ -149,7 +155,18 @@ void EThread::Suspend()
 
 void EThread::SetPriority(int priority) { ChangeThreadPriority(m_threadId, priority); }
 
+int EThread::GetPriority()
+{
+    ThreadParam param;
+    ReferThreadStatus(m_threadId, &param);
+    return param.currentPriority;
+}
+
 bool EThread::IsCallingThread() { return m_threadId == GetCurrentThreadId(); }
+
+void EThread::SetMainThread() { s_mainThreadId = m_threadId; }
+
+bool EThread::IsMainThread() { return m_threadId == s_mainThreadId; }
 
 void* EThread::GetStack()
 {

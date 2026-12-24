@@ -1,13 +1,13 @@
 #include "target/game/ui/targets/castarget_tsc6.h"
 #include "common/engine/manager/e_characterman.h"
-#include "target/game/ui/targets/cas_grid_target.h"
 #include "common/base/core/e_math.h"
 #include "common/base/core/e_string.h"
+#include "target/game/ui/targets/cas_personal_target.h"
+#include "target/game/ui/targets/cas_archetype_target.h"
+#include "target/game/ui/targets/cas_grid_target.h"
 #include "target/game/cas/caseventsetmorphregion.h"
 #include "target/game/cas/caseventresetcharacter.h"
 #include "target/game/cas/caseventstorecharacter.h"
-#include "target/game/ui/targets/cas_personal_target.h"
-#include "target/game/ui/targets/cas_archetype_target.h"
 #include "common/engine/manager/e_animman.h"
 #include "common/engine/manager/e_shaderman.h"
 #include "common/engine/manager/e_datasetman.h"
@@ -34,7 +34,9 @@
 #include "common/base/core/e_locstring.h"
 #include "target/game/cas/simbodypart.h"
 #include "target/game/cas/cassimdescription.h"
-#include "k2ytarget.h"
+#include "target/game/ui/targets/k2ytarget.h"
+#include "target/game/appmain.h"
+#include "target/game/esim.h"
 #include "target/game/cas/scenes/cassceneingame.h"
 #include "target/game/cas/scenes/casscenedefault.h"
 #include "common/base/stdio/ea_printf.h"
@@ -2342,6 +2344,7 @@ int CASTargetTSC6::BuildButtonString(CASTargetTSC6::eScreenName screenId,
     return numButtons;
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 int CASTargetTSC6::GetExtraButtons(CASTargetTSC6::eScreenName screenId)
 {
     int extraButtons = 0;
@@ -2366,6 +2369,7 @@ int CASTargetTSC6::GetExtraButtons(CASTargetTSC6::eScreenName screenId)
 
     return extraButtons;
 }
+#endif
 
 int CASTargetTSC6::FashionDesignBuildButtonStr(char* buttonStr, CASTargetTSC6::eCASMenuButtons* fashionDesignButtons)
 {
@@ -3318,6 +3322,43 @@ bool CASTargetTSC6::UnloadLastScreen()
         pUISM->UnloadUIScreen(m_currentScreen);
         m_lastUnloadedScreen = m_currentScreen;
         m_currentScreen = UIScreenID_None;
+        rc = true;
+    }
+
+    return rc;
+}
+
+bool CASTargetTSC6::LoadNewScreen(UIScreenID screenId)
+{
+    UIScreenManager* pUISM = _globals.m_pUIScreenManager;
+    bool rc = false;
+    if (UnloadLastScreen())
+    {
+        if (m_baseScreen == UIScreenID_None)
+        {
+            m_baseScreen = screenId;
+        }
+
+        pUISM->LoadUIScreen(screenId);
+        m_currentScreen = screenId;
+        m_optionsStack.push(m_currentScreenOption);
+        m_currentScreenOption = 0;
+        rc = true;
+    }
+
+    return rc;
+}
+
+bool CASTargetTSC6::LoadPreviousScreen(UIScreenID screenId)
+{
+    UIScreenManager* pUISM = _globals.m_pUIScreenManager;
+    bool rc = false;
+    if (UnloadLastScreen())
+    {
+        pUISM->LoadUIScreen(screenId);
+        m_currentScreen = screenId;
+        m_currentScreenOption = m_optionsStack.top();
+        m_optionsStack.pop();
         rc = true;
     }
 

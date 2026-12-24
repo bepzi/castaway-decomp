@@ -5,6 +5,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/effects_sequencerman.h"
 
 class EFile;
 class ETypeInfo;

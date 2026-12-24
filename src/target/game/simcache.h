@@ -31,6 +31,7 @@ public:
     CachedSimData* GetCachedSimFromGUID(unsigned int guid);
     SimModelTSC6* GetModelFromCacheByGUID(unsigned int guid);
     SimModelTSC6* GetModelFromCacheByIndex(unsigned int index);
+    unsigned int GetGUIDFromCacheByIndex(unsigned int index);
     unsigned int GetNumCachedSims();
     void CacheSim(unsigned int guid, SimModelTSC6* pModel);
     void ClearSimCache();

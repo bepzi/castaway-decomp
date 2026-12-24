@@ -459,6 +459,21 @@ int UIScreenManager::FindRecordIndexByID(UIScreenID id) const
     return i;
 }
 
+bool UIScreenManager::IsUIScreenSuspended(UIScreenID id)
+{
+    bool rc = false;
+    int i = FindRecordIndexByID(id);
+    if (i != -1)
+    {
+        UIManagedScreenRecord* pRec = &m_activeScreens[i];
+        if (pRec)
+        {
+            rc = pRec->active == UIScreenState_Suspended;
+        }
+    }
+    return rc;
+}
+
 bool UIScreenManager::GetScreenFlashName(char* pOutName, UIScreenID id)
 {
     bool rc = false;

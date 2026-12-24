@@ -10,8 +10,6 @@
 #include "target/game/simulator/core/family.h"
 #include "target/game/simulator/core/person.h"
 
-static EVec3 s_plumbBobLightDir(0.5773f, 0.5773f, -0.5773f);
-static EVec3 s_plumbBobAmbientColor(0.4f, 0.4f, 0.6f);
 static EVec3 s_interactorColor(1.0f, 1.0f, 3.0f);
 
 Player::Player() : m_neighbor(NULL), m_pPiMenu(NULL) {}

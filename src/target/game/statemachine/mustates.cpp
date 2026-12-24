@@ -5,6 +5,10 @@
 #include "target/game/eorhouse.h"
 #include "common/engine/utility/e_memorycard.h"
 
+eMUResult MUStateMachine::m_result;
+MUStateMachine::eMURequest MUStateMachine::m_resultRequest;
+MUStateMachine::eMURequest MUStateMachine::m_pendingRequest;
+
 class MUStatesProcessRequests : public StateMachineState
 {
 public:
@@ -16,86 +20,12 @@ public:
     };
 
 public:
-    virtual ~MUStatesProcessRequests();
+    MUStatesProcessRequests(int id) : StateMachineState(id, -1) {}
+    virtual ~MUStatesProcessRequests() {}
     virtual void Update(float fDeltaSeconds);
-    MUStatesProcessRequests(int id);
 
     MUStatesProcessRequests::eReturnOperation m_returnOperation;
 };
-
-class MUStatesLoadHouse : public StateMachineState
-{
-public:
-    enum eReturnOperation
-    {
-        eReturnOperation_None = 0,
-        eReturnOperation_halfTime = 1,
-        eReturnOperation_loadInfo = 2,
-        eReturnOperation_2ndHalfTime = 3,
-        eReturnOperation_retryError = 4,
-
-        eReturnOperation_LAST
-    };
-
-public:
-    virtual ~MUStatesLoadHouse();
-    virtual void Reset();
-    virtual void Update(float fDeltaSeconds);
-    virtual void Draw(ERC*);
-    MUStatesLoadHouse(int id);
-
-    MUStatesLoadHouse::eReturnOperation m_returnOperation;
-    float m_fMinimumDisplayTime;
-};
-
-class MUStatesTransitionAutoSaveExisting : public StateMachineState
-{
-public:
-    enum eReturnOperation
-    {
-        eReturnOperation_None = 0,
-        eReturnOperation_saveNewGame = 1,
-        eReturnOperation_saveFailed = 2,
-        eReturnOperation_yesOrQuit = 3,
-
-        eReturnOperation_LAST
-    };
-
-public:
-    virtual ~MUStatesTransitionAutoSaveExisting();
-    virtual void Reset();
-    virtual void Update(float fDeltaSeconds);
-    MUStatesTransitionAutoSaveExisting(int id);
-
-    MUStatesTransitionAutoSaveExisting::eReturnOperation m_returnOperation;
-};
-
-class MUStatesTransitionSaveExistingGame : public StateMachineState
-{
-public:
-    enum eReturnOperation
-    {
-        eReturnOperation_None = 0,
-        eReturnOperation_saveFailedOk = 1,
-        eReturnOperation_retryError = 2,
-
-        eReturnOperation_LAST
-    };
-
-public:
-    virtual ~MUStatesTransitionSaveExistingGame();
-    virtual void Reset();
-    virtual void Update(float fDeltaSeconds);
-    virtual void Draw(ERC*);
-    MUStatesTransitionSaveExistingGame(int id) : StateMachineState(id, -1) {}
-
-    MUStatesTransitionSaveExistingGame::eReturnOperation m_returnOperation;
-    float m_minimumDisplayTime;
-};
-
-eMUResult MUStateMachine::m_result;
-MUStateMachine::eMURequest MUStateMachine::m_resultRequest;
-MUStateMachine::eMURequest MUStateMachine::m_pendingRequest;
 
 void MUStatesProcessRequests::Update(float fDeltaSeconds)
 {
@@ -144,6 +74,31 @@ void MUStatesProcessRequests::Update(float fDeltaSeconds)
             break;
     }
 }
+
+class MUStatesLoadHouse : public StateMachineState
+{
+public:
+    enum eReturnOperation
+    {
+        eReturnOperation_None = 0,
+        eReturnOperation_halfTime = 1,
+        eReturnOperation_loadInfo = 2,
+        eReturnOperation_2ndHalfTime = 3,
+        eReturnOperation_retryError = 4,
+
+        eReturnOperation_LAST
+    };
+
+public:
+    MUStatesLoadHouse(int id) : StateMachineState(id, -1) {}
+    virtual ~MUStatesLoadHouse() {}
+    virtual void Reset();
+    virtual void Update(float fDeltaSeconds);
+    virtual void Draw(ERC*);
+
+    MUStatesLoadHouse::eReturnOperation m_returnOperation;
+    float m_fMinimumDisplayTime;
+};
 
 void MUStatesLoadHouse::Reset()
 {
@@ -202,6 +157,28 @@ void MUStatesLoadHouse::Update(float fDeltaSeconds)
     }
 }
 
+class MUStatesTransitionAutoSaveExisting : public StateMachineState
+{
+public:
+    enum eReturnOperation
+    {
+        eReturnOperation_None = 0,
+        eReturnOperation_saveNewGame = 1,
+        eReturnOperation_saveFailed = 2,
+        eReturnOperation_yesOrQuit = 3,
+
+        eReturnOperation_LAST
+    };
+
+public:
+    MUStatesTransitionAutoSaveExisting(int id) : StateMachineState(id, -1) {}
+    virtual ~MUStatesTransitionAutoSaveExisting() {}
+    virtual void Reset();
+    virtual void Update(float fDeltaSeconds);
+
+    MUStatesTransitionAutoSaveExisting::eReturnOperation m_returnOperation;
+};
+
 void MUStatesTransitionAutoSaveExisting::Reset() { StateMachineState::Reset(); }
 
 void MUStatesTransitionAutoSaveExisting::Update(float fDeltaSeconds)
@@ -225,6 +202,29 @@ void MUStatesTransitionAutoSaveExisting::Update(float fDeltaSeconds)
         }
     }
 }
+
+class MUStatesTransitionSaveExistingGame : public StateMachineState
+{
+public:
+    enum eReturnOperation
+    {
+        eReturnOperation_None = 0,
+        eReturnOperation_saveFailedOk = 1,
+        eReturnOperation_retryError = 2,
+
+        eReturnOperation_LAST
+    };
+
+public:
+    MUStatesTransitionSaveExistingGame(int id) : StateMachineState(id, -1) {}
+    virtual ~MUStatesTransitionSaveExistingGame() {}
+    virtual void Reset();
+    virtual void Update(float fDeltaSeconds);
+    virtual void Draw(ERC*);
+
+    MUStatesTransitionSaveExistingGame::eReturnOperation m_returnOperation;
+    float m_minimumDisplayTime;
+};
 
 void MUStatesTransitionSaveExistingGame::Reset()
 {
@@ -261,12 +261,6 @@ void MUStatesTransitionSaveExistingGame::Update(float fDeltaSeconds)
         }
     }
 }
-
-inline MUStatesTransitionAutoSaveExisting::MUStatesTransitionAutoSaveExisting(int id) : StateMachineState(id, -1) {}
-
-inline MUStatesLoadHouse::MUStatesLoadHouse(int id) : StateMachineState(id, -1) {}
-
-inline MUStatesProcessRequests::MUStatesProcessRequests(int id) : StateMachineState(id, -1) {}
 
 void MUStateMachine::Startup()
 {
@@ -323,11 +317,3 @@ eMUResult MUStateMachine::MUPollForResult(MUStateMachine::eMURequest eRequest)
     }
     return result;
 }
-
-inline MUStatesProcessRequests::~MUStatesProcessRequests() {}
-
-inline MUStatesLoadHouse::~MUStatesLoadHouse() {}
-
-inline MUStatesTransitionAutoSaveExisting::~MUStatesTransitionAutoSaveExisting() {}
-
-inline MUStatesTransitionSaveExistingGame::~MUStatesTransitionSaveExistingGame() {}

@@ -28,6 +28,7 @@ public:
     void Detach();
     void Reset();
 
+    ObjectDataObjDefinition& operator=(const ObjectDataObjDefinition& from);
     ObjectDataObjDefinition& operator=(const ObjDefinition& from);
 
     void SetOwnDefinition(ObjDefinition* from);

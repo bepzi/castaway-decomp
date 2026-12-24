@@ -4,6 +4,7 @@
 #include "common/base/core/bitflags.h"
 #include "target/game/cas/simmodel_enums.h"
 #include "target/game/simulator/core/inventory.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/simulator/core/family.h"
 #include "target/game/simulator/utility/stringbuffer2.h"
 #include "target/game/ui/core/callback.hpp"
@@ -221,7 +222,6 @@ public:
     virtual void ShutdownMediator();
     virtual void ChangeMediator(int nSimNum, CasSimState* pCharState);
     virtual void BroadcastNewFocus();
-    virtual int ConvertUIFocusToEventFocus(int) const { return 0; }
     void SetHandleInput(bool b)
     {
         m_nFlags.setFlag(kFlagHandleInput, b);
@@ -230,12 +230,16 @@ public:
 #endif
     }
     bool IsShuttingdown() const { return m_nFlags[kFlagShuttingDown]; }
+    void SetShuttingdown(bool b) { m_nFlags.setFlag(kFlagShuttingDown, b); }
     bool HasCharacterInSlot(int nSlot) const { return m_nFlags[nSlot % kMaxSimsPerFamily]; }
     void SetHasCharacterInSlot(int n, bool b) { m_nFlags.setFlag(n % kMaxSimsPerFamily, b); }
     CasSimState* GetCharacterSlot(int n) { return m_pCharState[n]; }
+    CasSimRenderer* GetSimRenderer(int n) { return m_pCharRenderer[n]; }
     bool isTargetDone() const { return m_nFlags[kFlagTargetDone]; }
     bool ShouldSaveCharacter() const { return m_nFlags[kFlagSaveCharacter]; }
+    void SetSaveCharacter(bool b) { m_nFlags.setFlag(kFlagSaveCharacter, b); }
     bool isTargetReady() const { return m_nFlags[kFlagTargetReady]; }
+    virtual int ConvertUIFocusToEventFocus(int) const { return 0; }
     CASTargetTSC6(bool skipUI);
     static void PreloadGridIconShaders();
     static void UnloadGridIconShaders();
@@ -286,7 +290,9 @@ public:
     int BuildButtonString(CASTargetTSC6::eScreenName screenId,
                           char* buttonStr,
                           CASTargetTSC6::eCASMenuButtons* fashionDesignButtons);
+#if defined(EA_PLATFORM_REVOLUTION)
     int GetExtraButtons(CASTargetTSC6::eScreenName screenId);
+#endif
     int FashionDesignBuildButtonStr(char* buttonStr, CASTargetTSC6::eCASMenuButtons* fashionDesignButtons);
     CasEventMorphCharacter::eMorphRegion ConvertIndexToMorphRegion(CASTargetTSC6::eScreenName screenId, int index);
     bool ConvertPartUIFocusOptionToChangeEvent(int focus, int option, int& changeEvent);
@@ -301,6 +307,8 @@ public:
     void GobackAndRestore();
     void BackoutAndShutdown(bool saveBeforeQuit);
     bool UnloadLastScreen();
+    bool LoadNewScreen(UIScreenID screenId);
+    bool LoadPreviousScreen(UIScreenID screenId);
     void GotoGame();
     void Shutdown();
     void SpawnYesNoDialog(CASTargetTSC6::eCASDialogNavOptions navOption,

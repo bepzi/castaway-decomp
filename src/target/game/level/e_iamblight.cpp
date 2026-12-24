@@ -5,6 +5,8 @@
 
 E_IMPLEMENT_TYPE(EIAmbLight, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EIAmbLight)
+
 void EIAmbLight::CalcLightOnPoint(const EVec3&, EVec3& vColorOut)
 {
     vColorOut = EVec3(0.0f);

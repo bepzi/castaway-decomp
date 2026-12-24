@@ -21,6 +21,7 @@ public:
     static void ValidateAllStacks();
     static void PrintAllThreads();
     EThread();
+    EThread(int id);
     void DeallocateStack();
     bool Create(int priority, int stackSize, void* pStack);
     static void* ThreadEntryPoint(void* pThis);
@@ -29,7 +30,10 @@ public:
     void Start();
     void Suspend();
     void SetPriority(int priority);
+    int GetPriority();
     bool IsCallingThread();
+    void SetMainThread();
+    bool IsMainThread();
     void* GetStack();
     int GetStackSize();
     static int GetCurrentThreadId();

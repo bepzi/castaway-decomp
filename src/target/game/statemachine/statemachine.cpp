@@ -1,17 +1,6 @@
 #include "target/game/statemachine/statemachine.h"
 #include "common/base/core/e_debug.h"
-#include "target/game/statemachine/mustates.h"
-#include "target/game/ui/core/uibase.h"
-#include "target/game/interactor/interactor.h"
-#include "target/game/statemachine/thesims.h"
-#include "target/game/statemachine/loadingscreenstate.h"
-#include "target/game/statemachine/inlevel.h"
-#include "common/engine/manager/e_ctrlmanager.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "target/game/statemachine/trcstate.h"
-#endif
-#include "target/game/statemachine/livemode.h"
-#include "target/game/gamedata.h"
+#include "common/engine/graphics/e_rc.h"
 #include "common/base/e_standard_macros.h"
 #include <EASTL/algorithm.h>
 #include <EASTL/memory.h>
@@ -102,6 +91,8 @@ void StateMachine::Draw(ERC* pGraphicsState)
         m_status.DrawCurState(pGraphicsState);
 }
 
+#include "target/game/gamedata.h"
+
 void StateMachine::DrawTopmost(ERC* pGraphicsState)
 {
     if (_gd.m_bPreDrawStatus)
@@ -139,18 +130,19 @@ int StateMachine::GetCurStateId() const
     return -1;
 }
 
-typedef eastl::stack<StateMachineStatus*, eastl::vector<StateMachineStatus*, eastl::allocator> >
-    StateMachine_StatusStack;
+int StateMachine::GetCurStateStage() const { return m_status.GetCurState()->GetStage(); }
 
-bool ClearStateList(StateMachineState* pState,
-                    StateMachine_StatusStack* pStack,
-                    eastl::vector<StateMachineState*>* pList)
+int StateMachine::GetPushedStateId() const
 {
-    pList->clear();
-    bool bEmpty = pStack->empty();
-    E_ASSERT(pState->GetStage());
-    return bEmpty;
+    const StateMachineStatus* pStatus = m_statusStack.top();
+    return pStatus->GetCurState()->GetStateId();
 }
+
+int StateMachine::GetLastStateId() const { return m_status.GetLastState()->GetStateId(); }
+
+int StateMachine::GetCallingStateId() const { return m_status.GetCallingState()->GetStateId(); }
+
+void StateMachine::RemoveAllStates() { m_stateList.clear(); }
 
 StateMachineState* StateMachine::AddState(StateMachineState* pState)
 {

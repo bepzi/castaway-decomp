@@ -11,7 +11,6 @@
 #include "target/game/simulator/core/goalunlock.h"
 #include "target/game/simulator/core/lothelper.h"
 #include "target/game/simcache.h"
-#include "target/game/simulator/core/objectfolder.h"
 
 class Family;
 class FamilyImpl;

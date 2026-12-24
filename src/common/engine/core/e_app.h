@@ -4,11 +4,14 @@
 #include "common/engine/core/e_app_enums.h"
 #include "common/base/core/e_thread.h"
 #include "common/base/core/e_string.h"
+#include "common/base/e_standard_macros.h"
 
 #if defined(FORCE_WII_MATCH) && defined(VERSION_EU)
 #define E_BUILD_TIME_AND_DATE "18:12:51 Aug 25 2007"
 #elif defined(FORCE_WII_MATCH) && defined(VERSION_NA)
 #define E_BUILD_TIME_AND_DATE "17:57:21 Aug 25 2007"
+#elif defined(FORCE_PS2_MATCH) && defined(VERSION_NA) && defined(E_BUILD_TIME)
+#define E_BUILD_TIME_AND_DATE E_STRINGIFY(E_BUILD_TIME) " Aug 20 2007"
 #else
 #define E_BUILD_TIME_AND_DATE __TIME__ " " __DATE__
 #endif

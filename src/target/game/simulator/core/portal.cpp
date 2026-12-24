@@ -1,6 +1,7 @@
 #include "target/game/simulator/core/portal.h"
 #include "common/base/core/e_debug.h"
 #include "target/game/simulator/core/wallstyles.h"
+#include <stdio.h>
 
 static const float UNDEFINED = 10001.0f;
 static const float kUnreachableScore = 10000.0f;
@@ -529,6 +530,33 @@ void cXPortal::BeginningPortalTree(ObjectModule* module, cXObject* from, cXPorta
     to->GetOtherSide()->SetRouteScore(routeID, newDist);
 }
 
+void cXPortal::DumpRouteScores(ObjectModule* module, short routeID)
+{
+    FILE* pFile = fopen("PortalScores.txt", "a");
+    if (!pFile)
+    {
+        return;
+    }
+
+    fprintf(pFile, "Scores for route id %d\n", routeID);
+    int iNumPortals = module->GetNumPortals();
+    for (int i = 0; i < iNumPortals; i++)
+    {
+        cXPortal* portal = module->GetPortal(i);
+        fprintf(pFile, "%04d : %d", portal->GetID(), (int)portal->GetRouteScore(routeID));
+        if (portal->GetTreeID(kOEP_portal) == 0)
+        {
+            fprintf(pFile, " (no portal)");
+        }
+        fprintf(pFile, "\n");
+    }
+
+    fprintf(pFile, "\n\n");
+    fclose(pFile);
+}
+
+int cXPortal::GetCustomWallStyleID() { return GetDef()->customWallStyleID; }
+
 void cXPortal::PostLoad(int version, Globs::TransitionType type)
 {
     cXMTObject::PostLoad(version, type);
@@ -536,22 +564,4 @@ void cXPortal::PostLoad(int version, Globs::TransitionType type)
     {
         ApplyWallStyle(true);
     }
-}
-
-const char* cXPortal::GetPortalScoresString(int index)
-{
-    if (index == 0)
-    {
-        return "PortalScores.txt";
-    }
-    if (index == 1)
-    {
-        return "Scores for route id %d\n";
-    }
-    if (index == 2)
-    {
-        return "%04d : %d";
-    }
-
-    return " (no portal)";
 }

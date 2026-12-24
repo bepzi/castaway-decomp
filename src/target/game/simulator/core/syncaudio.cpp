@@ -1,4 +1,5 @@
 #include "target/game/simulator/core/syncaudio.h"
+#include "target/game/simulator/core/objectmodule.h"
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_automutex.h"
 #include "target/game/simulator/core/globs.h"
@@ -6,10 +7,11 @@
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simulator/core/treesim_enums.h"
 #include "common/engine/core/e_audio.h"
-#include "common/engine/manager/e_resourceman.h"
 #include "target/game/global.h"
 #include "target/game/optionsrecon.h"
 #include "common/engine/manager/e_audiosampleman.h"
+#include "common/engine/resource/e_redithtreeset.h"
+#include "common/engine/core/e_app.h"
 
 #define SYNC_ERROR(error)     \
     do                        \
@@ -114,6 +116,32 @@ void SyncAudio::ReleaseSoundChannel(int channelNumber)
             rec->leftVolume = 1.0f;
             rec->rightVolume = 1.0f;
         }
+    }
+}
+
+bool SyncAudio::IsSoundChannelBound(int channelNumber)
+{
+    EAutoMutex am(mSyncAudioMutex);
+    return m_voices[channelNumber * 2].bind;
+}
+
+EVoice* SyncAudio::GetSoundChannelVoice(int channelNumber)
+{
+    EAutoMutex am(mSyncAudioMutex);
+    return m_voices[channelNumber * 2].pVoice;
+}
+
+void SyncAudio::SetSoundChannelVolume(int channelNumber, float leftVolume, float rightVolume)
+{
+    EAutoMutex am(mSyncAudioMutex);
+    if (channelNumber >= 0 && channelNumber < kNumChannels / 2)
+    {
+        SyncSoundChannel* rec = &m_voices[channelNumber * 2];
+        SyncSoundChannel* rec2 = &m_voices[channelNumber * 2 + 1];
+        rec->leftVolume = leftVolume;
+        rec->rightVolume = rightVolume;
+        rec2->leftVolume = leftVolume;
+        rec2->rightVolume = rightVolume;
     }
 }
 
@@ -264,18 +292,117 @@ void SyncAudio::ClearCommandQueue()
     mTimeSinceLastPlay = 0.0f;
 }
 
+void SyncAudio::SetQueueActive(bool active)
+{
+    mQueueActive = active;
+    mCachedCommandQueueLength = 0;
+}
+
+void SyncAudio::QueueSyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume)
+{
+    EAutoMutex am(mSyncAudioMutex);
+    if (mCachedCommandQueueLength >= kCommandQueueSize)
+    {
+        return;
+    }
+
+    QueuedPlayCommand* pCommand = &mCachedCommandQueue[mCachedCommandQueueLength];
+    pCommand->resNumber = resNumber;
+    pCommand->channelNumber = channelNumber;
+    pCommand->leftVolume = leftVolume;
+    pCommand->rightVolume = rightVolume;
+    mCachedCommandQueueLength++;
+}
+
+int SyncAudio::ReleaseAbandonedChannels()
+{
+    EAutoMutex am(mSyncAudioMutex);
+    int numReleased = 0;
+    for (int i = 0; i < kNumChannels; i++)
+    {
+        ChannelMap& map = mChannelMap[i];
+        if (map.objectID == 0 || GetObjectModule()->GetObject(map.objectID))
+        {
+            continue;
+        }
+
+        for (int j = 0; j < kCommandQueueSize; j++)
+        {
+            if (mCachedCommandQueue[j].channelNumber == map.channel)
+            {
+                mCachedCommandQueue[j].resNumber = 0;
+            }
+        }
+
+        ReleaseSoundChannel(map.channel);
+        map.objectID = 0;
+        map.channel = -1;
+        numReleased++;
+    }
+
+    return numReleased;
+}
+
+void SyncAudio::UpdateCommandQueue()
+{
+    EAutoMutex am(mSyncAudioMutex);
+    if (!mQueueActive)
+    {
+        return;
+    }
+
+    mTimeSinceLastPlay = mQueueTimer.GetSec();
+    if (mTimeSinceLastPlay < mNextPlayCommandTime)
+    {
+        return;
+    }
+
+    mQueueTimer.Start();
+    for (int i = 0; i < mPlayCommandQueueLength; i++)
+    {
+        QueuedPlayCommand& command = mPlayCommandQueue[i];
+        ActuallyPlaySyncSample(command.resNumber, command.channelNumber * 2 + mPlayVoiceToggle, command.leftVolume,
+                               command.rightVolume);
+        mLastCommandQueue[i] = command;
+    }
+
+    mLastCommandQueueLength = mPlayCommandQueueLength;
+    mPlayCommandQueueLength = 0;
+    mPlayVoiceToggle = 1 - mPlayVoiceToggle;
+    mSignalEdithSemaphore = true;
+    mSyncMeasure++;
+}
+
+void SyncAudio::SwapCommandQueues()
+{
+    EAutoMutex am(mSyncAudioMutex);
+    if (!mSignalEdithSemaphore)
+    {
+        return;
+    }
+
+    for (int i = 0; i < mCachedCommandQueueLength; i++)
+    {
+        const QueuedPlayCommand& command = mCachedCommandQueue[i];
+        if (!IsLoadedSyncSample(command.resNumber))
+        {
+            return;
+        }
+
+        mPlayCommandQueue[i] = command;
+    }
+
+    mPlayCommandQueueLength = mCachedCommandQueueLength;
+    mCachedCommandQueueLength = 0;
+    mSyncMeasure++;
+    GetSimulator()->SetGlobal(cSimulator::kSimGlobalUnknown40, mSyncMeasure);
+    mSignalEdithSemaphore = false;
+}
+
 void SyncAudio::PlaySyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume)
 {
     EAutoMutex am(mSyncAudioMutex);
     ActuallyPlaySyncSample(resNumber, channelNumber * 2, leftVolume, rightVolume);
-}
-
-void SyncAudio::RestartQueueTimer(EClock& timer)
-{
-    GetSimulator()->SetGlobal(cSimulator::kSimGlobalHour, 0);
-    E_ASSERT(timer.GetSec());
-    timer.Start();
-    GetObjectModule();
 }
 
 void SyncAudio::ActuallyPlaySyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume)

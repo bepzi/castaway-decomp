@@ -4,11 +4,15 @@
 
 const short GameTime::DaysInAMonth = 28;
 const short GameTime::MonthsInAYear = 12;
+const signed short GameTime::DaysInAYear;
 const short GameTime::HoursInADay = 24;
 const short GameTime::MinutesInAnHour = 60;
 const short GameTime::SecondsInAMinute = 60;
 const int GameTime::SecondsInAnHour = 3600;
 const int GameTime::SecondsInADay = 86400;
+const int GameTime::SecondsInAMonth;
+const int GameTime::SecondsInAYear;
+const signed short GameTime::EpochYear;
 const short GameTime::EpochMonth = 1;
 const short GameTime::EpochDay = 1;
 const short GameTime::EpochHour = 0;
@@ -83,6 +87,23 @@ void GameTime::SetToCurrentTime()
     }
 }
 
+int GameTime::GetElapsedSeconds()
+{
+    int nSeconds = 0;
+    cSimulator* pSimulator = GetSimulator();
+    if (pSimulator)
+    {
+        nSeconds = pSimulator->GetGlobal(cSimulator::kSimGlobalSecond);
+        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalMinute) * SecondsInAMinute;
+        nSeconds += pSimulator->GetGlobal(cSimulator::kSimGlobalHour) * SecondsInAnHour;
+        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalDay) - EpochDay) * SecondsInADay;
+        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalMonth) - EpochMonth) * SecondsInAMonth;
+        nSeconds += (pSimulator->GetGlobal(cSimulator::kSimGlobalYear) - EpochYear) * SecondsInAYear;
+    }
+
+    return nSeconds - m_nSecondsSinceEpoch;
+}
+
 int GameTime::GetDeltaSeconds(GameTime other) { return other.m_nSecondsSinceEpoch - m_nSecondsSinceEpoch; }
 
 GameTime GameTime::Now()
@@ -97,6 +118,24 @@ GameTime GameTime::GetGameStartTime()
     GameTime start;
     start.SetTime(GameStartYear, GameStartMonth, GameStartDay, GameStartHour, GameStartMinute, GameStartSecond);
     return start;
+}
+
+GameTime GameTime::GetTimeFromNow(short hours, short minutes)
+{
+    GameTime time;
+    time.SetToCurrentTime();
+    time.AddTime(0, 0, 0, hours, minutes, 0);
+    return time;
+}
+
+bool GameTime::IsHourBetween(short hour, short startHour, short endHour)
+{
+    bool result = hour >= startHour && hour < endHour;
+    if (startHour > endHour)
+    {
+        result = hour >= startHour || hour < endHour;
+    }
+    return result;
 }
 
 float GameTime::GetTimeInHours()

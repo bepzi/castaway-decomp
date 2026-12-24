@@ -3,6 +3,9 @@
 #include "common/base/core/e_typeinfo.h"
 
 E_IMPLEMENT_TYPE(EILight, 0);
+
+E_IMPLEMENT_TYPE_STREAMING(EILight)
+
 bool EILight::m_haveLightsChanged = false;
 
 EILight::EILight()

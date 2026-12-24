@@ -58,6 +58,11 @@ public:
     virtual void onHelpDialogSelection(int);
     virtual ELocString GetShopName();
     virtual void InitializeItemManager();
+    static int GetShopLevel() { return m_ShopLevel; }
+    static int GetReturnGUID() { return m_ReturnGUID; }
+    static signed short GetReturnTokenID() { return m_ReturnTokenID; }
+    static int GetReturnPoints() { return m_ReturnPoints; }
+    static void SetShopLevel(int shopLevel);
     MSOTarget();
     bool PurchaseSelectedItem();
     bool end_dialog(bool bAccepted);

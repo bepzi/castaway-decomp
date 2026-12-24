@@ -99,6 +99,8 @@ namespace Effects
         EMat4 m_parentTransform;
         int m_effectFlags;
     };
+
+    void HideActiveEffects();
 } // namespace Effects
 
 #endif

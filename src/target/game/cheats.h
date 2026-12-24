@@ -50,6 +50,7 @@ public:
                  const char* pDescr,
                  bool extraNewLine,
                  bool addToMenu);
+    unsigned int hash() const;
     static unsigned int hash(const char* name);
     bool compare(const char* name) const;
     void WriteCheat(EFile* pFile, int& cnt);

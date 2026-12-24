@@ -29,7 +29,17 @@ UIReflow::~UIReflow()
     }
 }
 
-void UIReflow::SetFocus(const char* pWID) { _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "SetFocus", pWID); }
+void UIReflow::SetFocus(const char* pWID)
+{
+    if (m_pReflow)
+    {
+        return;
+    }
+
+    char pChar[128];
+    strcpy(pChar, pWID);
+    _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "SetFocus", pChar);
+}
 
 void UIReflow::ResetSize(const char* pWID, int h, int w)
 {
@@ -148,7 +158,7 @@ void UIReflow::ResetAlpha(const char* pWID, unsigned int alpha)
     strcat(pChar, "</id>");
 
     strcat(pChar, "<a>");
-    Sprintf(pTemp, "%d", alpha);
+    Sprintf(pTemp, "%d", alpha * 100 / 255);
     strcat(pChar, pTemp);
     strcat(pChar, "</a>");
 
@@ -191,11 +201,18 @@ void UIReflow::ResetColorOverride(const char* pWID, unsigned int color)
     strcat(pChar, pWID);
     strcat(pChar, "</id>");
 
+    unsigned int rgb = color >> kAlphaBits;
+    unsigned int alpha = color & kAlphaMask;
     strcat(pChar, "<co>");
     strcat(pChar, "0x");
-    Sprintf(pTemp, "%6.6x", color);
+    Sprintf(pTemp, "%6.6x", rgb);
     strcat(pChar, pTemp);
     strcat(pChar, "</co>");
+
+    strcat(pChar, "<a>");
+    Sprintf(pTemp, "%d", alpha * 100 / 255);
+    strcat(pChar, pTemp);
+    strcat(pChar, "</a>");
 
     strcat(pChar, "</re>");
     _gpAptViewer->NewCallFunction("cmdProc", NULL, NULL, 2, "Reflow", pChar);
@@ -374,6 +391,15 @@ void UIReflow::Tween_Y(int y)
     AddToBlock("</y>");
 }
 
+void UIReflow::Tween_Z(int z)
+{
+    char pChar[128];
+    AddToBlock("<z>");
+    Sprintf(pChar, "%d", z);
+    AddToBlock(pChar);
+    AddToBlock("</z>");
+}
+
 void UIReflow::Tween_H(unsigned int h)
 {
     char pChar[128];
@@ -390,6 +416,24 @@ void UIReflow::Tween_W(unsigned int w)
     Sprintf(pChar, "%d", w);
     AddToBlock(pChar);
     AddToBlock("</w>");
+}
+
+void UIReflow::Tween_XScale(int scale)
+{
+    char pChar[128];
+    AddToBlock("<xs>");
+    Sprintf(pChar, "%d", scale);
+    AddToBlock(pChar);
+    AddToBlock("</xs>");
+}
+
+void UIReflow::Tween_YScale(int scale)
+{
+    char pChar[128];
+    AddToBlock("<ys>");
+    Sprintf(pChar, "%d", scale);
+    AddToBlock(pChar);
+    AddToBlock("</ys>");
 }
 
 void UIReflow::Tween_Rotation(float degrees)
@@ -490,9 +534,15 @@ void UIReflow::Reflow_X(int x) { Tween_X(x); }
 
 void UIReflow::Reflow_Y(int y) { Tween_Y(y); }
 
+void UIReflow::Reflow_Z(int z) { Tween_Z(z); }
+
 void UIReflow::Reflow_H(unsigned int h) { Tween_H(h); }
 
 void UIReflow::Reflow_W(unsigned int w) { Tween_W(w); }
+
+void UIReflow::Reflow_XScale(int scale) { Tween_XScale(scale); }
+
+void UIReflow::Reflow_YScale(int scale) { Tween_YScale(scale); }
 
 void UIReflow::Reflow_Rotation(float degrees) { Tween_Rotation(degrees); }
 

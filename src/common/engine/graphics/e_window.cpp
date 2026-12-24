@@ -1,3 +1,4 @@
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/graphics/e_window.h"
 #include "common/base/core/e_version.h"
 #include "common/base/core/e_vec3.h"
@@ -14,6 +15,16 @@ extern const int _iVideoMode = E_VIDEO_MODE_PAL;
 extern const int _iVideoMode = E_VIDEO_MODE_NTSC;
 #endif
 E3DWindow* EWindow::m_pCurrent3DWindow = NULL;
+
+EWindow::EWindow(const TRect<float>& rect)
+{
+    m_rOut = m_rIn = rect;
+    m_outputRectNeedsSetting = false;
+    CalcWindowMat();
+    SetClip(rect);
+    m_pRenderSurface = NULL;
+    m_whichRenderSurface = kDefaultRenderSurface;
+}
 
 EWindow::EWindow()
 {
@@ -86,6 +97,21 @@ void EWindow::ScaleOutputRectForScreenshot(TRect<float>* r)
     r->right -= offx;
     r->top -= offy;
     r->bottom -= offy;
+}
+
+void EWindow::UnscaleOutputRectForScreenshot(TRect<float>* r)
+{
+    float w = (r->right - r->left) / m_globalScale.x;
+    float h = (r->bottom - r->top) / m_globalScale.y;
+    r->right = r->left + w;
+    r->bottom = r->top + h;
+
+    float offx = w * m_globalOffset.x;
+    float offy = h * m_globalOffset.y;
+    r->left += offx;
+    r->right += offx;
+    r->top += offy;
+    r->bottom += offy;
 }
 
 static inline float PixelWidth(const TRect<float>& r) { return 1.0f + (r.right - r.left); }
@@ -221,6 +247,12 @@ void EWindow::CalcClip()
     }
 }
 
+void EWindow::CalcClipIn()
+{
+    OutToIn(m_rClipOut.left, m_rClipOut.top, m_rClipIn.left, m_rClipIn.top);
+    OutToIn(m_rClipOut.right, m_rClipOut.bottom, m_rClipIn.right, m_rClipIn.bottom);
+}
+
 void EWindow::SetClip(const TRect<float>& rClip)
 {
     m_rClipIn = rClip;
@@ -233,8 +265,7 @@ void EWindow::SetInputCoordinates(const TRect<float>& rIn)
     {
         m_rIn = rIn;
         CalcWindowMat();
-        OutToIn(m_rClipOut.left, m_rClipOut.top, m_rClipIn.left, m_rClipIn.top);
-        OutToIn(m_rClipOut.right, m_rClipOut.bottom, m_rClipIn.right, m_rClipIn.bottom);
+        CalcClipIn();
         InputCoordinatesChanged();
     }
 }

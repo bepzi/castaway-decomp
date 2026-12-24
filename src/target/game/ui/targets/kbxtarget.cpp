@@ -97,10 +97,17 @@ void KBXTarget::EndDialog(bool b)
 
 void KBXTarget::TryQuit()
 {
+#if defined(EA_PLATFORM_PS2)
+    m_UIDialog.title = _globals.GetNewUIString("store_pet_purveyor", NULL);
+#endif
+    m_UIDialog.body = _globals.GetNewUIString("cas_confirm_cancel", NULL);
+    m_UIDialog.number_of_selections = 2;
+    m_UIDialog.selection0 = _globals.GetNewUIString("yes", NULL);
+    m_UIDialog.selection1 = _globals.GetNewUIString("no", NULL);
+    m_UIDialog.preselected = UIDialog::kSelection0;
     m_UIDialog.m_cbFtor = makeFunctor((CBFunctor1<int>*)NULL, *this, &KBXTarget::TryQuit_DialogSelectionCallback);
     m_UIDialog.m_cbFtorZeroInputs = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::ZeroInputCallback);
     m_UIDialog.m_cbFtorDialogClosed = makeFunctor((CBFunctor0*)NULL, m_UIDialog, &UIDialog::DialogClosedCallback);
-    m_UIDialog.body = _globals.GetNewUIString("cas_confirm_cancel", NULL);
     m_UIDialog.SpawnDialog();
 }
 
@@ -150,3 +157,5 @@ void KBXTarget::LaunchKeyboard()
     m_pK2YTarget->StartUp(KeyboardWorkorder, kNumPetNameWorkOrders, K2YTarget::K2Y_PET_NAME);
     m_pK2YTarget->SetRouterCompletionString("K2Y_done");
 }
+
+void KBXTarget::SetLastName(const unsigned short* lastName) { ewcscpy(m_InputBufferLastName, lastName); }

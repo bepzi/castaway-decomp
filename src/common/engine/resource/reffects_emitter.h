@@ -6,6 +6,7 @@
 
 #include "common/engine/effects/fastparticlebirthdata.h"
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/effects_emitterman.h"
 
 class EFile;
 class ERTexture;

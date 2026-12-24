@@ -2,6 +2,7 @@
 #include "common/base/core/e_debug.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
+#include "common/base/core/wcharutil.h"
 
 StringBuffer::StringBuffer(char* mem, unsigned int cap)
 {
@@ -116,6 +117,18 @@ char StringBuffer::charAt(int pos) const
     return 0;
 }
 
+void StringBuffer::toLower()
+{
+    int len = length();
+    for (int i = 0; i < len; i++)
+    {
+        if (fMem[i] >= 'A' && fMem[i] <= 'Z')
+        {
+            fMem[i] += 'a' - 'A';
+        }
+    }
+}
+
 void StringBuffer::appendChar(char c)
 {
     char str[2];
@@ -129,4 +142,36 @@ void StringBuffer::appendNum(int num)
     char numStr[32];
     Sprintf(numStr, "%d", num);
     append(numStr, -1);
+}
+
+int StringBuffer::find(const char* str, int startPos) const
+{
+    int len = strlen(str);
+    int max = length() - len + 1;
+    for (int i = startPos; i < max; i++)
+    {
+        int j;
+        for (j = 0; j < len; j++)
+        {
+            if (charAt(i + j) != str[j])
+            {
+                break;
+            }
+        }
+
+        if (j == len)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void StringBuffer::assignDebug(const unsigned short* str)
+{
+    int len = ewcslen(str) + 1;
+    char* s = new char[len];
+    CopyWStringToCharStr(str, s, len);
+    copy(s);
+    delete[] s;
 }

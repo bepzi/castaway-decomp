@@ -122,11 +122,13 @@ public:
     void ClearCIH(bool bDestroyGC);
     AptNativeHash* getNativeHash() const;
     void ensureStringAllocated(AptCIH* pParent);
+    void getTextExtent(float* pWidth, float* pHeight);
     void render(AptRenderingContext* pRenderingContext,
                 AptMath::ClipTransform_t*,
                 AptMaskRenderOperation eMaskOperation);
     void _getBoundingRect(AptRenderingContext* pRenderingContext, AptRect* pRect);
     void getBoundingRect(AptRect* pRect);
+    void getGlobalBoundingRect(AptRect* pRect);
     float GetProceduralProperty(AptProceduralProperty eProperty);
     void setProceduralProperty(AptProceduralProperty eProperty, float fValue, bool bASChanged);
     int FindAndSetEvents();
@@ -138,6 +140,9 @@ public:
     int HasEvent(int nEvent);
     bool queueClipEvents(int nEventFlags, unsigned int input = gNullInput, int bFromListenerSet = true);
     void tick();
+    void resetChildrenASChanged();
+    void gotoFrame(int nTargetFrame, bool bPlay);
+    void localToGlobal(AptMatrix* pPoint);
     AptCIH* getRootAnimation();
     void decZombieCount();
     void GetMovieclipInfo(AptMovieclipInformation* pMCInfo);
@@ -149,6 +154,11 @@ public:
     AptCharacterInst* getCharacterInst() const { return pData; }
     bool isSpriteInst(bool bUndefOK) const
     { return getVtblIndex() == AptVFT_CharacterSpriteInst && (bUndefOK || !isUndefined()); }
+    bool isCharacterInst() const
+    {
+        return getVtblIndex() >= AptVFT_CharacterShapeInst && getVtblIndex() <= AptVFT_CharacterLevelInst &&
+               !isUndefined();
+    }
     bool isButtonInst(bool bUndefOK) const
     { return getVtblIndex() == AptVFT_CharacterButtonInst && (bUndefOK || !isUndefined()); }
     bool isShapeInst() const { return getVtblIndex() == AptVFT_CharacterShapeInst && !isUndefined(); }

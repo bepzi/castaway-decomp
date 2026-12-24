@@ -1,7 +1,7 @@
 #include "target/game/cas/simtexturepart.h"
-#include "simmodel.h"
-#include "casutils.h"
-#include "cassimdescription.h"
+#include "target/game/cas/simmodel.h"
+#include "target/game/cas/casutils.h"
+#include "target/game/cas/cassimdescription.h"
 #include "common/engine/manager/e_textureman.h"
 #include "common/engine/resource/e_rtexture.h"
 #include "common/engine/graphics/e_texturedef.h"
@@ -31,8 +31,10 @@ void SimTexturePart::Init(SimModelTSC6* pSimModel, Sim::eSimPartsMapLocation nQu
 
 void SimTexturePart::GetSkinTextureDef(ETextureDef& td, bool bHighRes)
 {
-    td.xsize = (bHighRes ? gSimPartsMapSizeMultiplier_CAS : gSimPartsMapSizeMultiplier_Game) * Sim::kLayoutMapSize;
-    td.ysize = (bHighRes ? gSimPartsMapSizeMultiplier_CAS : gSimPartsMapSizeMultiplier_Game) * Sim::kLayoutMapSize;
+    td.xsize =
+        (bHighRes ? gSimPartsMapSizeMultiplier_CAS : gSimPartsMapSizeMultiplier_Game) * SimModelTSC6::kSimPartsMapSize;
+    td.ysize =
+        (bHighRes ? gSimPartsMapSizeMultiplier_CAS : gSimPartsMapSizeMultiplier_Game) * SimModelTSC6::kSimPartsMapSize;
     td.bitsPerImagePixel = 8;
     td.paletteSize = 256;
 #if defined(EA_PLATFORM_REVOLUTION)
@@ -42,7 +44,7 @@ void SimTexturePart::GetSkinTextureDef(ETextureDef& td, bool bHighRes)
     td.imageFormat = E_TEX_IMAGE_PAL;
     td.flags |= E_TEXDEF_KEEP_COPY;
 #endif
-    td.paletteFormat = E_TEX_PALETTE_RGBA32;
+    td.paletteFormat = E_TEX_PALETTE_RGBA;
     td.bitsPerPaletteEntry = 32;
 }
 

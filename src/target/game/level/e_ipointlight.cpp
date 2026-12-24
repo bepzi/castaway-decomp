@@ -4,6 +4,8 @@
 
 E_IMPLEMENT_TYPE(EIPointLight, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EIPointLight)
+
 EIPointLight::EIPointLight()
 {
     m_vPos = EVec3(0.0f);

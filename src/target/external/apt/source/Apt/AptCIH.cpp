@@ -360,6 +360,14 @@ void AptCIH::ensureStringAllocated(AptCIH* pParent)
     pTextInst->eFlags = AptTextFlag_Allocated;
 }
 
+void AptCIH::getTextExtent(float* pWidth, float* pHeight)
+{
+    ensureStringAllocated(pParent);
+    AptCharacterTextInst* pTextInst = getTextInst();
+    *pWidth = pTextInst->fTextWidth;
+    *pHeight = pTextInst->fTextHeight;
+}
+
 void AptCIH::render(AptRenderingContext* pRenderingContext,
                     AptMath::ClipTransform_t*,
                     AptMaskRenderOperation eMaskOperation)
@@ -551,6 +559,20 @@ void AptCIH::getBoundingRect(AptRect* pRect)
         pRect->fBottom = 0.0f;
         pRect->fTop = 0.0f;
     }
+}
+
+void AptCIH::getGlobalBoundingRect(AptRect* pRect)
+{
+    AptMatrix parentMatrix = gIdentityMatrix;
+    for (AptCIH* pCur = pParent; pCur; pCur = pCur->pParent)
+    {
+        AptRenderingContext::multMatrix(&pCur->matrix, &parentMatrix, &parentMatrix);
+    }
+
+    gpRenderingContext->pushVertexMatrix();
+    gpRenderingContext->appendVertexMatrix(&parentMatrix);
+    getBoundingRect(pRect);
+    gpRenderingContext->popVertexMatrix();
 }
 
 float AptCIH::GetProceduralProperty(AptProceduralProperty eProperty)
@@ -1231,6 +1253,28 @@ void AptCIH::tick()
     {
         AptCharacterButtonInst* pButtonInst = getButtonInst();
         pButtonInst->displayList.tick();
+    }
+}
+
+void AptCIH::resetChildrenASChanged()
+{
+    for (AptCIH* pCur = getSpriteInstBase()->displayList.pState->pHead->pNext; pCur; pCur = pCur->pNext)
+    {
+        pCur->setASChanged(false);
+    }
+}
+
+void AptCIH::gotoFrame(int nTargetFrame, bool bPlay)
+{
+    jumpToFrame(nTargetFrame);
+    getSpriteInstBase()->bIsPlaying = bPlay;
+}
+
+void AptCIH::localToGlobal(AptMatrix* pPoint)
+{
+    for (AptCIH* pCur = this; pCur; pCur = pCur->pParent)
+    {
+        AptRenderingContext::multMatrix(&pCur->matrix, pPoint, pPoint);
     }
 }
 

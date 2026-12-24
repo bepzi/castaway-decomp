@@ -46,7 +46,7 @@ void EPs2AudioSampleManager::Init(const char* szDataType)
 
 bool EPs2AudioSampleManager::GetSampleHeader(unsigned int id, EPs2VagHeader* pHeader)
 {
-    if (!m_pIndex || !HasIndexExtraData())
+    if (!HasIndex() || !HasIndexExtraData())
     {
         return false;
     }
@@ -57,12 +57,11 @@ bool EPs2AudioSampleManager::GetSampleHeader(unsigned int id, EPs2VagHeader* pHe
         return false;
     }
 
-    unsigned int data = *(const unsigned int*)(GetIndexExtraData() + index * GetIndexHeader()->m_extraSize);
+    unsigned int data = *(const unsigned int*)(GetIndexExtraData() + index * GetIndexExtraSize());
     unsigned int headerIndex = (data >> kHeaderIndexShift) & kHeaderIndexMask;
     unsigned int dataSize = data & kDataSizeMask;
 
-    const EPs2VagHeader* pHeaders =
-        (const EPs2VagHeader*)(GetIndexExtraData() + GetIndexCount() * GetIndexHeader()->m_extraSize);
+    const EPs2VagHeader* pHeaders = (const EPs2VagHeader*)(GetIndexExtraData() + GetIndexCount() * GetIndexExtraSize());
     *pHeader = pHeaders[headerIndex];
     pHeader->m_dataSize = dataSize;
     pHeader->m_looping = false;
@@ -123,7 +122,7 @@ EResource* EPs2AudioSampleManager::AllocateAndLoadResource(EFile* pFile, unsigne
         pSample->SetResId(id);
 
         bool bHeaderRead;
-        if (!m_pIndex || !HasIndexExtraData())
+        if (!HasIndex() || !HasIndexExtraData())
         {
             bHeaderRead = pSample->Load(pFile, -1);
         }

@@ -18,6 +18,19 @@
 void AptInitializeGC();
 void CleanAllNativeFunctions();
 
+static bool _profileIsNewTick()
+{
+    static unsigned int nLastTick;
+
+    if (gnCurTick == nLastTick)
+    {
+        return false;
+    }
+
+    nLastTick = gnCurTick;
+    return true;
+}
+
 AptUserFunctions gAptFuncs;
 unsigned int gNullInput = 0;
 static int bInitialized;
@@ -32,6 +45,7 @@ bool gbBackgroundColorSet;
 DOGMA_PoolManager* gpNonGCPoolManager;
 AptValueGC_PoolManager* gpGCPoolManager;
 AptValueVector* gpZombieVector = NULL;
+bool gbGarbageCollectionEnabled = true;
 unsigned long gAptOptFlags = 0;
 bool bDefaultMouseWheel = false;
 bool bPrintZombieReferences = true;
@@ -41,10 +55,17 @@ AptLinker* gpLinker;
 AptSavedInputCheckpoints* gpSavedInputCheckpoints;
 IAptXmlImpl* gpAptXmlImpl = NULL;
 static int nSwfVersion = 0;
+static bool bLoopSavedInputs;
 
 static void _passthruToMemFree(void* p, size_t) { gAptFuncs.pfnMemFree(p); }
 
 void _profileInit() {}
+
+void AptUserFunctions::ClearSavedInputFunctions()
+{
+    pfnDebugAddSavedInput = NULL;
+    pfnDebugSetScreenGrabPending = NULL;
+}
 
 AptUserFunctions::AptUserFunctions()
 {
@@ -137,11 +158,21 @@ void AptInitialize(const AptInitParmsT* pAptInitParms, bool)
     bInitialized = true;
 }
 
-AptDisplayListState* AptCreateDisplayListState()
+bool AptReset()
 {
-    gpLinker->~AptLinker();
-    gpSavedInputCheckpoints->~AptSavedInputCheckpoints();
-    return new AptDisplayListState;
+    if (!bInitialized)
+    {
+        return false;
+    }
+
+    gpPool->PreDestroy();
+    delete gpLinker;
+    delete gpSavedInputCheckpoints;
+
+    gpLinker = new AptLinker;
+    gpSavedInputCheckpoints = new AptSavedInputCheckpoints;
+    gpPool->displayList.pState = new AptDisplayListState;
+    return true;
 }
 
 void AptShutdown(int bQuiet)
@@ -182,9 +213,7 @@ void AptShutdown(int bQuiet)
     bInitialized = false;
 }
 
-int AptGetFileState(const AptSharedPtr<AptFile>& f) { return f->GetState(); }
-
-bool AptIsFileValid(const AptSharedPtr<AptFile>& f) { return f != 0; }
+bool AptIsFileResolved(const AptSharedPtr<AptFile>& f) { return f != 0 && f->GetState() == AptFile::Resolved; }
 
 void AptAllocatorInitialize(size_t, size_t, size_t, size_t)
 {
@@ -292,6 +321,17 @@ void AptLoadAnimation(const char* szBaseName, const char* szTarget)
     EAStringC sTarget(szTarget);
     gbBackgroundColorSet = false;
     gpLinker->Load(EAStringC(szBaseName), sTarget);
+}
+
+void AptPreloadAnimation(const char* szBaseName) { gpLoader->Load(EAStringC(szBaseName)); }
+
+void AptCancelPreloadedAnimation(const char* szBaseName) { gpLoader->CancelPreloadedAnimation(EAStringC(szBaseName)); }
+
+AptValue* AptFindAnimation(const char* szTarget)
+{
+    EAStringC sTarget(szTarget);
+    AptValue* pTarget =
+        gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &sTarget, true, true, false);
 }
 
 static void _addScreenGrabToSavedInputs()
@@ -592,6 +632,33 @@ void AptCallFunction(const char* szName, char* szReturnValue, const char* szObje
     gAptActionInterpreter.stackPop();
 }
 
+bool AptIsFunctionDefined(const char* szName)
+{
+    EAStringC strName(szName);
+    AptValue* pFuncValue =
+        gAptActionInterpreter.getVariable(_AptGetAnimationAtLevel(0), NULL, &strName, true, true, false);
+    return !pFuncValue->isUndefined();
+}
+
+bool AptDebugAddSavedInput(const void* pData, int nSize)
+{
+    if (!gbSavedInputsEnabled || !gAptFuncs.pfnDebugAddSavedInput)
+    {
+        return false;
+    }
+
+    gAptFuncs.pfnDebugAddSavedInput((AptSavedInputRecord*)pData, nSize);
+    return true;
+}
+
+void AptClearButtonInstances() { gpPool->clearBIL(); }
+
+void AptResetTime()
+{
+    gbBackgroundColorSet = false;
+    gnCurTick = 0;
+}
+
 void AptDebugPlaySavedInputs(AptSavedInputRecord* pSavedInputs, int nSize)
 {
     gSIPlayback.pSavedInputs = (unsigned char*)pSavedInputs;
@@ -599,6 +666,8 @@ void AptDebugPlaySavedInputs(AptSavedInputRecord* pSavedInputs, int nSize)
     gSIPlayback.nInputFileSize = nSize;
     gSIPlayback.nCurTick = 0;
 }
+
+void AptDebugSetLoopSavedInputs(bool bLoop) { bLoopSavedInputs = bLoop; }
 
 #if defined(EA_PLATFORM_PS2)
 float Apt_atoff(const char* sz)
@@ -712,6 +781,23 @@ void AptFlushInputQueue()
     }
 }
 
+void AptGetMemoryUsage(AptVirtualFunctionTable_Indices eType, int* pnValues, int* pnBytes)
+{
+    *pnValues = 0;
+    *pnBytes = 0;
+    for (AptValue* pCurrent = gpGCPoolManager->GetFirstAptValue(); pCurrent;
+         pCurrent = gpGCPoolManager->GetNextAptValue(pCurrent))
+    {
+        if (pCurrent->getVtblIndex() == eType)
+        {
+            (*pnValues)++;
+            *pnBytes += AptGetSizeOfAptValue(pCurrent);
+        }
+    }
+}
+
+void AptEnableGarbageCollection(bool bEnable) { gbGarbageCollectionEnabled = bEnable; }
+
 void AptPartialGarbageCollection() { gbGarbageCollectThisFrame = true; }
 
 void AptSetSwfVersion(int nVersion) { nSwfVersion = nVersion; }
@@ -782,11 +868,13 @@ void AptUnRegisterExtension(const char* szName)
 {
     EAStringC strName(szName);
     AptValue* pExtension = gpGlobalExtensionObject->Lookup(&strName);
-    if (pExtension)
+    if (!pExtension)
     {
-        pExtension->Release(APT_SOURCE_LOCATION(__LINE__));
-        gpGlobalExtensionObject->GetNativeHashVirtual()->Unset(&strName);
+        return;
     }
+
+    pExtension->Release(APT_SOURCE_LOCATION(__LINE__));
+    gpGlobalExtensionObject->GetNativeHashVirtual()->Unset(&strName);
 }
 
 void AptGetValueAddress(const AptValue* pValue, char* szAddress)
@@ -796,6 +884,23 @@ void AptGetValueAddress(const AptValue* pValue, char* szAddress)
         sprintf(szAddress, "0x%X", (unsigned int)pValue);
     }
 }
+
+char* AptValueToString(const AptValue* pValue, char* szValue)
+{
+    szValue[0] = 0;
+    if (pValue)
+    {
+        pValue->toString(szValue);
+    }
+
+    return szValue;
+}
+
+int AptValueToInteger(const AptValue* pValue) { return pValue->toInteger(); }
+
+float AptValueToFloat(const AptValue* pValue) { return pValue->toFloat(); }
+
+bool AptValueToBool(const AptValue* pValue) { return pValue->toBool(); }
 
 const unsigned char AptValueSizesByVType[AptVFT_NumVFTs] = { 0,   4,   0,   12,  16,  16,  16,  16,  16, 40, 0,  12,
                                                              100, 100, 100, 100, 100, 100, 100, 100, 36, 48, 48, 36,

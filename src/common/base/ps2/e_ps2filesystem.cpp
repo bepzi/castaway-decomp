@@ -4,10 +4,14 @@
 #include "common/base/ps2/e_ps2cdfile.h"
 #include "common/base/ps2/e_ps2file.h"
 #include "common/base/stdio/ea_printf.h"
+#include "common/engine/core/e_app.h"
 #include "common/engine/ps2/ps2discfileman.h"
 
 static const int kMaxDiscFiles = 30;
 static const int kMaxDiscRequests = 50;
+
+static const char* s_pathFormats[EFile::_DT_COUNT] = { "pfs0:%s%s",     "pfs1:%s%s", "cdrom0:%s%s;1",
+                                                       "cdrom0:%s%s;1", "mc00:%s%s", "mc10:%s%s" };
 
 EPs2FileSystem::EPs2FileSystem() {}
 
@@ -15,11 +19,14 @@ EPs2FileSystem::~EPs2FileSystem() { ShutdownGlobalManager(); }
 
 bool EPs2FileSystem::InitHDDFileSystem() { return false; }
 
+void EPs2FileSystem::MakeHostPath(EFixedString& path, const char* fileName)
+{
+    Sprintf(path, "host0:p:%s%s", *fileName == '\\' || *fileName == '/' ? "" : "/", fileName);
+    EString::BackToForwardSlashes(path);
+}
+
 void EPs2FileSystem::MakePath(EFixedString& path, const char* fileName, EFile::DeviceType device)
 {
-    static const char* s_pathFormats[EFile::_DT_COUNT] = { "pfs0:%s%s",     "pfs1:%s%s", "cdrom0:%s%s;1",
-                                                           "cdrom0:%s%s;1", "mc00:%s%s", "mc10:%s%s" };
-
     const char* separator = "";
     if (*fileName != '\\' && *fileName != '/')
     {
@@ -92,3 +99,21 @@ int efseek(FILE* stream, long offset, int whence)
 }
 
 long eftell(FILE* stream) { return ((EFile*)stream)->Tell(); }
+
+char* efgets(char* s, int n, FILE* stream)
+{
+    EFile* pFile = (EFile*)stream;
+    char* p = s;
+    char c;
+    while (--n > 0 && pFile->Read(&c, 1) == 1)
+    {
+        *p++ = c;
+        if (c == '\n')
+        {
+            break;
+        }
+    }
+
+    *p = 0;
+    return p == s ? NULL : s;
+}

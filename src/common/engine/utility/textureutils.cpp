@@ -79,7 +79,7 @@ ETexture* TextureUtils::CreateTexture8(char* name,
     td.xsize = xsize;
     td.bitsPerImagePixel = 8;
     td.paletteSize = 256;
-    td.paletteFormat = E_TEX_PALETTE_RGBA32;
+    td.paletteFormat = E_TEX_PALETTE_RGBA;
     td.bitsPerPaletteEntry = 32;
 #if defined(EA_PLATFORM_REVOLUTION)
     td.imageFormat = E_TEX_NGC_C8_32;

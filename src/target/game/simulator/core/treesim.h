@@ -14,6 +14,7 @@ class IBaseSimInstance;
 class ISimInstance;
 class ReconBuffer;
 class StackElem;
+class StringBuffer;
 class TreeSim;
 class XPrimParam;
 class cXMTObject;
@@ -39,6 +40,7 @@ public:
     signed short GetTreeID() const;
     void SetTreeID(short id);
     void SetBreak(bool b);
+    void GetBehaviorFileName(StringBuffer& name) const;
 
     signed short fTreeID;
     signed short fNodeNum;
@@ -86,16 +88,47 @@ protected:
     IBaseSimInstance* m_pEoRInstance;
     ESim* m_pEoRPerson;
 
+    void setObject(cXObject* object) { m_pObject = object; }
+    void setPerson(cXPerson* person) { m_pPerson = person; }
+    void setMTObject(cXMTObject* mTObject) { m_pMTObject = mTObject; }
+    void setPortal(cXPortal* portal) { m_pPortal = portal; }
+
 public:
-    static const char* GetNoBehaviorName();
     virtual cXPortal* GetPortal() const { return m_pPortal; }
     virtual cXPerson* GetPerson() const { return m_pPerson; }
     virtual cXMTObject* GetMTObject() const { return m_pMTObject; }
     virtual cXObject* GetObject() const { return m_pObject; }
+    IBaseSimInstance* GetBaseISimInstance() { return m_pEoRInstance; }
+    void SetISimInstance(IBaseSimInstance* inst) { m_pEoRInstance = inst; }
+    ESim* GetESimPerson() { return m_pEoRPerson; }
+    void SetESimPerson(ESim* person) { m_pEoRPerson = person; }
+    static signed short GetMaxIterations() { return sMaxIterations; }
+    static void SetMaxIterations(short maxIterations) { sMaxIterations = maxIterations; }
+    static bool IsTestingTooLongInPrim() { return sTestingTooLongInPrim; }
+    static float GetTooLongInPrimTime() { return sTooLongInPrimTime; }
+    static void SetTooLongInPrimTime(bool bTest, float time)
+    {
+        sTestingTooLongInPrim = bTest;
+        sTooLongInPrimTime = time;
+    }
+    static float GetTooLongInTickTime() { return sTooLongInTickTime; }
+    static void SetTooLongInTickTime(bool bTest, float time)
+    {
+        sTestingTooLongInPrim = bTest;
+        sTooLongInTickTime = time;
+    }
+    static bool TraceOnlyOnPrimBreak() { return sTraceOnlyOnPrimBreak; }
+    static void SetTraceOnlyOnPrimBreak(bool b) { sTraceOnlyOnPrimBreak = b; }
+    static bool BreakOnCallTreeStringFailure() { return sBreakOnCallTreeStringFailure; }
+    static void SetBreakOnCallTreeStringFailure(bool b) { sBreakOnCallTreeStringFailure = b; }
+    static bool IsExecutingInMainSim() { return sInMainSim; }
     virtual ~TreeSim();
     virtual TreeReturnCode TryElement(StackElem*, short, XPrimParam*) = 0;
     virtual void Error(short) = 0;
     virtual void StackJustPopped() {}
+    void SetError(short error) { fError = error; }
+    signed short GetError() { return fError; }
+    void ClearError() { fError = kTreeErrorNone; }
     virtual NodeAction HandleBreakpoint(StackElem* elem, BehaviorNode*);
     virtual bool RunCheckTree(Behavior* beh, short stackObjectID, short treeID, short* locals);
     virtual void Initialize(int n, short* autoStackArea);
@@ -112,8 +145,6 @@ public:
     virtual ISimInstance* GetISimInstance();
     virtual bool HasMainTreeSim() { return fNoMainTreeSim == false; }
     virtual void SetNoMainTreeSim(bool noMainTreeSim) { fNoMainTreeSim = noMainTreeSim; }
-    void setObject(cXObject* object) { m_pObject = object; }
-    void setPerson(cXPerson* person) { m_pPerson = person; }
     TreeSim();
     void Reset(Behavior* startBehavior, short startTreeID);
     bool Gosub(Behavior* pTransfer, const short* inStack, short treeID);
@@ -122,22 +153,6 @@ public:
     NodeAction DoNodeActionNormal(StackElem* elem, BehaviorNode* node);
     NodeAction DoNodeActionPrimitive(StackElem* elem, BehaviorNode* node);
     NodeAction DoNodeActionTransition(StackElem* elem);
-    void setMTObject(cXMTObject* mTObject) { m_pMTObject = mTObject; }
-    void setPortal(cXPortal* portal) { m_pPortal = portal; }
-    IBaseSimInstance* GetBaseISimInstance() { return m_pEoRInstance; }
-    void SetISimInstance(IBaseSimInstance* inst) { m_pEoRInstance = inst; }
-    ESim* GetESimPerson() { return m_pEoRPerson; }
-    void SetESimPerson(ESim* person) { m_pEoRPerson = person; }
-
-    static bool BreakOnCallTreeStringFailure() { return sBreakOnCallTreeStringFailure; }
-
-    static bool IsExecutingInMainSim() { return sInMainSim; }
-
-    void SetError(short error) { fError = error; }
-
-    signed short GetError() { return fError; }
-
-    void ClearError() { fError = kTreeErrorNone; }
 
     int fIterations;
     float fTickDuration;
@@ -156,5 +171,7 @@ public:
     static bool sTraceOnlyOnPrimBreak;
     static bool sBreakOnCallTreeStringFailure;
 };
+
+const char* GetPrimName(short primCode);
 
 #endif

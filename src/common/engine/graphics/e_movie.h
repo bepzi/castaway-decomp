@@ -17,6 +17,7 @@ public:
     virtual bool IsFinished() { return true; }
     virtual void Update();
     virtual ~EMovie() {}
+    EMovie() {}
 
 protected:
     int m_MovieX;

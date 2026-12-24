@@ -3,6 +3,7 @@
 
 #include "common/base/core/e_vector.h"
 #include "common/base/core/e_locstring.h"
+#include "target/game/simulator/qdata/treetabdata.h"
 
 struct AStringSet;
 struct AnimRefTable;
@@ -14,7 +15,6 @@ struct ObjFnData;
 struct PropRefTable;
 struct SlotDescList;
 struct SndInfo;
-class TreeTable;
 
 struct WStringSet : public VECTOR<ELocString>
 {

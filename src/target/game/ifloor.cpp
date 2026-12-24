@@ -2,7 +2,6 @@
 #include <string.h>
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/graphics/e_graphics.h"
-#include "target/game/efloortilestrip.h"
 #include "target/game/ifloor.h"
 #include "common/base/core/e_typeinfo.h"
 #include "common/base/core/e_vec3.h"
@@ -59,27 +58,74 @@ enum FloorStripColBits
     kFloorStripDiagMask = kFloorStripDiagLower | kFloorStripDiagUpper
 };
 
+class EFloorStripInfo
+{
+public:
+    EFloorStripInfo()
+    {
+        m_data.m_mask = 0;
+        m_data.m_bitf.m_room = 0xff;
+    }
+    ~EFloorStripInfo() {}
+    unsigned char GetCol0() const { return m_data.m_bitf.m_col0; }
+    unsigned char GetCol1() const { return m_data.m_bitf.m_col1; }
+    unsigned char GetRow() const { return m_data.m_bitf.m_row; }
+    void SetCol0(unsigned char v) { m_data.m_bitf.m_col0 = v; }
+    void SetCol1(unsigned char v) { m_data.m_bitf.m_col1 = v; }
+    void SetRow(unsigned char v) { m_data.m_bitf.m_row = v; }
+    unsigned int GetMask() const { return m_data.m_mask; }
+    void SetMask(unsigned int v) { m_data.m_mask = v; }
+
+protected:
+    union
+    {
+        struct
+        {
+            unsigned char m_room;
+            unsigned char m_row;
+            unsigned char m_col0;
+            unsigned char m_col1;
+        } m_bitf;
+        unsigned int m_mask;
+    } m_data;
+};
+
+struct EFloorTileStrip
+{
+    EFloorStripInfo m_strip;
+    int m_numVertices;
+    void* m_vertexData;
+    int m_vertexDataSize;
+};
+
 EVec3 _mFloorVecZero;
+FastAllocPool* g_eIFloorAllocPool = NULL;
+void* g_pFloorAllocPoolBuffer = NULL;
+unsigned int EIFloor::m_nAlloced = 0;
 TRedBlackTree<unsigned int, EIFloor*> EIFloor::m_floors;
+ERShader* EIFloor::m_sCeilingShader = NULL;
 EFloorShdTblNode EFloorShdTblNode::_eFloorOrderTable[kMaxFloorTiles];
+bool EFloorShdTblNode::m_bTableInited = false;
 TNodeList<EFloorStripInfo> EFloorShdTblNode::m_stripsForLighting[kNumStripLists];
 #if defined(EA_PLATFORM_REVOLUTION)
 static EVec3 _lightingBuffer[ELightGrid::kGridSize * ELightGrid::kGridSize];
 #else
 static EVec4 _lightingBuffer[ELightGrid::kGridSize * ELightGrid::kGridSize];
 #endif
-FastAllocPool* g_eIFloorAllocPool = NULL;
-void* g_pFloorAllocPoolBuffer = NULL;
-unsigned int EIFloor::m_nAlloced = 0;
-ERShader* EIFloor::m_sCeilingShader = NULL;
-bool EFloorShdTblNode::m_bTableInited = false;
 bool EIFloor::m_bRebuildFloors = false;
 E_IMPLEMENT_TYPE(EIFloor, 0);
-EVec3 _hlcolor(1.0f, 1.0f, 0.65f);
 
 EFloorShdTblNode::EFloorShdTblNode() : m_stripList(true) { m_pShader = NULL; }
 
 EFloorShdTblNode::~EFloorShdTblNode() {}
+
+void EFloorShdTblNode::LoadShader(unsigned int shaderId)
+{
+    if (!m_pShader)
+    {
+        m_pShader = _shaderman.AddRef(shaderId, NULL, 0);
+    }
+}
 
 void EFloorShdTblNode::CleanUp()
 {
@@ -87,25 +133,92 @@ void EFloorShdTblNode::CleanUp()
     SAFE_DEL_REF(m_pShader);
 }
 
-EFloorStripInfo::~EFloorStripInfo() {}
-
-unsigned char EFloorStripInfo::GetCol1() const { return m_data.m_bitf.m_col1; }
-
-unsigned char EFloorStripInfo::GetCol0() const { return m_data.m_bitf.m_col0; }
-
-unsigned char EFloorStripInfo::GetRow() const { return m_data.m_bitf.m_row; }
-
-EFloorStripInfo::EFloorStripInfo()
+bool EFloorShdTblNode::ContainsTile(const CTilePt& pt) const
 {
-    m_data.m_mask = 0;
-    m_data.m_bitf.m_room = 0xff;
+    for (NLIteratorPtrType* i = m_stripList.Head(); i; i = ENodeList::Next(i))
+    {
+        EFloorStripInfo strip;
+        strip.SetMask(ENodeList::GetData(i));
+        if (strip.GetRow() == pt.GetX() && pt.GetY() >= (strip.GetCol0() & ~kFloorStripDiagMask) &&
+            pt.GetY() <= (strip.GetCol1() & ~kFloorStripDiagMask))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
-void EFloorStripInfo::SetCol1(unsigned char v) { m_data.m_bitf.m_col1 = v; }
+void EFloorShdTblNode::AddStrip(const EFloorStripInfo& strip) { m_stripList.ENodeList::AddTail(strip.GetMask()); }
 
-void EFloorStripInfo::SetCol0(unsigned char v) { m_data.m_bitf.m_col0 = v; }
+void EFloorShdTblNode::InitTable()
+{
+    if (m_bTableInited)
+    {
+        return;
+    }
 
-void EFloorStripInfo::SetRow(unsigned char v) { m_data.m_bitf.m_row = v; }
+    bool styleUsed[kMaxFloorTiles];
+    for (int i = 0; i < kMaxFloorTiles; i++)
+    {
+        styleUsed[i] = false;
+    }
+
+    int xSize = Globs::pFixedWorld->GetXSize() - 1;
+    int ySize = Globs::pFixedWorld->GetYSize() - 1;
+    for (int x = 1; x < xSize; x++)
+    {
+        EFloorStripInfo curstrip;
+        curstrip.SetRow(x);
+        curstrip.SetCol0(0);
+        curstrip.SetCol1(0);
+        CTilePt lastCol(x, 0, 1);
+        unsigned char lastStyle = kDummyFloor;
+        unsigned short lastRoomId = Globs::pFixedWorld->GetRoom(lastCol);
+
+        for (int y = 1; y < ySize; y++)
+        {
+            CTilePt pt(x, y, 1);
+            unsigned char curStyle = CheckForObjectsInFloor(pt) ? kDummyFloor : Globs::pFixedWorld->GetFloor(pt);
+            unsigned short curRoomId = Globs::pFixedWorld->GetRoom(pt);
+            if (curStyle == lastStyle && curRoomId == lastRoomId)
+            {
+                curstrip.SetCol1(y);
+                continue;
+            }
+
+            if (lastStyle != kDummyFloor)
+            {
+                _eFloorOrderTable[lastStyle].AddStrip(curstrip);
+                m_stripsForLighting[lastRoomId].ENodeList::AddTail(curstrip.GetMask());
+                styleUsed[lastStyle] = true;
+            }
+
+            curstrip.SetCol0(y);
+            curstrip.SetCol1(y);
+            lastStyle = curStyle;
+            lastRoomId = curRoomId;
+        }
+
+        if (lastStyle != kDummyFloor)
+        {
+            _eFloorOrderTable[lastStyle].AddStrip(curstrip);
+            m_stripsForLighting[lastRoomId].ENodeList::AddTail(curstrip.GetMask());
+            styleUsed[lastStyle] = true;
+        }
+    }
+
+    int iSize = _globals.GetFloorSet().size();
+    for (int i = 0; i < iSize; i++)
+    {
+        if (styleUsed[i])
+        {
+            _eFloorOrderTable[i].LoadShader(_globals.GetFloorSet()[i]->shaderID);
+        }
+    }
+
+    m_bTableInited = true;
+}
 
 bool EFloorShdTblNode::CheckForObjectsInFloor(const CTilePt& pt)
 {
@@ -599,6 +712,8 @@ void EFloorShdTblNode::EmptyTable()
     }
 }
 
+E_IMPLEMENT_TYPE_STREAMING(EIFloor)
+
 EIFloor::EIFloor()
 {
     m_instanceFlags = (m_instanceFlags & ~E_INSTANCE_UNKNOWN9) | E_INSTANCE_FLOOR;
@@ -757,6 +872,12 @@ void EIFloor::DestroyFloors()
     g_pFloorAllocPoolBuffer = NULL;
 }
 
+bool EIFloor::HasFloor(unsigned int roomId)
+{
+    EIFloor* pFloor;
+    return m_floors.Find(roomId, &pFloor) != NULL;
+}
+
 void EIFloor::CreateFloors(EHouse* house) { EFloorShdTblNode::EmptyTable(); }
 
 void EIFloor::LoadCeilingShader()
@@ -866,6 +987,9 @@ bool EFloorShdTblNode::PreviewTable()
     }
     return true;
 }
+
+EFloorTileGroup::EFloorTileGroup(unsigned int shaderId) : m_next(NULL), m_dl(NULL), m_numStrips(0), m_strips(NULL)
+{ m_shaderResource = _shaderman.AddRef(shaderId, NULL, 0); }
 
 EFloorTileGroup::~EFloorTileGroup()
 {

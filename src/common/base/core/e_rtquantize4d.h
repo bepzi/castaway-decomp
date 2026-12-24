@@ -74,6 +74,20 @@ public:
     }
     ERTQ4Node* IndexToNode(unsigned short idx) { return idx ? &m_pNodes[idx] : NULL; }
     unsigned short NodeToIndex(const ERTQ4Node* node) { return node ? (unsigned short)(node - m_pNodes) : 0; }
+    void QuantizeColor(const EVec4& color, unsigned short* quantized)
+    {
+        quantized[0] = (unsigned short)(256.0f * color[0]);
+        quantized[1] = (unsigned short)(256.0f * color[1]);
+        quantized[2] = (unsigned short)(256.0f * color[2]);
+        quantized[3] = (unsigned short)(256.0f * color[3]);
+    }
+    void DequantizeColor(const unsigned short* quantized, EVec4& color)
+    {
+        color[0] = quantized[0] / 256.0f;
+        color[1] = quantized[1] / 256.0f;
+        color[2] = quantized[2] / 256.0f;
+        color[3] = quantized[3] / 256.0f;
+    }
 
 protected:
     ERTQ4CacheNode m_cache[kCacheSize];

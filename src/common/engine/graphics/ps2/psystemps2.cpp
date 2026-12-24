@@ -1,5 +1,6 @@
 #include "common/engine/graphics/particleprocess.h"
 #include "common/base/core/e_math.h"
+#include "common/base/core/e_vec4.h"
 
 static const float kInvPi = 1.0f / PI;
 static const float kPrevPosLifeScale = 0.5f;
@@ -169,7 +170,7 @@ void ParticleProcessType0(pemitter* pEmitter, float fTDelta)
     pemitterinfo* pEmitterInfo = pEmitter->pInfo;
     int nExtraSprites = 0;
     float fTRatio = 0.0f;
-    static PVector4 vFullUV(0.0f, 0.0f, 1.0f, 1.0f);
+    static EA_ALIGNED(EVec4, vFullUV(0.0f, 0.0f, 1.0f, 1.0f), 16);
     int bTurbulence = HasTurbulence(pEmitterInfo, fTDelta);
 
     pEmitter->pLL->pTracer = pEmitter->pLL->pHead;
@@ -326,7 +327,7 @@ void ParticleProcessType1(pemitter* pEmitter, float fTDelta)
         PVector4* pSpin = pVector + kSpriteSpin;
 
         // POTENTIAL RETAIL BUG: the spin overwrites the constant
-        static PVector4 vHalf(0.5f, 0.0f, 0.0f, 0.0f);
+        static EA_ALIGNED(EVec4, vHalf(0.5f, 0.0f, 0.0f, 0.0f), 16);
         int oldIntr = DIntr();
         const PVector4* pParticlePos = &pParticle->Pos;
         const PVector4* pGravity = &pEmitter->vLocalGravity;
@@ -360,7 +361,7 @@ void ParticleProcessType1(pemitter* pEmitter, float fTDelta)
         {
             EIntr();
         }
-        fAngle = pParticle->PrevPos.vec.w + vHalf.vec.w + pEmitterInfo->fRot;
+        fAngle = pParticle->PrevPos.vec.w + vHalf.w + pEmitterInfo->fRot;
         SET_SPIN(spin, fAngle);
         COPY_QUAD(*pSpin, spin);
         pVector += kVectorsPerPointSprite;

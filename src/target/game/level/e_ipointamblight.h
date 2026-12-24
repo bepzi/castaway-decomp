@@ -6,13 +6,14 @@
 #include "common/base/core/e_typeinfo.h"
 #include <new>
 
+class EFile;
 class EStream;
 class ETypeInfo;
 
 class EIPointAmbLight : public EILight
 {
 public:
-    E_DECLARE_TYPE(EIPointAmbLight, EILight);
+    E_DECLARE_INSTANCE_TYPE(EIPointAmbLight, EILight)
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
     virtual void Setup();
@@ -23,5 +24,9 @@ public:
     float m_falloffEndDistance;
     bool m_distanceFalloffEnabled;
 };
+
+EStream& operator<<(EStream& s, EIPointAmbLight* pD);
+EStream& operator>>(EStream& s, EIPointAmbLight*& pD);
+EFile& operator>>(EFile& s, EIPointAmbLight*& pD);
 
 #endif

@@ -104,6 +104,8 @@ public:
     bool ReadHutRecipe(HutRecipe* pHutRecipe, unsigned int hutFileResId);
     bool RotatePoint(CTilePt& in_cTilePt, CTilePt& out_cTilePt, int sizeX, int sizeY, unsigned int direction);
     bool PlaceHut(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt, int direction);
+    bool PlaceFloors(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt);
+    bool RemoveObjects(HutRecipe* pHutRecipe, const CTilePt& in_cOffsetPt);
     bool AddObject(const CTilePt& cTilePt, int direction, int guid);
     bool MakeHutPlacementObject(HutRecipe* pHutRecipe);
     bool IsValidFinalHutLocation(HutRecipe* pHutRecipe, const CTilePt& in_cTilePt, int in_direction);

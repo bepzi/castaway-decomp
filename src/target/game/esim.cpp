@@ -46,10 +46,9 @@
 
 static EVec3 _vGhostGreen(0.8f, 1.8f, 0.65f);
 static ELights _ESim_GreenLight;
+float SkillMeterParams::fBobDur = 0.5f;
 EVec3 SkillMeterParams::vSkillMeterColor(0.12f, 0.12f, 1.0f);
 EVec3 SkillMeterParams::vRepairMeterColor(0.25f, 0.6f, 0.25f);
-static EVec3 bigPosVal(1e10f, 1e10f, 1e10f);
-float SkillMeterParams::fBobDur = 0.5f;
 float SkillMeterParams::OuterColorScaler = 1.2f;
 float SkillMeterParams::fBobHeight = 0.0f;
 float SkillMeterParams::fRotateZ = 0.0f;
@@ -59,10 +58,13 @@ float SkillMeterParams::fpbobtime = 0.0f;
 int SkillMeterParams::pbobS0 = 0;
 int SkillMeterParams::pbobS1 = 1;
 volatile ESim* ESim::s_changingSim = NULL;
+static EVec3 bigPosVal(1e10f, 1e10f, 1e10f);
 volatile int ESim::s_nNumInitializingSims;
 const float ESim::PLUMBOB_TRANSITION_TIME = 0.3f;
 const float ESim::PLUMBOB_POP_MAXSIZE = 1.5f;
 E_IMPLEMENT_TYPE(ESim, 0);
+
+E_IMPLEMENT_TYPE_STREAMING(ESim)
 
 ESim::ESim(cXPerson* person)
 {
@@ -488,6 +490,8 @@ bool ESim::TryCacheModel(bool bDeleteModel)
 bool ESim::IsAdult() { return m_pPerson->IsAdult(); }
 
 bool ESim::IsMale() { return m_pPerson->IsMale(); }
+
+bool ESim::IsChild() { return m_pPerson->IsChild(); }
 
 bool ESim::IsPet() { return m_pPerson->IsPet(); }
 
@@ -1115,6 +1119,14 @@ unsigned int ESim::VisibilityTest(E3DWindow& win)
     return win.Test(m_instanceData.m_boundSphere);
 }
 
+void ESim::LoadShowerCurtain()
+{
+    if (!m_curtainModel)
+    {
+        m_curtainModel = _modelman.AddRef(kModel_shower_curtain, NULL, 0);
+    }
+}
+
 static const float kCurtainSpeed = 2.0f;
 
 void ESim::UpdateShowerCurtain()
@@ -1288,6 +1300,18 @@ void ESim::UpdateQueuedOperation()
     {
         m_queuedOperationInProgress = false;
     }
+}
+
+void ESim::QueueOperation(unsigned int command)
+{
+    if (HasQueuedOperation())
+    {
+        _simsdataman.FlushCommands();
+        UpdateQueuedOperation();
+    }
+
+    m_queuedOperationInProgress = true;
+    _simsdataman.QueueCommand(this, command);
 }
 
 void ESim::DrawSim(bool bDrawOn) { m_bDrawSim = !m_pPerson->IsInvisible() ? bDrawOn : false; }

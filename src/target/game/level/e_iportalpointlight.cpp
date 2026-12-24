@@ -11,6 +11,8 @@ static float c_intensitySmall[2] = { 0.22f, 0.4f };
 float _portalOffset = 0.8f;
 E_IMPLEMENT_TYPE(EIPortalPointLight, 0);
 
+E_IMPLEMENT_TYPE_STREAMING(EIPortalPointLight)
+
 float EIPortalPointLight::GetLumina() const
 {
     float innerRadius = 0.25f * m_falloffEndDistance;

@@ -8,10 +8,10 @@ class EVec3;
 class Physics
 {
 public:
-    static const char* GetGravitateTraceFormat(int index);
-    static const char* GetMoveTraceFormat(int index);
     const EVec3& PhysicsGetPos() const { return m_physicsPos; }
     void PhysicsSetPos(const EVec3& v) { m_physicsPos = v; }
+    bool PhysicsMove(const EVec3& vTarget, float fTime);
+    void PhysicsGravitate(const EVec3& vTarget);
     Physics();
     ~Physics();
     void PhysicsSetVelocity(const EVec3& v) { m_physicsVelocity = v; }

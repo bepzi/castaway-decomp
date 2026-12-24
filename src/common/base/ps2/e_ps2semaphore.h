@@ -10,8 +10,10 @@ public:
     virtual bool Acquire(unsigned int timeout);
     virtual bool Release();
     ESemaphore();
+    ESemaphore(int maxCount, int initialCount);
     bool Create(int maxCount, int initialCount);
     void Destroy();
+    void Trace();
     int GetCount();
     int GetMaxCount();
 

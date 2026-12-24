@@ -27,6 +27,7 @@ public:
     virtual void Reset();
     virtual void Update(float dt);
     virtual void Draw(ERC*);
+    bool DatasetPollAddRefAsync();
     void DatasetFinishAddRefAsync();
     LiveModeInitState(int id) : StateMachineState(id, -1) { m_asyncDatasetId = 0; }
 
@@ -71,6 +72,7 @@ public:
     void QuitToMainMenu();
     bool IsReadyForUpdate();
     void UpdateIntroCamera();
+    void DrawPlayerDivider(ERC* prc);
     void DrawMain(ERC* prc);
     void TriggerIntroCamera(CameraDirector* pCameraDirector);
     bool StartIntroCamera(CameraDirector* pCameraDirector, ESimsCam* pCamera);
@@ -98,43 +100,6 @@ protected:
 
 private:
     int m_currIntoCameraLevel;
-};
-
-class ChangeHouseDemolishHouse : public StateMachineState
-{
-public:
-    virtual void Reset();
-    virtual void Update(float dt);
-    ChangeHouseDemolishHouse(int id);
-};
-
-class ChangeHouseSaveHouse : public StateMachineState
-{
-public:
-    virtual void Reset();
-    virtual void Update(float dt);
-    ChangeHouseSaveHouse(int id);
-};
-
-class ChangeHouseUnloadHouse : public StateMachineState
-{
-public:
-    virtual void Reset();
-    virtual void Update(float dt);
-    ChangeHouseUnloadHouse(int id);
-};
-
-class ChangeHouseLoadHouse : public StateMachineState
-{
-public:
-    virtual void Reset();
-    virtual void Update(float dt);
-    void DatasetFinishAddRefAsync();
-    bool DatasetPendingAddRefAsync() const;
-    ChangeHouseLoadHouse(int id);
-
-private:
-    unsigned int m_asyncDatasetId;
 };
 
 void ProfileLoadStages_Init();

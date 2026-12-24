@@ -20,13 +20,14 @@ public:
     virtual void Update() = 0;
     virtual void Draw(ERC* prc) = 0;
     virtual void Reset(int) = 0;
-    virtual void PauseAllSounds() {}
     EGameState() { m_state = EGameStateId(EGameStateId::kNone); }
     void* operator new(size_t size) { return MainHeap()->CallocWrapper(1, size, 0); }
 
     void operator delete(void* ptr) { MainHeap()->Free(ptr); }
 
     EGameStateId GetState() { return m_state; }
+
+    virtual void PauseAllSounds() {}
 
 protected:
     EGameStateId m_state;

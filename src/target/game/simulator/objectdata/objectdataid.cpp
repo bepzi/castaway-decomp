@@ -25,6 +25,10 @@ bool ObjectDataID::operator<(const ObjectDataID& other) const
 bool ObjectDataID::operator==(const ObjectDataID& other) const
 { return mNamespaceID == other.mNamespaceID && mResourceID == other.mResourceID; }
 
+bool ObjectDataID::operator!=(const ObjectDataID& other) const { return !(*this == other); }
+
+bool ObjectDataID::IsValid() const { return mNamespaceID != 0 && mResourceID != 0; }
+
 void ObjectDataID::SetNamespaceID(unsigned int namespaceID) { mNamespaceID = namespaceID; }
 
 void ObjectDataID::SetResourceID(unsigned short resourceID) { mResourceID = resourceID; }

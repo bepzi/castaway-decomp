@@ -4,15 +4,15 @@
 #include "target/game/cas/caslistener.h"
 
 #include "target/game/cas/cassimstate.h"
-#include "caseventinitcharacter.h"
-#include "caseventchangecharacter.h"
-#include "caseventmorphcharacter.h"
-#include "caseventstorecharacter.h"
-#include "caseventresetcharacterdraw.h"
-#include "morphutilities.h"
-#include "casutils.h"
-#include "casmediator.h"
-#include "simbodypart.h"
+#include "target/game/cas/caseventinitcharacter.h"
+#include "target/game/cas/caseventchangecharacter.h"
+#include "target/game/cas/caseventmorphcharacter.h"
+#include "target/game/cas/caseventstorecharacter.h"
+#include "target/game/cas/caseventresetcharacterdraw.h"
+#include "target/game/cas/morphutilities.h"
+#include "target/game/cas/casutils.h"
+#include "target/game/cas/casmediator.h"
+#include "target/game/cas/simbodypart.h"
 #include "target/game/simulator/core/clothingitem.h"
 #include "target/game/ui/core/uidb.h"
 #include "common/base/core/wcharutil.h"
@@ -178,6 +178,22 @@ void CasSimState::HandleEventMorphCharacter(const CasEventMorphCharacter& event)
         default:
             break;
     }
+}
+
+void CasSimState::SetSimDescription(const CasSimDescription& description, int charId)
+{
+    if (m_pDescription)
+    {
+        SAFE_DELETE(m_pDescription);
+    }
+    if (m_pStoredDescription)
+    {
+        SAFE_DELETE(m_pStoredDescription);
+    }
+
+    m_CharId = charId;
+    m_pDescription = new CasSimDescription(description);
+    m_pStoredDescription = new CasSimDescription(description);
 }
 
 CasSimDescription* CasSimState::GetSimDescription() { return m_pDescription; }

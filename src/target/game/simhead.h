@@ -37,6 +37,7 @@ public:
     ESims3DHead(ESim* pESim);
     static void InitShaders();
     static void ResetShaders();
+    static void ReloadShaders();
     void InitHead(cXPerson* pPerson);
 
     static const float _p1head_xoff;

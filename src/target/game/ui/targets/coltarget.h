@@ -18,7 +18,6 @@
 #include "common/engine/utility/e_vibrate.h"
 #include "target/game/optionsrecon.h"
 #include "target/game/statemachine/statemachineflow.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 
 class COLTarget : public UIObjectBase
 {

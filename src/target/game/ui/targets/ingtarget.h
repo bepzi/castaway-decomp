@@ -3,9 +3,11 @@
 
 #include "common/base/core/e_vec2.h"
 #include "target/game/ui/core/helpdialog.h"
-#include "target/game/interactor/interactor.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/targets/tsupport.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/interactor/interactor.h"
+#endif
 
 struct IngredientToken;
 struct IngredientType;

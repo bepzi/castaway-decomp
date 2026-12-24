@@ -52,3 +52,18 @@ const char* ETexture::GetImageFormatName()
             return "Unknown";
     }
 }
+
+const char* ETexture::GetPaletteFormatName()
+{
+    switch (m_textureDef.paletteFormat)
+    {
+        case E_TEX_PALETTE_NONE:
+            return "E_TEX_PALETTE_NONE";
+        case E_TEX_PALETTE_RGBA:
+            return "E_TEX_PALETTE_RGBA";
+        case E_TEX_PALLETE_RGB5A3:
+            return "E_TEX_PALLETE_RGB5A3";
+        default:
+            return "Unknown";
+    }
+}

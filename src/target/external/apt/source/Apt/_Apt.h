@@ -110,6 +110,7 @@ void AptSetSwfVersion(int nVersion);
 void AptUpdateZombieVector(bool bClean);
 void AptRegisterGlobalReferences();
 AptCIH* _AptGetAnimationAtLevel(int nLevel);
+void AptGetMemoryUsage(AptVirtualFunctionTable_Indices eType, int* pnValues, int* pnBytes);
 float Apt_atoff(const char* sz);
 unsigned int AptGetSizeOfAptValue(const AptValue* pValue);
 
@@ -901,7 +902,9 @@ struct AptAnimationPoolData
     AptActionQueueC* GetActionPool() { return m_pAptActionPool; }
     void _doButtonActions(AptCIH* pInst, int nTransition);
     void setValidFocusButton();
+    AptCIH* _getButtonUnderMouse();
     void ProcessInputSet(AptInputType eType, AptInputState eState, unsigned int input, AptInputController, bool);
+    void ProcessDrag();
     void ProcessListenerEvents(AptInputType eType,
                                AptInputState eState,
                                unsigned int input,

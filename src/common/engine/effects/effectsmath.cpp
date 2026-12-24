@@ -2,8 +2,8 @@
 
 namespace Effects
 {
-    unsigned int gRandTable2[kRandTable2Size];
-    unsigned int gPrecomputedRand32Table[PRECOMPUTED_TABLE_SIZE];
+    EA_ALIGNED(unsigned int, gRandTable2[kRandTable2Size], EFFECTS_TABLE_ALIGNMENT);
+    EA_ALIGNED(unsigned int, gPrecomputedRand32Table[PRECOMPUTED_TABLE_SIZE], EFFECTS_TABLE_ALIGNMENT);
     const EMat4* gpCurrentMatrix1Ptr;
     int gRandIndexk2;
     unsigned int gRand = 0;
@@ -15,7 +15,7 @@ namespace Effects
 
     static const int kSinCosStepsPerQuarter = 18;
 
-    static const float kSinCosTable[kSinCosStepsPerQuarter + 2][4] = {
+    static const EA_ALIGNED(float, kSinCosTable[kSinCosStepsPerQuarter + 2][4], EFFECTS_TABLE_ALIGNMENT) = {
         { 0.0f, 0.087155744f, 1.0f, -0.0038053019f },
         { 0.087155744f, 0.086492434f, 0.9961947f, -0.011386945f },
         { 0.17364818f, 0.085170865f, 0.9848077f, -0.018881926f },
@@ -84,6 +84,29 @@ namespace Effects
                 cosOut = s;
                 break;
         }
+    }
+
+    void Mat4GetColumn(const EMat4& mat, int column, EVec4& dest)
+    {
+        dest[0] = mat[0][column];
+        dest[1] = mat[1][column];
+        dest[2] = mat[2][column];
+        dest[3] = mat[3][column];
+    }
+
+    bool Mat4IsIdentity34(const EMat4& mat)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                if (mat[i][j] != (i == j ? 1.0f : 0.0f))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     void Mat4SetEulerAngles34(float y, float p, float r, EMat4& dest)
@@ -209,5 +232,21 @@ namespace Effects
         }
 
         dest[0][3] = dest[1][3] = dest[2][3] = 0.0f;
+    }
+
+    void Mat4Multiply34(const EMat4& A, const EMat4& B, EMat4& dest)
+    {
+        EMat4 result;
+        for (int i = 0; i < 4; i++)
+        {
+            result[i][0] = A[i][0] * B[0][0] + A[i][1] * B[1][0] + A[i][2] * B[2][0];
+            result[i][1] = A[i][0] * B[0][1] + A[i][1] * B[1][1] + A[i][2] * B[2][1];
+            result[i][2] = A[i][0] * B[0][2] + A[i][1] * B[1][2] + A[i][2] * B[2][2];
+            result[i][3] = A[i][3];
+        }
+        result[3][0] += B[3][0];
+        result[3][1] += B[3][1];
+        result[3][2] += B[3][2];
+        dest = result;
     }
 } // namespace Effects

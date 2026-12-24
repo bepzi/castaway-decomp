@@ -1,3 +1,4 @@
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/engine/resource/e_rtexture.h"
 #include "common/engine/resource/e_rshader.h"
 #include "target/game/interactor/interactor.h"

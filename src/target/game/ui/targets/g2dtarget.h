@@ -4,9 +4,11 @@
 #include "target/game/ui/core/callback.hpp"
 #include "target/game/simulator/utility/bstring2.h"
 #include "common/base/core/e_vec2.h"
-#include "target/game/interactor/interactor.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/uireflow.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/interactor/interactor.h"
+#endif
 
 class CBFunctor0;
 class ERShader;

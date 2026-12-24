@@ -17,6 +17,17 @@ iResFile* FileList::Find(const ResFile* pResFile)
     return NULL;
 }
 
+int FileList::GetUseCount(const ResFile* pResFile)
+{
+    eastl::map<const ResFile*, FileRec, eastl::less<const ResFile*>, eastl::allocator>::iterator i =
+        fFiles.find(pResFile);
+    if (i != fFiles.end())
+    {
+        return (*i).second.usecount;
+    }
+    return 0;
+}
+
 void FileList::AddRef(iResFile* file)
 {
     const ResFile* pResFile = file->GetResFileData();

@@ -2,11 +2,11 @@
 #define COMMON_ENGINE_MANAGER_EFFECTS_ATTACHMENTMAN_H
 
 #include "common/engine/manager/e_resourceman.h"
-#include "common/engine/resource/reffects_attachment.h"
 
 class EAHeap;
 class EFile;
 class EResource;
+class REffectsAttachment;
 
 class EffectsAttachmentManager : public EResourceManager
 {

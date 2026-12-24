@@ -42,6 +42,8 @@ public:
 
     ~PlumbBobStackEntry() {}
 
+    friend class PlumbBobStack;
+
 private:
     EVec3 m_targetPos;
     PlumbBobOwner* m_pOwner;
@@ -50,6 +52,10 @@ private:
 class PlumbBobStack
 {
 public:
+    static const int kMaxStackDepth = 4;
+
+    void Push(const EVec3& targetPos, PlumbBobOwner* pOwner);
+    void Pop(EVec3& targetPos, PlumbBobOwner*& pOwner);
     void Reset();
     PlumbBobStack() : m_stackDepth(0) {}
 
@@ -57,7 +63,7 @@ public:
 
 private:
     int m_stackDepth;
-    PlumbBobStackEntry m_stack[4];
+    PlumbBobStackEntry m_stack[kMaxStackDepth];
 };
 
 class PlumbBob : public Physics
@@ -100,6 +106,7 @@ public:
     static void StartupAll();
     static void ShutdownAll();
     void Startup();
+    void Reset();
     void Shutdown();
     ~PlumbBob();
     void SetState(PlumbBob::PlumbBob_MotionState state);
@@ -108,9 +115,14 @@ public:
     void SetColor(EVec3* color);
     void SetPlayerColor();
     void SetScaleFromTween(float tween);
+    void MorphToArrow();
+    void SetMorphTarget(PlumbBob_MorphState target);
+    void StartPopEffect();
+    void SetHeightOffset(float offset);
     void Update(int);
     void DrawShadow(ERC* prc);
     void Draw(ERC* prc);
+    void UpdateModel();
     static void CreateInstance()
     {
         if (s_pPlumbBob == NULL)
@@ -181,6 +193,7 @@ class PlumbBobParms
 public:
     virtual ~PlumbBobParms() {}
     PlumbBobParms();
+    void SetPiBurpDuration(float duration);
     void Calculate();
 
     EVec3 m_playerColor;

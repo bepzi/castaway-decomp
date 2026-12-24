@@ -16,6 +16,7 @@
 #include "common/base/core/e_bound3.h"
 #include "common/base/core/e_boundsphere.h"
 #include "target/game/level/e_instance.h"
+#include "common/engine/manager/e_resourceman.h"
 #include "common/engine/resource/e_resource.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/engine/graphics/e_shaderdef.h"
@@ -31,6 +32,7 @@
 #include "target/game/level/e_midlotinstance.h"
 #include "target/game/level/e_bitarray2d.h"
 #include "target/game/level/wallpost.h"
+#include "target/game/simulator/core/slots.h"
 #include "common/base/core/e_typeinfo.h"
 #include <new>
 #include "common/engine/resource/e_rshader.h"
@@ -60,6 +62,7 @@ class EStorable;
 class EStream;
 class ETypeInfo;
 class EVec3;
+class HTIteratorPtrType;
 namespace Level
 {
     struct LightingEntry;
@@ -229,6 +232,8 @@ static const float kOuterLotRayStartHeight = 1000.0f;
 class ERLevel : public EResource
 {
 public:
+    static const int kMaxInstances = 2048;
+
     static const unsigned int kMidLotObjectResIDs[EMidLotInstance::kMidLotObjectTypes];
     static const unsigned int kMidLotObjectSim0CupAnimID = kAnimation_o_sim0_cac_cup_rhandpose;
     static const unsigned int kMidLotObjectSim3CupAnimID = kAnimation_o_sim3_cac_cup_rhandpose;
@@ -239,7 +244,7 @@ public:
     static const unsigned int kMidLotObjectSim5sPoleAnimID = kAnimation_o_sim5_cac_fishingpole_rhandpose;
 
 public:
-    E_DECLARE_TYPE(ERLevel, EResource);
+    E_DECLARE_INSTANCE_TYPE(ERLevel, EResource)
     virtual ~ERLevel();
     virtual void Read(EStream& s);
     virtual void Write(EStream& s);
@@ -255,11 +260,14 @@ public:
     void AddInstancesFromList(TNodeList<EInstance*>& list);
     void AddInstancesFromBoundTree(EStorable* pNode);
     static ERLevel* AllocAndLoadLevel(EFile& s);
+    void Append(EFile* pFile);
+    void KeepInstances();
     void DestroyInstancesOriginallyReadByLevel();
     void Deallocate();
     void DeallocateSub();
     void DeallocateMidlotInstances();
     void InsertInstance(EInstance* pInstance, EInstance*);
+    bool IsInstanceListFull();
     void InsertWall(EInstance* pWall, bool drawShadow);
     void RemoveWall(EInstance* pWall);
     void InsertLight(EILight* pLight);
@@ -278,14 +286,17 @@ public:
     void RemoveInstanceFromRoom(EInstance* pInstance);
     int GetRoomIndex(EInstance* pInstance) const;
     void NotifyInstanceMoved(EInstance* pInstance);
+    void RebuildShaders();
     void AddInstanceToIdMap(EInstance* pInstance);
     void RemoveInstanceFromIdMap(EInstance* pInstance);
+    EInstance* FindInstance(unsigned int instanceId);
+    HTIteratorPtrType* FindFirstInstance(unsigned int instanceId, EInstance** ppInstance);
+    HTIteratorPtrType* FindNextInstance(HTIteratorPtrType* i, EInstance** ppInstance);
     EMidLotInstance* FindMidLotInstance(EMidLotInstance::eMidLotObjectType objectType);
     void GetAllMidLotInstances(EMidLotInstance::eMidLotObjectType objectType,
                                eastl::vector<EMidLotInstance*, eastl::allocator>& l);
     void UnregisterFloorOTDs(EInstance* pInstance);
     void RemoveInstance(EInstance* pInstance);
-    void RebuildShaders();
     void SetBounds(EInstance* pInstance, const EBound3& b);
     void AddBounds(EBound3& total, const EBound3& b, bool& first);
     EBound3 CalcBounds();
@@ -309,6 +320,7 @@ public:
     void RegisterFloor(EOrderTableData& otd);
     void InsertInOrderTable(EOrderTableData& otd);
     void InsertInDOFForegroundObjectList(EOrderTableData& otd);
+    void DrawDOFForegroundObjectList();
     void DrawOrderTableEntry(EOrderTableData* pDrawNode, ERC* prc);
     void DrawOrderTableSlot(EOrderTableData* pDrawNode);
     void DrawOrderTable();
@@ -362,7 +374,13 @@ public:
             SetRoomCount(n);
     }
 
+    int GetRoomCount() { return m_roomCount; }
+
+    void FlushLightGrid() { m_lightGrid.Flush(); }
+
     void SetRainBlend(float blend) { m_rainBlend = blend; }
+
+    unsigned int GetStorableVersion() { return m_storableVersion; }
 
     void RefreshRoomAssignment(EInstance* pInstance)
     {
@@ -380,7 +398,17 @@ public:
 
     EInstance* GetInstance(int i) { return m_instances[i]; }
 
+    int GetNumVisibleInstances() { return m_numVisibleInstances; }
+
+    EInstance* GetVisibleInstance(int i) { return m_visibleInstances[i]; }
+
+    EInstance* GetOuterLotInstance(int i) { return m_instances[i]; }
+
     int GetNumOuterLotInstances() { return m_numouterlotinstances; }
+
+    int GetNumInstancesWatermark() { return m_numInstancesWatermark; }
+
+    float GetShadowLightCasterDist() { return m_shadowLightCasterDist; }
 
     void IncrementNumInstances()
     {
@@ -441,13 +469,13 @@ private:
     TNodeList<EInstance*> m_shadowCasterList;
     TNodeList<EBaseInstance*> m_shadowReceiverList;
     int m_roomCount;
-    EInstance* m_instances[2048];
+    EInstance* m_instances[kMaxInstances];
     int m_numInstances;
     int m_firstWall;
     int m_lastWall;
     int m_numouterlotinstances;
     int m_numInstancesWatermark;
-    EInstance* m_visibleInstances[2048];
+    EInstance* m_visibleInstances[kMaxInstances];
     int m_numVisibleInstances;
     EOrderTableData* m_houseObjectList;
     EWallUpDownStateType m_wallState;
@@ -463,7 +491,7 @@ private:
     float m_sunYawOffset;
     float m_moonYawOffset;
     float m_fPointLightDimmer;
-    EMidLotInstance* m_pMidlotInstances[2048];
+    EMidLotInstance* m_pMidlotInstances[kMaxInstances];
     int m_numMidlotInstances;
     int m_numVisibleMidlotInstances;
     bool m_bMidLotObjectsCreated;

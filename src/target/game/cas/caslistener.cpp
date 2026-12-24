@@ -1,9 +1,9 @@
 #include "target/game/cas/caslistener.h"
 #include "target/game/cas/casevent.h"
-#include "caseventchangefocus.h"
-#include "cassimdescription.h"
-#include "caseventresetcharacter.h"
-#include "caseventstorecharacter.h"
+#include "target/game/cas/caseventchangefocus.h"
+#include <EASTL/vector.h>
+#include "target/game/cas/caseventresetcharacter.h"
+#include "target/game/cas/caseventstorecharacter.h"
 
 void CasListener::HandleEvent(const CasEvent& event)
 {

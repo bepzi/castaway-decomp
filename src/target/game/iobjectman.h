@@ -32,6 +32,7 @@ public:
     EIObjectMan(EHouse* pHouse);
     void Init();
     ~EIObjectMan();
+    bool HasObject(unsigned int handle) const;
     void TurnOffAllHighlights(unsigned int flag);
     void GetObjectsWithCursorHighlight(unsigned int flag, TNodeList<ISimInstance*>& vList);
     void GetObjects(TNodeList<ISimInstance*>& vList);
@@ -40,6 +41,7 @@ public:
     ISimInstance* AddObject(cXObject* pXObject, ERLevel* pLevel);
     void RemoveObjectsFromHouse(ERLevel* pLevel);
     ISimInstance* AllocSimsObjectInstance(cXObject* pXOb);
+    bool IsEmpty() const;
     void PostLoad();
     void CountObjects(float& uniqueObjects,
                       float& totalObjects,
@@ -47,6 +49,8 @@ public:
                       float& totalStructureObjects,
                       float& modelRam);
     void ReOrientHouse(bool);
+    unsigned int GetHandle(const cXObject* pXOb);
+    ISimInstance* GetObject(unsigned int handle) const;
     unsigned int GetHandle(const ISimInstance* pInst)
     {
         for (RBIteratorPtrType* i = m_objects.Head(); i != NULL; i = ERedBlackTree::Next(i))

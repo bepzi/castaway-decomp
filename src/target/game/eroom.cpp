@@ -51,14 +51,11 @@ struct ProcStandardWallsInfo
     TileWallsSegment seg;
 };
 
-WallFadeParms ERoom::s_wallFadeParmsDC("DC Wall Fade Tunning", -0.75f, 0.15f, false);
-WallFadeParms ERoom::s_wallFadeParmsClassic("Classic Wall Fade Tunning", -1.71f, 1.5f, false);
 unsigned int ERoomWall::m_tileCount = 0;
 unsigned int ERoomWall::m_wallCount = 0;
 WallFadeParms* ERoom::s_wallFadeParms = &ERoom::s_wallFadeParmsDC;
-int EIFenceWall::m_nInstances = 0;
-E_IMPLEMENT_TYPE(EIFenceWall, 0);
-E_IMPLEMENT_TYPE(EIWallPart, 0);
+WallFadeParms ERoom::s_wallFadeParmsDC("DC Wall Fade Tunning", -0.75f, 0.15f, false);
+WallFadeParms ERoom::s_wallFadeParmsClassic("Classic Wall Fade Tunning", -1.71f, 1.5f, false);
 
 WallTypes EIWallPart::GetWallType(WallEndCapFlags capFlags)
 {
@@ -616,6 +613,10 @@ bool (*_WallSplitTestFnTab[kNumTileWallsSegments])(TileWalls&, CTilePt&) = { Spl
                                                                              SplitWallBottomRight, SplitWallBottomLeft,
                                                                              SplitWallHorizDiag,   SplitWallVertDiag };
 
+int EIFenceWall::m_nInstances = 0;
+E_IMPLEMENT_TYPE(EIFenceWall, 0);
+E_IMPLEMENT_TYPE(EIWallPart, 0);
+
 float EIFenceWall::GetFenceMeterValue() { return m_nInstances / (float)kMaxFences; }
 
 float ERoomWall::GetWallMeterValue(int& totalRooms)
@@ -721,6 +722,8 @@ void* EIWallPart::operator new(size_t size)
 
 void EIWallPart::operator delete(void* p) { MainHeap()->Free(p); }
 
+E_IMPLEMENT_TYPE_STREAMING(EIFenceWall)
+
 EIFenceWall::EIFenceWall(TileWallsSegment& seg, CTilePt& tile, WallStyle style)
 {
     m_nInstances++;
@@ -802,6 +805,8 @@ void WallLocation(unsigned int id, bool, short& loc, short& lightLoc)
         }
     }
 }
+
+E_IMPLEMENT_TYPE_STREAMING(EIWallPart)
 
 void EIWallPart::GetShadowModel()
 {
@@ -1954,6 +1959,38 @@ bool ERoom::IsRoomWallsOpaque(int room, int player)
         return pRoomOcclude->isOpaque[player];
     }
     return false;
+}
+
+float ERoom::GetRoomShortDistToCam(int room, int player)
+{
+    RBIteratorPtrType* iRoomList = m_roomOcclude.Find(room, NULL);
+    if (!iRoomList)
+    {
+        return 0.0f;
+    }
+
+    ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomList);
+    if (pRoomOcclude)
+    {
+        return pRoomOcclude->shortDistToCam[player];
+    }
+    return 0.0f;
+}
+
+float ERoom::GetRoomAlpha(int room, int player)
+{
+    RBIteratorPtrType* iRoomList = m_roomOcclude.Find(room, NULL);
+    if (!iRoomList)
+    {
+        return 0.0f;
+    }
+
+    ERoomOcclude* pRoomOcclude = TRedBlackTree<int, ERoomOcclude*>::GetValue(iRoomList);
+    if (pRoomOcclude)
+    {
+        return pRoomOcclude->alpha[player];
+    }
+    return 0.0f;
 }
 
 void ERoom::CalAllRoomOpaque(int player)

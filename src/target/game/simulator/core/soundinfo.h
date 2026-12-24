@@ -28,6 +28,7 @@ public:
     SoundInfo() : soundEventName(""), soundEventID(0), m_objDataID(-1, 0) {}
 
     unsigned int GetSoundEventID() { return soundEventID; }
+    bool GetSoundEventName(StringBuffer& name) const;
 
 protected:
     StackString<64> soundEventName;

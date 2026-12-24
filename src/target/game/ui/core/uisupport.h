@@ -102,12 +102,16 @@ public:
 public:
     virtual ~CURTarget();
     CURTarget::CursorState GetCursorState() const { return m_CursorState; }
+    void EnableClamping() { m_bUseClamping = true; }
+    void DisableClamping() { m_bUseClamping = false; }
     CURTarget();
     static CURTarget* Instance();
     static void Shutdown();
     bool SetPosition(int x, int y);
     bool ClampCursor();
     void GetPosition(int& x, int& y);
+    void SetCursorCutoffs(int left, int right, int top, int bottom);
+    void GetCursorCutoffs(int& left, int& right, int& top, int& bottom);
     void UpdateFlashWithPosition(int x, int y);
     void AddVisibilityRef(int& refID, const char* action);
     void DelVisibilityRef(int& refID, const char* action);
@@ -121,6 +125,7 @@ public:
     void SetCursorAlpha_Max();
 #endif
     void SetCursorHighlight(bool highlight);
+    void ToggleCursorHighlight();
     void UpdateFlashCursor();
 
     static CURTarget* s_SingletonCURTarget;

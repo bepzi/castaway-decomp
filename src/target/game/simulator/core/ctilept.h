@@ -3,7 +3,6 @@
 
 #include "target/game/simulator/core/ctilept_enums.h"
 #include "common/base/core/e_vec3.h"
-#include "target/game/simulator/core/tiles.h"
 
 class EVec3;
 class FTilePt;

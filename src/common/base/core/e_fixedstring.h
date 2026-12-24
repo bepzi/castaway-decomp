@@ -1,6 +1,8 @@
 #ifndef COMMON_BASE_CORE_E_FIXEDSTRING_H
 #define COMMON_BASE_CORE_E_FIXEDSTRING_H
 
+#include <string.h>
+
 class EFixedString
 {
 public:

@@ -10,7 +10,7 @@
 #include "target/game/interactor/interactormanager.h"
 #include "target/game/interactor/blueprintmode.h"
 #include "target/game/simulator/core/person.h"
-#include "fencedata.h"
+#include "target/game/ui/targets/fencedata.h"
 #include "common/base/core/e_locstring.h"
 #include "target/game/simulator/core/playerfamilyimpl.h"
 #include "target/game/gamedata.h"
@@ -31,12 +31,17 @@
 #include "target/game/simulator/core/catalogtoken.h"
 #include "target/game/simulator/core/clothingitem.h"
 #include "target/game/simulator/core/ingredientmanager.h"
-#include "target/game/ui/targets/fencedata.h"
 #include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/interactor/interactorutils.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+
+namespace UISimulatorSupport
+{
+    const unsigned short* const COLOR_RedText = (const unsigned short*)L"<COLOR_FFD02C2C>";
+}
 
 namespace UISimulatorSupport
 {
@@ -74,18 +79,55 @@ namespace UISimulatorSupport
 
 namespace UISimulatorSupport
 {
-    const unsigned short* const COLOR_RedText = (const unsigned short*)L"<COLOR_FFD02C2C>";
-}
+    static const int kMotiveValueLength = 16;
 
-namespace UISimulatorSupport
-{
-    const char* GetSkillTableName(int index)
+    bool get_motive_text(ObjSelector* pSel, unsigned short* pDst)
     {
-        if (index == 0)
-            return "creative";
-        if (index == 1)
-            return "studyscratch";
-        return "environment";
+        // POTENTIAL RETAIL BUG: missing comma after "study"
+        static const char* const motiveNames[kCatalogRatingCount] = { "hunger",
+                                                                      "comfort",
+                                                                      "hygiene",
+                                                                      "bladder",
+                                                                      "energy",
+                                                                      "fun",
+                                                                      "room",
+                                                                      "cooking",
+                                                                      "tech",
+                                                                      "logic",
+                                                                      "body",
+                                                                      "creative",
+                                                                      "charm",
+                                                                      "study"
+                                                                      "scratch",
+                                                                      "chew",
+                                                                      "environment",
+                                                                      "social" };
+
+        if (!pDst || !pSel)
+            return false;
+
+        int motiveValues[UICatalogItemBase::kNumMotives];
+        int motiveIDs[UICatalogItemBase::kNumMotives];
+        if (!get_motives(pSel, UICatalogItemBase::kNumMotives, motiveValues, motiveIDs))
+            return false;
+
+        *pDst = 0;
+        for (int i = 0; i < UICatalogItemBase::kNumMotives; i++)
+        {
+            if (motiveValues[i] == 0)
+                break;
+
+            if (i > 0)
+                ewcscat(pDst, (const unsigned short*)L" ");
+
+            unsigned short valueString[kMotiveValueLength];
+            ewcscat(pDst, _globals.GetPDAString(motiveNames[motiveIDs[i]]));
+            ewcscat(pDst, (const unsigned short*)L" ");
+            UIObjectBase::makeNumberString(motiveValues[i], valueString);
+            ewcscat(pDst, valueString);
+        }
+
+        return true;
     }
 } // namespace UISimulatorSupport
 
@@ -351,6 +393,11 @@ namespace UISimulatorSupport
 
 namespace UISimulatorSupport
 {
+    int GetPlazaSellPrice(int price) { return price * GetPlazaSellBackRate(); }
+} // namespace UISimulatorSupport
+
+namespace UISimulatorSupport
+{
     int GetObjectValue(cXObject* pObject)
     {
         if (!pObject)
@@ -517,6 +564,19 @@ namespace UISimulatorSupport
         if (_globals._pSelectedSim)
             pInv = _globals._pSelectedSim->GetNeighbor()->GetFamily()->GetInventory();
         return pInv;
+    }
+} // namespace UISimulatorSupport
+
+namespace UISimulatorSupport
+{
+    InventoryItems* GetInventoryFromFamily(int familyID)
+    {
+        Family* family = GetNeighborhood()->GetFamily(familyID);
+        if (family)
+        {
+            return family->GetInventory();
+        }
+        return NULL;
     }
 } // namespace UISimulatorSupport
 
@@ -960,6 +1020,11 @@ UISimulatorSupport::FireMarshall::FireMarshall()
     }
 }
 
+bool UISimulatorSupport::FireMarshall::HasSavedWallFenceValue() { return m_SavedWallValue + m_SavedFenceValue > 0.0f; }
+
+void UISimulatorSupport::FireMarshall::GetSavedWallFenceValue(float& value)
+{ value = m_SavedWallValue + m_SavedFenceValue; }
+
 void UISimulatorSupport::FireMarshall::EnforceFireCode()
 {
     if (m_placedObjectAfterSecondWarning && _gd.m_pH2DTarget)
@@ -1260,6 +1325,9 @@ bool UISimulatorSupport::UICatalogItemObject::IsRecentlyUnlocked() const { retur
 void UISimulatorSupport::UICatalogItemObject::SetRecentlyUnlockedStatus(bool) {}
 
 UISimulatorSupport::UICatalogItemIngredient::UICatalogItemIngredient() { m_pIngredient = NULL; }
+
+void UISimulatorSupport::UICatalogItemIngredient::Initialize(short tokenID)
+{ Initialize(GetIngredientManager()->FindIngredientToken(tokenID)); }
 
 void UISimulatorSupport::UICatalogItemIngredient::Initialize(const IngredientToken* pIngredient)
 {

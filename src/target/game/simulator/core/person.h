@@ -121,6 +121,7 @@ struct TypedMotiveInc : public MotiveInc
     bool GetAffectDog() const { return (typeToAffectFlags & kAffectFlagDog) != 0; }
     bool GetAffectCat() const { return (typeToAffectFlags & kAffectFlagCat) != 0; }
     bool GetAffectSleepingSims() const { return (typeToAffectFlags & kAffectFlagSleepingSims) != 0; }
+    void DoStream(ReconBuffer* r, int version);
     bool ShouldMotiveBeApplied(cXPerson* person);
 
     signed char typeToAffectFlags;
@@ -268,7 +269,6 @@ public:
     static const int MAX_ASK_OTHERS_TO_MOVE_CALLS_PER_FRAME = 1;
 
 public:
-    int SetSpriteShowOverInactivePeople(int i, bool show);
     float GetMaxGotoDistance();
     virtual ~cXPerson();
     virtual TreeReturnCode TryElement(StackElem* elem, short id, XPrimParam* param);
@@ -317,9 +317,14 @@ public:
     bool IsChimp() { return IsChild(); }
     CasSimDescription* GetSimDescription() { return fObjSel->GetSimDescription(); }
     Sim::NPC* GetServiceNPC() { return fObjSel->GetServiceNPC(); }
+    static int GetNumRoutedThisFrame() { return s_nNumRoutedThisFrame; }
     static void ResetNumRoutedThisFrame() { s_nNumRoutedThisFrame = 0; }
+    static void ClearRoutingQueue() { s_RoutingQueue.Clear(); }
     bool IsRoutingQueueEmpty() { return s_RoutingQueue.Count() == 0; }
+    static int GetNumTrappedThisFrame() { return s_nNumTrappedThisFrame; }
     static void ResetNumTrappedThisFrame() { s_nNumTrappedThisFrame = 0; }
+    static void ClearTrappedQueue() { s_TrappedQueue.Clear(); }
+    bool IsTrappedQueueEmpty() { return s_TrappedQueue.Count() == 0; }
     TileList* GetDestList() { return &fDestList; }
     int GetRouteStackSize() { return fRouteStack.size(); }
     bool IsRouting() { return GetCurrentRoute() != NULL; }
@@ -337,6 +342,7 @@ public:
     static void RemoveAllFromRoutingQueue(cXPerson* pPerson);
     static void RemoveAllFromTrappedQueue(cXPerson* pPerson);
     static bool PopFromRoutingQueue(cXPerson* pPerson);
+    static bool PopFromTrappedQueue(cXPerson* pPerson);
     bool CanRouteThisFrame();
     bool CanAskOthersToMoveThisFrame();
     TreeReturnCode GotoRoutingSlot(cXObject* to, const RoutingSlot* rs, int& primState);
@@ -371,9 +377,11 @@ public:
     float GetMotive(int i);
     float* GetMotiveRef(int i);
     void SetMotive(int i, float v);
+    void SetMotiveAtLeast(int i, float v, float minimum);
     void SimMotives();
     void CalcHappy();
     bool RunImmediateAction(Interaction* interaction);
+    void ShowSpriteOverInactivePeople(int priority, bool show);
     bool IsIdle();
     bool AddAction(Interaction* interaction);
     bool RemoveAction(int actionID);
@@ -443,8 +451,11 @@ public:
     static bool isValidPersonDataField(short field);
     static int TranslasteToNewPersonDataIndex(int idx, bool);
     static int TranslasteToOldPersonDataIndex(int idx, bool);
+    int GetHighestActionPriority(bool bIncludeCurrent);
+    int GetLowestActionPriority(bool bIncludeCurrent);
     static CCollisionGrid* GetStaticCollisionGrid();
     static void DeleteCollisionGrid();
+    void GetFullName(char* szName, int size);
     int GetSimMemory(cXPerson* person2, int memID);
     void SetSimMemory(cXPerson* person2, int memID, int memValue);
     int GetDominantMemory(cXPerson* person2, int threshold);
@@ -511,6 +522,9 @@ private:
 ConstantsClient* GetAutonomyConstantsClient();
 bool operator<(const ScoredInteraction& a, const ScoredInteraction& b);
 extern TTabScratchEntry sCheckTreeAds;
+extern const int kMinMotiveCurvePoints;
+extern const int kMaxMotiveTick;
+extern const int kNoMotiveTick;
 extern float gMinAutonomyFamilyScore;
 extern float gMinAutonomyVisitorScore;
 extern float gMinAutonomySittingScore;

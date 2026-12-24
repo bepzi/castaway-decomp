@@ -902,10 +902,18 @@ void SaveGameTarget::SpawnWrongDeviceDialog()
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     selection0 = _globals.GetMemCardString("retry");
     selection1 = _globals.GetMemCardString("ngc_continue");
     selection2 = (const unsigned short*)L"";
     number_of_selections = 2;
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
+
     backoutEnabled = 1;
     preselected = kSelection0;
     continueType = 0;

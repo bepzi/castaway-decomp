@@ -6,6 +6,17 @@
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectfolder.h"
 
+bool SoundInfo::GetSoundEventName(StringBuffer& name) const
+{
+    if (soundEventID == 0)
+    {
+        name.copy("Unknown");
+        return false;
+    }
+    name.copy(soundEventName.c_str());
+    return true;
+}
+
 bool QuickDataSoundInfo::LoadFromDataID(const ObjectDataID& id)
 {
     m_objDataID = id;

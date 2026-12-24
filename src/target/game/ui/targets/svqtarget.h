@@ -12,7 +12,7 @@
 #include "target/game/ui/core/uibase.h"
 #include <string.h>
 #include "target/game/statemachine/statemachineflow.h"
-#include "uisimulatorsupport.h"
+#include "target/game/ui/targets/uisimulatorsupport.h"
 
 class SVQTarget : public UIObjectBase
 {
@@ -43,6 +43,7 @@ public:
     void SpawnDialogsBegin();
     void SpawnSaveQuitDialogBox(SVQTarget::SQVDialogState state);
     static ELocString GetQuitWithoutSavingString();
+    static ELocString GetMemCardQuitWithoutSavingString();
     static ELocString GetWantToSaveString();
     void Setup_MainMenuPetPlazaDialog();
     void Setup_MainMenuStandardLotDialog();

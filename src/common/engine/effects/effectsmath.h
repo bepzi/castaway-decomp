@@ -6,6 +6,8 @@
 #if defined(EA_PLATFORM_PS2)
 #include "common/engine/effects/ps2/effectsmathps2.h"
 #else
+#define EFFECTS_TABLE_ALIGNMENT 4
+
 // Maps the low 23 bits of a random number to [0, 1).
 #define RANDOM_BITS_TO_FLOAT(f, bits)                          \
     union                                                      \
@@ -46,7 +48,10 @@ namespace Effects
 
     void InitEffectsMath();
     void SinCosf(float x, float& sinOut, float& cosOut);
+    void Mat4GetColumn(const EMat4& mat, int column, EVec4& dest);
+    bool Mat4IsIdentity34(const EMat4& mat);
     void Mat4SetEulerAngles34(float y, float p, float r, EMat4& dest);
+    void Mat4Multiply34(const EMat4& A, const EMat4& B, EMat4& dest);
 
     static const int kRandTable2Size = 20;
     static const int kRandTable2Lag = 3;

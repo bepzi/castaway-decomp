@@ -3,7 +3,6 @@
 #include "target/game/ui/targets/modtarget.h"
 #include "target/game/ui/targets/mottarget.h"
 #include "target/game/weather/weather_manager.h"
-#include "target/game/esim.h"
 #include "target/game/simulator/core/person.h"
 #include "target/game/simulator/core/simulator.h"
 #include "target/game/simhead.h"
@@ -239,6 +238,8 @@ int MODTarget::GetTimeOfDayDisplayValue()
     value %= kNumTimeOfDaySteps;
     return value;
 }
+
+#include "target/game/esim.h"
 
 void MODTarget::DrawMoodHeadCallback(ERC* prc, structDrawCBparams* params)
 {

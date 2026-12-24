@@ -22,7 +22,6 @@
 #include "target/game/optionsrecon.h"
 #include "common/engine/utility/e_vibrate.h"
 #include "common/base/core/wcharutil.h"
-#include "target/game/appmain.h"
 #include <stdlib.h>
 #include <string.h>
 

@@ -20,6 +20,13 @@ CUnlockDisplayObjectSim::~CUnlockDisplayObjectSim()
     }
 }
 
+void CUnlockDisplayObjectSim::Shutdown()
+{
+    m_pAC = NULL;
+    SAFE_DELETE(m_pESim);
+    m_pPerson = NULL;
+}
+
 bool CUnlockDisplayObjectSim::ServiceDataReady()
 {
     bool rc = true;

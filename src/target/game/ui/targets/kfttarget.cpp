@@ -16,6 +16,7 @@
 #include "common/base/core/e_debug.h"
 #include "common/base/core/e_locstring.h"
 #include "common/engine/core/e_engine.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/camera.h"
 #include "target/game/assets/binaries.h"
 #include "target/game/assets/samples.h"

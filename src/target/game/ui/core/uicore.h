@@ -175,6 +175,13 @@ public:
         }
         return s_pInstance;
     }
+    static void Shutdown()
+    {
+        if (s_pInstance)
+        {
+            SAFE_DELETE(s_pInstance);
+        }
+    }
 
     static GetLocalizableCommandTable* s_pInstance;
 

@@ -16,17 +16,6 @@ public:
         } vec;
     };
 
-#if defined(EA_PLATFORM_PS2)
-    PVector4() {}
-    PVector4(float x, float y, float z, float w)
-    {
-        vec.x = x;
-        vec.y = y;
-        vec.z = z;
-        vec.w = w;
-    }
-#endif
-
     void Copy3(const PVector4& v)
     {
         vec.x = v.vec.x;

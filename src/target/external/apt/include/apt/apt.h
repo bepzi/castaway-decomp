@@ -46,14 +46,19 @@ struct AptInitParmsT
 };
 
 class AptExtObject;
+class AptValue;
 struct AptFile;
 struct AptSavedInputRecord;
 class IAptXmlImpl;
 void AptInitialize(const AptInitParmsT* pAptInitParms, bool bEnableDebugger);
+bool AptReset();
 void AptSetXMLImplementor(IAptXmlImpl* pImpl);
 
 void AptSetValidFocusButton();
 void AptLoadAnimation(const char* szBaseName, const char* szTarget);
+void AptPreloadAnimation(const char* szBaseName);
+void AptCancelPreloadedAnimation(const char* szBaseName);
+AptValue* AptFindAnimation(const char* szTarget);
 void AptUpdate(unsigned int nDeltaTime);
 void AptFlushInputQueue();
 void AptShutdown(int bQuiet);
@@ -61,14 +66,24 @@ void AptAddToInputQueue(AptInputType eInput, AptInputState eState, AptInputContr
 void AptRender();
 void AptGetAnimationSize(int* pnWidth, int* pnHeight);
 void AptCallFunction(const char* szName, char* szReturnValue, const char* szObject, int nNumParams, ...);
+bool AptIsFunctionDefined(const char* szName);
+void AptClearButtonInstances();
+void AptResetTime();
 void AptSetInternalVariable(const char* szName, const char* szValue);
 void AptGetInternalVariable(const char* szName, char* szValue);
 void AptUnRegisterExtension(AptExtObject* pExtension);
 void AptUnRegisterExtension(const char* szName);
+char* AptValueToString(const AptValue* pValue, char* szValue);
+int AptValueToInteger(const AptValue* pValue);
+float AptValueToFloat(const AptValue* pValue);
+bool AptValueToBool(const AptValue* pValue);
 void AptCompleteAnimationAsyncLoad(AptSharedPtr<AptFile> f, void* pData, void* pConstTable, void* pUserData);
+void AptEnableGarbageCollection(bool bEnable);
 void AptPartialGarbageCollection();
 void AptAllocatorInitialize(size_t, size_t, size_t, size_t);
 void AptAllocatorShutdown();
+bool AptDebugAddSavedInput(const void* pData, int nSize);
 void AptDebugPlaySavedInputs(AptSavedInputRecord* pSavedInputs, int nSize);
+void AptDebugSetLoopSavedInputs(bool bLoop);
 
 #endif

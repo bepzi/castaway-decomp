@@ -530,6 +530,8 @@ ECheatLookup::ECheatLookup(int index,
     m_pDMI = NULL;
 }
 
+unsigned int ECheatLookup::hash() const { return hash(m_name); }
+
 unsigned int ECheatLookup::hash(const char* name) { return EChecksum::Compute(name); }
 
 bool ECheatLookup::compare(const char* name) const { return strcmp(name, m_name) == 0; }

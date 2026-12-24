@@ -6,12 +6,12 @@
 #include "target/game/cas/simbodypart_enums.h"
 #include "target/game/cas/simmodel_enums.h"
 #include "target/game/cas/caslistener.h"
+#include "target/game/cas/casmediator.h"
 #include "common/base/core/e_vec2.h"
 #include "target/game/interactor/interactor.h"
 #include "target/game/simulator/qdata/createsimdata.h"
 #include "target/game/ui/core/uibase.h"
 
-class CasMediator;
 class CasSimDescription;
 class ERShader;
 
@@ -64,9 +64,12 @@ public:
     CASGridTarget(CasMediator& mediator);
     void Initialize();
     void SubGetLocalizable(const char* szVar, unsigned short* wideStr, int stringSize);
+    bool IsOptionAvailable(int option);
     bool ConvertUiFocusToBodyPart(unsigned int focus, Character::eBodyPart& bodyPart);
     bool ConvertUiFocusToBodyTextureType(unsigned int focus, Sim::eTattooLocation& tattooLocation);
     Character::eBodyPart GetCurrentUIFocusBodyPart();
+    char* GetNewInventoryList();
+    char* GetDeletableList();
     bool ConvertCurUIFocusToChangeEvent(int& changeEvent);
     int ConvertCurUIFocusToCharDescriptionField(CasSimDescription* pSimDesc);
     void CreateSelectionShaders();

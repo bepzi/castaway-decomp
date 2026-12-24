@@ -19,6 +19,7 @@ class FileList
 {
 public:
     iResFile* Find(const ResFile* pResFile);
+    int GetUseCount(const ResFile* pResFile);
     void AddRef(iResFile* file);
     bool ReleaseRef(iResFile* file);
 

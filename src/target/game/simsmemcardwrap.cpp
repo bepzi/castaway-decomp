@@ -42,27 +42,6 @@ static void CheckForFileDescriptorLeaks(const char* fileName, const MemoryDevice
 { E_ASSERT(_pMemoryCard->GetFileRefCount(fileName, port_) == 0); }
 
 #if defined(EA_PLATFORM_PS2)
-static EMC_OpStatus InvalidatePS2SavedGame(const MemoryDevicePort_t& port_)
-{
-    EMC_OpStatus ErrReturn = _ps2MemCard.DeleteDataS(ICON_FILE_NAME, port_);
-    if (ErrReturn == EMC_NOFILE)
-    {
-        ErrReturn = EMC_SUCCESS;
-    }
-
-    return ErrReturn;
-}
-#else
-static EMC_OpStatus InvalidatePS2SavedGame(const MemoryDevicePort_t&) { return EMC_SUCCESS; }
-#endif
-
-static bool IsConfigFileValid(const MemoryDevicePort_t& port_, OptionsRecon& opts)
-{
-    EMC_OpStatus ErrReturn = opts.ReadIn(port_);
-    return ErrReturn == EMC_SUCCESS;
-}
-
-#if defined(EA_PLATFORM_PS2)
 static void SetSaveIconTitle(const MemoryDevicePort_t& port_)
 {
     unsigned short title[kMaxSaveTitleLength + 1];
@@ -98,7 +77,26 @@ static void SetSaveIconTitle(const MemoryDevicePort_t& port_)
     GetEORGlobals()->ConvertToShiftJIS(title, titleShiftJIS, sizeof(titleShiftJIS));
     _ps2MemCard.SetIconTitle(port_, EMC_SAVETYPE_SAVEGAME, titleShiftJIS, lineBreakPos);
 }
+
+static EMC_OpStatus InvalidatePS2SavedGame(const MemoryDevicePort_t& port_)
+{
+    EMC_OpStatus ErrReturn = _ps2MemCard.DeleteDataS(ICON_FILE_NAME, port_);
+    if (ErrReturn == EMC_NOFILE)
+    {
+        ErrReturn = EMC_SUCCESS;
+    }
+
+    return ErrReturn;
+}
+#else
+static EMC_OpStatus InvalidatePS2SavedGame(const MemoryDevicePort_t&) { return EMC_SUCCESS; }
 #endif
+
+static bool IsConfigFileValid(const MemoryDevicePort_t& port_, OptionsRecon& opts)
+{
+    EMC_OpStatus ErrReturn = opts.ReadIn(port_);
+    return ErrReturn == EMC_SUCCESS;
+}
 
 void SimsMemCardWrap::Init()
 {

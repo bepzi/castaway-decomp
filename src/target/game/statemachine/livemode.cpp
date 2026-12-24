@@ -11,7 +11,6 @@
 #include "target/game/simulator/core/boxx.h"
 #include "target/game/simulator/core/gamesound.h"
 #include "target/game/simulator/core/globs.h"
-#include "target/game/ifloor.h"
 #include "target/game/simulator/core/routing.h"
 #include "target/game/simulator/core/xrouting.h"
 #include "target/game/simulator/core/person.h"
@@ -33,7 +32,6 @@
 #include "target/game/plumbbob.h"
 #include "target/game/weather/weather_manager.h"
 #include "target/game/simulator/core/rooms.h"
-#include "target/game/simulator/core/objectfolder.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/statemachine/mustates.h"
 #include "target/game/simulator/core/simulator.h"
@@ -54,17 +52,19 @@
 #include "target/game/simulator/core/object.h"
 #include "target/game/simulator/core/timeofday.h"
 #include "target/game/aptauxpceorgl.h"
-#include "target/game/esim.h"
 #include "target/game/e_simsdataman.h"
 #include "target/game/appmain.h"
 #include "target/game/cameramanager.h"
 #include "target/game/interactor/interactorvisualizer.h"
 #include "target/game/pictureinpicture.h"
 #include "common/engine/resource/e_rfont.h"
+#include "target/game/ifloor.h"
+#include "target/game/esim.h"
 #include "common/engine/graphics/e_3dwindow.h"
 #include "target/game/optionsrecon.h"
 #include "common/engine/graphics/e_lights.h"
 #include "target/game/level/e_rlevel.h"
+#include "target/game/simulator/core/objectfolder.h"
 #include "target/game/simulator/core/treesim.h"
 #include "common/base/core/e_mat4.h"
 #include "target/game/level/e_istaticmodel.h"
@@ -243,8 +243,6 @@ void LiveModeInitState::Reset()
     SetStage(kLiveModeInitWaitForLoadingScreen);
     _gd.StageInitTiming(NULL, kLiveModeInitFinish + 1);
 }
-
-inline bool ChangeHouseLoadHouse::DatasetPendingAddRefAsync() const { return m_asyncDatasetId != 0; }
 
 void LiveModeInitState::Update(float dt)
 {
@@ -656,6 +654,17 @@ void LiveModeInitState::Update(float dt)
 
 void LiveModeInitState::Draw(ERC* prc) { StateMachineState::Draw(prc); }
 
+bool LiveModeInitState::DatasetPollAddRefAsync()
+{
+    if (!_datasetman.GetRef(m_asyncDatasetId))
+    {
+        return false;
+    }
+
+    DatasetFinishAddRefAsync();
+    return true;
+}
+
 void LiveModeInitState::DatasetFinishAddRefAsync()
 {
     _datasetman.DelRefAsync(m_asyncDatasetId, EResourceManager::ENABLE_CACHING);
@@ -709,6 +718,44 @@ void ELiveMode::Reset(int)
         GetRoomManager()->ResetRoomManager();
     }
 }
+
+class ChangeHouseDemolishHouse : public StateMachineState
+{
+public:
+    ChangeHouseDemolishHouse(int id) : StateMachineState(id, -1) {}
+    virtual void Reset();
+    virtual void Update(float dt);
+};
+
+class ChangeHouseSaveHouse : public StateMachineState
+{
+public:
+    ChangeHouseSaveHouse(int id) : StateMachineState(id, -1) {}
+    virtual void Reset();
+    virtual void Update(float dt);
+};
+
+class ChangeHouseUnloadHouse : public StateMachineState
+{
+public:
+    ChangeHouseUnloadHouse(int id) : StateMachineState(id, -1) {}
+    virtual void Reset();
+    virtual void Update(float dt);
+};
+
+class ChangeHouseLoadHouse : public StateMachineState
+{
+public:
+    ChangeHouseLoadHouse(int id) : StateMachineState(id, -1) { m_asyncDatasetId = 0; }
+    virtual void Reset();
+    virtual void Update(float dt);
+    bool DatasetPendingAddRefAsync() const { return m_asyncDatasetId != 0; }
+    bool DatasetPollAddRefAsync();
+    void DatasetFinishAddRefAsync();
+
+private:
+    unsigned int m_asyncDatasetId;
+};
 
 void ChangeHouseDemolishHouse::Reset()
 {
@@ -826,6 +873,17 @@ enum ChangeHouseLoadStage
     kChangeHouseLotTransition = 25,
     kChangeHouseFinish = 26
 };
+
+bool ChangeHouseLoadHouse::DatasetPollAddRefAsync()
+{
+    if (!_datasetman.GetRef(m_asyncDatasetId))
+    {
+        return false;
+    }
+
+    DatasetFinishAddRefAsync();
+    return true;
+}
 
 void ChangeHouseLoadHouse::DatasetFinishAddRefAsync()
 {
@@ -1139,14 +1197,6 @@ void ChangeHouseLoadHouse::Update(float dt)
         ProfileLoadStages_Done();
     }
 }
-
-inline ChangeHouseLoadHouse::ChangeHouseLoadHouse(int id) : StateMachineState(id, -1) { m_asyncDatasetId = 0; }
-
-inline ChangeHouseUnloadHouse::ChangeHouseUnloadHouse(int id) : StateMachineState(id, -1) {}
-
-inline ChangeHouseSaveHouse::ChangeHouseSaveHouse(int id) : StateMachineState(id, -1) {}
-
-inline ChangeHouseDemolishHouse::ChangeHouseDemolishHouse(int id) : StateMachineState(id, -1) {}
 
 void LiveModeChangeHouseStateMachine::Startup()
 {
@@ -1627,6 +1677,17 @@ void ELiveMode::Draw(ERC* prc)
 }
 
 void ELiveMode::PauseAllSounds() {}
+
+void ELiveMode::DrawPlayerDivider(ERC* prc)
+{
+    static float s_alpha = 0.18f;
+    static float s_repeat = 1.28f;
+    static float s_width = 0.04f;
+
+    m_p2PlayerDivShad->Select(prc, 0);
+    prc->Rect(EVec2(0.5f - 0.5f * s_width, 0.0f), EVec2(0.5f + 0.5f * s_width, 1.0f), EVec2(0.0f, s_repeat),
+              EVec2(1.0f, 0.0f), EVec4(1.0f, 1.0f, 1.0f, s_alpha), 0.0f);
+}
 
 void ELiveMode::DrawMain(ERC* prc)
 {

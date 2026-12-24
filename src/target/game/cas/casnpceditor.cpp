@@ -1,3 +1,5 @@
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "common/engine/utility/configreader.h"
 #include "target/game/cas/caseventinitcharacter.h"
 #include "target/game/cas/casnpceditor.h"
@@ -18,13 +20,12 @@
 #include "common/engine/utility/tgawriter.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/core/e_file.h"
-#include "target/game/appmain.h"
+#include "common/engine/core/e_app.h"
 #include "common/engine/resource/e_resource.h"
-#include "common/engine/resource/e_rtexture.h"
 #include "common/engine/graphics/e_texturedef.h"
-#include "casutils.h"
-#include "simtexturepart.h"
-#include "skincompositor.h"
+#include "target/game/cas/casutils.h"
+#include "target/game/cas/simtexturepart.h"
+#include "target/game/cas/skincompositor.h"
 #include <common/base/core/e_filesystem.h>
 #include "target/game/simulator/core/nghresfile.h"
 #include "common/base/core/wcharutil.h"
@@ -34,9 +35,10 @@
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_platformfilesystem.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/e_math.h"
 #include "target/game/global.h"
+#include "target/game/appmain.h"
+#include "target/game/esim.h"
 #include "common/engine/graphics/e_rc.h"
 #include "target/game/gamedata.h"
 #include "common/base/stdio/ea_printf.h"
@@ -65,7 +67,12 @@ static const int kPortraitImageSize = 128;
 static const int kDefaultIconSize = 128;
 static const int kBigThumbnailSize = 64;
 
+bool g_bCasNpcEditorEnabled = false;
+
 char* CasNpcEditor::s_NPCEditTypeNames[kEDIT_TYPES_END] = { "none", "NPC", "Icon" };
+const float CasNpcEditor::LOAD_PREVIEW_TIME = 3.0f;
+const unsigned int CasNpcEditor::SUCCESS_SOUND = kSample_ui_object_place;
+const unsigned int CasNpcEditor::FAILURE_SOUND = kSample_ui_sm_fail;
 const CasNpcEditor::ButtonInfo CasNpcEditor::s_buttonInfo[kNumEditorButtons] = {
 #if defined(EA_PLATFORM_PS2)
     // POTENTIAL RETAIL BUG: the third entry says R2 but checks L2
@@ -82,7 +89,6 @@ const CasNpcEditor::ButtonInfo CasNpcEditor::s_buttonInfo[kNumEditorButtons] = {
 #endif
 };
 const char* CasNpcEditor::CAS_ICON_EDITOR_CONFIG_FILENAME = "cas_icon_editor.ini";
-const float CasNpcEditor::LOAD_PREVIEW_TIME = 3.0f;
 
 CasNpcEditor::CasNpcEditor() : m_editType(kEDIT_NONE), m_guid(0), m_npcIndex(0), m_secondsUntilLoad(0.0f)
 {
@@ -955,6 +961,18 @@ bool CasNpcEditor::GetNpcData(unsigned int npcIndex, UserDataSaveLoad* npcData) 
 
     ReconLoadObject<UserDataSaveLoad>(npcData, handle, 'User', NULL);
     npcData->GetSimDescription().Verify();
+    return true;
+}
+
+bool CasNpcEditor::HasNpcChanged()
+{
+    static unsigned int s_lastNpcIndex;
+    if (m_npcIndex == 0 || m_npcIndex == s_lastNpcIndex)
+    {
+        return false;
+    }
+
+    s_lastNpcIndex = m_npcIndex;
     return true;
 }
 

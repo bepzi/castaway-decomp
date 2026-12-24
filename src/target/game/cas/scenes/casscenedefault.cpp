@@ -23,6 +23,10 @@
 #include "common/base/e_standard_macros.h"
 #include "common/base/core/e_debug.h"
 
+const unsigned int CasSceneDefault::CAS_DEFAULT_ROOM_ID = kModel_casroom_01;
+const unsigned int CasSceneDefault::kMirrorModelID = kModel_cas_default_clothing_mirror;
+const unsigned int CasSceneDefault::kMirrorPortalShaderID = kShader_mirror;
+const float CasSceneDefault::kMirrorCornerOffset = 0.006f;
 const eSlideShowPositions CasSceneDefault::kCASToCAFPositionMap[CAS_SCENE_TOTAL_SLIDES][CAS_TOTAL_POSITIONS] = {
     { CAS_POSITION4, CAS_POSITION0, CAS_POSITION1, CAS_POSITION5, CAS_POSITION2, CAS_POSITION3 },
     { CAS_POSITION4, CAS_POSITION0, CAS_POSITION1, CAS_POSITION5, CAS_POSITION2, CAS_POSITION3 },
@@ -40,10 +44,14 @@ const unsigned int CasSceneDefault::kSnapShotBoatAnimations[CAS_SCENE_TOTAL_SLID
     kAnimation_o_sailboat_cac_idle, kAnimation_o_sailboat_cac_pic1, kAnimation_o_sailboat_cac_pic2,
     kAnimation_o_sailboat_cac_pic3, kAnimation_o_sailboat_cac_pic4, kAnimation_o_sailboat_cac_pic4
 };
+const unsigned int CasSceneDefault::kSnapShotCameraSound = kSample_snapshot_camera;
 const unsigned int CasSceneDefault::kSnapShotSamples[CAS_SCENE_TOTAL_SLIDES] = {
     kSample_snapshot_front_scene1, kSample_snapshot_front_scene2, kSample_snapshot_front_scene4,
     kSample_snapshot_front_scene3, kSample_snapshot_front_scene5
 };
+char* CasSceneDefault::kSnapShotPhoneStates[CAS_SCENE_TOTAL_SLIDES] = { "celGotoFullPower",   "celGotoMidPower",
+                                                                        "celGotoYellowPower", "celGotoRedPower",
+                                                                        "celGotoNoPower",     "celGotoNoPower" };
 const eSlideShowProps CasSceneDefault::kCASSnapShotProps[CAS_SCENE_TOTAL_SLIDES][CAS_TOTAL_POSITIONS] = {
     { CAS_PROP_GLASSES_SIM0, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_GLASSES_SIM3, CAS_PROP_NONE,
       CAS_PROP_GLASSES_SIM5 },
@@ -54,9 +62,6 @@ const eSlideShowProps CasSceneDefault::kCASSnapShotProps[CAS_SCENE_TOTAL_SLIDES]
     { CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE },
     { CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE, CAS_PROP_NONE },
 };
-char* CasSceneDefault::kSnapShotPhoneStates[CAS_SCENE_TOTAL_SLIDES] = { "celGotoFullPower",   "celGotoMidPower",
-                                                                        "celGotoYellowPower", "celGotoRedPower",
-                                                                        "celGotoNoPower",     "celGotoNoPower" };
 unsigned int CasSceneDefault::kSnapshotSimAnimations[CAS_SCENE_TOTAL_SLIDES][CAS_TOTAL_POSITIONS] = {
     { kAnimation_a_sim0_cac_idle, kAnimation_a_sim1_cac_idle, kAnimation_a_sim2_cac_idle, kAnimation_a_sim3_cac_idle,
       kAnimation_a_sim4_cac_idle, kAnimation_a_sim5_cac_idle },
@@ -77,9 +82,13 @@ EVec3 CasSceneDefault::kMirrorClothingCorners[EMirrorPortal::kMaxCorners] = {
     EVec3(-0.646f, 0.618f, 1.946f),
     EVec3(-1.072f, 0.205f, 1.946f),
 };
-const unsigned int CasSceneDefault::CAS_DEFAULT_ROOM_ID = kModel_casroom_01;
+const unsigned int CasSceneDefault::kLeftPropBone = kAdultNode_handprop1_L;
+const unsigned int CasSceneDefault::kLeftAltPropBone = kAdultNode_handprop2_L;
+const unsigned int CasSceneDefault::kRightPropBone = kAdultNode_handprop1_R;
+const unsigned int CasSceneDefault::kRightAltPropBone = kAdultNode_handprop2_R;
+const float CasSceneDefault::kFadeOutTime = 0.0f;
+const float CasSceneDefault::kFadeInTime = 0.75f;
 const float CasSceneDefault::kLightingTimeOfDayBeginHours = 9.0f;
-const float CasSceneDefault::kMirrorCornerOffset = 0.006f;
 const float CasSceneDefault::kSceneFOV = 45.0f;
 #if defined(EA_PLATFORM_PS2)
 const float CasSceneDefault::kSceneNearPlaneDistance = 0.1f;
@@ -93,8 +102,6 @@ const float CasSceneDefault::kMirrorFOV = 35.0f;
 const float CasSceneDefault::kMirrorNearPlaneDistance = 0.001f;
 #endif
 const float CasSceneDefault::kMirrorFarPlaneDistance = 5.0f;
-const float CasSceneDefault::kFadeOutTime = 0.0f;
-const float CasSceneDefault::kFadeInTime = 0.75f;
 
 CasSceneDefault::CasSceneDefault()
     : m_pMirrorModel(NULL)
@@ -524,7 +531,7 @@ unsigned int CasSceneDefault::GetPropBoneForSim(unsigned int index)
         case CAS_PROP_POLES_SIM2:
         case CAS_PROP_POLES_SIM4:
         case CAS_PROP_POLES_SIM5:
-            return kLeftAltPropBone;
+            return kLeftPropBone;
         case CAS_PROP_GLASSES_SIM1:
         case CAS_PROP_GLASSES_SIM2:
         case CAS_PROP_GLASSES_SIM4:

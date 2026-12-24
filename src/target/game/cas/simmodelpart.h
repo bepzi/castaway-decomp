@@ -34,7 +34,15 @@ public:
     };
 
 public:
+    SimModelPart();
     virtual ~SimModelPart();
+    BitFlags<unsigned int>& GetModelFlags() { return m_nModelFlags; }
+    bool GetModelFlag(int i) { return m_nModelFlags[i]; }
+    void SetModelFlag(int i, bool b) { m_nModelFlags.setFlag(i, b); }
+    void SetSimModel(SimModelTSC6* pSimModel) { m_pSimModel = pSimModel; }
+    EIStaticModel* GetModel() { return m_pModel; }
+    Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return m_pBodyPart->GetLayoutMapNumber(); }
+    TRect<unsigned short> GetLayoutMapRect() const { return m_pBodyPart->GetLayoutMapRect(); }
     virtual void Init(SimModelTSC6* pSimModel, bool bRegister);
     virtual void Reset();
     virtual Character::eBodyPart GetType() const = 0;
@@ -74,17 +82,11 @@ public:
     virtual SimModelPart* GetSimModelPart(Character::eBodyPart bodyPart);
     virtual ERTexture* GetQuadrantTexture(Sim::eSimPartsMapLocation quadrantNumber);
     virtual void SwapChangingData(EIStaticModel* pModel, BitFlags<unsigned int> flags);
-    BitFlags<unsigned int>& GetModelFlags() { return m_nModelFlags; }
-    bool GetModelFlag(int i) { return m_nModelFlags[i]; }
-    void SetModelFlag(int i, bool b) { m_nModelFlags.setFlag(i, b); }
-    void SetSimModel(SimModelTSC6* pSimModel) { m_pSimModel = pSimModel; }
-    EIStaticModel* GetModel() { return m_pModel; }
-    Sim::eSimPartsMapLocation GetLayoutMapNumber() const { return m_pBodyPart->GetLayoutMapNumber(); }
-    TRect<unsigned short> GetLayoutMapRect() const { return m_pBodyPart->GetLayoutMapRect(); }
-    SimModelPart();
     void SetSimDescription(CasSimDescription& simDesc);
+    EString GetCurrentTextureName();
     unsigned int GetCurrentModelID() const;
     unsigned int GetExpectedModelID() const;
+    bool NeedsUpdate();
     static SimModelPart* CreateInstance(Character::eBodyPart bodyPart);
 
 protected:
@@ -97,6 +99,13 @@ protected:
 class SimModelPartHead : public SimModelPart
 {
 public:
+    SimModelPartHead()
+    {
+        SetModelFlag(kModelFlagMorphTargets, true);
+        SetModelFlag(kModelFlagLatticeMorph, true);
+        SetModelFlag(kModelFlagPortraitModel, true);
+        SetModelFlag(kModelFlagSimHeadModel, true);
+    }
     virtual ~SimModelPartHead() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HEAD_TSC6; }
     virtual bool VerifyRequiredModels() const;
@@ -118,32 +127,31 @@ public:
     virtual void HandleMorphTargetEvent(const CasEventMorphCharacter& event);
     virtual void SetupPreMorphRegion(Sim::eMorphTargetRegion morphTargetRegion);
     virtual void SetupPostMorphRegion(Sim::eMorphTargetRegion morphTargetRegion);
-    SimModelPartHead()
-    {
-        SetModelFlag(kModelFlagMorphTargets, true);
-        SetModelFlag(kModelFlagLatticeMorph, true);
-        SetModelFlag(kModelFlagPortraitModel, true);
-        SetModelFlag(kModelFlagSimHeadModel, true);
-    }
 };
 
 class SimModelPartFacialFeature : public SimModelPart
 {
 public:
-    virtual ~SimModelPartFacialFeature() {}
-    virtual Character::eBodyPart GetType() const { return Character::kSIM_FACIALFEATURE_TSC6; }
-    virtual unsigned int GetAltShaderID() const;
     SimModelPartFacialFeature()
     {
         SetModelFlag(kModelFlagLatticeMorph, true);
         SetModelFlag(kModelFlagPortraitModel, true);
         SetModelFlag(kModelFlagSimHeadModel, true);
     }
+    virtual ~SimModelPartFacialFeature() {}
+    virtual Character::eBodyPart GetType() const { return Character::kSIM_FACIALFEATURE_TSC6; }
+    virtual unsigned int GetAltShaderID() const;
 };
 
 class SimModelPartHair : public SimModelPart
 {
 public:
+    SimModelPartHair()
+    {
+        SetModelFlag(kModelFlagLatticeMorph, true);
+        SetModelFlag(kModelFlagPortraitModel, true);
+        SetModelFlag(kModelFlagSimHeadModel, true);
+    }
     virtual ~SimModelPartHair() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAIR_TSC6; }
     virtual unsigned int GetAltShaderID() const;
@@ -152,70 +160,70 @@ public:
     virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
                                                 unsigned int& nCount,
                                                 unsigned int nMax) const;
-    SimModelPartHair()
-    {
-        SetModelFlag(kModelFlagLatticeMorph, true);
-        SetModelFlag(kModelFlagPortraitModel, true);
-        SetModelFlag(kModelFlagSimHeadModel, true);
-    }
 };
 
 class SimModelPartGlasses : public SimModelPart
 {
 public:
-    virtual ~SimModelPartGlasses() {}
-    virtual Character::eBodyPart GetType() const { return Character::kSIM_GLASSES_TSC6; }
     SimModelPartGlasses()
     {
         SetModelFlag(kModelFlagLatticeMorph, true);
         SetModelFlag(kModelFlagPortraitModel, true);
     }
+    virtual ~SimModelPartGlasses() {}
+    virtual Character::eBodyPart GetType() const { return Character::kSIM_GLASSES_TSC6; }
 };
 
 class SimModelPartTorso : public SimModelPart
 {
 public:
-    virtual ~SimModelPartTorso() {}
-    virtual Character::eBodyPart GetType() const { return Character::kSIM_TORSO_TSC6; }
-    virtual bool VerifyRequiredModels() const;
-    virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
-                                                unsigned int& nCount,
-                                                unsigned int nMax) const;
     SimModelPartTorso()
     {
         SetModelFlag(kModelFlagLatticeMorph, true);
         SetModelFlag(kModelFlagPortraitModel, true);
         SetModelFlag(kModelFlagSimHeadModel, true);
     }
+    virtual ~SimModelPartTorso() {}
+    virtual Character::eBodyPart GetType() const { return Character::kSIM_TORSO_TSC6; }
+    virtual bool VerifyRequiredModels() const;
+    virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
+                                                unsigned int& nCount,
+                                                unsigned int nMax) const;
 };
 
 class SimModelPartLowerBody : public SimModelPart
 {
 public:
+    SimModelPartLowerBody() { SetModelFlag(kModelFlagLatticeMorph, true); }
     virtual ~SimModelPartLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_LOWERBODY_TSC6; }
     virtual bool VerifyRequiredModels() const;
     virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
                                                 unsigned int& nCount,
                                                 unsigned int nMax) const;
-    SimModelPartLowerBody() { SetModelFlag(kModelFlagLatticeMorph, true); }
 };
 
 class SimModelPartShoes : public SimModelPart
 {
 public:
+    SimModelPartShoes() {}
     virtual ~SimModelPartShoes() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SHOES_TSC6; }
     virtual bool VerifyRequiredModels() const;
     virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
                                                 unsigned int& nCount,
                                                 unsigned int nMax) const;
-    SimModelPartShoes() {}
 };
 
 class SimModelPartHat : public SimModelPart
 {
 public:
+    SimModelPartHat()
+    {
+        SetModelFlag(kModelFlagLatticeMorph, true);
+        SetModelFlag(kModelFlagPortraitModel, true);
+        SetModelFlag(kModelFlagSimHeadModel, true);
+    }
     virtual ~SimModelPartHat() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_HAT_TSC6; }
     virtual unsigned int GetAltShaderID() const;
@@ -223,85 +231,79 @@ public:
     virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
                                                 unsigned int& nCount,
                                                 unsigned int nMax) const;
-    SimModelPartHat()
-    {
-        SetModelFlag(kModelFlagLatticeMorph, true);
-        SetModelFlag(kModelFlagPortraitModel, true);
-        SetModelFlag(kModelFlagSimHeadModel, true);
-    }
 };
 
 class SimModelPartNecklaceEarring : public SimModelPart
 {
 public:
-    virtual ~SimModelPartNecklaceEarring() {}
-    virtual Character::eBodyPart GetType() const { return Character::kSIM_NECKLACE_EARRING_TSC6; }
     SimModelPartNecklaceEarring()
     {
         SetModelFlag(kModelFlagLatticeMorph, true);
         SetModelFlag(kModelFlagPortraitModel, true);
         SetModelFlag(kModelFlagSimHeadModel, true);
     }
+    virtual ~SimModelPartNecklaceEarring() {}
+    virtual Character::eBodyPart GetType() const { return Character::kSIM_NECKLACE_EARRING_TSC6; }
 };
 
 class SimModelPartArmAccessory : public SimModelPart
 {
 public:
+    SimModelPartArmAccessory() { SetModelFlag(kModelFlagLatticeMorph, true); }
     virtual ~SimModelPartArmAccessory() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ARM_ACCESSORY_TSC6; }
-    SimModelPartArmAccessory() { SetModelFlag(kModelFlagLatticeMorph, true); }
 };
 
 class SimModelPartBelt : public SimModelPart
 {
 public:
+    SimModelPartBelt() { SetModelFlag(kModelFlagLatticeMorph, true); }
     virtual ~SimModelPartBelt() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_BELT_TSC6; }
-    SimModelPartBelt() { SetModelFlag(kModelFlagLatticeMorph, true); }
 };
 
 class SimModelPartAddonUpperBody : public SimModelPart
 {
 public:
-    virtual ~SimModelPartAddonUpperBody() {}
-    virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_UPPER_BODY_TSC6; }
     SimModelPartAddonUpperBody()
     {
         SetModelFlag(kModelFlagPortraitModel, true);
         SetModelFlag(kModelFlagSimHeadModel, true);
     }
+    virtual ~SimModelPartAddonUpperBody() {}
+    virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_UPPER_BODY_TSC6; }
 };
 
 class SimModelPartAddonLowerBody : public SimModelPart
 {
 public:
+    SimModelPartAddonLowerBody() {}
     virtual ~SimModelPartAddonLowerBody() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_ADDON_LOWER_BODY_TSC6; }
-    SimModelPartAddonLowerBody() {}
 };
 
 class SimModelPartSleeves : public SimModelPart
 {
 public:
+    SimModelPartSleeves()
+    {
+        SetModelFlag(kModelFlagLatticeMorph, true);
+        SetModelFlag(kModelFlagPortraitModel, true);
+    }
     virtual ~SimModelPartSleeves() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_SLEEVES_TSC6; }
     virtual bool VerifyRequiredModels() const;
     virtual void GetWeldableBodyPartConnections(unsigned int* pBodyParts,
                                                 unsigned int& nCount,
                                                 unsigned int nMax) const;
-    SimModelPartSleeves()
-    {
-        SetModelFlag(kModelFlagLatticeMorph, true);
-        SetModelFlag(kModelFlagPortraitModel, true);
-    }
 };
 
 class SimModelPartUnused : public SimModelPart
 {
 public:
+    SimModelPartUnused() {}
     virtual ~SimModelPartUnused() {}
     virtual Character::eBodyPart GetType() const { return Character::kSIM_UNUSED_BODY_PART_TSC6; }
-    SimModelPartUnused() {}
 };
 
 #endif

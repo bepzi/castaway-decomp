@@ -584,6 +584,7 @@ void TheSimsMemCardCheckState::Update(float fDeltaSeconds)
 void TheSimsMemCardCheckState::Draw(ERC* prc)
 {
     StateMachineState::Draw(prc);
+    E_ASSERT(_globals.m_pWhiteShader);
     _globals.m_pWhiteShader->Select(prc, 0);
     prc->Rect(EVec2(0.0f), EVec2(1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f), _BLACK, 0.0f);
 }
@@ -704,9 +705,10 @@ void TheSimsSimsIntroMovieState::Shutdown()
 
 void TheSimsSimsIntroMovieState::Update(float fDeltaSeconds)
 {
+    static int frames;
+
     StateMachineState::Update(fDeltaSeconds);
 #if defined(EA_PLATFORM_REVOLUTION)
-    static int frames;
     frames++;
     if (_pCtrlMan->GetCmdPressedAllCtrl(ECTRL_CMD_START_GAME, NULL, EController::kIgnoreFilters) &&
         frames > kIntroMovieIgnoreInputFrames)

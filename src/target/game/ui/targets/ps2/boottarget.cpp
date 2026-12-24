@@ -9,7 +9,7 @@
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 
-const float BootTarget::kCheckingDelay = 1.0f;
+static const float kCheckingDelay = 1.0f;
 
 BootTarget::BootTarget()
     : m_state(kStateChecking)
@@ -174,15 +174,6 @@ inline bool BootTarget::IsFinished()
     return m_state == kStateFinished && !pScreenManager->IsScreenManaged(UIScreenID_G2D);
 }
 
-inline void BootTarget::StartSecondCardCheck()
-{
-    UIDB::UIDBSetInt("SelectedSaveGame", DEVICE_MEMCARD2);
-    SpawnCheckingDialog();
-    m_state = kStateChecking;
-    m_checkingDelay = kCheckingDelay;
-    m_bTriedSecondCard = true;
-}
-
 void BootTarget::Update()
 {
     if (_globals.m_pG2DTarget->HasPendingTransition())
@@ -201,7 +192,11 @@ void BootTarget::Update()
                     {
                         if (!m_bTriedSecondCard && !m_bCard1InSlot && m_bCard2InSlot)
                         {
-                            StartSecondCardCheck();
+                            UIDB::UIDBSetInt("SelectedSaveGame", DEVICE_MEMCARD2);
+                            SpawnCheckingDialog();
+                            m_state = kStateChecking;
+                            m_checkingDelay = kCheckingDelay;
+                            m_bTriedSecondCard = true;
                         }
                         else if (m_bCard1InSlot || m_bCard2InSlot)
                         {
@@ -216,7 +211,11 @@ void BootTarget::Update()
                     }
                     else if (!m_bTriedSecondCard && m_bCard2InSlot)
                     {
-                        StartSecondCardCheck();
+                        UIDB::UIDBSetInt("SelectedSaveGame", DEVICE_MEMCARD2);
+                        SpawnCheckingDialog();
+                        m_state = kStateChecking;
+                        m_checkingDelay = kCheckingDelay;
+                        m_bTriedSecondCard = true;
                     }
                 }
             }
@@ -276,6 +275,32 @@ void BootTarget::Update()
     }
 }
 
+void BootTarget::SpawnNoSpaceDialog()
+{
+    if (m_bCard2InSlot && m_bCard1InSlot)
+    {
+        body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nospace_bothcards"));
+    }
+    else
+    {
+        body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nospace"));
+    }
+
+    selection0 = _globals.GetMemCardString("yes");
+    selection1 = _globals.GetMemCardString("no");
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 2;
+    timeoutEnabled = 0;
+    backoutEnabled = 0;
+    smallDialogFlag = 0;
+    continueType = 0;
+    closeCallbackEnabled = 1;
+    preselected = kSelection1;
+    positioning = 3;
+
+    SpawnDialog();
+}
+
 inline void BootTarget::SpawnHDDNoSpaceDialog()
 {
     body = _globals.GetMemCardString(HDD_TEXT_ID("ok_nospace"));
@@ -289,6 +314,42 @@ inline void BootTarget::SpawnHDDNoSpaceDialog()
     smallDialogFlag = 0;
     continueType = 0;
     closeCallbackEnabled = 1;
+    positioning = 3;
+
+    SpawnDialog();
+}
+
+inline void BootTarget::SpawnNoCardDialog()
+{
+    body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nocard"));
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+    timeoutEnabled = 0;
+    backoutEnabled = 0;
+    preselected = kSelection0;
+    smallDialogFlag = 0;
+    continueType = 0;
+    closeCallbackEnabled = 1;
+    positioning = 3;
+
+    SpawnDialog();
+}
+
+void BootTarget::SpawnNoMemCardsDialog()
+{
+    body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nomemcards"));
+    selection0 = _globals.GetMemCardString("yes");
+    selection1 = _globals.GetMemCardString("no");
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 2;
+    timeoutEnabled = 0;
+    backoutEnabled = 0;
+    smallDialogFlag = 0;
+    continueType = 0;
+    closeCallbackEnabled = 1;
+    preselected = kSelection1;
     positioning = 3;
 
     SpawnDialog();
@@ -359,50 +420,6 @@ inline void BootTarget::SpawnCheckingDialog()
     SpawnDialog();
 }
 
-void BootTarget::SpawnNoSpaceDialog()
-{
-    if (m_bCard2InSlot && m_bCard1InSlot)
-    {
-        body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nospace_bothcards"));
-    }
-    else
-    {
-        body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nospace"));
-    }
-
-    selection0 = _globals.GetMemCardString("yes");
-    selection1 = _globals.GetMemCardString("no");
-    selection2 = (const unsigned short*)L"";
-    number_of_selections = 2;
-    timeoutEnabled = 0;
-    backoutEnabled = 0;
-    smallDialogFlag = 0;
-    continueType = 0;
-    closeCallbackEnabled = 1;
-    preselected = kSelection1;
-    positioning = 3;
-
-    SpawnDialog();
-}
-
-void BootTarget::SpawnNoMemCardsDialog()
-{
-    body = _globals.GetMemCardString(MEMCARD_TEXT_ID("boot_nomemcards"));
-    selection0 = _globals.GetMemCardString("yes");
-    selection1 = _globals.GetMemCardString("no");
-    selection2 = (const unsigned short*)L"";
-    number_of_selections = 2;
-    timeoutEnabled = 0;
-    backoutEnabled = 0;
-    smallDialogFlag = 0;
-    continueType = 0;
-    closeCallbackEnabled = 1;
-    preselected = kSelection1;
-    positioning = 3;
-
-    SpawnDialog();
-}
-
 inline bool BootTarget::HaveCardsChanged()
 {
     bool bCard1InSlot = false;
@@ -419,6 +436,17 @@ inline bool BootTarget::HaveCardsChanged()
     }
 
     return false;
+}
+
+inline bool BootTarget::HasSavedGame()
+{
+    bool bCard1HasGame = false;
+    SimsMemCardWrap::HasSavedGame(MemoryDevicePort_t(DEVICE_MEMCARD1, SAVENUM_EXCLUSIVE), bCard1HasGame);
+
+    bool bCard2HasGame = false;
+    SimsMemCardWrap::HasSavedGame(MemoryDevicePort_t(DEVICE_MEMCARD2, SAVENUM_EXCLUSIVE), bCard2HasGame);
+
+    return bCard1HasGame || bCard2HasGame;
 }
 
 inline bool BootTarget::CheckDevices()

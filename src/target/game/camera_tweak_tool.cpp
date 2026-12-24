@@ -1,11 +1,11 @@
 #include "target/game/camera_tweak_tool.h"
 #include "target/game/camera.h"
 
-ESimsCam::CameraParameters TerrainCameraTweakTool::s_defaultCameraParams[ESimsCam::kTotalCameraIdx];
 float WaterCameraTweakTool::s_minShallowWaterTilt = 0.0f;
 float WaterCameraTweakTool::s_minWaterTilt = 21.0f;
 float WaterCameraTweakTool::s_minWaterZoom = 5.0f;
 float WaterCameraTweakTool::s_heightWaterOffset = 0.5f;
+ESimsCam::CameraParameters TerrainCameraTweakTool::s_defaultCameraParams[ESimsCam::kTotalCameraIdx];
 float TerrainCameraTweakTool::kPetPlazaLotSimCamMinZoom = 5.6f;
 float TerrainCameraTweakTool::kPetPlazaLotSimCamMaxZoom = 20.0f;
 float TerrainCameraTweakTool::kHomeLotSimCamMinZoomForHeightOffset = 3.0f;

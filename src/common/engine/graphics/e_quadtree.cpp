@@ -10,6 +10,7 @@
 #include "common/engine/graphics/e_submodelshader.h"
 #include <float.h>
 
+unsigned int EQuadTree::kTriangleThreshold = 100;
 float EQuadTree::kActualBBZHeight = 50.0f;
 
 EQuadTree::EQuadTree(EQuadTree* pParent, EQuadTree::eQuadrants quadrant) : m_pSMS(NULL), m_parent(pParent)
@@ -53,6 +54,37 @@ EQuadTree::~EQuadTree()
         m_childQuadArr[i] = NULL;
     }
     m_parent = NULL;
+}
+
+EQuadTree* EQuadTree::GetRoot()
+{
+    if (m_parent)
+    {
+        return m_parent->GetRoot();
+    }
+    return this;
+}
+
+void EQuadTree::SetChild(EQuadTree::eQuadrants quadrant, EQuadTree* pChild)
+{
+    m_childQuadArr[quadrant] = pChild;
+    if (pChild)
+    {
+        pChild->m_parent = this;
+        pChild->m_quadrantId = quadrant;
+        pChild->m_depth = m_depth + 1;
+    }
+}
+
+void EQuadTree::RemoveChild(EQuadTree* pChild)
+{
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i] == pChild)
+        {
+            m_childQuadArr[i] = NULL;
+        }
+    }
 }
 
 EBound3 EQuadTree::GetChildBoundingBox(EQuadTree::eQuadrants quadrant)
@@ -206,6 +238,31 @@ EQuadTree* EQuadTree::ComputeParentForSMS(EBound3& smsBB, unsigned int depth)
     return NULL;
 }
 
+ESubModelShader* EQuadTree::GetSMSForPoint(const EVec3& vPos)
+{
+    if (!m_ActualAABBox.Overlap2D(vPos))
+    {
+        return NULL;
+    }
+    if (m_pSMS)
+    {
+        return m_pSMS;
+    }
+
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i])
+        {
+            ESubModelShader* pSMS = m_childQuadArr[i]->GetSMSForPoint(vPos);
+            if (pSMS)
+            {
+                return pSMS;
+            }
+        }
+    }
+    return NULL;
+}
+
 void EQuadTree::UpdateActualBoundingBox()
 {
     if (m_pSMS != NULL)
@@ -296,6 +353,23 @@ void EQuadTree::GetSMSListForFrustumVisibility(E3DWindow* pWin,
             {
                 m_childQuadArr[i]->GetSMSListForFrustumVisibility(pWin, smsIdArray, smsCheckArray, smsCenters);
             }
+        }
+    }
+}
+
+void EQuadTree::GetSMSList(TArray<unsigned int, TArrayDefaultAllocator>& smsIdArray)
+{
+    if (m_pSMS)
+    {
+        smsIdArray.Add(m_pSMS->m_subModelShaderId);
+        return;
+    }
+
+    for (unsigned int i = 0; i < EAArrayCount(m_childQuadArr); i++)
+    {
+        if (m_childQuadArr[i])
+        {
+            m_childQuadArr[i]->GetSMSList(smsIdArray);
         }
     }
 }

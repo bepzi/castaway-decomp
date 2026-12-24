@@ -5,6 +5,7 @@
 #include "common/base/core/e_typeinfo.h"
 
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_binaryman.h"
 
 class EFile;
 class ETypeInfo;

@@ -38,6 +38,7 @@ public:
     TrackDataReader& operator+=(int n);
 
     SndInstruction& ReadCommand();
+    bool IsValid() const;
     void Trace() const;
 
 private:
@@ -168,6 +169,7 @@ public:
     bool Shutdown();
     bool SetChannelPatch(cSamplePatch* pPatch);
     bool SetPan(int lPanPos);
+    cIGZSnd* GetPatchSnd();
     bool NoteOn();
     bool NoteOff();
     bool IsPlaying();
@@ -184,6 +186,8 @@ class cSamplePatch
 public:
     cSamplePatch(const SndEvtHitPatch* pPatch, float timeToPlayAt, bool isFootStep);
     ~cSamplePatch();
+    bool NoteOn();
+    bool NoteOff();
     void SetLooped(int isLooped);
     bool CreateSnd();
     bool FreeSnd();

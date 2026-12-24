@@ -48,6 +48,8 @@ public:
     HTIteratorPtrType* FindFirst(T key, T2* pValue) const { return EHashTable::FindFirst(key, (unsigned int*)pValue); }
     HTIteratorPtrType* FindNext(HTIteratorPtrType* i, T2* pValue) const
     { return EHashTable::FindNext(i, (unsigned int*)pValue); }
+    static T GetKey(HTIteratorPtrType* i) { return (T)EHashTable::GetKey(i); }
+    static T2 GetValue(HTIteratorPtrType* i) { return (T2)EHashTable::GetValue(i); }
     void Remove(HTIteratorPtrType* i) { EHashTable::Remove(i); }
     void SafeDeleteAll()
     {
@@ -55,7 +57,7 @@ public:
         while (i)
         {
             HTIteratorPtrType* next = Next(i);
-            ((T2)GetValue(i))->SafeDelete();
+            GetValue(i)->SafeDelete();
             i = next;
         }
         RemoveAll();
@@ -68,9 +70,9 @@ EStream& operator<<(EStream& s, const THashTable<T, T2>& d)
     s << d.GetTableSize();
     int count = d.GetSize();
     s << count;
-    for (HTIteratorPtrType* i = d.Head(); i; i = EHashTable::Next(i))
+    for (HTIteratorPtrType* i = d.Head(); i; i = d.Next(i))
     {
-        s << (T)EHashTable::GetKey(i) << (T2)EHashTable::GetValue(i);
+        s << d.GetKey(i) << d.GetValue(i);
     }
     return s;
 }

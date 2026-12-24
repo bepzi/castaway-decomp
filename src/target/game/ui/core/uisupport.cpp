@@ -543,6 +543,22 @@ void CURTarget::GetPosition(int& x, int& y)
     y = m_CurrentPixelY;
 }
 
+void CURTarget::SetCursorCutoffs(int left, int right, int top, int bottom)
+{
+    m_ScreenLeftCursorCutoff = left;
+    m_ScreenRightCursorCutoff = right;
+    m_ScreenTopCursorCutoff = top;
+    m_ScreenBottomCursorCutoff = bottom;
+}
+
+void CURTarget::GetCursorCutoffs(int& left, int& right, int& top, int& bottom)
+{
+    left = m_ScreenLeftCursorCutoff;
+    right = m_ScreenRightCursorCutoff;
+    top = m_ScreenTopCursorCutoff;
+    bottom = m_ScreenBottomCursorCutoff;
+}
+
 void CURTarget::UpdateFlashWithPosition(int x, int y)
 {
     char param1[8];
@@ -569,6 +585,9 @@ void CURTarget::DelVisibilityRef(int& refID, const char* action)
 
 int CURTarget::DoAddRemoveFromStack(bool on, int refID, const char* action)
 {
+    E_ASSERT(refID >= 0);
+    E_ASSERT(refID < kCursorStackSize);
+
     int retVal = 0;
     if (refID == 0)
     {
@@ -673,6 +692,8 @@ void CURTarget::SetCursorHighlight(bool highlight)
         UpdateFlashCursor();
     }
 }
+
+void CURTarget::ToggleCursorHighlight() { SetCursorHighlight(!m_bHighlighted); }
 
 void CURTarget::UpdateFlashCursor()
 {

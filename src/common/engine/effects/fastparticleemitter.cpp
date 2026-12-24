@@ -49,15 +49,12 @@ namespace Effects
     static int gsNumberFastParticlePacketsInPool = 0;
 } // namespace Effects
 
+#if defined(EA_PLATFORM_REVOLUTION)
 EVec4 Effects::FastParticleEmitter::s_vertArray[s_renderBufferSize];
 EVec2 Effects::FastParticleEmitter::s_texCoordArray[s_renderBufferSize];
 unsigned int Effects::FastParticleEmitter::s_colorArray[s_renderBufferSize];
 int Effects::FastParticleEmitter::s_renderBufferIndex;
-
-namespace Effects
-{
-    static EVec4 maxClamp(255.0f);
-}
+#endif
 
 static const float kAngleUninitialized = 1024.0f;
 #if defined(EA_PLATFORM_PS2)
@@ -74,6 +71,9 @@ static const int kABGR1555BlueShift = 10;
 static const int kABGR1555MirrorUVShift = 15;
 static const unsigned int kABGR1555White = 0x4210;
 static const int kABGR1555One = 16;
+
+static const float kParticleColorScale = 255.0f;
+static const float kParticleAlphaScale = 128.0f;
 
 static const int kRotationSteps = 1024;
 static const int kRotationStepsPerQuarter = kRotationSteps / 4;
@@ -416,15 +416,20 @@ inline bool Effects::FastParticleEmitter::AllocateParticlePackets(int n)
     return true;
 }
 
-bool Effects::FastParticleEmitter::Init(REffectsEmitter& resourceData)
+void Effects::FastParticleEmitter::SharedInitPart1()
 {
-    m_pBinaryResource = &resourceData;
-    resourceData.AddRef();
     m_effectToWorld.Id();
     m_combinedMatrix.Id();
     m_runtimeFlags = 0;
     m_alphaScale = 1.0f;
     ComputeCombinedMatrix();
+}
+
+bool Effects::FastParticleEmitter::Init(REffectsEmitter& resourceData)
+{
+    m_pBinaryResource = &resourceData;
+    resourceData.AddRef();
+    SharedInitPart1();
 
     m_pEmitterInitData = resourceData.m_pEmitterInitData;
     if (!m_pEmitterInitData)
@@ -441,6 +446,96 @@ bool Effects::FastParticleEmitter::Init(REffectsEmitter& resourceData)
 
     bool result = SharedInitPart2();
     return result;
+}
+
+bool Effects::FastParticleEmitter::Init(const Effects::FastParticleEmitterDescription& description)
+{
+    m_pBinaryResource = NULL;
+    SharedInitPart1();
+
+    m_pEmitterInitData = (FastParticleEmitterInitData*)MainHeap()->MallocWrapper(sizeof(*m_pEmitterInitData), 0);
+    if (!m_pEmitterInitData)
+    {
+        return false;
+    }
+    memset(m_pEmitterInitData, 0, sizeof(*m_pEmitterInitData));
+
+    m_pTexture = _textureman.AddRef(description.m_textureName, NULL, 0);
+    if (!m_pTexture)
+    {
+        m_pTexture = _textureman.AddRef("MISSINGSHADER", NULL, 0);
+    }
+    m_pEmitterInitData->m_textureID = m_pTexture ? m_pTexture->GetResId() : 0;
+
+    m_pParticleBirthData =
+        (FastParticleBirthData*)MainHeap()->MallocAlignedWrapper(sizeof(*m_pParticleBirthData), 64, 0, 0);
+    if (!m_pParticleBirthData)
+    {
+        return false;
+    }
+    memset(m_pParticleBirthData, 0, sizeof(*m_pParticleBirthData));
+
+    FastParticleEmitterInitData& emitterInit = *m_pEmitterInitData;
+    emitterInit.m_flags = description.m_flags;
+    emitterInit.m_flags2 = description.m_flags2;
+    emitterInit.m_particleLifetime = description.m_particleLifetime;
+    emitterInit.m_systemLifetime = description.m_systemLifetime;
+    emitterInit.m_burstPeriod = description.m_burstPeriod;
+    emitterInit.m_burstParticleCount = description.m_minBurstParticleCount;
+    emitterInit.m_burstParticleCountRange = description.m_maxBurstParticleCount - description.m_minBurstParticleCount;
+    emitterInit.m_particleReservoir = description.m_particleReservoir;
+    emitterInit.m_maxParticles = description.m_maxParticles;
+    emitterInit.m_minVelocity = description.m_minVelocity;
+    emitterInit.m_diffVelocity = description.m_maxVelocity - description.m_minVelocity;
+    emitterInit.m_minRadius = description.m_minRadius;
+    emitterInit.m_diffRadius = description.m_maxRadius - description.m_minRadius;
+    emitterInit.m_minDispersionAngle = description.m_minDispersionAngle;
+    emitterInit.m_diffDispersionAngle = description.m_maxDispersionAngle - description.m_minDispersionAngle;
+    emitterInit.m_arcAngle = description.m_arcAngle;
+    emitterInit.m_offsetPosition = (description.m_minPosition + description.m_maxPosition) * 0.5f;
+    emitterInit.m_systemSize = (description.m_maxPosition - description.m_minPosition) * 0.5f;
+    emitterInit.m_colorMixerBase = description.m_minColorMixer;
+    emitterInit.m_colorMixerRange = description.m_maxColorMixer - description.m_minColorMixer;
+    emitterInit.m_initialSize = description.m_startSize;
+    emitterInit.m_uvanimPeriod = description.m_nbFramesU * description.m_nbFramesV / description.m_framesPerSecond;
+    emitterInit.m_uvanimOOPeriod = 1.0f / emitterInit.m_uvanimPeriod;
+
+    float oneOverLifetime = description.m_particleLifetime > 0.0f ? 1.0f / description.m_particleLifetime : 0.0f;
+    EVec4 startRGBA(description.m_startColor * kParticleColorScale);
+    startRGBA.w = description.m_startAlpha * kParticleAlphaScale;
+    EVec4 endRGBA(description.m_endColor * kParticleColorScale);
+    endRGBA.w = description.m_endAlpha * kParticleAlphaScale;
+
+    FastParticleParticleInitData& particleInit = m_pParticleBirthData->m_particleInit;
+    particleInit.RGBA0 = startRGBA;
+    particleInit.RGBA_delta = (endRGBA - startRGBA) * oneOverLifetime;
+    for (int i = 0; i < 4; i++)
+    {
+        particleInit.RGBAmin[i] = EMIN(startRGBA[i], endRGBA[i]);
+        particleInit.RGBAmax[i] = EMAX(startRGBA[i], endRGBA[i]);
+    }
+    if (description.m_fadeInTime > 0.0f)
+    {
+        particleInit.AlphaInRate = kParticleAlphaScale / description.m_fadeInTime;
+    }
+    else
+    {
+        particleInit.AlphaIn0 = kParticleAlphaScale;
+    }
+
+    particleInit.MaxSize = EMAX(description.m_startSize, description.m_endSize);
+    particleInit.size_delta = (description.m_endSize - description.m_startSize) * oneOverLifetime;
+    particleInit.Acceleration = description.m_acceleration;
+    particleInit.Drag = 0.25f * description.m_drag;
+    particleInit.oneOverDrag = 1.0f / description.m_drag;
+    particleInit.nbFramesU = description.m_nbFramesU;
+    particleInit.nbFramesV = description.m_nbFramesV;
+    particleInit.oneOverNbFramesU = 1.0f / particleInit.nbFramesU;
+    particleInit.oneOverNbFramesV = 1.0f / particleInit.nbFramesV;
+    particleInit.animSpeedU = description.m_framesPerSecond * particleInit.oneOverNbFramesU;
+    particleInit.animSpeedV = particleInit.animSpeedU * particleInit.oneOverNbFramesV;
+
+    return SharedInitPart2();
 }
 
 float Effects::FastParticleEmitter::UpdateBurst(int currentCount, float T, int* nbAddedParticles, EVec3& ambientColor)
@@ -486,25 +581,25 @@ float Effects::FastParticleEmitter::UpdateBurst(int currentCount, float T, int* 
     return actualBurstPeriod;
 }
 
+static inline void Vec3Scale(EVec3& d, const EVec3& v, float s)
+{
+    d[0] = v[0] * s;
+    d[1] = v[1] * s;
+    d[2] = v[2] * s;
+}
+
+static inline void Lerp(float& f, float a, float b, float t) { f = a + (b - a) * t; }
+
 static inline void LerpC(EVec4& c, const EVec4& a, const EVec4& b, float t)
 {
     for (int i = 0; i < 4; i++)
     {
-        c[i] = a[i] + (b[i] - a[i]) * t;
+        Lerp(c[i], a[i], b[i], t);
     }
 }
 
 int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& ambientColor)
 {
-    unsigned int uvMirroringOn;
-    unsigned int bgr555;
-    float P;
-    int current;
-    int nbAddedParticles;
-    unsigned int partI;
-    float fVlen;
-    float tmp;
-
     if (nbParticles < 1)
     {
         return 0;
@@ -515,17 +610,17 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
         T0 = 0.0f;
     }
 
-    uvMirroringOn = 0;
+    unsigned int uvMirroringOn = 0;
     if (m_pEmitterInitData->m_iUVMirroring == 1)
     {
         uvMirroringOn = 1 << kABGR1555MirrorUVShift;
     }
-    bgr555 = kABGR1555White;
+    unsigned int bgr555 = kABGR1555White;
 
+    float P = 0.0f;
     float dP = 1.0f / (float)nbParticles;
     m_runtimeFlags |= kRuntimeFlagEmitted;
-    current = m_firstUsedParticleInPackets + m_particlesUsedInPackets;
-    P = 0.0f;
+    int current = m_firstUsedParticleInPackets + m_particlesUsedInPackets;
     if (current >= m_maxParticles)
     {
         current -= m_maxParticles;
@@ -537,9 +632,10 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
     }
 
     gpCurrentMatrix1Ptr = &m_combinedMatrix;
+    int nbAddedParticles;
     for (nbAddedParticles = 0; nbAddedParticles < nbParticles; nbAddedParticles++)
     {
-        partI = current % FastParticlePacket::kNumParticles;
+        unsigned int partI = current % FastParticlePacket::kNumParticles;
         FastParticlePacket* pPacket = m_arrayOfPackets[current / FastParticlePacket::kNumParticles];
         FastParticleState* pState = &pPacket->state[partI];
         pPacket->timeAlive[partI] = T0;
@@ -556,6 +652,8 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
 
             if (m_pEmitterInitData->m_flags & kEmitterFlagOrientToVelocity)
             {
+                float fVlen;
+                float tmp;
                 EVec4 V;
                 bool bCalculateOrientation = false;
                 if ((m_pEmitterInitData->m_flags2 & kEmitterFlag2InheritEmitterVelocity) > 0)
@@ -565,9 +663,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                     {
                         tmp = 1.0f / fVlen;
                         bCalculateOrientation = true;
-                        V[0] = pState->Velocity0[0] * tmp;
-                        V[1] = pState->Velocity0[1] * tmp;
-                        V[2] = pState->Velocity0[2] * tmp;
+                        Vec3Scale(V, pState->Velocity0, tmp);
                     }
                 }
                 else
@@ -577,10 +673,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                     {
                         tmp = 1.0f / fVlen;
                         bCalculateOrientation = true;
-                        const EVec3& acceleration = m_pParticleBirthData->m_particleInit.Acceleration;
-                        V[0] = acceleration[0] * tmp;
-                        V[1] = acceleration[1] * tmp;
-                        V[2] = acceleration[2] * tmp;
+                        Vec3Scale(V, m_pParticleBirthData->m_particleInit.Acceleration, tmp);
                     }
                 }
 
@@ -588,9 +681,9 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 {
                     if (EWindow::m_pCurrent3DWindow)
                     {
-                        EMat4* pLookAt = &EWindow::m_pCurrent3DWindow->m_mLookAt;
-                        float VX = *(const EVec3*)pLookAt * V;
-                        float VY = *(const EVec3*)&(*pLookAt)[2] * V;
+                        const EMat4& lookAt = EWindow::m_pCurrent3DWindow->m_mLookAt;
+                        float VX = (const EVec3&)lookAt[0] * V;
+                        float VY = (const EVec3&)lookAt[2] * V;
                         pState->Angle0 = -atan2f(VX, VY);
                         if (m_pEmitterInitData->m_flags & kEmitterFlagRandomRotationSpeed)
                         {
@@ -691,23 +784,22 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
             {
                 EVec4 color;
                 unsigned int random32bitsValue = Rand2();
-                float c = RandomBitsToFloat(random32bitsValue);
-                const float& colorScale = kABGR1555One;
+                float r = RandomBitsToFloat(random32bitsValue);
                 if (m_pEmitterInitData->m_flags & kEmitterFlagRandomGrey)
                 {
-                    color.x = c;
-                    color.y = c;
-                    color.z = c;
+                    color.x = r;
+                    color.y = r;
+                    color.z = r;
                 }
                 else
                 {
-                    color.x = c;
+                    color.x = r;
                     random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
-                    c = RandomBitsToFloat(random32bitsValue);
-                    color.y = c;
+                    r = RandomBitsToFloat(random32bitsValue);
+                    color.y = r;
                     random32bitsValue = (random32bitsValue << 8) | (random32bitsValue >> 24);
-                    c = RandomBitsToFloat(random32bitsValue);
-                    color.z = c;
+                    r = RandomBitsToFloat(random32bitsValue);
+                    color.z = r;
                 }
 
                 color.Mult((EVec3&)color, m_pEmitterInitData->m_colorMixerRange);
@@ -716,9 +808,7 @@ int Effects::FastParticleEmitter::AddBurst(int nbParticles, float T0, EVec3& amb
                 color.y *= ambientColor.y;
                 color.z *= ambientColor.z;
 
-                color[0] = color[0] * colorScale;
-                color[1] = color[1] * colorScale;
-                color[2] = color[2] * colorScale;
+                Vec3Scale(color, color, kABGR1555One);
                 bgr555 = ((int)color.z << kABGR1555BlueShift) | ((int)color.y << kABGR1555GreenShift) | (int)color.x;
                 pPacket->ABGR1555[partI] = uvMirroringOn | bgr555;
             }
@@ -1534,6 +1624,8 @@ static inline unsigned int PackChannels(float a, float b, float r, float g)
 }
 
 static inline unsigned int PackColor(const EVec4& rgba) { return PackChannels(rgba.w, rgba.z, rgba.x, rgba.y); }
+
+static EVec4 maxClamp(255.0f);
 
 inline void Effects::FastParticleEmitter::RenderQuad(ERC* pRC,
                                                      Effects::FastParticleQuad& quad,

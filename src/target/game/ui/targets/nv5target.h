@@ -109,6 +109,7 @@ public:
     int GetCount(NV5_InventoryTabEnum tabNum);
     UIInventoryItem* GetItem(NV5_InventoryTabEnum tabNum, int index);
     void RemoveItem(NV5_InventoryTabEnum tabNum, int index);
+    void RemoveItems(NV5_InventoryTabEnum tabNum, int index, int count);
     bool AddObject(cXObject* obj);
     void RebuildAll();
 

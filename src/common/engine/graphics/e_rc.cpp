@@ -460,6 +460,17 @@ void ERC::DisplayList(EDL* pDL)
     EndCommand();
 }
 
+void ERC::SendGSDisplayList(const void* pGSData, int nBytes)
+{
+    pGSData = AllocAndCopy(pGSData, nBytes);
+    BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
+    EDLEntryCommandU32* p = (EDLEntryCommandU32*)NewEntry(2);
+    p->command = E_DL_SEND_GS_DISPLAY_LIST;
+    p->dw[0] = (unsigned int)pGSData;
+    p->dw[1] = nBytes;
+    EndCommand();
+}
+
 void ERC::Terminate()
 {
     BeginCommand(E_COMMANDCLASS_DEFAULT, 0);
@@ -1226,6 +1237,8 @@ void ERC::CopyScreenToTexture(ETexture* pTexture, const EVec4& rect, const EVec2
 
 void* ERC::Alloc(size_t size, int alignment) { return m_pdl->m_allocGroup.Alloc(size, alignment); }
 
+void ERC::AllocExternal(void* pData, int) { m_pdl->m_allocGroup.m_allocList.AddHead(pData); }
+
 void* ERC::AllocFlushable(size_t size, int alignment) { return m_pdl->m_flushableAllocGroup.Alloc(size, alignment); }
 
 void ERC::AllocFlushableExternal(void* pData, int) { m_pdl->m_flushableAllocGroup.m_allocList.AddHead(pData); }
@@ -1240,3 +1253,5 @@ void* ERC::AllocAndCopy(const void* data, int bytes)
     memcpy(pNew, data, bytes);
     return pNew;
 }
+
+void ERC::RemoveAllocExternal(void* pData) { m_pdl->m_allocGroup.RemoveAllocExternal(pData); }

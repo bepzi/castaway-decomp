@@ -25,12 +25,13 @@ public:
     static const int kMaxScreenAdjust = 25;
 
 public:
-    void Copy(const OptionsRecon& src);
     OptionsRecon();
+    OptionsRecon(const OptionsRecon& src);
     void ResetToDefaults();
     void DoStream(ReconBuffer* r, int version);
     EMC_OpStatus WriteOut();
     EMC_OpStatus ReadIn(const MemoryDevicePort_t& port);
+    void SetAllSongsEnabled(bool enabled);
     int GetMusicGenreIndex(unsigned int id) const;
     int GetMusicGenreSongCount(int genre) const;
     bool GetIsMusicGenreEnabled(int genreindex) const;

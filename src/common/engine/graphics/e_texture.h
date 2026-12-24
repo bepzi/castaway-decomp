@@ -12,9 +12,17 @@ struct ETextureDef;
 class ETexture
 {
 public:
-    void operator delete(void* p) { _textureman.Free(p); }
     virtual ~ETexture();
     virtual void Select(int) {}
+    void* operator new(size_t size) { return _textureman.Alloc(size, 16); }
+    void* operator new(size_t, void* p) { return p; }
+    void operator delete(void* p) { _textureman.Free(p); }
+    unsigned int GetBitsPerImagePixel() { return m_textureDef.bitsPerImagePixel; }
+    unsigned int GetXSize() { return m_textureDef.xsize; }
+    unsigned int GetYSize() { return m_textureDef.ysize; }
+    unsigned int GetPaletteFormat() { return m_textureDef.paletteFormat; }
+    unsigned int GetBitsPerPaletteEntry() { return m_textureDef.bitsPerPaletteEntry; }
+    unsigned int GetPaletteSize() { return m_textureDef.paletteSize; }
     virtual bool Lock() { return true; }
     virtual void Unlock() {}
     virtual void Invalidate() {}
@@ -30,13 +38,8 @@ public:
     virtual bool Create(const ETextureDef& td);
     virtual void Test1(int, int, int, int) { Printf("base test\n"); }
     virtual void Validate();
-    unsigned int GetBitsPerImagePixel() { return m_textureDef.bitsPerImagePixel; }
-    unsigned int GetXSize() { return m_textureDef.xsize; }
-    unsigned int GetYSize() { return m_textureDef.ysize; }
-    unsigned int GetBitsPerPaletteEntry() { return m_textureDef.bitsPerPaletteEntry; }
-    unsigned int GetPaletteFormat() { return m_textureDef.paletteFormat; }
-    unsigned int GetPaletteSize() { return m_textureDef.paletteSize; }
     const char* GetImageFormatName();
+    const char* GetPaletteFormatName();
     ETexture();
 
     ETextureDef m_textureDef;

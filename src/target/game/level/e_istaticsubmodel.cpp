@@ -280,6 +280,23 @@ void EIStaticSubModel::DrawWireFrame(ERC* prc)
     m_instanceData.m_pModel->m_subModels[m_subModelId].DrawWireFrame(prc);
 }
 
+void EIStaticSubModel::DrawImmediate(ERC* prc)
+{
+    if (!m_instanceData.m_pModel)
+    {
+        return;
+    }
+
+    prc->ModelMatrix(m_instanceData.m_pModel->GetScaleMatrix());
+
+    ESubModel* pSubModel = &m_instanceData.m_pModel->m_subModels[m_subModelId];
+    int nSubModelShaders = pSubModel->m_subModelShaders.GetSize();
+    for (int cSubModelShader = 0; cSubModelShader < nSubModelShaders; cSubModelShader++)
+    {
+        pSubModel->m_subModelShaders[cSubModelShader].Draw(prc);
+    }
+}
+
 void EIStaticSubModel::SkyOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd)
 {
     EIStaticSubModel* pThis = (EIStaticSubModel*)otd->pInstance;

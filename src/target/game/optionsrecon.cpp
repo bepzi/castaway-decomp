@@ -35,7 +35,7 @@ struct EChecksummedConfigBuffer
 
 OptionsRecon::OptionsRecon() { ResetToDefaults(); }
 
-void OptionsRecon::Copy(const OptionsRecon& src) { *this = src; }
+OptionsRecon::OptionsRecon(const OptionsRecon& src) { *this = src; }
 
 void OptionsRecon::ResetToDefaults()
 {
@@ -292,6 +292,18 @@ EMC_OpStatus OptionsRecon::ReadIn(const MemoryDevicePort_t& port)
     _pCtrlMan->Flush();
 
     return ErrReturn;
+}
+
+void OptionsRecon::SetAllSongsEnabled(bool enabled)
+{
+    for (int genreindex = 0; genreindex < kNumMusicGenres; genreindex++)
+    {
+        int songcount = GetMusicGenreSongCount(genreindex);
+        for (int songindex = 0; songindex < songcount; songindex++)
+        {
+            SetIsSongEnabled(genreindex, songindex, enabled);
+        }
+    }
 }
 
 int OptionsRecon::GetMusicGenreIndex(unsigned int id) const

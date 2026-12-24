@@ -14,8 +14,8 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/manager/e_modelman.h"
-#include "target/game/level/e_rlevel.h"
 #include "target/game/level/e_istaticsubmodel.h"
+#include "target/game/level/e_rlevel.h"
 #include "common/engine/resource/e_rmodel.h"
 #include "common/engine/graphics/e_submodel.h"
 #include "common/base/e_standard_macros.h"
@@ -35,15 +35,40 @@ static const float kRayTriEpsilon = 0.00001f;
 static const int kVertexSkipDraw = 0x8000;
 static const int kVertexMatrixMask = 3;
 static const int kQwordsPerMatrix = 4;
+static const int kPackedNormalOne = 127;
 
-static inline void* AllocModelData(int size) { return _modelman.Alloc(size, 16); }
+signed char PackNormalComponent(float f)
+{
+    int n = (int)(f * kPackedNormalOne);
+    if (n > kPackedNormalOne)
+    {
+        return kPackedNormalOne;
+    }
+    if (n < -kPackedNormalOne)
+    {
+        return -kPackedNormalOne;
+    }
+    return n;
+}
+
+float DotPackedNormals(const signed char* pNormal0, const signed char* pNormal1)
+{
+    float dot = 0.0f;
+    for (int i = 0; i < 3; i++)
+    {
+        dot += ((float)pNormal0[i] / kPackedNormalOne) * ((float)pNormal1[i] / kPackedNormalOne);
+    }
+    return dot;
+}
+
+void* AllocModelData(int size) { return _modelman.Alloc(size, 16); }
+void FreeModelData(void* p) { _modelman.Free(p); }
 
 #if defined(EA_PLATFORM_PS2)
 static bool _disableStripDLs = false;
 
-static inline void* AllocVertexData(int size, const char*, int, const char*)
-{ return _modelman.Alloc(size, kVertexDataAlign); }
-static inline void FreeVertexData(void* p) { _modelman.Free(p); }
+void* AllocVertexData(int size, const char*, int, const char*) { return _modelman.Alloc(size, kVertexDataAlign); }
+void FreeVertexData(void* p) { _modelman.Free(p); }
 
 static inline int ReadData(void* pDest, const unsigned char* pData, int size)
 {
@@ -408,12 +433,12 @@ void ESubModelShader::FreeLatticeResource()
         {
             if (m_latticeList[i].vertList)
             {
-                _modelman.Free(m_latticeList[i].vertList);
+                FreeModelData(m_latticeList[i].vertList);
                 m_latticeList[i].vertList = NULL;
             }
         }
 
-        _modelman.Free(m_latticeList);
+        FreeModelData(m_latticeList);
         m_latticeList = NULL;
     }
     m_numVolumes = 0;
@@ -426,7 +451,7 @@ unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength,
                                                 ESMSStrip* pStrip,
                                                 bool,
                                                 bool wallMode,
-                                                bool)
+                                                bool morph)
 {
     bool dualTexCoords = (m_flags & E_SMS_DUAL_TEXCOORDS) ? true : false;
     bool vertexIntensity = (m_flags & E_SMS_VERTEX_INTENSITY) ? true : false;
@@ -440,27 +465,27 @@ unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength,
             {
                 ((EPs2RetainedRC*)prc)
                     ->TriStrip(pStrip->nVerts, (const short*)pStrip->vertPositions, (const short*)pStrip->vertTcs,
-                               pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
-                               true, false);
+                               pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights,
+                               pStrip->GetMorphDeltas(morph), true, false);
             }
             else if (pStrip->pOther && !_disableStripDLs)
             {
                 ((EPs2RetainedRC*)prc)
                     ->TriStripDLRef(pStrip->pOther, pStrip->nVerts, (const short*)pStrip->vertPositions,
                                     (const short*)pStrip->vertTcs, pStrip->vertColors, pStrip->vertNormals,
-                                    pStrip->vertWeights, pStrip->vertMorphDeltas, dualTexCoords);
+                                    pStrip->vertWeights, pStrip->GetMorphDeltas(morph), dualTexCoords);
             }
             else
             {
                 prc->TriStrip(pStrip->nVerts, (const short*)pStrip->vertPositions, (const short*)pStrip->vertTcs,
-                              pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
-                              dualTexCoords);
+                              pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights,
+                              pStrip->GetMorphDeltas(morph), dualTexCoords);
             }
         }
         else
         {
             prc->TriStrip(pStrip->nVerts, (const float*)pStrip->vertPositions, (const float*)pStrip->vertTcs,
-                          pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
+                          pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->GetMorphDeltas(morph),
                           dualTexCoords);
         }
 #else
@@ -566,7 +591,9 @@ int ESubModelShader::ReadPositions(const unsigned char* pData, ESMSStrip* pStrip
 }
 #endif
 
-inline void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
+#pragma pop
+
+void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
 {
     if (!(m_flags & E_SMS_TEXCOORDS))
     {
@@ -583,7 +610,7 @@ inline void ESubModelShader::ReadTexCoords(EFile* s, ESMSStrip* pStrip)
 }
 
 #if defined(EA_PLATFORM_PS2)
-inline int ESubModelShader::ReadTexCoords(const unsigned char* pData, ESMSStrip* pStrip)
+int ESubModelShader::ReadTexCoords(const unsigned char* pData, ESMSStrip* pStrip)
 {
     const unsigned char* pStart = pData;
     if (m_flags & E_SMS_TEXCOORDS)
@@ -599,7 +626,7 @@ inline int ESubModelShader::ReadTexCoords(const unsigned char* pData, ESMSStrip*
 }
 #endif
 
-inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
+void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
 {
     if (!(m_flags & E_SMS_COLORS))
     {
@@ -623,7 +650,7 @@ inline void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
 }
 
 #if defined(EA_PLATFORM_PS2)
-inline int ESubModelShader::ReadColors(const unsigned char* pData, ESMSStrip* pStrip)
+int ESubModelShader::ReadColors(const unsigned char* pData, ESMSStrip* pStrip)
 {
     const unsigned char* pStart = pData;
     if (m_flags & E_SMS_COLORS)
@@ -636,6 +663,8 @@ inline int ESubModelShader::ReadColors(const unsigned char* pData, ESMSStrip* pS
 }
 #endif
 
+#pragma push
+#pragma auto_inline off
 void ESubModelShader::ReadNormalsOld(EFile* s, ESMSStrip* pStrip)
 {
     if (!HasNormals())
@@ -805,6 +834,7 @@ int ESubModelShader::ReadMorphDeltas(const unsigned char* pData, ESMSStrip* pStr
 }
 #endif
 
+#if defined(EA_PLATFORM_REVOLUTION)
 void ESubModelShader::OptimizeStripsForMemory(ESubModelShader* pShader,
                                               ESMSStrip* pStrip,
                                               int stripLength,
@@ -1046,7 +1076,6 @@ void ESubModelShader::OptimizeStripsForMemory(ESubModelShader* pShader,
     }
 }
 
-#if defined(EA_PLATFORM_REVOLUTION)
 void ESubModelShader::RebuildGXDisplayList(ESMSStrip* pStrip, unsigned int dlIndexOffset)
 {
     int newdlsize;
@@ -1187,7 +1216,7 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
 }
 #pragma pop
 
-inline void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
+void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
 {
     if (!HasNormals())
     {
@@ -1204,7 +1233,7 @@ inline void ESubModelShader::ReadNormals(EFile* s, ESMSStrip* pStrip)
 }
 
 #if defined(EA_PLATFORM_PS2)
-inline int ESubModelShader::ReadNormalsOld(const unsigned char* pData, ESMSStrip* pStrip)
+int ESubModelShader::ReadNormalsOld(const unsigned char* pData, ESMSStrip* pStrip)
 {
     const unsigned char* pStart = pData;
     if (m_flags & E_SMS_NORMALS)
@@ -1225,7 +1254,7 @@ inline int ESubModelShader::ReadNormalsOld(const unsigned char* pData, ESMSStrip
     return pData - pStart;
 }
 
-inline int ESubModelShader::ReadNormals(const unsigned char* pData, ESMSStrip* pStrip)
+int ESubModelShader::ReadNormals(const unsigned char* pData, ESMSStrip* pStrip)
 {
     const unsigned char* pStart = pData;
     if (m_flags & E_SMS_NORMALS)
@@ -1240,10 +1269,7 @@ inline int ESubModelShader::ReadNormals(const unsigned char* pData, ESMSStrip* p
     return pData - pStart;
 }
 
-inline unsigned int ESubModelShader::ReadIndices(const unsigned char* pData,
-                                                 ESMSStrip* pStrip,
-                                                 int modelVersion,
-                                                 int* pSize)
+unsigned int ESubModelShader::ReadIndices(const unsigned char* pData, ESMSStrip* pStrip, int modelVersion, int* pSize)
 {
     const unsigned char* pStart = pData;
     unsigned int stripLength = pStrip->nVerts;
@@ -1576,7 +1602,43 @@ int ESubModelShader::Read(const unsigned char* pData, int modelVersion)
 
     return pData - pStart;
 }
+
+void ESubModelShader::RemoveEmptyStrips()
+{
+    TArray<ESMSStrip, TArrayERModelAllocator> strips;
+    int numStrips = 0;
+    strips.SetSize(m_strips.GetSize(), 0);
+    for (int i = 0; i < m_strips.GetSize(); i++)
+    {
+        if (m_strips[i].stripLength)
+        {
+            strips[numStrips++] = m_strips[i];
+        }
+        else
+        {
+            DeallocateStripData(&m_strips[i], false);
+        }
+    }
+
+    strips.SetSize(numStrips, 0);
+    m_strips.Deallocate();
+    m_strips = strips;
+}
 #endif
+
+const char* ESubModelShader::GetComponentName(unsigned int component)
+{
+    switch (component)
+    {
+        case E_SMS_NORMALS:
+            return "Normal";
+        case E_SMS_TEXCOORDS:
+            return "Texture Coordinates";
+        case E_SMS_COLORS:
+            return "Color";
+    }
+    return NULL;
+}
 
 void ESubModelShader::DrawWireFrame(ERC*) {}
 
@@ -1914,11 +1976,11 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
         {
             if (m_latticeList[i].vertList)
             {
-                _modelman.Free(m_latticeList[i].vertList);
+                FreeModelData(m_latticeList[i].vertList);
                 m_latticeList[i].vertList = NULL;
             }
         }
-        _modelman.Free(m_latticeList);
+        FreeModelData(m_latticeList);
     }
 
     m_numVolumes = 0;
@@ -1953,7 +2015,7 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
 
     if (m_numVolumes == 0)
     {
-        _modelman.Free(idList);
+        FreeModelData(idList);
         return false;
     }
 
@@ -1964,7 +2026,7 @@ bool ESubModelShader::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAlloc
     {
         m_latticeList[i].lattice = &(*volumeList)[idList[i]];
     }
-    _modelman.Free(idList);
+    FreeModelData(idList);
     return true;
 }
 
@@ -2000,7 +2062,7 @@ void ESubModelShader::AllocateLatticeParameterVerts()
     {
         if (m_latticeList[i].vertList)
         {
-            _modelman.Free(m_latticeList[i].vertList);
+            FreeModelData(m_latticeList[i].vertList);
             m_latticeList[i].vertList = NULL;
         }
         if (m_latticeList[i].numVerts)
@@ -2337,6 +2399,10 @@ void ESubModelShader::GetMinMaxX(float* pMin, float* pMax)
 }
 
 bool ESubModelShader::CanColorBeModified() { return false; }
+
+void ESubModelShader::ModifyColor(unsigned int) {}
+
+unsigned int ESubModelShader::GetModifiableColor() { return kDefaultModifiableColor; }
 
 void ESubModelShader::TransformModelUV(const EVec2& scale,
                                        const EVec2& translate,

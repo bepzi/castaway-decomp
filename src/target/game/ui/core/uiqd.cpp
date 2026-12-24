@@ -2,6 +2,8 @@
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/targets/k2ytarget.h"
+#include "common/engine/resource/e_rfont.h"
+#include "common/engine/resource/e_rflash.h"
 #include "target/game/ui/targets/knltarget.h"
 #include "target/game/ui/targets/uisimulatorsupport.h"
 #include "target/game/simulator/utility/bstring2.h"

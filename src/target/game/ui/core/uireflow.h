@@ -24,8 +24,11 @@ public:
     void SubmitTweenBlock();
     void Tween_X(int x);
     void Tween_Y(int y);
+    void Tween_Z(int z);
     void Tween_H(unsigned int h);
     void Tween_W(unsigned int w);
+    void Tween_XScale(int scale);
+    void Tween_YScale(int scale);
     void Tween_Rotation(float degrees);
     void Tween_Alpha(unsigned int alpha);
     void Tween_ColorOverride(unsigned int color);
@@ -36,8 +39,11 @@ public:
     void Reflow_Id(const char* id);
     void Reflow_X(int x);
     void Reflow_Y(int y);
+    void Reflow_Z(int z);
     void Reflow_H(unsigned int h);
     void Reflow_W(unsigned int w);
+    void Reflow_XScale(int scale);
+    void Reflow_YScale(int scale);
     void Reflow_Rotation(float degrees);
     void Reflow_Visibility(bool on);
     void Reflow_Alpha(unsigned int alpha);

@@ -30,6 +30,10 @@ const Character::eBodyPart SimModelTSC6::s_simBodyPartRenderOrder[kNumRenderable
     Character::kSIM_HAT_TSC6,
     Character::kSIM_HAIR_TSC6
 };
+const int SimModelTSC6::kSimPartsMapSize = 128;
+
+unsigned short gSimPartsMapSizeMultiplier_CAS = 2;
+unsigned short gSimPartsMapSizeMultiplier_Game = 1;
 
 SimModelTSC6::SimModelTSC6()
     : m_pModels(NULL), m_pSimDesc(NULL), m_ppChangingSimModelParts(NULL), m_pChangingTexturePart(NULL), m_bHighRes(true)
@@ -125,6 +129,8 @@ void SimModelTSC6::DeallocateChangingData()
     }
 }
 
+bool SimModelTSC6::HasChangingData() const { return m_ppChangingSimModelParts != NULL; }
+
 CasSimDescription* SimModelTSC6::GetSimDescription() { return m_pSimDesc; }
 
 void SimModelTSC6::SetHighResolution(bool highRes) { m_bHighRes = highRes; }
@@ -152,11 +158,43 @@ void SimModelTSC6::SetSimDescription(CasSimDescription* pSimDesc)
     }
 }
 
+SimModelPart* SimModelTSC6::FindSimModelPartByCurrentModelID(unsigned int nModelID)
+{
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (m_pSimModelPart[bodyPartIndex]->GetCurrentModelID() == nModelID)
+        {
+            return m_pSimModelPart[bodyPartIndex];
+        }
+    }
+
+    return NULL;
+}
+
+SimModelPart* SimModelTSC6::FindSimModelPartByExpectedModelID(unsigned int nModelID)
+{
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        if (m_pSimModelPart[bodyPartIndex]->GetExpectedModelID() == nModelID)
+        {
+            return m_pSimModelPart[bodyPartIndex];
+        }
+    }
+
+    return NULL;
+}
+
 SimModelPart* SimModelTSC6::GetSimModelPart(Character::eBodyPart bodyPart)
 { return m_pSimModelPart[GetSimDescriptionRef().GetBodyPartIndex(bodyPart)]; }
 
 void SimModelTSC6::SetSimModelPart(Character::eBodyPart bodyPart, SimModelPart* pSimModelPart)
 { m_pSimModelPart[CasUtils::GetBodyPartIndex(bodyPart)] = pSimModelPart; }
+
+SimModelPart* SimModelTSC6::GetSimModelPartByIndex(unsigned char bodyPartIndex)
+{ return m_pSimModelPart[bodyPartIndex]; }
+
+void SimModelTSC6::SetSimModelPartByIndex(unsigned char bodyPartIndex, SimModelPart* pSimModelPart)
+{ m_pSimModelPart[bodyPartIndex] = pSimModelPart; }
 
 BitFlags<unsigned int>& SimModelTSC6::GetModelFlags(Character::eBodyPart bodyPart)
 { return m_pSimModelPart[GetSimDescriptionRef().GetBodyPartIndex(bodyPart)]->GetModelFlags(); }
@@ -666,6 +704,14 @@ void SimModelTSC6::ApplySkinToModels()
     for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
     {
         m_pSimModelPart[bodyPartIndex]->ApplySkin();
+    }
+}
+
+void SimModelTSC6::ReapplySkinToModels()
+{
+    for (unsigned char bodyPartIndex = 0; bodyPartIndex < Character::kSIM_NUM_BODY_PARTS_TSC6; bodyPartIndex++)
+    {
+        m_pSimModelPart[bodyPartIndex]->ReapplySkin();
     }
 }
 

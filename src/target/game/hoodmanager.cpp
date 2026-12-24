@@ -134,6 +134,25 @@ void HoodManager::UnmarkFamilyForDeletion(int iWhichHouse0, Family* f)
     delete recon;
 }
 
+int HoodManager::FindAffordableHouse(Family* f)
+{
+    Neighborhood* neighborhood = GetNeighborhood();
+    int funds = f->GetFunds();
+    for (int i = 0; i < neighborhood->GetNumNeighborHouses(); i++)
+    {
+        int houseNum = neighborhood->GetNeighborHouseByIndex(i);
+        HouseInfo HInfo;
+        neighborhood->SetHouseNum(houseNum);
+        neighborhood->GetHouseInfo(GetNghResFile(), houseNum, &HInfo);
+        if (HInfo.mMoveInAllowed && HInfo.mPrice <= funds)
+        {
+            return houseNum;
+        }
+    }
+
+    return -1;
+}
+
 void HoodManager::EvictFamily(int iWhichHouse0, bool bRefundMoney)
 {
     GetNghResFile()->LoadHouseContents(iWhichHouse0, NULL, false);
@@ -182,6 +201,28 @@ void HoodManager::EvictFamily(int iWhichHouse0, bool bRefundMoney)
     GetNghResFile()->FlushHouseContents(iWhichHouse0);
     AddFamilyToPool(iWhichHouse0, iAssets);
     delete recon;
+}
+
+int HoodManager::GetObjectsValueOnEvict(int iWhichHouse0)
+{
+    GetNghResFile()->LoadHouseContents(iWhichHouse0, NULL, false);
+    GetNghResFile()->SetCurrentHouse(iWhichHouse0);
+    HouseRecon* recon = new HouseRecon();
+    recon->LoadHouseData(GetNghResFile());
+    GetNghResFile()->SetCurrentHouse(iWhichHouse0);
+
+    int value = 0;
+    for (int i = 0; i < recon->m_iNumSelectors; i++)
+    {
+        ObjSelector* sel = recon->m_selectors[i].pObjSel;
+        if (ShouldObjectBeDeletedOnEvict(sel))
+        {
+            value += sel->GetDefinition()->price;
+        }
+    }
+
+    delete recon;
+    return value;
 }
 
 void HoodManager::BulldozeHouse(int iWhichHouse0)

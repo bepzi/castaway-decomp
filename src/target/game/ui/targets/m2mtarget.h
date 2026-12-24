@@ -1,14 +1,17 @@
 #ifndef TARGET_GAME_UI_TARGETS_M2MTARGET_H
 #define TARGET_GAME_UI_TARGETS_M2MTARGET_H
 
+#include "target/game/isiminstance.h"
 #include "common/engine/utility/e_memorycard_enums.h"
 #include "target/game/simulator/utility/bstring2.h"
-#include "target/game/interactor/interactor.h"
 #include "common/engine/utility/e_memorycard.h"
 #include "target/game/statemachine/statemachineflow.h"
 #include "target/game/ui/targets/g2dtarget.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/core/uireflow.h"
+#if defined(EA_PLATFORM_REVOLUTION)
+#include "target/game/interactor/interactor.h"
+#endif
 
 class MemCardSaveLoad;
 class MemoryDevicePort_t;

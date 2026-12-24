@@ -222,6 +222,34 @@ Character::eBodyPart CasUtils::GetBodyPartByName(const char* szBodyPartName)
     return Character::kSIM_UNUSED_BODY_PART_TSC6;
 }
 
+unsigned char CasUtils::GetNumSkinColors()
+{
+    const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = GetBodyPartTypeInfoTable();
+    if (pBodyPartTypeInfoTable)
+    {
+        return pBodyPartTypeInfoTable->skinColors.size();
+    }
+
+    return 0;
+}
+
+unsigned char CasUtils::GetNumClothingSets(bool bMale, Character::eBodyPart bodyPart)
+{
+    unsigned char bodyPartIndex = GetBodyPartDBIndex(bodyPart);
+    if (bodyPartIndex == Character::kINVALID_BODY_PART)
+    {
+        return 0;
+    }
+
+    const Sim::SimPartsTSC6* pBodyData = GetBodyData(bMale);
+    if (pBodyData == NULL)
+    {
+        return 0;
+    }
+
+    return pBodyData->bodyparts[bodyPartIndex].size();
+}
+
 unsigned char CasUtils::GetClothingSetIndexByName(bool bMale,
                                                   Character::eBodyPart bodyPart,
                                                   const char* szClothingSetName)
@@ -247,17 +275,6 @@ unsigned char CasUtils::GetClothingSetIndexByName(bool bMale,
     }
 
     return 0;
-}
-
-unsigned char CasUtils::GetNumSkinColors()
-{
-    const Sim::BodyPartTypeInfoTableTSC6* pBodyPartTypeInfoTable = GetBodyPartTypeInfoTable();
-    if (!pBodyPartTypeInfoTable)
-    {
-        return 0;
-    }
-
-    return pBodyPartTypeInfoTable->skinColors.size();
 }
 
 unsigned char CasUtils::GetNumTattooTextures(bool bMale, Sim::eTattooLocation tattooLocation)
@@ -317,6 +334,36 @@ unsigned int CasUtils::GetNoneIconTextureID()
     char szName[128];
     Snprintf(szName, sizeof(szName), "%s%s", "none", "_ICON");
     return EResourceManager::CalcId(szName, true);
+}
+
+bool CasUtils::IsHair(Character::eBodyPart bodyPart) { return bodyPart == Character::kSIM_HAIR_TSC6; }
+
+bool CasUtils::HasBodyTattoo(Character::eBodyPart bodyPart)
+{
+    switch (bodyPart)
+    {
+        case Character::kSIM_TORSO_TSC6:
+        case Character::kSIM_LOWERBODY_TSC6:
+        case Character::kSIM_SLEEVES_TSC6:
+            return true;
+    }
+
+    return false;
+}
+
+bool CasUtils::IsAccessory(Character::eBodyPart bodyPart)
+{
+    switch (bodyPart)
+    {
+        case Character::kSIM_GLASSES_TSC6:
+        case Character::kSIM_HAT_TSC6:
+        case Character::kSIM_NECKLACE_EARRING_TSC6:
+        case Character::kSIM_ARM_ACCESSORY_TSC6:
+        case Character::kSIM_BELT_TSC6:
+            return true;
+    }
+
+    return false;
 }
 
 bool CasUtils::UseArchetype()

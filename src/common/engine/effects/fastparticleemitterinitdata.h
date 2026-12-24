@@ -108,6 +108,42 @@ namespace Effects
         float m_nudgeTowardsCamera;
         float m_morePadding[3];
     };
+    struct FastParticleEmitterDescription
+    {
+        const char* m_textureName;
+        int m_flags;
+        int m_flags2;
+        float m_systemLifetime;
+        float m_burstPeriod;
+        int m_minBurstParticleCount;
+        int m_maxBurstParticleCount;
+        int m_particleReservoir;
+        int m_maxParticles;
+        float m_minVelocity;
+        float m_maxVelocity;
+        float m_minRadius;
+        float m_maxRadius;
+        float m_minDispersionAngle;
+        float m_maxDispersionAngle;
+        float m_arcAngle;
+        EVec3 m_minPosition;
+        EVec3 m_maxPosition;
+        EVec3 m_minColorMixer;
+        EVec3 m_maxColorMixer;
+        float m_particleLifetime;
+        float m_startSize;
+        float m_endSize;
+        EVec3 m_startColor;
+        EVec3 m_endColor;
+        float m_startAlpha;
+        float m_endAlpha;
+        float m_fadeInTime;
+        EVec3 m_acceleration;
+        float m_drag;
+        int m_nbFramesU;
+        int m_nbFramesV;
+        float m_framesPerSecond;
+    };
 } // namespace Effects
 
 #endif

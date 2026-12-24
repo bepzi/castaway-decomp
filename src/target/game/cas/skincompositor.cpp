@@ -4,17 +4,15 @@
 #include "common/engine/manager/e_textureman.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/core/e_rect.h"
-#include "textureblendinfo.h"
-#include "cassimdescription.h"
-#include "simtexturepart.h"
+#include "target/game/cas/textureblendinfo.h"
+#include "target/game/cas/cassimdescription.h"
+#include "target/game/cas/simmodel.h"
+#include "target/game/cas/simtexturepart.h"
 #include "common/engine/utility/textureutils.h"
 #include <common/Eastl/1.03.00/include/EASTL/algorithm.h>
 
 #include "target/game/cas/skincompositor.h"
 #include "common/base/e_standard_macros.h"
-
-unsigned short gSimPartsMapSizeMultiplier_CAS = 2;
-unsigned short gSimPartsMapSizeMultiplier_Game = 1;
 
 static const unsigned short kDefaultDestSize = 256;
 
@@ -100,7 +98,7 @@ void SkinCompositor::CreateSkin(ERTexture* pSimPartsTexture,
     m_pFinalTexture = pSimPartsTexture;
     m_quadrant = nQuadrant;
     InitScratchpadTextures((bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) *
-                           Sim::kLayoutMapSize);
+                           SimModelTSC6::kSimPartsMapSize);
     InitSkinTexture();
     LoadAllTextureLayers(simDesc);
     FinalizeSkinTexture();
@@ -133,7 +131,8 @@ void SkinCompositor::InitScratchpadTextures(unsigned short destSize)
 
 void SkinCompositor::InitSkinTexture()
 {
-    m_destSize = (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) * Sim::kLayoutMapSize;
+    m_destSize =
+        (m_bInGame ? gSimPartsMapSizeMultiplier_Game : gSimPartsMapSizeMultiplier_CAS) * SimModelTSC6::kSimPartsMapSize;
     ETexture* skinTexture = m_pFinalTexture->m_pTexture;
     if (m_destSize == skinTexture->GetXSize())
     {

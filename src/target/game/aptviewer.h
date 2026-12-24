@@ -26,8 +26,6 @@ public:
 
     static const int kNumRepeatDirections = 4;
 
-    static const char* GetLoadFunctionsName();
-
     class AddDirectionToQue;
     struct aptFilterStackEntry;
     class AddDirectionToQue

@@ -10,6 +10,7 @@
 
 class DepthFade;
 struct EMaterial;
+class EMat4;
 class EMutex;
 class ERC;
 struct EShaderDef;
@@ -21,6 +22,9 @@ class EShader
 {
 public:
     virtual ~EShader();
+    static void DirtyShader() { m_gLastShaderSet = NULL; }
+    void* operator new(size_t size) { return _shaderman.Alloc(size, 16); }
+    void* operator new(size_t, void* p) { return p; }
     void operator delete(void* p) { _shaderman.Free(p); }
     virtual void Select(ERC*, unsigned int) {}
     virtual void SelectForShadowMask(ERC* prc);
@@ -32,21 +36,24 @@ public:
     virtual void SetMultiTexture(ETexture* pTexture, int index) { m_sd.rp[0].ppTextureList[index] = pTexture; }
     virtual void Validate();
     virtual void SetAlternateShader(EShader*) {}
-    virtual void SetAlphaTestThreshold(float threshold, int pass) { m_sd.rp[pass].alphaTestThreshold = threshold; }
-    virtual void UpdateMaterialCoefficients() {}
-    virtual void Update(float deltaTime);
-    virtual EShader* Clone();
-    static void DirtyShader() { m_gLastShaderSet = NULL; }
     EMaterial* GetMaterial() const { return (EMaterial*)&m_sd.mat; }
     const EShaderDef* GetShaderDef() const { return &m_sd; }
     bool IsAlphaShader() const { return m_sd.IsAlphaShader(); }
     const char* GetName() const { return "Shader"; }
+    virtual void SetAlphaTestThreshold(float threshold, int pass) { m_sd.rp[pass].alphaTestThreshold = threshold; }
+    virtual void UpdateMaterialCoefficients() {}
+    virtual void Update(float deltaTime);
+    virtual EShader* Clone();
     EShader();
     void AddToUpdateList();
     void RemoveFromUpdateList();
     static void UpdateAll(float deltaTime);
     void ChangeMaterial(EMaterial& mat);
+    bool HasAlphaTest() const;
     ETexture* GetTexture(int i) const;
+    bool ReplaceTexture(ETexture* pOldTexture, ETexture* pNewTexture);
+    void GetTextureTransform(int pass, EMat4& mTransform) const;
+    void SetAlpha(float alpha);
     static void SetShadowAlpha(float alpha);
     void ClearZTest();
 

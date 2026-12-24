@@ -69,6 +69,11 @@ private:
 class AptWord
 {
 public:
+    AptWord() : m_pNext(NULL), m_pString(NULL), m_pFormat(NULL), m_pFormatRestore(NULL), m_lineFeeds(0), m_spaces(0)
+    {
+        m_vWordPos = EVec2(0.5f, 0.5f);
+        m_vSize = EVec2(0.0f, 0.0f);
+    }
     virtual ~AptWord()
     {
         if (m_pString)
@@ -87,11 +92,6 @@ public:
     virtual void Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4* colourTranslate);
     virtual void InsertSpace();
     virtual void Resize(float restoreSize);
-    AptWord() : m_pNext(NULL), m_pString(NULL), m_pFormat(NULL), m_pFormatRestore(NULL), m_lineFeeds(0), m_spaces(0)
-    {
-        m_vWordPos = EVec2(0.5f, 0.5f);
-        m_vSize = EVec2(0.0f, 0.0f);
-    }
     void SetWord(const unsigned short* wordOrLine, int nChar16, EVec2& vPos);
     void AddSpace();
     void AddLineFeed();
@@ -111,11 +111,11 @@ public:
 class AptShaderWord : public AptWord
 {
 public:
+    AptShaderWord() : m_spaceWidth(0.0f) {}
     virtual ~AptShaderWord() {}
     virtual void Draw(ERC* prc, EMat4* trans, const EVec4* colourScale, const EVec4* colourTranslate);
     virtual void InsertSpace();
     virtual void Resize(float restoreSize);
-    AptShaderWord() : m_spaceWidth(0.0f) {}
     void SetShader(int buttonIndex);
 
 private:
@@ -175,6 +175,7 @@ public:
     void Empty();
     void Build(EVec2& vTL, EVec2& vBR, float fontSize, EVec4& vColor, AptStringAlignment align, unsigned short* inText);
     int GetWideHexValue(const unsigned short* str, int offset, int fieldWidth) const;
+    int GetHexValue(const char* str, int offset, int fieldWidth) const;
 
     AptLine* m_pLineList;
     EVec2 m_pParagraphPos;
@@ -204,6 +205,5 @@ struct AllocatedString
 
 static const int kMaxAllocStrings = 250;
 extern ERFont* gpFont;
-extern AllocatedString defaultAllocString;
 
 #endif

@@ -1,14 +1,18 @@
+#include "target/game/cas/cassimdescription.h"
 #include "target/game/cas/casmediator.h"
 #include "common/base/e_standard_macros.h"
 #include <EASTL/vector.h>
 #include <EASTL/algorithm.h>
-#include "cassimstate.h"
-#include "caseventmorphcharacter.h"
-#include "cassimrenderer.h"
+#include "target/game/cas/cassimstate.h"
+#include "target/game/cas/caseventmorphcharacter.h"
+#include "target/game/cas/cassimrenderer.h"
+#include "target/game/level/e_idirlight.h"
+#include "target/game/level/e_iamblight.h"
 #include "target/game/cas/casscene.h"
-#include "caslistener.h"
-#include "casevent.h"
+#include "target/game/cas/caslistener.h"
+#include "target/game/cas/casevent.h"
 #include "target/game/ui/core/uidb.h"
+#include "target/game/ui/targets/g2dtarget.h"
 
 CasMediator::CasMediator()
 {
@@ -79,6 +83,8 @@ void CasMediator::RemoveAllListeners()
     }
     m_listeners.resize(0);
 }
+
+int CasMediator::GetNumListeners() const { return m_listeners.size(); }
 
 void CasMediator::PostEvent(const CasEvent& event) const
 {

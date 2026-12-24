@@ -2,6 +2,7 @@
 #define COMMON_BASE_E_STANDARD_HEAP_H
 
 #include <stddef.h>
+#include <EASTL/allocator.h>
 #include "common/base/core/allocpoolmanager.h"
 #include "common/base/ppmalloc/eageneralallocator.h"
 
@@ -29,7 +30,9 @@ public:
     void Compact();
     void Clear();
     EAHeap* FindHeapForAddress(const void* p) const;
+    size_t Trim();
     static void AllocatorAssertionFailureFunction(const char*, void*);
+    static void ResetPools();
 
 private:
     friend class FPHeap;
@@ -80,5 +83,14 @@ private:
     EAHeap m_baseHeap;
 };
 FPHeap* AptHeap();
+
+bool ResourceHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t, size_t, void*);
+bool AudioHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool ShaderHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool TextureHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool AnimationHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool ModelHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool FlashesHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
+bool AptHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size_t, void*);
 
 #endif

@@ -16,10 +16,25 @@ static Scheme scheme8(2, 4, 6, 8);
 static Scheme scheme16(5, 8, 13, 16);
 static Scheme scheme32(6, 11, 21, 32);
 static Scheme schemeVer1(2, 13, 21, 32);
+bool gDumpReconData = false;
 static FILE* dumpFile = NULL;
 
 static const unsigned short kWideStringMark = 0xFFFE;
 static const unsigned short kWideStringMarkSwapped = 0xFEFF;
+
+void ReconBuffer::SetDumpFile(const char* name)
+{
+    if (dumpFile)
+    {
+        fclose(dumpFile);
+        dumpFile = NULL;
+    }
+
+    if (name)
+    {
+        dumpFile = fopen(name, "w");
+    }
+}
 
 ReconBuffer::ReconBuffer(void* data, int size, ReconBuffer::Mode mode, bool swizzle)
 {
@@ -73,6 +88,21 @@ ReconBuffer::~ReconBuffer()
 }
 
 bool ReconBuffer::IsSizing() { return IsCounting(); }
+
+void ReconBuffer::EnableStringTable(unsigned int fileID, short resID, char language)
+{
+    fUsesStringTable = true;
+    fLastStringIndex = 0;
+    fStrings = StringSet::CreateInstance();
+    if (IsReading())
+    {
+        fStrings->LoadRes(fileID, resID);
+    }
+    else
+    {
+        fStrings->SetInfo(fileID, resID, 'STR#', false, language);
+    }
+}
 
 void ReconBuffer::EnableCompression() { fCmprsOn = true; }
 

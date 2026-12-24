@@ -67,9 +67,9 @@ public:
     static const unsigned char s_nudeTattooIndex[Sim::kNUM_TATTOO_LOCATIONS_TSC6][Character::kNumSimGenders];
 
 public:
-    static const char* GetPartDumpFormat();
     virtual ~CasSimDescription() {}
     bool GetFlag(int i) const { return m_nCharacterDescriptionFlags[i]; }
+    void SetFlag(int i, bool b) { m_nCharacterDescriptionFlags.setFlag(i, b); }
     virtual Character::eSpecies GetSpecies() const
     { return GetFlag(kCharacterFlagMale) ? Character::kSimMale : Character::kSimFemale; }
     virtual PersistentData::tSimType GetSimType() const { return PersistentData::kAdult; }
@@ -149,7 +149,6 @@ public:
                                                     int nNumDegradations);
     virtual void SetAllClothingItemsFromInventory(short nNeighborID);
     virtual unsigned char GetClothingSetUIIndex(Character::eBodyPart bodyPart) const;
-    void SetFlag(int i, bool b) { m_nCharacterDescriptionFlags.setFlag(i, b); }
     const Sim::SimPartsTSC6* GetBodyData() const { return m_pBodyData; }
     const Sim::BodyPartTypeInfoTableTSC6* GetBodyPartTypeInfoTable() const { return m_pBodyPartTypeInfoTable; }
     CasSimDescription(bool bMale);
@@ -161,14 +160,30 @@ public:
     static signed short StreamReadUniqueIdentifier(ReconBuffer* r, int);
     void DoStreamTSC5(ReconBuffer* r);
     void AssertWithInfo(const char* error) const;
+    unsigned char GetModelIndex(Character::eBodyPart part) const;
+    void SetModelIndex(Character::eBodyPart part, unsigned char newIndex);
+    unsigned char& ModelIndex(Character::eBodyPart part);
+    unsigned char GetDegradationState(Character::eBodyPart part) const;
+    void SetDegradationState(Character::eBodyPart part, unsigned char newState);
+    unsigned char& DegradationState(Character::eBodyPart part);
+    EString GetFullName() const;
+    const char* GetBodyTypeName() const;
     const char* GetSkinColorName() const;
+    const char* GetClothingSetName(Character::eBodyPart bodyPart) const;
     void FillInTextureBlendInfo(Character::eBodyPart bodyPart, bool bInGame, TextureBlendInfo* pTextureInfo) const;
+    unsigned int GetModelID(Character::eBodyPart bodyPart) const;
+    unsigned int GetTextureID(Character::eBodyPart bodyPart, bool bLowRes) const;
     unsigned int GetSkinTexturesDatasetID(bool bLowRes) const;
+    unsigned char GetNumPossibleModelCodes(Character::eBodyPart bodyPart) const;
+    unsigned char GetNumPossibleStyles(Character::eBodyPart bodyPart, unsigned char nModelCodeIndex) const;
     void ChoosePersonalityTraits();
+    BitFlags<unsigned int> Degrade(Character::eBodyPart bodyPart);
     BitFlags<unsigned int> Repair(Character::eBodyPart bodyPart);
     BitFlags<unsigned int> DegradeSkin();
+    BitFlags<unsigned int> RepairSkin();
     unsigned char GetAdjacentIndex(const CasEventChangeCharacter& event, bool bNext);
     bool WearClothingItem(unsigned char bodyPartIndex, short nNeighborID, short nClothingItemInstanceID);
+    EString GetBodyPartInfo(Character::eBodyPart bodyPart) const;
 
     unsigned short m_firstName[kMaxNameLength];
     unsigned short m_lastName[kMaxNameLength];

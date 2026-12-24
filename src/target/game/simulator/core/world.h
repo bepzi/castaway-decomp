@@ -14,6 +14,7 @@ class FTilePt;
 class InfluenceMap;
 class PassiveInfluenceMap;
 class TileWallStorage;
+class cXObject;
 class iResFile;
 
 class CFloorArray : public cArray<unsigned char>
@@ -34,8 +35,6 @@ public:
     static const int kMaxWorldSize = 64;
 
 public:
-    int CountFences();
-    int CountObjects(const CTilePt& pt);
     virtual ~cFixedWorld();
     virtual bool DoCommand(short cmd, int info);
     bool OutOfBounds(const CTilePt& in) const
@@ -74,8 +73,10 @@ public:
     bool IsOutside(const CTilePt& in);
     void SetFlag(int x, int y, int level, unsigned char nFlag, bool bVal);
     void UpdateRoomStyles();
+    bool IsAreaClear(const CTilePt& topLeft, int width, int height, const cXObject* pIgnore);
     bool HasWalls(const CTilePt& in);
     TileWallStorage& GetWallStorage(const CTilePt& in);
+    void SetWallStorage(const CTilePt& in, const TileWallStorage& inWall);
     bool MayEditTile(const CTilePt& inWhere) const;
     unsigned short GetRoomIdFromPoint(CTilePt& wherePt);
     unsigned short ResolveRoomID(const FTilePt& inPt, int inLevel);

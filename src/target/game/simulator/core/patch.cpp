@@ -1,9 +1,10 @@
 #include "target/game/simulator/core/patch.h"
 #include "common/base/core/e_debug.h"
+#include "common/engine/resource/e_rsoundevent.h"
+#include "common/engine/resource/e_rambientscore.h"
 #include "target/game/simulator/core/ambientscoreplayer.h"
 #include "target/game/simulator/core/boxx.h"
 #include "common/engine/resource/e_rsoundtrackdata.h"
-#include "common/engine/resource/e_rsoundevent.h"
 #include <EASTL/map.h>
 #include <EASTL/functional.h>
 #include <EASTL/internal/red_black_tree.h>
@@ -96,6 +97,8 @@ SndInstruction& TrackDataReader::ReadCommand()
     Trace();
     return m_trackData->GetInstruction(m_trackData->GetProgramSize() - 1);
 }
+
+bool TrackDataReader::IsValid() const { return m_trackData != NULL; }
 
 void TrackDataReader::Trace() const {}
 
@@ -1336,6 +1339,10 @@ cSamplePatch::cSamplePatch(const SndEvtHitPatch* pPatch, float timeToPlayAt, boo
 
 cSamplePatch::~cSamplePatch() { FreeSnd(); }
 
+bool cSamplePatch::NoteOn() { return m_pDefaultChannel && m_pDefaultChannel->NoteOn(); }
+
+bool cSamplePatch::NoteOff() { return m_pDefaultChannel && m_pDefaultChannel->NoteOff(); }
+
 void cSamplePatch::SetLooped(int isLooped) { m_isLooped = isLooped; }
 
 bool cSamplePatch::CreateSnd()
@@ -1419,6 +1426,8 @@ bool cSampleChannel::SetPan(int lPanPos)
     }
     return m_pSnd->SetPan(lPanPos);
 }
+
+cIGZSnd* cSampleChannel::GetPatchSnd() { return m_pPatch->TempGetSnd(); }
 
 bool cSampleChannel::NoteOn()
 {

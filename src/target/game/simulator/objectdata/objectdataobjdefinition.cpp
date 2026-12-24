@@ -34,6 +34,22 @@ void ObjectDataObjDefinition::Reset()
     }
 }
 
+ObjectDataObjDefinition& ObjectDataObjDefinition::operator=(const ObjectDataObjDefinition& from)
+{
+    Reset();
+    mbOwnData = from.mpData != NULL;
+    if (mbOwnData)
+    {
+        mpData = new ObjDefinition(*from.mpData);
+    }
+
+    StackString<64> name("??????????????????");
+    from.GetResourceName(&name);
+    SetResourceName(&name);
+    SetResID(from.mResID);
+    return *this;
+}
+
 ObjectDataObjDefinition& ObjectDataObjDefinition::operator=(const ObjDefinition& from)
 {
     Reset();

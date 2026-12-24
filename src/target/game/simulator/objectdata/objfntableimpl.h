@@ -34,6 +34,7 @@ public:
     virtual void SetCheckTreeID(ObjEntryPoint, short);
     virtual int Load(unsigned int fileID, short id);
     static ObjFnTableQuickData* CreateInstance();
+    static void DestroyInstance(ObjFnTableQuickData* p);
     ObjFnTableQuickData();
     int Load(iResFile* pFile, short id);
 

@@ -12,11 +12,11 @@
 #include "common/base/core/e_vec3.h"
 #include "common/base/core/e_boundsphere.h"
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_characterman.h"
 #include "common/base/core/e_array.h"
 
 class EFile;
 class ETypeInfo;
-#include "common/engine/manager/e_characterman.h"
 
 class TArrayERCharacterAllocator
 {

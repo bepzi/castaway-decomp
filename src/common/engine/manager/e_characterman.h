@@ -12,8 +12,10 @@ class EResource;
 class ECharacterManager : public EResourceManager
 {
 public:
-    ERCharacter* AddRef(unsigned int id, EFile* pFile, int n)
-    { return (ERCharacter*)EResourceManager::AddRef(id, pFile, n); }
+    ERCharacter* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (ERCharacter*)EResourceManager::AddRef(id, pFile, length); }
+    ERCharacter* AddRef(const char* name, EFile* pFile, int length)
+    { return (ERCharacter*)EResourceManager::AddRef(name, pFile, length); }
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
 };

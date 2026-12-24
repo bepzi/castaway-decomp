@@ -17,6 +17,7 @@
 #include "target/game/simulator/core/xprimitives.h"
 
 class CTilePt;
+class ConstantsClient;
 class EVec3;
 class PenaltyRect;
 class Room;
@@ -190,6 +191,7 @@ public:
 
     const RoomMap& GetRoomCollection() const { return fRooms; }
     Room* GetRoom(RoomMap::const_iterator it) const { return (*it).second; }
+    Room* GetRoom(RoomMap::iterator it) { return (*it).second; }
     static RoomManager* GetRoomManager() { return sRoomMgr; }
 
     RoomManager();
@@ -199,9 +201,11 @@ public:
     void AllRoomsLightingChanged();
     void AllRoomsScoreChanged();
     void ComputeRooms();
+    Room* GetUnusedRoom();
     Room* GetRoom(unsigned short inRoomID);
     Room* GetNewRoom(unsigned short inRoomID);
     void UpdateRooms();
+    void OffsetWorld(const CTilePt& inOffset);
     bool ProcessDegenerateTile(const CTilePt& inPt, unsigned short inRoom, Room::Sides inSide);
     bool ResolveDiagonal(const CTilePt& inPt,
                          Room** outRoom1,
@@ -239,6 +243,6 @@ private:
 inline bool VALIDROOMID(unsigned short inRoomID) { return inRoomID < Room::kInvalidRoomID; }
 bool IsScoredStyle(WallStyle s);
 unsigned short GetLightRoomID(unsigned short roomId);
-extern char* PrimNames[kPrimitiveCount];
+ConstantsClient* GetRoomScoreConstantsClient();
 
 #endif

@@ -152,23 +152,41 @@ public:
     virtual void ModelMatrixList(const EMat4* matrixList, int matrixCount);
     virtual void ModelMatrixIndex(int matrixNum, int listIndex);
     virtual void ModelMatrices(const EMat4* matrixList, int matrixCount);
+    void ModelMatrix(const EMat4* pm) { ModelMatrices(pm, 1); }
     virtual void ModelMatrixId();
     virtual void ViewMatrix(const EMat4* pmView, int, float);
     virtual void ProjectionMatrix(const EMat4* pmProjection);
     virtual void WindowMatrix(const EMat4* pmWindow);
     virtual void EnvironmentMap(bool enable, bool reflect, int renderPass);
+    void EnvironmentMap(bool enable, bool reflect) { EnvironmentMap(enable, reflect, 0); }
     virtual void TextureMatrix(const EMat4* pmTexture,
                                ETCTransformSource source,
                                bool useLookAt,
                                bool perspectiveDivide,
                                int renderPass);
     virtual void Texture(ETexture* pTexture, int renderPass);
+    void Texture(ETexture* pTexture, const EMat4* pmTexture)
+    {
+        Texture(pTexture, 0);
+        TextureMatrix(pmTexture, E_TCSRC_TC0, false, false, 0);
+    }
+    void Texture(ETexture* pTexture) { Texture(pTexture, 0); }
     virtual void EnableGeometryModes(unsigned int modeFlags);
     virtual void DisableGeometryModes(unsigned int modeFlags);
     virtual void SetGeometryModes(unsigned int modeFlags);
     virtual void EnableRasterModes(unsigned int modeFlags, int renderPass);
     virtual void DisableRasterModes(unsigned int modeFlags, int renderPass);
     virtual void SetRasterModes(unsigned int modeFlags, int renderPass);
+    void SetRasterModes(unsigned int modeFlags) { SetRasterModes(modeFlags, 0); }
+    void ClearMatrixList()
+    {
+        if (m_matrixList)
+        {
+            m_matrixList = NULL;
+            m_matrixListCount = 0;
+        }
+    }
+    void SetDefaultGeometryModes() { SetGeometryModes(E_GEOMETRY_LIGHTING); }
     virtual void SaveState();
     virtual void RestoreState();
     virtual void Lights(ELights* pLights);
@@ -205,6 +223,7 @@ public:
     virtual void Debug(unsigned int val1, unsigned int val2);
     virtual void SaveImageData(ERenderSurface* pSurface);
     virtual void SetCombineMode(int mode, int pass);
+    void SetCombineMode(int mode) { SetCombineMode(mode, 0); }
     virtual void SetColorModulation(int, EVec4);
     virtual void EnableColorModulation(bool);
     virtual void SetBlendMode(int a, int b, int c, int d, float alpha, int pass);
@@ -220,11 +239,18 @@ public:
     virtual void CopyScreenToTexture(ETexture* pTexture, const EVec4& rect, const EVec2& p);
     virtual void SetAlphaPlane(float, EVec4, float, float);
     virtual void* AllocVertexData(size_t) { return NULL; }
+    void SetCopyDataCallback(void (*pCallback)(void*, void*), void* pUserData)
+    {
+        m_pCopyDataCB = pCallback;
+        m_pCopyDataCBUserData = pUserData;
+    }
+    bool HasCopyDataCallback() const { return m_pCopyDataCB != NULL; }
     virtual void ParticleListInfo(EGEParticleListInfo*);
     virtual void* ParticleListBegin(unsigned int, unsigned int);
     virtual void ParticleListEnd(unsigned int);
     virtual void SetVertexMorphingOnOrOff(bool) {}
     virtual void Init(RCMode mode);
+    void SendGSDisplayList(const void* pGSData, int nBytes);
     virtual void Terminate();
     virtual EDLEntry* NewEntry(int count);
     virtual void BeginCommand(int command, int);
@@ -235,14 +261,15 @@ public:
     }
     virtual void GeometrySetup();
     virtual void FlushQueuedMatrices();
-    void ModelMatrix(const EMat4* pm) { ModelMatrices(pm, 1); }
     ERC();
     static void Connect(EDLEntry* pFrom, EDLEntry* pTo);
     void AddDisplayListReference(EDL* pDL);
     void* Alloc(size_t size, int alignment);
+    void AllocExternal(void* pData, int);
     void* AllocFlushable(size_t size, int alignment);
     void AllocFlushableExternal(void* pData, int);
     void* AllocAndCopy(const void* data, int bytes);
+    void RemoveAllocExternal(void* pData);
 
 protected:
     EDL* m_pdl;

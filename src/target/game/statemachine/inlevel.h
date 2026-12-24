@@ -32,6 +32,7 @@ public:
     void HandleFlowToIngameDialog();
     void HandleExitToMainMenu();
     void SavePlayerInteractorState() const;
+    void RestorePlayerInteractorState();
     InLevelBaseState(int id);
 
 protected:

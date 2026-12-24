@@ -15,7 +15,11 @@
 
 ObjFnTableQuickData* ObjFnTableQuickData::CreateInstance() { return new ObjFnTableQuickData; }
 
+void ObjFnTableQuickData::DestroyInstance(ObjFnTableQuickData* p) { delete p; }
+
 ObjFnTable* ObjFnTable::CreateInstance() { return new ObjFnTableQuickData; }
+
+void ObjFnTable::DestroyInstance(ObjFnTable* p) { delete p; }
 
 ObjFnTableQuickData::ObjFnTableQuickData() : mDataID(-1, 0)
 {

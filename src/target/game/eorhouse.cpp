@@ -25,6 +25,7 @@
 #include "target/game/gamedata.h"
 #include "target/game/statemachine/livemode.h"
 #include "common/engine/graphics/e_3dwindow.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/core/e_mat4.h"
 #include "common/base/e_standard_macros.h"
 
@@ -555,6 +556,8 @@ void EHouse::InitRoomLighting()
         m_pLevel->InitializeLightingGrid();
     }
 }
+
+EIAmbLight* EHouse::GetRoomAmbientLight(int room) const { return m_roomAmbientLights[room]; }
 
 void EHouse::CleanUpRoomLights()
 {

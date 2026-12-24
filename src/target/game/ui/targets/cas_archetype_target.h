@@ -3,13 +3,13 @@
 
 #include "target/game/ui/targets/cas_archetype_target_enums.h"
 #include "target/game/cas/caslistener.h"
+#include "target/game/cas/casmediator.h"
 #include "target/game/cas/cassimdescription.h"
 #include "common/base/core/e_vec2.h"
 #include "target/game/interactor/interactor.h"
 #include "target/game/ui/core/uibase.h"
 #include "target/game/ui/targets/tsupport.h"
 
-class CasMediator;
 class CasSimDescription;
 
 class CASArchetypeTarget : public UIObjectBase, public CasListener

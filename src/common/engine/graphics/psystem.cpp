@@ -2,17 +2,20 @@
 #include "common/engine/graphics/pool.h"
 #include "common/engine/graphics/psystem.h"
 #include "common/engine/graphics/particleprocess.h"
+#include "common/base/core/e_mat4.h"
 #include <string.h>
 
 static const float kDegToRad = 0.0174532f;
 
-static PVector4 g_PSystemGravity;
+static PVector4 g_PSystemGravity = { { { 0.0f, 0.0f, 0.0f, 0.0f } } };
 pool* g_pPSystemPool;
 pool* g_pPEmitterPool;
 pool* g_pParticlePool;
 psystem* g_pParticleSystem;
 psystem* g_pParticleWeatherSystem;
 psystem* g_pParticleModelSystem;
+psystem* g_pParticleTransSystem;
+int g_bPSystemStarted;
 PVector4* g_TurbulanceTable;
 
 static inline void* LLGetTracerData(LL* pLL)
@@ -329,6 +332,30 @@ extern "C" void PEmitterSubmitParticles(pemitter* pEmitter, float fTDelta)
     }
 }
 
+extern "C" int PSystemCreateGlobals()
+{
+    if (PSystemCreate(&g_pParticleSystem, "globalpsys") != 0 ||
+        PSystemCreate(&g_pParticleWeatherSystem, "weatherpsys") != 0 ||
+        PSystemCreate(&g_pParticleModelSystem, "modelspsys") != 0 ||
+        PSystemCreate(&g_pParticleTransSystem, "transpsys") != 0)
+    {
+        return -1;
+    }
+    return 0;
+}
+
+extern "C" int PEmitterReg(psystem* pPSystem, pemitter* pEmitter)
+{
+    LLNode* pNode = LLAddData(pPSystem->pLL, pEmitter);
+    if (!pNode)
+    {
+        return -1;
+    }
+    pEmitter->pParentNode = pNode;
+    pEmitter->pParentPSystem = pPSystem;
+    return 0;
+}
+
 extern "C" void PSystemClean(psystem* pPSystem)
 {
     pemitter* pEmitter;
@@ -384,6 +411,33 @@ extern "C" void PEmitterReset(pemitter* pEmitter)
     pEmitter->nFlags |= PEMITTER_FLAG_UNKNOWN1 | PEMITTER_FLAG_SUBMIT;
 }
 
+extern "C" int PEmitterCreate(pemitter** ppEmitter, const char* sName, pemitterinfo* pInfo)
+{
+    const float fUp[4] = { 0.0f, 0.0f, 1.0f };
+
+    pemitter* pEmitter = (pemitter*)PoolAlloc(g_pPEmitterPool);
+    if (!pEmitter)
+    {
+        return -1;
+    }
+
+    memset(pEmitter, 0, sizeof(*pEmitter));
+    strcpy(pEmitter->sName, sName);
+    pEmitter->pInfo = pInfo;
+    pEmitter->LcsWcs = pInfo->LcsWcs;
+    memcpy(pEmitter->vLocalGravity.v, fUp, sizeof(fUp));
+    pEmitter->fScale = 1.0f;
+    LLCreate(&pEmitter->pLL, "LclParticles", NULL);
+    if (!pEmitter->pLL)
+    {
+        PoolFree(g_pPEmitterPool, pEmitter);
+        return -1;
+    }
+    PEmitterReset(pEmitter);
+    *ppEmitter = pEmitter;
+    return 0;
+}
+
 extern "C" void PEmitterDestroy(pemitter** pEmit)
 {
     particle* pParticle;
@@ -408,6 +462,45 @@ extern "C" void PEmitterDestroy(pemitter** pEmit)
     *pEmit = NULL;
 }
 
+extern "C" int PEmitterCreateLoc(pemitter** ppEmitter, psystem* pPSystem, pemitterinfo* pInfo, const PVector4& vPos)
+{
+    if (PEmitterCreate(ppEmitter, "LocEmitter", pInfo) != 0)
+    {
+        return -1;
+    }
+
+    pemitter* pEmitter = *ppEmitter;
+    pEmitter->LcsWcs.mat.m30 = vPos.vec.x;
+    pEmitter->LcsWcs.mat.m31 = vPos.vec.y;
+    pEmitter->LcsWcs.mat.m32 = vPos.vec.z;
+    if (PEmitterReg(pPSystem, pEmitter) != 0)
+    {
+        PEmitterDestroy(ppEmitter);
+        return -1;
+    }
+    return 0;
+}
+
+extern "C" void PEmitterSetMatrix(pemitter* pEmitter, const EMat4& mat)
+{
+    pEmitter->LcsWcs.mat.m00 = mat[0][0];
+    pEmitter->LcsWcs.mat.m01 = mat[0][1];
+    pEmitter->LcsWcs.mat.m02 = mat[0][2];
+    pEmitter->LcsWcs.mat.m03 = mat[0][3];
+    pEmitter->LcsWcs.mat.m10 = mat[1][0];
+    pEmitter->LcsWcs.mat.m11 = mat[1][1];
+    pEmitter->LcsWcs.mat.m12 = mat[1][2];
+    pEmitter->LcsWcs.mat.m13 = mat[1][3];
+    pEmitter->LcsWcs.mat.m20 = mat[2][0];
+    pEmitter->LcsWcs.mat.m21 = mat[2][1];
+    pEmitter->LcsWcs.mat.m22 = mat[2][2];
+    pEmitter->LcsWcs.mat.m23 = mat[2][3];
+    pEmitter->LcsWcs.mat.m30 = mat[3][0];
+    pEmitter->LcsWcs.mat.m31 = mat[3][1];
+    pEmitter->LcsWcs.mat.m32 = mat[3][2];
+    pEmitter->LcsWcs.mat.m33 = mat[3][3];
+}
+
 extern "C" void PEmitterUnReg(psystem* pPSystem, pemitter* pEmitter)
 {
     if (!pEmitter->pParentNode)
@@ -419,6 +512,14 @@ extern "C" void PEmitterUnReg(psystem* pPSystem, pemitter* pEmitter)
     pEmitter->pParentNode = NULL;
     pEmitter->pParentPSystem = NULL;
 }
+
+extern "C" void PEmitterDeferDestroy(pemitter* pEmitter, int nTimer)
+{
+    pEmitter->nFlags |= PEMITTER_FLAG_DEFERDELETE;
+    pEmitter->fDeferDeleteTimer = nTimer;
+}
+
+extern "C" int PEmitterGetNumParticles(pemitter* pEmitter) { return pEmitter->pLL->nNumElements; }
 
 extern "C" int PSystemCreate(psystem** pPSystem, const char* sName)
 {
@@ -437,4 +538,30 @@ extern "C" void PSystemDestroy(psystem** pSys)
     LLDestroy(&(*pSys)->pLL);
     PoolFree(g_pPSystemPool, *pSys);
     *pSys = NULL;
+}
+
+extern "C" int PSystemStartup(int nSystems, int nEmitters, int nParticles)
+{
+    if (g_bPSystemStarted)
+    {
+        return 0;
+    }
+
+    if (PoolCreate(&g_pPSystemPool, "PSystemPool", sizeof(psystem), nSystems) != 0 ||
+        PoolCreate(&g_pPEmitterPool, "PEmitterPool", sizeof(pemitter), nEmitters) != 0 ||
+        PoolCreate(&g_pParticlePool, "ParticlePool", sizeof(particle), nParticles) != 0 || PSystemCreateGlobals() != 0)
+    {
+        return -1;
+    }
+    g_bPSystemStarted = 1;
+    return 0;
+}
+
+extern "C" int PSystemShutdown()
+{
+    PoolDestroy(&g_pParticlePool);
+    PoolDestroy(&g_pPEmitterPool);
+    PoolDestroy(&g_pPSystemPool);
+    g_bPSystemStarted = 0;
+    return 0;
 }

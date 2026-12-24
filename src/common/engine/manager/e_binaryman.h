@@ -2,16 +2,19 @@
 #define COMMON_ENGINE_MANAGER_E_BINARYMAN_H
 
 #include "common/engine/manager/e_resourceman.h"
-#include "common/engine/resource/e_rbinary.h"
 
 class EAHeap;
 class EFile;
+class ERBinary;
 class EResource;
 
 class EBinaryManager : public EResourceManager
 {
 public:
-    ERBinary* AddRef(unsigned int id, EFile* pFile, int n) { return (ERBinary*)EResourceManager::AddRef(id, pFile, n); }
+    ERBinary* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (ERBinary*)EResourceManager::AddRef(id, pFile, length); }
+    ERBinary* AddRef(const char* name, EFile* pFile, int length)
+    { return (ERBinary*)EResourceManager::AddRef(name, pFile, length); }
     virtual EAHeap* GetHeap();
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int uLength, unsigned int id);
 };

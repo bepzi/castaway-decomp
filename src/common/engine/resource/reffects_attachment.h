@@ -7,6 +7,7 @@
 #include <EASTL/allocator.h>
 #include <EASTL/vector.h>
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/effects_attachmentman.h"
 
 class EFile;
 class ETypeInfo;

@@ -163,6 +163,14 @@ void AptDisplayListState::findInst(int nDepth, const EAStringC* pName, AptCIH** 
     *ppPrev = pLast;
 }
 
+void AptDisplayListState::validateLinks() const
+{
+    for (AptCIH* pCur = pHead->pNext; pCur; pCur = pCur->pNext)
+    {
+        E_ASSERT(pCur->pPrev->pNext == pCur);
+    }
+}
+
 void AptDisplayListState::RegisterReferences(const AptValue* pFrom) const
 {
     for (AptCIH* pTemp = pHead; pTemp; pTemp = pTemp->pNext)
@@ -821,18 +829,16 @@ inline AptCIH* SortedArrayMask::getElement(int index) { return aMasks[index]; }
 
 inline int SortedArrayMask::getNumElements() { return nElements; }
 
-bool AptDisplayList::hasMasks()
+void AptDisplayList::showMasks()
 {
     SortedArrayMask masks;
     for (AptCIH* pCur = pState->pHead->pNext; pCur; pCur = pCur->pNext)
     {
         if (!pCur->isUndefined() && pCur->pData->nClipDepth >= 0)
         {
-            return true;
+            pCur->setProceduralProperty(AptProceduralProperty_Visible, 1.0f, false);
         }
     }
-
-    return false;
 }
 
 void AptDisplayList::render(AptRenderingContext* pRenderingContext, AptMaskRenderOperation eMaskOperation)
@@ -1112,6 +1118,47 @@ void AptDisplayList::mergeState(AptPseudoDisplayList* pNewState, AptNativeHash* 
             pNewControl = pNewControl->pNext;
         }
     }
+}
+
+void AptDisplayList::updateState(AptPseudoDisplayList* pNewState, AptNativeHash* pOrigObject)
+{
+    AptCIH* pParentCIH = pNewState->GetParentSprite();
+    AptCIH* pCurrentCIH = pState->pHead->pNext;
+    for (AptPseudoCIH_t* pNewControl = pNewState->GetFirstItem(); pNewControl; pNewControl = pNewControl->pNext)
+    {
+        while (pCurrentCIH && pCurrentCIH->nDepth < pNewControl->nDepth)
+        {
+            pCurrentCIH = pCurrentCIH->pNext;
+        }
+
+        if (pNewControl->pControl->eType != AptControlType_PlaceObject2)
+        {
+            if (pCurrentCIH && pCurrentCIH->nDepth == pNewControl->nDepth)
+            {
+                AptCIH* pNext = pCurrentCIH->pNext;
+                RemoveFromDisplayList(pOrigObject, pCurrentCIH);
+                pCurrentCIH = pNext;
+            }
+        }
+        else if (pCurrentCIH && pCurrentCIH->nDepth == pNewControl->nDepth)
+        {
+            AptCIH* pNext = pCurrentCIH->pNext;
+            ReplaceDisplyListItem(pOrigObject, pCurrentCIH, pNewControl, pParentCIH);
+            pCurrentCIH = pNext;
+        }
+        else
+        {
+            AddToDisplayList(pOrigObject, pNewControl, pParentCIH);
+        }
+    }
+}
+
+AptCIH* AptDisplayList::getInstanceAtDepth(int nDepth)
+{
+    AptCIH* pPrev;
+    AptCIH* pItem;
+    pState->findInst(nDepth, NULL, &pPrev, &pItem);
+    return pItem;
 }
 
 void AptDisplayListState::GetMovieclipInfo(AptMovieclipInformation* pMCInfo)

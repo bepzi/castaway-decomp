@@ -1,3 +1,4 @@
+#include "common/engine/manager/e_shaderman.h"
 #include "target/game/ui/targets/clptarget.h"
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/aptviewer.h"
@@ -20,7 +21,9 @@
 #include "target/game/optionsrecon.h"
 #include "common/engine/utility/e_vibrate.h"
 #include "common/base/core/wcharutil.h"
-#include "target/game/appmain.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "target/game/isiminstance.h"
+#include "target/game/simulator/core/planmanager.h"
 #include "common/base/stdio/ea_printf.h"
 #include <stdlib.h>
 #include <string.h>

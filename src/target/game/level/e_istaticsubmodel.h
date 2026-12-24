@@ -38,18 +38,19 @@ public:
     virtual void RebuildShaders();
     virtual const char* GetInstName(EInstance::InstType& type);
     virtual void GetBoundSphere(EBoundSphere& b);
-    virtual unsigned int GetSubModelId() { return m_subModelId; }
-    virtual EIStaticSubModel* GetStaticSubModel() { return this; }
     virtual bool HasModifiableColor();
     virtual void ModifyColor(unsigned int materialColorOverride);
     virtual void RealizeShaderTuning();
     virtual unsigned int GetModifiableColor();
     virtual InstanceData* GetInstanceData() { return &m_instanceData; }
+    virtual unsigned int GetSubModelId() { return m_subModelId; }
+    virtual EIStaticSubModel* GetStaticSubModel() { return this; }
     EIStaticSubModel();
     void Deallocate();
     void DeallocateModel();
     void SetupModel();
     void BuildDigests();
+    void DrawImmediate(ERC* prc);
     void DrawWithShadow(ELevelDrawData& renderParam, EMat4& shadowMatrix, E3DWindow* pShadowWin, float shadowAlpha);
     static void SkyOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);
     static void FaceOrderTableCallback(ELevelDrawData& renderParam, EOrderTableData* otd);

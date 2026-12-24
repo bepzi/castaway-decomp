@@ -8,6 +8,7 @@ class MidLotInstanceFactory
 public:
     MidLotInstanceFactory();
     EMidLotInstance* CreateMidLotInstance(EMidLotInstance::eMidLotObjectType lotType, MidLotObject* pLotData);
+    void DestroyMidLotInstance(EMidLotInstance* pLot);
     static MidLotInstanceFactory* GetSingleton();
 
     static MidLotInstanceFactory* s_pSingleton;

@@ -67,6 +67,12 @@ SimModelTSC6* SimCache::GetModelFromCacheByIndex(unsigned int index)
     return m_SimsCache[index].GetSimModel();
 }
 
+unsigned int SimCache::GetGUIDFromCacheByIndex(unsigned int index)
+{
+    EAutoMutex pcmut(m_simCacheMutex);
+    return m_SimsCache[index].GetGUID();
+}
+
 unsigned int SimCache::GetNumCachedSims()
 {
     EAutoMutex pcmut(m_simCacheMutex);

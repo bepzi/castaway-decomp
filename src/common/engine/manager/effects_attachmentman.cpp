@@ -1,6 +1,6 @@
+#include "common/engine/manager/effects_attachmentman.h"
 #include "common/base/e_standard_heap.h"
 #include "common/engine/resource/reffects_attachment.h"
-#include "common/engine/manager/effects_attachmentman.h"
 
 EffectsAttachmentManager g_effectsAttachmentMan;
 

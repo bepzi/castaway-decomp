@@ -13,8 +13,10 @@ class ESocialAnimationSetManager;
 class EShaderManager : public EResourceManager
 {
 public:
-    ERShader* AddRef(unsigned int id, EFile* pFile, int flags)
-    { return (ERShader*)EResourceManager::AddRef(id, pFile, flags); }
+    ERShader* AddRef(unsigned int id, EFile* pFile, int length)
+    { return (ERShader*)EResourceManager::AddRef(id, pFile, length); }
+    ERShader* AddRef(const char* name, EFile* pFile, int length)
+    { return (ERShader*)EResourceManager::AddRef(name, pFile, length); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);

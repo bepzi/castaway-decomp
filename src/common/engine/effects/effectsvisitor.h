@@ -10,11 +10,11 @@ namespace Effects
     class EffectsVisitor
     {
     public:
+        EffectsVisitor() {}
         virtual ~EffectsVisitor() {}
         virtual bool Visit(Effects::Effect&) = 0;
         virtual bool Visit(Effects::FastParticleEmitter& emitter) = 0;
         virtual bool Visit(Effects::EffectsSequencer&) = 0;
-        EffectsVisitor() {}
     };
 } // namespace Effects
 

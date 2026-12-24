@@ -15,7 +15,7 @@
 #include "common/engine/utility/e_vibrate.h"
 #include "target/game/optionsrecon.h"
 #include "target/game/statemachine/statemachineflow.h"
-#include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/core/e_app.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"
 

@@ -13,6 +13,7 @@
 #include "common/engine/manager/e_shaderman.h"
 #include "common/base/core/e_checksum.h"
 #include "common/engine/resource/e_rtexture.h"
+#include "target/game/eroom.h"
 #include "target/game/level/e_rleveltuning.h"
 #include "target/game/simulator/core/rooms.h"
 #include "common/base/stdio/ea_printf.h"
@@ -30,6 +31,8 @@ namespace
         bound.Add(extraPts, 2);
     }
 } // namespace
+
+E_IMPLEMENT_TYPE_STREAMING(EIStaticModel)
 
 EIStaticModel::EIStaticModel()
 {
@@ -488,6 +491,41 @@ void EIStaticModel::ChangeShader(unsigned int oldId, unsigned int newId)
     }
 }
 
+void EIStaticModel::ChangeShader(ERShader* pOldShader, unsigned int newId)
+{
+    if (!m_instanceData.m_pModel)
+    {
+        return;
+    }
+
+    for (int i = 0; i < m_instanceData.m_nDigest; i++)
+    {
+        if (m_instanceData.m_pDigest[i].m_pShader == pOldShader)
+        {
+            m_instanceData.m_pDigest[i].m_pShader->DelRef();
+            m_instanceData.m_pDigest[i].m_pShader = _shaderman.AddRef(newId, NULL, 0);
+        }
+    }
+}
+
+void EIStaticModel::ChangeShader(ERShader* pOldShader, ERShader* pNewShader)
+{
+    if (!m_instanceData.m_pModel)
+    {
+        return;
+    }
+
+    for (int i = 0; i < m_instanceData.m_nDigest; i++)
+    {
+        if (m_instanceData.m_pDigest[i].m_pShader == pOldShader)
+        {
+            m_instanceData.m_pDigest[i].m_pShader->DelRef();
+            m_instanceData.m_pDigest[i].m_pShader = pNewShader;
+            m_instanceData.m_pDigest[i].m_pShader->AddRef();
+        }
+    }
+}
+
 void EIStaticModel::RebuildShaders()
 {
     if (!m_instanceData.m_pModel)
@@ -525,6 +563,26 @@ bool EIStaticModel::HasMultiShader()
         }
     }
     return false;
+}
+
+void EIStaticModel::ReplaceTexture(ERTexture* pOldTexture, ERTexture* pNewTexture)
+{
+    if (!m_instanceData.m_pModel)
+    {
+        return;
+    }
+
+    for (int i = 0; i < m_instanceData.m_nDigest; i++)
+    {
+        ERShader* pShader = m_instanceData.m_pDigest[i].m_pShader;
+        for (int iRenderPass = 0; iRenderPass < pShader->GetNumRenderPasses(); iRenderPass++)
+        {
+            if (pShader->GetRTextureForRenderPass(iRenderPass) == pOldTexture)
+            {
+                pShader->ReplaceTexture(pNewTexture, iRenderPass);
+            }
+        }
+    }
 }
 
 static const int kCloneNameSize = 12;
@@ -768,6 +826,51 @@ void EIStaticModel::DrawImmediateNoShader(ERC* prc, EAnimController* pAC)
         for (int cSubModelShader = 0; cSubModelShader < nSubModelShaders; cSubModelShader++, pSubModelShader++)
         {
             pSubModelShader->DrawGeometry(prc);
+        }
+    }
+}
+
+void EIStaticModel::DrawImmediate(ERC* prc, EAnimController* pAC, unsigned int shaderId)
+{
+    if (!m_instanceData.m_pModel)
+    {
+        return;
+    }
+
+    if (IsHidden())
+    {
+        return;
+    }
+
+    int nSubModels = m_instanceData.m_pModel->m_subModels.GetSize();
+    ESubModel* pSubModel = NULL;
+    if (nSubModels)
+    {
+        pSubModel = &m_instanceData.m_pModel->m_subModels[0];
+    }
+
+    const EACNodeState* pNodeStates = NULL;
+    if (pAC)
+    {
+        pNodeStates = pAC->GetNodeStates();
+    }
+
+    for (int cSubModel = 0; cSubModel < nSubModels; cSubModel++, pSubModel++)
+    {
+        if (pSubModel->m_nNode != -1 && pNodeStates && (pNodeStates[pSubModel->m_nNode].flags & E_ACNS_HIDDEN))
+        {
+            continue;
+        }
+
+        int nSubModelShaders = pSubModel->m_subModelShaders.GetSize();
+        for (int cSubModelShader = 0; cSubModelShader < nSubModelShaders; cSubModelShader++)
+        {
+            ESubModelShader* pSubModelShader = &pSubModel->m_subModelShaders[cSubModelShader];
+            if (pSubModelShader->m_shaderId == shaderId && pSubModelShader->GetDisplayList())
+            {
+                pSubModelShader->m_pRShader->Select(prc, GetModifiableColor());
+                pSubModelShader->DrawGeometry(prc);
+            }
         }
     }
 }

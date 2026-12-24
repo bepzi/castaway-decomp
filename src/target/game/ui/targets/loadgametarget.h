@@ -54,7 +54,6 @@ public:
     };
 
 public:
-    static void SetupCreateASim(int lot, int neighborId);
     virtual void Update();
     virtual ~LoadGameTarget();
     virtual void SelectionCallback(int selection);

@@ -4,7 +4,6 @@
 #include <new>
 #include "common/base/core/e_typeinfo.h"
 
-#include "common/engine/manager/e_resourceman.h"
 #include "common/base/core/e_storable.h"
 #include "common/base/e_standard_heap.h"
 

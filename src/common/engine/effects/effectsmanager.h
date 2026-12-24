@@ -53,6 +53,7 @@ namespace Effects
                                                                TNodeList<Effects::EffectsManager::EffectEntry*>& list,
                                                                NLIteratorPtrType** ppIter);
         bool ForEachActiveEffect(Effects::EffectsVisitor& visitor);
+        bool ForEachDeletedEffect(Effects::EffectsVisitor& visitor);
         bool ForEachEffectInList(Effects::EffectsVisitor& visitor,
                                  TNodeList<Effects::EffectsManager::EffectEntry*>& list);
 

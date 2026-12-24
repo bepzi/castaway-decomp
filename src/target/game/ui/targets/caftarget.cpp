@@ -1,12 +1,19 @@
+#include "target/game/cas/casmediator.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "target/game/cas/cassimstate.h"
+#include "target/game/cas/cassimdescription.h"
+#include "common/engine/resource/e_rdataset.h"
+#include "target/game/aptauxpceorgl.h"
+#include "target/game/global.h"
+#include "target/game/simulator/core/neighbor.h"
+#include "common/engine/resource/e_rtexture.h"
+#include "target/game/ui/targets/m2mtarget.h"
 #include "target/game/ui/targets/castarget_tsc6.h"
 #include "target/game/ui/targets/caftarget.h"
 #include "target/game/assets/skeleton_enums.h"
-#include "target/game/cas/caseventinitcharacter.h"
-#include "target/game/cas/caseventchangefocus.h"
 #include "target/game/cas/caseventresetcharacterdraw.h"
-#include "target/game/ui/targets/cas_personal_target.h"
-#include "target/game/ui/targets/cas_archetype_target.h"
-#include "target/game/ui/targets/cas_grid_target.h"
+#include "target/game/cas/caseventchangefocus.h"
+#include "target/game/cas/caseventinitcharacter.h"
 #include "common/base/core/bitflags.h"
 #include <EASTL/vector.h>
 #include "target/game/ui/core/uibase.h"
@@ -14,9 +21,6 @@
 #include "target/game/ui/core/callback.hpp"
 #include "target/game/simulator/utility/stringbuffer2.h"
 #include <EASTL/stack.h>
-#include "target/game/simulator/core/neighbor.h"
-#include "target/game/cas/cassimrenderer.h"
-#include "target/game/cas/casmediator.h"
 #include "target/game/interactor/interactor.h"
 #include "common/base/core/e_vec3.h"
 #include "target/game/simulator/core/globs.h"
@@ -27,7 +31,7 @@
 #include "target/game/simulator/core/nghresfile.h"
 #include "target/game/ui/core/uidb.h"
 #include "target/game/ui/core/uisupport.h"
-#include "target/game/global.h"
+#include "target/game/cas/cassimrenderer.h"
 #include "target/game/statemachine/loadingscreenstate.h"
 #include "target/game/ui/core/uiscreenmanager.h"
 #include "target/game/simulator/core/objselector.h"
@@ -37,21 +41,16 @@
 #include "target/game/hoodmanager.h"
 #include "target/game/cas/simmodel.h"
 #include "target/game/cas/scenes/casscenedefault.h"
-#include "target/game/aptauxpceorgl.h"
-#include "target/game/cas/cassimstate.h"
 #include "target/game/plumbbob.h"
 #include "target/game/optionsrecon.h"
 #include "common/engine/utility/e_vibrate.h"
 #include "common/base/core/wcharutil.h"
 #include "target/game/ui/core/uiqd.h"
-#include "target/game/cas/cassimdescription.h"
 #include "common/engine/resource/e_rshader.h"
 #include "common/engine/graphics/e_rc.h"
 #include "common/base/core/e_vec4.h"
 #include "common/base/core/e_mat4.h"
 #include "common/engine/utility/e_ctrl.h"
-#include "common/engine/manager/e_ctrlmanager.h"
-#include "common/engine/resource/e_rdataset.h"
 #include "common/engine/manager/e_datasetman.h"
 #include "target/game/statemachine/statemachineflow.h"
 #include "target/game/simulator/core/inventory.h"
@@ -64,7 +63,6 @@
 #include "target/game/assets/models.h"
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
-#include "target/game/ui/targets/m2mtarget.h"
 #include "common/engine/graphics/e_graphics.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.h"
@@ -1053,6 +1051,15 @@ void CAFTarget::DrawPlumbBob(ERC* prc)
     m_pSelector->m_position = vHead;
     prc->Lights(&m_plumbBobLight);
     m_pSelector->Draw(prc);
+}
+
+CasMediator* CAFTarget::GetCharacterTargetMediator()
+{
+    if (m_pCharacterTarget)
+    {
+        return m_pCharacterTarget->GetMediator();
+    }
+    return NULL;
 }
 
 void CAFTarget::onButtonSelect()

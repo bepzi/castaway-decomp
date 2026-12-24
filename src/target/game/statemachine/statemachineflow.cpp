@@ -1,3 +1,4 @@
+#include "target/game/iobject.h"
 #include "target/game/statemachine/statemachineflow.h"
 
 StateMachineFlow::eGameState StateMachineFlow::m_stateRequest = GAMESTATE_NONE;

@@ -7,15 +7,8 @@
 #include "common/base/core/e_typeinfo.h"
 #include "common/base/e_standard_macros.h"
 
-E_IMPLEMENT_TYPE_STREAMING(EFontSize)
-E_IMPLEMENT_TYPE_STREAMING(EFontCharacter)
-E_IMPLEMENT_TYPE_STREAMING(EFontPage)
-
 E_IMPLEMENT_TYPE(EFontCharacter, 0);
-E_IMPLEMENT_TYPE(EFontPage, 0);
-E_IMPLEMENT_TYPE(EFontSize, 0);
-E_IMPLEMENT_TYPE(EFontData, 0);
-E_IMPLEMENT_TYPE(EMorphWeightChannelNodeDataPos, 0);
+E_IMPLEMENT_TYPE_STREAMING(EFontCharacter)
 
 void EFontCharacter::Write(EStream& s) { s << m_left << m_right << m_line << m_page; }
 
@@ -40,6 +33,11 @@ void EFontCharacter::Load(EFile& s)
             break;
     }
 }
+
+E_IMPLEMENT_TYPE(EFontPage, 0);
+E_IMPLEMENT_TYPE_STREAMING(EFontPage)
+
+EFontPage::EFontPage() : m_shaderId(0), m_pRShader(NULL) {}
 
 void EFontPage::Write(EStream& s) { s << m_shaderId << m_xsize << m_ysize; }
 
@@ -72,6 +70,16 @@ void EFontPage::DeallocateShader()
         m_pRShader->DelRef();
         m_pRShader = NULL;
     }
+}
+
+E_IMPLEMENT_TYPE(EFontSize, 0);
+E_IMPLEMENT_TYPE_STREAMING(EFontSize)
+
+EFontSize::EFontSize() : m_characters(kFontHashTableSize)
+{
+    m_lineSize = 0;
+    m_size = 0;
+    m_superSample = 1;
 }
 
 EFontSize::~EFontSize() { Deallocate(); }
@@ -125,6 +133,9 @@ void EFontSize::Load(EFile& s)
     }
 }
 
+E_IMPLEMENT_TYPE(EFontData, 0);
+E_IMPLEMENT_TYPE_STREAMING(EFontData)
+
 EFontData::EFontData() : m_kerningPairs(kFontHashTableSize)
 {
     m_baseline = 0;
@@ -177,3 +188,5 @@ void EFontData::Load(EFile& s)
             break;
     }
 }
+
+E_IMPLEMENT_TYPE(EMorphWeightChannelNodeDataPos, 0);

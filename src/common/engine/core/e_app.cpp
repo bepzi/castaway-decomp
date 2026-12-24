@@ -1,10 +1,11 @@
 #include "common/base/core/e_globalmanagerclient.h"
-#include "common/engine/core/e_app.h"
 #include "common/base/core/e_fixedstring.h"
-#include "common/engine/core/e_engine.h"
-#include <string.h>
+#include "common/engine/graphics/e_rc.h"
 #include "common/engine/resource/e_rmovie.h"
 #include "common/engine/manager/e_movieman.h"
+#include "common/engine/core/e_app.h"
+#include "common/engine/core/e_engine.h"
+#include <string.h>
 #include "common/engine/core/e_audio.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "common/base/core/e_thread.h"

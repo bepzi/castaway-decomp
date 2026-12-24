@@ -18,20 +18,11 @@
 #include "target/game/aptauxpceorgl.h"
 #include "target/game/ui/core/platformtextids.h"
 #include "target/game/ui/core/uidb.h"
-#include "target/game/cas/casmediator.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/Wii/homebuttonmenu.h"
 #include "target/game/statemachine/trcstate.h"
 #include "common/engine/ngc/e_ngcengine.h"
 #endif
-
-void LoadGameTarget::SetupCreateASim(int lot, int neighborId)
-{
-    UIDB::UIDBSetInt("CAS_mode", CasMediator::kCasModeInGame);
-    UIDB::UIDBSetInt("CAS_lotnumber", lot);
-    UIDB::UIDBSetInt("CAS_neighborID", neighborId);
-    UIDB::UIDBSetInt("PlayerNumber", 1);
-}
 
 LoadGameTarget::LoadGameTarget(M2MTarget* parent, const MemoryDevicePort_t& port_, int loadGameFlags_)
     : m_M2MparentTarget(parent)
@@ -786,6 +777,7 @@ void LoadGameTarget::SpawnWrongDeviceDialog()
             break;
     }
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (m_loadGameFlags & kLoadFlagOfferRetry)
     {
         selection0 = _globals.GetMemCardString("retry");
@@ -800,6 +792,12 @@ void LoadGameTarget::SpawnWrongDeviceDialog()
         selection2 = _globals.GetMemCardString("cancel");
         number_of_selections = 3;
     }
+#else
+    selection0 = _globals.GetMemCardString("ok");
+    selection1 = (const unsigned short*)L"";
+    selection2 = (const unsigned short*)L"";
+    number_of_selections = 1;
+#endif
 
     backoutEnabled = 1;
     preselected = kSelection0;

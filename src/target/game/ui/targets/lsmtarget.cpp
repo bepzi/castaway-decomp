@@ -18,6 +18,7 @@
 #include "common/base/core/wcharutil.h"
 #include "target/game/aptauxpceorgl.h"
 #include "common/engine/resource/e_rshader.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "common/base/stdio/ea_printf.h"
 #include "target/game/assets/samples.h"
 #include "target/game/assets/shaders.h"

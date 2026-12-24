@@ -1,3 +1,4 @@
+#include "common/engine/resource/e_rbinary.h"
 #include "target/game/statemachine/inlevel.h"
 #include "target/game/statemachine/thesims.h"
 #include "target/game/ui/targets/h2dtarget.h"
@@ -22,12 +23,11 @@
 #include "target/game/interactor/interactor.h"
 #include "mustates.h"
 #include "loadingscreenstate.h"
-#include "common/engine/manager/e_ctrlmanager.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/statemachine/trcstate.h"
 #include "target/game/Wii/homebuttonmenu.h"
 #endif
-#include "common/engine/resource/e_rbinary.h"
+#include "common/engine/manager/e_ctrlmanager.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/core/objectmodule.h"
 #include "target/game/simulator/core/nghresfile.h"
@@ -43,6 +43,7 @@
 #include "target/game/ui/targets/msotarget.h"
 #include "target/game/ui/targets/pertarget.h"
 #include "target/game/ui/targets/pcttarget.h"
+#include "target/game/simulator/core/planmanager.h"
 #include "target/game/assets/samples.h"
 #include "common/base/e_standard_macros.h"
 
@@ -715,6 +716,18 @@ void InLevelBaseState::SavePlayerInteractorState() const
     else
     {
         _globals._playerInteractorType[0] = InteractorModule::DIRECT_INTERACTOR;
+    }
+}
+
+void InLevelBaseState::RestorePlayerInteractorState()
+{
+    if (_globals._playerInteractorType[0] == InteractorModule::RAY_INTERACTOR)
+    {
+        m_InteractorType = InteractorModule::RAY_INTERACTOR;
+    }
+    else if (_globals._playerInteractorType[0] == InteractorModule::DIRECT_INTERACTOR)
+    {
+        m_InteractorType = InteractorModule::DIRECT_INTERACTOR;
     }
 }
 

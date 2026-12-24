@@ -275,6 +275,13 @@ float EPictureInPicture::ClampToPixelY(float y)
     return cy;
 }
 
+void EPictureInPicture::SetZoomAndSize(int zoom, int size)
+{
+    m_Zoom = zoom;
+    m_Size = size;
+    setupPortal();
+}
+
 void EPictureInPicture::resetPiP()
 {
     m_IsPiPActive = false;

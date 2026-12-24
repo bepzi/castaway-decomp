@@ -38,7 +38,9 @@ static const char* const MMU_CANCEL_BUTTON = "MMU_CANCEL_BUTTON";
 static const char* const MMU_SET_DEVMENU_STATE = "MMU_SET_DEVMENU_STATE";
 static const char* const MMU_NGH_INDEX = "MMU_NGH_INDEX";
 static const char* const MMU_LOT_INDEX = "MMU_LOT_INDEX";
-char NghFileNames[16][16] = {
+static const int kNumNghFiles = 16;
+static const int kNghFileNameLength = 16;
+char NghFileNames[kNumNghFiles][kNghFileNameLength] = {
     "DEFAULT.NGH",     "author.ngh",      "HutRecipe1.ngh", "HutRecipe2.ngh", "HutRecipe3.ngh", "HutRecipe4.ngh",
     "HutRecipe5.ngh",  "HutRecipe6.ngh",  "HutRecipe7.ngh", "HutRecipe8.ngh", "HutRecipe9.ngh", "HutRecipe10.ngh",
     "HutRecipe11.ngh", "HutRecipe12.ngh", "Island02.ngh",   "Island03.ngh",
@@ -487,6 +489,15 @@ void MMUTarget::LaunchSavedGame()
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PREGAME);
 }
 
+void MMUTarget::LaunchSelectedLot()
+{
+    _gd.SetAuthorMode(true);
+    _gd.m_bLoadDefaultNeighborhood = true;
+    _app.SetNghName(NghFileNames[m_nghSelected]);
+    _app.SetStartLot(m_lotSelected + 1);
+    StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PREGAME);
+}
+
 unsigned short* MMUTarget::GetListItemName(const char* szVar)
 {
     if (m_currentMode == NGH_SCREEN)
@@ -537,18 +548,70 @@ unsigned short* MMUTarget::GetLotListItemName(const char* szVar) const
     return outString;
 }
 
-const unsigned short* MMUTarget::GetNeighborhoodName(bool bFree)
+void MMUTarget::OnNeighborhoodSelected(const char* szParams)
 {
-    if (bFree)
+    unsigned int index = AtoI(szParams);
+    if (index < kNumNghFiles)
     {
-        return _globals.GetNewUIString("free_name_neighborhood", NULL);
+        m_nghSelected = index;
+        _app.SetNghName(NghFileNames[index]);
     }
-    return _globals.GetNewUIString("default_neighborhood_name", NULL);
+}
+
+void MMUTarget::OnLotSelected(const char* szParams)
+{
+    unsigned int index = AtoI(szParams);
+    if (GetHouseNameText(index + 1))
+    {
+        m_lotSelected = index;
+    }
+}
+
+void MMUTarget::SetDevelopmentMenuVariable(const char* szCommand, const char* szParams)
+{
+    if (!strcmp(MMU_SET_DEVMENU_STATE, szCommand))
+    {
+        m_previousMode = m_currentMode;
+        m_currentMode = (MMU_MODE)AtoI(szParams);
+        if (m_currentMode == MAIN_SCREEN)
+        {
+            AptViewer_CallFunction("mmuShow", NULL, NULL, 0, NULL);
+            m_pMMSTarget->UnpauseSlideshow();
+        }
+        else
+        {
+            m_pMMSTarget->PauseSlideshow();
+            AptViewer_CallFunction("mmuHide", NULL, NULL, 0, NULL);
+        }
+    }
+    else if (!strcmp(MMU_NGH_INDEX, szCommand))
+    {
+        OnNeighborhoodSelected(szParams);
+        m_previousMode = m_currentMode;
+        m_currentMode = LOT_SCREEN;
+    }
+    else if (!strcmp(MMU_LOT_INDEX, szCommand))
+    {
+        OnLotSelected(szParams);
+        LaunchSelectedLot();
+    }
 }
 
 void MMUTarget::OnCancelKeyPressed(const char*, const char*) {}
 
 void MMUTarget::OnSquareKeyPressed(const char*, const char*) {}
+
+void MMUTarget::LaunchKeyboard()
+{
+    m_pK2YTarget = new K2YTarget();
+
+    K2YTarget::KeyboardWorkOrder KeyboardWorkorder;
+    KeyboardWorkorder.m_TitleLookup = "free_name_neighborhood";
+    KeyboardWorkorder.m_DefaultText = _globals.GetNewUIString("default_neighborhood_name", NULL);
+    KeyboardWorkorder.m_DestinationString = UIDB::UIDBGetString("Player1LastName");
+    m_pK2YTarget->StartUp(&KeyboardWorkorder, 1, K2YTarget::K2Y_GENERIC_NAME);
+    m_pK2YTarget->SetRouterCompletionString("K2Y_done");
+}
 
 void MMUTarget::RemoveKeyboard() { SAFE_DELETE(m_pK2YTarget); }
 

@@ -64,7 +64,7 @@ struct AptDisplayList
     void removeClonedObject(AptCIH* pItem);
     AptDisplayList();
     ~AptDisplayList();
-    bool hasMasks();
+    void showMasks();
     void render(AptRenderingContext* pRenderingContext, AptMaskRenderOperation eMaskOperation);
     void _getBoundingRect(AptRenderingContext* pRenderingContext, AptRect* pRect);
     void tick();
@@ -75,6 +75,8 @@ struct AptDisplayList
     AptCIH* AddToDisplayList(AptNativeHash* pHash, AptPseudoCIHT* pNewControl, AptCIH* pParentCIH);
     void ReplaceDisplyListItem(AptNativeHash* pHash, AptCIH* pOriginalItem, AptPseudoCIH_t* pNewItem, AptCIH* pParent);
     void mergeState(AptPseudoDisplayList* pNewState, AptNativeHash* pOrigObject, bool bJumpAhead);
+    void updateState(AptPseudoDisplayList* pNewState, AptNativeHash* pOrigObject);
+    AptCIH* getInstanceAtDepth(int nDepth);
 
     AptDisplayListState* pState;
 };

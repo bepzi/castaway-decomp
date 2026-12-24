@@ -13,6 +13,8 @@
 #include "target/game/global.h"
 #include "target/game/eorhouse.h"
 #include "target/game/statemachine/loadingscreenstate.h"
+#include "target/game/ui/targets/m2mtarget.h"
+#include "target/game/ui/targets/tsupport.h"
 #include "target/game/simulator/core/globs.h"
 #include "target/game/simulator/qdata/levellightingdata.h"
 #include "target/game/level/e_levelman.h"
@@ -77,8 +79,8 @@ RandomLotInfo CHouseSelectMap::s_lots[kNumRandomLots] = {
     { 27, EVec3(37.8f, 7.32f, 17.07f), EVec3(8.17f, 13.31f, 1.5f) },
 };
 const float CHouseSelectMap::s_fNextLotBaseWaitTime = 15.0f;
-const float CHouseSelectMap::kFadeInTime = 0.75f;
 const float CHouseSelectMap::kFadeOutTime = 1.25f;
+const float CHouseSelectMap::kFadeInTime = 0.75f;
 
 CHouseSelectMap::CHouseSelectMap()
     : m_pCamera(NULL)

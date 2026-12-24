@@ -14,6 +14,8 @@ class EModelManager : public EResourceManager
 public:
     ERModel* AddRef(unsigned int id, EFile* pFile, int length)
     { return (ERModel*)EResourceManager::AddRef(id, pFile, length); }
+    ERModel* AddRef(const char* name, EFile* pFile, int length)
+    { return (ERModel*)EResourceManager::AddRef(name, pFile, length); }
     virtual EAHeap* GetHeap();
     virtual bool CanCache(EResource*) { return true; }
     virtual EResource* AllocateAndLoadResource(EFile* pFile, unsigned int, unsigned int id);

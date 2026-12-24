@@ -4,6 +4,15 @@
 
 EScratchBuffMan _scratchBuffMan;
 
+EScratchBuffMan::EScratchBuffMan()
+{
+    m_pBuffer = NULL;
+    m_pCurrentOwner = NULL;
+    m_pFile = NULL;
+    m_line = 0;
+    m_buffSize = 0xDEADBEEF;
+}
+
 EScratchBuffMan::~EScratchBuffMan()
 {
     MainHeap()->Free(m_pBuffer);

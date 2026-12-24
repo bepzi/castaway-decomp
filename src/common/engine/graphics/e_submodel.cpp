@@ -217,6 +217,19 @@ void ESubModel::PromoteCurrentBrowseMorphTarget(int* currentBrowseMorphTargetInd
     }
 }
 
+bool ESubModel::CreateLatticeList(TArray<BSplineVolume, TArrayERModelAllocator>* volumeList)
+{
+    bool status = true;
+    for (int i = 0; i < m_subModelShaders.GetSize(); i++)
+    {
+        if (!m_subModelShaders[i].CreateLatticeList(volumeList))
+        {
+            status = false;
+        }
+    }
+    return status;
+}
+
 void ESubModel::CreateLatticeParameterVerts(TArray<BSplineVolume, TArrayERModelAllocator>* volumeList)
 {
     for (int i = 0; i < m_subModelShaders.GetSize(); i++)
@@ -255,6 +268,27 @@ bool ESubModel::HasModifiableColor()
     {
         if (m_subModelShaders[i].CanColorBeModified())
         {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ESubModel::ModifyColor(unsigned int color)
+{
+    for (int i = 0; i < m_subModelShaders.GetSize(); i++)
+    {
+        m_subModelShaders[i].ModifyColor(color);
+    }
+}
+
+bool ESubModel::GetModifiableColor(unsigned int& color)
+{
+    for (int i = 0; i < m_subModelShaders.GetSize(); i++)
+    {
+        if (m_subModelShaders[i].CanColorBeModified())
+        {
+            color = m_subModelShaders[i].GetModifiableColor();
             return true;
         }
     }

@@ -189,6 +189,7 @@ class ProjectConfig:
             None  # List of precompiled headers
         )
         self.linker_version: Optional[str] = None  # mwld version
+        self.ps2ld_tag: Optional[str] = None  # Git commit (PS2)
         self.output_name: Optional[str] = None  # File name of the linked executable (PS2)
         self.splat_python: Optional[Path] = None  # If None, set up a virtual environment (PS2)
         self.version: Optional[str] = None  # Version name
@@ -668,6 +669,20 @@ def generate_build_ninja(
             },
         )
 
+    ps2ld = build_tools_path / "ps2ld.exe"
+    if config.is_ps2():
+        if config.ps2ld_tag is None:
+            sys.exit("ProjectConfig.ps2ld_tag missing")
+        n.build(
+            outputs=ps2ld,
+            rule="download_tool",
+            implicit=download_tool,
+            variables={
+                "tool": "ps2ld",
+                "tag": config.ps2ld_tag,
+            },
+        )
+
     binutils_implicit = None
     if config.binutils_path:
         binutils = config.binutils_path
@@ -716,7 +731,16 @@ def generate_build_ninja(
     n.build(
         outputs="tools",
         rule="phony",
-        inputs=[dtk, sjiswrap, wrapper, compilers_implicit or compilers, binutils, objdiff, splat_implicit],
+        inputs=[
+            dtk,
+            sjiswrap,
+            wrapper,
+            compilers_implicit or compilers,
+            binutils,
+            objdiff,
+            splat_implicit,
+            ps2ld if config.is_ps2() else None,
+        ],
     )
     n.newline()
 
@@ -769,13 +793,15 @@ def generate_build_ninja(
     link_implicit = mwld_implicit
 
     if config.is_ps2():
-        # The split assembly and the link go through GNU binutils
+        # GNU as aligns every section to 16 bytes. The linker script aligns them as they are in the game
         gnu_as = binutils / f"mips-linux-gnu-as{EXE}"
-        gnu_as_cmd = f"{gnu_as} $asflags -o $out $in"
-        gnu_as_implicit = [binutils_implicit or gnu_as, build_path / "include" / "macro.inc"]
-        gnu_ld = binutils / f"mips-linux-gnu-ld{EXE}"
-        link_cmd = f"{gnu_ld} $ldflags -o $out @$out.rsp"
-        link_implicit = [binutils_implicit or gnu_ld]
+        gnu_as_cmd = (
+            f"{CHAIN}{gnu_as} $asflags -o $out $in"
+            f" && {binutils / f'mips-linux-gnu-objcopy{EXE}'} --set-section-alignment .*=4 $out"
+        )
+        gnu_as_implicit = [binutils_implicit or gnu_as, config.config_path.with_name("macro.inc")]
+        link_cmd = f"{wrapper_cmd}{ps2ld} $ldflags -o $out @$out.rsp"
+        link_implicit = [ps2ld, wrapper_implicit]
 
     if os.name != "nt":
         transform_dep = config.tools_dir / "transform_dep.py"
@@ -838,18 +864,11 @@ def generate_build_ninja(
         )
         transform_gcc_dep = config.tools_dir / "transform_gcc_dep.py"
         leave_working_dir = f"cd $root && $python {transform_gcc_dep} $basefile.d $working_dir"
-        # Both assemblers write symbol tables that GNU ld rejects (local symbols past sh_info). objcopy writes them anew.
-        # It moves .mdebug without updating the file offsets inside, which crashes ld, so that goes, and so do the
-        # compiler's marker labels, which are undefined symbols in an object without code.
-        objcopy = binutils / f"mips-linux-gnu-objcopy{EXE}"
         fix_gcc_names = config.tools_dir / "fix_gcc_names.py"
-        fix_object = (
-            f"{objcopy} -R .mdebug -N gcc2_compiled. -N __gnu_compiled_cplusplus $out && $python {fix_gcc_names} $out"
-        )
+        fix_object = f"$python {fix_gcc_names} $out"
         ee_gcc_implicit = [
             compilers_implicit or ee_gcc,
             wrapper_implicit,
-            binutils_implicit or objcopy,
             transform_gcc_dep,
             fix_gcc_names,
         ]
@@ -885,15 +904,6 @@ def generate_build_ninja(
             description="EE-GCC $out",
             depfile="$basefile.d",
             deps="gcc",
-        )
-        n.newline()
-
-        strip_unused = config.tools_dir / "strip_unused.py"
-        n.comment("Remove the functions that the original linker removed")
-        n.rule(
-            name="strip_unused",
-            command=f"$python {strip_unused} $in $out",
-            description="STRIP $out",
         )
         n.newline()
 
@@ -1303,17 +1313,6 @@ def generate_build_ninja(
 
             return obj_path
 
-        def strip_build(built_obj_path: Path, split_obj_path: Path, obj_name: str) -> Path:
-            link_obj_path = build_path / "link" / f"{Path(obj_name).with_suffix('.o')}"
-            n.build(
-                outputs=link_obj_path,
-                rule="strip_unused",
-                inputs=[built_obj_path, split_obj_path],
-                implicit=strip_unused,
-            )
-            n.newline()
-            return link_obj_path
-
         def add_unit(build_obj: BuildConfigUnit, link_step: LinkStep):
             obj_path, obj_name = build_obj["object"], build_obj["name"]
             obj = objects.get(obj_name)
@@ -1358,8 +1357,6 @@ def generate_build_ninja(
 
             if link_built_obj and built_obj_path is not None:
                 # Use the source-built object
-                if config.is_ps2() and obj_path is not None:
-                    built_obj_path = strip_build(built_obj_path, Path(obj_path), obj_name)
                 link_step.add(built_obj_path)
             elif obj_path is not None:
                 # Use the original (extracted) object

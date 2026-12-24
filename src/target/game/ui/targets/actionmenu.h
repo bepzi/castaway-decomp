@@ -3,7 +3,9 @@
 
 #include "target/game/simulator/utility/bstring2.h"
 #include "target/game/simulator/core/interaction.h"
+#if defined(EA_PLATFORM_REVOLUTION)
 #include "target/game/interactor/interactor.h"
+#endif
 #include "target/game/ui/core/uibase.h"
 
 class BString2;
@@ -34,6 +36,7 @@ public:
     static const int kMenuStackSize = 8;
     static const int kMaxVisibleItems = 6;
     static const int kNum2LineMoreItems = 2;
+#if defined(EA_PLATFORM_REVOLUTION)
     static const float m_ActionMenuPosition_BottomY;
     static const float m_ActionMenuPosition_ItemWidth;
     static const float m_ActionMenuPosition_ItemHeight;
@@ -43,6 +46,10 @@ public:
     static const float m_ActionMenuPNObjectIcon_Width;
     static const float m_ActionMenuPNObjectIcon_Height;
     static const float m_sfTiltChangeThreshold;
+    static float m_ActionMenuPosition_BottomX;
+    static float m_ActionMenuPreviousObjectIcon_X;
+    static float m_ActionMenuNextObjectIcon_X;
+#endif
 
 public:
     static int GetControllerStatus(EController* pCtrl);
@@ -89,6 +96,7 @@ public:
     bool IsMenuAvailable() const { return !m_IMUVisible; }
 #if defined(EA_PLATFORM_REVOLUTION)
     bool IsDPDOverMenu() { return m_bDPDOverMenu; }
+    bool CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevious);
 #endif
     bool IsMenuActive() const
     {
@@ -122,13 +130,13 @@ public:
     void BackOutMenu();
     void AcceptMenu();
     void CloseMenu(bool dcObjectChange);
-    bool CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevious);
     void TerminateMenu(bool dcObjectChange);
     void InitMenuStack();
     void InstallGetLocalizationItems();
     void UpdateGetLocalizationItems(int selected);
     void DoRefresh(int selectedIndex, int framingIndex);
     void DoHide();
+    const char* GetLocalizationItem(unsigned int index);
     void PushControllerButtonFilter(bool usingClassicMode);
     void PopControllerButtonFilter();
     void SortSelectedSimToBottom(ActionMenu::MenuItem* in_menu, ActionMenu::MenuItem* parent_menu);
@@ -136,10 +144,6 @@ public:
     void SetupHarvestCount(int n);
     ActionMenu::MenuItem* GetCurrentSubMenu() const { return m_pMenuStack[m_nMenuDepth]->GetSubMenu(); }
     unsigned int GetSelectedItemIndex() const { return m_nMenuSelect; }
-
-    static float m_ActionMenuPosition_BottomX;
-    static float m_ActionMenuPreviousObjectIcon_X;
-    static float m_ActionMenuNextObjectIcon_X;
 
 private:
     unsigned int m_nMenuItemCount;

@@ -27,7 +27,7 @@ public:
     {
         kHudTransitionNone = 0,
         kHudTransitionMainMenu = 1,
-        kHudTransitionUnknown3 = 3
+        kHudTransitionCreateASim = 3
     };
 
     enum HudState
@@ -96,8 +96,12 @@ public:
     bool RemoveHUDControl(short a, short b) const;
     bool ManageHUD(short a, short b, short c);
     bool ApplyMotiveCurveArray(unsigned int namespaceID, short curveTable);
+    void GotoCAS(int neighborId, int playerNum);
     void GotoMainMenu();
+    void RequestTransition(unsigned int transition, int playerNum);
+    int GetMotiveCurveTableSize() const;
     bool GetHUDMode() const { return m_hudMode != 0; }
+    bool IsHUDHidden() const { return m_nHUDState == kHudStateHidden; }
 
     unsigned int GetHudTransitionTarget() const { return m_transitionRequested; }
 

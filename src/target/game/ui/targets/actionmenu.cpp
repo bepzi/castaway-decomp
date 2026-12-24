@@ -1,13 +1,20 @@
 #include "target/game/ui/targets/actionmenu.h"
 #include "target/game/ui/core/uibase.h"
+#include "target/game/isiminstance.h"
+#include "target/game/ui/targets/g2dtarget.h"
+#include "common/engine/manager/e_ctrlmanager.h"
+#include "common/engine/resource/e_rfont.h"
+#include "target/game/boneparticle.h"
+#include "target/game/flashpimenu.h"
 #include "target/game/ui/core/callback.hpp"
+#include "target/game/ui/targets/uisimulatorsupport.h"
+#include "target/game/ui/targets/hudtarget.h"
 #include "target/game/interactor/interactor.h"
 #include "common/engine/utility/e_ctrl.h"
 #include "common/base/core/e_locstring.h"
 #include "target/game/interactor/interactormanager.h"
 #include "target/game/interactor/directinteractor.h"
 #include "target/game/interactor/objectmanipulator.h"
-#include "target/game/flashpimenu.h"
 #include "target/game/gamedata.h"
 #include "target/game/aptviewer.h"
 #include "target/game/aptauxpceorgl.h"
@@ -18,18 +25,16 @@
 #include "target/game/ui/core/uisupport.h"
 #include "common/engine/graphics/e_graphics.h"
 #include "target/game/global.h"
+#include "common/engine/resource/e_rtexture.h"
 #include "target/game/ui/targets/castarget_tsc6_enums.h"
+#include "common/engine/core/e_app.h"
 #include "target/game/simulator/core/object.h"
-#include "g2dtarget.h"
 #include "target/game/ui/core/uiaudio.h"
 #include "target/game/ui/core/uiqd.h"
-#include "target/game/ui/targets/uisimulatorsupport.h"
-#include "hudtarget.h"
 #include "common/engine/utility/e_vibrate.h"
 #include "target/game/optionsrecon.h"
 #include "common/base/core/wcharutil.h"
 #include "target/game/simulator/core/person.h"
-#include "target/game/isiminstance.h"
 #include "target/game/simulator/core/objselector.h"
 #include "common/engine/core/e_engine.h"
 #include "common/base/stdio/ea_printf.h"
@@ -37,6 +42,7 @@
 #include "target/game/assets/shaders.h"
 #include "common/base/e_standard_macros.h"
 
+#if defined(EA_PLATFORM_REVOLUTION)
 float ActionMenu::m_ActionMenuPosition_BottomX = 0.834f;
 float ActionMenu::m_ActionMenuPreviousObjectIcon_X = 0.6f;
 float ActionMenu::m_ActionMenuNextObjectIcon_X = 0.805f;
@@ -49,6 +55,8 @@ const float ActionMenu::m_ActionMenuPNObjectIcon_Y = 0.745f;
 const float ActionMenu::m_ActionMenuPNObjectIcon_Width = 0.1f;
 const float ActionMenu::m_ActionMenuPNObjectIcon_Height = 0.1f;
 const float ActionMenu::m_sfTiltChangeThreshold = 0.1f;
+#endif
+
 static const char* const IMU_exists = "IMU_exists";
 static const char* const IMU_DirectControl = "IMU_DirectControl";
 static const char* const IMU_draw_one = "IMU_draw_one";
@@ -146,12 +154,14 @@ ActionMenu::ActionMenu()
     InstallAudio("IMU_SndRefresh", kSample_ui_select);
     InstallUpdate(UIUpdateTable::eHighPriority);
 
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_pGfx->GetWiiWideScreen())
     {
         m_ActionMenuPosition_BottomX = 1.2f;
         m_ActionMenuPreviousObjectIcon_X = 0.97f;
         m_ActionMenuNextObjectIcon_X = 1.18f;
     }
+#endif
 
     _globals.m_pUIScreenManager->LoadUIScreen(UIScreenID_InteractionMenu);
 }
@@ -525,6 +535,7 @@ void ActionMenu::CloseMenu(bool dcObjectChange)
     }
 }
 
+#if defined(EA_PLATFORM_REVOLUTION)
 bool ActionMenu::CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevious)
 {
     bool bRetVal = false;
@@ -551,6 +562,7 @@ bool ActionMenu::CheckCursorOnNextPreviousIcons(EController* pCtrl, bool bPrevio
 
     return bRetVal;
 }
+#endif
 
 void ActionMenu::Update()
 {
@@ -1178,6 +1190,14 @@ void ActionMenu::DoHide()
     m_IMUUsable = false;
     PopControllerButtonFilter();
     Install2DObject(IMU_icon, kShader_empty, 0);
+}
+
+const char* ActionMenu::GetLocalizationItem(unsigned int index)
+{
+    if (index < m_nMenuItemCount)
+        return m_IMUItemsTable[index];
+
+    return NULL;
 }
 
 ActionMenu::MenuItem::MenuItem()

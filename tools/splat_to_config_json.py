@@ -18,9 +18,7 @@ from splat.util import options
 # Where a segment that is never loaded (the section headers after the image) sits while linking.
 UNMAPPED_VRAM = 0x70000000
 
-# The alignments a section can have. GNU as gives every section of a split unit the largest one, so the linker script
-# overrides it with the smallest and aligns each section as its address in the game shows.
-MIN_ALIGN = 4
+# The largest alignment to assume for a section that config.yml gives none.
 MAX_ALIGN = 16
 
 # A function that still has its address for a name, as splat writes it.
@@ -28,6 +26,7 @@ FUNCTION_BLOCK = re.compile(
     r"^glabel (?P<name>func_[0-9A-F]{8})\n(?P<code>.*?)^endlabel (?P=name)\n", re.MULTILINE | re.DOTALL
 )
 INSTRUCTION = re.compile(r"/\* \w+ [0-9A-F]{8} ([0-9A-F]{8}) \*/\s+(\S+)")
+BRANCH = re.compile(r"\*/\s+b")
 JUMP = re.compile(r"(j|jr|b\w*)$")
 
 
@@ -49,7 +48,7 @@ def write_ldscript(path: Path, entries: list) -> None:
         vram = top.vram_start
         if vram is None:
             vram = 0 if top.rom_start == 0 else UNMAPPED_VRAM
-        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x}) SUBALIGN({MIN_ALIGN})")
+        lines.append(f"    .{top.name} {vram:#x} : AT({top.rom_start:#x})")
         lines.append("    {")
         lines.append("        FILL(0x00000000);")
         for entry in sorted(loaded, key=lambda e: e.segment.rom_start):
@@ -57,18 +56,20 @@ def write_ldscript(path: Path, entries: list) -> None:
         lines.append("    }")
         if bss:
             start = min(e.segment.vram_start for e in bss)
-            lines.append(f"    .{top.name}_bss {start:#x} (NOLOAD) : SUBALIGN({MIN_ALIGN})")
+            lines.append(f"    .bss {start:#x} (NOLOAD) :")
             lines.append("    {")
             for entry in sorted(bss, key=lambda e: e.segment.vram_start):
                 lines += section_lines(entry)
             lines.append("    }")
-    lines += ["    /DISCARD/ :", "    {", "        *(.reginfo .mdebug* .pdr .comment .MIPS.* .gnu* .note*);", "    }", "}"]
-    lines.append(f"INCLUDE {options.opts.undefined_syms_auto_path.as_posix()}")
+    lines.append("}")
+    # splat lists some names here that it does define, at addresses inside of a word
+    undefined_syms = options.opts.undefined_syms_auto_path.read_text(encoding="UTF-8")
+    lines += [f"PROVIDE({line.removesuffix(';')});" for line in undefined_syms.splitlines() if line]
     path.write_text("\n".join(lines) + "\n", encoding="UTF-8")
 
 
 def section_lines(entry) -> list[str]:
-    align = MAX_ALIGN
+    align = entry.segment.align or MAX_ALIGN
     while (entry.segment.vram_start or 0) % align:
         align //= 2
     return [f"        . = ALIGN({align});", f"        *{object_name(entry)}({entry.section_link});"]
@@ -109,6 +110,22 @@ def drop_leftover_labels(asm_path: Path) -> None:
     """
     text = asm_path.read_text(encoding="UTF-8")
     asm_path.write_text(FUNCTION_BLOCK.sub(lambda m: m[0] if is_function(m) else m["code"], text), encoding="UTF-8")
+
+
+def add_loop_labels(asm_path: Path) -> None:
+    """Give a function that branches to its own start a local label there.
+
+    GNU as leaves a branch to a global label to the linker, but ps2ld can't resolve it.
+    """
+    lines = asm_path.read_text(encoding="UTF-8").splitlines()
+    start, name = 0, None
+    for i, line in enumerate(lines):
+        if line.startswith("glabel "):
+            start, name = i, line.split()[1].rstrip(",")
+        elif name and line.endswith(f" {name}") and BRANCH.search(line):
+            lines[start] = lines[start].removesuffix("\n1:") + "\n1:"
+            lines[i] = line.removesuffix(name) + "1b"
+    asm_path.write_text("\n".join(lines) + "\n", encoding="UTF-8")
 
 
 def is_function(block: re.Match) -> bool:
@@ -153,6 +170,7 @@ def generate_config_json(config_yml: Path, build_folder: Path) -> tuple[str, lis
         asm_paths[name] = entry.src_paths[0]
         if entry.segment.type == "asmtu":
             drop_leftover_labels(entry.src_paths[0])
+            add_loop_labels(entry.src_paths[0])
         obj_path = (build_folder / "obj").as_posix() + object_name(entry)
         config_json["units"].append(
             {

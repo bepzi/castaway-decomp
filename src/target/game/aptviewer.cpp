@@ -22,6 +22,7 @@
 #include "common/engine/ngc/e_ngcrc.h"
 #endif
 
+AptViewer* _gpAptViewer;
 static QTimer s_qtimerInside;
 static QTimer s_qtimerOutside;
 float AptViewer::repeatSeconds = 0.0f;
@@ -42,7 +43,7 @@ static const int kInitialRepeatRate = 22;
 static const int kFastestRepeatRate = 12;
 static const int kRepeatRateStep = 3;
 
-const char* AptViewer::GetLoadFunctionsName() { return "loadFunctions"; }
+bool AreFlashFunctionsLoaded() { return AptIsFunctionDefined("loadFunctions"); }
 
 AptViewer* CreateAptViewer() { return _gpAptViewer = new AptViewer; }
 

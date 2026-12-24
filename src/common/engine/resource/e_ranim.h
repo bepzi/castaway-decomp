@@ -10,13 +10,13 @@
 #include "common/base/core/e_array.h"
 #include "common/engine/graphics/e_animnodedatapos.h"
 #include "common/engine/graphics/e_morphweightchannelnodedatapos.h"
-#include "common/engine/manager/e_animman.h"
+#include "common/engine/resource/e_animnote.h"
 #include "common/engine/resource/eanimdef.h"
 #include "common/engine/resource/e_resource.h"
+#include "common/engine/manager/e_animman.h"
 #include "common/base/core/e_vec3.h"
 
 struct EAnimEvent;
-struct EAnimNote;
 class EFile;
 class ETypeInfo;
 class TArrayERAnimAllocator;
@@ -36,43 +36,6 @@ struct EAnimEvent
     int frame;
     unsigned int data;
     EAnimEventType type;
-};
-
-namespace anim
-{
-    enum PropKind
-    {
-        kAnchor = 0,
-        kFootstep = 1,
-        kInterruptable = 2,
-        kLeftHand = 3,
-        kRightHand = 4,
-        kSound = 5,
-        kXEvt = 6,
-        kRumble = 7,
-        kShadowEvt = 8,
-        kSplash = 9,
-        kParticle = 10,
-        kCameraBloom = 11,
-        kCameraBlur = 12,
-        kFrameEffectsBloom = 13,
-        kFrameEffectsMotionBlur = 14,
-        kFrameEffectsDepthOfField = 15,
-        kParticleContinual = 16,
-        kParticleContinualOn = 17,
-        kParticleContinualOff = 18,
-        kIKLeftHand = 19,
-        kIKRightHand = 20,
-        kIKLeftFoot = 21,
-        kIKRightFoot = 22
-    };
-} // namespace anim
-
-struct EAnimNote
-{
-    int m_time;
-    int m_kind;
-    EString m_value;
 };
 
 class ERAnimBitArray : public EBitArray

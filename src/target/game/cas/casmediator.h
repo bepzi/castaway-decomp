@@ -41,6 +41,7 @@ public:
     void AddListener(CasListener* listener);
     void RemoveListener(CasListener* listener);
     void RemoveAllListeners();
+    int GetNumListeners() const;
     void PostEvent(const CasEvent& event) const;
     void SetScene(CasScene* pScene);
     bool IsCameraMoving();

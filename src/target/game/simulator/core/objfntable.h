@@ -19,6 +19,7 @@ public:
     virtual void SetCheckTreeID(ObjEntryPoint, short) = 0;
     virtual int Load(unsigned int fileID, short id) = 0;
     static ObjFnTable* CreateInstance();
+    static void DestroyInstance(ObjFnTable* p);
     ObjFnTable() {}
 };
 

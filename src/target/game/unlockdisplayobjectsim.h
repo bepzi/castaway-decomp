@@ -15,6 +15,7 @@ public:
     virtual void Setup();
     virtual bool ServiceDataReady();
     CUnlockDisplayObjectSim();
+    void Shutdown();
 
 private:
     cXPerson* m_pPerson;

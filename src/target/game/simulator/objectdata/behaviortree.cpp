@@ -54,6 +54,8 @@ signed short ObjectDataBehaviorTree::GetNumNodes() const { return mpData->numNod
 
 unsigned char ObjectDataBehaviorTree::GetType() const { return mpData->type; }
 
+void ObjectDataBehaviorTree::SetType(unsigned char type) { mpData->type = type; }
+
 static const int kBehaviorTreeVersion1 = -32767;
 static const int kBehaviorTreeVersion2 = -32766;
 static const int kMaxOldTreeParams = 4;
@@ -75,6 +77,8 @@ unsigned char ObjectDataBehaviorTree::GetNumParams() const
     return kMaxOldTreeParams;
 }
 
+void ObjectDataBehaviorTree::SetNumParams(unsigned char numParams) { mpData->numParams = numParams; }
+
 unsigned char ObjectDataBehaviorTree::GetNumLocals() const
 {
     if (GetStructVersion() >= kBehaviorTreeVersion2)
@@ -91,6 +95,8 @@ unsigned char ObjectDataBehaviorTree::GetNumLocals() const
     }
     return 0;
 }
+
+void ObjectDataBehaviorTree::SetNumLocals(unsigned char numLocals) { mpData->numLocals = numLocals; }
 
 unsigned char ObjectDataBehaviorTree::GetTreeVersion() const { return mpData->treeVersion; }
 

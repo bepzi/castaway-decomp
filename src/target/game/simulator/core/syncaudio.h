@@ -78,15 +78,22 @@ public:
     };
 
 public:
-    static void RestartQueueTimer(EClock& timer);
     virtual ~SyncAudio();
     SyncAudio();
     int ReserveSoundChannel();
     void ReleaseSoundChannel(int channelNumber);
+    bool IsSoundChannelBound(int channelNumber);
+    EVoice* GetSoundChannelVoice(int channelNumber);
+    void SetSoundChannelVolume(int channelNumber, float leftVolume, float rightVolume);
     bool PreloadSyncSample(unsigned int resNumber);
     bool IsLoadedSyncSample(unsigned int resNumber);
     void UnloadSyncSample(unsigned int resNumber);
     void ClearCommandQueue();
+    void SetQueueActive(bool active);
+    void QueueSyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume);
+    int ReleaseAbandonedChannels();
+    void UpdateCommandQueue();
+    void SwapCommandQueues();
     void PlaySyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume);
     void ActuallyPlaySyncSample(unsigned int resNumber, int channelNumber, float leftVolume, float rightVolume);
     void CleanUpAllChannelsAndSamples();

@@ -29,6 +29,20 @@ ObjectDataBehaviorConstants::ObjectDataBehaviorConstants()
 {
 }
 
+ObjectDataBehaviorConstants& ObjectDataBehaviorConstants::operator=(const ObjectDataBehaviorConstants& other)
+{
+    m_objDataID = other.m_objDataID;
+    SetValueCount(other.CountValues());
+    SetIsTuning(other.IsTuning());
+
+    for (int i = 0; i < CountValues(); i++)
+    {
+        values[i] = other.values[i];
+        valueNames[i] = other.valueNames[i];
+    }
+    return *this;
+}
+
 ObjectDataBehaviorConstants::~ObjectDataBehaviorConstants()
 {
     if (values)
@@ -42,6 +56,12 @@ ObjectDataBehaviorConstants::~ObjectDataBehaviorConstants()
 }
 
 signed short ObjectDataBehaviorConstants::CountValues() const { return flags & kBehaviorConstantsCountMask; }
+
+const char* ObjectDataBehaviorConstants::GetValueName(int index) const { return valueNames[index].c_str(); }
+
+void ObjectDataBehaviorConstants::SetValueName(int index, const char* name) { valueNames[index] = name; }
+
+void ObjectDataBehaviorConstants::SetValue(int index, signed short value) { values[index] = value; }
 
 void ObjectDataBehaviorConstants::SetValueCount(int count)
 {

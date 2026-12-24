@@ -756,6 +756,8 @@ char* MSOTarget::GetNewlyAvailableList()
     return retData;
 }
 
+void MSOTarget::SetShopLevel(int shopLevel) { m_ShopLevel = shopLevel; }
+
 PlazaStoreBakery::PlazaStoreBakery()
 {
     InitializeItemManager();
@@ -883,4 +885,37 @@ void PlazaStoreCoffee::InitializeItemManager()
     m_ItemManager.Initialize(&filter);
 }
 
-void MakeIHRecord() { IHRecord record; }
+IHRecord* MakeIHRecord(IHRecord* parent, Interaction* pAction, const BString2& name)
+{
+    IHRecord* record = new IHRecord;
+    record->prev = NULL;
+    record->next = NULL;
+    record->parent = parent;
+    record->nextChild = NULL;
+    record->action = pAction;
+    record->name = name;
+    if (parent)
+    {
+        if (parent->nextChild)
+        {
+            record->InsertBefore(parent->nextChild);
+        }
+        parent->nextChild = record;
+    }
+    return record;
+}
+
+void AddInteractionRecord(IHRecord* root, Interaction* pAction)
+{
+    const BString2& name = pAction->GetName();
+    int tagSeparator = name.find('/', 1);
+    if (tagSeparator > 0)
+    {
+        IHRecord* tag = MakeIHRecord(root, NULL, name.substr(1, tagSeparator - 1));
+        MakeIHRecord(tag, pAction, name.substr(tagSeparator + 1));
+    }
+    else
+    {
+        MakeIHRecord(root, pAction, name.substr(1));
+    }
+}

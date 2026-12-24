@@ -1,3 +1,4 @@
+#include "common/engine/resource/e_rshader.h"
 #include "common/engine/effects/frameeffects.h"
 #include "common/engine/effects/frameeffectsmanager.h"
 #include <math.h>

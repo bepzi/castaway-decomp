@@ -24,13 +24,15 @@ public:
     virtual ~LoadingScreenStateMachine();
     virtual void Startup();
     virtual void Update(float fDeltaSeconds);
-    static bool IsFadedIn();
     CLoadingScreen* GetLoadingScreen() { return m_pLoadingScreen; }
     void LoadStarted() { m_startLoad = false; }
     bool IsLoadComplete() { return m_finishLoad; }
     static LoadingScreenStateMachine* GetSingleton() { return s_pSM; }
+    static bool IsFadingIn() { return GetSingleton()->m_startLoad; }
+    static bool IsFadedIn() { return GetSingleton()->IsIrisTransitionInComplete(); }
+    static bool IsFadingOut() { return GetSingleton()->IsIrisTransitionInProgress(); }
+    static bool IsFadedOut() { return GetSingleton()->IsIrisTransitionOutComplete(); }
     void LoadFinished() { m_finishLoad = true; }
-    static bool IsFadingIn();
     bool IsIrisTransitionInComplete();
     bool IsIrisTransitionOutComplete();
     void IrisTransitionIn();
@@ -99,10 +101,6 @@ public:
     IrisTransitionOutState(int id) : StateMachineState(id, -1) {}
 };
 
-void LssDummyPrintf(const char*, ...);
-
-inline bool LoadingScreenStateMachine::IsFadingIn() { return GetSingleton()->m_startLoad; }
-inline bool LoadingScreenStateMachine::IsFadedIn() { return GetSingleton()->IsIrisTransitionInComplete(); }
 inline float LoadingScreenWaitingForLoadState::IsReadyToLoad()
 { return ((LoadingScreenStateMachine*)GetStateMachine())->IsReadyToLoad(); }
 

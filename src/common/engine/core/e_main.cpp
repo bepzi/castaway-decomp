@@ -54,3 +54,5 @@ extern "C" int main(int argc, char** argv)
 #if defined(EA_PLATFORM_PS2)
 extern "C" void InitMemoryBeforeMain() { EPs2Engine::InitMemoryManager(); }
 #endif
+
+void SetExitFunction(void (*pExitFunc)()) { _pExitFunc = pExitFunc; }

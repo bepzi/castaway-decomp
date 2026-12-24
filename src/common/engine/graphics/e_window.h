@@ -5,6 +5,7 @@
 #include "common/base/e_standard_heap.h"
 #include "common/base/core/e_rect.h"
 #include "common/base/core/e_mat4.h"
+#include "common/base/core/e_vec2.h"
 
 class E3DWindow;
 class ERC;
@@ -27,11 +28,6 @@ public:
 
     virtual ~EWindow();
     virtual void Select(ERC* prc);
-    virtual void WindowMatrixChanged() {}
-    virtual void InputCoordinatesChanged() {}
-    virtual void OutputCoordinatesChanged() {}
-    virtual void SetRenderSurface(ERenderSurface* pSurface, int which);
-    virtual E3DWindow* Cast3DWindow() { return NULL; }
     void* operator new(size_t size) { return MainHeap()->MallocAlignedWrapper(size, 16, 0, 0); }
     void operator delete(void* p) { MainHeap()->Free(p); }
     void SetRect(const TRect<float>& rect)
@@ -40,23 +36,57 @@ public:
         SetOutputCoordinates(rect);
         SetClip(rect);
     }
-    static EWindow* GetCurrentWindow() { return m_pCurrentWindow; }
-    static E3DWindow* GetCurrent3DWindow() { return m_pCurrent3DWindow; }
+    void SetCoordinates(const TRect<float>& rIn, const TRect<float>& rOut)
+    {
+        SetInputCoordinates(rIn);
+        SetOutputCoordinates(rOut);
+    }
+    void OutToIn(const EVec2& vOut, EVec2& vIn)
+    {
+        vIn.x = (vOut.x - m_mWindow[3][0]) / m_mWindow[0][0];
+        vIn.y = (vOut.y - m_mWindow[3][1]) / m_mWindow[1][1];
+    }
     EWindow();
+    EWindow(const TRect<float>& rect);
     static void ScaleForScreenshot(bool bEnable, int scaleX, int scaleY, int offsetX, int offsetY);
     static void ScaleOutputRectForScreenshot(TRect<float>* r);
+    static void UnscaleOutputRectForScreenshot(TRect<float>* r);
     void OutToIn(float x, float y, float& xIn, float& yIn)
     {
         xIn = (x - m_mWindow[3][0]) / m_mWindow[0][0];
         yIn = (y - m_mWindow[3][1]) / m_mWindow[1][1];
+    }
+    void InToOut(const EVec2& vIn, EVec2& vOut)
+    {
+        vOut.x = vIn.x * m_mWindow[0][0] + m_mWindow[3][0];
+        vOut.y = vIn.y * m_mWindow[1][1] + m_mWindow[3][1];
     }
     void InToOut(float x, float y, float& xOut, float& yOut)
     {
         xOut = x * m_mWindow[0][0] + m_mWindow[3][0];
         yOut = y * m_mWindow[1][1] + m_mWindow[3][1];
     }
+    void InToOutSize(float width, float height, float& widthOut, float& heightOut)
+    {
+        widthOut = width * m_mWindow[0][0];
+        heightOut = height * m_mWindow[1][1];
+    }
+    void InToOutSize(const EVec2& vIn, EVec2& vOut)
+    {
+        vOut.x = vIn.x * m_mWindow[0][0];
+        vOut.y = vIn.y * m_mWindow[1][1];
+    }
+    bool IsOutputRectSet() const { return !m_outputRectNeedsSetting; }
+    static EWindow* GetCurrentWindow() { return m_pCurrentWindow; }
+    static E3DWindow* GetCurrent3DWindow() { return m_pCurrent3DWindow; }
+    virtual void WindowMatrixChanged() {}
+    virtual void InputCoordinatesChanged() {}
+    virtual void OutputCoordinatesChanged() {}
+    virtual void SetRenderSurface(ERenderSurface* pSurface, int which);
+    virtual E3DWindow* Cast3DWindow() { return NULL; }
     void CalcWindowMat();
     void CalcClip();
+    void CalcClipIn();
     void SetClip(const TRect<float>& rClip);
     void SetInputCoordinates(const TRect<float>& rIn);
     void SetOutputCoordinates(const TRect<float>& rOut);

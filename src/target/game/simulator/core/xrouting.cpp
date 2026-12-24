@@ -378,6 +378,21 @@ void XRoute::ClearCurrentGoal()
     fMaxScore = -1;
 }
 
+int XRoute::GetMaxScore()
+{
+    if (fMaxScore == -1)
+    {
+        for (RouteGoal* goal = begin(); goal != end(); ++goal)
+        {
+            if (goal->score > fMaxScore)
+            {
+                fMaxScore = goal->score;
+            }
+        }
+    }
+    return fMaxScore;
+}
+
 RoutingSlot* XRoute::GetRoutingSlot() { return &fSlot; }
 
 int XRoute::DebugCountGoals()
