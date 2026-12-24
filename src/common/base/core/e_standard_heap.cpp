@@ -463,9 +463,11 @@ void operator delete(void* address) { MainHeap()->Free(address); }
 
 void operator delete[](void* address) { MainHeap()->Free(address); }
 
+#if defined(EA_PLATFORM_PS2) || defined(EA_PLATFORM_REVOLUTION)
 extern "C" void* malloc(size_t size) { return MainHeap()->MallocWrapper(size, 0); }
 
 extern "C" void free(void* pAddress) { MainHeap()->Free(pAddress); }
+#endif
 
 void* operator new(size_t size, const char*) { return MainHeap()->MallocWrapper(size, 0); }
 

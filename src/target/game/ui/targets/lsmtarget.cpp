@@ -528,7 +528,7 @@ void LSMTarget::Update()
 
         if (m_displayState == eMapState_map)
         {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             UpdateStickDeflection();
             EVec2 edgeInfluence;
             m_CursorTracker.Update(EVec2(m_CurrentXStickDeflection, m_CurrentYStickDeflection), m_CursorPoint,

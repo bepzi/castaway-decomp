@@ -1990,7 +1990,7 @@ void ERLevel::Draw(ERC* prc)
         DrawInstancesWithShadow(m_shadowReceiverList);
         _ngcRenderer.UseShadowTexture(false);
     }
-#elif defined(EA_PLATFORM_PS2)
+#else
     DrawShadowCasters(m_shadowCasterList, maxReflectionSubModels, false);
 #endif
 
@@ -2279,12 +2279,12 @@ void ERLevel::ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*)
         lightProj[1][1] = lightScreenZ;
         lightProj[2][3] = -1.0f;
         lightProj[3][3] = 0.0f;
-#if defined(EA_PLATFORM_PS2)
-        lightProj[2][2] = -(kShadowFarPlane + kShadowNearPlane) / (kShadowFarPlane - kShadowNearPlane);
-        lightProj[3][2] = -2.0f * kShadowFarPlane * kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
         lightProj[2][2] = -kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
         lightProj[3][2] = -kShadowFarPlane * kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
+#else
+        lightProj[2][2] = -(kShadowFarPlane + kShadowNearPlane) / (kShadowFarPlane - kShadowNearPlane);
+        lightProj[3][2] = -2.0f * kShadowFarPlane * kShadowNearPlane / (kShadowFarPlane - kShadowNearPlane);
 #endif
 
         m_shadowWin.m_nearPlane = kShadowNearPlane;
@@ -2313,7 +2313,7 @@ void ERLevel::ShadowSetup(EVec3 lightPos, EBoundSphere bSphere, ERC*)
     m_shadowMatrix = plane.dropShadow;
 }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
 static const int kShadowMapSize = 256;
 
 void ERLevel::DrawShadowCasters(const TNodeList<EInstance*>& list,
@@ -2336,7 +2336,14 @@ void ERLevel::DrawShadowCasters(const TNodeList<EInstance*>& list,
     rsd.flags = E_RSD_CLEAR | E_RSD_UNKNOWN8;
     rsd.format = E_RSD_FORMAT_16BIT;
     rsd.bgColor = EVec3(0.0f);
+#if defined(EA_PLATFORM_PS2)
     _ps2Gfx.m_pShadowMapRenderSurface = _pGfx->CreateRenderSurface(rsd);
+#else
+#error "Create the shadow map surface here; GetShadowMapRenderSurface must return it, and NULL once it is destroyed"
+#error "Override EGraphics::GetShadowMapTexture to return the texture of the shadow map surface"
+#error "Override EShader::SelectForShadowMask to draw the shadow casters in plain white"
+#error "Make ERC::TextureMatrix take E_TCSRC_POSITION as world positions, which the shadow matrix expects"
+#endif
 
     for (NLIteratorPtrType* iShadow = list.Head(); iShadow; iShadow = ENodeList::Next(iShadow))
     {
@@ -2353,7 +2360,14 @@ void ERLevel::DrawShadowCasters(const TNodeList<EInstance*>& list,
         }
     }
 
+#if defined(EA_PLATFORM_PS2)
     _pGfx->Destroy(_ps2Gfx.m_pShadowMapRenderSurface);
+#else
+    _pGfx->Destroy(_pGfx->GetShadowMapRenderSurface());
+    m_dd.DirtyLights();
+    m_dd.DirtyModelMatrix();
+    m_dd.DirtyViewMatrix();
+#endif
 }
 #endif
 
@@ -2380,6 +2394,9 @@ inline void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
     ShadowSetup(m_shadowLightPos, bndSphere, m_dd.prc);
 #if defined(EA_PLATFORM_PS2)
     m_shadowWin.SetRenderSurface(_ps2Gfx.m_pShadowMapRenderSurface, EWindow::kDefaultRenderSurface);
+#elif !defined(EA_PLATFORM_REVOLUTION)
+    ERenderSurface* pRenderSurface = _pGfx->GetShadowMapRenderSurface();
+    m_shadowWin.SetRenderSurface(pRenderSurface, EWindow::kDefaultRenderSurface);
 #endif
     m_shadowWin.Select(m_dd.prc);
 
@@ -2393,6 +2410,9 @@ inline void ERLevel::PreDrawShadows(const EBoundSphere& bndSphere)
     m_dd.prc->SetBlendMode(E_BLEND_SRC, E_BLEND_DST, E_BLENDALPHA_SRC, E_BLEND_DST, 0.0f, 0);
 #if defined(EA_PLATFORM_REVOLUTION)
     _ngcGfx.PrepareFrameBufferToRenderShadow(m_dd.prc);
+#else
+    TRect<float> rect(1.0f, 1.0f, pRenderSurface->GetXSize() - 2.0f, pRenderSurface->GetYSize() - 2.0f);
+    m_dd.prc->Scissor(&rect);
 #endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_LIGHTING);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
@@ -2408,6 +2428,8 @@ void ERLevel::PostDrawShadows()
 #else
 #if defined(EA_PLATFORM_REVOLUTION)
     _ngcGfx.CopyFrameBufferToShadowTexture(m_dd.prc);
+#else
+    m_dd.pWin->Select(m_dd.prc);
 #endif
     m_dd.prc->DisableGeometryModes(E_GEOMETRY_SHADOW | E_GEOMETRY_CULLFRONT);
     m_dd.prc->EnableGeometryModes(E_GEOMETRY_LIGHTING);
@@ -2447,7 +2469,7 @@ inline void ERLevel::DrawOuterLotInstancesWithShadow(int maxReflectionSubModels,
 
 void ERLevel::DrawInstancesWithShadow(const TNodeList<EBaseInstance*>& list)
 {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     m_dd.prc->AlphaTest(false, E_ALPHATEST_GEQUAL, 0.5f, 0);
     m_dd.prc->ZTest(true, E_ZTEST_LEQUAL, 1, 0);
     m_dd.prc->EnableRasterModes(E_RASTER_ALPHABLEND | E_RASTER_TEXTURE, 0);
@@ -2495,11 +2517,11 @@ bool ERLevel::DrawInstanceToShadowTexture(EBaseInstance* pInstance, bool bSim)
         unsigned int visFlags = m_dd.pWin->Test(bndSphere);
         if (!(visFlags & E_VIS_CULLED))
         {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             PreDrawShadows(bndSphere);
 #endif
             pInstance->DrawShadow(m_dd);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             PostDrawShadows();
 #endif
             return true;
@@ -2511,7 +2533,9 @@ bool ERLevel::DrawInstanceToShadowTexture(EBaseInstance* pInstance, bool bSim)
 
 void ERLevel::UpdatePerRoomData()
 {
-#if defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_REVOLUTION)
+    UpdateFloorLighting();
+#else
     if (m_isFloorLightingCompleted)
     {
         return;
@@ -2526,8 +2550,6 @@ void ERLevel::UpdatePerRoomData()
     {
         m_isFloorLightingCompleted = true;
     }
-#else
-    UpdateFloorLighting();
 #endif
 }
 

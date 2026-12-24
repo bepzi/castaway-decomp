@@ -16,7 +16,7 @@ static const int kIdleThreadPriority = 102;
 #elif defined(EA_PLATFORM_REVOLUTION)
 static const int kIdleThreadPriority = 30;
 #else
-static const int kIdleThreadPriority = 0;
+static const int kIdleThreadPriority = 5;
 #endif
 
 static int StartEngine(int argc, char** argv)
@@ -34,6 +34,8 @@ extern "C" int main(int argc, char** argv)
 #if defined(EA_PLATFORM_REVOLUTION)
     ENgcEngine::InitMemoryManager();
     ENgcEngine::InitConsole();
+#elif !defined(EA_PLATFORM_PS2)
+#error "The memory manager is not set up for this platform"
 #endif
 
     StartEngine(argc, argv);

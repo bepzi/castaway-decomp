@@ -315,7 +315,7 @@ void InteractorModule::ObjectManipulator::Update(float deltaT)
                 {
                     GradualCenterToObject();
                 }
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 else if (m_bStickCentered[kMoveStick] == true && !m_bJustPickedUpObject)
                 {
                     LockCursorToObject();
@@ -767,7 +767,7 @@ void InteractorModule::GrabManipulator::OnCommandPressed(
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CW:
             if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_RIGHT))
             {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 OnUndoButton();
 #endif
             }
@@ -784,7 +784,7 @@ void InteractorModule::GrabManipulator::OnCommandPressed(
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CCW:
             if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_LEFT))
             {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 OnUndoButton();
 #endif
             }

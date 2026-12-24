@@ -31,6 +31,8 @@ protected:
 ENgcFileSystem _eorFileSys;
 #elif defined(EA_PLATFORM_PS2)
 EPs2FileSystem _eorFileSys;
+#else
+#error "_eorFileSys is not defined for this platform"
 #endif
 
 EFileStream::EFileStream() : m_pEorFile(NULL) {}

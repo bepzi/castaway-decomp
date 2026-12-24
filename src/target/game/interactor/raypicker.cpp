@@ -47,6 +47,11 @@ static const int kPickColorStep = 8;
 static const int kPickColorOffset = 2;
 static const float kPickColorMax = 255.0f;
 static const float kPickColorBias = 0.0f;
+#else
+static const int kPickColorStep = 1;
+static const int kPickColorOffset = 0;
+static const float kPickColorMax = 255.0f;
+static const float kPickColorBias = 0.0f;
 #endif
 
 RayPicker::RayPicker()
@@ -134,11 +139,11 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImage(
     prc->Lights(&lightList);
 
     prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
-#if defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_REVOLUTION)
+    prc->DisableRasterModes(E_RASTER_DITHER, 0);
+#else
     prc->DisableRasterModes(E_RASTER_TEXTURE, 0);
     prc->DisableRasterModes(E_RASTER_ANTIALIAS, 0);
-#elif defined(EA_PLATFORM_REVOLUTION)
-    prc->DisableRasterModes(E_RASTER_DITHER, 0);
 #endif
     prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 1);
 
@@ -462,11 +467,11 @@ eastl::vector<ISimInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampl
     prc->Lights(&lightList);
 
     prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
-#if defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_REVOLUTION)
+    prc->DisableRasterModes(E_RASTER_DITHER, 0);
+#else
     prc->DisableRasterModes(E_RASTER_TEXTURE, 0);
     prc->DisableRasterModes(E_RASTER_ANTIALIAS, 0);
-#elif defined(EA_PLATFORM_REVOLUTION)
-    prc->DisableRasterModes(E_RASTER_DITHER, 0);
 #endif
     prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 1);
 
@@ -717,11 +722,11 @@ eastl::vector<EInstance*, eastl::allocator>& RayPicker::CreateImageMultiSampledW
     prc->Lights(&lightList);
 
     prc->DisableRasterModes(E_RASTER_ALPHABLEND, 0);
-#if defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_REVOLUTION)
+    prc->DisableRasterModes(E_RASTER_DITHER, 0);
+#else
     prc->DisableRasterModes(E_RASTER_TEXTURE, 0);
     prc->DisableRasterModes(E_RASTER_ANTIALIAS, 0);
-#elif defined(EA_PLATFORM_REVOLUTION)
-    prc->DisableRasterModes(E_RASTER_DITHER, 0);
 #endif
     prc->Stencil(E_STENCILWRITE_COLOR_ALPHA, E_STENCILTEST_NONE, 1);
 

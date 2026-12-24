@@ -283,7 +283,7 @@ void SWSTarget::SetVariable(const char* szCommand, const char* szParams)
                 !pRecord->pPerson->IsAtWork())
             {
                 m_cameraPerson = pRecord->pPerson;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 UIAUDIO::Instance()->PlaySound(kSample_ui_select);
 #endif
             }

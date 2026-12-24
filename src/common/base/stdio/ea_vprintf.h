@@ -10,7 +10,11 @@
 #define va_arg_double(AP) va_arg(AP, double)
 #endif
 
+#if defined(EA_PLATFORM_PS2) || defined(EA_PLATFORM_REVOLUTION)
 typedef __va_list_struct* VaListArgument;
+#else
+typedef va_list VaListArgument;
+#endif
 
 int Vsnprintf(char* pDestination, size_t n, const char* pFormat, VaListArgument arguments);
 int Vsprintf(char* pDestination, const char* pFormat, VaListArgument arguments);

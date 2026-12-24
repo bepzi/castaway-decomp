@@ -114,18 +114,18 @@ public:
     virtual EMovie* AllocMovie() = 0;
     virtual void FreeMovie(EMovie*) = 0;
     virtual void SetUpNormalMapMatrix();
-#if defined(EA_PLATFORM_REVOLUTION)
-    bool GetWiiWideScreen() const { return m_bWiiFullScreen; }
-    float GetWiiWideScreenXScale() const { return m_WiiWideScreenXScale; }
-    float GetWiiWideScreenXOffset() const { return m_WiiWideScreenXOffset; }
-    float GetWiiWideScreenXOffsetScaled() const { return m_WiiWideScreenXOffsetScaled; }
-    void SetWiiWideScreen(bool bFullScreen);
-#else // no widescreen mode
+#if defined(EA_PLATFORM_PS2)
     bool GetWiiWideScreen() const { return false; }
     float GetWiiWideScreenXScale() const { return 1.0f; }
     int GetWiiWideScreenXOffset() const { return 0; }
     int GetWiiWideScreenXOffsetScaled() const { return 0; }
     void SetWiiWideScreen(bool) {}
+#else
+    bool GetWiiWideScreen() const { return m_bWiiFullScreen; }
+    float GetWiiWideScreenXScale() const { return m_WiiWideScreenXScale; }
+    float GetWiiWideScreenXOffset() const { return m_WiiWideScreenXOffset; }
+    float GetWiiWideScreenXOffsetScaled() const { return m_WiiWideScreenXOffsetScaled; }
+    void SetWiiWideScreen(bool bFullScreen);
 #endif
     int GetScreenXSize() { return m_xScreen; }
     int GetScreenYSize() { return m_yScreen; }
@@ -178,7 +178,7 @@ protected:
     bool m_allowWireframe;
     bool m_renderOnlyFirstPass;
     float m_AspectRatio;
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     bool m_bWiiFullScreen;
     float m_WiiWideScreenXScale;
     float m_WiiWideScreenXOffset;
@@ -193,21 +193,7 @@ int GetWidescreenOffset();
 
 extern EGraphics* _pGfx;
 
-#if defined(EA_PLATFORM_REVOLUTION)
-#define GFX_SAFE_DESTROY(p)                   \
-    do                                        \
-    {                                         \
-        if (p)                                \
-        {                                     \
-            if (_pGfx->NeedFlushToDestroy(p)) \
-            {                                 \
-                _pGfx->Flush();               \
-            }                                 \
-            _pGfx->Destroy(p);                \
-            p = NULL;                         \
-        }                                     \
-    } while (0)
-#else
+#if defined(EA_PLATFORM_PS2)
 #define GFX_SAFE_DESTROY(p)                                  \
     do                                                       \
     {                                                        \
@@ -221,6 +207,20 @@ extern EGraphics* _pGfx;
             }                                                \
             p = NULL;                                        \
         }                                                    \
+    } while (0)
+#else
+#define GFX_SAFE_DESTROY(p)                   \
+    do                                        \
+    {                                         \
+        if (p)                                \
+        {                                     \
+            if (_pGfx->NeedFlushToDestroy(p)) \
+            {                                 \
+                _pGfx->Flush();               \
+            }                                 \
+            _pGfx->Destroy(p);                \
+            p = NULL;                         \
+        }                                     \
     } while (0)
 #endif
 

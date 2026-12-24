@@ -22,7 +22,7 @@ static const int kApplicationThreadPriority = 97;
 #elif defined(EA_PLATFORM_REVOLUTION)
 static const int kApplicationThreadPriority = 24;
 #else
-static const int kApplicationThreadPriority = 0;
+static const int kApplicationThreadPriority = 3;
 #endif
 
 EApp* _pApp = NULL;
@@ -156,7 +156,7 @@ void EApp::SystemUpdate()
             m_pRMovie = NULL;
         }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         _pEngine->ExitMovieMode();
 #endif
         CleanupAfterMovie();

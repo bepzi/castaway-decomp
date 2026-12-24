@@ -46,6 +46,7 @@
 #include "target/game/assets/movies.h"
 #include "common/base/e_standard_macros.h"
 #include "common/engine/graphics/e_window.h"
+#include "common/engine/core/e_audio.h"
 #include "common/engine/core/e_engine.h"
 #if defined(EA_PLATFORM_REVOLUTION)
 #include "common/engine/ngc/e_ngcengine.h"
@@ -77,7 +78,7 @@ GameData::GameData()
     , m_bDrawBlackOneFrame(false)
     , m_bWasCtrlOneUnplugged(false)
     , m_bWasCtrlTwoUnplugged(false)
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     , m_bIgnoreSecondController(true)
 #endif
     , m_pCharacterTarget(NULL)
@@ -964,7 +965,19 @@ static void DrawNoCtrlMessage(ERC* prc, const unsigned short* szMessage)
 
 bool GameData::SystemPreDraw(ERC* prc)
 {
-#if defined(EA_PLATFORM_PS2)
+#if defined(EA_PLATFORM_REVOLUTION)
+    int status = ENgcEngine::NgcDvdGetDriveStatus();
+    switch (status)
+    {
+        default:
+            return true;
+        case DVD_STATE_NO_DISK:
+        case DVD_STATE_COVER_OPEN:
+        case DVD_STATE_WRONG_DISK:
+        case DVD_STATE_RETRY:
+            return false;
+    }
+#else
     bool bConnected = _pCtrlMan->GetPlayerMapped() ?
                           (_pCtrlMan->GetController(0)->GetStatus() & EController::kStatusConnectedMask) ==
                               EController::kStatusConnectedMask :
@@ -1025,20 +1038,6 @@ bool GameData::SystemPreDraw(ERC* prc)
     }
 
     return false;
-#elif defined(EA_PLATFORM_REVOLUTION)
-    int status = ENgcEngine::NgcDvdGetDriveStatus();
-    switch (status)
-    {
-        default:
-            return true;
-        case DVD_STATE_NO_DISK:
-        case DVD_STATE_COVER_OPEN:
-        case DVD_STATE_WRONG_DISK:
-        case DVD_STATE_RETRY:
-            return false;
-    }
-#else
-    return true;
 #endif
 }
 

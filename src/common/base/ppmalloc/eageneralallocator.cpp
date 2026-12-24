@@ -1,8 +1,7 @@
 #include "common/base/ppmalloc/eageneralallocator.h"
 #include "common/base/stdio/ea_printf.h"
 #include <cstring>
-
-extern "C" void* malloc(size_t size);
+#include <stdlib.h>
 
 static const size_t kPageSize = 4096;
 #if defined(EA_PLATFORM_PS2)

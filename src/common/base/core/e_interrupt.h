@@ -9,6 +9,8 @@ inline void EEnableInterrupts() { OSEnableInterrupts(); }
 #include <eekernel.h>
 inline void EDisableInterrupts() { DIntr(); }
 inline void EEnableInterrupts() { EIntr(); }
+#else
+#error "EDisableInterrupts and EEnableInterrupts are not defined for this platform"
 #endif
 
 #endif

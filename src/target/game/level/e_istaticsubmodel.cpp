@@ -157,6 +157,9 @@ void EIStaticSubModel::DrawWithShadow(ELevelDrawData& renderParam,
     EShader::SetShadowAlpha(shadowAlpha);
 #if defined(EA_PLATFORM_PS2)
     EPs2Shader::SetupShadowPass(renderParam.prc);
+#elif !defined(EA_PLATFORM_REVOLUTION)
+    renderParam.prc->SetBlendMode(E_BLEND_ZERO, E_BLEND_SRC, E_BLENDALPHA_FIX, E_BLEND_DST,
+                                  ECLAMP(shadowAlpha, 0.0f, 1.0f), 0);
 #endif
     renderParam.prc->Texture(_pGfx->GetShadowMapTexture(), 0);
     renderParam.prc->TextureMatrix(&shadowMatrix, E_TCSRC_POSITION, false, false, 0);

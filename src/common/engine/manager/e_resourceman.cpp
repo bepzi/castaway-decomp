@@ -803,7 +803,7 @@ bool AudioHeapFreeMemory(EA::Allocator::GeneralAllocator*, size_t failSize, size
     do
     {
         freed = g_soundeventman.MakeSpace();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         freed += _pAudiosampleman->MakeSpace();
         freed += g_ambientscoreman.MakeSpace();
 #endif

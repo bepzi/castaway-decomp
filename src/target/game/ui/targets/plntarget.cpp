@@ -211,7 +211,7 @@ void PLNTarget::SetVariable(const char* szVar, const char* zValue)
                 break;
         }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         if (m_pKFTTarget)
         {
             CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PLNTarget::SetVariable");
@@ -410,7 +410,7 @@ void PLNTarget::Update()
     }
 
     SAFE_DELETE(m_pKFTTarget);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PLNTarget::Update");
 #endif
 

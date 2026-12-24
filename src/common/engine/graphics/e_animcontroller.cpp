@@ -134,7 +134,7 @@ void EAnimController::DeallocateNodes()
 {
     if (m_mDisabledNodes)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
         _pGfx->Flush();
 #endif
         MainHeap()->Free(m_mDisabledNodes);
@@ -143,7 +143,7 @@ void EAnimController::DeallocateNodes()
 
     if (m_mPreAllocatedNodes[0] || m_mPreAllocatedNodes[1])
     {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
         _pGfx->Flush();
 #endif
         for (int i = 0; i < kNumPreAllocatedNodes; i++)

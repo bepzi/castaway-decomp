@@ -21,7 +21,7 @@ public:
 #elif defined(EA_PLATFORM_REVOLUTION)
     static const int kBackgroundThreadPriority = 25;
 #else
-    static const int kBackgroundThreadPriority = 0;
+    static const int kBackgroundThreadPriority = 4;
 #endif
 
     BackgroundImpl();
@@ -60,7 +60,7 @@ void BackgroundImpl::Shutdown()
     m_bInitialized = false;
     _pBackground = NULL;
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     EThread::Destroy();
 #endif
 }

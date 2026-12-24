@@ -1027,7 +1027,7 @@ void ERModel::WeldVerts(float weldDistance)
 
 void ERModel::RebuildAfterWelding()
 {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (!this || !IsWeldable())
     {
         return;

@@ -671,10 +671,10 @@ void CHouseSelectMap::Draw(ERC* prc)
 
         m_pCamera->UpdateWin();
         m_pCamera->GetWin()->Select(prc);
-#if defined(EA_PLATFORM_REVOLUTION)
-#ifdef E_VIDEO_PAL
+#if defined(EA_PLATFORM_REVOLUTION) && defined(E_VIDEO_PAL)
         m_pCamera->GetWin()->SetRect(TRect<float>(0.09791666f, 0.0f, 0.90208334f, 1.0f));
 #endif
+#if !defined(EA_PLATFORM_PS2)
         if (_pGfx->GetWiiWideScreen())
         {
             m_pCamera->GetWin()->SetRect(TRect<float>(0.16666663f, 0.0f, 0.8333334f, 1.0f));

@@ -153,7 +153,7 @@ void CRDTarget::SetVariable(const char* szCommand, const char*)
     }
     else if (!strcmp("CRD_X_BUTTON", szCommand))
     {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         HideCredits();
 #endif
     }

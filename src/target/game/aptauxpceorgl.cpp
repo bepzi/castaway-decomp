@@ -665,7 +665,7 @@ static void customControlRender(char* szType, char* szTarget, void* renderingUni
     while (--len > 0 && szTarget[len - 1] != '/') {}
     char* useStr = szTarget + len;
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     EShader::DirtyShader();
 #endif
 
@@ -1163,16 +1163,16 @@ void drawStringEor(void* string, AptMaskRenderOperation)
         if (iUseStencil)
         {
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_DSTALPHA, 0);
-#if defined(EA_PLATFORM_REVOLUTION)
-            gPrc->ZTest(true, E_ZTEST_GEQUAL, 1, 0);
-#else
+#if defined(EA_PLATFORM_PS2)
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
+#else
+            gPrc->ZTest(true, E_ZTEST_GEQUAL, 1, 0);
 #endif
         }
         else
         {
             gPrc->Stencil(E_STENCILWRITE_COLOR, E_STENCILTEST_NONE, 0);
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
             gPrc->ZTest(false, E_ZTEST_LEQUAL, 0, 0);
 #endif
         }

@@ -150,7 +150,7 @@ namespace Effects
         Effects::FastParticlePacket** m_arrayOfPackets;
         REffectsEmitter* m_pBinaryResource;
         float m_nudgeTowardsCamera;
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
         EShader* m_pEmitterShader;
 #endif
     } __attribute__((aligned(8)));

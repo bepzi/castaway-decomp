@@ -1,6 +1,7 @@
 #ifndef TARGET_EXTERNAL_APT_SOURCE_APT__APT_H
 #define TARGET_EXTERNAL_APT_SOURCE_APT__APT_H
 
+#include <ctype.h>
 #include <stddef.h>
 #include "common/base/e_standard_macros.h"
 #include "target/external/apt/include/apt/DogmaAllocator.h"

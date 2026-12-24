@@ -221,7 +221,7 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
                                                      bool forceEdge,
                                                      const EVec2& controllerCursorPosition)
 {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (UISimulatorSupport::IsG2DSpawned())
     {
         return;
@@ -243,7 +243,7 @@ void InteractorModule::CursorMovementTracker::Update(const EVec2& stickInput,
         UpdateCursorPositionFromJoystick();
     }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (m_CurrentPixelX < m_ScreenLeftCursorCutoff || m_CurrentPixelX > m_ScreenRightCursorCutoff ||
         m_CurrentPixelY < m_ScreenTopCursorCutoff || m_CurrentPixelY > m_ScreenBottomCursorCutoff)
     {

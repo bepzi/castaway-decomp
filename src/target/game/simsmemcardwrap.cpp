@@ -275,7 +275,11 @@ EMC_OpStatus SimsMemCardWrap::HasSpaceForSave(MemoryDevice_t device_, bool& bRes
 
     bResult = fileCheckResult && spaceCheckResult;
 #else
-    bResult = true;
+    ops = _pMemoryCard->IsSpaceAvailable(device_, GetSpaceRequiredForSave(), bResult);
+    if (!bResult && status)
+    {
+        *status = kSpaceStatusNoSpace;
+    }
 #endif
 
     return ops;

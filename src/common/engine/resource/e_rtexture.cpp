@@ -6,9 +6,6 @@
 #include "common/engine/graphics/e_graphics.h"
 #include "common/engine/manager/e_textureman.h"
 #include "common/base/core/e_typeinfo.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcrenderstatecache.h"
-#endif
 
 E_IMPLEMENT_TYPE(ERTexture, 0);
 E_IMPLEMENT_TYPE_STREAMING(ERTexture)
@@ -206,8 +203,8 @@ bool ERTexture::IsSafeToDelete()
         return true;
     }
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    for (int p = 0; p < E_NGCRS_MAX_RENDER_PASSES; p++)
+#if !defined(EA_PLATFORM_PS2)
+    for (int p = 0; p < E_MAX_RENDER_PASSES; p++)
     {
         if (_pRend->GetCurrentTexture(p) == m_pTexture)
         {

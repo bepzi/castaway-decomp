@@ -19,9 +19,9 @@
 #include "target/game/camera.h"
 #include "common/engine/resource/e_rfont.h"
 #include "target/game/ui/targets/castarget_tsc6.h"
+#include "common/engine/core/e_audio.h"
 #if defined(EA_PLATFORM_PS2)
 #include <libscf.h>
-#include "common/engine/core/e_audio.h"
 #include "common/engine/ps2/e_ps2engine.h"
 #include "common/engine/ps2/e_ps2graphics.h"
 #include "target/game/unlockdisplay.h"
@@ -351,6 +351,8 @@ int ESimsApp::GetDefaultLanguage() const
 #elif defined(E_LOCALIZATION) && defined(EA_PLATFORM_REVOLUTION)
     int language = NGCGetLanguage();
     return language;
+#elif defined(E_LOCALIZATION)
+    return kLanguageEnglish;
 #else
     return 0;
 #endif
@@ -825,7 +827,7 @@ void ESimsApp::UpdateAudio() const
 
     UIAUDIO::Instance()->Update();
     UIAMBIENT::Instance()->Update();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     _pActualAudio->Update();
 #endif
 }

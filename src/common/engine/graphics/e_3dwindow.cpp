@@ -513,10 +513,10 @@ bool E3DWindow::TransformToScreen(const EVec3& vWorld, EVec3& vScreenOut, float 
             vScreenOut[i] = vEye[i] * q * m_vpIn.vScale[i] + m_vpIn.vOffset[i];
         }
 
-#if defined(EA_PLATFORM_PS2)
-        vScreenOut.z = (vEye[2] + zOffset) * q * 0.5f + 0.5f;
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
         vScreenOut.z = (vEye[2] + zOffset) * q;
+#else
+        vScreenOut.z = (vEye[2] + zOffset) * q * 0.5f + 0.5f;
 #endif
         return true;
     }

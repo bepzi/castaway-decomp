@@ -430,7 +430,7 @@ void ELightGrid::EvaluateOuterLotLights()
 
     m_outerLotLights.numPoint = 0;
 
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     ESim* pSelectedSim = NULL;
     if (_globals._pSelectedSim && _globals._pSelectedSim->GetPerson())
     {

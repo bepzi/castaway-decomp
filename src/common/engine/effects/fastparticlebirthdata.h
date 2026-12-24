@@ -46,7 +46,7 @@ struct FastParticleBirthDataPs2
 };
 
 typedef FastParticleBirthDataPs2 FastParticleBirthData;
-#elif defined(EA_PLATFORM_REVOLUTION)
+#else
 struct FastParticleBirthDataNgc
 { Effects::FastParticleParticleInitData m_particleInit; };
 

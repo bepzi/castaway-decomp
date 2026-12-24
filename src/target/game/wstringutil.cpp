@@ -313,7 +313,7 @@ BString2 _sThe3TextNGC;
 BString2 _sButton1NGC;
 BString2 _sButton2NGC;
 BString2 _sButton3NGC;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
 BString2 _sR2ButtPS2;
 #endif
 unsigned short __floatstrbuff[kFloatStrBuffSize];

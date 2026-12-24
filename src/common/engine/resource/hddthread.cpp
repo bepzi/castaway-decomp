@@ -199,9 +199,12 @@ unsigned int HDDThread::GetArcCopyStart(int i)
 #if defined(EA_PLATFORM_PS2)
 static const int kPriorityHigh = 96;
 static const int kPriorityLow = 98;
-#else
+#elif defined(EA_PLATFORM_REVOLUTION)
 static const int kPriorityHigh = 23;
 static const int kPriorityLow = 25;
+#else
+static const int kPriorityHigh = 2;
+static const int kPriorityLow = 4;
 #endif
 
 void HDDThread::SetPriorityHigh()

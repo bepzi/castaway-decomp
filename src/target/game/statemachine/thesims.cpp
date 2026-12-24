@@ -172,7 +172,7 @@ TheSimsNGCHealthWarningState::TheSimsNGCHealthWarningState()
 void TheSimsNGCHealthWarningState::Startup()
 {
     StateMachineState::Startup();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     OwnerSetNextState(TheSimsStateMachine::kStateMemCardCheck, 0.0f);
 #endif
 
@@ -265,7 +265,7 @@ void TheSimsNGCHealthWarningState::Update(float fDeltaSeconds)
     }
     else if (m_fader.IsFadedOut())
     {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         OwnerSetNextState(TheSimsStateMachine::kStateNGCLicense, 0.0f);
 #elif defined(E_LOCALIZATION)
         OwnerSetNextState(TheSimsStateMachine::kStateChooseLanguage, 0.0f);
@@ -550,7 +550,7 @@ void TheSimsMemCardCheckState::Startup()
     _globals.SetUIDrawEnable(true);
     _globals.SetUIUpdateEnable(true);
     _globals._pAptViewer->AllowControllerReading(true);
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     OwnerSetNextState(TheSimsStateMachine::kStateEAMovie, 0.0f);
 #endif
 }
@@ -965,7 +965,7 @@ void TheSimsMainMenuState::Reset()
         _gd.m_pMMUTarget = new MMUTarget();
     }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     _gd.m_bIgnoreSecondController = false;
 #endif
     _globals.SetUIDrawEnable(true);
@@ -1165,7 +1165,7 @@ void TheSimsChooseLanguageState::Update(float fDeltaSeconds)
     {
         UIButtonImages::LocalizeXBoxImages();
         UIButtonImages::LocalizePS2Images();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         OwnerSetNextState(TheSimsStateMachine::kStateNGCHealthWarning, 0.0f);
 #else
         OwnerSetNextState(TheSimsStateMachine::kStateWiiNunchuckRequired, 0.0f);
@@ -1213,7 +1213,7 @@ void TheSimsStateMachine::Startup()
 
     EGlobal::SetupSubstitutionStrings();
     _globals.SetListenFlag(false);
-#if defined(E_LOCALIZATION) && defined(EA_PLATFORM_PS2)
+#if defined(E_LOCALIZATION) && !defined(EA_PLATFORM_REVOLUTION)
     SetNextState(kStateChooseLanguage, 0.0f);
 #else
     SetNextState(kStateNGCHealthWarning, 0.0f);

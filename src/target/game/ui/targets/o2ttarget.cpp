@@ -72,7 +72,7 @@ static const char* const O2T_Set_Wii_DPD_Zones = "O2T_Set_Wii_DPD_Zones";
 #if defined(EA_PLATFORM_REVOLUTION)
 static const unsigned int kCalibrationBarsShader = kShader_calib_bars_ngc_text;
 static const unsigned int kCalibrationBrightnessShader = kShader_calib_bright_ngc_text;
-#elif defined(EA_PLATFORM_PS2)
+#else
 static const unsigned int kCalibrationBarsShader = kShader_calib_bars_ps2_text;
 static const unsigned int kCalibrationBrightnessShader = kShader_calib_bright_ps2_text;
 #endif

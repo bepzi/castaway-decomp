@@ -255,7 +255,7 @@ void EvaluateFloorLights(const ELightGrid& lightGrid, int roomId, EVec3& ambLigh
         ambLight = EVec3(0.0f);
     }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     rd = lightGrid.GetRoomData(Room::kOutsideRoomID);
 #endif
     int nIndexOfStrongestDirectional = rd->GetStrongestDirectionalLightIndex();
@@ -754,7 +754,7 @@ EIFloor::EIFloor()
 void EIFloor::Draw(ELevelDrawData& renderParam)
 {
     ERC* prc = renderParam.prc;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     Room* room = GetRoomManager()->GetRoom(m_roomID);
     const ELightGrid& lightGrid = m_pLevel->m_lightGrid;
     EVec3 ambLight;
@@ -788,7 +788,7 @@ void EIFloor::Draw(ELevelDrawData& renderParam)
             shader = curr->m_shaderResource->GetShader();
         }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         shader->Select(prc, 0);
 #endif
         if (alpha > kMinFloorAlpha)
@@ -823,7 +823,7 @@ void EIFloor::Draw(ELevelDrawData& renderParam)
         }
     }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     renderParam.DirtyShader();
 #endif
 }
@@ -1020,7 +1020,7 @@ EFloorTileGroup::EFloorTileGroup(unsigned int shaderId) : m_next(NULL), m_dl(NUL
 
 EFloorTileGroup::~EFloorTileGroup()
 {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     for (int i = 0; i < m_numStrips; i++)
     {
         _pGfx->FreeVertexData(m_strips[i].m_vertexData);

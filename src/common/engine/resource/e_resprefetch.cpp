@@ -42,8 +42,10 @@ void EResPrefetch::TerminateThread()
 static const int kMaxQueuedMsgs = 2048;
 #if defined(EA_PLATFORM_PS2)
 static const int kPrefetchThreadPriority = 96;
-#else
+#elif defined(EA_PLATFORM_REVOLUTION)
 static const int kPrefetchThreadPriority = 23;
+#else
+static const int kPrefetchThreadPriority = 2;
 #endif
 static const int kPrefetchStackSize = 8192;
 
@@ -74,7 +76,7 @@ void EResPrefetch::Shutdown()
     Flush();
     TerminateThread();
     m_msgQueue.Destroy();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     EThread::Destroy();
 #endif
     m_initOccured = false;

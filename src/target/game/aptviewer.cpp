@@ -853,10 +853,10 @@ EController* AptViewer::GetPlayersController() const
     else
     {
         int id = _pCtrlMan->FindActiveController();
-#if defined(EA_PLATFORM_PS2)
-        if (id != -1 && (id == 0 || (id == 1 && !_gd.m_bIgnoreSecondController)))
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
         if (id != -1)
+#else
+        if (id != -1 && (id == 0 || (id == 1 && !_gd.m_bIgnoreSecondController)))
 #endif
         {
             pCtrl = _pCtrlMan->GetController(id);

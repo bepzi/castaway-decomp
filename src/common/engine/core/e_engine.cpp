@@ -233,7 +233,7 @@ void EEngine::PreFrameUpdate()
         _invdt = 1.0f / _dt;
     }
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (_iVideoMode == E_VIDEO_MODE_PAL)
     {
         _fps = 50 / _d_retraces;
@@ -250,6 +250,15 @@ void EEngine::PreFrameUpdate()
     _pCtrlMan->Update();
 #if defined(EA_PLATFORM_PS2)
     _vibrate.UpdateVibration();
+#elif !defined(EA_PLATFORM_REVOLUTION)
+    for (int i = 0; i < EControllerManager::kMaxControllers; i++)
+    {
+        EController* pController = _pCtrlMan->GetController(i);
+        if (pController)
+        {
+            pController->UpdateVibration();
+        }
+    }
 #endif
 
     _pGfx->BeginFrame();
@@ -395,6 +404,8 @@ void EEngine::Idle()
     {
 #if defined(EA_PLATFORM_REVOLUTION)
         CheckRenderFIFOError();
+#elif !defined(EA_PLATFORM_PS2)
+#error "EEngine::Idle does not wait for shutdown on this platform"
 #endif
     }
 }

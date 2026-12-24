@@ -471,7 +471,7 @@ void LoadGameTarget::Update()
         case STATE_STARTLOAD:
             m_loadGamePass = kLoadGamePassStart;
             m_state = STATE_LOADING;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             _gd.SetCtrlDisableBit(GameData::kCtrlDisableBitMemCard);
 #endif
             SpawnLoadingDialog();
@@ -1265,7 +1265,7 @@ void LoadGameTarget::BackgroundPerformLoad()
                 m_state = STATE_LOADFAILED;
                 m_bSelectionMade = true;
             }
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             _gd.ClearCtrlDisableBit(GameData::kCtrlDisableBitMemCard);
 #endif
             m_loadGamePass = kLoadGamePassStart;

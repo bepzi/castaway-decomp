@@ -11,6 +11,8 @@ void FrameEffectsManager::Init()
     m_motionBlurObject = new MotionBlurPS2;
     m_bloomObject = new BloomPS2;
     m_depthOfFieldObject = new DepthOfFieldPS2;
+#else
+#error "MotionBlur, Bloom and DepthOfField are not created for this platform, set them to NULL to go without"
 #endif
 }
 

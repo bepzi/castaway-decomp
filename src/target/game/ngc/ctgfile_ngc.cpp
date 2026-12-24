@@ -3,7 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
-#include "common/base/ngc/e_ngcfilesystem.h"
+#include "common/base/core/e_filesystem.h"
 
 CTGFileManager CTGFileManager::sTheMgr;
 

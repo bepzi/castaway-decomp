@@ -1847,9 +1847,11 @@ int NghResFile::SaveToFileInMemoryBlocks(const char* szFileName)
     EFile* pFile = NULL;
 #if defined(EA_PLATFORM_PS2)
     FlushCache(WRITEBACK_DCACHE);
-    if (_eorFileSys.Create(pFile, nghName.c_str(), "wb", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
-#else
+#endif
+#if defined(EA_PLATFORM_REVOLUTION)
     if (_eorFileSys.Create(pFile, nghName.c_str(), "w", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
+#else
+    if (_eorFileSys.Create(pFile, nghName.c_str(), "wb", EFile::DT_HOST, EFile::AM_UNSPECIFIED, 0))
 #endif
     {
         unsigned int nMaxSectionSize = m_pLayout->GetSectionTotalSize(NghLayout::kLayoutHost);

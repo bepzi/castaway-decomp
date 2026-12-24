@@ -301,7 +301,7 @@ void G2DTarget::SetVariable(const char* szCommand, const char* szParams)
         m_G2DFlashLoaded = true;
         PushAptButtonFilters();
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         m_memoryOfDisableAnalogNavigation = UIDB::UIDBGetInt("DisableAnalogNavigation");
         UIDB::UIDBSetInt("DisableAnalogNavigation", 0);
 #endif

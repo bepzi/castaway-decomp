@@ -36,7 +36,7 @@ static const float kPromptFlashTime = 0.43f;
 #if defined(EA_PLATFORM_REVOLUTION)
 static const float kPressStartDelay = 5.0f;
 #define PRESS_START_TEXT_ID "press_start_ngc"
-#elif defined(EA_PLATFORM_PS2)
+#else
 static const float kPressStartDelay = 4.0f;
 #define PRESS_START_TEXT_ID "press_start_ps2"
 #endif
@@ -225,12 +225,12 @@ public:
         if (m_pBg != NULL)
         {
             m_pBg->Select(prc, 0);
-#if defined(EA_PLATFORM_REVOLUTION)
-            prc->Rect(EVec2(-_pGfx->GetWiiWideScreenXOffsetScaled(), 0.0f),
-                      EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+#if defined(EA_PLATFORM_PS2)
+            prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                       EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
 #else
-            prc->Rect(EVec2(0.0f, 0.0f), EVec2(1.0f, 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
+            prc->Rect(EVec2(-_pGfx->GetWiiWideScreenXOffsetScaled(), 0.0f),
+                      EVec2(1.0f + _pGfx->GetWiiWideScreenXOffsetScaled(), 1.0f), EVec2(0.0f, 1.0f), EVec2(1.0f, 0.0f),
                       EVec4(1.0f, 1.0f, 1.0f, 1.0f), 0.0f);
 #endif
         }

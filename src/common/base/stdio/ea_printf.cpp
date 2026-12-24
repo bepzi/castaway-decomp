@@ -32,6 +32,7 @@ struct SnprintfContext8
     }
 };
 
+#if defined(EA_PLATFORM_PS2) || defined(EA_PLATFORM_REVOLUTION)
 inline float modf(float x, float* iptr)
 {
 #if defined(EA_PLATFORM_PS2)
@@ -43,6 +44,7 @@ inline float modf(float x, float* iptr)
     return r;
 #endif
 }
+#endif
 
 union __ieee_float_shape_type
 {

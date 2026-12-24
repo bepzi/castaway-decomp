@@ -143,31 +143,7 @@ void RaycastLastHit::ExtractVertexData(RaycastLastHit first,
                                   ->m_pModel->m_subModels[second.iSubModel]
                                   .m_subModelShaders[second.iSubModelShader];
 
-#if defined(EA_PLATFORM_PS2)
-    unsigned int offset = (first.iVert - 2) * kShortsPerPosition;
-    const short* pPositions = (const short*)pSms1->m_strips[first.iStrip].vertPositions;
-    firstVerts[0].x = kModelFixedToFloat * pPositions[offset];
-    firstVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
-    firstVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
-    firstVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
-    firstVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
-    firstVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
-    firstVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
-    firstVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
-    firstVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
-
-    offset = (second.iVert - 2) * kShortsPerPosition;
-    pPositions = (const short*)pSms2->m_strips[second.iStrip].vertPositions;
-    secondVerts[0].x = kModelFixedToFloat * pPositions[offset];
-    secondVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
-    secondVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
-    secondVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
-    secondVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
-    secondVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
-    secondVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
-    secondVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
-    secondVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
     unsigned short* pIndicies = pSms1->m_strips[first.iStrip].vertIndices;
     unsigned int indexStride = pSms1->m_strips[first.iStrip].indexStride;
     const short* pPositions = (const short*)pSms1->m_strips[first.iStrip].vertPositions;
@@ -192,6 +168,30 @@ void RaycastLastHit::ExtractVertexData(RaycastLastHit first,
     GetVertexPosition(secondVerts[0], pPositions, idx[0] * kShortsPerPosition);
     GetVertexPosition(secondVerts[1], pPositions, idx[1] * kShortsPerPosition);
     GetVertexPosition(secondVerts[2], pPositions, idx[2] * kShortsPerPosition);
+#else
+    unsigned int offset = (first.iVert - 2) * kShortsPerPosition;
+    const short* pPositions = (const short*)pSms1->m_strips[first.iStrip].vertPositions;
+    firstVerts[0].x = kModelFixedToFloat * pPositions[offset];
+    firstVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
+    firstVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
+    firstVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+    firstVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+    firstVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+    firstVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+    firstVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+    firstVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
+
+    offset = (second.iVert - 2) * kShortsPerPosition;
+    pPositions = (const short*)pSms2->m_strips[second.iStrip].vertPositions;
+    secondVerts[0].x = kModelFixedToFloat * pPositions[offset];
+    secondVerts[0].y = kModelFixedToFloat * pPositions[offset + 1];
+    secondVerts[0].z = kModelFixedToFloat * pPositions[offset + 2];
+    secondVerts[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+    secondVerts[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+    secondVerts[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+    secondVerts[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+    secondVerts[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+    secondVerts[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
 #endif
 }
 
@@ -364,14 +364,7 @@ void ESubModelShader::DeallocateDisplayList(bool bFlush)
     {
         return;
     }
-#if defined(EA_PLATFORM_REVOLUTION)
-    if (bFlush && _pGfx->NeedFlushToDestroy(m_pDL))
-    {
-        _pGfx->Flush();
-    }
-    _pGfx->Destroy(m_pDL);
-    m_pDL = NULL;
-#else
+#if defined(EA_PLATFORM_PS2)
     bool needFlush = false;
     if (bFlush)
     {
@@ -383,6 +376,13 @@ void ESubModelShader::DeallocateDisplayList(bool bFlush)
     {
         _pGfx->Flush();
     }
+#else
+    if (bFlush && _pGfx->NeedFlushToDestroy(m_pDL))
+    {
+        _pGfx->Flush();
+    }
+    _pGfx->Destroy(m_pDL);
+    m_pDL = NULL;
 #endif
 }
 
@@ -515,8 +515,15 @@ unsigned int ESubModelShader::CreateRCPrimitive(unsigned int stripLength,
                                         m_pParent->m_pParent->m_shouldFullyAnimate ? pStrip->cMatrices : 1,
                                         pStrip->vertWeights, pStrip->vertMorphDeltas, dualTexCoords);
         }
-        else
+#else
+        if (m_flags & E_SMS_FIXED_POINT)
+        {
+            prc->TriStripRef(pStrip->nVerts, (const short*)pStrip->vertPositions, (const short*)pStrip->vertTcs,
+                             pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
+                             dualTexCoords);
+        }
 #endif
+        else
         {
             prc->TriStripRef(pStrip->nVerts, (const float*)pStrip->vertPositions, (const float*)pStrip->vertTcs,
                              pStrip->vertColors, pStrip->vertNormals, pStrip->vertWeights, pStrip->vertMorphDeltas,
@@ -637,7 +644,7 @@ void ESubModelShader::ReadColors(EFile* s, ESMSStrip* pStrip)
         (unsigned char*)AllocVertexData(pStrip->nVerts * kBytesPerColor, __FILE__, __LINE__, "Vertex Colors");
     s->Read(pStrip->vertColors, pStrip->nVerts * kBytesPerColor);
 
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     unsigned char* c = pStrip->vertColors;
     for (int i = 0; i < (int)pStrip->nVerts; i++)
     {
@@ -1164,20 +1171,7 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
     if (m_flags & E_SMS_INDEXED)
     {
         unsigned char indexStride;
-#if defined(EA_PLATFORM_PS2)
-        s->Read(&pStrip->nIndices, sizeof(pStrip->nIndices));
-        s->Read(&indexStride, 1);
-        stripLength = pStrip->nIndices;
-
-        pStrip->vertIndices = (unsigned short*)AllocVertexData(stripLength << 1, __FILE__, __LINE__, "Vertex Indices");
-        s->Read(pStrip->vertIndices, pStrip->nIndices << 1);
-        if (modelVersion >= 63)
-        {
-            pStrip->vertFlags =
-                (unsigned short*)AllocVertexData(pStrip->nIndices << 1, __FILE__, __LINE__, "Vertex Flags");
-            s->Read(pStrip->vertFlags, pStrip->nIndices << 1);
-        }
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
         unsigned int dlsize = 0;
         unsigned int dlIndexOffset = 0;
 
@@ -1195,15 +1189,26 @@ unsigned int ESubModelShader::ReadIndices(EFile* s, ESMSStrip* pStrip, int model
         EStoreDataCache(pStrip->pOther, dlsize);
 
         pStrip->vertIndices = (unsigned short*)&pStrip->pOther[dlIndexOffset];
-#if defined(EA_PLATFORM_REVOLUTION)
         RebuildGXDisplayList(pStrip, dlIndexOffset);
-#endif
         OptimizeStripsForMemory(this, pStrip, stripLength, (m_flags & E_SMS_DUAL_TEXCOORDS) != 0);
 
         if (modelVersion >= 63)
         {
             pStrip->vertFlags = (unsigned short*)_pGfx->AllocVertexData(stripLength << 1);
             s->Read(pStrip->vertFlags, stripLength << 1);
+        }
+#else
+        s->Read(&pStrip->nIndices, sizeof(pStrip->nIndices));
+        s->Read(&indexStride, 1);
+        stripLength = pStrip->nIndices;
+
+        pStrip->vertIndices = (unsigned short*)AllocVertexData(stripLength << 1, __FILE__, __LINE__, "Vertex Indices");
+        s->Read(pStrip->vertIndices, pStrip->nIndices << 1);
+        if (modelVersion >= 63)
+        {
+            pStrip->vertFlags =
+                (unsigned short*)AllocVertexData(pStrip->nIndices << 1, __FILE__, __LINE__, "Vertex Flags");
+            s->Read(pStrip->vertFlags, pStrip->nIndices << 1);
         }
 #endif
     }
@@ -1383,7 +1388,7 @@ void ESubModelShader::Read(EFile* s, int modelVersion)
                 }
 
                 pStrip->stripLength = ReadIndices(s, pStrip, modelVersion);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 pStrip->pOther = NULL;
                 if (modelVersion >= 65)
                 {
@@ -1659,7 +1664,7 @@ void ESubModelShader::AllocateStripsMorph()
     {
         numVerts = m_strips[i].nVerts;
         m_stripsMorph[i].vertPositions = NULL;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         m_stripsMorph[i].pOther = NULL;
 #endif
         if (m_flags & E_SMS_FIXED_POINT)
@@ -2267,7 +2272,7 @@ void ESubModelShader::BuildDisplayList(ESMBuildDisplayListData* pD)
         }
 
         nTris += CreateRCPrimitive(m_strips[c].stripLength, prc, &m_strips[c], true, wallMode, true);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         if (m_strips[c].pOther)
         {
             MainHeap()->Free(m_strips[c].pOther);
@@ -2656,29 +2661,7 @@ bool ESubModelShader::RaycastIntersectionStripLast(ESMSStrip* pStrip,
 
     bool bFixedPoint = (m_flags & E_SMS_FIXED_POINT) != 0;
     bool bIndexed = (m_flags & E_SMS_INDEXED) != 0;
-#if defined(EA_PLATFORM_PS2)
-    if (bFixedPoint && !bIndexed)
-    {
-        signed short* pPositions = (signed short*)pStrip->vertPositions;
-        int offset = (lastHit->iVert - 2) * kShortsPerPosition;
-
-        EVec3 Vs[RaycastLastHit::kNumTriangleVerts];
-        Vs[0].x = kModelFixedToFloat * pPositions[offset];
-        Vs[0].y = kModelFixedToFloat * pPositions[offset + 1];
-        Vs[0].z = kModelFixedToFloat * pPositions[offset + 2];
-        Vs[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
-        Vs[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
-        Vs[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
-        Vs[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
-        Vs[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
-        Vs[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
-
-        if (_RayTriIntersection(ray_pos, ray_dir, Vs[0], Vs[1], Vs[2], hit_dist, hit_pos, true))
-        {
-            return true;
-        }
-    }
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
     if (bFixedPoint && bIndexed)
     {
         unsigned short* pIndicies = pStrip->vertIndices;
@@ -2707,6 +2690,28 @@ bool ESubModelShader::RaycastIntersectionStripLast(ESMSStrip* pStrip,
             return true;
         }
     }
+#else
+    if (bFixedPoint && !bIndexed)
+    {
+        signed short* pPositions = (signed short*)pStrip->vertPositions;
+        int offset = (lastHit->iVert - 2) * kShortsPerPosition;
+
+        EVec3 Vs[RaycastLastHit::kNumTriangleVerts];
+        Vs[0].x = kModelFixedToFloat * pPositions[offset];
+        Vs[0].y = kModelFixedToFloat * pPositions[offset + 1];
+        Vs[0].z = kModelFixedToFloat * pPositions[offset + 2];
+        Vs[1].x = kModelFixedToFloat * pPositions[offset + kShortsPerPosition];
+        Vs[1].y = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 1];
+        Vs[1].z = kModelFixedToFloat * pPositions[offset + kShortsPerPosition + 2];
+        Vs[2].x = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition];
+        Vs[2].y = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 1];
+        Vs[2].z = kModelFixedToFloat * pPositions[offset + 2 * kShortsPerPosition + 2];
+
+        if (_RayTriIntersection(ray_pos, ray_dir, Vs[0], Vs[1], Vs[2], hit_dist, hit_pos, true))
+        {
+            return true;
+        }
+    }
 #endif
 
     return false;
@@ -2723,54 +2728,7 @@ bool ESubModelShader::RaycastIntersectionStrip(ESMSStrip* pStrip,
     bool bHit = false;
     bool bFixedPoint = (m_flags & E_SMS_FIXED_POINT) != 0;
     bool bIndexed = (m_flags & E_SMS_INDEXED) != 0;
-#if defined(EA_PLATFORM_PS2)
-    if (bFixedPoint && !bIndexed)
-    {
-        signed short* pPositions = (signed short*)pStrip->vertPositions;
-        unsigned int nVerts = pStrip->nVerts;
-
-        EVec3 Verts[RaycastLastHit::kNumTriangleVerts];
-        Verts[0].x = kModelFixedToFloat * pPositions[0];
-        Verts[0].y = kModelFixedToFloat * pPositions[1];
-        Verts[0].z = kModelFixedToFloat * pPositions[2];
-        Verts[1].x = kModelFixedToFloat * pPositions[kShortsPerPosition];
-        Verts[1].y = kModelFixedToFloat * pPositions[kShortsPerPosition + 1];
-        Verts[1].z = kModelFixedToFloat * pPositions[kShortsPerPosition + 2];
-
-        for (unsigned int iVert = 2; iVert < nVerts; iVert++)
-        {
-            unsigned int iCur = iVert % RaycastLastHit::kNumTriangleVerts;
-            Verts[iCur].x = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition];
-            Verts[iCur].y = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 1];
-            Verts[iCur].z = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 2];
-
-            int flags = pPositions[iVert * kShortsPerPosition + 3];
-            if (flags & kVertexSkipDraw)
-            {
-                continue;
-            }
-
-            if (!_RayTriIntersection(ray_pos, ray_dir, Verts[(iVert - 2) % RaycastLastHit::kNumTriangleVerts],
-                                     Verts[(iVert - 1) % RaycastLastHit::kNumTriangleVerts], Verts[iCur], hit_dist,
-                                     hit_pos, true))
-            {
-                continue;
-            }
-
-            bHit = true;
-            if (lastHit)
-            {
-                lastHit->iVert = iVert;
-                lastHit->polyFlags = flags;
-            }
-
-            if (bFirst)
-            {
-                return true;
-            }
-        }
-    }
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
     if (bFixedPoint && bIndexed)
     {
         unsigned short* pIndicies = pStrip->vertIndices;
@@ -2812,6 +2770,53 @@ bool ESubModelShader::RaycastIntersectionStrip(ESMSStrip* pStrip,
                 {
                     lastHit->polyFlags = pFlags[iVert];
                 }
+            }
+
+            if (bFirst)
+            {
+                return true;
+            }
+        }
+    }
+#else
+    if (bFixedPoint && !bIndexed)
+    {
+        signed short* pPositions = (signed short*)pStrip->vertPositions;
+        unsigned int nVerts = pStrip->nVerts;
+
+        EVec3 Verts[RaycastLastHit::kNumTriangleVerts];
+        Verts[0].x = kModelFixedToFloat * pPositions[0];
+        Verts[0].y = kModelFixedToFloat * pPositions[1];
+        Verts[0].z = kModelFixedToFloat * pPositions[2];
+        Verts[1].x = kModelFixedToFloat * pPositions[kShortsPerPosition];
+        Verts[1].y = kModelFixedToFloat * pPositions[kShortsPerPosition + 1];
+        Verts[1].z = kModelFixedToFloat * pPositions[kShortsPerPosition + 2];
+
+        for (unsigned int iVert = 2; iVert < nVerts; iVert++)
+        {
+            unsigned int iCur = iVert % RaycastLastHit::kNumTriangleVerts;
+            Verts[iCur].x = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition];
+            Verts[iCur].y = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 1];
+            Verts[iCur].z = kModelFixedToFloat * pPositions[iVert * kShortsPerPosition + 2];
+
+            int flags = pPositions[iVert * kShortsPerPosition + 3];
+            if (flags & kVertexSkipDraw)
+            {
+                continue;
+            }
+
+            if (!_RayTriIntersection(ray_pos, ray_dir, Verts[(iVert - 2) % RaycastLastHit::kNumTriangleVerts],
+                                     Verts[(iVert - 1) % RaycastLastHit::kNumTriangleVerts], Verts[iCur], hit_dist,
+                                     hit_pos, true))
+            {
+                continue;
+            }
+
+            bHit = true;
+            if (lastHit)
+            {
+                lastHit->iVert = iVert;
+                lastHit->polyFlags = flags;
             }
 
             if (bFirst)

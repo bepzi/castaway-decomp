@@ -167,7 +167,7 @@ H2DTarget::H2DTarget()
     }
 
     m_filterId = _globals._pAptViewer->PushAptButtonFilter(m_className);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_UP);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_DOWN);
     _globals._pAptViewer->AddCmdToAptButtonFilter(m_filterId, ECTRL_CMD_DPAD_ONLY_NAVIGATE_LEFT);
@@ -237,7 +237,7 @@ H2DTarget::~H2DTarget()
 
 void H2DTarget::SetVariable(const char* szCommand, const char* szParams)
 {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (strcmp(H2D_SQUARE, szCommand) == 0)
     {
         if (_globals.m_pauseMenuLockout)
@@ -768,7 +768,7 @@ void H2DTarget::Update()
                      m_pMOTTarget)
             {
                 m_textButtonPressed = textCalloutPressed;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 m_pMOTTarget->SetTextButtonPressed(textCalloutPressed);
 #endif
                 m_pMODTarget->SetTextButtonPressed(m_textButtonPressed);
@@ -1486,7 +1486,7 @@ void H2DTarget::UpdateSpeedControls()
     m_nLastSpeedButtons = m_nSpeedButtons;
     m_nSpeedButtons &= kSpeedButtonUnknown2;
 
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (pCtrl->GetCmdDown(ECTRL_CMD_SLOW_TIME, m_filterId))
     {
         m_nSpeedButtons |= kSpeedButtonPause;

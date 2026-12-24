@@ -19,6 +19,7 @@ int rand(void);
 void srand(unsigned int);
 void qsort(void*, size_t, size_t, int (*)(const void*, const void*));
 void* bsearch(const void*, const void*, size_t, size_t, int (*)(const void*, const void*));
+void* malloc(size_t);
 void free(void*);
 
 #ifdef __cplusplus

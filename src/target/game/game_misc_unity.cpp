@@ -10,4 +10,6 @@
 #include "target/game/ngc/ctgmicrotimer_ngc.cpp"
 #elif defined(EA_PLATFORM_PS2)
 #include "target/game/ps2/ctgmicrotimer_ps2.cpp"
+#else
+#error "The timer functions of ctgmicrotimer.h are not defined for this platform"
 #endif

@@ -97,7 +97,7 @@ void KBXTarget::EndDialog(bool b)
 
 void KBXTarget::TryQuit()
 {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     m_UIDialog.title = _globals.GetNewUIString("store_pet_purveyor", NULL);
 #endif
     m_UIDialog.body = _globals.GetNewUIString("cas_confirm_cancel", NULL);

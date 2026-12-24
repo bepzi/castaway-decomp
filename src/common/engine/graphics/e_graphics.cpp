@@ -6,9 +6,6 @@
 #include "common/engine/graphics/e_dl.h"
 #include "common/engine/graphics/edlentry.h"
 #include "common/engine/graphics/e_window.h"
-#if defined(EA_PLATFORM_REVOLUTION)
-#include "common/engine/ngc/e_ngcrenderstatecache.h"
-#endif
 #include "common/engine/core/e_engine.h"
 #include "common/engine/core/e_app.h"
 #include "common/engine/graphics/e_texture.h"
@@ -115,7 +112,7 @@ void EGraphics::GetOutputRect(TRect<float>& rect, int)
     rect.bottom = m_yScreen;
 }
 
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
 void EGraphics::SetWiiWideScreen(bool bFullScreen)
 {
     m_bWiiFullScreen = bFullScreen;
@@ -249,8 +246,8 @@ void EGraphics::Destroy(ETexture* pTexture)
         return;
     }
 
-#if defined(EA_PLATFORM_REVOLUTION)
-    for (int p = 0; p < E_NGCRS_MAX_RENDER_PASSES; p++)
+#if !defined(EA_PLATFORM_PS2)
+    for (int p = 0; p < E_MAX_RENDER_PASSES; p++)
     {
         if (_pRend->GetCurrentTexture(p) == pTexture)
         {
@@ -310,7 +307,7 @@ void EGraphics::Destroy(ERenderSurface* pSurf)
 {
     if (pSurf)
     {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
         Flush();
 #endif
         m_nRenderSurfaces--;
@@ -338,7 +335,7 @@ void* EGraphics::AllocVertexData(size_t size)
 
 void EGraphics::FreeVertexData(void* data)
 {
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     _pGfx->Flush();
 #endif
     ModelHeap()->Free(data);

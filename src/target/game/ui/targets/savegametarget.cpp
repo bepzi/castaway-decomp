@@ -773,7 +773,7 @@ bool SaveGameTarget::PerformMemoryCardChecks()
     }
     else
     {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         if (bCardCorrupt)
         {
             SimsMemCardWrap::DeleteFile(m_port);

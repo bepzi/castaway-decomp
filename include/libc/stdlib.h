@@ -8,6 +8,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+void* malloc(size_t);
 void free(void*);
 int atoi(const char* str);
 long strtol(const char* str, char** end, int base);

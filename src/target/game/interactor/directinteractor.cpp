@@ -127,7 +127,7 @@ void InteractorModule::DirectInteractor::OnStart(const InteractorModule::Interac
 {
     InteractorInputManager::ButtonSemantic butSems[] = {
         { ECTRL_CMD_SELECT, InteractorInputManager::EICMD_ACCEPT_1 },
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
         { ECTRL_CMD_SWITCH_SIM_LEFT, InteractorInputManager::EICMD_SWITCH_SIM_PREV },
         { ECTRL_CMD_OPEN_XAM_REL, InteractorInputManager::EICMD_CHANGE_TOOL },
 #endif
@@ -1124,7 +1124,7 @@ void InteractorModule::DirectInteractor::OnCommandPressed(
         player->CancelAllActions();
         m_usingEdithMenu = false;
     }
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     else if (cmd == InteractorModule::InteractorInputManager::EICMD_CHANGE_TOOL)
     {
         if (_gd.m_pH2DTarget && !_gd.m_pH2DTarget->ShouldH2DBeVisible())

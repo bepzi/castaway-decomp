@@ -61,7 +61,7 @@ PERTarget::PERTarget()
     m_pR2LTarget = new R2LTarget();
     m_pPRGTarget = new PRGTarget(false);
     m_pCSPTarget = new CSPTarget(CSPTarget::eTabs_Career, false);
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     CURTarget::Instance()->DelVisibilityRef(m_CURRefID, "PERTarget::PERTarget");
 #endif
 }
@@ -80,7 +80,7 @@ PERTarget::~PERTarget()
     SAFE_DELETE(m_pR2LTarget);
     StateMachineFlow::SetFlowRequest(StateMachineFlow::GAMESTATE_PAUSE_MENU);
     UIObjectBaseClean();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     CURTarget::Instance()->AddVisibilityRef(m_CURRefID, "PERTarget::~PERTarget");
 #endif
 }

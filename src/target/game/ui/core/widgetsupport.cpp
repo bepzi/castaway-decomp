@@ -783,16 +783,16 @@ char* Widget_BuildBuyHUD[] = { "<scr>",
                                "BBH_CurrentToolInfoGroup",
                                "</cid>",
                                "<x>",
-#if defined(EA_PLATFORM_PS2)
-                               "10",
-                               "</x>",
-                               "<y>",
-                               "-5",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                                "22",
                                "</x>",
                                "<y>",
                                "7",
+#else
+                               "10",
+                               "</x>",
+                               "<y>",
+                               "-5",
 #endif
                                "</y>",
                                "<s>",
@@ -925,7 +925,7 @@ char* Widget_BuildBuyHUD[] = { "<scr>",
                                "</h>",
                                "</s>",
                                "</c>",
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                                "<t>",
                                "<tid>",
                                "BBH_callout_undo",
@@ -3930,10 +3930,10 @@ char* Widget_FireCodeMeter[137] = { "<scr>",
                                     "81",
                                     "</x>",
                                     "<y>",
-#if defined(EA_PLATFORM_PS2)
-                                    "268",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                                     "148",
+#else
+                                    "268",
 #endif
                                     "</y>",
                                     "<s>",
@@ -4386,7 +4386,7 @@ char* Widget_H2D[] = { "<scr>",
                        "H2D_SELECT",
                        "</sv>",
                        "</b>",
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                        "<b>",
                        "<bn>",
                        "OPEN_XAM_BASE",
@@ -4409,16 +4409,16 @@ char* Widget_H2D[] = { "<scr>",
                        "H2D_pause_swf",
                        "</swid>",
                        "<x>",
-#if defined(EA_PLATFORM_PS2)
-                       "128",
-                       "</x>",
-                       "<y>",
-                       "344",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                        "126",
                        "</x>",
                        "<y>",
                        "304",
+#else
+                       "128",
+                       "</x>",
+                       "<y>",
+                       "344",
 #endif
                        "</y>",
                        "<v>",
@@ -4433,16 +4433,16 @@ char* Widget_H2D[] = { "<scr>",
                        "H2D_fastforward_swf",
                        "</swid>",
                        "<x>",
-#if defined(EA_PLATFORM_PS2)
-                       "128",
-                       "</x>",
-                       "<y>",
-                       "344",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                        "126",
                        "</x>",
                        "<y>",
                        "304",
+#else
+                       "128",
+                       "</x>",
+                       "<y>",
+                       "344",
 #endif
                        "</y>",
                        "<v>",
@@ -4457,16 +4457,16 @@ char* Widget_H2D[] = { "<scr>",
                        "H2D_veryfastforward_swf",
                        "</swid>",
                        "<x>",
-#if defined(EA_PLATFORM_PS2)
-                       "128",
-                       "</x>",
-                       "<y>",
-                       "344",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                        "126",
                        "</x>",
                        "<y>",
                        "304",
+#else
+                       "128",
+                       "</x>",
+                       "<y>",
+                       "344",
 #endif
                        "</y>",
                        "<v>",
@@ -5979,10 +5979,10 @@ char* Widget_LotSelectMap[] = { "<scr>",
                                 "320",
                                 "</x>",
                                 "<y>",
-#if defined(EA_PLATFORM_PS2)
-                                "10",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                                 "45",
+#else
+                                "10",
 #endif
                                 "</y>",
                                 "<w>",
@@ -6150,7 +6150,7 @@ char* Widget_LotSelectMap[] = { "<scr>",
                                 "right",
                                 "</ta>",
                                 "</t>",
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                                 "<t>",
                                 "<tid>",
                                 "LSM_relocate",
@@ -6780,16 +6780,16 @@ char* Widget_ModelessDialog[134] = { "<scr>",
                                      "MDI",
                                      "</scid>",
                                      "<x>",
-#if defined(EA_PLATFORM_PS2)
-                                     "0",
-                                     "</x>",
-                                     "<y>",
-                                     "0",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                                      "28",
                                      "</x>",
                                      "<y>",
                                      "40",
+#else
+                                     "0",
+                                     "</x>",
+                                     "<y>",
+                                     "0",
 #endif
                                      "</y>",
                                      "<w>",
@@ -6917,12 +6917,12 @@ char* Widget_ModelessDialog[134] = { "<scr>",
                                      "</t>",
                                      "</scr>" };
 
-#if defined(EA_PLATFORM_PS2)
-#define MOTIVE_ICON_X "0"
-#define MOTIVE_BAR_X "20"
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
 #define MOTIVE_ICON_X "-16"
 #define MOTIVE_BAR_X "4"
+#else
+#define MOTIVE_ICON_X "0"
+#define MOTIVE_BAR_X "20"
 #endif
 
 char* Widget_Motives[274] = { "<scr>",
@@ -6933,16 +6933,16 @@ char* Widget_Motives[274] = { "<scr>",
                               "0",
                               "</v>",
                               "<x>",
-#if defined(EA_PLATFORM_PS2)
-                              "60",
-                              "</x>",
-                              "<y>",
-                              "23",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                               "100",
                               "</x>",
                               "<y>",
                               "35",
+#else
+                              "60",
+                              "</x>",
+                              "<y>",
+                              "23",
 #endif
                               "</y>",
                               "<c>",
@@ -6950,16 +6950,16 @@ char* Widget_Motives[274] = { "<scr>",
                               "MOT_panel_container",
                               "</cid>",
                               "<w>",
-#if defined(EA_PLATFORM_PS2)
-                              "128",
-                              "</w>",
-                              "<h>",
-                              "260",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                               "64",
                               "</w>",
                               "<h>",
                               "194",
+#else
+                              "128",
+                              "</w>",
+                              "<h>",
+                              "260",
 #endif
                               "</h>",
                               "<sw>",
@@ -6967,16 +6967,16 @@ char* Widget_Motives[274] = { "<scr>",
                               "MOT_bkg",
                               "</swid>",
                               "<x>",
-#if defined(EA_PLATFORM_PS2)
-                              "-64",
-                              "</x>",
-                              "<y>",
-                              "-30",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                               "-54",
                               "</x>",
                               "<y>",
                               "-60",
+#else
+                              "-64",
+                              "</x>",
+                              "<y>",
+                              "-30",
 #endif
                               "</y>",
                               "<sf>",
@@ -6988,16 +6988,16 @@ char* Widget_Motives[274] = { "<scr>",
                               "MOT_motives_container",
                               "</cid>",
                               "<x>",
-#if defined(EA_PLATFORM_PS2)
-                              "-26",
-                              "</x>",
-                              "<y>",
-                              "5",
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
                               "-20",
                               "</x>",
                               "<y>",
                               "19",
+#else
+                              "-26",
+                              "</x>",
+                              "<y>",
+                              "5",
 #endif
                               "</y>",
                               "<sw>",

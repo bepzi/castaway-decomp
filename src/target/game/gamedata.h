@@ -157,7 +157,7 @@ public:
     bool m_bDrawBlackOneFrame;
     bool m_bWasCtrlOneUnplugged;
     bool m_bWasCtrlTwoUnplugged;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     bool m_bIgnoreSecondController;
 #endif
     int m_iFamilyNum;

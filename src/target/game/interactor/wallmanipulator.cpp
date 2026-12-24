@@ -1078,7 +1078,7 @@ void InteractorModule::WallManipulator::OnCommandPressed(
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CW:
             if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_RIGHT))
             {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 OnUndoButton();
 #endif
             }
@@ -1086,7 +1086,7 @@ void InteractorModule::WallManipulator::OnCommandPressed(
         case InteractorModule::InteractorInputManager::EICMD_CURSOR_ROTATE_CCW:
             if (IsCmdDown(ECTRL_CMD_CURSOR_ROTATE_LEFT))
             {
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
                 OnUndoButton();
 #endif
             }
@@ -1157,7 +1157,7 @@ void InteractorModule::WallManipulator::OnCommandReleased(
             break;
 #endif
         case InteractorModule::InteractorInputManager::EICMD_ACCEPT_4:
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
             m_StateFlags &= ~kStateFlagRoomPreview;
 #endif
             break;

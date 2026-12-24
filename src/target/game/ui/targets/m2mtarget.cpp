@@ -42,9 +42,14 @@ static const int kSaveFlags = SaveGameTarget::kSaveFlagOfferManageMemCard;
 static const int kSaveFlags = 0;
 #endif
 
+static inline bool IsHDDAvailable()
+{
 #if defined(EA_PLATFORM_PS2)
-static inline bool IsHDDAvailable() { return _eorFileSys.HDDInitialized() && _eorFileSys.HDDSaveInitialized(); }
+    return _eorFileSys.HDDInitialized() && _eorFileSys.HDDSaveInitialized();
+#else
+    return false;
 #endif
+}
 
 M2MTarget::M2MTarget()
     : m_saveLoadTarget(NULL)
@@ -973,7 +978,7 @@ void M2MTarget::SpawnNoSpaceDialog(M2MTarget::NoSpaceType dialogType)
         case NOSPACE_FILES:
             body = _globals.GetMemCardString("wii_nospace");
             break;
-#elif defined(EA_PLATFORM_PS2)
+#else
         case NOSPACE_FOLDERS:
             body = _globals.GetMemCardString("ps2_boot_nofolders_hdd_body");
             break;
@@ -1093,10 +1098,10 @@ void M2MTarget::GetItemTextDeviceSelect(int device_, unsigned short* retStr)
             m_item_text[device_] = _globals.GetMemCardString(PLATFORM_TEXT_ID("info_cardselect_memcard2"));
             break;
         case DEVICE_HDD:
-#if defined(EA_PLATFORM_PS2)
-            m_item_text[device_] = _globals.GetMemCardString("ps2_info_cardselect_hdd");
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
             m_item_text[device_] = _globals.GetMemCardString(NULL);
+#else
+            m_item_text[device_] = _globals.GetMemCardString("ps2_info_cardselect_hdd");
 #endif
             break;
         default:
@@ -1201,7 +1206,7 @@ bool M2MTarget::IsItemEnabledSaveGameSelect(int save_) const
 bool M2MTarget::DoesMemoryDeviceExist() const
 {
     bool b_result = true;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     bool bCardInSlot1 = false;
     SimsMemCardWrap::IsCardInSlot(DEVICE_MEMCARD1, bCardInSlot1);
     bool bCardInSlot2 = false;

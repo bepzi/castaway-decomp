@@ -973,14 +973,14 @@ bool ESimsCam::HandleRotation()
         speed = -speed;
     }
 
-#if defined(EA_PLATFORM_PS2)
-    float pan = mag * _dt * speed + m_playerPan;
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
     float pan = 0.0f;
     if (_dt > 0.0f)
     {
         pan = cMag + m_playerPan;
     }
+#else
+    float pan = mag * _dt * speed + m_playerPan;
 #endif
 
     if (EABS(mag) > 0.0f)
@@ -1039,7 +1039,7 @@ bool ESimsCam::HandleZoom()
 {
     static float delta = 0.1f;
     float zoom = ReadControllerZoom();
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     if (m_mode == CAM_MODE_BLUEPRINT_MODE && fabsf(zoom) < kBlueprintZoomThreshold)
     {
         return false;

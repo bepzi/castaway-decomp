@@ -2,6 +2,8 @@
 #include "common/base/ngc/ppm_ngcmutex.cpp"
 #elif defined(EA_PLATFORM_PS2)
 #include "common/base/ps2/ppm_ps2mutex.cpp"
+#else
+#error "The PPMMutex functions are not defined for this platform"
 #endif
 #include "common/base/ppmalloc/eageneralallocator.cpp"
 #include "common/base/ppmalloc/eageneralallocatordebug.cpp"

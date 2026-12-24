@@ -49,7 +49,7 @@ namespace Effects
     static int gsNumberFastParticlePacketsInPool = 0;
 } // namespace Effects
 
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
 EVec4 Effects::FastParticleEmitter::s_vertArray[s_renderBufferSize];
 EVec2 Effects::FastParticleEmitter::s_texCoordArray[s_renderBufferSize];
 unsigned int Effects::FastParticleEmitter::s_colorArray[s_renderBufferSize];
@@ -101,7 +101,7 @@ Effects::FastParticleEmitter::FastParticleEmitter()
     m_firstUsedParticleInPackets = 0;
     m_arrayOfPackets = NULL;
     m_pBinaryResource = NULL;
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     m_pEmitterShader = NULL;
 #endif
     m_nudgeTowardsCamera = 0.0f;
@@ -117,7 +117,7 @@ Effects::FastParticleEmitter::FastParticleEmitter(const Effects::Effect::ClientP
     m_firstUsedParticleInPackets = 0;
     m_arrayOfPackets = NULL;
     m_pBinaryResource = NULL;
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     m_pEmitterShader = NULL;
 #endif
     m_nudgeTowardsCamera = 0.0f;
@@ -146,7 +146,7 @@ Effects::FastParticleEmitter::~FastParticleEmitter()
     {
         m_pBinaryResource->DelRef();
     }
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
     if (m_pEmitterShader)
     {
         _pGfx->Destroy(m_pEmitterShader);
@@ -1415,7 +1415,7 @@ float Effects::FastParticleEmitter::DieOnLastFrame_Lifetime(Effects::FastParticl
 
 void Effects::FastParticleEmitter::Render(ERC* prc) { DoSimulationAndRender(prc); }
 
-#if defined(EA_PLATFORM_REVOLUTION)
+#if !defined(EA_PLATFORM_PS2)
 static inline float FpeClamp(const float& v, float lo, const float& hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 void Effects::FastParticleEmitter::DoSimulationAndRender(ERC* pRC)

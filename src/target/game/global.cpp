@@ -73,6 +73,7 @@
 #include "target/game/wstringutil.h"
 #include "common/base/stdio/ea_printf.h"
 #include <string.h>
+#include <time.h>
 #include <ctype.h>
 #include "target/game/assets/datasets.h"
 #include "target/game/assets/fonts.h"
@@ -541,20 +542,20 @@ void EGlobal::SetupSubstitutionStrings()
     _sNewLine = (const unsigned short*)L"\\n";
 
     _sAButtNGC = (const unsigned short*)L"X";
-#if defined(EA_PLATFORM_PS2)
-    _sBButtNGC = (const unsigned short*)L"O";
-    _sXButtNGC = (const unsigned short*)L"Tri";
-    _sYButtNGC = (const unsigned short*)L"Sqr";
-    _sLButtNGC = (const unsigned short*)L"L1";
-    _sRButtNGC = (const unsigned short*)L"R1";
-    _sZButtNGC = (const unsigned short*)L"L2R2";
-#else
+#if defined(EA_PLATFORM_REVOLUTION)
     _sBButtNGC = (const unsigned short*)L"Tri";
     _sXButtNGC = (const unsigned short*)L"O";
     _sYButtNGC = (const unsigned short*)L"Sqr";
     _sLButtNGC = (const unsigned short*)L"L1";
     _sRButtNGC = (const unsigned short*)L"R1";
     _sZButtNGC = (const unsigned short*)L"R2";
+#else
+    _sBButtNGC = (const unsigned short*)L"O";
+    _sXButtNGC = (const unsigned short*)L"Tri";
+    _sYButtNGC = (const unsigned short*)L"Sqr";
+    _sLButtNGC = (const unsigned short*)L"L1";
+    _sRButtNGC = (const unsigned short*)L"R1";
+    _sZButtNGC = (const unsigned short*)L"L2R2";
 #endif
     _sLanalogButtNGC = (const unsigned short*)L"Lanalog";
     _sRanalogButtNGC = (const unsigned short*)L"Ranalog";
@@ -590,7 +591,7 @@ void EGlobal::SetupSubstitutionStrings()
     _sButton1NGC = (const unsigned short*)L"Button1";
     _sButton2NGC = (const unsigned short*)L"Button2";
     _sButton3NGC = (const unsigned short*)L"Button3";
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     _sR2ButtPS2 = (const unsigned short*)L"R2";
 #endif
 }
@@ -1937,7 +1938,7 @@ unsigned int GetClockCycleCount()
     __asm__ __volatile__("mfc0 %0, $9" : "=r"(count));
     return count;
 #else
-    return 0;
+    return clock();
 #endif
 }
 

@@ -361,8 +361,10 @@ bool EResLoaderMsgPriQueue::Receive(unsigned int* pMsgOut, bool bWait)
 
 #if defined(EA_PLATFORM_PS2)
 static const int kLoaderThreadPriority = 95;
-#else
+#elif defined(EA_PLATFORM_REVOLUTION)
 static const int kLoaderThreadPriority = 17;
+#else
+static const int kLoaderThreadPriority = 1;
 #endif
 static const int kLoaderStackSize = 32768;
 static const int kSectorShift = 11; // 2048 byte sectors
@@ -496,7 +498,7 @@ void EResourceLoaderImpl::Shutdown()
     }
     m_bInitialized = false;
     m_isbusy = false;
-#if defined(EA_PLATFORM_PS2)
+#if !defined(EA_PLATFORM_REVOLUTION)
     EThread::Destroy();
 #endif
 }
