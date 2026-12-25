@@ -176,7 +176,7 @@ namespace EA
             static unsigned int GetChunkIsMMapped(const Chunk* pChunk) { return pChunk->mnSize & kChunkFlagMMapped; }
             static unsigned int GetChunkIsInternal(const Chunk* pChunk) { return pChunk->mnSize & kChunkFlagInternal; }
             static unsigned int GetChunkIsFastBin(const Chunk* pChunk) { return pChunk->mnSize & kChunkFlagFastBin; }
-            static Chunk* GetChunkAtOffset(const Chunk* pChunk, unsigned int nOffset)
+            static Chunk* GetChunkAtOffset(const Chunk* pChunk, int nOffset)
             { return (Chunk*)((char*)pChunk + nOffset); }
             static bool GetPrevChunkIsInUse(const Chunk* pChunk) { return (pChunk->mnSize & kChunkFlagPrevInUse) != 0; }
             static bool GetChunkIsInUse(const Chunk* pChunk)
@@ -416,7 +416,7 @@ namespace EA
             char mszAllocatorName[64];
             unsigned char mnHeapID;
             void* mpMutex;
-            unsigned int mpMutexData[8];
+            void* mpMutexData[8];
             unsigned char mnFillFree;
             unsigned char mnFillDelayedFree;
             unsigned char mnFillNew;
